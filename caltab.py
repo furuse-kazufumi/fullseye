@@ -244,14 +244,75 @@ def _assign(proj, marks, max_dist):
     return a[:, 0], a[:, 1]
 
 
+def _fit_grid(world_xy, marks_xy, seed):
+    """格子を投影し、対応を更新する。 / Project the grid and update its correspondences."""
+    H = seed
+    for _ in range(3):
+        proj = _apply_h(H, world_xy)
+        dd = np.linalg.norm(proj[:, None] - proj[None, :], axis=2)
+        np.fill_diagonal(dd, np.inf)
+        pitch = float(np.median(dd.min(1)))
+        ii, jj = _assign(proj, marks_xy, 0.45 * pitch)
+        if len(ii) < 4:
+            raise ValueError(f"find_marks_and_pose: only {len(ii)} ideal/detected correspondences "
+                             "within half a pitch")
+        H = _dlt_normalized(world_xy[ii], marks_xy[jj])
+    return H, ii, jj
+
+
+def _hull_corners(points):
+    """凸包のほぼ直線の頂点を除く。 / Drop nearly straight hull vertices to get four corners."""
+    from scipy.spatial import ConvexHull, QhullError
+
+    try:
+        corners = ConvexHull(points).vertices
+    except QhullError:
+        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners") from None
+    if len(corners) < 4:
+        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
+    while len(corners) > 4:
+        p = points[corners]
+        a, b = p - np.roll(p, 1, axis=0), np.roll(p, -1, axis=0) - p
+        area = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
+        corners = np.delete(corners, np.argmin(area))
+    return corners
+
+
+def _hull_grid(world_xy, marks_xy, best):
+    """隅の巡回対応を格子全体で検証する。 / Check cyclic corner seeds against the whole grid."""
+    ci, cm = _hull_corners(world_xy), _hull_corners(marks_xy)
+    source = world_xy[ci]
+
+    def directions(p):
+        edge = np.roll(p, -1, axis=0) - p
+        return edge / np.linalg.norm(edge, axis=1)[:, None]
+
+    src_dirs = directions(source)
+    corners = [marks_xy[np.roll(cm, shift)] for shift in range(len(cm))]
+    # 対称な格子なら、画像の軸に最も近い巡回を優先する。 / Prefer the closest orientation for symmetric grids.
+    corners.sort(key=lambda p: -float(np.sum(src_dirs * directions(p))))
+    for target in corners:
+        try:
+            result = _fit_grid(world_xy, marks_xy, _dlt_normalized(source, target))
+        except ValueError:
+            continue
+        if best is None or len(result[1]) > len(best[1]):
+            best = result
+        if len(best[1]) == min(len(world_xy), len(marks_xy)):
+            break
+    if best is None:
+        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners and match the grid")
+    return best
+
+
 def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
     """マーク検出 + 校正板の姿勢推定(平面ホモグラフィ → pose)(find_marks_and_pose)。
 
     対応づけは行優先ソートではなく **ホモグラフィ誘導**: 検出マークと理想格子の 4 隅
     (row±col の極値)から初期 H を作り、理想点を投影して最近傍マークを 1 対 1 に
-    割り当て、全対応で H を再推定(2 反復)。板の面内回転が ±45° 未満なら傾き
-    (rx, ry)の大きさに関係なく正しく対応する(2026-09-02 以前は少しの傾きで
-    行が交錯し、深度が数百 mm ずれても無警告だった)。
+    割り当て、全対応で H を再推定。極値で格子が埋まらなければ、凸包の隅を巡回して調べる。
+    If image extrema do not seed the full grid, check distinct convex-hull corners against the grid.
+    Symmetric grids are oriented by their sides in the image.
 
     fail-closed: マークが 4 個未満/対応が 4 組未満/再投影 RMS が
     ``max_reproj_rms`` [px] を超えるときは ``ValueError``(``None`` で無効化可)。
@@ -284,23 +345,22 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
             and caltab.get("rows") == 1):
         raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
     _validate_plate_geometry(world_xy, "find_marks_and_pose")
-    if len(set(ci.tolist())) < 4:
-        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
-    if len(set(cm.tolist())) < 4:
-        raise ValueError("find_marks_and_pose: could not identify 4 distinct plate corners")
-    H = _dlt_normalized(world_xy[ci], marks_xy[cm])
-    ii = jj = None
-    for _ in range(3):
-        proj = _apply_h(H, world_xy)
-        # 格子ピッチ(画素)= 投影理想点の最近傍距離の中央値
-        dd = np.linalg.norm(proj[:, None] - proj[None, :], axis=2)
-        np.fill_diagonal(dd, np.inf)
-        pitch = float(np.median(dd.min(1)))
-        ii, jj = _assign(proj, marks_xy, 0.45 * pitch)
-        if len(ii) < 4:
-            raise ValueError(f"find_marks_and_pose: only {len(ii)} ideal/detected correspondences "
-                             "within half a pitch — plate not found or rotated beyond ±45°")
-        H = _dlt_normalized(world_xy[ii], marks_xy[jj])
+    best = None
+    first_error = None
+    if len(set(ci.tolist())) == 4 and len(set(cm.tolist())) == 4:
+        try:
+            best = _fit_grid(world_xy, marks_xy, _dlt_normalized(world_xy[ci], marks_xy[cm]))
+        except ValueError as exc:
+            first_error = exc
+    if best is None or len(best[1]) < min(len(world_xy), len(marks_xy)):
+        try:
+            best = _hull_grid(world_xy, marks_xy, best)
+        except ValueError:
+            if best is None:
+                if first_error is not None:
+                    raise first_error from None
+                raise
+    H, ii, jj = best
     pose = proj_hom_mat2d_to_pose(H, K)
     if pose[2, 3] < 0:                                      # 板はカメラの前にある
         pose = proj_hom_mat2d_to_pose(-H, K)
