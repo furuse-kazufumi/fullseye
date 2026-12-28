@@ -51,7 +51,7 @@ def test_census_streaming_matches_volume_including_ties_and_random():
     ]
     for left, right in cases:
         lc, rc = stereo.census_transform(left, 5), stereo.census_transform(right, 5)
-        expected = stereo._census_cost_volume(lc, rc, 6).argmin(0).astype(float)
+        expected = stereo._census_cost_volume(lc, rc, 6).argmin(-1).astype(float)   # (row, column, disparity)
         np.testing.assert_array_equal(stereo.disparity_census(left, right, 6, 5), expected)
     assert np.all(stereo.disparity_census(*cases[0], max_disp=4) == 0)
 
