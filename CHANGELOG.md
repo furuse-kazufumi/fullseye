@@ -14,9 +14,11 @@ Five functions, category `good_shape`, numpy only. The names are provisional. Ex
 - `good_shape_outline(contour, reference)`: points that correspond, from the contours of `threshold_sub_pix` or `gen_contour_region_xld`: same number, first
   point and direction. Each point is where the contour crosses the normal of the reference's point, so a notch does not shift the points after it.
 - `good_shape_model(shapes)`: mean, components and spread from 10 or more good parts, outlines or 3-D point sets in correspondence.
-- `good_shape_inspect(model, shape)`: `verdict` (`ok`, `unsure`, `defect`), `ok` (False for `unsure` too), where, by how much, and whether only the size differs.
+- `good_shape_inspect(model, shape)`: `verdict` (`ok`, `unsure`, `defect`), `ok` (False for `unsure` too), where, by how much, and which kinds of change: `local`, `size` with the ratio,
+  `global` (the whole part evenly stretched or sheared, with the matrix), `variation`; `kinds` names all when a dent lies in a part that has changed as a whole.
 - `good_shape_calibrate(model, good_shapes)`: the false-alarm rate on other good parts, which then count for the limits.
 - `good_shape_drift(model, recent_shapes)`: whether a batch varies more than the good parts did. The asked rate is for one batch; `looks=` shares it among several.
+  The chance is counted by permutation, so rare good variation is no change (0 of 48 series of 10 batches at 1 % asked).
   For part after part, give `score` to `drift_baseline` / `drift_monitor`.
 
 **The asked false-alarm rate.** Counting N good parts supports 1 / (N + 1) and no less: 9 % with 10 parts, 4.8 % with 20, 1 % with 99. With fewer, every result says that
@@ -24,26 +26,30 @@ the rate is not promised (`false_alarm["promised"]`). Measured on other good par
 
 | noise | 10 parts | 20 | 50 | 99 |
 |---|---|---|---|---|
-| Gaussian | 0.5 % (3) | 0.8 % (3.5) | 0.6 % (1.5) | 0.2 % (1) |
+| Gaussian | 0.7 % (3) | 0.9 % (3.5) | 0.7 % (1.5) | 0.3 % (1) |
 | neighbours alike | 2.2 % (12) | 1.4 % (5) | 0.4 % (1) | 0.4 % (1) |
 | Laplace | not measured | 1.1 % (3) | 1.1 % (2.5) | 0.7 % (2) |
 | Student, 3 degrees of freedom | 12 % (20) | 3.6 % (7) | 1.3 % (3) | 1.1 % (2.5) |
-| 2 % of the points with 4 times the noise | not measured | 5.4 % (18) | 0.5 % (1) | 0.6 % (1.5) |
+| 2 % of the points with 4 times the noise | not measured | 5.3 % (18) | 0.5 % (1) | 0.6 % (1.5) |
 
 About 5 to 10 % of the good parts are `unsure`.
+
+Not promised, with the reason in `notes`: a part with points missing, good parts identical to the last digits, good parts set aside.
+A model may be saved as JSON and loaded. 200 parts of 2000 points take about 20 s.
 
 **What is found.** Dents called a defect / called ok, in %, 20 good parts, depth in units of the noise of one point (150 parts each):
 
 | points wide | 2 | 3 | 4 | 6 | 8 | 12 |
 |---|---|---|---|---|---|---|
-| 1 | 1 / 90 | 4 / 85 | 10 / 72 | 51 / 23 | 87 / 2 | 100 / 0 |
+| 1 | 1 / 90 | 4 / 85 | 9 / 73 | 49 / 23 | 87 / 2 | 100 / 0 |
 | 3 | 4 / 83 | 21 / 47 | 60 / 17 | 97 / 0 | 100 / 0 | 100 / 0 |
 | 15 | 18 / 47 | 57 / 12 | 86 / 2 | 99 / 0 | 100 / 0 | 100 / 0 |
 | 31 | 49 / 25 | 81 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
 
 A defect narrower than the distance of two points can fall between them (`n_points`).
 From drawn pictures (260 px, 20 good parts, 5 models): 1 % of 400 good parts called a defect, 4 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 24 of 60,
-one of 0.15 px in 47 of 60. At a sharp inner corner the spread is large and small defects are missed. No photographs were used.
+one of 0.15 px in 47 of 60. At a sharp inner corner the spread is large and small defects are missed;
+`visible_depth` says for each point how deep a defect of one point must be. No photographs were used.
 
 **Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
 `unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not

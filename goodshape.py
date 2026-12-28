@@ -27,7 +27,7 @@ with those given to :func:`good_shape_calibrate`, the limit is also at least the
 over sets of good parts; for one set of 99 parts and 1 % asked the rate can be up to 3 % (``one_set_95``). All of it is for parts
 made and measured like the good ones.
 
-Measured for 1 % asked, on other good parts, 9 to 12 models each: Gaussian noise 0.2 to 1.0 % on average for 10 to 200 parts,
+Measured for 1 % asked, on other good parts, 9 to 12 models each: Gaussian noise 0.3 to 1.3 % on average for 10 to 200 parts,
 4.5 % with the worst model; noise with outliers (Student, 3 degrees of freedom) 12 % (worst 20 %) with 10 parts, 4 % (7 %) with 20,
 1.3 % (3 %) with 50, 1.1 % (2.5 %) with 99. 5 to 10 % of the good parts are ``unsure``.
 
