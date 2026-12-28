@@ -27,6 +27,7 @@ FAMILIES = (CONTROL, ("box", "errorbar"), ("pareto",))           # a window turn
 RULES = ("limits", "western_electric", "nelson")
 MAX_ROWS = 200_000
 MAX_PICTURES = 2_000
+FILES = (".csv", ".tsv")
 THUMB = 480                                                      # longest side of a picture that goes to the window
 #: What ``fullseye.show(values, kind="individuals", ...)`` takes; the same words as :func:`plot`.
 OPTIONS = ("value", "by", "error", "most", "names", "subgroup", "lsl", "usl", "target", "sigma", "baseline", "exclude", "rules", "lam", "width", "k", "h", "bins", "quantity",
@@ -55,6 +56,24 @@ def reasons_of(bits):
 # --------------------------------------------------------------------------- #
 # what was given
 # --------------------------------------------------------------------------- #
+def _file(data):
+    """The columns of a .csv or .tsv file (read as the table window reads it: separators, decimal comma, notes of instruments); else *data*."""
+    if not isinstance(data, (str, os.PathLike)):
+        return data
+    path = os.path.abspath(os.path.expanduser(os.fspath(data)))
+    if not path.lower().endswith(FILES):
+        raise ValueError("plot: a text has to be the name of a .csv or .tsv file, got %r" % os.path.basename(path))
+    from fullseye_view_text import table_columns
+    names, cells, _words = table_columns(path)
+    if not cells or not len(cells[0]):
+        raise ValueError("plot: %s has no rows" % os.path.basename(path))
+    if len(set(names)) != len(names):
+        raise ValueError("plot: %s has two columns with the same name" % os.path.basename(path))
+    if len(names) == 1:                                          # one column: the values themselves, its name for the axis
+        return {names[0]: cells[0]}
+    return dict(zip(names, cells))
+
+
 def _columns(data):
     """*data* as {name: column} when it is a table (dict of columns, list of dicts, DataFrame), else ``None``."""
     if hasattr(data, "columns") and hasattr(data, "to_dict"):
@@ -64,6 +83,12 @@ def _columns(data):
     if isinstance(data, (list, tuple)) and data and all(isinstance(r, dict) for r in data):
         return {str(k): [r.get(k) for r in data] for k in dict.fromkeys(k for r in data for k in r)}
     return None
+
+
+def _numeric(column):
+    """Numbers, possibly with gaps?"""
+    found = [v for v in np.asarray(column, dtype=object).ravel().tolist() if v is not None]
+    return bool(found) and all(isinstance(v, (int, float, np.number)) and not isinstance(v, bool) for v in found)
 
 
 def _numbers(values, what="values"):
@@ -98,7 +123,7 @@ def _given(data, value, names, subgroup):
     table, title = _columns(data), ""
     if table is not None:
         if value is None:
-            usable = [k for k, c in table.items() if np.asarray(c).dtype.kind in "iuf"]
+            usable = [k for k, c in table.items() if k != names and _numeric(c)]
             if len(usable) != 1:
                 raise ValueError("plot: say which column with value=; the table has %s" % ", ".join(table))
             value = usable[0]
@@ -487,6 +512,25 @@ def _some(numbers, most=12):
 _MAKE = {"individuals": _individuals, "xbar_r": _xbar_r, "ewma": _ewma, "cusum": _cusum, "capability": _capability}
 
 
+def _close_calls(values, limits, fig):
+    """Notes for values beside a limit: *limits* is ``[(name, limit, side)]``, side +1 for an upper one. In the drawing they look equal."""
+    ends = np.array([float(np.nanmin(values)), float(np.nanmax(values)), *(at for _n, at, _s in limits)])
+    digits = max(0, min(9, 2 - math.floor(math.log10(np.ptp(ends) or 1.0))))
+    near, same = [], []
+    for name, at, side in limits:
+        for i in np.nonzero(np.abs(values - at) < 10.0 ** -digits)[0]:
+            gap = float(values[i]) - at
+            if gap == 0:
+                same.append(int(i) + 1)
+            elif gap * side > 0 and "%.*f" % (digits, values[i]) == "%.*f" % (digits, at):
+                more = min(15, 1 - math.floor(math.log10(abs(gap))))
+                near.append("%d: %.*f (%s %.*f, %+.*f)" % (i + 1, more, values[i], name, more if name in ("UCL", "LCL") else digits, at, more, gap))
+    if near:
+        fig["notes"].append(("barely outside: %s", "; ".join(near[:4]) + (" … (%d)" % len(near) if len(near) > 4 else "")))
+    if same:
+        fig["notes"].append(("exactly at the limit: %s", _some(same)))
+
+
 def _make(values, o, fig):
     """Fill *fig*; control charts first settle which points take no part in the limits, and say so."""
     kind, wish = fig["kind"], o["exclude"]
@@ -494,6 +538,7 @@ def _make(values, o, fig):
         if wish is not None:
             raise ValueError("plot: exclude belongs to the control charts, not to capability")
         _capability(values, o, fig)
+        _close_calls(values, [(n, o[k], s) for n, k, s in (("LSL", "lsl", -1), ("USL", "usl", 1)) if o[k] is not None], fig)
         return
     count = values.size // o["subgroup"] if kind == "xbar_r" and o["subgroup"] else values.size
     marked = isinstance(wish, str)
@@ -518,6 +563,9 @@ def _make(values, o, fig):
         fig["notes"].append(("limits without: %s", _some(np.array(sorted(out)) + 1)))
     elif marked_too and not (o["sigma"] is not None and o["target"] is not None):
         fig["notes"].append(("limits with the marked points",))
+    first = fig["panels"][0]
+    if kind in ("individuals", "xbar_r"):
+        _close_calls(first["marks"][0]["y"], [(lv["name"], lv["at"], 1 if lv["role"] == "upper" else -1) for lv in first["levels"] if lv["role"] != "centre"], fig)
     if o["rules"] != "limits" and kind in _ONLY["rules"]:
         fig["notes"].append(("%s rules: false alarms %s, %s", {"nelson": "Nelson", "western_electric": "Western Electric"}[o["rules"]],
                              str(FALSE_ALARM[o["rules"]]), str(FALSE_ALARM["limits"])))
@@ -684,7 +732,7 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
 
     Parameters
     ----------
-    data : a row of numbers; a table subgroups x values; or a table with columns (dict, list of dicts, DataFrame) and ``value="column"``.
+    data : a row of numbers; the name of a .csv file (then ``value``, ``by``, ``names`` name its columns); a table subgroups x values; or a table with columns (dict, list of dicts, DataFrame) and ``value="column"``.
         ``None`` and NaN are missing: they leave a gap, take no part in any number, and a note says how many there are.
     kind : ``"individuals"`` (single values and moving range), ``"xbar_r"`` (means and ranges of subgroups), ``"ewma"``, ``"cusum"``,
         ``"capability"`` (histogram with specification limits, Cp, Cpk, Pp, Ppk). Without it: xbar_r for subgroups, else individuals.
@@ -711,13 +759,16 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     most : how many categories of ``pareto`` get their own bar (12); the others become one bar at the end.
     title, quantity, unit : words for the drawing ("Bore 3", "diameter", "mm").
     images : pictures or file names, one per row (or per subgroup): a chosen point shows its picture in the window.
-    image, regions : one picture and its label image; row 0 belongs to the smallest label, and so on.
+    image, regions : one picture and its label image (arrays or files); row 0 belongs to the smallest label, and so on. ``image="window:NAME"``
+        links the chart with an open window instead: with ``regions`` a picture, without them a table of regions. A selection in one of the
+        two is then shown in the other.
 
     Returns
     -------
     Plot
         with ``table``, ``facts``, ``notes``, ``outside``, ``rows_of(item)``, ``save(path)``.
     """
+    data = _file(data)
     word = None if kind is None else str(kind).strip().lower().replace("-", "_")
     if word is not None and word not in KINDS:
         raise ValueError("plot: the kind is one of %s, not %r" % (", ".join(KINDS), kind))
@@ -788,6 +839,8 @@ def _small(array, side):
 
 def _pictures(images, picture, regions, rows, subgroup):
     from fullseye_view_source import read_picture
+    if isinstance(regions, (str, os.PathLike)):
+        regions = read_picture(os.path.abspath(os.path.expanduser(os.fspath(regions))))[0]
     if images is not None:
         if picture is not None or regions is not None:
             raise ValueError("plot: images (one per row) or image with regions, not both")
@@ -803,9 +856,14 @@ def _pictures(images, picture, regions, rows, subgroup):
             found.append(_small(read_picture(path)[0] if path else one, THUMB)[0])
             paths.append(path)
         return {"kind": "images", "arrays": found, "paths": paths, "per": per}
+    window = isinstance(picture, str) and picture.lower().startswith("window:")
+    if window and regions is None:                               # a table of regions knows its numbers itself
+        return {"kind": "linked", "arrays": [], "paths": [], "per": 1, "numbers": None, "window": picture}
     if picture is None or regions is None:
         raise ValueError("plot: image and regions belong together")
-    path = os.path.abspath(os.path.expanduser(os.fspath(picture))) if isinstance(picture, (str, os.PathLike)) else ""
+    path = os.path.abspath(os.path.expanduser(os.fspath(picture))) if isinstance(picture, (str, os.PathLike)) and not window else ""
+    if window:
+        picture_name, path, picture = picture, "", np.asarray(regions)
     picture = read_picture(path)[0] if path else np.asarray(picture)
     labels = np.asarray(regions)
     if labels.dtype.kind not in "iu" or labels.shape != picture.shape[:2]:
@@ -814,13 +872,15 @@ def _pictures(images, picture, regions, rows, subgroup):
     numbers = numbers[numbers > 0]
     if numbers.size != rows:
         raise ValueError("plot: the label image has %d regions for %d rows" % (numbers.size, rows))
-    small, step = _small(picture, 1200)
+    small, step = (None, 1) if window else _small(picture, 1200)
     places = np.searchsorted(numbers, labels) + 1
     places[labels <= 0] = 0
     boxes = np.zeros((rows, 4), np.int64)                        # x0, y0, x1, y1 in the small picture
     from scipy.ndimage import find_objects
     for i, box in enumerate(find_objects(places.astype(np.int32), rows)):
         boxes[i] = box[1].start // step, box[0].start // step, -(-box[1].stop // step), -(-box[0].stop // step)
+    if window:
+        return {"kind": "linked", "arrays": [places.astype(np.int32), boxes], "paths": [], "per": 1, "numbers": numbers.tolist(), "window": picture_name}
     return {"kind": "regions", "arrays": [small, places[step // 2::step, step // 2::step][:small.shape[0], :small.shape[1]].astype(np.int32), boxes],
             "paths": [path], "per": 1, "numbers": numbers.tolist()}
 
@@ -828,7 +888,7 @@ def _pictures(images, picture, regions, rows, subgroup):
 # --------------------------------------------------------------------------- #
 # the way to the window
 # --------------------------------------------------------------------------- #
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", unit="", **options):
+def pack(value, /, kind=None, sort=None, labels=False, append=False, title="", unit="", **options):
     """The message for ``fullseye.show``: a :class:`Plot`, or values with the name of a kind of chart."""
     if isinstance(value, Plot):
         if options or kind not in (None, "plot", value.kind):
@@ -843,6 +903,10 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", unit
             "groups": made.groups,
             "options": {k: v.item() if isinstance(v, np.generic) else v for k, v in made.options.items() if v is not None},
             "pictures": None if pictures is None else {k: v for k, v in pictures.items() if k != "arrays"}}
+    from fullseye_plot_draw import View
+    meta["note"] = "; ".join([View(made).sentence(), *made.notes])[:600]     # the answer of show: an AI and a script read the result there
+    if pictures is not None and pictures["kind"] == "linked":
+        meta["source"] = pictures["window"]
     arrays = [np.ascontiguousarray(made.values)]
     if pictures is not None:
         arrays += [np.ascontiguousarray(a) for a in pictures["arrays"]]

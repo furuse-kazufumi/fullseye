@@ -792,7 +792,7 @@ class Item(dict):
     """Something made ready for a window by :func:`pack`: kind, label, meta, arrays. :func:`show` takes it as it is."""
 
 
-def pack(value, kind=None, **options):
+def pack(value, /, kind=None, **options):
     """The message for *value*: asks the kinds of content in turn (``fullseye_view_kinds``). ``TypeError`` when none can show it.
 
     *kind* is a name of ``KINDS``, or points, mesh, height, depth, volume for 3-D; *sort* is the type that Fullseye gave the value;

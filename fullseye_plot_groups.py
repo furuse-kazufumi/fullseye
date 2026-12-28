@@ -152,6 +152,8 @@ def _box(values, of, names, o, fig):
     if far.size:
         from fullseye_plot import _some
         fig["notes"].append(("far from the box: %s", _some(far + 1)))
+    from fullseye_plot import _close_calls
+    _close_calls(np.where(of >= 0, values, np.nan), [(n, o[k], s) for n, k, s in (("LSL", "lsl", -1), ("USL", "usl", 1)) if o[k] is not None], fig)
     fig["how"] = "how box"
 
 

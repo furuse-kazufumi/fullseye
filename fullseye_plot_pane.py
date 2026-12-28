@@ -21,6 +21,12 @@ from fullseye_view_overlays import Overlays
 _classes = {}
 
 
+def _alive(thing):
+    """Is the Qt object behind *thing* still there?"""
+    from shiboken6 import isValid
+    return thing is not None and isValid(thing)
+
+
 def icon(QtGui, QtCore, name, px=40):
     """Line icons on the 20 x 20 grid of the picture window, one for each kind of chart."""
     pm = QtGui.QPixmap(px * 2, px * 2)
@@ -215,6 +221,136 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 super().keyPressEvent(event)
 
+    class Frames(QtWidgets.QGraphicsItem):
+        """The regions of the selected points, over the picture of the linked window."""
+
+        overlay = "selection"                                    # as the picture window calls it, which can hide it
+
+        def __init__(self, link):
+            super().__init__()
+            self.link = link
+            self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+            self.setZValue(10)
+
+        def there(self):
+            return self.link.fits() and bool(self.link.pane.seen.rows.size)
+
+        def boundingRect(self):
+            return self.link.canvas.sceneRect()
+
+        def paint(self, painter, _option, _widget=None):
+            if not self.there() or self.overlay in self.link.other.hidden:
+                return
+            pane, scale = self.link.pane, painter.worldTransform().m11() or 1.0
+            pen = QtGui.QPen(QtGui.QColor(studio_theme.colour("annot")), 2)
+            pen.setCosmetic(True)
+            boxes, font = pane.seen.plot.pictures["arrays"][1], QtGui.QFont(pane.font())
+            for row in pane.seen.rows[:500].tolist():
+                x0, y0, x1, y1 = boxes[row].tolist()
+                gap = 3 / scale
+                painter.setPen(pen)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.drawRect(QtCore.QRectF(x0 - gap, y0 - gap, x1 - x0 + 2 * gap, y1 - y0 + 2 * gap))
+                if pane.seen.rows.size <= 40:                    # the number of the point, at the size of the screen
+                    painter.save()
+                    painter.translate(x0 - gap, y0 - gap)
+                    painter.scale(1 / scale, 1 / scale)
+                    painter.setFont(font)
+                    size, text = QtGui.QFontMetricsF(font), str(row + 1)
+                    plate = QtCore.QRectF(0, -size.height(), size.horizontalAdvance(text) + 6, size.height())
+                    painter.fillRect(plate, QtGui.QColor(studio_theme.colour("bg0")))
+                    painter.setPen(QtGui.QColor(studio_theme.colour("text")))
+                    painter.drawText(plate, Qt.AlignmentFlag.AlignCenter, text)
+                    painter.restore()
+
+    class PictureLink(QtCore.QObject):
+        """Between a chart and a picture window: an event filter and one item in its scene; the picture pane itself is not changed."""
+
+        def __init__(self, pane, other):
+            super().__init__(pane)
+            self.pane, self.other, self.canvas, self.down = pane, other, other.canvas, None
+            if not self.fits():
+                shape = pane.seen.plot.pictures["arrays"][0].shape
+                raise ValueError("the regions have %d x %d pixels, the picture of that window has another size" % (shape[1], shape[0]))
+            self.item = Frames(self)
+            self.canvas.scene().addItem(self.item)
+            self.canvas.viewport().installEventFilter(self)
+            other.destroyed.connect(self.gone)
+
+        def fits(self):
+            picture, seen = getattr(self.canvas, "picture", None), self.pane.seen
+            return picture is not None and seen is not None and bool(seen.plot.pictures) and seen.plot.pictures["kind"] == "linked" \
+                and len(seen.plot.pictures["arrays"]) == 2 and seen.plot.pictures["arrays"][0].shape == (picture.height, picture.width)
+
+        def gone(self, *_):
+            if _alive(self.pane) and self.pane.link is self:
+                self.pane.link = None
+
+        def unlink(self):
+            if _alive(self.canvas):
+                self.canvas.viewport().removeEventFilter(self)
+                if self.item.scene() is not None:
+                    self.item.scene().removeItem(self.item)
+                self.canvas.viewport().update()
+
+        def update(self):
+            if _alive(self.canvas):
+                self.canvas.viewport().update()
+
+        def eventFilter(self, _thing, event):
+            """A click without a movement on a region selects its point. The event goes on to the picture."""
+            kind = event.type()
+            if kind == QtCore.QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+                self.down = event.position()
+            elif kind == QtCore.QEvent.Type.MouseButtonRelease and self.down is not None:
+                way, self.down = event.position() - self.down, None
+                if math.hypot(way.x(), way.y()) < 4 and self.fits():
+                    spot, labels = self.canvas.mapToScene(event.position().toPoint()), self.pane.seen.plot.pictures["arrays"][0]
+                    x, y = math.floor(spot.x()), math.floor(spot.y())
+                    if 0 <= y < labels.shape[0] and 0 <= x < labels.shape[1] and labels[y, x]:
+                        more = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
+                        self.pane.seen.select([int(labels[y, x]) - 1], "turn" if more else "set")
+                        self.pane.changed(static=False)
+            return False
+
+    class TableLink(QtCore.QObject):
+        """Between a chart and a window with the table of the regions: a row of the values is a region, in the order of their numbers."""
+
+        def __init__(self, pane, other):
+            super().__init__(pane)
+            self.pane, self.other, self.busy = pane, other, False
+            if not self.fits():
+                raise ValueError("the table of that window has %d regions, the chart %d values" % (len(other.model.numbers), pane.seen.plot.values.size))
+            other.selected.connect(self.told)
+            other.destroyed.connect(self.gone)
+
+        gone = PictureLink.gone
+
+        def fits(self):
+            return self.other.model is not None and self.pane.seen is not None and len(self.other.model.numbers) == self.pane.seen.plot.values.size
+
+        def unlink(self):
+            if _alive(self.other):
+                self.other.selected.disconnect(self.told)
+
+        def told(self, numbers):
+            if not self.busy and _alive(self.pane) and self.fits():
+                self.busy = True
+                try:
+                    self.pane.seen.select(np.nonzero(np.isin(np.asarray(self.other.model.numbers), numbers))[0])
+                    self.pane.changed(static=False)
+                finally:
+                    self.busy = False
+
+        def update(self):
+            if self.busy or not _alive(self.other) or not self.fits() or np.array_equal(np.nonzero(self.other.model.selected)[0], self.pane.seen.rows):
+                return
+            self.busy = True
+            try:
+                self.other._chosen(lambda: self.other.model.select_rows(self.pane.seen.rows.tolist()))
+            finally:
+                self.busy = False
+
     class PlotPane(Overlays, QtWidgets.QWidget):
         """The methods are those of ``fullseye_view_service.PANE``."""
 
@@ -229,7 +365,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def __init__(self, parent=None):
             super().__init__(parent)
-            self.seen, self.serial, self.lang = None, 0, language()
+            self.seen, self.serial, self.lang, self.link = None, 0, language(), None
             self.canvas = Canvas(self)
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
@@ -286,6 +422,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             a["clear"].setEnabled(bool(self.seen.rows.size))
             self._say_status()
             self.view_changed.emit()
+            if self.link is not None and selection:
+                self.link.update()
             if selection:
                 self.selected.emit(self.seen.selection())
 
@@ -307,7 +445,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         number_text(min(values), self.lang, 5), number_text(max(values), self.lang, 5))) + (" " + seen.plot.unit if seen.plot.unit else "")
                 self.status.emit(text)
             else:
-                self.status.emit(word("hint" if seen.plot.pictures else "hint no pictures", self.lang))
+                self.status.emit(word("hint" if seen.plot.pictures and seen.plot.pictures["kind"] != "linked" else "hint no pictures", self.lang))
 
         def _try(self, run):
             try:
@@ -342,6 +480,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
             answer = self.seen.do(text if isinstance(text, str) else " ".join(text))
             self.changed()
             return answer
+
+        def follow(self, other):
+            """Link the chart with the pane of a picture window or of a table of regions; ``None`` ends the link."""
+            if self.link is not None:
+                self.link.unlink()
+                self.link = None
+            pictures = self.seen.plot.pictures if self.seen is not None else None
+            if not pictures or pictures["kind"] != "linked":
+                return
+            if other is None:
+                raise ValueError("there is no %s to link the chart with" % pictures["window"].replace("window:", "window "))
+            if pictures["arrays"]:
+                if not hasattr(getattr(other, "canvas", None), "scene") or getattr(other.canvas, "picture", None) is None:
+                    raise ValueError("regions= links the chart with a picture, and that window shows none")
+                self.link = PictureLink(self, other)
+            elif hasattr(other, "_chosen") and getattr(getattr(other, "model", None), "numbers", None) is not None:
+                self.link = TableLink(self, other)
+            else:
+                raise ValueError("without regions= the chart can only be linked with a window of regions (kind=\"features\")")
+            self.link.update()
 
         # -- what every pane offers ----------------------------------------------------- #
         def set_content(self, item, serial, keep=True):
@@ -434,7 +592,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             menu.popup(event.globalPos())
 
         def wish(self):
-            return (1180, 640) if self.seen is not None and self.seen.plot.pictures else (900, 600)
+            return (1180, 640) if self.seen is not None and self.seen.plot.pictures and self.seen.plot.pictures["kind"] != "linked" else (900, 600)
 
         def data(self):
             """The measured values: ``window:NAME`` as a source hands them on."""
@@ -505,6 +663,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def release(self):
             """The window closes."""
+            if self.link is not None:
+                self.link.unlink()
+                self.link = None
             self.seen = self.canvas.still = None
 
         # -- for the window ------------------------------------------------------------- #

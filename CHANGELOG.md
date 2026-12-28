@@ -17,6 +17,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   standard deviation or a standard error) and `"pareto"` compare groups: `{"A": [...], "B": [...]}`, rows, or one row with `by=`.
 - `exclude=[17, 43]` or `exclude="marked"` leaves points out of the limits; they stay in the chart. Without it a note says when marked points
   are part of the limits. With `rules=` a note names the rules and how often they give a false alarm.
+- The values may be the name of a `.csv` or `.tsv` file: `fullseye.plot("bores.csv", "individuals", value="diameter")`.
+- `image="window:NAME"` links a chart with an open window: with `regions=` a picture, without them a table of regions. What is selected in
+  one is shown in the other.
+- A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.
 - `.xlsx`, `.docx`, `.pptx`: real Office charts, whose numbers can be changed there. The limits are numbers and do not follow such a change.
   The files fit the published schema (ISO/IEC 29500); they have not been opened in Office yet.
 - A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several

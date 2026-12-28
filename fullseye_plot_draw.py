@@ -103,14 +103,14 @@ class View:
             out["names"] = [plot.fig["names"][i] for i in items]
         elif plot.options_names and len(plot.options_names) == plot.values.size:
             out["names"] = [plot.options_names[i] for i in rows]
-        if plot.pictures:
+        if plot.pictures and plot.pictures["numbers" if plot.pictures["kind"] == "linked" else "kind"] is not None:
             out["pictures"] = [p for p in self.picture_places(rows)]
         return out
 
     def picture_places(self, rows):
         """Which pictures belong to the rows: file names, numbers of the list, or numbers of the regions."""
         p = self.plot.pictures
-        if p["kind"] == "regions":
+        if p["kind"] != "images":
             return [p["numbers"][r] for r in rows]
         return [p["paths"][i] or i for i in dict.fromkeys(int(r) // p["per"] for r in rows)]
 
@@ -141,7 +141,7 @@ class View:
             return scene
         right = width - em * 0.8
         top = max(band, 0) + em * 0.6
-        if evidence and plot.pictures:
+        if evidence and plot.pictures and plot.pictures["kind"] != "linked":
             if width >= 34 * em:
                 wide = min(width * 0.36, 30 * em)
                 self.frame["evidence"] = (right - wide, top + em * 0.4, wide, height - top - em * 1.2)

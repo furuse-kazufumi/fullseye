@@ -63,7 +63,7 @@ def _own(name, options):
     return any(o in options_of(name) and o not in others for o in options)
 
 
-def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", **options):
+def pack(value, /, kind=None, *, sort=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
 
     Without *kind* the kinds are asked in turn. A kind that does not know one of the *options* is left out: ``where="area > 200"``
@@ -114,7 +114,7 @@ def files_of(name):
 
 
 #: Options that may name a file. The MCP server reads such a file only from the folders that the person has opened.
-FILE_OPTIONS = frozenset(("image", "images", "colors", "compare", "source_image", "glass"))
+FILE_OPTIONS = frozenset(("image", "images", "colors", "compare", "source_image", "glass", "regions"))
 
 
 def settings(pairs):

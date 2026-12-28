@@ -4713,6 +4713,8 @@ def _kind_options(a: dict, store: HandleStore) -> dict:
     for key, value in more.items():
         if isinstance(value, str) and value.startswith(PREFIX):
             more[key] = store.get(value)[1]
+        elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, str) and value.lower().startswith("window:"):
+            continue                                             # 開いている窓の名前。ファイルではない
         elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, str):
             more[key] = store._check_path(value)
         elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, list):
