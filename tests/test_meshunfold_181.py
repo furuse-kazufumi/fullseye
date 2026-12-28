@@ -222,3 +222,26 @@ def test_refusals_say_what_to_do():
         M.mesh_unfold_to_3d({"uv": 1}, [[0, 0]])
     with pytest.raises(ValueError, match="up"):
         M.mesh_unfold(*cap(half_deg=20, n=20), up=(0, 0, 1))
+
+
+def spiral_strip(turns=6, nu=900, nv=4, noise=0.05):
+    """A long narrow strip wound up in a spiral, with scatter: the flat bends a little with every round, for hundreds of rounds."""
+    V, F = sheet(lambda u, v: np.c_[(10 + 8 * u / u.max()) * np.cos(u), (10 + 8 * u / u.max()) * np.sin(u), v],
+                 turns * 2 * math.pi, 8.0, nu, nv)
+    return V + np.random.default_rng(1861).normal(0, noise, V.shape), F
+
+
+def test_a_flat_still_moving_at_the_last_round_is_never_called_settled():
+    V, F = spiral_strip()
+    true = M.mesh_unfold(V, F, tol=1e-12, iters=20000)
+    assert true["ok"]
+    size = np.ptp(true["uv"][:, 0])
+
+    def off(r):
+        a, b = (x["uv"] @ [1, 1j] for x in (true, r))
+        a, b = a - a.mean(), b - b.mean()
+        return min(np.abs(a - c * np.vdot(c, a) / abs(np.vdot(c, a))).max() for c in (b, b.conj())) / size
+
+    short = M.mesh_unfold(V, F, iters=200)
+    assert short["rounds"] == 200 and off(short) > 5e-4                    # visibly not there yet
+    assert not short["ok"] and "not settled after 200 rounds" in " ".join(short["notes"])

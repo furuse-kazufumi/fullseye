@@ -619,7 +619,7 @@ def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=300, tol=1e-7)
                "overlap_share": float(share[over].sum()), "chord_shortening": chord, "noise_lengthening": longer, "noise_mm": sd,
                "holes": holes, "outer_edge": float(s["length"][outer])}
     tight = [i for i in range(len(s["loops"])) if i != outer and s["turn"][i] > -1.98 * math.pi]
-    settled = change < tol or change < 1e-5 and rounds == iters
+    settled = change < tol
     notes = []
     if flipped.any():
         notes.append("%d triangles (%.2g %% of the area) are turned over: the flat is folded there and one place in it stands for several on the "
@@ -633,7 +633,8 @@ def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=300, tol=1e-7)
         if tight:
             notes.append("a cut from a hole to the outer edge may take stretch away: mesh_cut_open(vertices, faces, holes=True)")
     if not settled:
-        notes.append("not settled after %d rounds (last change %.2g of the size): raise iters" % (rounds, change))
+        notes.append("not settled after %d rounds (last change %.2g of the size; what is left can be hundreds of times that): raise iters"
+                     % (rounds, change))
     if holes:
         notes.append("%d hole%s left open (the longest edge %.4g)" % (len(holes), "s are" if len(holes) > 1 else " is", max(holes)))
     if chord > 0.001:
