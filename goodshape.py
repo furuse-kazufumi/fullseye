@@ -419,7 +419,8 @@ def _learn(x, n_components, kmax, d0, closed):
             "point_sd": sd, "corner_sd": np.sqrt(along), "fit_sd": fit_sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
             "loo_modes": (zb2 / mode["s2"]).max(axis=1) if k else np.zeros(N), "loo_scores2": zb2,
             "loo_typical": z2[0].mean(axis=1), "held_tops": np.zeros((0, len(widths))), "held_modes": np.zeros(0),
-            "dims": dq, "closed": bool(closed), "normals": nrm, "n_parts": N, "same": bool(np.median(r2) <= floor)}
+            "dims": dq, "closed": bool(closed), "normals": nrm, "n_parts": N, "same": bool(np.median(r2) <= floor),
+            "suspects": [], "loo_score": np.zeros(0)}
 
 
 def _share_of(model, f):
@@ -463,6 +464,23 @@ def _binom_sf(k, n, p):
     return float(sum(math.comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(k, n + 1)))
 
 
+def _hidden(model, meas):
+    """How far the scores can be off because points are missing (variance per component). The fit moves by what the missing
+    points' rests would have added; whether these rests go together is not known, so the most they can do is taken."""
+    par, k = _par(model), model["n_components"]
+    if not k or meas.all():
+        return np.zeros(k)
+    if par["nrm"] is not None:
+        A = np.einsum("kmd,md->mk", par["comps"], par["nrm"])[:, None]
+    else:
+        A = np.moveaxis(par["comps"], 0, 2)                                         # (M, d, k)
+    pull = (np.abs(A) * model["point_sd"][:, None, None]).sum(1)
+    G = np.einsum("mdk,mdl->kl", A[meas], A[meas])
+    ev, u = np.linalg.eigh(G)
+    inv = np.abs((u / np.maximum(ev, 1e-12 * max(float(ev[-1]), 1e-300))) @ u.T)
+    return (inv @ np.minimum(pull[meas].sum(0), pull[~meas].sum(0))) ** 2
+
+
 def _score(model, rest, b, meas, lv, mo):
     """Everything looked at, as shares of its limit -> (score, per width largest, per width q, component z2)."""
     # a score far beyond the good range is judged as one; it does not widen the band without end
@@ -472,7 +490,7 @@ def _score(model, rest, b, meas, lv, mo):
                   model["corner_sd"] * wider)
     q = np.stack([q[j] / li["scale"] for j, li in enumerate(model["limits"])])
     top = np.array([np.nanmax(v) if not np.all(np.isnan(v)) else 0.0 for v in q])
-    z2 = b ** 2 / np.maximum(model["variance"], 1e-300) / model["mode_limit"]["s2"] if model["n_components"] else np.zeros(0)
+    z2 = b ** 2 / np.maximum(model["variance"] * model["mode_limit"]["s2"] + _hidden(model, meas), 1e-300) if model["n_components"] else np.zeros(0)
     score = max(float((top / lv).max()), float(z2.max()) / mo if z2.size else 0.0)
     return score if score == score else math.inf, top, q, z2                        # what cannot be computed is not ok
 
@@ -729,6 +747,24 @@ def _model(model, op):
     need = ("mean", "components", "variance", "point_sd", "fit_sd", "limits", "mode_limit", "loo_tops", "held_tops", "suspects")
     if not isinstance(model, dict) or any(k not in model for k in need):
         raise ValueError("%s: model must come from good_shape_model" % op)
+    # saved as JSON and loaded, its arrays are lists
+    out = dict(model)
+    try:
+        for k in ("mean", "components", "variance", "cv_rms", "point_sd", "corner_sd", "fit_sd", "loo_tops", "loo_modes", "loo_scores2",
+                  "loo_typical", "held_tops", "held_modes", "loo_score"):
+            out[k] = np.asarray(model[k], dtype=np.float64)
+        out["normals"] = None if model["normals"] is None else np.asarray(model["normals"], dtype=np.float64)
+        out["limits"] = [dict(li, scale=np.asarray(li["scale"], dtype=np.float64)) for li in model["limits"]]
+        out["mode_limit"] = dict(model["mode_limit"], s2=np.asarray(model["mode_limit"]["s2"], dtype=np.float64))
+        N, (M, d), k = int(model["n_parts"]), out["mean"].shape, int(model["n_components"])
+        out["components"] = out["components"].reshape(k, M * d)
+        out["loo_scores2"] = out["loo_scores2"].reshape(N, k)
+        out["held_tops"] = out["held_tops"].reshape(-1, len(out["limits"]))
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("%s: model is damaged (%s); it must come from good_shape_model" % (op, exc)) from exc
+    if model.get("with_suspects") is not None:
+        out["with_suspects"] = _model(model["with_suspects"], op)
+    return out
 
 
 def _rate(false_alarm, op):
@@ -776,7 +812,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     ``counted_limit``), ``weights`` and ``notes``.
     """
     op = "good_shape_inspect"
-    _model(model, op)
+    model = _model(model, op)
     mean = model["mean"]
     y = np.asarray(shape, dtype=np.float64)
     if y.shape != mean.shape:
@@ -796,8 +832,9 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     if np.any(np.abs(y[meas]) > 1e100):
         raise ValueError("%s: coordinates beyond 1e100 cannot be squared" % op)
     nv = model["n_components"]
-    if meas.sum() < max(3, d + 1, 2 * nv + 3):
-        raise ValueError("%s: only %d measured points, %d needed" % (op, int(meas.sum()), max(3, d + 1, 2 * nv + 3)))
+    need = min(M, max(d + 1, 2 * nv + 3))                                            # all points are always enough: so it was learnt
+    if meas.sum() < need:
+        raise ValueError("%s: only %d measured points, %d needed" % (op, int(meas.sum()), need))
     frac = float(meas.mean())
     yal, rest, b, w = _fit(_par(model), y, meas, robust)
     factor, promise, text = _promise(model, f)
@@ -850,6 +887,13 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     elif doubt > 1:
         verdict = "unsure"
         why.append("between the limit of doubt and the limit of a defect (%.3g of it)" % score)
+    if frac < 1:
+        blind = np.nonzero(_hidden(model, meas) > model["variance"])[0] + 1
+        promise["promised"], promise["one_set_95"] = False, None
+        text = ("a false-alarm rate of %.3g %% is not promised for a part with points missing: the good parts were counted with "
+                "all points" % (100 * f))
+        if len(blind):
+            text += "; the points measured do not tell the size of component %s" % ", ".join(str(i) for i in blind)
     if model["suspects"] and verdict == "defect" and kind != "mirrored":
         r_all = _part_score(model["with_suspects"], y, f)[0]
         if r_all <= 1:
@@ -899,12 +943,12 @@ def good_shape_calibrate(model, good_shapes, *, false_alarm=0.01):
     """Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
 
     Returns the model with these parts added to what the limits are counted on, and ``calibration``: ``n``, ``false_alarms``
-    (with the model as it was), ``rate``, ``rate_95`` (Wilson interval), ``agrees`` (False when there were more than the asked
+    (parts called a defect by the model as it was), ``unsure``, ``over_limit`` (score over 1, a defect or not), ``rate``, ``rate_95`` (Wilson interval), ``agrees`` (False when there were more than the asked
     rate explains; the limits are then raised to the level these parts support). The new model's rate is not
     measured by the same parts: use others for that.
     """
     op = "good_shape_calibrate"
-    _model(model, op)
+    model = _model(model, op)
     f = _rate(false_alarm, op)
     g = np.asarray(good_shapes, dtype=np.float64)
     if g.ndim != 3 or g.shape[1:] != model["mean"].shape or len(g) < 5 or not np.all(np.isfinite(g)):
@@ -913,7 +957,8 @@ def good_shape_calibrate(model, good_shapes, *, false_alarm=0.01):
     wrong = [i for i, r in enumerate(got) if any("do not correspond" in t for t in r["why"]) or r["kind"] == "mirrored"]
     if wrong:
         raise ValueError("%s: shapes %s do not correspond to the model; use good_shape_outline" % (op, wrong[:10]))
-    k, n = sum(r["score"] > 1 for r in got), len(got)
+    k, n = sum(r["verdict"] == "defect" for r in got), len(got)
+    beyond = sum(r["score"] > 1 for r in got)
     lv, mo = _levels(model, f)
     rows = [_part_score(model, s, f) for s in g]
     new = dict(model)
@@ -937,7 +982,10 @@ def good_shape_calibrate(model, good_shapes, *, false_alarm=0.01):
     ph = k / n
     centre, half = (ph + z * z / (2 * n)) / (1 + z * z / n), \
         z * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    new["calibration"] = {"n": n, "false_alarms": k, "rate": ph, "rate_95": (max(0.0, centre - half), min(1.0, centre + half)),
+    if beyond > k:
+        notes.append("calibration: %d of %d good parts were beyond the limit of the model without the set-aside good parts and so "
+                     "unsure, not a defect; if they are good, learn again with suspects='keep'" % (beyond - k, n))
+    new["calibration"] = {"n": n, "false_alarms": k, "unsure": sum(r["verdict"] == "unsure" for r in got), "over_limit": beyond, "rate": ph, "rate_95": (max(0.0, centre - half), min(1.0, centre + half)),
                           "asked": f, "agrees": agrees}
     return new
 
@@ -955,7 +1003,7 @@ def good_shape_drift(model, recent_shapes, *, false_alarm=0.01, looks=1):
     ``p`` (of the batch, all tests together), ``defects``, ``n``, ``notes``.
     """
     op = "good_shape_drift"
-    _model(model, op)
+    model = _model(model, op)
     f = _rate(false_alarm, op)
     if int(looks) != looks or looks < 1:
         raise ValueError("%s: looks must be a whole number, 1 or more (got %r)" % (op, looks))
