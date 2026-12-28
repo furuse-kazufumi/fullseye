@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from scipy.optimize import brentq
 
 import fullseye as fs
 
@@ -23,6 +24,7 @@ def test_signed_edges_width_and_extrema(bright):
     np.testing.assert_allclose(result["left"][:, 0] - result["center"][:, 0], -4.25, atol=0.08)
     np.testing.assert_allclose(result["right"][:, 0] - result["center"][:, 0], 4.25, atol=0.08)
     assert np.all((0 < result["quality"]) & (result["quality"] <= 1))
+    np.testing.assert_array_equal(result["reason"], np.zeros(len(result["width"]), dtype=np.uint8))
     for field, get in (("narrowest", np.argmin), ("widest", np.argmax)):
         index = get(result["width"])
         assert result[field]["index"] == index
@@ -56,6 +58,10 @@ def test_missing_pair_is_explicit(damage):
     if damage == "short crossing":
         hidden = (result["center"][:, 1] >= 42) & (result["center"][:, 1] <= 52)
     assert not result["valid"][hidden].any()
+    if damage in ("gap", "border", "masked", "short crossing"):
+        code = {"gap": 1, "border": 4, "masked": 3, "short crossing": 6}[damage]
+        stations = np.flatnonzero(hidden)
+        assert result["reason"][stations[len(stations) // 2]] == code
     for field in ("left", "right", "width"):
         assert np.isnan(result[field][hidden]).all()
     assert (result["quality"][hidden] == 0).all()
@@ -71,6 +77,7 @@ def test_automatic_path_and_blank_picture():
     result = fs.ledger.measure_curved_width(image)
     assert result["valid"].sum() > 75
     np.testing.assert_allclose(result["width"][result["valid"]], 8.5, atol=0.25)
+    assert result["reason"][0] == result["reason"][-1] == 5
     empty = fs.ledger.measure_curved_width(np.zeros_like(image))
     assert empty["center"].shape == (0, 2)
     assert empty["width"].size == 0 and empty["narrowest"] is None
@@ -95,6 +102,162 @@ def test_typed_run_with_byte_image_and_nonunit_step():
     np.testing.assert_array_equal(result["distance"], [0, 4, 8, 9])
     np.testing.assert_array_equal(result["center"][:, 1], [14, 18, 22, 23])
     np.testing.assert_allclose(result["width"], 8.5, atol=0.16)
+
+
+def test_help_and_contrast_units():
+    name = "measure_curved_width"
+    params = {p["name"]: p for p in fs.op_assist(name, measure=False)["params"]}
+    assert params["centerline"]["container"]["shape"] == (None, 2)
+    assert params["mask"]["container"]["shape"] == (None, None)
+    assert params["mask"]["kind"] == "bool"
+    assert params["polarity"]["choices"] == ["auto", "bright", "dark"]
+    assert "2×2" in params["image"]["doc"]
+    for key in ("step", "search_radius", "min_contrast"):
+        assert "strictly positive" in params[key]["doc"]
+
+    line = [[29.5, 12], [29.5, 86]]
+    raw = np.round((_stripe() - 0.15) * (19 / 0.7))
+    byte, notes = fs.op_run(name, raw.astype(np.uint8), centerline=line, mask=np.ones(raw.shape, bool))
+    assert not notes and byte["valid"].all()
+    np.testing.assert_allclose(byte["width"], 8.5, atol=0.16)
+    for image, threshold in ((raw.astype(np.uint16), 0.1), (raw * 1e-14, 1e-15)):
+        scaled = fs.ledger.measure_curved_width(image, line, min_contrast=threshold)
+        np.testing.assert_array_equal(scaled["reason"], byte["reason"])
+        np.testing.assert_allclose(scaled["width"], byte["width"], atol=1e-10)
+
+
+def _integrated_band(top, bottom, shape=(72, 100)):
+    """水平区間の画素面積 / Exact vertical coverage for the given bounds."""
+    rows = np.arange(shape[0])[:, None]
+    area = np.clip(np.minimum(rows + 0.5, bottom) - np.maximum(rows - 0.5, top), 0, 1)
+    return np.broadcast_to(area, shape)
+
+
+def test_competing_shading_pairs_and_neighbour_support():
+    row = 34.3
+    path = [[row, 12], [row, 87]]
+    image = 0.12 + 0.18 * _integrated_band(row - 10.3, row + 10.3)
+    y = np.arange(image.shape[0])[:, None] - row
+    shade = 0.54 * np.exp(-0.5 * (y / 1.7)**2)
+    ambiguous = fs.ledger.measure_curved_width(image + shade, path, polarity="bright")
+    assert np.all(ambiguous["reason"] == 2)
+    unshaded = fs.ledger.measure_curved_width(image, path, polarity="bright")
+    assert unshaded["valid"].all()
+    np.testing.assert_allclose(unshaded["width"], 20.6, atol=0.17)
+
+    local_light = shade * (abs(np.arange(image.shape[1]) - 50) <= 1)
+    supported = fs.ledger.measure_curved_width(image + local_light, path, polarity="bright")
+    assert supported["valid"][38]
+    np.testing.assert_allclose(supported["width"][38], 20.6, atol=0.17)
+
+
+def test_partial_occlusion_and_near_touching_neighbour():
+    row, boundary = 34.77, 39.47
+    path = [[row, 12], [row, 87]]
+    target = _integrated_band(row - 4.7, boundary)
+    near = _integrated_band(boundary + 0.20, boundary + 7.80)
+    far = _integrated_band(boundary + 3, boundary + 10.6)
+    fused = fs.ledger.measure_curved_width(target + near, path, polarity="bright")
+    assert np.all(fused["reason"] == 2)
+    separated = fs.ledger.measure_curved_width(target + far, path, polarity="bright")
+    assert separated["valid"].all()
+    np.testing.assert_allclose(separated["width"], 9.4, atol=0.22)
+
+    width = 14.2
+    columns = np.arange(target.shape[1])
+    occluded = (28 <= columns) & (columns <= 68)
+    image = _integrated_band(row - width / 2, row + width / 2 - 3.8 * occluded)
+    cut = fs.ledger.measure_curved_width(image, path, polarity="bright")
+    assert cut["reason"][38] == 2
+    assert cut["valid"][0] and cut["valid"][-1]
+    np.testing.assert_allclose(cut["width"][[0, -1]], width, atol=0.17)
+
+
+def test_edge_direction_distinguishes_crossing_from_continuous_bulge():
+    row = 34.3
+    path = [[row, 12], [row, 127]]
+    shape = (72, 140)
+    x = np.arange(shape[1]) - 70
+    phase = np.clip(x / 12, -1, 1)
+    width = 9.2 + 12 * (1 + np.cos(np.pi * phase)) / 2
+    bulge = _integrated_band(row - width / 2, row + width / 2, shape)
+    expanded = fs.ledger.measure_curved_width(bulge, path, polarity="bright")
+    assert expanded["valid"][58]
+    np.testing.assert_allclose(expanded["width"][58], 21.2, atol=0.17)
+
+    target = _integrated_band(row - 5.65, row + 5.65, shape)
+    other = _integrated_band(row + 0.4 * x - 10.34, row + 0.4 * x + 10.34, shape)
+    crossed = fs.ledger.measure_curved_width(np.maximum(target, other), path, polarity="bright")
+    assert crossed["reason"][58] == 2
+    assert crossed["valid"][0] and crossed["valid"][-1]
+    np.testing.assert_allclose(crossed["width"][[0, -1]], 11.3, atol=0.17)
+
+
+def test_automatic_normals_follow_edges_of_wide_oblique_band():
+    angle = np.deg2rad(70.5)
+    normal = np.array([np.cos(angle), -np.sin(angle)])
+    rows, cols = np.ogrid[:105, :158]
+    signed = (rows - 48.2) * normal[0] + (cols - 73.65) * normal[1]
+    sub = (np.arange(16) + 0.5) / 16 - 0.5
+    image = sum((np.abs(signed + dr * normal[0] + dc * normal[1]) <= 30).astype(float)
+                for dr in sub for dc in sub) / sub.size**2
+    table = fs.ledger.measure_curved_width(image, step=1.35, polarity="bright")
+    assert table["valid"].sum() > 35
+    direction = (table["right"] - table["left"])[table["valid"]] / table["width"][table["valid"], None]
+    assert np.min(np.abs(direction @ normal)) > np.cos(np.deg2rad(6))
+    np.testing.assert_allclose(table["width"][table["valid"]], 60, atol=0.30)
+
+
+def test_supplied_bend_can_have_two_edges_tilted_in_same_direction():
+    shape = (130, 152)
+    width = 51.6
+
+    def row(x):
+        return 57.3 + 4.6 * np.sin((x - 37.1) / 9.4) + 0.11 * (x - 74)
+
+    columns = np.arange(shape[1])
+    sub = (np.arange(24) + 0.5) / 24 - 0.5
+    image = sum(_integrated_band(row(columns + x) - width / 2, row(columns + x) + width / 2, shape)
+                for x in sub) / sub.size
+    x = np.linspace(24, 131, 420)
+    table = fs.ledger.measure_curved_width(image, np.column_stack((row(x), x)), step=1.7)
+    assert table["valid"].all()
+    truth = []
+    for _, col in table["center"]:
+        slope = (4.6 / 9.4) * np.cos((col - 37.1) / 9.4) + 0.11
+        nr, nc = np.array([1., -slope]) / np.hypot(1., slope)
+
+        def edge(offset, sign):
+            return row(col) + nr * offset - row(col + nc * offset) - sign * width / 2
+
+        truth.append(brentq(edge, 0, 40, args=(1,)) - brentq(edge, -40, 0, args=(-1,)))
+    np.testing.assert_allclose(table["width"], truth, atol=0.2)
+
+
+def test_closed_ring_uses_same_sampling_and_rejection_after_rotation():
+    origin = np.array([55.2, 57.6])
+    radius = 31.6
+    rows, cols = np.ogrid[:112, :120]
+    sub = (np.arange(12) + 0.5) / 12 - 0.5
+    image = np.zeros((112, 120))
+    for dr in sub:
+        for dc in sub:
+            r, c = rows - origin[0] + dr, cols - origin[1] + dc
+            half = np.where(np.abs(np.arctan2(r, c)) < 0.14, 10.8, 4.7)
+            image += np.abs(np.hypot(r, c) - radius) < half
+    angles = np.arange(256) * (2 * np.pi / 256)
+    ring = origin + radius * np.column_stack((np.sin(angles), np.cos(angles)))
+    results = []
+    for offset in (0, 67, 131):
+        path = np.roll(ring, offset, axis=0)
+        results.append(fs.ledger.measure_curved_width(image / sub.size**2, np.r_[path, path[:1]], step=1.37))
+    first = results[0]
+    for name in ("center", "distance", "left", "right", "width", "reason"):
+        np.testing.assert_array_equal(first[name], results[1][name])
+        np.testing.assert_array_equal(first[name], results[2][name])
+    assert first["valid"].sum() > 130
+    assert first["reason"][0] == first["reason"][-1] == 0
+    np.testing.assert_allclose(first["width"][[0, -1]], 9.4, atol=0.17)
 
 
 def test_path_end_on_border_with_both_edges_visible():
