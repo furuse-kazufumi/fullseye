@@ -907,9 +907,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4059 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 18 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -5840,11 +5840,12 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `shape_perturb` `points → points` GPU: 无 — 对形状施加 1 个**已知的**变形。→ ``(N, 3)``。 · 示例: `shapestat_landmark_tour`
 - `shape_synth_family` `无输入 → shapeset` GPU: 无 — 生成具有已知变形模式的形状族。→ ``(n_shapes, n_points, 3)``。 · 示例: `shapestat_landmark_tour`
 
-### measure1d (17 ops / 4 categories)
+### measure1d (18 ops / 4 categories)
 
-#### measure1d / apply (2)
+#### measure1d / apply (3)
 - `align_metrology_model` (halcon: `align_metrology_model`) `metrologymodel → metrologymodel` GPU: 无 — 平移计量模型的所有对象以进行对齐(align_metrology_model)。 · 示例: `poc_dimensional_inspection`
 - `apply_metrology_model` (halcon: `apply_metrology_model`) `metrologymodel × image2d → table` GPU: 无 — 沿各计量对象参考形状的法线测量亚像素边缘，重新拟合形状并返回结果(apply_metrology_model)。 · 示例: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
+- `apply_metrology_model_select` `metrologymodel × image2d → table` GPU: 无 — 按极性、位置和可见范围选择计量边缘，并报告取舍原因。 · 示例: `example_metrology_select`
 
 #### measure1d / caliper (6)
 - `fuzzy_measure_pairing` (halcon: `fuzzy_measure_pairing`) `image2d × measurehandle → table` GPU: 无 — 选择最符合模糊准则(预期宽度 pair_size)的边缘对(fuzzy_measure_pairing)。 · 示例: `poc_calipers_under_illusion`, `poc_dimensional_inspection`
@@ -5855,12 +5856,12 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `translate_measure` (halcon: `translate_measure`) `measurehandle → measurehandle` GPU: 无 — 平移测量对象(translate_measure)。 · 示例: `poc_dimensional_inspection`
 
 #### measure1d / model (6)
-- `add_metrology_object_circle_measure` (halcon: `add_metrology_object_circle_measure`) `metrologymodel → scalar` GPU: 无 — 添加圆计量对象(add_metrology_object_circle_measure)。 · 示例: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
+- `add_metrology_object_circle_measure` (halcon: `add_metrology_object_circle_measure`) `metrologymodel → scalar` GPU: 无 — 添加圆计量对象(add_metrology_object_circle_measure)。 · 示例: `example_inner_diameter_mm`, `example_metrology_select`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
 - `add_metrology_object_ellipse_measure` (halcon: `add_metrology_object_ellipse_measure`) `metrologymodel → scalar` GPU: 无 — 添加椭圆计量对象(add_metrology_object_ellipse_measure)。``phi`` = ``ra`` 轴的方向(从 col 轴起算，弧度)。 · 示例: `poc_dimensional_inspection`
 - `add_metrology_object_generic` (halcon: `add_metrology_object_generic`) `metrologymodel → scalar` GPU: 无 — 添加通用计量对象(add_metrology_object_generic)。 · 示例: `poc_dimensional_inspection`
 - `add_metrology_object_line_measure` (halcon: `add_metrology_object_line_measure`) `metrologymodel → scalar` GPU: 无 — 添加直线计量对象(add_metrology_object_line_measure)。返回 index。 · 示例: `poc_calipers_under_illusion`, `poc_dimensional_inspection`
 - `add_metrology_object_rectangle2_measure` (halcon: `add_metrology_object_rectangle2_measure`) `metrologymodel → scalar` GPU: 无 — 添加矩形计量对象(add_metrology_object_rectangle2_measure)。``phi`` = ``l1`` 边的方向(从 col 轴起算，弧度)，``l1``/``l2`` = 半边长。 · 示例: `poc_dimensional_inspection`
-- `create_metrology_model` (halcon: `create_metrology_model`) `无输入 → metrologymodel` GPU: 无 — 创建空的计量模型(create_metrology_model)。 · 示例: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
+- `create_metrology_model` (halcon: `create_metrology_model`) `无输入 → metrologymodel` GPU: 无 — 创建空的计量模型(create_metrology_model)。 · 示例: `example_inner_diameter_mm`, `example_metrology_select`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
 
 #### measure1d / scale (3)
 - `mm_per_px_from_reference` `measurement → measurement` GPU: 无 — 由已知尺寸的标准物(比例尺、基准孔、量规)求出像素间距 mm/px(标定)。 · 示例: `example_inner_diameter_mm`, `example_scratch_width`, `poc_compendial_particle_microscopy`

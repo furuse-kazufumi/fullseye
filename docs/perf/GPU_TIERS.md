@@ -20,8 +20,8 @@
 | `required` | 49 |
 | `suitable` | 2259 |
 | `partial` | 683 |
-| `none` | 1061 |
-| **合計** | **4052** |
+| `none` | 1062 |
+| **合計** | **4053** |
 
 ## GPU 対応率
 
@@ -352,6 +352,7 @@
 | window | 0 | 4 | 0 | 0 | 4 |
 | wiring | 0 | 0 | 4 | 0 | 4 |
 | activity | 0 | 3 | 0 | 0 | 3 |
+| apply | 0 | 0 | 0 | 3 | 3 |
 | artistic | 0 | 3 | 0 | 0 | 3 |
 | bundle_adjust | 0 | 0 | 3 | 0 | 3 |
 | calib_truth | 0 | 0 | 0 | 3 | 3 |
@@ -422,7 +423,6 @@
 | watershed3d | 0 | 3 | 0 | 0 | 3 |
 | alias | 0 | 1 | 0 | 1 | 2 |
 | align | 0 | 2 | 0 | 0 | 2 |
-| apply | 0 | 0 | 0 | 2 | 2 |
 | background | 0 | 2 | 0 | 0 | 2 |
 | beamform | 0 | 2 | 0 | 0 | 2 |
 | boundary | 0 | 2 | 0 | 0 | 2 |

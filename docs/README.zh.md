@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 54,564 个** — 包含在 1.3.10 中,commit `cf54fd129f`,2026-12-28 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
+**回归测试 54,358 个** — 包含在 1.3.9 中,commit `93924367da`,2026-12-28 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 9 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-537 个示例中,检查实际运行的有 532 个。
+538 个示例中,检查实际运行的有 533 个。
 
 ### 各版本的算子数
 
@@ -137,9 +137,9 @@ lang: zh-CN
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
+| 1.3.7 | 2026-12-28 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
 | 1.3.8 | 2026-12-29 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
-| 1.3.9 | 2026-12-30 | 4,052 | 3,088 | 1,017 | 318 | 54,332 |
-| 1.3.10 | 2026-12-31 | 4,052 | 3,088 | 1,017 | 318 | 54,564 |
+| 1.3.9 | 2026-12-30 | 4,052 | 3,088 | 1,017 | 318 | 54,358 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -564,11 +564,11 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **4,058 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **4,059 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 947/947、类型化台账 3088/3088、单行门面 `fullseye.<名称>` 864/1765 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 947/947、类型化台账 3089/3089、单行门面 `fullseye.<名称>` 864/1765 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 4058 篇中，附有可运行示例的 **3961** 篇(97 篇没有)，用法说明 120 字以上的 **3868** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4058 篇全有。
+**内容实测**: 4059 篇中，附有可运行示例的 **3962** 篇(97 篇没有)，用法说明 120 字以上的 **3869** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4059 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -601,10 +601,10 @@ lang: zh-CN
 | `specular` | 20 | [INDEX](ops/specular/INDEX.md) · [guide](ops/specular/guides/specular_photometric.md) |
 | `blob` | 19 | [INDEX](ops/blob/INDEX.md) · [guide](ops/blob/guides/blob_analysis.md) |
 | `quat` | 19 | [INDEX](ops/quat/INDEX.md) · [guide](ops/quat/guides/quaternion_monogenic.md) |
+| `measure1d` | 18 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `multivar` | 18 | [INDEX](ops/multivar/INDEX.md) · [guide](ops/multivar/guides/design_of_experiments.md) |
 | `camview` | 17 | [INDEX](ops/camview/INDEX.md) |
 | `lightfield` | 17 | [INDEX](ops/lightfield/INDEX.md) · [guide](ops/lightfield/guides/lightfield_depth.md) |
-| `measure1d` | 17 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` | 17 | [INDEX](ops/photon/INDEX.md) · [guide](ops/photon/guides/photon_timeresolved.md) |
 | `imgforensics` | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` | 16 | [INDEX](ops/shapestat/INDEX.md) · [guide](ops/shapestat/guides/shape_statistics.md) |
@@ -897,7 +897,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 文档地图 — 共 371 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,058 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,059 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 

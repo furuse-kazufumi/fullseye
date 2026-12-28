@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4052,
- "n_notes": 4058,
+ "n_ops": 4053,
+ "n_notes": 4059,
  "notes": {
   "vol_dilate": [
    {
@@ -33192,6 +33192,16 @@
     "out": "table",
     "halcon": "apply_metrology_model",
     "path": "docs/ops/measure1d/apply/apply_metrology_model.md"
+   }
+  ],
+  "apply_metrology_model_select": [
+   {
+    "op": "apply_metrology_model_select",
+    "dim": "measure1d",
+    "category": "apply",
+    "in": "metrologymodel × image2d",
+    "out": "table",
+    "path": "docs/ops/measure1d/apply/apply_metrology_model_select.md"
    }
   ],
   "fuzzy_measure_pairing": [

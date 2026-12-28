@@ -907,9 +907,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4058 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4059 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 18 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -5840,11 +5840,12 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `shape_perturb` `points → points` GPU: none — Applies 1 **known** deformation to a shape. → ``(N, 3)``. · examples: `shapestat_landmark_tour`
 - `shape_synth_family` `no input → shapeset` GPU: none — Creates a family of shapes with known modes of deformation. → ``(n_shapes, n_points, 3)``. · examples: `shapestat_landmark_tour`
 
-### measure1d (17 ops / 4 categories)
+### measure1d (18 ops / 4 categories)
 
-#### measure1d / apply (2)
+#### measure1d / apply (3)
 - `align_metrology_model` (halcon: `align_metrology_model`) `metrologymodel → metrologymodel` GPU: none — Aligns all objects of the metrology model by translating them (align_metrology_model). · examples: `poc_dimensional_inspection`
 - `apply_metrology_model` (halcon: `apply_metrology_model`) `metrologymodel × image2d → table` GPU: none — Measures subpixel edges along the normals of each metrology object's reference shape, refits the shape and returns the result (apply_metrology_model). · examples: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
+- `apply_metrology_model_select` `metrologymodel × image2d → table` GPU: none — Selects metrology edges by polarity, position and visibility, and reports the decisions. · examples: `example_metrology_select`
 
 #### measure1d / caliper (6)
 - `fuzzy_measure_pairing` (halcon: `fuzzy_measure_pairing`) `image2d × measurehandle → table` GPU: none — Selects the edge pair that best matches a fuzzy criterion (expected width pair_size) (fuzzy_measure_pairing). · examples: `poc_calipers_under_illusion`, `poc_dimensional_inspection`
@@ -5855,12 +5856,12 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `translate_measure` (halcon: `translate_measure`) `measurehandle → measurehandle` GPU: none — Translates a measurement object (translate_measure). · examples: `poc_dimensional_inspection`
 
 #### measure1d / model (6)
-- `add_metrology_object_circle_measure` (halcon: `add_metrology_object_circle_measure`) `metrologymodel → scalar` GPU: none — Adds a circle metrology object (add_metrology_object_circle_measure). · examples: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
+- `add_metrology_object_circle_measure` (halcon: `add_metrology_object_circle_measure`) `metrologymodel → scalar` GPU: none — Adds a circle metrology object (add_metrology_object_circle_measure). · examples: `example_inner_diameter_mm`, `example_metrology_select`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
 - `add_metrology_object_ellipse_measure` (halcon: `add_metrology_object_ellipse_measure`) `metrologymodel → scalar` GPU: none — Adds an ellipse metrology object (add_metrology_object_ellipse_measure). ``phi`` = orientation of the ``ra`` axis (from the col axis, in radians). · examples: `poc_dimensional_inspection`
 - `add_metrology_object_generic` (halcon: `add_metrology_object_generic`) `metrologymodel → scalar` GPU: none — Adds a generic metrology object (add_metrology_object_generic). · examples: `poc_dimensional_inspection`
 - `add_metrology_object_line_measure` (halcon: `add_metrology_object_line_measure`) `metrologymodel → scalar` GPU: none — Adds a line metrology object (add_metrology_object_line_measure). Returns the index. · examples: `poc_calipers_under_illusion`, `poc_dimensional_inspection`
 - `add_metrology_object_rectangle2_measure` (halcon: `add_metrology_object_rectangle2_measure`) `metrologymodel → scalar` GPU: none — Adds a rectangle metrology object (add_metrology_object_rectangle2_measure). ``phi`` = orientation of the ``l1`` side (from the col axis, in radians), ``l1``/``l2`` = half side lengths. · examples: `poc_dimensional_inspection`
-- `create_metrology_model` (halcon: `create_metrology_model`) `no input → metrologymodel` GPU: none — Creates an empty metrology model (create_metrology_model). · examples: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
+- `create_metrology_model` (halcon: `create_metrology_model`) `no input → metrologymodel` GPU: none — Creates an empty metrology model (create_metrology_model). · examples: `example_inner_diameter_mm`, `example_metrology_select`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
 
 #### measure1d / scale (3)
 - `mm_per_px_from_reference` `measurement → measurement` GPU: none — Derives the pixel pitch in mm/px from a target of known size (scale bar, reference hole, gauge) — the calibration step. · examples: `example_inner_diameter_mm`, `example_scratch_width`, `poc_compendial_particle_microscopy`

@@ -1,4 +1,4 @@
-# MEASURE1D operator help — 17 ops in 4 categories
+# MEASURE1D operator help — 18 ops in 4 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/measure1d/<category>/<op>.md` を走査。
 
@@ -8,9 +8,9 @@
 
 ## カテゴリ
 
-### apply (2)
+### apply (3)
 
-[align_metrology_model](apply/align_metrology_model.md) · [apply_metrology_model](apply/apply_metrology_model.md)
+[align_metrology_model](apply/align_metrology_model.md) · [apply_metrology_model](apply/apply_metrology_model.md) · [apply_metrology_model_select](apply/apply_metrology_model_select.md)
 
 ### caliper (6)
 

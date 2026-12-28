@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4053,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3089,
   "nary": 17,
   "registry": 935
  },
@@ -1869,6 +1869,21 @@
   {
    "name": "apply_metrology_model",
    "halcon": "apply_metrology_model",
+   "in_sort": "metrologymodel",
+   "out_sort": "table",
+   "category": "apply",
+   "tier": "ledger",
+   "ledger": "opsmeasure1d",
+   "dim": "measure1d",
+   "in_sorts": [
+    "metrologymodel",
+    "image"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "apply_metrology_model_select",
+   "halcon": "",
    "in_sort": "metrologymodel",
    "out_sort": "table",
    "category": "apply",

@@ -55,11 +55,11 @@ version: 1.3.10  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`metrologymodel` を入力に取れる)
 
-[add_metrology_object_line_measure](../model/add_metrology_object_line_measure.md) · [add_metrology_object_circle_measure](../model/add_metrology_object_circle_measure.md) · [add_metrology_object_rectangle2_measure](../model/add_metrology_object_rectangle2_measure.md) · [add_metrology_object_ellipse_measure](../model/add_metrology_object_ellipse_measure.md) · [add_metrology_object_generic](../model/add_metrology_object_generic.md) · [apply_metrology_model](apply_metrology_model.md)
+[add_metrology_object_line_measure](../model/add_metrology_object_line_measure.md) · [add_metrology_object_circle_measure](../model/add_metrology_object_circle_measure.md) · [add_metrology_object_rectangle2_measure](../model/add_metrology_object_rectangle2_measure.md) · [add_metrology_object_ellipse_measure](../model/add_metrology_object_ellipse_measure.md) · [add_metrology_object_generic](../model/add_metrology_object_generic.md) · [apply_metrology_model](apply_metrology_model.md) · [apply_metrology_model_select](apply_metrology_model_select.md)
 
 ## 同カテゴリ(`apply`)
 
-[apply_metrology_model](apply_metrology_model.md)
+[apply_metrology_model](apply_metrology_model.md) · [apply_metrology_model_select](apply_metrology_model_select.md)
 
 ---
 *Provenance: metrology.py — MEASURE1D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

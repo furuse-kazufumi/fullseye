@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 54,564 件** — 1.3.10 に含まれる、commit `cf54fd129f`、2026-12-28 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 54,358 件** — 1.3.9 に含まれる、commit `93924367da`、2026-12-28 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 537 本のうち、門が実際に走らせるもの 532 本。
+例 538 本のうち、門が実際に走らせるもの 533 本。
 
 ### 版ごとの op の数
 
@@ -140,9 +140,9 @@ permalink: /
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
+| 1.3.7 | 2026-12-28 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
 | 1.3.8 | 2026-12-29 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
-| 1.3.9 | 2026-12-30 | 4,052 | 3,088 | 1,017 | 318 | 54,332 |
-| 1.3.10 | 2026-12-31 | 4,052 | 3,088 | 1,017 | 318 | 54,564 |
+| 1.3.9 | 2026-12-30 | 4,052 | 3,088 | 1,017 | 318 | 54,358 |
 
 - 0.1.0〜0.1.8 の HALCON 対応 323 は当時の記録値。0.1.9 からは数え方を改めた 979(実装が 656 本増えたのではない)。
 - 0.2.0 で型付き台帳を初めて索引に含めた。918 → 1,942 は数え方の変更で、新しい実装ではない(台帳は 0.1.6 から在ったが索引の外だった)。
@@ -567,11 +567,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,058 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,059 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 3088/3088、1 行ファサード `fullseye.<名前>` 864/1765。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 947/947、型つき台帳 3089/3089、1 行ファサード `fullseye.<名前>` 864/1765。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4058 本のうち、実行できる例が付いているのは **3961 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3868 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4058 本すべてにある。
+**ノートの中身の実測**: 4059 本のうち、実行できる例が付いているのは **3962 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3869 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4059 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -604,10 +604,10 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `specular` — 鏡面分離 | 20 | [INDEX](ops/specular/INDEX.md) · [ガイド](ops/specular/guides/specular_photometric.md) |
 | `blob` — 2-D の連結成分解析 | 19 | [INDEX](ops/blob/INDEX.md) · [ガイド](ops/blob/guides/blob_analysis.md) |
 | `quat` — 四元数・単元信号 | 19 | [INDEX](ops/quat/INDEX.md) · [ガイド](ops/quat/guides/quaternion_monogenic.md) |
+| `measure1d` — サブピクセル計測 | 18 | [INDEX](ops/measure1d/INDEX.md) · [ガイド](ops/measure1d/guides/subpixel_measuring.md) |
 | `multivar` | 18 | [INDEX](ops/multivar/INDEX.md) · [ガイド](ops/multivar/guides/design_of_experiments.md) |
 | `camview` — カメラの目 | 17 | [INDEX](ops/camview/INDEX.md) |
 | `lightfield` — ライトフィールド | 17 | [INDEX](ops/lightfield/INDEX.md) · [ガイド](ops/lightfield/guides/lightfield_depth.md) |
-| `measure1d` — サブピクセル計測 | 17 | [INDEX](ops/measure1d/INDEX.md) · [ガイド](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` — 光子計数 / dToF | 17 | [INDEX](ops/photon/INDEX.md) · [ガイド](ops/photon/guides/photon_timeresolved.md) |
 | `imgforensics` — 改ざん検出 | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` — 形態統計 | 16 | [INDEX](ops/shapestat/INDEX.md) · [ガイド](ops/shapestat/guides/shape_statistics.md) |
@@ -886,7 +886,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## ドキュメント地図 — 全 371 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,058 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,059 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 

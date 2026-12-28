@@ -431,18 +431,29 @@ def _half_turn_angle(ang: float) -> float:
 
 def _rectangle_rms(pts, centre, long_axis, a_half, b_half) -> float:
     """RMS distance of (x, y) points to a rectangle outline (signed box SDF, Quilez)."""
+    sdf = _rectangle_distances(pts, centre, long_axis, a_half, b_half)
+    return float(np.sqrt(np.mean(sdf ** 2)))
+
+
+def _rectangle_distances(pts, centre, long_axis, a_half, b_half):
+    """矩形輪郭への符号付き距離。 / Signed distances to the rectangle outline."""
     u2 = long_axis
     v2 = np.array([-u2[1], u2[0]])
     rel = pts - centre
     qu = np.abs(rel @ u2) - a_half
     qv = np.abs(rel @ v2) - b_half
-    return _rectangle_boundary_rms(qu, qv)
+    return _rectangle_boundary_distance(qu, qv)
 
 
 def _rectangle_boundary_rms(qu, qv):
     """境界までの距離の RMS / RMS distance to the rectangular boundary."""
-    sdf = np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
+    sdf = _rectangle_boundary_distance(qu, qv)
     return float(np.sqrt(np.mean(sdf ** 2)))
+
+
+def _rectangle_boundary_distance(qu, qv):
+    """半辺長からの差を境界距離に変換。 / Convert distances from the side lines into boundary distance."""
+    return np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
 
 
 def _bounding_rectangle(hull):

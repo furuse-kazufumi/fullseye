@@ -63,7 +63,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | llmcore | 10 | 1 | 4 |
 | matchreg | 12 | 1 | 1 |
 | math | 119 | 5 | 9 |
-| measure1d | 17 | 3 | 7 |
+| measure1d | 18 | 3 | 7 |
 | motionmag | 9 | 3 | 4 |
 | multivar | 18 | 3 | 5 |
 | mv | 47 | 1 | 1 |
