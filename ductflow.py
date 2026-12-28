@@ -25,6 +25,7 @@ from lazy_optional import lazy_attribute
 from lazy_scipy import ndimage, sparse
 
 splu = lazy_attribute("scipy.sparse.linalg", "splu")
+connected_components = lazy_attribute("scipy.sparse.csgraph", "connected_components")
 
 __all__ = ["duct_flow"]
 
@@ -32,7 +33,7 @@ _RE_MAX = 2000.0
 _MAX_FLUID = 2_000_000
 _CELLS_ACROSS = 16               # an opening of an outline is solved with at least this many cells for 2 area / length of its wall
 _MAX_FINE = 300_000              # cells of one opening solved on a finer grid than the picture
-_MAX_FINER = 500                 # openings solved on a finer grid
+_MAX_FINER = 500                 # openings solved on so fine a grid; further, smaller ones with 6 cells
 _DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1))          # north, south, west, east as (row, col) steps
 
 
@@ -68,8 +69,13 @@ def _crossings(loops, lines, axis):
 def _curves(outline, shape):
     """The outlines as a list of checked (k, 2) polygons, without the repeated last point."""
     contours = isinstance(outline, dict) and "cs" in outline         # what threshold_sub_pix, edges_sub_pix, ... return
+    border = [0.0, 0.0, np.nan, np.nan]                              # first row and col, last row and col of the photo, where known
     if contours:
+        if outline.get("shape") is not None:
+            border[2:] = [float(n) - 1 for n in tuple(outline["shape"])[:2]]
         outline = outline["cs"]
+    elif shape is not None:
+        border[2:] = [n - 1.0 for n in shape]
     try:
         one = np.ndim(outline[0][0]) == 0
     except (TypeError, IndexError, KeyError):
@@ -88,16 +94,22 @@ def _curves(outline, shape):
             raise ValueError("duct_flow: each outline must be a finite (k, 2) polygon of (row, col) points, k >= 3")
         step = np.linalg.norm(np.diff(P, axis=0), axis=1)
         gap = float(np.linalg.norm(P[0] - P[-1]))
-        # a drawn polygon may leave out its last side, which is then no longer than the others; a contour steps from pixel to pixel
-        if not closed and gap > 1.5 * step.max() and (contours and gap > 2 or len(P) > 20 and gap > 3 * np.median(step) and gap > 0.02 * step.sum()):
+        # a drawn polygon may leave out its last side, which is then no longer than the others; a contour steps from pixel to pixel, and one
+        # that begins and ends on the border of its photo is cut off there
+        cut_off = all(np.any(np.abs(np.r_[e, e] - border) < 1e-6) for e in (P[0], P[-1])) and (contours or len(P) > 20 and gap > step.max())
+        if not closed and (cut_off or gap > 1.5 * step.max() and (contours and gap > 2 or len(P) > 20 and gap > 3 * np.median(step)
+                                                                  and gap > 0.02 * step.sum())):
             raise ValueError("duct_flow: an outline is open: its ends, at (%.4g, %.4g) and (%.4g, %.4g), are %.3g pixels apart. The opening may be cut "
                              "off by the edge of the picture: take a picture with the whole wall, or draw the missing wall. Where a straight wall is meant, "
                              "repeat the first point at the end" % (*P[0], *P[-1], gap))
         L.append(P)
-    if _cross(L):
+    crossing, touching = _meet(L)
+    if crossing:
         raise ValueError("duct_flow: the outline crosses itself or another one, so inside and outside are not clear (walls that touch? keep the "
                          "outer line only)")
     lo, hi = np.min([P.min(0) for P in L], axis=0), np.max([P.max(0) for P in L], axis=0)
+    if contours and np.any(hi > np.array(border[2:]) + 1):
+        raise ValueError("duct_flow: the contours reach row, col %.1f, %.1f, outside their own %d x %d picture" % (*hi, border[2] + 1, border[3] + 1))
     if shape is None:
         if np.any(lo < 0):
             raise ValueError("duct_flow: outline points must have row and col of 0 or more")
@@ -107,7 +119,7 @@ def _curves(outline, shape):
     elif np.any(lo < -1) or hi[0] > shape[0] or hi[1] > shape[1]:
         raise ValueError("duct_flow: the outline (rows %.1f to %.1f, cols %.1f to %.1f) reaches past the %d x %d picture given as section; leave "
                          "section out or make it larger" % (lo[0], hi[0], lo[1], hi[1], shape[0], shape[1]))
-    return L, shape
+    return L, shape, touching
 
 
 def _lies_in(P, Q):
@@ -128,8 +140,20 @@ def _area(P):
     return 0.5 * abs(float(np.sum(q[:, 1] * np.roll(q[:, 0], -1) - np.roll(q[:, 1], -1) * q[:, 0])))
 
 
-def _openings(L):
-    """The outlines sorted into openings: each its outer wall and the bodies in it -> [(curves, area, length of the wall)]."""
+def _openings(L, touching):
+    """The outlines sorted into openings, each its outer wall and the bodies in it -> [(curves, area, length of the wall, pieces)].
+
+    Where walls touch, a body may part an opening in two: each part is then an opening with the ``pieces`` it is made of, else None.
+    """
+    for i, j in touching:                                            # curves that lie partly on each other without a clean crossing
+        pair = [L[i]] if i == j else [L[i], L[j]]
+        size = [_area(P) for P in pair]
+        nested = i != j and (_lies_in(L[i], L[j]) or _lies_in(L[j], L[i]))
+        want = abs(size[0] - size[1]) if nested else sum(size)
+        odd = sum(0.5 * (y1 - y0) * (b0 - a0 + b1 - a1) for y0, y1, a0, b0, a1, b1 in _pieces(pair))
+        if abs(odd - want) > 1e-5 * min(size):
+            raise ValueError("duct_flow: outlines lie on each other or cross themselves, so inside and outside are not clear (area %.6g by the curves, "
+                             "%.6g where they are inside an odd number of times)" % (want, odd))
     k = len(L)
     lo, hi = np.array([P.min(0) for P in L]), np.array([P.max(0) for P in L])
     inside = np.zeros((k, k), bool)                                  # i in j
@@ -141,19 +165,85 @@ def _openings(L):
     out = []
     for j in np.flatnonzero(depth % 2 == 0):
         body = np.flatnonzero(inside[:, j] & (depth == depth[j] + 1))
+        own = {int(j), *body.tolist()}
         curves = [L[j]] + [L[i] for i in body]
-        out.append((curves, _area(L[j]) - sum(_area(L[i]) for i in body), _outline_length(curves)))
-    # curves that lie partly on each other without a clean crossing: the area where a line is inside an odd number of times, exact
-    # because the inner width is linear between the rows of the points
-    row = np.unique(np.concatenate(L)[:, 0])
-    start, pos, _ = _crossings(L, 0.5 * (row[1:] + row[:-1]), 0)
-    sign = np.where((np.arange(len(pos)) - np.repeat(start[:-1], np.diff(start))) % 2, 1.0, -1.0)
-    odd = float(np.sum(np.repeat(np.diff(row), np.diff(start)) * sign * pos))
-    total = sum(a for _, a, _ in out)
-    if abs(odd - total) > 1e-4 * total:
-        raise ValueError("duct_flow: outlines lie on each other or cross themselves, so inside and outside are not clear (area %.6g by the curves, "
-                         "%.6g where they are inside an odd number of times)" % (total, odd))
+        if any(a in own and b in own for a, b in touching):
+            out += [(curves,) + part for part in _parted(curves)]
+        else:
+            out.append((curves, _area(L[j]) - sum(_area(L[i]) for i in body), _outline_length(curves), None))
     return out
+
+
+def _pieces(curves):
+    """The inside of the curves cut at the rows of their points -> trapezoids (top row, bottom row, left and right at the top, at the bottom)."""
+    A = np.concatenate(curves)
+    B = np.concatenate([np.roll(P, -1, axis=0) for P in curves])
+    up = A[:, 0] > B[:, 0]
+    A, B = np.where(up[:, None], B, A), np.where(up[:, None], A, B)
+    row = np.unique(A[:, 0].tolist() + B[:, 0].tolist())
+    out = []
+    for y0, y1 in zip(row[:-1], row[1:]):
+        k = (A[:, 0] <= y0) & (B[:, 0] >= y1)
+        a, d = A[k], B[k] - A[k]
+        x0, x1 = (a[:, 1] + (y - a[:, 0]) / d[:, 0] * d[:, 1] for y in (y0, y1))
+        o = np.argsort(x0 + x1, kind="stable")
+        x0, x1 = x0[o], x1[o]
+        out += [(y0, y1, a0, b0, a1, b1) for a0, b0, a1, b1 in zip(x0[::2], x0[1::2], x1[::2], x1[1::2]) if max(b0 - a0, b1 - a1) > 1e-9]
+    return out
+
+
+def _parted(curves):
+    """The connected parts of an opening whose walls touch -> [(area, length of the wall, (trapezoids, turn))].
+
+    It is cut into trapezoids after a turn that leaves no wall level, so walls lying on each other to rounding do not leave a gap between them.
+    """
+    d = np.concatenate([np.roll(P, -1, axis=0) - P for P in curves])
+    way = np.unique(np.arctan2(d[:, 0], d[:, 1]) % math.pi)
+    gap = np.diff(way, append=way[0] + math.pi)
+    t = way[np.argmax(gap)] + gap.max() / 2                          # the direction furthest from all walls becomes level
+    turn = np.array([[math.cos(t), -math.sin(t)], [math.sin(t), math.cos(t)]])
+    T = _pieces([P @ turn.T for P in curves])
+    least = 1e-8 / math.sin(gap.max() / 2)
+    top, group = {}, list(range(len(T)))
+    for n, q in enumerate(T):
+        top.setdefault(q[0], []).append(n)
+
+    def root(n):
+        while group[n] != n:
+            n = group[n]
+        return n
+
+    wall = [math.hypot(y1 - y0, a1 - a0) + math.hypot(y1 - y0, b1 - b0) for y0, y1, a0, b0, a1, b1 in T]
+    for n, q in enumerate(T):
+        for m in top.get(q[1], ()):
+            if min(q[5], T[m][3]) - max(q[4], T[m][2]) > least:
+                group[root(n)] = root(m)
+    out = {}
+    for n in range(len(T)):
+        out.setdefault(root(n), []).append(n)
+    parts = [(sum(0.5 * (T[n][1] - T[n][0]) * (T[n][3] - T[n][2] + T[n][5] - T[n][4]) for n in part), sum(wall[n] for n in part),
+              ([T[n] for n in part], turn)) for part in out.values()]
+    parts = [p for p in parts if p[0] > least * p[1]]                # not the slivers between walls that lie on each other
+
+    def first(part):                                                 # the upper left corner of the part in the picture
+        c = np.array([(y, x) for y0, y1, a0, b0, a1, b1 in part[2][0] for y, x in ((y0, a0), (y0, b0), (y1, a1), (y1, b1))])
+        return min(np.round(c @ turn, 6).tolist())
+
+    return sorted(parts, key=first)
+
+
+def _covered(pieces, lo, k, H, W):
+    """Which points of the grid (row, col) / k + lo lie in the trapezoids."""
+    T, turn = pieces
+    y, x = turn @ (np.indices((H, W)).reshape(2, -1) / k + np.asarray(lo, dtype=np.float64)[:, None])
+    order = np.argsort(y)
+    y, x = y[order], x[order]
+    ok = np.zeros(H * W, bool)
+    for y0, y1, a0, b0, a1, b1 in T:
+        r = slice(*np.searchsorted(y, [y0, y1]))
+        t = (y[r] - y0) / (y1 - y0)
+        ok[order[r]] = (x[r] > a0 + t * (a1 - a0)) & (x[r] < b0 + t * (b1 - b0)) | ok[order[r]]
+    return ok.reshape(H, W)
 
 
 def _raster(L, H, W):
@@ -182,22 +272,35 @@ def _raster(L, H, W):
     return fluid, far, square
 
 
-def _cross(loops):
-    """Do two sides of the outlines cross?"""
+def _meet(loops):
+    """Do two sides of the outlines cross (by more than rounding)? And which outlines touch -> (crossing, {(i, j), ...}, i = j for one that touches itself)."""
     A = np.concatenate(loops)
     B = np.concatenate([np.roll(P, -1, axis=0) for P in loops])
-    lo, hi = np.minimum(A, B), np.maximum(A, B)
+    of = np.repeat(np.arange(len(loops)), [len(P) for P in loops])
+    lo, hi = np.minimum(A, B) - 1e-9, np.maximum(A, B) + 1e-9
+    touching = set()
 
-    def side(a, b, c):
-        return (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
+    def side(a, b, c):                                               # -1, 0 (on the line, to rounding) or 1
+        d = b - a
+        s = (d[:, 0] * (c[:, 1] - a[:, 1]) - d[:, 1] * (c[:, 0] - a[:, 0])) / np.hypot(d[:, 0], d[:, 1])
+        return np.where(np.abs(s) <= 1e-9, 0, np.sign(s))
+
+    def on(p, i):
+        d = B[i] - A[i]
+        t = np.clip(np.sum((p - A[i]) * d, 1) / np.sum(d * d, 1), 0, 1)
+        return np.linalg.norm(A[i] + t[:, None] * d - p, axis=1) <= 1e-9
 
     for s in range(0, len(A), 512):
         i, j = np.nonzero(np.all((lo[s:s + 512, None] < hi[None]) & (hi[s:s + 512, None] > lo[None]), axis=2))
         i = i + s
         i, j = i[i < j], j[i < j]
         if np.any((side(A[i], B[i], A[j]) * side(A[i], B[i], B[j]) < 0) & (side(A[j], B[j], A[i]) * side(A[j], B[j], B[i]) < 0)):
-            return True
-    return False
+            return True, touching
+        same = of[i] == of[j]                                        # neighbours along one outline share a point
+        ab, ba = same & np.all(A[i] == B[j], axis=1), same & np.all(B[i] == A[j], axis=1)
+        k = (on(A[i], j) & ~ab) | (on(B[i], j) & ~ba) | (on(A[j], i) & ~ba) | (on(B[j], i) & ~ab)
+        touching |= set(zip(of[i[k]].tolist(), of[j[k]].tolist()))
+    return False, touching
 
 
 def _solve(fluid, th):
@@ -270,7 +373,8 @@ def _inside(pt, P):
 
 def _from_outline(openings, shape):
     """Solve each opening on its own grid -> the picture-sized maps (label, u, slope at the wall) and per opening the flow, the largest
-    speed, the largest slope, the flow gained when the walls move out by one pixel, and the openings too thin for their grid.
+    speed, the largest slope, the flow gained when the walls move out by one pixel, the openings too thin for their grid and those that fall
+    apart on it.
 
     The grid of a narrow opening is finer than the picture by a whole number, so that the pixel centres stay on it. Everything for
     G / mu = 1 in pixels.
@@ -279,20 +383,30 @@ def _from_outline(openings, shape):
     lab, u, tau = np.zeros(shape, np.int32), np.zeros(shape), np.zeros(shape)
     n = len(openings)
     q, top, steep, gain = (np.zeros(n) for _ in range(4))
-    coarse = []
-    want = np.array([min(math.ceil(_CELLS_ACROSS * length / (2 * a)), int(math.sqrt(_MAX_FINE / a))) if a > 0 else 1 for _, a, length in openings])
-    share = np.array([a ** 3 / length ** 2 for _, a, length in openings])       # about in proportion to the flow
-    want[np.argsort(-share)[_MAX_FINER:]] = 1
-    for i, (curves, area, length) in enumerate(openings):
+    coarse, apart = [], []
+    box = [np.ptp(o[0][0], axis=0) + 2 for o in openings]            # the grid must stay small too, not only the part inside
+    want = np.array([min(math.ceil(_CELLS_ACROSS * length / (2 * a)), int(math.sqrt(_MAX_FINE / a)), int(math.sqrt(4e6 / (b[0] * b[1]))),
+                         int(20000 / max(b))) for (_, a, length, _), b in zip(openings, box)])
+    share = np.array([a ** 3 / length ** 2 for _, a, length, _ in openings])    # about in proportion to the flow
+    small = np.argsort(-share)[_MAX_FINER:]
+    want[small] = np.ceil(want[small] * (6 / _CELLS_ACROSS))
+    for i, (curves, area, length, pieces) in enumerate(openings):
         k = max(int(want[i]), 1)
         lo = np.floor(np.min([P.min(0) for P in curves], axis=0)).astype(int) - 1
         size = np.ceil((np.max([P.max(0) for P in curves], axis=0) - lo) * k).astype(int) + 2
         fluid, far, square = _raster([(P - lo) * k for P in curves], *size)
+        if pieces is not None:
+            fluid &= _covered(pieces, lo, k, *size)
         ui = _solve(fluid, np.clip(far, 1e-3, 1.0))
+        if _in_two(fluid, far, ui):
+            apart.append(i)
         slope, ring = _wall_slope(fluid, far, square, ui)
         q[i], top[i], steep[i], gain[i] = ui.sum() / k ** 4, ui.max() / k ** 2, slope.max() / k, ring / k ** 3
-        if 2 * area / length * k < 0.5 * _CELLS_ACROSS:
+        if 2 * area / length * k < 5:
             coarse.append(i)
+            if not fluid.any():                                      # thinner than any cell: a long slot of this width
+                w = 2 * area / length
+                q[i], top[i], steep[i], gain[i] = area * w * w / 12, w * w / 8, w / 2, length * w * w / 4
         r, c = (np.arange(max(-lo[d], 0), min((size[d] - 1) // k + 1, shape[d] - lo[d])) for d in (0, 1))
         rows, cols = slice(r[0] + lo[0], r[-1] + lo[0] + 1), slice(c[0] + lo[1], c[-1] + lo[1] + 1)
         inner = fluid[np.ix_(r * k, c * k)]
@@ -305,7 +419,27 @@ def _from_outline(openings, shape):
             miss = (lab[ra, cb] != i + 1) & (lab[r2, c2] == i + 1)
             ra, cb = np.where(miss, r2, ra), np.where(miss, c2, cb)
         np.maximum.at(tau, (ra, cb), slope[a, b] / k)
-    return lab, u, tau, q, top, steep, gain, coarse
+    return lab, u, tau, q, top, steep, gain, coarse, apart
+
+
+def _in_two(fluid, far, u):
+    """Does the grid part an opening that the outline does not, at a throat too narrow for it? Cells alone in a sharp corner do not count."""
+    lab, n = ndimage.label(fluid)
+    at = lab > 0
+    down, right = (_shift(fluid, *d) & fluid for d in ((1, 0), (0, 1)))
+    if n < 2 and not np.any(down & (far[1] < 1)) and not np.any(right & (far[3] < 1)):
+        return False
+    num = np.full(fluid.shape, -1, np.int64)
+    num[at] = np.arange(int(at.sum()))
+    d, r = down & (far[1] >= 1), right & (far[3] >= 1)
+    a = np.r_[num[d], num[r]]
+    b = np.r_[(_shift(num + 1, 1, 0) - 1)[d], (_shift(num + 1, 0, 1) - 1)[r]]
+    m = int(at.sum())
+    if m == 0:
+        return False
+    k, part = connected_components(sparse.coo_matrix((np.ones(len(a)), (a, b)), (m, m)), directed=False)
+    flow = np.sort(np.bincount(part, u[at], k))
+    return bool(k > 1 and flow[-2] > 1e-3 * flow[-1])
 
 
 def _wall_slope(fluid, far, square, u):
@@ -325,7 +459,7 @@ def _wall_slope(fluid, far, square, u):
         near = two & (d < 0.3)                                       # the pixel hugs the wall: take the two behind it
         a, b, ua, ub = np.where(near, d + 1, d), np.where(near, d + 2, d + 1), np.where(near, u1, u), np.where(near, u2, u1)
         g = (ua * b * b - ub * a * a) / (a * b)                      # b - a = 1: second order through the wall and two pixels
-        wall = np.where(np.isfinite(other), other, 1.0)
+        wall = np.where(hit & np.isfinite(other), np.maximum(other, 1e-3), 1.0)
         g = np.where(one, g, u * (d + wall) / (d * wall))            # walls on both sides: a parabola through both
         g = np.where(hit, np.abs(g), 0.0)
         ring += float(np.sum(g * g / np.maximum(square[k], 0.05)))
@@ -374,7 +508,8 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
     (1 l/min = 1.667e-5); the other one comes out. ``density_kg_m3``: water 1000, air 1.2, oil 900; needed for the Reynolds number.
 
     Returns ``flow_rate_m3_s``, ``pressure_gradient_pa_m``, ``axial_velocity_m_s`` (H, W) (the velocity along the duct, out of the picture; NaN in the
-    wall), ``mean_velocity_m_s``, ``max_velocity_m_s`` (at a pixel centre), ``area_m2``, ``wetted_perimeter_m``, ``hydraulic_diameter_m``,
+    wall), ``mean_velocity_m_s``, ``max_velocity_m_s`` (with an outline from the finer grid of a
+    narrow channel, so it may be above the largest value of the picture), ``area_m2``, ``wetted_perimeter_m``, ``hydraulic_diameter_m``,
     ``poiseuille_number`` (friction factor times Reynolds number, 64 for a round pipe), ``wall_shear_mean_pa``,
     ``hydraulic_resistance_pa_s_m4`` (per metre of duct: ducts in a row add), ``n_regions`` and ``region_flow_m3_s`` (separate channels under
     the same pressure drop, numbered as ``regions`` (H, W); one narrower than a pixel has a flow but may have no pixel there). With an outline
@@ -388,8 +523,9 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
     velocity and width; all of them in ``region_reynolds_number``) and ``entrance_length_m`` (the first part of the duct, where the pressure
     drop is larger). A flow that would not be laminar gives a RuntimeWarning: its real pressure drop is higher. ``notes`` says what else to mind.
 
-    From a picture the wetted perimeter, and what is made with it (hydraulic diameter, ``poiseuille_number``, ``wall_shear_mean_pa``), is right to
-    about 3 %.
+    From a mask the wetted perimeter, and what is made with it (hydraulic diameter, ``wall_shear_mean_pa``, Reynolds number), is right to about 5 %,
+    and ``poiseuille_number``, which has its square, to 8 % (the worst is an upright square, whose corners it cuts). ``wall_shear_max_pa`` from the contour
+    of a grey picture follows its small waves and may be tens of percent too high.
     """
     op = "duct_flow"
     if pixel_size_m is None:
@@ -407,9 +543,9 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
         if s.ndim != 2 or s.size == 0:
             raise ValueError("%s: section must be a 2-D picture (got shape %s)" % (op, s.shape))
     if outline is not None:
-        curves, shape = _curves(outline, None if section is None else s.shape)
-        openings = _openings(curves)
-        areas, lengths = np.array([a for _, a, _ in openings]), np.array([p for _, _, p in openings])
+        curves, shape, touching = _curves(outline, None if section is None else s.shape)
+        openings = _openings(curves, touching)
+        areas, lengths = np.array([o[1] for o in openings]), np.array([o[2] for o in openings])
         n = areas.sum()
     else:
         if section is None:
@@ -425,7 +561,7 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
     if n > _MAX_FLUID:
         raise ValueError("%s: %d fluid pixels, more than %d; use a coarser picture" % (op, n, _MAX_FLUID))
     if outline is not None:
-        lab, u1, slope, q, top, steep, gain, coarse = _from_outline(openings, shape)
+        lab, u1, slope, q, top, steep, gain, coarse, apart = _from_outline(openings, shape)
         ncomp = len(openings)
         for c in curves:
             sides = np.c_[c, np.roll(c, -1, axis=0)]
@@ -434,8 +570,12 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
                              "body inside, give the body as an outline of its own")
                 break
         if coarse:
-            notes.append("%d of %d channels are very thin or very many: their flow (about %.2g %% of all) may be off by tens of percent; pass them one "
-                         "by one, with a finer pixel" % (len(coarse), ncomp, 100 * q[coarse].sum() / max(q.sum(), 1e-300)))
+            notes.append("%d of %d channels are very thin for their length: their flow (about %.2g %% of all) may be off by tens of percent; pass them "
+                         "one by one, with a finer pixel" % (len(coarse), ncomp, 100 * q[coarse].sum() / max(q.sum(), 1e-300)))
+        if apart:
+            notes.append("%d of %d channels narrow to a throat thinner than a cell of the grid and are solved as if closed there: the flow through the throat "
+                         "is missing, and the Reynolds number is that of the rooms on both sides together; to see each room, close the throat in the "
+                         "outline" % (len(apart), ncomp))
         # half a pixel outwards; the flow of a slot goes with the cube of its width
         sens = (1 + 0.5 * float(gain.sum()) / float(q.sum()) / 3) ** 3 - 1
     else:

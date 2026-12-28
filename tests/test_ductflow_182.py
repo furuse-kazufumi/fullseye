@@ -127,7 +127,7 @@ def test_outlines_that_would_give_a_wrong_number_are_refused():
     ring = circle(20, 30.3, 30.6)
     turn = np.arange(400) * 2 * math.pi / 400
     for outline, section, words in (
-            (ring, np.zeros((40, 40), bool), "reaches past"), ([ring, circle(20, 30.3, 50.6)], None, "crosses"), (ring[:540], None, "open"),
+            (ring, np.zeros((40, 40), bool), "reaches past"), ([ring, circle(20, 30.3, 50.6)], None, "cross"), (ring[:540], None, "open"),
             (np.c_[30 + 20 * np.sin(2 * turn), 30 + 20 * np.sin(turn)], None, "inside and outside"), (ring - 15, None, "0 or more"),
             ([[0, 0], [1, 1]], None, "k >= 3"), (5, None, "closed curve")):
         with pytest.raises(ValueError, match=words):
@@ -262,3 +262,106 @@ def test_outlines_on_each_other_are_refused_and_walls_that_only_touch_are_not():
     assert "there and back" not in " ".join(side["notes"])
     block = duct_flow(None, 1e-3, outline=[a, box(6, 20, 5.25, 12.25)], **ONE)                  # a deposit along one whole wall
     assert block["area_m2"] == pytest.approx(280e-6) and block["flow_rate_m3_s"] == pytest.approx(rectangle_flow(14, 20) * 1e-12, rel=5e-3)
+
+@pytest.mark.parametrize("height, wide, narrow, bar", [(20.4, 21.7, 2.9, 4.1), (28.3, 17.2, 4.4, 2.3)])
+@pytest.mark.parametrize("turned", [False, True])
+def test_a_body_from_wall_to_wall_makes_two_channels(height, wide, narrow, bar, turned):
+    whole = wide + bar + narrow
+    L = [box(height, whole, height / 2 + 3.3, whole / 2 + 3.6), box(height, bar, height / 2 + 3.3, wide + bar / 2 + 3.6)]
+    L = [P[:, ::-1] for P in L] if turned else L
+    q = np.array([rectangle_flow(height, w) for w in (wide, narrow)]) * 1e-12 / 1e-3
+    G = 2600 * 1e-3 * 2 * (height + wide) * 1e-3 / (4 * 1000 * q[0])          # Reynolds number 2600 in the wide one
+    with pytest.warns(RuntimeWarning, match="in channel 1 of 2"):
+        r = duct_flow(None, 1e-3, outline=L, viscosity_pa_s=1e-3, pressure_gradient_pa_m=G, density_kg_m3=1000)
+    assert r["n_regions"] == 2 and r["region_flow_m3_s"] == pytest.approx(q * G, rel=5e-3) and r["reynolds_number"] == pytest.approx(2600, rel=5e-3)
+    assert r["wetted_perimeter_m"] == pytest.approx(2e-3 * (2 * height + wide + narrow)) and r["area_m2"] == pytest.approx(height * (wide + narrow) * 1e-6)
+    spot = [(10, 10), (10, int(wide + bar + narrow / 2 + 3.6))]
+    assert [r["regions"][p[::-1] if turned else p] for p in spot] == [1, 2]
+
+
+@pytest.mark.parametrize("angle", [0.0, 1e-13, 1e-7, 33.0, 45.0, 90.0, 201.7])
+@pytest.mark.parametrize("sizes, skew", [((14.2, 9.1, 2.3, 5.2), 1.7), ((9.6, 3.4, 0.4, 12.5), -0.8)])
+def test_a_slanted_partition_at_any_angle_is_two_channels(angle, sizes, skew):
+    h, a, b, c = sizes
+    t = np.deg2rad(angle)
+    turn = np.array([[np.cos(t), np.sin(t)], [-np.sin(t), np.cos(t)]])
+    frame, bar, left, right = [(np.array(p) - [h / 2, (a + b + c) / 2]) @ turn.T + [23.3, 24.6] for p in (
+        [[0, 0], [0, a + b + c], [h, a + b + c], [h, 0]], [[0, a], [0, a + b], [h, a + b + skew], [h, a + skew]],
+        [[0, 0], [0, a], [h, a + skew], [h, 0]], [[0, a + b], [0, a + b + c], [h, a + b + c], [h, a + b + skew]])]
+    one = duct_flow(None, 1e-3, outline=[frame, bar], **ONE)
+    two = duct_flow(None, 1e-3, outline=[left, right], **ONE)
+    assert sorted(one["region_flow_m3_s"]) == pytest.approx(sorted(two["region_flow_m3_s"]), rel=1e-6)
+    assert one["wetted_perimeter_m"] == pytest.approx(two["wetted_perimeter_m"]) and one["reynolds_number"] == two["reynolds_number"]
+
+
+@pytest.mark.parametrize("bar", [box(20, 4, 12.3, 14.3), box(4, 24, 12.3, 14.3)])
+def test_a_body_on_one_wall_only_keeps_one_channel(bar):
+    body = bar.copy()
+    k = 0 if np.ptp(bar[:, 0]) > np.ptp(bar[:, 1]) else 1
+    body[bar[:, k] == bar[:, k].max(), k] -= 6                                # stops 6 pixels before the far wall
+    r = duct_flow(None, 1e-3, outline=[box(20, 24, 12.3, 14.3), body], **ONE)
+    side = [20, 24]
+    assert r["n_regions"] == 1 and r["wetted_perimeter_m"] == pytest.approx(1e-3 * (2 * 44 + 2 * (side[k] - 6)))
+
+
+@pytest.mark.parametrize("radius, inside", [((15.5, 7.2), 0.03), ((11.0, 9.4), 0.05)])
+@pytest.mark.parametrize("edge", ["top", "bottom", "left"])
+def test_an_opening_just_touching_the_border_of_the_photo_is_cut_off(radius, inside, edge):
+    fs = pytest.importorskip("fullseye")
+    y, x = np.mgrid[:44, :52]
+    photo = np.clip((1 - np.hypot((y - radius[0] + inside) / radius[0], (x - 24.3) / radius[1])) * 7 + 0.5, 0, 1)
+    photo = {"top": photo, "bottom": photo[::-1], "left": photo.T}[edge].copy()
+    c = fs.apply(photo, "threshold_sub_pix", 0.6, 0.5, device="cpu")
+    assert 0 < np.linalg.norm(c["cs"][0][0] - c["cs"][0][-1]) < 2.5
+    with pytest.raises(ValueError, match="open: its ends"):
+        duct_flow(None, 1e-3, outline=c, **ONE)
+
+
+@pytest.mark.parametrize("move", [(0, 30), (25, 0)])
+def test_contours_outside_their_own_photo_are_refused(move):
+    c = {"shape": (42, 49), "cs": [np.r_[circle(9, 20.2, 24.4, 60), circle(9, 20.2, 24.4, 60)[:1]] + move]}
+    with pytest.raises(ValueError, match="outside their own"):
+        duct_flow(None, 1e-3, outline=c, **ONE)
+    c["cs"][0] = c["cs"][0] - move
+    assert duct_flow(None, 1e-3, outline=c, **ONE)["flow_rate_m3_s"] > 0
+
+
+@pytest.mark.parametrize("h, w, rows", [(0.82, 0.92, 38), (0.6, 0.7, 31)])
+def test_every_one_of_many_small_channels_has_its_flow(h, w, rows):
+    L = [box(h, w, 2.5 + 1.4 * i, 2.5 + 1.4 * j) for i in range(rows) for j in range(22)]
+    r = duct_flow(None, 1e-3, outline=L, **ONE)
+    assert r["region_flow_m3_s"] == pytest.approx([rectangle_flow(h, w) * 1e-12] * len(L), rel=0.03)
+
+
+@pytest.mark.parametrize("long, thin", [(9000.0, 0.02), (900.0, 0.004)])
+def test_a_slit_thinner_than_any_cell_is_not_without_flow(long, thin):
+    r = duct_flow(None, 1e-3, outline=box(thin, long, 3.503, long / 2 + 3.3), **ONE)
+    assert r["flow_rate_m3_s"] == pytest.approx(rectangle_flow(thin, long) * 1e-12, rel=0.01) and "very thin" in " ".join(r["notes"])
+
+
+@pytest.mark.parametrize("at, gap", [(10.84, 0.12), (9.4, 0.08)])
+def test_a_throat_that_the_grid_can_not_show_is_told(at, gap):
+    r, a, b, s = 4.2, at, at + gap, 18.7
+    c, u, v, d = 4.1, 16.8, 24.2, 37.4
+    rooms = np.array([[r, c], [r, u], [a, u], [a, v], [r, v], [r, d], [s, d], [s, v], [b, v], [b, u], [s, u], [s, c]])
+    ans = duct_flow(None, 1e-3, outline=rooms, **ONE)
+    assert ans["n_regions"] == 1 and "throat" in " ".join(ans["notes"])
+    wide = rooms.copy()
+    wide[rooms[:, 0] == b, 0] += 3
+    assert "throat" not in " ".join(duct_flow(None, 1e-3, outline=wide, **ONE)["notes"])
+
+
+@pytest.mark.parametrize("h, w", [(17, 31), (12, 24)])
+def test_walls_on_the_pixel_centres_do_not_divide_by_zero(h, w):
+    with np.errstate(all="raise"), warnings.catch_warnings():
+        warnings.simplefilter("error")
+        duct_flow(None, 1e-3, outline=box(h, w, h / 2 + 3, w / 2 + 4), **ONE)
+
+
+@pytest.mark.parametrize("h, w, over", [(12, 20, 0.0015), (9, 14, 0.0008)])
+def test_a_very_small_overlap_is_refused_also_among_large_channels(h, w, over):
+    L = [box(h, w, 12.5, 14.5), box(h, w, 12.5, 14.5 + w - over), box(300, 300, 200, 200)]
+    with pytest.raises(ValueError, match="inside and outside"):
+        duct_flow(None, 1e-3, outline=L, **ONE)
+    L[1] = box(h, w, 12.5, 14.5 + w)
+    assert duct_flow(None, 1e-3, outline=L, **ONE)["n_regions"] == 3
