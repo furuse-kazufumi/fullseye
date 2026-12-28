@@ -98,6 +98,13 @@ def _file_table(what):
     return table
 
 
+def _may_name(what):
+    """May the command *what* name a file? Plain words and numbers do not / 名前を含みうる文か。"""
+    import re
+    text = what if isinstance(what, str) else " ".join(map(str, what or ()))
+    return re.search(r"[{\[\"'/\\~]|\.\s*[^\W\d]|\b[A-Za-z]:", text) is not None
+
+
 NOT_OPEN = "a name in this command is no file that can be read in the open folders"
 
 

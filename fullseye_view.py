@@ -22,6 +22,8 @@ import time
 import unicodedata
 
 PROTOCOL = 1
+#: What the process with the windows can do beyond version 1.3.11, told in every answer. "files": it opens only the files of the table that comes with a command.
+CAN = ("files",)
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
 ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays")
@@ -1413,6 +1415,13 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     reason = why_not()
     if reason:
         return Answer(windows=[], reason=reason)
+    news = {}
+    if "files" in header and kinds._may_name(what):              # an older process would open the names without the table: it is asked first
+        viewer = request({"do": "windows", "owner": header["owner"], "action": "list", "server": server}, start=False, seconds=LIST_SECONDS)
+        news = {k: viewer[k] for k in ("closed_by_person", "lost") if viewer and viewer.get(k)}               # told only once
+        if viewer is not None and "files" not in ((viewer.get("viewer") or {}).get("can") or ()):
+            raise ValueError("the open windows belong to an older version of Fullseye, which does not check the names of files in a command. Ask the person to "
+                             "close them, then show the picture again%s" % (". News: %s" % news if news else ""))
     asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area, view, yaw, pitch, pivot))
     try:                                                         # the list tells the size of the screens, also before the first window
         answer = request(header, start=asks, seconds=LIST_SECONDS if asks else CHANGE_SECONDS)
@@ -1425,7 +1434,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         if named or action not in (None, "list", "close"):
             raise ValueError("there is no window %s: no window is open" % named if named else "no window is open")
         return Answer(windows=[], **({"done": "no window was open"} if action == "close" else {}))
-    return Answer(answer)
+    return Answer({**news, **answer})
 
 
 def _save_list(path, answer):

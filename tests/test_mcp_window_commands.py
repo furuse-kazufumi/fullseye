@@ -239,3 +239,53 @@ def test_only_the_files_of_the_table_pass(place):
         for name in (str(place / "outside" / "p.png"), "q.png", "//stand-in/share/p.png"):
             with pytest.raises(ValueError, match="no file that can be read in the open folders"):
                 kinds._name_to_read(name)
+
+
+@pytest.fixture
+def older(monkeypatch):
+    """The windows as those of 1.3.8 to 1.3.11, which do not say what they can / 能力を名乗らない窓の代わり。"""
+    sent, real = [], view.request
+
+    def request(header, *args, **options):
+        sent.append(header)
+        answer = real(header, *args, **options)
+        if answer and "viewer" in answer:
+            answer["viewer"].pop("can")
+        return answer
+    monkeypatch.setattr(view, "request", request)
+    return sent
+
+
+@pytest.mark.parametrize("words", ['inset add {"blocks": [{"text": "a"}]}', "inset add 8,8,9,9 p.png", "set S1 glass C:x", "look //stand-in/share/p", "mark ~/p", "inset add [1]"])
+def test_an_older_window_gets_no_command_that_may_name_a_file(place, shown, older, words):
+    ok, answer = _do(place, "picture", words)
+    assert not ok and "older version of Fullseye" in answer and "close them" in answer, answer
+    assert [h["action"] for h in older] == ["list"]
+    assert view.windows()["windows"]                             # nobody has closed the windows of the person
+
+
+def test_everything_else_works_with_an_older_window(place, shown, older):
+    for words in ("inset list", "lut turbo", "range 0,2.5", "lut none", "help"):
+        ok, answer = _do(place, "picture", words)
+        assert ok, answer
+    mine, store = server._myself(), HandleStore(roots=[str(place / "open")], thumb_dir=str(place / "thumbs"))
+
+    def ask(tool, **arguments):
+        result = server.call_tool("fullseye_" + tool, arguments, _catalog(), store)
+        assert not result["isError"], result
+        return result["structuredContent"]
+    ask("show", path="p.png", window="older")
+    ask("show", table="p.csv", window="older table")
+    assert ask("windows", action="place", window="older", place="left")
+    assert "older" in str(ask("windows", action="list"))
+    assert ask("windows", action="close", window="older")
+    assert "older table" in str(view.windows("list", server=mine)) and all("can" not in h for h in older)
+
+
+def test_the_news_of_the_first_question_are_not_lost(place, shown, monkeypatch):
+    real = view.request
+    monkeypatch.setattr(view, "request", lambda header, *a, **k: dict(real(header, *a, **k), **({"closed_by_person": ["W9: x"]} if header["action"] == "list" else {})))
+    with kinds._checked_files(lambda name, endings: name):
+        answer = view.windows("do", "picture", what="inset add 8,8,9,9 p.png", server=server._myself())
+    assert answer["closed_by_person"] == ["W9: x"] and "added" in answer["done"]
+    view.windows("do", "picture", what="inset remove all")

@@ -2921,7 +2921,7 @@ def serve(endpoint):
                 result["closed_by_person"], conversation.closed = conversation.closed, []
             if conversation.lost:
                 result["lost"], conversation.lost = conversation.lost, []
-            result["viewer"] = {"version": fullseye_view.version(), "kinds": list(fullseye_view.KINDS)}
+            result["viewer"] = {"version": fullseye_view.version(), "kinds": list(fullseye_view.KINDS), "can": list(fullseye_view.CAN)}
             return result
 
         def short(self, conversation, changed=()):
