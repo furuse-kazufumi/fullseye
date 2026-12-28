@@ -707,24 +707,27 @@ def _match(a, b, corners, size, p, T, lt, ref):
         if m.get("peak_ratio", 0) < 1.1:
             lost += 1
             continue
-        used.append((r0, c0, w))
+        used.append((r0, c0, w, m["peak_ratio"]))
         centres.append((r0 + (size - 1) / 2.0, c0 + (size - 1) / 2.0))
         shifts.append((-m["row_shift"], -m["col_shift"]))                   # image2 = shift(image1, d) gives -d
     return np.array(centres, float).reshape(-1, 2), np.array(shifts, float).reshape(-1, 2), lost, used
 
 
-def _nudge(a, b, used, left, size, p, T, lt, ref):
+def _nudge(a, b, used, left, size, p, T, lt, ref, far=False):
     """The small shifts still left after *p*, block by block, from the slopes of the picture (least squares over the
     block, with a gain and an offset). The correlation steps by a hundredth of a pixel and is pulled a little towards
-    0 when a block turns; this is neither. Blocks off by half a pixel or more keep the shift *left*."""
+    0 when a block turns; this is neither. Blocks off by half a pixel or more keep the shift *left*; with
+    *far* these are done instead, each starting from its own shift."""
     g = np.arange(size, dtype=np.float64)
     h = 0.5 - 0.5 * np.cos(2 * np.pi * (g + 0.5) / size)
     win = np.sqrt(np.outer(h, h)).ravel()
     out = left.copy()
-    for k, (r0, c0, w) in enumerate(used):
-        if math.hypot(*left[k]) >= 0.5:
+    for k, (r0, c0, w, _) in enumerate(used):
+        if (math.hypot(*left[k]) >= 0.5) != far:
             continue
         r2, c2 = _follow(p, a.shape[:2], T, lt, ref, r0 + g[:, None], c0 + g[None, :])
+        if far:
+            r2, c2 = r2 + left[k, 0], c2 + left[k, 1]
         pb, inside = _resampled(b, w, r2, c2)
         if not np.isfinite(pb).all():
             continue
@@ -736,7 +739,7 @@ def _nudge(a, b, used, left, size, p, T, lt, ref):
         scale = np.sqrt(np.maximum(np.diag(n), 1e-300))
         d = np.linalg.lstsq(n / np.outer(scale, scale), (A.T @ (pb.ravel() * win)) / scale, rcond=None)[0] / scale
         if math.hypot(d[0], d[1]) < 1.0:
-            out[k] = d[:2]
+            out[k] = left[k] + d[:2] if far else d[:2]
     return out
 
 
@@ -805,7 +808,8 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     The pictures are *frame_interval_s* apart and the motion is taken as constant. Returns a dict with ``motion`` (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
     ``blocks`` (number matched), ``blocks_left_out`` (of these, far from the rest and not in the fit),
     ``blocks_skipped``, ``other_motions`` (speeds the pictures fit nearly as well, as with a repeating pattern: which
-    one is true cannot be told from the two pictures), ``notes`` and ``checked``.
+    one is true cannot be told from the two pictures), ``blocks_apart`` (patches of blocks with a shift of their own),
+    ``notes``, ``cannot_tell`` (what two pictures never show: a vibration in step with them) and ``checked``.
 
     *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Blocks are matched
     by phase correlation and the motion is fitted with the time at which each row was read, over and over with
@@ -906,7 +910,7 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
         any(better(q[1]) for q in starts[:2])
     if answer is None:
         refuse(0)
-    p, centres, shifts, skipped["no peak"], left, keep, cov, _ = answer
+    p, centres, shifts, skipped["no peak"], left, keep, cov, clear, _ = answer
     if len(shifts) < 6:
         refuse(len(shifts))
     n = len(shifts)
@@ -957,32 +961,48 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     still = int(np.sum(total < 0.3))
     fitted = float(np.median(np.hypot(r2 - centres[:, 0], c2 - centres[:, 1])))
     others = int(np.sum(~keep))
+    far = int(np.sum(~keep & clear & (np.hypot(left[:, 0], left[:, 1]) > 0.5)))    # less is noise in a weak block
     if still and fitted >= 1.0:
         notes.append("%d of %d blocks stand still while the motion given is %.1f px between the pictures: a still "
                      "background? Give moving= (True on the part)" % (still, n, fitted))
-    elif fitted < 0.3 and others:
+    elif fitted < 0.3 and far:
         notes.append("most blocks stand still and %d move otherwise: the motion given is the background's, not the "
-                     "part's. Give moving= (True on the part)" % others)
-    elif others > 0.2 * n:
+                     "part's. Give moving= (True on the part)" % far)
+    elif far > 0.2 * n:
         notes.append("%d of %d blocks do not follow the motion given and were left out of it: parts move "
                      "differently (a still background, depth, several objects)? The motion and its deviation hold for the "
-                     "blocks kept. Give moving= (True on the part)" % (others, n))
+                     "blocks kept. Give moving= (True on the part)" % (far, n))
+    apart = _apart(centres, left, keep | ~clear, step)
+    if apart and far <= 0.2 * n and not still:
+        notes.append("blocks next to each other move together, but not with the motion given: %s. A smaller part with a speed "
+                     "of its own? The motion does not hold there; give moving= for one part at a time"
+                     % "; ".join("%d around row %.0f, col %.0f, off by (%.2f, %.2f) px between the pictures"
+                                 % (q["blocks"], *q["centre_rc"], *q["shift_px"]) for q in apart[:3]))
+    wave = _wave_over_rows(centres[keep], left[keep], step, size)
+    if wave > 0.05 and far <= 0.2 * n:
+        notes.append("the misfit goes up and down with the row (%.2f px): a vibration, or a speed that changes, which this "
+                     "motion does not hold; the correction can be off by much more than the misfit" % wave)
     if rms > 0.5:
         # noise scatters from block to block; a motion of another kind leaves a misfit that is smooth over the picture
         if _smooth_part(centres, left, a.shape) > 0.1 + 6.0 / n:
             notes.append("the blocks do not fit one %s (RMS misfit %.2f px, changing smoothly over the picture): the "
                          "motion is not constant, or parts move differently (depth, several objects)" % (model, rms))
-        elif others <= 0.2 * n:
+        elif far <= 0.2 * n:
             notes.append("the blocks scatter (RMS misfit %.2f px) without a pattern: noise or weak texture; the "
                          "standard deviation given covers it" % rms)
     return {"motion": motion, "residual_px": rms, "blocks": n, "blocks_left_out": others,
-            "blocks_skipped": skipped, "other_motions": other_motions, "notes": notes,
+            "blocks_skipped": skipped, "other_motions": other_motions,
+            "blocks_apart": apart, "notes": notes,
+            "cannot_tell": ["a vibration at a multiple of %.4g Hz (1 / frame_interval_s) or near one: each row is then read "
+                            "at nearly the same point of it in both pictures, so it leaves no misfit and is not in "
+                            "position_error_px. A third picture after another interval, or a straight edge "
+                            "(rs_estimate_from_line), shows it" % (1.0 / T)],
             "checked": ["%d blocks of %d px matched by phase correlation, %s by least squares with the time of each "
                         "row" % (n, size, model)]}
 
 
 def _fit(a, b, corners, size, p, T, lt, ref, turning):
-    """The motion from a first one *p* -> (p, centres, shifts, no peak, misfit, kept, covariance, number of blocks
+    """The motion from a first one *p* -> (p, centres, shifts, no peak, misfit, kept, covariance, clear matches, number of blocks
     that agree to half a pixel), or None when hardly any block matches."""
     for _ in range(3):
         centres, shifts, lost, used = _match(a, b, corners, size, p, T, lt, ref)
@@ -992,8 +1012,53 @@ def _fit(a, b, corners, size, p, T, lt, ref, turning):
     for _ in range(_FINE_PASSES + turning):
         shifts = _nudge(a, b, used, left, size, p, T, lt, ref)
         p, left, keep, cov = _solve(centres, shifts, p, a.shape[:2], T, lt, ref, turning)
+    for _ in range(3):                                                     # what the others do, for the notes
+        left = _nudge(a, b, used, left, size, p, T, lt, ref, far=True)
+    sure = np.array([q[3] for q in used]) >= 1.4                           # a match that stands out: not noise
     agree = float(np.sum(np.hypot(left[:, 0], left[:, 1]) < 0.5))
-    return p, centres, shifts, lost, left, keep, cov, agree
+    return p, centres, shifts, lost, left, keep, cov, sure, agree
+
+
+def _apart(centres, left, keep, step):
+    """Groups of 3 or more neighbouring blocks (2 when they agree to 0.1 px) left out of the fit that share one shift -> list of dicts, largest first.
+    Noise leaves out single blocks here and there; a part with its own speed leaves out a patch."""
+    lone = np.flatnonzero(~keep & (np.hypot(left[:, 0], left[:, 1]) > 0.2))
+    groups, todo = [], set(lone.tolist())
+    while todo:
+        group = [todo.pop()]
+        for i in group:                                                    # grows while it is walked
+            for j in list(todo):
+                near = np.max(np.abs(centres[i] - centres[j])) <= 1.5 * step
+                if near and math.hypot(*(left[i] - left[j])) <= max(0.25, 0.2 * math.hypot(*left[i])):
+                    todo.discard(j)
+                    group.append(j)
+        c, d = centres[group].mean(0), np.median(left[group], axis=0)
+        same = np.max(np.hypot(*(left[group] - d).T))
+        if len(group) >= 3 or (len(group) == 2 and same < 0.1 and math.hypot(*d) > 0.5):
+            groups.append({"blocks": len(group), "centre_rc": (float(c[0]), float(c[1])),
+                           "shift_px": (float(d[0]), float(d[1]))})
+    return sorted(groups, key=lambda q: -q["blocks"])
+
+
+def _wave_over_rows(centres, left, step, size):
+    """Amplitude (px) of a sinusoid of the row in the misfit, 0 when noise explains it (1 in 1000)."""
+    rows = np.unique(centres[:, 0])
+    if len(rows) < 6:
+        return 0.0
+    # one value per row of blocks; rows of blocks that overlap count for fewer
+    mean = np.array([left[centres[:, 0] == q].mean(0) for q in rows])
+    many = np.array([np.sum(centres[:, 0] == q) for q in rows], float)
+    scatter = float(np.mean([np.mean((left[centres[:, 0] == q] - left[centres[:, 0] == q].mean(0)) ** 2) for q in rows]))
+    expected = scatter * np.mean(1.0 / np.maximum(many - 1.0, 1.0)) * max(1.0, size / step)
+    span = float(np.ptp(rows))
+    best = 0.0
+    for f in np.linspace(0.5 / span, 0.5 / float(np.median(np.diff(rows))), 24):
+        A = np.column_stack([np.ones(len(rows)), np.sin(2 * np.pi * f * rows), np.cos(2 * np.pi * f * rows)])
+        fit = A @ np.linalg.lstsq(A, mean, rcond=None)[0]
+        fit = fit - fit.mean(0)
+        best = max(best, float(np.sqrt(2.0 * np.max(np.mean(fit ** 2, axis=0)))))
+    # the largest of some 48 means of noise stays below about 4.5 deviations of one
+    return best if best > 4.5 * math.sqrt(2.0 * expected / 1.0) else 0.0
 
 
 def _smooth_part(centres, left, shape):

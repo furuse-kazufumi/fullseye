@@ -232,3 +232,43 @@ def test_a_turn_lies_within_its_deviation(turn, noise):
         m = R.rs_estimate_motion(*two, 0.005, 4e-5, model="translation+rotation", block_px=24)["motion"]
         assert abs(m[1]["omega_deg_s"] - turn) < 2.5 * m[1]["omega_sd_deg_s"] < 6
         assert abs(m[0]["velocity_px_s"][1] + 900.0) < 2.5 * m[0]["velocity_sd_px_s"][1]
+
+
+@pytest.mark.parametrize("v2, box, seed", [(-1300.0, (34, 35), 15), (-700.0, (40, 32), 16), (-1500.0, (34, 40), 17)])
+def test_a_smaller_part_with_its_own_speed_is_named(v2, box, seed):
+    H, W, lt, T, v1 = 144, 192, 1e-4, 0.006, -1000.0
+    r, c = np.mgrid[0:H, 0:W].astype(float)
+    d1, d2, d0 = _cosines(32), _cosines(seed), _cosines(21)
+
+    def read(t0):
+        t = t0 + (r - 71.5) * lt
+        x1, x2 = c - v1 * t, c - v2 * t
+        one = (22 <= r) & (r <= 122) & (19 <= x1) & (x1 <= 103)
+        two = (138 - box[1] <= r) & (r <= 138) & (128 <= x2) & (x2 <= 128 + box[0])
+        return np.where(one, d1(r, x1), np.where(two, d2(r, x2), d0(r, c))), one, two
+    (a, one, two), (b, _, _) = read(0.0), read(T)
+    e = R.rs_estimate_motion(a, b, T, lt, block_px=16, moving=one | two)
+    assert e["motion"][0]["velocity_px_s"][1] == pytest.approx(v1, abs=10)
+    g = e["blocks_apart"][0]
+    assert two[int(g["centre_rc"][0]), int(g["centre_rc"][1])] and g["shift_px"][1] == pytest.approx((v2 - v1) * T, abs=0.2)
+    assert any("next to each other" in q for q in e["notes"])
+
+
+@pytest.mark.parametrize("f, a, T", [(200.0, 4.0, 0.0101), (320.0, 3.0, 0.0126)])
+def test_a_vibration_nearly_in_step_is_noted(f, a, T):
+    lt, shape = 5e-5, (120, 160)
+    r, c = np.mgrid[0:120, 0:160].astype(float)
+    draw = _cosines(10)
+    two = [draw(r, c - a * np.sin(2 * np.pi * f * (t0 + (r - 59.5) * lt))) for t0 in (0.0, T)]
+    assert any("up and down with the row" in q for q in R.rs_estimate_motion(*two, T, lt, block_px=24)["notes"])
+
+
+def test_what_two_pictures_never_show_is_always_said_and_ordinary_pictures_get_no_notes():
+    noted = 0
+    for seed in range(12):
+        g = np.random.default_rng(seed)
+        v = (g.uniform(-1200, 1200), g.uniform(-2500, 2500))
+        e = R.rs_estimate_motion(*_two(_cosines(seed), (140, 180), v, 0.01, 3e-5, noise=0.01), 0.01, 3e-5)
+        assert any("vibration at a multiple of 100 Hz" in q for q in e["cannot_tell"])
+        noted += bool(e["notes"])
+    assert noted <= 1
