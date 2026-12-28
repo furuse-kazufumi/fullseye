@@ -72,6 +72,27 @@ def test_mdl_counts_the_sources():
     assert r["n_sources"] == 2 and r["n_sources_estimated"]
 
 
+@pytest.mark.parametrize("operator", [S.n_sources_mdl, S.music_doa, S.esprit_doa])
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int32, np.int64, np.float32, np.float64])
+@pytest.mark.parametrize("signal,noise", [(40, 3), (211, 5)])
+def test_whole_snapshots_keep_covariance_and_source_count(operator, dtype, signal, noise):
+    # 広側の信号と直交雑音 / Broadside signal and orthogonal per-sensor noise.
+    signs = np.array([[1, 1, -1, -1], [1, -1, 1, -1], [1, -1, -1, 1]])
+    snapshots = np.tile(signal + noise * signs, (1, 16))
+    actual = operator(snapshots.astype(dtype))
+    expected = operator(snapshots.astype(np.float64))
+    assert actual["n_sources"] == 1
+    np.testing.assert_allclose(actual["eigenvalues"], [3 * signal**2 + noise**2, noise**2, noise**2],
+                               atol=0, rtol=2.3e-10)
+    for key in actual:
+        if "n_sources" in key:
+            assert actual[key] == expected[key]
+        else:
+            np.testing.assert_allclose(actual[key], expected[key], atol=0, rtol=2.3e-10)
+    if "doa_deg" in actual:
+        np.testing.assert_array_equal(actual["doa_deg"], [0.0])
+
+
 def test_coherent_sources_break_music_as_the_docstring_warns():
     """同じ信号の 2 つの到来(多重反射)では共分散の階数が 1 に潰れ、MUSIC は 2 本に割れない。"""
     M, K = 8, 400

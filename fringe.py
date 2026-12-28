@@ -396,7 +396,7 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
     ref_phase:          参照平面(高さ 0)のアンラップ済み位相。None なら高さ = k·(unwrapped)。
     k:                  位相→高さ較正定数。
     mask:               省略可。True=有効画素。単一の行・列は位相全体へ拡張する。無効画素は NaN。
-                        Optional. Shape (H, W), (1, W) or (H, 1). Singleton rows and columns
+                        Optional. Shape (H, W), (W,), (1, W) or (H, 1). Singleton rows and columns
                         broadcast over the phase map. Invalid pixels are NaN.
     min_modulation:     省略可。指定すると modulation < この値の画素を低信頼として無効化。
 
@@ -421,7 +421,7 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
       両者で違うと高さが ``k·2πm`` ずれた(60 条件中 24)。
     - ``k``: 位相→高さの較正定数(単位/rad)。``synthesize_fringes`` の
       ``phase_gain`` の逆数に対応。
-    - ``mask``: ``(H, W)``、``(1, W)``、``(H, 1)`` の bool、True = 有効。``min_modulation``: 変調度の下限
+    - ``mask``: ``(H, W)``、``(W,)``、``(1, W)``、``(H, 1)`` の bool、True = 有効。``min_modulation``: 変調度の下限
       (``[0, 1]`` 程度。影・飽和の画素を落とす)。
 
     検証(``ValueError``): 画像列が 3-D でない・``N < 3``・非有限 / ``mask`` の形が
@@ -449,6 +449,8 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
     if mask is not None:
         h, w = wrapped.shape
         mask = np.asarray(mask, dtype=bool)
+        if mask.shape == (w,):
+            mask = mask[None, :]
         if mask.shape in ((1, w), (h, 1)):
             reliab = np.broadcast_to(mask, wrapped.shape)
         else:
