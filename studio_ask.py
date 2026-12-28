@@ -70,6 +70,8 @@ SERVICES = (
 )
 #: 何について聞くか: 課題から / 選んでいる op / いまのエラー / Program 欄の文面。
 KINDS = ("general", "op", "error", "program")
+#: 結果の窓(``fullseye_view``)から聞くときの文脈。Studio の窓の選択肢には出ない。
+WINDOW = "window"
 #: 質問の字数の上限(窓の欄もこの字数まで)。
 QUESTION_MAX = 300
 #: Windows で「開く」に渡す URL の長さの上限(入口の頭 + URL エンコードした相談文。これ未満)。
@@ -83,7 +85,7 @@ URL_MAX_WINDOWS = 2000
 URL_MAX_OTHER = 6000
 #: 貼る文そのものの字数の上限(長い物は先頭から。切った事と字数は相談文と窓の注記に出る)。相談文は利用者が AI の
 #: 入力欄に貼る物なので、欄が受ける長さに収める(op の説明の実物は最長で 7,300 字ほど。Program は 16,000 字 = 400 行ほど)。
-PASTE_MAX = {"op": 8000, "error": 4000, "program": 16000}
+PASTE_MAX = {"op": 8000, "error": 4000, "program": 16000, WINDOW: 8000}
 #: 手元のパスを置き換えた印。パスは「印 + ``/`` + ファイル名」になる(フォルダ名・利用者名は残さない)。
 PATH_MARK = "<…>"
 
@@ -115,12 +117,15 @@ _TEXT = {
         "rule": ("上に貼った文だけを根拠に答えてください。そこに書いていないことは「書いていない」と答え、"
                  "数字や op の名前を推測で作らないでください。ほかの op を挙げるときは、op の索引 {ops} か"
                  "用途別の索引 {cap} に載っている名前だけにし、読めない場合は挙げないでください。{answer}"),
+        "window": ("画像処理ライブラリ Fullseye({ident})の、結果を見る窓について教えてください。\n質問: {q}{masked}\n\n"
+                   "この窓について Fullseye が手元で知っている事を下に貼ります。\n{fence}\n{pasted}\n{fence}\n{rule}"),
         "where": "(Program 欄の {line} 行目)",
         "syntax_pipeline": ("(Fullseye Studio のパイプラインの書き方。ふつう 1 行に op 1 つで、"
                             "かっこの中の 2 つの数は、その op のつまみ a・b の値 0〜1)"),
         "syntax_python": "(Python)",
         "q_op": "この op は何をするもので、どう使いますか。つまみ(引数)の意味と注意点も教えてください。",
         "q_error": "このエラーの原因と直し方を教えてください。",
+        "q_window": "この窓で何ができますか。次に何を見ればよいかも教えてください。",
         "q_program": "この文面は何をしていますか。概要と、直したほうがよい所を教えてください。",
         "no_help": "(Studio の手元に、この op の説明の文がありません)",
         "cut": "(長いので、先頭の {n} 字までで切りました。この先は貼っていません。続きを推測しないでください)",
@@ -146,6 +151,9 @@ _TEXT = {
                  "written; do not invent numbers or operator names. If you name other operators, use only names "
                  "listed in the operator index {ops} or the capability index {cap}, and name none if you cannot "
                  "open them. {answer}"),
+        "window": ("I have a question about a window that shows a result of Fullseye, an image-processing library "
+                   "({ident}).\nQuestion: {q}{masked}\n\nBelow is what Fullseye knows about this window on this machine.\n"
+                   "{fence}\n{pasted}\n{fence}\n{rule}"),
         "where": " (line {line} of the Program)",
         "syntax_pipeline": (" (the pipeline syntax of Fullseye Studio: usually one operator per line, and the two "
                             "numbers in brackets are the values, 0 to 1, of its knobs a and b)"),
@@ -153,6 +161,7 @@ _TEXT = {
         "q_op": ("What does this operator do and how do I use it? "
                  "Please also explain its knobs (arguments) and caveats."),
         "q_error": "What causes this error and how do I fix it?",
+        "q_window": "What can I do in this window, and what should I look at next?",
         "q_program": "What does this program do? Give an overview and point out anything that should be fixed.",
         "no_help": "(Studio has no description of this operator on this machine.)",
         "cut": ("(Cut here because of its length: only the first {n} characters are pasted. "
@@ -407,7 +416,7 @@ def hide_local_paths(text) -> str:
 def default_question(kind: str, lang: str = "en") -> str:
     """質問を空のままにしたときの質問(op・エラー・文面のとき。「概要と直し方を教えて」に当たる文)。課題からの
     ときは既定の質問が無いので空文字。"""
-    if kind not in KINDS:
+    if kind not in KINDS + (WINDOW,):
         raise AskError("kind", "unknown kind: %r (one of %s)" % (kind, ", ".join(KINDS)))
     return _lang_text(lang).get("q_" + kind, "")
 
@@ -427,7 +436,7 @@ class Prompt(str):
 
 
 def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, program=None, line=None,
-                 syntax=None) -> Prompt:
+                 syntax=None, window=None) -> Prompt:
     """相談文を作る。*kind*: ``general``(課題から)/ ``op``(選んでいる op)/ ``error``(いまのエラー)/
     ``program``(Program 欄の文面)。*lang* は Studio の UI の言語。
 
@@ -437,12 +446,14 @@ def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, pro
     * ``error``: *error*(エラーの文)が要る。*line* は Program 欄の行番号(分かるときだけ)。
     * ``program``: *program*(文面)が要る。*syntax* は ``"python"`` / ``"pipeline"``(分かるときだけ)。
 
+    * ``window``: *window*(結果の窓について知っている事の文)が要る。
+
     質問が空なら :func:`default_question`。質問は 1 行にして :data:`QUESTION_MAX` 字まで。貼る文は、その *kind* の
     物だけが入る(Program 欄の文面は ``program`` の時にだけ入る)。
 
     **入る文は全部、手元のパスを落としてから入る**(:func:`hide_local_paths`。質問・op の名前・貼る文)。落とした
     数は ``paths_hidden``。1 つでも落としたら、その事を相談文に 1 行書く。"""
-    if kind not in KINDS:
+    if kind not in KINDS + (WINDOW,):
         raise AskError("kind", "unknown kind: %r (one of %s)" % (kind, ", ".join(KINDS)))
     lang = str(lang or "en")
     t = _lang_text(lang)
@@ -466,6 +477,10 @@ def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, pro
             raise AskError("error", "no error text is given")
         if isinstance(line, int) and not isinstance(line, bool) and line > 0:
             where = t["where"].replace("{line}", str(line))
+    elif kind == WINDOW:
+        pasted = _clean(window).strip()
+        if not pasted:
+            raise AskError("window", "nothing is known about the window")
     else:
         pasted = _clean(program).strip("\n").rstrip()
         if not pasted.strip():

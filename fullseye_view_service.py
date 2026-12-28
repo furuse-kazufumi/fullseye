@@ -812,6 +812,8 @@ def serve(endpoint):
             self.help_action.setShortcut(QtGui.QKeySequence("F1"))
             self.help_action.triggered.connect(lambda _checked=False: self.show_tour())
             self.addAction(self.help_action)
+            self.ask_action = QtGui.QAction(tr("Ask an AI…"), self)
+            self.ask_action.triggered.connect(lambda _checked=False: self.ask_ai())
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
             self.help.setDefaultAction(self.help_action)
             self.help.setObjectName("help")
@@ -1888,6 +1890,7 @@ def serve(endpoint):
             menu.addSeparator()
             self.window_menu(menu.addMenu(tr("Window")))
             menu.addAction(self.help_action)
+            menu.addAction(self.ask_action)
             self.row.come()
             size = menu.sizeHint()
             menu.popup(self.main.mapToGlobal(QtCore.QPoint(*{"top": (0, self.main.height() + 2), "bottom": (0, -size.height() - 2),
@@ -1903,6 +1906,15 @@ def serve(endpoint):
             sheet.move(min(max(corner.x(), room.left()), room.right() - sheet.width()), min(max(corner.y(), room.top()), room.bottom() - sheet.height()))
             sheet.show()
             sheet.field.setFocus(Qt.FocusReason.PopupFocusReason)
+
+        ask_dialog = None
+
+        def ask_ai(self):
+            """A question about this window for the AI of the person. Opening the dialog sends nothing."""
+            if self.ask_dialog is None:
+                import fullseye_view_ask
+                self.ask_dialog = fullseye_view_ask.dialog_class()(self)
+            self.ask_dialog.open_for()
 
         tour = None
 
@@ -1938,7 +1950,7 @@ def serve(endpoint):
                     if action is not None and not action.isSeparator() and action.isVisible() and action.menu() is None and not (
                             action.shortcut().isEmpty() and any(action is row[3] for row in done)):           # the mouse has said it already
                         (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), action))
-            for action, key in ((self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
+            for action, key in ((self.ask_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
                 done.append((guide.word("window"), tr("Go to the buttons") if action is None else action.text(), key, action))
             return done + last
 

@@ -172,6 +172,8 @@ class AskDialog(QtWidgets.QDialog):
     * ``log``((文, 例外) → None。無くてもよい)
     """
 
+    kinds = ask.KINDS                                           # 選べる文脈(結果の窓の側は、自分の物に替える)
+
     def __init__(self, parent, ctx):
         super().__init__(parent)
         self.setModal(False)                                    # 本体を止めない(開いたまま op を選び直せる)
@@ -198,7 +200,7 @@ class AskDialog(QtWidgets.QDialog):
         self.kind_box = QtWidgets.QComboBox()
         self.kind_box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.kind_box.setMinimumContentsLength(24)              # 選択肢にエラーの文の先頭が入っても、窓を押し広げない
-        for kind in ask.KINDS:
+        for kind in self.kinds:
             self.kind_box.addItem("", kind)
         self.kind_label.setBuddy(self.kind_box)
         self.btn_reread = QtWidgets.QPushButton()
@@ -274,7 +276,7 @@ class AskDialog(QtWidgets.QDialog):
     # 読み取り用の口(試験・Studio)                                          #
     # ------------------------------------------------------------------ #
     def kind(self) -> str:
-        return self.kind_box.currentData() or ask.KINDS[0]
+        return self.kind_box.currentData() or self.kinds[0]
 
     def service(self) -> str:
         for key, b in self.service_buttons.items():
@@ -431,7 +433,7 @@ class AskDialog(QtWidgets.QDialog):
         self._found["op"] = self._pinned["op"] or self._call("selected_op") or None
         self._found["error"] = self._error_of(self._pinned["error"] or self._call("current_error"))
         self._label_kinds()
-        want = kind if kind in ask.KINDS else self.kind()
+        want = kind if kind in self.kinds else self.kind()
         if not self.kind_enabled(want):                          # 選んでいた文脈が無くなった(op の選択を外した …)
             want = "general"
         blocked = self.kind_box.blockSignals(True)               # 選び直しの合図で、もう一度読まない
