@@ -45,6 +45,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from scipy import ndimage
 
 #: The search for the row a point was read at stops when it has settled; at most this many passes (rows near folding).
 _MAX_PASSES = 60
@@ -52,7 +53,7 @@ _MAX_PASSES = 60
 _KINDS = ("translation", "rotation", "vibration")
 #: Optional standard deviations, as the estimates give them; rs_correct turns them into a position error.
 _SD_KEYS = {"translation": {"velocity_sd_px_s"}, "rotation": {"omega_sd_deg_s"},
-            "vibration": {"displacement_sd_px", "fit_covariance", "rows_measured"}}
+            "vibration": {"displacement_sd_px", "fit_covariance", "rows_measured", "other_fits"}}
 
 
 def _image(a, op):
@@ -112,6 +113,10 @@ def _motions(motion, shape, op):
             q["cov"] = np.asarray(m["fit_covariance"], dtype=np.float64)
             if q["cov"].shape != (4, 4) or not np.all(np.isfinite(q["cov"])) or np.any(np.diag(q["cov"]) < 0):
                 raise ValueError("%s: fit_covariance must be the 4 x 4 matrix rs_estimate_from_line gives" % op)
+        if m.get("other_fits") is not None:
+            q["others"] = np.asarray(m["other_fits"], dtype=np.float64).reshape(-1, 4)
+            if not np.all(np.isfinite(q["others"])):
+                raise ValueError("%s: other_fits must be finite rows (sine, cosine, frequency, speed)" % op)
         if m.get("rows_measured") is not None:
             q["rows"] = np.sort(_pair(m["rows_measured"], "rows_measured", op))
         out.append(q)
@@ -125,6 +130,8 @@ def _error_parts(ms, t, r, c, scale, e_motion, e_time):
     Motions of one kind are one motion (two translations are one speed) and their errors add with their signs; those
     of different kinds add in size, the worst they can do together. The line time is tried over the whole range up
     to its error, not from the speed at t: where a vibration turns round the speed is 0 and the error is not."""
+    if sum(m["kind"] == "rotation" for m in ms) > 1:
+        return _error_parts_turns(ms, t, r, c, scale, e_motion, e_time)
     motion = sd = 0.0
     for kind in _KINDS:
         some = [m for m in ms if m["kind"] == kind]
@@ -141,6 +148,11 @@ def _error_parts(ms, t, r, c, scale, e_motion, e_time):
                 part = [np.sin(w), np.cos(w) - 1.0, 2 * np.pi * t * (a * np.cos(w) - b * np.sin(w)), t]
                 sd = sd + scale ** 2 * np.maximum(
                     sum(m["cov"][i, j] * part[i] * part[j] for i in range(4) for j in range(4)), 0.0)
+            if len(m.get("others", ())):
+                # vibrations the edge cannot tell from this one: any of them may be the true one
+                own = m["a"][1] * (np.sin(2 * np.pi * m["f"] * t + m["p"]) - math.sin(m["p"]))
+                sd = sd + scale ** 2 * np.max([(a * np.sin(2 * np.pi * f * t) + b * (np.cos(2 * np.pi * f * t) - 1.0)
+                                                + v * t - own) ** 2 for a, b, f, v in m["others"]], axis=0)
             if "sd" not in m:
                 continue
             if kind == "vibration":
@@ -155,13 +167,56 @@ def _error_parts(ms, t, r, c, scale, e_motion, e_time):
     vr, vc = _rate(steady, t, r, c, scale) if steady else (0.0, 0.0)
     time = 0.0 * motion
     if shaking and e_time:
+        # tried so closely that the way between two trials bends by a hundredth of a pixel or so, which is added: the
+        # value is never too small
+        speed = 2 * np.pi * max(m["f"] for m in shaking) * float(np.max(np.abs(t)))
+        n = int(np.clip(math.ceil(speed * e_time / 0.1), 1, 400))
         d0 = _disp(shaking, t, 0.0, 0.0, scale)
-        for e in e_time * np.linspace(-1.0, 1.0, 9):
+        for e in e_time * np.linspace(-1.0, 1.0, 2 * n + 1):
             d1 = _disp(shaking, t * (1.0 + e), 0.0, 0.0, scale)
             time = np.maximum(time, np.hypot(vr * t * e + d1[0] - d0[0], vc * t * e + d1[1] - d0[1]))
+        bend = sum(np.hypot(*m["a"]) * (2 * np.pi * m["f"] * t) ** 2 for m in shaking)
+        time = time + scale * bend * (e_time / n) ** 2 / 8.0
     elif e_time:
         time = np.hypot(vr, vc) * np.abs(t) * e_time
     return e_motion * motion, time, np.sqrt(sd + 0.0 * t)
+
+
+def _error_parts_turns(ms, t, r, c, scale, e_motion, e_time):
+    """:func:`_error_parts` for several rotations: together they may enlarge or shrink the picture, so the place each
+    pixel would have come from with the changed motion is worked out in full, not from the speeds."""
+    dr, dc = _disp(ms, t, r, c, scale)
+    r2, c2 = r + dr, c + dc
+
+    def off(changed, at):
+        y, x = _undo(changed, at, r2, c2, scale)
+        d = np.hypot(y - r, x - c)
+        return np.where(np.isfinite(d), d, np.inf)
+
+    def grown(m, e):
+        k = {"translation": "v", "rotation": "w", "vibration": "a"}[m["kind"]]
+        return dict(m, **{k: m[k] * (1.0 + e)})
+
+    zero = 0.0 * dr
+    steps = np.linspace(-1.0, 1.0, 9)[[0, 1, 2, 3, 5, 6, 7, 8]]
+    motion = zero
+    for kind in _KINDS if e_motion else ():
+        if any(m["kind"] == kind for m in ms):
+            motion = motion + np.max([off([grown(m, e) if m["kind"] == kind else m for m in ms], t)
+                                      for e in e_motion * steps], axis=0)
+    fast = max([2 * np.pi * m["f"] for m in ms if m["kind"] == "vibration"] + [abs(m["w"]) for m in ms
+                                                                              if m["kind"] == "rotation"])
+    n = int(np.clip(math.ceil(fast * float(np.max(np.abs(t))) * e_time / 0.05), 4, 60))
+    time = zero
+    for e in e_time * np.linspace(-1.0, 1.0, 2 * n + 1) if e_time else ():
+        time = np.maximum(time, off(ms, t * (1.0 + e)))
+    # the written deviations, as if alone, times how much undoing the turns enlarges
+    a = 1.0 + sum(np.cos(m["w"] * t) - 1.0 for m in ms if m["kind"] == "rotation")
+    b = sum(np.sin(m["w"] * t) for m in ms if m["kind"] == "rotation")
+    sd = zero
+    for m in ms:
+        sd = sd + _error_parts([m], t, r, c, scale, 0.0, 0.0)[2] ** 2
+    return motion, time, np.sqrt(sd / np.maximum(a * a + b * b, 1e-12))
 
 
 def _finite(v, name, op):
@@ -304,9 +359,41 @@ def _row_read(ms, pr, pc, ref, lt, H, scale):
     return r
 
 
+def _row_read_depth(ms, scale, pr, pc, ref, lt, r, sc, lost):
+    """The row read and the scale there for the pixels *lost* (flat index), found by halving between the first row and
+    the last where the row misses to different sides; the others keep what they have."""
+    H, W = scale.shape
+    y, x = lost // W, lost % W
+    yf, xf = y.astype(np.float64), x.astype(np.float64)
+
+    def miss(row):
+        t = (row - ref) * lt
+        z = scale[np.clip(np.rint(row), 0, H - 1).astype(np.int64), x]
+        for _ in range(12):                                                # the column it is read at, by its own depth
+            new = _sample(scale, row, xf + _disp(ms, t, yf, xf, z)[1])[0]
+            new = np.where(np.isfinite(new), new, z)
+            if np.max(np.abs(new - z)) < 1e-12:
+                break
+            z = new
+        return row - yf - _disp(ms, t, yf, xf, z)[0], z
+
+    lo, hi = np.zeros(len(lost)), np.full(len(lost), H - 1.0)
+    held = (miss(lo)[0] <= 0) & (miss(hi)[0] >= 0)
+    for _ in range(46):
+        mid = 0.5 * (lo + hi)
+        under = miss(mid)[0] <= 0
+        lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
+    mid = 0.5 * (lo + hi)
+    off, z = miss(mid)
+    good = held & (np.abs(off) < 1e-6)
+    r, sc = np.array(r, dtype=np.float64), np.array(np.broadcast_to(sc, (H, W)), dtype=np.float64)
+    r[y[good], x[good]], sc[y[good], x[good]] = mid[good], z[good]
+    return r, sc
+
+
 def _sample(img, r, c):
     """Bilinear sample at (r, c); NaN outside [0, H-1] x [0, W-1] (to a billionth of a pixel: rounding does not lose
-    the border). A NaN pixel counts only where it has a share in the value."""
+    the border). A value in which a NaN pixel has a share is NaN (a share below 1e-9 is rounding and is left out)."""
     H, W = img.shape[:2]
     e = 1e-9
     inside = (r >= -e) & (r <= H - 1 + e) & (c >= -e) & (c <= W - 1 + e)
@@ -323,7 +410,8 @@ def _sample(img, r, c):
 
     lost = np.isnan(img)
     if lost.any():
-        v = np.where(mix(lost.astype(np.float64)) > 1e-6, np.nan, mix(np.where(lost, 0.0, img)))
+        share = mix(lost.astype(np.float64))
+        v = np.where(share > 1e-9, np.nan, mix(np.where(lost, 0.0, img)) / np.maximum(1.0 - share, 0.5))
     else:
         v = mix(img)
     return np.where(inside[..., None] if img.ndim == 3 else inside, v, np.nan), inside
@@ -381,6 +469,8 @@ def _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op, read
             raise ValueError("%s: depth must be (H, W), finite and above 0 (the image's shape)" % op)
         zr = float(np.median(z)) if depth_ref is None else _pos(depth_ref, "depth_ref", op)
         scale = zr / z
+        if np.ptp(scale) == 0:
+            scale = float(scale[0, 0])                                     # everything at one depth
     return x, H, W, lt, ref, ms, scale
 
 
@@ -402,73 +492,199 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
     if np.isscalar(scale):
         pr, pc = _undo(ms, t, rr, cc, scale)                               # the time of a row is known: exact
         return _sample(x, *np.broadcast_arrays(pr, pc))[0]
-    pr, pc, found = _scene_point(ms, t, rr, cc, scale)
-    out, _ = _sample(x, pr, pc)
-    return np.where(found[..., None] if x.ndim == 3 else found, out, np.nan)
+    return _render_depth(ms, t, x, rr, cc, scale)
 
 
-def _scene_point(ms, t, rr, cc, scale):
-    """The point of a scene with depth that is seen at (rr, cc) at time t -> (row, col, found).
+def _steps(scale, reach):
+    """Where neighbouring pixels belong to different layers -> (between columns (H, W-1), between rows (H-1, W)).
 
-    Tried from up to 9 depths. A point counts when, moved by the motion at its own depth, it lands where it is seen;
-    of several the nearest hides the others, and where there is none a gap opened behind a nearer part."""
+    A step is a difference more than 4 times that of the neighbours next to it (of the same sign: a slope goes on, a
+    step does not) and 4 times the usual one, and worth more than 0.05 px at the largest motion *reach*."""
+    out = []
+    for ax in (1, 0):
+        d = np.moveaxis(np.diff(scale, axis=ax), ax, 1)
+        size = np.abs(d)
+        near = np.zeros_like(size)
+        for i, j in ((slice(1, None), slice(None, -1)), (slice(None, -1), slice(1, None))):
+            near[:, i] = np.maximum(near[:, i], np.where(d[:, i] * d[:, j] > 0, size[:, j], 0.0))
+        usual = float(np.median(size)) if size.size else 0.0
+        out.append(np.moveaxis((size > 4.0 * np.maximum(near, usual)) & (size * reach > 0.05), 1, ax))
+    return out
+
+
+def _layer_weights(r, c, steps):
+    """The four pixels around (r, c) and their shares, taken only from the layer of the nearest pixel, so that
+    nothing is mixed over a depth step -> (r0, c0, [w00, w01, w10, w11], inside)."""
+    H, W = steps[0].shape[0], steps[1].shape[1]
+    e = 1e-9
+    inside = (r >= -e) & (r <= H - 1 + e) & (c >= -e) & (c <= W - 1 + e)
+    r, c = np.clip(np.where(inside, r, 0.0), 0, H - 1), np.clip(np.where(inside, c, 0.0), 0, W - 1)
+    r0, c0 = np.minimum(r.astype(np.int64), H - 2), np.minimum(c.astype(np.int64), W - 2)
+    a, b = r - r0, c - c0
+    w = [(1 - a) * (1 - b), (1 - a) * b, a * (1 - b), a * b]
+    # open: no step on the top, bottom, left and right side of the cell
+    top, low = ~steps[0][r0, c0], ~steps[0][r0 + 1, c0]
+    left, right = ~steps[1][r0, c0], ~steps[1][r0, c0 + 1]
+    if not (top & low & left & right).all():
+        down, over = a >= 0.5, b >= 0.5
+        own, across = np.where(down, low, top), np.where(over, right, left)
+        other_side, other_end = np.where(over, left, right), np.where(down, top, low)
+        side = own | (across & other_end & other_side)                     # along the row, or round the other way
+        end = across | (own & other_side & other_end)
+        far = (own & other_side) | (across & other_end)
+        for k in range(4):
+            same_row, same_col = (k >= 2) == down, (k % 2 == 1) == over
+            w[k] = np.where(np.where(same_row, np.where(same_col, True, side), np.where(same_col, end, far)), w[k], 0.0)
+        total = w[0] + w[1] + w[2] + w[3]
+        w = [v / total for v in w]
+    return r0, c0, w, inside
+
+
+def _render_depth(ms, t, x, rr, cc, scale):
+    """The picture *x* of a scene with depth (each point moves by its own *scale*), row by row at the times *t*.
+
+    The points that can be seen at one pixel lie on a straight line in the picture, one for each scale. It is
+    walked from the nearest depth to the farthest in steps of half a pixel; the first point whose own scale is the one
+    it was looked for with is what is seen. Where there is none a gap opened behind a nearer part."""
     H, W = scale.shape
     sr, sc = _disp([m for m in ms if m["kind"] != "rotation"], t, 0.0, 0.0, 1.0)
-    reach = np.hypot(sr, sc)                                               # px of motion per unit of scale
+    reach = np.hypot(sr, sc).ravel()                                       # px of motion per unit of scale
+    steps = _steps(scale, float(reach.max()))
+    top, low = float(scale.max()), float(scale.min())
+    pad = 1e-9 * top
+    top, low = top + pad, low - pad
+    out = np.full(x.shape, np.nan)
+    chunk = max(1, min(32, int(2e5 // W)))
+    for i in range(0, H, chunk):
+        q = slice(i, min(i + chunk, H))
+        k = q.stop - q.start
+        at = [np.broadcast_to(v, (k, W)).ravel() for v in (t[q], rr[q], cc)]
+        near, far = (np.array(_undo(ms, *at, s)) for s in (top, low))      # the line: straight in the scale
 
-    def look(r, c):
-        """The scale at a point: interpolated on a slope, that of the nearest pixel at a step (more than 1 px of
-        motion between neighbours), so that no depth in between is made up."""
-        inside = (r >= -0.5) & (r <= H - 0.5) & (c >= -0.5) & (c <= W - 0.5)
-        r, c = np.clip(np.where(inside, r, 0.0), 0, H - 1), np.clip(np.where(inside, c, 0.0), 0, W - 1)
-        r0, c0 = np.minimum(r.astype(np.int64), H - 2), np.minimum(c.astype(np.int64), W - 2)
-        four = np.stack([scale[r0, c0], scale[r0, c0 + 1], scale[r0 + 1, c0], scale[r0 + 1, c0 + 1]])
-        a, b = r - r0, c - c0
-        flat = (four[0] * (1 - b) + four[1] * b) * (1 - a) + (four[2] * (1 - b) + four[3] * b) * a
-        near = scale[np.rint(r).astype(np.int64), np.rint(c).astype(np.int64)]
-        return np.where(np.ptp(four, axis=0) * reach > 1.0, near, flat), inside
+        def place(s, sel):
+            f = (top - s) / (top - low)
+            return near[:, sel] + (far[:, sel] - near[:, sel]) * f
 
-    depths = np.unique(scale)
-    if len(depths) > 9:
-        depths = np.linspace(depths[0], depths[-1], 9)
-    best = np.zeros((H, W))
-    row, col = np.full((H, W), np.nan), np.full((H, W), np.nan)
-    for start in depths:
-        s = np.full((H, W), float(start))
-        for _ in range(_MAX_PASSES):
-            r, c = _undo(ms, t, rr, cc, s)
-            new, inside = look(r, c)
-            step = np.abs(new - s) * reach
-            s = new
-            if float(np.max(step)) < 1e-9:
+        def gap(s, sel):
+            r0, c0, w, inside = _layer_weights(*place(s, sel), steps)
+            own = (scale[r0, c0] * w[0] + scale[r0, c0 + 1] * w[1] + scale[r0 + 1, c0] * w[2]
+                   + scale[r0 + 1, c0 + 1] * w[3])
+            return np.where(inside, own - s, np.nan)
+
+        n = int(math.ceil(2.0 * float(reach[q].max()) * (top - low))) + 1
+        todo = np.arange(k * W)
+        seen = np.full(k * W, np.nan)
+        s0 = top
+        g0 = gap(np.full(len(todo), s0), todo)
+        for s1 in np.linspace(top, low, n + 1)[1:]:
+            g1 = gap(np.full(len(todo), s1), todo)
+            # a line that enters or leaves the picture between two trials: from outside both signs are possible
+            cross = (g0 * g1 <= 0) | (np.isnan(g0) != np.isnan(g1))
+            # a flat piece narrower than the step: the scale found at one end may be the answer between them
+            ds = abs(s0 - s1) * (1 + 1e-9)
+            flat = [np.abs(g) <= ds for g in (g0, g1)]
+            cross |= flat[0] | flat[1]
+            if cross.any():
+                p = todo[cross]
+                far_px = np.repeat(reach[q], W)[p]
+                root, good = _root_between(lambda s, m: gap(s, p[m]), s0, s1, g0[cross], g1[cross])
+                good &= np.abs(gap(root, p)) * far_px < 1e-6
+                for s, g, some in ((s0, g0[cross], flat[0][cross]), (s1, g1[cross], flat[1][cross])):
+                    guess = np.where(some, s + np.where(some, g, 0.0), s1)
+                    fits = (some & (guess >= s1 - 1e-12) & (guess <= s0 + 1e-12)
+                            & (np.abs(gap(guess, p)) * far_px < 1e-9) & (~good | (guess > root)))
+                    root, good = np.where(fits, guess, root), good | fits
+                seen[p[good]] = root[good]
+                keep = np.ones(len(todo), bool)
+                keep[np.flatnonzero(cross)[good]] = False
+                todo, g1 = todo[keep], g1[keep]
+            s0, g0 = s1, g1
+            if not len(todo):
                 break
-        good = inside & (step < 1e-3) & (s > best)
-        best, row, col = np.where(good, s, best), np.where(good, r, row), np.where(good, c, col)
-    return row, col, best > 0
+        p = np.flatnonzero(np.isfinite(seen))
+        if not len(p):
+            continue
+        r0, c0, w, _ = _layer_weights(*place(seen[p], p), steps)
+        val = 0.0
+        for v, dr, dc in zip(w, (0, 0, 1, 1), (0, 1, 0, 1)):
+            z = x[r0 + dr, c0 + dc]
+            v = v if x.ndim == 2 else v[:, None]
+            val = val + np.where(v > 1e-9, v * z, 0.0)
+        out[q].reshape((k * W,) + x.shape[2:])[p] = val
+    return out
+
+
+def _root_between(gap, s0, s1, g0, g1):
+    """Zero of *gap* between s0 and s1 for each element -> (root, whether one was bracketed)."""
+    n = len(g0)
+    a, b = np.full(n, float(s0)), np.full(n, float(s1))
+    ga, gb = g0.copy(), g1.copy()
+    every = np.arange(n)
+    root = np.full(n, np.nan)
+    lone = np.isnan(ga) | np.isnan(gb)                                     # one end outside the picture
+    if lone.any():
+        for _ in range(40):                                                # the last place inside
+            m = np.flatnonzero(lone)
+            mid = 0.5 * (a[m] + b[m])
+            g = gap(mid, m)
+            to_a = np.isnan(g) == np.isnan(ga[m])
+            a[m[to_a]], ga[m[to_a]] = mid[to_a], g[to_a]
+            b[m[~to_a]], gb[m[~to_a]] = mid[~to_a], g[~to_a]
+        first = lone & np.isnan(ga)
+        a[first], ga[first] = b[first], gb[first]
+        b[first], gb[first] = float(s1), g1[first]
+        last = lone & ~first
+        b[last], gb[last] = a[last], ga[last]
+        a[last], ga[last] = float(s0), g0[last]
+    ok = ga * gb <= 0
+    for i in range(24):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            line = b - gb * (b - a) / (gb - ga)
+        inner = np.isfinite(line) & (line <= np.maximum(a, b)) & (line >= np.minimum(a, b))
+        mid = np.where(inner & (i % 3 != 2), line, 0.5 * (a + b))
+        g = gap(mid, every)
+        g = np.where(np.isfinite(g), g, ga)
+        done = (np.abs(g) < 1e-14) & np.isnan(root)
+        root[done] = mid[done]
+        to_a = g * gb <= 0
+        a, ga = np.where(to_a, mid, a), np.where(to_a, g, ga)
+        b, gb = np.where(to_a, b, mid), np.where(to_a, gb, g)
+        if np.isfinite(root[ok]).all():
+            break
+    return np.where(np.isfinite(root), root, np.where(np.abs(ga) < np.abs(gb), a, b)), ok
 
 
 def _may_have_left(moving, r, c, dr, dc):
-    """Pixels whose place in the picture as read (r, c) is outside the frame, on a side where the part may have gone
+    """Pixels whose place in the picture as read (r, c) is outside the frame, on a side where a part may have gone
     out: whether the part or the background belongs there is not known.
 
-    That is so where the part touches the border at that place, and beyond it, where the motion is larger than where
-    it touches and nothing of the part is left to see (it may have left altogether)."""
+    That is so where a part touches the border at that place, and beyond it, where the motion is larger than where
+    it touches and nothing of that part is left to see (it may have left altogether). Each connected part is
+    judged by itself: another one still in the picture does not speak for it."""
     H, W = moving.shape
     out = np.zeros((H, W), bool)
     r, dr, dc = np.where(np.isfinite(r), r, 0.0), np.where(np.isfinite(dr), dr, 0.0), np.where(np.isfinite(dc), dc, 0.0)
-    row = np.clip(np.rint(r), 0, H - 1).astype(np.int64)
-    col = np.clip(np.rint(np.where(np.isfinite(c), c, 0.0)), 0, W - 1).astype(np.int64)
-    for off, edge, along, size, empty in (
-            (c < 0, moving[:, 0], row, -dc, ~moving.any(1)), (c > W - 1, moving[:, -1], row, dc, ~moving.any(1)),
-            (r < 0, moving[0], col, -dr, ~moving.any(0)), (r > H - 1, moving[-1], col, dr, ~moving.any(0))):
-        if not (edge.any() and off.any()):
+    c = np.where(np.isfinite(c), c, 0.0)
+    parts, _ = ndimage.label(moving, np.ones((3, 3)))
+    boxes = ndimage.find_objects(parts)
+
+    def both(v, n):
+        # the pixels on both sides of a place between two
+        v = np.clip(v, 0, n - 1)
+        return np.floor(v + 1e-6).astype(np.int64), np.ceil(v - 1e-6).astype(np.int64)
+
+    row, col = both(r, H), both(c, W)
+    for off, edge, along, size, ax in ((c < 0, parts[:, 0], row, -dc, 0), (c > W - 1, parts[:, -1], row, dc, 0),
+                                       (r < 0, parts[0], col, -dr, 1), (r > H - 1, parts[-1], col, dr, 1)):
+        if not off.any():
             continue
-        wide = edge.copy()                                                 # one pixel more, for rounding
-        wide[1:] |= edge[:-1]
-        wide[:-1] |= edge[1:]
-        touching = off & wide[along]
-        most = float(size[touching].max()) if touching.any() else 0.0
-        out |= touching | (off & empty[along] & (size >= most))
+        for k in np.unique(edge[edge > 0]):
+            on = edge == k
+            left = np.ones(len(edge), bool)                                # nothing of this part is left there
+            left[boxes[k - 1][ax]] = ~(parts[boxes[k - 1]] == k).any(1 - ax)
+            touching = off & (on[along[0]] | on[along[1]])
+            most = float(size[touching].max()) if touching.any() else 0.0
+            out |= touching | (off & left[along[0]] & left[along[1]] & (size >= most))
     return out
 
 
@@ -529,6 +745,10 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
             r, sc = r_new, s_now
             if step < 1e-9:
                 break
+        dr, dc = _disp(ms, (r - ref) * lt, pr, pc, sc)
+        lost = np.flatnonzero(~((np.abs(pr + dr - r) <= 1e-6) & (r >= 0) & (r <= H - 1)))
+        if len(lost):                                                      # steep: between the first and the last row
+            r, sc = _row_read_depth(ms, scale, pr, pc, ref, lt, r, sc, lost)
     t = (r - ref) * lt
     dr, dc = _disp(ms, t, pr, pc, sc)
     resid = np.abs(pr + dr - r)
@@ -536,8 +756,11 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     fold = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
     per_motion, per_time, from_sd = _error_parts(ms, t, pr, pc, sc, 0.01, 0.01)
     by_time = _error_parts(ms, t, pr, pc, sc, 0.0, e_time)[1] if e_time else 0.0
-    per_motion, per_time, from_sd, by_time = (np.broadcast_to(v, (H, W))
-                                              for v in (per_motion, per_time, from_sd, by_time))
+    # the share itself matters only where turns act together; else the error grows with it in proportion
+    by_motion = (_error_parts(ms, t, pr, pc, sc, e_motion, 0.0)[0]
+                 if e_motion and sum(m["kind"] == "rotation" for m in ms) > 1 else 100.0 * e_motion * per_motion)
+    per_motion, per_time, from_sd, by_time, by_motion = (
+        np.broadcast_to(v, (H, W)) for v in (per_motion, per_time, from_sd, by_time, by_motion))
     if by_row:
         pc = np.arange(W, dtype=np.float64)[None, :]
         r, dr, dc, resid, fold = (np.broadcast_to(v, (H, W)) for v in (r, dr, dc, resid, fold))
@@ -557,35 +780,41 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
         out = np.where(still[..., None] if x.ndim == 3 else still, x, out)
         bad = np.where(still, ~still_seen, bad)
         rows = np.broadcast_to(np.arange(H, dtype=np.float64)[:, None], (H, W))
-        r, dr, dc, per_motion, per_time, from_sd, by_time = (np.where(still, v, w) for v, w in (
-            (rows, r), (0.0, dr), (0.0, dc), (0.0, per_motion), (0.0, per_time), (0.0, from_sd), (0.0, by_time)))
+        r, dr, dc, per_motion, per_time, from_sd, by_time, by_motion = (np.where(still, v, w) for v, w in (
+            (rows, r), (0.0, dr), (0.0, dc), (0.0, per_motion), (0.0, per_time), (0.0, from_sd), (0.0, by_time),
+            (0.0, by_motion)))
         resid = np.where(still, 0.0, resid)
     flags[bad] = 1
     notes = []
     if bad.any():
         notes.append("%d pixels were not seen (outside the frame at their row's time, NaN in the picture, or rows fold over)"
                      % int(bad.sum()))
+    if moving is not None and (bad & hidden & ~moving).any():
+        notes.append("%d of them show background in the picture, but a part that goes out over the border may have been "
+                     "there: how wide it is outside cannot be told from one picture"
+                     % int((bad & hidden & still & ~moving & np.isfinite(x if x.ndim == 2 else x.sum(2))).sum()))
     if moving is None:
         notes.append("everything in the picture is moved back alike: a background that stands still (a conveyor's "
                      "frame, a table) comes out sheared by the same amount; give moving= (True on the part) then")
-    if depth is not None:
-        mag = np.hypot(dr, dc)
-        pad = np.pad(mag, 1, mode="edge")
+    if depth is not None and not np.isscalar(scale):
+        # by how much neighbours would move apart at one and the same time: the row times differ without depth too
+        unit = np.hypot(*_disp([m for m in ms if m["kind"] != "rotation"], t, 0.0, 0.0, 1.0))
+        pad = np.pad(np.broadcast_to(sc, (H, W)), 1, mode="edge")
         nb = np.stack([pad[i:i + H, j:j + W] for i in range(3) for j in range(3)])
-        dep = (nb.max(0) - nb.min(0) > tol) & ~bad & ~still
+        dep = ((nb.max(0) - nb.min(0)) * unit > tol) & ~bad & ~still
         flags[dep] = 2
         if dep.any():
             notes.append("%d pixels sit where the motion changes with depth by more than %g px within 1 px (a "
                          "depth step): points there may hide each other, the correction is not trusted"
                          % (int(dep.sum()), tol))
-    elif any(m["kind"] in ("translation", "vibration") for m in ms):
+    elif depth is None and any(m["kind"] in ("translation", "vibration") for m in ms):
         notes.append("without depth every point is taken to move alike: true for a part moving on a conveyor seen "
                      "face on; a camera moving past things at different depths moves near ones more")
     ok = flags != 1
     percent = {"motion": float(per_motion[ok].max()) if ok.any() else float("nan"),
                "line_time": float(per_time[ok].max()) if ok.any() else float("nan")}
     known = e_motion > 0 or e_time > 0 or any("sd" in m or "cov" in m for m in ms)
-    error = np.sqrt((100.0 * e_motion * per_motion) ** 2 + by_time ** 2 + from_sd ** 2) if known else None
+    error = np.sqrt(by_motion ** 2 + by_time ** 2 + from_sd ** 2) if known else None
     for m in ms:
         if "rows" in m and ok.any():
             beyond = ok & ((r < m["rows"][0] - 0.5) | (r > m["rows"][1] + 0.5))
@@ -642,8 +871,10 @@ def _follow(p, size_hw, T, lt, ref, r, c):
 
 
 def _colour_mix(x, use=None):
-    """The weights of the channels of *x* under which its edges are strongest (first principal direction of the
-    channels' gradients). The mean of the channels can be flat where red and green change against each other."""
+    """The weights of the channels of *x* for matching: those under which its edges are strongest (first principal
+    direction of the channels' gradients). The mean of the channels can be flat where red and green change against each
+    other. Where that mix shows stripes only, a second colour may run across them: then the first two directions are
+    taken with equal strength, if the second is not mere noise."""
     s = np.zeros((x.shape[2],) * 2)
     for ax in (0, 1):
         g = np.diff(x, axis=ax)
@@ -652,8 +883,15 @@ def _colour_mix(x, use=None):
         g = g.reshape(-1, x.shape[2])
         g = g[np.isfinite(g).all(1)]
         s += g.T @ g
-    w = np.linalg.eigh(s)[1][:, -1]
-    return w if w.sum() >= 0 else -w
+    ev, vec = np.linalg.eigh(s)
+    w = vec[:, -1] if vec[:, -1].sum() >= 0 else -vec[:, -1]
+    if len(ev) < 2 or not ev[-2] > 0.01 * ev[-1]:
+        return w
+    second = vec[:, -2] * math.sqrt(ev[-1] / ev[-2])
+    small = x if use is None else x[np.ix_(use.any(1), use.any(0))]
+    if not np.isfinite(small).all() or _texture_kind(small @ w) != "stripes" or _texture_kind(small @ vec[:, -2]) == "blank":
+        return w
+    return next((m for m in (w + second, w - second) if not _texture_kind(small @ m)), w)
 
 
 def _resampled(b, w, r, c):
@@ -815,7 +1053,8 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Blocks are matched
     by phase correlation and the motion is fitted with the time at which each row was read, over and over with
     the second picture resampled along the motion found, the last passes from the slopes of the picture. In colour
-    pictures each block is matched in the mix of channels where its edges are strongest. A turn of up to about 20
+    pictures each block is matched in one mix of the channels: where its edges are strongest, or, if that shows stripes
+    only, in the two strongest colour directions together (a colour with less than a tenth of the contrast is not used). A turn of up to about 20
     degrees between the pictures is found, more is refused. The motion carries a standard deviation
     (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
     ``position_error_px``. It covers the scatter of the blocks kept, not a wrong *line_time_s* or a motion of another kind.
@@ -1161,6 +1400,32 @@ def _whole_shifts(a, b, moving, limit=6):
 _MAX_FREQUENCIES = 4000
 
 
+def _like_fits(fit, fr, rss_f, f, rss, n, span, given):
+    """Other frequencies that fit the points as well as *f* -> [(frequency, sum of squares)], slowest first.
+
+    As well: the sum of squares is larger by less than 14 times the scatter of a point (chance about 1 in 1000 for the
+    true one). Frequencies on the same peak as *f* are in its own deviation and are left out."""
+    out = []
+    limit = rss + 14.0 * max(rss / max(n - 5, 1), 1e-8)
+    for k in range(len(fr)):
+        left, right = rss_f[max(k - 1, 0)], rss_f[min(k + 1, len(fr) - 1)]
+        q, v = float(fr[k]), rss_f[k]
+        if not given or len(fr) > 40:
+            if v > left or v > right or v > limit + 0.05 * abs(rss_f[0] - rss) + 4.0 * (left + right - 2 * v):
+                continue
+            lo, hi = float(fr[max(k - 1, 0)]), float(fr[min(k + 1, len(fr) - 1)])
+            for _ in range(3):
+                around = np.linspace(lo, hi, 21)
+                each = [fit(x)[0] for x in around]
+                j = int(np.argmin(each))
+                q, v = float(around[j]), each[j]
+                lo, hi = float(around[max(j - 1, 0)]), float(around[min(j + 1, 20)])
+        if v <= limit and abs(q - f) > (0.5 / span if not given or len(fr) > 40 else 1e-9 * f) \
+                and q * span > 0.25 and all(abs(q - x[0]) > 1e-6 * q for x in out):
+            out.append((q, v))
+    return sorted(out)
+
+
 def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, frequencies_hz=None,
                           reference_row=None, height=None, read_from="top", angle_error_deg=0.0):
     """Read a vibration, or the sideways speed, from one edge that is straight in the scene and wavy or slanted in the picture.
@@ -1176,7 +1441,8 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
     returned. *angle_error_deg* is the uncertainty of that angle: it goes into ``velocity_sd_px_s``, and it is
     usually the largest part (at 20 us per row, 0.1 degree is 87 px/s). The vibration carries ``fit_covariance``, from
     which :func:`rs_correct` works out the standard deviation row by row (it grows outside the edge, as the frequency
-    is only known so well), and ``rows_measured``, the first and last row of the points.
+    is only known so well), ``rows_measured``, the first and last row of the points, and ``other_fits`` where the points
+    cannot tell its frequency from another one (rows of sine, cosine, frequency, speed; the slowest is the one given).
 
     *frequencies_hz*: the frequencies tried; by default from a quarter of a period in the edge's time up to half a
     period per point, close enough that no peak falls between two. ``reference_row`` as in :func:`rs_correct`
@@ -1231,6 +1497,13 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
         around = np.linspace(fr[max(k - 1, 0)], fr[min(k + 1, len(fr) - 1)], 101)
         f = float(around[int(np.argmin([fit(q)[0] for q in around]))])
     rss, sol, A = fit(f)
+    others = _like_fits(fit, fr, rss_f, f, rss, n, span, frequencies_hz is not None)
+    if others and others[0][0] < f and others[0][1] <= rss + 1e-8:
+        # equally good: the slowest is given, the rest named
+        others.append((f, rss))
+        f = others.pop(0)[0]
+        rss, sol, A = fit(f)
+        others.sort()
     noise2 = max(rss / max(n - 5, 1), 1e-8)                     # 1e-4 px: below it, rounding of the points
     # through noise alone rss / rss0 falls below q with the chance q ** ((n - 4) / 2) for one frequency: exact for any
     # number of points, so that a few good points are enough and a few bad ones are not
@@ -1257,6 +1530,17 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
         motion.append({"kind": "vibration", "amplitude_px": (0.0, float(amp)), "frequency_hz": f,
                        "phase_deg": float(math.degrees(math.atan2(sol[3], sol[2]))),
                        "fit_covariance": joint.tolist(), "rows_measured": (float(r.min()), float(r.max()))})
+        if others:
+            rows = []
+            for q, _ in others[:20]:
+                z = fit(q)[1]
+                rows.append([float(z[2]), float(z[3]), float(q),
+                             float((z[1] - sol[1]) / span) if true_angle_deg is not None else 0.0])
+            motion[0]["other_fits"] = rows
+            notes.append("the points cannot tell this vibration of %.5g Hz from one of %s Hz, which fits them as well but "
+                         "differs between them: the difference is in position_error_px of rs_correct. More rows of the "
+                         "edge, unevenly spaced, or frequencies_hz with the one that is possible, settle it"
+                         % (f, ", ".join("%.5g" % q for q, _ in others[:4]) + (" ..." if len(others) > 4 else "")))
         if height is not None and np.ptp(r) < 0.8 * (float(height) - 1):
             notes.append("the points cover rows %g to %g of %g: outside them the vibration is carried on, and its error "
                          "grows with the distance (position_error_px of rs_correct has it)"
@@ -1289,4 +1573,5 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
                      + ("; with %d points only a clear one can be told from scatter (RMS %.2g px around the straight "
                         "line)" % (n, math.sqrt(rss0 / n)) if n < 20 else ""))
     return {"motion": motion, "reference_row": ref, "residual_px": float(math.sqrt(rss / n)), "notes": notes,
-            "checked": ["%d points, straight line plus a sinusoid over %d frequencies" % (n, len(fr))]}
+            "checked": ["%d points, straight line plus a sinusoid over %d frequencies from %.4g to %.4g Hz; a faster vibration "
+                        "is not looked for and can be read as a slower one" % (n, len(fr), fr[0], fr[-1])]}

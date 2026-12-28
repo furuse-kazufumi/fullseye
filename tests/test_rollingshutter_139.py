@@ -272,3 +272,155 @@ def test_what_two_pictures_never_show_is_always_said_and_ordinary_pictures_get_n
         assert any("vibration at a multiple of 100 Hz" in q for q in e["cannot_tell"])
         noted += bool(e["notes"])
     assert noted <= 1
+
+
+# --- second review ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("split, far, shift", [(67, 4.0, -0.7), (50, 3.0, -0.62), (90, 2.5, -5.4), (41, 5.0, 3.35)])
+def test_nothing_is_mixed_over_a_depth_step(split, far, shift):
+    # near layer (value 180) left of the step, far one (20) right of it; each moves by its own share of the shift
+    H, W, row, ref = 90, 130, 80, 30
+    c = np.mgrid[0:H, 0:W][1].astype(float)
+    v = shift / ((row - ref) * 1e-4)
+    got = R.rs_distort(np.where(c < split, 180.0, 20.0), _T(0.0, v), 1e-4, reference_row=ref,
+                       depth=np.where(c < split, 1.0, far), depth_ref=1.0)[row]
+    x = c[row]
+    near = (x - shift >= 0) & (x - shift < split - 0.5)
+    back = (x - shift / far > split - 0.5) & (x - shift / far <= W - 1)
+    np.testing.assert_allclose(got, np.where(near, 180.0, np.where(back, 20.0, np.nan)), rtol=1e-12)
+
+
+@pytest.mark.parametrize("base, slope, row, v", [(0.55, 0.023, 82, 9950.0), (0.6, 0.012, 70, -9000.0), (0.4, 0.03, 90, 6000.0)])
+def test_a_smooth_slope_in_depth_keeps_every_visible_pixel(base, slope, row, v):
+    r, c = np.mgrid[0:100, 0:140].astype(float)
+    d = v * (row - 12) * 1e-4
+    want = (c[row] - base * d) / (1 + slope * d)
+    want = np.where((want >= 0) & (want <= 139), want, np.nan)
+    if 1 + slope * d < 0:
+        pytest.skip("folded")
+    got = R.rs_distort(1000 + c, _T(0.0, v), 1e-4, reference_row=12, depth=1 / (base + slope * c), depth_ref=1.0)[row]
+    np.testing.assert_allclose(got - 1000, want, atol=1e-6)
+
+
+@pytest.mark.parametrize("beta, base, slope", [(-1.25, 0.55, 0.015), (-2.2, 0.7, 0.009), (0.5, 0.4, 0.006)])
+def test_rows_are_found_on_a_slope_in_depth(beta, base, slope):
+    lt, ref = 8e-5, 12.0
+    r, c = np.mgrid[0:110, 0:90].astype(float)
+    truth = r - beta * (r - ref) * (base + slope * r)                      # the scene row read at each row
+    e = R.rs_correct(truth, _T(beta / lt, 0.0), lt, reference_row=ref, depth=1 / (base + slope * r), depth_ref=1.0)
+    inside = (r >= truth.min()) & (r <= truth.max())
+    assert np.all(e["flags"][inside] != 1)
+    assert np.abs(e["image"] - r)[inside].max() < 0.02
+
+
+@pytest.mark.parametrize("v", [(-5000.0, 0.0), (700.0, 4000.0)])
+def test_one_depth_everywhere_is_no_step(v):
+    r, c = np.mgrid[0:90, 0:120].astype(float)
+    a = R.rs_correct(r + c, _T(*v), 8e-5)
+    b = R.rs_correct(r + c, _T(*v), 8e-5, depth=np.full(r.shape, 2.0))
+    np.testing.assert_array_equal(a["flags"], b["flags"])
+    ramp = R.rs_correct(r + c, _T(*v), 8e-5, depth=2.0 + 1e-4 * r)
+    assert not (ramp["flags"] == 2).any()
+
+
+@pytest.mark.parametrize("speed, start, stop, other", [(6650.0, 119, 131, (18, 35)), (-5200.0, 6, 20, (100, 120)),
+                                                       (5000.0, 116, 128, None)])
+def test_each_part_that_leaves_is_judged_by_itself(speed, start, stop, other):
+    H, W, lt, ref = 123, 141, 1e-4, 57.0
+    r, c = np.mgrid[0:H, 0:W].astype(float)
+    rows = (r >= 79) & (r <= 119)
+    spans = [(start, stop)] + ([other] if other else [])
+    dc = (r - ref) * lt * speed
+    seen = rows & np.logical_or.reduce([(c - dc >= p) & (c - dc <= q) for p, q in spans])
+    true = rows & np.logical_or.reduce([(c >= p) & (c <= q) for p, q in spans])
+    e = R.rs_correct(np.where(seen, 175.0, 23.0), _T(0.0, speed), lt, reference_row=ref, moving=seen)
+    gone = true & ((c + dc < 0) | (c + dc > W - 1))
+    assert gone.sum() > 100 and np.all(e["flags"][gone] == 1)
+    assert any("may have been there" in q for q in e["notes"])
+    assert np.all(e["flags"][:75] == 0)                                    # rows away from every part
+
+
+@pytest.mark.parametrize("w1, w2, e", [(1.0, -1.0, 0.07), (0.7, -0.6, 0.04), (0.5, 0.45, 0.05)])
+def test_turns_together_have_the_error_of_the_whole(w1, w2, e):
+    # half turns against each other cancel in speed, not in effect
+    r, c = np.mgrid[0:119, 0:193].astype(float)
+    lt, ref, at, mid = 7.4e-5, 38.0, 82, (82.0, 96.0)
+    T = (at - ref) * lt
+
+    def z(k):
+        return 1 + sum(np.exp(-1j * np.pi * w * k) - 1 for w in (w1, w2))
+    got = R.rs_correct(c, [{"kind": "rotation", "omega_deg_s": w * 180 / T, "center_rc": mid} for w in (w1, w2)], lt,
+                       reference_row=ref, motion_error=e)
+    good = [j for j in range(60, 130) if got["flags"][at, j] == 0]
+    assert good
+    for j in good:
+        u = (got["row_read"][at, j] - ref) / (at - ref)                    # when it was read, in units of T
+        off = max(abs(z(u) / z(u * (1 + k)) - 1) for k in np.linspace(-e, e, 81))
+        assert got["position_error_px"][at, j] == pytest.approx(off * abs(j - 96), rel=0.01, abs=1e-9)
+
+
+@pytest.mark.parametrize("f, a, phase, e, row", [(1530.0, 5.4, -29.0, 0.081, 91), (2381.0, 6.2, -8.0, 0.23, 109),
+                                                 (3100.0, 3.0, 71.0, 0.15, 118), (900.0, 7.5, 10.0, 0.3, 100)])
+def test_the_error_from_the_line_time_is_never_below_the_largest(f, a, phase, e, row):
+    lt, ref, ph = 7.4e-5, 38.0, np.radians(phase)
+    got = R.rs_correct(np.zeros((119, 40)), {"kind": "vibration", "amplitude_px": (0.0, a), "frequency_hz": f,
+                                             "phase_deg": phase}, lt, reference_row=ref, line_time_error=e)
+    w = 2 * np.pi * f * (row - ref) * lt
+    true = a * np.abs(np.sin(w * (1 + np.linspace(-e, e, 200001)) + ph) - np.sin(w + ph)).max()
+    assert true <= got["position_error_px"][row, 20] * (1 + 1e-9) <= true * 1.004
+
+
+@pytest.mark.parametrize("share", [5e-7, 0.3, 1e-4])
+def test_a_missing_neighbour_never_counts_as_zero(share):
+    a = np.full((24, 29), 2.5e7)
+    a[10, 13] = np.nan
+    for z in (R.rs_distort(a, _T(0.0, -share / 1e-4), 1e-4, reference_row=9.0),
+              R.rs_correct(a, _T(0.0, share / 1e-4), 1e-4, reference_row=9.0)["image"]):
+        assert np.isnan(z[10, 12])
+        assert np.all(z[np.isfinite(z)] == pytest.approx(2.5e7, rel=1e-12))
+
+
+@pytest.mark.parametrize("step, n, f, a, phase", [(14, 9, 1220.0, 2.8, 13.0), (11, 12, 1500.0, 2.0, -50.0), (9, 14, 700.0, 3.5, 80.0)])
+def test_frequencies_the_points_cannot_tell_apart_are_named(step, n, f, a, phase):
+    lt, ref = 4.2e-5, 60.0
+    alias = 1 / (lt * step) - f
+    rows = ref + step * np.arange(n)
+
+    def d(r, fr, ph):
+        return a * (np.sin(2 * np.pi * fr * (r - ref) * lt + np.radians(ph)) - np.sin(np.radians(ph)))
+    e = R.rs_estimate_from_line(np.c_[rows, 52 + d(rows, f, phase)], lt, true_angle_deg=90, frequencies_hz=[alias, f],
+                                reference_row=ref, height=220)
+    assert e["motion"][0]["frequency_hz"] == pytest.approx(min(f, alias))
+    assert any("cannot tell this vibration" in q for q in e["notes"])
+    r, c = np.mgrid[0:220, 0:60].astype(float)
+    for fr, ph in ((f, phase), (alias, 180 - phase)):                      # whichever is true: within the deviation
+        got = R.rs_correct(c - d(r, fr, ph), e["motion"], lt, reference_row=ref)
+        ok = got["flags"] == 0
+        assert np.all(np.abs(got["image"] - c)[ok] <= got["position_error_px"][ok] + 1e-6)
+
+
+def test_ordinary_edges_get_no_word_about_other_frequencies():
+    for seed in range(12):
+        g = np.random.default_rng(seed)
+        r = np.arange(200.0)
+        c = 50 + 2.0 * np.sin(2 * np.pi * g.uniform(300, 1800) * r * 2e-5) + g.normal(0, 0.05, 200)
+        assert not any("cannot tell this" in q for q in R.rs_estimate_from_line(np.c_[r, c], 2e-5, height=200)["notes"])
+
+
+@pytest.mark.parametrize("m1, m2", [((1.0, -1.0, 0.0), (1.0, 1.0, -2.0)), ((1.0, 0.0, 0.0), (0.0, 0.6, 0.0)),
+                                    ((0.8, 0.8, 0.8), (0.5, 0.0, -0.5))])
+def test_stripes_in_one_colour_and_across_them_in_another(m1, m2):
+    g = np.random.default_rng(3)
+    p, q = (np.array([0.05, 0.08, 0.113]), g.uniform(0, 6, 3)), (np.array([0.06, 0.09, 0.121]), g.uniform(0, 6, 3))
+
+    def wave(x, k):
+        return sum(np.cos(2 * np.pi * f * x + ph) for f, ph in zip(*k)) / 14
+    r, c = np.mgrid[0:112, 0:144].astype(float)
+    a, b = (0.5 + wave(r - y, p)[..., None] * np.array(m1) + wave(c - x, q)[..., None] * np.array(m2)
+            for y, x in ((0, 0), (3, -5)))
+    e = R.rs_estimate_motion(a, b, 0.01, 1e-7, block_px=24)
+    assert np.array(e["motion"][0]["velocity_px_s"]) * 0.01 == pytest.approx((3, -5), abs=0.02)
+    # grey stripes with noise of its own in each colour are still stripes
+    one = 0.5 + wave(c, p)[..., None] * np.ones(3)
+    with pytest.raises(ValueError):
+        R.rs_estimate_motion(one + g.normal(0, 0.01, one.shape), one + g.normal(0, 0.01, one.shape), 0.01, 1e-7, block_px=24)
