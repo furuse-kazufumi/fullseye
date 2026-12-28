@@ -246,17 +246,19 @@ def _axis_from_rays(Q1, Q2, R, mids):
         for s2 in (1.0, -1.0):
             M = np.vstack([n1, n2, d])
             X = np.linalg.solve(M, np.array([s1 * R, s2 * R, 0.0]))
-            if X[2] <= 0:
+            # where the seen edges touch the cylinder is in front of the camera; the axis point nearest the camera need not be
+            t = [float(q @ X) / float(q @ q - (q @ d) ** 2) for q in mids]
+            if min(t) <= 0:
                 continue
             # the axis lies between the two tangent planes: the planes' sides as seen from the axis differ from
             # the side the other edge's points are on
             if np.sign(np.dot(n1, X)) == np.sign(np.dot(n1, mids[1])) and \
                     np.sign(np.dot(n2, X)) == np.sign(np.dot(n2, mids[0])):
-                if best is None or X[2] < best[2]:
-                    best = X
+                if best is None or sum(t) < best[0]:
+                    best = sum(t), X
     if best is None:
         return None
-    return best, d
+    return best[1], d
 
 
 def _flat_coords(rays, X, d, R):
@@ -368,9 +370,11 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     dist_mm = float(np.linalg.norm(best))
     half = math.degrees(math.asin(min(R / dist_mm, 1.0)))
     notes = []
-    if abs(np.dot(d, best / dist_mm)) > 0.5:
+    sight = mids[0] + mids[1]
+    along = abs(float(d @ sight)) / float(np.linalg.norm(sight))
+    if along > 0.9:
         notes.append("the axis points %.0f degrees from the line of sight: the edges fix it poorly"
-                     % math.degrees(math.acos(min(abs(np.dot(d, best / dist_mm)), 1.0))))
+                     % math.degrees(math.acos(min(along, 1.0))))
     notes.append("the radius given sets the scale: a radius off by 1 %% puts every length on the flat picture off by "
                  "1 %% (one view cannot tell the radius)" % ())
     # how well the edge points fix the flat positions: leave one point out at a time
