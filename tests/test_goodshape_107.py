@@ -89,7 +89,8 @@ def test_size_of_a_nearly_round_part_is_told_as_size(size):
     m = good_shape_model(np.stack([cam() for _ in range(20)]))
     rs = [good_shape_inspect(m, cam() * size) for _ in range(12)]
     assert all(r["verdict"] == "defect" for r in rs) and sum(r["kind"] == "size" for r in rs) >= 10
-    assert all(abs(r["size_ratio"] - size) < 0.002 for r in rs if r["kind"] == "size")
+    sizes = [r["size_ratio"] for r in rs if r["kind"] == "size"]
+    assert len(sizes) >= 10 and max(abs(z - size) for z in sizes) < 0.002
 
 
 def test_sliding_points_do_not_alarm(model):
@@ -107,7 +108,7 @@ def test_unmeasured_points(model):
     S[60:80] = np.nan
     r = good_shape_inspect(model, S)
     assert np.all(np.isnan(r["rest_across"][60:80])) and r["kind"] == "local"
-    assert any("not measured" in t for t in r["notes"])
+    assert "not measured" in " ".join(r["notes"])
     S = outline(rng)
     S[60:80] = np.nan
     r = good_shape_inspect(model, S)                       # nothing is known of a sixth of the part: that is not ok
@@ -139,7 +140,7 @@ def test_points_in_3d():
 
     m = good_shape_model(np.stack([part() for _ in range(15)]))
     assert m["dims"] == 3 and m["n_components"] >= 1
-    assert any("not promised" in t for t in good_shape_inspect(m, part())["notes"])
+    assert "not promised" in " ".join(good_shape_inspect(m, part())["notes"])
     P = part()
     P[10, 2] += 0.2
     r = good_shape_inspect(m, P)

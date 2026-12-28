@@ -42,6 +42,8 @@ About 5 to 10 % of the good parts are `unsure`.
 | 31 | 49 / 25 | 81 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
 
 A defect narrower than the distance of two points can fall between them (`n_points`).
+From drawn pictures (260 px, 20 good parts, 5 models): 1 % of 400 good parts called a defect, 4 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 24 of 60,
+one of 0.15 px in 47 of 60. At a sharp inner corner the spread is large and small defects are missed. No photographs were used.
 
 **Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
 `unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not
