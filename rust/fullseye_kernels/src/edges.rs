@@ -150,10 +150,12 @@ fn find_impl(
                         }
                         sum
                     };
-                    let bound = slope[peak].abs() - 8.0 * tolerance;
+                    // ローブが窓端に達するなら全支持幅で再評価する。
+                    // Recheck with full support when the contrast lobe reaches a window end.
+                    let bound = 0.01 * slope[peak].abs() - 8.0 * tolerance;
                     let low = (smooth[1] - outside(&grey, true)).abs() / 2.0;
                     let high = (outside(&grey, false) - smooth[count - 2]).abs() / 2.0;
-                    if low < bound && high < bound {
+                    if low.max(slope[0].abs()) < bound && high.max(slope[count - 1].abs()) < bound {
                         Found::Edge(t, amp, peak)
                     } else {
                         Found::Undecided

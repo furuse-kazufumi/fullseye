@@ -20,7 +20,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Recompute saved descriptors before matching against newly generated features.
 - `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
 - `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
-- `apply_metrology_model` uses samples beyond the window for the gradient and tests the fitted edge position against the requested search width.
+- `apply_metrology_model` uses samples beyond the window to measure the signed contrast of the full gradient lobe and tests the fitted edge position against the requested search width.
 - `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
 - Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
 - `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.

@@ -258,19 +258,22 @@ def _peak_offset(before, top, after):
     return np.clip(delta, -1.0, 1.0)
 
 
-def _edge_amplitude(sm, g, ag, i, extend_peak=False):
-    """勾配ローブの灰色差。 / Signed grey-level difference across a gradient lobe."""
-    lo = hi = i
-    if extend_peak:
-        while lo > 0 and g[lo - 1] == g[i]:
-            lo -= 1
-        while hi < len(ag) - 1 and g[hi + 1] == g[i]:
-            hi += 1
-    while lo > 0 and ag[lo - 1] < ag[lo] and ag[lo - 1] > 0.01 * ag[i]:
-        lo -= 1
-    while hi < len(ag) - 1 and ag[hi + 1] < ag[hi] and ag[hi + 1] > 0.01 * ag[i]:
-        hi += 1
-    return sm[hi] - sm[lo] if hi > lo else g[i]
+def _edge_amplitudes(smooth, grad, mag, rows, peaks):
+    """勾配ローブの灰色差。 / Signed grey-level differences across the gradient lobes."""
+    top = grad[rows, peaks]
+    floor = 0.01 * np.abs(top[:, None])
+    tolerance = 8 * np.finfo(float).eps * np.maximum(np.abs(smooth[rows, peaks]), np.abs(top))
+    flat_top = np.abs(grad[rows] - top[:, None]) <= tolerance[:, None]
+    tied = flat_top[:, :-1] & flat_top[:, 1:]
+    strength = mag[rows]
+    left, right = strength[:, :-1], strength[:, 1:]
+    before = tied | ((left < right) & (left > floor))
+    after = tied | ((right < left) & (right > floor))
+    link = np.arange(1, smooth.shape[1])
+    # 各方向で最初にローブが途切れる箇所を探す。 / Find the first break in the lobe on each side.
+    lo = np.where((link <= peaks[:, None]) & ~before, link, 0).max(axis=1)
+    hi = np.where((link > peaks[:, None]) & ~after, link - 1, smooth.shape[1] - 1).min(axis=1)
+    return np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], top)
 
 
 def _edges_on_profiles(img, refs, normals, half, sigma):
@@ -301,8 +304,8 @@ def _edges_on_profiles(img, refs, normals, half, sigma):
              & (top >= 1e-12) & (np.abs(positions) <= half))
     peak = np.where(valid, top, -np.inf).argmax(axis=1)
 
-    # 同じ窓内のピークなら従来のサブピクセル位置と振幅を保つ。
-    # Keep the original interpolation and signed amplitude for the same interior peak.
+    # 同じ窓内のピークなら従来のサブピクセル位置を保つ。
+    # Keep the original interpolation for the same interior peak.
     lg = np.gradient(legacy, axis=1)
     lm = np.abs(lg)
     old = lm.argmax(axis=1)
@@ -313,11 +316,8 @@ def _edges_on_profiles(img, refs, normals, half, sigma):
                & (np.abs(old_t) <= half))
     offsets = np.where(use_old, old_t, positions[rows, peak])
     out = np.column_stack([refs + offsets[:, None] * normals, np.full(len(refs), np.nan)])
-    for j in rows[valid[rows, peak]]:
-        if use_old[j]:
-            out[j, 2] = _edge_amplitude(legacy[j], lg[j], lm[j], old[j])
-        else:
-            out[j, 2] = _edge_amplitude(smooth[j], grad[j], mag[j], pad + peak[j], extend_peak=True)
+    found = rows[valid[rows, peak]]
+    out[found, 2] = _edge_amplitudes(smooth, grad, mag, found, pad + peak[found])
     return out
 
 
