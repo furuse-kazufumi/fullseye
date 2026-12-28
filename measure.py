@@ -363,7 +363,11 @@ def fit_ellipse(points) -> dict:
     if (g00 * g11 - m[0, 1] ** 2 <= roundoff
             and g00 * g22 - m[0, 2] ** 2 <= roundoff
             and g11 * g22 - m[1, 2] ** 2 <= roundoff):
-        if np.linalg.matrix_rank(np.column_stack((d1, d2))) < 5:
+        # 設計列の尺度をそろえ、細い楕円の制約を残す / Equilibrate columns to retain thin ellipse constraints.
+        design = np.column_stack((d1, d2))
+        scales = np.max(np.abs(design), axis=0)
+        np.divide(design, scales, out=design, where=scales != 0.0)
+        if np.linalg.matrix_rank(design) < 5:
             raise ValueError("point set does not uniquely determine an ellipse")
     m = np.array([m[2] / 2.0, -m[1], m[0] / 2.0])      # premultiply by inv(C1)
     _evals, evecs = np.linalg.eig(m)
@@ -530,18 +534,22 @@ def _rectangle_lsq_state(pts, c, th, half, tc, span):
     s_k = np.where(np.where(on_u, qu, qv) < 0.0, -1.0, 1.0)
     n = np.where(on_u[:, None], u, v) * s_k[:, None]
     r = np.einsum("ij,ij->i", n, rel) - np.where(on_u, half[0], half[1])
+    # 重みは辺の延長ではなく線分までの距離で決める。
+    # Use distance to the finite side to weight the signed normal residual.
+    excess = np.maximum(np.where(on_u, dv, du), 0.0)
+    residual = np.copysign(np.hypot(r, excess), r)
     # 有限な残差の中央値を作業配列で求める / Partition one scratch array for both medians.
     middle = len(r) // 2
     lower = (len(r) - 1) // 2
-    work = r.copy()
+    work = residual.copy()
     work.partition((lower, middle))
     med = work[middle] if lower == middle else (work[lower] + work[middle]) * 0.5
-    np.subtract(r, med, out=work)
+    np.subtract(residual, med, out=work)
     np.abs(work, out=work)
     work.partition((lower, middle))
     mad = work[middle] if lower == middle else (work[lower] + work[middle]) * 0.5
     sc = max(1.4826 * mad, 1e-9 * span)
-    z = r / (tc * sc)
+    z = residual / (tc * sc)
     w = np.where(np.abs(z) < 1.0, (1.0 - z * z) ** 2, 0.0)
     return rel, on_u, n, r, w, du, dv
 

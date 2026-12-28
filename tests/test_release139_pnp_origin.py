@@ -19,6 +19,8 @@ def test_solve_pnp_uses_a_local_object_frame(seed, planar, size, datum):
     shifted = points + datum
     for refine in (True, False):
         r, t, rms = fs.solve_pnp(shifted, uv, camera, refine=refine)
-        assert rms < 1e-8, (rms, refine)
+        projected, _ = fs.project_points(shifted, camera, r, t)
+        assert rms == np.sqrt(np.mean(np.linalg.norm(projected - uv, axis=1) ** 2))
+        assert rms < 1e-4, (rms, refine)
         np.testing.assert_allclose(r, rotation, atol=1e-10, rtol=0)
         np.testing.assert_allclose(shifted @ r.T + t, xyz, atol=2e-6, rtol=0)

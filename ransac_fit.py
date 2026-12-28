@@ -196,13 +196,8 @@ def ransac_plane(points, thresh, iters=500, seed=0):
     if int(mask.sum()) >= 3:
         normal, point = _fit_plane_ls(P[mask])
         mask = np.abs((P - point) @ normal) < thresh
-    elif not fallback:
-        # 実仮説はあったがリフィット後に縮退 → 実測 consensus(best_mask)を保持。
-        mask = best_mask
-    # フォールバック時は実測 mask(dist<thresh)を honest に返す。
-    # 全点フォールバックの all-True mask を「満点(ratio=1.0)」と詐称しない。
     params = {"normal": normal, "d": float(-normal @ point), "point": point}
-    return params, mask, _info(mask, iters, degenerate=fallback)
+    return params, mask, _info(mask, iters, degenerate=fallback or mask.sum() < 3)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -262,12 +257,8 @@ def ransac_sphere(points, thresh, iters=500, seed=0):
         if fit2 is not None:
             c, r = fit2
             mask = np.abs(np.linalg.norm(P - c, axis=1) - r) < thresh
-    elif not fallback:
-        # 実仮説はあったがリフィット後に縮退 → 実測 consensus(best_mask)を保持。
-        mask = best_mask
-    # フォールバック時は実測 mask を honest に返す(all-True の満点詐称をしない)。
     params = {"center": c, "radius": float(r)}
-    return params, mask, _info(mask, iters, degenerate=fallback)
+    return params, mask, _info(mask, iters, degenerate=fallback or mask.sum() < 4)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -324,12 +315,8 @@ def ransac_line(points, thresh, iters=300, seed=0):
     if int(mask.sum()) >= 2:
         point, direction = _fit_line_ls(P[mask])
         mask = np.linalg.norm(np.cross(P - point, direction), axis=1) < thresh
-    elif not fallback:
-        # 実仮説はあったがリフィット後に縮退 → 実測 consensus(best_mask)を保持。
-        mask = best_mask
-    # フォールバック時は実測 mask を honest に返す(all-True の満点詐称をしない)。
     params = {"point": point, "direction": direction}
-    return params, mask, _info(mask, iters, degenerate=fallback)
+    return params, mask, _info(mask, iters, degenerate=fallback or mask.sum() < 2)
 
 
 # ═══════════════════════════════════════════════════════════════════════════

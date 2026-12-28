@@ -561,7 +561,7 @@ def _board_pose_matrices(poses, origin):
     matrices = []
     for R, t in poses:
         P = np.eye(4)
-        P[:3, :3], P[:3, 3] = R, t if origin is None else t - R @ origin
+        P[:3, :3], P[:3, 3] = R, t if origin is None else _camera._pose_offset(R, -origin, t)
         matrices.append(P)
     return matrices
 
@@ -808,6 +808,24 @@ def _pack_result(prob, r, J):
     return sigma2, cov, dof
 
 
+def _board_export(prob, origin, r, J, op):
+    """返す姿勢で残差と共分散の入力を測り直す / Evaluate the exported poses for residuals and covariance."""
+    try:
+        matrices = _board_pose_matrices(prob.poses, origin)
+        if origin is not None:
+            prob.poses = [(P[:3, :3], _camera._pose_offset(P[:3, :3], origin, P[:3, 3]))
+                          for P in matrices]
+            returned, J = prob.residual_jac()
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"{op}: pose cannot be represented at this datum ({exc})") from exc
+    if origin is not None:
+        shape = (-1, len(prob.obj3), 2)
+        for local, exported in zip(r.reshape(shape), returned.reshape(shape)):
+            _camera._check_pose_export(local, exported, op)
+        r = returned
+    return matrices, r, J
+
+
 def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2k3", image_shape=None):
     """Zhang 法の初期値から内部パラメータ・歪み・全姿勢を LM で同時に最適化し、共分散とともに返す(``table``)。
 
@@ -822,7 +840,8 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     ``"k1k2p1p2"``・``"k1k2p1p2k3"``(既定 = OpenCV の既定と同じ 5 係数)。
     ``image_shape``: Zhang の閉形式が退化したとき(全部が正面平行など)の初期値に使う。
     遠い板原点では局所座標で解く。 / A distant board datum is shifted for fitting.
-    The returned poses and translation vectors use the supplied board frame.
+    Residuals measure the returned poses in the supplied board frame. A datum causing
+    a projection shift over 0.01 px (or 1% of the local view RMS, if larger) is refused.
 
     返す ``dict``: ``K`` (3x3)、``fx``・``fy``・``cx``・``cy``、``dist`` [k1, k2, p1, p2, k3]、``poses``(板 → カメラ
     の 4x4 の list)、``rvecs``・``tvecs``、``reproj_rms``(全体)、``per_view_rms``、``residuals``(視点ごとの (N,2)
@@ -854,6 +873,7 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     prob = _Problem(fit_obj, [uv], [[np.array([K[0, 0], K[1, 1], K[0, 2], K[1, 2]]), np.zeros(5)]], poses, None,
                     (), False)
     prob, r, J, (it0, it), conv = _solve(prob, ((), free), mi)      # 歪みなしで粗く / first without distortion
+    Ps, r, J = _board_export(prob, origin, r, J, op)
     sigma2, cov, dof = _pack_result(prob, r, J)
     intr, dist = prob.cams[0]
     names = list(_INTR_NAMES) + list(_DIST_NAMES)
@@ -864,7 +884,6 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     res = r.reshape(len(uv), len(obj), 2)
     per = [float(np.sqrt(np.mean(np.sum(e ** 2, 1)))) for e in res]
     Kout = np.array([[intr[0], 0.0, intr[2]], [0.0, intr[1], intr[3]], [0, 0, 1.0]])
-    Ps = _board_pose_matrices(prob.poses, origin)
     return {"K": Kout, "fx": float(intr[0]), "fy": float(intr[1]), "cx": float(intr[2]), "cy": float(intr[3]),
             "dist": dist.copy(), "poses": Ps, "rvecs": np.array([_camera.rotation_log(R) for R, _ in prob.poses]),
             "tvecs": np.array([P[:3, 3] for P in Ps]),
@@ -887,7 +906,7 @@ def _stereo_poses(cal, uv, fit_obj, origin, op, name):
         return [_init_pose(_homography(fit_obj, u), K) for u in uv]
     poses = [_pose(P, op, name) for P in cal["poses"]]
     if origin is not None:
-        return [(R, t + R @ origin) for R, t in poses]
+        return [(R, _camera._pose_offset(R, origin, t)) for R, t in poses]
     return poses
 
 
@@ -903,6 +922,7 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     ``fix_intrinsics`` keeps both cameras' intrinsics and distortion fixed (OpenCV's CALIB_FIX_INTRINSIC).
     遠い板原点も、初期姿勢と ``poses_left`` は指定の板座標系。 / Supplied and returned
     board poses use the coordinates of ``object_points``, including for a distant datum.
+    The same pose representability check as for monocular calibration applies to both cameras.
 
     返す ``dict``: ``K1``・``dist1``・``K2``・``dist2``・``R``・``T``・``E`` = [T]x R・``F`` = K2⁻ᵀ E K1⁻¹
     (画素 (u = col, v = row) の同次座標どうし)、``baseline`` = |T|、``reproj_rms``(左右合わせて)、
@@ -951,6 +971,7 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
             [np.array([KR[0, 0], KR[1, 1], KR[0, 2], KR[1, 2]]), _dist(cr["dist"], op)]]
     prob = _Problem(fit_obj, [uvL, uvR], cams, posesL, (R0, T0), free, bool(fix_intrinsics))
     prob, r, J, (it,), conv = _solve(prob, (free,), mi)
+    Pl, r, J = _board_export(prob, origin, r, J, op)
     sigma2, cov, _dof = _pack_result(prob, r, J)
     n = len(uvL) * len(obj) * 2
     rL, rR = r[:n].reshape(-1, 2), r[n:].reshape(-1, 2)
@@ -961,7 +982,6 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     Tx = np.array([[0, -T[2], T[1]], [T[2], 0, -T[0]], [-T[1], T[0], 0]])
     E = Tx @ R
     F = np.linalg.inv(K2).T @ E @ np.linalg.inv(K1)
-    Pl = _board_pose_matrices(prob.poses, origin)
     rel_std = np.sqrt(np.maximum(np.diag(cov)[-6:], 0.0))
     return {"K1": K1, "dist1": dL.copy(), "K2": K2, "dist2": dR.copy(), "R": R, "T": T, "E": E,
             "F": F / F[2, 2] if abs(F[2, 2]) > 1e-15 else F, "baseline": float(np.linalg.norm(T)),

@@ -35,3 +35,17 @@ def test_ransac_labels_follow_the_returned_fit(kind, seed):
     print(kind, seed, mismatches, stats_mismatches)
     assert mismatches == 0
     assert stats_mismatches == 0
+
+
+@pytest.mark.parametrize("datum,step", [(2.0**40, (35, 18)), (-2.0**46, (-21, -16))])
+def test_minimal_refit_reports_its_actual_support(datum, step):
+    ulp = abs(float(np.spacing(datum)))
+    points = datum + ulp * np.array([[0, 0, 0], [*step, 0]])
+    threshold = ulp / 32
+    model, mask, info = ransac_fit.ransac_line(points, threshold, iters=8)
+    distance = np.linalg.norm(np.cross(points - model["point"], model["direction"]), axis=1)
+    expected = distance < threshold
+    np.testing.assert_array_equal(mask, expected)
+    assert info["n_inliers"] == np.count_nonzero(expected)
+    assert info["inlier_ratio"] == np.mean(expected)
+    assert info["degenerate"] == (np.count_nonzero(expected) < 2)

@@ -54,3 +54,20 @@ def test_shape_search_reports_the_taught_point(origin, turn, scales):
         np.testing.assert_array_equal([result["row"], result["col"]], expected)
     for axis in ("row", "col"):
         np.testing.assert_array_equal(taught_flow["deformation"][axis], center_flow["deformation"][axis])
+
+
+@pytest.mark.parametrize("top,origin", [((8, 15), (4, 7)), ((15, 20), (8, 5))])
+def test_integral_taught_positions_index_the_image(top, origin):
+    template = np.zeros((13, 17))
+    template[2:11, 3:7] = 1
+    template[8:11, 7:14] = 0.6
+    image = np.zeros((43, 51))
+    r, c = top
+    image[r:r + 13, c:c + 17] = template
+    model = sm.set_shape_model_origin(sm.create_shape_model(template), *origin)
+    result = sm.find_shape_model(model, image, step=1, num_levels=0)
+    multiple = sm.find_shape_models(model, image, step=1, max_matches=1)["matches"][0]
+    pixels = np.arange(image.size).reshape(image.shape)
+    for match in (result, multiple):
+        assert pixels[match["row"], match["col"]] == pixels[r + origin[0], c + origin[1]]
+        assert match["column"] == match["col"]

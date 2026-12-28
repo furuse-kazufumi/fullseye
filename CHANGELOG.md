@@ -79,16 +79,17 @@ To keep a surface, save its arrays.
 
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
-- NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
+- NCC models expose the source NumPy `dtype`. JSON stores its string representation, including its byte order.
 
 ### Changed defaults: measuring edges, contours, fits and partial matching
 
-- Partial NCC rechecks faint windows using locally centered samples. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- Partial NCC rechecks faint windows in local intensity coordinates and uses directly measured scores for close contenders. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- Partial NCC is slower on images whose brightness spans a very wide range (4e7 to 1) with a weak pattern in them: about 7 to 160 ms for 180 x 240 pixels. It now answers the right place; 1.3.8 answered a wrong one. With an ordinary range the speed is the same.
 - XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
 - `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
 - Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
-- Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
-- `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
+- Plane, sphere, and line RANSAC report the returned fit's inlier mask, count, and fraction, including when the refit leaves too few inliers.
+- `fit_rectangle2_lsq` uses finite side distances for Tukey weights and reports the returned rectangle's boundary RMS and inlier fraction.
 - `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
 - `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
 
@@ -305,7 +306,8 @@ Limits: a straight duct, a fluid whose viscosity does not change with the flow, 
 - `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
   `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
   Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
-  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
+  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. When a non-finite table contains its own
+  `$nonfinite` key, envelope version 3 escapes the user mapping. Readers that only know versions 1 and 2 refuse it.
 
 ### Fixed: dense patch distances (`patchdist_fit`, `patchdist_score`)
 
@@ -319,6 +321,7 @@ Limits: a straight duct, a fluid whose viscosity does not change with the flow, 
 - Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
 - `solve_pnp` normalizes distant object coordinates before initialization and refinement and maps the pose back to the requested origin.
 - Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
+  Both calibration and PnP measure reprojection error using the returned poses and refuse datums that round the pose beyond the projection tolerance.
 - Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
 - Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
 - NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
