@@ -309,3 +309,14 @@ def test_the_marked_rows_of_an_ewma_are_those_of_spc(x):
     rows = [i for i, v in enumerate(x) if v is not None]
     found = spc_ewma([v for v in x if v is not None], 0.0, sigma=1.0)["alarms"]
     assert found and [o["row"] for o in fp.plot(x, "ewma", target=0, sigma=1).outside] == [rows[i] for i in found]
+
+
+@pytest.mark.parametrize("ends", [("left", "right"), ("1", "2")])
+def test_long_names_of_points_are_whole(ends):
+    names = ["press line number four, second shift, tool changer position " * 2 + e for e in ends] + ["c"]
+    p = fp.plot([1, 2, 4], "individuals", names=names, target=None)
+    assert p.table["name"] == names == fp.from_item(fp.pack(p)).as_kind("cusum").table["name"]
+    measure = pillow_width("en")
+    for _k, x, _y, t, _c, em, align, bold, turn in (s for s in p.scene(420, 360, lang="en") if s[0] == "text"):
+        wide = 0 if turn else measure(t, em, bold)
+        assert x - {"left": 0, "center": wide / 2, "right": wide}[align] >= -1 and (align != "left" or x + wide <= 421), t

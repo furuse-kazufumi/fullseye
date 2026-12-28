@@ -156,7 +156,7 @@ def _given(data, value, names, subgroup):
     if values.size > MAX_ROWS:
         raise ValueError("plot: %d values are too many for one chart (at most %d)" % (values.size, MAX_ROWS))
     if names is not None:
-        names = [" ".join(str(n).split())[:60] for n in names]
+        names = [" ".join(str(n).split()) for n in names]
     return values, subgroup, names, title
 
 
