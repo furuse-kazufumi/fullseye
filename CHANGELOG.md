@@ -18,11 +18,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Tables from a CSV file (`fullseye.show`, `fullseye.plot`): an empty line between the rows no longer cuts off the rows above it. Names that are
   numbers (`Part,2025,2026`), a first line `sep=;`, `1.234,00`, a decimal comma in a tab-separated file, `00.200`, a quoted cell that begins with
   `#`, a separator inside a quoted head and heads longer than 200 letters are read as they stand. `#N/A`, `OVER` and the like are gaps in a
-  chart. A last line such as `計,5000,` (the number of the rows) or `Export complete,,` is no row. Western Windows files (cp1252) keep their letters.
+  chart. A last line such as `計,5000,` (the number of the rows) or `Export complete,,` below times or numbers is no row; where the same words
+  could be a name without a value, the row stays and a note says so. Western Windows files (cp1252) keep their letters.
 - `encoding=`, `delimiter=`, `decimal=`, `header=` and `skip_footer=` for tables, graphs and charts of files, in Python, on the command line
   (`--set header=3`) and in MCP. How a file was read stands below the table and in `facts["read"]` of a chart, with every line that became no row.
   A guess that could be wrong (two encodings fit, lines left out, `1,234`) is a note in the chart.
 - The `'` that `fullseye.plot(...).csv()` writes before a text such as `=1+1` is taken off when such a file is read, and only then.
+- MCP: `structuredContent.shown` is the same object for a file, a table and a formula as for every other result (it was `true` there); the keys
+  beside it are as before.
+- `spc_ewma` returns `alarms_above`, the alarms above the upper limit; a chart takes the side of an alarm from there.
 - The texts on an axis far from 0 (such as 1e9 to 1e9 + 0.001) were all the same.
 
 ### Added: charts of measured values (`fullseye.plot`)

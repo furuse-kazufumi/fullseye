@@ -242,7 +242,8 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
     trades memory (small = long memory, sensitive to small shifts) against speed.
 
     Returns a dict with the ``z`` / ``ucl`` / ``lcl`` arrays, the integer ``alarms``
-    indices (``z_i`` outside its limits), the first alarm index (or ``-1``), the
+    indices (``z_i`` outside its limits), those of them above the upper limit
+    (``alarms_above``; the others are below the lower one), the first alarm index (or ``-1``), the
     asymptotic ``ucl_inf`` / ``lcl_inf``, and the echoed ``target`` / ``lam`` / ``L``
     / ``sigma`` / ``in_control``.
 
@@ -299,11 +300,12 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
     # a value on the limit is inside, whatever the last bit of the recursion says; but no more than a millionth of the width is forgiven.
     # With lam = 1 nothing is recursive (z is the measurement): there the comparison is strict, as it always was
     slack = 0.0 if lam == 1.0 else np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
-    alarms = np.nonzero((z - ((tgt - near) + half) > slack) | (((tgt - near) - half) - z > slack))[0]
+    above = z - ((tgt - near) + half) > slack
+    alarms = np.nonzero(above | (((tgt - near) - half) - z > slack))[0]
     z = z + near
     first = int(alarms[0]) if alarms.size else -1
     inf = L * sd * np.sqrt(lam / (2.0 - lam))
-    return {"z": z, "ucl": ucl, "lcl": lcl, "alarms": alarms.tolist(),
+    return {"z": z, "ucl": ucl, "lcl": lcl, "alarms": alarms.tolist(), "alarms_above": np.nonzero(above)[0].tolist(),
             "first_alarm": first, "target": tgt, "lam": float(lam), "L": float(L),
             "sigma": sd, "ucl_inf": tgt + inf, "lcl_inf": tgt - inf,
             "in_control": bool(alarms.size == 0)}

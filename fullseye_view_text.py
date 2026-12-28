@@ -1385,6 +1385,8 @@ def _nth(i):
 
 #: The last line of some instruments, also with empty cells behind it.
 _THE_END = re.compile(r"\W*(?:eof|end(?: of \w+)?|(?:データ|測定|計測|記録|検査)?の?(?:終了|終わり)|以上)\W*", re.I)
+#: The same with what has ended: ``Export complete``, ``測定完了``, ``Messung beendet``.
+_IS_DONE = re.compile(r"\W*(?:\w+ ){0,3}(?:complete|completed|finished|done|ended|beendet|abgeschlossen|terminée?|finie?)\W*|\w{0,12}?(?:完了|終了|完成|结束|結束|완료|종료)\W*", re.I)
 #: Words before the number of the rows in a last line. Only together with that very number.
 _COUNTS = frozenset(("計", "合計", "総計", "件数", "点数", "総数", "個数", "データ数", "測定数", "n", "count", "total", "totalcount", "samples", "rows", "records", "anzahl", "gesamt",
                      "nombre", "总数", "合计", "總數", "合計數", "개수", "합계"))
@@ -1555,7 +1557,8 @@ def _is_head(row, body):
 
 def _footer(body, width):
     """Is the last record of *body* no row but a remark: ``End of data``, ``Export complete,,`` or ``Total,5000,`` with the number of the rows?
-    Its form decides against the rows above, not its words alone: ``End,`` below ``Bore 24,10.2`` is a part with a missing value."""
+    Its form decides against the rows above, not its words alone: ``End,`` below ``Bore 24,10.2`` is a part with a missing value. ``"maybe"``: it
+    looks like a remark, but a name may stand there; the row stays and a note says so."""
     last = [c.strip() for c in body[-1]]
     filled = [i for i, c in enumerate(last) if c]
     if not filled or filled[0] or len(filled) > 2 or _looks_a_number(last[0]) or _is_moment(last[0]):
@@ -1566,8 +1569,11 @@ def _footer(body, width):
     if len(filled) == 1:
         if not any(c.strip() for r in above[-5:] for c in r[1:]):
             return False
-        ends = bool(_THE_END.fullmatch(last[0]))
-        return len(last) > width or len(last) == 1 and (ends or counted) or ends and counted
+        ends = bool(_THE_END.fullmatch(last[0]) or _IS_DONE.fullmatch(last[0]))
+        if len(last) > width or len(last) == 1 and (ends or counted) or ends and counted:
+            return True
+        times = sum(map(_is_moment, firsts)) >= max(1, len(firsts) - 1) and not any(c.isdigit() for c in last[0])       # no time: no name either
+        return times or ("maybe" if ends or counted else False)
     at = filled[1]
     if last[at] != str(len(body) - 1) or "".join(re.split(r"[\s:：.=-]+", last[0])).casefold() not in _COUNTS:
         return False
@@ -1686,9 +1692,12 @@ def _read_csv(text, separator=None, decimal=None, header=None, skip_footer=None,
         if len(said) == len(names) and not any(_looks_a_number(c) for c in said) and found is None:
             names = [_head_key(c) for c in said]                 # numpy.savetxt writes them after a #
     last, wide = [], max(len(names), len(body[0]) if body else 0)
-    while skip_footer is None and len(body) > 2 and wide > 1 and _footer(body, wide):
+    kind = None
+    while skip_footer is None and len(body) > 2 and wide > 1 and (kind := _footer(body, wide)) is True:
         last.insert(0, " ".join(c.strip() for c in body[-1] if c.strip()))
         skipped.append((places.pop(), separator.join(body.pop()).rstrip(separator + " "), "footer"))
+    if kind == "maybe" and skip_footer is None:
+        doubts.append(("the last line %s stays a row without a value", " ".join(c.strip() for c in body[-1] if c.strip())[:80]))
     if last:
         words["beside"] = words.get("beside") or ", ".join(last)[:200]
     width = max([len(names)] + [len(r) for r in body])
@@ -1736,7 +1745,7 @@ def reading_facts(words):
     if not words.get("read"):
         return None
     skipped = words.get("skipped", ())
-    out = {**words["read"], "skipped": ["%d: %s" % (n, " ".join(t.split())[:80]) for n, t, _why in skipped[:20]]}
+    out = {**words["read"], "skipped": ["%d: %s (%s)" % (n, " ".join(t.split())[:80], why) for n, t, why in skipped[:20]]}
     if len(skipped) > 20:
         out["skipped"].append("... (%d)" % len(skipped))
     if words.get("missing"):

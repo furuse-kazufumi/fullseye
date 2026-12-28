@@ -382,7 +382,7 @@ def _xbar_r(values, o, fig):
     means = np.where(whole, groups.mean(1), np.nan)
     ranges = np.where(whole, np.ptp(groups, axis=1), np.nan)
     a2, centre = facts["a2"], facts["xbar_cl"] if o["target"] is None else o["target"]
-    low, high = centre - a2 * facts["r_cl"], centre + a2 * facts["r_cl"]
+    low, high = (facts["xbar_lcl"], facts["xbar_ucl"]) if o["target"] is None else (centre - a2 * facts["r_cl"], centre + a2 * facts["r_cl"])
     of = np.repeat(np.arange(len(groups)), n)
     bits = _beyond(means, low, high) | run_rules(means, centre, a2 * facts["r_cl"] / 3, o["rules"])
     levels = [_level("upper", "UCL", facts["r_ucl"]), _level("centre", "CL", facts["r_cl"])]
@@ -434,8 +434,8 @@ def _ewma(values, o, fig):
     z, low, high = (_spread_out(facts[k], here, values.size) for k in ("z", "lcl", "ucl"))
     of = np.arange(values.size)
     flags = np.zeros(values.size, np.int64)                      # one answer for "outside": that of spc_ewma
-    alarms = here[np.array(facts["alarms"], int)]
-    flags[alarms] = np.where(z[alarms] >= centre, 1, 2)
+    flags[here[np.array(facts["alarms"], int)]] = 2
+    flags[here[np.array(facts["alarms_above"], int)]] = 1
     fig["panels"] = [_panel("weighted mean", z, of, [_level("upper", "UCL", high), _level("centre", "CL", centre), _level("lower", "LCL", low)],
                             flags, more=[{"shape": "crosses", "name": "value", "y": values, "of": of}])]
     fig["table"].update({"value": values, "ewma": z, "lcl": low, "cl": centre, "ucl": high, "sigma": sigma})

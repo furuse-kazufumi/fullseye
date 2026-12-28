@@ -4796,7 +4796,7 @@ def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_stru
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc).replace(real, store.display_path(real))) from None
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer), {**answer, "shown": _shown_part(answer)}, max_structured_bytes=max_structured_bytes)
 
 
 def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -4812,7 +4812,7 @@ def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None)
     if note:
         answer["note"] = note
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), {**answer, "shown": _shown_part(answer)}, max_structured_bytes=max_structured_bytes)
 
 
 def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -4893,7 +4893,7 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer), {**answer, "shown": _shown_part(answer)}, max_structured_bytes=max_structured_bytes)
 
 
 def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None) -> str:
