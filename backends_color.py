@@ -356,7 +356,10 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
     局所の接線に沿う複数の走査線から、ぼけた段差の法線と位置を推定する。
     曲がりが大きい箇所では窓を短くする。近接する境界や交差、飽和が疑われる窓では
     Sobel 強度の放物線補間に戻る。端値に触れる窓には段差の両側の裾が観測できることを求める。
-    孤立した直線段差は走査線ごとに一つの交点を返す。
+    飽和していない直線でも、急峻な段差や量子化で裾が見えない場合や、ぼけと雑音で
+    単一の段差と融合した段差を区別できない場合は放物線補間を使う。短い輪郭や画像枠で
+    切れた窓などで有効な走査線が足りない場合も同様。孤立した直線段差に直線モデルを
+    採用した場合は、走査線ごとに一つの交点を返す。
     弱い境界はしきい値で消えうる。
 
     両側が滑らかでコントラストが高い、単独の境界に向く。飽和していない逆光の
@@ -387,8 +390,11 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
     nearby scans along its tangent. The tangent window shortens on bends.
     Crowded edges, junctions, suspect saturation and large residuals relative to
     noise keep the Sobel parabola. Windows that reach a rail need visible tapered
-    shoulders to establish the plateaus. Isolated straight steps yield one point
-    per scan crossing. Sharply sampled steps and blended steps can look alike.
+    shoulders to establish the plateaus. Even an unclipped straight edge can use
+    the parabola when sharp sampling or quantisation hides a shoulder, or when
+    blur and noise make a single step indistinguishable from merged steps. A short
+    chain or a window cut by the frame can leave too few supported scans. A fitted
+    straight line yields one point per scan crossing.
     The relative threshold can hide weak edges. High noise can yield spurious contours.
 
     Use on isolated, high-contrast edges with smooth surroundings, such as
@@ -466,6 +472,8 @@ def _edges_sub_pix_step(v, a, b):
     有限な非負の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
     対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を
     まとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。
+    飽和していない直線でも、急峻な段差や量子化で裾が見えない場合、ぼけと雑音で段差の
+    融合と区別できない場合、画像枠付近などで有効な走査線が足りない場合は放物線補間を使う。
     ``direction``、``strength``、``snr``、``refined``、``standard_error`` と
     適する画像とゲインの条件は ``edges_color_sub_pix_dizenzo`` と同じ。
     飽和していない逆光のシルエットや加工品の直線端に向く。模様のある普通の保留写真では
@@ -475,9 +483,12 @@ def _edges_sub_pix_step(v, a, b):
     ``a`` sets the relative Sobel threshold ``0.15 + 0.5*a`` and ``b`` is unused.
     The shared local fit pools neighboring scans along the tangent to estimate
     the normal and step location. Profiles with competing edges or insufficient
-    support can fall back to the Sobel parabola. The gain range, point metadata and
-    image suitability follow ``edges_color_sub_pix_dizenzo``. The standard error
-    is in pixels along the normal. It is NaN when the data cannot support an estimate.
+    support can fall back to the Sobel parabola. An unclipped straight edge can
+    also fall back when sharp sampling or quantisation hides a shoulder, when a
+    broad noisy profile could be a merged step, or when too few scans support the
+    fit, such as near the frame. The gain range, point metadata and image suitability
+    follow ``edges_color_sub_pix_dizenzo``. The standard error is in pixels along
+    the normal. It is NaN when the data cannot support an estimate.
 
     Suitable for unclipped backlit silhouettes and straight machined edges.
     Held-out ordinary textured photographs showed no improvement in fractional-shift
