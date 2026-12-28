@@ -326,8 +326,8 @@ def test_report_outputs_and_nan_report_failure_are_atomic(tmp_path):
     np.save(folder / "one.npy", np.zeros((4, 4)))
     report_path = folder / "report.jsonl"
     report_path.write_bytes(b"ORIGINAL")
-    with pytest.raises(ValueError):
-        inspect_batch(folder, measure=lambda image: {"bad": np.nan}, report_path=report_path)
+    with pytest.raises((TypeError, ValueError)):                    # NaN alone can be written since 1.3.9
+        inspect_batch(folder, measure=lambda image: {"$nonfinite": 1, "bad": np.nan}, report_path=report_path)
     assert report_path.read_bytes() == b"ORIGINAL"
     assert not list(folder.glob(".fullseye-write-*"))
 

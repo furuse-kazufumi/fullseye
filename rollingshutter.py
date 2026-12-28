@@ -45,7 +45,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy import ndimage
+from lazy_scipy import ndimage
 
 #: The search for the row a point was read at stops when it has settled; at most this many passes (rows near folding).
 _MAX_PASSES = 60

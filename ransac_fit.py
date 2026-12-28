@@ -159,6 +159,7 @@ def ransac_plane(points, thresh, iters=500, seed=0):
     Returns:
         (params, inlier_mask, info)。params = {"normal": (3,), "d": float, "point": (3,)}
         で平面は ``normal·x + d = 0``。inlier_mask=(N,) bool。
+        最終リフィット後の距離で内点を更新 / A completed final refit is scored again.
     """
     P = _check_points(points, 3, "ransac_plane")
     rng = np.random.default_rng(seed)
@@ -194,6 +195,7 @@ def ransac_plane(points, thresh, iters=500, seed=0):
     mask = dist < thresh
     if int(mask.sum()) >= 3:
         normal, point = _fit_plane_ls(P[mask])
+        mask = np.abs((P - point) @ normal) < thresh
     elif not fallback:
         # 実仮説はあったがリフィット後に縮退 → 実測 consensus(best_mask)を保持。
         mask = best_mask
@@ -220,6 +222,7 @@ def ransac_sphere(points, thresh, iters=500, seed=0):
 
     Returns:
         (params, inlier_mask, info)。params = {"center": (3,), "radius": float}。
+        最終リフィット後の距離で内点を更新 / A completed final refit is scored again.
     """
     P = _check_points(points, 4, "ransac_sphere")
     rng = np.random.default_rng(seed)
@@ -258,6 +261,7 @@ def ransac_sphere(points, thresh, iters=500, seed=0):
         fit2 = _fit_sphere_ls(P[mask])
         if fit2 is not None:
             c, r = fit2
+            mask = np.abs(np.linalg.norm(P - c, axis=1) - r) < thresh
     elif not fallback:
         # 実仮説はあったがリフィット後に縮退 → 実測 consensus(best_mask)を保持。
         mask = best_mask
@@ -283,6 +287,7 @@ def ransac_line(points, thresh, iters=300, seed=0):
 
     Returns:
         (params, inlier_mask, info)。params = {"point": (3,), "direction": (3,)}(単位方向)。
+        最終リフィット後の距離で内点を更新 / A completed final refit is scored again.
     """
     P = _check_points(points, 2, "ransac_line")
     rng = np.random.default_rng(seed)
@@ -318,6 +323,7 @@ def ransac_line(points, thresh, iters=300, seed=0):
     mask = dist < thresh
     if int(mask.sum()) >= 2:
         point, direction = _fit_line_ls(P[mask])
+        mask = np.linalg.norm(np.cross(P - point, direction), axis=1) < thresh
     elif not fallback:
         # 実仮説はあったがリフィット後に縮退 → 実測 consensus(best_mask)を保持。
         mask = best_mask

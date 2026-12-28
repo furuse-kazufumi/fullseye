@@ -41,3 +41,13 @@ def test_ambiguous_and_wrong_version_are_refused():
         fullseye.to_jsonable({"$nonfinite": "nan", "b": math.nan}, "table")
     with pytest.raises(ValueError):
         fullseye.from_jsonable({"fullseye_sort": "scalar", "version": 2, "payload": {"value": 1.0}})
+
+
+def test_the_line_report_of_a_batch_keeps_nan(tmp_path):
+    from fullseye.inspect_batch import inspect_batch
+    from fullseye.jsonio import from_json_lines
+    np.save(tmp_path / "one.npy", np.zeros((4, 4)))
+    path = tmp_path / "report.jsonl"
+    inspect_batch(tmp_path, measure=lambda image: {"width": np.nan}, report_path=path)
+    rows = from_json_lines(path.read_text(encoding="utf-8"))
+    assert len(rows) == 1 and "nan" in repr(rows[0]).lower()

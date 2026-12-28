@@ -81,9 +81,20 @@ To keep a surface, save its arrays.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
 - NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
 
+### Changed defaults: measuring edges, contours, fits and partial matching
+
+- Partial NCC rechecks faint windows using locally centered samples. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
+- `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
+- Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
+- Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
+- `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
+- `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
+- `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
+
 ### New: rolling shutter (rows read one after another) taken out of pictures of moving parts
 
-Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy only. Row `r` is read at
+Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy and scipy. Row `r` is read at
 `(r - reference_row) * line_time_s`. A motion is a translation, a rotation in the picture or a vibration, or a list of them.
 The names are provisional. With a global shutter none of this is needed. The module text says where to find the line time in a
 data sheet and how to measure it with a blinking LED.
@@ -192,7 +203,7 @@ beside the outline can be taken for the edge. Where the print in an overlap is f
 - `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
   `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
   Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
-  byte for byte as before. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
+  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
 
 ### Fixed: dense patch distances (`patchdist_fit`, `patchdist_score`)
 
@@ -209,6 +220,11 @@ beside the outline can be taken for the edge. Where the print in an overlap is f
 - Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
 - Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
 - NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
+
+### Fixed: fits and roughness of input that cannot be measured
+
+- `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
+- `profile_params` and `surface_params` raise the documented flat-input error for exactly constant heights.
 
 ## 1.3.8 — 2026-12-29
 

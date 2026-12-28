@@ -49,8 +49,7 @@ import math
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from scipy import ndimage
-from scipy.spatial import cKDTree
+from lazy_scipy import ndimage
 
 MEASURED, FILLED, UNKNOWN = 0, 1, 2
 R_NONE, R_LARGE_HOLE, R_STEP, R_FEW, R_UNLIKE = 0, 1, 2, 3, 4
@@ -321,6 +320,7 @@ def _lone_points(z, m, near, nz, step):
     py, px = np.nonzero(m)
     if len(py) < 13:
         return lone
+    from scipy.spatial import cKDTree
     tree = cKDTree(np.column_stack([py, px]))
     v = z[py, px]
     who = np.nonzero(near[py, px])[0]
@@ -702,6 +702,7 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
                     sure = use & ~_by_an_edge(img, [max(abs(o[a]) for o in moves) for a in (0, 1)], grain)
                     if sure.sum() >= 0.2 * use.sum():  # else the image is all edges: they say nothing about sides
                         py, px = np.nonzero(sure)
+                    from scipy.spatial import cKDTree
                     tree = cKDTree(np.column_stack([py, px]))
                 j = np.nonzero(~fill)[0]
                 k = _reach_count(nmin, len(py))
