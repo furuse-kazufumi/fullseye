@@ -11,8 +11,8 @@ import math
 import numpy as np
 
 import studio_theme
-from fullseye_plot import FAMILIES, KINDS, from_item
-from fullseye_plot_draw import View, number_text
+from fullseye_plot import FAMILIES, KINDS, MORE, from_item
+from fullseye_plot_draw import View, _shown_labels, number_text
 from fullseye_plot_words import word
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import Look
@@ -78,6 +78,45 @@ def icon(QtGui, QtCore, name, px=40):
         for x, y in ((5, 8.5), (10, 12), (15, 14)):
             lines((x, 16.5), (x, y), width=2.4)
         lines((5, 7), (10, 4.5), (16, 3.5), width=1.1)
+    elif name == "bar":
+        for x, y in ((4.5, 10), (7.5, 6), (12.5, 12), (15.5, 4.5)):
+            lines((x, 16), (x, y), width=2.2)
+    elif name == "area":
+        lines((3.5, 16.5), (3.5, 10), (8, 5.5), (12, 9), (16.5, 4), (16.5, 16.5), (3.5, 16.5))
+        lines((3.5, 13.5), (8, 11), (12, 13), (16.5, 10), width=1.1)
+    elif name == "radar":
+        lines((10, 2.5), (17, 7.8), (14.4, 16.2), (5.6, 16.2), (3, 7.8), (10, 2.5), width=1.1)
+        lines((10, 5.5), (13.4, 9), (12.6, 13.6), (7.6, 13), (6, 8.8), (10, 5.5))
+    elif name == "pie":
+        p.setPen(QtGui.QPen(ink, 1.5 * s))
+        p.drawEllipse(QtCore.QPointF(10 * s, 10 * s), 7 * s, 7 * s)
+        lines((10, 3), (10, 10), (16, 13.5), width=1.5)
+        lines((10, 10), (4.2, 13.8), width=1.5)
+    elif name == "treemap":
+        lines((3, 3), (17, 3), (17, 17), (3, 17), (3, 3))
+        lines((10.5, 3), (10.5, 17), width=1.4)
+        lines((10.5, 10.5), (17, 10.5), width=1.4)
+        lines((14, 10.5), (14, 17), width=1.4)
+    elif name == "waterfall":
+        for x, a, b in ((4, 16.5, 11), (8, 11, 5), (12, 5, 9), (16, 16.5, 9)):
+            lines((x, a), (x, b), width=2.4)
+    elif name == "combo":
+        for x, y in ((5, 11), (10, 9), (15, 12)):
+            lines((x, 16.5), (x, y), width=2.4)
+        lines((4, 8), (10, 3.5), (16, 6), width=1.4)
+    elif name == "bubble":
+        p.setPen(QtGui.QPen(ink, 1.5 * s))
+        for x, y, r in ((7, 12, 3.6), (14, 6.5, 2.5), (15, 15, 1.4)):
+            p.drawEllipse(QtCore.QPointF(x * s, y * s), r * s, r * s)
+    elif name == "heatmap":
+        for i, strong in enumerate((1.0, 0.3, 0.6, 0.45, 0.8, 0.2, 0.15, 0.55, 1.0)):
+            p.setOpacity(strong)
+            p.fillRect(QtCore.QRectF((3 + i % 3 * 4.8) * s, (3 + i // 3 * 4.8) * s, 4.2 * s, 4.2 * s), ink)
+        p.setOpacity(1.0)
+    elif name == "contour":
+        p.setPen(QtGui.QPen(ink, 1.4 * s))
+        for r in (2.0, 4.5, 7.2):
+            p.drawEllipse(QtCore.QPointF((10 + (7.2 - r) * 0.25) * s, 10 * s), r * s, r * 0.85 * s)
     elif name == "marked":
         p.setPen(QtCore.Qt.PenStyle.NoPen)
         p.setBrush(ink)
@@ -198,7 +237,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def keyPressEvent(self, event):
             pane, seen, key = self.pane, self.pane.seen, event.key()
-            keys = {Qt.Key.Key_1: 0, Qt.Key.Key_2: 1, Qt.Key.Key_3: 2, Qt.Key.Key_4: 3, Qt.Key.Key_5: 4}
+            keys = {Qt.Key.Key_1: 0, Qt.Key.Key_2: 1, Qt.Key.Key_3: 2, Qt.Key.Key_4: 3, Qt.Key.Key_5: 4, Qt.Key.Key_6: 5}
             if seen is None or event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
                 super().keyPressEvent(event)
             elif key in keys and keys[key] < len(pane.family()):
@@ -207,7 +246,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 items = seen.items()
                 if items.size:
                     to = int(items[-1]) + 1 if key == Qt.Key.Key_Right else int(items[0]) - 1
-                    seen.select(seen.rows_of_items([min(max(0, to), seen.plot.fig["count"] - 1)]))
+                    seen.select(seen.rows_of_items([min(max(0, to), (seen.plot.values.size if seen.plot.kind in MORE else seen.plot.fig["count"]) - 1)]))
                     pane.changed(static=False)
             elif key == Qt.Key.Key_M:
                 pane.select_marked()
@@ -396,7 +435,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def family(self):
             """The kinds of chart that show the values of this window."""
-            return FAMILIES[0] if self.seen is None else next(f for f in FAMILIES if self.seen.plot.kind in f)
+            return FAMILIES[0] if self.seen is None else self.seen.family()
 
         def band(self):
             """Height that the row of buttons covers when the pane stands alone; a viewer window has its row beside the pane."""
@@ -418,6 +457,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             for name in KINDS:
                 a[name].setChecked(self.seen.plot.kind == name)
                 a[name].setVisible(name in self.family() and len(self.family()) > 1)
+            a["marked"].setVisible(self.seen.plot.kind not in MORE)
             a["marked"].setEnabled(bool(len(self.seen.marked_rows())))
             a["clear"].setEnabled(bool(self.seen.rows.size))
             self._say_status()
@@ -439,7 +479,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if chosen:
                 values = [v for v in chosen["values"] if v is not None]
                 shown = ", ".join(map(str, chosen["numbers"][:10])) + (" … (%d)" % len(chosen["numbers"]) if len(chosen["numbers"]) > 10 else "")
-                text = word("selected: %s", self.lang, shown)
+                text = word("chosen: %s", self.lang, _shown_labels(chosen)) if "labels" in chosen else word("selected: %s", self.lang, shown)
                 if values:
                     text += "   ·   " + (number_text(values[0], self.lang, 5) if len(values) == 1 else "%s … %s" % (
                         number_text(min(values), self.lang, 5), number_text(max(values), self.lang, 5))) + (" " + seen.plot.unit if seen.plot.unit else "")
@@ -577,7 +617,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return image
 
         def tool_actions(self):
-            return [self.actions_by_name[n] for n in (*(KINDS if self.seen is None else self.family() if len(self.family()) > 1 else ()), "marked", "copy", "save")]
+            return [self.actions_by_name[n] for n in (*(KINDS if self.seen is None else self.family() if len(self.family()) > 1 else ()),
+                                                   *(() if self.seen is not None and self.seen.plot.kind in MORE else ("marked",)), "copy", "save")]
 
         def menu_actions(self):
             a = self.actions_by_name

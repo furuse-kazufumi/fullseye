@@ -251,7 +251,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # fullseye_view_chart_*: histogram, hue, profile and scatter, linked with the picture window.
   "fullseye_view_chart_draw", "fullseye_view_chart_model", "fullseye_view_chart_pane", "fullseye_view_chart_words",
   # fullseye_plot*: charts of measured values (control charts, capability), their window and the Office files.
-  "fullseye_plot", "fullseye_plot_draw", "fullseye_plot_groups", "fullseye_plot_office", "fullseye_plot_pane", "fullseye_plot_words",
+  "fullseye_plot", "fullseye_plot_draw", "fullseye_plot_groups", "fullseye_plot_more", "fullseye_plot_office", "fullseye_plot_pane", "fullseye_plot_words",
   # fullseye_view_lens_*: a lens with its light paths, whose surfaces can be moved and bent.
   "fullseye_view_lens_data", "fullseye_view_lens_draw", "fullseye_view_lens_model", "fullseye_view_lens_pane", "fullseye_view_lens_result",
   "fullseye_view_lens_trace", "fullseye_view_lens_words",

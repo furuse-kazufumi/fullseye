@@ -23,6 +23,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.
 - `.xlsx`, `.docx`, `.pptx`: real Office charts, whose numbers can be changed there. The limits are numbers and do not follow such a change.
   The files fit the published schema (ISO/IEC 29500); they have not been opened in Office yet.
+- Charts of a table of numbers (rows x columns, a dict of columns, a DataFrame, a `.csv` file): `"bar"` (`stacked=True`, `stacked="percent"`,
+  `horizontal=True`), `"area"`, `"radar"`, `"pie"`, `"treemap"`, `"waterfall"`, `"combo"` (`second=` names the lines on the scale at the right),
+  `"bubble"` (`x=`, `y=`, `value=`), `"heatmap"` and `"contour"` (`levels=`). Bars and areas start at 0. A pie, a tree map or a radar chart with
+  negative values is refused; notes say when a chart is hard to compare (many slices or axes, units that differ, percentages that do not add up
+  to 100). In Office files heat maps, contour lines and tree maps are pictures, and the file says so; the others are real charts.
 - A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several
   gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
   and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.

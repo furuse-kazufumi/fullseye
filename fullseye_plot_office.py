@@ -3,7 +3,8 @@
 
 What is written is a chart of Office (DrawingML), not a picture: its colours, words and numbers can be changed there. Word and PowerPoint keep
 the numbers in a small workbook inside the file ("Edit data"). The limits are written as numbers: **when a value is changed there, the limits
-and the marks stay as Fullseye has computed them.** The sentences below the chart (reasons, notes, formula) are plain text.
+and the marks stay as Fullseye has computed them.** Heat maps, contour lines and tree maps have no such chart in every version of Office: they are
+pictures, and the text beside them says so; Excel gets their numbers in the sheet. The sentences below the chart (reasons, notes, formula) are plain text.
 """
 from __future__ import annotations
 
@@ -77,6 +78,11 @@ def _book(sheets, charts=()):
                           '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
                           '<xdr:cNvPr id="%d" name="Chart %d"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>%s'
                           '</xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>' % (left, top, left + wide, top + high, i + 2, i + 1, _graphic("rId%d" % (i + 1))))
+            if isinstance(chart, bytes):
+                frames[-1] = _sheet_picture(chart, left, top, i + 1)
+                links.append(("rId%d" % (i + 1), "image", "../media/chart%d.png" % number))
+                parts.append(("xl/media/chart%d.png" % number, chart))
+                continue
             links.append(("rId%d" % (i + 1), "chart", "../charts/chart%d.xml" % number))
             parts.append(("xl/charts/chart%d.xml" % number, chart))
             kinds.append(("/xl/charts/chart%d.xml" % number, _TYPE + "drawingml.chart+xml"))
@@ -95,6 +101,19 @@ def _book(sheets, charts=()):
     return [("[Content_Types].xml", _types(kinds)), ("_rels/.rels", _links([("rId1", "officeDocument", "xl/workbook.xml")])), ("xl/workbook.xml", book),
             ("xl/_rels/workbook.xml.rels", _links([("rId%d" % i, "worksheet", "worksheets/sheet%d.xml" % i) for i in range(1, count + 1)]
                                                   + [("rId%d" % (count + 1), "styles", "styles.xml")])), ("xl/styles.xml", styles), *parts]
+
+
+def _sheet_picture(data, column, row, number):
+    """A PNG beside the numbers, in its own shape."""
+    wide, high = _size(data)
+    return ('<xdr:oneCellAnchor><xdr:from><xdr:col>%d</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="%d" cy="%d"/>'
+            '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="%d" name="Picture %d"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId%d"/><a:stretch><a:fillRect/></a:stretch>'
+            '</xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/>'
+            '</xdr:oneCellAnchor>' % (column, row, 7000000, 7000000 * high // wide, number + 1, number, number, 7000000, 7000000 * high // wide))
+
+
+def _size(png):
+    return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
 
 
 def _zipped(parts):
@@ -159,10 +178,11 @@ def _words(text, size, bold=False, turn=False, colour=BLACK):
             '</c:rich></c:tx><c:overlay val="0"/></c:title>' % (' rot="-5400000" vert="horz"' if turn else "", size, bold, size, bold, _solid(colour), _esc(_clean(text))))
 
 
-def _axis(kind, own, other, place, title="", low=None, high=None, hidden=False, grid=False, skip=None, between=None, turn=False, number_format="General", crosses=None):
+def _axis(kind, own, other, place, title="", low=None, high=None, hidden=False, grid=False, skip=None, between=None, turn=False, number_format="General", crosses=None,
+          down=False):
     """One axis; the order of its parts is prescribed by the format."""
-    out = ['<c:axId val="%d"/><c:scaling><c:orientation val="minMax"/>%s%s</c:scaling><c:delete val="%d"/><c:axPos val="%s"/>' % (
-        own, "" if high is None else '<c:max val="%r"/>' % float(high), "" if low is None else '<c:min val="%r"/>' % float(low), hidden, place)]
+    out = ['<c:axId val="%d"/><c:scaling><c:orientation val="%s"/>%s%s</c:scaling><c:delete val="%d"/><c:axPos val="%s"/>' % (
+        own, "maxMin" if down else "minMax", "" if high is None else '<c:max val="%r"/>' % float(high), "" if low is None else '<c:min val="%r"/>' % float(low), hidden, place)]
     if grid:
         out.append("<c:majorGridlines><c:spPr>%s</c:spPr></c:majorGridlines>" % _line("D9D9D9", 0.75))
     if title:
@@ -364,7 +384,173 @@ def _groups(plot, name, lang):
     return table, make
 
 
-_MAKE = {"capability": _histogram, "pareto": _pareto, "box": _groups, "errorbar": _groups}
+COLOURS = (BLUE, BROWN, "00795A", "A8447F", "7A6A00", "C23B00", "3D50C8", "555555")
+SIGNS = ("circle", "square", "diamond", "triangle")
+
+
+def _paint(i, light=False):
+    """The filling of series *i*: every second one has strokes, as in the drawing."""
+    colour = COLOURS[i % len(COLOURS)]
+    if i % 2:
+        return ('<a:pattFill prst="wdUpDiag"><a:fgClr><a:srgbClr val="FFFFFF"/></a:fgClr><a:bgClr><a:srgbClr val="%s"/></a:bgClr></a:pattFill>' % colour)
+    return '<a:solidFill><a:srgbClr val="%s"><a:alpha val="70000"/></a:srgbClr></a:solidFill>' % colour
+
+
+def _many(plot, name, lang):
+    """Bars, areas, radar, two scales: one series for each column of the table."""
+    from fullseye_plot_draw import heading, quantity_text
+    from fullseye_plot_words import word
+    fig, kind, o = plot.fig, plot.kind, plot.options
+    table, (rows, columns) = _Table(name), fig["cells"].shape
+    where = table.add(word("row", lang), fig["names"])
+    label = quantity_text(plot, lang)
+    series = [table.add(s or label, fig["cells"][:, i]) for i, s in enumerate(fig["series"])]
+    second = [i for i, s in enumerate(fig["series"]) if s in o.get("second", ())] if kind == "combo" else []
+    first = [i for i in range(columns) if i not in second]
+    stacked, flat = o.get("stacked"), bool(o.get("horizontal"))
+
+    def one(i, look, more="", tail=""):
+        return '<c:ser><c:idx val="%d"/><c:order val="%d"/>%s<c:spPr>%s</c:spPr>%s%s%s%s</c:ser>' % (
+            i, i, table.title(series[i]), look, more, table.values("cat", where), table.values("val", series[i]), tail)
+
+    def lines(chosen, tag, own, other, smooth):
+        return "".join(one(i, _line(COLOURS[i % 8], 2.25), _marker(SIGNS[i % 4], 7, COLOURS[i % 8]), smooth) for i in chosen)
+
+    def make(linked):
+        skip = max(1, math.ceil(rows / 30))
+        if kind == "radar":
+            area = ('<c:radarChart><c:radarStyle val="marker"/><c:varyColors val="0"/>%s<c:axId val="101"/><c:axId val="102"/></c:radarChart>' % lines(range(columns), "radar", 101, 102, "")
+                    + _axis("catAx", 101, 102, "b", grid=True) + _axis("valAx", 102, 101, "l", low=0.0, grid=True))
+            return [_space(heading(plot, lang), area, columns > 1, linked=linked)]
+        if kind == "area":
+            area = ('<c:areaChart><c:grouping val="%s"/><c:varyColors val="0"/>%s<c:axId val="101"/><c:axId val="102"/></c:areaChart>'
+                    % ("stacked" if columns > 1 else "standard", "".join(one(i, _paint(i)) for i in range(columns)))
+                    + _axis("catAx", 101, 102, "b", skip=skip) + _axis("valAx", 102, 101, "l", label, grid=True, turn=True, between="midCat"))
+            return [_space(heading(plot, lang), area, columns > 1, linked=linked)]
+        grouping = "percentStacked" if stacked == "percent" else "stacked" if stacked else "clustered"
+        labels = "" if len(first) * rows > 60 or kind == "combo" else _LABELS % ("ctr" if stacked else "outEnd", 1)
+        bars = "".join(one(i, _paint(i), '<c:invertIfNegative val="0"/>' + labels) for i in first)
+        area = ('<c:barChart><c:barDir val="%s"/><c:grouping val="%s"/><c:varyColors val="0"/>%s<c:gapWidth val="%d"/>%s<c:axId val="101"/><c:axId val="102"/></c:barChart>'
+                % ("bar" if flat else "col", grouping, bars, 25 if stacked or len(first) == 1 else 40, '<c:overlap val="100"/>' if stacked else ""))
+        if kind == "combo":
+            area += ('<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>%s<c:marker val="1"/><c:axId val="103"/><c:axId val="104"/></c:lineChart>'
+                     % lines(second, "line", 103, 104, '<c:smooth val="0"/>'))
+            names = [", ".join(fig["series"][i] for i in part) for part in (first, second)]
+            sides = _two_scales(plot)
+            area += (_axis("catAx", 101, 102, "b", skip=skip) + _axis("valAx", 102, 101, "l", names[0] + (" [%s]" % plot.unit if plot.unit else ""), *sides[0], grid=True, turn=True)
+                     + _axis("catAx", 103, 104, "b", hidden=True) + _axis("valAx", 104, 103, "r", names[1], *sides[1], turn=True, crosses="max"))
+        else:
+            # laid down: the first row at the top, so the axis runs downwards and the numbers cross it at its far end
+            shown = word("share", lang) if stacked == "percent" else label
+            area += (_axis("catAx", 101, 102, "l" if flat else "b", skip=skip, down=flat)
+                     + _axis("valAx", 102, 101, "b" if flat else "l", shown, grid=True, turn=not flat, crosses="max" if flat else None,
+                             number_format="0%" if stacked == "percent" else "General"))
+        return [_space(heading(plot, lang), area, columns > 1, linked=linked)]
+    return table, make
+
+
+def _two_scales(plot):
+    """Ends of the two scales as the drawing has them, 0 at the same height."""
+    from fullseye_plot_draw import View
+    view = View(plot)
+    view.whole(1200, 800)
+    return view.last["scales"]
+
+
+def _pie(plot, name, lang):
+    from fullseye_plot_draw import heading, quantity_text
+    from fullseye_plot_words import word
+    table = _Table(name)
+    where, column = table.add(word("row", lang), plot.fig["names"]), table.add(quantity_text(plot, lang), plot.values)
+
+    def make(linked):
+        slices = "".join('<c:dPt><c:idx val="%d"/><c:bubble3D val="0"/><c:spPr><a:solidFill><a:srgbClr val="%s"><a:alpha val="70000"/></a:srgbClr></a:solidFill>%s</c:spPr></c:dPt>'
+                         % (i, COLOURS[i % 8], _line("FFFFFF", 1.5)) for i in range(plot.values.size))
+        labels = ('<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/><c:showSerName val="0"/>'
+                  '<c:showPercent val="1"/><c:showBubbleSize val="0"/><c:separator> </c:separator><c:showLeaderLines val="1"/></c:dLbls>')
+        area = ('<c:pieChart><c:varyColors val="1"/><c:ser><c:idx val="0"/><c:order val="0"/>%s%s%s%s%s</c:ser><c:firstSliceAng val="0"/></c:pieChart>'
+                % (table.title(column), slices, labels, table.values("cat", where), table.values("val", column)))
+        return [_space(heading(plot, lang), area, False, linked=linked)]
+    return table, make
+
+
+def _waterfall(plot, name, lang):
+    """Stacked bars on an invisible one. A step across 0 has a part above and a part below."""
+    from fullseye_plot_draw import heading, quantity_text
+    from fullseye_plot_words import word
+    table, v = _Table(name), plot.values
+    a, b = np.asarray(plot.fig["table"]["from"]), np.asarray(plot.fig["table"]["to"])
+    low, high = np.minimum(a, b), np.maximum(a, b)
+    where = table.add(word("row", lang), plot.fig["names"] + [word("sum", lang)])
+    table.add(quantity_text(plot, lang), np.r_[v, b[-1]])
+    hidden = table.add("0", np.r_[np.where(low > 0, low, np.where(high < 0, high, 0.0)), 0.0])
+    above, below = np.maximum(high, 0) - np.maximum(low, 0), np.minimum(low, 0) - np.minimum(high, 0)
+    series = [(hidden, "<a:noFill/>")]
+    for i, (text, chosen) in enumerate(((word("increase", lang), v > 0), (word("decrease", lang), v < 0))):
+        for part in (above, below):
+            series.append((table.add(text, np.r_[np.where(chosen, part, 0.0), 0.0]), _paint(i)))
+    series.append((table.add(word("sum", lang), np.r_[np.zeros(v.size), b[-1]]), _solid(GREY)))
+
+    def make(linked):
+        bars = "".join('<c:ser><c:idx val="%d"/><c:order val="%d"/>%s<c:spPr>%s</c:spPr><c:invertIfNegative val="0"/>%s%s</c:ser>' % (
+            i, i, table.title(c), look, table.values("cat", where), table.values("val", c)) for i, (c, look) in enumerate(series))
+        area = ('<c:barChart><c:barDir val="col"/><c:grouping val="stacked"/><c:varyColors val="0"/>%s<c:gapWidth val="40"/><c:overlap val="100"/><c:axId val="101"/><c:axId val="102"/></c:barChart>' % bars
+                + _axis("catAx", 101, 102, "b") + _axis("valAx", 102, 101, "l", quantity_text(plot, lang), grid=True, turn=True))
+        return [_space(heading(plot, lang), area, leave=(0, 2, 4), linked=linked)]
+    return table, make
+
+
+def _bubbles(plot, name, lang):
+    from fullseye_plot_draw import heading
+    from fullseye_plot_words import word
+    table, o = _Table(name), plot.options
+    x, y = (np.array([np.nan if v is None else v for v in o[k]], np.float64) for k in "xy")
+    of = o.get("by") or [""] * x.size
+    whole = np.isfinite(x) & np.isfinite(y) & np.isfinite(plot.values)
+    names = [word(n, lang) if n in ("x", "y", "size") else n for n in plot.fig["axes"]]
+    series = []
+    for i, group in enumerate(dict.fromkeys(of)):
+        rows = np.nonzero(whole & np.array([one == group for one in of]))[0]
+        if rows.size:
+            table.add(word("row", lang), [plot.fig["names"][r] for r in rows])
+            series.append((i, table.add(names[0], x[rows]), table.add(group or names[1], y[rows]), table.add(names[2], plot.values[rows])))
+
+    def make(linked):
+        rows = "".join('<c:ser><c:idx val="%d"/><c:order val="%d"/>%s<c:spPr><a:solidFill><a:srgbClr val="%s"><a:alpha val="70000"/></a:srgbClr></a:solidFill>%s</c:spPr><c:invertIfNegative val="0"/>'
+                       '%s%s%s<c:bubble3D val="0"/></c:ser>' % (n, n, table.title(cy), COLOURS[i % 8], _line("FFFFFF", 1), table.values("xVal", cx), table.values("yVal", cy), table.values("bubbleSize", cs))
+                       for n, (i, cx, cy, cs) in enumerate(series))
+        area = ('<c:bubbleChart><c:varyColors val="0"/>%s<c:bubbleScale val="60"/><c:showNegBubbles val="0"/><c:sizeRepresents val="area"/><c:axId val="103"/><c:axId val="104"/></c:bubbleChart>' % rows
+                + _axis("valAx", 103, 104, "b", names[0], between="midCat", crosses="min") + _axis("valAx", 104, 103, "l", names[1], grid=True, turn=True, between="midCat", crosses="min"))
+        return [_space(heading(plot, lang), area, len(series) > 1, linked=linked)]
+    return table, make
+
+
+def _drawn(plot, name, lang):
+    """No chart of Office: the numbers for the sheet, and a PNG."""
+    from fullseye_plot_words import word
+    table, fig = _Table(name), plot.fig
+    if plot.kind == "treemap":
+        table.add(word("row", lang), fig["names"])
+        table.add(word("value", lang), plot.values)
+    else:
+        x, y = plot.options.get("x"), plot.options.get("y")
+        if max(fig["cells"].shape) > 1000:
+            raise ValueError("a sheet takes at most 1000 x 1000 numbers of such a picture, got %d x %d; save it as .png or .svg" % fig["cells"].shape)
+        table.add("y \\ x" if x or y else "", y or fig["names"])
+        for i, column in enumerate(fig["cells"].T):
+            table.add("%.12g" % x[i] if x else fig["series"][i] or "1", column)
+
+    def make(_linked):
+        space = io.BytesIO()
+        plot.picture(960, 600, lang=lang, scale=2.0).convert("RGB").save(space, "PNG")
+        return [space.getvalue()]
+    return table, make
+
+
+PICTURES = ("heatmap", "contour", "treemap")
+_FIXED = {"box": "office is fixed groups", "errorbar": "office is fixed groups", "pareto": "office is fixed groups", "waterfall": "office steps are fixed",
+          **dict.fromkeys(PICTURES, "office is a picture"), **dict.fromkeys(("bar", "area", "radar", "combo", "bubble", "pie"), "office can be changed")}
+_MAKE = {**dict.fromkeys(("bar", "area", "radar", "combo"), _many), "pie": _pie, "waterfall": _waterfall, "bubble": _bubbles, **dict.fromkeys(PICTURES, _drawn), "capability": _histogram, "pareto": _pareto, "box": _groups, "errorbar": _groups}
 
 
 class _Plain:
@@ -380,7 +566,7 @@ def _sentences(plot, lang):
     from fullseye_view_chart_model import Look
     look = Look(False, lang)
     from fullseye_plot_words import word
-    return [word("office is fixed groups" if plot.kind in _MAKE and plot.kind != "capability" else "office is fixed", lang)] + [t.replace("◆", "") for t, _colour in View(plot)._sentences(look)]
+    return [word(_FIXED.get(plot.kind, "office is fixed"), lang)] + [t.replace("◆", "") for t, _colour in View(plot)._sentences(look)]
 
 
 def _facts(plot, lang):
@@ -417,12 +603,17 @@ def write(path, plots, lang="en"):
             charts.append([])
         return office._write(path, _book(sheets, charts), ending)
     folder, parts, links, kinds, number = "word" if ending == ".docx" else "ppt", [], [], [], 0
-    placed = []
+    placed, pictures = [], {}
     for plot, table, make in made:
-        book = _zipped(_book([(table.name, table.columns)]))
-        mine = []
-        for chart in make(True):
+        found, mine = make(True), []
+        book = None if isinstance(found[0], bytes) else _zipped(_book([(table.name, table.columns)]))
+        for chart in found:
             number += 1
+            if isinstance(chart, bytes):
+                parts.append(("%s/media/chart%d.png" % (folder, number), chart))
+                pictures[number] = _size(chart)
+                mine.append(number)
+                continue
             parts += [("%s/charts/chart%d.xml" % (folder, number), chart),
                       ("%s/charts/_rels/chart%d.xml.rels" % (folder, number), _links([("rId1", "package", "../embeddings/chart%d.xlsx" % number)])),
                       ("%s/embeddings/chart%d.xlsx" % (folder, number), book)]
@@ -433,6 +624,15 @@ def write(path, plots, lang="en"):
         body = []
         for plot, mine in placed:
             for n, i in enumerate(mine):
+                if i in pictures:
+                    links.append(("rIdC%d" % i, "image", "media/chart%d.png" % i))
+                    size = 6100000, 6100000 * pictures[i][1] // pictures[i][0]
+                    body.append('<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="40"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%d" cy="%d"/>'
+                                '<wp:docPr id="%d" name="Picture %d" descr="%s"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic>'
+                                '<pic:nvPicPr><pic:cNvPr id="%d" name="chart%d.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdC%d"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+                                '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>'
+                                '</wp:inline></w:drawing></w:r></w:p>' % (*size, i, i, _esc(" ".join(_sentences(plot, lang))[:400]), i, i, i, *size))
+                    continue
                 share = plot.fig["panels"][n]["share"] if len(mine) > 1 else 0.66
                 links.append(("rIdC%d" % i, "chart", "charts/chart%d.xml" % i))
                 body.append('<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="40"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%d" cy="%d"/>'
@@ -454,6 +654,14 @@ def write(path, plots, lang="en"):
         room = office._HIGH - top - 150000 - 260000 * min(6, len(texts) + 1)
         for n, i in enumerate(mine):
             high = round(room * (plot.fig["panels"][n]["share"] if len(mine) > 1 else 1.0))
+            if i in pictures:
+                wide = min(office._WIDE - 2 * office._EDGE, high * pictures[i][0] // pictures[i][1])
+                own.append(("rId%d" % (n + 2), "image", "../media/chart%d.png" % i))
+                shapes.append('<p:pic><p:nvPicPr><p:cNvPr id="%d" name="Picture %d" descr="%s"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId%d"/><a:stretch><a:fillRect/></a:stretch>'
+                              '</p:blipFill><p:spPr><a:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
+                              % (n + 2, i, _esc(" ".join(texts)[:400]), n + 2, (office._WIDE - wide) // 2, top, wide, wide * pictures[i][1] // pictures[i][0]))
+                top += high
+                continue
             own.append(("rId%d" % (n + 2), "chart", "../charts/chart%d.xml" % i))
             shapes.append('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="%d" name="Chart %d" descr="%s"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="%d" y="%d"/>'
                           '<a:ext cx="%d" cy="%d"/></p:xfrm>%s</p:graphicFrame>' % (n + 2, i, _esc(" ".join(texts)[:400]), office._EDGE, top, office._WIDE - 2 * office._EDGE, high,
