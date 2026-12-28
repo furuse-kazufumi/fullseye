@@ -56,6 +56,8 @@ def _family(shapes, op):
                          % (op, x.shape))
     if not np.all(np.isfinite(x)):
         raise ValueError("%s: the good shapes must be finite" % op)
+    if np.abs(x).max() > 1e100:
+        raise ValueError("%s: coordinates beyond 1e100 cannot be squared" % op)
     return x
 
 
@@ -81,6 +83,13 @@ def _gpa(x):
         if done:
             break
     return np.stack([_wprocrustes(s, ref, w) for s in x])
+
+
+def _floor(x):
+    """The smallest variance that counts: the numbers cannot tell less (1e-9 of the size of the parts, and the steps of
+    the coordinates)."""
+    size = float(np.max(np.ptp(x, axis=1)))
+    return (1e-9 * size) ** 2 + (4 * np.finfo(float).eps * float(np.abs(x).max())) ** 2
 
 
 def _pca(flat, k):
@@ -343,15 +352,16 @@ def _learn(x, n_components, kmax, d0, closed):
         mean, comps, var = _pca(np.delete(flat, i, axis=0), k)
         left.append((mean.reshape(M, d), comps.reshape(-1, M, d), var))
     # the good parts have no size smaller than the numbers can tell
-    floor = (1e-9 * float(np.abs(al).max())) ** 2
+    floor = _floor(x)
     sd = np.full(M, math.inf)
     for robust in (False, True):
         fit_sd = sd                                                                 # what the fits below were weighted with
         fits = [_fit({"mean": m_, "comps": c_, "sd": sd, "nrm": nrm}, al[i], meas, robust) for i, (m_, c_, _) in enumerate(left)]
         r2 = np.array([_across(f[1], nrm) for f in fits])
         typical = max(float(np.median(r2.mean(0))), floor)
-        sd = np.sqrt((r2.sum(0) + d0 * typical) / (N + d0))
-    var_out = (r2.sum(0) - r2 + d0 * typical) / (N - 1 + d0)                       # each part: spread of the others
+        sd = np.sqrt(np.maximum((r2.sum(0) + d0 * typical) / (N + d0), floor))
+    var_out = np.maximum((r2.sum(0) - r2 + d0 * typical) / (N - 1 + d0), floor)    # each part: spread of the others
+    tiny = floor / typical                                                          # the same floor for what follows
     nu = float(max(N - 1 - k, 2) + d0)
     limits, tops = [], np.zeros((N, len(widths)))
     lever = [_lever(f[2], v_, N - 1) for f, (_, _, v_) in zip(fits, left)]
@@ -361,9 +371,10 @@ def _learn(x, n_components, kmax, d0, closed):
         q, scale = z2[j], np.ones(M)
         if w > 1:                                                                   # neighbours move together: own spread
             typ = float(np.median(q.mean(0)))
-            scale = (q.sum(0) + d0 * typ) / (N + d0)
-            q = q / ((q.sum(0) - q + d0 * typ) / (N - 1 + d0))
+            scale = np.maximum((q.sum(0) + d0 * typ) / (N + d0), tiny)
+            q = q / np.maximum((q.sum(0) - q + d0 * typ) / (N - 1 + d0), tiny)
         s2, nu_w = _tail(q, dq, nu)
+        s2 = max(s2, tiny)
         tops[:, j] = q.max(axis=1)
         # the largest of a part: its median tells how many independent values there are; where parts differ more from each
         # other than independent values do, the scale is raised until the upper tenth agrees as well
@@ -375,18 +386,19 @@ def _learn(x, n_components, kmax, d0, closed):
         s2 *= float(up)
         limits.append({"width": w, "s2": s2, "nu": nu_w, "m_eff": m_eff, "scale": scale})
     b = np.array([f[2] for f in fits]).reshape(N, k)
-    lv = np.array([v for _, _, v in left]).reshape(N, k)
+    lv = np.maximum(np.array([v for _, _, v in left]).reshape(N, k), floor)
     zb2 = b ** 2 / np.maximum(lv, 1e-300)
     mode = {"s2": np.ones(0), "nu": float(N - 1), "m_eff": float(max(k, 1))}
     if k:
         s2 = np.maximum(zb2.mean(0), 1.0)                                           # left-out parts lie wider than those learnt from
         mode = {"s2": s2, "nu": max(_tail(zb2 / s2, 1, float(N - 1))[1], 2.0), "m_eff": float(k)}
     mean, comps, var = _pca(flat, k)
+    var = np.maximum(var, floor)
     return {"mean": mean.reshape(M, d), "components": comps, "variance": var, "n_components": k, "cv_rms": cv,
             "point_sd": sd, "fit_sd": fit_sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
             "loo_modes": (zb2 / mode["s2"]).max(axis=1) if k else np.zeros(N), "loo_scores2": zb2,
             "loo_typical": z2[0].mean(axis=1), "held_tops": np.zeros((0, len(widths))), "held_modes": np.zeros(0),
-            "dims": dq, "closed": bool(closed), "normals": nrm, "n_parts": N}
+            "dims": dq, "closed": bool(closed), "normals": nrm, "n_parts": N, "same": bool(np.median(r2) <= floor)}
 
 
 def _share_of(model, f):
@@ -410,7 +422,7 @@ def _count(model, f):
     n, alarms = len(s), int(np.sum(s > 1))
     rank = math.ceil((1 - f) * (n + 1) - 1e-9)
     if rank <= n:                                                                   # parts set aside were good parts too, perhaps
-        return max(1.0, float(np.sort(s)[rank - 1])), not model["suspects"], n, alarms
+        return max(1.0, float(np.sort(s)[rank - 1])), not model["suspects"] and not model["same"], n, alarms
     return 1.0, False, n, alarms
 
 
@@ -437,9 +449,10 @@ def _score(model, rest, b, meas, lv, mo):
     sd = model["point_sd"] * math.sqrt(_lever(b_in, model["variance"], model["n_parts"]))
     q = _standard(rest, model["normals"], sd, meas, [li["width"] for li in model["limits"]])
     q = np.stack([q[j] / li["scale"] for j, li in enumerate(model["limits"])])
-    top = np.array([np.nanmax(v) if np.any(np.isfinite(v)) else 0.0 for v in q])
+    top = np.array([np.nanmax(v) if not np.all(np.isnan(v)) else 0.0 for v in q])
     z2 = b ** 2 / np.maximum(model["variance"], 1e-300) / model["mode_limit"]["s2"] if model["n_components"] else np.zeros(0)
-    return max(float((top / lv).max()), float(z2.max()) / mo if z2.size else 0.0), top, q, z2
+    score = max(float((top / lv).max()), float(z2.max()) / mo if z2.size else 0.0)
+    return score if score == score else math.inf, top, q, z2                        # what cannot be computed is not ok
 
 
 def _par(model):
@@ -679,7 +692,7 @@ def good_shape_model(shapes, *, n_components="cv", max_components=None, prior_df
         notes.append("no component predicts a part left out better than the mean: the good parts differ only by noise, or by "
                      "too little to learn from %d of them" % model["n_parts"])
     nu = min(li["nu"] for li in model["limits"])
-    if nu <= 6 and nu < 0.5 * (model["n_parts"] - 1):
+    if nu <= 6 and not model["same"] and nu < 0.5 * (model["n_parts"] - 1):
         notes.append("the noise has outliers (tails like a Student distribution with %.3g degrees of freedom): the limits "
                      "are wider for it, small defects are missed, and with few good parts the false alarms can still be several "
                      "times those asked for" % nu)
@@ -711,6 +724,9 @@ def _promise(model, f):
     if promised:
         text = ("the false-alarm rate of %.3g %% is counted on %d good parts: it holds on the average over such sets, and "
                 "with 95 %% it is below %.2g %% for this one, for parts made and measured as those were" % (100 * f, n, 100 * say["one_set_95"]))
+    elif model["same"]:
+        text = ("a false-alarm rate of %.3g %% is not promised: the good parts are the same to the last digits, so they do not "
+                "show how good parts vary, and any difference at all is a defect; measure each part by itself" % (100 * f))
     elif model["suspects"] and n >= math.ceil(1 / f - 1e-9) - 1:
         text = ("a false-alarm rate of %.3g %% is not promised: %d good parts were set aside, and if they are good the rate is higher"
                 % (100 * f, len(model["suspects"])))
@@ -754,6 +770,8 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
             raise ValueError("%s: normals must be %s finite, like the shape" % (op, mean.shape))
         n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
     meas = np.all(np.isfinite(y), axis=1)
+    if np.any(np.abs(y[meas]) > 1e100):
+        raise ValueError("%s: coordinates beyond 1e100 cannot be squared" % op)
     nv = model["n_components"]
     if meas.sum() < max(3, d + 1, 2 * nv + 3):
         raise ValueError("%s: only %d measured points, %d needed" % (op, int(meas.sum()), max(3, d + 1, 2 * nv + 3)))
@@ -765,7 +783,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     lu, mu = _levels(model, min(10 * f, 0.5), frac)
     score, top, q, z2 = _score(model, rest, b, meas, lv, mo)
     doubt = _score(model, rest, b, meas, np.minimum(lu, lv), min(mu, mo))[0]
-    over = np.where(np.isfinite(q), q, 0.0) > lv[:, None]
+    over = np.where(np.isnan(q), 0.0, q) > lv[:, None]
     marked = over[0].copy()
     for j in range(1, len(over)):                             # a mean over neighbours says something new only where no point stands out
         h = model["limits"][j]["width"] // 2
