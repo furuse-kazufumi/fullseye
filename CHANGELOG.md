@@ -5,6 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.10
+
+### MCP: tables of whole numbers
+
+- A table of row numbers, such as the faces of a mesh, reaches the operator as whole numbers. It was handed on as decimals, and
+  `mesh_unfold` and `mesh_cut_open` refused it. The kind of the parameter decides, not how the numbers look: a camera matrix that is
+  written with whole numbers only is still a decimal matrix. A fraction, true/false or a text in such a table is refused.
+- A whole number that a decimal cannot hold exactly (from 2**53 + 1 on) is refused where one decimal number is expected
+  (inputs of one number, `from_jsonable` of a number); it was changed by a few units without a word. A parameter with hundreds of
+  digits is refused with a sentence instead of an internal error. Labels above 2**53 are printed exactly.
+
 ## 1.3.9 — 2026-12-30
 
 ### Changed defaults: grown surfaces (`surfacegrow`)

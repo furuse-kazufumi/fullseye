@@ -2060,6 +2060,8 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
     def numeric(item, depth) -> bool:
         if isinstance(item, bool):
             return False
+        if isinstance(item, int) and abs(item) > 10 ** 15:       # before float(): a number of 400 digits does not fit there
+            return False
         if isinstance(item, (int, float)):
             count[0] += 1
             if kind == "int" and not (isinstance(item, int) or float(item).is_integer()):
@@ -2086,6 +2088,9 @@ def _scalar_of(value, where: str) -> float:
     number = float(arr.reshape(-1)[0])
     if not math.isfinite(number):
         raise ArgError("%s must be finite" % where)
+    if arr.dtype.kind in "iu" and int(number) != int(arr.reshape(-1)[0]):
+        raise ArgError("%s = %d cannot be handed on exactly: this input is a decimal number, and whole numbers are exact there up to "
+                       "2**53" % (where, int(arr.reshape(-1)[0])))
     return number
 
 
@@ -2277,7 +2282,8 @@ def _array_lines(out: np.ndarray, sort: str) -> list[str]:
         head += " nonfinite=%d%s" % (out.size - finite.size, " (null below)" if listed else "")
     lines = [head]
     if listed:
-        lines.append("values = %s" % json.dumps(_nan_as_null(np.round(out.astype(np.float64), 6).tolist()),
+        exact = out.dtype.kind in "iu" and max(abs(int(out.min())), abs(int(out.max()))) > 2 ** 53     # a label of 64 bits
+        lines.append("values = %s" % json.dumps(_nan_as_null((out if exact else np.round(out.astype(np.float64), 6)).tolist()),
                                                 separators=(",", ":")))
     return lines
 
@@ -3821,8 +3827,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                     if row is None or _check_isolated_param(edge["op"], row, pvalue):
                         raise ArgError("stage %d (%s): parameter %r failed re-validation" % (i, edge["op"], pname))
                     if pname in executor.get("array_params", ()) and isinstance(pvalue, list):
-                        # 見本で配列だった引数(K など)は、JSON の list のままでは op が添字で読めない
-                        pvalue = np.asarray(pvalue, dtype=np.float64)
+                        # 見本で配列だった引数(K など)は、JSON の list のままでは op が添字で読めない。型は台帳の種で決め、値の
+                        #   見た目では決めない: 番号の表(faces など、kind=int)は整数、行列や座標は 1 や 0 だけで書かれていても小数
+                        pvalue = np.asarray(pvalue, dtype=np.int64 if row.get("kind") == "int" else np.float64)
                     call_params[pname] = pvalue
                 data_args = []
                 supplied = iter(args)

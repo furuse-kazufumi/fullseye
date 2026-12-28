@@ -483,6 +483,9 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
                 raise ValueError("from_jsonable: %s value %r is not a number" % (sort, v)) from None
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise ValueError("from_jsonable: %s payload must be a number" % sort)
+        if isinstance(v, int) and (v.bit_length() > 1023 or int(float(v)) != v):
+            raise ValueError("from_jsonable: %s value has %d bits and does not fit a decimal number exactly (whole numbers are exact up "
+                             "to 2**53)" % (sort, v.bit_length()))
         return float(v), sort
     if sort == "contour":
         if not isinstance(p, dict) or "cs" not in p or "shape" not in p:
