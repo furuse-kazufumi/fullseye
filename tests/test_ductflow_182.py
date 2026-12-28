@@ -8,6 +8,12 @@ from scipy import ndimage
 
 from ductflow import duct_flow
 
+
+def approx(expected, rel=1e-6, abs=0.0):
+    """pytest.approx without its hidden absolute tolerance of 1e-12: flows here may be 1e-14 m3/s."""
+    return pytest.approx(expected, rel=rel, abs=abs)
+
+
 ONE = {"viscosity_pa_s": 1e-3, "pressure_gradient_pa_m": 1e-3}
 
 
@@ -49,12 +55,12 @@ SHAPES = {
 def test_closed_forms_from_the_outline(name):
     outline, q = SHAPES[name]
     r = duct_flow(None, 1e-3, outline=outline, **ONE)
-    assert r["flow_rate_m3_s"] == pytest.approx(q * 1e-12, rel=3e-3)
-    assert r["hydraulic_resistance_pa_s_m4"] * r["flow_rate_m3_s"] == pytest.approx(1e-3, rel=1e-9)
+    assert r["flow_rate_m3_s"] == approx(q * 1e-12, rel=3e-3)
+    assert r["hydraulic_resistance_pa_s_m4"] * r["flow_rate_m3_s"] == approx(1e-3, rel=1e-9)
     if name == "round pipe":
-        assert r["poiseuille_number"] == pytest.approx(64, rel=1e-3)
-        assert r["wall_shear_max_pa"] == pytest.approx(1e-3 * 0.02 / 2, rel=5e-3)
-        assert r["max_velocity_m_s"] == pytest.approx(2 * r["mean_velocity_m_s"], rel=2e-3)
+        assert r["poiseuille_number"] == approx(64, rel=1e-3)
+        assert r["wall_shear_max_pa"] == approx(1e-3 * 0.02 / 2, rel=5e-3)
+        assert r["max_velocity_m_s"] == approx(2 * r["mean_velocity_m_s"], rel=2e-3)
 
 
 def test_a_thin_slot_across_the_pixels_is_told():
@@ -68,7 +74,7 @@ def test_a_picture_says_what_its_pixels_hide(scale):
     m = np.zeros((28, 48), np.uint8)
     m[4:24, 4:44] = scale                                               # 40 x 20 whole pixels: the true walls
     r = duct_flow(m, 1e-3, **ONE)
-    assert r["flow_rate_m3_s"] == pytest.approx(rectangle_flow(40, 20) * 1e-12, rel=0.01)
+    assert r["flow_rate_m3_s"] == approx(rectangle_flow(40, 20) * 1e-12, rel=0.01)
     assert r["wall_shear_max_pa"] is None and r["wall_shear_pa"] is None
     for rad in (6, 12, 24):
         r = duct_flow(disk(rad, 27.4, 27.7, (56, 56)), 1e-3, **ONE)
@@ -94,8 +100,8 @@ def test_flow_given_turned_round_and_two_channels():
     a = duct_flow(m, 1e-3, viscosity_pa_s=2e-3, pressure_gradient_pa_m=-0.5)
     assert a["flow_rate_m3_s"] < 0 and a["max_velocity_m_s"] < 0 and np.isnan(a["axial_velocity_m_s"][0, 0])
     b = duct_flow(m, 1e-3, viscosity_pa_s=2e-3, flow_rate_m3_s=a["flow_rate_m3_s"])
-    assert b["pressure_gradient_pa_m"] == pytest.approx(-0.5, rel=1e-9)
-    assert a["n_regions"] == 2 and a["region_flow_m3_s"].sum() == pytest.approx(a["flow_rate_m3_s"], rel=1e-9)
+    assert b["pressure_gradient_pa_m"] == approx(-0.5, rel=1e-9)
+    assert a["n_regions"] == 2 and a["region_flow_m3_s"].sum() == approx(a["flow_rate_m3_s"], rel=1e-9)
     assert a["region_flow_m3_s"][a["regions"][10, 10] - 1] / a["region_flow_m3_s"][a["regions"][10, 40] - 1] > 4
 
 
@@ -104,13 +110,13 @@ def test_a_flow_that_is_not_laminar_is_told_with_and_without_the_density():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         slow = duct_flow(m, 1e-3, viscosity_pa_s=1e-3, flow_rate_m3_s=2e-6, density_kg_m3=1000)
-        assert slow["laminar"] is True and slow["reynolds_number"] == pytest.approx(53, abs=1)
+        assert slow["laminar"] is True and slow["reynolds_number"] == approx(53, abs=1)
         unknown = duct_flow(m, 1e-3, viscosity_pa_s=1e-3, flow_rate_m3_s=2e-4)
     assert unknown["laminar"] is None and unknown["density_limit_kg_m3"] < 1000
     assert "a liquid this result does not hold" in " ".join(unknown["notes"])
     with pytest.warns(RuntimeWarning, match="not laminar"):
         fast = duct_flow(m, 1e-3, viscosity_pa_s=1e-3, flow_rate_m3_s=2e-4, density_kg_m3=1000)
-    assert fast["laminar"] is False and fast["reynolds_number"] == pytest.approx(2000 * 1000 / unknown["density_limit_kg_m3"])
+    assert fast["laminar"] is False and fast["reynolds_number"] == approx(2000 * 1000 / unknown["density_limit_kg_m3"])
     with pytest.warns(RuntimeWarning, match="too fast"):
         duct_flow(m, 1e-3, viscosity_pa_s=1e-3, flow_rate_m3_s=1.0)
 
@@ -165,9 +171,9 @@ def test_one_turbulent_channel_among_slow_ones_is_told(wide, narrow, count, pict
         how = {"section": np.any([disk(r, y, x, (70, 90)) for y, x, r in places], axis=0)}
     with pytest.warns(RuntimeWarning, match="in channel 1 of"):
         r = duct_flow(pixel_size_m=h, viscosity_pa_s=mu, pressure_gradient_pa_m=G, density_kg_m3=1000, **how)
-    assert r["laminar"] is False and r["reynolds_number"] == pytest.approx(3000, rel=0.06 if picture else 0.01)
+    assert r["laminar"] is False and r["reynolds_number"] == approx(3000, rel=0.06 if picture else 0.01)
     assert r["region_reynolds_number"].shape == (count + 1,) and np.sort(r["region_reynolds_number"])[-2] < 1000
-    assert duct_flow(pixel_size_m=h, viscosity_pa_s=mu, pressure_gradient_pa_m=G, **how)["density_limit_kg_m3"] == pytest.approx(2000 / 3, rel=0.06)
+    assert duct_flow(pixel_size_m=h, viscosity_pa_s=mu, pressure_gradient_pa_m=G, **how)["density_limit_kg_m3"] == approx(2000 / 3, rel=0.06)
 
 
 @pytest.mark.parametrize("radius, row, turn", [(5.0, 2.2, False), (7.0, 3.6, True)])
@@ -190,11 +196,11 @@ def test_a_closed_outline_is_taken_from_any_first_point(h, w):
     p = np.concatenate([np.linspace(a, b, 21, endpoint=False) if k < 3 else [a] for k, (a, b) in enumerate(zip(c, np.roll(c, -1, axis=0)))])
     q = [duct_flow(None, 1e-3, outline=np.r_[p, p[:1]][::way] if k == 0 else np.r_[np.roll(p, k, 0), np.roll(p, k, 0)[:1]][::way], **ONE)["flow_rate_m3_s"]
          for k in (0, 1, 30) for way in (1, -1)]
-    assert q == pytest.approx([rectangle_flow(h, w) * 1e-12] * 6, rel=2e-3)
+    assert q == approx([rectangle_flow(h, w) * 1e-12] * 6, rel=2e-3)
     # a slot with round ends whose last straight side is left out is a polygon like any other
     t = np.linspace(-math.pi / 2, math.pi / 2, 15)
     slot = np.r_[np.c_[12 + 6 * np.sin(t), 40 + 6 * np.cos(t)], np.c_[12 - 6 * np.sin(t), 10 - 6 * np.cos(t)]]
-    assert duct_flow(None, 1e-3, outline=slot, **ONE)["area_m2"] == pytest.approx((30 * 12 + math.pi * 36) * 1e-6, rel=0.01)
+    assert duct_flow(None, 1e-3, outline=slot, **ONE)["area_m2"] == approx((30 * 12 + math.pi * 36) * 1e-6, rel=0.01)
 
 
 @pytest.mark.parametrize("thin, long, count", [(0.8, 160, 8), (0.45, 90, 5)])
@@ -202,8 +208,8 @@ def test_channels_thinner_than_a_pixel_keep_their_flow(thin, long, count):
     L = [box(8, 8, 6.25, 6.25)] + [box(thin, long, 15.5 + 2 * k, long / 2 + 2.25) for k in range(count)]
     r = duct_flow(None, 1e-3, outline=L, **ONE)
     q = np.array([rectangle_flow(8, 8)] + [rectangle_flow(thin, long)] * count) * 1e-12
-    assert r["n_regions"] == count + 1 and r["region_flow_m3_s"] == pytest.approx(q, rel=0.01)
-    assert r["flow_rate_m3_s"] == pytest.approx(q.sum(), rel=0.01) and not [t for t in r["notes"] if "channels" in t]
+    assert r["n_regions"] == count + 1 and r["region_flow_m3_s"] == approx(q, rel=0.01)
+    assert r["flow_rate_m3_s"] == approx(q.sum(), rel=0.01) and not [t for t in r["notes"] if "channels" in t]
 
 
 @pytest.mark.parametrize("w1, w2, wall", [(20, 24, 0.5), (15, 9, 0.2)])
@@ -211,15 +217,15 @@ def test_a_wall_thinner_than_a_pixel_still_parts_two_channels(w1, w2, wall):
     L = [box(24, w1, 14.25, 2.25 + w1 / 2), box(24, w2, 14.25, 2.25 + w1 + wall + w2 / 2)]
     r = duct_flow(None, 1e-3, outline=L, **ONE)
     assert r["n_regions"] == 2 and r["regions"][10, 5] == 1 and r["regions"][10, int(4 + w1 + wall)] == 2
-    assert r["region_flow_m3_s"] == pytest.approx([rectangle_flow(24, w) * 1e-12 for w in (w1, w2)], rel=5e-3)
+    assert r["region_flow_m3_s"] == approx([rectangle_flow(24, w) * 1e-12 for w in (w1, w2)], rel=5e-3)
 
 
 @pytest.mark.parametrize("thin, long, angle", [(0.6, 30, 0.0), (1.7, 24, 0.6), (3.0, 40, math.pi / 4)])
 def test_a_thin_slot_from_its_outline_and_what_half_a_pixel_does(thin, long, angle):
     r = duct_flow(None, 1e-3, outline=box(thin, long, 25.3, 25.4, angle), **ONE)
-    assert r["flow_rate_m3_s"] == pytest.approx(rectangle_flow(thin, long) * 1e-12, rel=6e-3)
+    assert r["flow_rate_m3_s"] == approx(rectangle_flow(thin, long) * 1e-12, rel=6e-3)
     wider = rectangle_flow(thin + 1, long + 1) / rectangle_flow(thin, long) - 1
-    assert r["wall_half_pixel_sensitivity"] == pytest.approx(wider, rel=0.1)
+    assert r["wall_half_pixel_sensitivity"] == approx(wider, rel=0.1)
 
 
 @pytest.mark.parametrize("n", [4, 7])
@@ -236,13 +242,13 @@ def test_the_largest_wall_shear_does_not_depend_on_how_the_duct_lies(a, b):
     for angle in (0.0, 0.3, math.pi / 4, 1.2):
         t = np.arange(720) * math.pi / 360
         e = np.c_[b * np.sin(t), a * np.cos(t)] @ np.array([[math.cos(angle), math.sin(angle)], [-math.sin(angle), math.cos(angle)]])
-        assert duct_flow(None, 1e-3, outline=e + a + 5.4, **ONE)["wall_shear_max_pa"] == pytest.approx(true, rel=0.01)
+        assert duct_flow(None, 1e-3, outline=e + a + 5.4, **ONE)["wall_shear_max_pa"] == approx(true, rel=0.01)
 
 
 @pytest.mark.parametrize("h, w", [(16, 32), (40, 20)])
 def test_the_wall_shear_of_walls_on_the_pixel_centres(h, w):
     r = [duct_flow(None, 1e-3, outline=box(h, w, h / 2 + 3 + d, w / 2 + 3 + d), **ONE) for d in (0, 0.25)]
-    assert r[0]["wall_shear_max_pa"] == pytest.approx(r[1]["wall_shear_max_pa"], rel=5e-3)
+    assert r[0]["wall_shear_max_pa"] == approx(r[1]["wall_shear_max_pa"], rel=5e-3)
     assert np.isfinite(r[0]["wall_shear_pa"]).sum() == 2 * (h - 1 + w - 1) - 4
     mean = r[0]["wall_shear_mean_pa"]
     assert mean < r[0]["wall_shear_max_pa"] < 2 * mean
@@ -256,12 +262,12 @@ def test_outlines_on_each_other_are_refused_and_walls_that_only_touch_are_not():
         with pytest.raises(ValueError, match="inside and outside"):
             duct_flow(None, 1e-3, outline=two, **ONE)
     side = duct_flow(None, 1e-3, outline=[a, box(20, 20, 12.25, 32.25)], **ONE)                 # a common wall without thickness
-    assert side["n_regions"] == 2 and side["region_flow_m3_s"] == pytest.approx([rectangle_flow(20, 20) * 1e-12] * 2, rel=5e-3)
+    assert side["n_regions"] == 2 and side["region_flow_m3_s"] == approx([rectangle_flow(20, 20) * 1e-12] * 2, rel=5e-3)
     ring = np.array([[2, 2], [2, 12], [8, 12], [8, 8], [16, 8], [16, 16], [8, 16], [8, 12], [2, 12], [2, 22], [22, 22], [22, 2]]) + 0.3
     assert "there and back" in " ".join(duct_flow(None, 1e-3, outline=ring, **ONE)["notes"])    # a body joined to the wall by a line
     assert "there and back" not in " ".join(side["notes"])
     block = duct_flow(None, 1e-3, outline=[a, box(6, 20, 5.25, 12.25)], **ONE)                  # a deposit along one whole wall
-    assert block["area_m2"] == pytest.approx(280e-6) and block["flow_rate_m3_s"] == pytest.approx(rectangle_flow(14, 20) * 1e-12, rel=5e-3)
+    assert block["area_m2"] == approx(280e-6) and block["flow_rate_m3_s"] == approx(rectangle_flow(14, 20) * 1e-12, rel=5e-3)
 
 @pytest.mark.parametrize("height, wide, narrow, bar", [(20.4, 21.7, 2.9, 4.1), (28.3, 17.2, 4.4, 2.3)])
 @pytest.mark.parametrize("turned", [False, True])
@@ -273,8 +279,8 @@ def test_a_body_from_wall_to_wall_makes_two_channels(height, wide, narrow, bar, 
     G = 2600 * 1e-3 * 2 * (height + wide) * 1e-3 / (4 * 1000 * q[0])          # Reynolds number 2600 in the wide one
     with pytest.warns(RuntimeWarning, match="in channel 1 of 2"):
         r = duct_flow(None, 1e-3, outline=L, viscosity_pa_s=1e-3, pressure_gradient_pa_m=G, density_kg_m3=1000)
-    assert r["n_regions"] == 2 and r["region_flow_m3_s"] == pytest.approx(q * G, rel=5e-3) and r["reynolds_number"] == pytest.approx(2600, rel=5e-3)
-    assert r["wetted_perimeter_m"] == pytest.approx(2e-3 * (2 * height + wide + narrow)) and r["area_m2"] == pytest.approx(height * (wide + narrow) * 1e-6)
+    assert r["n_regions"] == 2 and r["region_flow_m3_s"] == approx(q * G, rel=5e-3) and r["reynolds_number"] == approx(2600, rel=5e-3)
+    assert r["wetted_perimeter_m"] == approx(2e-3 * (2 * height + wide + narrow)) and r["area_m2"] == approx(height * (wide + narrow) * 1e-6)
     spot = [(10, 10), (10, int(wide + bar + narrow / 2 + 3.6))]
     assert [r["regions"][p[::-1] if turned else p] for p in spot] == [1, 2]
 
@@ -290,8 +296,8 @@ def test_a_slanted_partition_at_any_angle_is_two_channels(angle, sizes, skew):
         [[0, 0], [0, a], [h, a + skew], [h, 0]], [[0, a + b], [0, a + b + c], [h, a + b + c], [h, a + b + skew]])]
     one = duct_flow(None, 1e-3, outline=[frame, bar], **ONE)
     two = duct_flow(None, 1e-3, outline=[left, right], **ONE)
-    assert sorted(one["region_flow_m3_s"]) == pytest.approx(sorted(two["region_flow_m3_s"]), rel=1e-6)
-    assert one["wetted_perimeter_m"] == pytest.approx(two["wetted_perimeter_m"]) and one["reynolds_number"] == two["reynolds_number"]
+    assert sorted(one["region_flow_m3_s"]) == approx(sorted(two["region_flow_m3_s"]), rel=1e-6)
+    assert one["wetted_perimeter_m"] == approx(two["wetted_perimeter_m"]) and one["reynolds_number"] == two["reynolds_number"]
 
 
 @pytest.mark.parametrize("bar", [box(20, 4, 12.3, 14.3), box(4, 24, 12.3, 14.3)])
@@ -301,7 +307,7 @@ def test_a_body_on_one_wall_only_keeps_one_channel(bar):
     body[bar[:, k] == bar[:, k].max(), k] -= 6                                # stops 6 pixels before the far wall
     r = duct_flow(None, 1e-3, outline=[box(20, 24, 12.3, 14.3), body], **ONE)
     side = [20, 24]
-    assert r["n_regions"] == 1 and r["wetted_perimeter_m"] == pytest.approx(1e-3 * (2 * 44 + 2 * (side[k] - 6)))
+    assert r["n_regions"] == 1 and r["wetted_perimeter_m"] == approx(1e-3 * (2 * 44 + 2 * (side[k] - 6)))
 
 
 @pytest.mark.parametrize("radius, inside", [((15.5, 7.2), 0.03), ((11.0, 9.4), 0.05)])
@@ -330,13 +336,13 @@ def test_contours_outside_their_own_photo_are_refused(move):
 def test_every_one_of_many_small_channels_has_its_flow(h, w, rows):
     L = [box(h, w, 2.5 + 1.4 * i, 2.5 + 1.4 * j) for i in range(rows) for j in range(22)]
     r = duct_flow(None, 1e-3, outline=L, **ONE)
-    assert r["region_flow_m3_s"] == pytest.approx([rectangle_flow(h, w) * 1e-12] * len(L), rel=0.03)
+    assert r["region_flow_m3_s"] == approx([rectangle_flow(h, w) * 1e-12] * len(L), rel=0.03)
 
 
-@pytest.mark.parametrize("long, thin", [(9000.0, 0.02), (900.0, 0.004)])
+@pytest.mark.parametrize("long, thin", [(9000.0, 0.02), (900.0, 0.004), (7000.0, 0.03)])
 def test_a_slit_thinner_than_any_cell_is_not_without_flow(long, thin):
     r = duct_flow(None, 1e-3, outline=box(thin, long, 3.503, long / 2 + 3.3), **ONE)
-    assert r["flow_rate_m3_s"] == pytest.approx(rectangle_flow(thin, long) * 1e-12, rel=0.01) and "very thin" in " ".join(r["notes"])
+    assert r["flow_rate_m3_s"] == approx(rectangle_flow(thin, long) * 1e-12, rel=0.01) and "very thin" in " ".join(r["notes"])
 
 
 @pytest.mark.parametrize("at, gap", [(10.84, 0.12), (9.4, 0.08)])

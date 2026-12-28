@@ -404,8 +404,8 @@ def _from_outline(openings, shape):
         q[i], top[i], steep[i], gain[i] = ui.sum() / k ** 4, ui.max() / k ** 2, slope.max() / k, ring / k ** 3
         if 2 * area / length * k < 5:
             coarse.append(i)
-            if not fluid.any():                                      # thinner than any cell: a long slot of this width
-                w = 2 * area / length
+            w = 2 * area / length
+            if w * k < 1 or not fluid.any():                         # thinner than a cell: a long slot of this width
                 q[i], top[i], steep[i], gain[i] = area * w * w / 12, w * w / 8, w / 2, length * w * w / 4
         r, c = (np.arange(max(-lo[d], 0), min((size[d] - 1) // k + 1, shape[d] - lo[d])) for d in (0, 1))
         rows, cols = slice(r[0] + lo[0], r[-1] + lo[0] + 1), slice(c[0] + lo[1], c[-1] + lo[1] + 1)
