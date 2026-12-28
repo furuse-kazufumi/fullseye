@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- `edges_color_sub_pix_dizenzo` traces subpixel contours at colour boundaries, including equal-luminance paints.
+  It returns a normal direction and a Sobel strength for each contour point. The contours feed the existing XLD fit and measurement operators.
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
   sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.

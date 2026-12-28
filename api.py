@@ -2763,7 +2763,8 @@ def _check_channel_axis(v, op):
 
 def _check_input_sort(v, op):
     """Exception describing a clearly wrong input for *op*, or None (light, ndim-level check)."""
-    ok = _NDIM_OK.get(op.in_sort)
+    # この色境界 op は 2-D グレーも扱う。 / This colour edge op also accepts 2-D gray.
+    ok = (2, 3) if op.name == "edges_color_sub_pix_dizenzo" else _NDIM_OK.get(op.in_sort)
     if ok is None:
         return None
     try:
@@ -2880,6 +2881,8 @@ def _check_color_channel_axis(v, op):
     arr = v if isinstance(v, np.ndarray) else None
     if arr is None or arr.ndim != 3 or arr.shape[-1] in _IMAGE_LAST_AXIS_OK:
         return None
+    if op.name == "edges_color_sub_pix_dizenzo":
+        return ValueError(f"{op.name}: expected 1, 3 or 4 channels on the last axis, got shape {arr.shape}")
     return ValueError(
         "op %r expects a color array with last-axis length 1, 3, or 4, got shape %s "
         "(last axis %d). If channels are first, use np.moveaxis(x, 0, -1); for grayscale "
@@ -2976,7 +2979,7 @@ def _guard_input(v, op, policy):
     warn_only = err is channel_axis and op.name not in _CHANNEL_REFUSED_BY_RAISE
     # 厳格な入口検査はフォールバック方針に優先する。
     # Opt-in range and axis checks take precedence over the fallback policy.
-    if ((policy == "raise" and not warn_only) or range_error is not None
+    if (op.name == "edges_color_sub_pix_dizenzo" or (policy == "raise" and not warn_only) or range_error is not None
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
@@ -3897,6 +3900,8 @@ def _check_call_args(image, name, a, b, policy):
             raise ValueError("fullseye.apply(%r): %s is non-finite (%r); knobs are finite values in 0..1"
                              % (name, label, x))
         if not 0.0 <= x <= 1.0:
+            if name == "edges_color_sub_pix_dizenzo":
+                raise ValueError(f"{name}: {label} must be in [0, 1], got {x}")
             err = ValueError("fullseye.apply(%r): %s=%r is outside 0..1 (clamped)"
                              % (name, label, x))
             if policy == "raise":

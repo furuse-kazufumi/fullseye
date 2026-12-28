@@ -2833,6 +2833,10 @@ import io as _io  # noqa: E402  (module_requirements がソースを読む)
 #: ``api._resolve`` が未登録の名前を引かれたときに索引から不足 extra を案内する。
 OP_MODULE: dict[str, str] = {op.name: "ops" for op in REGISTRY}
 
+# 名前で指定する op は末尾に追加し、既存の番号と進化の候補列を保つ。
+# Append name-only ops to preserve existing slot indices and evolution candidates.
+_NAMED_ONLY_OPS = frozenset({"edges_color_sub_pix_dizenzo"})
+
 #: 外部依存の import 名 → (pip 配布名, ``pyproject.toml`` の extra 名または None)。
 #: ``None`` は標準依存であり、壊れた導入には ``fullseye[extra]`` でなく本体の再導入を案内する。
 #: ★pyproject の依存表と食い違うと案内が嘘になるので
@@ -3013,6 +3017,7 @@ if _os.environ.get("IMGEVOLVE_NO_BACKENDS", "") != "1":
         for _i, _op in enumerate(_all):
             _last[_op.name] = _i
         REGISTRY = [_op for _i, _op in enumerate(_all) if _last[_op.name] == _i]
+        REGISTRY.sort(key=lambda op: op.name in _NAMED_ONLY_OPS)
         DROPPED_DUPLICATES = [_op.name for _i, _op in enumerate(_all)
                               if _last[_op.name] != _i]
         RT = {op.name: op.fn for op in REGISTRY}
@@ -3453,6 +3458,7 @@ def _candidates(sort: str) -> list[Op]:
     return [op for op in REGISTRY
             if (op.in_sort == sort or op.in_sort == ANY)
             and op.category not in _NOT_A_CANDIDATE
+            and op.name not in _NAMED_ONLY_OPS
             and op_available(op)]
 
 
