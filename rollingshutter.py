@@ -641,6 +641,33 @@ def _follow(p, size_hw, T, lt, ref, r, c):
     return r2, x + _disp(ms, T + (r2 - ref) * lt, y, x, 1.0)[1]
 
 
+def _colour_mix(x, use=None):
+    """The weights of the channels of *x* under which its edges are strongest (first principal direction of the
+    channels' gradients). The mean of the channels can be flat where red and green change against each other."""
+    s = np.zeros((x.shape[2],) * 2)
+    for ax in (0, 1):
+        g = np.diff(x, axis=ax)
+        if use is not None:
+            g = g[np.take(use, range(1, use.shape[ax]), ax) & np.take(use, range(use.shape[ax] - 1), ax)]
+        g = g.reshape(-1, x.shape[2])
+        g = g[np.isfinite(g).all(1)]
+        s += g.T @ g
+    w = np.linalg.eigh(s)[1][:, -1]
+    return w if w.sum() >= 0 else -w
+
+
+def _resampled(b, w, r, c):
+    """The block of *b* at (r, c), channels mixed by *w* (None: grey) -> (values, whether each point is inside)."""
+    H, W = b.shape[:2]
+    r0, r1 = int(np.clip(np.min(r) - 6, 0, H - 1)), int(np.clip(np.max(r) + 7, 1, H))
+    c0, c1 = int(np.clip(np.min(c) - 6, 0, W - 1)), int(np.clip(np.max(c) + 7, 1, W))
+    part = b[r0:r1, c0:c1]
+    inside = (r >= 0) & (r <= H - 1) & (c >= 0) & (c <= W - 1)
+    if not inside.all():
+        return np.full(inside.shape, np.nan), inside
+    return _sample_sinc(part if w is None else part @ w, r - r0, c - c0)[0], inside
+
+
 def _texture_kind(p):
     """'' for a block that fixes a 2-D shift, else 'blank' (also: nothing but sensor noise, as in a clear sky) or
     'stripes'."""
@@ -666,13 +693,14 @@ def _match(a, b, corners, size, p, T, lt, ref):
     from filters_freq import phase_correlation_shift                        # noqa: PLC0415
     centres, shifts, lost = [], [], 0
     g = np.arange(size, dtype=np.float64)
-    for r0, c0 in corners:
-        r2, c2 = _follow(p, a.shape, T, lt, ref, r0 + g[:, None], c0 + g[None, :])
-        pb, inside = _sample_sinc(b, r2, c2)
+    for r0, c0, w in corners:
+        r2, c2 = _follow(p, a.shape[:2], T, lt, ref, r0 + g[:, None], c0 + g[None, :])
+        pb, inside = _resampled(b, w, r2, c2)
         if not inside.all() or not np.isfinite(pb).all():
             continue
         try:
-            m = phase_correlation_shift(a[r0:r0 + size, c0:c0 + size], pb)
+            pa = a[r0:r0 + size, c0:c0 + size]
+            m = phase_correlation_shift(pa if w is None else pa @ w, pb)
         except ValueError:
             lost += 1
             continue
@@ -767,8 +795,10 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     b = _image(image_b, op)
     if a.shape != b.shape:
         raise ValueError("%s: the two pictures must have the same shape" % op)
+    colour = a, b
     if a.ndim == 3:
-        a, b = a.mean(2), b.mean(2)
+        w = _colour_mix(a, moving if isinstance(moving, np.ndarray) and moving.shape == a.shape[:2] else None)
+        a, b = a @ w, b @ w                                                # for the whole; each block has its own mix
     H, W = a.shape
     T = _pos(frame_interval_s, "frame_interval_s", op)
     lt = _signed_line_time(line_time_s, read_from, op)
@@ -793,11 +823,12 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
             cut = (slice(r0, r0 + size), slice(c0, c0 + size))
             if not np.isfinite(a[cut]).all() or (moving is not None and not moving[cut].all()):
                 continue
-            why = _texture_kind(a[cut])
+            w = _colour_mix(colour[0][cut]) if colour[0].ndim == 3 else None
+            why = _texture_kind(a[cut] if w is None else colour[0][cut] @ w)
             if why:
                 skipped[why] += 1
             else:
-                corners.append((r0, c0))
+                corners.append((r0, c0, w))
 
     def refuse(n):
         raise ValueError("%s: only %d blocks fix a shift (%s); the motion cannot be read from a blank picture or "
@@ -822,7 +853,7 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     for dr, dc, _ in tries:
         if T + dr * lt <= 0:
             continue
-        got = _fit(a, b, corners, size, np.array([dr, dc, 0.0]) / (T + dr * lt), T, lt, ref, turning)
+        got = _fit(*colour, corners, size, np.array([dr, dc, 0.0]) / (T + dr * lt), T, lt, ref, turning)
         if got is None:
             continue
         if answer is None or got[-1] > 1.5 * answer[-1]:
@@ -909,7 +940,7 @@ def _fit(a, b, corners, size, p, T, lt, ref, turning):
         centres, shifts, lost = _match(a, b, corners, size, p, T, lt, ref)
         if len(shifts) < 6:
             return None
-        p, left, keep, cov = _solve(centres, shifts, p, a.shape, T, lt, ref, turning)
+        p, left, keep, cov = _solve(centres, shifts, p, a.shape[:2], T, lt, ref, turning)
     agree = float(np.sum(np.hypot(left[:, 0], left[:, 1]) < 0.5))
     return p, centres, shifts, lost, left, keep, cov, agree
 

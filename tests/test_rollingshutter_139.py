@@ -211,3 +211,14 @@ def test_a_large_shift_is_found_from_what_is_left(shift, noise, seed):
     e = R.rs_estimate_motion(*_two(_cosines(seed), (112, 152), v, T, lt, noise=noise), T, lt, block_px=24)
     assert e["motion"][0]["velocity_px_s"] == pytest.approx(tuple(v), abs=0.08 / T)
     assert not e["other_motions"]
+
+
+@pytest.mark.parametrize("mix", [((1, 0, 0), (-1, 0, 0), (0, 0, 0)), ((1, 0.2, 0), (-0.5, 0.4, 0), (-0.5, -0.6, 0)),
+                                 ((1, 0, 0), (0, 1, 0), (0, 0, 1))])
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16])
+def test_a_texture_in_colour_alone_is_matched(mix, dtype):
+    top, draws = np.iinfo(dtype).max, [_cosines(s) for s in (22, 23, 24)]
+    two = [np.stack(q, 2) - 0.5 for q in zip(*[_two(d, (112, 144), (300.0, 500.0), 0.01, 4e-5) for d in draws])]
+    a, b = (np.rint(np.clip(0.5 + p @ np.array(mix, float).T, 0, 1) * top).astype(dtype) for p in two)
+    e = R.rs_estimate_motion(a, b, 0.01, 4e-5, block_px=24)
+    assert e["motion"][0]["velocity_px_s"] == pytest.approx((300.0, 500.0), abs=3)
