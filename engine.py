@@ -191,8 +191,10 @@ def pipeline_states(stages, image, coerce=True):
 _ANY = "any"
 
 
-def _compatible(out_sort: str, in_sort: str) -> bool:
-    return out_sort == in_sort or out_sort == _ANY or in_sort == _ANY
+def _compatible(out_sort: str, in_sort: str, op_name: str | None = None) -> bool:
+    # Di Zenzo は色画像とグレー画像を受ける。 / Di Zenzo accepts both colour and gray.
+    return (out_sort == in_sort or out_sort == _ANY or in_sort == _ANY
+            or (out_sort == "image" and op_name == "edges_color_sub_pix_dizenzo"))
 
 
 def _chain_remedy(out_sort: str, in_sort: str, name: str) -> str:
@@ -299,7 +301,7 @@ def diagnose_stages(stages) -> list[dict]:
             prev_name = name
             prev_index = i
             continue
-        if prev_out is not None and not _compatible(prev_out, op.in_sort):
+        if prev_out is not None and not _compatible(prev_out, op.in_sort, op.name):
             problems.append({
                 "index": i, "op": op.name, "severity": "error", "kind": "sort_mismatch",
                 "prev_index": prev_index, "prev_op": prev_name,

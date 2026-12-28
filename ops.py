@@ -2835,7 +2835,7 @@ OP_MODULE: dict[str, str] = {op.name: "ops" for op in REGISTRY}
 
 # 名前で指定する op は末尾に追加し、既存の番号と進化の候補列を保つ。
 # Append name-only ops to preserve existing slot indices and evolution candidates.
-_NAMED_ONLY_OPS = frozenset({"edges_color_sub_pix_dizenzo"})
+_NAMED_ONLY_OPS = frozenset({"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"})
 
 #: 外部依存の import 名 → (pip 配布名, ``pyproject.toml`` の extra 名または None)。
 #: ``None`` は標準依存であり、壊れた導入には ``fullseye[extra]`` でなく本体の再導入を案内する。

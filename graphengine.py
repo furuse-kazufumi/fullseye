@@ -197,7 +197,7 @@ class FullseyeGraph:
                                 ),
                             })
                 if (not external_checked and got is not None
-                        and not engine._compatible(got, o.in_sort)):
+                        and not engine._compatible(got, o.in_sort, o.name)):
                     probs.append({"node": n, "severity": "error", "kind": "sort_mismatch",
                                   "msg": "op %r takes %r but its input %r outputs %r"
                                          % (op, o.in_sort, spec["inputs"][0], got)})

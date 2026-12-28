@@ -1609,6 +1609,142 @@ def _link_chains(mask, min_len=3):
     return chains
 
 
+def _picture_noise(samples):
+    """画素雑音の頑健な推定。 / Robust RMS of per-channel pixel noise estimates."""
+    h, w = samples.shape[:2]
+    if min(h, w) < 2:
+        return 0.0
+    # 2×2 の対角差は定数と平面を消し、白色雑音の SD を 2 倍にする。
+    # The 2×2 diagonal difference cancels planes and doubles white-noise SD.
+    stride = max(2, 2 * (min(h, w) // 128))
+    r, c = slice(0, h - 1, stride), slice(0, w - 1, stride)
+    s, t = slice(1, h, stride), slice(1, w, stride)
+    detail = (samples[r, c] - samples[r, t]) - (samples[s, c] - samples[s, t])
+    median = np.median(detail, axis=(0, 1))
+    sd = np.median(np.abs(detail - median), axis=(0, 1)) / (2 * 0.6744897501960817)
+    return float(np.sqrt(np.mean(sd * sd)))
+
+
+def _straight_step(samples, chain, noise):
+    """孤立段差を面積から測る。 / Measure an isolated straight step by its pixel areas."""
+    if np.array_equal(chain[0], chain[-1]):
+        return None
+    # 走査線は長い軸に沿って並べ、短い軸方向に段差を横切る。
+    # Enumerate scans along the longer axis and cross the step along the other.
+    swap = np.ptp(chain[:, 1]) > np.ptp(chain[:, 0])
+    view = samples.swapaxes(0, 1) if swap else samples
+    seeds = chain[:, ::-1] if swap else chain
+    scans, across = seeds.astype(np.intp).T
+    first, last = scans.min(), scans.max()
+    radius = 12
+    # 画像境界のぼけ領域は直線の推定に使わない。
+    # Leave four standard deviations at the frame for the σ=2 px test blur.
+    border = 8
+    usable = ((scans >= border) & (scans < view.shape[0] - border)
+              & (across >= radius) & (across < view.shape[1] - radius))
+    if np.count_nonzero(usable) < 5 or np.ptp(scans[usable]) < 4:
+        return None
+    scan, middle = scans[usable], across[usable]
+    strip = view[scan[:, None], middle[:, None] + np.arange(-radius, radius + 1)]
+    left, right = strip[:, :2].mean(axis=(0, 1)), strip[:, -2:].mean(axis=(0, 1))
+    contrast = right - left
+    amplitude = np.linalg.norm(contrast)
+    fraction_tolerance = 0.002
+    tolerance = fraction_tolerance * amplitude
+    if amplitude == 0 or noise * np.sqrt(view.shape[2]) > tolerance:
+        return None
+    if (np.max(np.abs(strip[:, :2] - left)) > tolerance
+            or np.max(np.abs(strip[:, -2:] - right)) > tolerance):
+        return None
+    fractions = np.sum((strip - left) * (contrast / amplitude), axis=2) / amplitude
+    # 色の混合が一本道で単調なときだけ、画素値を面積率として扱う。
+    # Treat intensities as area fractions only for a monotone two-level mixture.
+    changes = np.diff(fractions, axis=1)
+    peak_idx = changes.argmax(axis=1)
+    rising = np.arange(changes.shape[1] - 1) < peak_idx[:, None]
+    if (changes.min() < -fraction_tolerance
+            or np.min(np.where(rising, 1, -1) * np.diff(changes, axis=1)) < -fraction_tolerance
+            or np.max(np.abs(strip - left - fractions[..., None] * contrast)) > tolerance):
+        return None
+    # 対称なぼけは、両端が平坦なら段差の片側の面積を保存する。
+    # Symmetric blur preserves the high-side area between settled plateaus.
+    crossing = middle + radius + 0.5 - fractions.sum(axis=1)
+    origin = scan.mean()
+    offset = scan - origin
+    intercept = crossing.mean()
+    slope = np.dot(offset, crossing - intercept) / np.dot(offset, offset)
+    if np.max(np.abs(crossing - (intercept + slope * offset))) > 0.01:
+        return None
+
+    # 観測された鎖を検証し、支持のある直線だけ境界まで延ばす。
+    # Validate against the observed chain and extend only a supported line to the frame.
+    normal_scale = np.hypot(1, slope)
+    if np.max(np.abs(across - (intercept + slope * (scans - origin)))) > 1.5 * normal_scale:
+        return None
+    bounds = np.array([0., view.shape[0] - 1.])
+    if slope != 0:
+        sides = np.sort(origin + (np.array([0., view.shape[1] - 1.]) - intercept) / slope)
+        bounds = np.array([max(bounds[0], sides[0]), min(bounds[1], sides[1])])
+    observed = np.array([first, last])
+    if bounds[0] > first + 1.5 or bounds[1] < last - 1.5:
+        return None
+    bounds = np.where(np.abs(bounds - observed) <= 1.5, bounds, observed)
+    indices = np.arange(int(np.ceil(bounds[0] - 1e-9)), int(np.floor(bounds[1] + 1e-9)) + 1)
+    if len(indices) < 3 or np.setdiff1d(indices[1:-1], scans).size:
+        return None
+
+    # 走査線ごとに最寄りの画素を一つ選び、復元した法線に沿って直交射影する。
+    # Choose one pixel per scan and project along the recovered line's exact normal.
+    target = intercept + slope * (indices - origin)
+    pixel = np.column_stack((indices, np.clip(np.rint(target), 0, view.shape[1] - 1))).astype(np.intp)
+    along = indices + (pixel[:, 1] - target) * slope / (1 + slope * slope)
+    along = np.clip(along, *bounds)
+    along[[0, -1]] = bounds
+    across = np.clip(intercept + slope * (along - origin), 0, view.shape[1] - 1)
+    points = np.column_stack((along, across))
+    normal = np.array([-slope, 1.0])
+    if scans[-1] < scans[0]:
+        pixel, points = pixel[::-1], points[::-1]
+    if swap:
+        pixel, points, normal = pixel[:, ::-1], points[:, ::-1], normal[::-1]
+    return pixel, points, np.arctan2(*normal)
+
+
+def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
+    """色とグレーで同じ段差推定を使う。 / Share step refinement between colour and gray."""
+    out = {"shape": mag.shape, "cs": [], "direction": [], "strength": [], "snr": []}
+    peak = mag.max()
+    eps = np.finfo(float).eps
+    if peak <= 8 * eps * image.max():
+        return out
+    m = mag / peak
+    thin = _nms_mask(m, ny, nx) & (m > (0.15 + 0.5 * a)) & has_normal
+    chains = _link_chains(thin)
+    if not chains:
+        return out
+
+    samples = image[..., None] if image.ndim == 2 else image
+    noise = _picture_noise(samples)
+    # Sobel の係数の二乗和は 12。分母の床は相対的な丸め誤差。
+    # Squared Sobel weights sum to 12. Use a relative roundoff floor for zero noise.
+    denominator = max(np.sqrt(12) * noise, eps * peak, np.finfo(float).tiny)
+    for chain in chains:
+        fit = _straight_step(samples, chain, noise) if noise < 0.01 * peak else None
+        if fit is None:
+            idx = tuple(chain.astype(np.intp).T)
+            points = subpixel_refine_edges(chain, m, ny, nx)
+            direction = np.arctan2(ny[idx], nx[idx])
+        else:
+            pixels, points, angle = fit
+            idx = tuple(pixels.T)
+            direction = np.full(len(points), angle)
+        out["cs"].append(points)
+        out["direction"].append((direction + np.pi / 2) % np.pi - np.pi / 2)
+        out["strength"].append(mag[idx])
+        out["snr"].append(mag[idx] / denominator)
+    return out
+
+
 def _steger_refine(pts, derivatives, sign, reach):
     """線の点を、Steger(1998)の式でサブピクセルの線の中心へ動かす。``(点, 中心があったか)`` を返す。
 

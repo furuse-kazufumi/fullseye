@@ -40,6 +40,15 @@ def main():
     assert fs.apply(edges, "total_length") == shape[0] - 1
     print(f"True column {offset:.3f} px, fitted {line[0] @ normal:.3f} px")
 
+    # 雑音を加え、SNR が選んだ下限以上の点を抽出する。
+    # Add noise and select points above the chosen SNR cutoff for this image.
+    noisy = rgb + np.random.default_rng(12).normal(0, 2 / 255, rgb.shape)
+    contours = fs.apply(noisy, "edges_color_sub_pix_dizenzo", a=0)
+    selected = np.concatenate([c[s >= 10] for c, s in zip(contours["cs"], contours["snr"])])
+    assert len(selected) >= shape[0] - 2
+    np.testing.assert_allclose(selected @ normal, offset, atol=0.1, rtol=0)
+    print(f"SNR ≥ 10 retained {len(selected)} points on the boundary")
+
 
 if __name__ == "__main__":
     main()

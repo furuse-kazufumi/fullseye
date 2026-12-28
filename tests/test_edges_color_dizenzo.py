@@ -7,6 +7,9 @@ from scipy.ndimage import gaussian_filter
 import fullseye as fs
 from examples.colour_subpixel_edge import half_plane_coverage
 
+COLOR = "edges_color_sub_pix_dizenzo"
+GRAY = "edges_sub_pix_step"
+
 
 @pytest.mark.parametrize("change", [(0.587, -0.299, 0), (0, 0, 0.5), (-0.5, 0.5, 0)])
 def test_colour_step_has_subpixel_geometry_and_absolute_strength(change):
@@ -18,12 +21,14 @@ def test_colour_step_has_subpixel_geometry_and_absolute_strength(change):
     points, = contour["cs"]
     direction, = contour["direction"]
     strength, = contour["strength"]
+    snr, = contour["snr"]
     assert contour["shape"] == rgb.shape[:2]
     np.testing.assert_array_equal(points[:, 0], np.arange(32))
     np.testing.assert_allclose(points[:, 1], boundary, atol=0.1)
     np.testing.assert_allclose(direction, np.zeros(32), atol=1e-12)
     # Sobel: 両隣の面積差は 1、行の重みの和は 4。 / The peak spans a unit step with Sobel row weights summing to 4.
     np.testing.assert_allclose(strength, 4 * np.linalg.norm(change) / np.sqrt(3), atol=1e-12)
+    assert snr.shape == strength.shape and np.all(np.isfinite(snr)) and np.all(snr > 1)
     assert fs.apply(contour, "total_length") == pytest.approx(31)
     fit, = fs.apply(contour, "fit_line_contours")["cs"]
     np.testing.assert_allclose(fit[:, 1], boundary, atol=0.1)
@@ -89,11 +94,135 @@ def test_gray_geometry_matches_legacy_bit_for_bit(layout):
 
 
 def test_flat_picture_and_invalid_input():
-    op = "edges_color_sub_pix_dizenzo"
     flat = np.broadcast_to([0.1, 0.5, 0.9], (16, 32, 3))
-    assert fs.apply(flat, op) == {"shape": (16, 32), "cs": [], "direction": [], "strength": []}
+    assert fs.apply(flat, COLOR) == {"shape": (16, 32), "cs": [], "direction": [], "strength": [], "snr": []}
     for image in (flat[..., :2], flat[:0], np.full_like(flat, np.nan), flat + 1):
-        with pytest.raises(ValueError, match=op):
-            fs.apply(image, op)
-    with pytest.raises(ValueError, match=f"{op}: a must be"):
-        fs.apply(flat, op, a=-0.1)
+        with pytest.raises(ValueError, match=COLOR):
+            fs.apply(image, COLOR)
+    with pytest.raises(ValueError, match=GRAY):
+        fs.apply(flat, GRAY, on_error="raise")
+    assert not fs.apply(flat[..., 0], GRAY, on_error="raise")["cs"]
+
+
+def step(shape, degrees, phase, sigma):
+    angle = np.deg2rad(degrees)
+    normal = np.array([np.sin(angle), np.cos(angle)])
+    major = np.argmax(np.abs(normal))
+    anchor = np.array(shape, dtype=float) // 2
+    anchor[major] += phase
+    offset = anchor @ normal
+    area = gaussian_filter(half_plane_coverage(shape, normal, offset), sigma, mode="nearest")
+    return area, normal, offset
+
+
+@pytest.mark.parametrize("op", [COLOR, GRAY])
+@pytest.mark.parametrize("phase", [0.13, 0.31, 0.5, 0.74])
+def test_one_crossing_and_length_at_each_degree(op, phase):
+    shape = (87, 117)
+    for degrees in range(91):
+        area, normal, offset = step(shape, degrees, phase, 0.72)
+        image = 0.5 + (area[..., None] - 0.5) * [0.587, -0.299, 0.0] if op == COLOR else area
+        points, = fs.apply(image, op, on_error="raise")["cs"]
+        tangent = np.array([normal[1], -normal[0]])
+        anchor = normal * offset
+        axes = np.abs(tangent) > 1e-12
+        sides = (np.array([[0, 0], np.array(shape) - 1])[:, axes] - anchor[axes]) / tangent[axes]
+        start, stop = sides.min(axis=0).max(), sides.max(axis=0).min()
+        ends = anchor + np.array([start, stop])[:, None] * tangent
+        scan_axis = 0 if degrees <= 45 else 1
+        lo, hi = np.sort(ends[:, scan_axis])
+        crossings = int(np.floor(hi + 1e-9) - np.ceil(lo - 1e-9) + 1)
+        assert len(points) == crossings, degrees
+        length = np.linalg.norm(np.diff(points, axis=0), axis=1).sum()
+        assert length == pytest.approx(stop - start, rel=0.01), degrees
+        assert np.percentile(np.abs(points @ normal - offset), 95) < 0.02, degrees
+
+
+def test_broad_blur_reaches_the_border_with_correct_signed_normal():
+    area, normal, offset = step((87, 117), -46, 0.31, 2)
+    image = 0.21 + 0.59 * area
+    contour, = fs.apply(image, GRAY, on_error="raise")["cs"]
+    result = fs.apply(image, COLOR, on_error="raise")
+    np.testing.assert_array_equal(contour, result["cs"][0])
+    np.testing.assert_allclose(result["direction"][0], np.deg2rad(-46), atol=0.002, rtol=0)
+    np.testing.assert_allclose(contour @ normal, offset, atol=0.02, rtol=0)
+
+
+@pytest.mark.parametrize("sd", [2 / 255, 8 / 255])
+def test_noisy_gray_falls_back_and_estimates_picture_noise(sd):
+    area, _, _ = step((87, 117), 43, 0.31, 0.72)
+    image = 0.21 + 0.59 * area + np.random.default_rng(26).normal(0, sd, area.shape)
+    old = fs.apply(image, "edges_sub_pix", on_error="raise")["cs"]
+    new = fs.apply(image, GRAY, on_error="raise")
+    assert old
+    assert len(new["cs"]) == len(old)
+    for c, want, strength, snr in zip(new["cs"], old, new["strength"], new["snr"], strict=True):
+        np.testing.assert_array_equal(c, want)
+        assert np.all(snr > 0)
+        np.testing.assert_allclose(strength / snr, np.sqrt(12) * sd, rtol=0.1)
+
+
+@pytest.mark.parametrize("polarity", [-1, 1])
+def test_close_parallel_edges_keep_both_legacy_contours(polarity):
+    normal = np.array([0.0, 1.0])
+    shape = (63, 67)
+    first = half_plane_coverage(shape, normal, 31.25)
+    second = half_plane_coverage(shape, normal, 34.25)
+    image = gaussian_filter(0.2 + 0.25 * (first + polarity * second), 0.72)
+    before = fs.apply(image, "edges_sub_pix", on_error="raise")["cs"]
+    after = fs.apply(image, GRAY, on_error="raise")["cs"]
+    assert len(after) == 2
+    for c, want in zip(after, before, strict=True):
+        np.testing.assert_array_equal(c, want)
+    np.testing.assert_allclose(sorted(c[:, 1].mean() for c in after), [31.25, 34.25], atol=0.2)
+
+
+def test_gray_pipeline_to_color_detector_and_nearby_wrong_sort():
+    from engine import diagnose_stages
+    from graphengine import FullseyeGraph
+
+    image, _, _ = step((51, 57), 43, 0.31, 0.72)
+    blurred = fs.apply(image, "gaussian", on_error="raise")
+    direct = fs.apply(blurred, COLOR, on_error="raise")
+    piped = fs.run_pipeline(image, ["gaussian", COLOR], on_error="raise")
+    assert direct["cs"]
+    for key in ("cs", "direction", "strength", "snr"):
+        for actual, expected in zip(piped[key], direct[key], strict=True):
+            np.testing.assert_array_equal(actual, expected)
+    assert fs.explain_pipeline(["gaussian", COLOR], image.shape)["type_breaks"] == []
+    assert diagnose_stages(["gaussian", COLOR]) == []
+    graph = FullseyeGraph()
+    graph.add("blur", "gaussian", ["$in"])
+    graph.add("boundaries", COLOR, ["blur"])
+    assert graph.validate() == []
+    np.testing.assert_array_equal(graph.run(image, terminal="boundaries")["cs"][0], direct["cs"][0])
+    with pytest.raises(ValueError, match="type mismatch at stage 2"):
+        fs.run_pipeline(image, ["threshold", COLOR])
+
+
+def test_finite_knobs_clamp_and_strict_knobs_refuse():
+    image, _, _ = step((51, 57), 43, 0.31, 0.72)
+    strict = fs.apply(image, COLOR, a=0, b=1, on_error="raise")
+    clamped = fs.apply(image, COLOR, a=-0.1, b=1.03, on_error="fallback")
+    assert strict["cs"]
+    for actual, expected in zip(clamped["cs"], strict["cs"], strict=True):
+        np.testing.assert_array_equal(actual, expected)
+    with pytest.raises(ValueError, match="outside 0..1"):
+        fs.apply(image, COLOR, a=-0.1, on_error="raise")
+    with pytest.raises(ValueError, match="non-finite"):
+        fs.apply(image, COLOR, a=np.nan, on_error="fallback")
+
+
+@pytest.mark.parametrize("gain", [2 ** -32, 0.99e-8 / 4, 1.01e-8 / 4])
+def test_relative_threshold_retains_small_resolved_step(gain):
+    image = np.broadcast_to(0.25 + gain * np.clip(np.arange(37) - 18, 0, 1), (23, 37))
+    points, = fs.apply(image, COLOR, on_error="raise")["cs"]
+    np.testing.assert_allclose(points, np.column_stack((np.arange(23), np.full(23, 18.5))), atol=1e-9)
+
+
+def test_catalog_serves_the_bilingual_contract_before_regeneration():
+    from fullseye.mcp.catalog import Catalog
+
+    result = Catalog.load().help(COLOR)
+    assert result["found"] and result["body"]
+    assert "孤立した直線段差" in result["body"] and "relative to the image maximum" in result["body"]

@@ -2478,7 +2478,7 @@ def explain_pipeline(stages, shape=None, *, device: str = "auto", n: int = 1, as
             breaks.append({"index": i, "op": nm, "reason": "unknown_op", "expected": None, "got": cur})
             cur = None
         else:
-            if cur is not None and not _engine._compatible(cur, in_sort):
+            if cur is not None and not _engine._compatible(cur, in_sort, op.name):
                 breaks.append({"index": i, "op": nm, "reason": "sort_mismatch", "expected": in_sort, "got": cur})
             cur = _engine._thread_sort(cur, op)
         path = paths[i] if i < len(paths) else "cpu"
@@ -3900,8 +3900,6 @@ def _check_call_args(image, name, a, b, policy):
             raise ValueError("fullseye.apply(%r): %s is non-finite (%r); knobs are finite values in 0..1"
                              % (name, label, x))
         if not 0.0 <= x <= 1.0:
-            if name == "edges_color_sub_pix_dizenzo":
-                raise ValueError(f"{name}: {label} must be in [0, 1], got {x}")
             err = ValueError("fullseye.apply(%r): %s=%r is outside 0..1 (clamped)"
                              % (name, label, x))
             if policy == "raise":
@@ -4267,7 +4265,7 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> Non
     cur = None
     prev = None
     for i, op in enumerate(ops_, 1 + stage_offset):
-        if cur is not None and not _engine._compatible(cur, op.in_sort):
+        if cur is not None and not _engine._compatible(cur, op.in_sort, op.name):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
                 "-- the chain was refused before any stage ran; %s"
