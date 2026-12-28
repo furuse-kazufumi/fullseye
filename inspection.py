@@ -32,14 +32,23 @@ def create_variation_model(images) -> dict:
     (そこでは雑音でも欠陥になる)。誤検出率を宣言して使う形は ``varmodel``。
     """
     source = images if isinstance(images, np.ndarray) else tuple(images)
-    stack = np.stack([np.asarray(im, dtype=np.float64) for im in source], axis=0)
+    reuse_stack = (type(source) is np.ndarray and source.ndim == 3 and source.size > 4096
+                   and source.dtype == np.float64 and source.flags.c_contiguous)
+    stack = source if reuse_stack else np.stack([np.asarray(im, dtype=np.float64) for im in source], axis=0)
     unread = int(np.count_nonzero(~np.isfinite(stack).all(axis=0)))
     if unread:
         warnings.warn("create_variation_model: %d of %d pixels are unreadable (NaN or infinite) in at least one of the good "
                       "images; the model has no value there, and the compare functions mark them as not inspected"
                       % (unread, stack[0].size), RuntimeWarning, stacklevel=2)
+    input_range = None
+    mean = None
     with np.errstate(invalid="ignore"):
-        std = stack.std(0)
+        if reuse_stack and not unread and np.geterr()["under"] == "ignore":
+            input_range = (float(stack.min()), float(stack.max()))
+            # オーバーフローでの警告順は従来どおり。 / Keep the old warning order for overflowing reductions.
+            if max(map(abs, input_range)) <= math.sqrt(np.finfo(float).max / (8 * len(stack))):
+                mean = stack.mean(0)
+        std = stack.std(0) if mean is None else stack.std(0, mean=mean[None])
     same = np.all(stack == stack[0], axis=0)                   # equal samples: the rounding of their mean is no spread
     std = np.where(same, 0.0, std)
     zero = float(np.mean(std == 0.0))
@@ -49,8 +58,9 @@ def create_variation_model(images) -> dict:
                       "noise, or compare_ext_variation_model with abs_thresh)" % (100 * zero, len(stack)),
                       RuntimeWarning, stacklevel=2)
     with np.errstate(invalid="ignore"):
-        mean = np.where(same, stack[0], stack.mean(0))
-    return {"mean": mean, "std": std, "n": int(len(stack)), **_scale_of(stack, source, allow_unread=bool(unread))}
+        mean = np.where(same, stack[0], stack.mean(0) if mean is None else mean)
+    return {"mean": mean, "std": std, "n": int(len(stack)),
+            **_scale_of(stack, source, allow_unread=bool(unread), input_range=input_range)}
 
 
 def _betacf(a, b, x):
@@ -155,7 +165,9 @@ def _check_compare(img, model, flagged, op, band, k, widen, kind):
                       "misses more defects)" % (op, n), RuntimeWarning, stacklevel=3)
     lit = mean > 0.1 * max(float(np.max(mean)), 1e-12)
     if np.any(lit):
-        gain = float(np.median(img[lit] / mean[lit]))
+        ratios = img[lit]
+        ratios /= mean[lit]
+        gain = float(np.median(ratios, overwrite_input=True))
         if abs(gain - 1.0) > _GAIN_WARN:
             warnings.warn("%s: the image is %+.0f %% brighter than the model overall; the flagged pixels come "
                           "mostly from that, not from defects (match the lighting or normalise first)"
