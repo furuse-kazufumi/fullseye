@@ -40,7 +40,7 @@ import math
 import native_kernels
 import numpy as np
 
-from contours_xld import _closing_point_repeated
+from contours_xld import _closing_point_repeated, _polygon_terms
 
 CATEGORY = "xldgeom"
 
@@ -173,9 +173,7 @@ def xg_area_center(v, a, b):
     total = 0.0
     for c in _cs(v):
         if len(c) >= 3:
-            y = c[:, 0]
-            x = c[:, 1]
-            total += 0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y)))
+            total += 0.5 * abs(_polygon_terms(c)[0])
     return _fin(total)
 
 
