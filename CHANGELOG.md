@@ -57,6 +57,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Fixed: an empty check box is seen
+
+- **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
+
 ### Added: the window shows what one can do, at its place
 
 - **The question mark now shows it in the window itself**: a ring or an arrow at the real place, one thing at a time, with a faint drawing of what happens (a rectangle that grows, the
