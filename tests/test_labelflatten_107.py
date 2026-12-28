@@ -13,6 +13,11 @@ K = np.array([[1500.0, 0, 320], [0, 1500.0, 240], [0, 0, 1]])
 R = 30.0
 
 
+def _said(result):
+    """All the notes of a result as one text."""
+    return " | ".join(result["notes"])
+
+
 def outline(A, d, K, R, s_values=(-30.0, 0.0, 30.0)):
     """Exact outline edges as (row, col) points: the generators where the line of sight grazes the cylinder."""
     A = np.asarray(A, float)
@@ -119,7 +124,7 @@ def test_uncalibrated_far_camera():
     edges = outline(A, d, Kf, R)
     res = cylinder_flatten_uncalibrated(img, edges, radius_mm=R, mm_per_px=lp)
     assert res["scale_known"]
-    assert any("orthographic" in t for t in res["notes"])
+    assert "orthographic" in _said(res)
     # where the flat picture's column comes from: x = R sin(phi) about the centre column
     rc = res["image_rc"]
     phi = res["arc_mm"] / R
@@ -135,7 +140,7 @@ def test_uncalibrated_far_camera():
 def test_uncalibrated_notes_non_parallel_edges():
     edges = [np.array([[0.0, 100.0], [400.0, 110.0]]), np.array([[0.0, 300.0], [400.0, 290.0]])]
     res = cylinder_flatten_uncalibrated(np.zeros((400, 400)), edges, radius_mm=20)
-    assert any("parallel" in t for t in res["notes"])
+    assert "parallel" in _said(res)
 
 
 @pytest.mark.parametrize("kw", [dict(K=np.eye(2)), dict(radius_mm=0.0), dict(radius_mm=float("nan"))])
@@ -250,9 +255,9 @@ def test_cylinder_with_rim_stays_a_cylinder_and_notes_scale():
     r = surface_from_edges(outline(A, d, K, R, s_values=np.linspace(-30, 30, 9)), K, R,
                            rim_points=rim_points(A, d, K, R, -30.0))
     assert r["kind"] == "cylinder" and abs(r["half_angle_deg"]) < 0.02
-    assert any("radius sets the scale" in t for t in r["notes"])
+    assert "radius sets the scale" in _said(r)
     r0 = surface_from_edges(outline(A, d, K, R), K, R)
-    assert any("cannot be told from a cylinder" in t for t in r0["notes"])
+    assert "cannot be told from a cylinder" in _said(r0)
 
 
 def test_stitch_four_photos_round_a_turn():
@@ -284,13 +289,13 @@ def test_edge_scatter_gives_position_sd_and_note():
     exact = outline(A, d, K, R, s_values=tuple(np.linspace(-30, 30, 15)))
     cy = cylinder_from_edges(exact, K, R)
     assert cy["position_sd_mm"] < 1e-6
-    assert not any("fix the axis only" in t for t in cy["notes"])
-    assert any("radius given sets the scale" in t for t in cy["notes"])
+    assert "fix the axis only" not in _said(cy)
+    assert "radius given sets the scale" in _said(cy)
     rng = np.random.default_rng(1)
     noisy = [e + rng.normal(0, 1.5, e.shape) * [0, 1] for e in exact]
     cy = cylinder_from_edges(noisy, K, R)
     assert cy["position_sd_mm"] > 0.005 * R
-    assert any("fix the axis only" in t for t in cy["notes"])
+    assert "fix the axis only" in _said(cy)
     # two points per edge: nothing to tell the scatter by
     cy = cylinder_from_edges([e[[0, -1]] for e in exact], K, R)
     assert cy["position_sd_mm"] is None
@@ -417,7 +422,7 @@ def test_detail_marks_where_the_photo_is_too_coarse_whatever_the_flat_pixel():
         assert fl["photo_px_per_mm"][i, len(fl["arc_mm"]) // 2] == pytest.approx(1500 / 230, rel=0.01)
         share.append(np.mean(fl["flags"] == 2))
     assert share[0] == pytest.approx(share[1], abs=0.03)
-    assert any("flag 2" in t for t in fl["notes"])
+    assert "flag 2" in _said(fl)
 
 
 def _noisy(edges, rng, sd):
@@ -437,8 +442,8 @@ def test_a_few_wrong_edge_points_are_left_out_and_said():
     assert cy["edge_points_used"] == ((18, 20), (19, 20))
     assert np.linalg.norm(np.cross(cy["axis_dir_mm"], clean["axis_dir_mm"])) < 1e-3
     assert cy["position_sd_mm"] < 2 * clean["position_sd_mm"]
-    assert any("left out" in t for t in cy["notes"])
-    assert not any("left out" in t for t in clean["notes"])
+    assert "left out" in _said(cy)
+    assert "left out" not in _said(clean)
 
 
 def test_the_order_of_the_edge_points_does_not_matter():
@@ -598,8 +603,9 @@ def test_turns_that_cannot_be_checked_are_said():
     W = int(round(2 * math.pi * R / lp))
     for lab, why in ((np.full((320, W), 0.6), "nothing to compare"), (checker(R, lp), "repeats")):
         st = cylinder_stitch(_turned(lab, lp, turns), turns)
+        assert len(st["overlaps"]) == 4
         assert all(p["shift_px"] is None and why in p["why_not"] for p in st["overlaps"])
-        assert any("were not checked" in t for t in st["notes"])
+        assert "were not checked" in _said(st)
     with pytest.raises(ValueError, match="turns_deg"):
         cylinder_stitch(_turned(lab, lp, turns[:2]), (0.0, float("nan")))
 
@@ -613,7 +619,7 @@ def test_bars_tell_the_turn_but_not_the_shift_along_them():
     st = cylinder_stitch(flats, (0.0, 92.0, 180.0, 270.0))
     p = st["overlaps"][0]
     assert math.isnan(p["shift_px"][0]) and p["turn_off_deg"] == pytest.approx(2.0, abs=0.15)
-    assert any("do not lie" in t for t in st["notes"])
+    assert "do not lie" in _said(st)
     st = cylinder_stitch(flats, (0.0, 90.0 + 9.0, 180.0, 270.0), search_deg=5.0)
     assert st["overlaps"][0]["shift_px"] is None                        # past the search: not a made-up number
 
@@ -624,9 +630,9 @@ def test_a_range_that_misses_the_photo_is_refused_and_a_partly_missing_one_is_to
     with pytest.raises(ValueError, match="s_range_mm"):
         cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(80, 120))
     part = cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(20, 60))
-    assert any("not in the photo" in n and "s_range_mm" in n for n in part["notes"])
+    assert "not in the photo" in _said(part) and "s_range_mm" in _said(part)
     whole = cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(-20, 20))
-    assert not any("not in the photo" in n for n in whole["notes"])
+    assert "not in the photo" not in _said(whole)
     with pytest.raises(ValueError, match="slant_range_mm"):
         labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.5, slant_range_mm=(20, 60))
 
@@ -650,7 +656,7 @@ def test_limits_of_the_label_ops_change_the_answer():
     lab = np.kron(np.random.default_rng(2).random((H // 6 + 1, W // 6 + 1)), np.ones((6, 6)))[:H, :W]
     flats = _turned(lab, lp, turns)
     wrong = (0.0, 94.0, 180.0, 270.0)
-    assert any("do not lie" in t for t in cylinder_stitch(flats, wrong)["notes"])
-    assert not any("do not lie" in t for t in cylinder_stitch(flats, wrong, max_shift_px=20.0)["notes"])
+    assert "do not lie" in _said(cylinder_stitch(flats, wrong))
+    assert "do not lie" not in _said(cylinder_stitch(flats, wrong, max_shift_px=20.0))
     assert cylinder_stitch(flats, wrong)["overlaps"][0]["shift_px"] is not None
     assert cylinder_stitch(flats, wrong, search_deg=2.0)["overlaps"][0]["shift_px"] is None
