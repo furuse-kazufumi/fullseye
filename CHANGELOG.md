@@ -11,6 +11,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
+- NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
 
 ### Fixes
 
@@ -23,6 +24,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
 
 - Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
+
+- NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
 
 ## 1.3.8 — 2026-12-29
 
