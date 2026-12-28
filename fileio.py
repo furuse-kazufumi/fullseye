@@ -573,6 +573,8 @@ def mesh_read_ply(data):
                 raise ValueError(f"{op}: unknown vertex list property {prop['name']!r}")
             if el["name"] == "face" and (prop["kind"] != "list" or prop["name"] not in {"vertex_indices", "vertex_index"}):
                 raise ValueError(f"{op}: unknown face property {prop['name']!r}")
+            if el["name"] == "face" and any(_mesh._PLY_TYPES[prop[key]][0] not in "iu" for key in ("count_type", "type")):
+                raise ValueError(f"{op}: PLY face list lengths and indices require integer types")
     parsed = _mesh._ply_data(raw, op)
     if "vertex" not in parsed:
         raise ValueError(f"{op}: PLY has no 'vertex' element")

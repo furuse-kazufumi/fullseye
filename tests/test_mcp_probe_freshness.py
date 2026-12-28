@@ -42,8 +42,10 @@ def test_isolation_probe_matches_parameter_names():
 
 
 def test_isolated_graph_uses_the_probed_schema():
+    from fullseye.opsearch import PKG_GRAPH, _load_json
+
     ledger = json.loads(LEDGER_PATH.read_text(encoding="utf-8"))["ops"]
-    edges = {edge["op"]: edge for edge in _graph()["edges"]
+    edges = {edge["op"]: edge for edge in _load_json(PKG_GRAPH)["edges"]
              if (edge.get("executor") or {}).get("isolation") == "worker"}
     assert set(edges) == set(ledger)
     for op, edge in edges.items():

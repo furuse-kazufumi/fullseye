@@ -336,7 +336,12 @@ def _graph() -> dict:
     g = _load_json(PKG_GRAPH)
     if not g.get("nodes") or not g.get("edges"):
         raise ValueError("%s has an empty node or edge set" % PKG_GRAPH)
-    return g
+    key = "runtime:" + PKG_GRAPH
+    if key not in _CACHE:
+        from fullseye.mcp.tables import mesh_edges
+
+        _CACHE[key] = dict(g, edges=mesh_edges(g))
+    return _CACHE[key]
 
 
 def _identity_tables() -> tuple[dict[str, str], dict[str, list[str]]]:

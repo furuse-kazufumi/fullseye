@@ -562,9 +562,9 @@ def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dic
             k = int(np.frombuffer(raw, ct, count=1, offset=offset)[0])
             if k < 0:
                 raise ValueError("%s: PLY negative list length (%d)" % (src, k))
-            dt = np.dtype([("n", ct), ("v", vt, (k,))])
             uniform = False
-            if k >= 1 and offset + dt.itemsize * n <= total:
+            if k >= 1 and offset + (csz + np.dtype(vt).itemsize * k) * n <= total:
+                dt = np.dtype([("n", ct), ("v", vt, (k,))])
                 arr = np.frombuffer(raw, dt, count=n, offset=offset)
                 if bool(np.all(arr["n"] == k)):                    # every row has k entries
                     li[p["name"]] = arr["v"].astype(np.int64)      # (n, k) — fast path
