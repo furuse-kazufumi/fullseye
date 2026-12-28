@@ -14,6 +14,7 @@ import threading
 import numpy as np
 
 import studio_theme
+import fullseye_view_tips as tips
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
@@ -380,6 +381,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.still = None
             return pane.look
 
+        scene = ()
+
+        def cut_here(self, _point):
+            """The texts of the drawing that are cut, for the tooltip."""
+            if (self.pane.model) is None:
+                return []
+            self.draw_still()
+            return tips.in_scene(self.scene, qt_width(self.font(), QtGui))
+
         def draw_still(self):
             """What does not move, once for each change, at the full resolution of the screen."""
             ratio, look = self.devicePixelRatioF(), self.look()
@@ -388,6 +398,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 scene = self.pane.model.draw(self.width(), self.height(), look, 36.0, self.pane.tools_width(), ratio)
                 pixmap = QtGui.QPixmap(max(1, math.ceil(self.width() * ratio)), max(1, math.ceil(self.height() * ratio)))
                 pixmap.setDevicePixelRatio(ratio)
+                self.scene = scene
                 painter = QtGui.QPainter(pixmap)
                 try:
                     paint(scene, painter, QtGui, QtCore, self.font())
@@ -532,6 +543,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.lang, self.look, self.look_for = language(), None, None
             self.state, self.busy, self.closed = 0, False, False # state: grows with each change of the selection
             self.canvas = ChartCanvas(self)
+            tips.watch(self.canvas, self.canvas.cut_here)
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.canvas)

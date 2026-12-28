@@ -20,6 +20,7 @@ import time
 import numpy as np
 
 import studio_theme
+import fullseye_view_tips as tips
 from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
@@ -214,14 +215,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             used = metrics.horizontalAdvance(title) + 10
             more = min(metrics.horizontalAdvance(note) + 12, space - used) if note else 0
             p.setPen(colour("title"))
-            p.drawText(Rect(left, 0, space, tall), int(MIDDLE), metrics.elidedText(title, CUT, space))
+            p.drawText(Rect(left, 0, space, tall), int(MIDDLE), tips.elided(p, title, space, Rect(left, 0, space, tall)))
             if note and more > 30:
                 p.setPen(colour("warn"))
-                p.drawText(Rect(left + used, 0, space - used, tall), int(MIDDLE | TO_RIGHT), metrics.elidedText(note, CUT, space - used))
+                p.drawText(Rect(left + used, 0, space - used, tall), int(MIDDLE | TO_RIGHT), tips.elided(p, note, space - used, Rect(left + used, 0, space - used, tall)))
             if what == "result" and space - used - more > 30:
                 p.setPen(colour("muted"))
                 text = model.process_text() + (": " + frame.words if frame.words else "")
-                p.drawText(Rect(left + used, 0, space - used - more, tall), int(MIDDLE), metrics.elidedText(text, CUT, space - used - more))
+                p.drawText(Rect(left + used, 0, space - used - more, tall), int(MIDDLE), tips.elided(p, text, space - used - more, Rect(left + used, 0, space - used - more, tall)))
 
         def _picture(self, p, what, room, frame):
             model, ratio, scale = self.model, self.devicePixelRatioF(), self.model.pixel_scale()
@@ -542,9 +543,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             value = self.pane.curve_value(n)
             words = model.marks.get(n, "")
             text = "%s  %s  %s" % (tr("frame %s", n), clock_text(float(model.times[n])), words) if over else words
-            text = metrics.elidedText(text.strip(), CUT, int(wide * 0.5))
+            text = tips.elided(p, text.strip(), int(wide * 0.5), Rect(left + wide * 0.5, 2, wide * 0.5, self.line_height))
             space = wide - metrics.horizontalAdvance(text) - metrics.horizontalAdvance("  " + value) - 14
-            name, box = metrics.elidedText(tr(CURVES[model.curve]), CUT, int(space)), Rect(left, 2, wide, self.line_height)
+            name, box = tips.elided(p, tr(CURVES[model.curve]), int(space), Rect(left, 2, space, self.line_height)), Rect(left, 2, wide, self.line_height)
             p.setPen(colour("muted"))
             p.drawText(box, int(MIDDLE), name)
             p.setPen(colour("accent" if over else "readout"))
@@ -670,6 +671,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.file_name, self._scheme, self.dialog = "frame.png", None, None
             self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)       # only a click gives it the keys; a new window never takes them
             self.canvas, self.axis, self.readout = Canvas(self), Axis(self), Readout(self)
+            tips.watch(self.canvas)
+            tips.watch(self.axis)
             self._make_actions()
             self._make_bar()
             self.setMinimumSize(240, 150)

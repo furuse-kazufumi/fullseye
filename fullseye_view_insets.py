@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 import studio_theme
+import fullseye_view_tips as tips
 from fullseye_view_chart_draw import Scene, paint, qt_width
 from fullseye_view_insets_model import BUTTONS, Look, View, panel
 from fullseye_view_insets_words import tr
@@ -71,6 +72,7 @@ def parts(QtWidgets, QtGui, QtCore):
             self.quiet.timeout.connect(self.mend)
             canvas.viewport().installEventFilter(self)
             canvas.view_changed.connect(self.moved)
+            tips.watch(canvas.viewport(), lambda _point: tips.in_scene(self.insets.draw(self.view(), self.look()), self.look().measure) if self.there() else [])
 
         # -- what there is ------------------------------------------------------------- #
         within = False                                           # the one that is shown alone fills the window of its own picture
@@ -375,6 +377,7 @@ def parts(QtWidgets, QtGui, QtCore):
         def __init__(self, notes):
             super().__init__(notes)
             self.notes, self.letters, self.made = notes, Letters(self), None
+            tips.watch(self, lambda _point: tips.in_scene(self.made.scene, self.letters.look(None, LARGER).measure) if self.made else [])
 
         def lay(self, width):
             inset, ratio = self.notes.inset, self.devicePixelRatioF()

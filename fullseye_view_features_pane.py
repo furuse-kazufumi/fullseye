@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+import fullseye_view_tips as tips
 import fullseye_view_choice
 import fullseye_view_conditions as conditions
 import fullseye_view_features_board
@@ -1090,7 +1091,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             sorted_ = place >= 0
             text = word(key) + (" ▼" if (model.sorting, model.then)[place][1] else " ▲") + ("²" if place else "") if sorted_ else word(key)
             pen.setPen(colour("accent_hi" if sorted_ else "text"))
-            pen.drawText(x + 6, 2, wide - 7, self.line, LEFT, self.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, wide - 8))
+            pen.drawText(x + 6, 2, wide - 7, self.line, LEFT, tips.elided(pen, text, wide - 8, QtCore.QRectF(x + 6, 2, wide - 7, self.line), self.fontMetrics()))
 
         def _draw_head(self, pen, key, x, wide):
             model = self.model
@@ -1099,7 +1100,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             drag, line = self._drag if self._drag and self._drag.get("key") == key else None, self.names_high + 2 + self.line
             pen.setPen(colour("muted"))
             if self.keys_shown:
-                pen.drawText(x + 6, self.line, wide - 7, self.line, LEFT, self.fontMetrics().elidedText(key, Qt.TextElideMode.ElideRight, wide - 8))
+                pen.drawText(x + 6, self.line, wide - 7, self.line, LEFT, tips.elided(pen, key, wide - 8, QtCore.QRectF(x + 6, self.line, wide - 7, self.line), self.fontMetrics()))
             if drag and drag["grip"].moved:                      # the numbers of the ends while they are moved
                 pen.setPen(colour("text"))
                 text = board_parts.span_text(model, key, drag["grip"].span)
@@ -1362,6 +1363,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._before_off = {}
             self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
             self.canvas, self.table = Canvas(self), Table(self)
+            tips.watch(self.table.viewport())
             self.actions_by_name = {
                 "fit": self._action("Fit to window", icon(QtGui, QtCore, "fit"), self.canvas.fit, "Ctrl+0"),
                 "zoom_in": self._action("Zoom in", icon(QtGui, QtCore, "zin"), lambda: self.canvas.zoom(1.25), "Ctrl++"),

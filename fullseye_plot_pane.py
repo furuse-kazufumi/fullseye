@@ -11,6 +11,7 @@ import math
 import numpy as np
 
 import studio_theme
+import fullseye_view_tips as tips
 from fullseye_plot import FAMILIES, KINDS, from_item
 from fullseye_plot_draw import View, number_text
 from fullseye_plot_words import word
@@ -121,6 +122,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             size = max(11, QtGui.QFontInfo(self.font()).pixelSize())
             return Look(studio_theme.current_name() == "instrument", self.pane.lang, size, qt_width(self.font(), QtGui))
 
+        scene = ()
+
+        def cut_here(self, _point):
+            """The texts of the drawing that are cut, for the tooltip."""
+            if (self.pane.seen) is None:
+                return []
+            self.draw_still()
+            return tips.in_scene(self.scene, qt_width(self.font(), QtGui))
+
         def draw_still(self):
             """What does not move, once for each change, at the full resolution of the screen."""
             ratio = self.devicePixelRatioF()
@@ -130,6 +140,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 scene = self.pane.seen.draw(self.width(), self.height(), self.look(), band=self.pane.band())
                 self.still = QtGui.QPixmap(round(self.width() * ratio), round(self.height() * ratio))
                 self.still.setDevicePixelRatio(ratio)
+                self.scene = scene
                 painter = QtGui.QPainter(self.still)
                 paint(scene, painter, QtGui, QtCore, self.font())
                 painter.end()
@@ -367,6 +378,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.seen, self.serial, self.lang, self.link = None, 0, language(), None
             self.canvas = Canvas(self)
+            tips.watch(self.canvas, self.canvas.cut_here)
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.canvas)

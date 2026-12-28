@@ -17,6 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
+import fullseye_view_tips as tips
 import fullseye_time_widget
 import fullseye_view_colours
 import fullseye_view_insets
@@ -969,6 +970,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """The picture, and the small window that fills this one."""
             tabs = self.tabs = QtWidgets.QTabBar(self)
             tabs.setObjectName("inset_tabs")
+            tips.watch(tabs, lambda _point: tips.in_tabs(tabs))
             tabs.setDrawBase(False)
             tabs.setExpanding(False)
             tabs.setUsesScrollButtons(False)
@@ -1052,7 +1054,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.tabs.blockSignals(False)
                 for index, text in enumerate((tr_inset("The picture"), title)):
                     self.tabs.setTabText(index, text.replace("&", "&&"))
-                    self.tabs.setTabToolTip(index, "%s (Esc)" % tr_inset("Back to the picture") if index == 0 else text)
+                    self.tabs.setTabToolTip(index, "%s (Esc)" % tr_inset("Back to the picture") if index == 0 else "")
             if self.tabs is not None:
                 self.tabs.setVisible(self.layer.within)
             if shown is None:
@@ -1539,6 +1541,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.inset_menu is None:
                 self.inset_menu = QtWidgets.QMenu(self)
                 self.inset_menu.setObjectName("each_inset")
+                self.inset_menu.setToolTipsVisible(True)         # only what is cut has one
                 self.inset_menu.setStyleSheet("QMenu { menu-scrollable: 1; }")
                 self.inset_menu.installEventFilter(self)
             menu, insets = self.inset_menu, self.insets
@@ -1557,6 +1560,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             for inset in insets.all:
                 title = inset["title"] if len(inset["title"]) <= 60 else inset["title"][:59] + "…"
                 action = menu.addAction(("%d  %s" % (inset["number"], title)).replace("&", "&&").rstrip())
+                if title != inset["title"]:
+                    action.setToolTip(tips.plain(inset["title"]))
                 action.setCheckable(True)
                 action.setChecked(not inset["hidden"])
                 action.triggered.connect(lambda on, n=inset["number"]: turn(on, n))

@@ -20,6 +20,7 @@ import sys
 import time
 import types
 
+import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
 import fullseye_view_owner as owners
 import fullseye_view_place as places
@@ -538,7 +539,8 @@ def serve(endpoint):
             text, room, metrics = self.whole, max(1, self.width() - 16), self.fontMetrics()
             if metrics.horizontalAdvance(text) > room:
                 text = shortened(text, len(metrics.elidedText(text, Qt.TextElideMode.ElideRight, room)) - 1)
-            self.setToolTip(self.whole if text != self.whole else "")
+            self.setToolTip(tips.tip(text, self.whole))
+            self.setAccessibleName(self.whole)                   # a screen reader reads all of it
             super().setText(text)
 
     class Strip(QtWidgets.QListWidget):
@@ -612,12 +614,14 @@ def serve(endpoint):
                 fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
                 if fits:
                     first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
-            text = first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time)
+            seen = metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width)
+            text = first + seen + (time and "\n" + time)
             text = text.strip("\n")                              # only a time, without a label
             needed = text.count("\n") + 1 if text else 0
             self.hold(max(needed, self.lines) if self.count() else needed)
             entry = QtWidgets.QListWidgetItem(icon, text)
-            entry.setToolTip(label)
+            entry.setToolTip(tips.tip(seen, rest) and tips.plain(label))
+            entry.setData(Qt.ItemDataRole.UserRole, label)
             entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
             self.addItem(entry)
@@ -2767,7 +2771,7 @@ def serve(endpoint):
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
             window.grab(part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
-                    "strip": [window.strip.item(i).toolTip() for i in range(window.strip.count())]}
+                    "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
 
         def warm_up(self):
             """Lay out and draw one window that nobody ever sees: what Qt loads for the first window (fonts, icons, styles) is then
