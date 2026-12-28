@@ -7,7 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.10)
 
-- Stereo disparity and confidence exclude out-of-image matches. A selected correspondence at a nonfinite pixel gives an invalid disparity or zero confidence.
+- Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
 - `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
 - `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
 - `surface_filter` with both cutoffs crops the sum of the two kernel radii on each axis in the default `reject` mode.
