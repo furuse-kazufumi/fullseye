@@ -87,7 +87,7 @@ To keep a surface, save its arrays.
 - XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
 - `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
 - Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
-- Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
+- Plane, sphere, and line RANSAC report the returned fit's inlier mask, count, and fraction, including when the refit leaves too few inliers.
 - `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
 - `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
 - `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
