@@ -12,12 +12,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 Five functions in the 3-D ledger, category `curvilinear`. They need the camera matrix and the radius. The names are provisional.
 
 - `cylinder_from_edges`: where the axis lies, from points on the two outline edges. The points can come straight from `measure_pos`; points that sit
-  on the print or the background are left out and counted. Returns the likely error (`position_sd_mm`) and what a focal length 1 % off would do.
+  on the print or the background are left out and counted. Returns the likely error (`position_sd_mm`) and what a focal length 1 % off would do. The flat
+  picture is upright when the label is upright in the photo; `label_down` (rows, columns) gives another way.
 - `cylinder_flatten`: a flat picture with the same size in mm for every pixel, not mirrored, for the readers of text, bar codes and QR codes, for comparison
   with a good part and for measuring. Flags mark where the surface is steep or the photo is too coarse for the finest stroke (`detail_mm`).
-- `surface_from_edges`: tells a cylinder from a cone (cup) by the round rim, and says `unsure` when a rim that is a little oval would look the same.
+  A uint8 or uint16 photo gives values from 0 to 1, which the readers take directly.
+- `surface_from_edges`: tells a cylinder from a cone (cup) by the round rim, and says `unsure` when a rim that is a little oval would look the same
+  or when so little of the rim is seen that a cone of 1 degree cannot be ruled out.
 - `cone_flatten`: the same for a cone; the flat picture is a sector of a ring, without stretch.
 - `cylinder_stitch`: joins photos taken on a turntable into one turn and measures in pixels how far they lie apart where they overlap.
+  Overlaps too narrow for that, and turns given with the opposite sign, are said in the notes. For a lying part a positive turn moves the front up.
 
 Measured on simulated photos of a 66 mm can (blur and noise, no gloss or shadow), edges found by `measure_pos`, seen from 0 to 40 degrees above:
 

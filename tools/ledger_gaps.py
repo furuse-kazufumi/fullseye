@@ -283,6 +283,12 @@ KNOB_EXEMPT = {
     ("arm_motion_clearance", "tool_radius_m"):
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
     # labels opened flat (2026-12-28): the probe is a round, upright cylinder and three pictures that lie on each other
+    ("cylinder_from_edges", "label_down"):
+        "the way the label runs; the probe's runs down already (tests/test_labelflatten_rev139e.py::test_1_an_upright_label_away_from_the_middle_stays_upright)",
+    ("surface_from_edges", "label_down"):
+        "the way the label runs; the probe's runs down already (tests/test_labelflatten_rev139e.py::test_1_an_upright_label_away_from_the_middle_stays_upright)",
+    ("cone_flatten", "label_down"):
+        "the way the label runs; the probe's runs down already (tests/test_labelflatten_rev139e.py::test_1_an_upright_label_away_from_the_middle_stays_upright)",
     ("cylinder_stitch", "max_shift_px"):
         "limit above which a note is written; it never changes a number (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
     ("cylinder_stitch", "search_deg"):

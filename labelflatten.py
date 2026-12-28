@@ -225,7 +225,9 @@ def _sample(img, r, c):
 
 
 def _image(a, op):
-    x = np.asarray(a, dtype=np.float64)
+    """The photo as float64; an 8-bit or 16-bit one as 0 to 1 (255 or 65535 is 1), as the readers take it."""
+    white = {np.dtype(np.uint8): 255.0, np.dtype(np.uint16): 65535.0}.get(np.asarray(a).dtype, 1.0)
+    x = np.asarray(a, dtype=np.float64) / white
     if x.ndim not in (2, 3) or x.shape[0] < 4 or x.shape[1] < 4 or not np.all(np.isfinite(x)):
         raise ValueError("%s: image must be a finite (H, W) or (H, W, C) array (got shape %s)" % (op, x.shape))
     return x
@@ -591,10 +593,13 @@ def _px_per_mm(k, P, nrm, dist=None):
     return np.nan_to_num(np.sqrt(np.maximum(0.5 * (e + h - np.sqrt((e - h) ** 2 + 4 * f * f)), 0.0)))
 
 
-def _limits(max_obliquity_deg, detail_mm, fill, op):
+def _limits(max_obliquity_deg, detail_mm, fill, op, image=None):
     mo = float(max_obliquity_deg)
     if not 0 < mo < 90:
         raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
+    if np.asarray(image).dtype in (np.uint8, np.uint16) and not math.isnan(fill) and not 0 <= fill <= 1:
+        raise ValueError("%s: the flat picture of a uint8 or uint16 photo has values from 0 to 1, so fill must lie there too (got %r; "
+                         "white is 1.0)" % (op, fill))
     return mo, None if detail_mm is None else _pos(detail_mm, "detail_mm", op), float(fill)
 
 
@@ -688,6 +693,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     ``detail_mm``: the narrowest bar or stroke to be read; flag 2 then marks where the photo has fewer than 2 pixels
     across it, whatever ``mm_per_px`` is. ``fill``: the value where nothing was seen (default NaN; the readers of bar
     codes and text refuse NaN, so give a grey value when the range goes past what is seen).
+    A uint8 or uint16 photo gives a flat picture from 0 (black) to 1 (255 or 65535), ``fill`` too; a float photo keeps its values.
     ``photo_px_per_mm`` is how finely the photo saw each place, in its worst direction. Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
     ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``image_rc`` (where each flat pixel came
     from), ``radius_mm``, ``notes`` and ``checked``.
@@ -708,7 +714,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     d0 = _vec3(axis_dir_mm, "axis_dir_mm", op)
     R = _pos(radius_mm, "radius_mm", op)
     pitch = _pos(mm_per_px, "mm_per_px", op)
-    mo, detail, fill = _limits(max_obliquity_deg, detail_mm, fill, op)
+    mo, detail, fill = _limits(max_obliquity_deg, detail_mm, fill, op, image)
     dist = _dist(dist, op)
     try:
         d, e1, e2 = _frame(A, d0)
@@ -1250,7 +1256,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     along ``label_down``, (rows, columns), as in :func:`cylinder_from_edges`): for a cone that opens upwards in the photo (a
     cup) the apex is below and ``y_mm`` is negative. ``slant_range_mm``: (near, far) distance from the apex along the surface.
     ``axis_dir_mm`` points from the apex into the cone (the way the radius grows). Pixels outside the sector are
-    flag 3. ``detail_mm`` and ``fill`` as in :func:`cylinder_flatten`. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
+    flag 3. ``detail_mm``, ``fill`` and the values of a uint8 or uint16 photo as in :func:`cylinder_flatten`. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
 
     呼び出し例 / call example::
 
@@ -1270,7 +1276,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
         raise ValueError("%s: half_angle_deg must be between 0 and 80 (a cylinder: use cylinder_flatten)" % op)
     al = abs(math.radians(al))
     pitch = _pos(mm_per_px, "mm_per_px", op)
-    mo, detail, fill = _limits(max_obliquity_deg, detail_mm, fill, op)
+    mo, detail, fill = _limits(max_obliquity_deg, detail_mm, fill, op, image)
     r0, r1 = (float(v) for v in slant_range_mm)
     if not 0 <= r0 < r1:
         raise ValueError("%s: slant_range_mm must be (near, far) with 0 <= near < far" % op)

@@ -368,3 +368,33 @@ def test_7_the_front_of_a_lying_part_moves_up_for_a_positive_turn(d, n):
     assert all(p["shift_px"] is not None and math.hypot(*p["shift_px"]) < 0.6 for p in good["overlaps"]) and len(good["overlaps"]) >= n
     assert "opposite sign" in " ".join(bad["notes"]) and "opposite sign" not in " ".join(good["notes"])
     assert "**up** in the photo" in lf.cylinder_stitch.__doc__
+
+
+# ---- 14. photos of whole numbers go straight to the readers --------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("kind,word", [(np.uint8, "LOT 20-B"), (np.uint16, "https://example.org/7")])
+def test_14_an_integer_photo_opened_flat_is_read_directly(kind, word):
+    from fullseye import ledger as ops
+    K, R, white = cam(1200, 520, 720), 30.0, np.iinfo(kind).max
+    A, d, n, r = frame((0, 0, 220.0), (0, 1, 0.1))
+    mod = 1.0 - np.asarray(ops.qr_encode(word)["modules"], float)
+    yy, xx = np.mgrid[0:520, 0:720].astype(float)
+    ray = np.stack([(xx - 360) / 1200, (yy - 260) / 1200, np.ones_like(xx)], -1)
+    u, w, o = ray @ n, ray @ r, float(A @ n)
+    disc = (u * o) ** 2 - (u * u + w * w) * (o * o - R * R)
+    t = (u * o - np.sqrt(np.maximum(disc, 0))) / (u * u + w * w)
+    i = np.floor((t * (ray @ d) - A @ d) / 1.1 + len(mod) / 2).astype(int)
+    j = np.floor(R * np.arctan2(t * w, t * u - o) / 1.1 + len(mod) / 2).astype(int)
+    ok = (disc > 0) & (i >= 0) & (j >= 0) & (i < len(mod)) & (j < len(mod))
+    grey = np.where(ok, mod[i.clip(0, len(mod) - 1), j.clip(0, len(mod) - 1)], 1.0)
+    photo = np.round(white * (0.1 + 0.8 * grey)).astype(kind)
+    kw = dict(mm_per_px=0.16, s_range_mm=(-24, 24), phi_range_deg=(-65, 65))
+    flat = lf.cylinder_flatten(photo, K, A, d, R, fill=1.0, max_obliquity_deg=60, **kw)
+    assert (flat["flags"] == 3).any() or (flat["flags"] > 0).any()
+    assert ops.qr_read(flat["image"])["text"] == word
+    same = lf.cylinder_flatten(photo / white, K, A, d, R, fill=1.0, max_obliquity_deg=60, **kw)
+    assert flat["image"] == pytest.approx(same["image"], abs=1e-12)
+    cup = lf.cone_flatten(photo, K, (0, -100, 220), (0, 1, 0), 15.0, mm_per_px=0.5, slant_range_mm=(70, 120), fill=0.5)
+    assert 0 <= cup["image"].min() and cup["image"].max() <= 1
+    with pytest.raises(ValueError, match="white is 1.0"):
+        lf.cylinder_flatten(photo, K, A, d, R, fill=float(white), **kw)
