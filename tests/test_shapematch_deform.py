@@ -50,6 +50,22 @@ def test_rigid_pose_and_score_preserved(model):
     np.testing.assert_array_equal(result["displacement"], 0)
 
 
+def test_rigid_fine_texture_survives_the_smoothed_edge_verifier():
+    r, c = np.ogrid[-31:32, -72:73]
+    plate = ((r + 0.08 * c) / 19)**2 + (c / 63)**2 < 1
+    texture = 0.70 + 0.22 * np.cos(2 * np.pi * c / 3) - 0.16 * np.sin(2 * np.pi * (r + 0.19 * c) / 3.4)
+    template = np.clip(np.where(plate, texture, 0.12), 0, 1)
+    scene = np.pad(template, ((37, 64), (53, 27)), constant_values=0.12)
+    model = create_shape_model(template)
+    rigid = find_shape_model(model, scene)
+    assert rigid["found"] and rigid["score"] > 0.99
+    for settings in ({}, {"max_displacement": 0}):
+        hit = fs.ledger.find_deformable_shape_model(model, scene, **settings)
+        assert hit["found"] and (hit["row"], hit["col"]) == (68, 125)
+        assert hit["score"] == rigid["score"] and hit["missing_edge_fraction"] == 0
+        np.testing.assert_array_equal(hit["displacement"], 0)
+
+
 def test_supported_rigid_motion_is_reassigned_to_the_pose():
     nodes = np.stack(np.meshgrid([-9, 0, 9], [-27, -9, 9, 27], indexing="ij"), axis=-1)
     points = nodes.reshape(-1, 2)
@@ -114,6 +130,22 @@ def test_similar_outer_edge_without_holes_is_rejected(model):
     assert not result["found"] and result["displacement"] is None
     target = render(SCENE_SHAPE, SCENE_CENTER, angle=6)
     assert fs.ledger.find_deformable_shape_model(model, target, angles=(6,))["found"]
+
+
+def test_filled_bore_is_rejected_with_surrounding_edges_visible():
+    r, c = np.ogrid[-36:37, -88:89]
+    plate = (r / 25)**2 + (c / 78)**2 <= 1
+    bore = ((r - 4) / 9)**2 + ((c - 25) / 14)**2 <= 1
+    pilot = ((r + 9) / 6)**2 + ((c + 33) / 7)**2 <= 1
+    template = np.where(plate & ~bore & ~pilot, 0.84, 0.12)
+    model = create_shape_model(template)
+    match = fs.ledger.find_deformable_shape_model
+    assert match(model, template)["found"]
+    filled = np.pad(np.where(plate & ~pilot, 0.84, 0.12), ((16, 22), (21, 18)), constant_values=0.12)
+    assert find_shape_model(model, filled)["score"] > 0.8
+    result = match(model, filled)
+    assert not result["found"] and result["matches"] == []
+    assert result["missing_edge_fraction"] is None
 
 
 @pytest.mark.parametrize("angle", [-9, 0, 9])
