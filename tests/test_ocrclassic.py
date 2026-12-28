@@ -137,6 +137,22 @@ def test_segmentation_matches_truth_boxes(font):
     assert ious.min() > 0.7
 
 
+@pytest.mark.parametrize("font,text,scale", [("stroke", "B82", 31), ("dot5x7", "M74", 1000)])
+def test_segmentation_uses_the_same_units_for_wider_integer_and_float_samples(font, text, scale):
+    rendered = oc.ocr_render_text(text, font)
+    pixels = np.rint(rendered["image"] * scale)
+    kwargs = {"char_height_px": 24, "dot_font": font == "dot5x7"}
+    expected = oc.ocr_segment_line(pixels, **kwargs)
+    assert len(expected["boxes"]) == len(text)
+    for dtype in (np.uint16, np.int32, np.int64, np.float32):
+        actual = oc.ocr_segment_line(pixels.astype(dtype), **kwargs)
+        assert actual.pop("threshold") == pytest.approx(expected["threshold"], abs=0, rel=2.3e-10)
+        assert actual == {k: v for k, v in expected.items() if k != "threshold"}
+
+    byte_pixels = np.rint(rendered["image"] * 255).astype(np.uint8)
+    assert oc.ocr_segment_line(byte_pixels, **kwargs) == oc.ocr_segment_line(byte_pixels / 255, **kwargs)
+
+
 # --------------------------------------------------------------------------- #
 # 字種外は棄却 / Out-of-charset glyphs are rejected, not misread                 #
 # --------------------------------------------------------------------------- #

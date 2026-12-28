@@ -41,6 +41,16 @@ def test_non_finite_input_is_refused():
             pq.quat_normalize(bad)
 
 
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int32, np.int64, np.float32, np.float64])
+@pytest.mark.parametrize("point,radius", [((6, 8, 24), 26), ((75, 100, 0), 125)])
+def test_spherical_coordinates_of_whole_number_points(dtype, point, radius):
+    x, y, z = point
+    expected = [radius, np.arctan2(y, x), np.arcsin(z / radius)]
+    columns = np.asarray(point, dtype=dtype).reshape(3, 1)
+    actual = pq.convert_point_3d_cart_to_spher(*columns)
+    np.testing.assert_allclose(actual[:, 0], expected, atol=0, rtol=2.3e-10)
+
+
 # --------------------------------------------------------------------------- #
 # 2. 正しい入力は厳密に単位化される(系統的な縮みを許さない)                     #
 # --------------------------------------------------------------------------- #
