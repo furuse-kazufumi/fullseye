@@ -290,6 +290,15 @@ def _gltf_raw_document(path: str, src: str):
                 raw_json = stream.read(chunk_length)
                 if len(raw_json) != chunk_length:
                     raise ValueError("truncated GLB JSON chunk")
+                # The decoder keeps the last JSON chunk, so a second one would escape every check of the first.
+                # 復号側は最後の JSON の塊を使うので、2 つ目があると最初の塊の検査が効かない。
+                position = 20 + chunk_length
+                while position + 8 <= total_length:
+                    stream.seek(position)
+                    chunk_length, chunk_type = struct.unpack("<I4s", stream.read(8))
+                    if chunk_type == b"JSON":
+                        raise ValueError("a GLB file must hold exactly one JSON chunk")
+                    position += 8 + chunk_length
         document = json.loads(raw_json)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError("%s: not a valid glTF/GLB JSON declaration (%s)" % (src, exc)) from None
@@ -368,8 +377,11 @@ def _validate_gltf_raw_integers(path: str, src: str) -> None:
         _gltf_nonnegative_integer(document["scene"], "scene index", src)
 
 
-def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
-    """Resolve every glTF buffer to raw bytes (GLB blob / data URI / external)."""
+def _gltf_buffers(gltf, gltf_dir: str, src: str, external: bool = True) -> list:
+    """Resolve every glTF buffer to raw bytes (GLB blob / data URI / external).
+
+    With ``external=False`` a buffer in another file is refused before its path is looked at.
+    """
     import base64
     from urllib.parse import unquote
 
@@ -397,6 +409,8 @@ def _gltf_buffers(gltf, gltf_dir: str, src: str) -> list:
             except (UnicodeEncodeError, binascii.Error, ValueError) as e:
                 raise ValueError("%s: buffer %d data URI is not valid base64: %s"
                                  % (src, i, e)) from e
+        elif not external:
+            raise ValueError("%s: buffer %d is in another file; a self-contained file is required" % (src, i))
         else:
             ext = os.path.normpath(os.path.join(gltf_dir, unquote(uri)))
             if not os.path.isfile(ext):
@@ -583,7 +597,7 @@ def _iter_mesh_nodes(gltf, src: str):
             stack.append((node_index(c, "child"), world))
 
 
-def read_gltf(path: str) -> list:
+def read_gltf(path: str, *, external: bool = True) -> list:
     """Read a glTF 2.0 / GLB file -> a **scene**: a list of mesh-primitive dicts.
 
     Each entry is ``{"name": str, "V": (nv,3) float64, "F": (nf,3) int64,
@@ -597,6 +611,8 @@ def read_gltf(path: str) -> list:
     and cameras are not read (see the module docstring). ``TRIANGLES`` primitives
     are read directly, ``TRIANGLE_STRIP`` / ``TRIANGLE_FAN`` are triangulated, and
     ``POINTS`` / ``LINES`` primitives (no faces) are skipped.
+
+    ``external=False`` refuses buffers in other files instead of opening them.
 
     Reference: glTF 2.0 specification (Khronos Group).
 
@@ -619,7 +635,7 @@ def read_gltf(path: str) -> list:
     if gltf is None:
         raise ValueError("%s: could not parse as glTF/GLB" % src)
 
-    buffers = _gltf_buffers(gltf, os.path.dirname(os.path.abspath(src)), src)
+    buffers = _gltf_buffers(gltf, os.path.dirname(os.path.abspath(src)), src, external)
     meshes = getattr(gltf, "meshes", None) or []
     scene = []
     accessor_cache = {}
@@ -661,7 +677,7 @@ def read_gltf(path: str) -> list:
     return scene
 
 
-def read_gltf_merged(path: str, apply_transforms: bool = True):
+def read_gltf_merged(path: str, apply_transforms: bool = True, *, external: bool = True):
     """Read a glTF/GLB and merge every primitive into one ``(V, F)`` mesh.
 
     The common case for evis: bake each primitive's world *transform* into its
@@ -672,9 +688,9 @@ def read_gltf_merged(path: str, apply_transforms: bool = True):
     Reflections reverse the baked triangle order to preserve orientation.
     鏡映を焼き込むときは、向きを保つように三角形の頂点順を反転する。
 
-    Same backend, limitations and errors as :func:`read_gltf`.
+    Same backend, ``external`` option, limitations and errors as :func:`read_gltf`.
     """
-    scene = read_gltf(path)
+    scene = read_gltf(path, external=external)
     Vs, Fs, off = [], [], 0
     for m in scene:
         V, F = m["V"], m["F"]

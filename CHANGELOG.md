@@ -15,6 +15,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   with rescaling and rotation available on request. PLY imports report the attributes they omit.
 - Mesh topology reports boundary edges and genus by connected body. MCP carries the signed-volume warning for an
   open mesh. Point projection checks the camera matrix's last row and suggests checking for a transpose if it is invalid.
+- MCP checks table and mesh files more carefully: a GLB must be self-contained, and only files in an open folder are
+  read. Files kept by a cloud drive can be read, an open folder may be written the way you
+  configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
 
 ## 1.3.10
 

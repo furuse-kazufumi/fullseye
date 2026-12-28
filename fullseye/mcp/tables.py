@@ -7,6 +7,7 @@ import io
 import math
 import os
 import stat
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import PureWindowsPath
 
@@ -14,7 +15,7 @@ import numpy as np
 
 from fssystem import get_system
 
-from .handles import HandleError
+from .handles import HandleError, default_roots
 
 _MESH_FORMATS = (".stl", ".ply", ".obj", ".off", ".glb")
 MESH_UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
@@ -45,6 +46,77 @@ def _within(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _short(value) -> str:
+    """Quote file-supplied text in at most 80 characters / ファイル由来の文字列は 80 文字までで示す。"""
+    text = str(value)
+    return text if len(text) <= 80 else text[:77] + "..."
+
+
+def _is_link(info) -> bool:
+    """Tell links from other reparse points, such as cloud files / リンクとクラウド同期などの印を分ける。"""
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    if not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        return False
+    return bool(getattr(info, "st_reparse_tag", 0) & 0x20000000)       # name surrogate bit / 別の名前を指す印
+
+
+def _from_configured_root(path: str, roots: list[str]) -> str:
+    """Rewrite a path under a root as the user spelled it / 利用者が書いた根の綴りを実体の根に直す。"""
+    path = os.path.abspath(path)
+    if not any(_within(path, root) for root in roots):
+        for spelled in default_roots():
+            if _unc(spelled):
+                continue
+            spelled = os.path.abspath(spelled)
+            if _within(path, spelled):
+                real = os.path.realpath(spelled)
+                if real in roots:
+                    return os.path.join(real, os.path.relpath(path, spelled))
+    return path
+
+
+def _opened_path(stream) -> str:
+    """Ask the system where an open file really is / 開いたファイルの実際の場所を OS に聞く。"""
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        api = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
+        api.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
+        api.restype = wintypes.DWORD
+        buffer = ctypes.create_unicode_buffer(32768)
+        size = api(msvcrt.get_osfhandle(stream.fileno()), buffer, len(buffer), 0)
+        if not 0 < size < len(buffer):
+            raise OSError("the location of the open file is unknown")
+        path = buffer.value
+        if path.startswith("\\\\?\\") and PureWindowsPath(path[4:]).drive.endswith(":"):
+            path = path[4:]
+        return path
+    if os.path.isdir("/proc/self/fd"):
+        return os.readlink("/proc/self/fd/%d" % stream.fileno())
+    import fcntl
+
+    return os.fsdecode(fcntl.fcntl(stream.fileno(), getattr(fcntl, "F_GETPATH", 50), bytes(1024)).split(b"\0", 1)[0])
+
+
+@contextmanager
+def open_inside(path: str, roots: list[str]):
+    """Open a checked path and read only if the opened file is under a root / 開いた物が根の中の時だけ読ませる。
+
+    The name can point elsewhere between the check and the open, so the open file itself is checked.
+    確かめてから開くまでに名前の指す先が変わりうるので、開いた物そのものを確かめる。"""
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise HandleError("The path is not a regular file.")
+        opened = _opened_path(stream)
+        if _unc(opened) or not any(_within(opened, root) for root in roots if not _unc(root)):
+            raise HandleError("The file moved outside the open roots while it was being opened.")
+        yield stream
+
+
 def _data_path(path: str, roots: list[str]) -> tuple[str, str]:
     """Resolve one component at a time before following links / リンクをたどる前にパスを一段ずつ検査する。"""
     if _unc(path):
@@ -54,7 +126,7 @@ def _data_path(path: str, roots: list[str]) -> tuple[str, str]:
             or (os.name == "nt" and any(":" in part or PureWindowsPath(part).is_reserved()
                                         for part in tail.replace("\\", "/").split("/")))):
         raise HandleError("The file path is invalid.")
-    candidates = [path] if os.path.isabs(path) else [os.path.join(root, path) for root in roots]
+    candidates = [_from_configured_root(path, roots)] if os.path.isabs(path) else [os.path.join(root, path) for root in roots]
     for candidate in candidates:
         candidate = os.path.abspath(candidate)
         for _ in range(40):
@@ -67,9 +139,11 @@ def _data_path(path: str, roots: list[str]) -> tuple[str, str]:
                 for i, part in enumerate(parts):
                     current = os.path.join(current, part)
                     info = os.lstat(current)
-                    if (stat.S_ISLNK(info.st_mode)
-                            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
-                        target = os.readlink(current)
+                    if _is_link(info):
+                        try:
+                            target = os.readlink(current)
+                        except ValueError:
+                            raise HandleError("The file path has an unsupported kind of link.") from None
                         # A local Windows junction returns an extended local path / ローカルのジャンクションは拡張パスを返す。
                         if target.startswith("\\\\?\\") and PureWindowsPath(target[4:]).drive.endswith(":"):
                             target = target[4:]
@@ -107,16 +181,16 @@ def _shape_text(shape: tuple) -> str:
 def _check_shape(actual: tuple, expected: tuple | None, name: str) -> None:
     if expected is not None:
         if len(actual) != len(expected) or any(w is not None and a != w for a, w in zip(actual, expected)):
-            raise HandleError(f"{name} expects shape {_shape_text(expected)}. Received {actual}.")
+            raise HandleError(f"{name} expects shape {_shape_text(expected)}. Received {_short(actual)}.")
     elif not 1 <= len(actual) <= _MAX_RANK:
-        raise HandleError(f"{name} expects an array of rank 1 through {_MAX_RANK}. Received shape {actual}.")
+        raise HandleError(f"{name} expects an array of rank 1 through {_MAX_RANK}. Received shape {_short(actual)}.")
 
 
 def _check_dtype(dtype: np.dtype, kind: str | None, name: str) -> None:
     if kind == "int" and dtype.kind not in "iu":
-        raise HandleError(f"{name} requires an integer dtype. Received dtype {dtype}.")
+        raise HandleError(f"{name} requires an integer dtype. Received dtype {_short(dtype)}.")
     if dtype.kind not in "iuf":
-        raise HandleError(f"{name} requires a real numeric dtype. Received dtype {dtype}.")
+        raise HandleError(f"{name} requires a real numeric dtype. Received dtype {_short(dtype)}.")
 
 
 def _read_npy(stream, max_bytes: int, name: str, kind=None, shape=None) -> np.ndarray:
@@ -130,11 +204,11 @@ def _read_npy(stream, max_bytes: int, name: str, kind=None, shape=None) -> np.nd
             dims, fortran, dtype = np.lib.format.read_array_header_2_0(header)
         else:
             raise ValueError("unknown NPY format version")
-    except (ValueError, TypeError, OverflowError, RecursionError, SyntaxError) as exc:
-        raise HandleError(f"{name} has an invalid or oversized NPY header.") from exc
+    except Exception:                                           # noqa: BLE001 - the header is untrusted text
+        raise HandleError(f"{name} has an invalid or oversized NPY header.") from None
     _check_dtype(dtype, kind, name)
     count = math.prod(dims)
-    if any(d < 0 or d > np.iinfo(np.intp).max for d in dims):
+    if any(type(d) is not int or d < 0 or d > np.iinfo(np.intp).max for d in dims):
         raise HandleError(f"{name} has an invalid NPY shape.")
     nbytes = count * dtype.itemsize
     _check_size(count, nbytes, max_bytes)
@@ -172,13 +246,34 @@ def read_table(store, path: str, name: str, *, kind=None, shape=None) -> tuple[n
     if not real.lower().endswith(".npy"):
         raise HandleError(f"{name} expects a .npy table file.")
     try:
-        with open(real, "rb") as stream:
+        with open_inside(real, store.roots) as stream:
             return _check_array(_read_npy(stream, store.max_bytes, name, kind, shape),
                                 max_bytes=store.max_bytes, name=name, kind=kind, shape=shape), label
     except (OSError, OverflowError, ValueError) as exc:
         if isinstance(exc, HandleError):
             raise
         raise HandleError(f"{name} could not be read as an NPY table.") from None
+
+
+def check_gltf_buffers(path: str, roots: list[str]) -> None:
+    """Refuse a glTF file whose buffers are outside the open roots / 根の外のバッファを指す glTF を断る。
+
+    ``path`` is already checked. A ``.bin`` beside it stays usable / 隣の .bin は今までどおり使える。"""
+    from urllib.parse import unquote
+
+    from meshio_opt import _gltf_raw_document
+
+    try:
+        buffers = _gltf_raw_document(path, "glTF file").get("buffers") or []
+        uris = [buffer.get("uri") for buffer in buffers]
+    except (ValueError, AttributeError, TypeError, RecursionError):
+        raise HandleError("The glTF file has no valid description of its buffers.") from None
+    for uri in uris:
+        if uri is None or uri == "" or isinstance(uri, str) and uri.startswith("data:"):
+            continue
+        if not isinstance(uri, str):
+            raise HandleError("The glTF file has no valid description of its buffers.")
+        _data_path(os.path.normpath(os.path.join(os.path.dirname(path), unquote(uri))), roots)
 
 
 def read_geometry(store, path: str) -> tuple[dict, str]:
@@ -192,7 +287,7 @@ def read_geometry(store, path: str) -> tuple[dict, str]:
     if ext not in GEOMETRY_FORMATS:
         raise HandleError("The geometry file has an unsupported extension.")
     try:
-        with open(real, "rb") as stream:
+        with open_inside(real, store.roots) as stream:
             size = os.fstat(stream.fileno()).st_size
             if size > store.max_bytes:
                 raise HandleError(f"The geometry file exceeds the byte limit of {store.max_bytes}.")
@@ -231,7 +326,7 @@ def decode_geometry(ext: str, body: np.ndarray, scratch: str) -> dict:
         document = _gltf_raw_document(path, "GLB file")
         if any(buffer.get("uri") for buffer in document.get("buffers", [])):
             raise ValueError("A GLB mesh must contain its buffers in the binary chunk.")
-        vertices, faces = read_gltf_merged(path)
+        vertices, faces = read_gltf_merged(path, external=False)
     elif ext == ".ply":
         from mesh import _read_ply_mesh
 

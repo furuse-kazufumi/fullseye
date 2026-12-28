@@ -1702,8 +1702,13 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     path = a["path"]
     if tables._unc(path):
         raise ArgError("UNC paths are refused.")
-    if (a.get("kind") or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS
-            or any(key in a for key in ("unit", "up", "target_unit", "target_up"))):
+    import fullseye_view
+    data_options = a.get("kind") or any(key in a for key in ("unit", "up", "target_unit", "target_up"))
+    # A window may be named after its file (window:part.stl) / 窓の名前はファイル名と同じ事がある。
+    if fullseye_view.source_window(path) is not None:
+        if data_options:
+            raise ArgError("The kind, unit and up-axis options are for files. Load a window without them.")
+    elif data_options or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS:
         return _load_data(a, store)
     said = []
     handle = _window_handle(a["path"], store, "color" if a.get("color") or a.get("force_color") else "image", said)
@@ -4786,6 +4791,8 @@ def _load_3d(path: str, store: HandleStore, more: dict):
     import fullseye_view
     import fullseye_view3d
     real = store._check_path(path, fullseye_view3d.FILES)
+    if real.lower().endswith((".glb", ".gltf")):
+        tables.check_gltf_buffers(real, store.roots)
     try:
         item = fullseye_view.pack(real, **more)
     except (TypeError, ValueError, OSError) as exc:
