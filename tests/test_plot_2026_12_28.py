@@ -272,7 +272,7 @@ def test_long_series_keep_their_extremes():
     view = View(p)
     scene = view.whole(900, 600)
     assert sum(len(s[1]) for s in scene if s[0] == "line") < 20_000
-    assert any(o["row"] == 31_234 for o in p.outside)
+    assert 31_234 in [o["row"] for o in p.outside]
 
 
 # -- back to the rows ------------------------------------------------------------------------------- #
@@ -382,7 +382,9 @@ def test_office_files_hold_real_charts_with_their_numbers(tmp_path, ending):
             else:
                 number = re.search(r"chart(\d+)\.xml", name)[1]
                 book = openpyxl.load_workbook(io.BytesIO(z.read("%s/embeddings/chart%s.xlsx" % (name.split("/")[0], number))))
-            for sheet, column, last, cache in re.findall(r"<c:numRef><c:f>'([^']+)'!\$([A-Z]+)\$2:\$[A-Z]+\$(\d+)</c:f><c:numCache>(.*?)</c:numCache>", text):
+            ranges = re.findall(r"<c:numRef><c:f>'([^']+)'!\$([A-Z]+)\$2:\$[A-Z]+\$(\d+)</c:f><c:numCache>(.*?)</c:numCache>", text)
+            assert ranges, name
+            for sheet, column, last, cache in ranges:
                 cells = [book[sheet]["%s%d" % (column, r)].value for r in range(2, int(last) + 1)]
                 seen = {int(i): float(v) for i, v in re.findall(r'<c:pt idx="(\d+)"><c:v>([^<]+)</c:v>', cache)}
                 assert {i: float(v) for i, v in enumerate(cells) if v is not None} == seen       # sheet and chart agree
@@ -458,7 +460,7 @@ def test_the_false_alarms_that_the_note_names():
     for rules, said in fp.FALSE_ALARM.items():
         share = np.mean([bool((fp.run_rules(row, 0, 1, rules) | (np.abs(row) > 3)).any()) for row in x])
         assert 100 * share == pytest.approx(said, abs=3)
-    assert any("about 26 %" in n for n in fp.plot(x[0], "individuals", rules="nelson").notes)
+    assert "about 26 %" in " ".join(fp.plot(x[0], "individuals", rules="nelson").notes)
 
 
 def test_the_office_file_says_that_the_limits_stay(tmp_path):

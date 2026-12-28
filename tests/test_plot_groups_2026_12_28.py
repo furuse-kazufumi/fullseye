@@ -42,7 +42,7 @@ def test_box_by_hand():
             assert [t["whisker_low"][g], t["whisker_high"][g]] == pytest.approx([min(near), max(near)]) and t["far"][g] == x.size - len(near)
     first = next(o for o in p.outside if o["row"] == 11)
     assert first["reasons"] == ["above USL", "far from the box"] and first["group"] == "A"
-    assert any("fewer than 5" in n for n in p.notes)
+    assert "fewer than 5" in " ".join(p.notes)
     assert {75, 76, 77, 78} <= set(p.fig["panels"][0]["marks"][0]["shown"].tolist())       # the small group is drawn value by value
 
 
@@ -53,7 +53,7 @@ def test_error_bars_by_hand(kind):
     s, n = statistics.stdev(x), 5
     factor = {"sd": 1, "sem": 1 / math.sqrt(n), "ci95": 2.776445 / math.sqrt(n)}[kind]       # t(0.975, 4) of the usual tables
     assert p.table["error"][0] == pytest.approx(s * factor, rel=1e-6) and p.table["error"][2] is None
-    assert any("one value has no error bar" in n for n in p.notes)
+    assert "one value has no error bar" in " ".join(p.notes)
     assert {"sd": "standard deviation", "sem": "standard error", "ci95": "95 %"}[kind] in p.svg()
 
 
@@ -203,7 +203,7 @@ def test_office(tmp_path, ending):
     plus = re.search(r"<c:plus>.*?</c:plus>", texts[1])[0]
     assert [float(v) for v in re.findall(r"<c:v>([^<]+)</c:v>", plus)] == plots[1].table["error"]
     # the hidden second pair of axes has the scale of the first, else the single values would stand at wrong heights
-    for text in texts[:2]:
+    for text in (texts[0], texts[1]):
         scales = {a: (lo, hi) for a, hi, lo in re.findall(r'<c:axId val="(\d+)"/><c:scaling><c:orientation val="minMax"/><c:max val="([^"]+)"/><c:min val="([^"]+)"/>', text)}
         assert scales["102"] == scales["104"] and scales["103"] == ("0.5", "3.5")
     if ending == ".xlsx":

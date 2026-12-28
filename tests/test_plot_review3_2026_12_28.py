@@ -106,7 +106,7 @@ def test_names_that_are_numbers(tmp_path, text, names, first):
     found, cells, words = table_columns(path)
     assert found == names and cells[found.index(next(n for n in names if n.isdigit()))][0] == first
     p = fp.plot(path, value=names[-1])
-    assert any("taken for the names" in n for n in p.notes)
+    assert "taken for the names" in " ".join(p.notes)
 
 
 @pytest.mark.parametrize("text, names, rows", [("Report\nPart,mm\nP-1,\nP-2,4.5\nP-3,5.5\nP-4,5.0\n", ["Part", "mm"], 4), ("Report\nPart,mm\nP-1,\nP-2,4\nP-3,\nP-4,\nP-5,5.0\n", ["Part", "mm"], 5), ("Maker;ACME\nLine;7\nDay;CH1\n;mm\n2026/12/01;\n2026/12/02;1,5\n2026/12/03;2,5\n", ["Day", "CH1"], 3)])
@@ -133,7 +133,7 @@ def test_a_sum_anywhere_is_said_first(tmp_path, text, said):
 def test_the_note_about_a_sum_is_seen_in_a_small_chart(tmp_path, size):
     text = "".join("# %s: %s\n" % (k, "a long remark about the order and the place " * 2) for k in "abcd") + "lot,mm\n" + "".join("L%d,%d\n" % (i, i % 3) for i in range(24)) + "Total,24\n"
     p = plot_of(tmp_path, text, value="mm", names="lot", rules="nelson")
-    assert any("last row" in s[3] for s in View(p).whole(*size) if s[0] == "text")
+    assert "last row" in " ".join(s[3] for s in View(p).whole(*size) if s[0] == "text")
 
 
 @pytest.mark.parametrize("word, other", [("Lötpunkt", "cp932"), ("Körner", "cp932")])
@@ -223,7 +223,7 @@ def test_the_unit_of_the_file(tmp_path, text, o, unit):
 @pytest.mark.parametrize("column", ["Total", "Sum"])
 def test_a_word_in_another_column_is_no_sum(tmp_path, column):
     p = plot_of(tmp_path, "id,mm,method\na,4,x\nb,5,x\nc,6,%s\n" % column, value="mm", names="id")
-    assert not any("sum" in n for n in p.notes)
+    assert "sum" not in " ".join(p.notes)
 
 
 @pytest.mark.parametrize("o, match", [({"encoding": "latin-99"}, "not known"), ({"delimiter": "ab"}, "one character"), ({"decimal": "x"}, "decimal is"), ({"header": 0}, "counted from 1"),

@@ -85,7 +85,7 @@ def test_a_larger_window_brings_them_out_of_the_list():
     for x in (100, 400):
         insets.add(target=[x, 200, 40, 30], title="a", blocks=[{"zoom": {}}, {"text": "word\n" * 8}])
     insets.laid(seen((420, 330), .6), LOOK)
-    assert any(i["listed"] for i in insets.all)
+    assert [i for i in insets.all if i["listed"]]
     insets.laid(seen((1200, 900)), LOOK)
     assert not any(i["listed"] for i in insets.all) and insets.list_at is None
 
@@ -509,8 +509,9 @@ def test_a_file_brings_everything_back_and_only_to_its_picture(pane, tmp_path):
     with pytest.raises(ValueError, match="160 x 120 pixels"):
         listed(read_file(path), height[:-1], anyway=True)
     noted = read_all(listed(read_file(path), after, anyway=True), (160, 120))
-    assert all("made for" in f["remark"] for f in noted.facts())
-    assert any("made for another picture" in s[3] for s in noted.draw(View((900, 700), (3, 0, 0, 3, 0, 0), 1.0, (160, 120)), pane.layer.look()) if s[0] == "text")
+    remarks = [f["remark"] for f in noted.facts()]
+    assert len(remarks) == 2 and all("made for" in r for r in remarks)
+    assert "made for another picture" in " ".join(s[3] for s in noted.draw(View((900, 700), (3, 0, 0, 3, 0, 0), 1.0, (160, 120)), pane.layer.look()) if s[0] == "text")
     assert fingerprint(height) == fingerprint(height.astype(">f4")) == fingerprint(np.asfortranarray(height)) != fingerprint(height.astype(np.float64))
     pane.insets.remove()
     assert pane.open_insets(path) == 2 and len(pane.insets.all) == 2 and pane.insets.undo() and not pane.insets.all
@@ -758,7 +759,7 @@ def test_all_ways_out_show_the_same(large_of, pane, tmp_path):
                 text = " ".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".xml"))
                 images = [z.read(n) for n in z.namelist() if n.endswith(".png")]
         assert all(w in text for w in words), ending
-        assert any(holds(np.asarray(Image.open(io.BytesIO(d)).convert("RGB"))) for d in images), ending
+        assert [d for d in images if holds(np.asarray(Image.open(io.BytesIO(d)).convert("RGB")))], ending
 
 
 # --------------------------------------------------------------------------- #
@@ -818,7 +819,7 @@ def test_a_measured_chart_is_the_same_everywhere(large_of, pane, tmp_path, kind)
     svg = (tmp_path / "a.svg").read_text(encoding="utf-8")
     for scene in (small, one.notes.paper.made.scene):
         assert all(w in words_of(scene) for w in limits) and signs(scene) == signs(chart.scene())
-    assert all(w in svg for w in limits)
+    assert [w for w in limits if w not in svg] == []
     want = to_pillow(chart.scene(), 2.0)
     for ending in ("html", "docx", "pptx"):
         path = tmp_path / ("a." + ending)
@@ -828,11 +829,12 @@ def test_a_measured_chart_is_the_same_everywhere(large_of, pane, tmp_path, kind)
         else:
             with zipfile.ZipFile(path) as z:
                 found = [z.read(n) for n in z.namelist() if n.endswith(".png")]
-        assert any(np.array_equal(np.asarray(Image.open(io.BytesIO(d)).convert("RGB")), np.asarray(want.convert("RGB"))) for d in found), ending
+        assert [d for d in found if np.array_equal(np.asarray(Image.open(io.BytesIO(d)).convert("RGB")), np.asarray(want.convert("RGB")))], ending
     for width in (260, 300, 380, 520):                           # in every width: a chart, and no letters over others or outside
         size, share = chart.fitted(width, 400)
         boxes = list(letters(chart.scene(size)))
         assert share == 1 and chart._made(size, 11.0)[1]["panels"]
+        assert len(boxes) > 2, width
         for i, (_text, a) in enumerate(boxes):
             assert -1 <= a[0] and -1 <= a[1] and a[2] <= size[0] + 1 and a[3] <= size[1] + 1, boxes[i]
             assert not any(min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1 for _t, b in boxes[:i]), (width, boxes[i])
@@ -960,7 +962,8 @@ def test_axis_names_are_not_cut_in_a_small_window():
             names = [s[3] for s in chart.scene(size) if s[0] == "text" and s[8]]
             assert len(names) == 2 and not any(n.endswith("…") for n in names), (kind, width, names)
             assert width > 260 or any(n.startswith(short) or n == "range" for n in names), names
-        assert not any(s[0] == "text" and s[8] and s[3].startswith(short + " ") for s in chart.scene((900, 640)))      # with room the whole name
+        turned = [s[3] for s in chart.scene((900, 640)) if s[0] == "text" and s[8]]
+        assert len(turned) == 2 and not any(n.startswith(short + " ") for n in turned), turned      # with room the whole name
 
 
 @pytest.mark.parametrize("spot, target", (((.95, .02), [40, 420, 8, 8]), ((.02, .02), [600, 440, 8, 8])))

@@ -44,8 +44,8 @@ def test_a_value_that_looks_equal_to_its_limit_is_explained():
     for kind in ("box", "capability"):
         p = fp.plot(x, kind, usl=10.12, lsl=9.9)
         assert 30 in {o["row"] for o in p.outside if "above USL" in o["reasons"]} and 31 not in {o["row"] for o in p.outside if "above USL" in o["reasons"]}
-        assert any("31: 10.120094 (USL 10.120, +0.000094)" in n for n in p.notes), p.notes
-        assert any("Exactly at the limit counts as inside, no. 32" in n for n in p.notes)
+        assert "31: 10.120094 (USL 10.120, +0.000094)" in " ".join(p.notes), p.notes
+        assert "Exactly at the limit counts as inside, no. 32" in " ".join(p.notes)
     assert not any("Outside by less" in n for n in fp.plot(np.r_[x[:30], 10.2], "box", usl=10.12).notes)
 
 

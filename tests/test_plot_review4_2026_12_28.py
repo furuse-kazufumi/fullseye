@@ -48,7 +48,7 @@ def test_the_side_of_an_alarm_comes_from_spc(values, target):
     above = [o["row"] for o in p.outside if "above the upper limit" in o["reasons"]]
     below = [o["row"] for o in p.outside if "below the lower limit" in o["reasons"]]
     assert above == facts["alarms_above"] and sorted(above + below) == facts["alarms"] and above and below
-    assert all(facts["z"][i] > facts["ucl"][i] for i in above)
+    assert [i for i in above if facts["z"][i] <= facts["ucl"][i]] == []
 
 
 def test_an_alarm_below_a_rounded_mean_is_not_called_above(monkeypatch):

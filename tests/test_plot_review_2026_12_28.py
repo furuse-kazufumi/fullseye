@@ -263,7 +263,9 @@ def test_guarded_names_in_a_csv_stay_different(pair):
 def test_long_words_stay_in_the_picture(text, lang):
     measure = pillow_width(lang)
     for p in (fp.plot([1, 2, 3, 4], "capability", quantity=text, usl=4), fp.plot([1, 2, None], "errorbar", by=["a", "a", text])):
-        for _k, x, _y, t, _c, em, align, bold, turn in (s for s in p.scene(420, 360, lang=lang) if s[0] == "text"):
+        texts = [s for s in p.scene(420, 360, lang=lang) if s[0] == "text"]
+        assert texts
+        for _k, x, _y, t, _c, em, align, bold, turn in texts:
             wide = 0 if turn else measure(t, em, bold)
             left = x - {"left": 0, "center": wide / 2, "right": wide}[align]
             assert left >= -1 and left + wide <= 421, t
@@ -317,6 +319,8 @@ def test_long_names_of_points_are_whole(ends):
     p = fp.plot([1, 2, 4], "individuals", names=names, target=None)
     assert p.table["name"] == names == fp.from_item(fp.pack(p)).as_kind("cusum").table["name"]
     measure = pillow_width("en")
-    for _k, x, _y, t, _c, em, align, bold, turn in (s for s in p.scene(420, 360, lang="en") if s[0] == "text"):
+    texts = [s for s in p.scene(420, 360, lang="en") if s[0] == "text"]
+    assert texts
+    for _k, x, _y, t, _c, em, align, bold, turn in texts:
         wide = 0 if turn else measure(t, em, bold)
         assert x - {"left": 0, "center": wide / 2, "right": wide}[align] >= -1 and (align != "left" or x + wide <= 421), t

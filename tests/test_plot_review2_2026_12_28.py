@@ -45,7 +45,7 @@ def test_unknown_letters_stay_different_names(tmp_path, data, names):
     path = file(tmp_path, data)
     p = fp.plot(path, "errorbar", value="v", by="g")
     assert p.table["name"] == names == list(dict.fromkeys(table_columns(path)[1][0])) and p.table["mean"] == [6, 9]
-    assert any("fit no known encoding" in n for n in p.notes)
+    assert "fit no known encoding" in " ".join(p.notes)
     with pytest.raises(ValueError, match="not written in utf-8"):
         fp.plot(path, "errorbar", value="v", by="g", encoding="utf-8")
 
@@ -67,7 +67,8 @@ def test_a_line_that_is_left_out_is_said(tmp_path, text, said):
 @pytest.mark.parametrize("names", [["=a", "'=a", "'-b"], ["@x", "'plain", "+y", " z"]])
 def test_a_written_csv_is_read_with_the_same_names(tmp_path, names):
     text = fp.plot(range(1, len(names) + 1), "individuals", names=names).csv()
-    assert not any(r["name"][:1] in "=+-@" for r in csv.DictReader(io.StringIO(text)))
+    written = [r["name"] for r in csv.DictReader(io.StringIO(text))]
+    assert len(written) == len(names) and not [n for n in written if n[:1] in "=+-@"]
     back = fp.plot(file(tmp_path, text), "individuals", value="value", names="name")
     assert back.table["name"] == names and any("being a formula" in n for n in back.notes)
 
