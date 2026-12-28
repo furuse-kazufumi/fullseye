@@ -49,6 +49,7 @@ import time
 
 import numpy as np
 
+from . import files
 from .handles import safe_exception_detail
 
 #: 子がメモリの上限で自分を止めたときの終了コード。
@@ -399,6 +400,8 @@ class _Sandbox:
         if isinstance(path, int):
             return True                                   # 既に開いた記述子
         try:
+            if _elsewhere(path, roots):
+                return False
             real = os.path.realpath(os.fsdecode(path))
         except (TypeError, ValueError):
             return False
@@ -432,9 +435,20 @@ def _dist_root() -> str:
     return os.path.realpath(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
+def _elsewhere(path, roots) -> bool:
+    """A network or device name outside *roots*, by its spelling alone: realpath would ask that server / 字面だけで分かる、よそのネットワーク名。"""
+    name = files._plain(os.fsdecode(path))
+    if os.name != "nt" or not files.is_network(name):
+        return False
+    name = os.path.abspath(name)
+    return files.is_network(name) and not any(files.within(name, root) for root in roots)
+
+
 def _inside(path, roots) -> bool:
     """*path* の実体が *roots* のどれかの中(またはそのもの)か。比べる前に realpath と normcase で揃える。"""
     try:
+        if _elsewhere(path, roots):
+            return False
         real = os.path.normcase(os.path.realpath(os.fsdecode(path)))
     except (TypeError, ValueError, OSError):
         return False

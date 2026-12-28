@@ -561,7 +561,8 @@ def window(monkeypatch):
     sent = []
 
     def request(message, *args, **options):
-        sent.append(message)
+        if message.get("do") != "ready":                             # the viewer is only told to start early; no content
+            sent.append(message)
         raise fullseye_view.ViewError("no window in this test")
     monkeypatch.setattr(fullseye_view, "request", request)
     monkeypatch.setattr(fullseye_view, "why_not", lambda: "")
@@ -656,6 +657,8 @@ def test_no_way_to_a_window_looks_at_a_file_outside(cat, store, places, window, 
     assert beyond(seen) == [] and beyond(no_network) == []
     if way in ("table with reading options", "table deeper") and window:       # {"rows": a word}: a table of that word, no file
         assert "name, value" in str(answer)
+    elif way == "text" and spelling == "%s." and os.name != "nt":         # only Windows drops a dot at the end: here these are words
+        assert window
     else:
         assert not ok and not window, answer
 

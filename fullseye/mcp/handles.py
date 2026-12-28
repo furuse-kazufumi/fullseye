@@ -394,7 +394,10 @@ class HandleStore:
             # A name under a root needs no look at the disk, and a network name must not get one
             # 根の下の名前は見に行くまでもなく、ネットワークの名前は見に行ってはいけない
             if not files.is_network(real) and not any(files.within(real, root) for root in self.roots):
-                real = os.path.realpath(real)
+                try:                                             # a link on the way may lead to a server: read it, do not follow it
+                    real = files.locate(real, self.roots, self._spelled)
+                except files.Refused:
+                    pass
             for root in self.roots:
                 if files.within(real, root):
                     return self.label(real)
