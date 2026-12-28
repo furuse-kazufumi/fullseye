@@ -360,6 +360,11 @@ KNOB_EXEMPT = {
         "acceptance limit: it refuses a mesh that is too coarse and never changes an answer (tests/test_softbody.py)",
     ("soft_equilibrium", "tol"):
         "stopping tolerance of Newton's method, which converges quadratically: the answer moves by rounding only",
+    # rolling shutter (2026-12-28); tests/test_rollingshutter_100.py shows both live
+    ("rs_correct", "depth_tolerance_px"):
+        "read only with depth=; the probe corrects a flat part without a depth map",
+    ("rs_estimate_from_line", "angle_error_deg"):
+        "belongs to true_angle_deg (refused without it); the probe reads a vibration only",
     ("soft_grip", "max_stress_jump"):
         "acceptance limit, as in soft_equilibrium",
     ("soft_solid_mesh", "feature_angle_deg"):

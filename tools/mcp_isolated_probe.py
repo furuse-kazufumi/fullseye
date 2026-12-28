@@ -149,6 +149,7 @@ arm_reach arm_with_rods arm_attach arm_grasp arm_release arm_motion_clearance ar
 arm_urdf_write arm_srdf_read arm_scene_write arm_scene_read
 scalar_transport_2d scalar_transport_3d gaussian_puff shallow_water_2d thacker_bowl tank_drain pour_from_tilt slosh_modes slosh_period_fit
 formula_values op_formula annotate_formula result_latex illuminant_estimate white_balance
+rs_distort rs_correct rs_estimate_motion rs_estimate_from_line
 """.split())
 
 

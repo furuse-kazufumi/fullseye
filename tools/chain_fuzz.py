@@ -5223,6 +5223,31 @@ def _grey_scene(rng):
     return np.clip(rng.uniform(0.2, 0.7, (24, 24, 3)) * np.array([1.0, 0.95, 0.85]), 0.0, 0.95)
 
 
+def _rs_scene(rng, n=96):
+    """A blurred random texture: enough detail in every block to match."""
+    k = np.hypot(*np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n), indexing="ij"))
+    z = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.exp(-(k / 0.08) ** 2)))
+    return (z - z.min()) / np.ptp(z)
+
+
+_RS_BELT = {"kind": "translation", "velocity_px_s": (0.0, 1500.0)}
+
+
+def _b_rs_picture(pool, rng):
+    return (_rs_scene(rng), dict(_RS_BELT), 4e-5), {}
+
+
+def _b_rs_estimate_motion(pool, rng):
+    a = _rs_scene(rng)
+    return (a, np.roll(a, 6, axis=1), 0.004, 4e-5), {"block_px": 24}
+
+
+def _b_rs_estimate_from_line(pool, rng):
+    r = np.arange(0.0, 200.0, 2.0)
+    c = 50.0 + 1.5 * np.sin(2 * np.pi * 700.0 * (r - 99.5) * 2e-5) + rng.normal(0.0, 0.05, r.size)
+    return (np.column_stack([r, c]), 2e-5), {"height": 200}
+
+
 def _b_white_balance(pool, rng):
     a = _grey_scene(rng)
     return (a, __import__("colorconstancy").illuminant_estimate(a)), {}
@@ -8846,6 +8871,8 @@ OP_ARG_BUILDERS = {
     "line_defects": _b_line_picture,
     "illuminant_estimate": lambda pool, rng: ((_grey_scene(rng),), {}),
     "white_balance": _b_white_balance,
+    "rs_distort": _b_rs_picture, "rs_correct": _b_rs_picture, "rs_estimate_motion": _b_rs_estimate_motion,
+    "rs_estimate_from_line": _b_rs_estimate_from_line,
     "patchbank_fit": _b_patchbank_fit,
     "patchbank_score": _b_patchbank_score,
     "varmodel_alignment": _b_varmodel_alignment,
@@ -10277,6 +10304,7 @@ NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れ
                          "view_render",                 # 何も無い画素は depth = inf、normal と xyz = NaN
                          "view_visible_share",          # 全体の大きさが分からない物の share は NaN、理由つき
                          "group_kmeans", "group_mixture", "group_assign",   # sureness / distance of a row without a value or a second group
+                         "rs_correct", "rs_distort",    # pixels not seen are NaN (flags 1; docstring)
                          "cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",

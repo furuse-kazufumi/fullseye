@@ -14,7 +14,7 @@ version: 0.1.0
 **画素の座標を、実世界の長さと向きに結びつける**層です。ここが決まらないと、
 どんなに精密にエッジを測っても答えは「画素」のままで、mm になりません。
 
-29 op / 7 カテゴリ(numpy と scipy のみ。台帳は `opscalib.py`、実体は
+33 op / 8 カテゴリ(numpy と scipy のみ。台帳は `opscalib.py`、実体は
 `calib.py` / `caltab.py` / `fit_transform.py` / `calib_lm.py`):
 
 - **project(3)** — `project_3d_point` / `project_point_hom_mat3d` /
