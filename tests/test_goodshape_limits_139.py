@@ -100,7 +100,9 @@ def test_good_parts_half_hidden_are_no_defects_and_nothing_is_promised(seed, swa
     n_def = 0
     for _ in range(4):
         m = good_shape_model(good(24), n_components=1, suspects="keep")
-        for s in good(20):
+        parts = good(20)
+        assert len(parts) == 20
+        for s in parts:
             s[hidden] = np.nan
             r = good_shape_inspect(m, s, max_unmeasured=0.5, false_alarm=0.05)
             n_def += r["verdict"] == "defect"
@@ -257,7 +259,8 @@ def test_the_quick_way_for_many_points_gives_the_same_components(n, k):
     flat = rng.normal(0, 0.1, (n, 1200)) + rng.normal(0, 1, (n, 4)) @ rng.normal(0, 1, (4, 1200))
     got = list(goodshape._pca_without(flat, k, {}))
     assert len(got) == n
-    for i, (mean, comps, var) in enumerate(got):
+    for i in range(n):
+        mean, comps, var = got[i]
         rows = np.delete(flat, i, axis=0)
         _, s, vt = np.linalg.svd(rows - rows.mean(0), full_matrices=False)
         assert mean == pytest.approx(rows.mean(0), abs=1e-12)
@@ -293,3 +296,42 @@ def test_a_dent_in_a_changed_part_names_both(change, other):
         assert r["kind"] == "local" and r["kinds"] == ["local", other]
         assert i in r["beyond"] and len(r["beyond"]) <= 3
         assert (r["affine"] is not None) == (other == "global") and (r["size_ratio"] is not None) == (other == "size")
+
+
+@pytest.mark.parametrize("size", [1.01, 0.985])
+def test_a_larger_part_from_a_picture_stays_a_matter_of_size(size):
+    """Its points lie elsewhere along the outline; at the corners that is no defect of the place."""
+    rng = np.random.default_rng(14)
+    fine = polygon([[0, 0], [60, 0], [60, 20], [20, 20], [20, 50], [0, 50]], 0.5)
+
+    def seen(s=1.0):
+        c = fine * s + rng.normal(0, 0.01, fine.shape)
+        return np.vstack([c, c[:1]])
+
+    first = good_shape_outline(seen(), n_points=110)
+    m = good_shape_model([good_shape_outline(seen(), first) for _ in range(20)])
+    got = [good_shape_inspect(m, good_shape_outline(seen(size), m)) for _ in range(4)]
+    assert [r["kinds"] for r in got] == [["size"]] * 4
+    assert [r["size_ratio"] for r in got] == pytest.approx([size] * 4, abs=5e-4)
+
+
+@pytest.mark.parametrize("radius", [2.0, 3.5])
+def test_no_bump_on_a_rounded_corner_hides_behind_its_neighbours(radius):
+    import goodshape
+    rng = np.random.default_rng(15)
+    a = np.linspace(0, np.pi / 2, 5)
+    arc = radius * np.column_stack([np.cos(a), np.sin(a)])
+    turns = [np.array([[np.cos(q), np.sin(q)], [-np.sin(q), np.cos(q)]]) for q in (0, np.pi / 2, np.pi, 3 * np.pi / 2)]
+    shape = np.concatenate([np.array(c) + arc @ t for c, t in zip(((10, 5), (-10, 5), (-10, -5), (10, -5)), turns)])
+    m = good_shape_model(shape + rng.normal(0, 0.01, (20, *shape.shape)), n_components=0, suspects="keep")
+    nrm = goodshape._normals_outline(shape)
+    corner = np.flatnonzero(m["corner_sd"])
+    assert len(corner) >= 8
+    passed = []
+    for i in corner[:5]:
+        for h in np.concatenate([np.arange(0.15, 1.5, 0.15), -np.arange(0.15, 1.5, 0.15)]):
+            bad = shape.copy()
+            bad[i] += h * nrm[i]
+            if good_shape_inspect(m, bad)["ok"]:
+                passed.append((int(i), float(h)))
+    assert passed == []

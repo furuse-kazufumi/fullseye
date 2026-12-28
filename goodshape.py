@@ -223,9 +223,17 @@ def _corners(shape):
     return np.abs(turn) >= math.radians(20)
 
 
-def _along_sq(rest, nrm):
-    """Per point the squared rest along the outline."""
-    return (rest[..., 1] * nrm[:, 0] - rest[..., 0] * nrm[:, 1]) ** 2
+def _off_sq(rest, shape, at):
+    """For the points *at* the squared distance to the outline *shape* near them: a point that only slid along it is on it."""
+    seg = (at[:, None] + np.arange(-4, 4)) % len(shape)                              # (C, 8) stretches from seg to seg + 1
+    # the points may miss the corner itself: the two stretches that end in the point go on past it
+    reach = np.zeros(8), np.ones(8)
+    reach[1][3], reach[0][4] = 2.0, -1.0
+    a = shape[seg]
+    e = shape[(seg + 1) % len(shape)] - a
+    p = (shape[at] + rest[at])[:, None] - a
+    u = np.clip(np.sum(p * e, axis=2) / np.maximum(np.sum(e * e, axis=2), 1e-300), reach[0], reach[1])
+    return np.min(np.sum((p - u[..., None] * e) ** 2, axis=2), axis=1)
 
 
 def _fit_scores(dev, comps, nrm, w, prior=None):
@@ -351,15 +359,18 @@ def _across(rest, nrm):
     return np.sum(rest ** 2, axis=-1) / rest.shape[-1]
 
 
-def _standard(rest, nrm, sd, meas, widths, sd_along):
-    """(W, M) squared standardised rests per width; at corners (*sd_along* over 0) the larger of across and along."""
+def _standard(rest, nrm, sd, meas, widths, sd_corner, shape, slack=None):
+    """(W, M) squared standardised rests per width. At corners (*sd_corner* over 0) the distance to the outline *shape* counts:
+    across the diagonal alone, a corner moved along it would not be seen, and one that slid along an edge would."""
     if nrm is None:
         return np.where(meas, _across(rest, None) / sd ** 2, np.nan)[None]
     z = np.sum(rest * nrm, axis=-1) / sd
-    q = np.stack([_smooth(z, meas, w) ** 2 for w in widths])
-    at = np.nonzero(sd_along > 0)[0]
-    q[0, at] = np.maximum(q[0, at], _along_sq(rest, nrm)[at] / sd_along[at] ** 2)   # NaN stays NaN
-    return q
+    at = np.nonzero(sd_corner > 0)[0]
+    if len(at):
+        off = np.sqrt(_off_sq(rest, shape, at))
+        off = off if slack is None else np.maximum(off - slack[at], 0.0)
+        z[at] = np.where(z[at] < 0, -1.0, 1.0) * off / sd_corner[at]
+    return np.stack([_smooth(z, meas, w) ** 2 for w in widths])
 
 
 def _lever(b, var, n):
@@ -440,13 +451,13 @@ def _learn(x, n_components, kmax, d0, closed):
     nu = float(max(N - 1 - k, 2) + d0)
     along, along_out = np.zeros(M), np.zeros((N, M))
     if across:                                                                      # never narrower than the usual spread across
-        at = _corners(al.mean(0))
-        t2 = np.array([_along_sq(f[1], nrm) for f in fits])
-        along[at] = np.maximum((t2.sum(0) + d0 * typical) / (N + d0), typical)[at]
-        along_out[:, at] = np.maximum((t2.sum(0) - t2 + d0 * typical) / (N - 1 + d0), typical)[:, at]
+        at = np.nonzero(_corners(al.mean(0)))[0]
+        t2 = np.array([_off_sq(f[1], m_, at) for f, (m_, _, _) in zip(fits, left)])
+        along[at] = np.maximum((t2.sum(0) + d0 * typical) / (N + d0), typical)
+        along_out[:, at] = np.maximum((t2.sum(0) - t2 + d0 * typical) / (N - 1 + d0), typical)
     limits, tops = [], np.zeros((N, len(widths)))
     lever = [_lever(f[2], v_, N - 1) for f, (_, _, v_) in zip(fits, left)]
-    z2 = np.stack([_standard(f[1], nrm, np.sqrt(var_out[i] * lever[i]), meas, widths, np.sqrt(along_out[i] * lever[i]))
+    z2 = np.stack([_standard(f[1], nrm, np.sqrt(var_out[i] * lever[i]), meas, widths, np.sqrt(along_out[i] * lever[i]), left[i][0])
                    for i, f in enumerate(fits)], axis=1)                                                  # (W, N, M)
     for j, w in enumerate(widths):
         q, scale = z2[j], np.ones(M)
@@ -541,13 +552,13 @@ def _hidden(model, meas):
     return (inv @ np.minimum(pull[meas].sum(0), pull[~meas].sum(0))) ** 2
 
 
-def _score(model, rest, b, meas, lv, mo):
+def _score(model, rest, b, meas, lv, mo, slack=None):
     """Everything looked at, as shares of its limit -> (score, per width largest, per width q, component z2)."""
     # a score far beyond the good range is judged as one; it does not widen the band without end
     b_in = np.clip(b, -3 * np.sqrt(model["variance"]), 3 * np.sqrt(model["variance"])) if model["n_components"] else b
     wider = math.sqrt(_lever(b_in, model["variance"], model["n_parts"]))
     q = _standard(rest, model["normals"], model["point_sd"] * wider, meas, [li["width"] for li in model["limits"]],
-                  model["corner_sd"] * wider)
+                  model["corner_sd"] * wider, model["mean"] - model["mean"].mean(0), slack)
     q = np.stack([q[j] / li["scale"] for j, li in enumerate(model["limits"])])
     top = np.array([np.nanmax(v) if not np.all(np.isnan(v)) else 0.0 for v in q])
     z2 = b ** 2 / np.maximum(model["variance"] * model["mode_limit"]["s2"] + _hidden(model, meas), 1e-300) if model["n_components"] else np.zeros(0)
@@ -1002,9 +1013,9 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
             verdict = "unsure"
             why.append(text2 + " (max_unmeasured allows %.3g)" % share)
     notes.append(text)
-    depth = np.sqrt(lv[0] * (1 + 1 / model["n_parts"])) * model["point_sd"]
+    depth = np.sqrt(lv[0] * (1 + 1 / model["n_parts"])) * np.where(model["corner_sd"] > 0, model["corner_sd"], model["point_sd"])
     if model["normals"] is not None:
-        notes.append("only the distance across the outline is judged, at corners both directions: a point that slid along a "
+        notes.append("only the distance across the outline is judged, at corners in both directions: a point that slid along a "
                      "smooth stretch is not reported")
     if depth.max() > 3 * np.median(depth):
         notes.append("not every place is seen equally well, because the good parts vary more at some: at point %d a single point "
@@ -1051,7 +1062,10 @@ def _whole(model, y, meas, lv, mo, score, kind):
             continue
         good = yal @ np.linalg.inv(change)                                           # the part without the change
         _, rest, bg, _ = _fit(_par(model), good, meas, True, settle)
-        s, _, q, _ = _score(model, rest, bg, meas, lv, mo)
+        # the points were taken where the unchanged part would have them, so they slid along the changed one: round a corner that
+        # is off the straight lines between the points by up to half of it
+        slack = 0.5 * np.linalg.norm(base @ (change - np.eye(d)), axis=1)
+        s, _, q, _ = _score(model, rest, bg, meas, lv, mo, slack)
         if s <= 1 and s <= 0.5 * score:
             return True, change, q, s
         clean = (par["mean"] + np.tensordot(bg, _par(model)["comps"], axes=1)) @ change
