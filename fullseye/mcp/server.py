@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import difflib
 import json
 import math
@@ -4650,6 +4651,8 @@ def _load_3d(path: str, store: HandleStore, more: dict):
     import fullseye_view
     import fullseye_view3d
     real = store._check_path(path, fullseye_view3d.FILES)
+    if real.lower().endswith((".glb", ".gltf")):
+        store.check_gltf_buffers(real)
     try:
         item = fullseye_view.pack(real, **more)
     except (TypeError, ValueError, OSError) as exc:
@@ -6103,7 +6106,10 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
                 raise ProtocolRequestError(-32602, "unknown or unavailable tool: %r" % name)
             _get_ready()
             try:
-                res = call_tool(name, arguments, cat, store)
+                with store.holding() if store is not None else contextlib.nullcontext():
+                    res = call_tool(name, arguments, cat, store)
+            except HandleError as exc:                  # a file that changed until the end of the call
+                raise ArgError(str(exc)) from None
             except ArgError as exc:
                 if not modern:
                     raise

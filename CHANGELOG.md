@@ -45,6 +45,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.9 — 2026-12-30
 
+### Security: files opened through MCP
+
+- If you use the MCP server with files that others made or can change, please update. `fullseye_show` of a `.glb` or `.gltf` now
+  reads only buffers inside the open folders (a `.bin` beside the file works as before), and pictures and other files are checked
+  again when they are opened. Python calls such as `read_gltf` still read the files that you name.
+
 ### Changed defaults: grown surfaces (`surfacegrow`)
 
 The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust` and `peel`.

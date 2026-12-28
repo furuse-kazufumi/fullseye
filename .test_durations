@@ -11985,6 +11985,7 @@
     "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[gfx2d_scene.py]": 0.002657195999972828,
     "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[glass_and_mirror_optics.py]": 0.002619003000063458,
     "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[golden_compare.py]": 0.0026001580001775437,
+    "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[good_shape_drift.py]": 0.016864,
     "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[good_shape_from_pictures.py]": 0.009648,
     "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[graphinv_three_phyla.py]": 0.0025924750000285712,
     "tests/test_example_scripts_run.py::test_the_example_runs_from_a_bare_checkout[grasp_pose.py]": 0.0026133529997878213,
