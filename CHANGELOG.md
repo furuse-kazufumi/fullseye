@@ -12,7 +12,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
 - `surface_filter` with both cutoffs crops the sum of the two kernel radii on each axis in the default `reject` mode.
 - Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
-- Gauge R&R and capability calculations use stable differences when measurement and specification values are close to a common datum.
+- Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
 - `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
 - Point-cloud volume above a plane uses the normal components to bound rounding when classifying points on the plane.
 - `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.

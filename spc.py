@@ -730,20 +730,26 @@ def _crossed_anova(cells: np.ndarray):
     丸め誤差の範囲で必ず成り立つ —— 分散成分の出し方とは独立に検算できる。
     """
     p, o, r = cells.shape
-    # 全ての平均と平方和で同じ原点を使う。 / Use one datum for every mean and sum of squares.
+    # 升目内と升目間の差には別の原点を使う。 / Centre the within- and between-cell effects separately.
     datum = cells.flat[0]
-    cells = cells - datum
-    grand = cells.mean()
-    m_p = cells.mean(axis=(1, 2))                  # 部品ごと
-    m_o = cells.mean(axis=(0, 2))                  # 測定者ごと
-    m_po = cells.mean(axis=2)                      # 升目ごと
+    anchors = cells[:, :, 0]
+    residual = cells - anchors[:, :, None]
+    local_mean = residual.mean(axis=2)
+    m_po = (anchors - datum) + local_mean
+    grand = m_po.mean()
+    m_p = m_po.mean(axis=1)
 
     ss_part = o * r * float(((m_p - grand) ** 2).sum())
-    ss_oper = p * r * float(((m_o - grand) ** 2).sum())
-    inter = m_po - m_p[:, None] - m_o[None, :] + grand
+    # 部品の大きさを消してから測定者間の差を集計する。
+    # Remove the part datum before estimating operator contrasts.
+    by_operator = (anchors - anchors[:, :1]) + (local_mean - local_mean[:, :1])
+    m_o = by_operator.mean(axis=0)
+    ss_oper = p * r * float(((m_o - m_o.mean()) ** 2).sum())
+    inter = by_operator - m_o
+    inter -= inter.mean(axis=1, keepdims=True)
     ss_inter = r * float((inter ** 2).sum())
-    ss_err = float(((cells - m_po[:, :, None]) ** 2).sum())
-    ss_tot = float(((cells - grand) ** 2).sum())
+    ss_err = float(((residual - local_mean[:, :, None]) ** 2).sum())
+    ss_tot = r * float(((m_po - grand) ** 2).sum()) + ss_err
 
     df = {"part": p - 1, "operator": o - 1, "interaction": (p - 1) * (o - 1),
           "repeatability": p * o * (r - 1), "total": p * o * r - 1}

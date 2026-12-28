@@ -4,6 +4,17 @@ import pytest
 import spc
 
 
+@pytest.mark.parametrize("large,small,tolerance", [(2**56, 3, 30), (-2**57, 5, 50)])
+def test_gauge_repeatability_is_local_to_each_cell(large, small, tolerance):
+    cells = np.array([[large, large], [1, 1 + small], [-8, -8 - small]], dtype=float)
+    table = {"part": np.repeat(["a", "b", "c"], 2), "operator": ["m"] * 6, "value": cells.ravel()}
+    ss = spc.msa_anova_table(table)["ss"]
+    gauge = spc.msa_gauge_rr(table, tolerance=tolerance)
+    assert ss[3] == small**2
+    assert gauge["pct_tolerance"][0] == pytest.approx(600 * (small**2 / 3)**0.5 / tolerance)
+    assert np.isfinite(gauge["ndc"][0])
+
+
 @pytest.mark.parametrize("datum,ticks", [
     (2.0**30, [[[4, 9, 11], [15, 19, 22]], [[30, 31, 39], [41, 42, 50]]]),
     (-(2.0**32), [[[2, 8, 13], [11, 17, 19]], [[27, 29, 37], [33, 35, 43]]]),
