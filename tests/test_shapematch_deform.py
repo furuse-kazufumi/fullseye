@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from scipy.interpolate import RegularGridInterpolator
 
 import fullseye as fs
 from examples.shape_match_deform import (
@@ -76,6 +77,7 @@ def test_no_pose_or_field_without_support(model):
     assert result["found"] is False
     assert result["row"] is None and result["col"] is None and result["angle"] is None
     assert result["displacement"] is None and result["max_displacement"] is None
+    assert result["supported"] is None and result["matches"] == []
     assert result["explained_fraction"] < 0.55
 
 
@@ -85,13 +87,134 @@ def test_similar_outer_edge_without_holes_is_rejected(model):
     result = fs.ledger.find_deformable_shape_model(model, scene, angles=(6,))
     assert result["score"] > 0.5 and result["explained_fraction"] > 0.55
     assert not result["found"] and result["displacement"] is None
+    target = render(SCENE_SHAPE, SCENE_CENTER, angle=6)
+    assert fs.ledger.find_deformable_shape_model(model, target, angles=(6,))["found"]
+
+
+@pytest.mark.parametrize("angle", [-9, 0, 9])
+@pytest.mark.parametrize("bend", [9, 12])
+def test_refined_ranking_recovers_the_true_angle(model, angle, bend):
+    scene = render(SCENE_SHAPE, SCENE_CENTER, bend=bend, angle=angle)
+    hit = fs.ledger.find_deformable_shape_model(model, scene, angles=(-9, 0, 9))
+    assert hit["found"] and hit["angle"] == angle
+    interp = RegularGridInterpolator((hit["grid_rows"], hit["grid_cols"]), hit["displacement"])
+    center = [hit["row"], hit["col"]] + interp([TEMPLATE_CENTER])[0]
+    expected = SCENE_CENTER + rotation(angle) @ [bend, 0]
+    np.testing.assert_allclose(center, expected, atol=2)
+    truth = field_truth(hit, SCENE_CENTER, bend, 0, angle)
+    np.testing.assert_allclose(hit["displacement"][hit["supported"]], truth[hit["supported"]], atol=3)
+
+
+def test_large_bend_and_saturated_field_are_refused(model):
+    match = fs.ledger.find_deformable_shape_model
+    legal = render(SCENE_SHAPE, SCENE_CENTER, bend=12)
+    hit = match(model, legal, max_displacement=10)
+    assert hit["found"] and 8 < hit["max_displacement"] < 10
+    saturated = match(model, legal, max_displacement=8)
+    assert not saturated["found"] and saturated["explained_fraction"] > 0.95
+    misfit = match(model, render(SCENE_SHAPE, SCENE_CENTER, bend=28))
+    assert not misfit["found"] and misfit["explained_fraction"] > 0.55
+
+
+def test_hidden_end_can_match_but_misaligned_visible_end_is_refused(model):
+    scene = render(SCENE_SHAPE, SCENE_CENTER, bend=8)
+    cut = SCENE_CENTER[1] + 62
+    shifted = scene.copy()
+    shifted[:, cut:] = np.roll(scene[:, cut:], 10, axis=0)
+    match = fs.ledger.find_deformable_shape_model
+    misfit = match(model, shifted)
+    assert not misfit["found"] and misfit["explained_fraction"] > 0.75
+    hidden = scene.copy()
+    hidden[:, cut:] = 0.16
+    hit = match(model, hidden)
+    assert hit["found"] and hit["partly_seen"] and hit["visible_ends"] == (True, False)
+    assert hit["supported"][:, 0].all() and not hit["supported"][:, -1].any()
+    assert match(model, scene)["visible_ends"] == (True, True)
+
+
+def test_middle_occlusion_marks_extrapolated_nodes(model):
+    scene = render(SCENE_SHAPE, SCENE_CENTER, bend=12)
+    c = SCENE_CENTER[1]
+    scene[:, c - 30:c + 30] = 0.16
+    hit = fs.ledger.find_deformable_shape_model(model, scene)
+    assert hit["found"] and hit["partly_seen"] and hit["visible_ends"] == (True, True)
+    assert hit["supported"].dtype == bool and hit["supported"].shape == hit["displacement"].shape[:2]
+    hidden = np.abs(hit["grid_cols"] - TEMPLATE_CENTER[1]) < 20
+    assert hidden.any() and not hit["supported"][:, hidden].any()
+    assert hit["supported"][:, [0, -1]].all()
+
+
+def test_only_matching_the_larger_component_is_insufficient():
+    r, c = np.ogrid[:95, :151]
+    major = ((r - 28) / 15)**2 + ((c - 75) / 57)**2 <= 1
+    separate = ((r - 70) / 9)**2 + ((c - 79) / 23)**2 <= 1
+    partial = np.where(major, 0.84, 0.16)
+    template = partial + 0.68 * separate
+    model = create_shape_model(template)
+    match = fs.ledger.find_deformable_shape_model
+    assert match(model, template)["found"]
+    miss = match(model, partial)
+    assert not miss["found"] and miss["explained_fraction"] > 0.6
+
+
+def test_multiple_distinct_matches_and_ambiguity(model):
+    template = model["template"]
+    scene = np.full((310, 560), 0.16)
+    starts = [(8, 12), (107, 303), (207, 62)]
+    h, w = template.shape
+    for r, c in starts:
+        scene[r:r + h, c:c + w] = template
+    match = fs.ledger.find_deformable_shape_model
+    single = match(model, scene)
+    assert len(single["matches"]) == 1 and single["ambiguous"]
+    full = match(model, scene, max_matches=5)
+    assert len(full["matches"]) == len(starts) and full["ambiguous"]
+    assert {(hit["row"], hit["col"]) for hit in full["matches"]} == {
+        (r + TEMPLATE_CENTER[0], c + TEMPLATE_CENTER[1]) for r, c in starts}
+    assert (full["row"], full["col"], full["score"]) == tuple(
+        full["matches"][0][key] for key in ("row", "col", "score"))
+    assert not match(model, template)["ambiguous"]
+
+
+def test_refinement_can_rank_a_different_part_first(model):
+    decoy = model["template"].copy()
+    decoy[51:68, 172:189] = 0.81
+    scene = np.full((230, 560), 0.16)
+    h, w = decoy.shape
+    scene[8:8 + h, 12:12 + w] = decoy
+    scene[107:107 + h, 303:303 + w] = render(TEMPLATE_SHAPE, TEMPLATE_CENTER, bend=12)
+    assert find_shape_model(model, scene)["col"] == 12 + TEMPLATE_CENTER[1]
+    hit = fs.ledger.find_deformable_shape_model(model, scene)
+    assert hit["found"] and hit["col"] == 303 + TEMPLATE_CENTER[1]
+
+
+def test_equivalent_angles_flag_ambiguity_without_duplicating_the_part():
+    r, c = np.ogrid[-18:19, -65:66]
+    template = np.where((r / 13)**2 + (c / 57)**2 <= 1, 0.8, 0.2)
+    model = create_shape_model(template)
+    hit = fs.ledger.find_deformable_shape_model(model, template, angles=(180, 0), max_matches=2)
+    assert hit["found"] and hit["angle"] == 180 and hit["ambiguous"]
+    assert len(hit["matches"]) == 1
+
+
+def test_exact_even_scene_and_rotated_narrow_scene(model):
+    match = fs.ledger.find_deformable_shape_model
+    template = model["template"][:-1, :-1]
+    hit = match(create_shape_model(template), template)
+    assert hit["found"] and (hit["row"], hit["col"]) == tuple(np.array(template.shape) // 2)
+    narrow = np.pad(np.rot90(model["template"]), ((7, 7), (8, 8)), constant_values=0.16)
+    hit = match(model, narrow, angles=(0, 90))
+    assert hit["found"] and (hit["row"], hit["col"], hit["angle"]) == (123, 58, 90)
 
 
 @pytest.mark.parametrize("kwargs", [{"max_displacement": -1}, {"max_slope": np.nan},
-                                  {"min_explained": 1.1}, {"angles": ()}, {"angles": ("5",)}])
+                                  {"min_explained": 1.1}, {"angles": ()}, {"angles": ("5",)},
+                                  {"max_displacement": 10**400}, {"max_matches": 0},
+                                  {"max_matches": 1.5}])
 def test_bad_match_settings_raise(model, kwargs):
     with pytest.raises(ValueError):
         fs.ledger.find_deformable_shape_model(model, model["template"], **kwargs)
+    assert fs.ledger.find_deformable_shape_model(model, model["template"])["found"]
 
 
 def test_rejects_bad_model_and_image(model):
@@ -99,3 +222,19 @@ def test_rejects_bad_model_and_image(model):
         fs.ledger.find_deformable_shape_model(dict(model, pts=[[-1, 0]]), model["template"])
     with pytest.raises(ValueError, match="non-finite"):
         fs.ledger.find_deformable_shape_model(model, np.full((3, 3), np.nan))
+
+
+def test_bad_pixel_and_masked_rows_raise_but_plain_rows_work(model):
+    match = fs.ledger.find_deformable_shape_model
+    template = model["template"]
+    masked = np.ma.array(template, mask=template > 0.5)
+    for image in (masked, list(masked)):
+        with pytest.raises(ValueError, match="masked"):
+            match(model, image)
+    bad = template.astype(object)
+    bad[0, 0] = object()
+    with pytest.raises(ValueError, match="real numbers"):
+        match(model, bad)
+    legal = np.ma.array(template, mask=False)
+    hit = match(model, list(legal))
+    assert hit["found"] and (hit["row"], hit["col"]) == TEMPLATE_CENTER
