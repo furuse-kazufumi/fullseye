@@ -38,7 +38,7 @@ one point in eight far off or most of one edge missing. A turn that is written d
 
 Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is
 several percent of the radius off. A cylinder whose rim is 3 % oval is not called a cone, but then
-a slight cone cannot be told either; a rim more than 4 % oval still reads as a cone, with a note that gives the size of the effect. A long printed line
+a slight cone cannot be told either; a rim more than 4 % oval can still read as a cone (it depends on which way it is longer), with a note that gives the size of the effect. A long printed line
 beside the outline can be taken for the edge. Where the print in an overlap is faint or repeats, the turn is not checked, and the notes say so.
 
 ## 1.3.8 — 2027-01-03

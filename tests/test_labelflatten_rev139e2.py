@@ -291,4 +291,29 @@ def test_9_the_uncertainty_of_a_near_steep_view_is_not_far_too_large(R, D, f, h)
         moved.append(now - now.mean(0))
         given.append(can["position_sd_mm"])
     worst = np.sqrt(np.var(moved, axis=0, ddof=1).sum(1)).max()
+    # the surface past 70 degrees between the edges' ends counts too, so somewhat more than this scatter is right
+    assert 0.45 < worst / math.sqrt(np.mean(np.square(given))) < 1.2
+
+
+@pytest.mark.parametrize("R,h", [(31.0, 40.0), (26.0, 9.0)])
+def test_9_and_not_too_small_between_the_edges_ends_either(R, h):
+    """Close by and steep, the front between the edges' ends is seen past 70 degrees; it counts all the same."""
+    K, t = cam(1060, 900, 900), math.radians(60)
+    A, d, *_ = frame((0, 0, 5 * R - 40), (0.0, math.cos(t), math.sin(t)))
+    ed = tangent(A, d, R, K, np.linspace(-h, h, 40))
+    q = np.array([(1 - f) * ed[0][i] + f * ed[1][i] for i in (0, 20, -1) for f in np.linspace(0.05, 0.95, 9)])
+    ray = np.column_stack([(q[:, 1] - 450) / 1060, (q[:, 0] - 450) / 1060, np.ones(len(q))])
+
+    def where(point, axis):
+        X, a, m, r = frame(point, axis)
+        u, w, o = ray @ m, ray @ r, X @ m
+        k = (u * o - np.sign(u * o) * np.sqrt((u * o) ** 2 - (u * u + w * w) * (o * o - R * R))) / (u * u + w * w)
+        return np.column_stack([(k[:, None] * ray - X) @ a, R * np.arctan2(k * w, k * u - o)])
+    rng, moved, given = np.random.default_rng(5), [], []
+    for _ in range(100):
+        can = lf.cylinder_from_edges([e + rng.normal(0, 1.0, e.shape) for e in ed], K, R)
+        now = where(can["axis_point_mm"], can["axis_dir_mm"])
+        moved.append(now - np.nanmean(now, axis=0))
+        given.append(can["position_sd_mm"])
+    worst = np.sqrt(np.nanvar(moved, axis=0, ddof=1).sum(1))[np.isfinite(moved).all((0, 2))].max()
     assert 0.6 < worst / math.sqrt(np.mean(np.square(given))) < 1.2

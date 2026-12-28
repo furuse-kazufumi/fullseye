@@ -468,33 +468,26 @@ def _cross(Q):
 
 
 def _flat_test_rays(Q, X, d, R):
-    """Unit rays to the seen surface of the cylinder, none more oblique than 70 degrees: along the length that the two edges cover
-    together, round the axis; beyond the end of a shorter edge the flat picture is least certain. And from edge to edge: seen steeply,
-    the front between their ends lies beyond the length where they touch. (When nothing is that square to the camera: all that is seen.)"""
+    """Unit rays to the seen surface of the cylinder: along the length that the two edges cover together, round the axis as far as
+    70 degrees of obliquity at each length by itself (beyond the end of a shorter edge the flat picture is least certain); and from
+    edge to edge, however oblique: seen steeply, the front between their ends lies beyond the length where they touch."""
     s = _edge_lengths(Q, X, d, R)
     d_, e1, e2 = _frame(X, d)
     ph = np.radians(np.arange(-90.0, 90.01, 0.5))
     n = np.cos(ph)[:, None] * e1 + np.sin(ph)[:, None] * e2
-    for lim in (math.cos(math.radians(70)), 0.0):
-        out = []
-        for si in np.linspace(min(s), max(s), 5):                          # the limit at each length by itself
-            P = X + si * d_ + R * n
-            ray = P / np.linalg.norm(P, axis=1, keepdims=True)
-            ok = np.flatnonzero((-np.sum(ray * n, axis=1) > lim) & (P[:, 2] > 0))
-            if ok.size:
-                out += list(ray[ok[np.linspace(0, ok.size - 1, 7).astype(int)]])
-        for g in (0.0, 0.5, 1.0):
-            a0, a1 = ((1 - g) * q[0] + g * q[-1] for q in Q)
-            f = np.linspace(0.05, 0.95, 7)[:, None]
-            ray = (1 - f) * a0 + f * a1
-            ray /= np.linalg.norm(ray, axis=1, keepdims=True)
-            at, arc = _flat_coords(ray, X, d, R)
-            hit = np.isfinite(at)
-            nn = np.cos(arc / R)[:, None] * e1 + np.sin(arc / R)[:, None] * e2
-            out += list(ray[hit & (-np.sum(ray * nn, axis=1) > lim)])
-        if len(out) > 5:
-            break
-    return np.array(out) if out else ray
+    out = []
+    for si in np.linspace(min(s), max(s), 5):
+        P = X + si * d_ + R * n
+        ray = P / np.linalg.norm(P, axis=1, keepdims=True)
+        ok = np.flatnonzero((-np.sum(ray * n, axis=1) > math.cos(math.radians(70))) & (P[:, 2] > 0))
+        if ok.size:
+            out += list(ray[ok[np.linspace(0, ok.size - 1, 7).astype(int)]])
+    for g in (0.0, 0.5, 1.0):
+        a0, a1 = ((1 - g) * q[0] + g * q[-1] for q in Q)
+        for f in np.linspace(0.05, 0.95, 7):
+            r = (1 - f) * a0 + f * a1
+            out.append(r / np.linalg.norm(r))
+    return np.array(out)
 
 
 def _edge_lengths(Q, X, d, R, tau=0.0):
@@ -530,7 +523,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     :func:`cylinder_flatten`.
 
     ``position_sd_mm``: how far the scatter of the edge points moves positions on the flat picture (one standard
-    deviation at the worst place within ``s_range_mm`` and between the ends of the edges, up to 70 degrees of obliquity, a common shift taken out; from leaving one point out at a time, made larger when
+    deviation at the worst place within ``s_range_mm`` up to 70 degrees of obliquity, and between the ends of the edges, a common shift taken out; from leaving one point out at a time, made larger when
     neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
     It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
     positions: about 0.1 % of the radius seen straight on, 0.8 % from 60 degrees above with 70 mm of edge at 250 mm (radius 33 mm),
