@@ -1072,6 +1072,10 @@ def _p_film(S, ctx, rng, p):
 def _p_plateau(S, ctx, rng, p):
     cut = _num(p["cut_frac"], "cut_frac", "plateau", 0, 0.99)
     h = S["height"]
+    if cut == 0:                                   # the soft minimum below would still press the highest points down
+        S["checks"].append({"part": "plateau", "quantity": "cut_share", "formula": 0.0, "measured": 0.0,
+                            "measured_on": "surface"})
+        return
     lvl = float(np.quantile(h, 1 - cut))
     k = 0.02 * (h.std() + 1e-12)
     S["height"] = lvl - k * np.logaddexp(0.0, (lvl - h) / k)      # a soft minimum of h and lvl, below both

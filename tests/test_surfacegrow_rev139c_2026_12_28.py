@@ -104,3 +104,11 @@ def test_the_depth_in_the_image_is_the_deepest_pixel(step, um):
     d = s["defects"][0]
     assert d["depth_in_image_um"] == pytest.approx(-s["height_um"].min(), rel=1e-9)
     assert d["depth_um"] == step.get("depth_um", 15.0)                          # as asked
+
+
+def test_a_plateau_cut_of_nothing_changes_nothing():
+    for base in ([{"part": "material"}], [{"part": "waviness"}]):
+        a = G.grow_surface(base, (48, 64), 2.0, 1)
+        b = G.grow_surface(base + [{"part": "plateau", "cut_frac": 0.0}], (48, 64), 2.0, 1)
+        assert np.array_equal(a["height_um"], b["height_um"])
+        assert b["checks"][-1]["measured"] == 0.0 == b["checks"][-1]["formula"]
