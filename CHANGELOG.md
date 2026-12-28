@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
 - Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
 - `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
+- `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
 
 ### Other corrections
 

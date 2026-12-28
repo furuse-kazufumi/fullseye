@@ -431,14 +431,32 @@ def _rectangle_rms(pts, centre, long_axis, a_half, b_half) -> float:
     rel = pts - centre
     qu = np.abs(rel @ u2) - a_half
     qv = np.abs(rel @ v2) - b_half
-    sdf = np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
-    return float(np.sqrt(np.mean(sdf ** 2)))
+    return _rectangle_boundary_rms(qu, qv)
 
 
 def _rectangle_boundary_rms(qu, qv):
     """境界までの距離の RMS / RMS distance to the rectangular boundary."""
     sdf = np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
     return float(np.sqrt(np.mean(sdf ** 2)))
+
+
+def _bounding_rectangle(hull):
+    """凸包の各辺の向きで外接矩形を調べる / Test the bounding rectangle at each hull edge angle."""
+    best = None
+    for i in range(len(hull)):
+        edge = hull[(i + 1) % len(hull)] - hull[i]
+        norm = float(np.hypot(edge[0], edge[1]))
+        if norm == 0.0:
+            continue
+        u = edge / norm
+        v = np.array([-u[1], u[0]])
+        pu, pv = hull @ u, hull @ v
+        width, height = float(np.ptp(pu)), float(np.ptp(pv))
+        area = width * height
+        if best is None or area < best[0]:
+            centre = ((pu.max() + pu.min()) / 2.0) * u + ((pv.max() + pv.min()) / 2.0) * v
+            best = (area, width, height, u, centre)
+    return best
 
 
 def fit_rectangle2(points) -> dict:
@@ -464,7 +482,9 @@ def fit_rectangle2(points) -> dict:
     Limits: because it encloses every point, noise and outliers bias the sides
     outward — on a 40x20 half-side outline, sigma 0.5 px gives l1/l2 +4.3 %/+7.4 %,
     sigma 1 px +8 %/+15 %, and one far outlier turns l1 = 40 into 170.
-    Raises ``ValueError`` on < 3 points, non-finite values or a collinear set."""
+    Raises ``ValueError`` on < 3 points, non-finite values or a collinear set.
+    遠い原点の座標は局所化 / Distant coordinates are projected in a local frame.
+    """
     from scipy.spatial import ConvexHull
     try:                                               # public since scipy 1.8
         from scipy.spatial import QhullError
@@ -472,33 +492,30 @@ def fit_rectangle2(points) -> dict:
         from scipy.spatial.qhull import QhullError
     p = _as_points(points, 3, "points")
     pts = np.column_stack([p[:, 1], p[:, 0]])          # (x, y)
+    # 遠い原点での投影の桁落ちを防ぐ / Keep distant coordinates local during the hull and projections.
+    coord_scale = max(abs(pts[0, 0]), abs(pts[0, 1]))
+    origin = pts[0] if coord_scale >= 1e5 else None
+    if origin is not None:
+        pts = pts - origin
     try:
         hull = ConvexHull(pts)
     except QhullError:
         raise ValueError("points are collinear or degenerate; no rectangle fit") from None
-    h = pts[hull.vertices]                              # ordered hull vertices
-    best = None
-    for i in range(len(h)):
-        edge = h[(i + 1) % len(h)] - h[i]
-        norm = float(np.hypot(edge[0], edge[1]))
-        # ★1.0 前の修正 2026-11-05 abs-floor: 以前は ``norm < 1e-12``。辺 1e-13 の矩形では全辺を飛ばし TypeError で落ちた。
-        #   凸包の頂点は互いに異なるので、長さ 0 の辺だけを飛ばす。
-        if norm == 0.0:
-            continue
-        u = edge / norm                                # a candidate rectangle axis
-        v = np.array([-u[1], u[0]])
-        pu, pv = h @ u, h @ v
-        w, ht = float(np.ptp(pu)), float(np.ptp(pv))
-        area = w * ht
-        if best is None or area < best[0]:
-            centre = ((pu.max() + pu.min()) / 2.0) * u + ((pv.max() + pv.min()) / 2.0) * v
-            best = (area, w, ht, u.copy(), centre)
-    _, w, ht, u, centre = best
+    _, w, ht, u, centre = _bounding_rectangle(pts[hull.vertices])
+    # 短辺が座標の尺度に比べ極小なら、通常範囲の座標でも局所投影する。
+    # A very thin rectangle can lose projected width at a modest origin too.
+    if origin is None and min(w, ht) < 1e-5 * coord_scale:
+        origin = pts[0]
+        pts = pts - origin
+        _, w, ht, u, centre = _bounding_rectangle(pts[hull.vertices])
     long_axis = u if w >= ht else np.array([-u[1], u[0]])
     a_half, b_half = max(w, ht) / 2.0, min(w, ht) / 2.0
     ang = _half_turn_angle(np.degrees(np.arctan2(float(long_axis[1]), float(long_axis[0]))))
+    rms = _rectangle_rms(pts, centre, long_axis, a_half, b_half)
+    if origin is not None:
+        centre = centre + origin
     return {"cy": float(centre[1]), "cx": float(centre[0]), "l1": a_half, "l2": b_half,
-            "angle_deg": float(ang), "rms": _rectangle_rms(pts, centre, long_axis, a_half, b_half)}
+            "angle_deg": float(ang), "rms": rms}
 
 
 def _rectangle_lsq_state(pts, c, th, half, tc, span):
