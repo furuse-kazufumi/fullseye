@@ -689,10 +689,9 @@ def varmodel_score(image, model, mask=None, align="check"):
     unknown, or the image is misaligned (``check``) / displaced by more than a quarter of the
     image (``translate``).
 
-    画素尺度の違いが見えるときは ValueError。画像を学習時と同じ尺度に直す。
-    A detected pixel-scale mismatch raises ``ValueError`` (for example, 0..1 versus 0..255).
-    Rescale the image to the training scale before scoring. Equal values in different dtypes
-    give equal scores. Exposure changes and defects on the training scale are scored as usual.
+    学習時と同じ型と画素尺度を使う。画素値が同じでも型の変換が拒否される場合や、尺度の違いを見逃す場合がある。
+    Use the training dtype and pixel scale. The check raises ``ValueError`` for detected scale mismatches.
+    It can reject a lossless cast or miss a scale mismatch.
     Older models without scale metadata are scored as before.
 
     >>> good = np.stack([np.full((8, 8), v, dtype=np.uint8) for v in (99, 100, 101)])

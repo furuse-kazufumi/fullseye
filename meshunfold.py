@@ -4,7 +4,7 @@ or get the cutting pattern of sheet metal, cloth and labels.
 
 The usual order::
 
-    V, F = fullseye.ledger.weld_vertices(V, F)            # an STL has every corner several times
+    V, F = fullseye.weld_vertices(V, F)                  # an STL has every corner several times
     V, F = mesh_cut_open(V, F)                            # only for a tube: a can, a pipe, a sleeve
     flat = mesh_unfold(V, F, up=(0, 0, 1))                # flat["uv"], where it is stretched, flat["notes"]
     pic = mesh_unfold_raster(flat, 0.1, values=height)    # a flat picture, seen from the side the normals point to

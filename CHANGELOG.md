@@ -34,8 +34,8 @@ To keep a surface, save its arrays.
 
   | coverage | Sq before, µm | Sq now, µm | Sz before, µm | Sz now, µm |
   |---|---|---|---|---|
-  | shot 0.9 / 0.98 / 0.999 | 3.9 / 5.1 / 6.8 | 2.7 / 2.6 / 2.4 | 25 / 31 / 42 | 17 / 17 / 16 |
-  | cast 0.5 / 0.95 / 0.999 | 3.9 / 6.5 / 9.2 | 4.1 / 4.7 / 4.7 | 42 / 59 / 75 | 39 / 40 / 43 |
+  | shot 0.9 / 0.98 / 0.999 | 3.9 / 5.1 / 6.8 | 2.7 / 2.6 / 2.4 | 24.49 / 31 / 42 | 17 / 17 / 16 |
+  | cast 0.5 / 0.95 / 0.999 | 3.9 / 6.447 / 9.2 | 4.1 / 4.7 / 4.7 | 42 / 59 / 75 | 39 / 40 / 43 |
 
   The look was judged by eye, not against measured blasted or cast surfaces. `scratch_regions` without a reference image reports
   more false lines on these two (5 clean images: 2 to 21 on shot blast, 1 to 38 on cast): the ridges between dents are lines.
@@ -48,14 +48,16 @@ To keep a surface, save its arrays.
 
 - `checks` are measured on the surface that was made and say on what (`measured_on`). The crest height of tool marks as computed
   from the clean profile moved from `measured` to `measured_clean`; `measured` is read from the pixels of the marks as cut.
-  The direction of grooves is read within about 1 degree (median) and 1.7 at most; with strong waviness (0.3 µm) before
-  them up to 3.5 degrees, and 13 at 4 µm per pixel.
+  Groove direction is measured on the combined height field. Waviness at another angle can dominate the reading.
+  With `hairline` (320 x 320, seed 6), grooves set to 27° read as 20.39° at 2 µm per pixel with `waviness.sq_um=0.15`.
+  Grooves set to 76° read as 24.81° at 4 µm per pixel with `waviness.sq_um=0.3`.
 - The truth of a defect is what the surface shows. `scratch`, `crack` and `dent` have `depth_in_image_um`, the deepest pixel,
   beside `depth_um`, the depth asked: a scratch 8 µm wide asked 2 µm deep shows 1.87, 1.59 and 1.26 µm at 1, 2 and 4 µm per
-  pixel. `length_in_image_um` is the line cut exactly at the image edges. A `peel` has the thickness of the film it took off, also
-  when it covers the whole image, and only the pixels where a coating was left; where none is left it is refused.
-- Later steps change that truth too. `mask`, `area_in_image_um2`, `depth_in_image_um`, `length_in_image_um` (and the size of
-  rust and peel) of every defect are measured against the same surface grown without it. A scratch peeled off with its paint, or
+  pixel. A standalone `peel` creates a coating with a bare patch. With a prior film, `peel` reports the thickness removed
+  and refuses a patch with no coating left.
+- Every defect reports the finished `mask`, `area_in_image_um2` and `depth_in_image_um` against the same surface grown
+  without it. `scratch` and `crack` also report `length_in_image_um`, clipped to the image and to where the line remains.
+  The reported size of rust and peel also reflects the finished surface. A scratch peeled off with its paint, or
   blasted away, has `remains` False, an empty mask and zeros; `length_um`, `width_um` and `depth_um` of lines and dents stay as
   asked. Each defect that is not the last step has the later steps run once more (2048 x 2048, two defects: 1,260 MiB).
 - `checks`: `impacts` has `cut_share`, all pixels a ball cut, beside the contact share that the formula is about. The crest height is
@@ -67,10 +69,9 @@ To keep a surface, save its arrays.
 
 ### Changed defaults: scale of the variation model, dense patch distances
 
-- `varmodel_score` and `compare_variation_model` now raise `ValueError` when the image
-  shows a different pixel scale from the good images. Rescale it to the training
-  scale before scoring. Dtype casts that preserve pixel values still work, and models
-  saved without scale metadata keep their previous behavior.
+- Use the training dtype and pixel scale with `varmodel_score` and `compare_variation_model`.
+  The scale check raises `ValueError` for common conversions. It can reject a lossless cast or miss a scale mismatch.
+  Models saved without scale metadata keep their previous behavior.
 - `patchdist_fit` rejects oversized per-position precision matrices before
   extracting features. The error gives a smaller `n_dims`, a larger stride, or
   `pool="global"` when a shared distribution suits the images.
@@ -95,16 +96,17 @@ To keep a surface, save its arrays.
 
 ### New: rolling shutter (rows read one after another) taken out of pictures of moving parts
 
-Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy and scipy. Row `r` is read at
-`(r - reference_row) * line_time_s`. A motion is a translation, a rotation in the picture or a vibration, or a list of them.
+Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy and scipy.
+Row `r` is read at `(r - reference_row) * line_time_s` for `read_from="top"` and
+`(reference_row - r) * line_time_s` for `read_from="bottom"`. Choose the readout direction in the supplied array.
+A motion is a translation, a rotation in the picture or a vibration, or a list of them.
 The names are provisional. With a global shutter none of this is needed. The module text says where to find the line time in a
 data sheet and how to measure it with a blinking LED.
 
 - `rs_correct`: the picture as if taken all at once, with a flag per pixel (corrected, not seen, depends on depth). A wrong speed
   or line time does not show in a picture, so the result always says how many pixels 1 % of error in each would cost;
   with `motion_error`, `line_time_error` or a deviation in the motion it is given per pixel (`position_error_px`).
-  `moving=` marks a part in front of a background that stands still; without it both are moved. `read_from="bottom"` for a
-  sensor mounted upside down.
+  `moving=` marks a part in front of a background that stands still; without it both are moved.
 - `rs_estimate_motion`: the speed (and turn rate) from two pictures, with standard deviations. Blank, striped and pure-noise
   pictures are refused; a repeating pattern (with the other speeds that fit), a still background, a smaller part with its own
   speed and a speed that changes are noted. Two pictures cannot show a vibration in step with them; the result always says so.
@@ -126,7 +128,8 @@ A part 160.7 px high moving at 1500 px/s along the rows (20 us per row) measured
 after; an edge read at 2 % noise scattered by 0.034 px after the correction, 0.048 px in a picture taken all at once.
 Real pictures (BS-RSC, a camera panning by 124 to 246 px per picture, true global-shutter pictures beside them; 7 pictures, the
 line time taken from 7 others): off by 17.5 px before and 0.51 px after (median). In 13 pictures of a still camera nothing changed.
-4K: correction 1.2 s (5 s with a turn), estimate 3 to 5 s. A turn of up to about 20 degrees between the pictures is found, more is refused.
+4K: correction 1.2 s (5 s with a turn), estimate 3 to 5 s. The estimator recovered turns around 20° in a synthetic benchmark.
+Larger turns can succeed or be refused, depending on the images.
 
 Not covered: blur within a row's exposure, lens distortion, a speed that changes within the picture (2000 to
 4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map (with one, full HD takes 4 to 8 s),
@@ -135,7 +138,8 @@ background beside a part that goes out over the border (given up, and counted in
 ### New: `depth_complete`, holes in a depth image filled, with an uncertainty per pixel
 
 `depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16, step_mm=None, align_px=1, ...)`, 3-D ledger.
-**Judge sizes and grasps on `flag == 0` (measured pixels) only**; the help has an example that runs.
+Search now ranks `depth_complete` ahead of `fill_holes` for depth-hole requests. Pass `noise_mm` and read `depth_mm` and `flag` from the result table.
+For sizes and grasps, start with `flag == 0` and reject or review `stray` readings. Exclude filled and unknown pixels from direct measurements.
 Every pixel is flagged: 0 measured (kept as given), 1 filled (value and uncertainty in mm), 2 unknown (NaN, with the reason).
 `fill_holes` fills across steps and gives no uncertainty; it is unchanged.
 
@@ -162,19 +166,21 @@ Limits:
 - Beside a step with a gap at its edge, pixels stay unknown where the displacement of the image cannot be measured. If parts of the image are displaced differently, the one displacement measured is used for all.
 - Shared noise is found only where most readings are there (over 60 % of a 5 x 5 window).
 - An image shifted by 1, 2 or 3 pixels against the depth, with `align_px=1`: 0.1, 0.4 and 1.0 % beyond 3 uncertainties (without a mark at most 0.2 %). With `align_px` 2 and 3 for the last two: 0.2 and 0.45 %.
-- Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200: measure on `flag == 0`.
-- 1280 x 1024: 7 to 12 s. Peak memory of the process 0.4 GB with 12 % missing, 0.7 GB with 95 % missing and an image.
+- Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200.
+- On an Intel Core Ultra 7 270K Plus, a synthetic 1280 x 1024 sloped plane with random holes took 5.8 s at 12 % missing
+  without a guide and 133 s at 95 % missing with a textured guide.
 
 ### New: labels on cans, bottles and cups opened flat from a photo
 
 Five functions in the 3-D ledger, category `curvilinear`. They need the camera matrix and the radius. The names are provisional.
 
-- `cylinder_from_edges`: where the axis lies, from points on the two outline edges. The points can come straight from `measure_pos`; points that sit
-  on the print or the background are left out and counted. Returns the likely error (`position_sd_mm`) and what a focal length 1 % off would do. The flat
-  picture is upright when the label is upright in the photo; `label_down` (rows, columns) gives another way.
+- `cylinder_from_edges`: where the axis lies, from points on the two outline edges. With `measure_pos`, build an array of
+  `(edge['row'], edge['col'])` pairs for each outline. The fit rejects and counts outliers. Returns `position_sd_mm` from the
+  retained edge scatter and the effect of a focal length 1 % off. The flat picture follows the label's orientation
+  in the photo. Use `label_down` (rows, columns) to choose another orientation.
 - `cylinder_flatten`: a flat picture with the same size in mm for every pixel, not mirrored, for the readers of text, bar codes and QR codes, for comparison
   with a good part and for measuring. Flags mark where the surface is steep or the photo is too coarse for the finest stroke (`detail_mm`).
-  A uint8 or uint16 photo gives values from 0 to 1, which the readers take directly.
+  For code or text readers, crop to seen pixels or give a finite `fill` in the output scale, such as `fill=1.0` for white with a `uint8` or `uint16` photo.
 - `surface_from_edges`: tells a cylinder from a cone (cup) by the round rim, and says `unsure` when a rim that is a little oval would look the same
   or when so little of the rim is seen that a cone of 1 degree cannot be ruled out.
 - `cone_flatten`: the same for a cone; the flat picture is a sector of a ring, without stretch.
@@ -191,8 +197,8 @@ Measured on simulated photos of a 66 mm can (blur and noise, no gloss or shadow)
 | largest grey difference between good parts placed a little differently | 0.80 | 0.009 |
 | the same with a scratch of 0.3 x 8 mm | hidden in the above | 0.37 or more |
 
-Over 5 to 100 mm radius, 0 to 60 degrees and 0.2 to 2 px of edge noise there was no bias, and at least 98 % of the points lay within two `position_sd_mm`, also with
-one point in eight far off or most of one edge missing. A turn that is written down wrongly is read to 0.05 degrees up to 0.9 degrees per column (0.3 at 2 degrees per column).
+Common edge bias can shift the fitted axis by much more than `position_sd_mm`. Check the axis against a known dimension with your camera and edge detector.
+A turn that is written down wrongly is read to 0.05 degrees up to 0.9 degrees per column (0.3 at 2 degrees per column).
 
 Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is
 several percent of the radius off. A cylinder whose rim is 3 % oval is not called a cone, but then
@@ -209,7 +215,8 @@ Five functions, category `good_shape`, numpy only. The names are provisional. Ex
 - `good_shape_inspect(model, shape)`: `verdict` (`ok`, `unsure`, `defect`), `ok` (False for `unsure` too), where, by how much, and which kinds of change: `local`, `size` with the ratio,
   `global` (the whole part evenly stretched or sheared, with the matrix), `variation`; `kinds` names all when a dent lies in a part that has changed as a whole.
 - `good_shape_calibrate(model, good_shapes)`: the false-alarm rate on other good parts, which then count for the limits.
-- `good_shape_drift(model, recent_shapes)`: whether a batch varies more than the good parts did. The asked rate is for one batch; `looks=` shares it among several.
+- [`good_shape_drift(model, recent_shapes, looks=...)`](examples/good_shape_drift.py): whether a batch of corresponding shapes varies more than the good parts did.
+  `looks` shares the false-alarm budget across batches.
   The chance is counted by permutation, so rare good variation is no change (0 of 48 series of 10 batches at 1 % asked).
   For part after part, give `score` to `drift_baseline` / `drift_monitor`.
 
@@ -281,8 +288,7 @@ Which one to use:
 Limits: a mesh stands for the smooth surface only as well as its triangles do, and noise makes a surface longer (0.5 % and more when the scatter is a tenth
 of the edge length); smooth a scan first. A strongly closed shape (more than half a ball) is stretched by tens of percent: cut it into parts.
 
-Not yet through MCP: `mesh_unfold` and `mesh_cut_open` are refused there, because the tool hands the table of faces (whole numbers) on as decimals. From
-Python they work.
+The MCP pipeline currently rejects `mesh_unfold` and `mesh_cut_open` during validation. Call them in Python with an integer face array.
 
 ### New: slow flow along ducts and grooves (module `ductflow`)
 
@@ -290,8 +296,9 @@ Python they work.
   the cross-section; also velocity along the duct, wall shear, resistance per metre and the flow of each separate channel.
 - The contours of `threshold_sub_pix` can be passed as they are. In the example a deposit takes 13 % of the area of a groove and 33 % of its flow.
 - A body that reaches from wall to wall makes two channels, each with its own flow and Reynolds number.
-- It warns when the flow is not laminar in any one of the channels, and without a density says up to which density it is. Outlines that are open (an opening
-  cut off by the edge of the photo), cross, lie on each other or reach past the picture are refused.
+- It warns when the flow is not laminar in any one of the channels, and without a density says up to which density it is.
+  Pass complete outlines. A plain point array can imply a closing edge even when part of the wall is missing.
+  The operator rejects contours it detects as cropped and outlines that cross, touch or extend beyond the picture.
 - A channel or a wall narrower than a pixel in an outline is kept and solved on a finer grid; `max_velocity_m_s` is then the largest value of that
   grid, above the largest value of the picture. A throat too thin for the grid (0.1 pixel between two rooms) is told.
 
@@ -336,8 +343,8 @@ Limits: a straight duct, a fluid whose viscosity does not change with the flow, 
 
 ### Fixed: Studio window cleanup
 
-- Closing a Studio window releases its widgets and panels, so later colour scheme changes in the same process
-  have fewer widgets to update.
+- An accepted close destroys the `build_window()` window and its child widgets, leaving fewer widgets to update on later
+  colour scheme changes. Use `hide()` if you plan to show the same window again from Python.
 
 ### Corrected: what `soft_solid_mesh` says about repeating a mesh
 

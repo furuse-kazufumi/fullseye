@@ -171,5 +171,8 @@ def test_the_example_in_the_help_runs_and_grasps_only_readings():
     env = {"depth_complete": D.depth_complete, "np": np, "camera": camera, "grasp": grasp, "depth": depth,
            "image": 0.3 + 0.4 * block, "K": np.array([[500.0, 0, 60], [0, 500.0, 60], [0, 0, 1]])}
     exec(code, env)                                                         # noqa: S102 - our own docstring
-    assert len(env["points"]) == env["r"]["counts"]["measured"]             # no filled pixel became a point
+    measured = (env["r"]["flag"] == 0) & ~env["r"]["stray"]
+    assert env["r"]["stray"].any()
+    assert np.array_equal(np.isfinite(env["read"]), measured)
+    assert len(env["points"]) == measured.sum()
     assert isinstance(env["grasps"], list) and env["risky"][60, 60] and env["unseen"].sum() == (~np.isfinite(depth)).sum()
