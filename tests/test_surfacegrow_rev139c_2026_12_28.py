@@ -219,3 +219,88 @@ def test_the_metal_beside_rust_keeps_its_height_and_gloss(recipe):
     assert out.any() and not out.all()
     for k in ("height_um", "roughness", "metal"):                 # a rougher rim of metal shines 6 times brighter from the side
         assert np.array_equal(a[k][out], b[k][out])
+
+
+_FLAT = {"part": "film", "thickness_um": 42.0, "smooth_um": 0.0}
+_ALL_OFF = {"part": "peel", "count": 1, "radius_um": 5000.0, "ragged": 0}
+_DEFECTS = {"scratch": {"part": "scratch", "length_um": 176.3, "width_um": 12.0, "depth_um": 2.5, "angle_deg": 27.0, "wander": 0},
+            "crack": {"part": "crack", "length_um": 176.3, "width_um": 12.0, "depth_um": 15.0, "wander": 0, "branches": 1},
+            "dent": {"part": "dent", "ball_radius_um": 200.0, "depth_um": 6.0},
+            "rust": {"part": "rust", "count": 1, "radius_um": 40.0},
+            "pores": {"part": "pores", "count_per_mm2": 200.0, "radius_um": 12.0, "defect": True}}
+
+
+@pytest.mark.parametrize("kind", sorted(_DEFECTS))
+def test_a_defect_that_went_with_the_coating_says_so(kind):
+    s = G.grow_surface([_FLAT, _DEFECTS[kind], _ALL_OFF], (96, 132), 2.0, 19)
+    d = s["defects"][0]
+    assert np.abs(s["height_um"]).max() < 1e-12
+    assert d["remains"] is False and not d["mask"].any()
+    assert d["depth_in_image_um"] == 0 == d["area_in_image_um2"] and d.get("length_in_image_um", 0.0) == 0
+    assert s["defects"][1]["remains"] is True
+
+
+@pytest.mark.parametrize("kind", ["scratch", "crack"])
+def test_a_line_half_peeled_off_keeps_the_rest(kind):
+    line = dict(_DEFECTS[kind], angle_deg=0.0, length_um=150.0)
+    line.pop("branches", None)
+    if kind == "crack":
+        line["branches"] = 0
+    peel = {"part": "peel", "count": 1, "radius_um": 60.0, "ragged": 0}
+    for seed in range(12):
+        whole = G.grow_surface([_FLAT, line], (96, 132), 2.0, seed)["defects"][0]
+        s = G.grow_surface([_FLAT, line, peel], (96, 132), 2.0, seed)
+        d, off = s["defects"][0], s["defects"][1]["mask"]
+        seen = d["mask"] & ~off
+        assert np.array_equal(seen, whole["mask"] & ~off)                    # what the peel did not reach is as it was
+        if seen.any() and off[whole["mask"]].any():
+            row = np.flatnonzero(whole["mask"].any(axis=1)).mean()
+            share = 1 - off[int(round(row))][whole["mask"].any(axis=0)].mean()
+            assert d["length_in_image_um"] == pytest.approx(share * whole["length_in_image_um"], abs=8.0)
+            break
+    else:
+        raise AssertionError("no seed cut the line in two")
+
+
+@pytest.mark.parametrize("um,seed,centre", [(1.6, 37, (0.49, 0.56)), (2.1, 22, (0.36, 0.64))])
+def test_a_dent_in_a_rough_surface_is_as_deep_as_the_drop(um, seed, centre):
+    base = {"part": "waviness", "sq_um": 2.4, "corr_um": 17.0}
+    dent = {"part": "dent", "depth_um": 2.7, "ball_radius_um": 205.0, "flatten": 0.9, "rim": 0.22, "center_frac": centre}
+    a, b = (G.grow_surface(r, (86, 117), um, seed) for r in (base, [base, dent]))
+    assert b["defects"][0]["depth_in_image_um"] == pytest.approx((a["height_um"] - b["height_um"]).max(), rel=1e-12)
+
+
+_LATER = {"shot": {"part": "impacts", "coverage": 0.95, "ball_radius_um": 100.0, "depth_um": 3.0},
+          "thin film": {"part": "film", "thickness_um": 2.0, "smooth_um": 2.0},
+          "thick film": {"part": "film", "thickness_um": 30.0, "smooth_um": 60.0},
+          "rust": {"part": "rust", "count": 1, "radius_um": 50.0}, "peel": {"part": "peel", "count": 1, "radius_um": 60.0},
+          "plateau": {"part": "plateau", "cut_frac": 0.3}, "grooves": {"part": "grooves"}, "material": {"part": "material", "name": "brass"}}
+
+
+@pytest.mark.parametrize("later", sorted(_LATER))
+@pytest.mark.parametrize("kind", sorted(_DEFECTS))
+def test_the_truth_is_what_a_defect_leaves_in_the_finished_surface(kind, later):
+    """Against the same surface grown without the defect (its step makes nothing, the others draw the same numbers)."""
+    none = {"part": "spread", "name": "nothing"}
+    base = {"part": "waviness", "sq_um": 0.05}
+    a, b = (G.grow_surface([base, x, _LATER[later]], (96, 132), 2.0, 5) for x in (none, _DEFECTS[kind]))
+    d = b["defects"][0]
+    lost = a["height_um"] - b["height_um"]
+    look = np.abs(a["reflectance"] - b["reflectance"]).max(axis=2) + (a["metal"] != b["metal"])
+    top = G.grow_surface([base, _DEFECTS[kind]], (96, 132), 2.0, 5)["defects"][0]["depth_in_image_um"]
+    m = d["mask"]
+    assert d["remains"] is bool(m.any()) and d["area_in_image_um2"] == m.sum() * 4.0
+    assert d["depth_in_image_um"] == pytest.approx(max(lost[m].max(), 0.0) if m.any() else 0.0, abs=1e-9)
+    strong = (lost > 0.2 * top) | (a["metal"] != b["metal"])      # (the stain around rust is no part of its mask)
+    assert not (strong & ~m).any()                                # what shows is in the mask
+    if m.any():
+        assert np.mean(((np.abs(lost) > 1e-4 * top) | (look > 1e-4))[m]) > 0.95      # and what is in the mask shows
+
+
+def test_a_later_step_that_does_not_touch_a_defect_leaves_its_truth():
+    for kind, step in _DEFECTS.items():
+        a, b = (G.grow_surface([step] + x, (96, 132), 2.0, 5)["defects"][0] for x in ([], [{"part": "grooves"}]))
+        assert np.array_equal(a["mask"], b["mask"]), kind
+        for k in a:
+            if k not in ("mask", "kind", "remains"):
+                assert a[k] == pytest.approx(b[k], rel=1e-9), (kind, k)

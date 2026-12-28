@@ -377,19 +377,19 @@ def _draw_paths(ctx, paths, kernel_width_px):
     return g[m:H - m, m:W - m]
 
 
-def _length_in_image(ctx, paths, lengths_px):
+def _length_in_image(ctx, paths, lengths_px, keep=None):
     """µm of the centre lines that lie on the grid (all of it when the surface wraps): each piece between two samples
-    cut at the edges of the image, the outer edges of its pixels."""
+    cut at the edges of the image, the outer edges of its pixels. *keep*: what is left of each path, 0 or 1 per piece."""
     px = 0.0
-    for (r, c, _), length in zip(paths, lengths_px):
-        if ctx.tileable:
+    for i, ((r, c, _), length) in enumerate(zip(paths, lengths_px)):
+        if ctx.tileable and keep is None:
             px += length
             continue
         # _walk steps by 0.5 px; its last sample is up to a step short of the end, or beyond it
         step = np.full(r.size - 1, 0.5)
         step[-1] = length - 0.5 * (r.size - 2)
         lo, hi = np.zeros(step.size), np.ones(step.size)
-        for x, n in ((r, ctx.H), (c, ctx.W)):
+        for x, n in () if ctx.tileable else ((r, ctx.H), (c, ctx.W)):
             x0, dx = x[:-1], np.diff(x) * step / 0.5
             with np.errstate(divide="ignore", invalid="ignore"):
                 a, b = (-0.5 - x0) / dx, (n - 0.5 - x0) / dx
@@ -398,6 +398,8 @@ def _length_in_image(ctx, paths, lengths_px):
             a, b = np.where(still, np.where(on, 0.0, 1.0), np.minimum(a, b)), np.where(still, on, np.maximum(a, b))
             lo, hi = np.maximum(lo, a), np.minimum(hi, b)
         part = np.clip(hi - lo, 0.0, None)
+        if keep is not None:
+            part = part * keep[i]
         px += length if np.all(part == 1.0) else float(np.sum(part * step))
     return px * ctx.um
 
@@ -1056,7 +1058,8 @@ def _p_crack(S, ctx, rng, p):
         _on_image(mask, op, "change length_um or the shape")
         S["defects"].append({"kind": "crack", "mask": mask, "length_um": sum(lengths) * ctx.um,
                              "length_in_image_um": _length_in_image(ctx, paths, lengths),
-                             "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth, "depth_in_image_um": float(g.max())})
+                             "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth})
+        S["lines"][len(S["defects"]) - 1] = paths, lengths
 
 
 def _p_film(S, ctx, rng, p):
@@ -1070,7 +1073,7 @@ def _p_film(S, ctx, rng, p):
         raise ValueError("%s: hole must be the name of a spread, or '' (got %r)" % (op, hole))
     under = S["height"].copy()
     S["under"] = {"height": under, "reflectance": S["reflectance"].copy(), "roughness": S["roughness"].copy(),
-                  "metal": S["metal"].copy(), "defects": len(S["defects"]), "left": None}
+                  "metal": S["metal"].copy(), "left": None}
     coat = _smooth(ctx, under, sm / ctx.um) + th
     soft = np.ones((ctx.H, ctx.W))
     if hole:
@@ -1142,8 +1145,8 @@ def _p_scratch(S, ctx, rng, p):
     _on_image(mask, op, "change length_um or the shape")
     S["defects"].append({"kind": "scratch", "mask": mask, "length_um": L * ctx.um,
                          "length_in_image_um": _length_in_image(ctx, paths, [L]),
-                         "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth,
-                         "depth_in_image_um": float(g.max()), "angle_deg": math.degrees(a)})
+                         "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth, "angle_deg": math.degrees(a)})
+    S["lines"][len(S["defects"]) - 1] = paths, [L]
 
 
 def _p_dent(S, ctx, rng, p):
@@ -1166,8 +1169,7 @@ def _p_dent(S, ctx, rng, p):
     h = S["height"]
     detail = h - _smooth(ctx, h, max(a / ctx.um / 4.0, 1.0))
     S["height"] = h - fl * bowl * detail - d * bowl + lip
-    S["defects"].append({"kind": "dent", "mask": inside, "length_um": 2 * a, "width_um": 2 * a, "depth_um": d,
-                         "depth_in_image_um": float(d * bowl.max())})
+    S["defects"].append({"kind": "dent", "mask": inside, "length_um": 2 * a, "width_um": 2 * a, "depth_um": d})
 
 
 def _p_rust(S, ctx, rng, p):
@@ -1242,9 +1244,6 @@ def _p_peel(S, ctx, rng, p):
         S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + U["reflectance"] * soft[..., None]
         S["roughness"] = S["roughness"] * (1 - soft) + U["roughness"] * soft
         S["metal"] = np.where(m, U["metal"], S["metal"])
-        for d in S["defects"][U["defects"]:]:     # what was cut into the coating went with it
-            if d["kind"] != "peel":
-                d["mask"] = d["mask"] & ~m
     else:
         _p_film(S, ctx, rng, dict(PARTS["film"], thickness_um=th, smooth_um=20.0, colour=p["colour"], roughness=0.4,
                                   drips=0, hole="peel"))
@@ -1257,6 +1256,76 @@ _FN = {"material": _p_material, "waviness": _p_waviness, "grooves": _p_grooves, 
        "impacts": _p_impacts, "spread": _p_spread, "weave": _p_weave, "weld_ripples": _p_weld_ripples,
        "pores": _p_pores, "crack": _p_crack, "film": _p_film, "plateau": _p_plateau, "scratch": _p_scratch,
        "dent": _p_dent, "rust": _p_rust, "peel": _p_peel}
+
+
+# ---- what is left of a defect ----
+def _snapshot(S):
+    """A copy of the state that later steps can go on from."""
+    T = {k: S[k].copy() for k in ("height", "reflectance", "roughness", "metal")}
+    T.update(masks=dict(S["masks"]), margins=dict(S["margins"]), defects=[], checks=[], lines={})
+    if "under" in S:
+        T["under"] = dict(S["under"])
+    return T
+
+
+def _skip(T, S, ctx, part, p):
+    """Make *T*, the state before a defect's step, the state after it had the step left no defect."""
+    T["masks"], T["margins"] = dict(S["masks"]), dict(S["margins"])
+    if part == "peel" and "under" not in T:       # a peel with no film before it brings its coating: here all of it
+        _p_film(T, ctx, None, dict(PARTS["film"], thickness_um=p["thickness_um"], smooth_um=20.0, colour=p["colour"],
+                                   roughness=0.4, drips=0, hole=""))
+
+
+def _effect(T, S):
+    """What a defect does to the surface: (how much lower each pixel is, how different its look) with it (S) and
+    without it (T)."""
+    look = np.abs(T["reflectance"] - S["reflectance"]).max(axis=2)
+    look = np.maximum(look, np.abs(T["roughness"] - S["roughness"]))
+    return T["height"] - S["height"], np.maximum(look, T["metal"] != S["metal"])
+
+
+def _what_is_left(ctx, d, line, first, last):
+    """Bring the truth of defect *d* to the finished surface. *first*, *last*: its effect right after its step and at
+    the end. A pixel stays in the mask while it shows 5 % of the defect's depth (or half of what it showed at first,
+    where that was less), or its look; one that a later step lowered because of the defect joins."""
+    from scipy import ndimage
+    m = d["mask"]
+    (low0, look0), (low, look) = first, last
+    top = float(np.abs(low0[m]).max())
+    tiny = max(1e-6 * top, 1e-9)
+    in_height, in_look = np.abs(low0) > tiny, look0 > 1e-6
+    stays = (in_height & (np.abs(low) >= np.minimum(0.05 * top, 0.5 * np.abs(low0)))
+             | in_look & (look >= np.minimum(0.05, 0.5 * look0)))
+    does = m & (in_height | in_look)
+    if does.any() and not does[m].all():           # a pixel that showed nothing (the very rim) goes with its neighbour
+        near = ndimage.distance_transform_edt(~does, return_distances=False, return_indices=True)
+        stays = np.where(does, stays, stays[tuple(near)])
+    new = m & stays
+    if top > 1e-9 and d["kind"] != "peel":         # the edge of another peel is not this one's
+        new |= (low > 0.05 * top) & (low0 <= 0.05 * top)
+    if np.array_equal(new, m):
+        return
+    d["mask"] = new
+    if line is not None:
+        keep = []
+        for r, c, _ in line[0]:
+            at = tuple(np.floor(0.5 * (x[:-1] + x[1:]) + 0.5).astype(np.int64) for x in (r, c))
+            if ctx.tileable:
+                on, at = np.ones(at[0].size, bool), (at[0] % ctx.H, at[1] % ctx.W)
+            else:
+                on = (at[0] >= 0) & (at[0] < ctx.H) & (at[1] >= 0) & (at[1] < ctx.W)
+                at = tuple(np.where(on, x, 0) for x in at)
+            was = np.flatnonzero(on & m[at])       # the tapered ends are in no mask: they go with the nearest that is
+            if was.size == 0:
+                keep.append(np.full(on.size, float(new.any())))
+                continue
+            i = np.arange(on.size)
+            j = np.clip(np.searchsorted(was, i), 1, was.size - 1) if was.size > 1 else np.zeros(i.size, np.int64)
+            near = np.where(i - was[j - 1] <= was[j] - i, was[j - 1], was[j]) if was.size > 1 else np.full(i.size, was[0])
+            keep.append(new[at][near].astype(float))
+        d["length_in_image_um"] = _length_in_image(ctx, *line, keep=keep)
+    if d["kind"] in ("rust", "peel"):
+        d["length_um"], d["width_um"], d["pieces"] = _patch_size(ctx, new) if new.any() else (0.0, 0.0, 0)
 
 
 # ---- the op --------------------------------------------------------------------------------------------------------
@@ -1344,9 +1413,15 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
     foot (at half depth it is about half of that, and never drawn narrower than one pixel). For ``dent`` the diameter
     of the rim, also when it reaches over the edge. For ``rust`` and ``peel`` the size of the largest piece along its
     own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. For ``scratch``, ``crack`` and ``dent``
-    ``depth_um`` is the depth asked, and ``depth_in_image_um`` the deepest pixel, less where the bottom of a narrow
-    groove falls between pixels or its deepest part is off the surface. A defect cut into a coating that a later
-    ``peel`` takes off leaves its mask there. A defect with no pixel on the surface is refused.
+    ``depth_um`` is the depth asked.
+
+    What later steps do to a defect is in its truth: ``mask``, ``area_in_image_um2``, ``depth_in_image_um`` and
+    ``length_in_image_um`` (and the size of rust and peel) tell what the finished surface shows, against the same
+    surface grown without the defect. A pixel is in the mask while it shows 5 % of the defect's depth, or its look.
+    ``depth_in_image_um`` is the largest drop of a pixel in the mask: less than asked where the bottom of a narrow
+    groove falls between pixels or a coating fills it, more for a dent that flattens a rough surface. ``remains`` is
+    False when nothing is left (peeled off with the coating, covered, blasted away): the mask is empty, the values in
+    the image are 0. A defect with no pixel on the surface is refused.
 
     A kind of your own is a list of steps; save it as JSON and pass it back as the recipe::
 
@@ -1386,14 +1461,47 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
                                  % (op, part, "" if p.get("pattern") is None else " " + p["pattern"]))
     ctx = _Ctx((H, W), um, bool(tileable))
     S = {"height": np.zeros((H, W)), "reflectance": np.empty((H, W, 3)), "roughness": np.empty((H, W)),
-         "metal": np.empty((H, W), bool), "defects": [], "masks": {}, "margins": {}, "checks": []}
+         "metal": np.empty((H, W), bool), "defects": [], "masks": {}, "margins": {}, "checks": [],
+         "lines": {}}
     m = MATERIALS["steel"]
     S["reflectance"][:] = m["reflectance"]
     S["metal"][:] = True
     S["roughness"][:] = m["roughness"]
+    follow, lows = [], {}
     for i, (part, p) in enumerate(full):
         rng = np.random.default_rng([int(seed), i])
+        defect = part in DEFECT_PARTS or p.get("defect") is True
+        before = None
+        if defect:                                 # with steps to come, the whole state; at the end the height will do
+            before = _snapshot(S) if i + 1 < len(full) else {"height": S["height"].copy()}
+        have = len(S["defects"])
         _FN[part](S, ctx, rng, p)
+        if len(S["defects"]) == have:
+            continue
+        if i + 1 < len(full):
+            _skip(before, S, ctx, part, p)
+            follow.append((have, i, before, _effect(before, S)))
+        elif part == "peel":
+            lows[have] = S["defects"][have]["depth_um"]
+        else:
+            lows[have] = before["height"] - S["height"]
+    for n, i, T, first in follow:
+        # what the later steps left of the defect: the same steps, with the same numbers, on the surface without it
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            for j in range(i + 1, len(full)):
+                if full[i][0] == full[j][0] == "peel":
+                    continue                       # what the first peel took off, the second did not
+                _FN[full[j][0]](T, ctx, np.random.default_rng([int(seed), j]), full[j][1])
+        last = _effect(T, S)
+        _what_is_left(ctx, S["defects"][n], S["lines"].get(n), first, last)
+        lows[n] = last[0]
+    for n, d in enumerate(S["defects"]):
+        m = d["mask"]
+        d["remains"] = bool(m.any())
+        d["area_in_image_um2"] = float(np.count_nonzero(m)) * um * um
+        d["depth_in_image_um"] = (0.0 if not m.any() else lows[n] if np.ndim(lows[n]) == 0 else
+                                  max(float(lows[n][m].max()), 0.0))
     run = [dict({"part": part}, **p) for part, p in full]
     run = json.loads(json.dumps(run))      # the recipe as run is plain data
     return {"height_um": S["height"], "reflectance": np.clip(S["reflectance"], 0.0, 1.0),
