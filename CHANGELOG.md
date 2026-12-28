@@ -12,11 +12,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 Six functions in the 3-D ledger, category `mesh_unfold`, for the inspection of curved parts as flat pictures and for cutting patterns of sheet
 metal, cloth and labels. The names are provisional.
 
-- `mesh_unfold` lays a mesh flat with as little stretch as it can. A surface that unrolls (cylinder, cone, bent sheet) keeps every length to 1e-9;
+- `mesh_unfold` lays a mesh flat with as little stretch as it can. A surface that unrolls (cylinder, cone, bent sheet) keeps every length to 1e-9
+  (3e-8 with 200,000 triangles);
   any other is stretched, and the result says where and by how much. Holes stay open. A flat that lies on itself or is folded is marked
   (`overlap`, `flipped`, `ok`). Noise and too coarse triangles are read off the mesh and told.
-- `mesh_cut_open` cuts a tube from rim to rim first, where you want it (`near`).
-- `mesh_unfold_raster` makes the picture, not mirrored, with the 3-D place and the real area behind each pixel; photos go on it through
+- `mesh_cut_open` cuts a tube from rim to rim first, through the vertex you want (`near`); a ring of a single row of faces too.
+- `mesh_unfold_raster` makes the picture, not mirrored, with the 3-D place and the real area behind each pixel, pixels at
+  the edge with the part of them that is covered; `values_per` tells values per face from values per vertex; photos go on it through
   `view_carry_to_points`. `mesh_unfold_to_3d` and `mesh_unfold_to_flat` go back and forth, `mesh_unfold_length` gives real lengths.
 
 Measured on domes (radius 10 to 100 mm, half angle 20 to 60 degrees, 108 marks against closed forms): areas in the flat picture were up to 12.8 % off

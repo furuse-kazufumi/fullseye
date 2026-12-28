@@ -1,6 +1,7 @@
 """Unfolding a mesh flat: surfaces that unroll keep every length, others say where they are stretched, and what is measured in the
 flat picture comes out right on the part."""
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -253,3 +254,148 @@ def test_a_flat_still_moving_at_the_last_round_is_never_called_settled():
     short = M.mesh_unfold(V, F, iters=200)
     assert short["rounds"] == 200 and off(short) > 5e-4                    # visibly not there yet
     assert not short["ok"] and "not settled after 200 rounds" in " ".join(short["notes"])
+
+
+def box_plate(w, h, nu=1, nv=1):
+    return sheet(lambda u, v: np.c_[u, v, 0 * u], w, h, nu, nv)
+
+
+@pytest.mark.parametrize("height", [1e-3, 1e-4, 2e-5])
+@pytest.mark.parametrize("length", [1000.0, 400.0])
+def test_a_mark_on_a_long_thin_triangle_stays_where_it_is(height, length):
+    V = np.array([[0, 0, 0], [length, 0, 0], [length, height, 0]]) @ np.array([[0.6, 0.8, 0], [-0.8, 0.6, 0], [0, 0, 1]])
+    flat = M.mesh_unfold(V, [[0, 1, 2]])
+    w = np.array([[0.25, 0.25, 0.5], [0.125, 0.25, 0.625], [0.5, 0.5, 0], [1, 0, 0]])
+    there = M.mesh_unfold_to_flat(flat, w @ V)
+    assert np.abs(there["uv"] - w @ flat["uv"]).max() < 1e-6 and there["distance_mm"].max() < 1e-9
+    off = M.mesh_unfold_to_flat(flat, w[:1] @ V + [0, 0, 3.0])                 # above it, and past its end
+    assert off["distance_mm"][0] == pytest.approx(3) and np.abs(off["uv"] - w[:1] @ flat["uv"]).max() < 1e-6
+    assert M.mesh_unfold_to_flat(flat, V[:1] - (V[1:2] - V[:1]) / length * 7)["distance_mm"][0] == pytest.approx(7)
+
+
+@pytest.mark.parametrize("w, h, p", [(10.25, 4.25, 1.0), (20.0, 0.4, 1.0), (7.3, 7.3, 2.0), (0.3, 0.2, 1.0)])
+@pytest.mark.parametrize("side", ["front", "back"])
+def test_pixels_partly_on_the_part_keep_their_area(w, h, p, side):
+    V, F = box_plate(w, h, 3, 2)
+    flat = M.mesh_unfold(V, F, up=(0, 1, 0))
+    pic = M.mesh_unfold_raster(flat, p, side=side, values=np.arange(len(F)))
+    x, y = pic["x_mm"], pic["y_mm"]
+    cover = [np.clip(np.minimum(m, c + p / 2) - np.maximum(0, c - p / 2), 0, None) for m, c in ((h, y), (w, x))]
+    assert pic["px_area_mm2"] == pytest.approx(cover[0][:, None] * cover[1], abs=1e-9)
+    assert pic["mask"].all() and np.isfinite(pic["points"]).all() and (pic["face"] >= 0).all()
+    assert np.abs(pic["points"][..., 0] - x).max() <= p / 2 + 1e-9 and np.abs(pic["points"][..., 1] - y[:, None]).max() <= p / 2 + 1e-9
+
+
+@pytest.mark.parametrize("mesh", [cap(half_deg=50, n=24), cylinder(arc=130, nu=9, nv=3)])
+def test_the_area_of_the_picture_is_that_of_the_mesh(mesh):
+    V, F = mesh
+    area = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1).sum()
+    flat = M.mesh_unfold(V, F)
+    for p in (0.3, 3.0, 17.0):
+        pic = M.mesh_unfold_raster(flat, p)
+        assert pic["px_area_mm2"].sum() == pytest.approx(area, rel=1e-9) and not pic["px_area_mm2"][~pic["mask"]].any()
+
+
+@pytest.mark.parametrize("turns, tilt", [(12, 25), (15, 20)])
+def test_a_place_on_an_edge_under_a_second_sheet_is_told(turns, tilt):
+    a = math.radians(tilt)                                                   # zigzag rays: the flat goes round more than once
+    k = np.arange(turns)
+    ray = np.c_[np.cos(k * math.pi / 6) * math.cos(a), np.sin(k * math.pi / 6) * math.cos(a), (-1.0) ** k * math.sin(a)]
+    V, F = (ray[:, None] * np.array([10.0, 20, 30])[None, :, None]).reshape(-1, 3), grid_faces(turns - 1, 2)
+    flat = M.mesh_unfold(V, F)
+    uv = flat["uv"]
+    mid = 0.5 * (uv[F] + uv[np.roll(F, -1, axis=1)]).reshape(-1, 2)
+    e1, e2 = uv[F[:, 1]] - uv[F[:, 0]], uv[F[:, 2]] - uv[F[:, 0]]
+    d, det = mid[:, None] - uv[F[:, 0]], e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    b, c = (d[..., 0] * e2[:, 1] - d[..., 1] * e2[:, 0]) / det, (e1[:, 0] * d[..., 1] - e1[:, 1] * d[..., 0]) / det
+    w = np.stack([1 - b - c, b, c], 2)
+    two = np.array([np.linalg.norm(np.ptp(np.einsum("ij,ijk->ik", q[s], V[F[s]]), axis=0)) > 1e-3 for q, s in zip(w, w.min(2) > -1e-9)])
+    assert 0 < two.sum() < len(two) and np.array_equal(M.mesh_unfold_to_3d(flat, mid)["overlap"], two)
+    plain = M.mesh_unfold(*cylinder())
+    assert not M.mesh_unfold_to_3d(plain, plain["uv"])["overlap"].any()        # corners and edges of a flat with one sheet
+
+
+@pytest.mark.parametrize("n", [4, 6])
+def test_values_of_a_mesh_with_as_many_vertices_as_faces(n):
+    t = np.arange(n) * 2 * math.pi / n                                      # a flat ring: 2 n vertices and 2 n faces
+    V = np.r_[np.c_[5 * np.cos(t), 5 * np.sin(t), 0 * t], np.c_[2 * np.cos(t), 2 * np.sin(t), 0 * t]]
+    i, j = np.arange(n), (np.arange(n) + 1) % n
+    F = np.r_[np.c_[i, j, n + j], np.c_[i, n + j, n + i]]
+    flat, values = M.mesh_unfold(V, F), 10.0 * np.arange(2 * n) + 10
+    face = M.mesh_unfold_raster(flat, 0.2, values=values, values_per="face")
+    assert np.array_equal(face["image"][face["mask"]], values[face["face"][face["mask"]]]) and not [t for t in face["notes"] if "values" in t]
+    corner = M.mesh_unfold_raster(flat, 0.2, values=V[:, 0], values_per="vertex")
+    assert corner["image"][corner["mask"]] == pytest.approx(corner["points"][corner["mask"]][:, 0], abs=1e-9)
+    unsaid = M.mesh_unfold_raster(flat, 0.2, values=V[:, 0])
+    assert "values_per" in " ".join(unsaid["notes"]) and np.array_equal(unsaid["image"], corner["image"])
+    for bad in ({"values_per": "row"}, {"values_per": "face", "values": np.ones(3)}):
+        with pytest.raises(ValueError, match="values"):
+            M.mesh_unfold_raster(flat, 0.2, **{"values": values, **bad})
+
+
+@pytest.mark.parametrize("nu, face, at", [(8, 1, (0.98, 0.01, 0.01)), (8, 5, (0.98, 0.01, 0.01)), (14, 79, (0.05, 0.9, 0.05))])
+def test_the_cut_goes_through_the_point_asked_for(nu, face, at):
+    V, F = tube(nu=nu, nv=3, h=15.0)
+    p = np.array(at) @ V[F[face]]                                            # a vertex hidden inside one face: only 3 ways lead to it
+    a, b, c = F[face]
+    V, F = np.r_[V, [p]], np.r_[np.delete(F, face, axis=0), [[a, b, len(V)], [b, c, len(V)], [c, a, len(V)]]]
+    V2, F2 = M.mesh_cut_open(V, F, near=p)
+    assert np.all(V2 == p, axis=1).sum() == 2 and np.array_equal(V2[F2], V[F])
+    assert M.mesh_unfold(V2, F2)["ok"]
+
+
+def test_a_point_without_a_cut_through_it_gives_the_next_one_and_says_so():
+    nu, nv = 24, 12
+    V, F = tube(nu=nu, nv=nv)
+    i, j = np.meshgrid(np.arange(nu), np.arange(nv), indexing="ij")          # a tongue, two cells wide, that ends in a hole
+    gone = ((i >= 3) & (i < 11) & (j >= 2) & (j < 10) & ~((i >= 6) & (i < 8) & (j < 8))).ravel()
+    F = F[~np.r_[gone, gone]]
+    tip, foot = V[7 * (nv + 1) + 7], V[7 * (nv + 1) + 2]
+    with pytest.warns(RuntimeWarning, match="nearest to near"):
+        V2, F2 = M.mesh_cut_open(V, F, near=tip)
+    assert np.array_equal(V2[F2], V[F]) and M.mesh_unfold(V2, F2)["ok"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        V2, F2 = M.mesh_cut_open(V, F, near=foot + [0, 0, -20])
+        M.mesh_cut_open(V, F, near=V[15 * (nv + 1) + 5])
+
+
+@pytest.mark.parametrize("nu, h", [(12, 12.0), (30, 3.0)])
+@pytest.mark.parametrize("near", [None, (0.0, 20.0, 1.0)])
+def test_a_ring_of_one_row_of_faces_is_cut_across_one_edge(nu, h, near):
+    V, F = tube(nu=nu, nv=1, h=h)
+    V2, F2 = M.mesh_cut_open(V, F, near=near)
+    assert len(V2) == len(V) + 2
+    flat = M.mesh_unfold(V2, F2, up=(0, 0, 1))
+    assert np.ptp(flat["uv"], axis=0) == pytest.approx([nu * 40 * math.sin(math.pi / nu), h], rel=1e-9)
+    if near:
+        assert np.linalg.norm(V2[len(V):, :2] - [0, 20], axis=1).max() < 20 * 2 * math.pi / nu
+
+
+@pytest.mark.parametrize("across, noise", [(1, 0.07), (2, 0.05)])
+def test_a_strip_too_narrow_to_read_its_scatter_says_so(across, noise):
+    V, F = box_plate(60.0, across, 60, across)
+    r = M.mesh_unfold(V + np.random.default_rng(9).normal(0, noise, V.shape), F)
+    assert math.isnan(r["summary"]["noise_mm"]) and math.isnan(r["summary"]["noise_lengthening"])
+    assert "pass noise_mm" in " ".join(r["notes"])
+    told = M.mesh_unfold(V, F, noise_mm=noise)
+    assert told["summary"]["noise_lengthening"] == pytest.approx(2 * noise ** 2, rel=0.3) and "pass noise_mm" not in " ".join(told["notes"])
+
+
+@pytest.mark.parametrize("nu", [16, 48])
+def test_a_moebius_strip_gets_advice_that_works(nu):
+    t = np.arange(nu) * 2 * math.pi / nu
+    s = np.array([-3.0, 0, 3])
+    V = np.stack([(20 + s * np.cos(t[:, None] / 2)) * np.cos(t[:, None]), (20 + s * np.cos(t[:, None] / 2)) * np.sin(t[:, None]),
+                  s * np.sin(t[:, None] / 2)], 2).reshape(-1, 3)
+    F = grid_faces(nu, 2)
+    last = F >= 3 * nu
+    F[last] = 2 - (F[last] - 3 * nu)                                       # the end is joined upside down
+    for op in (M.mesh_unfold, M.mesh_cut_open):
+        for faces in (F, meshrepair.orient_consistent(V, F)[0]):
+            with pytest.raises(ValueError, match="only one side"):
+                op(V, faces)
+    keep = np.ones(len(F), bool)
+    keep[[0, 1, 2 * nu, 2 * nu + 1]] = False
+    F = meshrepair.orient_consistent(V, F[keep])[0]                           # what it says: a row of faces from edge to edge left out
+    assert M.mesh_unfold(V, F)["rounds"] >= 1
