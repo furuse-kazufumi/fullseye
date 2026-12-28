@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import math
 import os
+import re
 
 import numpy as np
 
@@ -59,6 +60,14 @@ def reasons_of(bits):
 # --------------------------------------------------------------------------- #
 # what was given
 # --------------------------------------------------------------------------- #
+class _FileColumns(dict):
+    """The columns of a file; ``said``: notes about how it was read."""
+
+    def __init__(self, columns):
+        super().__init__(columns)
+        self.said = []
+
+
 def _file(data):
     """The columns of a .csv or .tsv file (read as the table window reads it: separators, decimal comma, notes of instruments); else *data*."""
     if not isinstance(data, (str, os.PathLike)):
@@ -67,14 +76,18 @@ def _file(data):
     if not path.lower().endswith(FILES):
         raise ValueError("plot: a text has to be the name of a .csv or .tsv file, got %r" % os.path.basename(path))
     from fullseye_view_text import table_columns
-    names, cells, _words = table_columns(path)
+    names, cells, words = table_columns(path)
     if not cells or not len(cells[0]):
         raise ValueError("plot: %s has no rows" % os.path.basename(path))
     if len(set(names)) != len(names):
         raise ValueError("plot: %s has two columns with the same name" % os.path.basename(path))
-    if len(names) == 1:                                          # one column: the values themselves, its name for the axis
-        return {names[0]: cells[0]}
-    return dict(zip(names, cells))
+    out = _FileColumns(zip(names, cells))
+    lines = ["%d: %s" % (n, " ".join(text.split())[:60] or "–") for n, text in words.get("skipped", ())]
+    if lines:
+        out.said.append(("lines of the file that are no rows: %s", "; ".join(lines[:4]) + (" … (%d)" % len(lines) if len(lines) > 4 else "")))
+    if words.get("unguarded"):
+        out.said.append(("read without the ' before a formula: %s", ", ".join(words["unguarded"][:4])))
+    return out
 
 
 def _columns(data):
@@ -82,10 +95,32 @@ def _columns(data):
     if hasattr(data, "columns") and hasattr(data, "to_dict"):
         return {str(c): np.asarray(data[c]) for c in data.columns}
     if isinstance(data, dict):
-        return {str(k): v for k, v in data.items()}
+        out = {str(k): v for k, v in data.items()}
+        if len(out) != len(data):
+            raise ValueError("plot: two columns of the table have the same name")
+        return out
     if isinstance(data, (list, tuple)) and data and all(isinstance(r, dict) for r in data):
         return {str(k): [r.get(k) for r in data] for k in dict.fromkeys(k for r in data for k in r)}
     return None
+
+
+_SUMS = {"total", "totals", "grandtotal", "subtotal", "sum", "合計", "計", "総計", "総合計", "小計", "合计", "总计", "总和", "小计", "總計", "總和", "합계", "총계", "총합", "소계",
+         "gesamt", "gesamtsumme", "insgesamt", "summe", "zwischensumme", "somme", "totalgénéral", "soustotal"}
+
+
+def _last_is_a_sum(data, *names, columns_are_groups=False):
+    """The note about a last row (or last group) that has the name of a sum, as a list. It counts as every other value; nobody may miss that."""
+    table = _columns(data)
+    columns = [list(n) for n in names if n is not None and not isinstance(n, str)]
+    if table and (columns_are_groups or all(np.ndim(c) == 0 for c in table.values())):           # {"dent": 5, "Total": 17}
+        columns.append(list(table))
+    elif table:
+        columns += [np.asarray(getattr(c, "texts", None) or c, dtype=object).tolist() for c in table.values() if np.ndim(c) == 1 and not _numeric(c)]
+    for column in columns:
+        last = column[-1] if column else None
+        if isinstance(last, str) and column.count(last) == 1 and "".join(re.split(r"[\s:：.-]+", last)).casefold() in _SUMS:
+            return [("the last row %s counts as a value", " ".join(last.split()))]
+    return []
 
 
 def _numeric(column):
@@ -96,8 +131,8 @@ def _numeric(column):
 
 def _numbers(values, what="values"):
     """float64 with NaN where a value is missing. Infinite values, words, true/false and complex numbers are refused."""
-    if isinstance(values, np.ma.MaskedArray):
-        values = values.astype(np.float64).filled(np.nan)
+    if isinstance(values, np.ma.MaskedArray):                    # masked: missing. True and false stay what they are, and are refused below
+        values = values.astype(np.float64).filled(np.nan) if values.dtype.kind in "iuf" else values.astype(object).filled(None)
     if isinstance(values, (list, tuple)) and any(isinstance(v, (bool, np.bool_)) for one in values for v in (one if isinstance(one, (list, tuple)) else (one,))):
         raise ValueError("plot: %s has true or false among its numbers" % what)
     try:
@@ -159,7 +194,7 @@ def _given(data, value, names, subgroup):
     if values.size > MAX_ROWS:
         raise ValueError("plot: %d values are too many for one chart (at most %d)" % (values.size, MAX_ROWS))
     if names is not None:
-        names = [" ".join(str(n).split()) for n in names]
+        names = [str(n) for n in names]
     return values, subgroup, names, title
 
 
@@ -203,7 +238,7 @@ def run_rules(x, centre, sigma, rules):
         if rules == "nelson":
             if x.size > 2:
                 step = np.diff(x)
-                bits[2:][full(step[1:] * step[:-1] < 0, 12)] |= 32               # fourteen points are thirteen steps with twelve turns
+                bits[2:][full(np.sign(step[1:]) * np.sign(step[:-1]) < 0, 12)] |= 32               # fourteen points are thirteen steps with twelve turns
             bits[full(np.abs(z) < 1, 15)] |= 256
             bits[full(np.abs(z) > 1, 8)] |= 512
     return bits
@@ -253,6 +288,11 @@ def _moving(values, sigma, base):
     return ranges, mean, sigma
 
 
+def _mean(x):
+    from spc import _mean_std
+    return _mean_std(x[np.isfinite(x)])[0]
+
+
 def _panel(name, y, of, levels, flags, share=1.0, join=True, zero=False, more=None):
     marks = [{"shape": "points", "name": name, "y": y, "flags": flags, "of": of, "join": join}]
     return {"name": name, "marks": marks + (more or []), "levels": levels, "share": share, "zero": zero}
@@ -275,7 +315,7 @@ def _individuals(values, o, fig):
         raise ValueError("plot: the first %d values hold fewer than 2 numbers" % base)
     _ranges, mean_range, sigma = _moving(used, o["sigma"], base)
     ranges = np.r_[np.nan, np.abs(np.diff(values))]
-    centre = float(np.nanmean(used[:base])) if o["target"] is None else o["target"]
+    centre = _mean(used[:base]) if o["target"] is None else o["target"]
     low, high, top = centre - 3 * sigma, centre + 3 * sigma, 3.267 * (mean_range if o["sigma"] is None else 1.128 * sigma)
     bits = _beyond(values, low, high) | run_rules(values, centre, sigma, o["rules"])
     of = np.arange(values.size)
@@ -344,7 +384,7 @@ def _present(values, o, fig):
     if first.size < 2:
         raise ValueError("plot: the first %d values hold fewer than 2 numbers" % base)
     sigma = _moving(used, o["sigma"], base)[2]
-    centre = float(first.mean()) if o["target"] is None else o["target"]
+    centre = _mean(first) if o["target"] is None else o["target"]
     if o["target"] is None:
         fig["notes"].append(("target is the mean of these values",))
     _few(fig["notes"], int(first.size), 20)
@@ -368,8 +408,9 @@ def _ewma(values, o, fig):
     facts = spc_ewma(values[here], centre, lam=o["lam"], L=o["width"], sigma=sigma)
     z, low, high = (_spread_out(facts[k], here, values.size) for k in ("z", "lcl", "ucl"))
     of = np.arange(values.size)
-    flags = _beyond(z, low, high)
-    flags[np.setdiff1d(of, here[np.array(facts["alarms"], int)])] = 0       # one answer for "outside": that of spc_ewma
+    flags = np.zeros(values.size, np.int64)                      # one answer for "outside": that of spc_ewma
+    alarms = here[np.array(facts["alarms"], int)]
+    flags[alarms] = np.where(z[alarms] >= centre, 1, 2)
     fig["panels"] = [_panel("weighted mean", z, of, [_level("upper", "UCL", high), _level("centre", "CL", centre), _level("lower", "LCL", low)],
                             flags, more=[{"shape": "crosses", "name": "value", "y": values, "of": of}])]
     fig["table"].update({"value": values, "ewma": z, "lcl": low, "cl": centre, "ucl": high, "sigma": sigma})
@@ -412,9 +453,10 @@ def _bin_edges(x, lsl, usl, bins):
         wide = (high - low) / int(bins)
     wide = max(wide, 4 * float(np.spacing(max(abs(low), abs(high)))))        # a bar holds several steps of a double, else borders fall together
     if lsl is not None and usl is not None:
-        count = max(1, round((usl - lsl) / wide))
-        if count > 2000:                                         # limits far away from the values: they do not set the bars
-            start = low
+        least = 4 * float(np.spacing(max(abs(low), abs(high))))
+        count = max(1, min(round((usl - lsl) / wide), math.floor((usl - lsl) / least)))
+        if count > 2000:                                         # limits far away from each other do not set the width, but one among the values is a border
+            start = usl if low <= usl <= high else lsl if low <= lsl <= high else low
         else:
             wide, start = (usl - lsl) / count, lsl
     else:
@@ -432,12 +474,12 @@ def _bin_edges(x, lsl, usl, bins):
         if limit is not None:
             edges[np.abs(edges - limit) < 1e-6 * wide] = limit
     edges[0], edges[-1] = min(edges[0], low), max(edges[-1], high)
-    return edges, wide
+    return np.unique(edges), wide
 
 
 def _capability(values, o, fig):
     from scipy.special import ndtr
-    from spc import spc_capability
+    from spc import _mean_std, spc_capability
     _spread(values)
     lsl, usl, n = o["lsl"], o["usl"], o["subgroup"]
     if lsl is not None and usl is not None and lsl >= usl:
@@ -461,12 +503,17 @@ def _capability(values, o, fig):
     bars = np.zeros(counts.size, np.int64)
     for i in np.unique(of[bad]):
         bars[i] = 2 if edges[i] < (lsl if lsl is not None else -np.inf) else 1
-    mean, overall = float(x.mean()), float(x.std(ddof=1))
+    mean, overall, near, middle = _mean_std(x)
     facts, within = [("n", int(x.size)), ("mean", mean), ("sigma overall", overall)], None
     if lsl is not None or usl is not None:
         given, method = {"sigma": o["sigma"]} if o["sigma"] is not None else {}, None
         if n is not None and not given:
-            if np.isnan(values).any():                           # a subgroup keeps its members when one of them is missing
+            there = np.add.reduceat(np.isfinite(values), np.arange(0, values.size, n))
+            if np.isin(there, (0, n)).all() and (n > 1 or there.all()):          # complete subgroups; an empty one says nothing
+                if values.size % n:
+                    raise ValueError("plot: %d values do not divide into subgroups of %d" % (values.size, n))
+                c = spc_capability(x, lsl, usl, subgroup=n)
+            elif np.isnan(values).any():                           # a subgroup keeps its members when one of them is missing
                 steps = np.abs(np.diff(values))                  # one value in a subgroup: neighbours that are both there
                 steps = steps[np.isfinite(steps)]
                 if n > 1:                                        # a value that is alone in its subgroup says nothing about the spread, but it counts for the mean
@@ -490,7 +537,7 @@ def _capability(values, o, fig):
         half = 1.96 * math.sqrt(1 / (9 * x.size) + ppk ** 2 / (2 * (x.size - 1)))
         facts += [("Pp", c["pp"]), ("Ppk", ppk), ("Ppk 95 %", (ppk - half, ppk + half))]
         facts += [("outside", int(bad.sum()))]
-        expected = (ndtr((lsl - mean) / overall) if lsl is not None else 0.0) + (ndtr((mean - usl) / overall) if usl is not None else 0.0)
+        expected = (ndtr(((lsl - near) - middle) / overall) if lsl is not None else 0.0) + (ndtr((middle - (usl - near)) / overall) if usl is not None else 0.0)
         facts += [("outside if normal %", 100 * float(expected))]
         _few(fig["notes"], int(x.size), 50, "few values for an index: %s")
         fig["how"] = ("Ppk = min(USL − m, m − LSL) / 3s, m = Σx/n, s = √(Σ(x − m)²/(n − 1)); " + ("" if within is None else "Cpk: %s; " % {
@@ -550,6 +597,8 @@ def _close_calls(values, limits, fig):
 def _make(values, o, fig):
     """Fill *fig*; control charts first settle which points take no part in the limits, and say so."""
     kind, wish = fig["kind"], o["exclude"]
+    if isinstance(wish, np.ndarray) or hasattr(wish, "tolist"):
+        wish = np.atleast_1d(np.asarray(wish)).tolist()
     if kind == "capability":
         if wish is not None:
             raise ValueError("plot: exclude belongs to the control charts, not to capability")
@@ -661,10 +710,10 @@ class Plot:
             if self.kind in MORE:
                 other = more.again(self.values, kind, self.options, self.fig["again"], self.title, self.quantity, self.unit)
                 other.pictures = self.pictures
-                return other
+                return other._say(self.said)
             other = plot(self.values, kind, by=self.groups, title=self.title, quantity=self.quantity, unit=self.unit, **keep)
             other.pictures = self.pictures
-            return other
+            return other._say(self.said)
         size = self.options["subgroup"] or 1
         if kind == "capability" and keep.get("sigma") is not None:
             keep.pop("subgroup", None)                           # the known sigma says what the spread is
@@ -680,9 +729,22 @@ class Plot:
             keep["exclude"] = sorted({r // size for r in rows}) if kind == "xbar_r" else rows
         other = plot(self.values, kind, title=self.title, quantity=self.quantity, unit=self.unit, names=names, **keep)
         other.pictures = self.pictures
-        return other
+        return other._say(self.said)
 
     options_names = None
+    said = ()                                                    # notes about the file that was read; they go along to the window and to another kind
+
+    def _say(self, said):
+        """Notes that come from the data as they were given. The window and the other kinds keep them."""
+        self.said = [tuple(s) for s in said]
+        self.fig["notes"][:0] = [s for s in self.said if s not in self.fig["notes"]]
+        return self
+
+    @property
+    def drawn_names(self):
+        """The names as they are drawn: in one line. ``fig["names"]`` keeps them as they were given."""
+        names = self.fig["names"]
+        return None if names is None else [" ".join(n.split()) for n in names]
 
     @property
     def groups(self):
@@ -712,10 +774,10 @@ class Plot:
         import csv
         import io
         space, table = io.StringIO(), self.table
-        writer = csv.writer(space, lineterminator="\n")
-        writer.writerow(table)
-        for row in zip(*table.values()):                         # a name that a spreadsheet would run as a formula stays a text
-            writer.writerow(["" if v is None else "'" + v if isinstance(v, str) and v[:1] in "=+-@\t'" and v[:1] else v for v in row])
+        writer, quoting = csv.writer(space, lineterminator="\n"), csv.writer(space, lineterminator="\n", quoting=csv.QUOTE_ALL)
+        for row in (tuple(table), *zip(*table.values())):        # a name that a spreadsheet would run as a formula stays a text; reading takes the ' off again
+            row = ["" if v is None else "'" + v if isinstance(v, str) and v[:1] in "=+-@\t'" and v[:1] else v for v in row]
+            (quoting if any(isinstance(v, str) and ("\r" in v or v != v.strip()) for v in row) or str(row[0]).startswith("#") else writer).writerow(row)
         return space.getvalue()
 
     def to_dict(self):
@@ -805,9 +867,11 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
         with ``table``, ``facts``, ``notes``, ``outside``, ``rows_of(item)``, ``save(path)``.
     """
     data = _file(data)
+    said = list(getattr(data, "said", ()))
     word = None if kind is None else str(kind).strip().lower().replace("-", "_")
     if word is not None and word not in KINDS:
         raise ValueError("plot: the kind is one of %s, not %r" % (", ".join(KINDS), kind))
+    total = _last_is_a_sum(data, names, by, columns_are_groups=word in ("box", "errorbar") and value is None and by is None)
     extra = {"series": series, "x": x, "y": y, "second": second, "stacked": stacked, "horizontal": horizontal, "levels": levels}
     if word in MORE:
         settings = {"subgroup": subgroup, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "k": k, "h": h, "bins": bins, "error": error,
@@ -818,7 +882,7 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
         out = more.build(data, word, {**extra, "by": by, "value": value, "names": names}, title, quantity, unit)
         if images is not None or image is not None or regions is not None:
             out.pictures = _pictures(images, image, regions, out.values.size, out.values.size // out.fig["count"])
-        return out
+        return out._say([*said, *(total if np.isfinite(out.fig["cells"][-1]).any() else ())])
     if word in GROUPED:
         from fullseye_plot_groups import given
         values, of, groups, column = given(data, value, by, names, word)
@@ -828,6 +892,7 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     else:
         values, size, names, column = _given(data, value, names, subgroup)
         word = word or ("xbar_r" if size is not None and size > 1 else "individuals")
+    said += total if np.isfinite(values[-(size or 1):]).any() else []
     o = {"subgroup": size, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "by": by, "error": error, "most": most, "k": k, "h": h, "bins": bins, **extra,
          "lsl": _limit(lsl, "lsl"), "usl": _limit(usl, "usl"), "target": _limit(target, "target"), "sigma": _limit(sigma, "sigma", True)}
     for key, kinds in _ONLY.items():
@@ -853,9 +918,9 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
         out = Plot(fig, values, o, " ".join(str(title).split()), str(quantity) or column, str(unit))
         if images is not None or image is not None or regions is not None:
             out.pictures = _pictures(images, image, regions, values.size, None)
-        return out
+        return out._say(said)
     _make(values, {**o, **{key: v for key, v in _DEFAULT.items() if o[key] is None}}, fig)
-    o["exclude"] = exclude if exclude is None or exclude == "marked" else list(fig["excluded"])
+    o["exclude"] = exclude if exclude is None or isinstance(exclude, str) else list(fig["excluded"])
     if names is not None:
         if len(names) not in (values.size, fig["count"]) or word == "capability" and len(names) != values.size:
             raise ValueError("plot: %d names for %d points" % (len(names), fig["count"]))
@@ -865,7 +930,9 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     out.options_names = names
     if images is not None or image is not None or regions is not None:
         out.pictures = _pictures(images, image, regions, values.size, size)
-    return out
+    if total and fig.get("excluded") and fig["excluded"][-1] == fig["count"] - 1:
+        said = [s for s in said if s not in total]               # it is left out of the limits already
+    return out._say(said)
 
 
 # --------------------------------------------------------------------------- #
@@ -878,7 +945,9 @@ def _small(array, side):
     step = max(1, math.ceil(max(array.shape[:2]) / side))
     if step > 1:
         h, w = (n // step * step for n in array.shape[:2])
-        if min(h, w) >= step:
+        if min(h, w) < step:                                     # too thin to be made smaller
+            step = 1
+        else:
             part = array[:h, :w].astype(np.float32)
             array = part.reshape(h // step, step, w // step, step, *array.shape[2:]).mean((1, 3))
     if array.dtype != np.uint8:
@@ -952,7 +1021,7 @@ def pack(value, /, kind=None, sort=None, labels=False, append=False, title="", u
         made = plot(value, None if kind == "plot" else kind, title=title, unit=unit or "", **options)
     pictures = made.pictures
     meta = {"plot": made.kind, "title": made.title, "quantity": made.quantity, "unit": made.unit, "names": made.options_names,
-            "groups": made.groups, "again": made.fig.get("again"),
+            "groups": made.groups, "again": made.fig.get("again"), **({"said": made.said} if made.said else {}),
             "options": {k: v.item() if isinstance(v, np.generic) else v for k, v in made.options.items() if v is not None},
             "pictures": None if pictures is None else {k: v for k, v in pictures.items() if k != "arrays"}}
     from fullseye_plot_draw import View
@@ -974,4 +1043,4 @@ def from_item(item):
         made = plot(np.array(item["arrays"][0]), meta["plot"], names=meta["names"], by=meta.get("groups"), title=meta["title"], quantity=meta["quantity"], unit=meta["unit"], **meta["options"])
     if meta["pictures"]:
         made.pictures = dict(meta["pictures"], arrays=[np.array(a) for a in item["arrays"][1:]])
-    return made
+    return made._say(meta.get("said", ()))

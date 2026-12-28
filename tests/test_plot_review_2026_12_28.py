@@ -58,8 +58,8 @@ def test_long_names_stay_two_groups(ends):
     assert p.table["mean"] == [1.5, 6]
     for other in (fp.plot({a: [1, 2], b: [5, 7]}, "errorbar"), fp.plot([[1, 2], [5, 7]], "errorbar", names=[a, b])):
         assert fp.from_item(fp.pack(other)).table["mean"] == [1.5, 6] == other.as_kind("box").table["mean"]
-    with pytest.raises(ValueError, match="same name"):
-        fp.plot({"a  b": [1, 2], "a b": [3, 4]}, "box")
+    p = fp.plot({"a  b": [1, 2], "a b": [3, 4]}, "errorbar")
+    assert p.table["mean"] == [1.5, 3.5] and any("spaces: a b" in n for n in p.notes)
 
 
 @pytest.mark.parametrize("ids", [("2", "2.0", "2.00"), ("10", "1e1", "+10")])

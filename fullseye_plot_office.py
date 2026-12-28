@@ -45,7 +45,9 @@ def _cell(place, value):
     if value is None or isinstance(value, (float, np.floating)) and not math.isfinite(value):
         return ""
     if isinstance(value, str):
-        return '<c r="%s" t="inlineStr"><is><t>%s</t></is></c>' % (place, _esc(_clean(value)))
+        text = _clean(value)
+        keep = ' xml:space="preserve"' if text != text.strip() else ""
+        return '<c r="%s" t="inlineStr"><is><t%s>%s</t></is></c>' % (place, keep, _esc(text))
     return '<c r="%s"><v>%s</v></c>' % (place, repr(value.item() if isinstance(value, np.generic) else value))
 
 
@@ -261,11 +263,14 @@ def _histogram(plot, name, lang):
     edges, counts, flags = bars["edges"], bars["y"], bars["flags"]
     low, high = View(plot).full()
     wide = float(np.median(np.diff(edges)))
-    before, after = (max(0, math.ceil(v / wide - 0.2)) for v in (edges[0] - low, high - edges[-1]))
+    before, after = (max(0, math.ceil(v / wide - 0.2)) for v in (edges[0] - low, high - edges[-1]))      # the ends of a curve may be cut, no line may
+    ends = [lv["at"] for lv in panel["levels"]] or [edges[0]]
+    before, after = max(before, math.ceil((edges[0] - min(ends)) / wide - 1e-9)), max(after, math.ceil((max(ends) - edges[-1]) / wide - 1e-9))
     if before + after + counts.size > 10_000:                    # never without the limit that the chart is about
         raise ValueError("the limits are too far from the values for the bars of an Office chart (%d would be needed); pass fewer bins= or save it as .svg or .png"
                          % (before + after + counts.size))
     edges = np.r_[edges[0] - wide * np.arange(before, 0, -1), edges, edges[-1] + wide * np.arange(1, after + 1)]
+    edges[0], edges[-1] = min(edges[0], *ends), max(edges[-1], *ends)            # the last bit of a line that stands on a border
     counts, flags = np.pad(counts, (before, after)), np.pad(flags, (before, after))
     low, high = float(edges[0]), float(edges[-1])
     steps = max(0, min(9, 1 - math.floor(math.log10(wide))))

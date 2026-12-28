@@ -279,7 +279,7 @@ class View:
             more.draw(self, scene, look, left, top, right, bottom)
             return
         low, high = self.zoomed or self.full()
-        names = fig["names"]
+        names = self.plot.drawn_names
         room = bottom - top
         gap = em * 1.1
         histogram = self.plot.kind == "capability"
@@ -354,7 +354,7 @@ class View:
         scene.text((x0 + x1) / 2, base + em * 2.4, look.fit(label, x1 - x0), look.text, em, "center")
 
     def _names(self, look):
-        names = self.frame.get("names") or self.plot.fig["names"]
+        names = self.frame.get("names") or self.plot.drawn_names
         return names[:-1] + [word("others", look.lang)] if self.plot.fig["panels"][0]["marks"][0].get("rest") else names
 
     def _axis_word(self):
@@ -632,7 +632,7 @@ class View:
             look = self.frame["look"]
             return ["%s … %s%s" % (self._level_text(a, span, look), self._level_text(b, span, look), unit), "%s: %d" % (word("count", lang), mark["y"][item])] + (
                 [word("outside the limits", lang)] if mark["flags"][item] else [])
-        head = "%s %d" % (word(fig["x"], lang), item + 1) + (" · " + fig["names"][item] if fig["names"] else "")
+        head = "%s %d" % (word(fig["x"], lang), item + 1) + (" · " + self.plot.drawn_names[item] if fig["names"] else "")
         value = abs(mark["y"][item]) if mark["name"] == "sum below" else mark["y"][item]
         lines = [head, "%s: %s%s" % (word(mark["name"], lang), number_text(float(value), lang, 5), unit)]
         return lines + [word(r, lang) for r in reasons_of(mark["flags"][item])]
@@ -673,7 +673,7 @@ class View:
             scene.image(cx, cy, wide * scale, tall * scale, _rgba(array))
             more = len(places) - across * down if i == across * down - 1 else 0
             values = self.plot.values[place * pictures["per"]:(place + 1) * pictures["per"]]
-            text = "%d" % (place + 1) + (" · " + self.plot.fig["names"][place] if self.plot.kind not in GROUPED and self.plot.fig["names"] and len(self.plot.fig["names"]) == len(pictures["arrays"]) else "")
+            text = "%d" % (place + 1) + (" · " + self.plot.drawn_names[place] if self.plot.kind not in GROUPED and self.plot.fig["names"] and len(self.plot.fig["names"]) == len(pictures["arrays"]) else "")
             if pictures["per"] == 1 and math.isfinite(values[0]):
                 text += " · " + number_text(float(values[0]), look.lang, 5) + (" " + self.plot.unit if self.plot.unit else "")
             if more:
@@ -892,9 +892,12 @@ class View:
                 self.select((cells[chosen] if which == "group" else cells[:, chosen]).ravel(), how)
             elif self.plot.kind in GROUPED and rest.startswith("group "):
                 name = rest[6:].strip()
-                if name not in self.plot.fig["names"]:
-                    raise ValueError("select: the groups are %s, not %r" % (", ".join(self.plot.fig["names"][:30]), name))
-                self.select(self.rows_of_items([self.plot.fig["names"].index(name)]), how)
+                names = self.plot.fig["names"]
+                names = names if name in names or rest[6:] in names else self.plot.drawn_names
+                name = rest[6:] if rest[6:] in names else name
+                if names.count(name) != 1:
+                    raise ValueError("select: the groups are %s, not %r" % (", ".join(names[:30]), name))
+                self.select(self.rows_of_items([names.index(name)]), how)
             else:
                 items = []
                 for one in re.split(r"[\s,]+", rest):
