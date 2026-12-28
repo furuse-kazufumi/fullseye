@@ -34,7 +34,7 @@ from test_show_2026_12_25 import _FLAGS, Desk, mcp, picture, wait_until  # noqa:
 from test_show_review_2026_12_25 import _mouse, pane  # noqa: F401 - fixture
 
 _VIEWER = """if 1:
-    import json, os, sys, tempfile, time
+    import json, os, signal, sys, tempfile, time
     import fullseye_view_service as service
     from PySide6 import QtCore, QtGui, QtTest, QtWidgets
     service.STAY_SECONDS = 4                                     # a slow PC: it must not end before the first window comes
@@ -72,7 +72,8 @@ _VIEWER = """if 1:
         timer.timeout.connect(look)
         timer.start()
         watch = QtCore.QTimer(interval=1000)                     # a test run that was killed leaves nothing behind, also no pinned window
-        watch.timeout.connect(lambda: service.owners.alive(owner) or os._exit(1))
+        # not os._exit: on Windows that still runs the end of every library, and there Qt can wait for ever for a timer thread that is gone
+        watch.timeout.connect(lambda: service.owners.alive(owner) or os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM)))
         watch.start()
         return run()
     QtWidgets.QApplication.exec = main_loop
