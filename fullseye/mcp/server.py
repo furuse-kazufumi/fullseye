@@ -5091,6 +5091,19 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     return real
 
 
+def _without_roots(value, store):
+    """*value* with ``<root>`` in place of the whole path of an open folder, in every text of it / 答えの中の絶対パスを根の印に。"""
+    if isinstance(value, dict):
+        return {_without_roots(k, store): _without_roots(v, store) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_without_roots(v, store) for v in value]
+    if isinstance(value, str):
+        for folder in sorted({str(r) for r in store.roots} | {os.path.realpath(r) for r in store.roots}, key=len, reverse=True):
+            for form in {folder, folder.replace("\\", "/"), folder.replace("\\", "\\\\")}:
+                value = re.sub(re.escape(form.rstrip("/\\")) + r"(?=[/\\]|$)", "<root>", value, flags=re.I if os.name == "nt" else 0)
+    return value
+
+
 def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
@@ -5099,9 +5112,11 @@ def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = Non
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)
     except ValueError as exc:
-        raise ArgError(str(exc)) from None
+        raise ArgError(_without_roots(str(exc), store)) from None
     except fullseye_view.ViewError as exc:
         return _tool_error("the viewer cannot be reached: %s" % exc)
+    for key in [k for k in answer if a.get("action") == "do" and k != "windows"]:
+        answer[key] = _without_roots(answer[key], store)
     if real is not None:
         store.saved.add(os.path.normcase(real))
         answer["done"] = str(answer.get("done", "")).replace(real, store.display_path(real))

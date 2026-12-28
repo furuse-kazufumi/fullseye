@@ -989,7 +989,8 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", limi
     elif isinstance(value, (str, os.PathLike)):
         if not str(os.fspath(value)).lower().endswith(".timing.json"):
             return None
-        path = os.path.abspath(os.path.expanduser(os.fspath(value)))
+        from fullseye_view_kinds import _name_to_read
+        path = _name_to_read(os.path.abspath(os.path.expanduser(os.fspath(value))))
         if not os.path.isfile(path):
             raise FileNotFoundError("no file %s" % path)
         value = Report.load(path)
