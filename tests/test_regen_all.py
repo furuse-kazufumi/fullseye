@@ -312,7 +312,7 @@ def test_every_chain_stage_is_traced_for_real(tmp_path):
 
 
 def test_trace_with_in_tree_temp_records_durable_stage_outputs(tmp_path):
-    """木の中の一時領域で実出力を追跡 / Trace durable outputs with an in-tree temp directory."""
+    """削除した通常ファイルも監査する / Trace ordinary files even after removal under TEMP."""
     import json
     import subprocess
 
@@ -323,6 +323,9 @@ def test_trace_with_in_tree_temp_records_durable_stage_outputs(tmp_path):
                       "from tempfile import NamedTemporaryFile\n"
                       "with NamedTemporaryFile() as tmp:\n"
                       "    tmp.write(b'ephemeral')\n"
+                      "preview = Path('scratch/stage-preview.pgm')\n"
+                      "preview.write_bytes(b'P2 1 1 255 0')\n"
+                      "preview.unlink()\n"
                       "Path('output.txt').write_text('output', encoding='utf-8')\n"
                       "Path('scratch/leftover.txt').write_text('leftover', encoding='utf-8')\n",
                       encoding="utf-8")
@@ -334,7 +337,7 @@ def test_trace_with_in_tree_temp_records_durable_stage_outputs(tmp_path):
                             cwd=tmp_path, env=env, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     trace = json.loads(out.read_text(encoding="utf-8"))
-    assert trace["w"] == ["output.txt", "scratch/leftover.txt"]
+    assert trace["w"] == ["output.txt", "scratch/leftover.txt", "scratch/stage-preview.pgm"]
 
 
 # ---- 書くかもしれない出力(2026-10-18)----------------------------------------------------
