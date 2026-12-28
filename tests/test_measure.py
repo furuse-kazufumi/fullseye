@@ -112,6 +112,16 @@ def test_fit_rectangle2_recovers_oriented_box():
     assert np.isclose(r["angle_deg"], 25, atol=1e-3) and r["rms"] < 1e-6
 
 
+@pytest.mark.parametrize("cx,cy,w,h,gap", [(13, -9, 8, 3, 20), (-18, 11, 13, 6, 29)])
+def test_rectangle_tukey_weights_reject_corner_extensions(cx, cy, w, h, gap):
+    real = np.array([[-h, -w], [-h, w], [h, w], [h, -w], [-h, 0], [h, 0], [0, -w], [0, w]])
+    strays = np.array([[h + gap, w], [-h - 2 * gap, -w]])
+    points = np.r_[real, strays] + [cy, cx]
+    init = {"cy": cy, "cx": cx, "angle_deg": 0, "l1": w, "l2": h}
+    fit = measure.fit_rectangle2_lsq(points, init=init)
+    assert (fit["l1"], fit["l2"], fit["rms"], fit["inlier_fraction"]) == (w, h, 0.0, 0.8)
+
+
 def test_fit_rectangle2_rejects_collinear():
     with pytest.raises(ValueError):
         measure.fit_rectangle2(np.column_stack([np.arange(6.0), np.arange(6.0) * 3.0]))
