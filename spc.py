@@ -296,8 +296,9 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
     half[0] = L * (sd * lam)                                    # the first value counts lam
     ucl = tgt + half
     lcl = tgt - half
-    # a value on the limit is inside, whatever the last bit says; but no more than a millionth of the width is forgiven
-    slack = np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
+    # a value on the limit is inside, whatever the last bit of the recursion says; but no more than a millionth of the width is forgiven.
+    # With lam = 1 nothing is recursive (z is the measurement): there the comparison is strict, as it always was
+    slack = 0.0 if lam == 1.0 else np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
     alarms = np.nonzero((z - ((tgt - near) + half) > slack) | (((tgt - near) - half) - z > slack))[0]
     z = z + near
     first = int(alarms[0]) if alarms.size else -1
