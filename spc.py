@@ -703,6 +703,9 @@ def _crossed_anova(cells: np.ndarray):
     丸め誤差の範囲で必ず成り立つ —— 分散成分の出し方とは独立に検算できる。
     """
     p, o, r = cells.shape
+    # 全ての平均と平方和で同じ原点を使う。 / Use one datum for every mean and sum of squares.
+    datum = cells.flat[0]
+    cells = cells - datum
     grand = cells.mean()
     m_p = cells.mean(axis=(1, 2))                  # 部品ごと
     m_o = cells.mean(axis=(0, 2))                  # 測定者ごと
@@ -719,7 +722,7 @@ def _crossed_anova(cells: np.ndarray):
           "repeatability": p * o * (r - 1), "total": p * o * r - 1}
     ss = {"part": ss_part, "operator": ss_oper, "interaction": ss_inter,
           "repeatability": ss_err, "total": ss_tot}
-    return ss, df, (p, o, r), grand
+    return ss, df, (p, o, r), grand + datum
 
 
 # --------------------------------------------------------------------------- #
