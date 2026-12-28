@@ -33,6 +33,9 @@ Each answer also says `"viewer": {"version": "1.3.5", "kinds": [...]}`. A caller
 is still open.
 **Finding:** the header has `"v": 1`, but the viewer does not check it.
 
+`"can"` in the same place lists abilities. `"files"`: a `do` that carries `"files": {name: path}` or a `"server"` opens only the files of that table. The MCP
+server sends a `do` that may name a file only to a viewer that says so.
+
 **End.** The viewer ends 1 s after the last conversation is over, 20 s after its start when nobody used it, and after a `bye`.
 
 ## 2. Messages
