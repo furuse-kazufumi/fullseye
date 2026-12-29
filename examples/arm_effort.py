@@ -77,7 +77,7 @@ def measure():
         np.testing.assert_allclose(power, _height_energy(q, load), atol=1e-11, rtol=0)
         np.testing.assert_allclose(r["torque_Nm"], signed, atol=2e-8, rtol=0)
         results.append(r)
-    keep = fs.effort_cost(arm, results[0]["q_rad"], MASSES, COM, payload_kg=LOADS[-1], q_start_rad=START, **SETTINGS)
+    keep = fs.effort_cost(arm, results[0]["q_rad"], MASSES, COM, payload_kg=LOADS[-1], start_rad=START, **SETTINGS)
     assert keep["cost"] > results[-1]["cost"]
     assert np.linalg.norm(keep["torque_Nm"]) > np.linalg.norm(results[-1]["torque_Nm"])
     qs = np.stack([r["q_rad"] for r in results])

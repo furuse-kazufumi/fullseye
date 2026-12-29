@@ -92,7 +92,7 @@ def potential_energy(arm, q_rad, masses_kg, com_m, *, payload_kg=0.0, payload_co
     return _ak._finite("potential energy", energy).reshape(q.shape[:-1])[()]
 
 
-def _cost_inputs(arm, load, torque_scale_Nm, motion_weight, start_rad, *, start_name="start_rad"):
+def _cost_inputs(arm, load, torque_scale_Nm, motion_weight, start_rad):
     if torque_scale_Nm is None:
         # The scale is a fixed property of the unloaded arm. 尺度は荷を除いた腕で固定する。
         scale = load[-1] * float(load[0].sum()) * _ak._reach({**arm, "tool": np.eye(4)})
@@ -102,7 +102,7 @@ def _cost_inputs(arm, load, torque_scale_Nm, motion_weight, start_rad, *, start_
     weight = float(_ak._finite("motion_weight", motion_weight, ()))
     if weight < 0:
         raise ValueError("motion_weight must be nonnegative")
-    near = np.zeros(arm["n"]) if start_rad is None else _ak._finite(start_name, start_rad, (arm["n"],))
+    near = np.zeros(arm["n"]) if start_rad is None else _ak._finite("start_rad", start_rad, (arm["n"],))
     return scale, weight, near
 
 
@@ -114,18 +114,18 @@ def _parts(q, tau, scale, weight, near):
 
 
 def effort_cost(arm, q_rad, masses_kg, com_m, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=_G,
-                torque_scale_Nm=None, motion_weight=0.01, q_start_rad=None):
+                torque_scale_Nm=None, motion_weight=0.01, start_rad=None):
     """重力トルクと現在角からの移動の費用。Cost of gravity torque and travel from the present joint angles.
 
     Uses the inputs and batch shapes of gravity_torque. The two cost parts are sum((torque_Nm / scale)**2)
-    and motion_weight * sum((q_rad - q_start_rad)**2). Joint travel is unwrapped. The default scale is g times
+    and motion_weight * sum((q_rad - start_rad)**2). Joint travel is unwrapped. The default scale is g times
     the unloaded mass and bare-arm reach (1 N m for a zero scale). The default start is zero.
     荷重によらない尺度で規格化する。移動量は角度差を一回転で折り返さない。既定の始点は零角度。
     Returns cost, gravity_part, motion_part, motion_rad (joint-space norm), torque_Nm and torque_scale_Nm.
     """
     arm, load = _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2)
     q = _angles(arm, q_rad)
-    cost_args = _cost_inputs(arm, load, torque_scale_Nm, motion_weight, q_start_rad, start_name="q_start_rad")
+    cost_args = _cost_inputs(arm, load, torque_scale_Nm, motion_weight, start_rad)
     tau = _torque(*_ak._forward(arm, q.reshape(-1, arm["n"])), load).reshape(q.shape)
     cost, gravity, movement, motion = _parts(q, tau, *cost_args)
     _ak._finite("effort cost", cost)

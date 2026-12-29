@@ -1177,6 +1177,12 @@ def find_local_deformable_model(model, image, min_score=0.5):
 
     [Partial HALCON analogue] Rigid match plus optical flow; no jointly optimised deformation model.
     When no rigid position is found, the returned ``score`` is ``0.0``.
+
+    どちらを使うか: たわんだ部品の位置と、教えた縁が全部見えたかを知りたい時は ``find_deformable_shape_model``。
+    この関数は、曲がりの小さい物の画素ごとのずれを見る時に使う。
+    Which to use: take ``find_deformable_shape_model`` to locate a bent part and check that every trained edge
+    was seen. This function shows the shift of each pixel of a part that is hardly bent.
+    探す画像が空なら ``score`` 0、ずれ 0 を返す。 / An empty search image gives score 0 and a zero field.
     """
     edge = model["edge"]
     search_model = edge
@@ -1195,7 +1201,11 @@ def find_local_deformable_model(model, image, min_score=0.5):
     r0 = int(rigid.get("row", 0)) - H // 2; c0 = int(col) - W // 2
     r0 = max(0, min(r0, image.shape[0] - H)); c0 = max(0, min(c0, image.shape[1] - W))
     patch = np.asarray(image, float)[r0:r0 + H, c0:c0 + W]
-    flow = optical_flow_mg(t, patch, iterations=100)
+    if patch.size:
+        flow = optical_flow_mg(t, patch, iterations=100)
+    else:
+        # 空の切り出しを補間すると、初期化していない記憶を読む。 / Interpolating an empty patch reads stale memory.
+        flow = {"row": np.zeros((H, W)), "col": np.zeros((H, W))}
     score = float(rigid.get("score", 0.0))
     if score < 0.0:
         score = 0.0
@@ -2222,6 +2232,9 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
 
     ``found`` reports a pose candidate. ``trained_edges_confirmed`` means every
     trained edge was seen within the local checks. Other differences can still be present.
+    どちらを使うか: 曲がりの小さい物の画素ごとのずれだけが欲しい時は ``find_local_deformable_model``。
+    Which to use: take ``find_local_deformable_model`` for only the shift of each pixel of a part that is hardly bent.
+
     This step checks the trained edges only. To see an extra hole, a plug or a small dent,
     straighten the picture with ``rectify_deformable_shape_match`` and compare it with a good part.
     Differences of 1 to 2 px cannot be told apart.

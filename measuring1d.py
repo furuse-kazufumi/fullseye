@@ -161,8 +161,12 @@ def _edge_peaks(sm, spacing, threshold, *, floor=1e-12):
     """符号付き勾配ピークの補間 / Interpolate signed gradient peaks."""
     g = np.gradient(sm, spacing)
     ag = np.abs(g)
-    peaks = np.flatnonzero((ag[1:-1] >= ag[:-2]) & (ag[1:-1] > ag[2:])
-                           & (ag[1:-1] > floor)) + 1
+    if ag.size <= 256:
+        # 短い線では配列演算の準備の方が長い。 / On a short line the setup of array operations takes longer.
+        a = ag.tolist()
+        peaks = [i for i in range(1, len(a) - 1) if a[i] >= a[i - 1] and a[i] > a[i + 1] and a[i] > floor]
+    else:
+        peaks = np.flatnonzero((ag[1:-1] >= ag[:-2]) & (ag[1:-1] > ag[2:]) & (ag[1:-1] > floor)) + 1
     for i in peaks:
         lo = i
         while lo > 0 and g[lo - 1] == g[i]:

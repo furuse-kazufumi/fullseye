@@ -61,7 +61,7 @@ def test_hanging_is_free_and_scale_does_not_depend_on_load():
     arm = _planar([.4, .3])
     m, c = [3, 2], [[-.2, 0, 0], [-.15, 0, 0]]
     hang = [-math.pi / 2, 0]
-    r = J.effort_cost(arm, hang, m, c, payload_kg=5, q_start_rad=hang)
+    r = J.effort_cost(arm, hang, m, c, payload_kg=5, start_rad=hang)
     assert np.abs(r["torque_Nm"]).max() < 1e-13 and r["cost"] < 1e-26
     results = [J.effort_cost(arm, [0, 0], m, c, payload_kg=p) for p in (0, 1, 5)]
     assert len({r["torque_scale_Nm"] for r in results}) == 1
@@ -71,7 +71,7 @@ def test_hanging_is_free_and_scale_does_not_depend_on_load():
 def test_counterbalancing_payload_can_reduce_torque_and_cost():
     arm = _planar([.3, .65])
     m, c, q = [8, .5], [[-.15, 0, 0], [-.325, 0, 0]], [0, math.pi]
-    a, b = [J.effort_cost(arm, q, m, c, payload_kg=p, q_start_rad=q) for p in (0, .5)]
+    a, b = [J.effort_cost(arm, q, m, c, payload_kg=p, start_rad=q) for p in (0, .5)]
     assert b["torque_scale_Nm"] == a["torque_scale_Nm"]
     assert b["cost"] < a["cost"]
     assert np.linalg.norm(b["torque_Nm"]) < np.linalg.norm(a["torque_Nm"])

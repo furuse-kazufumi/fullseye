@@ -498,6 +498,11 @@ def _edges_sub_pix_step(v, a, b):
     Held-out ordinary textured photographs showed no improvement in fractional-shift
     repeatability.
 
+    どちらを使うか: 物の形をたどる時や模様のある写真は ``edges_sub_pix``(速い)。飽和していない段差の位置を
+    点ごとの標準誤差つきで求める時はこの op。
+    Which to use: take ``edges_sub_pix`` (faster) to trace shapes and for textured photographs, and this
+    operator for the position of an unclipped step with a standard error at each point.
+
     ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
     ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
     ``fullseye.explain_result(result, lang="en")`` puts it into words.

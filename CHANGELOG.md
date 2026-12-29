@@ -58,6 +58,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `roundness_profile` measures the roundness of an outline: the deviation by angle, the harmonics, stray points and the number of lobes. `status="ok"` means only that the points go all the way round and none is a stray. The roundness is established when `roundness_confirmed` is true, the number of lobes when `lobe_count` is not None. `peak_to_valley_px` is the range of all points, noise included; `fitted_peak_to_valley_px` is the range of the fitted shape.
 - `poly_fit` accepts x values in any order and repeated ones, which it refused before. Sorted x values give the same answer as before.
+- Fixed: the RMS of `poly_fit` was `inf` for sorted x and very large y (about 1e154 and more) although it can be represented.
+- Fixed: `find_local_deformable_model` gave a different answer at each call when the searched image was empty, and in some images with a side
+  of a few pixels. An empty image now gives score 0 and a zero field. `optical_flow_mg` refuses an empty image.
 
 ### Added: arm postures chosen by weight
 

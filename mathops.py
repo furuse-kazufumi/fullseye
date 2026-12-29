@@ -936,7 +936,8 @@ def poly_fit(x, y, degree):
     condition number (:func:`mat_cond` of the design matrix) · ``rms_residual``
     root-mean-square of ``y - p(x)``. At extreme y magnitudes, scale before
     subtraction so a finite RMS can be returned even if a single residual
-    exceeds float64 range. Unrepresentable coefficients or RMS raise ValueError.
+    exceeds float64 range. Unrepresentable coefficients or RMS raise ValueError for
+    unordered x. Sorted x returns them as inf or nan with a RuntimeWarning.
 
     **The conditioning mechanism**: when ``cond > POLY_COND_WARN`` (1e10) a
     ``RuntimeWarning`` is emitted *and* the number is in the result — an
@@ -954,6 +955,9 @@ def poly_fit(x, y, degree):
     d = int(degree)
     xs, ys = _require_xy(x, y, "poly_fit", 1)
     ordered = d == 0 or (xs[1:] > xs[:-1]).all()
+    if ordered and xs.size < d + 1:
+        raise ValueError("poly_fit: degree %d needs at least %d point(s), got %d "
+                         "— an under-determined fit is refused" % (d, d + 1, xs.size))
     if xs.size < d + 1 or (not ordered and np.unique(xs).size < d + 1):
         raise ValueError(f"poly_fit: degree {d} needs at least {d + 1} distinct x values")
     y_scale = 1.0
@@ -964,6 +968,7 @@ def poly_fit(x, y, degree):
         ys = ys / y_scale
     V = np.vander(xs, d + 1)               # columns x^d ... x^0
     coeffs, _, rank, sv = np.linalg.lstsq(V, ys, rcond=None)
+    plain = np.linalg.lstsq(V, ys * y_scale, rcond=None)[0] if ordered and y_scale != 1.0 else None
     if y_scale != 1.0 and d == 0 and (ys == ys[0]).all():
         # 定数データの厳密解 / Preserve the exact constant fit after scaling.
         coeffs[0] = ys[0]
@@ -978,15 +983,26 @@ def poly_fit(x, y, degree):
     with np.errstate(over="ignore", invalid="ignore"):
         resid = ys - V @ coeffs
     if not np.isfinite(resid).all():
-        raise ValueError("poly_fit: residual evaluation exceeded the float64 range")
+        if not ordered:
+            raise ValueError("poly_fit: residual evaluation exceeded the float64 range")
+        # 昇順の x は 1.3 と同じ値を返す。 / Sorted x returns the same values as 1.3.
+        with np.errstate(over="ignore", invalid="ignore"):
+            rms = float(np.sqrt(np.mean(resid * resid)))
+            coeffs = coeffs * y_scale if plain is None else plain
+        warnings.warn("poly_fit: the residuals exceed the float64 range, rms_residual is not finite",
+                      RuntimeWarning, stacklevel=2)
+        return {"coeffs": np.ascontiguousarray(coeffs, dtype=np.float64), "degree": d, "cond": cond, "rms_residual": rms}
     # 2 のべきで除して二乗の範囲を確保 / Scale by a power of two before squaring.
     rms_scale = np.ldexp(1.0, int(np.frexp(np.max(np.abs(resid)))[1]) - 1)
     rms = float(rms_scale * np.sqrt(np.mean((resid / rms_scale) ** 2))) * y_scale
     if y_scale != 1.0:
         with np.errstate(over="ignore"):
-            coeffs = coeffs * y_scale
+            # 昇順の x の係数は 1.3 と同じビット。 / Sorted x keeps the coefficient bits of 1.3.
+            coeffs = coeffs * y_scale if plain is None else plain
     if not np.isfinite(coeffs).all() or not np.isfinite(rms):
-        raise ValueError("poly_fit: coefficients or RMS exceed the float64 range")
+        if not ordered:
+            raise ValueError("poly_fit: coefficients or RMS exceed the float64 range")
+        warnings.warn("poly_fit: coefficients or RMS exceed the float64 range", RuntimeWarning, stacklevel=2)
     return {
         "coeffs": np.ascontiguousarray(coeffs, dtype=np.float64),
         "degree": d,

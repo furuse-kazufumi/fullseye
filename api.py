@@ -3953,8 +3953,10 @@ def _nonfinite_leaf(x, depth=0):
         return None
     if isinstance(x, dict):
         for k, v in x.items():
-            # 点と対応する位置誤差の NaN は未推定を表す。 / A point-aligned XLD error can be unavailable.
-            if k == "standard_error" and "shape" in x and isinstance(x.get("cs"), list) and isinstance(v, list):
+            # 段差の op の出力だけは、点と対応する位置誤差の NaN が未推定を表す。ほかの輪郭の NaN は 1.3 と同じく断る。
+            # Only the output of the step operators may hold an unavailable error. Other contours with NaN are refused.
+            if (k == "standard_error" and "shape" in x and isinstance(x.get("refined"), list)
+                    and isinstance(x.get("reasons"), list) and isinstance(x.get("cs"), list) and isinstance(v, list)):
                 if len(v) == len(x["cs"]) and all(
                     isinstance(p, np.ndarray) and p.ndim == 2 and p.shape[1] == 2
                     and isinstance(s, np.ndarray) and s.shape == (len(p),) and s.dtype.kind == "f"

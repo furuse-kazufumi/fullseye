@@ -1828,3 +1828,14 @@ def test_the_new_construct_ops_are_registered_and_reachable():
     assert len(mathops.MATHOPS) == 60
     assert sum(1 for r in opsmath.OPSMATH.values()
                if r["category"] == "construct") == 8
+
+
+def test_sorted_x_returns_what_1_3_returned_beyond_the_float_range():
+    """昇順の x は、1.3 が値を返した入力で例外を出さない。 / Sorted x never raises where 1.3 returned values."""
+    with pytest.warns(RuntimeWarning, match="float64 range"):
+        r = mathops.poly_fit([-1.0, 0.0, 1.0], [1.7e308, -1.7e308, 1.7e308], 2)
+    np.testing.assert_array_equal(r["coeffs"], np.linalg.lstsq(
+        np.vander([-1.0, 0.0, 1.0], 3), np.array([1.7e308, -1.7e308, 1.7e308]), rcond=None)[0])
+    assert mathops.poly_fit([0.0, 1.0], [0.0, 1e200], 0)["rms_residual"] == pytest.approx(5e199, rel=2.3e-10)
+    with pytest.raises(ValueError, match="needs at least 2 point"):
+        mathops.poly_fit([0.0], [0.0], 1)

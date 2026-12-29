@@ -105,8 +105,10 @@ def test_gray_layouts_match_and_fallback_stays_in_frame(layout):
 
 def test_flat_picture_and_invalid_input():
     flat = np.broadcast_to([0.1, 0.5, 0.9], (16, 32, 3))
-    assert fs.apply(flat, COLOR) == {"shape": (16, 32), "cs": [], "direction": [], "strength": [], "snr": [],
-                                    "refined": [], "standard_error": []}
+    out = fs.apply(flat, COLOR)
+    assert [e["code"] for e in out.pop("reasons")] == ["no_contour"]
+    assert out == {"shape": (16, 32), "cs": [], "direction": [], "strength": [], "snr": [],
+                   "refined": [], "standard_error": []}
     assert not fs.apply(flat * 1e12, COLOR, on_error="raise")["cs"]
     for image in (flat[..., :2], flat[:0], np.full_like(flat, np.nan), flat - 1):
         with pytest.raises(ValueError, match=COLOR):
@@ -346,3 +348,15 @@ def test_catalog_serves_the_bilingual_contract_before_regeneration():
     assert result["found"] and result["body"]
     assert "孤立した直線段差" in result["body"] and "relative to the image maximum" in result["body"]
     assert "standard_error" in result["body"] and "held-out photos" in result["body"]
+
+
+def test_a_contour_with_nan_from_elsewhere_is_refused_as_before():
+    """段差の op の出力だけが NaN の誤差を持てる。 / Only the output of the step operators may hold NaN errors."""
+    other = dict(shape=(2, 2), cs=[np.zeros((1, 2))], standard_error=[np.array([np.nan])])
+    with pytest.raises(ValueError, match="non-finite"):
+        fs.apply(other, "length_xld", on_error="raise", show=False)
+    image = np.zeros((40, 40))
+    image[:, 20:] = 1.0
+    own = fs.apply(image, "edges_sub_pix_step", on_error="raise", show=False)
+    assert np.isnan(np.concatenate(own["standard_error"])).any()
+    assert fs.apply(own, "length_xld", on_error="raise", show=False) > 30
