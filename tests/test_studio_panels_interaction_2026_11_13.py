@@ -14,6 +14,7 @@ import pytest
 
 import studio_panels
 import studio_theme
+from conftest import take_back_fonts
 
 
 #: header section の border を除く inset(px) / inset excluding the section border.
@@ -1490,9 +1491,8 @@ def _take_back_lent_fonts():
     test_state_glyphs_have_a_font_or_are_drawn (the two alone: fails; each alone: passes). Take them back."""
     yield
     if _LENT_FONT_IDS:
-        from PySide6 import QtGui
-        while _LENT_FONT_IDS:
-            QtGui.QFontDatabase.removeApplicationFont(_LENT_FONT_IDS.pop())
+        take_back_fonts(_LENT_FONT_IDS)
+        _LENT_FONT_IDS.clear()
 
 
 def _lend_windows_fonts():

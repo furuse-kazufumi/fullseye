@@ -15,6 +15,7 @@ import pytest
 
 import studio_theme
 from clockkit import rounds_until
+from conftest import take_back_fonts
 
 
 #: Qt の 1/64 px 量子化を 1 段許す字幅差 / one 1/64-pixel quantization step.
@@ -82,14 +83,12 @@ def qapp(monkeypatch):
             if os.path.isfile(path):
                 lent.append(QtGui.QFontDatabase.addApplicationFont(path))
     if not any(QtGui.QFontDatabase.isFixedPitch(f) for f in QtGui.QFontDatabase.families()):
-        for i in lent:
-            QtGui.QFontDatabase.removeApplicationFont(i)
+        take_back_fonts(lent)
         pytest.skip("this machine has no fixed-pitch family at all")
     studio_theme.set_code_family("")
     studio_theme.set_code_pt(studio_theme.CODE_PT_DEFAULT)
     yield app
-    for i in lent:
-        QtGui.QFontDatabase.removeApplicationFont(i)
+    take_back_fonts(lent)
     studio_theme.set_code_family("")
     studio_theme.set_code_pt(studio_theme.CODE_PT_DEFAULT)
 
@@ -561,3 +560,25 @@ def test_choosing_another_family_reaches_every_surface(win, qapp):
     for kind, w in surfaces:
         w.ensurePolished()
         assert _resolved(w) == (others[-1], True, 11), (kind, type(w).__name__, _resolved(w))
+
+
+def test_a_lent_font_leaves_nothing_behind_in_the_application():
+    """The application's own font, first measured while a face was lent, stayed 14 px high after it was given back: two tests of other files
+    failed in a long run only."""
+    pytest.importorskip("PySide6")
+    from PySide6 import QtGui, QtWidgets
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    files = [p for p in _FONT_FILES if os.path.isfile(p)]
+    if QtGui.QFontDatabase.families() or not files:
+        pytest.skip("only a platform without fonts of its own is lent any")
+
+    def new():
+        font = QtGui.QFont()
+        font.fromString(app.font().toString())
+        return font
+    app.setFont(new())                                    # not measured yet, as at the start of a process
+    ids = [QtGui.QFontDatabase.addApplicationFont(p) for p in files]
+    lent = QtGui.QFontMetrics(app.font()).height()
+    take_back_fonts(ids)
+    after = QtGui.QFontMetrics(app.font()).height()
+    assert not QtGui.QFontDatabase.families() and after == QtGui.QFontMetrics(new()).height() != lent
