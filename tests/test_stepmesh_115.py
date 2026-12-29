@@ -5,6 +5,7 @@ form as the chord tolerance shrinks (error under area x tolerance); every vertex
 centres are within the chord tolerance of it; units (mm, m, inch; radian, degree) are read; untrusted input
 (missing references, cycles, deep nesting, too many entities or bytes) and unsupported faces are refused by name.
 """
+from copy import deepcopy
 import math
 from pathlib import Path
 import re
@@ -119,7 +120,7 @@ class W:
         self.solids.append(solid)
         return solid
 
-    def text(self, angle="radian"):
+    def text(self, angle="radian", uncertainty=None):
         if self.unit == "mm":
             lu = self.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
         elif self.unit == "m":
@@ -136,8 +137,12 @@ class W:
             dim = self.add("DIMENSIONAL_EXPONENTS(0.,0.,0.,0.,0.,0.,0.)")
             mw = self.add("PLANE_ANGLE_MEASURE_WITH_UNIT(PLANE_ANGLE_MEASURE(0.017453292519943295),#%d)" % rad)
             au = self.add("(CONVERSION_BASED_UNIT('DEGREE',#%d) NAMED_UNIT(#%d) PLANE_ANGLE_UNIT())" % (mw, dim))
-        context = self.add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNIT_ASSIGNED_CONTEXT((#%d,#%d)) "
-                           "REPRESENTATION_CONTEXT('',''))" % (lu, au))
+        bound = ""
+        if uncertainty is not None:
+            u = self.add("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(%r),#%d,'','')" % (uncertainty, lu))
+            bound = "GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#%d)) " % u
+        context = self.add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) %sGLOBAL_UNIT_ASSIGNED_CONTEXT((#%d,#%d)) "
+                           "REPRESENTATION_CONTEXT('',''))" % (bound, lu, au))
         self.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(%s),#%d)"
                  % (",".join("#%d" % s for s in self.solids), context))
         return ("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('test solid'),'2;1');\nFILE_NAME('t.stp','2026-12-29',(''),"
@@ -472,6 +477,33 @@ def _cube_faces(w, size, lower):
         surf = w.plane(p, np.cross(q - p, r - p), q - p)
         faces.append(w.face([w.bound(w.loop(uses))], surf))
     return faces
+
+
+@pytest.mark.parametrize("shift_plane", [False, True])
+def test_context_uncertainty_keeps_shared_edges_and_counts_gap(shift_plane):
+    w = W("inch")
+    w.solid(_cube_faces(w, 1, (0, 0, 0)))
+    # Move one support object; keep the topological vertices fixed. / 頂点を残し、支持幾何だけを移動する。
+    records = S.parse_step_text(deepcopy(w).text())
+    if shift_plane:
+        placement = next(a[1] for k, a in records.values() if k == "PLANE")
+        point = records[placement][1][1]
+    else:
+        point = next(a[1] for k, a in records.values() if k == "LINE")
+    x, y, z = records[point][1][1]
+    w.lines[point - 1] = f"#{point}=CARTESIAN_POINT('',({x!r},{y!r},{z + .0002!r}));"
+    with pytest.raises(S.StepError, match="gap"):
+        _read(deepcopy(w).text())
+    text = w.text(uncertainty=.001)
+    mesh, info = _read(text)
+    assert info["closed"] and info["volume_mm3"] == pytest.approx(25.4 ** 3)
+    assert info["source_gap_mm"] == pytest.approx(.0002 * 25.4)
+    assert info["sampled_chord_error_mm"] >= info["source_gap_mm"]
+    _assert_wound(mesh[1])
+    with pytest.raises(S.StepError, match="gap"):
+        _read(text, chord_tol_mm=.01)
+    with pytest.raises(S.StepError, match="gap"):
+        _read(text.replace(f"{z + .0002!r}));", f"{z + .0006!r}));"), chord_tol_mm=.2)
 
 
 def test_touching_solids_stay_separate_in_read_mesh(tmp_path):

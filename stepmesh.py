@@ -42,6 +42,7 @@ from mesh_props import mesh_area, mesh_volume
 MAX_BYTES = 256 * 1024 * 1024
 MAX_ENTITIES = 5_000_000
 MAX_DEPTH = 64
+_MAX_UNCERTAINTY_MM = 0.01
 SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE")
 SUPPORTED_CURVES = ("LINE", "CIRCLE", "ELLIPSE", "B_SPLINE_CURVE_WITH_KNOTS")
 ASSEMBLY_TYPES = (
@@ -319,7 +320,7 @@ def _units(model, solid_ids):
     if missing:
         raise StepError("STEP: no length unit context for solid(s) " + _id_list(missing))
 
-    lengths, angles = set(), set()
+    lengths, angles, uncertainty = set(), set(), {}
     for ref, members in contexts.items():
         parts = model.parts(ref)
         dimension = parts.get("GEOMETRIC_REPRESENTATION_CONTEXT")
@@ -336,11 +337,31 @@ def _units(model, solid_ids):
             raise StepError("STEP: context #%d has no length unit for solid(s) %s" % (ref, _id_list(members)))
         lengths.update(units["LENGTH"])
         angles.update(units["PLANE_ANGLE"] or {1.})
+        declared = _length_uncertainty(model, ref)
+        for member in members:
+            uncertainty[member] = min(uncertainty.get(member, declared), declared)
     if len(lengths) != 1:
         raise StepError("STEP: more than one length unit scale across solid representation contexts")
     if len(angles) != 1:
         raise StepError("STEP: more than one plane angle unit scale across solid representation contexts")
-    return next(iter(lengths)), next(iter(angles))
+    return next(iter(lengths)), next(iter(angles)), uncertainty
+
+
+def _length_uncertainty(model, context):
+    args = model.parts(context).get("GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT")
+    bounds = []
+    for ref in args[0] if args else ():
+        _, measure = model.get(ref, "UNCERTAINTY_MEASURE_WITH_UNIT")
+        value, unit = measure[:2]
+        if not isinstance(value, Typed):
+            raise StepError("STEP: uncertainty must have a measure type (entity #%d)" % ref)
+        if value.name in ("LENGTH_MEASURE", "POSITIVE_LENGTH_MEASURE"):
+            number, = value.args
+            bound = float(number) * _unit_scale(model, unit, "LENGTH")
+            if not math.isfinite(bound) or bound < 0 or isinstance(number, Ref):
+                raise StepError("STEP: uncertainty must be finite and nonnegative (entity #%d)" % ref)
+            bounds.append(bound)
+    return min(bounds, default=0.)
 
 
 # ---------------------------------------------------------------- Geometry / 幾何
@@ -563,9 +584,12 @@ def _segments(span, step, budget):
     return budget if step * budget < span else max(1, math.ceil(span / step))
 
 
-def _curve_errors(c, ts, points):
+def _curve_probes(c, ts):
     spans = ts[:-1, None] + np.diff(ts)[:, None] * _FRACTIONS
-    samples = c.eval(spans.ravel()).reshape(-1, 3, 3)
+    return c.eval(spans.ravel()).reshape(-1, len(_FRACTIONS), 3)
+
+
+def _curve_errors(samples, points):
     chords = points[:-1, None] + _FRACTIONS[None, :, None] * (points[1:] - points[:-1])[:, None]
     return np.linalg.norm(samples - chords, axis=2).max(axis=1)
 
@@ -586,7 +610,7 @@ def _sample_curve(c, ta, tb, tol, limit):
     if len(ts) > limit:
         ts = np.linspace(low, high, limit)
     while len(ts) < limit:
-        errors = _curve_errors(c, ts, c.eval(ts))
+        errors = _curve_errors(_curve_probes(c, ts), c.eval(ts))
         indices = np.flatnonzero(errors > tol)
         if not len(indices):
             break
@@ -621,17 +645,17 @@ def _point_in_poly(pt, P):
 
 def _bridge_holes(outer, holes):
     """Join a CCW outer ring and CW holes. 反時計回りの外周と時計回りの内周を橋でつなぐ。"""
-    pts = [p for p in outer]
+    pts = np.vstack([outer, *holes])
+    bases = np.cumsum([len(outer), *(len(hole) for hole in holes)])
     ring = list(range(len(outer)))
     order = sorted(range(len(holes)), key=lambda h: -holes[h][:, 0].max())
     for h in order:
         H = holes[h]
-        base = len(pts)
-        pts += [p for p in H]
+        base = bases[h]
         hi = int(np.argmax(H[:, 0]))
         M = H[hi]
         # Nearest visible vertex, preferring the right. / 右側を優先し、見通せる最寄りの頂点を選ぶ。
-        P = np.array([pts[i] for i in ring])
+        P = pts[ring]
         cand = sorted(range(len(ring)), key=lambda k: (P[k, 0] < M[0] - 1e-12, np.hypot(*(P[k] - M))))
         chosen = None
         for k in cand:
@@ -652,7 +676,7 @@ def _bridge_holes(outer, holes):
             raise StepError("STEP: could not join a hole of a face to its outer loop")
         hring = [base + (hi + j) % len(H) for j in range(len(H))]
         ring = ring[:chosen + 1] + hring + [hring[0], ring[chosen]] + ring[chosen + 1:]
-    return np.array(pts), ring
+    return pts, ring
 
 
 def _seg_cross(p1, p2, q1, q2):
@@ -721,6 +745,14 @@ def _slop(points):
     return 2e-10 * span + 64 * np.finfo(float).eps * max(1., magnitude)
 
 
+def _gap(actual, exact, allowance, message):
+    distance = float(np.linalg.norm(actual - exact, axis=-1).max())
+    if not math.isfinite(distance) or distance > max(allowance, _slop(np.vstack((actual, exact)))):
+        raise StepError("STEP: %s (gap %.9g mm, declared allowance up to %.9g mm)"
+                        % (message, distance, allowance))
+    return distance
+
+
 def _flag(arg):
     if not isinstance(arg, Enum) or arg not in ("T", "F"):
         raise StepError("STEP: expected a .T. or .F. orientation")
@@ -742,6 +774,7 @@ class _Edge:
     curve: _Curve
     ts: np.ndarray
     endpoints: np.ndarray
+    gap: float
 
     def points(self):
         points = self.curve.eval(self.ts)
@@ -753,7 +786,7 @@ def _vertex(model, ref, mm):
     return _point(model, model.get(ref, "VERTEX_POINT")[1][1]) * mm
 
 
-def _read_edge(model, edge, curves, tol, mm, limit):
+def _read_edge(model, edge, curves, tol, mm, limit, allowance):
     _, a = model.get(edge, "EDGE_CURVE")
     start, end, curve_ref, same_sense = a[1:]
     if not isinstance(start, Ref) or not isinstance(end, Ref):
@@ -779,12 +812,9 @@ def _read_edge(model, edge, curves, tol, mm, limit):
             tb = ta + (span if same else -span)
     if (tb - ta if same else ta - tb) <= 0:
         raise StepError("STEP: edge #%d has a zero or reversed parameter span" % edge)
-    curve_ends = c.eval(np.array([ta, tb]))
-    if not np.isfinite(vertices).all() or np.max(np.linalg.norm(curve_ends - vertices, axis=1)) > _slop(
-        np.vstack((curve_ends, vertices))
-    ):
-        raise StepError("STEP: edge #%d vertex endpoints do not lie on its curve" % edge)
-    return _Edge(start, end, c, _sample_curve(c, ta, tb, tol, limit), vertices)
+    gap = _gap(vertices, c.eval(np.array([ta, tb])), allowance,
+               "edge #%d vertex endpoints do not lie on its curve" % edge)
+    return _Edge(start, end, c, _sample_curve(c, ta, tb, tol, limit), vertices, gap)
 
 
 @dataclass
@@ -804,7 +834,16 @@ class _Face:
     loops: list[_Loop]
 
 
-def _read_loop(model, ref, edge_cache, curves, mm, tol, limit):
+@dataclass
+class _Ring:
+    loop: _Loop
+    uv: np.ndarray
+    xyz: np.ndarray
+    winds: tuple[int, int]
+    gap: float
+
+
+def _read_loop(model, ref, edge_cache, curves, mm, tol, limit, allowance):
     name, a = model.get(ref)
     if name not in ("FACE_BOUND", "FACE_OUTER_BOUND"):
         raise StepError("STEP: bound #%d has type %s" % (ref, name))
@@ -819,7 +858,7 @@ def _read_loop(model, ref, edge_cache, curves, mm, tol, limit):
         _, oa = model.get(use, "ORIENTED_EDGE")
         eref, forward = oa[3], _flag(oa[4])
         if eref not in edge_cache:
-            edge_cache[eref] = _read_edge(model, eref, curves, tol, mm, limit)
+            edge_cache[eref] = _read_edge(model, eref, curves, tol, mm, limit, allowance)
         e = edge_cache[eref]
         uses.append((eref, forward))
         starts.append(e.start if forward else e.end)
@@ -891,20 +930,20 @@ def _align_band_edges(faces, edges):
             e.ts = e.ts[0] + np.r_[0., fractions, 1.] * (e.ts[-1] - e.ts[0])
 
 
-def _sample_face_loop(surf, loop, points):
+def _sample_face_loop(surf, loop, points, probes, allowance):
     if loop.vertex is not None:
         xyz = loop.vertex[None]
     else:
         pieces = [points[edge][:-1] if fwd else points[edge][:0:-1] for edge, fwd in loop.edges]
         xyz = np.concatenate(pieces)
     uv, poles = surf.params(xyz)
-    model_points = surf.eval(*uv.T)
-    if not np.isfinite(model_points).all() or np.linalg.norm(model_points - xyz, axis=1).max() > _slop(
-        np.vstack((xyz, model_points))
-    ):
-        raise StepError("STEP: loop #%d leaves its face surface" % loop.ref)
+    message = "loop #%d leaves its face surface" % loop.ref
+    gap = _gap(xyz, surf.eval(*uv.T), allowance, message)
     if loop.vertex is not None:
-        return uv, (0, 0)
+        return _Ring(loop, uv, xyz, (0, 0), gap)
+    check = np.concatenate([probes[edge] for edge, _ in loop.edges])
+    projected, _ = surf.params(check)
+    gap = max(gap, _gap(check, surf.eval(*projected.T), allowance, message))
     if len(uv) < 3 or poles.all():
         raise StepError("STEP: loop #%d has no area or period" % loop.ref)
     if poles.any():
@@ -918,12 +957,13 @@ def _sample_face_loop(surf, loop, points):
             else:
                 expanded.append((u, v))
         uv = np.asarray(expanded)
+        xyz = np.repeat(xyz, 1 + poles, axis=0)
     uv = np.vstack((uv, uv[0]))
     for dim, periodic in enumerate((surf.periodic_u, surf.periodic_v)):
         if periodic:
             uv[:, dim] = np.unwrap(uv[:, dim])
     winds = tuple(np.rint((uv[-1] - uv[0]) / _PERIOD).astype(int))
-    return uv, winds
+    return _Ring(loop, uv, np.vstack((xyz, xyz[0])), winds, gap)
 
 
 def _grid(surf, low, high, rows, axis, low_pole, high_pole):
@@ -958,18 +998,19 @@ def _whole_surface(surf, tol, limit):
 
 
 def _band(surf, face, wrapping, tol, limit):
-    axis = int(wrapping[0][2][0] == 0)
-    curves, direction = [], []
-    for loop, uv, winds in wrapping:
-        w = winds[axis]
-        if abs(w) != 1 or winds[1 - axis]:
+    axis = int(wrapping[0].winds[0] == 0)
+    curves, boundary, direction = [], [], []
+    for rim in wrapping:
+        w = rim.winds[axis]
+        if abs(w) != 1 or rim.winds[1 - axis]:
             raise StepError("STEP: periodic loops must wind once and in the same parameter direction")
-        P = uv if axis == 0 else uv[:, ::-1]
+        P = rim.uv if axis == 0 else rim.uv[:, ::-1]
         P = P if w > 0 else P[::-1]
         if np.any(np.diff(P[:, 0]) <= 0):
             raise StepError("STEP: a band rim must be monotone in its winding parameter")
         curves.append(P)
-        direction.append(w * (1 if loop.forward == face.forward else -1) * (1 if axis == 0 else -1))
+        boundary.append(rim.xyz if w > 0 else rim.xyz[::-1])
+        direction.append(w * (1 if rim.loop.forward == face.forward else -1) * (1 if axis == 0 else -1))
     singular_lo = singular_hi = False
     if len(curves) == 1 and surf.kind in ("SPHERICAL_SURFACE", "CONICAL_SURFACE") and axis == 0:
         P = curves[0]
@@ -982,13 +1023,16 @@ def _band(surf, face, wrapping, tol, limit):
         singular_lo = not singular_hi
         pole = np.column_stack((P[:, 0], np.full(len(P), apex)))
         low, high = (P, pole) if singular_hi else (pole, P)
+        low_xyz, high_xyz = (boundary[0], None) if singular_hi else (None, boundary[0])
     elif len(curves) == 2:
         if surf.periodic_v:
             if direction[0] == direction[1]:
                 raise StepError("STEP: torus band bounds must run in opposite directions")
-            low, high = curves if direction[0] > 0 else curves[::-1]
+            order = (0, 1) if direction[0] > 0 else (1, 0)
         else:
-            low, high = sorted(curves, key=lambda p: np.mean(p[:, 1]))
+            order = sorted(range(2), key=lambda i: np.mean(curves[i][:, 1]))
+        low, high = (curves[i] for i in order)
+        low_xyz, high_xyz = (boundary[i] for i in order)
     else:
         raise StepError("STEP: unsupported number of wrapped bounds on %s" % surf.kind)
     phase = high[:-1, 0] - low[0, 0]
@@ -999,6 +1043,9 @@ def _band(surf, face, wrapping, tol, limit):
         high[:, 0] = np.unwrap(high[:, 0])
         if surf.periodic_v:
             high[:, 1] = np.unwrap(high[:, 1])
+        if high_xyz is not None:
+            high_xyz = np.roll(high_xyz[:-1], -index, axis=0)
+            high_xyz = np.vstack((high_xyz, high_xyz[0]))
     else:
         high = high.copy()
     high[:, 0] += _PERIOD * round((low[0, 0] - high[0, 0]) / _PERIOD)
@@ -1030,7 +1077,12 @@ def _band(surf, face, wrapping, tol, limit):
         if gap[0] <= math.hypot(*gap[1:]):
             raise StepError("STEP: the two cylinder rim planes cross inside the band")
         caps = np.column_stack(caps)
-    return (*_grid(surf, low, high, rows, axis, singular_lo, singular_hi), caps)
+    uv, xyz, tri = _grid(surf, low, high, rows, axis, singular_lo, singular_hi)
+    if low_xyz is not None:
+        xyz[:len(low)] = low_xyz
+    if high_xyz is not None:
+        xyz[-len(high):] = high_xyz
+    return uv, xyz, tri, caps
 
 
 _TRI_SPLITS = (
@@ -1041,9 +1093,8 @@ _TRI_SPLITS = (
 )
 
 
-def _refine(surf, uv, faces, ring, tol, limit):
+def _refine(surf, uv, xyz, faces, ring, tol, limit):
     """Split shared interior edges conformingly. 共有する内側の辺を両側で同じ点に分割する。"""
-    xyz = surf.eval(*uv.T)
     if surf.kind == "PLANE":
         return uv, xyz, faces
     boundary = np.sort(np.column_stack((ring, np.roll(ring, -1))), axis=1)
@@ -1079,25 +1130,28 @@ def _refine(surf, uv, faces, ring, tol, limit):
 
 
 def _polygon(surf, rings, tol, limit):
-    labelled = [i for i, (loop, _, _) in enumerate(rings) if loop.outer]
+    labelled = [i for i, ring in enumerate(rings) if ring.loop.outer]
     if len(labelled) > 1:
         raise StepError("STEP: a face has more than one outer loop")
-    polys = [uv[:-1] for _, uv, _ in rings]
-    oi = labelled[0] if labelled else max(range(len(polys)), key=lambda i: abs(_area2(polys[i])))
-    outer = polys.pop(oi)
+    polys = [(ring.uv[:-1], ring.xyz[:-1]) for ring in rings]
+    oi = labelled[0] if labelled else max(range(len(polys)), key=lambda i: abs(_area2(polys[i][0])))
+    outer, xyz = polys.pop(oi)
     if _area2(outer) < 0:
-        outer = outer[::-1]
+        outer, xyz = outer[::-1], xyz[::-1]
+    boundaries = [xyz]
     holes = []
-    for hole in polys:
+    for hole, xyz in polys:
         shifts_u = (0., _PERIOD, -_PERIOD) if surf.periodic_u else (0.,)
         shifts_v = (0., _PERIOD, -_PERIOD) if surf.periodic_v else (0.,)
         placements = (hole + [du, dv] for du in shifts_u for dv in shifts_v)
         placed = next((p for p in placements if all(_point_in_poly(q, outer) for q in p)), None)
         if placed is None:
             raise StepError("STEP: a face hole lies outside its outer loop")
-        holes.append(placed if _area2(placed) < 0 else placed[::-1])
+        clockwise = _area2(placed) < 0
+        holes.append(placed if clockwise else placed[::-1])
+        boundaries.append(xyz if clockwise else xyz[::-1])
     uv, ring = _bridge_holes(outer, holes) if holes else (outer, np.arange(len(outer)))
-    return _refine(surf, uv, _ear_clip(uv, ring, _metric(surf, uv)), ring, tol / 2, limit)
+    return _refine(surf, uv, np.vstack(boundaries), _ear_clip(uv, ring, _metric(surf, uv)), ring, tol / 2, limit)
 
 
 _FACET_SAMPLES = np.array([[i / 4, j / 4, (4 - i - j) / 4] for i in range(5) for j in range(5 - i)]
@@ -1141,12 +1195,12 @@ def _face_chord_error(surf, uv, triangles, radial, caps):
     return error
 
 
-def _face_mesh(face, points, tol, limit):
+def _face_mesh(face, points, probes, tol, limit, allowance):
     surf = face.surface
-    rings = [(loop, *_sample_face_loop(surf, loop, points)) for loop in face.loops]
-    wires = [ring for ring in rings if ring[0].edges]
-    wraps = [ring for ring in wires if any(ring[2])]
-    vertices = [uv[0] for loop, uv, _ in rings if loop.vertex is not None]
+    rings = [_sample_face_loop(surf, loop, points, probes, allowance) for loop in face.loops]
+    wires = [ring for ring in rings if ring.loop.edges]
+    wraps = [ring for ring in wires if any(ring.winds)]
+    vertices = [ring.uv[0] for ring in rings if ring.loop.vertex is not None]
     radial, caps = False, None
     if wraps:
         if len(wraps) != len(wires):
@@ -1157,7 +1211,8 @@ def _face_mesh(face, points, tol, limit):
                 position = -surf.a / math.tan(surf.b)
                 valid = len(vertices) == 1 and abs(vertices[0][1] - position) <= _slop(surf.o[None])
             elif k == "SPHERICAL_SURFACE":
-                position = math.copysign(math.pi / 2, wraps[0][2][0] * (1 if wraps[0][0].forward == face.forward else -1))
+                position = math.copysign(math.pi / 2, wraps[0].winds[0] *
+                                         (1 if wraps[0].loop.forward == face.forward else -1))
                 valid = len(vertices) == 1 and abs(vertices[0][1] - position) < 1e-10
             else:
                 valid = False
@@ -1180,8 +1235,8 @@ def _face_mesh(face, points, tol, limit):
     elif vertices:
         raise StepError("STEP: isolated vertex bound on a trimmed face")
     else:
-        P = wires[0][1]
-        uses = Counter(e for e, _ in wires[0][0].edges)
+        P = wires[0].uv
+        uses = Counter(e for e, _ in wires[0].loop.edges)
         if (surf.periodic_v and len(wires) == 1 and all(n == 2 for n in uses.values())
                 and np.allclose(np.ptp(P, axis=0), _PERIOD)
                 and np.all(np.min(np.abs(np.diff(P, axis=0)), axis=1) < 1e-9)
@@ -1196,7 +1251,7 @@ def _face_mesh(face, points, tol, limit):
         raise StepError("STEP: face exceeds max_points_per_face %d (sampled patch deviation %.9g mm)" % (limit, error))
     if not face.forward:
         tri = tri[:, ::-1]
-    return xyz, tri, uv[tri], radial, caps
+    return xyz, tri, uv[tri], radial, caps, max(ring.gap for ring in rings)
 
 
 # ---------------------------------------------------------------- Mesh validation / メッシュの検査
@@ -1420,14 +1475,14 @@ def _solid_plan(model, solid, kind):
     return shells
 
 
-def _mesh_shell(model, shell, mm, rad, tol, limit):
+def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     faces, edges, curves = [], {}, {}
     use = Counter()
     for fref in shell.faces:
         try:
             _, args = model.get(fref, "ADVANCED_FACE")
             surf = _surface(model, args[2], mm, rad)
-            loops = [_read_loop(model, b, edges, curves, mm, tol / 4, limit) for b in args[1]]
+            loops = [_read_loop(model, b, edges, curves, mm, tol / 4, limit, allowance) for b in args[1]]
             if not loops or len(set(args[1])) != len(loops):
                 raise StepError("STEP: advanced face has no bounds or a repeated bound")
             use.update(eref for loop in loops for eref, _ in loop.edges)
@@ -1441,21 +1496,27 @@ def _mesh_shell(model, shell, mm, rad, tol, limit):
                             % (eref, n, shell.ref, _id_list(incident)))
     _align_band_edges(faces, edges)
     points = {e: edge.points() for e, edge in edges.items()}
-    errors = {e: float(_curve_errors(edge.curve, edge.ts, points[e]).max()) for e, edge in edges.items()}
+    probes, errors = {}, {}
+    source_gap = max((edge.gap for edge in edges.values()), default=0.)
+    for e, edge in edges.items():
+        samples = _curve_probes(edge.curve, edge.ts)
+        probes[e] = samples.reshape(-1, 3)
+        errors[e] = max(edge.gap, float(_curve_errors(samples, points[e]).max()))
     parts, ids, samples = [], [], []
     for face in faces:
         try:
-            V, F, uv, radial, caps = _face_mesh(face, points, tol, limit)
+            V, F, uv, radial, caps, gap = _face_mesh(face, points, probes, tol, limit, allowance)
         except StepError as err:
             raise StepError("STEP: face #%d: %s" % (face.ref, err)) from err
         parts.append((V, F))
         ids.append(np.full(len(F), face.ref, dtype=np.int64))
-        samples.append((uv, radial, caps))
+        samples.append((uv, radial, caps, gap))
+        source_gap = max(source_gap, gap)
     V, F = _weld(*_join_meshes(parts))
     owners = np.concatenate(ids)
     open_edges = _check_shell_edges(V, F, owners, bool(shell.omitted))
     worst, offset = 0., 0
-    for face, (_, part), (uv, radial, caps) in zip(faces, parts, samples):
+    for face, (_, part), (uv, radial, caps, gap) in zip(faces, parts, samples):
         tri = V[F[offset:offset + len(part)]]
         offset += len(part)
         centre, _ = face.surface.params(tri.mean(axis=1))
@@ -1465,7 +1526,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit):
         signed = np.einsum("ij,ij->i", norm, np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]))
         if np.any(signed <= 0) or not np.isfinite(signed).all():
             raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref)
-        trim = max((errors[e] for loop in face.loops for e, _ in loop.edges), default=0.)
+        trim = gap + max((errors[e] for loop in face.loops for e, _ in loop.edges), default=0.)
         error = _face_chord_error(face.surface, uv, tri, radial, caps)
         if not math.isfinite(error) or max(error, trim) > tol:
             raise StepError("STEP: face #%d cannot meet %.9g mm (sampled patch deviation %.9g mm, "
@@ -1476,17 +1537,17 @@ def _mesh_shell(model, shell, mm, rad, tol, limit):
         volume = mesh_volume((V - V.mean(axis=0), F))
         if not (math.isfinite(volume) and volume > 0):
             raise StepError("STEP: shell #%d has invalid outward signed volume %.9g mm^3" % (shell.ref, volume))
-    return (V, F), owners, open_edges, volume, worst
+    return (V, F), owners, open_edges, volume, worst, source_gap
 
 
-def _mesh_solid(model, shells, mm, rad, tol, limit):
+def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
     parts, owners, volumes = [], [], []
-    open_edges, error = 0, 0.
+    open_edges, error, source_gap = 0, 0., 0.
     for i, shell in enumerate(shells):
         if not shell.faces:
             continue
         try:
-            (V, F), ids, opened, volume, deviation = _mesh_shell(model, shell, mm, rad, tol, limit)
+            (V, F), ids, opened, volume, deviation, gap = _mesh_shell(model, shell, mm, rad, tol, limit, allowance)
         except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
             raise StepError("STEP: shell #%d: %s" % (shell.ref, err)) from err
         parts.append((V, F if i == 0 else F[:, ::-1]))
@@ -1494,8 +1555,9 @@ def _mesh_solid(model, shells, mm, rad, tol, limit):
         volumes.append(volume if i == 0 or volume is None else -volume)
         open_edges += opened
         error = max(error, deviation)
+        source_gap = max(source_gap, gap)
     if not parts:
-        return None, 0, None, 0.
+        return None, 0, None, 0., 0.
     V, F = _join_meshes(parts)
     _check_crossings(V, F, np.concatenate(owners))
     volume = None
@@ -1508,7 +1570,7 @@ def _mesh_solid(model, shells, mm, rad, tol, limit):
         volume = math.fsum(volumes)
         if volume <= 0:
             raise StepError("STEP: cavities leave non-positive signed mesh volume %.9g mm^3" % volume)
-    return (V, F), open_edges, volume, error
+    return (V, F), open_edges, volume, error, source_gap
 
 
 def _read_solid_meshes(model, tol, limit, skip_unsupported):
@@ -1533,11 +1595,13 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         missing = "; ".join("#%d (%s)" % (sid, why) for sid, why in sorted(omitted_solids.items()))
         raise StepError("STEP: unsupported %s; incomplete solids %d/%d: %s"
                         % (_counts(unsupported), len(omitted_solids), len(solids), missing))
-    mm, rad = _units(model, set(solids))
-    parts, volumes, open_edges, error, faces_meshed = [], [], 0, 0., 0
+    mm, rad, uncertainty = _units(model, set(solids))
+    parts, volumes, open_edges, error, faces_meshed, source_gap = [], [], 0, 0., 0, 0.
     for sid, shells in plans.items():
+        # File uncertainty uses at most a quarter of the chord budget. / ファイルの不確かさは弦誤差予算の四分の一まで。
+        allowance = min(uncertainty[sid], _MAX_UNCERTAINTY_MM, tol / 4)
         try:
-            mesh, opened, volume, deviation = _mesh_solid(model, shells, mm, rad, tol, limit)
+            mesh, opened, volume, deviation, gap = _mesh_solid(model, shells, mm, rad, tol, limit, allowance)
         except StepError as err:
             raise StepError("STEP: solid #%d: %s" % (sid, err)) from err
         if mesh is not None:
@@ -1547,6 +1611,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
             volumes.append(volume)
         open_edges += opened
         error = max(error, deviation)
+        source_gap = max(source_gap, gap)
     if not parts:
         raise StepError("STEP: 0 of %d solids produced triangles; unsupported %s" % (len(solids), _counts(unsupported)))
     result = _join_meshes(parts)
@@ -1559,7 +1624,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         "omitted_solids": sorted(omitted_solids), "omitted_faces": sorted(omitted),
         "unsupported": dict(unsupported), "length_unit_mm": mm, "angle_unit_rad": rad,
         "volume_mm3": math.fsum(volumes) if closed else None, "area_mm2": mesh_area(result),
-        "chord_tol_mm": tol, "sampled_chord_error_mm": error,
+        "chord_tol_mm": tol, "sampled_chord_error_mm": error, "source_gap_mm": source_gap,
     }
 
 
@@ -1571,9 +1636,12 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     ``V`` contains float64 positions and ``F`` contains int64 triangle indices.
     ``return_info=True`` gives ``((V, F), info)`` with file and complete solid
     counts, omitted IDs, unit scales (radians by default), mesh area and signed
-    volume, and sampled chord deviation on patches and trims. See the module
+    volume, and sampled chord deviation on patches and trims. The reported
+    error includes measured source gaps. Assigned length uncertainty is capped
+    at 0.01 mm and one quarter of the requested chord tolerance. See the module
     help for supported geometry and sampling limits.
-    診断を指定すると、ソリッドの件数、省略 ID、単位、面積と符号付き体積、弦誤差の実測値も返す。
+    診断を指定すると、件数、省略 ID、単位、面積、符号付き体積、入力の隙間を含む弦誤差も返す。
+    ファイルに記録された長さの不確かさは 0.01 mm および指定弦誤差の四分の一以下に制限する。
 
     Raises StepError for invalid, incomplete, or unsupported geometry and for
     a sampled deviation over the tolerance. With both ``return_info=True`` and
