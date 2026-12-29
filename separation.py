@@ -31,10 +31,12 @@ along that ray, whichever comes first. It replaces ordinary depth visibility evi
 and an unexpected measured return can shorten it. Rays that miss the model need evidence
 all the way to the supplied depth. Use NaN without independent coverage evidence. Agreement at pixel
 centres alone cannot supply this array. Space beyond the first model intersection still needs other views.
+A cell on the robot boundary can be resolved by combining views of its subcells.
 model_clear_mm は正確なモデルに対する任意の画素別証拠。画素内の全光線について、指定深度と
 モデル面までの手前側が空いていることを示す。通常の深度による空き判定を置き換え、想定外の
 測定深度で範囲を短くできる。モデルに当たらない光線も指定深度まで確認が必要。
 独立した証拠が無ければ NaN とする。画素中心の一致だけでは証拠にならず、モデルの裏は別視点が必要。
+ロボットの境界を含むセルは、小セルに分けて複数視点の観測を合わせられる。
 """
 from __future__ import annotations
 
@@ -388,6 +390,43 @@ def _visible_exterior(points, half, origin, parts):
     return visible
 
 
+def _covered_cells(cam, points, half, need, depth, model_evidence, parts, calibration, margin):
+    """Find cells whose exterior is visible in this camera. / このカメラで外部を観測できたセルを求める。"""
+    fits, seen, far, first, last = _footprints(cam, points, half, calibration)
+    idx = np.flatnonzero(fits)
+    threshold = far + margin
+    covered = _pixel_minimum(depth, first, last) > threshold
+    certified = False
+    if model_evidence is not None:
+        pending = np.flatnonzero(~covered & need[idx])
+        fits_model = _pixel_minimum(model_evidence, first[pending], last[pending]) > threshold[pending]
+        pending = pending[fits_model]
+        visible = _visible_exterior(points[idx[pending]], half[idx[pending]], cam["t"], parts)
+        covered[pending] = visible
+        certified = bool(np.any(visible))
+    return idx[covered], seen, certified
+
+
+def _covered_subcells(points, half, views, parts, margin):
+    """Prove a boundary cell by independent views of its octants. / 境界セルを八分割し各領域の視界を確かめる。"""
+    signs = np.array(list(product((-1, 1), repeat=3)))
+    half = half * .5
+    children = (points[:, None, :] + half[:, None, :] * signs).reshape(-1, 3)
+    extent = np.repeat(half, len(signs), axis=0)
+    distance, _ = _robot_dist(children, parts)
+    covered = _inside_cells(children, extent, distance, np.linalg.norm(extent, axis=1), parts, 0.0)
+    certified = False
+    for cam, depth, model in views:
+        unseen = np.flatnonzero(~covered)
+        if not len(unseen):
+            break
+        rows, _, supported = _covered_cells(cam, children[unseen], extent[unseen], ~covered[unseen],
+                                            depth, model, parts, 0.0, margin)
+        covered[unseen[rows]] = True
+        certified |= supported
+    return covered.reshape(-1, len(signs)).all(axis=1), certified
+
+
 def _outside_bounds(bounds, floor, parts, required, error):
     """Distance to each exterior face's half-space above the floor.
     各境界面の外側で床より上にある半空間までの距離。
@@ -523,6 +562,8 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
     certified = False
     usable = False
     exact = sd == 0.0 and error == 0.0
+    refine = exact and any("model_clear" in cam for cam in cams)
+    views = []
 
     for cam in cams:
         if _inside_model(cam["t"], parts, floor, pose_error + calibration):
@@ -554,30 +595,34 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
             contradictions.append((cam["t"] + world_rays[r, c] * expected[r, c]).tolist())
             continue
 
-        fits, seen, far, first, last = _footprints(cam, points, half, calibration)
-        observed |= seen
-        idx = np.flatnonzero(fits)
-        threshold = far + margin
         depth = np.where(valid, D, 0.0)
         model_clear = cam.get("model_clear")
         model_evidence = None
         if model_clear is not None and exact:
-            use = np.isfinite(model_clear)
-            stop = np.where(valid & ~match, D, np.inf)
-            model_evidence = np.where(use, np.minimum(model_clear, stop), depth)
-            depth = np.where(use, 0.0, depth)
-        usable |= bool(np.any(valid) or (model_evidence is not None and np.any(model_evidence > 0)))
-        covered = _pixel_minimum(depth, first, last) > threshold
-        if model_evidence is not None:
             # Independent per-pixel evidence stops at the actual first model surface on each ray.
             # 独立した画素別証拠は、各光線が最初に当たるモデル面で止まる。
-            ids = np.flatnonzero(~covered & ~inside[idx] & ~free[idx])
-            useful = _pixel_minimum(model_evidence, first[ids], last[ids]) > threshold[ids]
-            ids = ids[useful]
-            visible = _visible_exterior(points[idx[ids]], half[idx[ids]], cam["t"], parts)
-            covered[ids] = visible
-            certified |= bool(np.any(visible))
-        free[idx[covered]] = True
+            use = np.isfinite(model_clear)
+            if np.any(use):
+                stop = np.where(valid & ~match, D, np.inf)
+                model_evidence = np.where(use, np.minimum(model_clear, stop), depth)
+                depth = np.where(use, 0.0, depth)
+        usable |= bool(np.any(valid) or (model_evidence is not None and np.any(model_evidence > 0)))
+        ids, seen, supported = _covered_cells(cam, points, half, ~inside & ~free, depth, model_evidence,
+                                              parts, calibration, margin)
+        observed |= seen
+        certified |= supported
+        free[ids] = True
+        if refine:
+            views.append((cam, depth, model_evidence))
+
+    if refine and any(model is not None for _, _, model in views):
+        near_boundary = np.flatnonzero(~inside & ~occupied & ~free & (distance <= radius) & (lower < S))
+        # Bound the temporary arrays used for subcells. / 小セル用の一時配列をまとめて処理する量を制限する。
+        for start in range(0, len(near_boundary), 8192):
+            rows = near_boundary[start:start + 8192]
+            resolved, supported = _covered_subcells(points[rows], half[rows], views, parts, margin)
+            free[rows[resolved]] = True
+            certified |= supported
 
     free &= ~occupied & ~inside
     occupied &= ~inside

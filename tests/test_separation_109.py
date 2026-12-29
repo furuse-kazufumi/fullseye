@@ -176,8 +176,9 @@ def observed_upright():
     return cams
 
 
-def test_five_views_clear_with_verified_coverage(observed_upright):
-    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, calibration_error_mm=0.0, **TIMING)
+@pytest.mark.parametrize("voxel", [50.0, 80.0])
+def test_five_views_clear_with_verified_coverage(observed_upright, voxel):
+    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=voxel, floor_z_mm=0.0, calibration_error_mm=0.0, **TIMING)
     out = separation_check(observed_upright, UPRIGHT, **args)
     assert out["status"] == "clear"
     assert out["nearest_occupied"] is None
