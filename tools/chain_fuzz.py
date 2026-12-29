@@ -4491,6 +4491,9 @@ def _b_arm(kind):
         if kind == "reach":
             many = AK.arm_fk(arm, q + rng.uniform(-0.3, 0.3, (5, 6)))["tip"]
             return [arm, many, "margin_deg > 5 then top(smallest, 3)"], {"floor_z_m": 0.0, "mounted": ("base",)}
+        if kind in ("effort", "least_effort"):
+            # 模擬の質量と重心。Synthetic link masses and centres of mass.
+            return [arm, q if kind == "effort" else tip, rng.uniform(0.3, 4, 6), rng.uniform(-0.2, 0.2, (6, 3))], {}
         return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
                 "q": ([arm, q], {}), "pose": ([arm, tip], {}),
                 "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
@@ -9294,6 +9297,8 @@ OP_ARG_BUILDERS = {
     "arm_from_dh": _b_arm("dh"), "arm_from_urdf": _b_arm("urdf"), "arm_preset": _b_arm("preset"), "arm_with_tool": _b_arm("tool"),
     "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
     "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
+    "gravity_torque": _b_arm("effort"), "potential_energy": _b_arm("effort"), "effort_cost": _b_arm("effort"),
+    "least_effort_pose": _b_arm("least_effort"),
     "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
     "arm_reach": _b_arm("reach"), "arm_with_rods": _b_arm("rods"),
     "arm_motion_clearance": _b_arm("motion"), "arm_free_path": _b_arm("free"), "arm_gripper_clearance": _b_arm("fingers"),
