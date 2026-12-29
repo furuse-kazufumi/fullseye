@@ -35,11 +35,84 @@ __all__ = [
     "read_wav", "write_wav", "read_audio", "read_wav_channels",
     "spectrum", "spectrogram", "spectrogram_calibrated", "bandpass", "lowpass", "highpass",
     "envelope", "rms", "zero_crossing_rate", "find_peaks", "peak_subbin",
-    "resample", "signal_features", "point_spectrum",
+    "resample", "signal_features", "point_spectrum", "signal_level_intervals",
     # 2-D で入れた族の 1 次元版(局所標準偏差・量子化・圧伸)。
     # mu 則はもともと 1 次元(G.711)の技術なので、次元を揃える意味が大きい。
     "local_std", "quantize", "companding_mu_law",
 ]
+
+
+def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | None = None,
+                           min_duration: float = 0.0, max_gap: float = 0.0):
+    """Find intervals where a sampled level crosses a lower or upper limit.
+
+    時刻とレベルの対から、下限未満・上限超過の区間を測る。
+
+    Pass (seconds, level) pairs in strictly increasing time order. The level
+    at row i holds over [time[i], time[i+1]). The last time closes the record.
+    Use at least one limit. Comparisons are strict; equality is in range.
+    Merge same-direction runs across in-range gaps <= max_gap seconds, then
+    discard runs shorter than min_duration seconds. An opposite excursion
+    always breaks the merge, even if subsequently discarded as too short.
+
+    Returns parallel columns start, end, duration (seconds), direction
+    (+1 above, -1 below), peak (maximum above or minimum below), and mean
+    (time-weighted arithmetic mean including bridged gaps). Output levels
+    retain input units; averaging dB here does not compute Leq. No events
+    gives empty columns. Raises ValueError for invalid pairs, limits or times.
+    標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。
+    同方向の区間だけを結合し、結合後に継続時間を判定する。
+    平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。
+    """
+    from acoustics import _finite_scalar, _nonneg
+    from reprconv import _n2
+
+    columns = pairs if isinstance(pairs, tuple) and len(pairs) == 2 else (pairs,)
+    if any(np.ma.is_masked(column) or np.iscomplexobj(column) for column in columns):
+        raise ValueError("signal_level_intervals: pairs must contain unmasked real values")
+    data = _n2(pairs, "signal_level_intervals pairs")
+    if data.shape[0] < 2:
+        raise ValueError("signal_level_intervals: need at least two finite (time, level) pairs")
+    times = data[:, 0]
+    levels = data[:-1, 1]
+    with np.errstate(over="ignore"):
+        widths = np.diff(times)
+        span = times[-1] - times[0]
+    if not np.isfinite(span) or np.any(widths <= 0):
+        raise ValueError("signal_level_intervals: times must strictly increase over a finite span")
+    minimum = _nonneg(min_duration, "min_duration")
+    gap = _nonneg(max_gap, "max_gap")
+    lo = -np.inf if lower is None else _finite_scalar(lower, "lower")
+    hi = np.inf if upper is None else _finite_scalar(upper, "upper")
+    if (lower is None and upper is None) or lo >= hi:
+        raise ValueError("signal_level_intervals: supply a lower or upper limit with lower < upper")
+    states = (levels > hi).astype(np.int8) - (levels < lo).astype(np.int8)
+    edges = np.r_[0, np.flatnonzero(states[1:] != states[:-1]) + 1, states.size]
+    active = states[edges[:-1]] != 0
+    starts, ends = edges[:-1][active], edges[1:][active]
+
+    # Only consecutive excursions on the same side can merge. / 直前と同方向の超過だけを結合する。
+    directions = states[starts]
+    merge = (directions[1:] == directions[:-1]) & (times[starts[1:]] - times[ends[:-1]] <= gap)
+    cuts = np.flatnonzero(~merge) + 1
+    if starts.size:
+        starts, ends = starts[np.r_[0, cuts]], ends[np.r_[cuts - 1, starts.size - 1]]
+    durations = times[ends] - times[starts]
+    keep = durations >= minimum
+    starts, ends, durations = starts[keep], ends[keep], durations[keep]
+    direction = states[starts]
+    peaks, means = np.empty(starts.size), np.empty(starts.size)
+    for i, (start, end, sign, duration) in enumerate(zip(starts, ends, direction, durations, strict=True)):
+        y = levels[start:end]
+        peaks[i] = y.max() if sign > 0 else y.min()
+        scale = float(np.max(np.abs(y)))
+        if scale:
+            normalized = np.dot(y / scale, widths[start:end] / duration)
+            means[i] = np.clip(normalized, -1, 1) * scale
+        else:
+            means[i] = 0.0
+    return dict(start=times[starts], end=times[ends], duration=durations, direction=direction,
+                peak=peaks, mean=means)
 
 
 def _require_finite(x, name: str = "signal") -> np.ndarray:

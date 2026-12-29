@@ -12292,6 +12292,15 @@
    "de": "Bandpass, Demodulation, Transformation — dort zeigt sich ein Lagerschaden wirklich.",
    "hi": "band-pass, demodulate, transform — जहाँ bearing defect वास्तव में दिखता है।"
   },
+  "acoustics/calibrate_sound_pressure": {
+   "fp": "2ff20f28642b",
+   "ja": "校正トーンを検証し、録音の標本を Pa に換算する。",
+   "zh": "验证校准音后将录音样本换算为帕斯卡。",
+   "tw": "驗證校正音後將錄音樣本換算為帕斯卡。",
+   "ko": "교정음을 검증한 뒤 녹음 샘플을 파스칼로 변환합니다.",
+   "de": "Rechnet aufgezeichnete Abtastwerte mit einem geprüften Kalibrierton in Pascal um.",
+   "hi": "जाँचे गए अंशांकन टोन से रिकॉर्ड किए गए नमूनों को पास्कल में बदलें।"
+  },
   "acoustics/equivalent_level": {
    "fp": "3937bb3ae909",
    "ja": "記録のエネルギー等価レベル。``ref`` を基準とした dB。",
@@ -35392,6 +35401,15 @@
    "ko": "스테레오 또는 다채널 WAV 녹음을 열고 각 채널의 부호 있는 파형을 따로 보존합니다.",
    "de": "Öffnet eine Stereo- oder Mehrkanal-WAV-Aufnahme und erhält den vorzeichenbehafteten Signalverlauf je Kanal.",
    "hi": "स्टीरियो या मल्टीचैनल WAV रिकॉर्डिंग खोलें और हर चैनल का चिह्नित तरंगरूप अलग रखें।"
+  },
+  "oned/signal_level_intervals": {
+   "fp": "18072bc08e64",
+   "ja": "時刻とレベルの対から、下限未満・上限超過の区間を測る。",
+   "zh": "查找采样电平低于下限或高于上限的时间区间。",
+   "tw": "找出取樣音量低於下限或高於上限的時間區間。",
+   "ko": "샘플 수준이 하한보다 낮거나 상한보다 높은 구간을 찾습니다.",
+   "de": "Findet Zeitintervalle, in denen ein abgetasteter Pegel die Unter- oder Obergrenze überschreitet.",
+   "hi": "नमूना स्तर के निचली सीमा से नीचे या ऊपरी सीमा से ऊपर रहने के अंतराल ढूँढ़ें।"
   },
   "oned/spectrogram_calibrated": {
    "fp": "85d006e0c240",

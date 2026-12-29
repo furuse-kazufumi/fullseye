@@ -3,8 +3,8 @@ id: vibration-and-acoustics
 title: 振動と音から異常を診断する
 title_en: Diagnose faults from vibration and sound
 category: 波と信号
-ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spectrum, spectrum, read_wav_channels, spectrogram_calibrated]
-examples: [poc_bearing_diagnosis, poc_rail_corrugation]
+ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spectrum, spectrum, read_wav_channels, spectrogram_calibrated, calibrate_sound_pressure, signal_level_intervals]
+examples: [poc_bearing_diagnosis, poc_rail_corrugation, machine_sound_changes]
 version: 0.1.11
 inputs: [signal]
 pipeline: [bandpass, envelope, envelope_spectrum, find_peaks, bearing_defect_frequencies]
@@ -82,6 +82,41 @@ For a local recording, give the loader a `.wav`, `.rf64` or `.w64` path under an
 ```
 
 Pass this to `fullseye_pipeline`, then give the desired stage's `value_handle` to `fullseye_show` as `handle`.
+
+## 校正して録音を比較する / Calibrate and compare recordings
+
+`calibrate_sound_pressure` に測定波形、校正器の録音、共通の標本率、校正周波数と SPL を渡します。2 本とも同じ信号経路・ゲインで録音します。校正器の既知の標準不確かさも指定できます。指定周波数のトーンを直接当てはめ、飽和・残差・位相ずれ・ゲインの変動を検査します。無効な結果から Pa への換算値は得られません。
+
+Pass measurement samples, calibrator samples, the common sample rate, and the calibrator's frequency and SPL to `calibrate_sound_pressure`. Use the same signal chain and recording gain for both. Give the calibrator's standard uncertainty when known. A sine fit at the supplied frequency checks for the tone, clipping and gain drift. Use `pressure_pa` only when `valid` is true. Field calibration and the reported fit uncertainty do not establish conformity to a standard.
+
+For signed full-scale PCM from `read_wav_channels`, use `clip_level=1 - 2.0**(1 - audio["valid_bits"])` to catch the positive digital rail as well as the negative rail. For other recording chains, use the smaller absolute clipping rail in the units supplied to the operator.
+
+`signal_level_intervals` は、始点・終点・継続時間・方向・ピーク・時間加重平均を返します。最後に観測終了の時刻を置きます。閾値に等しい標本は範囲内です。
+
+`signal_level_intervals` turns time and level pairs into start, end, duration, direction, peak and time-weighted mean columns. Supply the terminal time as the final row. Same-direction runs can bridge short in-range gaps. Apply the duration limit after joining them. For dB inputs, compute Leq from mean band power separately.
+
+```powershell
+$env:PYTHONPATH = (Get-Location).Path
+$env:QT_QPA_PLATFORM = 'offscreen'
+py -3.11 examples/machine_sound_changes.py --trials --export output-directory
+```
+
+The [worked example](../../examples/machine_sound_changes.py) uses the density STFT for both recordings on the same 10 Hz bands. It reports their dB differences and compares the 10th–90th percentile frame ranges. A band rises when the comparison range clears the baseline range by 0.75 dB after subtracting the median shift over usable bands. A broadband change can be consistent with gain alone. Match speed and load and use bands that share the same change in gain. One narrowband rise is evidence of a spectral change at that frequency.
+
+合成例では 930 Hz を 0–4 s に検出しました。帯域の雑音を差し引いた結果は 67.014 dB SPL、合成振幅の解析解は 66.308 dB SPL でした。ゲインのみの例では全帯域の差が +2.607 dB です。帯域内 SNR が −9.726 dB の微弱音は判定できませんでした。
+
+The leak example uses `ae_band_power` for 1600–2800 Hz and feeds the frame levels to the interval operator. It recovered 1.256–1.576 s against the injected 1.2500–1.5625 s. Excess band power gave 82.781 dB SPL against 82.786 dB SPL from the random-phase comb's closed-form RMS. The background-only recording yielded zero intervals.
+
+### 検出限界の実測 / Near-limit benchmark
+
+The seed-fixed run used 200 cases with independent Gaussian noise in the two recordings and gains drawn from 0.75 to 1.6. Half contained a tone at the monitored 930 Hz (peak 0.004–0.009 FS before gain) and a hiss burst (RMS 0.019–0.037 FS). The remaining half were controls. A leak hit required overlap with the injected interval. The timing column also required each endpoint to be within two hops (32 ms) of truth.
+
+| 対象 / Target | 検出 / Detection | 誤警報 / False alarms | 時間精度 / Both endpoints within tolerance |
+|---|---:|---:|---:|
+| 930 Hz | 61/100 | 0/100 | — |
+| Hiss | 61/100 | 0/100 | 18/100 |
+
+Across all trials there was one positive rise in another band. These rates describe the specified flows, comparison bands and synthetic noise conditions. The tone test monitors a predetermined band. The leak's windowed power blurs its endpoints, and an uncertain result can merit a longer recording or a stronger event.
 
 ## 向くところ / 向かないところ
 

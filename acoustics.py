@@ -156,7 +156,7 @@ __all__ = [
     "angular_resample", "order_spectrum",
     # acoustic metrics
     "octave_bands", "octave_spectrum", "weighting_response", "apply_weighting",
-    "equivalent_level", "percentile_level",
+    "equivalent_level", "percentile_level", "calibrate_sound_pressure",
     # two-channel
     "coherence", "transfer_function", "gcc_delay",
     # limits
@@ -2256,6 +2256,118 @@ def apply_weighting(x, rate, kind="A"):
     r0 = float(_weighting_ratio(np.array([F_REF_HZ]), kind_s)[0])
     gain = r / r0
     return np.ascontiguousarray(np.fft.irfft(np.fft.rfft(arr) * gain, n=arr.size))
+
+
+def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_db_spl: float, *,
+                             clip_level: float = 1.0, calibrator_uncertainty_db: float | None = None,
+                             min_tone_snr_db: float = 20.0, max_gain_spread_db: float = 0.5):
+    """Convert recorded samples to pascals using a checked calibrator tone.
+
+    校正トーンを検証し、録音の標本を Pa に換算する。
+
+    Supply two finite mono signals at the same rate [Hz] and recording gain.
+    Fit sine, cosine and DC at tone_hz in blocks of at least 16 cycles and
+    0.125 s (at least four blocks). This avoids FFT-bin leakage even when the
+    tone is between bins. The last block also checks any trailing samples.
+    Require the fitted tone to exceed the residual RMS by min_tone_snr_db
+    in every block, with phase drift at most 0.20 rad relative to the first.
+    The spread of the fitted block levels must be <= max_gain_spread_db.
+    Supply the smaller absolute clipping rail as clip_level, in sample
+    units. A sample at or beyond that rail invalidates either recording.
+
+    Returns valid, reason, tone_found, clipped, recording_clipped and
+    steady_gain, plus available fit diagnostics. Only a valid result includes
+    pressure_pa (signed), pa_per_unit, tone_rms and uncertainty_db. The fit
+    uncertainty (fit_uncertainty_db) combines the largest departure from
+    the median tone level and the worst residual-to-tone amplitude ratio
+    expressed in dB. It is an engineering estimate, not a coverage bound.
+    uncertainty_db also includes the supplied standard calibrator
+    uncertainty by root-sum-square, or is None if that input is unknown.
+
+    Raises ValueError for invalid settings or unrepresentable scales.
+    The checks cannot identify clipping below an unknown rail, interference
+    at the same frequency, or a gain difference between recordings. Confirm
+    settings and chain independently. No standards conformity is implied.
+    周波数を指定して正弦波を当てはめ、位相・残差・振幅の安定性と飽和を検査する。
+    不合格なら Pa と換算係数を返さない。校正器の不確かさが未知なら合成値も未知。
+    2 録音のゲイン一致は利用者が確認する。規格適合を主張しない。
+    """
+    op = "calibrate_sound_pressure"
+    signal = _as_signal(x, "x", op, min_len=1)
+    cal = _as_signal(calibration, "calibration", op, min_len=1)
+    fs, hz = _rate(rate), _positive(tone_hz, "tone_hz")
+    level = _finite_scalar(level_db_spl, "level_db_spl")
+    rail = _positive(clip_level, "clip_level")
+    snr_limit = _positive(min_tone_snr_db, "min_tone_snr_db")
+    spread_limit = _nonneg(max_gain_spread_db, "max_gain_spread_db")
+    stated = None if calibrator_uncertainty_db is None else _nonneg(
+        calibrator_uncertainty_db, "calibrator_uncertainty_db")
+    if hz >= fs / 2:
+        raise ValueError(f"{op}: tone_hz must be below Nyquist")
+    cycles_per_sample = hz / fs
+    cal_peak = float(np.max(np.abs(cal)))
+    clipped = cal_peak >= rail
+    recording_clipped = bool(np.any(np.abs(signal) >= rail))
+    result = dict(valid=False, reason="", tone_found=False, steady_gain=False,
+                  clipped=clipped, recording_clipped=recording_clipped)
+    if clipped or recording_clipped:
+        return dict(result, reason="calibration clipped" if clipped else "recording clipped")
+    if cal_peak == 0:
+        return dict(result, reason="tone not found")
+    if cycles_per_sample == 0:
+        return dict(result, reason="calibration too short")
+    block_size = max(0.125 * fs, 16 / cycles_per_sample)
+    if block_size > cal.size // 4:
+        return dict(result, reason="calibration too short")
+    n = int(np.ceil(block_size))
+    starts = np.arange(0, cal.size - n + 1, n)
+    if starts[-1] != cal.size - n:
+        starts = np.append(starts, cal.size - n)
+    blocks = np.lib.stride_tricks.sliding_window_view(cal / cal_peak, n)[starts]
+
+    # Fit at the supplied frequency with a free offset. / 指定周波数で直流成分も同時に推定する。
+    phase = 2 * np.pi * (np.arange(n) * cycles_per_sample)
+    basis = np.column_stack([np.cos(phase), np.sin(phase), np.ones(n)])
+    inverse = np.linalg.pinv(basis)
+    if np.linalg.cond(basis) > 100:
+        return dict(result, reason="tone fit is ill-conditioned")
+    coefficients = blocks @ inverse.T
+    in_phase, quadrature = coefficients[:, :2].T
+    tone_rms = np.hypot(in_phase, quadrature) / np.sqrt(2)
+    residual = blocks - coefficients @ basis.T
+    residual_rms = np.sqrt(np.mean(residual ** 2, axis=1))
+    if np.any(tone_rms <= np.finfo(float).eps):
+        return dict(result, reason="tone not found")
+    noise_ratio = float(np.max(residual_rms / tone_rms))
+    phase_angles = np.arctan2(-quadrature, in_phase) - 2 * np.pi * np.remainder(starts * cycles_per_sample, 1)
+    phase_drift = float(np.max(np.abs(np.angle(np.exp(1j * (phase_angles - phase_angles[0]))))))
+    result.update(tone_residual_ratio=noise_ratio, phase_drift_rad=phase_drift)
+    if noise_ratio > 10 ** (-snr_limit / 20) or phase_drift > 0.20:
+        return dict(result, reason="tone not found at the supplied frequency")
+
+    db = 20 * np.log10(tone_rms)
+    spread = float(np.ptp(db))
+    result.update(tone_found=True, gain_spread_db=spread)
+    if spread > spread_limit:
+        return dict(result, reason="calibration gain is not steady")
+    rms = float(np.median(tone_rms)) * cal_peak
+    if rms <= 0:
+        raise ValueError(f"{op}: tone RMS is outside the numeric range")
+    gain_db = level + 20 * (np.log10(20e-6) - np.log10(rms))
+    with np.errstate(over="ignore", under="ignore"):
+        gain = float(np.power(10.0, gain_db / 20))
+        pressure = signal * gain
+    if not np.isfinite(gain) or gain <= 0 or not np.all(np.isfinite(pressure)):
+        raise ValueError(f"{op}: pressure scale is outside the numeric range")
+    if np.any((signal != 0) & (pressure == 0)):
+        raise ValueError(f"{op}: pressure is outside the numeric range")
+    repeat = float(np.max(np.abs(db - np.median(db))))
+    fit = float(np.hypot(repeat, (20 / np.log(10)) * np.log1p(noise_ratio)))
+    uncertainty = None if stated is None else float(np.hypot(fit, stated))
+    if uncertainty is not None and not np.isfinite(uncertainty):
+        raise ValueError(f"{op}: uncertainty is outside the numeric range")
+    return dict(result, valid=True, steady_gain=True, pa_per_unit=gain, pressure_pa=pressure,
+                tone_rms=rms, fit_uncertainty_db=fit, uncertainty_db=uncertainty)
 
 
 def equivalent_level(x, rate, weighting="A", ref=1.0, floor_db=FLOOR_DB,

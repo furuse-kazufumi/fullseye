@@ -18,7 +18,7 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1678,
+  "allowed": 1680,
   "refused": 1177,
   "refused_by_reason": {
    "example_chain_too_long": 16,
@@ -6619,6 +6619,94 @@
       "inputs": [
        "stage:1"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "calibrate_sound_pressure": {
+   "ledger": [
+    "opsacoustics",
+    "OPSACOUSTICS"
+   ],
+   "key": "calibrate_sound_pressure",
+   "data": [
+    {
+     "name": "x",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "calibration",
+     "sort": "signal",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "rate",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tone_hz",
+     "kind": "number",
+     "required": true,
+     "unit": "Hz",
+     "default": null
+    },
+    {
+     "name": "level_db_spl",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "clip_level",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0
+    },
+    {
+     "name": "calibrator_uncertainty_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "min_tone_snr_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 20.0
+    },
+    {
+     "name": "max_gain_spread_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "calibrate_sound_pressure",
+      "inputs": [
+       "have:signal",
+       "have:signal"
+      ],
+      "params": {
+       "rate": 512.0,
+       "tone_hz": 128.0,
+       "level_db_spl": 94.0,
+       "calibrator_uncertainty_db": 0.1
+      }
      }
     ]
    },
@@ -75158,6 +75246,65 @@
     "stages": [
      {
       "op": "signal_jp_mesh"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "signal_level_intervals": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "signal_level_intervals",
+   "data": [
+    {
+     "name": "pairs",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "lower",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "upper",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "min_duration",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "max_gap",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "signal_level_intervals",
+      "inputs": [
+       "have:pairs"
+      ],
+      "params": {
+       "upper": -30.0,
+       "min_duration": 1.0
+      }
      }
     ]
    },

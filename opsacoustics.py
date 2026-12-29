@@ -181,6 +181,7 @@ _CATALOG = {
         ("weighting_response", "acoustics", ["signal"], "signal"),
         ("apply_weighting", "acoustics", ["signal"], "signal"),
         ("equivalent_level", "acoustics", ["signal"], "measurement"),
+        ("calibrate_sound_pressure", "acoustics", ["signal", "signal"], "table"),
         ("percentile_level", "acoustics", ["signal"], "table"),
     ],
     "dual": [
