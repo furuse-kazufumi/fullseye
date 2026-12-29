@@ -735,7 +735,7 @@ def _pipeline_problem(where: str, problem: dict) -> ValueError:
     op = problem.get("op", "<unknown>")
     message = str(problem.get("message", "invalid pipeline stage"))
     if "sort_mismatch" == problem.get("kind"):
-        fix = "Make the preceding stage produce the input sort this operator expects, or insert a converting operator."
+        fix = "Make the preceding stage produce the input data kind this operator expects, or insert a converting operator."
     elif "unknown operator" in message:
         fix = "Choose an operator listed by fullseye.list_ops() and save the pipeline again from Studio."
     else:
@@ -818,8 +818,8 @@ def pipeline_interface(pipeline: FullseyeEngine) -> dict:
         raise ValueError("pipeline interface needs a validated, non-empty Studio pipeline. Load it with fullseye.load_pipeline().")
     input_sort, output_sort = pipeline.input_kind(), pipeline.output_kind()
     if input_sort == "any" or output_sort == "any" or input_sort is None or output_sort is None:
-        raise ValueError("pipeline %r has no concrete input/output sort (input=%r, output=%r). Start and end with "
-                         "operators that declare a concrete sort before embedding it." %
+        raise ValueError("pipeline %r has no concrete input/output data kind (input=%r, output=%r). Start and end with "
+                         "operators that declare a concrete data kind before embedding it." %
                          (pipeline.name, input_sort, output_sort))
     return {"inputs": [{"name": "image", "sort": input_sort}],
             "outputs": [{"name": "result", "sort": output_sort}]}

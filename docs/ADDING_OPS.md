@@ -13,7 +13,7 @@ Every operator is an `Op` (see `ops.py`):
 | `name` | unique registry name — the identifier `apply` takes |
 | `category` | grouping label (e.g. `smoothing`, `edges`, `segmentation`) |
 | `halcon` | reference alias (may be empty) |
-| `in_sort` / `out_sort` | one of `image`, `color`, `region`, `feature`, `contour`, `volume` |
+| `in_kind` / `out_kind` | data kinds such as `image`, `color`, `region`, `feature`, `contour`, `volume` |
 | `fn(v, a, b)` | the implementation; `a, b ∈ [0, 1]` are the two knobs |
 | `c_stmt(a, b)` | optional — a C statement for the C backend (else the op is C-gated) |
 

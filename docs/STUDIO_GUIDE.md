@@ -63,7 +63,7 @@ offscreen では Qt のファイルダイアログを操作できないことが
 ### オペレータ・ブラウザ（OPERATORS）
 - **カテゴリ絞り込み**: 「all categories」＋ op 一覧にあるカテゴリ全部（`api.list_ops(include_algo=True)` の category。smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …）。
 - **検索ボックス**: オペレータ名・HALCON エイリアス・カテゴリを部分一致でフィルタ（クリアボタン付き）。
-- **一覧**: 各行に `name [in_sort → out_sort]` を表示。**ダブルクリックで挿入**。ホバーすると tooltip で「名前 / HALCON エイリアス / カテゴリ / sort 変換 / つまみ a,b の説明」が出ます。
+- **一覧**: 各行に `name [in_kind → out_kind]` を表示。**ダブルクリックで挿入**。ホバーすると tooltip で「名前 / HALCON エイリアス / カテゴリ / データ種 変換 / つまみ a,b の説明」が出ます。
 
 挿入位置は「選択中の段の直後」。段を選んでいなければ末尾に追加されます。
 
@@ -84,7 +84,7 @@ offscreen では Qt のファイルダイアログを操作できないことが
 段を選ぶと、その段までの途中結果が右の IMAGE パネルに描画され、下の ANALYSIS（ヒストグラム / Inspector）も同期します。これが「ステップスルー・デバッガ」に相当します。
 
 ### SELECTED STAGE · KNOBS（つまみ調整）
-選択中の段の詳細（`op_detail`: 名前・`in → out` sort・カテゴリ・HALCON エイリアス）を表示し、**2 本のスライダー a / b（0.00〜1.00）** で調整します。値を動かすと即座に結果が再計算されます。段を選んでいないときはスライダーは無効化されます（意味のないつまみは死んだ状態にしない設計）。
+選択中の段の詳細（`op_detail`: 名前・`in → out` データ種・カテゴリ・HALCON エイリアス）を表示し、**2 本のスライダー a / b（0.00〜1.00）** で調整します。値を動かすと即座に結果が再計算されます。段を選んでいないときはスライダーは無効化されます（意味のないつまみは死んだ状態にしない設計）。
 
 つまみの意味はオペレータごとに異なります（半径 / しきい値 / σ / 方向など）。何を調整しているかは段の詳細ラベルと tooltip で確認できます。
 
@@ -124,7 +124,7 @@ offscreen では Qt のファイルダイアログを操作できないことが
 
 ### ANALYSIS
 - **Histogram** — 現在の 2D 結果の輝度ヒストグラム。
-- **Inspector（variable / image / region）** — 結果を sort に応じて検査。image/color なら shape・min/max/mean・非有限数、region なら連結成分数・面積・最大領域、feature なら値、contour なら輪郭数。二値領域のときは各領域の特徴表（`detect.feature_table`）も併記します。
+- **Inspector（variable / image / region）** — 結果を データ種 に応じて検査。image/color なら shape・min/max/mean・非有限数、region なら連結成分数・面積・最大領域、feature なら値、contour なら輪郭数。二値領域のときは各領域の特徴表（`detect.feature_table`）も併記します。
 
 ---
 

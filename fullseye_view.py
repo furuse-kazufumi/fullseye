@@ -877,6 +877,9 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     kind : str, optional
         "3d" shows an N x 3 array as points and a 2-D array as heights; more exactly points, mesh, height, depth or volume. A mesh
         ``(vertices, faces)`` and files such as PLY, OBJ, STL are shown in 3-D without a word.
+    data_kind : str, optional
+        The data kind supplied by the operator, such as ``points`` or ``region``.
+        演算子が返した値のデータ種。例として ``points`` や ``region`` を指定できる。
     view, unit, up, spacing, exaggerate, colors, values, ... : optional
         For 3-D: ``view="top"`` (oblique, front, back, left, right, top, bottom, or "30,20": turned by 30, looking down by 20 degrees),
         ``unit="mm"``; the others are listed in ``fullseye_view3d.OPTIONS``. ``at`` is x, y, z here.

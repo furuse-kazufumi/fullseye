@@ -60,7 +60,7 @@ A release becomes **0.2.0** (breaking) when any of these ships:
 - `apply()` / `run_pipeline()` **semantics** change;
 - **the default numbers change** — e.g. turning `FULLSEYE_FAST` on by default,
   unifying `_norm`, or swapping a backend whose output is not bit-identical;
-- the **typed registry contract** changes (sort names, declared in/out types);
+- the **typed registry contract** changes (data-kind names, declared input and output data kinds);
 - the **Python floor** is raised, or a public root module leaves `py-modules`;
 - behaviour a caller relied on flips from **fail-soft to fail-closed**.
 

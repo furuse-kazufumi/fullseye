@@ -3,7 +3,7 @@ title: "शुरुआत करें (5 मिनट में चालू)"
 description: "Fullseye इंस्टॉल करके पाँच मिनट में अपना पहला operator चलाने की प्रक्रिया।"
 lang: hi
 ---
-<!-- i18n-source-sha: a5c2d4da52c5 -->
+<!-- i18n-source-sha: 43cbcef0f6db -->
 # शुरुआत करें (5 मिनट में चालू)
 
 <!-- i18n-switcher -->
@@ -120,7 +120,7 @@ print(n)                                       # e.g. 25.0
   **operator name** (जैसे `gaussian`) या **HALCON alias** (जैसे `gauss_filter`) के रूप में resolve होता है।
 - `a`, `b` वे **दो knobs (0.0–1.0)** हैं जो हर operator में होते हैं। इनका मतलब हर
   operator में अलग है (radius / threshold / σ आदि)।
-- Output type (sort) operator से तय होता है: `image` (gray) / `region` (binary) /
+- आउटपुट का डेटा प्रकार operator से तय होता है: `image` (gray) / `region` (binary) /
   `feature` (scalar float) / `color` (RGB) / `contour` (XLD) / `volume` (3D)।
 - **Failure पर क्या होता है** (2026-09-03 से): default `on_error="fallback"` में, अगर
   कोई op अंदर fail भी हो जाए तो वह type से मेल खाती एक हानिरहित value लौटाता है (image के लिए input की copy
@@ -128,7 +128,7 @@ print(n)                                       # e.g. 25.0
   कितनी बार, यह `fullseye.fallbacks()` / `fullseye.fallback_counts()` से मिलता है।
   `on_error="raise"` (या environment variable `FULLSEYE_ON_ERROR=raise`) pass करने पर यह
   **fail-closed** हो जाता है: op का असली exception, dtype contract violations (integer/bool images), और
-  GPU-kernel failures जैसे के तैसे propagate होते हैं। **Sort mismatches सिर्फ़ आंशिक रूप से जाँचे जाते हैं** (जैसे
+  GPU-kernel failures जैसे के तैसे propagate होते हैं। **डेटा प्रकार का मेल न होनाes सिर्फ़ आंशिक रूप से जाँचे जाते हैं** (जैसे
   2-D op को RGB `(H,W,3)` pass करने पर उसे volume माना जाता है और `raise` में भी error नहीं आता —
   `docs/KNOWN_ISSUES.md` #32-4)। CI और validation के लिए `raise` सुझाया जाता है।
 Integer images का handling इस प्रकार है।
@@ -153,9 +153,11 @@ Integer images का handling इस प्रकार है।
 ```python
 fullseye.op_names()                 # all registry operator names
 fullseye.list_ops(search="edge")    # substring search over name / HALCON name / category
-fullseye.list_ops(sort="region")    # filter by input sort
+fullseye.list_ops(data_kind="region")  # इनपुट डेटा प्रकार से फ़िल्टर करें
 fullseye.categories()               # list of categories
 ```
+
+मौजूदा `sort=` कॉल चलती रहेंगी और पुराने नाम की चेतावनी देंगी। नए कोड में `data_kind=` इस्तेमाल करें।
 
 ---
 
@@ -250,7 +252,7 @@ Code से चलाने के लिए `FullseyeEngine` इस्तेम
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # intermediate result of each stage (list)
 ```

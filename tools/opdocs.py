@@ -1098,7 +1098,7 @@ def _records_uncached():
             sig = "(v, a, b)"
         recs.append({
             "dim": "2d", "name": o.name, "category": o.category,
-            "in": o.in_sort, "out": o.out_sort,
+            "in": o.in_kind, "out": o.out_kind,
             "halcon": (o.halcon or "").strip(),
             # ``Op.doc``(登録時に op 名で指定したもの)が第一で、無ければ実装の
             # docstring。逆にすると、汎用ファクトリが返す**共有の関数オブジェクト**
@@ -1135,7 +1135,7 @@ def _records_uncached():
         recs.append({
             "dim": "2d", "name": o.name, "category": "nary",
             # 入力が複数あることを型で見せる —— 連鎖を組む側はここだけを見る。
-            "in": " × ".join(o.in_sorts), "out": o.out_sort,
+            "in": " × ".join(o.in_kinds), "out": o.out_kind,
             "halcon": (o.halcon or "").strip(),
             "doc": _defuse_pseudolinks(
                 inspect.cleandoc(o.desc or o.fn.__doc__ or "").strip()),

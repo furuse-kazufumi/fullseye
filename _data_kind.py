@@ -27,7 +27,7 @@ def resolve_alias(old, new, legacy=MISSING, preferred=MISSING):
         return preferred
     if preferred is MISSING:
         return legacy
-    if legacy is not preferred and (type(legacy) is not type(preferred) or legacy != preferred):
+    if legacy is not preferred and legacy != preferred:
         raise AliasConflict(old, new)
     return preferred
 
@@ -40,7 +40,7 @@ def deprecation_notice(surface, old, new):
             return None
         _seen.add(key)
     return {"code": "deprecated_data_kind_name", "old": old, "new": new,
-            "message": f"{old!r} is deprecated; use {new!r}"}
+            "message": f"{old!r} is deprecated. Use {new!r}."}
 
 
 def warn_legacy(old, new):

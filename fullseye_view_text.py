@@ -3154,7 +3154,8 @@ def _fetched(value, source, fetch):
 @_kind_keywords(sort="data_kind")
 def of_result(value, data_kind=""):
     """What a result that is no picture is shown as: a text, one number, a row of numbers as a graph, all else as a table.
-    ``None`` when it fits none of them. *sort* is the kind of data that the op says it gives."""
+    ``None`` when it fits none of them. *data_kind* is the operator's output data kind.
+    表示方法を選ぶときに演算子の出力データ種を使う。"""
     if isinstance(value, str):
         return "text"
     if _number(value) is not None or isinstance(value, (bool, np.bool_)):

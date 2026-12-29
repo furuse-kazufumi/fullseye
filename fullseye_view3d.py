@@ -484,7 +484,7 @@ def wanted(value, kind=None, data_kind=None):
     is not 3-D content. Quick: it looks at types and shapes and reads no file.
 
     An (N, 3) array is also a small grey picture. So arrays are 3-D only when it is said: *kind* (one of :data:`WORDS`) or
-    *sort*, the type that Fullseye gave the value (one of :data:`SORTS`). Files that hold nothing but 3-D data, a mesh
+    *data_kind*, the type that Fullseye gave the value. Files that hold only 3-D data, a mesh
     ``(vertices, faces)``, a dict or an object with ``points`` or ``vertices`` and ``faces`` need no word."""
     is_file = isinstance(value, (str, os.PathLike))
     if kind is not None:

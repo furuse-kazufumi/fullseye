@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 8d925234d62d -->
+<!-- i18n-source-sha: 52f66035f064 -->
 # FullseyeEngine — 运行已设计管道的运行时
 
 <!-- i18n-switcher -->
@@ -10,7 +10,7 @@
 - **设计（author）**：Fullseye Studio → `Save pipeline` 导出 JSON（[STUDIO_GUIDE.md](STUDIO_GUIDE.md)）。
 - **执行（execute）**：`FullseyeEngine.load("pipeline.json").run(frame)` —— **输入 numpy 数组，输出 numpy 数组**。不需要文件 I/O，也不需要 GUI。
 
-管道是由 `(op, a, b)` 组成的阶段列表。引擎可以从 Studio 的 JSON、`--ops` 字符串，或 Python 列表中加载，检查输入输出的 sort，调整每个阶段的旋钮，并对 numpy 帧执行（整体执行、执行到中途、或逐阶段执行）。它还会进行结构验证（未知算子、sort 不一致），这与 Studio 诊断面板中的检查完全相同。
+管道是由 `(op, a, b)` 组成的阶段列表。引擎可以从 Studio 的 JSON、`--ops` 字符串，或 Python 列表中加载，检查输入输出的 数据种类，调整每个阶段的旋钮，并对 numpy 帧执行（整体执行、执行到中途、或逐阶段执行）。它还会进行结构验证（未知算子、数据种类 不一致），这与 Studio 诊断面板中的检查完全相同。
 
 ---
 
@@ -22,7 +22,7 @@ import fullseye, numpy as np
 frame = np.clip(np.random.default_rng(0).random((64, 64)), 0, 1)   # gray H×W in [0,1]
 
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 各阶段的中间结果(列表)
 ```
@@ -51,10 +51,10 @@ steps = eng.run_stepwise(frame)                     # 各阶段的中间结果(�
 | `load(path)` *(classmethod)* | `FullseyeEngine` | 从 Studio 的 JSON 加载 |
 | `from_ops(ops, a=0.5, b=0.5, name=…)` *(classmethod)* | `FullseyeEngine` | 从逗号分隔的 ops 字符串加载(共用旋钮) |
 | `from_dict(d, name=…)` *(classmethod)* | `FullseyeEngine` | 从 `{"stages": [...]}` 加载 |
-| `describe()` | `list[dict]` | 每个阶段的 `{index, op, a, b, in_sort, out_sort, halcon, known}` |
+| `describe()` | `list[dict]` | 每个阶段的 `{index, op, a, b, in_kind, out_kind, halcon, known}` |
 | `op_names()` | `list[str]` | 各阶段的算子名称 |
-| `input_sort()` | `str \| None` | 管道所期望的输入 sort(第一个已知 op 的 in_sort) |
-| `output_sort()` | `str \| None` | 管道返回的输出 sort(最后一个已知 op 的 out_sort) |
+| `input_kind()` | `str \| None` | 管道所期望的输入 数据种类(第一个已知 op 的 in_kind) |
+| `output_kind()` | `str \| None` | 管道返回的输出 数据种类(最后一个已知 op 的 out_kind) |
 | `validate()` | `list[dict]` | 结构性问题 `{index, op, severity, message}`。`[]` 表示健全 |
 | `is_runnable()` | `bool` | 若所有阶段都能解析为已知算子(没有 error)则为 `True` |
 | `get_knobs(i)` | `tuple` | 阶段 `i` 的旋钮 `(a, b)` |
@@ -68,11 +68,11 @@ steps = eng.run_stepwise(frame)                     # 各阶段的中间结果(�
 | `save(path)` | `None` | 将 `to_dict()` 保存为 JSON |
 | `len(eng)` | `int` | 阶段数 |
 
-`diagnose_stages(stages)` 是一个不需要创建引擎即可验证阶段列表的函数，是 `validate()` 的实际实现。未知算子的 `severity` 为 `"error"`，相邻阶段 sort 不一致时为 `"warning"`。
+`diagnose_stages(stages)` 是一个不需要创建引擎即可验证阶段列表的函数，是 `validate()` 的实际实现。未知算子的 `severity` 为 `"error"`，相邻阶段 数据种类 不一致时为 `"warning"`。
 
-### 关于 sort(类型)
+### 关于 数据种类(类型)
 
-每个算子都声明输入/输出的 **sort**：`image`(gray H×W float64 [0,1]) / `region`(二值 {0,1}) / `color`(H×W×3 RGB) / `feature`(标量 float) / `contour`(XLD dict) / `volume`(3D 堆栈) / `any`(可与任何类型连接)。当相邻阶段的 out→in 不匹配时，`validate()` 会给出警告(`any` 始终视为匹配)。
+每个算子都声明输入/输出的 **数据种类**：`image`(gray H×W float64 [0,1]) / `region`(二值 {0,1}) / `color`(H×W×3 RGB) / `feature`(标量 float) / `contour`(XLD dict) / `volume`(3D 堆栈) / `any`(可与任何类型连接)。当相邻阶段的 out→in 不匹配时，`validate()` 会给出警告(`any` 始终视为匹配)。
 
 ---
 

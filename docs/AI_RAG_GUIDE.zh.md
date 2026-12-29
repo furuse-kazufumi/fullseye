@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: d97feb43833e -->
+<!-- i18n-source-sha: b7bb9e49b23a -->
 # 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code）
 
 <!-- i18n-switcher -->
@@ -18,7 +18,7 @@ Fullseye 的推荐用法是"**作为 AI 编码助手的知识库（RAG）使用*
 1. **按用途** → [`docs/CAPABILITIES.md`](CAPABILITIES.md)。每个课题一个文件(`docs/capabilities/`),给出**推荐流水线(有序 op)/ 替代 / 局限 / 实际尺寸标定**;`tests/test_capabilities.py` 检查 op 名确实存在,且**类型(in → out)从前一步衔接到后一步**。
 2. **用想做的事的说法** → `fullseye-rag search` / `fullseye.search_ops`(下一节)。
 3. **按 op 名或概念** → [`docs/ops/INDEX.md`](ops/INDEX.zh.md) → 族目录 → op 笔记。
-4. **用程序查** → `fs.op_find(query)`(自由词、词干)/ `fs.op_assist(op)`(规格、预设、下一步可接的 op)/ `fs.op_path(from_sort, to_sort)`(连接类型 A → 类型 B 的 op 序列)/ `fs.op_producers(sort)`(产生该类型的 op)/ `fs.op_accepts(op)`(实测可接受的类型);命令行为 `fullseye has <op>`(也可用 HALCON 名)。
+4. **用程序查** → `fs.op_find(query)`(自由词、词干)/ `fs.op_assist(op)`(规格、预设、下一步可接的 op)/ `fs.op_path(from_kind, to_kind)`(连接数据种类 A → 数据种类 B 的 op 序列)/ `fs.op_producers(data_kind)`(产生该类型的 op)/ `fs.op_accepts(op)`(实测可接受的类型);命令行为 `fullseye has <op>`(也可用 HALCON 名)。
 5. **索引文件** → [`docs/OP_INDEX.json`](OP_INDEX.json)(全部 op 的类型契约)、wheel 附带的 `OP_CATALOG.md`。
 
 **在 Windows 的 shell 中读取时请明确指定 UTF-8** —— 笔记是无 BOM 的 UTF-8,用默认代码页打开会乱码,AI 会在“读不懂”的情况下判断为“没有”(Codex 实际发生过)。PowerShell 用 `Get-Content -Encoding utf8`,Python 用 `PYTHONUTF8=1`。
@@ -31,6 +31,8 @@ Fullseye 的推荐用法是"**作为 AI 编码助手的知识库（RAG）使用*
 fullseye-rag search "去噪"                   # 命令(只需 pip install fullseye)
 fullseye-rag search "edge detection" -k 5 --lang zh
 ```
+
+使用 `--in-kind` 和 `--out-kind` 按输入和输出的数据种类筛选。
 ```python
 import fullseye
 fullseye.search_ops("边缘检测", k=5)          # Python；MCP 中为 fullseye_find_ops
@@ -86,7 +88,7 @@ py -3.11 tools/setup_claude_rag.py --uninstall  # 卸载
 
 内置技能 `skills/fullseye-ops` 会被复制到 `~/.claude/skills/fullseye-ops`，SKILL.md 中的 `FULLSEYE_REPO =` 一行会**自动固定为此 checkout 的绝对路径**（这样无论 AI 在哪个项目中工作，都能知道语料库的位置）。若在找不到语料库（`docs/ops`）的 checkout 中执行，安装会被拒绝（fail-closed）。
 
-此后，在涉及图像处理、几何视觉的话题时，Claude Code 会自动启动此技能，按照"检索（retrieve）`docs/ops` → 选择类型（sort）相衔接的 op 并实现 → 用内置的 worked example 验证"的流程运作。技能正文本身就是"对 AI 的使用说明书"。若想手动安装，只需将 `skills/fullseye-ops` 复制到 `~/.claude/skills/` 也可以运作（只是没有路径固定，AI 每次都需要自行查找仓库位置）。
+此后，在涉及图像处理、几何视觉的话题时，Claude Code 会自动启动此技能，按照"检索（retrieve）`docs/ops` → 选择数据种类相衔接的 op 并实现 → 用内置的 worked example 验证"的流程运作。技能正文本身就是"对 AI 的使用说明书"。若想手动安装，只需将 `skills/fullseye-ops` 复制到 `~/.claude/skills/` 也可以运作（只是没有路径固定，AI 每次都需要自行查找仓库位置）。
 
 ## Tier 2（可选）：聚类语料库——借助外部工具的进阶形态
 
@@ -122,7 +124,7 @@ op 笔记回答「这个 op 做什么」，却不回答「在这道工序、这�
 ## 为什么这样可行（设计依据）
 
 1. **md = 唯一可信来源**：笔记由注册表确定性地自动生成，CI 的 drift 测试会强制要求"已提交的笔记 == 由当前代码生成的笔记"一致。**AI 阅读的文档与实际代码始终是同一版本**（frontmatter 的 `version` + fingerprint）。
-2. **类型（sort）契约**：每条笔记都带有 `in:`/`out:` 以及"类型相衔接的相关 op"，因此 AI 可以在**进行类型检查的同时**组装流水线。
+2. **数据种类契约**：每条笔记都带有 `in:`/`out:` 以及"类型相衔接的相关 op"，因此 AI 可以在**进行类型检查的同时**组装流水线。
 3. **可验证**：所有 op 都配有带 ground truth 的 worked example（`examples/` / `examples_3d/`），AI 可以自行执行其提案并加以确认。
 4. **一直贯通到显示**：打开 Studio（`fullseye-studio`；shell 找不到该命令时用 `python -m studio`；未安装的 checkout 在根目录用 `py -3.11 studio.py`），人类就能在同一屏幕上以图像窗口、3D 显示的形式检查 AI 组装的结果（也可以通过 `dev_open_window` 等从脚本中配置多个窗口）。
 

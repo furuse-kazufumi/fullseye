@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: d97feb43833e -->
+<!-- i18n-source-sha: b7bb9e49b23a -->
 # Fullseye को AI assistant के RAG के रूप में इस्तेमाल करना (Claude Code के लिए)
 
 <!-- i18n-switcher -->
@@ -27,7 +27,7 @@ repository के अंदर ही पूरे)।
 1. **task से** → [`docs/CAPABILITIES.en.md`](CAPABILITIES.en.md)। हर task की एक file (`docs/capabilities/`) में **recommended pipeline (क्रमबद्ध ops) / विकल्प / सीमाएँ / वास्तविक माप में calibration**; `tests/test_capabilities.py` जाँचता है कि हर op मौजूद है और **types (in → out) एक step से अगले step तक जुड़ते हैं**।
 2. **आप जो करना चाहते हैं, अपने शब्दों में** → `fullseye-rag search` / `fullseye.search_ops` (अगला section)।
 3. **op के नाम या concept से** → [`docs/ops/INDEX.md`](ops/INDEX.hi.md) → family index → op note।
-4. **program से** → `fs.op_find(query)` (free text, stems) / `fs.op_assist(op)` (spec, presets, आगे क्या जोड़ें) / `fs.op_path(from_sort, to_sort)` (type A से type B तक op chain) / `fs.op_producers(sort)` (वह type बनाने वाले ops) / `fs.op_accepts(op)` (मापे गए स्वीकार्य types); command line पर `fullseye has <op>` (HALCON नाम से भी)।
+4. **program से** → `fs.op_find(query)` (free text, stems) / `fs.op_assist(op)` (spec, presets, आगे क्या जोड़ें) / `fs.op_path(from_kind, to_kind)` (type A से type B तक op chain) / `fs.op_producers(data_kind)` (वह type बनाने वाले ops) / `fs.op_accepts(op)` (मापे गए स्वीकार्य types); command line पर `fullseye has <op>` (HALCON नाम से भी)।
 5. **index files** → [`docs/OP_INDEX.json`](OP_INDEX.json) (हर op का type contract) और wheel के साथ आने वाली `OP_CATALOG.md`।
 
 **Windows shell में notes को स्पष्ट रूप से UTF-8 में पढ़ें** — वे बिना BOM के UTF-8 हैं; default code page से खोलने पर जापानी text बिगड़ जाता है और AI "पढ़ नहीं पाया" को "मौजूद नहीं" समझ लेता है (Codex में सच में हुआ)। PowerShell: `Get-Content -Encoding utf8`; Python: `PYTHONUTF8=1`।
@@ -40,6 +40,8 @@ repository के अंदर ही पूरे)।
 fullseye-rag search "remove noise"          # command (works with just pip install fullseye)
 fullseye-rag search "Rauschen entfernen" -k 5 --lang en
 ```
+
+इनपुट और आउटपुट के डेटा प्रकार के आधार पर फ़िल्टर करने के लिए `--in-kind` और `--out-kind` इस्तेमाल करें।
 ```python
 import fullseye
 fullseye.search_ops("edge detection", k=5)   # Python; over MCP use fullseye_find_ops
@@ -106,7 +108,7 @@ AI को पता रहे कि corpus कहाँ है, चाहे �
 नहीं मिलता, वहाँ यह install करने से मना कर देती है (fail-closed)।
 
 इसके बाद image-processing / geometric-vision विषयों पर Claude Code अपने-आप यह
-skill invoke करता है और यह flow चलाता है: `docs/ops` में search (retrieve) → ऐसे ops चुनें जिनके types (sorts) जुड़ते हों और
+skill invoke करता है और यह flow चलाता है: `docs/ops` में search (retrieve) → ऐसे ops चुनें जिनके डेटा प्रकार जुड़ते हों और
 implement करें → bundled worked example से verify करें। Skill body खुद ही "AI के लिए इस्तेमाल के
 निर्देश" है। इसे हाथ से install करने के लिए बस `skills/fullseye-ops` को
 `~/.claude/skills/` में copy करें (path pin के बिना AI हर बार repo की location ढूँढता है)।
@@ -156,7 +158,7 @@ Optical metrology और inspection की विश्वसनीयता (PO
    और एक CI drift test यह लागू करता है कि "committed note == current code से generate हुआ note"। **AI जो document
    पढ़ता है और असली code हमेशा एक ही version के होते हैं** (frontmatter `version` +
    fingerprint)।
-2. **Type (sort) contract**: हर note में `in:`/`out:` और "related ops जिनके types जुड़ते हैं" होते हैं, ताकि
+2. **डेटा प्रकार का अनुबंध**: हर note में `in:`/`out:` और "related ops जिनके types जुड़ते हैं" होते हैं, ताकि
    AI pipeline को **type-check करते हुए** जोड़ सके।
 3. **Verifiable**: हर op का एक ground-truth worked example है (`examples/` / `examples_3d/`), ताकि
    AI अपना proposal खुद चलाकर जाँच सके।

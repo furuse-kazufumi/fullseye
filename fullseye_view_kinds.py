@@ -12,6 +12,7 @@ import contextlib
 import contextvars
 import difflib
 import threading
+from inspect import signature
 from typing import NamedTuple
 
 
@@ -225,7 +226,15 @@ def pack(value=_MISSING, /, kind=None, *, data_kind=None, labels=False, append=F
         said = word if word in ALIASES or word is None else name  # "mesh" as it was said, else the kind
         if word is None and hasattr(module, "guess"):
             said = name
-        item = module.pack(value, kind=said, data_kind=data_kind, labels=labels, append=append, title=title, **options)
+        pack_kind = module.pack
+        # Viewer extensions can still declare the old keyword / 拡張ビューアの旧キーワードにも渡す。
+        try:
+            takes_data_kind = "data_kind" in signature(pack_kind).parameters
+        except (TypeError, ValueError):
+            takes_data_kind = False
+        kind_key = "data_kind" if takes_data_kind else "sort"
+        item = pack_kind(value, kind=said, labels=labels, append=append, title=title,
+                         **{kind_key: data_kind}, **options)
         if item is not None:
             return item
     if unfit:

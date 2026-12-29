@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: a5c2d4da52c5 -->
+<!-- i18n-source-sha: 43cbcef0f6db -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -128,7 +128,7 @@ print(n)                                       # z. B.: 25.0
   **Operatorname** (z. B. `gaussian`) als auch als **HALCON-Alias** (z. B. `gauss_filter`) aufgelöst.
 - `a` und `b` sind die **zwei Regler (0,0 bis 1,0)**, die jeder Operator besitzt. Ihre Bedeutung unterscheidet sich
   je nach Operator (Radius, Schwellwert, σ usw.).
-- Der Ausgabetyp (sort) wird vom Operator bestimmt: `image` (Graustufen) / `region` (binär) /
+- Die Ausgabe-Datenart wird vom Operator bestimmt: `image` (Graustufen) / `region` (binär) /
   `feature` (skalarer float) / `color` (RGB) / `contour` (XLD) / `volume` (3D).
 - **Was bei einem Fehler passiert** (seit 2026-09-03): Mit der Voreinstellung `on_error="fallback"` liefert ein
   intern fehlgeschlagener Operator einen zum Typ passenden, unschädlichen Wert zurück (bei Bildern z. B. eine Kopie
@@ -136,7 +136,7 @@ print(n)                                       # z. B.: 25.0
   einen Fallback gelaufen ist, lässt sich mit `fullseye.fallbacks()` / `fullseye.fallback_counts()` einsehen. Wird
   `on_error="raise"` übergeben (oder die Umgebungsvariable `FULLSEYE_ON_ERROR=raise` gesetzt), gilt **fail-closed**:
   die tatsächliche Ausnahme des Operators, Verstöße gegen den dtype-Vertrag (Integer-/Bool-Bilder) und Fehler des
-  GPU-Kernels werden unverändert weitergereicht. **Eine falsche sort wird nur teilweise erkannt** (übergibt man
+  GPU-Kernels werden unverändert weitergereicht. **Eine unpassende Datenart wird nur teilweise erkannt** (übergibt man
   z. B. ein RGB-Bild `(H,W,3)` an einen 2-D-Operator, wird es als Volumen behandelt — auch mit `raise` gibt es keine
   Ausnahme; siehe `docs/KNOWN_ISSUES.md` #32-4). Für CI und Validierung wird `raise` empfohlen.
 Bei Integerbildern gilt:
@@ -161,9 +161,11 @@ Welche Operatoren es gibt, lässt sich so herausfinden:
 ```python
 fullseye.op_names()                 # alle registrierten Operatornamen
 fullseye.list_ops(search="edge")    # Teilstring-Suche über Name / HALCON-Name / Kategorie
-fullseye.list_ops(sort="region")    # Filterung nach Eingabe-sort
+fullseye.list_ops(data_kind="region")  # nach der Eingabe-Datenart filtern
 fullseye.categories()               # Liste der Kategorien
 ```
+
+Aufrufe mit `sort=` funktionieren weiterhin und geben einen Hinweis zur veralteten Schreibweise aus. Verwenden Sie in neuem Code `data_kind=`.
 
 ---
 
@@ -259,7 +261,7 @@ Zur Ausführung aus Code wird `FullseyeEngine` verwendet (Details in [ENGINE.md]
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # Zwischenergebnisse jeder Stufe (Liste)
 ```

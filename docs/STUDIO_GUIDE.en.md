@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 20a83d7c712a -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -88,8 +88,8 @@ to run something first and then look at what it does.
   segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
 - **Search box**: filters operator names, HALCON aliases and categories by substring match (with a
   clear button).
-- **List**: each row shows `name [in_sort → out_sort]`. **Double-click to insert.** On hover a
-  tooltip shows "name / HALCON alias / category / sort conversion / description of the knobs a,b".
+- **List**: each row shows `name [in_kind → out_kind]`. **Double-click to insert.** On hover a
+  tooltip shows "name / HALCON alias / category / data kind conversion / description of the knobs a,b".
 
 The insertion position is "right after the selected stage". If no stage is selected, it is added
 at the end.
@@ -122,7 +122,7 @@ and the ANALYSIS below (histogram / Inspector) syncs too. This is what amounts t
 debugger".
 
 ### SELECTED STAGE · KNOBS (knob adjustment)
-Shows the details of the selected stage (`op_detail`: name, `in → out` sort, category, HALCON
+Shows the details of the selected stage (`op_detail`: name, `in → out` data kind, category, HALCON
 alias) and adjusts it with **two sliders a / b (0.00–1.00)**. Moving a value recomputes the result
 immediately. When no stage is selected the sliders are disabled (a design that doesn't leave a
 meaningless knob in a live state).
@@ -169,7 +169,7 @@ are adjusting can be confirmed in the stage's detail label and the tooltip.
 
 ### ANALYSIS
 - **Histogram** — the intensity histogram of the current 2D result.
-- **Inspector (variable / image / region)** — inspect the result according to its sort. For
+- **Inspector (variable / image / region)** — inspect the result according to its data kind. For
   image/color: shape, min/max/mean, non-finite counts; for region: number of connected components,
   area, largest region; for feature: the value; for contour: the number of contours. For a binary
   region it also shows a per-region feature table (`detect.feature_table`).
