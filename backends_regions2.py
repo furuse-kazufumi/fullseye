@@ -563,6 +563,7 @@ def r2_split_skeleton_lines(v, a, b):
 
 
 _EM_SIMPLE_LUT = None
+_EM_CROSS = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
 
 
 def _em_simple_lut():
@@ -660,8 +661,44 @@ def em_skeleton(v, a, b):
     x = _as_mask(v).astype(bool)
     if not x.any():
         return np.zeros(x.shape, np.float64)
+    interior = None
+    if x.size >= 16384:
+        count = np.count_nonzero(x)
+        if count <= x.size // 3:
+            interior = ndimage.binary_erosion(x, structure=_EM_CROSS, border_value=0)
+            count_interior = np.count_nonzero(interior)
+            if not count_interior:
+                return x.astype(np.float64)
+            # 微小な断片ばかりならラベル付けを省く。 / Skip labeling for predominantly thin fragments.
+            if 16 * count_interior >= count:
+                cropped = _em_components(x)
+                if cropped is not None:
+                    return cropped.astype(np.float64)
+    return _em_thin(x, interior).astype(np.float64)
+
+
+def _em_components(x):
+    """疎な 8 連結成分を外接枠内で細線化する。 / Thin sparse 8-connected components in their boxes."""
+    labels, n = ndimage.label(x, structure=np.ones((3, 3), bool))
+    if n > 1024:
+        return None
+    boxes = ndimage.find_objects(labels, n)
+    area = sum((r.stop - r.start) * (c.stop - c.start) for r, c in boxes)
+    if area * 2 > x.size:
+        return None
+    out = np.zeros_like(x)
+    for label, box in enumerate(boxes, 1):
+        # 別の成分は削除判定に影響しない。 / Only 8-neighbours in this component can affect deletion.
+        part = labels[box] == label
+        if min(part.shape) >= 3:
+            part = _em_thin(part)
+        out[box] |= part
+    return out
+
+
+def _em_thin(x, interior=None):
+    """EM93 の並列削除を不動点まで繰り返す。 / Repeat EM93's simultaneous deletions to a fixed point."""
     lut = _em_simple_lut()
-    cross = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
     # 環順 (N,NE,E,SE,S,SW,W,NW) の (dy, dx)
     offs = [(-1, 0), (-1, 1), (0, 1), (1, 1),
             (1, 0), (1, -1), (0, -1), (-1, -1)]
@@ -672,8 +709,9 @@ def em_skeleton(v, a, b):
         p[1:-1, 1:-1] = arr
         return p[1 + dy:1 + dy + arr.shape[0], 1 + dx:1 + dx + arr.shape[1]]
 
+    if interior is None:
+        interior = ndimage.binary_erosion(x, structure=_EM_CROSS, border_value=0)
     while True:
-        interior = ndimage.binary_erosion(x, structure=cross, border_value=0)
         code = np.zeros(x.shape, dtype=np.int64)
         for k, (dy, dx) in enumerate(offs):
             code |= shifted(x, dy, dx).astype(np.int64) << k
@@ -687,7 +725,8 @@ def em_skeleton(v, a, b):
         if not delete.any():
             break
         x = x & ~delete
-    return x.astype(np.float64)
+        interior = ndimage.binary_erosion(x, structure=_EM_CROSS, border_value=0)
+    return x
 
 
 def r2_endpoints_skeleton(v, a, b):
