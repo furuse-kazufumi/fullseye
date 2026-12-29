@@ -374,6 +374,7 @@ def test_changes_fail_closed(tmp_path, bad_data):
 
 
 def test_gate_population_floor_and_exemptions():
+    import realrun
     from conftest import requires_full_registry
     from fullseye.data_kinds import ALIASES, DATA_KINDS, DEPRECATED_ALIASES
     from opassist import known_data_kinds
@@ -382,7 +383,11 @@ def test_gate_population_floor_and_exemptions():
     requires_full_registry()
     rows = shipped_rows()
     exemptions = read_exemptions(ROOT / "tools/conv_unbuildable.txt")
-    assert set(validate_population(rows, {})) == {"registry", "nary", "ledger", "algo", "fslib"}
+    assert set(validate_population(rows, {})) == {"registry", "nary", "ledger", "algo", "fslib", "realrun"}
+    by_id = {row.op_id: row.function for row in rows}
+    assert by_id["realrun:centroid"] is realrun.centroid
+    assert by_id["realrun:family:centroid"] is realrun.centroid
+    assert by_id["realrun:RunSet:to_dense"] is realrun.RunSet.to_dense
     assert set(known_data_kinds()) <= DATA_KINDS.keys() | ALIASES.keys() | DEPRECATED_ALIASES.keys()
     assert len(exemptions) == 74 and all(key.startswith("ledger:") for key in exemptions)
 
@@ -567,3 +572,42 @@ def test_quick_fingerprints_detect_value_warning_and_missing_case():
     left = {"call:signed": before, "call:warned": before, "call:removed": before}
     right = {"call:signed": after, "call:warned": warned}
     assert compare(left, right)["differences"] == ["call:removed", "call:signed", "call:warned"]
+
+
+def test_quick_fingerprints_detect_signature_defaults_and_silent_recovery(monkeypatch):
+    from collections import deque
+
+    import backend_safe
+    from tools.conv_fingerprints import _call, _digest, _signature, compare
+
+    def signed(value, /, multiplier=1.0, *, offset=-0.0):
+        return value * multiplier + offset
+
+    def other(value, /, multiplier=1.5, *, offset=0.0):
+        return value * multiplier + offset
+
+    baseline = _digest(_signature(signed))
+    assert baseline != _digest(_signature(other))
+    monkeypatch.setattr(signed, "__kwdefaults__", {"offset": 0.0})
+    assert baseline != _digest(_signature(signed))
+    with pytest.raises(ValueError, match="but the call returned a value"):
+        _call(np.copy, np.array([0.25]), error=TypeError)
+
+    monkeypatch.setattr(backend_safe, "_EVENTS", deque(maxlen=backend_safe._EVENT_MAX))
+    monkeypatch.setattr(backend_safe, "_COUNTS", {})
+    monkeypatch.setattr(backend_safe, "_WARNED", set())
+    monkeypatch.setattr(backend_safe, "_SEQ", 0)
+
+    def recovered(value):
+        with backend_safe.quiet_warnings():
+            backend_safe.record("conv2_test", ValueError("outside domain"), "image", source="input")
+        return value.copy()
+
+    image = np.array([0.25])
+    recorded = _call(recovered, image)
+    silent = _call(np.copy, image)
+    assert recorded["warnings"] == silent["warnings"] == []
+    assert recorded["digest"] == silent["digest"]
+    assert recorded["fallbacks"] == [{"name": "conv2_test", "error": "ValueError: outside domain",
+                                       "source": "input", "out_sort": "image"}]
+    assert compare({"demo": recorded}, {"demo": silent})["differences"] == ["demo"]

@@ -1,7 +1,9 @@
 """1.4 系の互換性を軽い固定入力で確認する。Fingerprint a small, fixed v1 compatibility corpus."""
 
 from collections import defaultdict
+import dataclasses
 import hashlib
+import inspect
 import json
 from pathlib import Path
 import struct
@@ -36,8 +38,97 @@ def _digest(value) -> str:
     return hashlib.sha256(json.dumps(_encoded(value), separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def _default(value):
+    """アドレスを含めず既定値の型と値を保つ。Encode defaults without process addresses."""
+    if value is inspect.Parameter.empty:
+        return ["required"]
+    if inspect.isroutine(value) or inspect.isclass(value):
+        target = inspect.unwrap(value)
+        parts = ["callable", target.__module__, target.__qualname__]
+        if inspect.isfunction(target) and target.__name__ == "<lambda>":
+            code = target.__code__
+            parts.extend([code.co_code.hex(), code.co_consts, code.co_names, code.co_freevars])
+        return parts
+    kind = type(value)
+    if (kind.__module__, kind.__name__) in {
+        ("dataclasses", "_HAS_DEFAULT_FACTORY_CLASS"), ("imagedraw", "_Keep"),
+    }:
+        return [kind.__module__, kind.__name__]
+    if kind is complex:
+        return ["complex", value.real, value.imag]
+    if kind is tuple:
+        return ["tuple", [_default(item) for item in value]]
+    return ["value", value]
+
+
+def _signature(fn, *, follow_wrapped=True):
+    """注釈、引数種別、既定値を記録する。Record annotations, parameter kinds and defaults."""
+    try:
+        sig = inspect.signature(fn, follow_wrapped=follow_wrapped)
+    except ValueError:
+        kind = type(fn)
+        if not follow_wrapped and (kind.__module__, kind.__name__) == ("functools", "_lru_cache_wrapper"):
+            return ["functools._lru_cache_wrapper"]
+        owner = getattr(getattr(fn, "__init__", None), "__objclass__", None)
+        if not (inspect.isclass(fn) and issubclass(fn, BaseException) and getattr(owner, "__module__", None) == "builtins"):
+            raise
+        return ["inherited exception constructor", fn.__init__.__qualname__, fn.__new__.__qualname__]
+    signature = [
+        [[p.name, p.kind.name, _default(p.default), inspect.formatannotation(p.annotation)]
+         for p in sig.parameters.values()],
+        inspect.formatannotation(sig.return_annotation),
+    ]
+    if inspect.isclass(fn) and dataclasses.is_dataclass(fn):
+        signature.append([[f.name, _default(f.default_factory)] for f in dataclasses.fields(fn)
+                          if f.init and f.default_factory is not dataclasses.MISSING])
+    return signature
+
+
+def _signature_rows(rows):
+    """公開関数・演算子・ディスパッチ先を列挙する。Enumerate public functions, operators and dispatch targets."""
+    import filters_arith
+    import fslib
+    import fullseye
+    import opnames
+    import scale
+    import unified
+
+    for name, fn in vars(fullseye).items():
+        if not name.startswith("_") and callable(fn):
+            yield f"public:{name}", fn
+            if inspect.isclass(fn):
+                for attr, descriptor in vars(fn).items():
+                    if not attr.startswith("_") and isinstance(descriptor, (staticmethod, classmethod)):
+                        yield f"public:{name}:{attr}", getattr(fn, attr)
+                    elif not attr.startswith("_") and inspect.isfunction(descriptor):
+                        yield f"public:{name}:{attr}", descriptor
+    for module in (filters_arith, scale):
+        for name, fn in vars(module).items():
+            if not name.startswith("_") and inspect.isfunction(fn) and fn.__module__ == module.__name__:
+                yield f"public:{module.__name__}:{name}", fn
+    # 統一名前空間では同名の別実装も残る。The unified namespaces also keep distinct same-name entries.
+    for namespace, entries in unified._ensure()._ns.items():
+        for name, op in entries.items():
+            yield f"public:unified:{namespace}:{name}", op.func
+    for row in rows:
+        yield row.op_id, row.function
+    for name, implementations in fslib._REGISTRY.items():
+        for backend, fn in implementations.items():
+            yield f"fslib:{name}:{backend}", fn
+    # 公開ラッパーの既定値と台帳の表示用署名も固定する。Pin wrapper defaults and displayed ledger signatures too.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        for namespace, aliases, path in ((fullseye.op, opnames.REGISTRY_ALIASES, "op"),
+                                         (fullseye.ledger, opnames.LEDGER_ALIASES, "ledger")):
+            for name in sorted(set(dir(namespace)) | aliases.keys()):
+                yield f"public:{path}:{name}", getattr(namespace, name)
+
+
 def _call(fn, source, /, *args, error=(), **kwargs) -> dict:
+    import backend_safe
+
     original = _digest(source)
+    mark = backend_safe.mark()
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
@@ -46,20 +137,27 @@ def _call(fn, source, /, *args, error=(), **kwargs) -> dict:
             outcome = {"status": "exception", "exc_type": type(exc).__name__, "exc_msg": str(exc)}
         else:
             if error:
-                raise ValueError(f"Expected an exception from {fn.__name__}")
+                raise ValueError(f"Expected {error.__name__} from {fn.__name__}, but the call returned a value")
             outcome = {"status": "ok", "digest": _digest(value)}
     outcome["input_mutated"] = _digest(source) != original
     outcome["warnings"] = [[item.category.__name__, str(item.message)] for item in caught]
+    outcome["fallbacks"] = [
+        {key: event[key] for key in ("name", "source", "out_sort", "error")}
+        for event in backend_safe.events_since(mark)
+    ]
     return outcome
 
 
 def _calls() -> dict:
     import _data_kind
+    import algo
     import backends_imgtools
     import filters_arith
+    import fslib
     import fullseye as fs
     import ops
     import realrun as rr
+    import scale
 
     signed = (np.arange(24, dtype=np.float64).reshape(4, 6) - 8) / 8
     bounded = np.clip(signed, 0, 1)
@@ -75,6 +173,22 @@ def _calls() -> dict:
 
     def run_stages(image, data_kind):
         return ops.run_stages([ops.Stage("identity", 0.5, 0.5, data_kind=data_kind)], image)
+
+    def fslib_threshold(image, lo, hi):
+        return fslib.threshold(fslib.FImage(image), lo, hi).runs()
+
+    def winding(image):
+        region = framed(image)
+        return [rr.polygon_area(rr.convex_hull(region)), rr.polygon_area(rr.contours(region)[0])]
+
+    def angular_orders(signal):
+        result = fs.order_spectrum(signal, 128, 60)
+        # FFT 実装の最下位ビットに依存させない。Keep the peak independent of FFT roundoff.
+        return result["peak_order"], round(result["peak_amplitude"], 12), result["whole_revolutions"]
+
+    patch_mask = np.ones((2, 3), dtype=bool)
+    # 角度ナイキストを越える成分が折り返す旧契約。Legacy folding above the angular Nyquist.
+    tone = np.tile([1., 0., -1., 0., 0., -1., 0., 1.], 33)[:257]
 
     # 旧名の一度きりの通知も毎回測る。Measure existing once-only notices on each capture.
     with patch.object(_data_kind, "_seen", set()):
@@ -99,24 +213,61 @@ def _calls() -> dict:
             "call:frame_bbox": _call(lambda arr: rr.bbox(framed(arr)), mask),
             "call:frame_contains": _call(lambda arr: rr.contains(framed(arr), (2.5, 3.5)), mask),
             "call:empty_centroid": _call(lambda arr: rr.centroid(framed(arr), native="off"), np.zeros_like(mask)),
+            "call:scale_default": _call(filters_arith.scale_image, signed),
+            "call:scale_refusal": _call(filters_arith.scale_image, bounded, mult="bad", error=TypeError),
+            "call:registry_empty_fallback": _call(fs.apply, bounded[:0], "gaussian", fast=False),
+            "call:implicit_clamp_order": _call(fs.apply, bounded, "threshold", a=-0.25, b=1.25, fast=False),
+            "call:explicit_strict_refusal": _call(fs.apply, bounded, "threshold", a=-0.25, fast=False,
+                                                 on_error="raise", error=ValueError),
+            "call:namespace_defaults": _call(fs.op.threshold, bounded, fast=False),
+            "call:nary_default": _call(fs.apply, [bounded, bounded[::-1].copy()], "add_image", fast=False),
+            "call:nary_refusal": _call(fs.apply, [bounded], "add_image", fast=False, error=TypeError),
+            "call:algorithm_refusal": _call(lambda x: algo.run_algo("quicksort", x), [1 << 54], error=ValueError),
+            "call:algorithm_signed": _call(lambda x: algo.run_algo("quicksort", x), [2, -3, 0, -3]),
+            "call:ledger_refusal": _call(fs.angular_resample, tone, 128, 0, error=ValueError),
+            "call:angular_resample_default": _call(fs.angular_resample, tone, 128, 60),
+            "call:order_spectrum_default": _call(angular_orders, tone),
+            "call:order_spectrum_nyquist": _call(angular_orders, np.tile([1., 0., -1., 0.], 65)[:257]),
+            "call:fslib_equal_bounds": _call(fslib_threshold, bounded, 0.25, 0.25),
+            "call:fslib_refusal": _call(fslib_threshold, bounded, 0.75, 0.25, error=fslib.FsValueError),
+            "call:realrun_winding": _call(winding, patch_mask),
+            "call:realrun_signed_zero": _call(lambda arr: rr.pattern_spectrum(framed(arr), [0, 1], native="off"),
+                                             np.ones((5, 7), dtype=bool)),
+            "call:realrun_refusal": _call(lambda arr: rr.contains(framed(arr), (0.5,)), patch_mask, error=ValueError),
+            "call:realrun_default": _call(lambda arr: rr.centroid(rr.RunSet.from_dense(arr)), patch_mask),
+            "call:tiling_refusal": _call(lambda arr: scale.process_tiled(ops.RT["identity"], arr, tile=0), bounded,
+                                        error=ValueError),
+            "call:tiling_whole_image": _call(lambda arr: scale.process_tiled(ops.RT["sobel_amp"], arr), bounded),
+            "call:pipeline_refusal": _call(fs.run_pipeline, bounded, ["threshold", "gaussian"], fast=False,
+                                           error=ValueError),
+            "call:json_refusal": _call(fs.from_jsonable, {"fullseye_data_kind": "image", "version": -1},
+                                      error=ValueError),
         }
 
 
 def capture() -> dict:
-    """出荷名・候補順・実行結果を採る。Capture shipped names, v1 candidate order and call results."""
+    """出荷名・候補順・シグネチャ・実行結果。Capture shipped names, candidate order, signatures and call results."""
     import fullseye
     import ops
 
     if Path(fullseye.__file__).resolve().parent.parent != ROOT:
         raise ValueError(f"Expected Fullseye from {ROOT}, imported {fullseye.__file__}")
     tiers = defaultdict(list)
-    for row in shipped_rows():
+    rows = shipped_rows()
+    for row in rows:
         if not callable(row.function):
             raise ValueError(f"Shipped operator is not callable: {row.op_id}")
         tiers[row.tier].append(row.op_id)
     snapshot = {f"population:{tier}": {"count": len(ids), "digest": _digest(ids)} for tier, ids in tiers.items()}
     names = sorted(set(fullseye.__all__))
     snapshot["population:public_names"] = {"count": len(names), "digest": _digest(names)}
+    for name, fn in _signature_rows(rows):
+        try:
+            declared = _signature(fn)
+            actual = _signature(fn, follow_wrapped=False)
+            snapshot[f"signature:{name}"] = _digest([declared, actual])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Could not fingerprint the signature of {name}: {exc}") from exc
 
     # 選択可能性を固定し、ゲノム候補の順だけを調べる。
     # Fix dependency availability to inspect v1 candidate order without probing operators.

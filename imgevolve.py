@@ -10,6 +10,7 @@ without re-reading the source. Discover and invoke everything from here:
     py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
     py -3.11 imgevolve.py apply add_image a.png out.png --input2 b.png   # n-ary op (two inputs)
     py -3.11 imgevolve.py pipeline in.png out.png --ops "gauss_filter,sobel_amp,otsu"
+    py -3.11 imgevolve.py upgrade-check project --json  # inspect source and saved pipelines for 2.0 changes
     py -3.11 imgevolve.py show out.png           # show a picture in a window (returns at once, the window stays)
     py -3.11 imgevolve.py apply gauss_filter in.png out.png --show          # compute, write and show
     py -3.11 imgevolve.py pipeline in.png out.png --ops "gauss_filter,otsu" --show steps   # ... every step
@@ -1313,6 +1314,8 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_channel_mode(p)
     p.set_defaults(fn=cmd_run)
 
+    sub.add_parser("upgrade-check", add_help=False, help="inspect Python and saved programs for 2.0.0 changes")
+
     p = sub.add_parser("coverage", help="print honest coverage numbers")
     p.set_defaults(fn=cmd_coverage)
 
@@ -1382,6 +1385,11 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 def _main() -> int:
     _tolerate_unencodable_output()
     argv = sys.argv[1:]
+    if argv[:1] == ["upgrade-check"]:
+        # 読み取り専用の検査ではショートカットを登録しない。 / Skip shortcut registration for the read-only checker.
+        from fullseye.upgrade_check import _cli
+
+        return _cli(argv[1:])
     if argv[:1] == ["guide"]:
         from fullseye import first_run
 

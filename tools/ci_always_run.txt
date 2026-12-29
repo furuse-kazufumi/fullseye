@@ -19,3 +19,4 @@ tests/test_no_stray_root_images_2026_11_01.py
 tests/test_review_fixes_lib2_2026_10_07.py
 tests/test_ci_untraced_studio_2026_11_23.py
 tests/conv/w0/test_conv_w0a.py
+tests/conv/w0/test_upgrade_check.py

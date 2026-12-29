@@ -1,7 +1,7 @@
 {
   "basis": "Fullseye 1.4.0 at bc6ed2c888 and the Fullseye 2.0.0 release inventory",
   "target": "2.0.0",
-  "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Null marks an additive item, a parity milestone, or a decision without a scheduled notice.",
+  "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Every undated row gives its reason in notice.",
   "changes": [
     {
       "id": "viewer_protocol",
@@ -10,7 +10,7 @@
       "affected": "Viewer implementers and existing protocol clients",
       "replacement": null,
       "warn_in": null,
-      "notice": "The protocol and harness are already present at the pin."
+      "notice": "Undated because the protocol and harness are already present and remain the compatibility baseline."
     },
     {
       "id": "viewer_wire_show",
@@ -19,7 +19,7 @@
       "affected": "C, C++, Rust and C# callers",
       "replacement": null,
       "warn_in": null,
-      "notice": "Additive. The show ABI and payloads still need agreement."
+      "notice": "Undated because native wire clients are additive. The show ABI and payloads still need agreement."
     },
     {
       "id": "viewer_native_work",
@@ -28,7 +28,7 @@
       "affected": "Viewer users and native viewer maintainers",
       "replacement": null,
       "warn_in": null,
-      "notice": "Require matching results and interactions."
+      "notice": "Undated because the internal port is gated on matching results and interactions."
     },
     {
       "id": "viewer_image_preview",
@@ -37,7 +37,7 @@
       "affected": "Users opting into the native image preview",
       "replacement": null,
       "warn_in": null,
-      "notice": "Opt-in preview. The launcher option is pending."
+      "notice": "Undated because the preview is opt-in. The viewer_default row tracks the later default change."
     },
     {
       "id": "viewer_default",
@@ -55,7 +55,7 @@
       "affected": "C consumers building without Python and package maintainers",
       "replacement": null,
       "warn_in": null,
-      "notice": "Additive target. Coverage and build target names are pending."
+      "notice": "Undated because this is an additive build target. Coverage and build target names are pending."
     },
     {
       "id": "standalone_c_runtime",
@@ -64,7 +64,7 @@
       "affected": "C SDK and other ABI consumers shipping to machines without Python",
       "replacement": null,
       "warn_in": null,
-      "notice": "Separate additive target with ABI and numeric parity gates."
+      "notice": "Undated because this is a separate additive target with ABI and numeric parity gates."
     },
     {
       "id": "convention_foundation",
@@ -271,7 +271,7 @@
       "affected": "Callers migrating ahead of the major release",
       "replacement": "Planned clip01, named conversions and input_1x/result_1x. Use the published adapter for the affected operator.",
       "warn_in": null,
-      "notice": "Additive remedies for the corresponding notices."
+      "notice": "Undated because the adapters are additive remedies. Each affected call has its own notice."
     },
     {
       "id": "saved_v2",
@@ -334,7 +334,7 @@
       "affected": "Search and Studio users and tooling that enumerates the normal listing",
       "replacement": null,
       "warn_in": null,
-      "notice": "Discovery display only."
+      "notice": "Undated because only normal discovery display changes. Direct and saved calls still resolve."
     },
     {
       "id": "whole_image_tiling",
@@ -343,7 +343,16 @@
       "affected": "process_tiled, process_tiled_mt and process_tiled_memmap callers using required whole-image context",
       "replacement": "Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits.",
       "warn_in": "1.4.0",
-      "notice": "The warnings are in the plain, MT and memmap guards for diagnosed calls. trusted_callable bypasses diagnosis."
+      "notice": "The plain, MT and memmap guards already warn for measured whole-image requirements. trusted_callable suppresses the 1.x notice. The diagnosed whole-image paths are scheduled for refusal in 2.0.0."
+    },
+    {
+      "id": "order_antialiasing",
+      "item": "Prevent spectral folding in angular resampling",
+      "change": "In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.",
+      "affected": "Order analysis and angular-domain records whose time-domain content folds into the angular passband",
+      "replacement": "In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components.",
+      "warn_in": "1.4.1",
+      "notice": "1.4.1 is scheduled to warn about potential folding and offer the antialias option ahead of the default change. The existing refusal for requesting information above the recording Nyquist concerns a different limit."
     },
     {
       "id": "unsafe_axes",
@@ -460,7 +469,7 @@
       "affected": "Users of measurement, point-cloud, camera and mesh object workflows",
       "replacement": null,
       "warn_in": null,
-      "notice": "Additive work. Changed units, coordinate or record contracts follow their own rows."
+      "notice": "Undated because these workflows are additive. Changed units, coordinates and records follow their own rows."
     },
     {
       "id": "data_bridges",
@@ -469,7 +478,7 @@
       "affected": "Picture, ROI, result data, ROS and 3-D interchange callers",
       "replacement": null,
       "warn_in": null,
-      "notice": "Additive format coverage."
+      "notice": "Undated because these are additional formats and bridges."
     },
     {
       "id": "optional_industrial_bridges",
@@ -478,7 +487,7 @@
       "affected": "Industrial device users and optional integration consumers",
       "replacement": null,
       "warn_in": null,
-      "notice": "Additive candidates pending scope and endpoint decisions."
+      "notice": "Undated because the candidates are additive and their scope and endpoint decisions are pending."
     },
     {
       "id": "other_numeric_candidates",
@@ -487,7 +496,7 @@
       "affected": "Callers of a selected operator, including CT workflows and saved programs relying on the old default",
       "replacement": "For a changed abs_diff_image default, pass abs_diff_image(a, b, mult=1.0) to preserve the current multiplier. Other calls are pending evidence.",
       "warn_in": null,
-      "notice": "Schedule a prior 1.4 notice after approval and evidence of a changed result."
+      "notice": "Undated pending approval and evidence of a changed result. Schedule a prior 1.4 notice for each approved change."
     }
   ]
 }

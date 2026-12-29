@@ -1,7 +1,7 @@
 """出荷演算子の網羅と結果の指紋を検査する。Check shipped operator coverage and results.
 
---check-fast は bc6ed2c888 で採った固定入力の指紋と照合する。--capture-fast は別プロセスで実行する。
-The quick check uses a capture from bc6ed2c888. To make a new capture, use --capture-fast
+--check-fast は 6f824880cf で採った 1.4.0 の指紋と照合する。--capture-fast は別プロセスで実行する。
+The quick check uses the 1.4.0 calls and signatures captured at 6f824880cf. To capture again, use --capture-fast
 in a fresh process with PYTHONPATH pointing at the checkout being measured.
 
 全件の計測は別途実行して照合する。Compare full capture pairs separately with
@@ -19,6 +19,7 @@ import importlib
 import inspect
 import json
 from pathlib import Path
+from pkgutil import iter_modules
 
 ROOT = Path(__file__).resolve().parents[1]
 SHIPPED_FLOOR = 4114
@@ -44,7 +45,7 @@ class OperatorRow:
 
 
 def shipped_rows() -> tuple[OperatorRow, ...]:
-    """名前が重なる台帳を含め、五つの表を列挙する。Enumerate five tables, including shadowed rows."""
+    """出荷表と直接呼べる realrun の入口。Enumerate shipped tables and direct realrun entries."""
     import algo
     import fslib
     import imgops_nary
@@ -58,7 +59,35 @@ def shipped_rows() -> tuple[OperatorRow, ...]:
             rows.append(OperatorRow(f"ledger:{module}:{name}", metadata.get("func")))
     rows.extend(OperatorRow(f"algo:{op.name}", algo.run_algo) for op in algo.ALGO_REGISTRY)
     rows.extend(OperatorRow(f"fslib:{name}", getattr(fslib, name, None)) for name in sorted(fslib._REGISTRY))
+    rows.extend(_realrun_rows())
     return tuple(rows)
+
+
+def _realrun_rows():
+    """パッケージ・公開下位モジュール・データ型の入口。Package, public submodule and carrier entry points."""
+    import realrun
+
+    classes = set()
+    for name in sorted(set(realrun.__all__)):
+        attr = getattr(realrun, name)
+        if callable(attr):
+            yield OperatorRow(f"realrun:{name}", attr)
+        if inspect.isclass(attr):
+            classes.add(attr)
+    for entry in sorted(iter_modules(realrun.__path__), key=lambda item: item.name):
+        if entry.name.startswith("_"):
+            continue
+        module = importlib.import_module(f"realrun.{entry.name}")
+        for name, attr in sorted(vars(module).items()):
+            if name.startswith("_") or not callable(attr) or getattr(attr, "__module__", None) != module.__name__:
+                continue
+            yield OperatorRow(f"realrun:{entry.name}:{name}", attr)
+            if inspect.isclass(attr):
+                classes.add(attr)
+    for cls in sorted(classes, key=lambda item: (item.__module__, item.__name__)):
+        for name in sorted(vars(cls)):
+            if not name.startswith("_") and callable(method := getattr(cls, name)):
+                yield OperatorRow(f"realrun:{cls.__name__}:{name}", method)
 
 
 def facade_callables() -> dict[str, bool]:
@@ -163,7 +192,7 @@ def read_fingerprints(path: Path) -> dict:
 def fingerprint_identity(result: dict) -> tuple:
     """時間・配置に依らない比較キー。Comparison key independent of timings and scheduling."""
     return tuple(result.get(key) for key in (
-        "status", "digest", "exc_type", "exc_msg", "reason", "input_mutated", "warnings",
+        "status", "digest", "exc_type", "exc_msg", "reason", "input_mutated", "warnings", "fallbacks",
     ))
 
 
