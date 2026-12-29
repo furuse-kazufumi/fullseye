@@ -36,7 +36,7 @@ version: 1.4.0  # fullseye lib version this note was generated for
 最大の点数を持つ輪郭 1 本が囲む多角形の面積と重心を ``(面積 [px²], 重心の行 [px], 重心の列 [px])`` の 3 成分ベクトルで返す。HALCON の ``area_center_xld``（Area and center of gravity (centroid) of contours and polygons.）の 4 値のうち、向きの印 PointOrder を除く 3 値。
 
 面積はシューレース公式(靴紐公式)、重心は点の平均ではなく**囲まれた面積の重心**。
-``match`` ソートの 1 次元ベクトルで返す(``area_center`` と同じ形)。
+``match`` データ種の 1 次元ベクトルで返す(``area_center`` と同じ形)。
 
 ★2026-09-26 まで面積だけを画像の全画素数で割った 1 スカラーを返していた
 (``docs/hardening/dimensional-features-were-normalised.md``)。

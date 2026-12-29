@@ -34,7 +34,7 @@ version: 1.4.0  # fullseye lib version this note was generated for
 ## 使い方
 
 楕円パラメータ由来の 3 つの形状指標 ``(Anisometry, Bulkiness, StructureFactor)``
-を、``match`` ソートの 3 成分ベクトルで返す(1 スカラーでは 3 値を表せないため、
+を、``match`` データ種の 3 成分ベクトルで返す(1 スカラーでは 3 値を表せないため、
 ``area_center`` と同じ形)。
 
 ``Ra``/``Rb`` を同じモーメントを持つ楕円の半径、``A`` を面積として
