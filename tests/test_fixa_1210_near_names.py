@@ -97,6 +97,11 @@ _OP_FIND_129_TOP3.update({
     "r2_sort_region": ["r2_sort_region", "hx_sort_contours", "r2_endpoints_skeleton"],
     "roundness": ["roundness", "roundness_profile", "inspect_roundness"],
     "deform_ffd": ["deform_ffd", "register_ffd", "deformation_to_points"],
+    # 1.4.1: section_holes and depth_noise are new; their names have the words holes and noise. The exact name is still first.
+    # 1.4.1: 新しい section_holes と depth_noise が holes・noise の語を名に持つ。先頭は同じ。
+    "sk_remove_holes": ["sk_remove_holes", "fill_holes", "section_holes"],
+    "remove_noise_region": ["remove_noise_region", "cloud_remove_outliers", "depth_noise"],
+    "connect_and_holes": ["connect_and_holes", "find_marks_and_pose", "bit_and"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

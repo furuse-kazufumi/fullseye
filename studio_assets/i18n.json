@@ -5550,6 +5550,9 @@
     },
     "On: operators whose input type does not match the output of the stage before the insertion point are hidden (they would be refused before running). Nothing is converted. Off: list every operator.": {
      "ja": "オン: 入力の型が、挿入位置の前の段の出力と合わない op を隠します(入れても実行の前に断られる op です)。型の変換はしません。オフ: すべての op を並べます。"
+    },
+    "STEP read by %s.": {
+     "ja": "STEP を %s で読みました。"
     }
  }
 }
