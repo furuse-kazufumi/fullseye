@@ -1503,12 +1503,11 @@ def _deformation_basis(points, rows, cols):
     return basis, spacing
 
 
-def _deformation_grid(points, normals, rows, cols):
-    """双線形補間と正則化の行列を組む / Assemble the bilinear basis and smoothness penalty."""
+def _deformation_grid(basis, normals, grid_shape, spacing):
+    """法線方向の設計行列と正則化を組む / Assemble the normal system and its smoothness penalty."""
     from scipy import sparse
 
-    ny, nx = len(rows), len(cols)
-    basis, spacing = _deformation_basis(points, rows, cols)
+    ny, nx = grid_shape
     design = sparse.hstack([basis.multiply(normals[:, i:i+1]) for i in range(2)], format="csr")
     eye = np.eye(ny * nx).reshape(ny, nx, -1)
     # 二階差分で曲率を抑え、未観測の自由度は弱く零に寄せる。
@@ -1518,7 +1517,7 @@ def _deformation_grid(points, normals, rows, cols):
                         np.diff(np.diff(eye, axis=0), axis=1).reshape(-1, ny * nx)])
     first = np.vstack([np.diff(eye, axis=i).reshape(-1, ny * nx) for i in (0, 1)])
     penalty = (0.12 * second.T @ second + 0.004 * first.T @ first
-               + 0.0005 * eye.reshape(ny * nx, -1)) * (len(points) / (ny * nx))
+               + 0.0005 * eye.reshape(ny * nx, -1)) * (len(normals) / (ny * nx))
     return basis, design, np.kron(np.eye(2), penalty), spacing
 
 
@@ -1730,8 +1729,8 @@ def _refine_deformable_seed(seed, field, scoring_field, points, model_normals, a
     transverse = model_normals[:, int((rows[-1] - rows[0]) > (cols[-1] - cols[0]))]
     grid_shape = (len(rows), len(cols))
     zero = np.zeros((*grid_shape, 2))
-    system = _deformation_grid(points, normals, rows, cols)
-    basis, _, _, spacing = system
+    basis, spacing = _deformation_basis(points, rows, cols)
+    system = None
     max_displacement, max_slope, scale = motion
     verify_scale = max(1.0, 0.8 * scale)
     tolerance = 1.25 * verify_scale
@@ -1746,6 +1745,8 @@ def _refine_deformable_seed(seed, field, scoring_field, points, model_normals, a
             offset, frame, pose_angle = translation, rotate, angle
             within_limits = True
             if fitted:
+                if system is None:
+                    system = _deformation_grid(basis, normals, grid_shape, spacing)
                 nodes = np.stack(np.meshgrid(rows, cols, indexing="ij"), axis=-1) - pivot
                 fit_pts, fit_origin = scene_pts, translation
                 for attempt in range(2 if recovery else 1):
@@ -1998,11 +1999,9 @@ def _placed_confirmation_edges(hit, points, normals, pivot, center, origin):
     return placed, direction[:, ::-1] * [1, -1]
 
 
-def _deformable_confirmation(hit, scoring_field, template_field, contours, points, normals, groups,
-                             motion, min_contrast, pivot, center, origin):
-    """成分と局所区間ごとに対応を検証する / Verify individual features and short stretches independently."""
-    cap, max_slope, scale = motion
-    count = len(points)
+def _confirmation_geometry(template, template_field, points, normals, edge_mask, scale):
+    """教示側の輪郭と勾配を候補で共有する / Share the taught contour geometry across candidates."""
+    contours = _confirmation_contours(template, edge_mask, scale)
     if contours:
         outlines = np.concatenate([arc for arc, _, _ in contours])
         dy = ndimage.map_coordinates(template_field[1], outlines.T, order=1, prefilter=False)
@@ -2011,6 +2010,14 @@ def _deformable_confirmation(hit, scoring_field, template_field, contours, point
         shift, _ = _normal_edge_offsets(template_field, outlines, directions, np.arange(-2, 3), 1e-9, 1)
         points = np.vstack((points, outlines + shift[:, None] * directions))
         normals = np.vstack((normals, directions))
+    return contours, points, normals
+
+
+def _deformable_confirmation(hit, scoring_field, geometry, groups, motion, min_contrast, pivot, center, origin):
+    """成分と局所区間ごとに対応を検証する / Verify individual features and short stretches independently."""
+    cap, max_slope, scale = motion
+    count = len(groups)
+    contours, points, normals = geometry
     placed, facing = _placed_confirmation_edges(hit, points, normals, pivot, center, origin)
     verify_scale = max(1.0, 0.8 * scale)
     shift, agreement = _normal_edge_offsets(scoring_field, placed, facing, _normal_window(2 * verify_scale, verify_scale),
@@ -2311,7 +2318,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     picture = ndimage.gaussian_filter(img[roi], 1.0)
     scoring_field = _grad_field(picture)
     field = scoring_field
-    if not exact and cap and max_slope and sigma != 1:
+    if not exact and not clipped_only and cap and max_slope and sigma != 1:
         field = _grad_field(ndimage.gaussian_filter(img[roi], sigma))
     raw = tuple(values[roi] for values in seeds[0][2])
     fit_args = (field, scoring_field, points, model_normals, axes, bands, quality_args, motion, min_contrast,
@@ -2357,17 +2364,16 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
             matches = _partial_deformable_matches(local, (scoring_field, scoring_field, *fit_args[2:]),
                                                  enclosed, span, max_matches)
     if matches:
-        contours = None
+        geometry = None
         for index, hit in enumerate(matches):
             if exact and hit["explained_fraction"] == 1:
                 support = hit["supported"]
                 covered = bool(support.any(axis=0).all() and support.any(axis=1).all())
                 confirmation = dict(identity_confirmed=True, field_confirmed=covered, unconfirmed_parts=[])
             else:
-                if contours is None:
-                    contours = _confirmation_contours(template, edge_mask, scale)
-                args = (scoring_field, template_field, contours, points, model_normals, groups,
-                        motion, min_contrast, pivot, center, origin)
+                if geometry is None:
+                    geometry = _confirmation_geometry(template, template_field, points, model_normals, edge_mask, scale)
+                args = (scoring_field, geometry, groups, motion, min_contrast, pivot, center, origin)
                 confirmation, error = _deformable_confirmation(hit, *args)
                 # 剛体スコアが高くても、外周のずれを変位推定で改善できる場合がある。
                 # A high rigid score can conceal coherent motion visible on the outline.
