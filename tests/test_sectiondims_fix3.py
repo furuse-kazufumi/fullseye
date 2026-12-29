@@ -80,3 +80,19 @@ def test_bend_thickness_uses_the_resolved_faces_across_a_missing_arc(sigma):
     assert largest == pytest.approx(thickness, abs=max(2*sigma, 1e-9))
     a, b = result["max_at"]
     assert np.linalg.norm(np.subtract(a, b)) == pytest.approx(largest)
+
+
+@pytest.mark.parametrize("decimals", [3, 4, 5])
+def test_bent_sheet_allows_rounded_file_coordinates_with_zero_noise(decimals):
+    ring, thickness = _sparse_bend()
+    c, s = np.cos(.41), np.sin(.41)
+    ring = (ring @ [[c, s], [-s, c]] + [12., -27.]).round(decimals)
+    k = .37
+    result = fs.bent_sheet([ring], noise_mm=0., k_factor=k)
+    assert result["noise_mm"] == 0.
+    assert result["rounding_mm"] == pytest.approx(np.sqrt(2)*.5*10**-decimals)
+    error = result["uncertainty"]
+    assert abs(result["thickness_mm"]-thickness) <= error["thickness_mm"]
+    radius = 2.7
+    assert abs(result["bends"][0]["inner_radius_mm"]-radius) <= error["bends"][0]["inner_radius_mm"]
+    assert abs(result["flat_length_mm"]-(28+np.pi/2*(radius+k*thickness))) <= error["flat_length_mm"]

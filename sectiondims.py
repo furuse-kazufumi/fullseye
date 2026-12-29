@@ -187,6 +187,20 @@ def _estimated_noise(rings):
     return sigma if sigma > _EPS else 0.0
 
 
+def _decimal_rounding(rings):
+    """Bound quantization on decimal file grids. / ファイルの十進格子から丸め誤差を囲む。"""
+    points = np.concatenate(rings)
+    numeric = 4*np.spacing(np.maximum(1., np.abs(points)))
+    fractional = np.any(np.abs(points-np.rint(points)) > numeric, axis=0)
+    per_axis = np.zeros(2)
+    with np.errstate(over="ignore", invalid="ignore"):
+        for decimals in (3, 4, 5):
+            on_grid = np.all(np.abs(points-points.round(decimals)) <= numeric, axis=0)
+            use = fractional & on_grid & (per_axis == 0)
+            per_axis[use] = .5*10.**-decimals
+    return float(np.hypot(*per_axis))
+
+
 @dataclass
 class _Section:
     rings: list[np.ndarray]
@@ -200,6 +214,7 @@ class _Section:
     point_u: float
     rounding: float
     chord: float
+    quantization: float
 
     def mm(self, value):
         result = float(value) * self.scale
@@ -275,13 +290,16 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
         sigma, source = _number(noise_mm, op, "noise_mm", 0) / scale, "declared"
     chord = _number(chord_error_mm, op, "chord_error_mm", 0) / scale
     rounding = max(_EPS, np.finfo(float).eps * float(np.max(np.abs([lo, hi]))) / scale)
+    quantization = 0.
+    if source == "declared" and sigma == 0. and op in {"bent_sheet", "section_wall_thickness"}:
+        quantization = _decimal_rounding(rings)/scale
     # 点ごとの基準幅。寸法ごとの伝播は測定モデルで行う / Reference point band. Each fit propagates its own errors.
-    point_u = (3.2 if noise_mm is None else 2.8)*sigma + 8*rounding
+    point_u = (3.2 if noise_mm is None else 2.8)*sigma + 8*rounding + quantization
     if not math.isfinite(point_u+chord) or point_u+chord >= 1:
         raise ValueError(f"{op}: point uncertainty is as large as the section. Supply a better resolved outline")
     out = _repair_boundaries(out, sigma, op)
     parent, hole, ccw = _nesting(out, op)
-    return _Section(out, parent, hole, ccw, lo, scale, sigma, source, point_u, rounding, chord)
+    return _Section(out, parent, hole, ccw, lo, scale, sigma, source, point_u, rounding, chord, quantization)
 
 
 def _collinear(r, *, closed=True):
@@ -365,7 +383,7 @@ def _wall_model(section, op):
 
 def _wall_corners(outline, section, material_left):
     """Build material envelopes between observed chords and fitted sharps. / 観測した弦と推定角から材料の上下輪郭を作る。"""
-    tol = max(3.3*section.sigma, 32*section.rounding)
+    tol = max(3.3*section.sigma, 32*section.rounding, 2*section.quantization)
     ordered, ids = _cycle_simplify(outline, tol)
     p = ordered[ids]
     if len(p) < 4:
@@ -634,7 +652,7 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
         if limits[1][0] > high[0]:
             high = limits[1]
     angular = max(math.sin(angle/2)**2, _EPS)
-    boundary = (max(sag, section.chord)*2 + 128*section.rounding)/angular
+    boundary = (2*(max(sag, section.chord)+section.quantization) + 128*section.rounding)/angular
     noise = (section.sigma/angular)*np.array([7.4, 4.8] if section.source == "declared" else [8., 5.4])
     errors = boundary+noise+numerical+corner_allowance
     if sharp_tip is not None:
@@ -669,7 +687,7 @@ def _fit_error(jac, gradients, section, *, model_error=0.):
         raise ValueError("Dimension fit needs more independent points on the feature")
     influence = ((gradients @ v.T)/singular) @ u.T
     factor = 4. if section.source == "estimated" else 3.6
-    bias = section.chord + 32*section.rounding + model_error
+    bias = section.chord + 32*section.rounding + section.quantization + model_error
     return factor*section.sigma*np.linalg.norm(influence, axis=1) + bias*np.sum(np.abs(influence), axis=1)
 
 
@@ -1103,7 +1121,8 @@ def _seed_radius(p, a, b, turn, section):
     s = math.copysign(1., turn)
     v = s*_left(a.u+b.u)/(1+a.u @ b.u)
     q = p[a.end:b.start+1]-corner
-    inside = (s*_cross(a.u, q) > section.sigma) & (s*_cross(b.u, q) > section.sigma)
+    noise = max(section.sigma, section.quantization)
+    inside = (s*_cross(a.u, q) > noise) & (s*_cross(b.u, q) > noise)
     q = q[inside]
     if not len(q):
         return 0.
@@ -1114,7 +1133,7 @@ def _seed_radius(p, a, b, turn, section):
 
 
 def _sheet_seed(r, section, thickness_tol, straight_tol):
-    tol = max(4.2*section.sigma, 32*section.rounding)
+    tol = max(4.2*section.sigma, 32*section.rounding, 2*section.quantization)
     a, b, cap1, cap2, t1, t2 = _sheet_ends(r, section, tol)
     t0 = (t1+t2)/2
     if abs(t1-t2) > thickness_tol*t0 + 5*section.point_u:
@@ -1304,7 +1323,7 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol):
     except (ValueError, np.linalg.LinAlgError) as exc:
         raise ValueError("bent_sheet: cannot fit a connected sheet. Include both ends and sample the flats and arcs") from exc
     rms = float(np.sqrt(np.mean(fit.fun**2)))
-    budget = 1.7*section.sigma + section.chord + 128*section.rounding
+    budget = 1.7*section.sigma + section.chord + 128*section.rounding + section.quantization
     allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
     if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
         raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
@@ -1370,7 +1389,9 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     length includes the allowance at ``inner_radius_mm + k_factor*thickness_mm``.
 
     ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
-    noise or set it to zero for exact points. For a coarse mesh set
+    noise or set it to zero when there is no point noise. Decimal file grids
+    contribute a separate coordinate allowance, reported as ``rounding_mm``.
+    For a coarse mesh set
     ``chord_error_mm`` to the maximum boundary sag. ``uncertainty`` gives individual
     absolute half-widths. The developed length needs observable end faces. Invalid
     or ambiguous geometry, including a 180-degree return, raises ``ValueError``.
@@ -1379,7 +1400,8 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
     曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
     ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
-    ``k_factor`` を指定すると展開長も求める。雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
+    ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
+    雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
     """
     op = "bent_sheet"
     thickness_tol = _number(thickness_tol, op, "thickness_tol", 0, 1)
@@ -1431,7 +1453,8 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
                                     math.degrees(values[ids[3]]) % 180.])))
         leg_u.append(dict(zip(keys, [*(section.mm(half[k]) if measured else None for k in ids[:3]),
                                      math.degrees(half[ids[3]])])))
-    return {"thickness_mm": section.mm(t), "legs": legs, "bends": bends, "k_factor": k, "next_steps": steps,
+    return {"thickness_mm": section.mm(t), "rounding_mm": section.mm(section.quantization),
+            "legs": legs, "bends": bends, "k_factor": k, "next_steps": steps,
             "flat_length_mm": section.mm(values[-1]) if k is not None and end_measured else None, **section.noise(),
             "uncertainty": {"thickness_mm": section.mm(half[0]), "legs": leg_u, "bends": bend_u,
                             "flat_length_mm": section.mm(half[-1]) if k is not None and end_measured else None}}
