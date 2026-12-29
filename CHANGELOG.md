@@ -60,6 +60,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
   this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
 
+### Fixed: a dashed line always ends
+
+- Drawing a dashed or dotted line did not end for some spacings of the dashes. Annotations, diagrams, charts, lens
+  drawings and shapes now draw such lines to the end; dashes and gaps that are too short to get anywhere are refused with a message.
+
 ### Fixed: an empty check box is seen
 
 - **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
