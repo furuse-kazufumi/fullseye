@@ -17,7 +17,7 @@ from geompred import _ring_distance, _sides, points_in_polygon
 from measure import fit_circle, fit_circle_geometric
 from planeconv import _area, _rings
 
-__all__ = ["section_holes", "bent_sheet"]
+__all__ = ["section_holes"]
 
 _PAIR_BATCH = 1 << 13
 _MAX_POINTS = 200_000
@@ -181,16 +181,15 @@ def _facet_samples(r):
     return None
 
 
-def _estimated_noise(rings, *, facets=False):
+def _estimated_noise(rings):
     """MAD of local cubic prediction residuals. / 局所三次補間残差の MAD から点の雑音を測る。"""
     residuals = []
     for r in rings:
         _check_budget()
-        if facets:
-            facet = _facet_samples(r)
-            if facet is not None:
-                residuals.extend(facet[1])
-                continue
+        facet = _facet_samples(r)
+        if facet is not None:
+            residuals.extend(facet[1])
+            continue
         if len(r) < 7:
             continue
         edge = np.roll(r, -1, axis=0) - r
@@ -208,7 +207,7 @@ def _estimated_noise(rings, *, facets=False):
         delta = np.stack([np.roll(r, k, axis=0) - r for k in (2, 1, -1, -2)], axis=1)[good]
         error = np.einsum("ni,nij->nj", w[good], delta)
         normal_error = _cross(tangent[good], error) / (_norm(tangent[good]) * np.sqrt(variance[good]))
-        if facets and len(normal_error):
+        if len(normal_error):
             # 一様な円弧の補間偏りは雑音と区別する / Remove the interpolation bias of a regularly sampled arc.
             normal_error -= np.median(normal_error)
         residuals.extend(np.abs(normal_error))
@@ -216,20 +215,6 @@ def _estimated_noise(rings, *, facets=False):
         return None
     sigma = float(np.median(residuals)) / 0.6744897501960817
     return sigma if sigma > _EPS else 0.0
-
-
-def _decimal_rounding(rings):
-    """Bound quantization on decimal file grids. / ファイルの十進格子から丸め誤差を囲む。"""
-    points = np.concatenate(rings)
-    numeric = 4*np.spacing(np.maximum(1., np.abs(points)))
-    fractional = np.any(np.abs(points-np.rint(points)) > numeric, axis=0)
-    per_axis = np.zeros(2)
-    with np.errstate(over="ignore", invalid="ignore"):
-        for decimals in (3, 4, 5):
-            on_grid = np.all(np.abs(points-points.round(decimals)) <= numeric, axis=0)
-            use = fractional & on_grid & (per_axis == 0)
-            per_axis[use] = .5*10.**-decimals
-    return float(np.hypot(*per_axis))
 
 
 @dataclass
@@ -244,7 +229,6 @@ class _Section:
     point_u: float
     rounding: float
     chord: float
-    quantization: float
     observed_sigma: float | None
 
     def mm(self, value):
@@ -314,8 +298,7 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
         start = int(leftmost[np.argmin(r[leftmost, 1])])
         forward = tuple(r[(start+1) % len(r)]) < tuple(r[start-1])
         out.append(r[(start+np.arange(len(r))*(1 if forward else -1)) % len(r)])
-    holes = op == "section_holes"
-    measured = _estimated_noise(out, facets=holes) if noise_mm is None or holes else None
+    measured = _estimated_noise(out)
     if noise_mm is None:
         sigma, source = (0., "unavailable") if measured is None else (measured, "estimated")
     else:
@@ -325,59 +308,23 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
             sigma, source = measured, "estimated"
     chord = _number(chord_error_mm, op, "chord_error_mm", 0) / scale
     rounding = max(_EPS, np.finfo(float).eps * float(np.max(np.abs([lo, hi]))) / scale)
-    quantization = 0.
-    if source == "declared" and sigma == 0. and op == "bent_sheet":
-        quantization = _decimal_rounding(rings)/scale
     # 点ごとの基準幅。寸法ごとの伝播は測定モデルで行う / Reference point band. Each fit propagates its own errors.
-    point_u = (3.2 if holes or source == "estimated" else 2.8)*sigma + 8*rounding + quantization
+    point_u = 3.2*sigma + 8*rounding
     if not math.isfinite(point_u+chord) or point_u+chord >= 1:
         raise ValueError(f"{op}: point uncertainty is as large as the section. Supply a better resolved outline")
     # 折返しの両端に雑音がある / Both samples at a small reversal can carry jitter.
-    repair_sigma = 2*measured if holes and measured is not None else sigma
+    repair_sigma = 2*measured if measured is not None else sigma
     out = _repair_boundaries(out, repair_sigma, op)
     parent, hole = _nesting(out, op)
-    return _Section(out, parent, hole, lo, scale, sigma, source, point_u, rounding, chord, quantization, measured)
+    return _Section(out, parent, hole, lo, scale, sigma, source, point_u, rounding, chord, measured)
 
 
-def _collinear(r, *, closed=True):
+def _collinear(r):
     """Drop subdivisions on straight edges. / 直線辺上の分割点を取り除く。"""
     v = r - np.roll(r, 1, axis=0)
     w = np.roll(v, -1, axis=0)
     straight = (np.abs(_cross(v, w)) <= _EPS * (_norm(v) + _norm(w))) & (np.sum(v*w, axis=1) > 0)
-    if not closed:
-        straight[[0, -1]] = False
     return r[~straight]
-
-
-def _simplify(points, tol):
-    """Indices of a polyline simplified within tol at original vertices. / 元の点から tol 以内で折れ線を簡略化。"""
-    keep = np.zeros(len(points), dtype=bool)
-    keep[[0, -1]] = True
-    stack = [(0, len(points)-1)]
-    while stack:
-        _check_budget()
-        i, j = stack.pop()
-        if j <= i + 1:
-            continue
-        d = points[j] - points[i]
-        v = points[i+1:j] - points[i]
-        projection = np.clip(v @ d / max(d @ d, np.finfo(float).tiny), 0, 1)
-        distance = _norm(v - projection[:, None] * d)
-        k = int(distance.argmax())
-        if distance[k] > tol:
-            k += i + 1
-            keep[k] = True
-            stack.extend(((i, k), (k, j)))
-    return np.flatnonzero(keep)
-
-
-def _cycle_simplify(r, tol):
-    # 弦で二つの開いた点列へ / Split at distant vertices into two open polylines.
-    r = np.roll(r, -int(np.argmax(_norm(r - r.mean(axis=0)))), axis=0)
-    split = int(np.argmax(_norm(r-r[0])))
-    closed = np.vstack([r, r[0]])
-    idx = np.r_[_simplify(closed[:split+1], tol)[:-1], split + _simplify(closed[split:], tol)[:-1]]
-    return r, idx
 
 
 def _chord_sag(ring):
@@ -396,7 +343,7 @@ def _chord_sag(ring):
     return float(sag.max())
 
 
-def _fit_error(jac, gradients, section, *, model_error=0., chord=None):
+def _fit_error(jac, gradients, section, *, model_error, chord):
     """Propagate fit residuals into the requested dimensions. / 当てはめの残差を各寸法の誤差に伝える。"""
     try:
         u, singular, v = np.linalg.svd(jac, full_matrices=False)
@@ -405,9 +352,8 @@ def _fit_error(jac, gradients, section, *, model_error=0., chord=None):
     if len(singular) < jac.shape[1] or singular[-1] <= 64*_EPS*singular[0]:
         raise ValueError("Dimension fit needs more independent points on the feature")
     influence = ((gradients @ v.T)/singular) @ u.T
-    factor = 4. if chord is not None or section.source == "estimated" else 3.6
-    bias = (section.chord if chord is None else chord) + 32*section.rounding + section.quantization + model_error
-    return factor*section.sigma*np.linalg.norm(influence, axis=1) + bias*np.sum(np.abs(influence), axis=1)
+    bias = chord + 32*section.rounding + model_error
+    return 4.*section.sigma*np.linalg.norm(influence, axis=1) + bias*np.sum(np.abs(influence), axis=1)
 
 
 def _circle(points, section):
@@ -779,402 +725,3 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
             "other_inner_rings": other, "unresolved_inner_rings": uncertain,
             "uncertainty": {"holes": hole_u, "slots": slot_u, "centre_distance_mm": cd_u,
                             "ligament_mm": lig_u, "edge_distance_mm": edge_u}, **section.noise()}
-
-
-@dataclass
-class _Line:
-    start: int
-    end: int
-    p: np.ndarray
-    u: np.ndarray
-    angle_u: float
-
-
-def _line_fit(points, i, j, section):
-    """Fit the interior of a straight span. / 直線区間の内側を当てはめる。"""
-    p = points[i:j+1]
-    edge = p[-1]-p[0]
-    length = _norm(edge)
-    x = (p-p[0]) @ (edge/length)
-    core = p[(x > .08*length) & (x < .92*length)]
-    if len(core) < 3 or _norm(core[-1]-core[0]) < .5*length:
-        core = p
-    c = core.mean(axis=0)
-    _, _, axes = np.linalg.svd(core-c, full_matrices=False)
-    u = axes[0] if axes[0] @ edge > 0 else -axes[0]
-    precision = float(np.linalg.norm((core-c) @ u))
-    angle_u = (section.point_u + section.chord)/max(precision, _EPS)
-    return _Line(i, j, c, u, angle_u)
-
-
-def _sheet_ends(ring, section, tol):
-    """Find short connections between opposing flats. / 対向する直線を結ぶ短い端面を探す。"""
-    ring, idx = _cycle_simplify(ring, max(tol, 5.1*section.sigma))
-    p = ring[idx]
-    edge = np.roll(p, -1, axis=0)-p
-    length = _norm(edge)
-    u = edge/length[:, None]
-    indices = np.arange(len(p))
-    ends = []
-    for span in range(1, min(8, len(p)-1)):
-        after = (indices+span+1) % len(p)
-        bridge = p[after]-np.roll(p, -1, axis=0)
-        t = np.abs(_cross(u, bridge))
-        flank = np.minimum(length, length[after])
-        axial = np.abs(np.sum(bridge*u, axis=1))
-        dot = np.sum(u*u[after], axis=1)
-        path = sum(np.roll(length, -k) for k in range(1, span+1))
-        keep = ((dot < -.94) & (flank > .55*t) & (t > 2*section.point_u)
-                & (axial < 1.7*t) & (path < 3.6*t))
-        candidates = np.flatnonzero(keep)
-        if len(ends)+len(candidates) > 512:
-            _check_budget("too many possible sheet ends")
-        for k in candidates:
-            score = 6*(1+dot[k]) + .35*axial[k]/t[k] + path[k]/t[k] + .1*t[k]/flank[k]
-            ends.append((score, (k+1) % len(p), int(after[k]), float(t[k])))
-    pairs = []
-    for i, (s, a, b, t) in enumerate(ends):
-        _check_budget()
-        for q, c, d, t2 in ends[i+1:]:
-            offsets = np.array([b, c, d])-a
-            b1, c1, d1 = offsets % len(p)
-            if 0 < b1 < c1 < d1:
-                pairs.append((s+q+2*abs(t-t2)/max(t, t2), a, b, c, d, t, t2))
-    if not pairs:
-        raise ValueError("bent_sheet: cannot identify two square sheet ends. Include both ends and the adjoining flats")
-    _, a, b, c, d, t1, t2 = min(pairs)
-
-    def path(i, j):
-        start, stop = idx[i], idx[j]
-        return ring[np.arange(start, start+(stop-start) % len(ring)+1) % len(ring)]
-
-    pa, pb, end1, end2 = path(b, c), path(d, a)[::-1], path(a, b), path(c, d)
-    if tuple(end1.mean(axis=0)) > tuple(end2.mean(axis=0)):
-        return pa[::-1], pb[::-1], end2, end1, t2, t1
-    return pa, pb, end1, end2, t1, t2
-
-
-def _sheet_flats(p, t, section, tol):
-    """Seed the fit from straight spans on one face. / 片面の直線区間で当てはめの初期値を作る。"""
-    ids = _simplify(p, tol)
-    lengths = _norm(np.diff(p[ids], axis=0))
-    before, after = np.r_[np.inf, lengths[:-1]], np.r_[lengths[1:], np.inf]
-    good = ((lengths > 1.65*np.maximum(before, after)) & (lengths > .7*t)) | (
-            (lengths > 1.7*np.minimum(before, after)) & (lengths > 2*t))
-    good[[0, -1]] = True
-    spans = []
-    for k in np.flatnonzero(good):
-        i, j = ids[k:k+2]
-        if spans:
-            first, last = spans[-1]
-            v = p[j]-p[first]
-            if _norm(v) > _EPS and np.max(np.abs(_cross(p[first:j+1]-p[first], v/_norm(v)))) <= 1.3*tol:
-                spans[-1] = (first, j)
-                continue
-        spans.append((i, j))
-    return [_line_fit(p, i, j, section) for i, j in spans]
-
-
-def _intersection(p, u, q, v):
-    return p + u*(_cross(q-p, v)/_cross(u, v))
-
-
-def _seed_radius(p, a, b, turn, section):
-    """Infer a radius from samples and the two tangents. / 点と二本の接線から初期半径を求める。"""
-    corner = _intersection(a.p, a.u, b.p, b.u)
-    s = math.copysign(1., turn)
-    v = s*_left(a.u+b.u)/(1+a.u @ b.u)
-    q = p[a.end:b.start+1]-corner
-    noise = max(section.sigma, section.quantization)
-    inside = (s*_cross(a.u, q) > noise) & (s*_cross(b.u, q) > noise)
-    q = q[inside]
-    if not len(q):
-        return 0.
-    qv = q @ v
-    d = (v @ v)-1
-    r = (qv + np.sqrt(np.maximum(0., qv*qv-d*np.sum(q*q, axis=1))))/d
-    return max(0., float(np.median(r)))
-
-
-def _sheet_seed(r, section, thickness_tol, straight_tol):
-    tol = max(4.2*section.sigma, 32*section.rounding, 2*section.quantization)
-    a, b, cap1, cap2, t1, t2 = _sheet_ends(r, section, tol)
-    t0 = (t1+t2)/2
-    if abs(t1-t2) > thickness_tol*t0 + 5*section.point_u:
-        raise ValueError("bent_sheet: thickness varies between the cut ends. Isolate a constant-thickness sheet")
-    la, lb = [_sheet_flats(p, t0, section, tol) for p in (a, b)]
-    if len(la) != len(lb):
-        la, lb = (la[0], la[-1]), (lb[0], lb[-1])
-    if len(la) < 2 or any(lines[0] is lines[-1] for lines in (la, lb)):
-        raise ValueError("bent_sheet: need at least two paired straight legs. Include the flats before and after a bend")
-    centres, directions, offsets = [], [], []
-    for fa, fb in zip(la, lb):
-        d = abs(math.atan2(_cross(fa.u, fb.u), fa.u @ fb.u))
-        if d > straight_tol + 1.7*(fa.angle_u+fb.angle_u):
-            raise ValueError("bent_sheet: paired leg faces are not parallel. Sample both faces or check thickness variation")
-        u = fa.u+fb.u
-        u /= _norm(u)
-        directions.append(u)
-        centres.append((fa.p+fb.p)/2)
-        offsets.append(abs(_cross(u, fa.p-fb.p)))
-    t = float(np.mean(offsets))
-    if t <= 2*section.point_u or np.ptp([t1, t2, *offsets]) > thickness_tol*t + 5*section.point_u:
-        raise ValueError("bent_sheet: thickness varies between legs and ends. Isolate a constant-thickness sheet")
-    turns, radii, first, last = [], [], [], []
-    for i, (u, v) in enumerate(zip(directions, directions[1:])):
-        theta = math.atan2(_cross(u, v), u @ v)
-        if math.pi-abs(theta) <= 2*(la[i].angle_u+lb[i].angle_u+la[i+1].angle_u+lb[i+1].angle_u) + _EPS:
-            raise ValueError("bent_sheet: a virtual sharp is unresolved at a 180-degree return. Measure tangent lengths directly")
-        if abs(theta) <= max(1e-4, straight_tol):
-            raise ValueError("bent_sheet: the angle is within direction uncertainty. Sample longer straight faces")
-        ra, rb = (_seed_radius(p, lines[i], lines[i+1], theta, section) for p, lines in ((a, la), (b, lb)))
-        if ra > rb:
-            ra, rb = rb, ra
-        r0 = max(0., .5*(ra+rb-t)) if ra else max(0., rb-t)
-        vertex = _intersection(centres[i], u, centres[i+1], v)
-        end_dist = min((vertex-centres[i]) @ u, (centres[i+1]-vertex) @ v)
-        setback = math.tan(abs(theta)/2)
-        mid = min(r0+t/2., max(t/2., end_dist/setback))
-        radii.append(mid-t/2.)
-        turns.append(theta)
-        last.append(vertex-mid*setback*u)
-        first.append(vertex+mid*setback*v)
-    u0, u1 = directions[0], directions[-1]
-    start = centres[0] + u0*float(np.min((cap1-centres[0]) @ u0))
-    stop = centres[-1] + u1*float(np.max((cap2-centres[-1]) @ u1))
-    lengths = [max(float((q-p) @ u), _EPS) for p, q, u in zip([start, *first], [*last, stop], directions)]
-    ends = []
-    for cap, c, u in ((cap1, start, -u0), (cap2, stop, u1)):
-        relative = cap-c
-        mid = np.abs(relative @ _left(u)) < .4*t
-        at_end = np.abs(relative @ u) <= 1.5*section.point_u + section.chord
-        usable = mid & at_end
-        # 端の内点がない場合は段差のない一対の角で端面を拘束する。
-        # Without interior cap points, use aligned corner samples when present.
-        measured = bool(usable.any() or at_end[[0, -1]].all())
-        ends.append((cap[usable] if usable.any() else cap[at_end], measured))
-    return np.r_[start, math.atan2(u0[1], u0[0]), t, lengths, turns, radii], len(turns), ends
-
-
-def _sheet_path(x, count):
-    length = x[4:5+count]
-    angle, rad = x[5+count:5+2*count], x[5+2*count:]
-    direction = x[2]+np.r_[0., np.cumsum(angle)]
-    u = np.column_stack([np.cos(direction), np.sin(direction)])
-    return length, angle, rad, u, _left(u)
-
-
-@dataclass
-class _Face:
-    a: np.ndarray
-    b: np.ndarray
-    label: int
-    turn: float = 0.
-
-    def at(self, f):
-        if not self.turn:
-            return self.a + f[:, None]*(self.b-self.a)
-        theta = f*self.turn
-        return self.a + np.cos(theta)[:, None]*self.b + np.sin(theta)[:, None]*_left(self.b)
-
-    def closest(self, points):
-        v = points-self.a
-        if not self.turn:
-            d = self.b-self.a
-            f = np.clip(v @ d/max(d @ d, _EPS**2), 0., 1.)
-            normal = np.broadcast_to(_left(d)/max(float(_norm(d)), _EPS), points.shape)
-            sign = np.copysign(1., np.sum(v*normal, axis=1))
-        else:
-            r = float(_norm(self.b))
-            a = self.b/r if r > _EPS else np.array([1., 0.])
-            theta = np.arctan2(_cross(a, v), v @ a)
-            f = theta/self.turn
-            outside = (f < 0) | (f > 1)
-            end = math.cos(self.turn)*a + math.sin(self.turn)*_left(a)
-            f[outside] = (v[outside] @ (end-a) > 0).astype(float)
-            turn_sign = math.copysign(1., self.turn)
-            normal = -turn_sign*v/np.maximum(_norm(v), _EPS)[:, None]
-            sign = -turn_sign*np.copysign(1., _norm(v)-r)
-        difference = points-self.at(f)
-        distance = _norm(difference)
-        use = ((f == 0) | (f == 1)) & (distance > 32*_EPS)
-        normal = np.where(use[:, None], sign[:, None]*difference/np.maximum(distance, _EPS)[:, None], normal)
-        return sign*distance, f, normal
-
-
-def _sheet_faces(x, count):
-    length, angle, r, u, n = _sheet_path(x, count)
-    half = x[3]/2
-    p = x[:2].copy()
-    faces = [_Face(p-half*n[0], p+half*n[0], -1)]
-    for i in range(count+1):
-        q = p + length[i]*u[i]
-        for side in (-1, 1):
-            faces.append(_Face(p+side*half*n[i], q+side*half*n[i], 0))
-        if i < count:
-            s = math.copysign(1., angle[i])
-            centre = q+s*(r[i]+half)*n[i]
-            for side in (-1, 1):
-                radial = -s*(r[i]+half*(1-s*side))*n[i]
-                faces.append(_Face(centre, radial, i+1 if side == s else count+i+1, angle[i]))
-            p = centre-s*(r[i]+half)*n[i+1]
-    faces.append(_Face(q-half*n[-1], q+half*n[-1], -2))
-    return faces, (x[:2], q, u[0], u[-1])
-
-
-def _cap_residual(ends, pose):
-    a, b, u, v = pose
-    return np.r_[(ends[0][0]-a) @ u, (ends[1][0]-b) @ v]
-
-
-def _sheet_samples(x, count, points, ends=(), *, identify=False, derivative=False):
-    """Closest residuals and derivatives on the fitted sheet. / 当てはめた板の最近点残差と微分。"""
-    _check_budget()
-    faces, pose = _sheet_faces(x, count)
-    distances, parameters, normals = zip(*(face.closest(points) for face in faces))
-    ds = np.asarray(distances)
-    label = np.argmin(np.abs(ds), axis=0)
-    residual = ds[label, np.arange(len(points))]
-    if identify:
-        return residual, np.array([face.label for face in faces])[label]
-    if not derivative:
-        return np.r_[residual, _cap_residual(ends, pose)]
-    # 最近点の位置は接線方向に動く。微分は法線方向への形の変化で求める。
-    # Differentiating the geometry at a fixed closest parameter gives the normal derivative.
-    rows = [np.flatnonzero(label == j) for j in range(len(faces))]
-    columns = []
-    step = 1e-6
-    for dx in np.eye(len(x))*step:
-        _check_budget()
-        above, forward = _sheet_faces(x+dx, count)
-        below, backward = _sheet_faces(x-dx, count)
-        col = np.empty(len(points))
-        for j, ids in enumerate(rows):
-            f = parameters[j][ids]
-            delta = below[j].at(f)-above[j].at(f)
-            col[ids] = np.sum(normals[j][ids]*delta, axis=1)
-        columns.append(np.r_[col, _cap_residual(ends, forward)-_cap_residual(ends, backward)]/(2*step))
-    return np.column_stack(columns)
-
-
-def _drawing_dimensions(x, count, k):
-    lengths, turns, inner, _, _ = _sheet_path(x, count)
-    t = x[3]
-    theta = np.abs(turns)
-    inner_set = inner*np.tan(theta/2)
-    outer_set = (inner+t)*np.tan(theta/2)
-    return np.r_[t, theta, inner, inner+t, lengths,
-                 lengths+np.r_[0., inner_set]+np.r_[inner_set, 0.],
-                 lengths+np.r_[0., outer_set]+np.r_[outer_set, 0.],
-                 x[2]+np.r_[0., np.cumsum(turns)], lengths.sum()+theta @ (inner+k*t)]
-
-
-def _fit_sheet(ring, section, thickness_tol, straight_tol):
-    """Fit the shared flat and arc model. / 平面と円弧の共通モデルを当てはめる。"""
-    from scipy.optimize import least_squares
-
-    x, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
-    points = ring if section.sigma else _collinear(ring)
-    if count > 24 or len(points)*(count+1) > 250_000:
-        _check_budget("too many samples and bends for the sheet fit")
-    turn = x[5+count:5+2*count]
-    lower = np.r_[[-np.inf]*3, np.full(count+2, _EPS), np.where(turn > 0, _EPS, -math.pi+_EPS), np.zeros(count)]
-    upper = np.r_[[np.inf]*(count+5), np.where(turn > 0, math.pi-_EPS, -_EPS), np.full(count, np.inf)]
-    try:
-        fit = least_squares(_sheet_samples, x, args=(count, points, ends), bounds=(lower, upper), max_nfev=80,
-                            jac=lambda *args: _sheet_samples(*args, derivative=True),
-                            gtol=1e-15, ftol=1e-12, xtol=1e-13)
-    except (ValueError, np.linalg.LinAlgError) as exc:
-        raise ValueError("bent_sheet: cannot fit a connected sheet. Include both ends and sample the flats and arcs") from exc
-    rms = float(np.sqrt(np.mean(fit.fun**2)))
-    budget = 1.7*section.sigma + section.chord + 128*section.rounding + section.quantization
-    allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
-    if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
-        raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
-    return fit, x, count, ends, points, rms
-
-
-@_bounded_section
-def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = None,
-               straight_tol_deg: float = 0.05, noise_mm: float | None = None,
-               chord_error_mm: float = 0.) -> dict:
-    """曲げ板の脚と円弧を当てはめ展開長を測る / Fit bent sheet legs, arcs and developed length in mm.
-
-    Supply one closed section ring in mm or a closed ``mesh_cut_by_plane`` result.
-    Samples may miss the corners. The model fits both square ends, each flat, and
-    paired tangent arcs of a common thickness. ``thickness_tol`` is fractional and
-    ``straight_tol_deg`` checks paired directions. Each bend gives its angle and
-    inner and outer radii. ``radius_source`` identifies a radius that needs the
-    assumption of tangency to both flats. With ``k_factor`` in [0, 1], developed
-    length includes the allowance at ``inner_radius_mm + k_factor*thickness_mm``.
-
-    ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
-    noise or set it to zero when there is no point noise. Decimal file grids
-    contribute a separate coordinate allowance, reported as ``rounding_mm``.
-    For a coarse mesh set
-    ``chord_error_mm`` to the maximum boundary sag. ``uncertainty`` gives individual
-    absolute half-widths. The developed length needs observable end faces. Invalid
-    or ambiguous geometry, including a 180-degree return, raises ``ValueError``.
-    Large searches can refuse within the 5 s work limit.
-
-    一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
-    曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
-    ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
-    ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
-    雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
-    """
-    op = "bent_sheet"
-    thickness_tol = _number(thickness_tol, op, "thickness_tol", 0, 1)
-    straight_tol = math.radians(_number(straight_tol_deg, op, "straight_tol_deg", 0, 90))
-    k = None if k_factor is None else _number(k_factor, op, "k_factor", 0, 1)
-    section = _section(rings, noise_mm, op, chord_error_mm)
-    if len(section.rings) != 1:
-        raise ValueError(f"{op}: a bent sheet section is one ring. Isolate one sheet without holes")
-    fit, x, count, ends, points, rms = _fit_sheet(section.rings[0], section, thickness_tol, straight_tol)
-
-    values = _drawing_dimensions(fit.x, count, k or 0.)
-    # 展開長・仮想交点にも相関を含める / Include covariance in developed length and virtual sharps.
-    d = np.eye(len(fit.x))*1e-6
-    gradients = np.column_stack([(_drawing_dimensions(fit.x+h, count, k or 0.) -
-                                  _drawing_dimensions(fit.x-h, count, k or 0.))/(2e-6) for h in d])
-    half = _fit_error(fit.jac, gradients, section, model_error=3*max(0., rms-section.sigma))
-    half[0] = math.hypot(half[0], abs(fit.x[3]-x[3])/2)
-    t = float(values[0])
-    bends, bend_u, legs, leg_u = [], [], [], []
-    _, labels = _sheet_samples(fit.x, count, points, identify=True)
-    steps = []
-    end_measured = all(measured for _, measured in ends)
-    if not end_measured:
-        steps.append("Sample both end faces to resolve developed length")
-    for i in range(count):
-        ai, ri, ro = (1+i, 1+count+i, 1+2*count+i)
-        theta, u_theta = float(values[ai]), float(half[ai])
-        if theta <= u_theta or math.pi-theta <= u_theta or values[ro] <= half[ro]:
-            raise ValueError(f"{op}: a bend is within fit uncertainty. Sample longer flats and both curved faces")
-        source = "tangent-to-both-flats"
-        inner = points[labels == i+1]
-        if len(inner) >= 3 and values[ri] > section.point_u:
-            try:
-                _, rad, _, jac = _circle(inner, section)
-                if _fit_error(jac, np.array([[0., 0., 1.]]), section)[0] <= .2*rad:
-                    source = "arc"
-            except ValueError:
-                pass
-        bends.append({"angle_deg": math.degrees(theta), "inner_radius_mm": section.mm(values[ri]),
-                      "outer_radius_mm": section.mm(values[ro]), "radius_source": source})
-        bend_u.append({"angle_deg": math.degrees(u_theta), "inner_radius_mm": section.mm(half[ri]),
-                       "outer_radius_mm": section.mm(half[ro])})
-    for i in range(count+1):
-        j = 1+3*count+i
-        ids = [j, j+count+1, j+2*(count+1), j+3*(count+1)]
-        keys = ("straight_length_mm", "inside_length_mm", "outside_length_mm", "direction_deg")
-        measured = (i != 0 or ends[0][1]) and (i != count or ends[1][1])
-        legs.append(dict(zip(keys, [*(section.mm(values[k]) if measured else None for k in ids[:3]),
-                                    math.degrees(values[ids[3]]) % 180.])))
-        leg_u.append(dict(zip(keys, [*(section.mm(half[k]) if measured else None for k in ids[:3]),
-                                     math.degrees(half[ids[3]])])))
-    return {"thickness_mm": section.mm(t), "rounding_mm": section.mm(section.quantization),
-            "legs": legs, "bends": bends, "k_factor": k, "next_steps": steps,
-            "flat_length_mm": section.mm(values[-1]) if k is not None and end_measured else None, **section.noise(),
-            "uncertainty": {"thickness_mm": section.mm(half[0]), "legs": leg_u, "bends": bend_u,
-                            "flat_length_mm": section.mm(half[-1]) if k is not None and end_measured else None}}

@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 import fullseye as fs
-from examples.section_dimensions import _right_angle_sheet, main as run_mesh_example
-from test_sectiondims_115 import _turn, bent_sheet_ring, circle
+from examples.section_dimensions import main as run_mesh_example
+from test_sectiondims_115 import circle
 
 
 def _box(x, y, w, h):
@@ -68,61 +68,32 @@ def test_noisy_sections_have_dimension_uncertainties(declared):
     def jitter(r):
         return r + rng.normal(0, sigma, r.shape)
 
-    ring, outside, inside, flat = bent_sheet_ring([16, 20, 24], [90, -75], 1.6, 2.5, step=.32)
-    out = fs.bent_sheet([jitter(ring)], k_factor=.42, **kwargs)
-    err = out["uncertainty"]
-    assert out["noise_source"] == ("declared" if declared else "estimated")
-    assert out["noise_mm"] == pytest.approx(sigma, rel=0 if declared else .65)
-    assert abs(out["thickness_mm"]-1.6) < err["thickness_mm"] < .2
-    assert abs(out["flat_length_mm"]-flat(.42)) < err["flat_length_mm"] < 2
-    legs = sorted(zip(out["legs"], err["legs"]), key=lambda pair: pair[0]["straight_length_mm"])
-    for i, (leg, half) in enumerate(legs):
-        assert abs(leg["inside_length_mm"]-inside[i]) < half["inside_length_mm"]
-        assert abs(leg["outside_length_mm"]-outside[i]) < half["outside_length_mm"]
-    for bend, half in zip(out["bends"], err["bends"]):
-        assert abs(bend["inner_radius_mm"]-2.5) < half["inner_radius_mm"]
-        assert abs(bend["outer_radius_mm"]-4.1) < half["outer_radius_mm"]
-
     holes = fs.section_holes([_box(0, 0, 20, 10), jitter(circle((3, 5), 2, 64)),
                               jitter(circle((10, 5), 1.5, 64))], **kwargs)
     assert abs(holes["ligament_mm"][0][1]-3.5) < holes["uncertainty"]["ligament_mm"][0][1]
     assert abs(holes["edge_distance_mm"][0]-1) < holes["uncertainty"]["edge_distance_mm"][0]
 
 
-def test_unresolvable_bend_and_noise_parameters():
-    ring, *_ = bent_sheet_ring([22, 18], [180], 2, 3, step=.3)
-    with pytest.raises(ValueError, match="virtual sharp.*180-degree return"):
-        fs.bent_sheet([ring], noise_mm=0.)
+def test_invalid_round_tolerance_refuses():
     with pytest.raises(ValueError, match="round_tol"):
         fs.section_holes([_box(0, 0, 10, 5)], round_tol=float("nan"))
-
-
-def test_sheet_tolerances_change_acceptance():
-    ring = _right_angle_sheet(3, 2, 12, 8)
-    ring[0, 0] += .07
-    out = fs.bent_sheet([ring], thickness_tol=.05, straight_tol_deg=.8, noise_mm=.001)
-    assert abs(out["thickness_mm"] - 2) <= out["uncertainty"]["thickness_mm"]
-    with pytest.raises(ValueError, match="thickness varies"):
-        fs.bent_sheet([ring], thickness_tol=.01, straight_tol_deg=.8, noise_mm=.001)
-    with pytest.raises(ValueError, match="not parallel"):
-        fs.bent_sheet([ring], thickness_tol=.05, straight_tol_deg=.05, noise_mm=.001)
 
 
 def test_facade_ledger_help_and_mesh_example():
     import typed_catalog
 
-    for name in ("section_holes", "bent_sheet"):
-        assert name in fs.__all__
-        spec = fs.op_assist(name, measure=False)
-        assert spec["module"] == "sectiondims"
-        assert spec["params"][0]["name"] == "rings" and spec["params"][0]["sort"] == "table"
-        noise = next(p for p in spec["params"] if p["name"] == "noise_mm")
-        assert noise["kind"] == "number" and noise["unit"] == "mm"
-        assert next(p for p in spec["params"] if p["name"] == "chord_error_mm")["unit"] == "mm"
-        row = next(row for row in typed_catalog.catalog() if row[0] == name)
-        assert row[1:4] == ("solidconv", ["table"], "table")
-        sample, _warnings = fs.op_run(name)
-        assert sample["noise_mm"] == 0 and sample["uncertainty"]
+    name = "section_holes"
+    assert name in fs.__all__
+    spec = fs.op_assist(name, measure=False)
+    assert spec["module"] == "sectiondims"
+    assert spec["params"][0]["name"] == "rings" and spec["params"][0]["sort"] == "table"
+    noise = next(p for p in spec["params"] if p["name"] == "noise_mm")
+    assert noise["kind"] == "number" and noise["unit"] == "mm"
+    assert next(p for p in spec["params"] if p["name"] == "chord_error_mm")["unit"] == "mm"
+    row = next(row for row in typed_catalog.catalog() if row[0] == name)
+    assert row[1:4] == ("solidconv", ["table"], "table")
+    sample, _warnings = fs.op_run(name)
+    assert sample["noise_mm"] == 0 and sample["uncertainty"]
     run_mesh_example()
 
 

@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3821,
+    "executable": 3820,
     "reasons": {
-      "python_signature": 2856,
+      "python_signature": 2855,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -415,7 +415,7 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4058,
+    "edges": 4057,
     "conversion_pairs": 447,
     "conversion_edge_incidence": 2763
   },
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1445,
-      "consumed_by": 698,
+      "produced_by": 1444,
+      "consumed_by": 697,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -253501,87 +253501,6 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.02
-        },
-        {
-          "name": "noise_mm",
-          "type": "float | None",
-          "required": false,
-          "range": "undocumented",
-          "unit": "undocumented",
-          "default": null
-        },
-        {
-          "name": "chord_error_mm",
-          "type": "float",
-          "required": false,
-          "range": "undocumented",
-          "unit": "undocumented",
-          "default": 0.0
-        }
-      ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "bundle_semantics": "unknown",
-      "source_ref": "S00048"
-    },
-    {
-      "op": "bent_sheet",
-      "inputs": [
-        "table"
-      ],
-      "output": "table",
-      "category": "solidconv",
-      "family": null,
-      "family_candidate": null,
-      "family_candidate_source": null,
-      "type_semantics": "typed",
-      "consumes_input": true,
-      "executable": true,
-      "compute": {
-        "structure": "unknown",
-        "intensity": "memory_or_unknown",
-        "source_ref": "S00048"
-      },
-      "implementations": [
-        {
-          "backend": "python/registry",
-          "status": "available",
-          "source_ref": "S00048"
-        }
-      ],
-      "runtime_target": {
-        "module": "sectiondims",
-        "callable": "bent_sheet"
-      },
-      "executor": {
-        "kind": "python",
-        "module": "sectiondims",
-        "callable": "bent_sheet"
-      },
-      "parameter_schema": [
-        {
-          "name": "thickness_tol",
-          "type": "float",
-          "required": false,
-          "range": "undocumented",
-          "unit": "undocumented",
-          "default": 0.05
-        },
-        {
-          "name": "k_factor",
-          "type": "float | None",
-          "required": false,
-          "range": "undocumented",
-          "unit": "undocumented",
-          "default": null
-        },
-        {
-          "name": "straight_tol_deg",
-          "type": "float",
-          "required": false,
-          "range": "undocumented",
-          "unit": "undocumented",
-          "default": 0.05
         },
         {
           "name": "noise_mm",

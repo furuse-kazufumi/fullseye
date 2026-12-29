@@ -48,11 +48,11 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mesh_extrude_polygon](../solid/mesh_extrude_polygon.md) · [mesh_revolve_polygon](../solid/mesh_revolve_polygon.md) · [mesh_from_shape](../solid/mesh_from_shape.md) · [mesh_shadow_region](mesh_shadow_region.md) · [section_holes](section_holes.md) · [bent_sheet](bent_sheet.md)
+[mesh_extrude_polygon](../solid/mesh_extrude_polygon.md) · [mesh_revolve_polygon](../solid/mesh_revolve_polygon.md) · [mesh_from_shape](../solid/mesh_from_shape.md) · [mesh_shadow_region](mesh_shadow_region.md) · [section_holes](section_holes.md)
 
 ## 同カテゴリ(`section`)
 
-[mesh_shadow_region](mesh_shadow_region.md) · [section_holes](section_holes.md) · [bent_sheet](bent_sheet.md)
+[mesh_shadow_region](mesh_shadow_region.md) · [section_holes](section_holes.md)
 
 ---
 *Provenance: solidconv.py — SOLIDCONV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

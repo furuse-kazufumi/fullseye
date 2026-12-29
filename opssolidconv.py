@@ -26,7 +26,6 @@ _CATALOG = {
         ("mesh_cut_by_plane", ["mesh", "table"], "table"),
         ("mesh_shadow_region", ["mesh", "table", "scalar"], "table"),
         ("section_holes", ["table"], "table"),
-        ("bent_sheet", ["table"], "table"),
     ],
 }
 

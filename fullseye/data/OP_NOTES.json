@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4054,
- "n_notes": 4060,
+ "n_ops": 4053,
+ "n_notes": 4059,
  "notes": {
   "vol_dilate": [
    {
@@ -42837,16 +42837,6 @@
     "in": "calresult",
     "out": "table",
     "path": "docs/ops/simcal/report/simcal_report.md"
-   }
-  ],
-  "bent_sheet": [
-   {
-    "op": "bent_sheet",
-    "dim": "solidconv",
-    "category": "section",
-    "in": "table",
-    "out": "table",
-    "path": "docs/ops/solidconv/section/bent_sheet.md"
    }
   ],
   "mesh_cut_by_plane": [
