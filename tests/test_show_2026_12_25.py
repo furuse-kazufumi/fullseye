@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import configparser
+import gc
 import io
 import os
 import subprocess
@@ -102,6 +103,7 @@ class Desk:
                 self.end(client)
         gone = wait_until(lambda: view._connect(False) is None)
         self.patch.undo()
+        gc.collect()                                             # a store of handles deletes its folder when it is collected, not before
         wait_until(lambda: not os.listdir(self.folder), 5)       # the pipe closes a moment before the notes are deleted
         left = os.listdir(self.folder)
         if gone and not left:
