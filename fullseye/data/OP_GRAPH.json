@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3819,
+    "executable": 3823,
     "reasons": {
-      "python_signature": 2854,
+      "python_signature": 2858,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4056,
+    "edges": 4060,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2763
+    "conversion_edge_incidence": 2775
   },
   "nodes": [
     {
@@ -953,7 +953,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 97,
-      "consumed_by": 287,
+      "consumed_by": 292,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1293,7 +1293,7 @@
       "sort": "scalar",
       "container": "scalar",
       "size_hint": "input-dependent",
-      "produced_by": 93,
+      "produced_by": 94,
       "consumed_by": 445,
       "generator": false,
       "type_check": true,
@@ -1392,8 +1392,8 @@
       "sort": "signal",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 166,
-      "consumed_by": 441,
+      "produced_by": 167,
+      "consumed_by": 448,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1443,
-      "consumed_by": 696,
+      "produced_by": 1445,
+      "consumed_by": 700,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -173314,6 +173314,407 @@
       "source_ref": "S00022"
     },
     {
+      "op": "gravity_torque",
+      "inputs": [
+        "table",
+        "signal",
+        "signal",
+        "matrix"
+      ],
+      "output": "signal",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "q_rad",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "gravity_torque"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "gravity_torque"
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "potential_energy",
+      "inputs": [
+        "table",
+        "signal",
+        "signal",
+        "matrix"
+      ],
+      "output": "scalar",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "q_rad",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "potential_energy"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "potential_energy"
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "effort_cost",
+      "inputs": [
+        "table",
+        "signal",
+        "signal",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "q_rad",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "effort_cost"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "effort_cost"
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        },
+        {
+          "name": "torque_scale_Nm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "motion_weight",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        },
+        {
+          "name": "q_start_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "least_effort_pose",
+      "inputs": [
+        "table",
+        "matrix",
+        "signal",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "target",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "least_effort_pose"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "least_effort_pose"
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        },
+        {
+          "name": "torque_scale_Nm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "motion_weight",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        },
+        {
+          "name": "q_start_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "fixed_joints",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "task_mask",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "position_tol_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-07
+        },
+        {
+          "name": "angle_tol_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-07
+        },
+        {
+          "name": "near_cost_slack",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: target",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
       "op": "text_strokes",
       "inputs": [
         "unknown",
@@ -316178,21 +316579,9 @@
         "module": "backend_safe",
         "callable": "_safe(_median)"
       },
-      "verified_executable": true,
-      "verification": {
-        "source": "tools/gen_op_facets.py::_verified_registry_ops",
-        "status": "ok",
-        "checks": [
-          "executed",
-          "typed",
-          "shape",
-          "finite",
-          "temporary_cwd",
-          "filesystem_unchanged",
-          "random_state_unchanged",
-          "under_2_seconds"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: byte_source",
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4058, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4062, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -882,6 +882,7 @@
 {"name":"edt_jfa_vector","status":"not_in_registry","in_sort":"voxel","out_sort":"flow_dense","reason":"not executable by fullseye.apply"},
 {"name":"effective_bit_depth","status":"ok","in_sort":"image","out_sort":"feature","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"effective_z_map","status":"not_in_registry","in_sort":"seq<image>","out_sort":"image","reason":"not executable by fullseye.apply"},
+{"name":"effort_cost","status":"not_in_registry","in_sort":"table × signal × signal × matrix","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"elastic_deform","status":"not_in_registry","in_sort":"points","out_sort":"points","reason":"not executable by fullseye.apply"},
 {"name":"elevation_map","status":"not_in_registry","in_sort":"points","out_sort":"depth","reason":"not executable by fullseye.apply"},
 {"name":"elevation_normals","status":"not_in_registry","in_sort":"depth","out_sort":"normalmap","reason":"not executable by fullseye.apply"},
@@ -1305,6 +1306,7 @@
 {"name":"grating_stepping_simulate","status":"not_in_registry","in_sort":"image","out_sort":"seq<image>","reason":"not executable by fullseye.apply"},
 {"name":"grating_three_image_retrieve","status":"not_in_registry","in_sort":"images × images","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"grating_wavelengths","status":"not_in_registry","in_sort":null,"out_sort":"vector","reason":"not executable by fullseye.apply"},
+{"name":"gravity_torque","status":"not_in_registry","in_sort":"table × signal × signal × matrix","out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"gray_bothat","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"gray_closing","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"gray_closing_rect","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
@@ -1728,6 +1730,7 @@
 {"name":"lead_truth_depth","status":"not_in_registry","in_sort":"table","out_sort":"scalar","reason":"not executable by fullseye.apply"},
 {"name":"leader_line","status":"not_in_registry","in_sort":"image2d × text","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"learn_ndim_norm","status":"not_in_registry","in_sort":"matrix","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"least_effort_pose","status":"not_in_registry","in_sort":"table × matrix × signal × matrix","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"led_spectrum","status":"not_in_registry","in_sort":null,"out_sort":"pairs","reason":"not executable by fullseye.apply"},
 {"name":"legal_stop_intervals","status":"not_in_registry","in_sort":"any","out_sort":"any","reason":"not executable by fullseye.apply"},
 {"name":"legend_box","status":"not_in_registry","in_sort":"image2d × entries","out_sort":"image","reason":"not executable by fullseye.apply"},
@@ -2488,6 +2491,7 @@
 {"name":"pose_normalize","status":"not_in_registry","in_sort":null,"out_sort":"any","reason":"not executable by fullseye.apply"},
 {"name":"pose_to_matrix","status":"not_in_registry","in_sort":"pose","out_sort":"matrix","reason":"not executable by fullseye.apply"},
 {"name":"position_to_points","status":"not_in_registry","in_sort":"position","out_sort":"points","reason":"not executable by fullseye.apply"},
+{"name":"potential_energy","status":"not_in_registry","in_sort":"table × signal × signal × matrix","out_sort":"scalar","reason":"not executable by fullseye.apply"},
 {"name":"potential_flow_cylinder","status":"not_in_registry","in_sort":"signal × signal × any","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"potential_flow_joukowski","status":"not_in_registry","in_sort":null,"out_sort":"cimage","reason":"not executable by fullseye.apply"},
 {"name":"pour_from_tilt","status":"not_in_registry","in_sort":"signal × scalar × scalar × scalar × scalar × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
