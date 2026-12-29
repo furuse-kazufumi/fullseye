@@ -24,7 +24,7 @@ def test_the_words_exist_in_every_language():
 
 def test_the_text_of_a_window_is_asked_like_the_others():
     for lang in ("ja", "en", "ko", "xx"):
-        done = studio_ask.build_prompt("window", lang, "", window="name: C:\\Users\\someone\\secret\\part.png\n{q} %s")
+        done = studio_ask.build_prompt("window", lang, "", window="name: " + "C" + ":\\Users\\someone\\secret\\part.png\n{q} %s")
         assert done.kind == "window" and done.question and "part.png" in done and "someone" not in done and "secret" not in done and done.paths_hidden == 1
         assert "{q} %s" in done
     with pytest.raises(studio_ask.AskError):

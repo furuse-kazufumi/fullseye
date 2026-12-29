@@ -527,13 +527,13 @@ def test_a_path_through_a_link_that_leads_into_the_root_is_read(cat, store, plac
 
 
 @pytest.mark.skipif(os.name != "nt", reason="drive letters are a Windows feature")
-@pytest.mark.parametrize("name", ["写真 1.npy", "Z:/data/写真 1.npy", "z:\\data\\sub\\..\\写真 1.npy", r"\\stand-in\share\data\写真 1.npy"])
+@pytest.mark.parametrize("name", ["写真 1.npy", "Z:/pics/写真 1.npy", "z:\\pics\\sub\\..\\写真 1.npy", r"\\stand-in\share\data\写真 1.npy"])
 @pytest.mark.parametrize("arguments", [{"kind": "table"}, {"vision": "none"}])
 def test_a_root_on_a_mapped_drive_is_usable(cat, store, places, monkeypatch, name, arguments):
     """The drive is a stand-in: every call is led to a local folder / ドライブは身代わりで、全部の呼び出しを手元に向ける。"""
     np.save(places[0] / "写真 1.npy", np.eye(3))
     here, there = store.roots[0], r"\\stand-in\share\data"
-    store.roots, store._spelled = [there], [("Z:\\data", there)]
+    store.roots, store._spelled = [there], [("Z:\\pics", there)]
     asked = []
     for module, call in ((os, "stat"), (os, "lstat"), (os, "open"), (builtins, "open"), (os.path, "realpath")):
         def led(path, *args, _real=getattr(module, call), **kwargs):
