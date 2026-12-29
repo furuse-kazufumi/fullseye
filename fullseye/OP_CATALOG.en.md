@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (538 examples)
+### 2-D image / signal / geometry (539 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -145,6 +145,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_thermal_radiometry` — ops: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — ops: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope` (+3 more) `py -3.11 examples/poc_geodetic_height_frames.py`
 - `drop_contact_angle` — ops: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
+- `section_dimensions` — ops: `mesh_cut_by_plane`, `mesh_extrude_polygon`, `plane_frame`, `section_holes` `py -3.11 examples/section_dimensions.py`
 
 **morphing**
 - `image_morph` — ops: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
