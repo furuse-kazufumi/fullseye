@@ -21,7 +21,7 @@ lang: ko
 
 *여섯 장면 모두 실제 연산자 출력입니다: 에지 방향 / 연결 성분 선별 / 서브픽셀 계측 / SDF에서 메시로 / 포인트 클라우드 클러스터링 / 렌즈 디포커스.*
 
-**Fullseye**(작업명 imgevolve)는 HALCON/HDevelop 급의 실용 도구입니다. numpy 네이티브 이미지 처리 연산자 라이브러리에, HDevelop 스타일의 비주얼 파이프라인 설계 환경(Fullseye Studio)과 실행 런타임(FullseyeEngine)을 갖추고 있습니다. 연산자는 약 **947**개(레지스트리 기준), 실제 HALCON 연산자 **1016/2313**개를 genuine(이름만이 아니라 진짜로 같은 동작을 하는) 구현으로 제공하며, 48개 카테고리를 아우릅니다.
+**Fullseye**(작업명 imgevolve)는 HALCON/HDevelop 급의 실용 도구입니다. numpy 네이티브 이미지 처리 연산자 라이브러리에, HDevelop 스타일의 비주얼 파이프라인 설계 환경(Fullseye Studio)과 실행 런타임(FullseyeEngine)을 갖추고 있습니다. 연산자는 약 **949**개(레지스트리 기준), 실제 HALCON 연산자 **1016/2313**개를 genuine(이름만이 아니라 진짜로 같은 동작을 하는) 구현으로 제공하며, 48개 카테고리를 아우릅니다.
 
 ★ **이미지 처리 라이브러리에서는 드물게, Fullseye 는 「가상 광학 설계」까지 내장** —— 얇은/두꺼운 렌즈·광선 추적·Seidel 수차·PSF/MTF 에 더해, damped-least-squares(Levenberg–Marquardt)로 렌즈 처방 자체를 최적화(`optimize_lens`). **촬상계를 설계하고 그 상을 위 연산자로 검사하기까지 일관되게** 할 수 있다 —— 반도체·정밀 계측에서 효과적인 차별화.
 
@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 57,403건** — 1.3.12에 포함, commit `4118e8f389`, 2026-12-29에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
+**회귀 테스트 58,432건** — 1.4.0에 포함, commit `2ba6f2602a`, 2026-12-29에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.3.12)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.0)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: ko
 | `validated-public-real-data` | 공개 실측 데이터를 쓰는 예가 게이트에서 실제로 실행됨 | 9 |
 | `validated-hardware` | 실기로 검증(외부 보고를 수리한 경우에만) | 0 |
 
-예 537건 중 게이트가 실제로 실행하는 것은 532건.
+예 546건 중 게이트가 실제로 실행하는 것은 541건.
 
 ### 버전별 연산자 수
 
@@ -137,9 +137,9 @@ lang: ko
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.10 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 55,341 |
 | 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
 | 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
+| 1.4.0 | 2026-12-29 | 4,065 | 3,099 | 1,017 | 320 | 58,432 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -157,6 +157,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 <table class="vent">
 <tr>
 <td align="center" width="25%"><a href="pocs/en/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>모든 PoC 사례 보기</b></a></td>
+<td align="center" width="25%"><a href="pocs/en/#poc_rough_contact_scratch"><img src="articles/assets/poc/poc_rough_contact_scratch/01_scratch.png" alt="" width="160" height="160" loading="lazy"><br><b>Gap over a scratched flat face</b></a></td>
 <td align="center" width="25%"><a href="pocs/en/#poc_dic_stress"><img src="articles/assets/poc/poc_dic_stress/stress.png" alt="" width="160" height="160" loading="lazy"><br><b>Measure surface stress change from a photo pair</b></a></td>
 </tr>
 </table>
@@ -165,7 +166,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 <!-- poc-index:start -->
 
-## PoC 시리즈 — 참값을 두고 푼 실제 문제 319건
+## PoC 시리즈 — 참값을 두고 푼 실제 문제 320건
 
 모두 닫힌 형태 또는 합성으로 엄밀한 참값을 가지며, 제로 포인트(아무것도 하지 않는 경우)를 반드시 함께 적습니다. 전체 목록: [examples/README.md](../examples/README.md). 분야를 누르면 펼쳐집니다.
 
@@ -549,10 +550,11 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>기타</b> (4)</summary>
+<details class="vpoc"><summary><b>기타</b> (5)</summary>
 <ul>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> Measure surface stress change from a photo pair</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> Scoring Gravitational-Lens Images with Ordinary Industrial Measurement Operators</li>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rough_contact_scratch.py"><code>poc_rough_contact_scratch</code></a> Gap over a scratched flat face</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> Did It Settle, or Did We Just Scan It Again — What Changes When You Cut at the Detection Limit</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> How One Star Image Reveals Satellite Attitude</li>
 </ul>
@@ -564,16 +566,16 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 ## 연산자 찾기
 
-**4,058개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
+**4,071개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
 
-**실측 커버리지**: 진화 연산자 947/947, 타입 원장 3088/3088, 한 줄 파사드 `fullseye.<이름>` 864/1766 — **파사드는 아직 절반**.
+**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3099/3099, 한 줄 파사드 `fullseye.<이름>` 871/1776 — **파사드는 아직 절반**.
 
-**내용 실측**: 4058건 중 실행 가능한 예제가 붙은 것은 **3961**건(97건은 없음), 사용법이 120자 이상인 것은 **3868**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4058건 모두.
+**내용 실측**: 4071건 중 실행 가능한 예제가 붙은 것은 **3974**건(97건은 없음), 사용법이 120자 이상인 것은 **3881**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4071건 모두.
 
 | 차원 | 연산자 수 | 입구 |
 |---|---:|---|
-| `2d` | 964 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 787 | [INDEX](ops/drive/INDEX.md) |
+| `2d` | 966 | [INDEX](ops/2d/INDEX.md) |
+| `drive` | 793 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 519 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
@@ -600,11 +602,11 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `graph` | 20 | [INDEX](ops/graph/INDEX.md) |
 | `specular` | 20 | [INDEX](ops/specular/INDEX.md) · [guide](ops/specular/guides/specular_photometric.md) |
 | `blob` | 19 | [INDEX](ops/blob/INDEX.md) · [guide](ops/blob/guides/blob_analysis.md) |
+| `measure1d` | 19 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `quat` | 19 | [INDEX](ops/quat/INDEX.md) · [guide](ops/quat/guides/quaternion_monogenic.md) |
 | `multivar` | 18 | [INDEX](ops/multivar/INDEX.md) · [guide](ops/multivar/guides/design_of_experiments.md) |
 | `camview` | 17 | [INDEX](ops/camview/INDEX.md) |
 | `lightfield` | 17 | [INDEX](ops/lightfield/INDEX.md) · [guide](ops/lightfield/guides/lightfield_depth.md) |
-| `measure1d` | 17 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` | 17 | [INDEX](ops/photon/INDEX.md) · [guide](ops/photon/guides/photon_timeresolved.md) |
 | `imgforensics` | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` | 16 | [INDEX](ops/shapestat/INDEX.md) · [guide](ops/shapestat/guides/shape_statistics.md) |
@@ -612,8 +614,8 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `astrostack` | 14 | [INDEX](ops/astrostack/INDEX.md) |
 | `emproof` | 14 | [INDEX](ops/emproof/INDEX.md) · [guide](ops/emproof/guides/emproof.md) |
 | `live4d` | 14 | [INDEX](ops/live4d/INDEX.md) · [guide](ops/live4d/guides/live4d.md) |
+| `matchreg` | 14 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
 | `colortransport` | 13 | [INDEX](ops/colortransport/INDEX.md) |
-| `matchreg` | 12 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
 | `profile` | 12 | [INDEX](ops/profile/INDEX.md) · [guide](ops/profile/guides/profile_metrology.md) |
 | `volcolor` | 11 | [INDEX](ops/volcolor/INDEX.md) |
 | `llmcore` | 10 | [INDEX](ops/llmcore/INDEX.md) · [guide](ops/llmcore/guides/llmcore.md) |
@@ -631,10 +633,10 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
 | `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
+| `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
 | `solidconv` | 5 | [INDEX](ops/solidconv/INDEX.md) |
 | `cadmap` | 4 | [INDEX](ops/cadmap/INDEX.md) |
-| `fit` | 4 | [INDEX](ops/fit/INDEX.md) |
 | `text` | 3 | [INDEX](ops/text/INDEX.md) |
 | `pharma` | 2 | [INDEX](ops/pharma/INDEX.md) |
 | `display` | 1 | [INDEX](ops/display/INDEX.md) |
@@ -649,7 +651,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 ## C / C++에서 사용하기
 
-Fullseye의 연산자 가운데 **805**개(C SDK 대장 952행 중)를 C 함수로 호출할 수 있는 개발용 프리뷰 SDK입니다(C++에는 얇은 RAII 계층 `fullseye.hpp`). pybind11로 **CPython 3.11을 같은 프로세스에 임베드**하는 방식이므로, 빌드와 실행 모두에 Fullseye가 설치된 Python 3.11 환경이 필요합니다(Python 없이는 동작하지 않습니다). DLL은 배포하지 않으며, 헤더·브리지 소스·CMake 설정이 `pip install fullseye`에 들어 있어 사용자의 컴파일러로 빌드합니다.
+Fullseye의 연산자 가운데 **807**개(C SDK 대장 954행 중)를 C 함수로 호출할 수 있는 개발용 프리뷰 SDK입니다(C++에는 얇은 RAII 계층 `fullseye.hpp`). pybind11로 **CPython 3.11을 같은 프로세스에 임베드**하는 방식이므로, 빌드와 실행 모두에 Fullseye가 설치된 Python 3.11 환경이 필요합니다(Python 없이는 동작하지 않습니다). DLL은 배포하지 않으며, 헤더·브리지 소스·CMake 설정이 `pip install fullseye`에 들어 있어 사용자의 컴파일러로 빌드합니다.
 
 빌드는 세 줄입니다:
 
@@ -859,7 +861,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 문서 지도 — 전 371건
 
-**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,058건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
+**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,071건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
 
 **Getting started**(13)
 
