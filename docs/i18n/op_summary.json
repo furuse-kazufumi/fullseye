@@ -33896,13 +33896,22 @@
    "hi": "HDR capture की मापी गई dynamic range (EMVA 1288 परिभाषा) और उसका closed form (``table``)।"
   },
   "matchreg/find_deformable_shape_model": {
-   "fp": "d41f04aff8cd",
-   "en": "``found`` reports a pose candidate. Check ``identity_confirmed`` for the taught shape and ``field_confirmed`` for the displacement map.",
-   "zh": "``found`` 表示找到了候选姿态。用 ``identity_confirmed`` 确认示教形状，用 ``field_confirmed`` 确认位移场。",
-   "tw": "``found`` 表示找到候選姿態。用 ``identity_confirmed`` 確認示教形狀，用 ``field_confirmed`` 確認位移場。",
-   "ko": "``found`` 는 자세 후보를 나타냅니다. 학습한 형상은 ``identity_confirmed``, 변위장은 ``field_confirmed`` 로 확인합니다.",
-   "de": "``found`` meldet eine mögliche Pose. ``identity_confirmed`` bestätigt die eingelernte Form und ``field_confirmed`` das Verschiebungsfeld.",
-   "hi": "``found`` संभावित मुद्रा बताता है। सिखाई गई आकृति के लिए ``identity_confirmed`` और विस्थापन मानचित्र के लिए ``field_confirmed`` देखें।"
+   "fp": "808f84459c5b",
+   "en": "``found`` reports a pose candidate. ``trained_edges_confirmed`` means every trained edge was seen within the local checks. Other differences can still be present.",
+   "zh": "``found`` 表示候选姿态。``trained_edges_confirmed`` 表示局部检查观察到了所有示教边缘。仍可能存在其他差异。",
+   "tw": "``found`` 表示候選姿態。``trained_edges_confirmed`` 表示局部檢查觀察到所有示教邊緣。仍可能存在其他差異。",
+   "ko": "``found``는 자세 후보를 나타냅니다. ``trained_edges_confirmed``는 국소 검사에서 학습한 모든 경계가 관측되었음을 뜻합니다. 다른 차이는 남아 있을 수 있습니다.",
+   "de": "``found`` meldet eine mögliche Pose. ``trained_edges_confirmed`` heißt, dass die lokale Prüfung alle eingelernten Kanten gesehen hat. Andere Unterschiede sind weiterhin möglich.",
+   "hi": "``found`` एक संभावित मुद्रा बताता है। ``trained_edges_confirmed`` का अर्थ है कि स्थानीय जाँच में सिखाए गए सभी किनारे दिखे। दूसरे अंतर मौजूद हो सकते हैं।"
+  },
+  "matchreg/rectify_deformable_shape_match": {
+   "fp": "70204040ff90",
+   "en": "Sample a deformable match in template coordinates and return visibility and field support masks.",
+   "zh": "将变形匹配结果重采样到模板坐标，并返回可见性和位移场支持掩膜。",
+   "tw": "將變形匹配結果重取樣至模板座標，並回傳可見性與位移場支援遮罩。",
+   "ko": "변형 매칭 결과를 템플릿 좌표에서 다시 샘플링하고 가시성과 변위장 지지 마스크를 반환합니다.",
+   "de": "Eine verformte Übereinstimmung in Vorlagenkoordinaten abtasten und Masken für Sichtbarkeit und Abstützung des Feldes zurückgeben.",
+   "hi": "विकृत मिलान को टेम्पलेट निर्देशांकों में सैंपल करें और दृश्यता तथा विस्थापन फ़ील्ड के समर्थन के मास्क लौटाएँ।"
   },
   "matchreg/features_sift": {
    "fp": "c27d898dd32f",

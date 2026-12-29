@@ -61,6 +61,7 @@ _CATALOG = {
         ("ransac_fundamental", "featmatch", ["table"], "table"),
         ("features_accuracy_table", "featmatch", ["image2d"], "table"),
         ("find_deformable_shape_model", "shapematch", ["table", "image2d"], "table"),
+        ("rectify_deformable_shape_match", "shapematch", ["table", "image2d", "table"], "table"),
     ],
     # 強度による位置合わせ —— ECC / MI / B-spline FFD、場の取り出し、精度の地図、収束の範囲。
     "intensityreg": [

@@ -2343,6 +2343,10 @@ EXAMPLES = [
      "name": "曲がった穴あきラベルの照合 / Locate a bent, perforated label",
      "summary": "解析形状を面積積分し、曲げ・伸びの変位場を真値と比較する。"
                 "Integrate the analytic silhouette and check the recovered bend and stretch against ground truth."},
+    {"id": "shape_match_deform_inspect", "task": "registration", "data": "synthetic",
+     "name": "曲げを戻した板の濃淡比較 / Inspect a straightened plate",
+     "summary": "変形照合の画像を教示座標に戻し、可視性と格子の支持を使って濃淡の許容帯を比較する。"
+                "Rectify the match and compare its intensities with a variation model using the visibility and support masks."},
     {"id": "poc_part_locate_features", "task": "registration", "data": "synthetic",
      "name": "散らかった台の上の部品を、SIFT / ORB の照合 + ホモグラフィで位置決めする(真値つき)",
      "summary": "寸法表から描いた板金部品(穴 4・長穴・面取り・刻印)を回転 37 度・0.85 倍・わずかな遠近・照明 0.8 倍・ぼけ・雑音で背景に置き、features_sift → features_match → ransac_homography で位置決め: 4 隅誤差 0.367 px、中心 0.011 mm、回転 0.062 度。ORB でも 0.733 px。★既存の Harris + パッチ記述子(features.match_keypoints)は 37 度回転で 4 隅誤差 158 px。features_accuracy_table が部品のテンプレートで壊れる条件を表にする(最悪はぼけ σ=4 の 5.9 px)。★貼り合わせ: 重なり 80 px の帯に正しい組が 9 つだけのとき、8 自由度の射影は 4 隅誤差 9.38 px、物理に合わせた並進の模型は 0.081 px —— ransac_homography(model=\"translation\") と既存の mosaic.gen_projective_mosaic で貼った絵と真の絵の差 rms 0.0094(撮像の雑音 0.0100 以下)。"},

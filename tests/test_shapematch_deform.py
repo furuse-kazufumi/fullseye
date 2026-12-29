@@ -10,6 +10,7 @@ import fullseye as fs
 from examples.shape_match_deform import (
     SCENE_CENTER, SCENE_SHAPE, TEMPLATE_CENTER, TEMPLATE_SHAPE, field_truth, render, rotation,
 )
+from examples.shape_match_deform_inspect import PLATES, render as render_plate
 from shapematch import (
     _deformable_rigid_motion, _distinct_deformable_hits, create_shape_model, find_shape_model,
     set_shape_model_origin,
@@ -48,8 +49,8 @@ def test_rigid_pose_and_score_preserved(model):
     assert result["max_displacement"] == 0
     assert result["pose_angle"] == result["angle"]
     np.testing.assert_array_equal(result["displacement"], 0)
-    assert result["identity_confirmed"] is result["field_confirmed"] is True
-    assert result["matches"][0]["identity_confirmed"] is result["matches"][0]["field_confirmed"] is True
+    assert result["trained_edges_confirmed"] is result["field_confirmed"] is True
+    assert result["matches"][0]["trained_edges_confirmed"] is result["matches"][0]["field_confirmed"] is True
     assert result["unconfirmed_parts"] == []
 
 
@@ -123,11 +124,12 @@ def test_no_pose_or_field_without_support(model):
     assert result["displacement"] is None and result["max_displacement"] is None
     assert result["supported"] is None and result["matches"] == []
     assert result["explained_fraction"] < 0.55
-    assert result["identity_confirmed"] is result["field_confirmed"] is False
+    assert result["trained_edges_confirmed"] is result["field_confirmed"] is False
     assert result["unconfirmed_parts"] == []
+    assert result["shape_departures"] == []
 
 
-def test_part_pose_does_not_confirm_the_identity_of_a_substituted_feature():
+def test_part_pose_can_have_an_unconfirmed_bore():
     r, c = np.ogrid[-34:35, -110:111]
     shell = (c / 98)**6 + ((r - 0.04 * c) / 22)**6 < 1
     bore = ((r + 3) / 7)**2 + ((c - 26) / 10)**2 < 1
@@ -138,10 +140,10 @@ def test_part_pose_does_not_confirm_the_identity_of_a_substituted_feature():
     match = fs.ledger.find_deformable_shape_model
     correct = np.pad(template, ((22, 23), (47, 32)), constant_values=0.12)
     substituted = np.pad(np.where(shell & ~slot & ~pilot, 0.8, 0.12), ((22, 23), (47, 32)), constant_values=0.12)
-    assert match(model, correct)["identity_confirmed"]
+    assert match(model, correct)["trained_edges_confirmed"]
     hit = match(model, substituted)
     assert hit["found"] and (hit["row"], hit["col"]) == (56, 157)
-    assert hit["identity_confirmed"] is hit["field_confirmed"] is False
+    assert hit["trained_edges_confirmed"] is hit["field_confirmed"] is False
     bore_parts = [p for p in hit["unconfirmed_parts"] if np.linalg.norm(np.subtract(p["center"], [31, 136])) < 3]
     assert bore_parts and all(p["length"] >= 30 and p["support"] < 0.8 for p in bore_parts)
 
@@ -155,7 +157,7 @@ def test_hidden_and_cut_rigid_parts_retain_the_pose(model):
     for picture, expected in ((hidden, SCENE_CENTER), (clipped, (SCENE_CENTER[0], SCENE_CENTER[1] - cut))):
         hit = fs.ledger.find_deformable_shape_model(model, picture)
         assert hit["found"] and hit["partly_seen"]
-        assert hit["identity_confirmed"] is hit["field_confirmed"] is False and hit["unconfirmed_parts"]
+        assert hit["trained_edges_confirmed"] is hit["field_confirmed"] is False and hit["unconfirmed_parts"]
         np.testing.assert_allclose([hit["row"], hit["col"]], expected, atol=0.5)
         np.testing.assert_array_equal(hit["displacement"], 0)
 
@@ -219,9 +221,9 @@ def test_large_bend_and_saturated_field_are_refused(model):
     legal = render(SCENE_SHAPE, SCENE_CENTER, bend=12)
     hit = match(model, legal, max_displacement=10)
     assert hit["found"] and 9 < hit["max_displacement"] < 10
-    assert hit["identity_confirmed"] is True and hit["field_confirmed"] is False
+    assert hit["trained_edges_confirmed"] is True and hit["field_confirmed"] is False
     clear = match(model, legal, max_displacement=11)
-    assert clear["identity_confirmed"] is clear["field_confirmed"] is True
+    assert clear["trained_edges_confirmed"] is clear["field_confirmed"] is True
     np.testing.assert_allclose(clear["displacement"], hit["displacement"], rtol=0, atol=1e-12)
     saturated = match(model, legal, max_displacement=8)
     assert not saturated["found"] and saturated["explained_fraction"] > 0.95
@@ -386,3 +388,81 @@ def test_bad_pixel_and_masked_rows_raise_but_plain_rows_work(model):
     legal = np.ma.array(template, mask=False)
     hit = match(model, list(legal))
     assert hit["found"] and (hit["row"], hit["col"]) == TEMPLATE_CENTER
+
+
+def test_grey_plug_weakens_trained_edges_under_uniform_exposure_change():
+    plate = PLATES[0]
+    model = create_shape_model(render_plate(plate))
+    match = fs.ledger.find_deformable_shape_model
+    assert match(model, render_plate(plate, gain=0.74, bias=0.07))["trained_edges_confirmed"]
+    plugged = render_plate(plate, kind="plug", size=12, gain=0.74, bias=0.07)
+    hit = match(model, plugged)
+    assert hit["found"] and hit["explained_fraction"] > 0.98 and hit["field_confirmed"]
+    assert not hit["trained_edges_confirmed"]
+    center = np.array(plugged.shape) // 2 + plate.bores[1][:2]
+    weak = [p for p in hit["unconfirmed_parts"] if p.get("reason") == "low_contrast"]
+    assert weak
+    assert any(np.linalg.norm(np.subtract(p["center"], center)) < 2 and p["support"] < 0.5 for p in weak)
+
+
+def test_closed_bore_departure_is_measured_against_the_surrounding_bow():
+    plate = PLATES[0]
+    template = render_plate(plate)
+    model = create_shape_model(template)
+    match = fs.ledger.find_deformable_shape_model
+    assert match(model, render_plate(plate, bend_pct=3))["shape_departures"] == []
+    oval = match(model, render_plate(plate, bend_pct=3, kind="oval", size=4))
+    assert oval["found"]
+    y, x, radius = plate.bores[2]
+    expected_center = np.array(template.shape) // 2 + [y, x]
+    departure, = [p for p in oval["shape_departures"] if np.linalg.norm(p["center"] - expected_center) < 2]
+    theta = np.linspace(0, 2 * np.pi, 720, endpoint=False)
+    radial_change = 1 / np.hypot(np.cos(theta) / (radius + 4), np.sin(theta) / radius) - radius
+    assert departure["departure_px"] == pytest.approx(np.quantile(radial_change, 0.8), abs=0.75)
+    assert departure["departure_px"] > departure["tolerance_px"] >= 1.45
+
+
+def test_rectification_samples_signed_motion_after_the_taught_pose():
+    template = np.pad(np.full((3, 5), 0.8), 2, constant_values=0.15)
+    model = set_shape_model_origin(create_shape_model(template), 2, 3)
+    rows, cols = np.array([1, 3, 5]), np.array([1, 4, 7])
+    rr, cc = np.meshgrid(rows, cols, indexing="ij")
+    grid = np.stack((0.25 + 0.25 * rr, -0.5 + 0.1 * cc), axis=-1)
+    supported = np.ones(rr.shape, bool)
+    supported[0, 0] = False
+    hit = dict(found=True, row=4.25, col=4.5, pose_angle=90,
+               grid_rows=rows.tolist(), grid_cols=cols.tolist(), displacement=grid.tolist(),
+               supported=supported.tolist())
+    y, x = np.indices((13, 15))
+    picture = 0.04 * y + 0.005 * x
+    scene_valid = np.ones_like(picture, bool)
+    scene_valid[4, 5] = False
+    rectified, notes = fs.op_run("rectify_deformable_shape_match", model, picture, hit,
+                                 scene_valid=scene_valid, strict=True)
+    assert notes == []
+    r, c = np.indices(template.shape)
+    sample_row = 4.25 - (c - 3) + (0.25 + 0.25 * np.clip(r, 1, 5))
+    sample_col = 4.5 + (r - 2) + (-0.5 + 0.1 * np.clip(c, 1, 7))
+    unseen = (sample_row < 0) | ((np.abs(sample_row - 4) < 1) & (np.abs(sample_col - 5) < 1))
+    unsupported = (r < 1) | (r > 5) | (c < 1) | (c > 7) | ((r < 3) & (c < 4))
+    np.testing.assert_array_equal(rectified["unseen"], unseen)
+    np.testing.assert_array_equal(rectified["unsupported"], unsupported)
+    np.testing.assert_array_equal(rectified["valid"], ~(unseen | unsupported))
+    np.testing.assert_allclose(rectified["image"], np.where(unseen, 0, 0.04 * sample_row + 0.005 * sample_col), atol=1e-12)
+
+
+def test_rectification_of_exact_and_missing_matches_and_bad_masks(model):
+    image = model["template"]
+    match = fs.ledger.find_deformable_shape_model(model, image)
+    rectify = fs.ledger.rectify_deformable_shape_match
+    result = rectify(model, image, match["matches"][0])
+    np.testing.assert_array_equal(result["image"], image)
+    assert result["valid"].any() and not result["unseen"].any()
+    missing = fs.ledger.find_deformable_shape_model(model, np.zeros_like(image))
+    result = rectify(model, image, missing)
+    assert result["unseen"].all() and result["unsupported"].all()
+    assert not result["valid"].any() and not result["image"].any()
+    with pytest.raises(ValueError, match="grid axes"):
+        rectify(model, image, dict(match, grid_rows=[0, 0]))
+    with pytest.raises(ValueError, match="scene_valid"):
+        rectify(model, image, match, scene_valid=np.ones_like(image))

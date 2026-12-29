@@ -1215,12 +1215,12 @@ def _deformable_array(value, name):
         raise ValueError(f"{name} must contain real numbers") from exc
 
 
-def _deformable_number(value, name, **limits):
+def _deformable_number(value, name, *, op="find_deformable_shape_model", **limits):
     """数値変換の例外をそろえる / Use a consistent exception for numeric settings."""
     from argcheck import real_number
 
     try:
-        return real_number(value, name, "find_deformable_shape_model", **limits)
+        return real_number(value, name, op, **limits)
     except OverflowError as exc:
         raise ValueError(f"{name} must be finite") from exc
 
@@ -1460,7 +1460,7 @@ def _clipped_deformable_seeds(model, img, angles, pivot, span, max_matches, min_
 
 
 def _normal_edge_offsets(field, points, normals, offsets, min_contrast, polarity, scale=1.0,
-                         prefer_strength=False):
+                         prefer_strength=False, *, measure_strength=False):
     """法線上の勾配ピークを探す / Find a subpixel gradient peak along each normal."""
     gx, gy = field[:2]
     locations = points[:, :, None] + normals[:, :, None] * offsets
@@ -1483,7 +1483,11 @@ def _normal_edge_offsets(field, points, normals, offsets, min_contrast, polarity
     fraction = 0.5 * (right[row, idx] - left[row, idx]) / curvature
     displacement = offsets[idx + 1] + np.clip(fraction, -0.5, 0.5) * (offsets[1] - offsets[0])
     found = peak[row, idx]
-    return np.where(found, displacement, 0.0), np.where(found, direction[row, idx + 1], 0.0)
+    shift = np.where(found, displacement, 0.0)
+    agreement = np.where(found, direction[row, idx + 1], 0.0)
+    if measure_strength:
+        return shift, agreement, np.where(found, middle[row, idx], 0.0)
+    return shift, agreement
 
 
 def _deformation_basis(points, rows, cols):
@@ -1973,8 +1977,8 @@ def _confirmation_contours(template, edge_mask, scale):
     return sorted(contours, key=lambda item: -item[1])
 
 
-def _placed_confirmation_edges(hit, points, normals, pivot, center, origin):
-    """返した格子と姿勢で点と接線を写す / Map points and tangents through the actual returned field."""
+def _deformable_frame(hit, pivot, center, origin):
+    """報告された姿勢から写像の原点を得る / Get the mapping origin from the reported pose."""
     turn = np.deg2rad(hit["pose_angle"] % 360)
     c, s = np.cos(turn), np.sin(turn)
     rotate = np.array([[c, s], [-s, c]])
@@ -1982,6 +1986,12 @@ def _placed_confirmation_edges(hit, points, normals, pivot, center, origin):
     if origin is None:
         position += pivot - center
         origin = pivot
+    return rotate, origin, position
+
+
+def _placed_confirmation_edges(hit, points, normals, pivot, center, origin):
+    """返した格子と姿勢で点と接線を写す / Map points and tangents through the actual returned field."""
+    rotate, origin, position = _deformable_frame(hit, pivot, center, origin)
     placed = (points - origin) @ rotate + position
     tangents = normals[:, ::-1] * [-1, 1]
     direction = tangents @ rotate
@@ -2013,20 +2023,11 @@ def _confirmation_geometry(template, template_field, points, normals, edge_mask,
     return contours, points, normals
 
 
-def _deformable_confirmation(hit, scoring_field, geometry, groups, motion, min_contrast, pivot, center, origin):
-    """成分と局所区間ごとに対応を検証する / Verify individual features and short stretches independently."""
-    cap, max_slope, scale = motion
+def _unconfirmed_edge_parts(geometry, groups, votes, verify_scale, threshold):
+    """成分と短い区間の支持を集計する / Summarize support by component and short stretch."""
     count = len(groups)
-    contours, points, normals = geometry
-    placed, facing = _placed_confirmation_edges(hit, points, normals, pivot, center, origin)
-    verify_scale = max(1.0, 0.8 * scale)
-    shift, agreement = _normal_edge_offsets(scoring_field, placed, facing, _normal_window(2 * verify_scale, verify_scale),
-                                            min_contrast, hit["_polarity"], verify_scale)
-    inside = np.all((placed >= 0) & (placed <= np.asarray(scoring_field[0].shape) - 1), axis=1)
-    votes = inside & (agreement > 0) & (np.abs(shift) <= 1.45 * verify_scale)
+    contours, points, _ = geometry
     parts = []
-    threshold = 0.88
-    outline_error = 0.0
 
     def record(samples, length, support):
         parts.append(dict(center=tuple(float(x) for x in samples.mean(axis=0)),
@@ -2036,10 +2037,6 @@ def _deformable_confirmation(hit, scoring_field, geometry, groups, motion, min_c
     start = count
     for index, (arc, length, closed) in enumerate(contours):
         support = votes[start:start + len(arc)]
-        if index == 0:
-            residual = np.where(agreement[start:start + len(arc)] > 0,
-                                np.abs(shift[start:start + len(arc)]), 2 * verify_scale)
-            outline_error = float(np.sqrt(np.mean(np.minimum(residual, 2 * verify_scale)**2)))
         start += len(arc)
         width = min(len(arc), int(np.ceil(10 * verify_scale * len(arc) / length)))
         fraction = support.mean()
@@ -2067,10 +2064,30 @@ def _deformable_confirmation(hit, scoring_field, geometry, groups, motion, min_c
         # Sobel 帯の画素数を局所幅で割った弧長の近似。 / Estimate length from the trained band and its width.
         extent = np.ptp(samples, axis=0)
         record(samples, max(np.linalg.norm(extent), len(samples) / 3), fractions[label])
+    return parts
 
-    identity = not parts
+
+def _deformable_confirmation(hit, scoring_field, geometry, groups, motion, min_contrast, pivot, center, origin):
+    """探索時と同じ幾何の支持を検証する / Check geometric support for the existing pose selection rule."""
+    cap, max_slope, scale = motion
+    count = len(groups)
+    contours, points, normals = geometry
+    placed, facing = _placed_confirmation_edges(hit, points, normals, pivot, center, origin)
+    verify_scale = max(1.0, 0.8 * scale)
+    shift, agreement, strength = _normal_edge_offsets(
+        scoring_field, placed, facing, _normal_window(2 * verify_scale, verify_scale),
+        min_contrast, hit["_polarity"], verify_scale, measure_strength=True)
+    inside = np.all((placed >= 0) & (placed <= np.asarray(scoring_field[0].shape) - 1), axis=1)
+    votes = inside & (agreement > 0) & (np.abs(shift) <= 1.45 * verify_scale)
+    parts = _unconfirmed_edge_parts(geometry, groups, votes, verify_scale, 0.88)
+    outline_error = 0.0
+    if contours:
+        outline = slice(count, count + len(contours[0][0]))
+        residual = np.where(agreement[outline] > 0, np.abs(shift[outline]), 2 * verify_scale)
+        outline_error = float(np.sqrt(np.mean(np.minimum(residual, 2 * verify_scale)**2)))
+
     field_confirmed = False
-    if identity and inside[count:].all() and all(hit["visible_ends"]):
+    if not parts and inside[count:].all() and all(hit["visible_ends"]):
         basis, spacing = _deformation_basis(points[:count], hit["grid_rows"], hit["grid_cols"])
         total = np.asarray(basis.sum(axis=0)).ravel()
         observed = basis.T @ votes[:count]
@@ -2083,16 +2100,102 @@ def _deformable_confirmation(hit, scoring_field, geometry, groups, motion, min_c
         motion_clear = (not hit["max_displacement"] or
                         (hit["max_displacement"] < 0.9 * cap and _grid_slope(grid, spacing) < 0.9 * max_slope))
         field_confirmed = bool(covered and motion_clear)
-    return dict(identity_confirmed=identity, unconfirmed_parts=parts, field_confirmed=field_confirmed), outline_error
+    confirmation = dict(unconfirmed_parts=parts, field_confirmed=field_confirmed)
+    return confirmation, outline_error, (placed, facing, shift, votes, strength)
+
+
+def _weak_deformable_edges(template_field, geometry, groups, votes, strength, scale):
+    """教示時の勾配で正規化し、周囲と比較する / Compare the scene-to-template contrast ratio with nearby edges."""
+    contours, points, _ = geometry
+    count = len(groups)
+    taught = ndimage.map_coordinates(template_field[2], points.T, order=1, mode="nearest", prefilter=False)
+    reliable = votes & (taught > 1e-9)
+    ratio = np.divide(strength, taught, out=np.zeros_like(strength), where=reliable)
+    exterior = slice(count, count + len(contours[0][0])) if contours else slice(count)
+    outer = reliable[exterior]
+    pool = ratio[exterior][outer] if outer.any() else ratio[reliable]
+    if not pool.size:
+        return []
+    typical = np.median(pool)
+    weak = reliable & (ratio < 0.65 * typical)
+    if contours:
+        direction = int(np.argmax(np.ptp(points[exterior], axis=0)))
+        along = points[exterior, direction][outer]
+        start = exterior.stop
+        for arc, _, _ in contours[1:]:
+            low, high = arc[:, direction].min(), arc[:, direction].max()
+            padding = max(high - low, 10 * scale)
+            near = (along >= low - padding) & (along <= high + padding)
+            reference = np.median(pool[near]) if np.count_nonzero(near) >= 10 else typical
+            segment = slice(start, start + len(arc))
+            weak[segment] = reliable[segment] & (ratio[segment] < 0.65 * reference)
+            start = segment.stop
+    if not weak.any():
+        return []
+    parts = _unconfirmed_edge_parts(geometry, groups, ~weak, scale, 0.5)
+    for part in parts:
+        part["reason"] = "low_contrast"
+    return parts
+
+
+def _closed_contour_departures(hit, scoring_field, geometry, count, evidence, scale, min_contrast, frame):
+    """内周を除いた滑らかな場からの法線差 / Measure normal departures from a smooth field fitted to the exterior."""
+    contours, points, _ = geometry
+    if len(contours) < 2 or not contours[0][2]:
+        return []
+    outer = contours[0][0]
+    outline = slice(count, count + len(outer))
+    placed, facing, shift, votes, _ = evidence
+    keep = votes[outline]
+    if np.count_nonzero(keep) < max(12, 0.75 * len(outer)):
+        return []
+    lo, hi = outer.min(axis=0), outer.max(axis=0)
+    if np.any(hi - lo < 2):
+        return []
+    from skimage.measure import points_in_poly
+
+    contained = points_in_poly(np.array([arc.mean(axis=0) for arc, _, _ in contours[1:]]), outer)
+    if not any(inside and closed for inside, (_, _, closed) in zip(contained, contours[1:])):
+        return []
+    rotate, origin, position = frame
+    arc_points = points[count:]
+    rigid = (arc_points - origin) @ rotate + position
+    y, x = ((arc_points - (lo + hi) / 2) / ((hi - lo) / 2)).T
+    terms = np.column_stack((np.ones_like(x), y, x, y*y, y*x, x*x))
+    normals = facing[outline][keep]
+    design = (terms[:len(outer)][keep, :, None] * normals[:, None, :]).reshape(len(normals), -1)
+    offset = placed[outline][keep] - rigid[:len(outer)][keep]
+    motion = (offset * normals).sum(axis=1) + shift[outline][keep]
+    coeff = np.linalg.lstsq(design, motion, rcond=0.05)[0]
+    error = np.abs(design @ coeff - motion)
+    tolerance = max(1.45 * scale, 2 * float(np.quantile(error, 0.8)))
+    smooth = rigid + terms @ coeff.reshape(-1, 2)
+    departures = []
+    start = len(outer)
+    for inside, (arc, length, closed) in zip(contained, contours[1:]):
+        end = start + len(arc)
+        if inside and closed and np.all(arc.min(axis=0) > lo) and np.all(arc.max(axis=0) < hi):
+            radius = np.clip(0.5 * np.ptp(arc, axis=0).min(), 3 * scale, 12 * scale)
+            offset, agreement = _normal_edge_offsets(
+                scoring_field, smooth[start:end], facing[count + start:count + end],
+                _normal_window(radius, scale), min_contrast, hit["_polarity"], scale)
+            observed = (agreement > 0) & (np.abs(offset) <= radius)
+            if np.count_nonzero(observed) >= max(6, 0.75 * len(arc)):
+                departure = float(np.quantile(np.abs(offset[observed]), 0.8))
+                if departure > tolerance:
+                    departures.append(dict(center=tuple(float(x) for x in arc.mean(axis=0)), length=float(length),
+                                           departure_px=departure, tolerance_px=tolerance))
+        start = end
+    return departures
 
 
 def find_deformable_shape_model(model, image, *, angles=None, max_displacement=None,
                                 max_slope=0.25, min_score=0.5, min_explained=0.55, max_matches=1,
                                 grid_pitch=None, smooth_sigma=None):
-    """``found`` は姿勢候補を示す。同一性は ``identity_confirmed``、変位は ``field_confirmed`` で確認する。
+    """``found`` は姿勢候補、``trained_edges_confirmed`` は教示した縁の確認を示す。他の差は残りうる。
 
-    ``found`` reports a pose candidate. Check ``identity_confirmed`` for the
-    taught shape and ``field_confirmed`` for the displacement map.
+    ``found`` reports a pose candidate. ``trained_edges_confirmed`` means every
+    trained edge was seen within the local checks. Other differences can still be present.
 
     Parameters
     ----------
@@ -2153,23 +2256,33 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
         edges, an end is inferred hidden or fewer than 90% of model points have
         support. Unsupported points can arise from occlusion, absent features or
         weak agreement.
-        ``identity_confirmed`` requires at least 88% local edge support on each
+        ``trained_edges_confirmed`` requires at least 88% local edge support on each
         trained component, including hole and slot contours and sliding outline
         stretches. The outline windows span about 10 pixels at the reference
         resolution and grow with the verification scale. A sample must lie in
         the image and have a nearby, similarly oriented edge with the requested
-        polarity. ``unconfirmed_parts`` reports weak components or stretches as
+        polarity. A component or stretch also fails if a majority of its samples
+        have less than 65% of the surrounding scene-to-template contrast ratio.
+        ``unconfirmed_parts`` reports weak components or stretches as
         dictionaries with ``center`` (template row, column), estimated ``length``
-        in template pixels and ``support`` in [0, 1].
-        ``field_confirmed`` also requires distributed support at grid nodes with
-        taught edges. A fitted field must stay below 90% of both motion limits.
+        in template pixels and ``support`` in [0, 1]. Entries with
+        ``reason="low_contrast"`` give the fraction without a measured contrast shortfall.
+        ``shape_departures`` reports ``center``, ``length``, ``departure_px`` and
+        ``tolerance_px`` for closed inner contours with enough visible edge samples.
+        The departure is the 80th percentile of absolute normal offsets from a
+        quadratic motion estimated on the main exterior without the inner contour.
+        The tolerance is the larger of the local edge tolerance (1.45 px at reference
+        resolution) and twice the exterior's 80th-percentile residual. The check needs
+        at least 75% of the inner contour samples to have corresponding nearby edges.
+        ``field_confirmed`` requires geometric support distributed across grid nodes
+        with taught edges. A fitted field must stay below 90% of both motion limits.
         ``matches`` contains the distinct candidates, best score first. The top-level
         pose, field and confirmation flags describe the first match. Suppression uses shared
         supporting scene edges. ``ambiguous`` flags a different search angle
         within 0.02 of the score on the same edges. If ``found`` is false, ``matches`` is empty
         and pose, grids, displacement, ``supported``, ``visible_ends``,
         ``missing_edge_fraction`` and maximum are ``None``. Both confirmation
-        flags are false and ``unconfirmed_parts`` is empty on a miss.
+        flags are false and ``unconfirmed_parts`` and ``shape_departures`` are empty on a miss.
         ``angle`` は探索角。中心付近の支持を重みとして剛体成分を ``row``, ``col``,
         ``pose_angle`` に移し、この姿勢に画像座標の残差変位を加える。半画素以内で平行移動が
         一致する場合は探索角と零変位を返す。剛体候補では元の剛体スコアを返す。
@@ -2177,14 +2290,20 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
         ``supported`` が偽の格子点は正則化による推定値。
         ``visible_ends`` はモデル長手方向の両端の可視性。画面端での切れ、端の遮蔽推定、支持率 90% 未満の
         いずれかで ``partly_seen`` が真。遮蔽、特徴の欠落、低い一致度はいずれも支持率を下げる。
-        ``identity_confirmed`` は穴や長穴を含む教示成分と、外周の短い各区間で局所支持率が 88% 以上の場合に真。
+        ``trained_edges_confirmed`` は穴や長穴を含む教示成分と、外周の短い各区間で局所支持率が 88% 以上の場合に真。
         外周は基準解像度で約 10 px の区間を順に検査し、検証尺度に応じて区間を広げる。
+        教示時に対するコントラスト比が周囲の 65% 未満の標本が過半数を占める区間も不合格。他の差は残りうる。
         ``unconfirmed_parts`` は支持不足箇所の ``center`` (テンプレートの行、列)、
         ``length`` (テンプレート px の推定長)、``support`` ([0, 1]) を返す。
-        ``field_confirmed`` には教示の縁を持つ格子点への分散した支持も必要。推定変位と勾配は各上限の 90% 未満。
+        ``reason="low_contrast"`` の支持率はコントラスト低下が観測されなかった標本の割合。
+        ``shape_departures`` は主外周から推定した二次変位で説明できない閉じた内周の中心、長さ、
+        法線差の絶対値の 80 パーセンタイル ``departure_px`` と許容値 ``tolerance_px`` を返す。
+        許容値は局所許容値 (基準解像度で 1.45 px) と外周残差の 80 パーセンタイルの 2 倍の大きい方。
+        内周の標本の少なくとも 75% に近傍で対応する縁が必要。
+        ``field_confirmed`` には教示の縁を持つ格子点への分散した幾何の支持が必要。推定変位と勾配は各上限の 90% 未満。
         ``matches`` は候補ごとに一つでスコア順。代表姿勢・格子・確認結果は先頭候補のもの。
         同じ画像の縁を説明する別角度とのスコア差が 0.02 以下なら ``ambiguous`` が真。
-        未検出時は両フラグが偽、``matches`` と ``unconfirmed_parts`` は空。
+        未検出時は両フラグが偽、``matches``、``unconfirmed_parts``、``shape_departures`` は空。
 
     Raises
     ------
@@ -2193,8 +2312,9 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
 
     Notes
     -----
-    Scale is fixed. Identification is limited to features resolved in the taught
-    image and the scene. Blur and subpixel differences can make features indistinguishable.
+    Scale is fixed. Blur and subpixel changes limit the visible evidence.
+    Use ``rectify_deformable_shape_match`` and compare intensities in the template frame
+    to inspect additional marks or other changes outside the trained edge checks.
     On the same scene edges, routine fits compete with a verified rigid pose
     plus a 0.03 score margin. A recovered fit can also replace the rigid pose
     when the outline residual improves and the field is confirmed. Rigid verification
@@ -2206,7 +2326,8 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     limit is refused. The bounds apply to the fitted grid vectors. On retry, the
     combined pose and field must explain at least 94% of edge points. Edges
     constrain normal motion. Tangential motion and gaps in edge support depend on regularization.
-    倍率は固定。同一性の確認は教示・入力画像の両方で解像できる特徴が対象。ぼけや画素未満の差は識別しにくい。
+    倍率は固定。ぼけや画素未満の変化は観測できる証拠を制限する。教示した縁以外の変化には
+    ``rectify_deformable_shape_match`` で教示座標に戻した画像の濃淡を比較する。
     同じ画像の縁では、通常の変位推定は検証済みの剛体スコアに 0.03 を加えて比較する。
     再試行で外周残差が改善して変位が確認できた場合も優先する。細かい模様の剛体照合は元の勾配と平滑化した濃淡でも
     検証する。端の遮蔽や画面端で切れた部品も剛体姿勢を返しうる。変位推定には可視端と主な連結エッジ成分の支持が必要。
@@ -2242,7 +2363,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
                   displacement=None, supported=None, score=0.0, explained_fraction=0.0,
                   missing_edge_fraction=None,
                   max_displacement=None, partly_seen=False, visible_ends=None, ambiguous=False, matches=[],
-                  identity_confirmed=False, field_confirmed=False, unconfirmed_parts=[])
+                  trained_edges_confirmed=False, field_confirmed=False, unconfirmed_parts=[], shape_departures=[])
     model_pts, model_normals = model["pts"], model["grad"]
     template = model["template"]
     if len(model_pts) < 3:
@@ -2369,12 +2490,13 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
             if exact and hit["explained_fraction"] == 1:
                 support = hit["supported"]
                 covered = bool(support.any(axis=0).all() and support.any(axis=1).all())
-                confirmation = dict(identity_confirmed=True, field_confirmed=covered, unconfirmed_parts=[])
+                confirmation = dict(trained_edges_confirmed=True, field_confirmed=covered,
+                                    unconfirmed_parts=[], shape_departures=[])
             else:
                 if geometry is None:
                     geometry = _confirmation_geometry(template, template_field, points, model_normals, edge_mask, scale)
                 args = (scoring_field, geometry, groups, motion, min_contrast, pivot, center, origin)
-                confirmation, error = _deformable_confirmation(hit, *args)
+                confirmation, error, evidence = _deformable_confirmation(hit, *args)
                 # 剛体スコアが高くても、外周のずれを変位推定で改善できる場合がある。
                 # A high rigid score can conceal coherent motion visible on the outline.
                 if (cap and max_slope and not hit["max_displacement"] and all(hit["visible_ends"])
@@ -2390,11 +2512,20 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
                                                            None, enclosed, recovery=True)
                     if recovered is not None and recovered[2]:
                         candidate = recovered[0]
-                        checked, fitted_error = _deformable_confirmation(candidate, *args)
+                        checked, fitted_error, fitted_evidence = _deformable_confirmation(candidate, *args)
                         if checked["field_confirmed"] and fitted_error <= 0.65 * error:
                             hit = _distinct_deformable_hits([recovered], span, 1)[0]
                             hit["ambiguous"] = matches[index]["ambiguous"]
-                            matches[index], confirmation = hit, checked
+                            matches[index], confirmation, evidence = hit, checked, fitted_evidence
+                # コントラストと形状差は確定した候補だけに添える / Report contrast and shape evidence after pose selection.
+                verify_scale = max(1.0, 0.8 * scale)
+                *_, votes, strength = evidence
+                parts = confirmation["unconfirmed_parts"]
+                parts.extend(_weak_deformable_edges(template_field, geometry, groups, votes, strength, verify_scale))
+                confirmation["trained_edges_confirmed"] = not parts
+                confirmation["shape_departures"] = _closed_contour_departures(
+                    hit, scoring_field, geometry, len(groups), evidence, verify_scale, min_contrast,
+                    _deformable_frame(hit, pivot, center, origin))
             hit.update(confirmation)
             hit.pop("_polarity")
             hit["row"] += float(start[0])
@@ -2404,6 +2535,117 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     else:
         result.update(score=best_miss[1], explained_fraction=best_miss[2])
     return result
+
+
+def _deformable_mask(value, shape, name):
+    """画素や格子のマスクを検証する / Validate pixel or grid masks, including saved boolean lists."""
+    from arrayform import refuse_masked
+
+    refuse_masked(value, name)
+    mask = np.asarray(value)
+    if mask.shape != shape or mask.dtype.kind != "b":
+        raise ValueError(f"{name} must be a boolean array with shape {shape}")
+    return mask
+
+
+def rectify_deformable_shape_match(model, image, match, *, scene_valid=None):
+    """変形照合を教示画像の座標に戻し、画素の可視性と格子の支持を示す。
+
+    Sample a deformable match in template coordinates and return visibility and field support masks.
+
+    Parameters
+    ----------
+    model : dict
+        The shape model used for the match, with its original template and origin.
+        照合に使用した、元のテンプレートと原点を持つモデル。
+    image : array-like
+        The scene image used for the match, finite 2-D grayscale in [0, 1].
+        照合に使用した、有限な [0, 1] の二次元濃淡画像。
+    match : dict
+        The result of ``find_deformable_shape_model`` or one entry in its ``matches``.
+        照合結果の表、または ``matches`` の候補一件。保存した表も可。
+    scene_valid : array-like of bool or None
+        True for scene pixels available to sample. Supply this mask for known occluders.
+        参照可能な入力画素が真。既知の遮蔽物はここで除く。
+
+    Returns
+    -------
+    dict
+        ``image`` is the bilinearly sampled scene, in the template's shape and scale.
+        ``unseen`` marks positions outside the scene or using an invalid scene pixel
+        with nonzero weight. These positions have value zero in ``image``. ``unsupported``
+        marks locations whose bilinear field estimate uses an unsupported node or
+        clamps a nonzero field outside its grid. A zero field uses the pose outside the grid.
+        ``valid`` is true where both masks are false. For a miss the image is zero,
+        both masks are true, and ``valid`` is false everywhere.
+        ``image`` は教示画像と同じ形・濃淡尺度で双線形補間した入力像。``unseen`` は画面外か無効な入力画素が
+        補間に寄与した場所で真、その画素値は零。``unsupported`` は支持されない節点が寄与したか、
+        格子外で非零の場を端の値に固定した場所で真。零変位の場合は格子外でも姿勢を使う。
+        ``valid`` は両マスクが偽の場所。未検出時は画像が零、両マスクが真、``valid`` はすべて偽。
+
+    Raises
+    ------
+    ValueError
+        Invalid model, image, match, or mask. / モデル、画像、照合結果、マスクに不正な入力。
+
+    Notes
+    -----
+    The masks describe sampling and node support. Interior occlusion requires scene
+    visibility information. Tangential motion between edges can rely on regularization
+    even where the mask permits sampling. See the match's ``field_confirmed`` for the
+    whole-field check and ``shape_departures`` for evidence of local deviations.
+    マスクは標本の可視性と節点の支持を表す。内部の遮蔽には入力の可視情報が必要。
+    有効画素でも縁の間の接線変位は正則化に依存しうる。場全体は ``field_confirmed``、
+    局所のずれは ``shape_departures`` を参照する。
+    """
+    model, img, _, origin = _deformable_inputs(model, image, None)
+    shape = model["shape"]
+    if scene_valid is not None:
+        scene_valid = _deformable_mask(scene_valid, img.shape, "scene_valid")
+    if not isinstance(match, dict) or not isinstance(match.get("found"), (bool, np.bool_)):
+        raise ValueError("match must be a deformable match table with a boolean found flag")
+    if not match["found"]:
+        return dict(image=np.zeros(shape), unseen=np.ones(shape, bool), unsupported=np.ones(shape, bool),
+                    valid=np.zeros(shape, bool))
+    keys = {"row", "col", "pose_angle", "grid_rows", "grid_cols", "displacement", "supported"}
+    if not keys <= match.keys():
+        raise ValueError("match must include a pose, displacement grid and support mask")
+    pose = {name: _deformable_number(match[name], name, op="rectify_deformable_shape_match")
+            for name in ("row", "col", "pose_angle")}
+    axes = [_deformable_array(match[name], name) for name in ("grid_rows", "grid_cols")]
+    for axis, size in zip(axes, shape):
+        if axis.ndim != 1 or len(axis) < 2 or axis[0] < 0 or axis[-1] > size - 1 or np.any(np.diff(axis) <= 0):
+            raise ValueError("grid axes must be increasing vectors within the template, with at least two nodes")
+    grid_shape = tuple(map(len, axes))
+    grid = _deformable_array(match["displacement"], "displacement")
+    if grid.shape != (*grid_shape, 2):
+        raise ValueError("displacement must contain a (drow, dcol) pair for every grid node")
+    supported = _deformable_mask(match["supported"], grid_shape, "supported")
+    rows, cols = [np.arange(size, dtype=float) for size in shape]
+    coords = np.stack(np.meshgrid(rows, cols, indexing="ij"), axis=-1)
+    rotate, pivot, position = _deformable_frame(pose, (np.asarray(shape) - 1) / 2, np.asarray(shape) // 2, origin)
+    scene = (coords - pivot) @ rotate + position
+    uv = np.meshgrid(*(np.interp(axis, nodes, np.arange(len(nodes))) for axis, nodes in zip((rows, cols), axes)),
+                     indexing="ij")
+    unsupported = ndimage.map_coordinates((~supported).astype(float), uv, order=1, mode="nearest",
+                                            prefilter=False) > 0
+    if np.any(grid):
+        scene += np.stack([ndimage.map_coordinates(channel, uv, order=1, mode="nearest", prefilter=False)
+                           for channel in grid.transpose(2, 0, 1)], axis=-1)
+        outside = ((rows < axes[0][0]) | (rows > axes[0][-1]))[:, None] | (
+            (cols < axes[1][0]) | (cols > axes[1][-1]))[None, :]
+        unsupported |= outside
+    last = np.asarray(img.shape) - 1
+    # 直角の回転などで境界から丸め誤差だけ外れた座標を許す。
+    # Allow a rounding error at the image boundary, for example after a right-angle rotation.
+    eps = 16 * np.finfo(float).eps * max(*shape, *img.shape)
+    unseen = np.any((scene < -eps) | (scene > last + eps) | ~np.isfinite(scene), axis=-1)
+    sample = np.clip(np.where(unseen[..., None], 0, scene), 0, last).transpose(2, 0, 1)
+    if scene_valid is not None:
+        unseen |= ndimage.map_coordinates((~scene_valid).astype(float), sample, order=1, prefilter=False) > 0
+    picture = ndimage.map_coordinates(img, sample, order=1, prefilter=False)
+    picture[unseen] = 0
+    return dict(image=picture, unseen=unseen, unsupported=unsupported, valid=~(unseen | unsupported))
 
 
 def create_planar_uncalib_deformable_model(template, min_grad=0.1):
