@@ -210,7 +210,10 @@ def decode_geometry(ext: str, body: np.ndarray, scratch: str) -> dict:
             stream.write(raw)
         part = cad_read_step(path, tolerance_mm=STEP_MESH_TOLERANCE_MM)
         vertices, faces = part["vertices_mm"], part["faces"]
-        step = {key: part[key] for key in ("backend", "bodies", "warnings", "parts", "surfaces", "tolerance_mm", "sampled_chord_error_mm")}
+        step = {key: part[key] for key in ("backend", "bodies", "part_count", "solids", "warnings", "parts", "surfaces",
+                                           "tolerance_mm", "sampled_chord_error_mm", "volume_mm3", "mass_properties_reason")}
+        centroid = part["centroid_mm"]
+        step["centroid_mm"] = None if centroid is None else centroid.tolist()
     elif ext == ".glb":
         from meshio_opt import _gltf_raw_document, read_gltf_merged
 

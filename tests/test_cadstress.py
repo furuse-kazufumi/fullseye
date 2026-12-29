@@ -183,7 +183,7 @@ def test_step_without_cascadio_and_refusal(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "cascadio", None)
     plate_step(f, size=(20., 10., 2.), radius=2.)
     part = C.cad_read_step(f, tolerance_mm=0.05)
-    assert part["backend"] == "stepmesh" and part["bodies"] == 1 and part["unit_in_file"] == "mm"
+    assert part["backend"] == "stepmesh" and part["part_count"] == part["solids"] == 1 and part["unit_in_file"] == "mm"
     assert part["size_mm"] == pytest.approx([20, 10, 2])
     assert part["volume_mm3"] == pytest.approx((200 - np.pi * 4) * 2, rel=1e-3)
     assert part["centroid_mm"] == pytest.approx([0, 0, 1], abs=0.002)
@@ -253,9 +253,10 @@ def read_generated_step(tmp_path, monkeypatch):
     import sys
 
     path = tmp_path / "solids.step"
-    path.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
 
-    def read(nodes, *meshes):
+    def read(nodes, *meshes, source=None):
+        path.write_text(source or "ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+
         def convert(_path, output, **_kwargs):
             Path(output).write_bytes(_test_glb(nodes, *((v / 1000, f) for v, f in meshes)))
             return 0
@@ -276,8 +277,31 @@ def test_step_touching_solids(read_generated_step, offset, separate):
         part = read_generated_step([{"mesh": 0, "name": "Left"}, {"mesh": 1, "name": "Right"}], (v, f), (other, g))
     else:
         part = read_generated_step([{"mesh": 0}], (np.concatenate([v, other]), np.concatenate([f, g + len(v)])))
+    assert part["part_count"] == (2 if separate else 1)
+    assert part["solids"] is None
     assert part["volume_mm3"] == pytest.approx(8 + 12)
     assert part["centroid_mm"] == pytest.approx((8 * np.array([2, 1, 0]) + 12 * np.array([7, 1 + offset[1], 0])) / 20)
+
+
+def test_cascadio_counts_multiple_solids_in_one_part(read_generated_step):
+    from test_stepmesh_115 import W, _cube_faces
+
+    w = W()
+    v, f = block(l=2, w=2, t=2)
+    vertices, faces = [], []
+    for i in range(18):
+        w.solid(_cube_faces(w, 2, (3 * i, 0, -1)))
+        vertices.append(v + [3 * i, 0, 0])
+        faces.append(f + i * len(v))
+    part = read_generated_step([{"mesh": 0, "name": "One part"}],
+                               (np.concatenate(vertices), np.concatenate(faces)), source=w.text())
+    assert part["part_count"] == len(part["parts"]) == 1
+    assert part["solids"] == 18
+    assert "The file holds 18 solids. A stress calculation needs one solid." in part["warnings"]
+    assert part["volume_mm3"] == pytest.approx(18 * 8)
+    assert part["centroid_mm"] == pytest.approx([26.5, 1, 0])
+    with pytest.raises(ValueError, match=r"18 solids\. A stress calculation needs one solid"):
+        C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
 
 
 def test_step_weld_tolerance_is_local_to_each_part(read_generated_step):
@@ -342,6 +366,7 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
     data = _test_glb(nodes, (v / 1000, f), (v / 1000, bad))
     part = C.cad_read_step(path)
     assert part["volume_mm3"] is None and part["centroid_mm"] is None
+    assert "defective casting" in part["mass_properties_reason"] and diagnostic in part["mass_properties_reason"]
     assert any("defective casting" in w and diagnostic in w for w in part["warnings"])
     assert all("0 open edges" not in w for w in part["warnings"])
     with pytest.raises(ValueError, match="no valid solid volume"):
@@ -377,7 +402,7 @@ def test_cascadio_keeps_touching_occurrences_and_a_construction_surface(tmp_path
     monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
     part = C.cad_read_step(path, tolerance_mm=0.05)
     assert part["backend"] == "cascadio" and part["sampled_chord_error_mm"] is None
-    assert part["bodies"] == 2 and [p["name"] for p in part["parts"]] == ["Left", "Right"]
+    assert part["part_count"] == part["solids"] == 2 and [p["name"] for p in part["parts"]] == ["Left", "Right"]
     assert part["volume_mm3"] == pytest.approx(16)
     assert part["centroid_mm"] == pytest.approx([9, -18, 25])
     right = part["parts"][1]

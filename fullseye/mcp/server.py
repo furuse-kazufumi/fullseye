@@ -395,6 +395,7 @@ TOOLS: dict[str, dict] = {
             ".npy の数表は kind=table、点群は kind=points。 "
             "Load STL, OBJ, OFF, PLY, self-contained GLB or STEP (.step/.stp). STEP reports its reader and a tessellation target "
             "that the real surface deviation can exceed. STEP part transforms use mm in the source coordinate frame. "
+            "STEP also reports part and solid counts, volume in mm³ and centroid in source mm, or why volume and centroid are unavailable. "
             "To open and flatten a tube, load it with this tool, then call "
             "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
             "Then call fullseye_show(handle=<result.handle>, window='Flat') and "
@@ -1712,7 +1713,7 @@ def _load_data(a: dict, store: HandleStore) -> dict:
         text += "\nOmitted PLY attributes: " + json.dumps(geometry["omitted_attributes"], ensure_ascii=False)
     if "step" in geometry:
         step = geometry["step"]
-        text += "\n" + "\n".join([f"STEP read by {step['backend']}.", *step["warnings"]])
+        text += "\n" + "\n".join(_step_summary(step))
     return tool_result(text, {**structured, **geometry})
 
 
@@ -4802,6 +4803,21 @@ def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[di
     return a, list(dict.fromkeys(said))
 
 
+def _step_summary(step: dict) -> list[str]:
+    """Describe STEP counts and mass properties / STEP の部品数、ソリッド数、体積と重心を説明する。"""
+    parts, solids = step["part_count"], step["solids"]
+    part_text = f"{parts} {'part' if parts == 1 else 'parts'}"
+    solid_text = "unknown solid count" if solids is None else f"{solids} {'solid' if solids == 1 else 'solids'}"
+    lines = [f"STEP read by {step['backend']} ({part_text}, {solid_text})."]
+    reason = step["mass_properties_reason"]
+    if reason is not None:
+        lines.append(f"Volume and centroid unavailable ({reason}).")
+        return lines + [warning for warning in step["warnings"] if warning not in reason]
+    centroid = ", ".join(f"{coordinate:.6g}" for coordinate in step["centroid_mm"])
+    lines.append(f"Volume is {step['volume_mm3']:.6g} mm³. Centroid is ({centroid}) mm in the source coordinates.")
+    return lines + step["warnings"]
+
+
 def _load_3d(path: str, store: HandleStore, more: dict):
     """3-D のファイル(読める場所は絵と同じ)を窓に出す物と、続きの処理に使えるハンドルにする。3 つ目は言い添える文。"""
     import fullseye_view
@@ -4816,7 +4832,7 @@ def _load_3d(path: str, store: HandleStore, more: dict):
         options = {"unit": "mm", **more}
         item = fullseye_view.pack(value, **options)
         meta = store.put(value, sort="mesh", provenance=[{"load": label}], coordinates={"unit": "mm", "up": "unknown"})
-        return item, meta, " ".join([f"STEP read by {step['backend']}.", *step["warnings"]])
+        return item, meta, " ".join(_step_summary(step))
     if real.lower().endswith((".glb", ".gltf")):
         store.check_gltf_buffers(real)
     try:

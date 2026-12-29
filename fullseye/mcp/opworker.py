@@ -10,7 +10,8 @@ MCP の ``fullseye_pipeline`` は、registry 層の op を同じプロセスで�
 - **メモリ**: 子の見張りスレッドが 50 ms ごとに自分の使用量を読み、op を呼ぶ直前からの**増分**が
   ``max_rss`` を超えたら即終了する(終了コード :data:`EXIT_MEMORY` → ``reason="memory_limit"``)。
   増分で数えるのは、import しただけで commit が 1.8 GB ある環境があるから(2026-11-13 実測)。
-  50 ms の間の急増は次の周期で止まる。
+  STEP はネイティブ処理が GIL を持つため、Windows と Linux では親でも同じプロセスを監視する。
+  The parent also monitors the actual STEP worker on Windows and Linux while native code holds the GIL.
 - **ファイルとネット**: 子は audit hook で、作業用の一時フォルダの外への書き込み・Python と fullseye の
   置き場所の外の読み込み・ソケット・子プロセスの起動を拒否する(``PermissionError``、fail-closed)。
   読める場所は :func:`_read_roots`(Python の本体と site-packages・fullseye の置き場所・作業フォルダ)だけで、
@@ -344,46 +345,43 @@ def _result_limit_error(value, job: dict) -> str | None:
 # --------------------------------------------------------------------------- #
 # 子プロセスの側                                                                #
 # --------------------------------------------------------------------------- #
-def _memory_bytes(pid: int | None = None) -> int:
-    """Process memory (Windows working set or commit, otherwise RSS) / プロセスの使用メモリ。"""
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
+def _windows_memory_bytes(handle) -> int:
+    """Working set or commit for an open process handle / 開いているハンドルのワーキングセットまたはコミット。"""
+    import ctypes
+    from ctypes import wintypes
 
-        class _Counters(ctypes.Structure):
-            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
-                        ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
-                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                        ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
-        kernel32 = ctypes.WinDLL("kernel32")
-        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
-        info = kernel32.K32GetProcessMemoryInfo
-        info.argtypes = [ctypes.c_void_p, ctypes.POINTER(_Counters), wintypes.DWORD]
-        info.restype = ctypes.c_int
-        counters = _Counters()
-        counters.cb = ctypes.sizeof(_Counters)
-        if pid is None:
-            handle = kernel32.GetCurrentProcess()
-        else:
-            open_process = kernel32.OpenProcess
-            open_process.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
-            open_process.restype = wintypes.HANDLE
-            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-            handle = open_process(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION / 照会専用。
-        try:
-            if not handle or not info(handle, ctypes.byref(counters), counters.cb):
-                return 0
-            return int(max(counters.WorkingSetSize, counters.PagefileUsage))
-        finally:
-            if pid is not None and handle:
-                kernel32.CloseHandle(handle)
+    class _Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+    info = ctypes.WinDLL("kernel32").K32GetProcessMemoryInfo
+    info.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Counters), wintypes.DWORD]
+    info.restype = wintypes.BOOL
+    counters = _Counters()
+    counters.cb = ctypes.sizeof(_Counters)
+    if not info(handle, ctypes.byref(counters), counters.cb):
+        return 0
+    return int(max(counters.WorkingSetSize, counters.PagefileUsage))
+
+
+def _statm_memory_bytes(stream) -> int:
+    """Read resident pages from an open Linux statm file / 開いている Linux statm から常駐ページを読む。"""
+    stream.seek(0)
+    return int(stream.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+
+
+def _memory_bytes() -> int:
+    """Memory of the calling process / 呼び出し元の使用メモリ。"""
+    if os.name == "nt":
+        import _winapi
+
+        return _windows_memory_bytes(_winapi.GetCurrentProcess())
     try:
-        with open("/proc/self/statm" if pid is None else f"/proc/{pid}/statm", encoding="ascii") as fh:
-            return int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+        with open("/proc/self/statm", encoding="ascii") as fh:
+            return _statm_memory_bytes(fh)
     except (OSError, ValueError, IndexError):
-        if pid is not None:
-            return 0
         import resource
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         return int(peak if sys.platform == "darwin" else peak * 1024)
@@ -573,6 +571,8 @@ def _child_main(tmp: str) -> int:
     def send(obj: dict) -> None:
         send_text(json.dumps(obj, ensure_ascii=False) + "\n")
 
+    send({"phase": "hello", "pid": os.getpid()})
+
     def encode_reply(obj: dict, limit: int) -> str:
         """返事を 1 行の JSON にし、長さを測る。上限を超えたら、結果の代わりに output_limit の返事にする。"""
         text = json.dumps(obj, ensure_ascii=False) + "\n"
@@ -706,6 +706,76 @@ _BOOT = ("import sys, json; sys.path[:] = json.loads(sys.stdin.readline()); "
 # --------------------------------------------------------------------------- #
 # 親の側                                                                        #
 # --------------------------------------------------------------------------- #
+class _WindowsWorkerJob:
+    """Own the launcher and its descendants / ランチャーとその子孫を一つのジョブで管理する。"""
+
+    CREATE_SUSPENDED = 0x00000004
+
+    def __init__(self):
+        import ctypes
+        import _winapi
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        kernel.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        kernel.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+        kernel.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        self._kernel = kernel
+        self._winapi = _winapi
+        self._job = kernel.CreateJobObjectW(None, None)
+        if not self._job:
+            raise ctypes.WinError(ctypes.get_last_error())
+        self.process = None
+
+    def resume(self, proc: subprocess.Popen) -> None:
+        """Enroll the suspended launcher before it can spawn / 子を起動する前に停止中のランチャーを登録する。"""
+        import ctypes
+        from ctypes import wintypes
+
+        handle = int(proc._handle)
+        if not self._kernel.AssignProcessToJobObject(self._job, handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+        # Popen closes the initial thread handle / Popen は初期スレッドのハンドルを閉じる。
+        resume = ctypes.WinDLL("ntdll").NtResumeProcess
+        resume.argtypes = [wintypes.HANDLE]
+        resume.restype = ctypes.c_long
+        if resume(handle) != 0:
+            raise OSError("the op worker launcher could not be resumed")
+
+    def bind(self, pid: int) -> None:
+        """Keep the kernel handle only for a live job member / 稼働中のジョブ内プロセスのハンドルだけを保持する。"""
+        import ctypes
+        from ctypes import wintypes
+
+        # PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE / 照会と終了待ち。
+        handle = self._winapi.OpenProcess(0x1000 | 0x100000, False, pid)
+        member = wintypes.BOOL()
+        if (not self._kernel.IsProcessInJob(handle, self._job, ctypes.byref(member)) or not member.value
+                or self._winapi.WaitForSingleObject(handle, 0) != self._winapi.WAIT_TIMEOUT):
+            self._winapi.CloseHandle(handle)
+            raise OSError("the reported process is not a live op worker")
+        self.process = handle
+
+    def memory_bytes(self) -> int:
+        """Sample the bound process while it is alive / 登録済みプロセスが稼働中の間だけ計測する。"""
+        if self._winapi.WaitForSingleObject(self.process, 0) == self._winapi.WAIT_TIMEOUT:
+            return _windows_memory_bytes(self.process)
+        return 0
+
+    def close(self) -> None:
+        """Stop the job tree and release both handles / ジョブ全体を止め、両方のハンドルを閉じる。"""
+        try:
+            self._kernel.TerminateJobObject(self._job, 1)
+            if self.process is not None:
+                self._winapi.WaitForSingleObject(self.process, 10000)
+        finally:
+            if self.process is not None:
+                self._winapi.CloseHandle(self.process)
+            self._winapi.CloseHandle(self._job)
+
+
 class OpWorker:
     """子プロセス 1 つを持ち、1 回に 1 つの op を走らせる。"""
 
@@ -714,6 +784,8 @@ class OpWorker:
         self._proc: subprocess.Popen | None = None
         self._queue: queue.Queue | None = None
         self._tmp: str | None = None
+        self._win_job: _WindowsWorkerJob | None = None
+        self._statm = None
         self._seq = 0
 
     def _start(self) -> None:
@@ -726,18 +798,57 @@ class OpWorker:
         #   sys.path には Python の本体・site-packages・fullseye の置き場所の中の場所だけを渡す。
         roots = _trusted_roots()
         paths = [os.path.abspath(p) for p in dict.fromkeys(p for p in sys.path if p) if _inside(p, roots)]
+        flags = 0
+        if os.name == "nt":
+            self._win_job = _WindowsWorkerJob()
+            flags = self._win_job.CREATE_SUSPENDED | subprocess.CREATE_NO_WINDOW
         self._proc = subprocess.Popen(
             [sys.executable, "-I", "-X", "utf8", "-B", "-c", _BOOT, self._tmp],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=self._tmp, env=env)
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=self._tmp, env=env, creationflags=flags)
+        if self._win_job is not None:
+            self._win_job.resume(self._proc)
         self._proc.stdin.write((json.dumps(paths) + "\n").encode("utf-8"))
         self._proc.stdin.flush()
         self._queue = queue.Queue()
         threading.Thread(target=_pump, args=(self._proc.stdout, self._queue, MAX_REPLY_BYTES),
                          name="fullseye-mcp-worker-reader", daemon=True).start()
+        hello = self._next(STARTUP_LIMIT_S)
+        if hello is None:
+            raise OpWorkerError("worker_died", "the op worker exited before identifying itself")
+        if hello == "timeout":
+            raise OpWorkerError("startup", "the op worker did not start within %.0f s" % STARTUP_LIMIT_S)
+        pid = hello.get("pid") if isinstance(hello, dict) and hello.get("phase") == "hello" else None
+        if type(pid) is not int or pid <= 0:
+            raise OSError("the op worker did not report a valid process id")
+        if self._win_job is not None:
+            self._win_job.bind(pid)
+        elif pid != self._proc.pid or self._proc.poll() is not None:
+            raise OSError("the reported process is not a live op worker")
+        elif sys.platform == "linux":
+            # An open procfs file stays attached to this process across PID reuse.
+            # procfs のファイルを開いたままにして、PID が再利用されても別プロセスを読まない。
+            self._statm = open(f"/proc/{pid}/statm", encoding="ascii")
+
+    def _worker_memory_bytes(self) -> int:
+        """Sample the registered worker / 登録済みワーカーのメモリを計測する。"""
+        if self._win_job is not None:
+            return self._win_job.memory_bytes()
+        if self._statm is not None:
+            try:
+                return _statm_memory_bytes(self._statm)
+            except (OSError, ValueError, IndexError):
+                pass
+        return 0
 
     def _stop(self) -> None:
         proc, tmp = self._proc, self._tmp
         self._proc = self._queue = self._tmp = None
+        if self._win_job is not None:
+            self._win_job.close()
+            self._win_job = None
+        if self._statm is not None:
+            self._statm.close()
+            self._statm = None
         if proc is not None:
             try:
                 proc.kill()
@@ -784,7 +895,15 @@ class OpWorker:
         with self._lock:
             if self._proc is None or self._proc.poll() is not None:
                 self._stop()
-                self._start()
+                try:
+                    self._start()
+                except OpWorkerError:
+                    self._stop()
+                    raise
+                except (OSError, OverflowError) as exc:
+                    self._stop()
+                    detail = safe_exception_detail(exc, include_type=False)
+                    raise OpWorkerError("startup", "the op worker could not start: %s" % detail) from None
             self._seq += 1
             jid = "%d" % self._seq
             in_dir = os.path.join(self._tmp, "in-" + jid)
@@ -809,7 +928,7 @@ class OpWorker:
                 parent_limit = 0
                 while True:
                     remaining = deadline - time.monotonic()
-                    if parent_limit and _memory_bytes(self._proc.pid) > parent_limit:
+                    if parent_limit and self._worker_memory_bytes() > parent_limit:
                         self._stop()
                         raise OpWorkerError("memory_limit", "the STEP reader grew the worker's memory by more than "
                                             "the %d MiB limit and was stopped" % (int(max_rss) >> 20))

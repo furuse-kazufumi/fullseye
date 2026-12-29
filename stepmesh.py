@@ -2654,12 +2654,25 @@ def _product_name(model, definition):
 
 
 def _construction_inventory(text):
-    """Resolve names of standalone surface models / 独立した曲面モデルの名前を照合する。"""
+    """Count solid occurrences and identify standalone surfaces / ソリッドの配置数と独立曲面を調べる。"""
     token = _WORK.set(_Work(MAX_WORK))
     try:
         model = _Model(parse_step_text(text))
         representations = list(_representations(model))
-        solids, surfaces, maps, _ = _inventory(model, representations)
+        solids, surfaces, maps, placements = _inventory(model, representations)
+        count = None
+        if solids and not maps:
+            if any(placements.values()):
+                try:
+                    count = sum(len(part.solids) for part in _assembly_parts(model, solids, representations, placements, maps))
+                except (ValueError, KeyError, IndexError, TypeError, OverflowError):
+                    pass  # The native reader can handle assemblies this parser cannot / 未対応の配置数は不明。
+            else:
+                count = len(solids)
+        elif not solids and surfaces and not maps:
+            count = 0
+        if not surfaces:
+            return bool(solids), [], count
         shapes = {rep: (items, ctx) for rep, _, items, ctx, drawing in representations if not drawing}
         groups = []
         for rep, (items, _) in shapes.items():
@@ -2678,7 +2691,7 @@ def _construction_inventory(text):
             surface["aliases"] = aliases - solid_names - {""}
             if not surface["name"].strip():
                 surface["name"] = f"{surface['type']} #{surface['id']}"
-        return bool(solids), surfaces
+        return bool(solids), surfaces, count
     finally:
         _WORK.reset(token)
 

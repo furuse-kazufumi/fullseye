@@ -218,13 +218,16 @@ def _cascadio_mesh(cascadio, path, text, tol):
             V, F, nodes = _glb_triangles(f.read())
     V *= 1000.0  # GLB coordinates are in metres / GLB の座標はメートル単位。
     size = np.ptp(V, axis=0)
-    solids, source_surfaces, warn = True, [], []
-    if re.search(r"\b(?:(?:SHELL|FACE)_BASED_SURFACE_MODEL|MANIFOLD_SURFACE_SHAPE_REPRESENTATION|OPEN_SHELL)\s*\(", text, flags=re.I):
-        from stepmesh import _construction_inventory
+    has_solids, source_surfaces, solid_count, warn = True, [], None, []
+    identify_surfaces = bool(re.search(
+        r"\b(?:(?:SHELL|FACE)_BASED_SURFACE_MODEL|MANIFOLD_SURFACE_SHAPE_REPRESENTATION|OPEN_SHELL)\s*\(", text, flags=re.I))
+    from stepmesh import _construction_inventory
 
-        try:
-            solids, source_surfaces = _construction_inventory(text)
-        except (ValueError, KeyError, IndexError, TypeError, OverflowError):
+    try:
+        has_solids, source_surfaces, solid_count = _construction_inventory(text)
+        has_solids = has_solids or not source_surfaces
+    except (ValueError, KeyError, IndexError, TypeError, OverflowError):
+        if identify_surfaces:
             warn.append("cascadio could not identify the STEP construction surfaces; solid volume and centroid unavailable")
     pieces, parts, surfaces, matched = [], [], [], set()
     nv = nf = 0
@@ -239,9 +242,9 @@ def _cascadio_mesh(cascadio, path, text, tol):
         nf += len(f)
         labels = {name.strip() for name in (*node["node_names"], node["mesh_name"] or "")}
         known = [s for s in source_surfaces if labels & s["aliases"]]
-        if not solids and len(nodes) == 1:
+        if not has_solids and len(nodes) == 1:
             known = source_surfaces
-        if known or not solids:
+        if known or not has_solids:
             matched.update(s["id"] for s in known)
             node["source_surfaces"] = [s["name"] for s in known]
             surfaces.append(node)
@@ -250,14 +253,14 @@ def _cascadio_mesh(cascadio, path, text, tol):
     missing = [s for s in source_surfaces if s["id"] not in matched]
     for surface in missing:
         surfaces.append({"name": surface["name"], "id": int(surface["id"]), "vertices": None, "triangles": None})
-    complete = not warn and (not solids or not missing)
-    if solids and missing:
+    complete = not warn and (not has_solids or not missing)
+    if has_solids and missing:
         names = ", ".join(repr(s["name"]) for s in missing)
         warn.append(f"cascadio could not match construction surfaces {names} to separate mesh nodes; solid volume and centroid unavailable")
     V, F = (np.concatenate(arrays) for arrays in zip(*pieces))
     if not len(F):
         raise ValueError("the STEP file holds no usable triangles")
-    return V, F, size, parts, surfaces, warn, complete
+    return V, F, size, parts, surfaces, solid_count, warn, complete
 
 
 def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
@@ -277,13 +280,17 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
 
     Returns:
         ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file``
-        (``None`` when the file names none; mm is then assumed), ``backend``, ``bodies``, ``warnings`` and ``source``.
-        ``parts`` lists named mesh occurrences counted in ``bodies``, with half-open vertex and triangle ranges and
+        (``None`` when the file names none; mm is then assumed), ``backend``, ``warnings`` and ``source``.
+        ``part_count`` (also ``bodies`` for compatibility) counts the entries in ``parts``. ``solids`` counts solid
+        occurrences and is ``None`` when the reader cannot determine the count. A part can contain several solids.
+        ``parts`` lists named mesh occurrences with half-open vertex and triangle ranges and
         column-vector transforms from local mm to world mm. ``surfaces`` lists independent construction surfaces.
         Their ranges are ``None`` when the reader cannot isolate their triangles. The mesh includes all returned ranges.
         ``sampled_chord_error_mm`` is only available with stepmesh. ``tolerance_mm`` records the target.
         Volume and centroid combine the individually checked solid parts and are ``None`` for open, inverted or ambiguous geometry.
+        ``mass_properties_reason`` explains unavailable volume and centroid.
         部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は ``None``。
+        部品数とソリッドの配置数は別に返し、ソリッド数が不明の場合は ``None``。体積と重心を返せない理由も添える。
 
     Raises:
         ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.
@@ -335,10 +342,11 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         surfaces = [{"name": item["name"] or f"{item['type']} #{item['id']}", "id": int(item["id"]),
                      "vertices": None, "triangles": None} for item in info["omitted_surface_models"]]
         sampled, complete = info["sampled_chord_error_mm"], info["closed"]
-        reader_warnings = []
+        solid_count = info["solids_in_file"]
+        reader_warnings = [] if complete else ["stepmesh could not reconstruct every solid as a closed mesh"]
     else:
         backend = "cascadio"
-        V, F, size, parts, surfaces, reader_warnings, complete = _cascadio_mesh(cascadio, path, text, tol)
+        V, F, size, parts, surfaces, solid_count, reader_warnings, complete = _cascadio_mesh(cascadio, path, text, tol)
 
     warn = []
     if not units:
@@ -347,8 +355,10 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         warn.append(f"the file names several length units: {', '.join(units)}")
     if size.max() > 5000 or size.max() < 0.5:
         warn.append(f"the part is {size.max():.4g} mm long; is the unit in the file ({', '.join(units) or 'none'}) right?")
-    if len(parts) > 1:
-        warn.append(f"the file holds {len(parts)} separate bodies; a stress calculation needs one")
+    if solid_count is None:
+        warn.append("The number of solids is unknown. A stress calculation needs one solid.")
+    elif solid_count != 1:
+        warn.append(f"The file holds {solid_count} solids. A stress calculation needs one solid.")
     if surfaces:
         names = ", ".join(dict.fromkeys(repr(name) for surface in surfaces for name in (surface.get("source_surfaces") or [surface["name"]])))
         if backend == "stepmesh":
@@ -364,8 +374,12 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
     warn.extend(mass_warnings)
     if not complete:
         volume = centroid = None
+    reason = None
+    if volume is None:
+        reason = ". ".join(reader_warnings + mass_warnings) or "the STEP file contains no solid parts"
     return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": volume, "centroid_mm": centroid,
-            "unit_in_file": ", ".join(units) or None, "bodies": len(parts), "warnings": warn, "source": os.path.basename(path),
+            "mass_properties_reason": reason, "unit_in_file": ", ".join(units) or None, "warnings": warn,
+            "part_count": len(parts), "solids": solid_count, "bodies": len(parts), "source": os.path.basename(path),
             "backend": backend, "parts": parts, "surfaces": surfaces, "tolerance_mm": tol, "sampled_chord_error_mm": sampled}
 
 
@@ -392,6 +406,9 @@ def _read_shape(shape, thickness_mm, mm_per_px):
     if isinstance(shape, dict) and "vertices_mm" in shape and "faces" in shape:
         if shape.get("volume_mm3", 1) is None:
             raise ValueError("the STEP result has no valid solid volume; a stress calculation needs a closed solid")
+        solids = shape.get("solids")
+        if solids is not None and solids != 1:
+            raise ValueError(f"The STEP result has {solids} solids. A stress calculation needs one solid.")
         V, F = shape["vertices_mm"], shape["faces"]
         if shape.get("surfaces") and len(shape.get("parts", ())) == 1:
             part = shape["parts"][0]

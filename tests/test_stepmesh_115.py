@@ -765,9 +765,11 @@ def test_nested_repeated_assembly_with_per_part_units():
     second, _ = occurrence(root, middle, middle_origin, right)
     separate, link = occurrence(root, base, origin, plate_target)
 
-    v_f, info = _read(w.text(represent=False))
+    text = w.text(represent=False)
+    v_f, info = _read(text)
     vertices, faces = v_f
     assert info["closed"] and info["solids"] == 3 and info["faces_meshed"] == 18
+    assert S._construction_inventory(text) == (True, [], 3)
     assert info["length_unit_mm"] is None
     assert info["volume_mm3"] == pytest.approx(2 * 6.35**3 + 8)
     assert mesh_volume(v_f) == pytest.approx(info["volume_mm3"])
@@ -792,6 +794,7 @@ def test_nested_repeated_assembly_with_per_part_units():
     with _refuses("no product occurrence") as refused:
         _read(w.text(represent=False))
     assert refused.value.reason == "assembly"
+    assert S._construction_inventory(w.text(represent=False)) == (True, [], None)
 
 
 def test_solid_and_named_standalone_surface_have_separate_inventory():
