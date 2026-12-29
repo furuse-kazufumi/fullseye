@@ -5,6 +5,88 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.12 — 2026-12-29
+
+- MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
+  handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
+  sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.
+- Mesh imports preserve winding through GLB reflections. Polygon readers triangulate in the projection along the
+  Newell normal, keeping the original fan for convex faces and accepting bent faces. Crossing and zero-area
+  projections are refused. The PLY table reader reports the number of bent faces and the largest departure from
+  their planes. GLB reports metres and Y-up. Other mesh formats accept explicit unit and up-axis declarations,
+  with rescaling and rotation available on request. PLY geometry imports report the attributes they omit.
+- Mesh topology reports boundary edges and genus by connected body. MCP carries the signed-volume warning for an
+  open mesh. Point projection checks the camera matrix's last row and suggests checking for a transpose if it is invalid.
+- MCP opens pictures, tables, meshes and the `.bin` of a glTF through one checked entry. A network name or a link that leads out of the
+  open folders is refused without being contacted, also when the file list is made. On a local Windows disk a name that turns into a
+  link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
+  describes the limits.
+- The names inside of a saved `.insets.json` are checked by the MCP server, too.
+- On Linux and macOS, saving a window through MCP refuses a name written like a network path, as reading does. Such a name made a plain file in the open folder.
+- MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
+- A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
+  configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
+
+### Stereo confidence
+
+- `disparity_confidence` returns zero when a winning block uses missing samples. Pass a Census or SGM result as `disparity=` to give it zero confidence where the block match disagrees in either direction.
+
+### CPU performance
+
+- `median` keeps `uint8` samples through rank selection in CPU calls that accept integer input. Single-thread CPU time fell from 125 to 9 ms at 640×480 and from 2,172 to 188 ms at 2448×2048 for the default window and border.
+- `find_shape_model` batches coarse pyramid scores in raster order. Single-thread CPU time fell from 281 to 47 ms at 640×480 and from 4,219 to 750 ms at 2448×2048 on seeded scenes with a planted template.
+- `bilateral` reuses row-band buffers for its full square window. Single-thread CPU time fell from 172 to 31 ms at 640×480 and from 2,891 to 531 ms at 2448×2048 on normalized float64 images.
+- `r2_inner_rectangle1` searches component boxes for the largest inscribed axis-aligned rectangle. Single-thread CPU time fell from 39 to 16 ms at 640×480 and from 641 to 141 ms at 2448×2048 on sparse rectangle masks.
+- With OpenCV available, rectangular `gopen`, `gclose`, `gerode`, and `gdilate` use the float64 morphology kernels with reflected borders. At 2448×2048, single-thread CPU times fell from 188 to 55 ms, 203 to 55 ms, 109 to 39 ms, and 125 to 47 ms respectively on float64 images.
+- `find_ncc_model` uses the first maximum for a single result. Single-thread CPU time fell from 63 to 35 ms at 640×480 and from 1,172 to 688 ms at 2448×2048 on seeded float64 scenes with a planted template.
+- `lines_gauss` gathers ridge-band contours within their component boxes. Single-thread CPU time fell from 406 to 297 ms at 640×480 and from 6,734 to 4,391 ms at 2448×2048 on seeded scratch scenes.
+- Variation-model diagnostics reuse temporary buffers and keep the existing warning and scale checks. At 2448×2048, single-thread CPU time fell from 234 to 203 ms for `compare_variation_model`, 203 to 188 ms for `compare_ext_variation_model`, 297 to 219 ms for `create_variation_model`, and 766 to 641 ms for `varmodel_score` on seeded float64 data.
+
+### Added: charts of a table of numbers (`fullseye.plot`)
+
+- Charts of a table of numbers (rows x columns, a dict of columns, a DataFrame, a `.csv` file): `"bar"` (`stacked=True`, `stacked="percent"`,
+  `horizontal=True`), `"area"`, `"radar"`, `"pie"`, `"treemap"`, `"waterfall"`, `"combo"` (`second=` names the lines on the scale at the right),
+  `"bubble"` (`x=`, `y=`, `value=`), `"heatmap"` and `"contour"` (`levels=`). Bars and areas start at 0. A pie, a tree map or a radar chart with
+  negative values is refused; notes say when a chart is hard to compare (many slices or axes, units that differ, percentages that do not add up
+  to 100). In Office files heat maps, contour lines and tree maps are pictures, and the file says so; the others are real charts.
+- The second review of these charts, too: a heat map shows the outlying cell where cells are smaller than a pixel; contour lines follow the
+  bilinear field of the colours, which change at 0; the area of every bubble is its size (0 and tiny ones get a cross); a row is a row of the
+  data also in a chart with several columns, for `rows_of`, pictures, regions and linked windows (one picture or region per row, not per value).
+- And the third: a heat map says that cells share a pixel when they do in this size of the figure, and a click there gives the value of the
+  colour; a click in a bar of `combo` beside the mark of a line gives the bar; the note of a pie counts the slices that are drawn; a column of
+  a file that has no number, named with `value=`, is a series of gaps.
+
+### Changed: "Ask an AI" of Fullseye Studio leaves out file names
+
+- **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
+  this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
+
+### Fixed: the window process ends without a crash
+
+- The process of the result windows no longer crashes at its end (signal 11, on Windows 0xC0000005) after a copy without a screen
+  (`offscreen`) or after an error while a picture was drawn. Saved files were not affected.
+
+### Fixed: a dashed line always ends
+
+- Drawing a dashed or dotted line did not end for some spacings of the dashes. Annotations, diagrams, charts, lens
+  drawings and shapes now draw such lines to the end; dashes and gaps that are too short to get anywhere are refused with a message.
+
+### Fixed: an empty check box is seen
+
+- **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
+
+### Added: the window shows what one can do, at its place
+
+- **The question mark now shows it in the window itself**: a ring or an arrow at the real place, one thing at a time, with a faint drawing of what happens (a rectangle that grows, the
+  range that gets its colour, the line with its profile), "Next", "Back" and "Try it": then the person does it and gets a tick. The list stays one click away, and its rows have
+  "show me". Only what is there now is shown; the drawing follows the size of the window, stands still when the system is asked for less movement, and never changes data, choices or
+  saved pictures. Esc, or a click outside of the window, ends it. A small window shows the words alone.
+- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the size of
+  what it shows, the names of the columns, the operator and what one can do there. Values, and the names of the window and the file (they may be those of a person), go in only when the
+  person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
+  copies nothing, and the text that is shown is the text that is handed over.
+- **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
+
 ## 1.3.11 — 2026-12-29
 
 1.3.10 was not published on PyPI; its changes are in this version.

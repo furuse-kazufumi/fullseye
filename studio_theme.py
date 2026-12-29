@@ -341,6 +341,9 @@ QRadioButton::indicator {{ width:12px; height:12px; border:1px solid {p['muted']
 QRadioButton::indicator:checked {{ border:1px solid {p['accent']}; background:qradialgradient(cx:0.5, cy:0.5, radius:0.5,
     fx:0.5, fy:0.5, stop:0 {p['accent']}, stop:0.42 {p['accent']}, stop:0.55 {p['bg2']}, stop:1 {p['bg2']}); }}
 QRadioButton::indicator:disabled {{ border-color:{p['off']}; }}
+QCheckBox::indicator:unchecked, QAbstractItemView::indicator:unchecked {{ width:12px; height:12px; border:1px solid {p['muted']}; border-radius:2px;
+    background:{p['bg2']}; }}
+QCheckBox::indicator:unchecked:disabled, QAbstractItemView::indicator:unchecked:disabled {{ border-color:{p['off']}; }}
 QTabBar::tab {{ background:{p['bg1']}; color:{p['muted']}; padding:{d['tab_v']}px {u * 2}px; border:1px solid {p['line']};
     border-bottom:none; border-top-left-radius:{r}px; border-top-right-radius:{r}px; }}
 QTabBar::tab:selected {{ background:{p['bg2']}; color:{p['text']}; border-top:2px solid {p['accent']}; }}

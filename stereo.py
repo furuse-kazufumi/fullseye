@@ -532,7 +532,7 @@ def fill_disparity(disp, valid=None) -> np.ndarray:
 
 
 def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
-                         method: str = "ssd") -> np.ndarray:
+                         method: str = "ssd", *, disparity=None) -> np.ndarray:
     """Per-pixel matching confidence in [0, 1] from the cost curve (PKRN-style).
 
     Peak-ratio confidence: compares the winning cost ``c1`` with the best cost
@@ -540,9 +540,27 @@ def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
     ``conf = 1 - (c1+eps)/(c2+eps)``. A sharp, isolated minimum (well-textured pixel)
     gives ``conf -> 1``; a flat or repetitive cost curve, where a rival disparity is
     almost as good (textureless region, the disparity is untrustworthy), gives
-    ``conf -> 0``. A missing correspondence or absent competing basin gives zero
-    confidence / 対応画素が非有限、または比較対象がない場合は信頼度ゼロ。 Returns (H, W)."""
-    L, R, bad, _, valid_r = _prepare_pair(left, right, "disparity_confidence")
+    ``conf -> 0``. A missing sample in either winning window or an absent competing
+    basin gives zero confidence. Mark known unusable samples (including clipped
+    pixels) with NaN. Returns an (H, W) float array.
+
+    Pass a left-referenced ``disparity`` map to check an estimate from another
+    matcher, such as Census or SGM. The estimate must round to the same integer
+    disparity as the block winner in both directions. A larger reverse disparity
+    suggests an occlusion. All disagreements and invalid estimates score zero.
+    Agreement can still occur for a wrong match on repeated texture, and the check
+    does not verify the fractional part of a subpixel estimate.
+
+    勝った窓に無効画素がある場合や比較対象がない場合は信頼度ゼロ。飽和などの
+    既知の無効画素は NaN にする。``disparity`` を渡すと整数に丸めた視差を
+    左右両方向のブロック照合で検証する。逆方向の視差が大きい場合は遮蔽の可能性がある。
+    不一致や無効な視差はゼロ。反復模様での誤一致やサブピクセル精度は判定できない。
+    """
+    L, R, bad, valid_l, valid_r = _prepare_pair(left, right, "disparity_confidence")
+    if disparity is not None:
+        disparity = np.asarray(disparity, np.float64)
+        if disparity.shape != L.shape:
+            raise ValueError("disparity must have the same shape as left/right")
     vol = _cost_volume(L, R, int(max_disp), block, method)
     D = vol.shape[0]
     d1 = vol.argmin(0)
@@ -550,7 +568,23 @@ def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
     exclude = np.clip(d1[None] + np.arange(-1, 2)[:, None, None], 0, D - 1)
     np.put_along_axis(vol, exclude, np.inf, axis=0)
     c2 = vol.min(0)
+    del vol
     eps = 1e-6
     conf = np.where(np.isfinite(c2), 1.0 - (c1 + eps) / (c2 + eps), 0.0)
     conf = np.clip(conf, 0.0, 1.0)
-    return _invalidate_matches(conf, d1, bad, valid_r, fill=0.0)
+    if valid_r is not None:
+        # 偶数窓は左右両方向の範囲を覆い、NCC は平均除去と集計の窓を覆う。
+        # Cover both orientations of even windows and both averaging stages of NCC.
+        radius = (int(block) // 2) * (2 if method == "ncc" else 1)
+        size = 2 * radius + 1
+        bad |= ~ndimage.minimum_filter(valid_l, size=size, mode="nearest")
+        support_r = ndimage.minimum_filter(valid_r, size=size, mode="nearest")
+        _invalidate_matches(conf, d1, bad, support_r, fill=0.0)
+    if disparity is not None:
+        columns = np.arange(L.shape[1])
+        agrees = ((np.rint(disparity) == d1) & (disparity >= 0) &
+                  (disparity <= np.minimum(columns, D - 1)))
+        # 逆向きにも同じ対応点を選ぶ必要がある。 / The reverse winner must select the same pair.
+        reverse = disparity_map(left, right, max_disp, block, method, reference="right")
+        conf[~(agrees & lr_consistency(d1, reverse, max_diff=0))] = 0.0
+    return conf

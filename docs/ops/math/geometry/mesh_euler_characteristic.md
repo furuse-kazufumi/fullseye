@@ -8,7 +8,7 @@ gpu: なし
 examples: [geometry_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.3.12  # fullseye lib version this note was generated for
 ---
 
 # mesh_euler_characteristic — MATH `geometry` op
@@ -24,6 +24,12 @@ version: 1.3.11  # fullseye lib version this note was generated for
 使われていない頂点は数えない(浮いた頂点で χ がずれるのを防ぐ)。境界辺(1 枚の面にしか属さない辺)と
 非多様体辺(3 枚以上)も返す —— 境界があると χ = 2 − 2g − b(b = 境界の輪の数)になり、種数は ``None``。
 門: 正二十面体 χ = 2、トーラス χ = 0・種数 1、円板 χ = 1。
+
+``n_bodies`` は使われる頂点を辺でつないだ連結成分数。``genera`` は各成分の種数(最小頂点番号の順)。
+``genus`` は全成分で求まる場合の合計。種数の式は向き付け可能な多様体を仮定する。
+``n_bodies`` counts edge-connected sets of used vertices. ``genera`` lists their genera in first vertex order,
+with ``None`` for an open or non-manifold-edge body. ``genus`` is their sum when all are defined.
+The Euler formula for genus assumes orientable manifold surfaces.
 
 ## ファミリ共通の入力契約(fail-closed)
 

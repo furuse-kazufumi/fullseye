@@ -15,10 +15,11 @@ def _integer_input(x):
 def _magnitudes(x):
     """絶対値の分位点を求める。 / Quantiles of absolute values (from about a million pixels at most)."""
     v = np.asarray(x, dtype=np.float64).ravel()
-    return np.quantile(np.abs(v[::max(1, v.size // 1000000)]), (np.arange(100) + 0.5) / 100.0)
+    magnitudes = np.abs(v[::max(1, v.size // 1000000)])
+    return np.quantile(magnitudes, (np.arange(100) + 0.5) / 100.0, overwrite_input=True)
 
 
-def _scale_of(st, images, *, allow_unread=False):
+def _scale_of(st, images, *, allow_unread=False, input_range=None):
     """良品画像の画素尺度を記録する。 / Store the training images' pixel scale."""
     if allow_unread:
         finite = np.isfinite(st)
@@ -27,7 +28,9 @@ def _scale_of(st, images, *, allow_unread=False):
         if not st.size:
             return {}
     first = images[0] if isinstance(images, (list, tuple)) else images
-    return {"input_range": (float(st.min()), float(st.max())), "input_integer": _integer_input(images),
+    if input_range is None:
+        input_range = (float(st.min()), float(st.max()))
+    return {"input_range": input_range, "input_integer": _integer_input(images),
             "input_dtype": str(np.asarray(first).dtype), "input_quantiles": tuple(float(q) for q in _magnitudes(st))}
 
 

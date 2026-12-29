@@ -266,8 +266,10 @@ _INTERNAL = {
     # 2026-12-28 1.3.11 小窓(画像の窓の中の窓)の内部の部品。入口は fullseye.show で、op ではない。
     "fullseye_view_insets": 1, "fullseye_view_insets_files": 13, "fullseye_view_insets_plot": 3, "fullseye_view_insets_report": 2, "fullseye_view_insets_words": 1,
     # 2026-12-28 1.3.11 「できること」の一覧と、切れた字・操作のヒントの内部の部品。
-    "fullseye_view_tips": 14, "fullseye_view_guide": 9,
-    "fullseye_plot_draw": 5, "fullseye_plot_groups": 10, "fullseye_plot_office": 1, "fullseye_plot_pane": 2, "fullseye_plot_words": 1,
+    "fullseye_view_tips": 14, "fullseye_view_guide": 12,
+    # 2026-12-29 1.3.12 窓の案内(順に指して見せる)と「AI に聞く」の内部の部品。入口は窓の道具で、op ではない。
+    "fullseye_view_ask": 3, "fullseye_view_tour": 7,
+    "fullseye_plot_draw": 5, "fullseye_plot_groups": 10, "fullseye_plot_more": 8, "fullseye_plot_office": 1, "fullseye_plot_pane": 2, "fullseye_plot_words": 1,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -670,7 +672,10 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-28 1.3.11 を合わせた木で数え直した値: 2404。小窓の部品・グラフの部品・CSV の読み方の部品と、1.3.10 の 4。
 # 2026-12-28 「できること」とヒントを足した木で数え直した値: 2427(窓の部品だけ)。
 # 2026-12-29 案内の関数 1(REV1311 の直し)を足した木で数え直した値: 2428。
-_HIDDEN_FUNCTIONS_TODAY = 2428
+# 2026-12-28 feat/charts-more: 2427 → 2435(+8)。fullseye_plot_more の入口で、窓と描画のモジュールが呼ぶ(build・again・possible・draw・at・rows_in・draw_selection・tell)。
+# 2026-12-29 1.3.12 を合わせた木で数え直した値: 2428 → 2450(+22)。窓の部品だけで、fullseye_plot_more 8・fullseye_view_tour 7・
+#   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
+_HIDDEN_FUNCTIONS_TODAY = 2450
 
 
 def _hidden_total():

@@ -267,8 +267,14 @@ def u8_median(v, a, b):
     量子化後の入力に対しては **厳密**(丸め誤差ゼロ)。"""
     x = _u8in(v)
     k = _k(a)
+    return _median_bytes_cv(x, k, "reflect")
+
+
+def _median_bytes_cv(x, k, mode):
+    """境界を付けたバイト画像の中央値 / Median of a byte image with explicit borders."""
+    padding = {"reflect": "symmetric", "nearest": "edge", "wrap": "wrap", "constant": "constant"}
     p = k // 2
-    return cv2.medianBlur(np.pad(x, p, mode="symmetric"), k)[p:-p, p:-p]
+    return cv2.medianBlur(np.pad(x, p, mode=padding[mode]), k)[p:-p, p:-p]
 
 
 def u8_min_filter(v, a, b):

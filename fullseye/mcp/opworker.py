@@ -580,7 +580,8 @@ def _child_main(tmp: str) -> int:
         out_dir = os.path.join(tmp, "out-%s" % jid)
         reply_limit = min(int(job.get("max_reply_bytes") or MAX_REPLY_BYTES), MAX_REPLY_BYTES)
         try:
-            _ledger_module(job["ledger_module"])                   # import の時間は実行時間に数えない
+            if "geometry_reader" not in job:
+                _ledger_module(job["ledger_module"])               # import の時間は実行時間に数えない
             args = [decode_tree(a, in_dir) for a in job.get("args", [])]
             kwargs = {str(k): decode_tree(v, in_dir) for k, v in (job.get("kwargs") or {}).items()}
         except Exception as exc:                                   # noqa: BLE001
@@ -598,9 +599,17 @@ def _child_main(tmp: str) -> int:
         state["active"] = True
         try:
             import warnings
-            with warnings.catch_warnings():
+            capture_volume_warning = job.get("key") == "mesh_volume"
+            with warnings.catch_warnings(record=capture_volume_warning) as recorded:
                 warnings.simplefilter("ignore")
-                result = _call_ledger_op(job, args, kwargs)
+                if capture_volume_warning:
+                    warnings.filterwarnings("always", message=r"^mesh_volume: the mesh is open", category=UserWarning)
+                if "geometry_reader" in job:
+                    from .tables import decode_geometry
+
+                    result = decode_geometry(job["geometry_reader"], args[0], in_dir)
+                else:
+                    result = _call_ledger_op(job, args, kwargs)
             elapsed = time.monotonic() - started
             check_memory()
             # ★2026-11-15(外部レビュー、Codex): 見張りと囲いを op が返った所で止めていて、結果を数える・JSON にする・
@@ -627,6 +636,10 @@ def _child_main(tmp: str) -> int:
                     os.makedirs(out_dir, exist_ok=True)
                     reply = {"id": jid, "phase": "done", "ok": True, "value": encode_tree(result, out_dir),
                              "elapsed_s": elapsed}
+                    if recorded:
+                        reply["warnings"] = [safe_exception_detail(record.message, roots=error_roots,
+                                                                   include_type=False, max_chars=300)
+                                             for record in recorded]
                     del result
                     check_memory()
             text = encode_reply(reply, reply_limit)
@@ -825,7 +838,10 @@ class OpWorker:
                         detail = safe_exception_detail(exc, roots=(self._tmp,))
                         raise OpWorkerError("unsupported_value",
                                             "the op result could not be read back: %s" % detail) from None
-                    return value, {"elapsed_s": float(reply.get("elapsed_s", 0.0))}
+                    info = {"elapsed_s": float(reply.get("elapsed_s", 0.0))}
+                    if reply.get("warnings"):
+                        info["warnings"] = reply["warnings"]
+                    return value, info
             finally:
                 shutil.rmtree(in_dir, ignore_errors=True)
                 shutil.rmtree(out_dir, ignore_errors=True)

@@ -310,15 +310,18 @@ def face_areas(mesh) -> np.ndarray:
     return 0.5 * np.linalg.norm(_face_cross(V, F), axis=1)
 
 
+def _boundary_edge_keys(faces, n_vertices):
+    """Encode edges used by one triangle / 一つの三角形にだけ属する辺を符号化する。"""
+    e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+    key, times = np.unique(e[:, 0] * n_vertices + e[:, 1], return_counts=True)
+    return key[times == 1]
+
+
 def _warn_if_open(V, F, op, what) -> None:
     """縁(1 つの三角形だけが使う辺)があれば ``UserWarning``。
 
     縁の頂点どうしは、大きさの 1e-7 以内なら同じ点とみなす(STL のばらの三角形、丸めで重ならない継ぎ目)。"""
-    def rim(faces):
-        e = np.sort(faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
-        key, times = np.unique(e[:, 0] * len(V) + e[:, 1], return_counts=True)
-        return key[times == 1]
-    edges = rim(F)
+    edges = _boundary_edge_keys(F, len(V))
     if len(edges) == 0:
         return
     from scipy.sparse import coo_matrix
@@ -330,7 +333,7 @@ def _warn_if_open(V, F, op, what) -> None:
                                  directed=False)[1]
     same = np.arange(len(V))
     same[at] = at[np.unique(group, return_index=True)[1]][group]
-    n = len(rim(same[F]))
+    n = len(_boundary_edge_keys(same[F], len(V)))
     if n:
         import warnings
         warnings.warn("%s: the mesh is open (%d edges belong to one triangle only), so %s. Close it first, "

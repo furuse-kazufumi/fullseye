@@ -48,6 +48,45 @@ def test_ply_roundtrip_properties_and_independent_reader(binary):
 
 
 @pytest.mark.parametrize("binary", [False, True])
+def test_ply_reports_bent_polygon_count_and_maximum_departure(binary, recwarn):
+    points = np.array([[-1, -1, 0.25], [1, -1, -0.25], [1, 1, 0.25], [-1, 1, -0.25]])
+    other = points + [4, 0, 0]
+    other[:, 2] *= 0.5
+    flat = points + [8, 0, 0]
+    flat[:, 2] = 0
+    vertices = np.vstack((points, other, flat))
+    faces = np.array([[0, 1, 2, 3], [7, 6, 5, 4], [8, 9, 10, 11]])
+    fmt = "binary_little_endian" if binary else "ascii"
+    header = (f"ply\nformat {fmt} 1.0\nelement vertex {len(vertices)}\n"
+              "property double x\nproperty double y\nproperty double z\n"
+              f"element face {len(faces)}\nproperty list uchar int vertex_indices\nend_header\n")
+    if binary:
+        rows = np.empty(len(faces), dtype=[("count", "u1"), ("indices", "<i4", (4,))])
+        rows["count"], rows["indices"] = 4, faces
+        payload = header.encode("ascii") + vertices.astype("<f8").tobytes() + rows.tobytes()
+    else:
+        payload = header + "".join(f"{x} {y} {z}\n" for x, y, z in vertices)
+        payload += "".join(f"4 {a} {b} {c} {d}\n" for a, b, c, d in faces)
+    result = fileio.mesh_read_ply(payload)
+    np.testing.assert_array_equal(result["faces"], [[0, 1, 2], [0, 2, 3], [7, 6, 5], [7, 5, 4],
+                                                   [8, 9, 10], [8, 10, 11]])
+    note, = result["notes"]
+    assert "2 bent polygons" in note and "0.25 in the input coordinate units" in note
+    assert not recwarn
+
+
+@pytest.mark.parametrize(("reader", "prefix", "face", "degenerate"), [
+    (fileio.mesh_read_obj, "v 0 0 0\nv 2 0 0\nv 1 1 0\n", "f 1 2 3 1\n", "f 1 1 3\n"),
+    (fileio.mesh_read_off, "OFF\n3 1 0\n0 0 0\n2 0 0\n1 1 0\n", "4 0 1 2 0\n", "3 0 0 2\n"),
+])
+def test_mesh_readers_preserve_repeated_polygon_corners(reader, prefix, face, degenerate):
+    _, faces = reader(prefix + face)
+    np.testing.assert_array_equal(faces, [[0, 1, 2], [0, 2, 0]])
+    with pytest.raises(ValueError, match="degenerate face at index 0"):
+        reader(prefix + degenerate)
+
+
+@pytest.mark.parametrize("binary", [False, True])
 def test_stl_roundtrip_trimesh_numpy_stl_volume_and_watertight(binary):
     payload = fileio.mesh_write_stl((V, F), binary=binary)
     raw = payload if isinstance(payload, bytes) else payload.encode("ascii")

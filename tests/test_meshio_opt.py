@@ -197,6 +197,23 @@ def test_read_gltf_merged_bakes_transform(tmp_path, saver):
     assert tri_set(V2, F2) == REF
 
 
+def test_glb_reflected_instance_preserves_signed_volume(tmp_path):
+    import pygltflib as g
+    from mesh_props import mesh_volume
+
+    scene = _build_cube_gltf(translation=(0, 0, 0))
+    scene.nodes.append(g.Node(mesh=0, translation=[3, 0, 0], scale=[-1, 1, 1]))
+    scene.scenes[0].nodes.append(1)
+    path = str(tmp_path / "reflected.glb")
+    scene.save(path)
+    vertices, faces = meshio_opt.read_gltf_merged(path)
+    assert mesh_volume((vertices, faces)) == pytest.approx(2)
+    _, local_faces = meshio_opt.read_gltf_merged(path, apply_transforms=False)
+    half = len(faces) // 2
+    np.testing.assert_array_equal(faces[:half], local_faces[:half])
+    np.testing.assert_array_equal(faces[half:], local_faces[half:, [0, 2, 1]])
+
+
 def test_read_gltf_glb_and_gltf_agree(tmp_path):
     a = meshio_opt.read_gltf_merged(_save_glb(tmp_path, "a.glb"))
     b = meshio_opt.read_gltf_merged(_save_gltf(tmp_path, "b.gltf"))

@@ -17,6 +17,8 @@ import re
 
 import numpy as np
 
+from fullseye_view_kinds import _name_to_read
+
 from fullseye_view_chart_draw import Scene
 
 FORMAT, VERSION, ENDING = "fullseye insets", 1, ".insets.json"
@@ -235,6 +237,7 @@ def text_of(insets, array):
 
 def read_file(path):
     """The document in a file, as far as it is one."""
+    path = _name_to_read(path)
     if os.path.getsize(path) > 1 << 28:
         raise ValueError("%s is too large for a file of insets" % os.path.basename(path))
     with open(path, encoding="utf-8-sig") as fh:

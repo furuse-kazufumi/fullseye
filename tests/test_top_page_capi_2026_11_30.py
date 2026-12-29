@@ -62,7 +62,7 @@ NEEDS_PYTHON = {"": "Python 無しでは動きません", "en": "does not run wi
                 "tw": "沒有 Python 無法執行", "ko": "Python 없이는 동작하지 않습니다", "de": "ohne Python läuft es nicht"}
 #: 実測の版と日付(2026-11-30 の報告の値)。トップページの表と docs/C_API.md の両方に、この値で在る。
 FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.3.11", "fix_release": "1.2.1",
+         "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.3.12", "fix_release": "1.2.1",
          "old_release": "1.2.0", "bad_cmake": "3.31"}
 #: 確かめていない環境と、確かめていない事を勧める言い回し。トップページの節には 1 つも書かない(一覧は C_API.md に在る)。
 NOT_ON_THE_TOP_PAGE = ("MSYS2", "MSVCRT", "ARM64", "Visual Studio 2019", "3.12", "3.21", "clang", "macOS", "--doctor",
@@ -125,6 +125,7 @@ VERSIONS_IN_THE_GUIDE.add("1.3.8")
 VERSIONS_IN_THE_GUIDE.add("1.3.9")
 VERSIONS_IN_THE_GUIDE.add("1.3.10")
 VERSIONS_IN_THE_GUIDE.add("1.3.11")
+VERSIONS_IN_THE_GUIDE.add("1.3.12")
 FIX_RELEASE = "1.2.3"
 
 def _name(lang: str) -> str:
@@ -467,7 +468,7 @@ def test_c_api_md_lists_what_is_not_verified_and_keeps_it_out_of_the_table():
     versions = _version_like(section)
     assert len(versions) >= 40 and not set(versions) - VERSIONS_IN_THE_GUIDE, sorted(set(versions) - VERSIONS_IN_THE_GUIDE)
     assert not VERSIONS_IN_THE_GUIDE - set(versions), "許可リストに、もう使っていない版が残っている"
-    assert section.count("3.12") == 2 and "Python 3.12 以降 —— Config は Python 3.11 を `EXACT` で求める" in unverified
+    assert len(re.findall(r"(?<![\d.])3\.12(?!\d)", section)) == 2 and "Python 3.12 以降 —— Config は Python 3.11 を `EXACT` で求める" in unverified
     assert "Clang on Linux, Python 3.12 or newer. Not supported:" in section
     years = re.findall(_YEAR_LIKE, section)
     assert set(years) == {"2026", "2022", "2019"} and years.count("2019") == 2, years   # 2019 = 「Visual Studio 2019 以前」

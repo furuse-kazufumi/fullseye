@@ -91,6 +91,33 @@ editable install is treated the same only when its distribution metadata cannot 
 set FULLSEYE_MCP_ROOT=C:\path\to\images;D:\more   (PowerShell: $env:FULLSEYE_MCP_ROOT = "...")
 ```
 
+### 開くファイルの守りと、その限界 / How files are guarded, and the limits
+
+読むのは、根(同梱サンプルと `FULLSEYE_MCP_ROOT` のフォルダ)の中のファイルだけ。絵・表・メッシュ・glTF の隣の `.bin` は、どれも同じ入口
+(`fullseye/mcp/files.py`)を通る。
+
+- 名前は、ディスクを見に行く前に字面で根と比べる。根の外のネットワークの名前(`\\server\share`)には接続しない。
+- リンクは OS にたどらせず、行き先を読んで、同じ検査をする。根の外へ出るリンクは断る。
+- Windows の手元のディスクでは、途中にリンクが有れば失敗する開き方をする。検査の後で名前がリンクに替えられても、たどらない。
+- 開いた物の場所をもう一度確かめ、道具の呼び出しが終わるまで開いたまま持つ。
+
+次の場合は、読む前に断るところまでで、途中の動きは防げない。ほかの人が書けるフォルダを根にしないのが確実。
+
+- 根がネットワークドライブに在る時と、macOS・Linux: 開く瞬間に名前がリンクに替えられると、リンクの先を一度開く事がある。中身は返さない。
+- クラウド同期のファイルと、フォルダに付けたディスク: その 1 段だけは OS に開かせるので、同じ事が起きうる。
+- 根の中のハードリンクは、普通のファイルと区別できない。
+- 保存(`fullseye_windows` の save、`fullseye_run_tiled` の out)は、書く前に場所を確かめる。確かめた後の差し替えは防げない。
+
+Only files inside the roots are read, through one entry point. A name is compared with the roots before the disk is looked at, so a
+network name outside them is never contacted. Links are read and checked, not followed by the system. On a local Windows disk the file
+is opened in a way that fails at any link, even one that appears after the check. The opened file is checked again and stays open until
+the call ends.
+
+Limits: with a root on a network drive, and on macOS and Linux, a name that is swapped for a link at the moment of the open can cause the
+target to be opened once; its content is never returned. The same holds for the one step at a cloud-synchronised file or a disk mounted in
+a folder. A hard link inside a root looks like any other file. A place to save to is checked before the writing, not during it. Do not
+open a folder that people you do not trust can write to.
+
 ## protocol 2026-07-28 と 2025-11-25 以前の両対応
 
 Fullseye は、MCP の二つの era を同じ stdio サーバで扱う。
@@ -624,5 +651,5 @@ Function Hijacking(tool 選択の乗っ取り ASR 70〜100 %)—— と、TRIZ �
 公開する計画入口は `fullseye_plan`、`fullseye_describe`、`fullseye_choose` の3つだけである。
 未計測の制約は推測で補わず、fail-closedの理由として返す。`tools/list` に
 `{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると、実行と表示に必要な13道具を公開する。
-`docs/mcp_context_benchmark.json`を生成する実測では、全28道具が7,530トークン、最小13道具が1,499トークンである。
+`docs/mcp_context_benchmark.json`を生成する実測では、全28道具が7,848トークン、最小13道具が1,494トークンである。
 未検証の設計パターンと重複した計画入口はMCP一覧に出さない。

@@ -66,7 +66,9 @@ NAMES = {"text": lambda n: content.pack(n + ".md", "text"), "table": lambda n: c
          "graph": lambda n: content.pack({"y": n + ".csv"}, "graph"), "json": lambda n: content.pack(n + ".json", "graph"),
          "picture": lambda n: fullseye_view.pack(n + ".png"), "formula": lambda n: fullseye_view_formula_model._file(n + ".tex"),
          "mesh": lambda n: fullseye_view3d.pack(n + ".ply", kind="mesh"), "lens": lambda n: kinds.pack(n + ".zmx", "lens"),
-         "timing": lambda n: kinds.pack(n + ".timing.json", "timing"), "video": lambda n: kinds.pack(n + ".gif", "video"), "pictures": lambda n: kinds.pack([n + ".png", n + ".png"], "video")}
+         "timing": lambda n: kinds.pack(n + ".timing.json", "timing"), "video": lambda n: kinds.pack(n + ".gif", "video"), "pictures": lambda n: kinds.pack([n + ".png", n + ".png"], "video"),
+         "small windows": lambda n: __import__("fullseye_view_insets_files").read_file(n + ".insets.json"),
+         "plot": lambda n: __import__("fullseye_plot").plot(n + ".csv", value="b")}
 
 
 @pytest.mark.parametrize("way", sorted(NAMES))

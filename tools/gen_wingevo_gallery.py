@@ -179,10 +179,14 @@ def dashed(c, p0, p1, color, width=1, dash=6, gap=5):
     t = 0.0
     while t < ln:
         t2 = min(t + dash, ln)
+        next_t = t2 + gap
+        # 停滞を拒否する / Refuse a dash period that cannot advance.
+        if next_t <= t:
+            raise ValueError("dash pattern cannot advance along the path")
         a = (x0 + (x1 - x0) * t / ln, y0 + (y1 - y0) * t / ln)
         b = (x0 + (x1 - x0) * t2 / ln, y0 + (y1 - y0) * t2 / ln)
         c = imagedraw.draw_line(c, a, b, color=color, width=width)
-        t = t2 + gap
+        t = next_t
     return c
 
 

@@ -242,7 +242,7 @@ NaN を含む画像では NaN がその画素を参照する平均窓の出力�
     width = 1 + 2 * min(7, int(8 * np.clip(a, 0.0, 1.0)))
     height = 1 + 2 * min(7, int(8 * np.clip(b, 0.0, 1.0)))
     return _tilestat.uniform_filter(v, size=(height, width), mode="reflect")
-def _median(v, a, b):
+def _median(v, a, b, *, byte_samples=None):
     """メディアン（中央値）フィルタ。HALCON の ``median_image``（Compute a median filter with various masks.）に相当。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に振る。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。塩胡椒ノイズなど外れ値に強く、ガウシアン平滑よりエッジを保ちやすい。
@@ -251,7 +251,21 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
     native = _try_native_filter("median", v, a, b)
     if native is not None:
         return native
-    return ndimage.median_filter(v, size=_k(a), mode=_border(b))
+    k, mode = _k(a), _border(b)
+    if byte_samples is not None:
+        from fast import _HAS_CV2, _median_bytes_cv, cv2
+
+        # 順位選択後に正規化しても同じ値。 / Normalization commutes with rank selection.
+        # 細い画像では余白が支配的になる。 / The border halo can dominate memory for narrow images.
+        if _HAS_CV2 and byte_samples.size >= 4096 and min(byte_samples.shape) >= k:
+            try:
+                selected = _median_bytes_cv(byte_samples, k, mode)
+            except cv2.error:
+                selected = ndimage.median_filter(byte_samples, size=k, mode=mode)
+        else:
+            selected = ndimage.median_filter(byte_samples, size=k, mode=mode)
+        return np.divide(selected, 255.0, dtype=np.float64)
+    return ndimage.median_filter(v, size=k, mode=mode)
 def _min_filter(v, a, b):
     """矩形窓内の最小値フィルタ（グレースケール侵食に相当）。HALCON の ``gray_erosion_rect``（Determine the minimum gray value within a rectangle.）に相当。
 
@@ -274,7 +288,7 @@ def _erode_g(v, a, b):
     native = _try_native_filter("gerode", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_erosion, v, a, b)
+    return _morph(ndimage.grey_erosion, v, a, b, "gerode")
 def _dilate_g(v, a, b):
     """グレースケール膨張（明るい側に広げる）。HALCON の ``gray_dilation``（Perform a gray value dilation on an image.）に相当。
 
@@ -282,7 +296,7 @@ def _dilate_g(v, a, b):
     native = _try_native_filter("gdilate", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_dilation, v, a, b)
+    return _morph(ndimage.grey_dilation, v, a, b, "gdilate")
 def _open_g(v, a, b):
     """グレースケールオープニング（侵食してから膨張）。HALCON の ``gray_opening``（Perform a gray value opening on an image.）に相当。
 
@@ -290,7 +304,7 @@ def _open_g(v, a, b):
     native = _try_native_filter("gopen", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_opening, v, a, b)
+    return _morph(ndimage.grey_opening, v, a, b, "gopen")
 def _close_g(v, a, b):
     """グレースケールクロージング（膨張してから侵食）。HALCON の ``gray_closing``（Perform a gray value closing on an image.）に相当。
 
@@ -298,7 +312,7 @@ def _close_g(v, a, b):
     native = _try_native_filter("gclose", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_closing, v, a, b)
+    return _morph(ndimage.grey_closing, v, a, b, "gclose")
 def _tophat(v, a, b):
     """ホワイトトップハット（原画像 − オープニング）。HALCON の ``gray_tophat``（Perform a gray value top hat transformation on an image.）に相当。
 
@@ -492,6 +506,10 @@ def _bilateral(v, a, b):
     if native is not None:
         return native
     ss, sr, r = 1.0 + 3.0 * a, 0.05 + 0.4 * b, 2
+    if (type(v) is np.ndarray and v.ndim == 2 and v.dtype == np.float64 and v.size > 4096
+            and 0.05 <= sr <= 0.45 and 1.0 <= ss <= 4.0 and np.geterr()["under"] == "ignore"
+            and v.min() >= 0.0 and v.max() <= 1.0):
+        return _bilateral_tiles(v, ss, sr, r)
     out = np.zeros_like(v, np.float64); wsum = np.zeros_like(v, np.float64)
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
@@ -499,6 +517,42 @@ def _bilateral(v, a, b):
             w = np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)) * np.exp(-((sh - v) ** 2) / (2 * sr * sr))
             out += w * sh; wsum += w
     return out / np.maximum(wsum, 1e-8)
+
+
+def _bilateral_tiles(v, ss, sr, radius):
+    """近傍の加算順を保って行帯ごとに処理。 / Filter row bands in the original tap order."""
+    height, width = v.shape
+    padded = np.pad(v, radius, mode="edge")
+    out = np.empty_like(v)
+    rows = min(64, max(1, 131072 // width))
+    weight = np.empty((rows, width))
+    product = np.empty_like(weight)
+    total = np.empty_like(weight)
+    taps = [(dy, dx, np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)))
+            for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)]
+    denom = 2 * sr * sr
+    for start in range(0, height, rows):
+        end = min(height, start + rows)
+        size = end - start
+        center, result = v[start:end], out[start:end]
+        w, p, t = weight[:size], product[:size], total[:size]
+        result.fill(0.0)
+        t.fill(0.0)
+        for dy, dx, spatial in taps:
+            col = radius - dx
+            neighbor = padded[start + radius - dy:end + radius - dy, col:col + width]
+            np.subtract(neighbor, center, out=w)
+            np.square(w, out=w)
+            np.negative(w, out=w)
+            np.divide(w, denom, out=w)
+            np.exp(w, out=w)
+            np.multiply(w, spatial, out=w)
+            np.multiply(w, neighbor, out=p)
+            np.add(result, p, out=result)
+            np.add(t, w, out=t)
+        np.maximum(t, 1e-8, out=t)
+        np.divide(result, t, out=result)
+    return out
 
 
 def _box_sums_valid(x, k):
@@ -1457,11 +1511,25 @@ def _se(b, k):
     return yy == 0                                      # 水平線
 
 
-def _morph(fn, v, a, b):
+def _morph(fn, v, a, b, name):
     """``b`` で構造要素を選ぶモルフォロジー。正方形は従来どおり ``size=`` 経路。"""
     k = _k(a)
     fp = _se(b, k)
-    return fn(v, size=k) if fp is None else fn(v, footprint=fp)
+    if fp is not None:
+        return fn(v, footprint=fp)
+    if (type(v) is np.ndarray and v.ndim == 2 and v.size > 4096
+            and v.dtype == np.float64 and v.flags.c_contiguous):
+        import fast
+
+        if fast._HAS_CV2:
+            lo, hi = v.min(), v.max()
+            # NaN と負のゼロは SciPy の選択順を保つ。 / Preserve SciPy's selection order for NaNs and negative zero.
+            if np.isfinite(lo) and np.isfinite(hi) and (lo > 0 or not np.any(np.signbit(v) & (v == 0))):
+                try:
+                    return fast.FAST[name].fn(v, a, b)
+                except fast.cv2.error:
+                    pass
+    return fn(v, size=k)
 
 
 def _fft_mask(v, cutoff, high):

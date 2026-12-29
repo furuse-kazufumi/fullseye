@@ -7,6 +7,7 @@ the viewers here have a temporary folder of their own, too.
 """
 from __future__ import annotations
 
+import math
 import os
 import subprocess
 import sys
@@ -565,6 +566,33 @@ def test_the_mouse_is_a_cross_and_its_value_follows_the_picture(pane):
     assert said[-1].startswith("x=%d, y=%d: (%d, %d, %d)" % (x, y, *picture(1)[y, x]))      # first in the line
     pane.app.sendEvent(canvas, pane.QtCore.QEvent(pane.QtCore.QEvent.Type.Leave))
     assert canvas.cursor is None
+
+
+def test_an_error_in_the_first_painting_takes_no_reference_from_a_method(pane, monkeypatch):
+    """Qt asked for ``drawForeground`` for the first time while the error of ``drawBackground`` was pending. PySide then never called it again
+    in this window and gave back a reference too many: the method was freed, and the process crashed some time later."""
+    import fullseye_view_widget as widget
+    from PySide6 import QtWidgets
+    fresh = widget.pane_class(QtWidgets, pane.QtGui, pane.QtCore)(None)
+    method, told, drawn = vars(type(fresh.canvas))["drawForeground"], [], []
+    before = sys.getrefcount(method)
+    try:
+        fresh.resize(400, 300)
+        fresh.set_content(source.pack(picture()), 1)
+        with monkeypatch.context() as patch:
+            patch.setattr(sys, "excepthook", lambda kind, value, where: told.append(str(value)))
+            patch.setattr(widget, "math", SimpleNamespace(**{**vars(math), "floor": lambda _: [].pop()}))
+            fresh.show()
+            pane.QtCore.QTimer.singleShot(200, pane.app.quit)    # painted by the event loop, as in the viewer
+            pane.app.exec()
+        assert told and "pop from empty list" in told[0]
+        assert sys.getrefcount(method) >= before                 # more is fine: somebody may still hold the error with its frames
+        monkeypatch.setattr(fresh.canvas, "_marks", lambda *_: drawn.append(1))
+        assert not fresh.canvas.viewport().grab().isNull() and drawn     # the next painting is whole again
+    finally:
+        fresh.release()
+        fresh.hide()
+        fresh.deleteLater()
 
 
 def test_a_drag_is_no_click_and_a_double_click_leaves_the_mark(pane):

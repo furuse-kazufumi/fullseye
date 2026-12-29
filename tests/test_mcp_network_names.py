@@ -23,7 +23,7 @@ SPELLINGS = ["//stand-in/share/%s", r"\\stand-in\share\%s", r"/\stand-in/share\%
              r"\\?\UNC\stand-in\share\%s", "//?/UNC/stand-in/share/%s", r"\\.\UNC\stand-in\share\%s", r"\??\UNC\stand-in\share\%s",
              r"\\?\GLOBALROOT\Device\Mup\stand-in\share\%s", r"\\.\pipe\stand-in\%s", "file://stand-in/share/%s", "file:////stand-in/share/%s",
              r"file:\\stand-in\share\%s"]
-REFUSED = re.compile("根の外|読めないパス|ファイルが無い|saving is possible only|no file name for saving|読めない画像")
+REFUSED = re.compile("根の外|読めないパス|ファイルが無い|outside the open roots|UNC paths are refused|The file (path|link|was not)|saving is possible only|no file name for saving|読めない画像")
 TOOLS = {
     "picture": ("load_image", "p.png", lambda n: {"path": n}),
     "colour picture": ("load_image", "p.png", lambda n: {"path": n, "color": True}),
@@ -41,6 +41,10 @@ TOOLS = {
     "graph, nested and quoted": ("show", "p.csv", lambda n: {"graph": {"y": '"%s"' % n}}),
     "text": ("show", "p.md", lambda n: {"text": n}),
     "text, with a space": ("show", "my words.md", lambda n: {"text": n}),
+    "numeric table": ("load_image", "p.npy", lambda n: {"path": n, "kind": "table"}),
+    "small windows": ("show", "p.insets.json", lambda n: {"path": "p.png", "insets": n}),
+    "chart in a small window": ("show", "p.csv", lambda n: {"path": "p.png", "insets": [
+        {"target": [1, 1, 4, 4], "title": "t", "blocks": [{"scene": {"plot": n, "value": "b"}}]}]}),
     "option": ("show", "p.png", lambda n: {"path": "p.png", "options": {"compare": n}}),
     "option in a list": ("show", "p.png", lambda n: {"path": "p.png", "options": {"image": [n]}}),
     "save": ("windows", "new.png", lambda n: {"action": "save", "path": n}),
@@ -126,7 +130,8 @@ def window(monkeypatch):
     sent = []
 
     def request(message, *args, **options):
-        sent.append(message)
+        if message.get("do") != "ready":                             # the viewer is only told to start early; no content
+            sent.append(message)
         raise fullseye_view.ViewError("no window in this test")
     monkeypatch.setattr(fullseye_view, "request", request)
     monkeypatch.setattr(fullseye_view, "why_not", lambda: "")
@@ -280,8 +285,8 @@ def test_an_open_folder_on_a_share_is_usable(cat, store, root, monkeypatch, name
                     raise FileNotFoundError(path)
             return _real(path, *args, **kwargs)
         monkeypatch.setattr(module, call, led)
-    where = handles._opened_path
-    monkeypatch.setattr(handles, "_opened_path", lambda stream: where(stream).replace(here, there))
+    where = files.opened_path
+    monkeypatch.setattr(files, "opened_path", lambda stream: where(stream).replace(here, there))
     monkeypatch.setattr(handles, "_path_forms", lambda path: {str(path)})
     ok, answer = _ask(cat, store, "load_image", {"path": name, "vision": "none"})
     assert ok, answer

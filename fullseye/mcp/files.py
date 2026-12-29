@@ -1,11 +1,18 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""Names of files inside the open folders (roots), judged without a look at the rest / 開けてあるフォルダ(根)の中の名前かを、よそを見に行かずに決める。
+"""Open files only inside the open folders (roots) / 開けてあるフォルダ(根)の中のファイルだけを開く。
 
-1. A name is compared with the roots as text before the system sees it. A network or device name outside the roots is never looked up,
-   whether it comes from the caller or from a link.
-2. A link is read, never followed by the system. Its target is checked like a new name.
+Every file that the MCP server reads by a name from outside goes through :func:`open_inside`. Three rules hold:
 
-名前は OS に渡す前に字面で根と比べる。リンクは OS にたどらせず、読んだ先を新しい名前として検査する。
+1. A name is compared with the roots as text before the system sees it. A network name (``//server/share``) outside the roots is
+   therefore never looked up, whether it comes from the caller or from a link.
+2. A link is read, never followed by the system. Its target is checked like a new name. On Windows one call opens the file relative
+   to the folder and fails at any link (``OBJ_DONT_REPARSE``), so a name that turns into a link in between is not followed either.
+3. The opened file itself must be under a root.
+
+名前は OS に渡す前に字面で根と比べる。リンクは OS にたどらせず、読んだ先を新しい名前として検査する。最後に、開いた物の場所を確かめる。
+
+Limits: a root on a network drive, and POSIX, use an ordinary open. The opened file is still checked before anything is read.
+ネットワークドライブ上の根と POSIX では普通に開き、読む前に開いた物の場所を確かめる。
 """
 from __future__ import annotations
 
@@ -302,3 +309,106 @@ def locate(path: str, roots, spelled=()) -> str:
             return path
         path, root = _follow(path, root, found, roots, spelled)
     raise Refused("links")
+
+
+# ---- open ---------------------------------------------------------------------------------------------------------------------- #
+def _open_strict(path: str, root: str):
+    """``(stream, None)``, or ``(None, link)`` / 開いた物か、途中のリンク。"""
+    import msvcrt
+
+    parts = os.path.relpath(path, root).split(os.sep)
+    with _Handles() as handles:
+        base = handles.folder(root)
+        try:
+            handle = handles.under(base, parts, _FILE)
+        except _Reparse:
+            index, found = handles.first_link(base, parts)
+            if index is not None:
+                return None, (index, found)
+            base, rest = found
+            try:                                                       # an empty name opens the same file again, now for reading
+                handle = handles.under(base, rest or [""], _FILE)
+            except _Reparse:
+                raise Refused("moved") from None
+        descriptor = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+        handles.open.remove(handle)                                    # the descriptor owns it now
+    return os.fdopen(descriptor, "rb"), None
+
+
+def _open_plain(path: str, root: str):
+    """The same with an ordinary open / 普通の開き方。"""
+    found = _first_link(root, os.path.relpath(path, root).split(os.sep))
+    if found is not None:
+        return None, found
+    flags = os.O_RDONLY
+    for name in ("O_BINARY", "O_NONBLOCK", "O_CLOEXEC", "O_NOFOLLOW"):
+        flags |= getattr(os, name, 0)
+    try:
+        return os.fdopen(os.open(path, flags), "rb"), None
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+        raise Refused("missing") from None
+    except OSError:
+        raise Refused("missing" if os.path.isdir(path) else "unreadable") from None
+
+
+def opened_path(stream) -> str | None:
+    """Where an open file really is, or None if the system cannot tell / 開いたファイルの実際の場所。分からなければ None。"""
+    if os.name == "nt":
+        import msvcrt
+
+        with _Handles() as handles:
+            return handles.location(msvcrt.get_osfhandle(stream.fileno()))
+    if os.path.isdir("/proc/self/fd"):
+        return os.readlink("/proc/self/fd/%d" % stream.fileno())
+    try:
+        import fcntl
+
+        raw = fcntl.fcntl(stream.fileno(), getattr(fcntl, "F_GETPATH", 50), bytes(1024))
+        return os.fsdecode(raw.split(b"\0", 1)[0])
+    except (ImportError, OSError):
+        return None
+
+
+def _open_one(path: str, roots, spelled):
+    path, root = _under_root(path, roots, spelled)
+    for _ in range(_MAX_LINKS):
+        if path == root:
+            raise Refused("missing")
+        strict = _handle_relative(root)
+        stream, found = (_open_strict if strict else _open_plain)(path, root)
+        if stream is not None:
+            break
+        path, root = _follow(path, root, found, roots, spelled)
+    else:
+        raise Refused("links")
+    try:
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            raise Refused("not_file")
+        location = opened_path(stream)
+        if location is None:                                           # some RAM disks: the strict open already vouches for the name
+            location = path if strict else os.path.realpath(path)
+        if _root_of(location, roots) is None:
+            raise Refused("moved")
+    except BaseException:
+        stream.close()
+        raise
+    return stream, location
+
+
+def open_inside(path: str, roots, spelled=()):
+    """Open a regular file under one of the *roots* for reading: ``(stream, real path)``, or :class:`Refused`.
+
+    根の中の普通のファイルを読むために開く。
+
+    ``roots`` holds real paths, ``spelled`` pairs ``(as the user wrote it, real path)``. A relative *path* is tried below each root.
+    Close the stream when the reading is done; until then Windows keeps the file and its folders in place."""
+    worst = Refused("outside")
+    for name in _names(path, roots):
+        try:
+            return _open_one(name, roots, spelled)
+        except Refused as exc:
+            if exc.reason not in ("missing", "outside"):
+                raise
+            if exc.reason == "missing":
+                worst = exc
+    raise worst

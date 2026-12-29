@@ -63,7 +63,7 @@ def knob01(x) -> float:
     return min(1.0, max(0.0, x))
 
 
-def max_all_ones_rect(m: np.ndarray):
+def max_all_ones_rect(m: np.ndarray, *, component_boxes=False):
     """Largest axis-aligned all-True rectangle. Returns (top, left, bottom, right)."""
     h, w = m.shape
     if not m.any():
@@ -71,6 +71,13 @@ def max_all_ones_rect(m: np.ndarray):
     found = native_kernels.try_lists("full_rectangle", [m], [h, w], (4,))
     if found is not None:
         return tuple(int(q) for q in found)
+    if component_boxes and m.size > 4096:
+        return _inner_rectangle_components(m)
+    return _rectangle_stack(m)
+
+
+def _rectangle_stack(m):
+    h, w = m.shape
     height = np.zeros(w, dtype=np.int64)
     best = None                                           # (area, top, left, bottom, right)
     for r in range(h):
@@ -89,6 +96,30 @@ def max_all_ones_rect(m: np.ndarray):
     if best is None:
         return None
     return (best[1], best[2], best[3], best[4])
+
+
+def _inner_rectangle_components(mask):
+    """各成分の外接枠で探索する。 / Search within the bounding box of each component."""
+    from scipy import ndimage
+
+    labels, count = ndimage.label(mask)
+    if count > 256:
+        return _rectangle_stack(mask)
+    best = None
+    for label, (rows, cols) in enumerate(ndimage.find_objects(labels, count), 1):
+        component = labels[rows, cols] == label
+        if component.all():
+            top, left, bottom, right = 0, 0, component.shape[0] - 1, component.shape[1] - 1
+        else:
+            top, left, bottom, right = _rectangle_stack(component)
+        area = (bottom - top + 1) * (right - left + 1)
+        bottom += rows.start
+        right += cols.start
+        # 下端行、右端列の順で同点を解く。 / Ties follow the original bottom-row and right-edge scan order.
+        key = (-area, bottom, right)
+        if best is None or key < best[0]:
+            best = key, (top + rows.start, left + cols.start, bottom, right)
+    return best[1] if best is not None else None
 
 
 def gray01(v):

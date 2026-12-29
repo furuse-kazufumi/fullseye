@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.3.11"
+version = "1.3.12"
 description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,052 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -240,7 +240,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
   "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
-  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_tips", "fullseye_view_guide", "fullseye_view_insets", "fullseye_view_insets_model", "fullseye_view_insets_words", "fullseye_view_insets_files", "fullseye_view_insets_plot", "fullseye_view_insets_report", "fullseye_view_kinds",
+  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_tips", "fullseye_view_guide", "fullseye_view_tour", "fullseye_view_ask", "fullseye_view_insets", "fullseye_view_insets_model", "fullseye_view_insets_words", "fullseye_view_insets_files", "fullseye_view_insets_plot", "fullseye_view_insets_report", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
   # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.
   "fullseye_diagram_format", "fullseye_diagram_model", "fullseye_diagram_pane",
@@ -251,7 +251,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # fullseye_view_chart_*: histogram, hue, profile and scatter, linked with the picture window.
   "fullseye_view_chart_draw", "fullseye_view_chart_model", "fullseye_view_chart_pane", "fullseye_view_chart_words",
   # fullseye_plot*: charts of measured values (control charts, capability), their window and the Office files.
-  "fullseye_plot", "fullseye_plot_draw", "fullseye_plot_groups", "fullseye_plot_office", "fullseye_plot_pane", "fullseye_plot_words",
+  "fullseye_plot", "fullseye_plot_draw", "fullseye_plot_groups", "fullseye_plot_more", "fullseye_plot_office", "fullseye_plot_pane", "fullseye_plot_words",
   # fullseye_view_lens_*: a lens with its light paths, whose surfaces can be moved and bent.
   "fullseye_view_lens_data", "fullseye_view_lens_draw", "fullseye_view_lens_model", "fullseye_view_lens_pane", "fullseye_view_lens_result",
   "fullseye_view_lens_trace", "fullseye_view_lens_words",

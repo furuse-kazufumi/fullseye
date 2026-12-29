@@ -240,6 +240,95 @@ def test_confidence_high_on_texture_low_on_flat():
     assert textured > flat + 0.2                             # texture is more trustworthy
 
 
+def test_stereo_confidence_rejects_wrong_depth_beside_a_missing_mate():
+    """One invalid right sample can bias nearby matches. / 右画像の欠測は隣の視差にも影響する。"""
+    from scipy.ndimage import gaussian_filter
+
+    signal = np.random.default_rng(129).random((11, 43))
+    signal = np.rint(65535 * gaussian_filter(signal, (0.5, 2.4))).astype(np.uint16)
+    left, clean_right = signal[:, :37], signal[:, 6:]
+    right = clean_right.astype(float)
+    right[5, 14] = np.nan
+    y, x = 5, 21
+    true_disp = 6
+    assert left[y, x] == right[y, x - true_disp]
+    assert np.isnan(right[y, x - true_disp - 1])
+
+    for matcher, kw in ((stereo.disparity_census, {}), (stereo.disparity_sgm, {"paths": 2})):
+        clean = matcher(left, clean_right, max_disp=14, **kw)
+        raw = matcher(left, right, max_disp=14, **kw)
+        assert clean[y, x] == true_disp
+        assert raw[y, x] == true_disp - 1
+        assert raw[y, 29] == true_disp
+
+        confidence = stereo.disparity_confidence(left, right, max_disp=14, disparity=raw)
+        assert confidence[y, x] == confidence[y, x - 1] == 0.0
+        assert confidence[y, 29] > 0.9
+
+        # 1 画素窓には欠測が入らない。 / The one-pixel block excludes the missing sample.
+        single = stereo.disparity_confidence(left, right, max_disp=14, block=1)
+        checked = stereo.disparity_confidence(left, right, max_disp=14, block=1, disparity=raw)
+        assert single[y, x] > 0.99
+        assert checked[y, x] == 0.0
+
+    default = stereo.disparity_confidence(left, right, max_disp=14)
+    assert default[y, x] == default[y, x - 1] == 0.0
+    assert default[y, 29] > 0.9
+
+
+def test_confidence_checks_the_reverse_match_at_an_occlusion():
+    """The foreground hides part of the background. / 手前の面が背景の一部を隠す。"""
+    from scipy.ndimage import gaussian_filter
+
+    texture = np.random.default_rng(93).random((2, 33, 114))
+    bg, fg = np.rint(255 * gaussian_filter(texture, (0, 0.65, 0.85))).astype(np.uint8)
+    left = np.concatenate((bg[:, 8:47], fg[:, 47:92]), axis=1)
+    right = np.concatenate((bg[:, 11:41], fg[:, 47:101]), axis=1)
+    y, x = 25, 34
+    assert x < 39 and x - 3 >= 39 - 9
+    disp = stereo.disparity_map(left, right, 14, block=3, method="ssd")
+    reverse = stereo.disparity_map(left, right, 14, block=3, method="ssd", reference="right")
+    assert disp[y, x] == 7
+    assert reverse[y, x - 7] == 3
+    assert disp[y, 48] == 9
+    ordinary = stereo.disparity_confidence(left, right, 14, block=3)
+    checked = stereo.disparity_confidence(left, right, 14, block=3, disparity=disp)
+    assert ordinary[y, x] > 0.9
+    assert checked[y, x] == 0.0
+    assert checked[y, 48] > 0.9
+
+
+def test_confidence_rejects_agreeing_census_matches_beside_a_gap():
+    """Both Census winners can miss the gap. / 左右の Census がともに欠測を見落とすことがある。"""
+    rng = np.random.default_rng(1)
+    texture = 0.5 + 0.25 * np.cos(np.arange(43) * np.pi / 8) + 0.05 * rng.random((11, 43))
+    image = np.rint(65535 * texture).astype(np.uint16)
+    left, right = image[:, :37], image[:, 6:].astype(float)
+    right[5, 14] = np.nan
+    y, x = 5, 18
+    assert left[y, x] == right[y, x - 6]
+
+    raw = stereo.disparity_census(left, right, max_disp=14)
+    reverse = stereo.disparity_census(right[:, ::-1], left[:, ::-1], max_disp=14)[:, ::-1]
+    assert raw[y, x] == reverse[y, x - 1] == 1.0
+    assert x - 1 - 14 > 5 // 2
+    assert stereo.disparity_confidence(left, right, 14, disparity=raw)[y, x] == 0.0
+
+
+def test_confidence_rejects_invalid_supplied_disparities():
+    """Invalid estimates score zero. / 無効な推定の信頼度はゼロ。"""
+    left = np.random.default_rng(207).random((11, 36))
+    right = _shift_left_by(left, 6)
+    disp = np.full(left.shape, 6.0)
+    disp[5, 20:26] = [np.nan, np.inf, -0.1, 16.1, 5.0, 6.2]
+    conf = stereo.disparity_confidence(left, right, disparity=disp)
+    np.testing.assert_array_equal(conf[5, 20:25], 0.0)
+    assert conf[5, 25] > 0.9
+    assert conf[5, 27] > 0.9
+    with pytest.raises(ValueError, match="same shape"):
+        stereo.disparity_confidence(left, right, disparity=disp[:, :-1])
+
+
 def test_depth_from_disparity_honours_the_principal_point_offset():
     """★doffs は「効かせても効かせなくても近い」ではない —— 形が反り返る。
 

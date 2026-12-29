@@ -440,7 +440,11 @@ def _dashes(P, on, off):
     while s < L[-1]:
         t = np.append(np.append(s, L[(L > s) & (L < s + on)]), min(s + on, L[-1]))
         out.append(np.column_stack([np.interp(t, L, P[:, 0]), np.interp(t, L, P[:, 1])]))
-        s += on + off
+        next_s = s + (on + off)
+        # 停滞を拒否する / Refuse a dash period that cannot advance.
+        if next_s <= s:
+            raise ValueError("dash pattern cannot advance along the path")
+        s = next_s
     return out
 
 

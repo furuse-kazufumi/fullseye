@@ -46,6 +46,7 @@ from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
 from . import files
 from .handles import IMAGE_EXT, PREFIX, HandleError, HandleStore, safe_exception_detail, value_nbytes
+from . import tables
 from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation
@@ -207,7 +208,7 @@ _AREA = {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems"
          "description": "窓いっぱいに見せる範囲 [x, y, 幅, 高さ](画素)"}
 #: 段(stage)の引数の 1 行の説明(fullseye_pipeline と fullseye_validate_pipeline で同じ)。★2026-11-13(報告 7)
 _STAGE_INPUTS = {"type": "array", "items": {"type": "string"}, "description": "入力: handle / have:<型> / stage:N"}
-_STAGE_PARAMS = {"type": "object", "description": "名前つき引数(op_cards の parameters)"}
+_STAGE_PARAMS = {"type": "object", "description": "名前つき引数(op_cards)。数表は .npy のパスかハンドル。"}
 _KNOB_DESC = "互換用つまみ0〜1(物理量はparams)"
 _VISION = {"type": "string", "enum": list(VISION),
            "description": "auto=判定が ok でないときだけ対比の小図を出す / none=出さない / thumb=必ず出す"}
@@ -266,8 +267,8 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_find_ops": {
         "description": (
-            "やりたい事の言葉(日本語・英語・中文・한국어・Deutsch・हिन्दी)で op を探し、順位・要約・ノートの場所と"
-            "次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。op は数千本あり、全部を並べる道具は無いのでここで探す。直接 0 件で、決まった現場の言い方か in_sort・out_sort がある時だけ、英語の言い換えと型の同義語で引き直す(retry_queries・retry_ops)。0 件は op が無いという意味ではない。言い換える・英語にする・limit(最大 100)を上げる。名前の一部が分かっているなら fullseye_search_ops。"),
+            "やりたい事から op を探す。日本語・英語・中文・한국어・Deutsch・हिन्दीで検索できる。"
+            "順位・要約・ノートの場所と次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。op は数千本あり、全部を並べる道具は無いのでここで探す。直接 0 件で、決まった現場の言い方か in_sort・out_sort がある時だけ、英語の言い換えと型の同義語で引き直す(retry_queries・retry_ops)。0 件は op が無いという意味ではない。言い換える・英語にする・limit(最大 100)を上げる。名前の一部が分かっているなら fullseye_search_ops。"),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -390,12 +391,26 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_load_image": {
         "description": (
-            "画像を読みハンドルを返す。path は課題のファイル名か list_samples の名前。"
-            "無ければ近い名前を添えて断る。返すのは数値統計。"),
+            "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
+            ".npy の数表は kind=table、点群は kind=points。 "
+            "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
+            "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
+            "Then call fullseye_show(handle=<result.handle>, window='Flat') and "
+            "fullseye_windows(action='save', window='Flat', path='flat.png'). "
+            "See fullseye_op_cards for mesh_unfold orientation and mesh_unfold_raster."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": {"type": "string", "maxLength": 1024},
+                "kind": {"type": "string", "enum": ["table", "points"]},
+                "unit": {"type": "string", "enum": list(tables.MESH_UNITS),
+                         "description": "Declare the source mesh unit. GLB uses m. Other mesh units are unknown by default."},
+                "up": {"type": "string", "enum": list(tables.MESH_UP_AXES),
+                       "description": "Declare the source mesh up axis. GLB is Y-up."},
+                "target_unit": {"type": "string", "enum": list(tables.MESH_UNITS),
+                                "description": "Explicitly rescale to this unit. Requires a known source unit."},
+                "target_up": {"type": "string", "enum": list(tables.MESH_UP_AXES),
+                              "description": "Explicitly rotate to this up axis. Requires a known source up axis."},
                 "vision": _VISION,
                 "color": {"type": "boolean", "description": "true なら (H,W,3) の color として読む"},
                 "force_color": {"type": "boolean", "description": "灰色ファイルも明示的に3チャンネル color として読む"},
@@ -410,7 +425,8 @@ TOOLS: dict[str, dict] = {
             "絵(handle か path)、文字、表、数、グラフを人の画面の窓に表示する(show): "
             "text=\"**5** NG\"、table=[{\"a\": 1}]、number=3.02、graph=[3, 5, 4]。"
             "人に見えるのは、これか show=true で出した物だけ。1 回に 1 つ。"
-            "handle は前の結果(絵のほか、表・数・数の列でもよい)、path は画像か .csv、.md、.txt のファイル(読める場所は fullseye_load_image と同じ)。"
+            "handle は前の結果(絵・メッシュ・表・数など)、path は画像・3-D・.csv・.md・.txt のファイル(読める場所は fullseye_load_image と同じ)。"
+            " Mesh and unfold handles are displayable. An unfold handle opens flat from above. Give the window a name to save it with fullseye_windows. "
             "window を省くと絵は main、ほかは text、table、number、graph という窓に出て、次に出した物と入れ替わる。"
             "並べる時は window に名前、place に left や right を渡す。"
             "窓は会話が終わるまで残り、終わると自分で閉じる。"),
@@ -418,7 +434,7 @@ TOOLS: dict[str, dict] = {
             "type": "object",
             "properties": {
                 "handle": _HANDLE,
-                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル(または .csv .md .txt)"},
+                "path": {"type": "string", "maxLength": 1024, "description": "Image, 3-D (e.g. STL), .csv, .md or .txt file. A mesh path returns a mesh handle."},
                 **_CONTENT,
                 "window": _WINDOW, "place": _PLACE, "screen": _SCREEN,
                 "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
@@ -525,8 +541,7 @@ TOOLS: dict[str, dict] = {
                 "op": {"type": "string", "maxLength": 120},
                 "a": {"type": "number", "minimum": 0.0, "maximum": 1.0},
                 "b": {"type": "number", "minimum": 0.0, "maximum": 1.0},
-                "params": {"type":"object", "description":
-                           "op台帳で公開された名前つき物理量(例: sigma_px/window_px/radius_px)"},
+                "params": _STAGE_PARAMS,
                 "allow_degraded": {"type": "boolean"},
                 "device": {"type":"string","enum":["auto","cpu","cuda"]},
                 "parity_check": {"type":"boolean"},
@@ -1639,7 +1654,68 @@ _GREY_NOTE = ("the file is in colour; this handle is its grey version, with whic
               "For colour: fullseye_load_image(path=..., color=true)")
 
 
+def _load_data(a: dict, store: HandleStore) -> dict:
+    """Register numeric file contents together / 数値ファイルの中身をまとめて登録する。"""
+    if a.get("color") or a.get("force_color") or a.get("show"):
+        raise ArgError("Color and show options are for pictures. Load a table or geometry file without them.")
+    path, kind = a["path"], a.get("kind")
+    ext = os.path.splitext(path)[1].lower()
+    coordinates = {key: a[key] for key in ("unit", "up", "target_unit", "target_up") if key in a}
+    if coordinates and (kind == "table" or ext not in tables._MESH_FORMATS):
+        raise ArgError("Unit and up-axis options require a mesh file.")
+    geometry = {}
+    coordinate_system = None
+    if kind == "table":
+        value, label = tables.read_table(store, path, "The table")
+        values = {"table": value}
+    elif kind == "points" and path.lower().endswith(".npy"):
+        value, label = tables.read_table(store, path, "The point cloud", kind="number", shape=(None, 3))
+        values = {"points": value}
+    else:
+        values, label = tables.read_geometry(store, path)
+        if "vertices" in values:
+            values["vertices"], coordinate_system = tables.mesh_coordinates(values["vertices"], ext, **coordinates)
+            geometry = {**coordinate_system, "boundary_edges": values.pop("boundary_edges")}
+            if "omitted_attributes" in values:
+                geometry["omitted_attributes"] = values.pop("omitted_attributes")
+        if kind == "points" and "vertices" in values:
+            values = {"points": values["vertices"]}
+    if sum(value.nbytes for value in values.values()) > store.max_bytes:
+        raise ArgError(f"The file's arrays together exceed the handle byte limit of {store.max_bytes}.")
+    slots = len(values) + ("faces" in values)
+    if slots > store.max_items:
+        raise ArgError(f"The file needs {slots} handle slots. The store allows {store.max_items}.")
+    sorts = {"vertices": "points", "faces": "matrix", "points": "points", "table": "matrix"}
+    with store.transaction():
+        result = {key: store.put(value, sort=sorts[key], provenance=[{"load": label, "field": key}],
+                                 coordinates=coordinate_system if key in ("vertices", "points") else None)
+                  for key, value in values.items()}
+        if "faces" in values:
+            # Reuse the part arrays already held by the store / 保存済みの頂点と面の配列を共有する。
+            parts = tuple(store.get(result[key]["handle"])[1] for key in ("vertices", "faces"))
+            result["mesh"] = store.put(parts, sort="mesh", provenance=[{"load": label}], coordinates=coordinate_system)
+    text = "\n".join(f"{key}: {meta['handle']} ({meta['dtype']}, shape {meta['shape']})" for key, meta in result.items())
+    structured = next(iter(result.values())) if len(result) == 1 else result
+    if "mesh" in result:
+        structured = {**result, "handle": result["mesh"]["handle"], "sort": "mesh"}
+    if geometry:
+        text += (f"\nMesh coordinates: unit {geometry['unit']}, up {geometry['up']}. "
+                 f"Boundary edges: {geometry['boundary_edges']}.")
+    if geometry.get("omitted_attributes"):
+        text += "\nOmitted PLY attributes: " + json.dumps(geometry["omitted_attributes"], ensure_ascii=False)
+    return tool_result(text, {**structured, **geometry})
+
+
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
+    path = a["path"]
+    import fullseye_view
+    data_options = a.get("kind") or any(key in a for key in ("unit", "up", "target_unit", "target_up"))
+    # A window may be named after its file (window:part.stl) / 窓の名前はファイル名と同じ事がある。
+    if fullseye_view.source_window(path) is not None:
+        if data_options:
+            raise ArgError("The kind, unit and up-axis options are for files. Load a window without them.")
+    elif data_options or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS:
+        return _load_data(a, store)
     said = []
     handle = _window_handle(a["path"], store, "color" if a.get("color") or a.get("force_color") else "image", said)
     if handle != a["path"]:                                      # path="window:before": その窓の絵
@@ -2682,7 +2758,8 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                       max_stages: int | None = None, bindings: dict | None = None,
                       store: HandleStore | None = None, outputs: list[str] | None = None,
                       binding_values: dict | None = None,
-                      available_tools: set[str] | None = None) -> dict:
+                      available_tools: set[str] | None = None,
+                      table_values: dict | None = None) -> dict:
     """Shared non-executing pipeline validator used by both MCP entry points."""
     # The system parameter may make the MCP boundary stricter, but no caller can
     # loosen the shared Studio/engine hard cap.
@@ -2690,6 +2767,8 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     if available_tools is None:
         available_tools = _profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full"))
     errors, normalized = [], []
+    table_bytes = 0
+    table_limit = int(get_system("mcp_pipeline_max_intermediate_bytes"))
     from fullseye.opsearch import known_sorts, normalize_sort
     try:
         start_sort = _check_vocab(start_sort, "start_sort")
@@ -2901,6 +2980,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                                    "value":ref,"detail":detail,"candidates":[]})
             mismatches=[{"input":j,"actual":a,"expected":b} for j,(a,b) in enumerate(zip(actual,expected_inputs))
                         if a != "unknown" and b not in ("poly",a)
+                        and not (a == "points" and b == "mesh" and edge["executor"].get("mesh_parts"))
                         and not (isolated and b in _SCALAR_INPUT_SORTS and a in _SCALAR_COMPATIBLE_SORTS)]
             if mismatches:
                 for mismatch in mismatches:
@@ -2929,12 +3009,15 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     err["detail"] = "a と b は params の中ではなく段の直下に書く: {\"op\": ..., \"a\": 0.5}"
                 errors.append(err)
             missing=[n for n,p in schema.items() if p.get("required") and n not in spec.get("params",{})]
+            if (edge["executor"].get("mesh_parts") and (actual == ["points"] or "vertices" in literal_names)
+                    and "faces" not in spec.get("params", {})):
+                missing.append("faces")
             if missing:
                 errors.append({"layer":"stage","stage":i,"reason":"missing_parameter","value":missing,"candidates":[]})
             for pname,pvalue in spec.get("params",{}).items():
                 if pname in physical:
                     continue
-                if isolated and pname in literal_names:
+                if isolated and pname in literal_names and not edge["executor"].get("mesh_parts"):
                     # 数 1 個の入力: 有限の数か、数を返した段への参照
                     if isinstance(pvalue, dict) and set(pvalue) == {"ref"}:
                         known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
@@ -2956,6 +3039,31 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                                        "detail":"%s.%s must be one finite number or {\"ref\": \"stage:N\"}" % (name, pname),
                                        "candidates":[]})
                     continue
+                table_ref = pvalue
+                if isinstance(pvalue, dict) and set(pvalue) == {"ref"}:
+                    ref = pvalue["ref"]
+                    if isinstance(ref, str) and ref.startswith("fullseye://"):
+                        table_ref = ref
+                if isolated and pname in schema and isinstance(table_ref, str):
+                    row = schema[pname]
+                    signature = tables.table_parameter(edge, row)
+                    if signature is not None:
+                        problem = None
+                        if store is not None:
+                            try:
+                                kind, shape = signature
+                                value = tables.resolve_table(store, table_ref, f"{name}.{pname}", kind, shape)
+                                if table_values is not None:
+                                    table_bytes += value.nbytes
+                                    if table_bytes > table_limit:
+                                        raise HandleError(f"The pipeline's table parameters exceed the byte limit of {table_limit}.")
+                                    table_values[i, pname] = value
+                            except HandleError as exc:
+                                problem = str(exc)
+                        if problem:
+                            errors.append({"layer":"stage","stage":i,"reason":"parameter_type_mismatch",
+                                           "value":pname,"detail":problem,"candidates":[]})
+                        continue
                 if isolated and pname in schema and not (isinstance(pvalue, dict) and ("ref" in pvalue or "profile" in pvalue)):
                     problem = _check_isolated_param(name, schema[pname], pvalue)
                     if problem:
@@ -3740,7 +3848,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     if template_detail is not None:
         return _tool_error(json.dumps(template_detail, ensure_ascii=False), template_detail,
                            max_structured_bytes=max_structured_bytes)
-    checked=validate_pipeline(a["stages"],start_sort,cat,bindings=bindings,store=store,
+    table_values = {}
+    checked=validate_pipeline(a["stages"],start_sort,cat,bindings=bindings,store=store,table_values=table_values,
                               outputs=a.get("outputs"),
                               available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
     if not checked["valid"]:
@@ -3809,6 +3918,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             metas.append(meta); args.append(value)
         params=dict(spec.get("params",{}))
         for pname,pvalue in list(params.items()):
+            if (i, pname) in table_values:
+                continue
             if isinstance(pvalue,dict) and "ref" in pvalue:
                 params[pname]=_resolve_pipeline_ref(pvalue["ref"],values,store)[1]
             elif isinstance(pvalue,dict) and "profile" in pvalue:
@@ -3817,15 +3928,21 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 except ValueError as exc: raise ArgError(str(exc)) from exc
         parity_meta = None
         isolated_info = None
+        coordinates = metas[0].get("coordinates") if metas else None
         try:
             executor=edge["executor"]
+            if edge["op"] == "mesh_unfold_raster" and coordinates and coordinates["unit"] not in ("mm", "unknown"):
+                raise ArgError('mesh_unfold_raster uses millimetres. Reload with target_unit="mm", then unfold again.')
             if _is_isolated(edge):
                 # 台帳 op(光学・照明・合成の入口): 隔離した子プロセスで、時間とメモリの上限つきで走らせる。
                 #   引数は validate_pipeline が台帳の仕様で検査済み。ここでは境界を越える直前にもう一度見る。
                 call_params = {}
                 literal = {}
                 for pname, pvalue in params.items():
-                    if pname in normalized_spec.get("literal_inputs", ()):
+                    if (i, pname) in table_values:
+                        call_params[pname] = table_values.pop((i, pname))
+                        continue
+                    if pname in normalized_spec.get("literal_inputs", ()) and not executor.get("mesh_parts"):
                         literal[pname] = _scalar_of(pvalue, "%s.%s" % (edge["op"], pname))
                         continue
                     row = next((r for r in edge.get("parameter_schema", []) if r["name"] == pname), None)
@@ -3844,6 +3961,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 for dname, dsort in zip(executor.get("data_names", []), edge["inputs"]):
                     if dname in literal:
                         data_args.append(literal[dname])
+                    elif dname in normalized_spec.get("literal_inputs", ()) and executor.get("mesh_parts"):
+                        data_args.append(call_params.pop(dname))
                     else:
                         item = next(supplied)
                         if dsort in _SCALAR_INPUT_SORTS:
@@ -3854,6 +3973,13 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         elif dsort in _LABEL_SORTS:
                             item = _integral_labels(item)
                         data_args.append(item)
+                if ("vertices" in executor.get("literal_inputs", ()) and executor.get("mesh_parts")
+                        and isinstance(data_args[0], (list, tuple))):
+                    if len(data_args[0]) != 2 or "faces" in call_params:
+                        raise ArgError("Use a mesh handle by itself, or pass a points handle with params.faces.")
+                    vertices, faces = data_args[0]
+                    data_args = [vertices]
+                    call_params["faces"] = faces
                 with fullseye_time.step(edge["op"]):
                     out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
                 if edge["output"] in _SEQUENCE_SORTS:
@@ -3977,7 +4103,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                     "reason":"invalid_output","out_sort":out_sort})
             release(refs + param_refs)
             continue
-        meta=store.put(out,sort=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}])
+        output_coordinates = coordinates if edge["op"] in ("mesh_cut_open", "mesh_unfold") else None
+        if output_coordinates is not None and edge["op"] == "mesh_unfold":
+            output_coordinates = dict(output_coordinates, up="z")
+        meta=store.put(out,sort=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}],
+                       coordinates=output_coordinates)
         values[ref]=(meta,out); handle=meta["handle"]
         st=stats_of(out) if isinstance(out,np.ndarray) else {"kind":type(out).__name__}
         vd=verdict_of(st,op_name=edge["op"],out_sort=out_sort) if isinstance(out,np.ndarray) else {
@@ -4006,6 +4136,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             rec["isolated"] = {"elapsed_s": round(isolated_info.get("elapsed_s", 0.0), 3),
                                "time_limit_s": isolated_info["time_limit_s"],
                                "memory_limit_bytes": isolated_info["memory_limit_bytes"]}
+            if isolated_info.get("warnings"):
+                rec["warnings"] = isolated_info["warnings"]
             meaning = _op_summary(edge["op"])
             if meaning:
                 rec["meaning"] = meaning
@@ -4022,6 +4154,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           preserve_handle=handle)
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
+                if edge["op"] == "mesh_volume" and coordinates and coordinates["unit"] != "unknown":
+                    summary["units"]["value"] = coordinates["unit"] + "³"
                 rec["value"]=summary["value"]; rec["units"]=summary["units"]
                 rec["field_handles"]=summary["handles"]; rec["value_truncated"]=summary["truncated"]
                 if summary.get("non_finite"):
@@ -4082,6 +4216,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             "stopped_at":first_failed,"strict":True,"stages":visible_records,"outputs":output_rows,
             "intermediate_bytes":intermediate_bytes,"intermediate_byte_limit":intermediate_limit,
             "system_policy":policy,"acceleration":acceleration}
+    stage_warnings = [message for record in records for message in record.get("warnings", [])]
+    if stage_warnings:
+        result["warnings"] = stage_warnings
     missing_outputs=[ref for ref in outputs if ref not in values]
     if missing_outputs and not failed:
         result["missing_outputs"] = missing_outputs
@@ -4141,6 +4278,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             result["retry"] = {"tool": "fullseye_pipeline", "arguments": retry_args, "change": change}
             lines.append("  " + change)
             lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
+        lines.extend(_caution_line(message) for message in stage_warnings)
         return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
@@ -4182,6 +4320,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         if cautions:
             result["cautions"] = cautions
             text += "".join("\n" + _caution_line(c) for c in cautions)
+    text += "".join("\n" + _caution_line(message) for message in stage_warnings)
     return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
 
 
@@ -4708,6 +4847,9 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
             return _show_file(a, path, store, max_structured_bytes)
     else:
         meta, value = store.get(handle)
+        for key, setting in meta.get("coordinates", {}).items():
+            if setting != "unknown":
+                more.setdefault(key, setting)
         rank = 2 if more.get("kind") else fullseye_view.picture_rank(value, meta["sort"])
         if not rank or rank == 1 and meta["sort"] not in _PICTURE_SORTS:
             kind = fullseye_view_text.of_result(value, meta["sort"])   # 表、数、数の列、文字
@@ -4747,12 +4889,23 @@ def _kind_options(a: dict, store: HandleStore) -> dict:
 def _insets(value, store: HandleStore):
     """絵の上の小窓: 中のハンドルは値に、ファイル名は開いてよい場所か確かめてから渡す。"""
     from .handles import PREFIX
+
+    def saved(name):
+        """The document in a file. What it names is checked like the words of the caller / ファイルの中に書いた名前も、呼び出しの字と同じに確かめる。"""
+        import fullseye_view_insets_files as inset_files
+        try:
+            document = inset_files.read_file(store._check_path(name, (".json",)))
+        except HandleError:
+            raise
+        except (OSError, ValueError) as exc:
+            raise ArgError(safe_exception_detail(exc, roots=store.roots, include_type=False)) from None
+        return dict(document, insets=_insets(document["insets"], store)) if isinstance(document.get("insets"), list) else document
     if isinstance(value, str):
-        return store._check_path(value, (".json",))
+        return saved(value)
     if isinstance(value, dict) and "file" in value:
         if not isinstance(value["file"], str):
             raise ArgError('insets from a file: {"file": "part.insets.json", "anyway": true}')
-        return dict(value, file=store._check_path(value["file"], (".json",)))
+        return dict(value, file=saved(value["file"]))
 
     def got(v):
         if not isinstance(v, str):
@@ -4905,6 +5058,10 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     from .handles import IMAGE_EXT, SAMPLE_DIR, drive_hint
     if not path or not path.strip():
         raise ArgError('save needs a file name, for example path="result.png"')
+    # Linux and macOS: backslashes are letters of a plain name there. Reading refuses such a name, so saving does, too.
+    # Windows: locate() below decides, it also knows an open folder that is written \\?\C:\... or lies on a server.
+    if os.name != "nt" and path[:1] == "\\" and files.is_network(path):
+        raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
     roots = [r for r in store.roots if os.path.normcase(r) != os.path.normcase(os.path.realpath(SAMPLE_DIR))]
     if not roots:
         raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "
@@ -5102,7 +5259,7 @@ def _profile_tool_names(profile: str) -> set[str]:
 # 2026-12-25: 窓の 2 道具を足した。読み込みと pipeline では show だけを見せ、窓の名前と場所は fullseye_show に書かせる。
 MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
     "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place", "timing", "lut", "range"),
-    "fullseye_load_image": ("window", "place", "lut", "range"),
+    "fullseye_load_image": ("window", "place", "lut", "range", "unit", "up", "target_unit", "target_up"),
     "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
     "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),

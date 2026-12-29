@@ -14,11 +14,13 @@ from __future__ import annotations
 
 import base64
 import configparser
+import gc
 import io
 import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,6 +40,8 @@ ON = {"QT_QPA_PLATFORM": "offscreen", "FULLSEYE_VIEW_OFFSCREEN": "1", "FULLSEYE_
 OFF = ("FULLSEYE_SHOW", "FULLSEYE_VIEW_OWNER", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH")
 _FLAGS = {"creationflags": 0x08000000} if os.name == "nt" else {}
 _KEPT = []
+#: How a process ends that did not end but crashed: signals on Linux and macOS, NTSTATUS codes on Windows.
+CRASHES = {-4, -6, -7, -8, -10, -11, 0xC0000005, 0xC0000374, 0xC0000409, 0xC000001D, 0xC00000FD}
 
 
 class Desk:
@@ -45,8 +49,10 @@ class Desk:
 
     def __init__(self):
         self.folder = tempfile.mkdtemp(prefix="fsv")
-        self.owners = []
+        self.owners, self.watchers, self.codes = [], [], []
         self.patch = pytest.MonkeyPatch()
+        start = view._start
+        self.patch.setattr(view, "_start", lambda name: self.watched(start(name)))
         for name in OFF:
             self.patch.delenv(name, raising=False)
         for name, value in dict(ON, TEMP=self.folder, TMP=self.folder, TMPDIR=self.folder).items():
@@ -59,6 +65,14 @@ class Desk:
         """Something that stands for an AI client: the windows live as long as it does."""
         self.owners.append(subprocess.Popen([sys.executable, "-c", "import sys; sys.stdin.read()"], stdin=subprocess.PIPE, **_FLAGS))
         return self.owners[-1]
+
+    def watched(self, viewer):
+        """The process of a viewer: ``close`` looks how it has ended. A thread waits for it and then lets go of it: as long as somebody holds
+        an ended process, the system still knows its number, and tests ask for that."""
+        if viewer is not None:
+            self.watchers.append(threading.Thread(target=lambda wait: self.codes.append(wait()), args=(viewer.wait,), daemon=True))
+            self.watchers[-1].start()
+        return viewer
 
     def use(self, client):
         self.patch.setenv("FULLSEYE_VIEW_OWNER", str(client.pid))
@@ -89,10 +103,15 @@ class Desk:
                 self.end(client)
         gone = wait_until(lambda: view._connect(False) is None)
         self.patch.undo()
+        gc.collect()                                             # a store of handles deletes its folder when it is collected, not before
         wait_until(lambda: not os.listdir(self.folder), 5)       # the pipe closes a moment before the notes are deleted
         left = os.listdir(self.folder)
         if gone and not left:
             os.rmdir(self.folder)
+        if gone:                                                 # nobody else looks: the windows are gone and the files are written, also after a crash
+            for watcher in self.watchers:
+                watcher.join(60)
+            assert not CRASHES.intersection(self.codes), "a viewer process has crashed at its end: exit codes %s" % self.codes
         return gone, left
 
 
@@ -267,6 +286,26 @@ def test_a_slow_first_window_is_opening_and_never_not_shown():
         if process is not None and not gone:
             process.kill()
     assert gone and left == []
+    assert process.wait(60) == 0
+
+
+def test_the_viewer_process_ends_cleanly_after_a_copy():
+    """The picture on the clipboard was made in Python; Qt deleted it after the end of Python (signal 11, on Windows 0xC0000005)."""
+    pytest.importorskip("PySide6.QtWidgets")
+    one = Desk()
+    process = None
+    try:
+        process = subprocess.Popen([sys.executable, "-P", "-m", "fullseye_view_service", view.endpoint()], env=view._environment(),
+                                   stderr=subprocess.DEVNULL, **_FLAGS)
+        assert wait_until(one.runs, 60)
+        assert view.show(picture(), "scene.png", zoom=4)
+        view.windows("copy", "main", what="picture")
+    finally:
+        gone, left = one.close()
+        if process is not None and not gone:
+            process.kill()
+    assert gone and left == []
+    assert process.wait(60) == 0
 
 
 def test_a_window_that_is_not_drawn_repairs_itself_and_a_refused_picture_stays_out(monkeypatch):
@@ -320,6 +359,7 @@ def test_a_window_that_is_not_drawn_repairs_itself_and_a_refused_picture_stays_o
         if process is not None and not gone:
             process.kill()
     assert gone and left == []
+    assert process.wait(60) == 0                                 # the error while drawing did not damage the process
 
 
 def test_only_a_viewer_that_does_nothing_is_ended(monkeypatch):

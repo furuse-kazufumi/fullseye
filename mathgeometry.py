@@ -85,17 +85,36 @@ def mesh_euler_characteristic(vertices, faces=None) -> dict:
     使われていない頂点は数えない(浮いた頂点で χ がずれるのを防ぐ)。境界辺(1 枚の面にしか属さない辺)と
     非多様体辺(3 枚以上)も返す —— 境界があると χ = 2 − 2g − b(b = 境界の輪の数)になり、種数は ``None``。
     門: 正二十面体 χ = 2、トーラス χ = 0・種数 1、円板 χ = 1。
+
+    ``n_bodies`` は使われる頂点を辺でつないだ連結成分数。``genera`` は各成分の種数(最小頂点番号の順)。
+    ``genus`` は全成分で求まる場合の合計。種数の式は向き付け可能な多様体を仮定する。
+    ``n_bodies`` counts edge-connected sets of used vertices. ``genera`` lists their genera in first vertex order,
+    with ``None`` for an open or non-manifold-edge body. ``genus`` is their sum when all are defined.
+    The Euler formula for genus assumes orientable manifold surfaces.
     """
-    V, F = _mesh(vertices, faces)
-    used = np.unique(F)
-    E, counts = _edges(F)
+    from scipy.sparse.csgraph import connected_components
+
+    _, F = _mesh(vertices, faces)
+    used, compact_faces = np.unique(F, return_inverse=True)
+    compact_faces = compact_faces.reshape(F.shape)
+    E, counts = _edges(compact_faces)
     chi = int(used.size - E.shape[0] + F.shape[0])
     boundary = int(np.sum(counts == 1))
     nonmanifold = int(np.sum(counts > 2))
     closed = boundary == 0 and nonmanifold == 0
-    genus = (2 - chi) // 2 if closed and (2 - chi) % 2 == 0 else None
+    graph = sparse.coo_matrix((np.ones(len(E), dtype=bool), E.T), shape=(used.size, used.size))
+    n_bodies, labels = connected_components(graph, directed=False)
+    edge_bodies = labels[E[:, 0]]
+    body_chi = (np.bincount(labels, minlength=n_bodies)
+                - np.bincount(edge_bodies, minlength=n_bodies)
+                + np.bincount(labels[compact_faces[:, 0]], minlength=n_bodies))
+    body_open = np.bincount(edge_bodies[counts != 2], minlength=n_bodies)
+    genera = [int((2 - x) // 2) if n == 0 and x <= 2 and x % 2 == 0 else None
+              for x, n in zip(body_chi, body_open, strict=True)]
+    genus = sum(genera) if None not in genera else None
     return {"V": int(used.size), "E": int(E.shape[0]), "F": int(F.shape[0]), "chi": chi, "genus": genus,
-            "closed": closed, "boundary_edges": boundary, "nonmanifold_edges": nonmanifold}
+            "n_bodies": n_bodies, "genera": genera, "closed": closed,
+            "boundary_edges": boundary, "nonmanifold_edges": nonmanifold}
 
 
 def _corner_angles(V, F):

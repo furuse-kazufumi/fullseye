@@ -443,11 +443,20 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
     origin = model.get("origin", (t.shape[0] // 2, t.shape[1] // 2)) \
         if isinstance(model, dict) else (t.shape[0] // 2, t.shape[1] // 2)
     r, c = r0 + origin[0], c0 + origin[1]
-    candidate_threshold = -np.inf if int(num_matches) == 1 else min_score
-    matches = list(_ncc_candidates(m, t.shape, candidate_threshold, int(num_matches),
-                                   max_overlap, min_distance, subpixel, origin))
     result = {"row": r, "col": c, "column": c, "row_tl": r0, "col_tl": c0,
-              "score": score, "found": score >= min_score, "matches": matches}
+              "score": score, "found": score >= min_score}
+    if num_matches == 1 and not np.isnan(score):
+        # argmax は安定整列と同じ最初の同点を返す。 / argmax chooses the same first tie as the stable sort.
+        match = {key: result[key] for key in ("row", "col", "column", "row_tl", "col_tl", "score")}
+        if subpixel == "interpolation":
+            dr, dc = _quadratic_offset(m, r0, c0)
+            match["row_sub"], match["col_sub"] = float(r + dr), float(c + dc)
+        matches = [match]
+    else:
+        candidate_threshold = -np.inf if num_matches == 1 else min_score
+        matches = list(_ncc_candidates(m, t.shape, candidate_threshold, int(num_matches),
+                                       max_overlap, min_distance, subpixel, origin))
+    result["matches"] = matches
     if subpixel == "interpolation":
         if matches and matches[0]["row_tl"] == r0 and matches[0]["col_tl"] == c0:
             result["row_sub"] = matches[0]["row_sub"]

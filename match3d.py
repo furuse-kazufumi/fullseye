@@ -3741,6 +3741,8 @@ def project_points(points, K, R=None, t=None):
     ``v = fy·Y/Z + cy`` で投影する。返り値 ``(uv (N,2), depth (N,))``: ``uv[:,0] = u``(列)、
     ``uv[:,1] = v``(行)、``depth`` はカメラ座標の Z(clip 前の生値で、負もそのまま)。
     ``K`` は ``K[0,0]`` 等で添字するので numpy 配列(nested list は不可)。
+    ``K`` の最終行は ``[0, 0, s]`` (``s != 0``)。
+    The last row of ``K`` must be ``[0, 0, s]`` with nonzero ``s``.
     Z は ``1e-6`` 以上に clip してから割るので、**カメラ後方の点も捨てず**巨大な u,v になる
     (``depth > 0`` で呼び手が除く)。画像外の点も返す(``render_point_depth`` が範囲で切る)。
     ``depth_to_points`` の逆で、``depth_to_points(render_point_depth(...))`` が往復になる。
@@ -3756,6 +3758,9 @@ def project_points(points, K, R=None, t=None):
             require_finite(value, "project_points: %s" % name)
     P = np.asarray(points, float)
     K = np.asarray(K, float)
+    if K.shape != (3, 3) or K[2, 2] == 0 or np.any(K[2, :2] != 0):
+        raise ValueError("project_points: K must be 3 by 3 with last row [0, 0, s] (s nonzero). "
+                         "Check whether the camera matrix was transposed.")
     if R is not None:
         P = (np.asarray(R) @ P.T).T
     if t is not None:

@@ -3041,15 +3041,20 @@ def _dash_pieces(pts, closed, dash):
             continue
         t = 0.0
         while t < seg:
-            phase = (s + t) % period
+            distance = s + t
+            phase = distance % period
             if phase < on:
                 run = min(on - phase, seg - t)
                 u0, u1 = t / seg, (t + run) / seg
                 pieces.append(((a[0] + (b[0] - a[0]) * u0, a[1] + (b[1] - a[1]) * u0),
                                (a[0] + (b[0] - a[0]) * u1, a[1] + (b[1] - a[1]) * u1)))
-                t += run
             else:
-                t += period - phase
+                run = period - phase
+            next_t = t + run
+            if next_t == t:
+                # 位相を進める / Advance the absolute arclength when the step rounds to zero.
+                next_t = min(seg, max(math.nextafter(t, seg), math.nextafter(distance, math.inf) - s))
+            t = next_t
         s += seg
     return pieces
 

@@ -778,7 +778,7 @@ def test_an_evicted_handle_name_cannot_be_reused_for_different_content(tmp_path,
     first_digest = real_digest(np.array([0.0]), "image")
     replacement_digest = first_digest[:16] + ("f" if first_digest[16] != "f" else "e") + first_digest[17:]
 
-    def fake_digest(value, sort=""):
+    def fake_digest(value, sort="", coordinates=None):
         marker = int(np.asarray(value).flat[0])
         if marker == 0:
             return first_digest

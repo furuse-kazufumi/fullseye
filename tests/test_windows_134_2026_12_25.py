@@ -88,6 +88,7 @@ class Person(Desk):
         self.viewer = subprocess.Popen([sys.executable, "-c", _VIEWER, view.endpoint()],
                                        env={**view._environment(), "FULLSEYE_TEST_OWNER": json.dumps(owners.myself())},
                                        stderr=subprocess.DEVNULL, **_FLAGS)
+        self.watched(self.viewer)
         assert wait_until(self.runs, 60)
 
     @staticmethod

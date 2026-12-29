@@ -554,12 +554,16 @@ class Model(Engine):
         """The part of the time that the axis shows: (from, to) in seconds."""
         return self.window or (0.0, max(self.duration, 1e-9))
 
+    def minimum_time_span(self):
+        """時間軸を拡大できる最短の時間幅。 / Shortest time span allowed when zooming a loaded film's axis."""
+        return min(self.duration, self.duration / self.count * 8)
+
     def zoom_time(self, factor, at=None):
         """A smaller (*factor* > 1) or larger part of the time on the axis; the time *at* stays where it is."""
         self._need()
         start, end = self.axis()
         at = float(self.times[self.n]) if at is None else at
-        length = min(self.duration, max(self.duration / self.count * 8, (end - start) / factor))
+        length = min(self.duration, max(self.minimum_time_span(), (end - start) / factor))
         start = min(max(0.0, at - (at - start) * length / (end - start)), self.duration - length)
         self.window = None if length >= self.duration * 0.999 else (start, start + length)
         self.changed()
