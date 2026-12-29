@@ -337,11 +337,13 @@ def _graph() -> dict:
     if not g.get("nodes") or not g.get("edges"):
         raise ValueError("%s has an empty node or edge set" % PKG_GRAPH)
     key = "runtime:" + PKG_GRAPH
-    if key not in _CACHE:
+    stored, derived = _CACHE.get(key, (None, None))
+    if stored is not g:                                          # kept with the graph it was made from / 元の表が替われば作り直す
         from fullseye.mcp.tables import mesh_edges
 
-        _CACHE[key] = dict(g, edges=mesh_edges(g))
-    return _CACHE[key]
+        derived = dict(g, edges=mesh_edges(g))
+        _CACHE[key] = (g, derived)
+    return derived
 
 
 def _identity_tables() -> tuple[dict[str, str], dict[str, list[str]]]:
