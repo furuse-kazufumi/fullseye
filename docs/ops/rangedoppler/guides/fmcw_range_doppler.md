@@ -37,7 +37,7 @@ fullseye には測距の**幾何**はありました — `lidar_scan` / `pseudo_
 
 なお `beatcube` は `voxel` / `sdf` / `labels` / `pairs` / `score` の述語も同時に満たします(どれも `ndim == 3` しか見ないため)。これは `qimage` が置かれているのと同じ状況で、連鎖ファザーのプールは**宣言型の名前で引かれる**ので分離は成立します。逆向き(既存の生成器が `beatcube` を名乗る)は起きないことを全生成器で実測確認済みです。
 
-「狭い sort」にならないための入口と出口も設計に入っています。入口は `fmcw_beat_simulate`(引数だけの源)と `fmcw_window_apply`(beatcube → beatcube)、出口は `range_doppler_map` → **image2d(本 repo で最大のプール)**、`fmcw_range_profile` / `beamform_delay_sum` → **signal**、`range_doppler_peaks` / `beamform_doa` → table。1500〜3000 連鎖の実測で **8 op すべてが到達し、未実行ゼロ**です。
+「狭いデータ種」にならないための入口と出口も設計に入っています。入口は `fmcw_beat_simulate`(引数だけの源)と `fmcw_window_apply`(beatcube → beatcube)、出口は `range_doppler_map` → **image2d(本 repo で最大のプール)**、`fmcw_range_profile` / `beamform_delay_sum` → **signal**、`range_doppler_peaks` / `beamform_doa` → table。1500〜3000 連鎖の実測で **8 op すべてが到達し、未実行ゼロ**です。
 
 ## 既存 op との棲み分け(重複させていないもの)
 

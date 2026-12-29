@@ -522,14 +522,14 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'doc': '領域の連結成分数を数える（8 連結、``count_obj`` と同じ ``_sh_region_feat`` の ``count`` 分岐）。a, b は未使用。\n'
          '\n'
          'HALCON の ``connect_and_holes``（連結成分数と穴の数の 2 つを同時に返す演算）のうち**連結成分数だけ**を返す近似 —— feature '
-         'sort は 1 スカラーしか運べないため、穴の数は含まれない（``area_holes`` が穴の面積比を別途計算する）。'},
+         'データ種は 1 スカラーしか運べないため、穴の数は含まれない（``area_holes`` が穴の面積比を別途計算する）。'},
  {'halcon': 'elliptic_axis',
   'category': 'features',
   'in_sort': 'region',
   'out_sort': 'match',
   'shape': 'region_feat',
   'params': {'metric': 'anisometry'},
-  'doc': '領域に等価な楕円(equivalent ellipse、慣性モーメントが一致する楕円)の``(Ra, Rb, Phi)`` を ``match`` ソートの 3 '
+  'doc': '領域に等価な楕円(equivalent ellipse、慣性モーメントが一致する楕円)の``(Ra, Rb, Phi)`` を ``match`` データ種の 3 '
          '成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径(**画素**)、``Phi`` は主軸の角(ラジアン、列軸から反時計回り)。HALCON の '
          '``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.)と同じ 3 値。\n'
          '\n'
@@ -598,4 +598,4 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          '0 を返す。\n'
          '\n'
          'HALCON の ``contour_point_num_xld``（XLD 輪郭に含まれる点の実数をそのまま返す演算）とは異なり、この実装は点数そのものではなく 500 '
-         '点でスケーリングした比率を返す近似（feature データ種 が [0,1] 想定の値を運ぶ契約のため）。'}]
+         '点でスケーリングした比率を返す近似（feature データ種が [0,1] 想定の値を運ぶ契約のため）。'}]

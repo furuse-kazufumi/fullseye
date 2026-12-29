@@ -49,7 +49,7 @@ flowchart LR
 - `area_holes` — 穴の面積比 `(穴埋め面積 − 面積)/穴埋め面積`。呼び出し: `fullseye.apply(region, "area_holes")`
 - `area_frac` — マスクの面積比（前景画素の割合 = `mean(mask)`、`feature` の 1 スカラ）。呼び出し: `fullseye.apply(region, "area_frac")`
 - `area_center` — HALCON と同じ **(面積 [画素数], 重心の行 [px], 重心の列 [px])** の 3 成分を返す(`region → match` の 1-D ベクトル)。空領域は `(0, (H-1)/2, (W-1)/2)`。★2026-09-26 まで 3 成分とも画像サイズで割った 0〜1 の値だった(`docs/hardening/dimensional-features-were-normalised.md`)。正規化が要るなら面積を `H*W`、行を `H-1`、列を `W-1` で割る。呼び出し: `fullseye.apply(region, "area_center")`  
-  <br>★2026-09-02 まではこの op は `mean(mask)` の 1 スカラだけを返しており、名前にある **中心を返していなかった**（面積も画素数ではなく比率で、解像度依存だった）。1 スカラでは HALCON の 3 値を表せないため、`ncc_locate` と同じ `match` sort に移した。
+  <br>★2026-09-02 まではこの op は `mean(mask)` の 1 スカラだけを返しており、名前にある **中心を返していなかった**（面積も画素数ではなく比率で、解像度依存だった）。1 スカラでは HALCON の 3 値を表せないため、`ncc_locate` と同じ `match` データ種 に移した。
 - `count_contours` — 輪郭リスト `cs` の本数。呼び出し: `fullseye.apply(contour, "count_contours")`
 - `vol_count` — 3-D ボリューム内の連結成分数（`> 0.5` を 3-D ラベリング）。呼び出し: `fullseye.apply(volume, "vol_count")`
 
