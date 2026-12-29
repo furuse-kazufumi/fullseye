@@ -7,6 +7,7 @@
 * 取り付けていないエディタ・外したエディタは、元の振る舞いのまま。
 """
 import os
+import sys
 import time
 
 import pytest
@@ -184,6 +185,56 @@ def test_install_twice_returns_the_same_object(app):
     ed, ops, _clip = _plain(app, TEXT)
     assert eq.install(ed) is ops and eq.get(ed) is ops
     assert len([c for c in ed.children() if isinstance(c, eq.EditOps)]) == 1
+
+
+def test_closing_an_editor_with_a_resize_pending_retires_editops(app, studio_mod, monkeypatch, capsys):
+    """Close a resized editor, then change the keys in another editor.
+    サイズ変更直後にエディタを閉じ、別のエディタでキー設定を変える。
+    """
+    import shiboken6  # noqa: PLC0415
+
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda _type, error, _trace: errors.append(error))
+    make_editor = studio_mod._program_editor_class(QtWidgets, QtGui, QtCore)
+    editor = make_editor()
+    editor.setAttribute(K.WA_DeleteOnClose)
+    retired = eq.install(editor)
+    old_keys = retired.keys_for("line.duplicate")
+    editor.show()
+    app.processEvents()
+
+    stale_callbacks = []
+    place_overlay = retired._place_overlay
+
+    def tracked_place_overlay():
+        if not shiboken6.isValid(editor):
+            stale_callbacks.append(True)
+        place_overlay()
+
+    monkeypatch.setattr(retired, "_place_overlay", tracked_place_overlay)
+    editor.resize(editor.width() + 20, editor.height() + 20)
+    assert editor.close()
+    app.sendPostedEvents(editor, QtCore.QEvent.DeferredDelete)
+    assert not shiboken6.isValid(editor)
+    assert not shiboken6.isValid(retired)
+    app.processEvents()
+    assert not stale_callbacks
+    assert retired.last_error is None
+    assert not errors
+    assert "already deleted" not in capsys.readouterr().err
+
+    live_editor = QtWidgets.QPlainTextEdit()
+    live = eq.install(live_editor)
+    try:
+        eq.apply_bindings({"line.duplicate": ("F8",)})
+        eq.retranslate_all()
+        assert live.keys_for("line.duplicate") == ("F8",)
+        assert not errors
+        assert retired.last_error is None
+        assert retired.keys_for("line.duplicate") == old_keys
+    finally:
+        eq.apply_bindings(None)
+        eq.uninstall(live_editor)
 
 
 # --------------------------------------------------------------------------- #
