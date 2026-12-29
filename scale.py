@@ -58,6 +58,7 @@ def _scale_info(op):
 def _checked_op(fn, image, a, b, halo, where, trusted_callable):
     """Return ``(operator or None, checked)`` for the actual callable / 呼び出し先を測定結果と照合する。
 
+    An operator that needs the whole image, such as a running sum, also runs as before with a warning.
     What the measurement does not cover (your own function, a smaller halo, a colour image) runs as it did
     before 1.4.0, with a warning (``checked`` is False).
     測定の範囲に無い使い方(自作の関数、小さいハロー、カラー画像)は、1.4.0 より前と同じ計算で動かし、警告だけを出す。
@@ -65,7 +66,6 @@ def _checked_op(fn, image, a, b, halo, where, trusted_callable):
     import api
     import ops
     from tile_data import REASONS
-    from tiled import TilingError
 
     unsure = f"{getattr(fn, '__name__', type(fn).__name__)} has not been measured in tiles"
     if not callable(fn):
@@ -81,12 +81,17 @@ def _checked_op(fn, image, a, b, halo, where, trusted_callable):
                     unsure = f"{op.name} has been measured in tiles for plain 2-D images only"
                     break
                 if info["wraps"] and ops._border(b) == "wrap":
-                    reason = "periodic borders read the opposite edge; use a non-periodic border or fullseye.run_tiled"
+                    reason = "periodic borders read the opposite edge; use fullseye.run_tiled"
                 elif halo < info["reach"]:
                     unsure = f"{op.name} can need a halo of {info['reach']} pixels, depending on a and b"
                     break
             if reason:
-                raise TilingError(f"{where}: {op.name} cannot run in independent tiles: {reason}")
+                # 2.0.0 で断る予定。1.x は今までと同じ計算をする。 / 2.0.0 will refuse, 1.x computes as before.
+                if not trusted_callable:
+                    way = reason if "run_tiled" in reason else reason + "; use fullseye.run_tiled"
+                    warnings.warn(f"{where}: the result of {op.name} can differ from the whole-image result: {way}. "
+                                  "2.0.0 will refuse it here.", UserWarning, stacklevel=3)
+                return None, bool(trusted_callable)
             return op, True
     if not trusted_callable:
         warnings.warn(f"{where}: {unsure}. The result "
@@ -132,11 +137,15 @@ def process_tiled(fn, img, a=0.5, b=0.5, tile=1024, halo=16, *, trusted_callable
     core is copied out. A use without a measurement, such as your own function,
     a smaller halo or a colour image, runs with a warning. With ``trusted_callable=True`` the caller certifies the halo, numerical
     agreement and shape preservation, and there is no warning.
+    An operator with ``tile_safe`` False in :func:`scale_class` can give a result that differs from the
+    whole-image result. It runs with a warning. Use ``fullseye.run_tiled`` for it.
 
     有限値の二次元画像をハロー付きで分割し、登録済みの関数を適用する。各タイルは
     float64 で計算し、中央部だけを書き出す。自作の関数、小さいハロー、カラー画像など測定の
     無い使い方は、警告を出して動く。``trusted_callable=True`` を指定すると警告は出ず、必要なハロー・数値の一致・
     形状の維持は呼び出し側が保証する。
+    :func:`scale_class` の ``tile_safe`` が False の op は、全体の計算と違う事がある。警告を出して動く。
+    その op には ``fullseye.run_tiled`` を使う。
     """
     where = "process_tiled"
     tile, halo = _check_tile_halo(tile, halo, where)

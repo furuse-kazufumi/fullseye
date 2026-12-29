@@ -7,11 +7,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.0 — Unreleased
 
+### Planned for 2.0.0
+
+1.4.0 keeps the programs written for 1.3 running with the same answers. These changes are left for 2.0.0.
+
+- Names that give a notice today are removed: `sort` and its forms (`in_sort`, `--sort` and so on) for data kind, `algo.graph_components`
+  for `graph_component_count`, and `algo.convex_hull` for `convex_hull_2d`.
+- `process_tiled` and its variants refuse operators that need the whole image. Use `fullseye.run_tiled`.
+- `realrun`, regions on a pixel grid with a real pitch, changes in nine ways: the distance and nearest pixel at pitches such as 0.1 are
+  corrected, positions are returned and accepted in frame units, boxes are in frame coordinates with `bbox_index` for the pixel box,
+  the centroid of an empty region is NaN instead of `None`, the hull and the outer contour turn the same way, `-0.0` becomes `0.0`,
+  measurements are in frame units, and the radii of the equivalent ellipsoid in 3-D are corrected. 1.3.1 had planned these for 1.4.0.
+
 ### Fixed
 
 - Large-image halo tiling uses the measured operator table and checks the requested halo and border. Pointwise
-  `threshold` runs with no halo. Use `fullseye.run_tiled` for `mean_box`, which carries running sums across strips
-  to preserve threshold decisions. What the table does not cover (your own functions, operators
+  `threshold` runs with no halo. Operators that need the whole image, such as `mean_box` with its running sums, `local_std` or
+  `kuwahara`, give the same answer as before, with a warning that it can differ from the whole-image answer. Use
+  `fullseye.run_tiled` for them. What the table does not cover (your own functions, operators
   without a measurement, a smaller halo, colour images) runs as before, with a warning. `trusted_callable=True` turns the warning off.
 - Fullseye Studio keeps a read-only copy of the input image so cached results stay consistent when the caller
   edits the original array. Assign a new image or call `set_image` to update the pipeline input.

@@ -46,13 +46,15 @@ def test_mean_box_needs_carried_sums_to_preserve_threshold_decisions(tmp_path):
     assert np.count_nonzero(expected) > 0
     assert np.count_nonzero(expected == 0) > 0
 
-    dest = tmp_path / "refused.npy"
+    dest = tmp_path / "out.npy"
+    before = _previous_tiles(mean, img, 0.5, 0.5, 39, 16)
     for call, kwargs in [(scale.process_tiled, {}), (scale.process_tiled_mt, {}),
                          (scale.process_tiled_memmap, {"dst": str(dest)})]:
         source = {"src" if call is scale.process_tiled_memmap else "img": img}
-        with pytest.raises(TilingError, match="mean_box.*running sums"):
-            call(mean, **source, **kwargs, tile=39, halo=16, trusted_callable=True)
-    assert not dest.exists()
+        with pytest.warns(UserWarning, match="mean_box can differ.*running sums.*run_tiled") as seen:
+            got = call(mean, **source, **kwargs, tile=39, halo=16)
+        assert len(seen) == 1
+        np.testing.assert_array_equal(got, before)
 
 
 def test_measured_reach_boundary_and_periodic_border():
@@ -62,8 +64,9 @@ def test_measured_reach_boundary_and_periodic_border():
     with pytest.warns(UserWarning, match=f"can need a halo of {halo} pixels"):
         less = scale.process_tiled(fn, img, a=0.1, tile=17, halo=halo // 2)
     np.testing.assert_array_equal(less, fn(img, 0.1, 0.5))
-    with pytest.raises(TilingError, match="periodic border"):
-        scale.process_tiled(fn, img, a=1, b=1, tile=17, halo=halo)
+    with pytest.warns(UserWarning, match="periodic border.*run_tiled"):
+        around = scale.process_tiled(fn, img, a=1, b=1, tile=17, halo=halo)
+    np.testing.assert_array_equal(around, _previous_tiles(fn, img, 1, 1, 17, halo))
     got = scale.process_tiled_mt(fn, img, a=1, b=0.8, tile=17, halo=halo, workers=2)
     np.testing.assert_array_equal(got, fn(img, 1, 0.8))
 
@@ -128,9 +131,15 @@ def test_colour_and_nan_images_keep_the_answer_of_1_3(name):
         np.testing.assert_array_equal(got, _previous_tiles(fn, img, 0.5, 0.5, 32, 16))
 
 
-def test_mean_box_is_refused_with_the_way_to_go():
-    with pytest.raises(TilingError, match=r"use fullseye\.run_tiled"):
-        scale.process_tiled(ops.RT["mean_box"], np.eye(40))
+@pytest.mark.parametrize("name", ["mean_box", "local_std", "kuwahara", "sigma_image", "local_thickness"])
+def test_operators_that_need_the_whole_image_keep_the_1_3_answer_with_one_warning(name):
+    img = np.random.default_rng(4).random((50, 60))
+    fn = ops.RT[name]
+    assert not scale.scale_class(name)["tile_safe"]
+    with pytest.warns(UserWarning, match="run_tiled") as seen:
+        got = scale.process_tiled(fn, img, tile=32, halo=16)
+    assert len([w for w in seen if "can differ" in str(w.message)]) == 1
+    np.testing.assert_array_equal(got, _previous_tiles(fn, img, 0.5, 0.5, 32, 16))
 
 
 def test_trusted_functions_are_silent_and_a_replaced_operator_counts_as_unmeasured(monkeypatch, recwarn):
