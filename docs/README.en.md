@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**57,399 regression tests** — included in 1.3.12, commit `be7e9b1909`, counted with `pytest --collect-only` on 2026-12-29. The count depends on which optional backends are installed.
+**58,431 regression tests** — included in 1.4.0, commit `bc5d6e37e5`, counted with `pytest --collect-only` on 2026-12-29. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -137,9 +137,9 @@ Of 546 examples, 541 are actually run by a gate.
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.10 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 55,341 |
 | 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
 | 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,399 |
+| 1.4.0 | 2026-12-29 | 4,065 | 3,099 | 1,017 | 320 | 58,431 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).

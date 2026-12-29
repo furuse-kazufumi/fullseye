@@ -32,8 +32,11 @@ Args:
     tolerance_mm: largest distance between a curved face and its triangles.
 
 Returns:
-    ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``unit_in_file`` (``None`` when the file names none; mm is
-    then assumed), ``bodies`` (separate closed pieces), ``warnings`` and ``source``.  :func:`cad_solve_stress` takes the table as its shape.
+    ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file`` (``None`` when the file
+    names none; mm is then assumed), ``bodies`` (separate pieces), ``parts`` (all part names), ``warnings`` and ``source``.
+    Volume and centroid combine the individually checked parts and are both ``None`` if any part fails; ``warnings`` then names the part.
+    Parts that overlap are counted twice: two copies in the same place give twice the volume.
+    :func:`cad_solve_stress` takes the table as its shape.
 
 Raises:
     ImportError: ``cascadio`` is not installed; the message says how to install it.
