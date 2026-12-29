@@ -296,6 +296,9 @@ class EditOps(QtCore.QObject):
         self.trim_on_save = self._load_bool("trim_on_save", False)
         self._overlay = _Overlay(self)
         self._on = True
+        # The viewport still receives events during editor destruction.
+        # エディタの破棄中もビューポートにイベントが届く。
+        editor.destroyed.connect(self._retire)
         # この 1 つのエディタの setExtraSelections を包む(持ち主の印 + 箱の印)。クラスは変えない。
         editor.setExtraSelections = self._set_base_selections
         if type(editor).contextMenuEvent is not QtWidgets.QPlainTextEdit.contextMenuEvent:
@@ -312,17 +315,19 @@ class EditOps(QtCore.QObject):
     # ------------------------------------------------------------------ #
     # 取り付け・取り外し
     # ------------------------------------------------------------------ #
+    def _retire(self) -> None:
+        """Stop dispatch before Qt tears down the children.
+        Qt が子を破棄する前にイベント処理と一括更新を止める。
+        """
+        self._on = False
+        _LIVE.discard(self)
+
     def detach(self) -> None:
         """エディタから外す(フィルタ・包んだ関数・重ねた部品)。何度呼んでもよい。"""
         if not self._on:
             return
-        self._on = False
-        try:
-            import shiboken6                                    # noqa: PLC0415  (PySide6 に付いてくる)
-            alive = shiboken6.isValid(self.editor)
-        except ImportError:
-            alive = True
-        if not alive:
+        self._retire()
+        if not _alive(self.editor):
             return
         try:
             ed = self.editor
@@ -1128,7 +1133,7 @@ class EditOps(QtCore.QObject):
                     self._send(ev)                              # 未確定の文字: 主のカーソルの所に出すだけ(箱は保つ)
                 return True
             elif et == QtCore.QEvent.Resize:
-                QtCore.QTimer.singleShot(0, self._place_overlay)
+                QtCore.QTimer.singleShot(0, self, self._place_overlay)
             elif et == QtCore.QEvent.ContextMenu and self._own_context_menu():
                 self._show_context_menu(ev.globalPos(), ed.viewport().mapFromGlobal(ev.globalPos()))
                 return True
