@@ -696,6 +696,7 @@ with warnings.catch_warnings():
     from objmodel3d import get_bounding_box_object_model_3d  # noqa: E402,F401
     from photometric import normals_to_gradients, integrate_gradients  # noqa: E402,F401
     from reconstruction import triangulate_points, rel_pose_to_essential_matrix  # noqa: E402,F401
+    from roughcontact import love_kernel, rough_contact  # noqa: E402,F401
     from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
     from symmetry3d import rotational_symmetry_score  # noqa: E402,F401
     from symmetry2d import (  # noqa: E402,F401
@@ -1129,6 +1130,7 @@ __all__ = [
     "material_catalog", "oren_nayar", "clearcoat_shade", "metallic_flake_normals",
     "sheen_shade", "weave_normals", "wood_grain", "wetness", "corrosion_mask",
     "subsurface_approx", "rough_transmission",
+    "rough_contact", "love_kernel",
     "op_find", "op_run", "op_path", "op_assist", "op_presets", "op_producers",
     "op_consumers", "op_accepts", "op_sorts",
     "run_tiled", "tile_info", "TilingError",

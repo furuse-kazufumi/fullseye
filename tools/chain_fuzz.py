@@ -4353,6 +4353,18 @@ def _b_tq_conv(pool, rng):
     return (f["p0"] * float(rng.uniform(0.5, 2.0)), f["kb"]), {}
 
 
+def _b_love_kernel(pool, rng):
+    return (12, 16, float(rng.uniform(0.005, 0.02)), 80.0), {}
+
+
+def _b_rough_contact(pool, rng):
+    # A physical amplitude and pitch for the periodic pressure probe.
+    # 周期接触の探針に高さの振幅とピッチを与える。
+    y, x = np.ogrid[:12, :16]
+    height = float(rng.uniform(1e-4, 2e-4)) * (np.cos(2 * np.pi * x / 16) + np.sin(2 * np.pi * y / 12))
+    return (height, 0.01), {"E1_MPa": 80.0, "nu1": 0.25, "force_N": 0.025, "periodic": True}
+
+
 def _b_tq_div_cf(pool, rng):
     f = _fuzz_tq()
     return (f["pM"], f["G"], f["nu"]), {}
@@ -9271,6 +9283,7 @@ OP_ARG_BUILDERS = {
     "torsion_stick_field": _b_tq_torsion, "marker_divergence": _b_tq_div, "rigid_rotation_fit": _b_tq_rot, "tactile_dipole_moment": _b_tq_dipole,
     "dipole_to_torque_fit": _b_tq_fit, "torque_decompose": _b_tq_decompose, "dipole_torque_resolution": _b_tq_resolution,
     "grasp_torque_frame": _b_tq_frame,
+    "love_kernel": _b_love_kernel, "rough_contact": _b_rough_contact,
     "puck_table": _b_pk_table, "puck_wall_bounce": _b_pk_bounce, "puck_slide_predict": _b_pk_predict, "puck_state_at": _b_pk_state,
     "puck_crossing_point": _b_pk_crossing, "puck_mirror_path": _b_pk_mirror, "puck_stop_distance": _b_pk_stop, "puck_camera": _b_pk_camera,
     "puck_pinhole_camera": _b_pk_pinhole, "puck_world_to_pixel": _b_pk_w2p, "puck_pixel_to_world": _b_pk_p2w, "puck_render_frame": _b_pk_render,

@@ -1,0 +1,12 @@
+[
+ {
+  "file": "01_scratch.png",
+  "name": "scratch",
+  "caption": "三角溝の解析解とシール面の標本。細い傷の幅 4 µm。Analytic triangular scratch. The 4 µm groove falls between the 10 µm samples and is found at 0.625 µm pitch.",
+  "shape": [
+   1080,
+   1920,
+   3
+  ]
+ }
+]

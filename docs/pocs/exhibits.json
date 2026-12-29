@@ -20,6 +20,20 @@
   },
   "exhibits": [
     {
+      "id": "poc_rough_contact_scratch",
+      "added": "2026-12-29",
+      "category": "Contact",
+      "title": {
+        "ja": "シール面の傷から流路を判定する",
+        "en": "Find a leak path through a scratched sealing face"
+      },
+      "summary": {
+        "ja": "測定した溝の深さと接触時のすき間を三角溝の解析解と照合する。粗い測定では細い傷を見失い、細かい測定では流路が見つかる。",
+        "en": "Compare the sampled groove depth and computed contact gap with the exact triangular profile. Finer measurements recover the narrow leak path that falls between coarse samples."
+      },
+      "media_path": "articles/assets/poc/poc_rough_contact_scratch/01_scratch.png"
+    },
+    {
       "id": "poc_dic_stress",
       "added": "2026-12-27",
       "category": "DIC",

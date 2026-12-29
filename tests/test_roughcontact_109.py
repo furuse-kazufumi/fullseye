@@ -109,7 +109,9 @@ def test_plastic_share_is_marked():
     R, n, px = 100.0, 128, 0.05
     r = rough_contact(sphere(n, px, R), px, E1_MPa=1.0, nu1=0.0, force_N=0.01, hardness_MPa=0.005)
     assert 0 < r["plastic_share"] < 1
-    assert any("hardness" in t for t in r["notes"])
+    notes = r["notes"]
+    assert notes
+    assert any("hardness" in t for t in notes)
 
 
 def test_refusals():
