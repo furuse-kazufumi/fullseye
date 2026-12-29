@@ -469,7 +469,7 @@ def test_c_api_md_lists_what_is_not_verified_and_keeps_it_out_of_the_table():
     versions = _version_like(section)
     assert len(versions) >= 40 and not set(versions) - VERSIONS_IN_THE_GUIDE, sorted(set(versions) - VERSIONS_IN_THE_GUIDE)
     assert not VERSIONS_IN_THE_GUIDE - set(versions), "許可リストに、もう使っていない版が残っている"
-    assert section.count("3.12") == 2 and "Python 3.12 以降 —— Config は Python 3.11 を `EXACT` で求める" in unverified
+    assert len(re.findall(r"(?<![\d.])3\.12(?!\d)", section)) == 2 and "Python 3.12 以降 —— Config は Python 3.11 を `EXACT` で求める" in unverified
     assert "Clang on Linux, Python 3.12 or newer. Not supported:" in section
     years = re.findall(_YEAR_LIKE, section)
     assert set(years) == {"2026", "2022", "2019"} and years.count("2019") == 2, years   # 2019 = 「Visual Studio 2019 以前」

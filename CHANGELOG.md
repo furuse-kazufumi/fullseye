@@ -112,6 +112,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
   describes the limits.
 - The names inside of a saved `.insets.json` are checked by the MCP server, too.
+- On Linux and macOS, saving a window through MCP refuses a name written like a network path, as reading does. Such a name made a plain file in the open folder.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
