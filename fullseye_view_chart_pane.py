@@ -20,7 +20,7 @@ from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _guard_paint, _seen_at
 
 COUNT_AFTER = 90                                                 # milliseconds without a movement until everything is counted exactly
 
@@ -309,8 +309,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def spot(self, event):
             """The place of the mouse in pixels of the picture; (0, 0) is the middle of the first one."""
-            point = self.canvas.mapToScene(event.position().toPoint())
-            return point.x() - 0.5, point.y() - 0.5
+            x, y = _seen_at(self.canvas, event.position(), short=0)
+            return x - 0.5, y - 0.5
 
         def end_at(self, event):
             """The end of the line under the mouse: 0, 1 or ``None``."""

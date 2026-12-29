@@ -28,6 +28,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   installed. A file in the working folder with the same name is no longer read by these commands. The working folder is searched last.
 - In the 3-D window a flat face that is seen exactly from its side is a line in the colour of the thing. It was black with colours at the corners,
   and dark otherwise.
+- The mouse names the pixel that is seen under it, in the result windows and in the image views of Studio. The position was taken from the upper
+  left corner of the pixel of the screen, the drawing from its middle. Clicks and readings were right at whole zooms (1, 2, 3 ...) on a screen at
+  100 %. They could name the pixel to the left or above in these cases:
+  - at zooms between whole ones, for about 1 of 3 places next to a border between two pixels at 3.7 times (never in the middle of a large one);
+  - on a screen set to 125 % or 150 %, also at whole zooms;
+  - in the pictures with regions and in sequences, also at whole zooms when the picture begins at half a pixel of the window. A click there could
+    select the region next to the one that was clicked.
+- In a picture shown smaller than 1:1, readings and marks lay half a pixel of the screen too far to the upper left, which is 2 pixels of the
+  picture at a quarter of its size.
+- The ends of a profile line and the middle of a drawn circle had the same shift: at 1:1 a click on pixel 10 gave 9.5. It now gives 10.
+- A rectangle drawn with the mouse holds the pixels seen at both ends, in whichever direction it is drawn. Drawn to the left or upwards it was up to
+  two pixels too small. Over regions and in a sequence the last row and column could be missing. At zooms between whole ones it could take in one
+  row or column more than was seen.
+- In the 3-D window the position under the mouse was 0.25 pixels of the window beside the place that is seen once the edges had been drawn smooth,
+  so that the answer differed from the one just before. On a screen at 100 % the answer before the edges are smooth is unchanged.
+- An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved to whole pixels of the screen, up to half a pixel.
 - The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30

@@ -19,7 +19,7 @@ from fullseye_plot_words import word
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import Look
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _guard_paint, _seen_at
 
 _classes = {}
 
@@ -361,8 +361,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             elif kind == QtCore.QEvent.Type.MouseButtonRelease and self.down is not None:
                 way, self.down = event.position() - self.down, None
                 if math.hypot(way.x(), way.y()) < 4 and self.fits():
-                    spot, labels = self.canvas.mapToScene(event.position().toPoint()), self.pane.seen.plot.pictures["arrays"][0]
-                    x, y = math.floor(spot.x()), math.floor(spot.y())
+                    (x, y), labels = map(math.floor, _seen_at(self.canvas, event.position())), self.pane.seen.plot.pictures["arrays"][0]
                     if 0 <= y < labels.shape[0] and 0 <= x < labels.shape[1] and labels[y, x]:
                         more = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
                         self.pane.seen.select(self.pane.seen.plot.values_in([int(labels[y, x]) - 1]), "turn" if more else "set")

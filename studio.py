@@ -50,7 +50,7 @@ import studio_layout
 import studio_project
 import studio_settings
 from defs_io import atomic_write
-from fullseye_view_paint import _grab_picture, _guard_paint
+from fullseye_view_paint import _band, _drag_in_view, _grab_picture, _guard_paint, _middle, _Picture, _seen_at
 from json_safety import _loads_limited
 from mesh import STEP_FORMATS
 
@@ -5857,8 +5857,7 @@ class _ViewSyncMixin:
         g = self._sync_group
         if g is not None and not self._sync_applying:
             self.sync_cursor(None)                       # the pane the mouse is in shows the real cursor, not a crosshair
-            p = self.mapToScene(e.position().toPoint())
-            g.notify_cursor(self, (p.x(), p.y()))
+            g.notify_cursor(self, _seen_at(self, e.position()))
 
     def sync_cursor(self, pos):
         """Show the crosshair at image coordinate *pos* ``(x, y)`` (None: hide it)."""
@@ -5909,9 +5908,7 @@ def _sync_view_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.setScene(QtWidgets.QGraphicsScene(self))
-            self._item = QtWidgets.QGraphicsPixmapItem()
-            self._item.setTransformationMode(QtCore.Qt.FastTransformation)   # zoomed pixels stay visible
-            self.scene().addItem(self._item)
+            self._item = _Picture(self.scene())      # zoomed pixels stay visible
             self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag)
             self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
             self.setMouseTracking(True)
@@ -5946,7 +5943,7 @@ def _sync_view_class(QtWidgets, QtGui, QtCore):
                 return
             self._sync_zooming = True
             try:
-                self.fitInView(self._item, QtCore.Qt.KeepAspectRatio)
+                self.fitInView(self._item.item, QtCore.Qt.KeepAspectRatio)
             finally:
                 self._sync_zooming = False
             self._fitted = True
@@ -6008,7 +6005,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             super().__init__()
             self._scene = QtWidgets.QGraphicsScene(self)
             self.setScene(self._scene)
-            self._item = self._scene.addPixmap(QtGui.QPixmap())
+            self._item = _Picture(self._scene)
             self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag)
             self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
             _surround_view(self)
@@ -6202,35 +6199,33 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
 
         def _band_to_rect(self, pos):
             """The rubber band (origin .. *pos*) as an image rectangle clipped to the picture, or None if it is a click."""
-            r = QtCore.QRect(self._band_origin, pos).normalized()
+            _x, _y, width, height = _band(self._band_origin, pos)
             pm = self._item.pixmap()
-            if pm.isNull() or r.width() < 3 or r.height() < 3:
+            if pm.isNull() or width < 3 or height < 3:
                 return None
-            sr = self.mapToScene(r).boundingRect()
-            x0, y0 = max(0, int(math.floor(sr.left()))), max(0, int(math.floor(sr.top())))
-            x1, y1 = min(pm.width(), int(math.ceil(sr.right()))), min(pm.height(), int(math.ceil(sr.bottom())))
+            x0, y0, x1, y1 = _drag_in_view(self, self._band_origin, pos)
+            x0, y0, x1, y1 = max(0, x0), max(0, y0), min(pm.width(), x1), min(pm.height(), y1)
             return (x0, y0, x1, y1) if (x1 - x0 >= 2 and y1 - y0 >= 2) else None
 
         def mouseMoveEvent(self, e):
             if self._band_origin is not None:
-                self._band.setGeometry(QtCore.QRect(self._band_origin, e.position().toPoint()).normalized())
+                self._band.setGeometry(*_band(self._band_origin, e.position()))
                 return
             super().mouseMoveEvent(e)
             self._sync_hover(e)
             if self._data is not None and self.hover_cb is not None:
-                p = self.mapToScene(e.position().toPoint())
-                x, y = int(p.x()), int(p.y())
+                x, y = map(math.floor, _seen_at(self, e.position()))
                 h, w = self._data.shape[:2]
                 if 0 <= x < w and 0 <= y < h:
                     self.hover_cb(x, y, self._data[y, x])
 
         def mousePressEvent(self, e):
-            self._press_pos = e.position().toPoint()
+            self._press_pos = e.position()
             if e.button() == QtCore.Qt.LeftButton and (e.modifiers() & QtCore.Qt.ShiftModifier):
                 self._band_origin = self._press_pos                 # Shift + drag: a rubber band, not a pan
                 if self._band is None:
                     self._band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Rectangle, self.viewport())
-                self._band.setGeometry(QtCore.QRect(self._band_origin, QtCore.QSize()))
+                self._band.setGeometry(QtCore.QRect(self._band_origin.toPoint(), QtCore.QSize()))
                 self._band.show()
                 return
             super().mousePressEvent(e)
@@ -6241,7 +6236,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             # "click a region -> select its table row". A drag (ScrollHandDrag pan)
             # moves further than the 4-px slop and is NOT a click.
             if self._band_origin is not None:
-                rect = self._band_to_rect(e.position().toPoint())
+                rect = self._band_to_rect(e.position())
                 self._band.hide()
                 self._band_origin = None
                 self._press_pos = None
@@ -6249,12 +6244,11 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
                     self.roi_cb(rect)                              # None (a Shift+click) clears the region
                 return
             super().mouseReleaseEvent(e)
-            pos = e.position().toPoint()
+            pos = e.position()
             if (self.click_cb is not None and self._data is not None
                     and self._press_pos is not None
                     and (pos - self._press_pos).manhattanLength() <= 4):
-                p = self.mapToScene(pos)
-                x, y = int(p.x()), int(p.y())
+                x, y = map(math.floor, _seen_at(self, pos))
                 h, w = self._data.shape[:2]
                 if 0 <= x < w and 0 <= y < h:
                     self.click_cb(x, y)
@@ -6341,7 +6335,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             if not self._item.pixmap().isNull():
                 self._sync_zooming = True
                 try:
-                    self.fitInView(self._item, QtCore.Qt.KeepAspectRatio)
+                    self.fitInView(self._item.item, QtCore.Qt.KeepAspectRatio)
                 finally:
                     self._sync_zooming = False
                 self._fitted = True
@@ -7679,9 +7673,7 @@ def _zoom_view_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent=None):
             super().__init__(parent)
             self.setScene(QtWidgets.QGraphicsScene(self))
-            self._item = QtWidgets.QGraphicsPixmapItem()
-            self._item.setTransformationMode(QtCore.Qt.FastTransformation)   # 拡大で画素が見える(ぼかさない)
-            self.scene().addItem(self._item)
+            self._item = _Picture(self.scene())      # 拡大で画素が見える(ぼかさない)
             self.setDragMode(QtWidgets.QGraphicsView.ScrollHandDrag)
             self.setTransformationAnchor(QtWidgets.QGraphicsView.AnchorUnderMouse)
             self.setMouseTracking(True)
@@ -7704,7 +7696,7 @@ def _zoom_view_class(QtWidgets, QtGui, QtCore):
 
         def fit(self):
             if not self._item.pixmap().isNull():
-                self.fitInView(self._item, QtCore.Qt.KeepAspectRatio)
+                self.fitInView(self._item.item, QtCore.Qt.KeepAspectRatio)
                 if self.on_zoom:
                     self.on_zoom(self.zoom())
 
@@ -7715,8 +7707,8 @@ def _zoom_view_class(QtWidgets, QtGui, QtCore):
         def mouseMoveEvent(self, ev):
             super().mouseMoveEvent(ev)
             if self.on_hover:
-                p = self.mapToScene(ev.position().toPoint())
-                self.on_hover(p.x() - 0.5, p.y() - 0.5)
+                x, y = _seen_at(self, ev.position())
+                self.on_hover(x - 0.5, y - 0.5)
 
     return ZoomView
 
@@ -18731,8 +18723,7 @@ def build_window(model=None, start_mode="pipeline"):
             clicked = QtCore.Signal(float, float)
 
             def mousePressEvent(self, e):
-                pos = e.position() if hasattr(e, "position") else e.pos()
-                self.clicked.emit(float(pos.x()), float(pos.y()))
+                self.clicked.emit(*_middle(self, e.position()))
 
         cube = CubeLabel(); cube.setFixedSize(SIZE, SIZE); row.addWidget(cube)
         right = QtWidgets.QVBoxLayout(); row.addLayout(right, 1)
@@ -18845,7 +18836,7 @@ def build_window(model=None, start_mode="pipeline"):
             pm = cut.pixmap()
             if pm is None or pm.height() == 0:
                 return
-            off_y = (cut.height() - pm.height()) / 2.0
+            off_y = cut.height() // 2 - pm.height() // 2         # as the label places it
             t = (y - off_y) / pm.height() * state["cut"].shape[0]
             show_frame(t); redraw_cut()
 

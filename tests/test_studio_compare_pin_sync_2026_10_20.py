@@ -674,17 +674,26 @@ def test_c1_zoom_in_one_pane_replays_scale_and_scroll_offsets_in_the_others():
     assert v1.transform().m11() == v3.transform().m11() == v2.transform().m11()
 
 
+def _middle_in_the_picture(view, x, y):
+    """Where the middle of the pixel (*x*, *y*) of the window lies in the picture: the place that is drawn there."""
+    from PySide6 import QtCore
+    back, _ok = view.viewportTransform().inverted()
+    place = back.map(QtCore.QPointF(x + 0.5, y + 0.5))
+    return place.x(), place.y()
+
+
 def test_c2_hover_puts_a_crosshair_at_the_same_image_coordinate_in_the_others():
     g, (v1, v2, v3) = _views()
     _wheel(v1, 120, 150, 110)
     _move(v1, 90, 70)
-    p = v1.mapToScene(90, 70)
+    p = _middle_in_the_picture(v1, 90, 70)
     assert v1.crosshair_pos() is None                                 # the pane you are in has its own cursor
     for v in (v2, v3):
-        assert v.crosshair_pos() == (p.x(), p.y())
+        assert v.crosshair_pos() == pytest.approx(p, rel=0, abs=2e-6)
+    assert v2.crosshair_pos() == v3.crosshair_pos()
     _move(v2, 140, 100)
-    q = v2.mapToScene(140, 100)
-    assert v1.crosshair_pos() == (q.x(), q.y()) and v2.crosshair_pos() is None
+    q = _middle_in_the_picture(v2, 140, 100)
+    assert v1.crosshair_pos() == pytest.approx(q, rel=0, abs=2e-6) and v2.crosshair_pos() is None
     from PySide6 import QtCore
     v1.leaveEvent(QtCore.QEvent(QtCore.QEvent.Leave))
     assert v2.crosshair_pos() is None and v3.crosshair_pos() is None

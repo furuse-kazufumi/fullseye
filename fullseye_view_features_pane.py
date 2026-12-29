@@ -26,7 +26,7 @@ from fullseye_view_overlays import Overlays
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, UNKNOWN_COLOUR, FeatureModel
 from fullseye_view_features_words import language, word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
-from fullseye_view_paint import _grab_picture, _guard_paint
+from fullseye_view_paint import _band, _drag_in_view, _finer, _grab_picture, _guard_paint, _middle, _pixels_between, _seen_at
 
 LOOK_LEAST = 24                                                  # a region smaller than this on the screen is enlarged when it is looked at
 NUMBERS_MOST, NUMBERS_ALL, NUMBERS_SURE = 400, 2000, 20          # numbers drawn in one picture: automatic, all; selected ones that are always there
@@ -215,21 +215,21 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     self.pane.use_tool("move")
                 return True
             if kind == kinds.MouseButtonPress and event.button() == Mouse.LeftButton:
-                self.press = event.position().toPoint()
+                self.press = event.position()
                 return True
             if kind == kinds.MouseMove and event.buttons() & Mouse.LeftButton:
-                here = event.position().toPoint()
+                here = event.position()
                 if self.press is not None and self.pane.canvas.tool == "frame" and (here - self.press).manhattanLength() > 4:
                     if self.band is None:
                         self.band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Shape.Rectangle, self.canvas.viewport())
                         self.band.show()
-                    self.band.setGeometry(QtCore.QRect(self.press, here).normalized())
+                    self.band.setGeometry(*_band(self.press, here))
                 return True
             if kind == kinds.MouseButtonRelease and event.button() == Mouse.LeftButton and self.band is not None:
-                a, b = self.canvas.mapToScene(self.press), self.canvas.mapToScene(event.position().toPoint())
+                left, top, right, bottom = _drag_in_view(self.canvas, self.press, event.position())
                 self.drop_band()
                 self.press = None
-                self.pane.canvas.framed.emit((min(a.x(), b.x()), min(a.y(), b.y()), abs(a.x() - b.x()), abs(a.y() - b.y())),
+                self.pane.canvas.framed.emit((left, top, right - left, bottom - top),
                                              "add" if event.modifiers() & Mod.ControlModifier else "set")
                 return True
             return False
@@ -241,12 +241,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if thing is self.canvas:
                 return False
             if kind == kinds.MouseButtonPress and event.button() == Mouse.LeftButton:
-                self.press = event.position().toPoint()
+                self.press = event.position()
             elif kind == kinds.MouseButtonRelease and event.button() == Mouse.LeftButton and self.press is not None:
-                here, start, self.press = event.position().toPoint(), self.press, None
+                here, start, self.press = event.position(), self.press, None
                 if self.fits() and (here - start).manhattanLength() <= 4 and not event.modifiers() & (Mod.ShiftModifier | Mod.AltModifier):
-                    spot = self.canvas.mapToScene(here)
-                    self.pane._picture_clicked(math.floor(spot.x()), math.floor(spot.y()), "toggle" if event.modifiers() & Mod.ControlModifier else "set",
+                    x, y = _seen_at(self.canvas, here)
+                    self.pane._picture_clicked(math.floor(x), math.floor(y), "toggle" if event.modifiers() & Mod.ControlModifier else "set",
                                                max(1e-9, self.canvas.transform().m11()))
             return False                                         # the picture window does with the click what it always does
 
@@ -372,6 +372,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def to_picture(self, point):
             return self.middle[0] + (point.x() - self.width() / 2) / self.scale, self.middle[1] + (point.y() - self.height() / 2) / self.scale
+
+        def seen(self, position, short=1e-6):
+            """The point of the picture that is seen under the mouse; *short* 0: to measure with, not to name a pixel."""
+            return self.to_picture(QtCore.QPointF(*_middle(self, position, laid=True, short=short)))
+
+        def taken(self, one, other):
+            """The pixels of a drag, as x, y, width, height."""
+            left, top, right, bottom = _pixels_between(lambda x, y: self.to_picture(QtCore.QPointF(x, y)), _middle(self, one, laid=True),
+                                                       _middle(self, other, laid=True), 1 / self.devicePixelRatioF())
+            return left, top, right - left, bottom - top
 
         def to_widget(self, x, y):
             return (x - self.middle[0]) * self.scale + self.width() / 2, (y - self.middle[1]) * self.scale + self.height() / 2
@@ -702,7 +712,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 pen.drawText(box, int(Align.AlignCenter), text)
             if self._band is not None and not self.bare:
                 pen.setPen(QtGui.QPen(magenta, 1, Qt.PenStyle.DashLine))
-                pen.drawRect(QtCore.QRect(self._press, self._band).normalized())
+                pen.drawRect(QtCore.QRectF(self._press, self._band).normalized())
             if not self.bare:
                 self._draw_pattern(pen)
 
@@ -740,20 +750,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _sketched(self):
             """``(kind, numbers)`` of what the mouse has drawn, in pixels of the picture."""
-            (x0, y0), (x1, y1) = (self.to_picture(p) for p in (self._line[0], self._line[-1]))
             if self.sketch == "rect":
-                left, top = math.floor(min(x0, x1)), math.floor(min(y0, y1))
-                return "rect", (left, top, math.ceil(max(x0, x1)) - left, math.ceil(max(y0, y1)) - top)
+                return "rect", self.taken(self._line[0], self._line[-1])
+            (x0, y0), (x1, y1) = (self.seen(p, 0) for p in (self._line[0], self._line[-1]))
             if self.sketch == "circle":                          # from the middle outwards
                 return "circle", (x0 - 0.5, y0 - 0.5, math.hypot(x1 - x0, y1 - y0))
-            return "polygon", tuple(c - 0.5 for p in self._line for c in self.to_picture(p))
+            return "polygon", tuple(c - 0.5 for p in self._line for c in self.seen(p, 0))
 
         # -- mouse and keys -------------------------------------------------------------------- #
         def point_at(self, position):
             """Remember the pixel of the picture under a position of the widget."""
             self.cursor = None
-            if self.model is not None and position is not None and self.rect().contains(position):
-                x, y = (math.floor(v) for v in self.to_picture(position))
+            position = None if position is None else QtCore.QPointF(_finer(position, self._down))
+            if self.model is not None and position is not None and QtCore.QRectF(self.rect()).contains(position):
+                x, y = map(math.floor, self.seen(position))
                 if 0 <= x < self.model.shape[1] and 0 <= y < self.model.shape[0]:
                     self.cursor = (x, y)
             if self._from is not None:
@@ -766,20 +776,23 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 self.unsetCursor()
 
+        _down = None                                             # where a button went down
+
         def mousePressEvent(self, event):
+            self._down = event.position()
             if self.model is None or event.button() != Mouse.LeftButton:
                 return
             if self.sketch:
-                self._line = [event.position().toPoint()]
+                self._line = [event.position()]
                 return
-            self._press = event.position().toPoint()
+            self._press = event.position()
             if event.modifiers() & Mod.ShiftModifier or self.tool == "frame":
                 self._band = self._press
 
         def mouseMoveEvent(self, event):
             if self.model is None:
                 return
-            here = event.position().toPoint()
+            here = event.position()
             if self._line:
                 if self.sketch != "free":
                     self._line[1:] = [here]
@@ -807,7 +820,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def mouseReleaseEvent(self, event):
             if self._line and event.button() == Mouse.LeftButton:
-                box = QtGui.QPolygon(self._line).boundingRect()
+                box = QtGui.QPolygonF(self._line).boundingRect()
                 drawn = self._sketched() if max(box.width(), box.height()) > 4 and len(self._line) > (2 if self.sketch == "free" else 1) else None
                 self._line = []
                 if drawn:                                        # a click alone draws nothing, and the tool stays
@@ -815,22 +828,21 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     self.sketched.emit(*drawn)
                 self.update()
                 return
-            here, press, band, dragged = event.position().toPoint(), self._press, self._band, self._from is not None
+            here, press, band, dragged = event.position(), self._press, self._band, self._from is not None
             self._press = self._from = self._band = None
             if self.model is None or press is None or event.button() != Mouse.LeftButton:
                 return
             more = bool(event.modifiers() & Mod.ControlModifier)
             self.point_at(here)
             if band is not None and (here - press).manhattanLength() > 4:
-                (x0, y0), (x1, y1) = self.to_picture(press), self.to_picture(here)
-                self.framed.emit((min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)), "add" if more else "set")
+                self.framed.emit(self.taken(press, here), "add" if more else "set")
             elif not dragged:
                 self.clicked.emit(*(self.cursor or (-1, -1)), "toggle" if more or event.modifiers() & Mod.ShiftModifier else "set")
             self.update()
 
         def mouseDoubleClickEvent(self, event):
             if self.model is not None and event.button() == Mouse.LeftButton:
-                self.point_at(event.position().toPoint())
+                self.point_at(event.position())
                 if self.cursor and len(self.model.hits(*self.cursor)) > 1:
                     self.mousePressEvent(event)                  # two quick clicks on regions that overlap: the second means the next one
                 else:

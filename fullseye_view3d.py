@@ -25,6 +25,7 @@ from __future__ import annotations
 from _data_kind import _kind_keywords
 
 import math
+import numbers
 import os
 import re
 import time
@@ -33,7 +34,7 @@ from typing import NamedTuple
 import numpy as np
 
 from fullseye_view_kinds import _name_to_read
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _finer, _guard_paint, _middle
 from mesh import STEP_FORMATS, STEP_MESH_TOLERANCE_MM
 
 KIND = "3d"
@@ -1538,8 +1539,21 @@ class Scene:
         z, k, (dx, dy, _) = self.arrays["z"], self.meta["every"], self.meta["spacing"]
         return tuple(int(min(max(round(v / s / k), 0), n - 1)) for v, s, n in ((y, dy, z.shape[0]), (x, dx, z.shape[1])))
 
+    def _between(self, index, cam, w, h, ratio, col, row):
+        """The triangle at a place where drawn pixels meet: of those that are drawn around it the nearest one that lies there, so that the answer
+        is the same as from a picture whose pixel has its middle there. When none does, one is named if at least half of the pixels show any."""
+        around = index[max(math.ceil(row) - 1, 0):int(row) + 1, max(math.ceil(col) - 1, 0):int(col) + 1].ravel()
+        found, pixel = [], 1.0 / cam.scale(w, h) if cam.eye is None else 1.0 / cam.focal(w, h)
+        for i in np.unique(around[around >= 0]).tolist():
+            x, y, away = cam.beside(self._on_triangle(i, cam, w, h, ratio, col, row), col, row, w, h, ratio)
+            found.append((math.hypot(x, y) / (1.0 if cam.eye is None else max(away, 1e-300)) > 1e-3 * pixel, float(away), i))
+        beside, _, i = min(found, default=(True, 0.0, -1))
+        return -1 if beside and 2 * (around >= 0).sum() < len(around) else i
+
     def under(self, index, cam, w, h, ratio, col, row):
-        """What is at a pixel of the last picture: position in the numbers of the user, number, value; None for nothing."""
+        """What is at a place of the last picture: position in the numbers of the user, number, value; None for nothing. Whole numbers are a
+        pixel, of which the middle counts; other numbers are the place itself, 0.5 for the middle of the first pixel."""
+        col, row = (v + 0.5 if isinstance(v, numbers.Integral) else v for v in (col, row))
         if index is None or not (0 <= col < w and 0 <= row < h):
             return None
         i = int(index[int(row), int(col)])
@@ -1549,15 +1563,19 @@ class Scene:
             near = index[y0:int(row) + r + 1, x0:int(col) + r + 1]
             yy, xx = np.nonzero(near >= 0)
             if len(yy):
-                k = np.argmin((yy + y0 - row) ** 2 + (xx + x0 - col) ** 2)
+                k = np.argmin((yy + y0 + 0.5 - row) ** 2 + (xx + x0 + 0.5 - col) ** 2)
                 i = int(near[yy[k], xx[k]])
+        near = round(col), round(row)
+        if self.F is not None and (abs(col - near[0]) < 1e-6 or abs(row - near[1]) < 1e-6):      # between drawn pixels, which are finer than those of the window
+            col, row = (n if abs(v - n) < 1e-6 else v for v, n in zip((col, row), near))
+            i = self._between(index, cam, w, h, ratio, col, row)
         if i < 0:
             return None
         out = {}
         if self.F is None:
             p, out["point"] = self.P[i].astype(np.float64), i
         else:
-            p, out["triangle"] = self._on_triangle(i, cam, w, h, ratio, int(col) + 0.5, int(row) + 0.5), i
+            p, out["triangle"] = self._on_triangle(i, cam, w, h, ratio, col, row), i
         at = self.data(p)
         out["at"], out["scene"] = [float(v) for v in at], p
         if self.what == "height":
@@ -2448,7 +2466,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._index is None or self.scene is None:
                 return None
             (h, w), k = self._index.shape, self._drawn
-            return self.scene.under(self._index, self.camera(), w, h, k, math.floor(x * k), math.floor(y * k))
+            return self.scene.under(self._index, self.camera(), w, h, k, float(x * k), float(y * k))
 
         canvas = property(lambda self: self)                               # the window asks its drawing area for the place of a right click
 
@@ -2457,11 +2475,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def point_at(self, position):
             """Remember what is under a position in the window."""
-            self.cursor = self._under(position.x(), position.y())
+            self.cursor = self._under(*_middle(self, _finer(position, self._down), laid=True, short=0))
             if self.scene is not None:
                 self._say()
 
+        _down = None                                                       # where a button went down
+
         def mousePressEvent(self, e):
+            self._down = e.position()
             super().mousePressEvent(e)
             self._level = self._first
             self._press = e.position() if e.button() == Qt.MouseButton.LeftButton else None
@@ -2499,7 +2520,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if press is not None and (e.position() - press).manhattanLength() <= 4 and not self._fp:
                 self._drag = None                                          # a click marks a point, a click beside it removes the mark
                 self._now()
-                self._before, self.mark = self.mark, self._under(e.position().x(), e.position().y())
+                self._before, self.mark = self.mark, self._under(*_middle(self, e.position(), laid=True, short=0))
                 self.update()
                 self.view_changed.emit()
                 return

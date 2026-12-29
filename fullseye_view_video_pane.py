@@ -26,7 +26,7 @@ from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _grab_picture, _guard_paint
+from fullseye_view_paint import _finer, _grab_picture, _guard_paint, _middle, _pixels_between
 
 FULL_SECONDS = 60.0                                              # a frame that is to be saved may take this long to compute
 
@@ -164,11 +164,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.model.set_panel(room.width() * ratio, room.height() * ratio)
 
         def in_room(self, position, room):
-            ratio = self.devicePixelRatioF()
-            return (position.x() - room.x()) * ratio, (position.y() - room.y()) * ratio
+            """The middle of the pixel of the screen under the mouse, in pixels of the screen from the corner of the panel."""
+            ratio, (x, y) = self.devicePixelRatioF(), _middle(self, position)
+            return (x - room.x()) * ratio, (y - room.y()) * ratio
 
         def room_at(self, position):
-            return next((room for _what, room in self.rooms() if room.contains(position.toPoint())), None) if self.model.count and not self.model.error else None
+            return next((room for _what, room in self.rooms() if room.contains(math.floor(position.x()), math.floor(position.y()))), None) if self.model.count and not self.model.error else None
 
         def resizeEvent(self, _event):
             self.measure()
@@ -247,7 +248,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     return self._words(p, Rect(room), "%.6g" % frame.number, model.process_text())
                 return self._words(p, Rect(room), tr("computing") + "…") if frame.pending else None
             (cx, cy), wide, high = model.middle(), room.width() * ratio, room.height() * ratio
-            base = wide / 2 - cx * scale, high / 2 - cy * scale   # screen position of the corner of the original
+            base = model.panel[0] / 2 - cx * scale, model.panel[1] / 2 - cy * scale   # as the mouse reads it: screen position of the corner of the original
             left, top = base[0] + box[0] * scale, base[1] + box[1] * scale
             fx, fy = image.width() / (box[2] * scale), image.height() / (box[3] * scale)      # image pixels per screen pixel
             a, b, c, d = max(0.0, left), max(0.0, top), min(wide, left + box[2] * scale), min(high, top + box[3] * scale)
@@ -257,7 +258,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.translate(room.x(), room.y())
                 p.scale(1 / ratio, 1 / ratio)
                 if abs(image.width() - box[2] * scale) < 1 and abs(image.height() - box[3] * scale) < 1:      # one to one: no interpolation
-                    p.drawImage(QtCore.QPoint(round(left), round(top)), image)
+                    lies = p.deviceTransform()                       # on whole pixels of the screen, each with what lies under its middle
+                    p.drawImage(Point(math.floor(lies.dx() + left + 0.5) - lies.dx(), math.floor(lies.dy() + top + 0.5) - lies.dy()), image)
                 elif c > a and d > b:
                     p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, scale < 1 or frame.approx)
                     p.drawImage(Rect(a, b, c - a, d - b), image, Rect((a - left) * fx, (b - top) * fy, (c - a) * fx, (d - b) * fy))
@@ -282,10 +284,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
         # -- mouse ---------------------------------------------------------------------- #
         def point_at(self, position):
             """Remember the picture pixel under a position of the widget."""
-            position, self.cursor = Point(position), None
+            position, self.cursor = Point(_finer(position, self._down)), None
             room = self.room_at(position)
             if room is not None:
-                self.exact = self.model.picture_point(*self.in_room(position, room))
+                x, y = self.in_room(position, room)
+                self.exact = self.model.picture_point(x, y)
                 x, y = map(math.floor, self.exact)
                 if 0 <= x < self.model.size[0] and 0 <= y < self.model.size[1]:
                     self.cursor = (x, y)
@@ -293,12 +296,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.pane.say_status()
             self.update()
 
+        _down = None                                             # where a button went down
+
         def mousePressEvent(self, event):
+            self._down = event.position()
             room = self.room_at(event.position())
             if event.button() != LEFT or room is None:
                 return event.ignore()
             self._press, self._last, self._moved, self._room = event.position(), event.position(), False, room
-            self._corner = self.model.picture_point(*self.in_room(event.position(), room)) if event.modifiers() & SHIFT else None
+            self._corner = self.in_room(event.position(), room) if event.modifiers() & SHIFT else None
             return event.accept()
 
         def mouseMoveEvent(self, event):
@@ -307,7 +313,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return self.point_at(position)
             self._moved = self._moved or (position - self._press).manhattanLength() > 4
             if self._corner is not None:
-                self._band = self._box(self._corner, self.model.picture_point(*self.in_room(position, self._room)))
+                self._band = self._box(self._corner, self.in_room(position, self._room))
             elif self._moved:
                 ratio = self.devicePixelRatioF()
                 self.model.drag((position.x() - self._last.x()) * ratio, (position.y() - self._last.y()) * ratio)
@@ -316,9 +322,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self.update()
 
         def _box(self, one, other):
-            (left, right), (top, bottom) = sorted((one[0], other[0])), sorted((one[1], other[1]))
-            left, top = max(0, math.floor(left)), max(0, math.floor(top))
-            right, bottom = min(self.model.size[0], math.ceil(right)), min(self.model.size[1], math.ceil(bottom))
+            left, top, right, bottom = _pixels_between(self.model.picture_point, one, other, 1)
+            left, top, right, bottom = max(0, left), max(0, top), min(self.model.size[0], right), min(self.model.size[1], bottom)
             return (left, top, right - left, bottom - top) if right - left > 1 and bottom - top > 1 else None
 
         def mouseReleaseEvent(self, event):

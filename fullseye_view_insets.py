@@ -14,7 +14,7 @@ import fullseye_view_tips as tips
 from fullseye_view_chart_draw import Scene, paint, qt_width
 from fullseye_view_insets_model import BUTTONS, Look, View, panel
 from fullseye_view_insets_words import tr
-from fullseye_view_paint import _guard_paint
+from fullseye_view_paint import _guard_paint, _seen_at
 
 LARGER = 1.25                                                    # the letters of the notes in a large window
 _classes = {}
@@ -225,8 +225,8 @@ def parts(QtWidgets, QtGui, QtCore):
             elif self.down is not None:
                 way, self.down = at - self.down, None
                 if abs(way.x()) + abs(way.y()) < 4:
-                    spot = self.canvas.mapToScene(at.toPoint())
-                    self.insets.region_at(int(np.floor(spot.x())), int(np.floor(spot.y())), "turn" if event.modifiers() & MORE else "set", self.only)
+                    x, y = _seen_at(self.canvas, at)
+                    self.insets.region_at(int(np.floor(x)), int(np.floor(y)), "turn" if event.modifiers() & MORE else "set", self.only)
 
         down = None
 

@@ -26,7 +26,7 @@ import studio_theme
 from argcheck import finite_numbers as _numbers
 from fullseye_view_insets_words import tr as tr_inset
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _grab_picture, _guard_paint
+from fullseye_view_paint import _band, _drag_in_view, _finer, _grab_picture, _guard_paint, _seen_at
 
 _DRAWN = (".svg", ".html", ".htm", ".docx", ".pptx")            # files of what is seen, also without ".seen" in the name
 PIXELS_FROM = 12                                                 # pixels of the screen for one of the picture: then their borders are drawn
@@ -584,8 +584,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             the arrow elsewhere. QGraphicsView sets an open hand of its own after each release, so this comes after it."""
             self.cursor = None
             if self.picture is not None and self._at is not None:
-                point = self.mapToScene(self._at)
-                x, y = math.floor(point.x()), math.floor(point.y())
+                x, y = map(math.floor, _seen_at(self, self._at))
                 if 0 <= x < self.picture.width and 0 <= y < self.picture.height:
                     self.cursor = (x, y)
             if self._dragged:
@@ -782,11 +781,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         # -- mouse and keys ------------------------------------------------------------- #
         def mousePressEvent(self, event):
-            self._press = self._at = event.position().toPoint()
+            self._press = self._at = event.position()
             if event.button() == Qt.MouseButton.LeftButton and (event.modifiers() & Qt.KeyboardModifier.ShiftModifier or self.arm == "area"):
                 if self._band is None:                           # Shift + drag: a rectangle, as in Studio
                     self._band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Shape.Rectangle, self.viewport())
-                self._band.setGeometry(QtCore.QRect(self._press, QtCore.QSize()))
+                self._band.setGeometry(QtCore.QRect(self._press.toPoint(), QtCore.QSize()))
                 self._band.show()
                 self._find()
                 return
@@ -794,14 +793,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._find()
 
         def mouseReleaseEvent(self, event):
-            press, here, self._press = self._press, event.position().toPoint(), None
+            press, here, self._press = self._press, event.position(), None
             self._at, self._dragged = here, False
             if self._band is not None and self._band.isVisible():
                 self._band.hide()
                 self.armed(None)
-                area = self.mapToScene(QtCore.QRect(press, here).normalized()).boundingRect().intersected(self.sceneRect())
-                x, y = math.floor(area.left()), math.floor(area.top())
-                width, height = math.ceil(area.right()) - x, math.ceil(area.bottom()) - y
+                left, top, right, bottom = _drag_in_view(self, press, here)
+                x, y = max(0, left), max(0, top)
+                width, height = min(self.picture.width, right) - x, min(self.picture.height, bottom) - y
                 click = (here - press).manhattanLength() <= 4    # measured on the screen: one point of a reduced picture is many pixels
                 self.mark = (x, y, width, height) if not click and width >= 2 and height >= 2 else None    # Shift + click removes it
                 self._changed()
@@ -849,8 +848,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """Is this position of the viewport on the cross of the marked point? Then a click takes the mark away."""
             if self.mark is None or len(self.mark) != 2:
                 return False
-            there = self.mapFromScene(QtCore.QPointF(self.mark[0] + 0.5, self.mark[1] + 0.5))
-            return self.cursor == self.mark or (there - position).manhattanLength() <= 7
+            there = self.viewportTransform().map(QtCore.QPointF(self.mark[0] + 0.5, self.mark[1] + 0.5))
+            return self.cursor == self.mark or (there - QtCore.QPointF(position)).manhattanLength() <= 7
 
         def clear_mark(self):
             if self.mark is not None:
@@ -871,19 +870,19 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def mouseMoveEvent(self, event):
             if self._band is not None and self._band.isVisible():
-                self._band.setGeometry(QtCore.QRect(self._press, event.position().toPoint()).normalized())
-                self.point_at(event.position().toPoint())
+                self._band.setGeometry(*_band(self._press, event.position()))
+                self.point_at(event.position())
                 return
             super().mouseMoveEvent(event)
             if self._press is None:
                 self.hold(event.modifiers())
             if self._press is not None and event.buttons() & Qt.MouseButton.LeftButton and self.larger():
-                self._dragged = self._dragged or (event.position().toPoint() - self._press).manhattanLength() > 4
-            self.point_at(event.position().toPoint())
+                self._dragged = self._dragged or (event.position() - self._press).manhattanLength() > 4
+            self.point_at(event.position())
 
         def point_at(self, position):
             """Remember the picture pixel under a position of the viewport."""
-            self._at = position
+            self._at = _finer(position, self._at)
             self._find()
             self.view_changed.emit()
 

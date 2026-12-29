@@ -28,6 +28,14 @@ def test_the_python_viewer_keeps_the_contract(name):
     assert sum(state == "passed" for *_, state, _why in results) >= {"life": 3, "picture": 15, "regions": 13, "windows": 11, "wire": 13}[name]
 
 
+def test_a_click_names_what_is_seen_there():
+    pytest.importorskip("PySide6")
+    sys.path.insert(0, str(HERE / "viewer_contract"))
+    import pointing
+    sys.path.remove(str(HERE / "viewer_contract"))
+    assert not pointing.check(START, 6)
+
+
 def test_the_contract_notices_a_wrong_viewer():
     """One mistake as a sample; ``viewer_contract/faults.py`` tries all of them."""
     pytest.importorskip("PySide6")
