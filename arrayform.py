@@ -63,6 +63,21 @@ def knob01(x) -> float:
     return min(1.0, max(0.0, x))
 
 
+def foreground_box(mask, *, halo=0):
+    """前景を囲むスライス。空なら None。 / Bounding slices of a 2-D mask, or None if empty."""
+    h, w = mask.shape
+    if not mask.size:
+        return None
+    if (mask[0, 0] and mask[-1, -1]) or (mask[0, -1] and mask[-1, 0]):
+        return slice(0, h), slice(0, w)
+    rows = np.flatnonzero(mask.any(axis=1))
+    if not rows.size:
+        return None
+    cols = np.flatnonzero(mask.any(axis=0))
+    return (slice(max(0, rows[0] - halo), min(h, rows[-1] + 1 + halo)),
+            slice(max(0, cols[0] - halo), min(w, cols[-1] + 1 + halo)))
+
+
 def max_all_ones_rect(m: np.ndarray, *, component_boxes=False):
     """Largest axis-aligned all-True rectangle. Returns (top, left, bottom, right)."""
     h, w = m.shape

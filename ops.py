@@ -29,6 +29,7 @@ from typing import Callable, Optional
 import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
+from arrayform import foreground_box
 import normalized_threshold as _normalized_threshold
 import gausskern
 import tilestat as _tilestat
@@ -1727,7 +1728,18 @@ def _fill_holes(v, a, b):
 ``a``, ``b`` は未使用。前景に完全に囲まれた背景画素（穴）をすべて前景に変える（``scipy.ndimage.binary_fill_holes``）。画像端に接する背景は穴とみなされないため埋まらない。
 
 **連結性**: 穴の判定に使う**背景は 4 連結**(``scipy.ndimage.binary_fill_holes`` の既定)。斜めだけで繋がった背景は繋がっているとみなさないので、市松模様では内側の背景画素がすべて穴として埋まる(8x8 で 32 -> 50 画素。実測して scipy の 4 連結参照と位置まで一致、8 連結とは不一致)。第 2 実装がここで別の連結性を選び、差分検査で露見した。"""
-    return ndimage.binary_fill_holes(_bin(v)).astype(np.float64)
+    m = _bin(v)
+    if m.ndim == 2 and m.size >= 4096:
+        box = foreground_box(m)
+        if box is None:
+            return np.zeros(m.shape, np.float64)
+        crop = m[box]
+        if crop.size * 2 <= m.size:
+            # 枠の外の背景はすべて画像端につながる。 / All background outside the box leads to the image edge.
+            out = np.zeros(m.shape, np.float64)
+            out[box] = ndimage.binary_fill_holes(crop)
+            return out
+    return ndimage.binary_fill_holes(m).astype(np.float64)
 
 
 def _select_largest(v, a, b):
