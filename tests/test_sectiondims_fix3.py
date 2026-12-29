@@ -1,4 +1,6 @@
 """Work limits and drawing dimensions for sections. / 断面の処理時間と図面寸法。"""
+from time import perf_counter
+
 import numpy as np
 import pytest
 
@@ -96,3 +98,25 @@ def test_bent_sheet_allows_rounded_file_coordinates_with_zero_noise(decimals):
     radius = 2.7
     assert abs(result["bends"][0]["inner_radius_mm"]-radius) <= error["bends"][0]["inner_radius_mm"]
     assert abs(result["flat_length_mm"]-(28+np.pi/2*(radius+k*thickness))) <= error["flat_length_mm"]
+
+
+def test_dense_gear_refuses_before_the_general_disk_search():
+    angles = np.linspace(0., 2*np.pi, 10_000, endpoint=False)
+    radii = 15.+1.4*np.tanh(3*np.cos(71*angles))
+    outline = radii[:, None]*np.column_stack([np.cos(angles), np.sin(angles)])
+    start = perf_counter()
+    with pytest.raises(ValueError, match="too many edges for the general disk search"):
+        fs.section_wall_thickness([outline], noise_mm=0.)
+    assert perf_counter()-start < 5.
+
+
+def test_two_chords_per_corner_allow_for_sag_between_paired_fillets():
+    def outline(x, y, r):
+        a = np.linspace(0., np.pi/2, 3)
+        centres = ((x-r, y-r), (r-x, y-r), (r-x, r-y), (x-r, r-y))
+        return np.vstack([c+r*np.c_[np.cos(a+i*np.pi/2), np.sin(a+i*np.pi/2)] for i, c in enumerate(centres)])
+
+    t, rad = .68, 2.54
+    out = fs.section_wall_thickness([outline(8., 6., rad), outline(8.-t, 6.-t, rad-t)], noise_mm=0.)
+    assert abs(out["min_mm"]-t) <= out["uncertainty"]["min_mm"]
+    assert abs(out["max_mm"]-t) <= out["uncertainty"]["max_mm"]

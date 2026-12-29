@@ -19,7 +19,7 @@ from planeconv import _area, _rings
 
 __all__ = ["section_wall_thickness", "section_holes", "bent_sheet"]
 
-_PAIR_BATCH = 1 << 16
+_PAIR_BATCH = 1 << 13
 _MAX_POINTS = 200_000
 _MAX_RINGS = 256
 
@@ -59,13 +59,14 @@ def _boundary_conflicts(rings):
     axis = int(counts[1].sum() < counts[0].sum())
     order, count = orders[axis], counts[axis]
     lo, hi = lo[order, 1-axis], hi[order, 1-axis]
-    offsets = np.r_[0, np.cumsum(count)]
-    first = 0
-    while first < len(a):
+    offsets = np.r_[0, np.cumsum(count, dtype=np.int64)]
+    # 長い一辺が多数の候補と重なっても、辺ではなく候補対の数で区切る。
+    # Bound the batch by candidate pairs even when one long edge overlaps many others.
+    for first in range(0, offsets[-1], _PAIR_BATCH):
         _check_budget()
-        last = max(first + 1, np.searchsorted(offsets, offsets[first] + _PAIR_BATCH, side="right") - 1)
-        i = np.repeat(np.arange(first, last), count[first:last])
-        j = i + 1 + np.arange(len(i)) + offsets[first] - offsets[i]
+        pair = np.arange(first, min(first+_PAIR_BATCH, offsets[-1]))
+        i = np.searchsorted(offsets, pair, side="right")-1
+        j = i+1+pair-offsets[i]
         live = (lo[i] <= hi[j] + _EPS) & (lo[j] <= hi[i] + _EPS)
         i, j = order[i[live]], order[j[live]]
         live = (following[i] != j) & (following[j] != i)
@@ -89,7 +90,6 @@ def _boundary_conflicts(rings):
                 v, w = b[m]-a[m], b[n]-a[n]
                 point = a[m]+v*(_cross(a[n]-a[m], w)/_cross(v, w))
             yield ids[m], local[m], ids[n], local[n], point
-        first = last
 
 
 def _repair_boundaries(rings, sigma, op):
@@ -623,7 +623,7 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
             if not valid:
                 raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
             if not section.sigma:
-                sag = max(sag, *(_chord_sag(r, paired=len(part) > 1, continuous=True) for r in part))
+                sag = max(sag, *(_chord_sag(r, paired=len(part) > 1, continuous=len(part) == 1) for r in part))
             if sum(map(len, part)) < 1024:
                 limits, bounds, corners_u = _corner_limits(section, part, ids, angle, op, limits, bounds)
                 corner_allowance = np.maximum(corner_allowance, corners_u)
