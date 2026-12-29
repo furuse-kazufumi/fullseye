@@ -9,12 +9,15 @@ dual-width family).
 Offscreen, own settings file; nothing outside tmp_path is written.
 """
 import os
+import subprocess
+import sys
 import time
 
 import pytest
 
 import studio_theme
 from clockkit import rounds_until
+from conftest import take_back_fonts
 
 
 #: Qt の 1/64 px 量子化を 1 段許す字幅差 / one 1/64-pixel quantization step.
@@ -82,14 +85,12 @@ def qapp(monkeypatch):
             if os.path.isfile(path):
                 lent.append(QtGui.QFontDatabase.addApplicationFont(path))
     if not any(QtGui.QFontDatabase.isFixedPitch(f) for f in QtGui.QFontDatabase.families()):
-        for i in lent:
-            QtGui.QFontDatabase.removeApplicationFont(i)
+        take_back_fonts(lent)
         pytest.skip("this machine has no fixed-pitch family at all")
     studio_theme.set_code_family("")
     studio_theme.set_code_pt(studio_theme.CODE_PT_DEFAULT)
     yield app
-    for i in lent:
-        QtGui.QFontDatabase.removeApplicationFont(i)
+    take_back_fonts(lent)
     studio_theme.set_code_family("")
     studio_theme.set_code_pt(studio_theme.CODE_PT_DEFAULT)
 
@@ -561,3 +562,18 @@ def test_choosing_another_family_reaches_every_surface(win, qapp):
     for kind, w in surfaces:
         w.ensurePolished()
         assert _resolved(w) == (others[-1], True, 11), (kind, type(w).__name__, _resolved(w))
+
+
+def test_a_lent_font_leaves_nothing_behind_for_the_tests_after_it():
+    """The application kept a lent face (14 px high instead of 12) after two of these tests in a row, and a test of the keyboard window and one
+    of a saved SVG failed after them, in a long run only. The shortest such order, in a process of its own."""
+    pytest.importorskip("PySide6")
+    here = "tests/test_studio_code_font_2026_11_13.py::"
+    order = [here + "test_marks_are_painted_over_a_full_width_space_and_its_kin",
+             here + "test_apply_keeps_the_widgets_own_rules_and_does_not_pile_up",
+             "tests/test_studio_keymap_2026_11_13.py::test_dialog_search_record_conflict_and_assign",
+             "tests/test_view_insets_2026_12_28.py::test_the_svg_is_what_is_seen"]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *order], cwd=root, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=600, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert run.returncode == 0, run.stdout[-2000:]

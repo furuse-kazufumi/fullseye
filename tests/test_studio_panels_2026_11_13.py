@@ -17,6 +17,7 @@ import studio_layout
 import studio_panels
 import studio_theme
 from clockkit import rounds_until
+from conftest import take_back_fonts
 
 #: the docks of the window: since the merge into integrate/studio-1-2-0 (2026-11-15) the integration branch's
 #: Project dock is one of them (D61 had already put it in RAIL_ORDER)
@@ -720,8 +721,7 @@ def test_tabs_of_a_wide_tab_group_stand_on_the_left_and_every_tab_is_reachable(t
     finally:
         win._apply_language("en")
         _close(app, win)
-        for i in lent:
-            QtGui.QFontDatabase.removeApplicationFont(i)
+        take_back_fonts(lent)
 
 
 def test_the_fixed_side_is_saved_and_is_back_after_a_restart(tmp_path, monkeypatch):
@@ -996,8 +996,7 @@ def test_a_narrow_band_drops_whole_items_lowest_priority_first_and_keeps_name_an
         assert bar2 is bar and bar.status == []
     finally:
         _close(app, win)
-        for i in lent:
-            QtGui.QFontDatabase.removeApplicationFont(i)
+        take_back_fonts(lent)
 
 
 def test_double_click_and_drag_on_the_name_still_belong_to_the_dock(tmp_path, monkeypatch):

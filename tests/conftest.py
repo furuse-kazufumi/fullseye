@@ -474,6 +474,22 @@ def _cleanup_studio_windows(request, _fresh_studio_settings_per_test):
 # --------------------------------------------------------------------------- #
 # Deterministic input battery, one bank per sort.                             #
 # --------------------------------------------------------------------------- #
+def take_back_fonts(ids) -> None:
+    """Give back the font files that a test lent to the offscreen platform, and what the application kept of them.
+
+    2026-12-29: the font of the application, measured for the first time while a file was lent, kept that face after the file was gone (14 px
+    high instead of 12). Tests of other files then failed, but only in one long run: the row height of the keyboard window, and the picture of
+    the letters in a saved SVG. A font made anew from its description measures as if nothing had been lent."""
+    from PySide6 import QtGui, QtWidgets
+    for i in ids:
+        QtGui.QFontDatabase.removeApplicationFont(i)
+    app = QtWidgets.QApplication.instance()
+    if ids and app is not None:
+        font = QtGui.QFont()
+        font.fromString(app.font().toString())
+        app.setFont(font)
+
+
 def _rng():
     return np.random.default_rng(20260812)
 
