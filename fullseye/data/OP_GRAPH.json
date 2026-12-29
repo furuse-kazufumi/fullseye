@@ -289269,7 +289269,26 @@
         "literal_inputs": [],
         "array_params": []
       },
-      "parameter_schema": [],
+      "parameter_schema": [
+        {
+          "name": "start",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "duration",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
       "verified_executable": true,
       "example": {
         "stages": [

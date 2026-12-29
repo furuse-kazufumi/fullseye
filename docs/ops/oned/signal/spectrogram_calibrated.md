@@ -29,7 +29,8 @@ in FS), ``freqs`` [Hz] and ``times`` [s] at the midpoint between the
 first and last sample of each frame. The even-length periodic Hann is
 corrected by its sum. Interior bins are doubled, DC and Nyquist are
 single-sided already. An isolated bin-centred sine reads its peak
-amplitude. Off-bin tones spread across bins and their peaks can read low.
+amplitude. An isolated off-bin tone away from DC and Nyquist can read
+about 1.4 dB low at a half-bin offset.
 
 Positive ``db_ref`` [FS] adds ``db`` = 20 log10(magnitude / db_ref)
 floored at ``db_floor`` (negative dB). Zero reference disables dB.
@@ -37,7 +38,8 @@ Only complete frames are used. The default hop is half the window.
 Raises for missing channels, non-finite values, windows below four or
 odd, windows longer than the record, hops above win or outputs over
 4,194,304 time-frequency cells. Phase is discarded.
-偶数長 Hann 窓の和で補正する。短すぎる記録や無効な窓は拒否し、位相は返さない。
+偶数長 Hann 窓の和で補正する。ビンの中間にある孤立トーンは約 1.4 dB 低く出ることがある。
+短すぎる記録や無効な窓は拒否し、位相は返さない。
 
 ## 参考(サンプルデータ・文献)
 

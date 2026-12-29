@@ -396,7 +396,7 @@ TOOLS: dict[str, dict] = {
         "description": (
             "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
             ".npy の数表は kind=table、点群は kind=points。 "
-            "Load .wav (or sample:stereo.wav) as a file handle for read_wav_channels. "
+            "Load .wav, .rf64 or .w64 (or sample:stereo.wav) as a file handle for read_wav_channels. "
             "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
             "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
             "Then call fullseye_show(handle=<result.handle>, window='Flat') and "
@@ -1713,6 +1713,9 @@ def _load_data(a: dict, store: HandleStore) -> dict:
     return tool_result(text, {**structured, **geometry})
 
 
+_WAV_SUFFIXES = (".wav", ".rf64", ".w64")
+
+
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     path = a["path"]
     import fullseye_view
@@ -1721,7 +1724,7 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     if fullseye_view.source_window(path) is not None:
         if data_options:
             raise ArgError("The kind, unit and up-axis options are for files. Load a window without them.")
-    elif not data_options and path.lower().endswith(".wav"):
+    elif not data_options and path.lower().endswith(_WAV_SUFFIXES):
         return _load_wav(a, store)
     elif data_options or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS:
         return _load_data(a, store)
@@ -1779,9 +1782,12 @@ def _load_wav(a: dict, store: HandleStore) -> dict:
         except files.Refused as exc:
             raise ArgError("Cannot open WAV: " + str(exc)) from None
         with stream:
-            if not real.lower().endswith(".wav"):
-                raise ArgError("The checked WAV path must end in .wav.")
-            recording = np.frombuffer(dsp._read_wav_bytes(stream), dtype=np.uint8)
+            if not real.lower().endswith(_WAV_SUFFIXES):
+                raise ArgError("The checked WAV path must end in .wav, .rf64 or .w64.")
+            try:
+                recording = np.frombuffer(dsp._read_wav_bytes(stream), dtype=np.uint8)
+            except (OSError, ValueError) as exc:
+                raise ArgError(safe_exception_detail(exc, roots=store.roots, include_type=False)) from None
         label = store.display_path(real)
     meta = store.put(recording, data_kind="file", provenance=[{"load": label}])
     return tool_result("WAV %s: pass this file handle to read_wav_channels." % meta["handle"], meta)
@@ -2512,7 +2518,7 @@ def _op_summary(name: str) -> str | None:
 
 def _run_isolated_stage(edge: dict, args: list, params: dict):
     """隔離した子プロセスで台帳 op を 1 つ走らせる。``(値, 情報)`` を返す。上限と失敗は例外で返す。"""
-    from .opworker import run_isolated
+    from .opworker import OpWorkerError, run_isolated
     executor = edge["executor"]
     limits = _isolated_limits()
     for arg in args:
@@ -2524,8 +2530,13 @@ def _run_isolated_stage(edge: dict, args: list, params: dict):
            "max_elements": limits["max_pixels"], "max_result_bytes": limits["max_result_bytes"]}
     _log("isolated", edge["op"], "start", "time<=%.0fs" % limits["time_limit_s"],
          "memory<=%dMiB" % (limits["memory_limit_bytes"] >> 20))
-    value, info = run_isolated(job, args, params, time_limit_s=limits["time_limit_s"],
-                               max_rss=limits["memory_limit_bytes"])
+    try:
+        value, info = run_isolated(job, args, params, time_limit_s=limits["time_limit_s"],
+                                   max_rss=limits["memory_limit_bytes"])
+    except OpWorkerError as exc:
+        if edge["op"] == "read_wav_channels" and exc.reason == "op_error" and exc.error_type == "ValueError":
+            raise ArgError(str(exc)) from None
+        raise
     _log("isolated", edge["op"], "done", "%.2fs" % info.get("elapsed_s", 0.0))
     return value, dict(info, **limits)
 
@@ -4079,6 +4090,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 with fullseye_time.step(edge["op"]):
                     out=fn(*args,**params)
         except Exception as exc:  # noqa: BLE001
+            if edge["op"] == "read_wav_channels" and isinstance(exc, ArgError):
+                raise
             failed.add("stage:%d"%i)
             reason = "execution_failed"
             error = {"type": type(exc).__name__,

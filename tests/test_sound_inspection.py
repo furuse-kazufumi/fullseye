@@ -13,8 +13,8 @@ import fullseye as fs
 import opassist
 
 
-def _chunk(kind, payload):
-    return struct.pack("<4sI", kind, len(payload)) + payload + b"\0" * (len(payload) % 2)
+def _chunk(kind, payload, size=None):
+    return struct.pack("<4sI", kind, len(payload) if size is None else size) + payload + b"\0" * (len(payload) % 2)
 
 
 def _riff(*chunks):
@@ -30,6 +30,27 @@ def _fmt(bits=16, tag=1, channels=2, rate=8000, align=None, byte_rate=None):
 def _extensible(bits, subtype, valid, mask=3):
     guid = struct.pack("<IHH8s", subtype, 0, 0x10, b"\x80\x00\x00\xaa\x00\x38\x9b\x71")
     return _fmt(bits, tag=0xFFFE) + struct.pack("<HHI", 22, valid, mask) + guid
+
+
+def _rf64(fmt, payload, frames, data_size=None):
+    info = _chunk(b"fmt ", fmt) + _chunk(b"JUNK", b"abc", 0xFFFFFFFF)
+    data = _chunk(b"data", payload, 0xFFFFFFFF)
+    riff_size = 4 + 48 + len(info) + len(data)
+    ds64 = struct.pack("<QQQI4sQ", riff_size, len(payload) if data_size is None else data_size,
+                       frames, 1, b"JUNK", 3)
+    return b"RF64" + b"\xff" * 4 + b"WAVE" + _chunk(b"ds64", ds64) + info + data
+
+
+def _wave64(fmt, payload, *, final_pad=True):
+    tail = bytes.fromhex("f3acd3118cd100c04f8edb8a")
+
+    def chunk(kind, value):
+        return kind + tail + struct.pack("<Q", 24 + len(value)) + value + b"\0" * (-len(value) % 8)
+
+    body = b"wave" + tail + chunk(b"fmt ", fmt) + chunk(b"junk", b"x") + chunk(b"data", payload)
+    if not final_pad and len(payload) % 8:
+        body = body[:-(-len(payload) % 8)]
+    return b"riff" + bytes.fromhex("2e91cf11a5d628db04c10000") + struct.pack("<Q", 24 + len(body)) + body
 
 
 @pytest.mark.parametrize("bits", [8, 16, 24, 32])
@@ -114,7 +135,7 @@ def test_invalid_envelopes_and_samples():
     data = _chunk(b"data", b"\0" * 4)
     cases = [
         (b"not a recording", "RIFF/WAVE"),
-        (_riff(fmt, data)[:-1], "RIFF size"),
+        (_riff(fmt, data)[:-1], "partial frame"),
         (_riff(fmt, data) + b"\0", "RIFF size"),
         (_riff(fmt, data[:-1]), "truncated chunk"),
         (_riff(fmt, data, b"xx"), "truncated chunk"),
@@ -131,22 +152,146 @@ def test_invalid_envelopes_and_samples():
 
 def test_reader_limits(tmp_path, monkeypatch):
     path = tmp_path / "oversize.wav"
+    fmt = _chunk(b"fmt ", _fmt(64, tag=3, rate=8192))
+    payload_size = dsp.MAX_WAV_BYTES + 16
+    header = struct.pack("<4sI4s", b"RIFF", 4 + len(fmt) + 8 + payload_size, b"WAVE")
+    header += fmt + struct.pack("<4sI", b"data", payload_size)
     with path.open("wb") as stream:
-        stream.truncate(dsp.MAX_WAV_BYTES + 1)
-    with pytest.raises(ValueError, match="16 MiB"):
+        stream.write(header)
+        stream.seek(len(header) + payload_size - 32)
+        stream.write(struct.pack("<4d", -2.5, 1.25, -0.25, 0.125))
+    frames = payload_size // 16
+    with pytest.raises(ValueError, match=r"128\.000122 s.*16 MiB.*128 s.*duration=1\.0"):
         fs.read_wav_channels(path)
+
+    reads = []
+
+    class RecordedReads:
+        def __init__(self, *args, **kw):
+            self.stream = open(*args, **kw)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc_info):
+            self.stream.close()
+
+        def __getattr__(self, name):
+            return getattr(self.stream, name)
+
+        def read(self, length):
+            reads.append((self.stream.tell(), length))
+            return self.stream.read(length)
+
+    monkeypatch.setattr(dsp, "open", RecordedReads, raising=False)
+    origin = (frames - 2) / 8192
+    audio = fs.read_wav_channels(path, start=origin, duration=3 / 8192)
+    assert audio["time_origin"] == origin
+    assert audio["recording_duration"] == frames / 8192
+    assert [(offset, length) for offset, length in reads if offset >= len(header)] == [(len(header) + payload_size - 32, 32)]
+    np.testing.assert_array_equal(audio["channel_1"], [-2.5, -0.25])
+    np.testing.assert_array_equal(audio["channel_2"], [1.25, 0.125])
     monkeypatch.setattr(dsp, "MAX_WAV_SAMPLES", 1)
     with pytest.raises(ValueError, match="decoded sample limit"):
         fs.read_wav_channels(_riff(_chunk(b"fmt ", _fmt()), _chunk(b"data", b"\0" * 4)))
 
 
-def test_optional_soundfile_double():
-    pytest.importorskip("soundfile")
+def test_float64_signed():
     data = struct.pack("<dddd", -1.125, 1.25, 0.375, -0.5)
     audio = fs.read_wav_channels(_riff(_chunk(b"fmt ", _fmt(64, 3)), _chunk(b"data", data)))
     assert audio["encoding"] == "DOUBLE"
     np.testing.assert_array_equal(audio["channel_1"], [-1.125, 0.375])
     np.testing.assert_array_equal(audio["channel_2"], [1.25, -0.5])
+
+
+@pytest.mark.parametrize("options", [{"start": -1}, {"start": 1}, {"start": float("nan")},
+                                     {"duration": -1}, {"duration": float("inf")}, {"duration": 10**400}])
+def test_invalid_excerpt(options):
+    raw = _riff(_chunk(b"fmt ", _fmt()), _chunk(b"data", b"\0" * 4))
+    with pytest.raises(ValueError, match=next(iter(options))):
+        fs.read_wav_channels(raw, **options)
+
+
+def test_excerpt_rounds_to_frames_in_strided_buffer():
+    raw = _riff(_chunk(b"fmt ", _fmt(rate=8192)), _chunk(b"data", struct.pack("<8h", -1, 2, -3, 4, -5, 6, -7, 8)))
+    buffer = np.zeros(2 * len(raw), dtype=np.uint8)
+    buffer[::2] = np.frombuffer(raw, dtype=np.uint8)
+    audio = fs.read_wav_channels(buffer[::2], start=1.75 / 8192, duration=2.5 / 8192)
+    assert audio["time_origin"] == 1 / 8192
+    assert audio["recording_duration"] == 4 / 8192
+    assert audio["size_from_file"] is False
+    np.testing.assert_array_equal(audio["channel_1"], [-3 / 32768, -5 / 32768])
+    np.testing.assert_array_equal(audio["channel_2"], [4 / 32768, 6 / 32768])
+    empty = fs.read_wav_channels(raw, start=4 / 8192)
+    assert empty["time_origin"] == 4 / 8192
+    assert empty["channel_1"].size == 0
+
+
+def test_excerpt_preserves_a_frame_timestamp_through_float_rounding():
+    rate = 44100
+    raw = _riff(_chunk(b"fmt ", _fmt(channels=1, rate=rate)), _chunk(b"data", struct.pack("<16h", *range(16))))
+    boundary = 15 / rate
+    at_frame = fs.read_wav_channels(raw, start=boundary)
+    before_frame = fs.read_wav_channels(raw, start=math.nextafter(boundary, 0.0))
+    assert at_frame["time_origin"] == boundary
+    np.testing.assert_array_equal(at_frame["channel_1"], [15 / 32768])
+    np.testing.assert_array_equal(before_frame["channel_1"], [14 / 32768, 15 / 32768])
+
+
+@pytest.mark.parametrize("declared", [0, 0xFFFFFFFF, 0x7FFFFFFF, 1000])
+def test_unusable_riff_size_requires_a_terminal_whole_frame_payload(declared):
+    fmt = _chunk(b"fmt ", _fmt())
+    pcm = struct.pack("<6h", -32768, 32767, -11, 42, 15, -40)
+    chunk = _chunk(b"data", pcm, declared)
+    raw = _riff(fmt, chunk)
+    for riff_size in (len(raw) - 8, declared, len(_riff(fmt, _chunk(b"data", b""))) - 8):
+        audio = fs.read_wav_channels(raw[:4] + struct.pack("<I", riff_size) + raw[8:])
+        assert audio["size_from_file"] is True
+        assert "inferred" in audio["notice"]
+        assert audio["recording_duration"] == 3 / 8000
+        np.testing.assert_array_equal(audio["channel_1"], [-1, -11 / 32768, 15 / 32768])
+        np.testing.assert_array_equal(audio["channel_2"], [32767 / 32768, 42 / 32768, -40 / 32768])
+    with pytest.raises(ValueError, match="following chunks"):
+        fs.read_wav_channels(_riff(fmt, chunk, _chunk(b"LIST", b"INFO"), _chunk(b"ABCD", b"abc")))
+    with pytest.raises(ValueError, match="partial frame"):
+        fs.read_wav_channels(_riff(fmt, _chunk(b"data", pcm + b"\1\2", declared)))
+
+
+def test_declared_riff_data_preserves_following_metadata():
+    pcm = struct.pack("<4h", -32768, 32767, 0, -1)
+    raw = _riff(_chunk(b"fmt ", _fmt()), _chunk(b"data", pcm), _chunk(b"LIST", b"INFO"))
+    audio = fs.read_wav_channels(raw)
+    assert audio["size_from_file"] is False
+    np.testing.assert_array_equal(audio["channel_1"], [-1, 0])
+    np.testing.assert_array_equal(audio["channel_2"], [32767 / 32768, -1 / 32768])
+
+
+@pytest.mark.parametrize("container", ["RF64", "Wave64"])
+def test_large_file_containers(container, tmp_path, monkeypatch):
+    fmt = _fmt(24, channels=1, rate=4096)
+    pcm = bytes.fromhex("000080 ffff7f 010000")
+    raw = _rf64(fmt, pcm, 3) if container == "RF64" else _wave64(fmt, pcm)
+    path = tmp_path / "extended.wav"
+    path.write_bytes(raw)
+    for source in (raw, path):
+        audio = fs.read_wav_channels(source, start=1 / 4096, duration=1 / 4096)
+        assert audio["time_origin"] == 1 / 4096
+        assert audio["recording_duration"] == 3 / 4096
+        assert audio["size_from_file"] is False
+        np.testing.assert_array_equal(audio["channel_1"], [1 - 2**-23])
+    monkeypatch.setattr(dsp, "MAX_WAV_SAMPLES", 2)
+    with pytest.raises(ValueError, match=rf"{container}.*decoded sample limit.*Convert to a shorter RIFF/WAVE PCM"):
+        fs.read_wav_channels(path)
+    with pytest.raises(ValueError, match=container):
+        fs.read_wav_channels(raw[:-1])
+    if container == "RF64":
+        with pytest.raises(ValueError, match="ds64"):
+            fs.read_wav_channels(_rf64(fmt, pcm, 5))
+        with pytest.raises(ValueError, match="truncated chunk"):
+            fs.read_wav_channels(_rf64(fmt, pcm, 3, data_size=200))
+    else:
+        audio = fs.read_wav_channels(_wave64(fmt, pcm, final_pad=False), duration=2 / 4096)
+        np.testing.assert_array_equal(audio["channel_1"], [-1, 1 - 2**-23])
 
 
 def _audio(x, rate, **columns):
@@ -193,7 +338,8 @@ def test_between_bins_the_peak_underreads():
     result = fs.spectrogram_calibrated(_audio(x, 8000))
     k = result["magnitude"][:, 0].argmax()
     assert k in (40, 41)
-    assert 0.33 < result["magnitude"][k, 0] < 0.35
+    loss = 20 * math.log10(result["magnitude"][k, 0] / 0.4)
+    assert loss == pytest.approx(-1.4, abs=0.03)
 
 
 @pytest.mark.parametrize("options", [{"win": 65}, {"win": 258}, {"hop": 257}, {"channel": 2}, {"db_ref": -1},
@@ -236,6 +382,23 @@ def test_offscreen_existing_graph_and_picture(monkeypatch):
     assert fs.show(result)["picture"] == [800, 450]
 
 
+def test_linear_spectrogram_marks_amplitudes_over_the_colour_range():
+    import fullseye_view_colours
+    import fullseye_view_kinds as view
+
+    win = 256
+    tone = np.tile([1., 0., -1., 0.], win // 4)
+    spec = fs.spectrogram_calibrated(_audio(np.r_[tone, 1.5 * tone], 8192), win=win, hop=win)
+    np.testing.assert_array_equal(spec["magnitude"][win // 4], [1., 1.5])
+    ax, colorbar = view._spectrogram_picture(spec).axes
+    image = ax.images[0]
+    assert image.get_clim() == (0, 1)
+    assert colorbar.get_ylabel() == "Peak amplitude [FS] (range 0–1)"
+    top, over = image.to_rgba(spec["magnitude"][win // 4])
+    assert tuple(over[:3]) == fullseye_view_colours.outside("viridis")["over"]
+    assert not np.array_equal(top, over)
+
+
 def test_mcp_sample_local_path_and_search(tmp_path, monkeypatch):
     import fullseye_view
     from fullseye.mcp.catalog import Catalog
@@ -276,3 +439,46 @@ def test_mcp_sample_local_path_and_search(tmp_path, monkeypatch):
     assert shown == ["graph", "picture", "graph", "picture"]
     with pytest.raises(ArgError, match="Cannot open WAV"):
         call_tool("fullseye_load_image", {"path": "../outside.wav"}, catalog, store)
+
+
+def test_mcp_wav_refusals_are_argument_errors(tmp_path):
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import dispatch
+
+    catalog = Catalog.load()
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=str(tmp_path))
+
+    def rpc(name, **arguments):
+        return dispatch({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                         "params": {"name": name, "arguments": arguments}}, catalog, store)
+
+    with (tmp_path / "big.wav").open("wb") as stream:
+        stream.truncate(dsp.MAX_WAV_BYTES + 1)
+    error = rpc("fullseye_load_image", path="big.wav")["error"]
+    assert error["code"] == -32602 and "16 MiB" in error["message"]
+
+    fmt = _fmt(channels=1)
+    pcm = struct.pack("<2h", -16384, 8192)
+    for name, raw in [("format.rf64", _rf64(fmt, pcm, 2)), ("format.w64", _wave64(fmt, pcm))]:
+        (tmp_path / name).write_bytes(raw)
+        handle = rpc("fullseye_load_image", path=name)["result"]["structuredContent"]["handle"]
+        reply = rpc("fullseye_pipeline", handle=handle, vision="none", stages=[{"op": "read_wav_channels"}])
+        stage = reply["result"]["structuredContent"]["stages"][0]
+        np.testing.assert_array_equal(store.get(stage["value_handle"])[1]["channel_1"], [-0.5, 0.25])
+
+    (tmp_path / "bad.wav").write_bytes(_riff(_chunk(b"fmt ", _fmt()), _chunk(b"data", b"\0" * 3)))
+    handle = rpc("fullseye_load_image", path="bad.wav")["result"]["structuredContent"]["handle"]
+    for name, args in [("fullseye_apply", {"op": "read_wav_channels"}),
+                       ("fullseye_pipeline", {"stages": [{"op": "read_wav_channels"}]})]:
+        error = rpc(name, handle=handle, **args)["error"]
+        assert error["code"] == -32602 and "partial frame" in error["message"]
+    handle = rpc("fullseye_load_image", path="sample:stereo.wav")["result"]["structuredContent"]["handle"]
+    excerpt = rpc("fullseye_pipeline", handle=handle, vision="none",
+                  stages=[{"op": "read_wav_channels", "params": {"start": 2 / 8000, "duration": 2 / 8000}}])
+    stage = excerpt["result"]["structuredContent"]["stages"][0]
+    audio = store.get(stage["value_handle"])[1]
+    assert audio["time_origin"] == 2 / 8000
+    np.testing.assert_array_equal(audio["channel_1"], [-0.25, 0.0])
+    error = rpc("fullseye_apply", op="read_wav_channels", handle=handle, params={"start": 1.0})["error"]
+    assert error["code"] == -32602 and "beyond the recording duration" in error["message"]

@@ -14,7 +14,7 @@ version: 1.4.0  # fullseye lib version this note was generated for
 # read_wav_channels — ONED `io` op
 
 - **データ種**: `file` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.read_wav_channels(recording)` (実装を直接呼ぶなら `import dsp; dsp.read_wav_channels(recording)`、台帳から引くなら `ops1d.get("read_wav_channels")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.read_wav_channels(recording, *, start: 'float' = 0.0, duration: 'float | None' = None)` (実装を直接呼ぶなら `import dsp; dsp.read_wav_channels(recording, *, start: 'float' = 0.0, duration: 'float | None' = None)`、台帳から引くなら `ops1d.get("read_wav_channels")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -23,19 +23,26 @@ Open a stereo or multichannel WAV recording and keep each signed waveform.
 
 WAV を開いて符号つきのチャンネル列を分けて返す。各列は同じ時刻の標本を持つ。
 
-Pass a path or in-memory WAV bytes (also a 1-D uint8 buffer from MCP).
+Pass a seekable path or in-memory WAV bytes (also a 1-D uint8 buffer from MCP).
+``start`` and ``duration`` are seconds, each rounded down to whole frames.
+Omit duration to read through the end. An excerpt stops at the recording end.
 Returns a table with ``channel_1``, ``channel_2``, … float64 columns in
 interleave order, ``rate`` [Hz], ``encoding``, ``channel_count``,
-``channel_mask`` (0 if unspecified), ``valid_bits`` and ``time_origin``
-(0 s at the first sample). PCM is in signed full-scale units (FS).
+``channel_mask`` (0 if unspecified), ``valid_bits``, ``time_origin``
+(first selected frame / rate) and ``recording_duration`` [s] for the whole
+recording. PCM is in signed full-scale units (FS).
 Float values retain their numerical scale, including values beyond ±1 FS.
 
-Supports little-endian RIFF with PCM 8/16/24/32 and IEEE float32,
-including extensible headers. Additional RIFF/WAVE codecs require optional
-SoundFile and an independently declared frame count for compressed data.
-Raises ValueError for malformed headers, incomplete frames, non-finite
-samples, files beyond 16 MiB or more than 4,194,304 decoded samples.
-PCM と float32 は追加依存なし。未対応の容器、破損、非有限値、上限超過は拒否する。
+Supports RIFF/WAVE, RF64 and Wave64 with PCM 8/16/24/32 and IEEE float32/64,
+including extensible headers. Only the selected PCM/float frames are
+decoded. Additional codecs require optional SoundFile and a bounded file.
+For RIFF data with an unusable size, recovery checks the tail for following
+chunks and partial frames. A recovered table has ``size_from_file=True`` and
+a ``notice``. Raises ValueError for invalid selections, malformed headers,
+incomplete frames, non-finite samples, or selections over 16 MiB of payload
+or 4,194,304 decoded samples.
+秒で区間を指定できる。先頭標本の時刻は選択した先頭フレーム番号を標本率で割った値。
+上限は選択区間に適用し、全録音の長さも返す。末尾の完全なフレームだけを復旧する。
 
 ## 参考(サンプルデータ・文献)
 

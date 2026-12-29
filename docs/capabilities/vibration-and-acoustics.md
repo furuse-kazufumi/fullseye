@@ -36,7 +36,7 @@ Set `db_ref=1.0` to also return dB relative to full scale. Each time marks the m
 ```python
 import fullseye as fs
 
-audio = fs.read_wav_channels("recording.wav")
+audio = fs.read_wav_channels("recording.wav", start=0.0, duration=2.0)
 left = fs.ledger.table_field_signal(audio, "channel_1")
 spec = fs.spectrogram_calibrated(audio, channel=1, db_ref=1.0)
 fs.show(audio, window="Waveform")
@@ -44,22 +44,38 @@ fs.show(spec, window="Spectrogram")
 ```
 
 実ファイルなしで確かめるには [inspect_stereo_wav.py](../../examples/inspect_stereo_wav.py) を実行します。
-画面で見る場合は `--show` を付けます。PCM と float32 の RIFF/WAVE は追加依存なしで読めます。
-破損ファイル、上限を超えるファイル、完全な窓が取れない設定では例外になります。
+画面で見る場合は `--show` を付けます。RIFF/WAVE、RF64、Wave64 の PCM と IEEE 浮動小数点データは追加依存なしで読めます。
+`start` と `duration` は秒で指定し、それぞれ整数フレームに切り下げます。`time_origin` は選択した先頭フレーム番号を標本率で割った値で、`recording_duration` は全録音の長さ [s] です。
+RIFF の data サイズが無効なときは、後続チャンクがなく、末尾まで完全なフレームがある場合に限り復旧し、`size_from_file=True` と `notice` を返します。
+上限は選択した区間のデータ 16 MiB と全チャンネル合計 4,194,304 標本です。Hann 窓では周波数ビンの中間にある孤立トーンのピークが約 1.4 dB 低く出ることがあります。
 
 Run [inspect_stereo_wav.py](../../examples/inspect_stereo_wav.py) to try a synthetic signal offline. Add `--show` for the graphs.
-PCM and float32 RIFF/WAVE work with the built-in reader. Other supported WAVE codecs need SoundFile.
-The reader has a 16 MiB file limit and a decoded sample limit. Use an even window that fits inside the record.
-Off-bin tones can read lower than their true amplitude. The waveform viewer uses the graph's series limit and the spectrogram picture uses a fixed colour scale.
+The built-in reader handles PCM and IEEE float in RIFF/WAVE, RF64 (sizes from `ds64`) and Wave64 (64-bit chunk sizes).
+Other supported WAV codecs use SoundFile and require a file within the byte limit.
+For PCM and float, the reader seeks to the excerpt and decodes only the selected frames. It rounds `start` and `duration` down to whole frames and stops at the recording end.
+`time_origin` is the first selected frame divided by the sample rate. `recording_duration` is the duration of the whole recording in seconds.
+When a RIFF data size is unusable, the reader checks for following chunks and partial frames before inferring the size from the remaining bytes. A recovered table includes `size_from_file=True` and a `notice`.
+
+The selected payload is limited to 16 MiB and 4,194,304 decoded samples across all channels. The effective maximums below are approximate.
+
+| 形式 / Format | 選択できる最大秒数 / Maximum seconds |
+|---|---:|
+| 44.1 kHz stereo PCM16 | 47.554 |
+| 48 kHz mono PCM16 | 87.381 |
+| 48 kHz stereo PCM24 or float32 | 43.691 |
+| 96 kHz stereo float64 | 10.923 |
+
+Use an even spectrogram window that fits inside the selected excerpt. With a Hann window, the peak of an isolated half-bin tone away from DC and Nyquist can read about 1.4 dB low.
+The linear spectrogram shows a fixed 0–1 FS colour range and marks values above 1 FS in the viewer's out-of-range colour.
 
 MCP では `fullseye_load_image(path="sample:stereo.wav")` のハンドルを下の処理へ渡します。
-For a local recording, give the loader a `.wav` path under an open MCP root. The synthetic sample needs no file.
+For a local recording, give the loader a `.wav`, `.rf64` or `.w64` path under an open MCP root. The MCP file handle is limited to 16 MiB including headers.
 
 ```json
 {
   "handle": "<file handle>",
   "stages": [
-    {"op": "read_wav_channels"},
+    {"op": "read_wav_channels", "params": {"start": 0.0}},
     {"op": "spectrogram_calibrated", "params": {"channel": 1, "db_ref": 1.0}}
   ]
 }

@@ -283,22 +283,27 @@ def _spectrogram_picture(spectrum):
     """Make an axes-labelled figure for the existing picture viewer. / 既存の画像表示に軸つきの図を渡す。"""
     import math
 
+    from matplotlib import colormaps
     from matplotlib.figure import Figure
+
+    from fullseye_view_colours import outside
 
     times, freqs = spectrum["times"], spectrum["freqs"]
     dt, df = spectrum["time_step"], spectrum["freq_step"]
     extent = (times[0] - dt / 2, times[-1] + dt / 2, freqs[0] - df / 2, freqs[-1] + df / 2)
     figure = Figure(figsize=(8, 4.5), dpi=100, layout="constrained")
     ax = figure.subplots()
+    cmap = colormaps["viridis"]
     if "db" in spectrum:
         reference = spectrum["db_ref"]
         data, low, high = spectrum["db"], spectrum["db_floor"], max(0.0, -20 * math.log10(reference))
         label = f"Peak amplitude [dB re {reference:g} FS]"
     else:
         data, low, high = spectrum["magnitude"], 0, 1
-        label = "Peak amplitude [FS]"
+        label = f"Peak amplitude [FS] (range {low:g}–{high:g})"
+        cmap = cmap.with_extremes(over=outside("viridis")["over"])
     image = ax.imshow(data, extent=extent, origin="lower", aspect="auto",
-                      interpolation="bilinear", cmap="viridis", vmin=low, vmax=high)
+                      interpolation="bilinear", cmap=cmap, vmin=low, vmax=high)
     ax.set(xlabel="Frame centre time [s]", ylabel="Frequency [Hz]", title=f"Channel {spectrum['channel']}",
            ylim=(0, freqs[-1]))
     figure.colorbar(image, ax=ax, label=label, extend="max")

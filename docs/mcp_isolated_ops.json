@@ -65063,7 +65063,22 @@
      "literal": false
     }
    ],
-   "params": [],
+   "params": [
+    {
+     "name": "start",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "duration",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
    "example": {
     "stages": [
      {
