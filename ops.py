@@ -29,7 +29,7 @@ from typing import Callable, Optional
 import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
-from arrayform import foreground_box
+from arrayform import byte_table, foreground_box
 import normalized_threshold as _normalized_threshold
 import gausskern
 import tilestat as _tilestat
@@ -267,6 +267,53 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
             selected = ndimage.median_filter(byte_source, size=k, mode=mode)
         return np.divide(selected, 255.0, dtype=np.float64)
     return ndimage.median_filter(v, size=k, mode=mode)
+
+
+_BYTE_UNIT = byte_table(lambda values: np.divide(values, 255.0, dtype=np.float64))
+
+
+def _rank_bytes(source, height, width, *, rank_index=None):
+    """反射境界のバイト順位フィルタ。 / Byte rank filtering with SciPy's reflected boundary."""
+    if source.size < 16384 or min(source.shape) < 32:
+        return None
+    h, w = source.shape
+    sy, sx = h // 32, w // 32
+    sample = source[:-1:sy, :-1:sx]
+    # 平坦な近傍では従来の順位選択が速い。 / The original selection is faster on locally flat data.
+    repeated = (sample == source[:-1:sy, 1::sx]) | (sample == source[1::sy, :-1:sx])
+    if np.count_nonzero(repeated) * 4 >= sample.size * 3:
+        return None
+    try:
+        from skimage.filters import rank
+    except (ImportError, OSError, ValueError):
+        return None
+    # 同じ順位を保つ詰めた符号で、明るい少階調画像の空ビン走査を省く。
+    # Keep the same order while removing empty bins in bright, low-contrast images.
+    levels = np.flatnonzero(np.bincount(source.ravel(), minlength=256))
+    values = _BYTE_UNIT
+    if levels.size < _BYTE_UNIT.size:
+        codes = byte_table(lambda byte: np.searchsorted(levels, byte).astype(np.uint8))
+        source = codes[source]
+        values = _BYTE_UNIT[levels]
+    py, px = height // 2, width // 2
+    halo = np.pad(source, ((py, py), (px, px)), mode="symmetric")
+    footprint = np.ones((height, width), np.uint8)
+    if rank_index is None:
+        selected = rank.median(halo, footprint)
+    else:
+        # 分位点を順位の区間中央に置く。 / Place the quantile strictly inside the selected rank's interval.
+        selected = rank.percentile(halo, footprint, p0=(rank_index + 0.5) / footprint.size)
+    return values[selected[py:-py, px:-px]]
+
+
+def _median_rect_bytes(v, a, b, *, byte_source):
+    """大きな矩形窓でバイト順位を使う。 / Use byte ranking for larger rectangular windows."""
+    height, width = _k(a), _k(b)
+    if height * width < 35:
+        return None
+    return _rank_bytes(byte_source, height, width)
+
+
 def _min_filter(v, a, b):
     """矩形窓内の最小値フィルタ（グレースケール侵食に相当）。HALCON の ``gray_erosion_rect``（Determine the minimum gray value within a rectangle.）に相当。
 

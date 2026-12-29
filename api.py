@@ -4019,13 +4019,22 @@ class _NaryInput(NamedTuple):
     out_sort: str
 
 
+_BYTE_CPU = {
+    "median": _ops._median,
+    "median_rect": _ops._median_rect_bytes,
+}
+
+
 def _cpu_core(op, v, a, b, source):
-    if (op.name == "median" and type(source) is np.ndarray and source.dtype == np.uint8
-            and source.ndim == 2 and source.size):
+    byte_op = _BYTE_CPU.get(op.name)
+    if (byte_op is not None and type(source) is np.ndarray
+            and (source.size >= 16384 or op.name == "median" and source.size)
+            and source.ndim == 2 and source.dtype == np.uint8):
         # 入力契約と警告の後で元のバイト値を使う。 / Use the original bytes after input checks and warnings.
-        out = _ops._median(v, a, b, byte_source=source)
-        _bs._note_nonfinite(out, v, op.out_sort, op.name)
-        return _bs.sanitize(out, v, op.out_sort)
+        out = byte_op(v, a, b, byte_source=source)
+        if out is not None:
+            _bs._note_nonfinite(out, v, op.out_sort, op.name)
+            return _bs.sanitize(out, v, op.out_sort)
     return _ops.RT[op.name](v, a, b)
 
 

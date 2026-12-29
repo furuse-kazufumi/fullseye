@@ -63,6 +63,13 @@ def knob01(x) -> float:
     return min(1.0, max(0.0, x))
 
 
+def byte_table(transform):
+    """全バイト値を変換した読取専用表。 / Read-only table of a transform over all byte values."""
+    table = transform(np.arange(256, dtype=np.uint8))
+    table.flags.writeable = False
+    return table
+
+
 def foreground_box(mask, *, halo=0):
     """前景を囲むスライス。空なら None。 / Bounding slices of a 2-D mask, or None if empty."""
     h, w = mask.shape

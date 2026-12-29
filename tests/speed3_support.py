@@ -68,6 +68,36 @@ def check_registry(name, reference, cases, *, pipeline=False):
         assert_same(outcome(call, image, a, b, kwargs), expected, i)
 
 
+def rank_cases():
+    rng = np.random.default_rng(2187)
+    for i in range(224):
+        h, w = (129 + i % 13, 133 + i % 19) if i < 112 else (1 + i % 47, 1 + i % 39)
+        shape = (h, w)
+        mode = i % 7
+        if mode == 0:
+            x = np.full(shape, i, dtype=np.uint8)
+        elif mode == 1:
+            x = rng.integers(0, 5, shape, dtype=np.uint8) * np.uint8(63)
+        elif mode == 2:
+            x = np.resize(np.arange(256, dtype=np.uint8), shape)
+        elif mode == 3:
+            x = rng.integers(0, 256, (w, 2 * h), dtype=np.uint8)[:, ::-2].T
+        else:
+            x = rng.integers(0, 256, shape, dtype=np.uint8)
+        if i >= 112 and i % 4 == 1:
+            x = x.astype(np.float32) / 255.0
+        a = (0.02, 0.28, 0.52, 0.78, 1.0)[i % 5]
+        b = ((23 * i) % 91) / 90.0
+        yield x, a, b, {"on_error": "fallback"}
+    x = rng.random((9, 12))
+    xf = x.copy()
+    xf[3, 2], xf[4, 3] = np.nan, np.inf
+    for img, allow in ((xf, False), (xf, True), (np.ma.array(x, mask=x < .2), True),
+                       (np.ma.array(x, mask=False), False), (x.ravel(), False),
+                       (x[:0], False), ((x * 255).astype(np.uint8), False)):
+        yield img, .8, .37, {"on_error": "raise", "allow_nonfinite": allow}
+
+
 def region_cases():
     rng = np.random.default_rng(9328)
     for i in range(224):
