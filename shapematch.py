@@ -1335,11 +1335,49 @@ def _deformable_place_scores(model, field, places):
         yield from zip(scores.tolist(), rows.tolist(), cols.tolist())
 
 
+def _deformable_rigid_instances(models, pyr, fields, min_score, max_matches):
+    """同じ画像階層で剛体の複数候補を採点する / Batch the rigid multi-search on the shared pyramid."""
+    margins = [np.asarray(model["shape"]) // 2 for model in models]
+
+    def scan(level, step, threshold, count, distance):
+        lower = margins[level]
+        upper = pyr[level].shape - lower
+        rows, cols = (range(a, b, step) for a, b in zip(lower, upper))
+        if not rows or not cols:
+            return []
+        r, c = np.meshgrid(rows, cols, indexing="ij")
+        candidates = _deformable_place_scores(models[level], fields[level], np.column_stack((r.ravel(), c.ravel())))
+        scores = np.full(pyr[level].shape, -1.0)
+        scores[r, c] = np.fromiter((score for score, _, _ in candidates), dtype=float, count=r.size).reshape(r.shape)
+        return _nms_from_map(scores, threshold, count, distance)
+
+    top = len(models) - 1
+    if top == 0:
+        return scan(0, 2, min_score, max_matches, 5)
+    candidates = scan(top, 1, 0.0, max(4 * max_matches, 20), max(1, 5 >> top))
+    for level in range(top - 1, -1, -1):
+        lo_r, lo_c = margins[level]
+        hi_r, hi_c = pyr[level].shape - margins[level]
+        refined = []
+        for _, row, col in candidates:
+            places = [(r, c) for r in range(max(lo_r, 2 * row - 2), min(hi_r, 2 * row + 3))
+                      for c in range(max(lo_c, 2 * col - 2), min(hi_c, 2 * col + 3))]
+            trials = _deformable_place_scores(models[level], fields[level], places)
+            best = max(trials, key=lambda item: item[0], default=None)
+            if best is not None:
+                refined.append(best)
+        if not refined:
+            return scan(0, 2, min_score, max_matches, 5)
+        candidates = refined
+    return _deformable_peaks((item for item in candidates if item[0] >= min_score), max_matches, 6)
+
+
 def _deformable_rigid_candidates(models, pyr, fields, min_score, max_matches, allow_flat):
     """従来の剛体探索の候補を保存する / Retain the legacy rigid candidates."""
+    if len(models[0]["pts"]) < 3:
+        return []
     if max_matches > 1:
-        matches = find_shape_models(models[0], pyr[0], min_score=min_score, max_matches=max_matches)
-        return [(hit["score"], hit["row"], hit["col"]) for hit in matches["matches"]]
+        return _deformable_rigid_instances(models, pyr, fields, min_score, max_matches)
     if len(models) > 1:
         hit = _search_with_pyramid(models, pyr, fields)
         if hit is not None:
@@ -1520,7 +1558,7 @@ def _enclosed_edge_components(points, groups, counts, longitudinal):
     envelope = points[outside]
     lo, hi = envelope.min(axis=0), envelope.max(axis=0)
     checks = []
-    for label in np.flatnonzero(counts >= max(10, 0.08 * len(points))):
+    for label in np.flatnonzero(counts >= max(10, 0.06 * len(points))):
         component = groups == label
         inner = points[component]
         if np.all(inner.min(axis=0) > lo) and np.all(inner.max(axis=0) < hi):
@@ -1529,6 +1567,16 @@ def _enclosed_edge_components(points, groups, counts, longitudinal):
             if nearby.any():
                 checks.append((component, nearby))
     return checks
+
+
+def _missing_enclosed_edges(field, placed, inside, support, enclosed, min_contrast):
+    """周囲が合い内部が平坦なら欠落と判定する / Detect a flat missing feature inside a supported outline."""
+    for inner, nearby in enclosed:
+        if inside[inner].all() and support[inner].mean() < 0.25 and support[nearby].mean() >= 0.75:
+            strength = ndimage.map_coordinates(field[2], placed[inner].T, order=1, prefilter=False)
+            if np.mean(strength < 0.5 * min_contrast) >= 0.75:
+                return True
+    return False
 
 
 def _rigid_deformable_evidence(raw, picture, taught, pixels, placed, normals, polarity, min_contrast, radius):
@@ -1723,12 +1771,17 @@ def _refine_deformable_seed(seed, field, scoring_field, points, model_normals, a
                     evidence = max(evidence, score, rigid_score)
                     score = rigid_score
             inside = np.all((placed >= 0) & (placed <= np.asarray(scoring_field[0].shape) - 1), axis=1)
-            if accepted and any(inside[inner].all() and support[inner].mean() < 0.25
-                                and support[nearby].mean() >= 0.75 for inner, nearby in enclosed):
-                accepted = rigid = False
+            missing_enclosed = accepted and _missing_enclosed_edges(scoring_field, placed, inside, support,
+                                                                    enclosed, min_contrast)
+            if missing_enclosed:
+                # 一致する外縁が示す欠落は、同じ部品の弱い候補でも覆せない。
+                # Keep the missing-edge evidence so a weaker pose of the same part cannot replace it.
+                within_limits = rigid = False
+                evidence = 0.0
             candidate = (accepted, score, fraction)
             if fitted and hit is not None and hit[0]["_rigid_evidence"]:
-                if not within_limits or score < hit[0]["_rigid_evidence"] + _RIGID_IMPROVEMENT:
+                if ((not within_limits and not missing_enclosed)
+                        or score < hit[0]["_rigid_evidence"] + _RIGID_IMPROVEMENT):
                     continue
             if candidate > best:
                 best = candidate
@@ -1743,6 +1796,7 @@ def _refine_deformable_seed(seed, field, scoring_field, points, model_normals, a
                                   displacement=grid, supported=supported, score=score,
                                   explained_fraction=fraction, missing_edge_fraction=1 - fraction,
                                   max_displacement=magnitude, _rigid_evidence=evidence,
+                                  _missing_enclosed=missing_enclosed,
                                   partly_seen=partly_seen, visible_ends=visible_ends)
                     footprint = placed[support] + shift[support, None] * normals[support]
                     hit = (result, footprint, within_limits)
@@ -1770,6 +1824,11 @@ def _distinct_deformable_hits(hits, span, max_matches):
         ambiguous = False
         remaining = []
         for other, points, other_valid in ranked:
+            if not valid and not hit.get("_missing_enclosed") and other_valid and other.get("_rigid_evidence", 0):
+                # 飽和した変位で検証済みの剛体候補を捨てない。
+                # A saturated warp cannot displace a verified rigid pose.
+                remaining.append((other, points, other_valid))
+                continue
             if np.any(points.max(axis=0) + radius < lo) or np.any(points.min(axis=0) - radius > hi):
                 remaining.append((other, points, other_valid))
                 continue
@@ -1785,6 +1844,7 @@ def _distinct_deformable_hits(hits, span, max_matches):
         if valid:
             match = dict(hit, ambiguous=ambiguous)
             match.pop("_rigid_evidence", None)
+            match.pop("_missing_enclosed", None)
             matches.append(match)
     return sorted(matches, key=lambda hit: -hit["score"])[:max_matches]
 

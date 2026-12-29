@@ -132,20 +132,25 @@ def test_similar_outer_edge_without_holes_is_rejected(model):
     assert fs.ledger.find_deformable_shape_model(model, target, angles=(6,))["found"]
 
 
-def test_filled_bore_is_rejected_with_surrounding_edges_visible():
-    r, c = np.ogrid[-36:37, -88:89]
-    plate = (r / 25)**2 + (c / 78)**2 <= 1
-    bore = ((r - 4) / 9)**2 + ((c - 25) / 14)**2 <= 1
-    pilot = ((r + 9) / 6)**2 + ((c + 33) / 7)**2 <= 1
+@pytest.mark.parametrize("radius", [5, 11])
+def test_filled_opening_is_rejected_with_surrounding_edges_visible(radius):
+    r, c = np.ogrid[-46:47, -123:124]
+    plate = (c / 114)**4 + ((r - 0.035 * c) / 27)**4 <= 1
+    bore = np.abs(c - 37) / (1.5 * radius) + np.abs(r - 5) / radius < 1
+    pilot = np.abs(c + 44) / 14 + np.abs(r + 8) / 8 < 1
     template = np.where(plate & ~bore & ~pilot, 0.84, 0.12)
     model = create_shape_model(template)
     match = fs.ledger.find_deformable_shape_model
     assert match(model, template)["found"]
-    filled = np.pad(np.where(plate & ~pilot, 0.84, 0.12), ((16, 22), (21, 18)), constant_values=0.12)
+    filled = np.where(plate & ~pilot, 0.84, 0.12)
     assert find_shape_model(model, filled)["score"] > 0.8
     result = match(model, filled)
     assert not result["found"] and result["matches"] == []
     assert result["missing_edge_fraction"] is None
+    covered = np.where(np.abs(c - 37) > 1.5 * radius + 2, template, 0.12)
+    result = match(model, covered)
+    assert result["found"] and result["partly_seen"]
+    assert result["missing_edge_fraction"] == 1 - result["explained_fraction"]
 
 
 @pytest.mark.parametrize("angle", [-9, 0, 9])
@@ -265,6 +270,17 @@ def test_voting_edges_control_suppression_and_the_ambiguity_margin(score, ambigu
             (dict(score=score, angle=180), edges[::-1], True)]
     matches = _distinct_deformable_hits(hits, np.array([25, 80]), max_matches=3)
     assert [(item["score"], item["ambiguous"]) for item in matches] == [(1.0, ambiguous), (0.99, False)]
+
+
+def test_verified_rigid_pose_survives_a_saturated_fit_on_the_same_edges():
+    c = np.arange(80)
+    edges = np.column_stack([np.full_like(c, 25), c])
+    warp = dict(score=0.99, angle=0)
+    rigid = dict(score=0.8, angle=0, _rigid_evidence=0.94)
+    hits = [(warp, edges, False), (rigid, edges, True)]
+    assert _distinct_deformable_hits(hits, np.array([25, 80]), 1) == [dict(score=0.8, angle=0, ambiguous=False)]
+    hits[0] = (dict(warp, _missing_enclosed=True), edges, False)
+    assert _distinct_deformable_hits(hits, np.array([25, 80]), 1) == []
 
 
 def test_exact_even_scene_and_rotated_narrow_scene(model):
