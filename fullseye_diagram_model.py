@@ -1094,7 +1094,11 @@ def _dashed(line, on, off):
         n = math.hypot(bx - ax, by - ay)
         at = 0.0
         while n - at > left:
-            at += left
+            next_at = at + left
+            # 両位相の停滞を拒否する / A zero remainder can still switch to an advancing phase.
+            if next_at == at and at + max(on, off) == at:
+                raise ValueError("dash pattern cannot advance along the path")
+            at = next_at
             p = (ax + (bx - ax) * at / n, ay + (by - ay) * at / n)
             if drawn:
                 out.append(part + [p])

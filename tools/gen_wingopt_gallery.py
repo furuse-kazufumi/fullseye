@@ -182,10 +182,14 @@ def _dashed(canvas: np.ndarray, p0, p1, color, width=1, dash=8, gap=6):
     t = 0.0
     while t < length:
         t2 = min(t + dash, length)
+        next_t = t2 + gap
+        # 停滞を拒否する / Refuse a dash period that cannot advance.
+        if next_t <= t:
+            raise ValueError("dash pattern cannot advance along the path")
         a = (x0 + (x1 - x0) * t / length - bx0, y0 + (y1 - y0) * t / length - by0)
         b = (x0 + (x1 - x0) * t2 / length - bx0, y0 + (y1 - y0) * t2 / length - by0)
         sub = imagedraw.draw_line(sub, a, b, color=color, width=width)
-        t = t2 + gap
+        t = next_t
     canvas[by0:by1, bx0:bx1] = sub
     return canvas
 

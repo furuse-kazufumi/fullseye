@@ -271,7 +271,11 @@ def _dashes(points, pattern):
         length = math.hypot(x1 - x0, y1 - y0)
         at = 0.0
         while length - at > left:
-            at += left
+            next_at = at + left
+            # 全位相の停滞を拒否する / A zero remainder can still switch to an advancing phase.
+            if next_at == at and at + max(0.5, max(pattern)) == at:
+                raise ValueError("dash pattern cannot advance along the path")
+            at = next_at
             here = x0 + (x1 - x0) * at / length, y0 + (y1 - y0) * at / length
             if on:
                 pieces.append(piece + [here])

@@ -162,10 +162,14 @@ class Ink:
         t = 0.0
         while t < length:
             t2 = min(t + dash, length)
+            next_t = t2 + gap
+            # 停滞を拒否する / Refuse a dash period that cannot advance.
+            if next_t <= t:
+                raise ValueError("dash pattern cannot advance along the path")
             self.line((x0 + (x1 - x0) * t / length, y0 + (y1 - y0) * t / length),
                       (x0 + (x1 - x0) * t2 / length, y0 + (y1 - y0) * t2 / length),
                       width=width)
-            t = t2 + gap
+            t = next_t
         return self
 
     def mask(self) -> np.ndarray:
