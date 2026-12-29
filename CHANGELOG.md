@@ -18,7 +18,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Results that say why an answer is undecided
 
-- Eight new operators return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` `least_effort_pose` and `rough_contact` (inside `leak`). Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
+- Seven new operators return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` and `least_effort_pose`. Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
 - `fullseye.explain_result(result, lang="ja")` puts these entries into sentences in ja, en, de, hi, ko, zh or tw. For a result without the key it says that no reasons were recorded.
 
 ### CPU performance: the same answers in less time
@@ -45,9 +45,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   the path and width change across it. See `examples/example_curved_width.py`.
 - `apply_metrology_model_select` measures the same models as `apply_metrology_model` and lets one choose the edge (first, last, strongest or nearest, by transition, with a mask). It reports the uncertainty of each fit, the rejected candidates and a warning when a rival edge is close. `apply_metrology_model` is unchanged.
 
-### Added: contact and leaks of rough surfaces
+### Added: contact of rough surfaces
 
-- `rough_contact` computes the elastic contact of measured rough surfaces and looks for a leak path through the gap. `love_kernel` gives the compliance it uses. A closed answer carries the limits of the sampling: a groove narrower than the pixel pitch can resolve is not ruled out. See `examples/poc_rough_contact_scratch.py`.
+- `rough_contact` computes the elastic contact of measured rough surfaces: pressure, contact area and gap. `love_kernel` gives the compliance it uses. The gap is known at the measured points only, so a scratch narrower than the pitch can be missed. See `examples/poc_rough_contact_scratch.py`.
 
 ### Added: bent parts found by their outline
 

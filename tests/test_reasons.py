@@ -19,7 +19,6 @@ import measure
 import measuring1d
 import metrology
 import reasons
-import roughcontact
 import shapematch
 
 
@@ -202,38 +201,6 @@ def test_posture_keys_agree_with_the_reasons():
     assert found_codes(posture(far[:3, 3])) == {"no_posture_found"}
 
 
-def leak(width=3.0, depth=4e-5, pitch=0.01, pressed=1e-5, **kw):
-    """傷のある面。幅は 0.01 mm 単位。 / A scratched face, width in units of 0.01 mm."""
-    scale = 0.01 / pitch
-    y = (np.arange(round(15 * scale)) + 0.5) / scale
-    x = np.arange(round(20 * scale))
-    # 面に 1 nm のうねり、荷重は N で力の釣り合いから。 / A 1 nm ripple, loaded by a force in N.
-    height = np.where(np.abs(y - 7.3) < width / 2, -depth, 0.0)[:, None] + 1e-6 * np.cos(2 * np.pi * x / x.size)
-    return roughcontact.rough_contact(height, pitch, E1_MPa=80, nu1=0, periodic=True, force_N=pressed, **kw)
-
-
-def test_leak_keys_agree_with_the_reasons():
-    seen, statuses = set(), set()
-    for width in (0.0, 0.5, 1.0, 3.0):
-        for depth in (1e-6, 4e-5):
-            for pressed in (1e-5, 1e-3, 1e-2, 1.0):
-                for noise in (0.0, 1e-6, 1e-4):
-                    for most in (1, 2000):
-                        r = leak(width, depth, pressed=pressed, height_noise_mm=noise, max_iter=most)["leak"]
-                        check(r, {"status": r["status"] != "not resolved"})
-                        statuses.add(r["status"])
-                        seen |= found_codes(r)
-                        for e in r["reasons"]:
-                            assert e["where"] == list(r["weakest_spot"]["rc_mm"])
-                            if e["code"] == "leak_too_narrow":
-                                assert e["values"] == {"limit_mm": r["resolution_limit_mm"],
-                                                       "target_mm": r["weakest_spot"]["required_pixel_mm"]}
-                            if e["code"] == "leak_in_noise":
-                                assert e["values"]["throat_mm"] == r["throat_mm"]
-    assert statuses == {"path found", "no path wider than limit", "not resolved"}
-    assert {"leak_too_narrow", "leak_in_noise", "barrier_in_noise", "iteration_limit"} <= seen
-
-
 # ---- どの語も実際の入力で出る / every code is raised by a real input
 def band(top, bottom, shape=(72, 100)):
     """水平の帯の画素面積 / Pixel area of a band with the given bounds, which may vary along the columns."""
@@ -310,8 +277,6 @@ REAL_INPUTS = {
     "no_edge": lambda: circle(disk(contrast=0.0)),
     "masked": lambda: circle(disk(), exclude_mask=np.ones((120, 120), bool)),
     "fit_failed": lambda: _open_square(),
-    "contact_only_at_border": lambda: _touch(np.pad([[0.0]], ((0, 3), (0, 3)), constant_values=-2e-4), 1e-6),
-    "barrier_incomplete": lambda: _touch(np.zeros((8, 12)), 0.0),
     "too_blurred": lambda: width_of(ndimage.gaussian_filter(band(29.9, 32.6), 1.8), 31.27),
     "no_match": lambda: _look_for(np.full((140, 160), 0.3)),
     "taught_edge_unseen": lambda: _look_for(part()[:, :110]),
@@ -323,7 +288,6 @@ REAL_INPUTS = {
     "error_unknown": lambda: step(disk()[:70]),
     "no_posture": lambda: posture(_far()),
     "no_posture_found": lambda: posture(_far()[:3, 3]),
-    "leak_narrow_and_shallow": lambda: leak(1.0, height_noise_mm=1e-4)["leak"],
 }
 
 
@@ -334,17 +298,6 @@ def _open_square():
     model = metrology.create_metrology_model()
     metrology.add_metrology_object_rectangle2_measure(model, 60, 60, 0, 20, 20, n=8)
     return metrology.apply_metrology_model_select(model, image)[0]
-
-
-def _touch(height, approach):
-    return roughcontact.rough_contact(height, 0.02, E1_MPa=182, nu1=0, approach_mm=approach)["leak"]
-
-
-def _tight_tolerance(tol):
-    height = np.random.default_rng(122)
-    n = int(height.integers(2, 10))
-    return roughcontact.rough_contact(height.normal(0, 1e-4, (n, n + 3)), 0.01, E1_MPa=80, nu1=0, force_N=1e-4,
-                                      tol=tol, max_iter=5000)["leak"]
 
 
 def _far():
@@ -423,10 +376,6 @@ REMEDIES = {
                                   for s in (-20, 30)),
     "step_too_coarse": lambda: tuple(measuring1d.measure_curved_width(stripe(), stripe_path(), search_radius=15, step=s)
                                      for s in (9.0, 1.0)),
-    "iteration_limit": lambda: tuple(leak(3.0, pressed=1e-3, max_iter=m)["leak"] for m in (1, 2000)),
-    "leak_in_noise": lambda: tuple(leak(3.0, height_noise_mm=n)["leak"] for n in (1e-4, 1e-6)),
-    "barrier_in_noise": lambda: tuple(leak(0.0, pressed=1e-2, height_noise_mm=n)["leak"] for n in (1e-4, 1e-9)),
-    "leak_too_narrow": lambda: tuple(leak(1.0, pitch=p)["leak"] for p in (0.01, 0.005)),
     "points_in_noise": lambda: (step(edge_image(0.1)), step(edge_image(0.002))),
     "lock_outside_range": lambda: (posture(fixed_joints=[0], start_rad=[9, 0, 0, 0, 0, 0]),
                                    posture(fixed_joints=[0], start_rad=[0.3, 0, 0, 0, 0, 0])),
@@ -471,7 +420,6 @@ def _rival():
 REMEDIES.update({
     "uncertainty_from_noise": lambda: tuple(circle(disk(noise=n), max_uncertainty_px=0.03) for n in (0.1, 0.005)),
     "nearly_round": lambda: (round_as_ellipse(), circle(disk())),
-    "not_converged": lambda: tuple(_tight_tolerance(t) for t in (1e-19, 1e-10)),
     "path_too_short": lambda: tuple(measuring1d.measure_curved_width(band(20.3, 34.6), [[27.4, 30], [27.4, 30 + n]])
                                     for n in (1.5, 40)),
 })

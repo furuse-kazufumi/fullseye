@@ -23837,13 +23837,13 @@
    "hi": "दोगुने FFT ग्रिड पर वर्गाकार पिक्सेल के लिए प्रत्यास्थ अर्ध-स्थान की अनुपालकता लौटाता है।"
   },
   "drive/rough_contact": {
-   "fp": "fd380875f859",
-   "en": "Solve elastic contact between facing rough surfaces and assess leakage using the sampling pitch and height uncertainty.",
-   "zh": "求解相对粗糙表面的弹性接触，并依据采样间距和高度误差判断是否存在泄漏路径。",
-   "tw": "求解相對粗糙表面的彈性接觸，並依據取樣間距與高度誤差判斷是否存在洩漏路徑。",
-   "ko": "마주 보는 거친 표면의 탄성 접촉을 풀고 표본 간격과 높이 오차를 고려해 누설 경로를 판정한다.",
-   "de": "Berechnet den elastischen Kontakt gegenüberliegender rauer Oberflächen und prüft den Leckpfad anhand von Abtastabstand und Höhenunsicherheit.",
-   "hi": "आमने-सामने की खुरदरी सतहों के प्रत्यास्थ संपर्क का हल निकालता है और नमूना दूरी व ऊँचाई की अनिश्चितता के आधार पर रिसाव का आकलन करता है।"
+   "fp": "a7e7d0327fa9",
+   "en": "Solve elastic contact between facing rough surfaces for pressure, contact area and gap.",
+   "zh": "求解相对粗糙表面的弹性接触，得到压力、接触面积和间隙。",
+   "tw": "求解相對粗糙表面的彈性接觸，得到壓力、接觸面積和間隙。",
+   "ko": "마주 보는 거친 표면의 탄성 접촉을 풀어 압력, 접촉 면적, 틈을 구한다.",
+   "de": "Berechnet den elastischen Kontakt gegenüberliegender rauer Oberflächen: Druck, Kontaktfläche und Spalt.",
+   "hi": "आमने-सामने की खुरदरी सतहों के प्रत्यास्थ संपर्क से दाब, संपर्क क्षेत्र और अंतराल निकालता है।"
   },
   "drive/boussinesq_kernel": {
    "fp": "6569a677cd2d",

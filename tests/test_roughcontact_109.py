@@ -1,4 +1,4 @@
-"""Elastic contact of rough surfaces: area, pressure, gap and leak path (R109 J)."""
+"""Elastic contact of rough surfaces: area, pressure and gap (R109 J)."""
 import math
 
 import numpy as np
@@ -90,19 +90,6 @@ def test_flat_on_flat_presses_evenly():
     r = rough_contact(np.zeros((16, 16)), 0.01, E1_MPa=1e5, nu1=0.3, force_N=0.256, periodic=True)
     assert r["area_fraction"] == 1.0
     assert np.allclose(r["pressure_MPa"], 0.256 / (16 * 16 * 1e-4), rtol=1e-12, atol=0)
-    assert not r["leak"]["connected"]
-
-
-def test_leak_path_blocked_by_a_ridge_across_and_open_along():
-    n, px = 64, 0.01
-    x = np.arange(n) * px
-    ridge = np.tile(0.002 * np.exp(-((x - x.mean()) / 0.05) ** 2), (n, 1))     # a ridge running top to bottom
-    kw = dict(E1_MPa=1e4, nu1=0.0, force_N=2.0, periodic=True)
-    across = rough_contact(ridge, px, leak_from="left", **kw)
-    along = rough_contact(ridge, px, leak_from="top", **kw)
-    assert 0 < across["area_fraction"] < 0.5
-    assert not across["leak"]["connected"] and across["leak"]["throat_mm"] == 0.0
-    assert along["leak"]["connected"] and along["leak"]["throat_mm"] > 0
 
 
 def test_plastic_share_is_marked():

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""シール面の傷を測り、標本化で細い流路を見失う条件を確かめる。
+"""平らな面の傷を測り、測る間隔が粗いと細い傷を見失う条件を確かめる。
 
-Compare a sampled sealing face, the computed gap at first touch, and the exact
+Compare a sampled flat face, the computed gap at first touch, and the exact
 triangular scratch profile. Remeasure the same narrow scratch at a finer pitch.
 Use --figure-dir to save the bilingual comparison and its figure manifest.
 """
@@ -45,16 +45,9 @@ def trial(label, center, width, refinement):
     assert np.max(scratch(center + np.array([-width, width]), center, width)) == 0
     exact_y = (np.arange(PANEL_H) + 0.5) * ROWS * PITCH_MM / PANEL_H
     exact = np.broadcast_to(scratch(exact_y, center, width)[:, None], (PANEL_H, PANEL_W))
-    leak = result["leak"]
-    if measured.max() > 0:
-        assert leak["status"] == "path found"
-        # The straight groove must support two adjacent rows along its length.
-        # 直線溝は全長で隣り合う二行の開口を保つ必要がある。
-        throat = np.minimum(measured[1:, 0], measured[:-1, 0]).max()
-        assert math.isclose(leak["throat_mm"], throat, rel_tol=1e-12)
-    else:
-        assert leak["status"] == "not resolved"
-        assert width < leak["resolution_limit_mm"]
+    # 解析解の深さを越えず、粗い間隔では細い傷が消える。 / Never deeper than the truth, and a coarse pitch can lose the cut.
+    assert result["gap_mm"].max() <= DEPTH_MM
+    assert (result["gap_mm"].max() == 0) == (width < pixel)
     return label, measured, result, exact, pixel, width
 
 
@@ -83,22 +76,20 @@ def render(cases):
         display = np.asarray(data.resize((PANEL_W, PANEL_H), Image.Resampling.BILINEAR))
         return Image.fromarray(figs._to_rgb8(display, False, vrange=(0, DEPTH_MM), cmap="cividis"))
 
-    text(64, 27, "Scratch across a sealing face  /  シール面を横切る傷", 42, 1792)
-    text(64, 89, "Gap at first touch, from inlet on the left to outlet on the right  /  初接触時のすき間、左が入口・右が出口",
+    text(64, 27, "Scratch across a flat face  /  平らな面を横切る傷", 42, 1792)
+    text(64, 89, "Gap to a flat counterface at first touch  /  平らな相手に触れた時のすき間",
          26, 1792, "#39515b")
     columns = (64, 692, 1320)
     for x, name in zip(columns, ("Measured depth / 測定した溝の深さ",
                                  "Solved gap / 計算したすき間", "Exact gap / 解析解のすき間")):
         text(x, 144, name, 28, PANEL_W)
-    statuses = {"path found": "Path found / 開通", "not resolved": "Not resolved / 判定不能"}
     for i, (label, measured, result, exact, pixel, width) in enumerate(cases):
         y = 187 + i * 270
-        leak = result["leak"]
+        deepest = result["gap_mm"].max()
         input_bottom = text(columns[0], y, f"{label}  ·  pitch / ピッチ {1000 * pixel:g} µm", 24, PANEL_W)
-        metric = (f"throat / 絞り {1000 * leak['throat_mm']:g} µm" if leak["connected"]
-                  else f"limit / 限界幅 {1000 * leak['resolution_limit_mm']:g} µm")
-        output_bottom = text(columns[1], y, f"{statuses[leak['status']]}  ·  {metric}",
-                             24, PANEL_W, "#17604e" if leak["connected"] else "#93481e")
+        metric = (f"Deepest gap / 最も深いすき間 {1000 * deepest:.3g} µm" if deepest > 0
+                  else "The cut is lost / 傷が写っていない")
+        output_bottom = text(columns[1], y, metric, 24, PANEL_W, "#17604e" if deepest > 0 else "#93481e")
         truth_bottom = text(columns[2], y, f"Width / 溝幅 {1000 * width:g} µm  ·  depth / 深さ {1000 * DEPTH_MM:g} µm",
                             24, PANEL_W)
         data_top = y + 33
@@ -111,9 +102,9 @@ def render(cases):
                 tick = y + 33 + (row + 0.5) * PANEL_H / ROWS
                 draw.line((columns[0] - 8, tick, columns[0] - 1, tick), fill="#39515b", width=1)
 
-    text(64, 1010, f"Sealing land / シール面  {COLS * PITCH_MM:g} × {ROWS * PITCH_MM:g} mm",
+    text(64, 1010, f"Measured face / 測った面  {COLS * PITCH_MM:g} × {ROWS * PITCH_MM:g} mm",
          24, 600)
-    text(692, 1010, f"Coarse width limit / 粗い測定の限界幅  {1000 * cases[1][2]['leak']['resolution_limit_mm']:g} µm",
+    text(692, 1010, f"Coarse pitch / 粗い測定の間隔  {1000 * cases[1][4]:g} µm",
          24, 600)
     gradient = np.linspace(0, DEPTH_MM, 224)[None, :]
     palette = figs._to_rgb8(gradient, False, vrange=(0, DEPTH_MM), cmap="cividis")
@@ -121,7 +112,7 @@ def render(cases):
     text(1360, 1010, "0", 24, 39)
     text(1635, 1010, f"{1000 * DEPTH_MM:g} µm", 24, 220)
 
-    caption = (f"三角溝の解析解とシール面の標本。細い傷の幅 {1000 * cases[1][5]:g} µm。"
+    caption = (f"三角溝の解析解と、測った面の標本。細い傷の幅 {1000 * cases[1][5]:g} µm。"
                f"Analytic triangular scratch. The {1000 * cases[1][5]:g} µm groove falls between "
                f"the {1000 * cases[1][4]:g} µm samples and is found at {1000 * cases[2][4]:g} µm pitch.")
     path = figs.save("scratch", np.asarray(canvas), caption=caption)
@@ -146,12 +137,10 @@ def main():
         trial("Narrow cut / 細い傷", narrow_center, 0.4 * PITCH_MM, 1),
         trial("Remeasured / 再測定", narrow_center, 0.4 * PITCH_MM, 16),
     )
-    assert [case[2]["leak"]["status"] for case in cases] == ["path found", "not resolved", "path found"]
+    assert [bool(case[2]["gap_mm"].max() > 0) for case in cases] == [True, False, True]
     for label, depth, result, _exact, pixel, width in cases:
-        leak = result["leak"]
         print(f"{label} {depth.shape} pitch={pixel:.6g} mm width={width:.6g} mm "
-              f"{leak['status']} throat={leak['throat_mm']:.6g} mm "
-              f"limit={leak['resolution_limit_mm']:.6g} mm g_min={result['min_gap_mm']:.6g} mm")
+              f"deepest gap={result['gap_mm'].max():.6g} mm exact={DEPTH_MM:.6g} mm")
     if figs.enabled():
         render(cases)
     print("PASS")

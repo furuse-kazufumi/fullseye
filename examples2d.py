@@ -823,11 +823,11 @@ EXAMPLES = [
      "summary": "位置が分かっている段差を画素より細かく測って真値と照合する。黒つぶれした段差では細かい推定を控える。 "
                 "Measure a step of known position below one pixel. A clipped step keeps the coarser estimate."},
     {"id": "poc_rough_contact_scratch", "task": "workflow", "data": "synthetic",
-     "name": "シール面の細い傷と標本化 / A narrow scratch on a sealing face",
+     "name": "平らな面の細い傷と測る間隔 / A narrow scratch and the measuring pitch",
      "summary": "三角溝の傷を粗い間隔と細かい間隔で測り、最初に触れた時のすき間を厳密な溝の形と比べる。"
-                "粗い標本化では細い流路を見失う条件を確かめる。 "
+                "粗い間隔では細い傷が点の間に落ちて写らない。 "
                 "Measure a triangular scratch at a coarse and a fine pitch and compare the gap at first touch with the "
-                "exact groove. The coarse map can miss a narrow leak path."},
+                "exact groove. A narrow scratch can fall between the coarse samples."},
     {"id": "example_curved_width", "task": "metrology", "data": "synthetic",
      "name": "曲線に沿った幅の計測 / Width along a curved line",
      "summary": "`measure_curved_width` で円弧の幅・極値・欠測を真値と照合。短い切欠きで幅変化の検出限界を確認。 "
