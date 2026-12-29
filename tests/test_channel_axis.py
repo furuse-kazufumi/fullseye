@@ -308,9 +308,9 @@ def test_extra_checks_refuses_a_colour_image_even_under_default_policy():
             fs.apply(_color(), "gauss_filter")
 
 
-def test_color_registry_has_ten_typed_channel_ops_and_one_generic_counter():
-    """The color boundary covers the ten typed consumers; count_channels stays generic."""
-    assert len(_COLOR_NAMES) == 10
+def test_color_registry_has_eleven_typed_channel_ops_and_one_generic_counter():
+    """The color boundary covers the eleven typed consumers; count_channels stays generic."""
+    assert len(_COLOR_NAMES) == 11
     assert "count_channels" in _COLOR_ALL_NAMES
 
 
