@@ -38,11 +38,14 @@ including extensible headers. Only the selected PCM/float frames are
 decoded. Additional codecs require optional SoundFile and a bounded file.
 For RIFF data with an unusable size, recovery checks the tail for following
 chunks and partial frames. A recovered table has ``size_from_file=True`` and
-a ``notice``. Raises ValueError for invalid selections, malformed headers,
+a ``notice``. If the original sizes agree, the notice gives the available and
+declared frame counts. An ambiguous last byte (sample or pad) is refused.
+Raises ValueError for invalid selections, malformed headers,
 incomplete frames, non-finite samples, or selections over 16 MiB of payload
 or 4,194,304 decoded samples.
 秒で区間を指定できる。先頭標本の時刻は選択した先頭フレーム番号を標本率で割った値。
 上限は選択区間に適用し、全録音の長さも返す。末尾の完全なフレームだけを復旧する。
+元のサイズ欄が一致する場合は欠損をフレーム数で示し、末尾のパッドを特定できない場合は拒否する。
 
 ## 参考(サンプルデータ・文献)
 

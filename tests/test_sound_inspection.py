@@ -115,6 +115,21 @@ def test_wave_writer_last_odd_sample(tmp_path):
     np.testing.assert_array_equal(fs.read_wav_channels(p)["channel_1"], [-1, 0, 127 / 128])
 
 
+def test_riff_cut_short_and_unknown_sample_or_pad():
+    fmt = _chunk(b"fmt ", _fmt())
+    pcm = struct.pack("<8h", -1, 3, 12, -13, -32768, 16384, 4, -5)
+    audio = fs.read_wav_channels(_riff(fmt, _chunk(b"data", pcm))[:-4])
+    np.testing.assert_array_equal(audio["channel_1"], np.array([-1, 12, -32768]) / 32768)
+    assert audio["notice"] == "WAV cut short: 3 of 4 frames."
+    mono = _chunk(b"fmt ", _fmt(bits=8, channels=1))
+    padded = b"\x80\xc0\x40"
+    with pytest.raises(ValueError, match="sample or pad"):
+        fs.read_wav_channels(_riff(mono, _chunk(b"data", padded, size=0)))
+    fact = _chunk(b"fact", struct.pack("<I", 3))
+    audio = fs.read_wav_channels(_riff(mono, fact, _chunk(b"data", padded, size=0)))
+    np.testing.assert_array_equal(audio["channel_1"], [0.0, 0.5, -0.5])
+
+
 @pytest.mark.parametrize(("fmt", "match"), [
     (_fmt(channels=0), "zero channel"),
     (_fmt(rate=0), "zero channel"),
@@ -433,6 +448,9 @@ def test_mcp_sample_local_path_and_search(tmp_path, monkeypatch):
         stages = answer["structuredContent"]["stages"]
         result = store.get(stages[-1]["value_handle"])[1]
         np.testing.assert_allclose(result["magnitude"][64], [0.25] * 3, rtol=0, atol=1e-15)
+        channel = next(field for field in stages[0]["field_handles"] if field["key"] == "channel_2")
+        assert channel["sort"] == "signal"
+        np.testing.assert_array_equal(store.get(channel["handle"])[1][:4], [-0.25, 0.0, 0.25, 0.0])
         for stage in stages:
             result = call_tool("fullseye_show", {"handle": stage["value_handle"]}, catalog, store)
             assert not result["isError"], result
@@ -480,5 +498,15 @@ def test_mcp_wav_refusals_are_argument_errors(tmp_path):
     audio = store.get(stage["value_handle"])[1]
     assert audio["time_origin"] == 2 / 8000
     np.testing.assert_array_equal(audio["channel_1"], [-0.25, 0.0])
+    card, = rpc("fullseye_op_cards", names=["table_field_signal"])["result"]["structuredContent"]["cards"]
+    assert "fullseye_import_json" in card["mcp_usage"] and "field_handles" in card["mcp_usage"]
+    imported = rpc("fullseye_import_json", envelope=fs.to_jsonable(stage["value"]["channel_2"], "signal"))
+    signal = imported["result"]["structuredContent"]["handle"]
+    np.testing.assert_array_equal(store.get(signal)[1], [0.25, 0.0])
+    path = tmp_path / "cut.wav"
+    path.write_bytes(_riff(_chunk(b"fmt ", _fmt()), _chunk(b"data", b"\0" * 16))[:-4])
+    cut = rpc("fullseye_load_image", path="cut.wav")["result"]["structuredContent"]["handle"]
+    reply = rpc("fullseye_pipeline", handle=cut, stages=[{"op": "read_wav_channels"}])["result"]
+    assert reply["content"][0]["text"].startswith("WAV cut short: 3 of 4 frames.")
     error = rpc("fullseye_apply", op="read_wav_channels", handle=handle, params={"start": 1.0})["error"]
     assert error["code"] == -32602 and "beyond the recording duration" in error["message"]

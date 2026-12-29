@@ -57,6 +57,18 @@ def test_calibration_checks_target_rail_and_bad_parameters():
         fs.signal_level_intervals(np.ma.array([[0, 1], [1, 2]], mask=[[False, True], [False, False]]), upper=1)
 
 
+def test_calibration_warns_about_repeated_extremes_below_the_declared_rail():
+    clipped = np.clip(CAL - 0.02, -0.25, 0.25)
+    result = fs.calibrate_sound_pressure(MEASUREMENT, clipped, RATE, TONE_HZ, 92, min_tone_snr_db=10)
+    assert result["valid"] and result["pa_per_unit"] > 0
+    assert "samples share an extreme value" in result["warnings"][0]
+    assert "Possible clipping below clip_level" in result["warnings"][0]
+    refused = fs.calibrate_sound_pressure(MEASUREMENT, clipped, RATE, TONE_HZ, 92, clip_level=0.25)
+    assert not refused["valid"] and "pressure_pa" not in refused
+    clean = fs.calibrate_sound_pressure(MEASUREMENT, CAL, RATE, TONE_HZ, 92)
+    assert clean["valid"] and not clean.get("warnings")
+
+
 def test_intervals_merge_then_use_duration_and_signed_levels():
     t = [0, 1, 1.5, 1.75, 2.75, 3, 4, 6, 7]
     y = [-5, -1, -4, 2, -4, -10, -12, -4, 100]
@@ -76,6 +88,24 @@ def test_raised_floor_equality_short_and_opposite_runs():
     np.testing.assert_array_equal(separated["end"], [1, 2.25])
     assert fs.signal_level_intervals(data, upper=0)["start"].size == 0
     assert fs.signal_level_intervals(data, upper=-4, min_duration=2.5)["start"].size == 0
+
+
+def test_inclusive_decimal_duration_and_gap_with_timestamp_precision():
+    duration = [(0.2, -2), (0.3, 0)]
+    kept = fs.signal_level_intervals(duration, lower=-1, min_duration=0.1)
+    np.testing.assert_array_equal(kept["start"], [0.2])
+    np.testing.assert_array_equal(kept["peak"], [-2])
+    assert not fs.signal_level_intervals(duration, lower=-1, min_duration=0.100001)["start"].size
+
+    pairs = [(8.1, 2), (8.2, 0), (8.3, 3), (8.5, 0)]
+    joined = fs.signal_level_intervals(pairs, upper=1, max_gap=0.1)
+    np.testing.assert_array_equal(joined["end"], [8.5])
+    np.testing.assert_array_equal(joined["peak"], [3])
+    split = fs.signal_level_intervals(pairs, upper=1, max_gap=0.099999)
+    np.testing.assert_array_equal(split["end"], [8.2, 8.5])
+    next_time = np.nextafter(1.0, 2.0)
+    near = fs.signal_level_intervals([(0, 2), (1, 0), (next_time, 3), (2, 0)], upper=1)
+    np.testing.assert_array_equal(near["end"], [1, 2])
 
 
 @pytest.mark.parametrize("pairs, options", [
@@ -100,16 +130,19 @@ def test_mcp_sample_is_executable_and_keeps_the_measurement(name, tmp_path):
     catalog = Catalog.load()
     store = HandleStore(roots=[str(tmp_path)], thumb_dir=str(tmp_path))
 
-    def rpc(tool, **arguments):
+    def rpc(tool, *, raw=False, **arguments):
         reply = dispatch({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                           "params": {"name": tool, "arguments": arguments}}, catalog, store)
         assert "error" not in reply, reply
         result = reply["result"]
         assert not result.get("isError"), result
-        return result["structuredContent"]
+        return result if raw else result["structuredContent"]
 
     search = rpc("fullseye_find_ops", query=name, executable_only=True, limit=5)
     assert name in {row["name"] for row in search["ops"]}
+    card, = rpc("fullseye_op_cards", names=[name])["cards"]
+    assert card["executable"]
+    units = {row["name"]: row["unit"] for row in card["parameters"]}
     samples, params = opassist.sample_input(name)
     kinds = ["signal", "signal"] if name == "calibrate_sound_pressure" else ["pairs"]
     handles = [rpc("fullseye_import_json", envelope=fs.to_jsonable(sample, kind))["handle"]
@@ -118,13 +151,57 @@ def test_mcp_sample_is_executable_and_keeps_the_measurement(name, tmp_path):
                    stages=[dict(op=name, inputs=handles, params=params)])
     result = store.get(pipeline["stages"][0]["value_handle"])[1]
     if name == "calibrate_sound_pressure":
+        assert card["input_names"] == ["x", "calibration"]
+        assert units["rate"] == "Hz" and units["level_db_spl"] == "dB SPL"
         assert result["valid"] is True
         expected = samples[0] * (20e-6 * 10 ** (94 / 20)) / (0.25 / np.sqrt(2))
         np.testing.assert_allclose(result["pressure_pa"], expected, rtol=1e-13, atol=0)
+        bad = rpc("fullseye_pipeline", vision="none", raw=True,
+                  stages=[dict(op=name, inputs=handles, params=dict(params, tone_hz=130.0))])
+        assert bad["content"][0]["text"].startswith("Calibration invalid: ")
+        value = bad["structuredContent"]["stages"][0]["value"]
+        assert value["valid"] is False and "pressure_pa" not in value
     else:
+        assert units["max_gap"] == units["min_duration"] == "s"
+        assert pipeline["stages"][0]["units"]["duration"] == "s"
+        assert pipeline["stages"][0]["units"]["peak"] == "input level"
         with pytest.raises(ValueError, match="last axis of 2"):
             fs.to_jsonable(np.zeros((2, 3)), "pairs")
         np.testing.assert_array_equal(result["start"], [1])
         np.testing.assert_array_equal(result["end"], [3])
         np.testing.assert_array_equal(result["peak"], [-18])
         np.testing.assert_array_equal(result["mean"], [-19])
+
+
+def test_comparison_reports_tail_and_refuses_a_different_sample_rate():
+    from examples.machine_sound_changes import MACHINE_BANDS, RATE, compare_recordings
+
+    before = np.random.default_rng(1).normal(0, 0.03, RATE * 4)
+    tail = 0.3 * np.cos(2 * np.pi * 930 * np.arange(2400) / RATE)
+    after = np.r_[before, tail]
+    result = compare_recordings(before, after, **MACHINE_BANDS)
+    assert result["analyzed_span_s"] == {"before": (0.0, 4.0), "after": (0.0, 4.0)}
+    assert result["omitted_tail_s"] == {"before": 0.0, "after": 0.30}
+    assert not result["changed"].any()
+    with pytest.raises(ValueError, match="fullseye.resample"):
+        compare_recordings(before, after, after_rate=12000, **MACHINE_BANDS)
+
+
+@pytest.mark.parametrize(("query", "function"), [
+    ("compare two calibrated machine sound recordings", "compare_recordings"),
+    ("measure an air leak interval from a recording", "measure_leak"),
+])
+def test_find_sound_worked_example(query, function, tmp_path):
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import call_tool
+
+    catalog = Catalog.load()
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=str(tmp_path))
+    example = call_tool("fullseye_find_ops", {"query": query, "lang": "en"}, catalog, store)
+    named = call_tool("fullseye_op_cards", {"names": [function]}, catalog, store)
+    worked = {"name": "machine_sound_changes", "function": function, "runner": "python",
+              "path": "examples/machine_sound_changes.py"}
+    assert worked in example["structuredContent"]["examples"]
+    assert named["structuredContent"]["examples"] == [worked]
+    assert named["structuredContent"]["missing"] == []

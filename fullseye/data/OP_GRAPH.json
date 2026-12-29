@@ -45105,7 +45105,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "input level",
           "default": null
         },
         {
@@ -45114,7 +45114,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "input level",
           "default": null
         },
         {
@@ -45123,7 +45123,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 0.0
         },
         {
@@ -45132,7 +45132,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 0.0
         }
       ],
@@ -120830,7 +120830,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -120848,7 +120848,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB SPL",
           "default": null
         },
         {
@@ -120857,7 +120857,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "input sample units",
           "default": 1.0
         },
         {
@@ -120866,7 +120866,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB",
           "default": null
         },
         {
@@ -120875,7 +120875,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB",
           "default": 20.0
         },
         {
@@ -120884,7 +120884,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB",
           "default": 0.5
         }
       ],
@@ -289538,7 +289538,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": 0.0
         },
         {
@@ -289547,7 +289547,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": null
         }
       ],

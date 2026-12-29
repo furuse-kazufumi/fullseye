@@ -52,7 +52,10 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
     at row i holds over [time[i], time[i+1]). The last time closes the record.
     Use at least one limit. Comparisons are strict; equality is in range.
     Merge same-direction runs across in-range gaps <= max_gap seconds, then
-    discard runs shorter than min_duration seconds. An opposite excursion
+    discard runs shorter than min_duration seconds. The inclusive limits allow
+    rounding of decimal timestamps: the tolerance is float64 epsilon times
+    the larger absolute endpoint in seconds. A zero gap allows no bridging.
+    An opposite excursion
     always breaks the merge, even if subsequently discarded as too short.
 
     Returns parallel columns start, end, duration (seconds), direction
@@ -62,6 +65,7 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
     gives empty columns. Raises ValueError for invalid pairs, limits or times.
     標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。
     同方向の区間だけを結合し、結合後に継続時間を判定する。
+    時間の境界では両端の絶対値の最大値に float64 の機械イプシロンを掛けた許容差を使う。
     平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。
     """
     from acoustics import _finite_scalar, _nonneg
@@ -93,12 +97,16 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
 
     # Only consecutive excursions on the same side can merge. / 直前と同方向の超過だけを結合する。
     directions = states[starts]
-    merge = (directions[1:] == directions[:-1]) & (times[starts[1:]] - times[ends[:-1]] <= gap)
+    gap_start, gap_end = times[ends[:-1]], times[starts[1:]]
+    epsilon = np.finfo(np.float64).eps
+    gap_tolerance = epsilon * np.maximum(np.abs(gap_start), np.abs(gap_end)) if gap else 0.0
+    merge = (directions[1:] == directions[:-1]) & (gap_end - gap_start - gap <= gap_tolerance)
     cuts = np.flatnonzero(~merge) + 1
     if starts.size:
         starts, ends = starts[np.r_[0, cuts]], ends[np.r_[cuts - 1, starts.size - 1]]
     durations = times[ends] - times[starts]
-    keep = durations >= minimum
+    duration_tolerance = epsilon * np.maximum(np.abs(times[starts]), np.abs(times[ends]))
+    keep = minimum - durations <= duration_tolerance
     starts, ends, durations = starts[keep], ends[keep], durations[keep]
     direction = states[starts]
     peaks, means = np.empty(starts.size), np.empty(starts.size)
@@ -379,6 +387,7 @@ def _wav_chunks(read_at, end):
 
     chunks = {}
     inferred = False
+    cut_data_size = None
     while start < end:
         if end - start < header:
             raise ValueError(f"read_wav_channels: truncated chunk header in {container}")
@@ -406,6 +415,11 @@ def _wav_chunks(read_at, end):
                     and (not inferred or riff_size + 8 < start)):
                 raise ValueError("read_wav_channels: RIFF size disagrees with actual size")
             if inferred:
+                # Trust agreeing original sizes only for an apparently final data chunk.
+                # data が末尾にあると両方のサイズ欄から判断できる場合だけ元のサイズを使う。
+                if (size not in _RIFF_STREAM_SIZES and size > end - start
+                        and riff_size + 8 in (start + size, start + size + size % 2)):
+                    cut_data_size = size
                 size = end - start
         stop = start + size
         padded = stop + (-size % alignment)
@@ -424,7 +438,7 @@ def _wav_chunks(read_at, end):
         raise ValueError("read_wav_channels: RF64 chunk sizes disagree with ds64")
     if b"fmt " not in chunks or b"data" not in chunks:
         raise ValueError("read_wav_channels: missing format or sample data")
-    return chunks, container, frames, inferred
+    return chunks, container, frames, inferred, cut_data_size
 
 
 def _riff_has_trailing_chunks(read_at, start, end):
@@ -521,11 +535,14 @@ def read_wav_channels(recording, *, start: float = 0.0, duration: float | None =
     decoded. Additional codecs require optional SoundFile and a bounded file.
     For RIFF data with an unusable size, recovery checks the tail for following
     chunks and partial frames. A recovered table has ``size_from_file=True`` and
-    a ``notice``. Raises ValueError for invalid selections, malformed headers,
+    a ``notice``. If the original sizes agree, the notice gives the available and
+    declared frame counts. An ambiguous last byte (sample or pad) is refused.
+    Raises ValueError for invalid selections, malformed headers,
     incomplete frames, non-finite samples, or selections over 16 MiB of payload
     or 4,194,304 decoded samples.
     秒で区間を指定できる。先頭標本の時刻は選択した先頭フレーム番号を標本率で割った値。
     上限は選択区間に適用し、全録音の長さも返す。末尾の完全なフレームだけを復旧する。
+    元のサイズ欄が一致する場合は欠損をフレーム数で示し、末尾のパッドを特定できない場合は拒否する。
     """
     try:
         start = require_positive_finite(start, "start", "read_wav_channels", allow_zero=True)
@@ -562,7 +579,7 @@ def read_wav_channels(recording, *, start: float = 0.0, duration: float | None =
 
 def _read_wav_selection(read_at, size, start, duration):
     """Validate dimensions, then decode the selected frames. / 寸法を検査して選択フレームを復号する。"""
-    chunks, container, ds64_frames, inferred = _wav_chunks(read_at, size)
+    chunks, container, ds64_frames, inferred, cut_data_size = _wav_chunks(read_at, size)
     fmt_offset, fmt_size = chunks[b"fmt "]
     if fmt_size > 18 + 0xFFFF:
         raise ValueError("read_wav_channels: format extension size disagrees with its header")
@@ -582,13 +599,23 @@ def _read_wav_selection(read_at, size, start, duration):
         fact_frames = int.from_bytes(read_at(offset, width), "little")
     if container == "RF64" and fact_frames == 0xFFFFFFFF:
         fact_frames = ds64_frames or None
+    if inferred and cut_data_size is None and align == 1 and data_size > 0 and data_size % 2 == 0:
+        if fact_frames == frames - 1:
+            frames -= 1
+        elif fact_frames != frames:
+            raise ValueError("read_wav_channels: ambiguous final WAV byte (sample or pad)")
+    expected_frames = frames
+    if cut_data_size is not None:
+        if cut_data_size % align:
+            raise ValueError("read_wav_channels: declared data size ends inside a sample block (partial frame)")
+        expected_frames = cut_data_size // align
     widths = {1: (8, 16, 24, 32), 3: (32, 64), 6: (8,), 7: (8,)}
     if tag in widths:
         if bits not in widths[tag]:
             raise ValueError("read_wav_channels: invalid sample width for this WAV encoding")
         if align != channels * (bits // 8) or byte_rate != rate * align:
             raise ValueError("read_wav_channels: sample width, block size or byte rate disagree")
-        if fact_frames is not None and fact_frames != frames:
+        if fact_frames is not None and fact_frames != expected_frames:
             raise ValueError("read_wav_channels: fact and data frame counts disagree")
     else:
         if fact_frames is None:
@@ -639,7 +666,9 @@ def _read_wav_selection(read_at, size, start, duration):
               "channel_mask": mask, "valid_bits": valid, "time_origin": first / rate, "unit": "FS",
               "recording_duration": total, "size_from_file": inferred,
               **{f"channel_{i}": column for i, column in enumerate(columns, 1)}}
-    if inferred:
+    if cut_data_size is not None:
+        result["notice"] = f"WAV cut short: {frames} of {expected_frames} frames."
+    elif inferred:
         result["notice"] = "WAV data size inferred from the remaining file bytes."
     return result
 

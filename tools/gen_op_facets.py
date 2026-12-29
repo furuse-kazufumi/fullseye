@@ -63,6 +63,14 @@ REF_PARAMETER_OVERRIDES = {
     "deflectometry_phase_to_slope": {"rig": "table"},
     "recover_pose": {"K2": "matrix"},
 }
+# Units fixed by the sound operators' contracts. / 音の演算子で仕様が定める単位。
+MCP_SOUND_PARAM_UNITS = {
+    "read_wav_channels": {"start": "s", "duration": "s"},
+    "signal_level_intervals": {"min_duration": "s", "max_gap": "s", "lower": "input level", "upper": "input level"},
+    "calibrate_sound_pressure": {"rate": "Hz", "tone_hz": "Hz", "level_db_spl": "dB SPL",
+                                 "clip_level": "input sample units", "calibrator_uncertainty_db": "dB",
+                                 "min_tone_snr_db": "dB", "max_gain_spread_db": "dB"},
+}
 DUPLICATE_EXEMPTIONS = {
     "gaussians_to_voxel": "chain_fuzz compatibility alias; first declaration is the public contract",
 }
@@ -565,6 +573,10 @@ def build() -> dict[str, object]:
                                     literal_inputs=[d["name"] for d in iso["data"] if d.get("literal")],
                                     array_params=list(iso.get("array_params", [])))
             edge["parameter_schema"] = _isolated_parameter_schema(iso["params"])
+            units = MCP_SOUND_PARAM_UNITS.get(edge["op"], {})
+            for parameter in edge["parameter_schema"]:
+                if parameter["name"] in units:
+                    parameter["unit"] = units[parameter["name"]]
             edge["example"] = iso["example"]
             edge["verification"] = {"source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
                                     "status": "ok", "checks": list(isolated_ledger.get("checks", []))}

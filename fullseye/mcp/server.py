@@ -4207,6 +4207,21 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             if isolated_info is not None:
                 summary=_summarize_value(out,store,provenance=[{"pipeline_value":edge["op"],"stage":i}],
                                           preserve_handle=handle)
+                if edge["op"] == "signal_level_intervals":
+                    summary["units"].update(start="s", end="s", duration="s",
+                                            peak="input level", mean="input level")
+                if edge["op"] == "calibrate_sound_pressure":
+                    summary["units"].update({key: unit for key, unit in {
+                        "pressure_pa": "Pa", "pa_per_unit": "Pa per input unit", "tone_rms": "input sample units",
+                        "fit_uncertainty_db": "dB", "uncertainty_db": "dB", "gain_spread_db": "dB",
+                    }.items() if key in out})
+                    warnings = list(out.get("warnings", []))
+                    if not out["valid"]:
+                        warnings.insert(0, "Calibration invalid: " + out["reason"])
+                    if warnings:
+                        rec.setdefault("notices", []).extend(warnings)
+                if edge["op"] == "read_wav_channels" and out.get("notice"):
+                    rec.setdefault("notices", []).append(out["notice"])
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
                 if edge["op"] == "mesh_volume" and coordinates and coordinates["unit"] != "unknown":
@@ -4272,6 +4287,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             "intermediate_bytes":intermediate_bytes,"intermediate_byte_limit":intermediate_limit,
             "system_policy":policy,"acceleration":acceleration}
     stage_warnings = [message for record in records for message in record.get("warnings", [])]
+    notices = [message for record in records for message in record.get("notices", [])]
+    if notices:
+        result["notices"] = notices
     if stage_warnings:
         result["warnings"] = stage_warnings
     missing_outputs=[ref for ref in outputs if ref not in values]
@@ -4334,7 +4352,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             lines.append("  " + change)
             lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
         lines.extend(_caution_line(message) for message in stage_warnings)
-        return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
+        return _tool_error("\n".join(notices + lines), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
     table_lines = []
@@ -4376,7 +4394,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             result["cautions"] = cautions
             text += "".join("\n" + _caution_line(c) for c in cautions)
     text += "".join("\n" + _caution_line(message) for message in stage_warnings)
-    return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
+    return tool_result("\n".join([*notices, text]),result,links=links,max_structured_bytes=max_structured_bytes)
 
 
 def _fix_text(a: dict, store: HandleStore) -> dict:
@@ -6068,30 +6086,13 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
             r["truncated"] = r["total"] > r["returned"]
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
-        from collections import Counter
-        from fullseye.opsearch import (_format, _graph, _load_data, mcp_search_pool, normalize_data_kind,
+        from fullseye.opsearch import (_format, _mcp_runnable_variants, _sound_examples, _variant_key, mcp_search_pool,
                                       prefer_mcp_executable, search_ops, tuning_cards)
         # 走る op の集合は try の外で読む(グラフの読み込みの ValueError を引数違反 -32602 にしない)。
-        card_counts = Counter(row["name"] for row in _load_data("OP_CARDS.json")["ops"])
-        overloaded = {name for name, count in card_counts.items() if count > 1}
-        runnable = set()
-        for edge in _graph()["edges"]:
-            if not edge.get("verified_executable"):
-                continue
-            inputs = [normalize_data_kind(value) for value in edge.get("inputs", ())]
-            output = normalize_data_kind(edge.get("output"))
-            # Keep both the one-input public key and the complete n-ary key.
-            # A name alone is deliberately not runnable: overloaded names may
-            # have a Python-only sibling with no MCP graph edge.
-            if len(inputs) == 1:
-                runnable.add((edge["op"], inputs[0], output))
-            runnable.add((edge["op"], "×".join(inputs), output))
-            if edge["op"] not in overloaded:
-                runnable.add(edge["op"])
-        runnable.update(("show_image", "show", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
+        runnable = _mcp_runnable_variants()
 
         def row_runnable(row):
-            return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
+            return _variant_key(row) in runnable
         try:
             from fssystem import get_system
             total_limit = int(a.get("limit", get_system("find_ops_k")))
@@ -6135,6 +6136,9 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         # ★2026-11-03: 索引に Python で呼ぶレシピ(台帳 op、kw 引数つき)が入った。MCP の pipeline で
         #   走らないレシピを出すと、組めない手順を勧めることになるので runner="mcp" だけを返す。
         r["recipes"] = recipes
+        examples = _sound_examples(a["query"])
+        if examples:
+            r["examples"] = examples
         r["tuning_cards"] = tuning_cards(a["query"], [row["name"] for row in r["ops"]], limit=3)
         if executable_only:
             # 索引検索の total はフィルタ前の件数。MCP の実行可能フィルタ後は、次のツールへ渡せる候補だけを報告する。
@@ -6187,6 +6191,8 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
                            for row in r.get("retry_ops", [])] +
                           [{"kind": "recipe", "name": row["name"], "executable": row.get("runner", "mcp") == "mcp"}
                            for row in r["recipes"]])[:total_limit]
+        if examples:
+            text = "\n".join(["Python example: {path} ({function})".format(**row) for row in examples] + [text])
         return tool_result(text, r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_suggest_pipeline":
         from fullseye.opsearch import search_ops, op_cards

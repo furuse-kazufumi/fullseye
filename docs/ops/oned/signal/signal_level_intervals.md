@@ -27,7 +27,10 @@ Pass (seconds, level) pairs in strictly increasing time order. The level
 at row i holds over [time[i], time[i+1]). The last time closes the record.
 Use at least one limit. Comparisons are strict; equality is in range.
 Merge same-direction runs across in-range gaps <= max_gap seconds, then
-discard runs shorter than min_duration seconds. An opposite excursion
+discard runs shorter than min_duration seconds. The inclusive limits allow
+rounding of decimal timestamps: the tolerance is float64 epsilon times
+the larger absolute endpoint in seconds. A zero gap allows no bridging.
+An opposite excursion
 always breaks the merge, even if subsequently discarded as too short.
 
 Returns parallel columns start, end, duration (seconds), direction
@@ -37,6 +40,7 @@ retain input units; averaging dB here does not compute Leq. No events
 gives empty columns. Raises ValueError for invalid pairs, limits or times.
 標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。
 同方向の区間だけを結合し、結合後に継続時間を判定する。
+時間の境界では両端の絶対値の最大値に float64 の機械イプシロンを掛けた許容差を使う。
 平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。
 
 ## 参考(サンプルデータ・文献)

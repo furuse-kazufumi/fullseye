@@ -2265,7 +2265,8 @@ def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_
 
     校正トーンを検証し、録音の標本を Pa に換算する。
 
-    Supply two finite mono signals at the same rate [Hz] and recording gain.
+    Supply two finite mono signals at the same rate [Hz] and recording gain,
+    measurement samples first (x), then the calibrator recording (calibration).
     Fit sine, cosine and DC at tone_hz in blocks of at least 16 cycles and
     0.125 s (at least four blocks). This avoids FFT-bin leakage even when the
     tone is between bins. The last block also checks any trailing samples.
@@ -2281,15 +2282,21 @@ def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_
     uncertainty (fit_uncertainty_db) combines the largest departure from
     the median tone level and the worst residual-to-tone amplitude ratio
     expressed in dB. It is an engineering estimate, not a coverage bound.
-    uncertainty_db also includes the supplied standard calibrator
-    uncertainty by root-sum-square, or is None if that input is unknown.
+    uncertainty_db combines the fit estimate and the calibrator's one-standard-
+    deviation uncertainty by root-sum-square. It is a standard uncertainty
+    estimate, with no promised coverage. It is None if the certificate
+    uncertainty is unknown.
 
     Raises ValueError for invalid settings or unrepresentable scales.
-    The checks cannot identify clipping below an unknown rail, interference
-    at the same frequency, or a gain difference between recordings. Confirm
+    The uncertainty does not cover interference at the tone frequency,
+    clipping below an unknown rail, or a gain difference between recordings.
+    A warning flags many samples at an extreme below clip_level, which can
+    indicate clipping or quantization. Supply the true rail to check clipping. Confirm
     settings and chain independently. No standards conformity is implied.
     周波数を指定して正弦波を当てはめ、位相・残差・振幅の安定性と飽和を検査する。
     不合格なら Pa と換算係数を返さない。校正器の不確かさが未知なら合成値も未知。
+    合成値は標準偏差一つ分の推定で、被覆率は保証しない。同一周波数の干渉や未知の飽和は対象外。
+    極値の繰り返しは飽和や量子化の可能性を警告する。
     2 録音のゲイン一致は利用者が確認する。規格適合を主張しない。
     """
     op = "calibrate_sound_pressure"
@@ -2312,6 +2319,15 @@ def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_
                   clipped=clipped, recording_clipped=recording_clipped)
     if clipped or recording_clipped:
         return dict(result, reason="calibration clipped" if clipped else "recording clipped")
+    for name, samples in (("Calibration", cal), ("Recording", signal)):
+        low, high = samples.min(), samples.max()
+        if low == high:
+            continue
+        # Count exact ties at each rail independently. / 上側と下側の極値の一致を別々に数える。
+        repeated = max(np.count_nonzero(samples == low), np.count_nonzero(samples == high))
+        if repeated >= 4 and 100 * repeated >= samples.size:
+            result.setdefault("warnings", []).append(
+                f"{name}: {repeated} samples share an extreme value. Possible clipping below clip_level or quantization.")
     if cal_peak == 0:
         return dict(result, reason="tone not found")
     if cycles_per_sample == 0:

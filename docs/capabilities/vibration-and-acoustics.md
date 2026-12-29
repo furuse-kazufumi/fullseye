@@ -53,6 +53,8 @@ Run [inspect_stereo_wav.py](../../examples/inspect_stereo_wav.py) to try a synth
 The built-in reader handles PCM and IEEE float in RIFF/WAVE, RF64 (sizes from `ds64`) and Wave64 (64-bit chunk sizes).
 Other supported WAV codecs use SoundFile and require a file within the byte limit.
 For PCM and float, the reader seeks to the excerpt and decodes only the selected frames. It rounds `start` and `duration` down to whole frames and stops at the recording end.
+
+An aligned RIFF recording cut short with agreeing original sizes reports “cut short: N of M frames.” Recovery refuses an ambiguous final byte when it cannot tell a sample from RIFF padding.
 `time_origin` is the first selected frame divided by the sample rate. `recording_duration` is the duration of the whole recording in seconds.
 When a RIFF data size is unusable, the reader checks for following chunks and partial frames before inferring the size from the remaining bytes. A recovered table includes `size_from_file=True` and a `notice`.
 
@@ -83,17 +85,23 @@ For a local recording, give the loader a `.wav`, `.rf64` or `.w64` path under an
 
 Pass this to `fullseye_pipeline`, then give the desired stage's `value_handle` to `fullseye_show` as `handle`.
 
+To use a WAV channel in another MCP signal operation, take its signal handle from the WAV stage's `field_handles`. A short channel can be inline in `value.channel_2` instead. Wrap those samples as a `signal` envelope and call `fullseye_import_json`. If the channel is outside the preview, export the WAV table using its `value_handle` before selecting the channel. The `table_field_signal` card describes this path.
+
 ## 校正して録音を比較する / Calibrate and compare recordings
 
 `calibrate_sound_pressure` に測定波形、校正器の録音、共通の標本率、校正周波数と SPL を渡します。2 本とも同じ信号経路・ゲインで録音します。校正器の既知の標準不確かさも指定できます。指定周波数のトーンを直接当てはめ、飽和・残差・位相ずれ・ゲインの変動を検査します。無効な結果から Pa への換算値は得られません。
 
 Pass measurement samples, calibrator samples, the common sample rate, and the calibrator's frequency and SPL to `calibrate_sound_pressure`. Use the same signal chain and recording gain for both. Give the calibrator's standard uncertainty when known. A sine fit at the supplied frequency checks for the tone, clipping and gain drift. Use `pressure_pa` only when `valid` is true. Field calibration and the reported fit uncertainty do not establish conformity to a standard.
 
+The combined uncertainty estimates one standard deviation from the certificate and tone-fit diagnostics. Coverage is unguaranteed. Its scope excludes same-frequency interference, differences in recording gain, and clipping below an unknown rail. Repeated extreme values can indicate clipping below full scale or quantization. Supply the true rail as `clip_level` to check for clipping.
+
 For signed full-scale PCM from `read_wav_channels`, use `clip_level=1 - 2.0**(1 - audio["valid_bits"])` to catch the positive digital rail as well as the negative rail. For other recording chains, use the smaller absolute clipping rail in the units supplied to the operator.
 
 `signal_level_intervals` は、始点・終点・継続時間・方向・ピーク・時間加重平均を返します。最後に観測終了の時刻を置きます。閾値に等しい標本は範囲内です。
 
 `signal_level_intervals` turns time and level pairs into start, end, duration, direction, peak and time-weighted mean columns. Supply the terminal time as the final row. Same-direction runs can bridge short in-range gaps. Apply the duration limit after joining them. For dB inputs, compute Leq from mean band power separately.
+
+The gap and duration limits are inclusive and use seconds. Their timestamp tolerance is float64 epsilon times the larger absolute endpoint in seconds. A zero gap disables bridging.
 
 For MCP, import the two calibration inputs as separate `signal` envelopes and pass their handles in measurement/calibrator order to `fullseye_pipeline`. Import interval inputs as a `pairs` envelope with two columns, time in seconds and level in the supplied units.
 
@@ -103,7 +111,9 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 py -3.11 examples/machine_sound_changes.py --trials --export output-directory
 ```
 
-The [worked example](../../examples/machine_sound_changes.py) uses the density STFT for both recordings on the same 10 Hz bands. It reports their dB differences and compares the 10th–90th percentile frame ranges. A band rises when the comparison range clears the baseline range by 0.75 dB after subtracting the median shift over usable bands. A broadband change can be consistent with gain alone. Match speed and load and use bands that share the same change in gain. One narrowband rise is evidence of a spectral change at that frequency.
+The worked example uses the density STFT for both recordings on the same 10 Hz bands. It reports each recording's analyzed span and omitted tail in seconds. The comparison uses complete frames. Use `fullseye.resample(x, rate, new_rate)` to bring differing rates to a common one before comparing. Pass `after_rate` when you have the second rate separately so the example can check for a mismatch. [Worked example](../../examples/machine_sound_changes.py)
+
+A band rises when the comparison's 10th–90th percentile frame range clears the baseline range by 0.75 dB after subtracting the median shift over usable bands. Read this as the relative change of the band. A common shift can be gain or broadband noise. Match speed and load. The median describes the majority of usable bands, and a tone can move within a band without triggering it.
 
 合成例では 930 Hz を 0–4 s に検出しました。帯域の雑音を差し引いた結果は 67.014 dB SPL、合成振幅の解析解は 66.308 dB SPL でした。ゲインのみの例では全帯域の差が +2.607 dB です。帯域内 SNR が −9.726 dB の微弱音は判定できませんでした。
 
@@ -116,9 +126,21 @@ The seed-fixed run used 200 cases with independent Gaussian noise in the two rec
 | 対象 / Target | 検出 / Detection | 誤警報 / False alarms | 時間精度 / Both endpoints within tolerance |
 |---|---:|---:|---:|
 | 930 Hz | 61/100 | 0/100 | — |
-| Hiss | 61/100 | 0/100 | 18/100 |
+| Hiss | 62/100 | 0/100 | 18/100 |
 
 Across all trials there was one positive rise in another band. These rates describe the specified flows, comparison bands and synthetic noise conditions. The tone test monitors a predetermined band. The leak's windowed power blurs its endpoints, and an uncertain result can merit a longer recording or a stronger event.
+
+### 漏れ検出時刻の偏り / Leak timing bias
+
+Weak bursts tend to be shortened, with late starts and early ends. Strong bursts can be extended. The independent review injected 0.375 s bursts in white noise. Positive errors are late. Median errors are for detections that overlapped the injected burst.
+
+| 帯域 SNR / Band SNR | 重なった試行 / Overlaps | 開始・終了の誤差中央値 / Median start and end error | 両端が ±32 ms / Both endpoints within ±32 ms |
+|---:|---:|---:|---:|
+| −3 dB | 63/120 | +134 ms, −156 ms | 0/120 |
+| 0 dB | 120/120 | +14 ms, −14 ms | 43/120 |
+| +18 dB | 120/120 | −9 ms, +9 ms | 120/120 |
+
+At −3 dB the original rule found 60/120 with median errors of +136 ms and −155 ms. The inclusive duration now retains three more overlapping detections. At each tested stronger level (+3, +6, +12 and +18 dB), the intervals centered on each estimated endpoint with a 32 ms radius contained both true endpoints in 120/120 trials. These are empirical results for the injected bursts. At 0 dB the same intervals covered only 43/120 trials. In the worked example the start interval is [1.224, 1.288] s and the end interval is [1.544, 1.608] s. The true start and end fall within these intervals.
 
 ## 向くところ / 向かないところ
 
