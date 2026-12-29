@@ -7317,7 +7317,7 @@ Source: [examples/poc_real_stereo_depth.py](https://github.com/furuse-kazufumi/f
 
 This run produced **5 figures** in total - [see them all](https://github.com/furuse-kazufumi/fullseye/tree/master/docs/articles/assets/poc/poc_real_stereo_depth)
 
-
+Ops used (notes): [`section_holes`](https://furuse.work/ops/solidconv/section/section_holes.html)
 
 ## No.2026.034 —— The Convergence Basin of Point-Cloud Registration — How Far Off Can the Initial Pose Be? (a synthetic bracket and a public measured part)
 

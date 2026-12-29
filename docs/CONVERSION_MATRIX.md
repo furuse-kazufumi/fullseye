@@ -13,7 +13,7 @@
 
 ■ 構造的に到達不能 (0) ― 不動点で閉じても届かない
 
-■ 専用ビルダで到達している op (477) ― 型プールだけでは届かない
+■ 専用ビルダで到達している op (480) ― 型プールだけでは届かない
    acceptance_error_budget
    acceptance_verdict
    acoustic_interface_coefficients
@@ -49,6 +49,7 @@
    basis_material_decompose
    bekker_pressure
    bekker_wheel_sinkage
+   bent_sheet
    beta_from_mor
    beverloo_rate
    bos_density_from_temperature
@@ -380,6 +381,8 @@
    scale_bar
    scene_pair_table
    scherrer_size
+   section_holes
+   section_wall_thickness
    seg_synapse_nri
    seg_synapse_partners
    seg_wiring_exposure
