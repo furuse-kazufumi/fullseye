@@ -30,6 +30,7 @@ RING = [TOP] + [camera((2800 * math.cos(a), 2800 * math.sin(a), 1600.0), (0.0, 0
                 for a in np.radians([45, 135, 225, 315])]
 BOUNDS = [[-2000, -2000, 0], [2000, 2000, 2200]]
 TIMING = {"robot_speed_mm_s": 250.0, "reaction_s": 0.1, "stop_time_s": 0.2}
+CHECK = dict(TIMING, smallest_object_mm=180.0)
 
 
 def shoot(cams, robot=ROBOT, extra=(), boxes=(), shift=(0.0, 0.0, 0.0), scale=1.0):
@@ -49,7 +50,7 @@ def shoot(cams, robot=ROBOT, extra=(), boxes=(), shift=(0.0, 0.0, 0.0), scale=1.
 
 
 def test_first_note_says_it_is_not_a_safety_device():
-    r = separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **TIMING)
+    r = separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **CHECK)
     assert r["notes"][0].startswith("this is not a safety device")
     assert any("calibration error" in n for n in r["notes"])
 
@@ -61,7 +62,7 @@ def test_distance_to_a_box_matches_the_closed_form():
     for v in (100.0, 50.0):
         r = separation_check(shoot([cam], robot, boxes=[box]), robot, bounds_mm=[[-1500, -1500, 0],
                                                                                   [1500, 1500, 2000]],
-                             voxel_mm=v, floor_z_mm=0.0, depth_sd_mm=1.0, **TIMING)
+                             voxel_mm=v, floor_z_mm=0.0, depth_sd_mm=1.0, **CHECK)
         no = r["nearest_occupied"]
         assert no["lower_bound_mm"] <= 500.0 <= no["distance_mm"] + 0.5
         assert no["distance_mm"] == pytest.approx(500.0, abs=5.0)
@@ -69,7 +70,7 @@ def test_distance_to_a_box_matches_the_closed_form():
 
 
 def test_required_distance_formula():
-    r = separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0,
+    r = separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, smallest_object_mm=180.0,
                          human_speed_mm_s=1600.0, robot_speed_mm_s=500.0, reaction_s=0.1, stop_time_s=0.3,
                          stop_distance_mm=60.0, intrusion_mm=80.0, depth_sd_mm=2.0, k_sigma=3.0,
                          robot_pose_error_mm=4.0, calibration_error_mm=5.0)
@@ -84,15 +85,16 @@ def test_a_person_hidden_under_the_arm_is_never_clear():
     for x in (200.0, 300.0, 400.0):
         person = ((x, 0.0, 100.0), (x, 0.0, 450.0), 90.0)
         r = separation_check(shoot([TOP], extra=[person]), ROBOT, bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0,
-                             depth_sd_mm=2.0, calibration_error_mm=5.0, **TIMING)
+                             depth_sd_mm=2.0, calibration_error_mm=5.0, **CHECK)
         assert r["status"] in ("unknown", "too_close")
         assert r["status"] != "clear"
 
 
 def test_ring_of_cameras_person_at_0_9_1_1_and_1_3_of_the_required_distance():
     base = separation_check(shoot(RING), ROBOT, bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, depth_sd_mm=2.0,
-                            calibration_error_mm=5.0, **TIMING)
-    assert base["status"] == "unknown"
+                            calibration_error_mm=5.0, **CHECK)
+    assert base["status"] == "clear"
+    assert base["summary"].startswith("clear for objects of at least 180 mm")
     S = base["required_mm"]
     reach = 300.0 + 220.0                         # the sphere's far side along +x
     got = {}
@@ -100,12 +102,10 @@ def test_ring_of_cameras_person_at_0_9_1_1_and_1_3_of_the_required_distance():
         x = reach + f * S + 150.0                 # the person's surface f x S from the sphere
         person = ((x, 0.0, 150.0), (x, 0.0, 1500.0), 150.0)
         r = separation_check(shoot(RING, extra=[person]), ROBOT, bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0,
-                             depth_sd_mm=2.0, calibration_error_mm=5.0, **TIMING)
+                             depth_sd_mm=2.0, calibration_error_mm=5.0, **CHECK)
         got[f] = r["status"]
         assert r["nearest_occupied"]["lower_bound_mm"] <= f * S + 1e-6
-    # The underside of the arm remains unseen even when the person is farther away.
-    # 人が遠くにいても、アームの下側は未観測のまま。
-    assert got == {0.9: "too_close", 1.1: "unknown", 1.3: "unknown"}
+    assert got == {0.9: "too_close", 1.1: "clear", 1.3: "clear"}
 
 
 def test_holes_and_a_blind_camera_are_not_free():
@@ -113,22 +113,22 @@ def test_holes_and_a_blind_camera_are_not_free():
     blind = [dict(c) for c in cams]
     for c in blind:
         c["depth_mm"] = np.full_like(c["depth_mm"], np.nan)
-    r = separation_check(blind, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **TIMING)
+    r = separation_check(blind, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **CHECK)
     assert r["status"] == "unknown" and r["cubes"]["free"] == 0
     half = [dict(c) for c in cams]
     for c in half:
         d = c["depth_mm"].copy()
         d[:, : d.shape[1] // 2] = np.nan
         c["depth_mm"] = d
-    a = separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **TIMING)
-    b = separation_check(half, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **TIMING)
+    a = separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **CHECK)
+    b = separation_check(half, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **CHECK)
     assert b["cubes"]["free"] < a["cubes"]["free"]
     assert b["status"] != "clear" or a["status"] == "clear"
 
 
 def test_same_answer_for_shifted_scaled_and_reordered_cameras():
     person = ((1300.0, 200.0, 150.0), (1300.0, 200.0, 1500.0), 150.0)
-    kw = dict(floor_z_mm=0.0, depth_sd_mm=2.0, calibration_error_mm=5.0, **TIMING)
+    kw = dict(floor_z_mm=0.0, depth_sd_mm=2.0, calibration_error_mm=5.0, **CHECK)
     a = separation_check(shoot(RING, extra=[person]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **kw)
     b = separation_check(shoot(RING, extra=[person])[::-1], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **kw)
     assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
@@ -146,18 +146,18 @@ def test_refusals():
     cams = shoot([TOP])
     with pytest.raises(ValueError, match="rotation"):
         bad = dict(cams[0], R=np.diag([1.0, 1.0, -1.0]))
-        separation_check([bad], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **TIMING)
+        separation_check([bad], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
     with pytest.raises(ValueError, match="depth_mm must be"):
-        separation_check([dict(cams[0], depth_mm=np.ones((5, 5)))], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **TIMING)
+        separation_check([dict(cams[0], depth_mm=np.ones((5, 5)))], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
     with pytest.raises(ValueError, match="above 0"):
         separation_check([dict(cams[0], depth_mm=-cams[0]["depth_mm"])], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0,
-                         **TIMING)
+                         **CHECK)
     with pytest.raises(ValueError, match="too many"):
-        separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=10.0, **TIMING)
+        separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=10.0, **CHECK)
     with pytest.raises(ValueError, match="sphere or capsule"):
-        separation_check(cams, {}, bounds_mm=BOUNDS, voxel_mm=100.0, **TIMING)
+        separation_check(cams, {}, bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
     with pytest.raises(ValueError, match="max > min"):
-        separation_check(cams, ROBOT, bounds_mm=[[0, 0, 0], [0, 1, 1]], voxel_mm=100.0, **TIMING)
+        separation_check(cams, ROBOT, bounds_mm=[[0, 0, 0], [0, 1, 1]], voxel_mm=100.0, **CHECK)
 
 
 UPRIGHT = {"capsules": [((0.0, 0.0, -180.0), (0.0, 0.0, 280.0), 110.0)]}
@@ -178,29 +178,34 @@ def observed_upright():
 
 @pytest.mark.parametrize("voxel", [50.0, 80.0])
 def test_five_views_clear_with_verified_coverage(observed_upright, voxel):
-    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=voxel, floor_z_mm=0.0, calibration_error_mm=0.0, **TIMING)
+    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=voxel, floor_z_mm=0.0, calibration_error_mm=0.0, **CHECK)
     out = separation_check(observed_upright, UPRIGHT, **args)
     assert out["status"] == "clear"
     assert out["nearest_occupied"] is None
     assert out["cubes"]["unknown"] == 0
     assert out["nearest_unknown"]["lower_bound_mm"] == pytest.approx(1100.0 - 280.0 - 110.0)
     raw = [dict(cam, model_clear_mm=np.full_like(cam["depth_mm"], np.nan)) for cam in observed_upright]
-    assert separation_check(raw, UPRIGHT, **args)["status"] == "unknown"
-    assert separation_check(observed_upright, UPRIGHT, **dict(args, depth_sd_mm=1.0))["status"] == "unknown"
+    raw_result = separation_check(raw, UPRIGHT, **args)
+    assert raw_result["status"] == "clear"
+    assert raw_result["cubes"]["unknown"] > 0
+    noisy = separation_check(observed_upright, UPRIGHT, **dict(args, depth_sd_mm=1.0))
+    assert noisy["status"] == "clear"
+    assert any("requires zero depth" in note for note in noisy["notes"])
 
 
 def test_exterior_of_clipped_bounds_is_unseen_and_floor_stays_excluded(observed_upright):
     cropped = [[-1000.0, -1000.0, 0.0], [630.0, 1000.0, 1100.0]]
-    args = dict(voxel_mm=50.0, floor_z_mm=0.0, calibration_error_mm=0.0, **TIMING)
+    args = dict(voxel_mm=50.0, floor_z_mm=0.0, calibration_error_mm=0.0, **CHECK)
     r = separation_check(observed_upright, UPRIGHT, bounds_mm=cropped, **args)
     assert r["status"] == "unknown"
-    assert r["nearest_unknown"]["from"] == "bounds_mm x-max"
-    assert r["nearest_unknown"]["lower_bound_mm"] == pytest.approx(630.0 - 110.0)
+    assert r["nearest_outside"]["from"] == "bounds_mm x-max"
+    assert r["nearest_outside"]["lower_bound_mm"] == pytest.approx(630.0 - 110.0)
     enough = math.ceil(110.0 + r["required_mm"])
     assert any("x-max" in note and f"at least {enough} mm" in note for note in r["notes"])
-    restored = [[-1000.0, -1000.0, -150.0], [enough, 1000.0, 1100.0]]
+    restored = [[-1000.0, -1000.0, -150.0], [enough + args["voxel_mm"], 1000.0, 1100.0]]
     out = separation_check(observed_upright, UPRIGHT, bounds_mm=restored, **args)
     assert out["status"] == "clear"
+    assert out["nearest_outside"]["lower_bound_mm"] >= out["required_mm"]
     assert not any("z-min" in note for note in out["notes"])
     raised = [[-1000.0, -1000.0, 7.0], [1000.0, 1000.0, 1100.0]]
     out = separation_check(observed_upright, UPRIGHT, bounds_mm=raised, **args)
@@ -211,7 +216,7 @@ def test_exterior_of_clipped_bounds_is_unseen_and_floor_stays_excluded(observed_
 def test_out_of_bounds_measurement_still_counts():
     person = ((1000.0, 0.0, 0.0), (1000.0, 0.0, 1500.0), 150.0)
     r = separation_check(shoot(RING, extra=[person]), ROBOT, bounds_mm=[[-600, -600, 0], [600, 600, 2200]],
-                         voxel_mm=50.0, floor_z_mm=0.0, calibration_error_mm=5.0, **TIMING)
+                         voxel_mm=50.0, floor_z_mm=0.0, calibration_error_mm=5.0, **CHECK)
     assert r["status"] == "too_close"
     assert r["nearest_occupied"]["distance_mm"] == pytest.approx(330.0, abs=1.0)
     assert r["nearest_occupied"]["where_mm"][0] >= 850.0
@@ -227,7 +232,7 @@ def test_raised_return_survives_floor_filter_even_when_blended():
         a, b = empty["depth_mm"], cam["depth_mm"]
         blend = np.isfinite(a) & np.isfinite(b) & (b < a)
         b[blend] = 0.5 * (a[blend] + b[blend])
-    r = separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, **TIMING)
+    r = separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, **CHECK)
     assert r["status"] == "too_close"
     assert r["nearest_occupied"]["distance_mm"] == pytest.approx(520.0, abs=18.0)
     assert r["nearest_occupied"]["where_mm"][2] == pytest.approx(0.125)
@@ -237,7 +242,7 @@ def test_raised_return_survives_floor_filter_even_when_blended():
 def test_noise_and_margins_do_not_erase_a_return_on_the_arm(voxel, margin):
     hand = ((200.0, -50.0, 1218.0), (400.0, 50.0, 1240.0))
     r = separation_check(shoot(RING, boxes=[hand]), ROBOT, bounds_mm=BOUNDS, voxel_mm=voxel, floor_z_mm=0.0,
-                         calibration_error_mm=5.0, depth_sd_mm=15.0, margin_mm=margin, robot_margin_mm=margin, **TIMING)
+                         calibration_error_mm=5.0, depth_sd_mm=15.0, margin_mm=margin, robot_margin_mm=margin, **CHECK)
     assert r["status"] == "too_close"
     assert r["nearest_occupied"]["lower_bound_mm"] < 0.0
     assert r["nearest_occupied"]["where_mm"][2] >= 1218.0
@@ -259,9 +264,9 @@ def test_subpixel_object_in_arm_shadow_is_indistinguishable_from_empty():
         # Even continuous evidence up to the known model cannot see behind it.
         # モデル面まで連続した証拠があっても、その裏側は見えない。
         a["model_clear_mm"] = b["model_clear_mm"] = np.full_like(a["depth_mm"], 5000.0)
-    args = dict(bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, **TIMING)
-    assert separation_check(empty, ROBOT, **args)["status"] == "unknown"
-    assert separation_check(hidden, ROBOT, **args)["status"] == "unknown"
+    args = dict(bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, **CHECK)
+    assert separation_check(empty, ROBOT, **args)["status"] == "clear"
+    assert separation_check(hidden, ROBOT, **args)["status"] == "clear"
 
 
 @pytest.mark.parametrize("shapes", [
@@ -279,7 +284,7 @@ def test_camera_inside_declared_robot_cannot_carve_from_exit_depths():
     cam = camera(eye, (0, 0, 0))
     cam["depth_mm"] = np.full((cam["height"], cam["width"]), 500.0)
     cam["model_clear_mm"] = cam["depth_mm"] * 10
-    r = separation_check(cam, {"spheres": [(eye, 150.0)]}, bounds_mm=BOUNDS, voxel_mm=100.0, **TIMING)
+    r = separation_check(cam, {"spheres": [(eye, 150.0)]}, bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
     assert r["status"] == "unknown"
     assert r["cubes"]["free"] == 0
     assert any("inside the robot" in note for note in r["notes"])
@@ -292,7 +297,7 @@ def test_off_axis_foreground_pixel_blocks_cell_with_unequal_focal_lengths():
     bounds = [[190.0, -20.0, 80.0], [230.0, 20.0, 120.0]]
     slope = (194.0 - cam["cx"]) / cam["fx"]
     assert slope * 55.0 < bounds[0][0] < slope * 80.0 < bounds[1][0]
-    args = dict(bounds_mm=bounds, voxel_mm=40.0, margin_mm=0.0, robot_margin_mm=0.0, **TIMING)
+    args = dict(bounds_mm=bounds, voxel_mm=40.0, margin_mm=0.0, robot_margin_mm=0.0, **CHECK)
     robot = {"spheres": [((-10000.0, 0.0, 1000.0), 50.0)]}
     r = separation_check(cam, robot, **args)
     assert r["cubes"]["unknown"] == 1
@@ -304,7 +309,7 @@ def test_off_axis_foreground_pixel_blocks_cell_with_unequal_focal_lengths():
 
 
 def test_inconsistent_robot_pose_and_floor_do_not_give_clear(observed_upright):
-    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=50.0, **TIMING)
+    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=50.0, **CHECK)
     raised = separation_check(observed_upright, UPRIGHT, floor_z_mm=60.0, **args)
     assert raised["status"] == "unknown"
     assert any("pass behind" in note for note in raised["notes"])
@@ -323,12 +328,12 @@ def test_invalid_depth_pixel_is_rejected(bad):
     cam, = shoot([TOP])
     cam["depth_mm"][0, 0] = bad
     with pytest.raises(ValueError, match="finite and above 0"):
-        separation_check(cam, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **TIMING)
+        separation_check(cam, ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
 
 
 def test_invalid_intrinsics_rotation_and_floor_are_rejected():
     cam, = shoot([TOP])
-    args = dict(bounds_mm=BOUNDS, voxel_mm=100.0, **TIMING)
+    args = dict(bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
     with pytest.raises(ValueError, match="rotation"):
         separation_check(dict(cam, R=np.diag([1.0, 1.0, 1.01])), ROBOT, **args)
     with pytest.raises(ValueError, match="width and height must be integers"):
@@ -340,11 +345,50 @@ def test_invalid_intrinsics_rotation_and_floor_are_rejected():
 def test_very_large_clipped_cell_is_not_hidden_by_its_centre_inside_the_robot():
     cam = dict(TOP, depth_mm=np.full((TOP["height"], TOP["width"]), np.nan))
     robot = {"spheres": [((0.0, 0.0, 1000.0), 130.0)]}
-    args = dict(bounds_mm=[[-1000, -1000, 0], [1000, 1000, 2000]], floor_z_mm=0., **TIMING)
+    args = dict(bounds_mm=[[-1000, -1000, 0], [1000, 1000, 2000]], floor_z_mm=0.,
+                smallest_object_mm=4200.0, **TIMING)
     r = separation_check(cam, robot, voxel_mm=2400.0, **args)
     assert r["status"] == "unknown"
     assert r["cubes"]["unknown"] == 1
     assert r["cubes"]["robot"] == 0
-    assert r["nearest_unknown"]["distance_mm"] == pytest.approx(-130.0)
+    assert r["nearest_outside"]["distance_mm"] == pytest.approx(1000.0 - 130.0)
+    assert r["nearest_unknown"]["lower_bound_mm"] < r["required_mm"]
     with pytest.raises(ValueError, match="too many cubes"):
         separation_check(cam, robot, voxel_mm=1e-110, **args)
+
+
+def test_hidden_ball_at_declared_diameter_names_a_gap():
+    centre = np.array([300.0, 0.0, 680.0])
+    radius = CHECK["smallest_object_mm"] / 2
+    empty = shoot([TOP])
+    hidden = shoot([TOP], extra=[(centre, centre, radius)])
+    np.testing.assert_array_equal(empty[0]["depth_mm"], hidden[0]["depth_mm"])
+    gap = np.linalg.norm(centre - ROBOT["spheres"][0][0]) - ROBOT["spheres"][0][1] - radius
+    r = separation_check(hidden, ROBOT, bounds_mm=BOUNDS, voxel_mm=70.0, floor_z_mm=0.0, **CHECK)
+    assert gap == 10.0 < r["required_mm"]
+    assert r["status"] == "unknown"
+    assert r["nearest_occupied"] is None
+    assert r["nearest_unknown"]["from"] == "unseen ball centres"
+    unseen = r["largest_unseen"]
+    assert CHECK["smallest_object_mm"] <= unseen["diameter_mm"] <= unseen["diameter_upper_bound_mm"]
+    assert np.linalg.norm(np.array(unseen["where_mm"]) - centre) < r["required_mm"]
+    assert "Aim a camera" in r["summary"]
+
+
+def test_smallest_object_is_required_and_reports_resolution_at_working_distance():
+    cam = dict(TOP, depth_mm=np.full((TOP["height"], TOP["width"]), np.nan))
+    args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, **TIMING)
+    with pytest.raises(TypeError, match="smallest_object_mm"):
+        separation_check(cam, UPRIGHT, **args)
+    r = separation_check(cam, UPRIGHT, smallest_object_mm=180.0, **args)
+    assert r["smallest_supported_mm"] == pytest.approx(50.0 * math.sqrt(3))
+    assert r["resolution_mm"]["pixel_pitch_mm"] == pytest.approx(3000.0 * math.sqrt(2) / 110.0)
+    low_res = dict(cam, fx=25.0, fy=40.0)
+    cases = [(cam, 0., "voxel_mm"), (low_res, 0., "pixel_pitch_mm"), (cam, 30., "depth_noise_mm")]
+    for view, sd, limiting_term in cases:
+        supported = separation_check(view, UPRIGHT, smallest_object_mm=310.0, depth_sd_mm=sd, **args)
+        limit = supported["smallest_supported_mm"]
+        other = [value for term, value in supported["resolution_mm"].items() if term != limiting_term]
+        assert limit == supported["resolution_mm"][limiting_term] > max(other)
+        with pytest.raises(ValueError, match=rf"smallest supported value of {limit} mm"):
+            separation_check(view, UPRIGHT, smallest_object_mm=limit - 1., depth_sd_mm=sd, **args)

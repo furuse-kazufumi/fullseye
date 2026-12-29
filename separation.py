@@ -4,25 +4,28 @@ This is not a safety device and is not certified for protecting people. It is a 
 これは人を保護する安全装置ではなく、計画と確認のための道具。
 
 A camera supplies fx, fy, cx, cy, width, height, R (camera-to-world rotation), t_mm (optical centre),
-and depth_mm (optical-axis depth, with NaN for missing or ambiguous pixels). The caller must know that
-the camera origins are free and that each pixel's depth, less its error allowance, is a lower bound
-on the first hit throughout that pixel's footprint. A centre-ray sample or a blended/farther return
-does not establish this. Use NaN for pixels without that evidence.
+and depth_mm (first-return optical-axis depth along each pixel's centre ray). Camera origins must be
+free. Use NaN for missing, blended, or ambiguous returns. A radius derived from smallest_object_mm
+tests whether a ball can fit between the observed rays, the robot, and the floor. Thinner objects or
+features that cannot contain such a ball at the point of closest approach may be missed.
 The centre ray at column c and row r is ((c - cx) / fx, (r - cy) / fy, 1) in camera coordinates.
 カメラは焦点距離、主点、画素数、カメラから世界への回転 R、光学中心 t_mm、光軸深度 depth_mm を渡す。
-カメラ位置は空いていること。画素の深度から誤差を引いた値は、その画素全体で最初の交差までの下限とする。
-中心光線だけの測定や複数深度の混合値はこの条件を満たさない。不明画素は NaN にする。
+カメラ位置は空いていること。深度は画素中心光線の最初の交差を表し、欠測・混合・曖昧な画素は NaN にする。
+smallest_object_mm の直径の球が観測光線とロボット・床の間に入るかを調べる。
+それより薄い物体や最近点に球が収まらない形状は見落とすことがある。
 列 c、行 r の中心光線はカメラ座標で ((c - cx) / fx, (r - cy) / fy, 1)。
 
 The grid ends at bounds_mm, with edge cells clipped to those limits. Space beyond its faces stays
 unseen, except below the declared opaque floor. Returns outside bounds_mm still count. The robot
-consists of solid spheres and capsules. Only their known interior is excluded from visibility checks.
+consists of solid spheres and capsules. Only their guaranteed interior is excluded from visibility checks.
 A robot dict gives spheres as (centre_mm, radius_mm) and capsules as (start_mm, end_mm, radius_mm).
-A return that matches the rendered robot or floor within numerical roundoff is assigned to that model.
-Unexpected returns still count. Viewing through the declared model makes the result indeterminate.
+Returns consistent with the model surface and the declared errors are assigned to the model. Each part's
+true solid must lie between the nominal part shrunk and expanded by its pose allowance. A return past
+the guaranteed solid contradicts the model. The floor is a known opaque plane.
 格子を bounds_mm と床面で切り、格子の外は床より下を除いて未観測とする。格子の外でも実測点は数える。
-既知の球・カプセルの内部だけを除外する。描画と丸め誤差内で一致する点をモデル面に帰属させ、
-他の実測点も数える。モデルを透過した計測があれば判定は不確定になる。
+既知の球・カプセルの確実な内部だけを除外し、指定誤差の範囲で面と一致する点はモデルに帰属させる。
+各部品の実形状は姿勢誤差分だけ縮小・拡大した形状の間にあること。確実な固体を透過する計測は矛盾とする。
+床は既知の不透明な平面とする。
 robot の spheres は (中心 mm, 半径 mm)、capsules は (始点 mm, 終点 mm, 半径 mm) の列。
 
 An optional camera array, model_clear_mm, supplies stronger per-pixel evidence for an exact model.
@@ -31,12 +34,12 @@ along that ray, whichever comes first. It replaces ordinary depth visibility evi
 and an unexpected measured return can shorten it. Rays that miss the model need evidence
 all the way to the supplied depth. Use NaN without independent coverage evidence. Agreement at pixel
 centres alone cannot supply this array. Space beyond the first model intersection still needs other views.
-A cell on the robot boundary can be resolved by combining views of its subcells.
+The cube counters use pixel footprints for diagnostics. The ball check uses certified ray segments.
 model_clear_mm は正確なモデルに対する任意の画素別証拠。画素内の全光線について、指定深度と
 モデル面までの手前側が空いていることを示す。通常の深度による空き判定を置き換え、想定外の
 測定深度で範囲を短くできる。モデルに当たらない光線も指定深度まで確認が必要。
 独立した証拠が無ければ NaN とする。画素中心の一致だけでは証拠にならず、モデルの裏は別視点が必要。
-ロボットの境界を含むセルは、小セルに分けて複数視点の観測を合わせられる。
+セルの集計は画素の範囲を用いる。球の判定は空き区間を確認した光線を用いる。
 """
 from __future__ import annotations
 
@@ -51,6 +54,8 @@ NOT_A_SAFETY_DEVICE = ("this is not a safety device and is not certified for pro
 SOURCE = ("required distance after the idea of speed and separation monitoring in ISO/TS 15066:2016, with the "
           "approach speed idea of ISO 13855:2010; the formula only, no text of either")
 _GEOMETRY_EPS_MM = 1e-7
+_MAX_GRID_CELLS = 4_000_000
+_CENTRE_REFINEMENT_LEVELS = 4
 
 
 def _vec(v, name, op, n=3):
@@ -263,7 +268,7 @@ def _grid(low, high, voxel, op):
     with np.errstate(over="ignore", invalid="ignore"):
         counts = np.maximum(1, np.ceil((high - low) / voxel))
         total = np.prod(counts)
-    if not math.isfinite(total) or total > 4e6:
+    if not math.isfinite(total) or total > _MAX_GRID_CELLS:
         raise ValueError("%s: too many cubes (at most 4 million): use larger cubes or a smaller space" % op)
     shape = tuple(counts.astype(int))
     edges = [np.minimum(lo + np.arange(n + 1) * voxel, hi) for lo, hi, n in zip(low, high, shape)]
@@ -492,24 +497,225 @@ def _nearest_points(points, gaps, parts):
     return best
 
 
-def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=1600.0, robot_speed_mm_s,
+def _resolution(cams, low, high, voxel_diagonal, depth_error):
+    """Bound pixel pitch and range noise at the working grid. / 作業格子での画素ピッチと距離誤差を求める。"""
+    pixel = noise = 0.0
+    for cam in cams:
+        forward = cam["R"][:, 2]
+        far = (np.where(forward >= 0, high, low) - cam["t"]) @ forward
+        pixel = max(pixel, max(0., far) * math.hypot(1 / cam["fx"], 1 / cam["fy"]))
+        x = max(abs(-0.5 - cam["cx"]), abs(cam["W"] - 0.5 - cam["cx"])) / cam["fx"]
+        y = max(abs(-0.5 - cam["cy"]), abs(cam["H"] - 0.5 - cam["cy"])) / cam["fy"]
+        noise = max(noise, 2 * depth_error * math.hypot(x, y, 1.0))
+    return {"voxel_mm": voxel_diagonal, "pixel_pitch_mm": pixel, "depth_noise_mm": noise}
+
+
+def _resized_parts(parts, offset):
+    """Offset each solid's radius. / 各固体の半径を増減する。"""
+    return [(name, a, b, r + offset) for name, a, b, r in parts if r + offset > 0]
+
+
+def _free_segments(cam, rays, world_rays, stop, low, high, calibration):
+    """Clip the known free part of each ray to the grid. / 空き区間を格子の境界で切る。"""
+    lo = (low + calibration) - cam["t"]
+    hi = (high - calibration) - cam["t"]
+    parallel = world_rays == 0
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t1, t2 = lo / world_rays, hi / world_rays
+    first = np.maximum(0., np.max(np.where(parallel, -np.inf, np.minimum(t1, t2)), axis=-1))
+    last = np.minimum(stop - _GEOMETRY_EPS_MM,
+                      np.min(np.where(parallel, np.inf, np.maximum(t1, t2)), axis=-1))
+    valid = (last > first) & ~np.any(parallel & ((lo > 0) | (hi < 0)), axis=-1) & np.all(lo < hi)
+    return cam, rays, first, last, valid
+
+
+def _segment_clearance(q, rays, first, last):
+    """Distance to a finite ray segment in camera coordinates. / カメラ座標での有限光線までの距離。"""
+    with np.errstate(over="ignore", invalid="ignore"):
+        z = np.sum(q * rays, axis=-1) / np.sum(rays * rays, axis=-1)
+        distance = np.linalg.norm(q - np.clip(z, first, last)[..., None] * rays, axis=-1)
+    if not np.all(np.isfinite(distance)):
+        raise ValueError("separation_check: free-ray distances must be finite")
+    return distance
+
+
+def _sample_clearance(points, view):
+    """Distance to the ray of the nearest pixel. / 最も近い画素の光線までの距離。"""
+    cam, rays, first, last, valid = view
+    q = (points - cam["t"]) @ cam["R"]
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        uv = q[:, :2] / np.maximum(q[:, 2, None], _GEOMETRY_EPS_MM)
+        uv = uv * [cam["fx"], cam["fy"]] + [cam["cx"], cam["cy"]]
+    col, row = np.rint(np.clip(uv, 0, [cam["W"] - 1, cam["H"] - 1])).astype(int).T
+    distance = np.full(len(points), np.inf)
+    use = valid[row, col]
+    ix = row[use], col[use]
+    distance[use] = _segment_clearance(q[use], rays[ix], first[ix], last[ix])
+    return distance
+
+
+def _nearby_clearance(points, radius, view):
+    """Search every pixel with a ray that could intersect the search ball.
+    探索球に交わり得る光線の画素をすべて調べる。
+    """
+    cam, rays, first, last, valid = view
+    q = (points - cam["t"]) @ cam["R"]
+    extent = radius[:, None]
+    zlo, zhi = q[:, 2, None] - extent, q[:, 2, None] + extent
+    lo, hi = q[:, :2] - extent, q[:, :2] + extent
+    scale, centre = np.array([cam["fx"], cam["fy"]]), np.array([cam["cx"], cam["cy"]])
+    limit = np.array([cam["W"], cam["H"]]) - 1
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+        lo = lo / np.where(lo < 0, zlo, zhi) * scale + centre
+        hi = hi / np.where(hi > 0, zlo, zhi) * scale + centre
+    left = np.ceil(np.clip(np.where(zlo > 0, lo - _GEOMETRY_EPS_MM, 0), 0, limit + 1)).astype(int)
+    right = np.floor(np.clip(np.where(zlo > 0, hi + _GEOMETRY_EPS_MM, limit), -1, limit)).astype(int)
+    widths, heights = np.maximum(0, right - left + 1).T
+    counts = widths * heights
+    rows = np.flatnonzero((counts > 0) & (zhi[:, 0] > 0))
+    distance = np.full(len(points), np.inf)
+    # Batch the ray queries. A single centre may project across the whole frame.
+    # 光線の探索をまとめて行う。単一の中心が画面全体に投影されることがある。
+    cumulative = np.r_[0, np.cumsum(counts[rows])]
+    begin = 0
+    while begin < len(rows):
+        end = max(begin + 1, int(np.searchsorted(cumulative, cumulative[begin] + 65536, side="right")) - 1)
+        selected = rows[begin:end]
+        pair = np.repeat(selected, counts[selected])
+        offset = np.arange(len(pair)) - np.repeat(cumulative[begin:end] - cumulative[begin], counts[selected])
+        x, y = left[pair, 0] + offset % widths[pair], left[pair, 1] + offset // widths[pair]
+        use = valid[y, x]
+        ix = y[use], x[use]
+        d = _segment_clearance(q[pair[use]], rays[ix], first[ix], last[ix])
+        np.minimum.at(distance, pair[use], d)
+        begin = end
+    return distance
+
+
+def _ball_clearance(points, half, extent, solid_distance, floor, views, calibration, ball):
+    """Upper bound the clearance throughout each centre cell. / 各中心セル全体で空き半径の上限を求める。"""
+    clearance = np.maximum(0., solid_distance) + extent
+    if floor is not None:
+        clearance = np.minimum(clearance, points[:, 2] + half[:, 2] - floor)
+    # Distance to any certified free point is an upper bound on the radius that can fit.
+    # 空きと確認した点までの距離は、入れる球の半径の上限となる。
+    centre_allowance = calibration + extent
+    limit = ball - _GEOMETRY_EPS_MM
+    search_radius = limit - centre_allowance
+    for view in views:
+        pending = np.flatnonzero((clearance >= limit) & (search_radius > 0))
+        if not len(pending):
+            return clearance
+        d = _sample_clearance(points[pending], view) + centre_allowance[pending]
+        clearance[pending] = np.minimum(clearance[pending], d)
+    for view in views:
+        pending = np.flatnonzero((clearance >= limit) & (search_radius > 0))
+        if not len(pending):
+            break
+        d = _nearby_clearance(points[pending], search_radius[pending], view) + centre_allowance[pending]
+        clearance[pending] = np.minimum(clearance[pending], d)
+    return clearance
+
+
+def _gap_at_centres(centres, floor, possible_parts, views, calibration):
+    """Measure the unresolved ray-model gap at chosen centres. / 選んだ中心で光線モデルの未観測半径を求める。"""
+    fit = np.maximum(0., _robot_dist(centres, possible_parts)[0])
+    if floor is not None:
+        fit = np.minimum(fit, centres[:, 2] - floor)
+    for cam, rays, first, last, valid in views:
+        rays, first, last = rays[valid], first[valid], last[valid]
+        for k, q in enumerate((centres - cam["t"]) @ cam["R"]):
+            d = _segment_clearance(q, rays, first, last)
+            fit[k] = min(fit[k], max(0., d.min(initial=np.inf) - calibration))
+    return fit
+
+
+def _unseen_balls(low, high, floor, parts, views, voxel, size, required, error, pose, calibration, op):
+    """Bound boxes of possible ball centres, refining unresolved cells.
+    球の中心候補を含むセルの上限を求め、未解決なセルを細分する。
+    """
+    ball = size * .5
+    reach = required + error + ball
+    lo = np.maximum(low - ball, np.min([np.minimum(a, b) - r for _, a, b, r in parts], axis=0) - reach)
+    hi = np.minimum(high + ball, np.max([np.maximum(a, b) + r for _, a, b, r in parts], axis=0) + reach)
+    if floor is not None:
+        lo[2] = max(lo[2], floor + ball)
+    # A ball centred just outside the grid can still reach the guarded space inside it.
+    # 格子の外に中心のある球も格子内の監視範囲に達することがある。
+    points, half, _ = _grid(lo, hi, voxel, op)
+    certain_parts = _resized_parts(parts, -pose)
+    possible_parts = _resized_parts(parts, pose)
+    signs = np.array(list(product((-1, 1), repeat=3)))
+    for level in range(_CENTRE_REFINEMENT_LEVELS + 1):
+        extent = np.linalg.norm(half, axis=1)
+        distance, who = _robot_dist(points, parts)
+        lower = distance - extent - ball - error
+        rows = lower < required
+        if not np.any(rows):
+            return None, None
+        points, half, extent = points[rows], half[rows], extent[rows]
+        distance, who, lower = distance[rows], who[rows], lower[rows]
+        solid = np.full(len(points), np.inf)
+        if len(certain_parts) == len(parts):
+            solid = distance + pose
+        elif certain_parts:
+            solid = _robot_dist(points, certain_parts)[0]
+        clearance = _ball_clearance(points, half, extent, solid, floor, views, calibration, ball)
+        pending = np.flatnonzero(clearance >= ball - _GEOMETRY_EPS_MM)
+        if not len(pending):
+            return None, None
+        candidates = pending[np.argsort(-clearance[pending], kind="stable")[:len(signs)]]
+        centres = points[candidates]
+        fit = _gap_at_centres(centres, floor, possible_parts, views, calibration)
+        witness = (fit >= ball) & (distance[candidates] - ball - error < required)
+        if np.any(witness) or level == _CENTRE_REFINEMENT_LEVELS or len(pending) * len(signs) > _MAX_GRID_CELLS:
+            break
+        half = half[pending] * .5
+        points = (points[pending, None, :] + half[:, None, :] * signs).reshape(-1, 3)
+        half = np.repeat(half, len(signs), axis=0)
+
+    i = pending[np.argmin(lower[pending])]
+    nearest = {"distance_mm": float(distance[i] - ball), "lower_bound_mm": float(lower[i]),
+               "where_mm": points[i].tolist(), "robot_part": parts[who[i]][0], "from": "unseen ball centres"}
+    j = int(np.argmax(fit))
+    maximum = clearance[candidates[0]] * 2
+    largest = {"where_mm": centres[j].tolist(), "diameter_mm": float(fit[j] * 2),
+               "diameter_upper_bound_mm": float(maximum) if np.isfinite(maximum) else None}
+    return nearest, largest
+
+
+def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
+                     human_speed_mm_s=1600.0, robot_speed_mm_s,
                      reaction_s, stop_time_s, stop_distance_mm=None, intrusion_mm=0.0, depth_sd_mm=0.0, k_sigma=3.0,
                      robot_pose_error_mm=0.0, calibration_error_mm=None, margin_mm=None, robot_margin_mm=None,
                      floor_z_mm=None):
     """Compare lower bounds on the nearest measured and unseen space with the required distance S.
     実測点と未観測空間までの距離下限を、必要距離 S と比較する。
 
-    Returns a dict with status (clear, too_close, or unknown), required_mm and its terms,
-    nearest_occupied, nearest_unknown, cube counts, and notes. A nearest item gives distance_mm,
-    lower_bound_mm, where_mm, robot_part, and from. S is the sum of the approach, stopping, intrusion
-    and uncertainty terms. A measured lower bound below S gives too_close. Otherwise unseen space
-    below S gives unknown. Distances and allowances use mm. Depth, robot
-    pose and calibration allowances must bound the actual errors for a clear result to hold.
-    robot_margin_mm can increase the pose allowance. margin_mm can increase the depth allowance
-    used for carving. Neither argument enlarges the excluded solid.
-    判定、必要距離の各項、最も近い実測・未観測箇所、セル数、注記を返す。距離・余裕は mm。
-    接近・停止・侵入・不確かさの項の和を S とする。距離下限が S 未満なら実測は too_close、未観測は unknown。
-    clear の根拠には深度・姿勢・校正の誤差が指定範囲内であることが必要。余裕でロボット内部を広げない。
+    Returns a dict with status (clear, too_close, or unknown), required_mm and its terms, nearest_occupied,
+    nearest_unknown, nearest_outside, largest_unseen, a summary, cube counts, and notes. A nearest item gives
+    distance_mm, lower_bound_mm, where_mm, robot_part, and from. An unseen-ball item's where_mm gives
+    its centre, with the distance referring to its surface. S is the sum of the approach, stopping,
+    intrusion and uncertainty terms. A measured lower bound below S gives too_close. An exterior bound below S,
+    or an unseen ball of the declared smallest_object_mm that could reach within S, gives unknown.
+    largest_unseen brackets the largest possible diameter near the guarded region using a sampled
+    fit at where_mm and an upper bound over candidate cells (None if unbounded). The fit uses the
+    free segments supported by the depth evidence. A centre cell can stay unresolved at the refinement
+    limit. Thinner objects or features may be missed.
+    The declaration must reach the largest of the voxel diagonal, the pixel diagonal at the far edge
+    of the grid, and twice the range allowance. These limits use mm and are returned as resolution_mm
+    and smallest_supported_mm. Depth, robot pose and calibration allowances must bound actual errors.
+    calibration_error_mm bounds displacement of a corresponding point anywhere along a ray, including
+    the camera origin. robot_margin_mm can increase the pose allowance. margin_mm can shorten free rays.
+    判定、必要距離の各項、最も近い実測・未観測箇所、最大の未観測箇所、概要、セル数、注記を返す。
+    未観測の球では位置は中心、距離は球の表面までを表す。
+    接近・停止・侵入・不確かさの項の和を S とする。実測の距離下限が S 未満なら too_close、
+    格子外の距離下限が S 未満、または指定直径の球が S 内に達し得るなら unknown とする。
+    largest_unseen は監視範囲付近で、観測に基づく空き光線までの候補点の直径とセル全体での上限を返す。
+    細分の上限に達した中心セルは未解決のままとする。
+    指定より薄い物体や形状は見落とすことがある。指定直径はセルの対角長、格子遠端の画素対角長、
+    距離誤差の二倍の最大値以上とする。深度・姿勢・校正の誤差は指定範囲内とする。
+    校正誤差はカメラ位置を含め光線上の各点の位置ずれを制限する。各余裕で姿勢・深度の許容誤差を増やせる。
     """
     op = "separation_check"
     cams = [_camera(c, op) for c in ([cameras] if isinstance(cameras, dict) else cameras)]
@@ -521,6 +727,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
         raise ValueError("%s: bounds_mm must be [[xmin, ymin, zmin], [xmax, ymax, zmax]] with max > min" % op)
     floor = _floor(floor_z_mm, op)
     v = _pos(voxel_mm, "voxel_mm", op)
+    size = _pos(smallest_object_mm, "smallest_object_mm", op)
     vh = _pos(human_speed_mm_s, "human_speed_mm_s", op, True)
     vr = _pos(robot_speed_mm_s, "robot_speed_mm_s", op, True)
     Tr = _pos(reaction_s, "reaction_s", op, True)
@@ -533,7 +740,8 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
     if robot_margin_mm is not None:
         pose_error = max(pose_error, _pos(robot_margin_mm, "robot_margin_mm", op, True))
     calibration = 0.0 if calibration_error_mm is None else _pos(calibration_error_mm, "calibration_error_mm", op, True)
-    margin = max(depth_error, v * .25 if margin_mm is None else _pos(margin_mm, "margin_mm", op, True))
+    ray_margin = max(depth_error, 0.0 if margin_mm is None else _pos(margin_mm, "margin_mm", op, True))
+    cell_margin = max(ray_margin, v * .25) if margin_mm is None else ray_margin
     h = .5 * math.sqrt(3) * v
     terms = {"human_v_h_(T_r+T_s)": vh * (Tr + Ts), "robot_v_r_T_r": vr * Tr, "robot_stop_S_s": Ss,
              "intrusion_C": C, "sensor_Z_d": depth_error + calibration + h, "robot_pose_Z_r": pose_error}
@@ -548,8 +756,15 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
     low, high = bounds[0].copy(), bounds[1]
     if floor is not None:
         low[2] = max(low[2], floor)
+    resolution = _resolution(cams, np.minimum(low, high), high, 2 * h, depth_error)
+    supported_size = max(resolution.values())
+    if not math.isfinite(supported_size) or size < supported_size:
+        raise ValueError(f"{op}: smallest_object_mm {size:g} is below the smallest supported value "
+                         f"of {float(supported_size)!r} mm (voxel {resolution['voxel_mm']:.9g} mm, "
+                         f"pixel pitch {resolution['pixel_pitch_mm']:.9g} mm, "
+                         f"depth noise {resolution['depth_noise_mm']:.9g} mm)")
     points, half, shape = _grid(low, high, v, op)
-    distance, who = _robot_dist(points, parts)
+    distance, _ = _robot_dist(points, parts)
     radius = np.linalg.norm(half, axis=1)
     lower = distance - radius - error
     inside = _inside_cells(points, half, distance, radius, parts, pose_error)
@@ -558,12 +773,16 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
     occupied = np.zeros(len(points), dtype=bool)
     vertices, gaps = [], []
     skipped = 0
+    model_returns = 0
     contradictions = []
     certified = False
     usable = False
     exact = sd == 0.0 and error == 0.0
     refine = exact and any("model_clear" in cam for cam in cams)
-    views = []
+    views, ray_views = [], []
+    model_error = pose_error + calibration
+    possible_parts = _resized_parts(parts, model_error)
+    certain_parts = _resized_parts(parts, -model_error)
 
     for cam in cams:
         if _inside_model(cam["t"], parts, floor, pose_error + calibration):
@@ -571,11 +790,28 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
             continue
         D = cam["D"]
         rays = _pixel_rays(cam)
-        expected = _render_depth(cam, rays, parts, (), floor)
         valid = np.isfinite(D)
-        match = valid & np.isclose(D, expected, rtol=1e-12, atol=_GEOMETRY_EPS_MM)
-        passes_model = valid & (D > expected) & ~match
         world_rays = rays @ cam["R"].T
+        expected = _render_depth(cam, rays, certain_parts, (), None if floor is None else floor - calibration)
+        if error == 0.0:
+            match = valid & np.isclose(D, expected, rtol=1e-12, atol=_GEOMETRY_EPS_MM)
+            passes_model = valid & (D > expected) & ~match
+        else:
+            first_possible = expected if model_error == 0.0 else _render_depth(
+                cam, rays, possible_parts, (), None if floor is None else floor + calibration)
+            slack = depth_error + _GEOMETRY_EPS_MM
+            passes_model = valid & (D - slack > expected)
+            plausible = valid & ~passes_model & (D + slack >= first_possible)
+            hits = cam["t"] + D[plausible, None] * world_rays[plausible]
+            robot_gap, _ = _robot_dist(hits, parts)
+            ray_error = np.linalg.norm(world_rays[plausible], axis=1) * depth_error + model_error
+            on_surface = np.abs(robot_gap) <= ray_error + _GEOMETRY_EPS_MM
+            if floor is not None:
+                floor_error = calibration + depth_error * np.abs(world_rays[plausible, 2])
+                on_surface |= np.abs(hits[:, 2] - floor) <= floor_error + _GEOMETRY_EPS_MM
+            match = np.zeros_like(valid)
+            match[plausible] = on_surface
+        model_returns += int(np.count_nonzero(match))
         keep = valid & ~match
         pts = cam["t"] + D[keep, None] * world_rays[keep]
         if not np.all(np.isfinite(pts)):
@@ -598,17 +834,24 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
         depth = np.where(valid, D, 0.0)
         model_clear = cam.get("model_clear")
         model_evidence = None
+        stop = depth
         if model_clear is not None and exact:
             # Independent per-pixel evidence stops at the actual first model surface on each ray.
             # 独立した画素別証拠は、各光線が最初に当たるモデル面で止まる。
             use = np.isfinite(model_clear)
             if np.any(use):
-                stop = np.where(valid & ~match, D, np.inf)
-                model_evidence = np.where(use, np.minimum(model_clear, stop), depth)
+                unexpected = np.where(valid & ~match, D, np.inf)
+                model_evidence = np.where(use, np.minimum(model_clear, unexpected), depth)
+                stop = np.where(use, np.minimum(model_evidence, expected), depth)
                 depth = np.where(use, 0.0, depth)
+        segments = _free_segments(cam, rays, world_rays, stop - ray_margin, low, high, calibration)
+        if np.any(segments[-1]):
+            ray_views.append(segments)
+            if model_evidence is not None:
+                certified |= bool(np.any(segments[-1] & np.isfinite(model_clear)))
         usable |= bool(np.any(valid) or (model_evidence is not None and np.any(model_evidence > 0)))
         ids, seen, supported = _covered_cells(cam, points, half, ~inside & ~free, depth, model_evidence,
-                                              parts, calibration, margin)
+                                              parts, calibration, cell_margin)
         observed |= seen
         certified |= supported
         free[ids] = True
@@ -620,7 +863,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
         # Bound the temporary arrays used for subcells. / 小セル用の一時配列をまとめて処理する量を制限する。
         for start in range(0, len(near_boundary), 8192):
             rows = near_boundary[start:start + 8192]
-            resolved, supported = _covered_subcells(points[rows], half[rows], views, parts, margin)
+            resolved, supported = _covered_subcells(points[rows], half[rows], views, parts, cell_margin)
             free[rows[resolved]] = True
             certified |= supported
 
@@ -628,11 +871,9 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
     occupied &= ~inside
     unknown = ~inside & ~occupied & ~free
     exterior, bounds_notes = _outside_bounds(bounds, floor, parts, S, error)
-    unseen = list(exterior)
-    if np.any(unknown):
-        j = int(np.argmin(np.where(unknown, lower, np.inf)))
-        unseen.append({"distance_mm": float(distance[j]), "lower_bound_mm": float(lower[j]),
-                       "where_mm": points[j].tolist(), "robot_part": parts[who[j]][0], "from": "cube centres"})
+    hidden, largest = _unseen_balls(low, high, floor, parts, ray_views, v, size, S, error,
+                                   pose_error, calibration, op)
+    unseen = exterior + ([hidden] if hidden is not None else [])
     if contradictions:
         where = min(contradictions)
         d, part = _robot_dist(np.asarray([where]), parts)
@@ -641,31 +882,58 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, human_speed_mm_s=16
         notes.append("depth returns pass behind the declared robot or floor. Check their poses and camera calibration.")
     if skipped:
         notes.append("%d camera(s) inside the robot or at or below the floor supplied no visibility evidence" % skipped)
+    if model_returns:
+        notes.append(f"{model_returns} depth returns are consistent with the declared robot or floor surface "
+                     "and its error bounds")
     if certified:
         notes.append("visibility uses the supplied model_clear_mm evidence and assumes exact geometry and calibration")
     elif not exact and any("model_clear" in cam for cam in cams):
         notes.append("model_clear_mm requires zero depth, pose and calibration uncertainty")
 
     nearest_unknown = min(unseen, key=lambda x: x["lower_bound_mm"])
+    nearest_outside = min(exterior, key=lambda x: x["lower_bound_mm"])
     nearest_occupied = _nearest_points(np.vstack(vertices), np.concatenate(gaps), parts) if vertices else None
     status = "clear"
+    action = None
     if nearest_occupied is not None and nearest_occupied["lower_bound_mm"] < S:
         status = "too_close"
+        action = "Move the measured obstruction until its distance lower bound reaches S."
     elif nearest_unknown["lower_bound_mm"] < S:
         status = "unknown"
-        notes.append("unseen space lies within the required distance at %s (%s)"
-                     % (["%.0f" % x for x in nearest_unknown["where_mm"]], nearest_unknown["from"]))
+        if contradictions:
+            action = "Check the robot and floor poses and the camera calibration."
+        elif bounds_notes:
+            action = bounds_notes[0]
+        elif usable and largest is not None:
+            where = ", ".join(f"{x:.1f}" for x in largest["where_mm"])
+            action = f"Aim a camera at ({where}) mm from a different angle to cover this gap."
     elif not usable:
         status = "unknown"
     if not usable:
         notes.append("camera evidence is unavailable for visibility checks")
+        if action is None:
+            action = "Supply valid depth returns from cameras with free origins."
     notes.extend(bounds_notes)
     if Ss and stop_distance_mm is None:
         notes.append("the robot's stopping distance was taken as v_r T_s / 2 (even braking); give stop_distance_mm "
                      "from the robot's data")
+    diameter_text = str(size).removesuffix(".0")
+    label = f"clear for objects of at least {diameter_text} mm" if status == "clear" else status.replace("_", " ")
+    measured = "none" if nearest_occupied is None else f"{nearest_occupied['distance_mm']:.1f} mm"
+    summary = f"{label}. S = {S:.1f} mm. Nearest measured distance {measured}."
+    if largest is not None:
+        where = ", ".join(f"{x:.1f}" for x in largest["where_mm"])
+        upper = largest["diameter_upper_bound_mm"]
+        upper_text = "unbounded" if upper is None else f"up to {upper:.1f} mm across"
+        summary += (f" Unseen gap of {largest['diameter_mm']:.1f} mm near ({where}) mm. "
+                    f"Largest possible gap {upper_text}.")
+    if action is not None:
+        summary += f" {action}"
     return {"status": status, "required_mm": float(S), "required_terms_mm": terms,
             "formula": "S = v_h (T_r + T_s) + v_r T_r + S_s + C + Z_d + Z_r", "source": SOURCE,
-            "nearest_occupied": nearest_occupied, "nearest_unknown": nearest_unknown,
+            "smallest_object_mm": size, "smallest_supported_mm": float(supported_size), "resolution_mm": resolution,
+            "nearest_occupied": nearest_occupied, "nearest_unknown": nearest_unknown, "nearest_outside": nearest_outside,
+            "largest_unseen": largest, "summary": summary,
             "cubes": {"free": int(free.sum()), "occupied": int(occupied.sum()), "unknown": int(unknown.sum()),
                       "robot": int(inside.sum()), "size_mm": v, "never_seen": int((~observed & ~inside).sum())},
             "notes": notes}
