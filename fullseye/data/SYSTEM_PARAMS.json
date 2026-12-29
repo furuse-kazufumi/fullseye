@@ -127,7 +127,8 @@
       "meaning": "Memory-growth cap for one ledger op run in the isolated MCP worker; the worker stops itself when it is exceeded.",
       "hide_from_ai": true,
       "applied_by": [
-        "fullseye/mcp/server.py"
+        "fullseye/mcp/server.py",
+        "fullseye/mcp/tables.py"
       ],
       "affects_numbers": false,
       "status": "applied"
@@ -142,7 +143,8 @@
       "meaning": "Wall-time cap for one ledger op run in the isolated MCP worker; the worker is killed when it is exceeded.",
       "hide_from_ai": true,
       "applied_by": [
-        "fullseye/mcp/server.py"
+        "fullseye/mcp/server.py",
+        "fullseye/mcp/tables.py"
       ],
       "affects_numbers": false,
       "status": "applied"
@@ -156,7 +158,8 @@
       "meaning": "Cumulative byte cap for outputs produced by one MCP pipeline request.",
       "hide_from_ai": true,
       "applied_by": [
-        "fullseye/mcp/server.py"
+        "fullseye/mcp/server.py",
+        "fullseye/mcp/tables.py"
       ],
       "affects_numbers": false,
       "status": "applied"
@@ -187,7 +190,8 @@
       "hide_from_ai": true,
       "applied_by": [
         "fullseye/mcp/server.py",
-        "fullseye/mcp/handles.py"
+        "fullseye/mcp/handles.py",
+        "fullseye/mcp/tables.py"
       ],
       "affects_numbers": false,
       "status": "applied"
