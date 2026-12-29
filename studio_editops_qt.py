@@ -340,7 +340,8 @@ class EditOps(QtCore.QObject):
                 if name in vars(ed):
                     delattr(ed, name)
             for sig, slot in ((ed.cursorPositionChanged, self._on_cursor), (ed.updateRequest, self._on_update_request),
-                              (ed.document().contentsChange, self._on_contents_change)):
+                              (ed.document().contentsChange, self._on_contents_change),
+                              (ed.destroyed, self._retire)):   # left connected, it reaches this object after it is deleted / 残すと破棄の後に呼ばれて落ちる
                 try:
                     sig.disconnect(slot)
                 except (RuntimeError, TypeError):
