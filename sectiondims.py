@@ -642,7 +642,29 @@ def _slot(points, section):
         side = x[(s*y > .8*r) & (np.abs(x) <= run + section.point_u + .1*r)]
         if len(side) < 2 or np.ptp(side) < .5*run:
             return None
-    return (c, phi, run, r), (ucx, ucy, ua, 2*ur, ul)
+    return (c, phi, run, r), (ucx, ucy, ua, uh, 2*ur, ul)
+
+
+def _edge_clearance(c, axis, run, radius, outline):
+    """Distance to a capsule's spine minus its radius. / 長穴の軸線までの距離から半径を引く。"""
+    a, b = c-run*axis, c+run*axis
+    next_point = np.roll(outline, -1, axis=0)
+    ends = np.broadcast_to(a, outline.shape), np.broadcast_to(b, outline.shape)
+    crosses = ((_sides(*ends, outline)*_sides(*ends, next_point) < 0)
+               & (_sides(outline, next_point, ends[0])*_sides(outline, next_point, ends[1]) < 0))
+    if crosses.any():
+        return -radius
+    endpoint_distance = _ring_distance(np.array([a, b]), outline).min()
+    v = outline-c
+    f = np.clip(v @ axis, -run, run)
+    vertex_distance = _norm(v-f[:, None]*axis).min()
+    return min(endpoint_distance, vertex_distance)-radius
+
+
+def _edge_allowance(section, parent, sags):
+    if not section.sigma and parent not in sags:
+        sags[parent] = _chord_sag(_collinear(section.rings[parent]))
+    return 1.25*section.point_u + max(section.chord, sags.get(parent, 0.))
 
 
 def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = None,
@@ -654,7 +676,9 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     ``roundness_resolved`` is false. ``round_tol`` is the allowed radial deviation
     divided by the radius. ``roundness_mm`` is twice the largest radial deviation
     of the sampled boundary, including its chords. ``slots`` gives centre, full
-    end-to-end length, width and axial angle in degrees modulo 180.
+    end-to-end length, width, axial angle in degrees modulo 180, and signed
+    ``edge_distance_mm``. Slot clearance is the minimum distance from the fitted
+    axis segment to the containing outline minus the fitted cap radius.
 
     Use ``uncertainty`` for absolute half-widths in the same units as the outputs.
     ``noise_mm`` is per-coordinate point standard deviation. Its default estimates
@@ -668,7 +692,8 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     cuts or the absence of a usable hole raise ``ValueError``.
 
     奇数深さの輪を穴として調べる。真円度が判定できなくても円の中心と直径を返す。長穴は中心、
-    全長、幅、軸角を返す。縁までの距離とリガメントは当てはめた円に対する符号付きの寸法。
+    全長、幅、軸角、直近の親輪郭までの符号付き距離を返す。長穴の縁距離は軸線分から縁までの最短距離から半径を引く。
+    丸穴の縁距離とリガメントは当てはめた円に対する符号付きの寸法。
     ``uncertainty`` は各寸法の絶対誤差幅。``noise_mm`` は座標ごとの点雑音、
     ``chord_error_mm`` はメッシュの弦の最大矢高。既定では弦の継ぎ目を観測した輪郭から矢高を囲み、
     上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。
@@ -721,11 +746,18 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
             slot = _slot(vertices, section)
             other += 1
             if slot is not None:
-                (c, phi, run, rad), (cx, cy, ua, uw, ul) = slot
+                (c, phi, run, rad), (cx, cy, ua, uh, uw, ul) = slot
+                axis = np.array([math.cos(phi), math.sin(phi)])
+                parent = section.parent[i]
+                clearance = _edge_clearance(c, axis, run, rad, section.rings[parent])
+                clearance_u = math.hypot(cx, cy) + uh + 2*run*math.sin(ua/2) + uw/2
+                clearance_u += _edge_allowance(section, parent, edge_sags)
                 slots.append({"ring": int(i), "centre_mm": section.xy(c), "width_mm": section.mm(2*rad),
-                              "length_mm": section.mm(2*(run+rad)), "angle_deg": math.degrees(phi) % 180.})
+                              "length_mm": section.mm(2*(run+rad)), "angle_deg": math.degrees(phi) % 180.,
+                              "edge_distance_mm": section.mm(clearance)})
                 slot_u.append({"centre_mm": [section.mm(cx), section.mm(cy)], "width_mm": section.mm(uw),
-                               "length_mm": section.mm(ul), "angle_deg": math.degrees(ua)})
+                               "length_mm": section.mm(ul), "angle_deg": math.degrees(ua),
+                               "edge_distance_mm": section.mm(clearance_u)})
             elif sag_reason is not None:
                 uncertain.append({"ring": int(i), "reason": sag_reason})
             continue
@@ -767,10 +799,7 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
         cd_u.append(dist_u)
         lig_u.append(clearance_u)
         edge.append(section.mm(_ring_distance(c[None], section.rings[parent])[0]-r))
-        if not section.sigma and parent not in edge_sags:
-            edge_sags[parent] = _chord_sag(_collinear(section.rings[parent]))
-        edge_u.append(section.mm(math.hypot(cx, cy) + ur + 1.25*section.point_u
-                                 + max(section.chord, edge_sags.get(parent, 0.))))
+        edge_u.append(section.mm(math.hypot(cx, cy) + ur + _edge_allowance(section, parent, edge_sags)))
     hole_u = [{"centre_mm": [section.mm(cx), section.mm(cy)], "diameter_mm": section.mm(2*ur),
                "roundness_mm": section.mm(2*u)} for cx, cy, ur, u in bounds]
     return {"holes": holes, "slots": slots, "centre_distance_mm": cd, "ligament_mm": lig, "edge_distance_mm": edge,
