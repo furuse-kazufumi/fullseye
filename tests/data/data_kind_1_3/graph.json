@@ -1,0 +1,34 @@
+{
+  "fullseye_graph": 1,
+  "name": "branching_graph",
+  "nodes": [
+    {
+      "id": "positive",
+      "op": "abs_image",
+      "inputs": [
+        "$in"
+      ],
+      "a": 0.5,
+      "b": 0.5
+    },
+    {
+      "id": "copy",
+      "op": "identity",
+      "inputs": [
+        "positive"
+      ],
+      "a": 0.5,
+      "b": 0.5
+    },
+    {
+      "id": "difference",
+      "op": "abs_diff_image",
+      "inputs": [
+        "positive",
+        "copy"
+      ],
+      "a": 0.5,
+      "b": 0.5
+    }
+  ]
+}
