@@ -69,28 +69,33 @@ dict
     With a taught origin, rotate offsets about that origin before adding the
     reported position. Otherwise, rotate about ``(shape - 1)/2``, subtract
     ``shape//2`` in the rotated template canvas and then add the position.
-    ``max_displacement`` is the largest grid-vector norm. ``score`` and
-    ``explained_fraction`` verify the residual at the selected search angle.
-    Missing, weak or misaligned edges contribute zero.
-    A strongly supported rigid match retains its original score and a zero field.
+    ``max_displacement`` is the largest grid-vector norm. The ``score`` is
+    the rigid score for a retained rigid pose or the verified edge agreement
+    for a fit. ``explained_fraction`` is the share of model edge points with
+    support. ``missing_edge_fraction`` is its complement. Missing, weak or
+    misaligned edges contribute zero to the fit. A rigid match has a zero field.
     ``supported`` is a boolean array on the displacement grid. A false node
     indicates that its displacement relies on regularization. Interpolating
     through such a node also uses an unsupported estimate.
     ``visible_ends`` flags the ends in increasing template coordinates along
-    the longest edge span. ``partly_seen`` is true if an end is inferred hidden
-    or fewer than 90% of the model points have supporting edges.
+    the longest edge span. ``partly_seen`` is true if the frame clips model
+    edges, an end is inferred hidden or fewer than 90% of model points have
+    support. Unsupported points can arise from occlusion, absent features or
+    weak agreement.
     ``matches`` contains the distinct parts, best score first. The top-level
     pose and field describe the first match. Suppression uses shared
     supporting scene edges. ``ambiguous`` flags a different search angle
     within 0.02 of the score on the same edges. If ``found`` is false, ``matches`` is empty
-    and pose, grids, displacement, ``supported``, ``visible_ends`` and
-    maximum are ``None``.
+    and pose, grids, displacement, ``supported``, ``visible_ends``,
+    ``missing_edge_fraction`` and maximum are ``None``.
     ``angle`` は探索角。中心付近の支持を重みとして剛体成分を ``row``, ``col``,
     ``pose_angle`` に移し、この姿勢に画像座標の残差変位を加える。半画素以内で平行移動が
-    一致する場合は探索角と零変位を返す。残差は探索角でも検証する。
+    一致する場合は探索角と零変位を返す。剛体候補では元の剛体スコアを返す。
+    ``explained_fraction`` は支持されたモデル点の割合、``missing_edge_fraction`` はその補数。
     ``supported`` が偽の格子点は正則化による推定値。
-    ``visible_ends`` はモデル長手方向の両端の可視性。端の遮蔽推定または支持率 90% 未満で
-    ``partly_seen`` が真。``matches`` は部品ごとに一つでスコア順。先頭が代表姿勢となる。
+    ``visible_ends`` はモデル長手方向の両端の可視性。画面端での切れ、端の遮蔽推定、支持率 90% 未満の
+    いずれかで ``partly_seen`` が真。遮蔽、特徴の欠落、低い一致度はいずれも支持率を下げる。
+    ``matches`` は部品ごとに一つでスコア順。先頭が代表姿勢となる。
     同じ画像の縁を説明する別角度とのスコア差が 0.02 以下なら ``ambiguous`` が真。未検出時は候補なし。
 
 Raises
@@ -101,23 +106,38 @@ ValueError
 Notes
 -----
 Scale is fixed. Parts differing by one small mark can match the same model.
-Rigid seeds are ranked after local refinement. Each visible end fifth and
-each large connected edge component must have at least half its points
-supported. A weak end is inferred hidden only if little edge evidence is
-present nearby. A fit at the displacement or slope limit is refused. Edges
+A fit must improve the verification score by 0.03 to replace a verified
+rigid pose on the same scene edges. Rigid verification can use the original
+image gradients and the smoothed intensity pattern for fine texture.
+Fitting requires support at each visible end and major connected edges.
+A large enclosed edge component with almost no support is rejected when
+the surrounding outline remains visible. A fit at the displacement or slope
+limit is refused. The bounds apply to the fitted grid vectors. On retry, the
+combined pose and field must explain at least 94% of edge points. Edges
 constrain normal motion. Tangential motion in particular depends on regularization.
-倍率は固定。小さな印が一つ違う部品も一致しうる。剛体候補は変位推定後に順位付けする。
-可視端の各五分の一と大きな連結エッジ成分には半数以上の支持が必要。近傍のエッジが乏しい端は
-遮蔽と推定する。変位または勾配が上限に達した場合は棄却する。接線方向の変位は特に正則化に依存する。
+倍率は固定。小さな印が一つ違う部品も一致しうる。同じ画像の縁では、検証スコアが 0.03 以上
+改善する変位推定だけを剛体姿勢に優先する。細かい模様の剛体照合は元の勾配と平滑化した濃淡でも
+検証する。可視端と主な連結エッジ成分に支持が必要。外縁に支持があり、囲まれた大きな成分の
+支持がほぼない候補は棄却する。上限に達した格子の変位または勾配は棄却する。再試行では姿勢と
+変位を合わせた支持率が 94% 以上必要。接線方向の変位は特に正則化に依存する。
 
-Across 60 unbent trials at lengths from 60 to 500 px, all search angles
-matched the true angles and centre errors were at most those of the rigid
-matcher. On two 200 px synthetic picture sets, all 24 trials per set and bend at
-12 and 16 px matched. All 24 trials per set and bend at 20, 24 and 28 px
-were refused. These limits describe the tested geometries and visibility.
-長さ 60～500 px の無変形 60 件では、全件で探索角が真値に一致し、中心誤差は剛体照合以下。
-長さ 200 px の合成画像 2 組で、曲げ 12 px と 16 px は各組・各曲げの全 24 件に一致し、
-20、24、28 px は各組・各曲げの全 24 件を棄却した。検証した形状と可視条件での測定値。
+Measured on fully visible synthetic parts with default motion bounds. Motion
+is the imposed peak displacement as a share of the longest model-edge span.
+The angle bank samples 11 angles in 3-degree steps about the true angle.
+A dash means that angle setting was untried. / 全体が写った合成画像での既定上限による実測。
+変位比は加えた最大変位をモデルの縁の最長幅で割った値。11 角度は真値を中心に 3 度刻み。— は未試行。
+
+| Bend and part / 変形と形状 | Motion / 変位比 | True angle / 真の角 | 11 angles / 11 角度 |
+| --- | --- | --- | --- |
+| S bend, thin / 薄板の S 字 | 4.00% | 1/1 | — |
+| S bend, thin / 薄板の S 字 | 5.79% | 1/1 | 1/1 |
+| S bend, thin / 薄板の S 字 | 6.61% | 0/1 | 1/1 |
+| S bend, compact / 幅広板の S 字 | 7.36% | 0/1 | 1/1 |
+| Dent, drilled / 穴あき板のへこみ | 7.25% | 0/1 | 1/1 |
+| Dent, textured / 模様板のへこみ | 4.49% | 0/1 | — |
+| Dent, textured / 模様板のへこみ | 7.69% | 0/1 | 0/1 |
+| Stretch, textured / 模様板の伸び | 7.69% | 1/1 | — |
+| Stretch, compact / 幅広板の伸び | 10.00% | 0/1 | — |
 
 ## 詳しい使い方ガイド
 
