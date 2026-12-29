@@ -14,13 +14,17 @@ ROWS = json.loads((ROOT / "docs/changes_2_0.json").read_text(encoding="utf-8"))[
 def test_a_candidate_is_found_by_the_checker_and_written_in_both_texts():
     log = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     guide = (ROOT / "docs/UPGRADE_2_0.md").read_text(encoding="utf-8")
-    decided, open_ = guide.split("## Not decided for 2.0.0")
-    assert {r["id"] for r in ROWS if r["announced"] == "upgrade_check"} == set(upgrade_check._RULES)
+    decided, rest = guide.split("## Waiting for a replacement")
+    waiting, open_ = rest.split("## Not decided for 2.0.0")
+    assert {r["id"] for r in ROWS if r["announced"] in ("upgrade_check", "needs_replacement")} == set(upgrade_check._RULES)
     for row in ROWS:
         name = "`%s`" % row["id"]
         if row["announced"] == "upgrade_check":
             assert "- %s: %s" % (name, row["change"]) in log, name
             assert name in decided and row["change"].replace("|", "\\|") in decided, name
+            assert not row["replacement"].startswith("Planned"), name
+        elif row["announced"] == "needs_replacement":
+            assert "- %s: %s" % (name, row["item"]) in waiting and name not in decided, name
         elif row["announced"] == "needs_another_way":
             assert "- %s: %s" % (name, row["item"]) in open_ and name not in decided, name
         else:
