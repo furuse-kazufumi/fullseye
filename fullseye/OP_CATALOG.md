@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(537 例)
+### 2-D 画像/信号/幾何(538 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -650,6 +650,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 **space**
 - **星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める** — 固定 seed の合成星表 196 星と PSF・光子雑音・読み出し雑音を含む 128×128 像を作り、star_detect の 18 検出(真の星 16 + ホットピクセル 2)を三角形の角距離で全星表へ照合し、偽点を捨てて kabsch で姿勢を推定する。誤対応 0・偽点棄却 2/2・姿勢角誤差 0.0046 度。太陽・月の迷光、星不足、高速回転の星の流れは未計算の限界。 `py -3.11 examples/poc_star_tracker.py`
 
+**robotics**
+- **ロボットの周りに、必要な距離より近い物があるかを深度カメラで調べる** — 4 台の深度カメラの絵から、人の速さと停止時間で決まる距離より近くに物があるか、見えていない場所が残るかを答える。計画と配置の検討用で、安全装置ではない。 `py -3.11 examples/robot_cell_separation.py`
+
 ### 3-D 点群/体積/曲面(135 例)
 
 **registration**
@@ -914,9 +917,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(966 ops / 49 categories)
 
@@ -3823,7 +3826,7 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### vx / suppress(1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: なし — 非極大の抑制(3.39 節)。画素 (x, y) は、窓の中で**自分より前(上の行と、同じ行の左)の隣には ≥、後ろの隣には >** の ときだけ残る(REQ-0337)。平らな頂上が 1 画素だけ残るのはこの非対称のため。*mask* の非ゼロ画素は比べず、そのまま残す (他の画素の比較にも使わない、REQ-0336)。抑制した画素は U8 なら 0、S16 なら INT16_MIN(REQ-0335)。窓の外にはみ出す隣は比べない。 · 例: `gallery_openvx_spec_values`
 
-### drive(793 ops / 63 categories)
+### drive(797 ops / 64 categories)
 
 名前は運転だが、中身は**物理シミュレーションとロボットの PoC の台帳**: 運転(コース・交通・判断・CARLA / CommonRoad)に加え、触覚(tac*)・peg-in-hole(peg*)・研磨(polish)・研削(grind)・切削(cutting)・粉体(granular / scoop)・粉末 X 線回折(pxrd)・球技(ball / puck)などがカテゴリとして同居している。カテゴリ名で引くこと。
 
@@ -4501,6 +4504,12 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `sign_mesh` `入力なし → table` GPU: なし — :func:`sign_image` + :func:`sign_params` + :func:`plate_mesh_from_image`。返り値に ``width``・``height``・``params`` を足す。 · 例: `gallery_drive_japan_roads`
 - `sign_params` `入力なし → table` GPU: なし — 標識 ``kind`` の形・寸法・色を返す(公表値、一次資料で要確認)。 · 例: `gallery_drive_japan_roads`
 - `signal_jp_mesh` `入力なし → table` GPU: なし — 横型の車両用灯器(日本式)。原点 = 灯器の底面の中心、表示面は −x を向く。 · 例: `gallery_drive_japan_roads`
+
+#### drive / robot_separation(4)
+- `depth_image` `any → image2d` GPU: なし — Render centre-ray optical depths in mm, with NaN for misses or an embedded camera. 球・カプセル・箱・床に対する画素中心光線の光軸深度（mm）。交差なし、またはカメラが物体内なら NaN。 · 例: `robot_cell_separation`
+- `depth_noise` `any → table` GPU: なし — Measure depth noise from repeated pictures of a scene that does not move, such as a wall. Take about 100. 動かない場面(壁など)を繰り返し撮った画像から深度の雑音を測る。100 コマほど撮る。 · 例: `robot_cell_separation`
+- `separation_check` `any × any → table` GPU: なし — Compare lower bounds on the nearest measured and unseen space with the required distance S. 実測点と未観測空間までの距離下限を、必要距離 S と比較する。 · 例: `robot_cell_separation`
+- `separation_picture` `table × any → rgb` GPU: なし — Draw the answer of separation_check from above, as an RGB uint8 picture. separation_check の答えを上から見た RGB の絵にする。 · 例: `robot_cell_separation`
 
 #### drive / roughcontact(2)
 - `love_kernel` `scalar × scalar × scalar × scalar → matrix` GPU: なし — 正方画素の半空間コンプライアンスを倍寸の FFT 格子で返す。 · 例: `poc_rough_contact_scratch`

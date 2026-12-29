@@ -1,8 +1,8 @@
 {
- "n_ops": 4065,
+ "n_ops": 4070,
  "tiers": {
   "color": 12,
-  "ledger": 3099,
+  "ledger": 3104,
   "nary": 17,
   "registry": 937
  },
@@ -8850,6 +8850,34 @@
     "images"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "depth_image",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "image2d",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "depth_noise",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "depth_of_field",
@@ -34530,6 +34558,36 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "separation_check",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any",
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "separation_picture",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "rgb",
+   "category": "robot_separation",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "any"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "set_vignetting",
    "halcon": "",
    "in_sort": "table",
@@ -44377,7 +44435,9 @@
    "category": "segmentation",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -44486,7 +44546,9 @@
    "category": "geometry",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -44671,7 +44733,9 @@
    "category": "features",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -44848,7 +44912,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -44873,7 +44939,9 @@
    "category": "smoothing",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "required"
   },
   {
@@ -44954,7 +45022,9 @@
    "category": "features",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -44965,7 +45035,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -44976,7 +45048,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -45001,7 +45075,9 @@
    "category": "segmentation",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -45040,7 +45116,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -45051,7 +45129,9 @@
    "category": "classification",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -45174,7 +45254,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -45238,7 +45320,9 @@
    "category": "contour",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -45249,7 +45333,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -45302,7 +45388,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -45327,7 +45415,9 @@
    "category": "features",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -45846,7 +45936,9 @@
    "category": "barcode",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -45904,7 +45996,9 @@
    "category": "geometry",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46027,7 +46121,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46038,7 +46134,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46063,7 +46161,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46074,7 +46174,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46111,7 +46213,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46206,7 +46310,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46271,7 +46377,9 @@
    "category": "features",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46407,7 +46515,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46713,7 +46823,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -46752,7 +46864,9 @@
    "category": "contour",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -46802,7 +46916,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46813,7 +46929,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46866,7 +46984,9 @@
    "category": "smoothing",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46877,7 +46997,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46888,7 +47010,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -46955,7 +47079,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -47008,7 +47134,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -47019,7 +47147,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -47296,7 +47426,9 @@
    "category": "frequency",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48254,7 +48386,9 @@
    "category": "misc",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "none"
   },
   {
@@ -48279,7 +48413,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48447,7 +48583,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48472,7 +48610,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -48726,7 +48866,9 @@
    "category": "smoothing",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48807,7 +48949,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48846,7 +48990,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48857,7 +49003,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48882,7 +49030,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -48907,7 +49057,9 @@
    "category": "frequency",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49028,7 +49180,9 @@
    "category": "rank",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49039,7 +49193,9 @@
    "category": "smoothing",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49050,7 +49206,9 @@
    "category": "smoothing",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49103,7 +49261,9 @@
    "category": "rank",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49170,7 +49330,9 @@
    "category": "rank",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49349,7 +49511,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49374,7 +49538,9 @@
    "category": "matching",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49469,7 +49635,9 @@
    "category": "segmentation",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49480,7 +49648,9 @@
    "category": "rank",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49491,7 +49661,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49792,7 +49964,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49873,7 +50047,9 @@
    "category": "segmentation",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49884,7 +50060,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49895,7 +50073,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -49906,7 +50086,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50226,7 +50408,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50237,7 +50421,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50248,7 +50434,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50259,7 +50447,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50270,7 +50460,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50323,7 +50515,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50334,7 +50528,9 @@
    "category": "geometry",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50373,7 +50569,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50426,7 +50624,9 @@
    "category": "geometry",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50451,7 +50651,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50462,7 +50664,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50501,7 +50705,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50526,7 +50732,9 @@
    "category": "contour",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50551,7 +50759,9 @@
    "category": "region",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -50695,7 +50905,9 @@
    "category": "matching",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50748,7 +50960,9 @@
    "category": "segmentation",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -50759,7 +50973,9 @@
    "category": "gray",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -51509,7 +51725,9 @@
    "category": "contour",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -51576,7 +51794,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -51667,7 +51887,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -51678,7 +51900,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -51689,7 +51913,9 @@
    "category": "texture",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53695,7 +53921,9 @@
    "category": "segmentation",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53785,7 +54013,9 @@
    "category": "morphology",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53796,7 +54026,9 @@
    "category": "features",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "partial"
   },
   {
@@ -53835,7 +54067,9 @@
    "category": "smoothing",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53860,7 +54094,9 @@
    "category": "features",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53871,7 +54107,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53882,7 +54120,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53893,7 +54133,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53904,7 +54146,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53915,7 +54159,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53926,7 +54172,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53937,7 +54185,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53948,7 +54198,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53959,7 +54211,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53970,7 +54224,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53981,7 +54237,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -53992,7 +54250,9 @@
    "category": "3d",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -54312,7 +54572,9 @@
    "category": "edges",
    "tier": "registry",
    "module": "ops",
-   "requires": [],
+   "requires": [
+    "skimage"
+   ],
    "gpu_tier": "suitable"
   },
   {

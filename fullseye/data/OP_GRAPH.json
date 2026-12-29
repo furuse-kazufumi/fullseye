@@ -69,7 +69,7 @@
     "not_executable_reasons": {
       "generic_algorithm_layer_run_by_api.run_algo": 3,
       "python_signature_has_fewer_inputs_than_graph": 1,
-      "unknown_input_or_output_sort": 233
+      "unknown_input_or_output_sort": 237
     }
   },
   "sources": {
@@ -415,7 +415,7 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4070,
+    "edges": 4074,
     "conversion_pairs": 447,
     "conversion_edge_incidence": 2793
   },
@@ -842,7 +842,7 @@
       "sort": "image",
       "container": "dense_array",
       "size_hint": "input-dependent",
-      "produced_by": 742,
+      "produced_by": 743,
       "consumed_by": 1144,
       "generator": true,
       "type_check": true,
@@ -1194,7 +1194,7 @@
       "sort": "rgb",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 58,
+      "produced_by": 59,
       "consumed_by": 39,
       "generator": true,
       "type_check": true,
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1452,
-      "consumed_by": 704,
+      "produced_by": 1454,
+      "consumed_by": 705,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1525,7 +1525,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 107,
-      "consumed_by": 204,
+      "consumed_by": 209,
       "generator": false,
       "type_check": false,
       "choose_when": "undocumented",
@@ -192527,6 +192527,208 @@
       "source_ref": "S00022"
     },
     {
+      "op": "separation_check",
+      "inputs": [
+        "unknown",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "input_roles": [
+        "cameras",
+        "robot"
+      ],
+      "runtime_target": {
+        "module": "separation",
+        "callable": "separation_check"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "separation_picture",
+      "inputs": [
+        "table",
+        "unknown"
+      ],
+      "output": "rgb",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "separation",
+        "callable": "separation_picture"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "depth_noise",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "separation",
+        "callable": "depth_noise"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "depth_image",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "image",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "separation",
+        "callable": "depth_image"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
       "op": "tank_drain",
       "inputs": [
         "signal",
@@ -357419,22 +357621,6 @@
       },
       {
         "op": "cx_wiener_deconvolve",
-        "reason": "not present in public OP_INDEX"
-      },
-      {
-        "op": "separation_check",
-        "reason": "not present in public OP_INDEX"
-      },
-      {
-        "op": "separation_picture",
-        "reason": "not present in public OP_INDEX"
-      },
-      {
-        "op": "depth_noise",
-        "reason": "not present in public OP_INDEX"
-      },
-      {
-        "op": "depth_image",
         "reason": "not present in public OP_INDEX"
       }
     ]
