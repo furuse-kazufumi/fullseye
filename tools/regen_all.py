@@ -38,6 +38,7 @@ import fnmatch
 import functools
 import os
 import re
+import stat
 import subprocess
 import sys
 
@@ -508,6 +509,9 @@ _IMAGE_REASON = ("画像・動画の書き手。PNG/GIF のバイトは Pillow �
 _SPIKE_REASON = ("スパイク(実験)の記録。spikes/out_gallery/ の図は当時の証跡として凍結してあり、"
                  "再描画(matplotlib / GUI)はバイトが変わる。")
 EXCLUDED = {
+    "tools/release_diff.py": (
+        "Records a public release from a separately selected installation or archive. "
+        "The candidate checkout must not replace this reference. / 比較元は公開版から採取する。"),
     **{"spikes/cad_stress/%s.py" % name: (
         "Trial of 2026-12 before cadsolve and cadphoto; it writes its results to a folder of its own outside the tracked files, "
         "from solutions that take minutes. The modules and tests/test_cadphoto.py are what is kept true.")
@@ -1207,7 +1211,7 @@ def table_problems() -> list:
     return probs
 
 
-def trace_problems(traces: dict) -> list:
+def trace_problems(traces: dict, stages=None) -> list:
     """各段の**実測**の読み書き(``{段: {"r": [...], "w": [...]}}``)と表を突き合わせる。
 
     * 宣言に無い書き込み(OUTPUTS に足す。差分があるときだけ書くものは MAY_OUTPUTS に)
@@ -1217,7 +1221,7 @@ def trace_problems(traces: dict) -> list:
       `--md` 無しで 6 週間そうだった。書き換えずに読み比べるだけの段は読みで触れる)
     """
     probs = []
-    for s in _chain_scripts():
+    for s in _chain_scripts() if stages is None else stages:
         t = traces.get(s)
         if t is None:
             probs.append("%s: 実測が無い" % s)
@@ -1272,13 +1276,37 @@ def _trace_one(argv) -> int:
     repo 内で開いた/書いたパスを OUT.json に落とす。子プロセスは追わない(鎖の段は使わない)。"""
     import json
     import runpy
+    import tempfile
     out, script, rest = argv[0], argv[1], argv[2:]
     rd, wr = set(), set()
+    before = {}
+    report = _rel_in_root(out)
+    scratch = _rel_in_root(tempfile.gettempdir())
     _W = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+
+    def relevant(path):
+        rel = _rel_in_root(path)
+        if rel is None or rel == report or (scratch and rel.startswith(scratch + "/")):
+            return None
+        return rel
+
+    def output_stamp(rel):
+        try:
+            info = os.stat(os.path.join(_ROOT, rel))
+        except OSError:
+            return None
+        if stat.S_ISREG(info.st_mode):
+            return (info.st_size, info.st_mtime_ns, info.st_ctime_ns, info.st_ino)
+        return None
+
+    def saw_write(rel):
+        wr.add(rel)
+        if rel not in before:
+            before[rel] = output_stamp(rel)
 
     def hook(ev, args):
         if ev == "open":
-            rel = _rel_in_root(args[0])
+            rel = relevant(args[0])
             if rel is None:
                 return
             mode, flags = args[1], args[2] if len(args) > 2 else 0
@@ -1288,19 +1316,29 @@ def _trace_one(argv) -> int:
                 writing = any(c in str(mode) for c in "wax+")
             if writing and "__pycache__" in str(args[0]):
                 return   # ★import が .pyc を書くのは段の出力ではない(新しい .py を足した直後の初回だけ X.py を「書いた」と誤検出した)
-            (wr if writing else rd).add(rel)
+            if writing:
+                saw_write(rel)
+            else:
+                rd.add(rel)
         elif ev == "os.rename":
             if "__pycache__" in str(args[1]):
                 return   # .pyc の原子的な置き換え(os.replace)も同じく出力ではない
-            src, dst = _rel_in_root(args[0]), _rel_in_root(args[1])
+            src, dst = relevant(args[0]), relevant(args[1])
             wr.discard(src)
             if dst is not None:
-                wr.add(dst)
+                saw_write(dst)
 
     def dump(rc):
+        # A read, a failed open, or an empty file gives no write credit.
+        # 読み込み、書き込みの失敗、空のファイルは出力に数えない。
+        written = []
+        for rel in sorted(wr):
+            stamp = output_stamp(rel)
+            if stamp and stamp[0] > 0 and stamp != before[rel]:
+                written.append(rel)
         with open(out, "w", encoding="utf-8") as f:
-            json.dump({"script": script, "rc": rc, "r": sorted(rd), "w": sorted(wr)}, f,
-                      ensure_ascii=False)
+            json.dump({"script": script, "rc": rc, "r": sorted(rd), "w": sorted(wr), "written": written},
+                      f, ensure_ascii=False)
 
     real_exit = os._exit
 
@@ -1323,27 +1361,19 @@ def _trace_one(argv) -> int:
     return rc
 
 
-def _run(args: list[str], traces: dict | None = None) -> int:
-    if traces is None:
-        return subprocess.run([sys.executable] + args, cwd=_ROOT).returncode
+def _run(args: list[str]) -> dict:
     import json
     import tempfile
-    fd, tmp = tempfile.mkstemp(prefix="regen_trace_", suffix=".json")
-    os.close(fd)
-    try:
-        rc = subprocess.run([sys.executable, os.path.abspath(__file__), "--_trace", tmp] + args,
-                            cwd=_ROOT).returncode
-        try:
-            with open(tmp, encoding="utf-8") as f:
-                traces[args[0]] = json.load(f)
-        except (OSError, ValueError):
-            pass
-        return rc
-    finally:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
+
+    with tempfile.TemporaryDirectory(prefix="regen_trace_") as folder:
+        path = os.path.join(folder, "trace.json")
+        subprocess.run([sys.executable, os.path.abspath(__file__), "--_trace", path, *args],
+                       cwd=_ROOT, check=True)
+        with open(path, encoding="utf-8") as f:
+            trace = json.load(f)
+        if not isinstance(trace, dict) or trace.get("script") != args[0] or trace.get("rc") != 0:
+            raise ValueError("Missing successful execution trace")
+        return trace
 
 
 def _content_changed(path: str) -> bool:
@@ -1412,20 +1442,31 @@ def main(argv=None) -> int:
         return 1
 
     before = _dirty() if a.check else []
-    traces: dict = {}
+    completed = set()
     for args, what in CHAIN:
-        print("\n=== %s  (%s)" % (" ".join(args), what))
-        rc = _run(args, traces)
-        if rc != 0:
-            print("失敗: %s (exit %d) —— ここで止める" % (" ".join(args), rc))
-            return rc
+        stage = args[0]
+        print("\n=== %s  (%s)" % (" ".join(args), what), flush=True)
+        try:
+            trace = _run(args)
+        except subprocess.CalledProcessError as exc:
+            print(f"FAILED {stage}: exit {exc.returncode}", file=sys.stderr)
+            return max(1, exc.returncode)
+        except (OSError, ValueError) as exc:
+            print(f"FAILED {stage}: cannot verify execution: {exc}", file=sys.stderr)
+            return 1
+        if not (written := trace.get("written")):
+            print(f"FAILED {stage}: wrote no nonempty output files", file=sys.stderr)
+            return 1
+        if problems := trace_problems({stage: trace}, (stage,)):
+            print(f"FAILED {stage}: output or dependency trace disagrees with its declaration",
+                  *problems, sep="\n", file=sys.stderr)
+            return 1
+        completed.add(stage)
+        count = len(written)
+        print(f"Ran {stage}: wrote {count} output file{'s' if count != 1 else ''}", flush=True)
 
-    # 実測の読み書きと表を突き合わせる(表が実コードから遅れたら、ここで赤)。
-    tp = trace_problems(traces)
-    if tp:
-        print("\n★依存表(OUTPUTS / READS)が実測の読み書きと食い違う —— tools/regen_all.py の表を直すこと:")
-        for ln in tp:
-            print("   " + ln)
+    if skipped := set(OUTPUTS) - completed:
+        print("FAILED skipped stages: " + ", ".join(sorted(skipped)), file=sys.stderr)
         return 1
 
     if not a.check:
