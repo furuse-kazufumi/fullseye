@@ -442,7 +442,7 @@ def _faceted_bore(points, section, circle_rms):
             f = np.clip(np.sum(delta*edge[:, None], axis=2)/length[:, None]**2, 0., 1.)
             dev = _norm(delta-f[..., None]*edge[:, None])
             # A shared chord has noise at both ends. / 弦の両端の雑音も含める。
-            errors = np.r_[residual, (dev/np.sqrt(1+f*f+(1-f)**2)).ravel()]
+            errors = np.r_[residual, (dev / np.sqrt(1+f*f+(1-f)**2)).ravel()]
             rms = float(np.sqrt(np.mean(errors**2)))
             if rms < best_rms:
                 e = section.point_u if section.source == "declared" else 4*rms+32*section.rounding

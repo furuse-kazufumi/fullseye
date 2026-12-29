@@ -410,8 +410,37 @@ _TASKS_140 = (
       _POSTURE), r"\b(energy|vision|camera)\b|エネルギ|カメラ", ("gravity_torque", "effort_cost", "least_effort_pose")),
 )
 
+#: The operators of 1.4.1: people near a robot, depth pictures of a model and their noise, holes in a cut part.
+#: 1.4.1 の op: ロボットの近くの人、モデルから作る深度の絵とその雑音、切った断面の穴。
+_ROBOT = r"\b(robots?|cobots?|robot arm)\b|ロボット|机器人"
+_DEPTH = r"\b(depth|range) (?:image|picture|map|camera|frame|sensor)s?\b|\bdepth\b|深度|奥行き"
+_HOLES = r"\b(holes?|bores?|slots?|drill\w*)\b|穴|孔"
+_TASKS_141 = (
+    ((_ROBOT, r"\b(draw\w*|picture|plot|show|figure|map|visuali[sz]\w*)\b|図|絵|描|見える形",
+      r"\b(safety|separation|protective|zones?|keep-?out|unseen|blind|people|persons?|humans?|workers?)\b|安全|離隔|人との|見えていない|死角|立ち入り"),
+     r"\b(grasp\w*|grip\w*|joints?|trajector\w*)\b|つか|把持|関節|軌道", ("separation_picture", "separation_check")),
+    ((r"\b(safety|separation|protective) (?:distances?|zones?)\b|安全距離|離隔距離|保護距離", r"\b(draw\w*|picture|plot|figure|visuali[sz]\w*)\b|図|絵|描"),
+     r"\b(vehicles?|cars?|lanes?|driving|rss)\b|車|走行|運転", ("separation_picture", "separation_check")),
+    ((_ROBOT, r"\b(people|persons?|humans?|workers?|someone|anyone|safety|separation|protective|cells?)\b|人|作業者|安全|離隔|人体",
+      r"\b(close\w*|near\w*|distances?|far|separation|enter\w*|approach\w*|around)\b|近|距離|離れ|離隔|入って|周り|接近|距离"),
+     r"\b(grasp\w*|grip\w*|humanoids?|imitat\w*|follow\w*|calibrat\w*|kinematic\w*)\b|つか|把持|人型|ヒューマノイド|まね|校正", ("separation_check", "separation_picture")),
+    ((_DEPTH, r"\bnois[ey]\w*\b|ノイズ|雑音|噪声", r"\b(add\w*|simulat\w*|realistic|synthetic|put|like a real|generat\w*|make|give)\b|足|加え|付け|載せ|乗せ|模擬|本物らし|再現|添加"),
+     r"\b(remov\w*|denois\w*|reduc\w*|clean\w*|smooth\w*)\b|取り除|消す|除去|減ら|滑らか", ("depth_noise", "depth_image")),
+    ((_DEPTH, r"\b(render\w*|make|creat\w*|draw\w*|simulat\w*|synthetic|generat\w*)\b|作る|作り|描|生成|模擬|レンダ|渲染",
+      r"\b(mesh\w*|3-?d|models?|cad|stl|scenes?|cameras?)\b|メッシュ|模型|モデル|3 ?次元|三次元|カメラ|网格"),
+     r"\b(stereo|height ?maps?|terrain|points?|clouds?|decod\w*|carla|focus|normals?|estimat\w*|nois[ey]\w*|disparity|two (?:images|pictures|photos))\b"
+     r"|ステレオ|視差|地形|点群|復号|焦点|ピント|法線|推定|ノイズ|雑音|写真から", ("depth_image", "view_render")),
+    ((_HOLES, r"\b(cross-?sections?|sections?|cuts?|sliced?|mesh\w*|cad|stl|step (?:file|part)|part)\b|断面|切った|切り口|メッシュ|部品の|截面",
+      r"\b(diameters?|widths?|lengths?|sizes?|dimensions?|measur\w*|radius|thick\w*|between)\b|直径|径|幅|長さ|寸法|測|大きさ|厚|間"),
+     r"\b(fill\w*|clos\w*|remov\w*|images?|photos?|pictures?|count\w*|threads?|screws?)\b|埋め|塞|ふさ|取り除|画像|写真|数え|ねじ|ネジ", ("section_holes", "mesh_cut_by_plane")),
+    ((r"\b(wall|web|ligament|material|thickness)\b|肉|壁|残り", r"\bbetween (?:the |two |neighbou?ring |adjacent )*(?:holes|bores|slots)\b|穴と穴の間|穴の間|隣の穴"),
+     r"\b(images?|photos?|pictures?|pixels?)\b|画像|写真|画素", ("section_holes", "measure_pairs")),
+    ((r"\b(slotted holes?|long holes?|oblong holes?|slots?)\b|長穴", r"\b(widths?|lengths?|sizes?|dimensions?|measur\w*)\b|幅|長さ|寸法|測"),
+     r"\b(images?|photos?|pictures?|time|memory|parking|antenna)\b|画像|写真|時間|駐車|アンテナ", ("section_holes", "detect_shapes")),
+)
+
 #: (all of these must be named, none of these may be named, the operators, the best one first).
-TASKS = _TASKS_140 + _TASKS_NAMED_DATA + (
+TASKS = _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),

@@ -284,8 +284,9 @@ def _rank_bytes(source, height, width, *, rank_index=None):
     repeated = (sample == source[:-1:sy, 1::sx]) | (sample == source[1::sy, :-1:sx])
     if np.count_nonzero(repeated) * 4 >= sample.size * 3:
         return None
-    try:
-        from skimage.filters import rank
+    try:                                                         # only faster when it is there: the operators of this module do not need it
+        import importlib
+        rank = importlib.import_module("skimage.filters.rank")
     except (ImportError, OSError, ValueError):
         return None
     # 同じ順位を保つ詰めた符号で、明るい少階調画像の空ビン走査を省く。

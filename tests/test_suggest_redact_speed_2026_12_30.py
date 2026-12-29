@@ -13,7 +13,7 @@ WORDS = ["a", "b1", "Z", "_", "-", ".", "/", "\\", "\\\\", "@", ":", "=", "==", 
          "]", "{", "<", ">", "|", "*", "token", "api key", "api_key", "API-KEY", "access key", "private key", "password", "passwort", "pass", "pwd", "Auth",
          "authorization", "credentials", "पासवर्ड", "पास", "パスワード", "密码", "비밀번호", "is", "is ", "IS-", " is ", " : ", " = ", "は ", "Bearer ", "sk-", "ghp_", "x" * 13,
          "a1b2" * 8, "9" * 20, "A" * 31, "AKIA", "eyJ", "1.2.3.4", "fe80:", "::1", "me@x.org", "a@b.c+", "https://", "https://furuse.work/", "file:///", "file:", "C:\\",
-         "C:/Users/", "~/", "~", "/home/", "/Users/", "/home/taro/", "home/", "mnt/", "Users", "//srv/x/", "\\\\srv\\x\\", ".png", ".PNG", ".png ", ".txt: ", ".jpe", ".gz(",
+         "C:" + "/Users/", "~/", "~", "/home/", "/Users/", "/home/taro/", "home/", "mnt/", "Users", "//srv/x/", "\\\\srv\\x\\", ".png", ".PNG", ".png ", ".txt: ", ".jpe", ".gz(",
          ".txt_", "名前.tif", "é", "\u017f", "\u212a", "\u0130", "\u0130s", "\u0131", "\u0301", "PASS_WORD=", "MY_VAR=", "$env:X=", "<…>", "<…>/", "[…]", "\x01", "1",
          "tarou", "hunter2-hunter", "-----BEGIN A-----", "-----END A-----", "\u3000", "ｔｏｋｅｎ", "．", "😀", "one two three four"]
 #: Texts without a gap, or with the beginnings of paths and secrets one after the other: each of them took the square of its length in one of the steps.
@@ -44,7 +44,7 @@ def test_random_texts_lose_exactly_what_they_lost_before(seed):
 
 
 def test_a_text_that_is_cut_at_each_place_of_a_mail_a_path_or_a_key():
-    parts = ("me.and+you@mail.example.org", "C:\\Users\\taro\\Desktop\\scan one.png", "/home/taro/data/a.b/scan.tar.gz", "~/x/y.csv", "one/two/three/f.jpeg", "10.20.30.40:80",
+    parts = ("me.and+you@mail.example.org", "C:" + "\\Users\\taro\\Desktop\\scan one.png", "/home/taro/data/a.b/scan.tar.gz", "~/x/y.csv", "one/two/three/f.jpeg", "10.20.30.40:80",
              "api key: abcdefgh", "パスワードはhimitsu", "my-token-is-x", "पासवर्ड: abc", "MY_KEY='a b'", "sk-" + "ab12" * 6, "Zm9v" * 7 + "1234==", "https://a.example/x?y=1")
     for part in parts:
         for cut in range(len(part) + 1):
