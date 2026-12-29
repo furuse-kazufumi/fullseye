@@ -170,6 +170,11 @@ def cylinder(r=10.0, h=30.0, unit="mm", seam=False, rational=False, s=1.0, suppo
         profile = w.line((r, 0, 0), (0, 0, 1))
         axis = w.add(f"AXIS1_PLACEMENT('',#{w.pt((0, 0, 0))},#{w.dir((0, 0, 1))})")
         cs = w.add(f"SURFACE_OF_REVOLUTION('',#{profile},#{axis})")
+    elif support in ("extrusion", "spline extrusion"):
+        axis = w.add(f"VECTOR('',#{w.dir((0, 0, 1))},3.)")
+        profile = (rational_circle(w, (0, 0, 0), r) if support == "spline extrusion"
+                   else w.circle((0, 0, 0), (0, 0, 1), (1, 0, 0), r))
+        cs = w.add(f"SURFACE_OF_LINEAR_EXTRUSION('',#{profile},#{axis})")
     else:
         base_radius = r - 1 if support == "offset" else r
         cs = w.cyl((0, 0, 0), (0, 0, 1), (1, 0, 0), base_radius)
@@ -997,6 +1002,20 @@ def test_closed_spline_seams_and_pole(seam, swapped, pole):
 def test_closed_spline_requires_matching_sides():
     with pytest.raises(S.StepError, match="closed B-spline sides do not meet"):
         _read(_closed_spline_tube(3., 4., mismatch=True))
+
+
+@pytest.mark.parametrize("support", ["extrusion", "spline extrusion"])
+def test_linear_extrusion_signed_cylinder(support):
+    r, h = 4., 5.
+    text = cylinder(r, h, seam=True, support=support)
+    (v, f), info = _read(text)
+    _assert_wound(f)
+    assert info["closed"] and info["solids"] == 1
+    assert mesh_volume((v, f)) == pytest.approx(math.pi * r * r * h, rel=.01)
+    assert info["area_mm2"] == pytest.approx(2 * math.pi * r * (r + h), rel=.01)
+    np.testing.assert_allclose(v.max(axis=0), [r, r, h], atol=.05)
+    with pytest.raises(S.StepError, match="positive finite magnitude"):
+        _read(text.replace(",3.);", ",0.);"))
 
 
 @pytest.mark.parametrize("rational", [False, True])

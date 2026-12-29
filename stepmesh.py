@@ -5,10 +5,10 @@ Supported geometry comprises CLOSED_SHELLs of ADVANCED_FACEs on planes,
 cylinders, cones, spheres and ring tori, including BREP_WITH_VOIDS. Edge geometry
 uses lines, circles, ellipses, hyperbolas and splines with knots (including rational ones).
 B-spline patches, including rational patches with verified closed directions,
-are trimmed by their edges. Revolution profiles lie in a meridian half-plane. Signed offsets
-of the analytic primitives are supported.
+are trimmed by their edges. Revolution profiles lie in a meridian half-plane.
+Linear extrusions and signed offsets of the analytic primitives are supported.
 平面、円柱、円錐、球、リングトーラス、空洞付きソリッド、スプライン辺を扱う。
-有理曲面や閉じた方向を持つ B スプライン曲面は辺でトリムする。子午線半平面内の回転曲面と解析曲面のオフセットに対応する。
+有理曲面や閉じた方向を持つ B スプライン曲面は辺でトリムする。子午線半平面内の回転曲面、直線押出し、解析曲面のオフセットに対応する。
 
 Rigid product assemblies and a single mapped part are supported. Drafting views
 do not place solids. Stand-alone surface models are listed as omissions.
@@ -62,7 +62,8 @@ _MAX_GEOMETRY_SECONDS = 40.
 _MAX_UNCERTAINTY_MM = 0.01
 _REPAIR_FRACTION = 1 / 6
 SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE",
-                      "B_SPLINE_SURFACE_WITH_KNOTS", "SURFACE_OF_REVOLUTION", "OFFSET_SURFACE")
+                      "B_SPLINE_SURFACE_WITH_KNOTS", "SURFACE_OF_REVOLUTION", "SURFACE_OF_LINEAR_EXTRUSION",
+                      "OFFSET_SURFACE")
 SUPPORTED_CURVES = ("LINE", "CIRCLE", "ELLIPSE", "HYPERBOLA", "B_SPLINE_CURVE_WITH_KNOTS")
 ASSEMBLY_TYPES = (
     "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "ITEM_DEFINED_TRANSFORMATION",
@@ -547,6 +548,8 @@ def _surface(model, ref, mm, rad, depth=0):
         return _spline_surface(model, ref, mm)
     if name == "SURFACE_OF_REVOLUTION":
         return _revolution(model, a, mm)
+    if name == "SURFACE_OF_LINEAR_EXTRUSION":
+        return _extrusion(model, a, mm)
     if name == "OFFSET_SURFACE":
         if depth >= MAX_DEPTH:
             raise StepError("STEP: offset surfaces are nested too deeply")
@@ -778,6 +781,92 @@ def _revolution(model, args, mm):
     if isinstance(curve, str):
         raise StepError("STEP: unsupported revolution profile %s (entity #%d)" % (curve, profile), reason="unsupported")
     return _Revolution(o, z, curve)
+
+
+class _Extrusion:
+    """A curve swept along a straight axis. 直線軸に沿って曲線を押し出す曲面。"""
+
+    kind = "SURFACE_OF_LINEAR_EXTRUSION"
+    periodic_v = False
+
+    def __init__(self, curve, direction):
+        self.curve = curve
+        self.direction = direction
+        self.periodic_u = curve.closed
+        if curve.kind != "B_SPLINE_CURVE_WITH_KNOTS":
+            normal = np.cross(curve.x, curve.y)
+            along = normal @ direction
+            if abs(along) <= 64 * np.finfo(float).eps:
+                raise StepError("STEP: the extrusion runs in the plane of its conic profile", reason="unsupported")
+            self.plane = normal / along
+
+    def spline_chart(self, edges, tol):
+        # Enclose the trim in a finite interval of the exact, unbounded sweep.
+        # 無限に続く押出し面のうち、境界を含む範囲を厳密なスプラインとして表現する。
+        c = self.curve
+        axis = self.direction
+        origin = c.ctrl[0]
+        heights = np.concatenate([(edge.points() - origin) @ axis for edge in edges])
+        profile = (c.ctrl - origin) @ axis
+        lo, hi = heights.min() - profile.max() - tol, heights.max() - profile.min() + tol
+        poles = np.stack((c.ctrl + lo * axis, c.ctrl + hi * axis), axis=1)
+        weights = np.repeat(c.net[:, 3, None], 2, axis=1)
+        return SplineSurface(poles, (c.degree, 1), (c.knots, np.array([0., 0., 1., 1.])), weights, _spend)
+
+    def eval(self, u, v):
+        return self.curve.eval(u) + np.asarray(v)[..., None] * self.direction
+
+    def params(self, points):
+        v = (points - self.curve.o) @ self.plane
+        u = self.curve.param(points - v[..., None] * self.direction)
+        return np.stack((u, v), axis=-1), np.zeros(u.shape, dtype=bool)
+
+    def normal(self, u, v):
+        c = self.curve
+        s, t = (np.sinh(u), np.cosh(u)) if c.kind == "HYPERBOLA" else (-np.sin(u), np.cos(u))
+        tangent = (c.a * s)[..., None] * c.x + (c.b * t)[..., None] * c.y
+        n = np.cross(tangent, self.direction)
+        length = np.linalg.norm(n, axis=-1)
+        if np.any(length == 0.) or not np.isfinite(length).all():
+            raise StepError("STEP: the extrusion profile has a singular surface normal", reason="trim")
+        return n / length[..., None]
+
+    def metric(self, uv):
+        return max(self.curve.a, self.curve.b), 1.
+
+    def linear_error(self, uv):
+        u = uv[..., 0]
+        c = self.curve
+        # The sweep is affine in the axis coordinate, so only the curve contributes.
+        # 押出し軸方向はアフィンなので、曲線だけが補間誤差に寄与する。
+        if c.kind == "HYPERBOLA":
+            span = np.abs(u).max(axis=1)
+            bound = np.hypot(c.a * np.cosh(span), c.b * np.sinh(span))
+        else:
+            bound = max(c.a, c.b)
+        return bound * np.ptp(u, axis=1)**2 / 8
+
+
+def _extrusion(model, args, mm):
+    _, profile, vector = args
+    _, (_, direction, magnitude) = model.get(vector, "VECTOR")
+    if not (math.isfinite(float(magnitude)) and float(magnitude) > 0.):
+        raise StepError("STEP: the extrusion vector must have a positive finite magnitude")
+    direction = _direction(model, direction)
+    curve = _curve(model, profile, mm)
+    if isinstance(curve, str):
+        raise StepError("STEP: unsupported extrusion profile %s (entity #%d)" % (curve, profile), reason="unsupported")
+    if curve.kind == "LINE":
+        normal = np.cross(curve.d, direction)
+        size = np.linalg.norm(normal)
+        if size <= 64 * np.finfo(float).eps:
+            raise StepError("STEP: the extrusion line is parallel to its axis", reason="unsupported")
+        normal /= size
+        return _Surface("PLANE", curve.p, curve.d, np.cross(normal, curve.d), normal)
+    return _Extrusion(curve, direction)
+
+
+_BOUNDED_PATCHES = (SplineSurface, _Extrusion)
 
 
 # ---------------------------------------------------------------- Chord samples / 弦誤差の標本
@@ -1034,7 +1123,7 @@ def _ear_clip(P, ring, metric=(1.0, 1.0), curved=None):
 
 
 def _metric(surf, P):
-    if isinstance(surf, (SplineSurface, _Revolution)):
+    if isinstance(surf, (*_BOUNDED_PATCHES, _Revolution)):
         return surf.metric(P)
     k = surf.kind
     if k in ("PLANE", "CAP_CHART"):
@@ -1504,7 +1593,7 @@ def _band(surf, face, wrapping, tol, limit, holes=()):
         if singular_lo or singular_hi:
             raise StepError("STEP: a wrapped cap with a hole needs a regular trim chart", reason="unsupported_trim")
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes), False, None)
-    if isinstance(surf, SplineSurface):
+    if isinstance(surf, _BOUNDED_PATCHES):
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     if isinstance(surf, _Revolution) and surf.curve.kind != "LINE":
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
@@ -1639,7 +1728,7 @@ def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
         xyz = surf.eval(*cut.T)
         mid = (cut[:-1] + cut[1:]) / 2
         error = np.linalg.norm(surf.eval(*mid.T) - (xyz[:-1] + xyz[1:]) / 2, axis=1)
-        if isinstance(surf, SplineSurface):
+        if isinstance(surf, _BOUNDED_PATCHES):
             error = np.maximum(error, surf.linear_error(np.stack((cut[:-1], cut[1:]), axis=1)))
         more = error > tol / 4
         if not more.any():
@@ -1647,7 +1736,7 @@ def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
         if len(stations) + np.count_nonzero(more) > budget:
             raise StepError("STEP: periodic cut cannot meet the chord tolerance within the point limit")
         stations = np.sort(np.r_[stations, (stations[:-1] + stations[1:])[more] / 2])
-    if not holes and len(stations) == 2 and (isinstance(surf, SplineSurface) or surf.kind in
+    if not holes and len(stations) == 2 and (isinstance(surf, _BOUNDED_PATCHES) or surf.kind in
                                           ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE")):
         strip = _monotone_strip(surf, rim_low, rim_high, low_xyz, high_xyz, tol, limit, axis)
         if strip is not None:
@@ -1732,7 +1821,7 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         mid_uv = uv[faces].mean(axis=1)
         triangles = xyz[faces]
         centre_error = np.linalg.norm(surf.eval(*mid_uv.T) - triangles.mean(axis=1), axis=1)
-        if isinstance(surf, SplineSurface):
+        if isinstance(surf, _BOUNDED_PATCHES):
             midpoint_error = np.maximum(midpoint_error, surf.linear_error(uv[edges]))
             centre_error = np.maximum(centre_error, surf.linear_error(uv[faces]))
         split = (midpoint_error > tol) & ~fixed
@@ -1744,7 +1833,7 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         flat = np.max(scores[candidates], axis=1) == 0
         choices = np.where(flat[:, None], longest[candidates], scores[candidates])
         split[candidates[np.arange(len(candidates)), choices.argmax(axis=1)]] = True
-        if surf.kind in _CURVED_CHARTS or isinstance(surf, SplineSurface):
+        if surf.kind in _CURVED_CHARTS or isinstance(surf, _BOUNDED_PATCHES):
             test = ~np.any(split[eid], axis=1) & np.any(~fixed[eid], axis=1)
             if isinstance(surf, SplineSurface) and surf.collapsed:
                 test &= np.all(np.any(triangles != np.roll(triangles, -1, axis=1), axis=2), axis=1)
@@ -1853,7 +1942,7 @@ def _split_planar_lobes(surf, uv, xyz, pinch, tol, limit):
 def _triangulate(surf, outer, xyz, holes, tol, limit, contacts=()):
     boundaries = [hole for hole, _ in holes]
     _check_rings([outer, *boundaries], contacts)
-    if isinstance(surf, SplineSurface) and (surf.periodic_u or surf.periodic_v) and not holes:
+    if isinstance(surf, _BOUNDED_PATCHES) and (surf.periodic_u or surf.periodic_v) and not holes:
         strip = _seamed_strip(surf, outer, xyz, tol, limit)
         if strip is not None:
             return strip
@@ -2596,6 +2685,11 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             loops = [_read_loop(model, b, edges, curves, mm, tol / 4, limit, math.inf) for b in args[1]]
             if not loops or len(set(args[1])) != len(loops):
                 raise StepError("STEP: advanced face has no bounds or a repeated bound")
+            if isinstance(surf, _Extrusion) and surf.curve.kind == "B_SPLINE_CURVE_WITH_KNOTS":
+                refs = {e for loop in loops for e, _ in loop.edges}
+                if not refs:
+                    raise StepError("STEP: the spline extrusion needs edge bounds", reason="unsupported_trim")
+                surf = surf.spline_chart([edges[e] for e in sorted(refs)], tol)
             use.update(eref for loop in loops for eref, _ in loop.edges)
             faces.append(_Face(fref, surf, _flag(args[3]), loops))
         except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
@@ -2638,7 +2732,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     for face, (_, part), (uv, radial, caps, gap) in zip(faces, parts, samples):
         tri = V[F[offset:offset + len(part)]]
         offset += len(part)
-        if isinstance(face.surface, (SplineSurface, _Revolution)):
+        if isinstance(face.surface, (*_BOUNDED_PATCHES, _Revolution)):
             centre = uv.mean(axis=1)
         else:
             centre, _ = face.surface.params(tri.mean(axis=1))
@@ -2655,7 +2749,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
         trim = input_gap + trim_error
         repair = bool(refs & repaired) or gap > max(allowance, _slop(tri.reshape(-1, 3)))
         patch_limit = tol + input_gap if repair else tol
-        if isinstance(face.surface, SplineSurface):
+        if isinstance(face.surface, _BOUNDED_PATCHES):
             exact = face.surface.eval(uv[..., 0], uv[..., 1])
             snap = np.linalg.norm(tri - exact, axis=2).max(axis=1)
             linear = face.surface.linear_error(uv)
