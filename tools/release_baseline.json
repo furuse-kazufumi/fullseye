@@ -1992,7 +1992,7 @@
     "merit_function":"io_side_effect: unsafe parameter: efl_target: io_parameter",
     "merit_operands_list":null,
     "mesh_area":null,
-    "mesh_cut_by_plane":"not_verified: sample_run_failed",
+    "mesh_cut_by_plane":null,
     "mesh_cut_open":null,
     "mesh_decimate_preserving":"io_side_effect: unsafe parameter: target_faces: io_parameter",
     "mesh_detail_map":"not_verified: sample_run_failed",
@@ -2025,7 +2025,7 @@
     "mesh_torus":null,
     "mesh_unfold":null,
     "mesh_unfold_length":"io_side_effect: unsafe parameter: path: io_parameter",
-    "mesh_unfold_raster":"not_verified: nonfinite_output",
+    "mesh_unfold_raster":null,
     "mesh_unfold_to_3d":null,
     "mesh_unfold_to_flat":null,
     "mesh_volume":null,
@@ -8253,5 +8253,5 @@
     "鋳物の巣を CT で数える":["blob_label","cv_cc_count","count_obj"],
     "黒い光沢部品の形を偏光で測る":["sfp_normals","polarization_separate","polarization_dolp_map"]
   },
-  "version":"1.3.11"
+  "version":"1.3.12"
 }

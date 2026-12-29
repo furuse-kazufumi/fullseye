@@ -293,6 +293,17 @@ def test_wrong_pictures_are_refused_with_what_was_expected(image, part):
         Model([image])
 
 
+@pytest.mark.parametrize("image", [np.full((8, 9), np.nan), np.full((8, 9, 3), np.nan), np.full((8, 9), np.inf, np.float32)], ids=["grey", "colour", "inf"])
+@pytest.mark.parametrize("view", ["histogram", "profile", "joint", "scatter"])
+def test_a_picture_without_a_finite_number_has_nothing_to_zoom(image, view):
+    model = charts.from_item(charts._packed(image, "x", view=view))
+    with pytest.raises(ValueError, match="no finite number"):
+        model.visible()
+    if view in ("joint", "scatter"):
+        with pytest.raises(ValueError, match="no finite number"):
+            charts.from_item(charts._packed(image, "x", view=view, zoom=(0, 1)))
+
+
 @pytest.mark.parametrize("text", ["", "foo", "range", "range a b", "range nan 3", "hue 1", "box 1 2", "line 0 0 0 0", "view x", "channel pink", "log maybe", "zoom 5 5"])
 def test_wrong_words_are_refused_and_change_nothing(text):
     model = Model([RGB])

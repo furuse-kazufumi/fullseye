@@ -50,6 +50,7 @@ zooms (1, 2, 3 ...) on a screen at 100 % were right and are unchanged. These num
 - An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved by up to half a pixel of the screen.
 - The suggestion box takes private names, paths and secrets out of a long text without spaces in milliseconds; 16,000 characters took about 10
   seconds. What is taken out is the same.
+- A joint or scatter chart with `zoom` of a picture that holds only NaN says that there is no finite number. It ended with an `AttributeError`.
 - The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30

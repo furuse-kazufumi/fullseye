@@ -454,6 +454,8 @@ class Picture:
         if feature == "chroma":
             return Axis(feature, np.arange(CHROMAS + 1) * 100.0 / (CHROMAS - 1), unit="%")
         levels = self.levels
+        if levels is None:                                       # only NaN and infinity
+            raise ValueError("the picture holds no finite number: there is no axis to zoom")
         if levels.whole:
             return self._whole_axis(feature, levels.offset, levels.offset + levels.count - 1)
         if levels.scale:                                         # as for whole numbers: borders between the values, equally many in each step
@@ -1443,6 +1445,8 @@ class Model:
 
     def visible(self):
         """What the axes show now: codes, distances, or steps of both axes."""
+        if self.levels is None:
+            raise ValueError("the picture holds no finite number: there is no axis to zoom")
         if self.view == "histogram":
             return self.zoomed.get("histogram", (0.0, float(self.levels.count)))
         if self.view == "profile":
