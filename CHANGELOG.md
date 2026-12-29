@@ -20,6 +20,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Through MCP, `apply_metrology_model_select`, `bandpass`, `envelope_spectrum`, `measure_curved_width` and `order_spectrum` can now be run.
 - The guide to vibration took the envelope of a bearing signal twice, which showed a wrong frequency. It now gives the raw signal and the band
   to `envelope_spectrum`.
+- Content that a result window refuses leaves nothing behind. A text or a table without its `content` left a window in which every later
+  list of the windows failed. An open window keeps what it showed, and a refusal uses up no window number.
 
 ## 1.4.0 — 2026-12-30
 
