@@ -25,6 +25,28 @@ The answers are the same. Three warnings now also say what 2.0.0 does:
   `template=` with the call. The result is the same.
 - `moments_region_2nd_invar`, the old name of `moments_region_2nd`, also gives its `DeprecationWarning` on the GPU.
 
+`fullseye upgrade-check PATH` finds the following uses and gives the replacement. [The list with the replacements](docs/UPGRADE_2_0.md) also names the
+changes that stay out of 2.0.0 because nothing announces them yet.
+
+- `d1_volume_labels_points`: Split volume/fvolume and labels by dimension. Use volregion for rle_region and points for pointcloud.
+- `d1_image_sets`: Use image_set and colorimage_set for same-shape grey and colour sequences. Preserve the supported stack forms.
+- `d4_locate_empty`: Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results.
+- `strict_empty_fallback`: Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results.
+- `signed_xld_chain`: Provide signed derivative components, unfiltered crossings, XLD attributes and Domain round trips.
+- `image_conversion_split`: Make convert_image_type perform actual type conversion and give the existing quantization an explicit entry.
+- `sort_names`: Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas.
+- `algo_aliases`: Remove the two deprecated algo aliases after checking generated C aliases.
+- `region_moments_alias`: Remove the old moments alias while preserving its stored genome slot and rewriting saved references.
+- `whole_image_tiling`: Refuse diagnosed whole-image operations through simple tilers.
+- `order_antialiasing`: In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.
+- `unsafe_axes`: Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.
+- `realrun_positions_out`: Return positions and geometry in frame units instead of run coordinates.
+- `realrun_positions_in`: Interpret points, centres, rings and offsets in frame units with a containing-pixel convention where specified. Preserve raw runs.
+- `realrun_bbox`: Use frame coordinates for outer box edges, extents and public box arguments. Provide the index-space box separately.
+- `realrun_centroid_empty`: Return a declared NaN centroid for an empty scalar region. Preserve NaN rows for family results.
+- `realrun_ellipsoid`: Use the 3-D equivalent ellipsoid radius formula sqrt(5 * eigenvalue) for physical covariance.
+- `realrun_records_validation`: Retire the approved spellings, adopt named records and refuse input cases identified by the validation plan.
+
 ### Fixed
 
 - `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
