@@ -304,10 +304,10 @@ def main() -> None:
     # --- 汎用ループ: 全オペで 有限性 / 型(sort) / 決定性 を検証 ---
     for name in OPS:
         op = by[name]
-        out = op.fn(input_for(op.in_sort), _A, _B)  # ← 全オペを実際に呼ぶ
+        out = op.fn(input_for(op.in_kind), _A, _B)  # ← 全オペを実際に呼ぶ
         _assert_finite(name, out)
-        _assert_typed(name, out, op.out_sort)
-        _assert_deterministic(name, op, op.in_sort)
+        _assert_typed(name, out, op.out_kind)
+        _assert_deterministic(name, op, op.in_kind)
 
     # --- 強い GT(beat-the-null 付き代表オペ) ---
     print("GT checks:")

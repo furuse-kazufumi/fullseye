@@ -3470,7 +3470,7 @@ class Stage:
     op: str
     a: float
     b: float
-    sort: str  # the sort this stage operates on (for readability/codegen)
+    sort: str  # Stage input data kind / 段の入力データ種
 
 
 def decode(genome, start: str = IMAGE) -> list[Stage]:
@@ -3613,7 +3613,7 @@ def pipeline_stages(genome, start: str = IMAGE) -> list[dict]:
     it reloads to the SAME pipeline on any install that has the named ops, via
     :func:`decode_by_names`. This is the cross-install-reproducible counterpart
     to the index-based :func:`decode`."""
-    return [{"op": s.op, "a": float(s.a), "b": float(s.b), "sort": s.sort}
+    return [{"op": s.op, "a": float(s.a), "b": float(s.b), "sort": s.data_kind}
             for s in decode(genome, start) if s.op != "identity"]
 
 

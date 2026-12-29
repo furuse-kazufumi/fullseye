@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import api
 import imgio
 import recipes
+from _data_kind import data_kind_prose
 import engine        # pipeline validation (Problems panel) — diagnose_stages
 import param_specs   # per-op knob presentation (label / range / unit / int / choice / bool)
 import flow          # v14 perception panel
@@ -7474,7 +7475,7 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
         if os.path.exists(p):
             try:
                 with open(p, encoding="utf-8") as f:
-                    return help_plain_markup(_abs_fig_src(f.read(), _help_fig_root()))
+                    return help_plain_markup(_abs_fig_src(data_kind_prose(f.read()), _help_fig_root()))
             except Exception:
                 break
     m = meta or {}
@@ -7485,7 +7486,7 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
         def _esc(s):
             return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         sig = _esc(op_signature_detail(m)).replace("\n", "<br>")
-        desc = _esc(m.get("desc") or "")
+        desc = _esc(data_kind_prose(m.get("desc") or ""))
         return ("<h2 style='color:#f5a524;margin:0 0 4px 0'>%s "
                 "<span style='color:#8b91a0;font-size:11px'>· general-algorithm tier</span></h2>"
                 "<p style='color:#8b91a0'><b>%s</b></p>"
@@ -7578,7 +7579,7 @@ def op_help_html_3d(name, meta=None, lang="en", subdir="3d"):
         if os.path.exists(p):
             try:
                 with open(p, encoding="utf-8") as f:
-                    return f.read() + opassist_html(name)
+                    return data_kind_prose(f.read()) + opassist_html(name)
             except Exception:
                 pass
 
@@ -7593,7 +7594,8 @@ def op_help_html_3d(name, meta=None, lang="en", subdir="3d"):
             "<p>%s</p>"
             "<p style='color:#8b91a0;font-size:11px'>%s</p>"
             % (_e(name), _e(m.get("category", "operator")), _e(ins),
-               _e(m.get("out", "?")), _e(m.get("doc") or ""), _e(tr(_NO_HELP_PAGE_NOTE)))) + opassist_html(name)
+               _e(m.get("out", "?")), _e(data_kind_prose(m.get("doc") or "")),
+               _e(tr(_NO_HELP_PAGE_NOTE)))) + opassist_html(name)
 
 
 def _python_highlighter_class(QtGui, QtCore):
@@ -16884,7 +16886,7 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:
                 break
             _help_cur.update(kind="guide", name=stem, dim="2d")
-            help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + body))
+            help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + data_kind_prose(body)))
             flash(tr("opened guide: %s") % stem)
             return
         flash(tr("guide not built: run `py -3.11 tools/opdocs.py html`"))

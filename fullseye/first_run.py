@@ -47,6 +47,11 @@ EXTRAS = Step(
     Text("If a backend is missing, install the extra named in the diagnostic. Use the standard install for the image example below.",
          "バックエンドが足りない時は診断に示された extra を入れます。下の画像の例には標準インストールを使えます。"),
 )
+DATA_KIND_HELP = Text(
+    "A data kind tells you what a value is, such as an image, a region or a table, "
+    "and an operator's data kinds tell you what it takes and gives back.",
+    "データ種は画像、領域、表など値の種類を表し、演算子がどの種類を受け取り何を返すかを示します。",
+)
 STUDIO = Step(
     Text("Open Studio and load an image", "Studio を起動して最初の画像を開く"),
     ("fullseye-studio", "python -m studio"),
@@ -60,8 +65,8 @@ STUDIO = Step(
 SEARCH = Step(
     Text("Find an operator and check its contract", "演算子を探して契約を確認する"),
     ("fullseye ops --search gaussian", "fullseye has gaussian"),
-    Text("Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. Use `fullseye ops --data-kind region` to filter by input data kind. The `has` command takes the exact operator name and shows its input and output data kinds and how to call it.",
-         "検索は全層を対象に、演算子の名前・HALCON 名・分類の一部を照合します。英語の 1 語で探します。名前は HALCON 流の綴りです(例: サブピクセルは `sub_pix`)。`fullseye ops --data-kind region` で入力データ種を絞れます。`has` は正確な名前で引き、演算子の入出力データ種と呼び出し方を表示します。"),
+    Text("Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. Use `fullseye ops --data-kind region` to filter by input data kind. The `has` command takes the exact operator name and shows its input and output data kinds and how to call it. " + DATA_KIND_HELP.en,
+         "検索は全層を対象に、演算子の名前・HALCON 名・分類の一部を照合します。英語の 1 語で探します。名前は HALCON 流の綴りです(例: サブピクセルは `sub_pix`)。`fullseye ops --data-kind region` で入力データ種を絞れます。`has` は正確な名前で引き、演算子の入出力データ種と呼び出し方を表示します。" + DATA_KIND_HELP.ja),
     Text("Zero matches does not mean the operator is absent. Apart from showing, reading and saving a picture, Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search \"remove noise\"`, which also takes Japanese. Check the required backend and match each output data kind to the next input data kind.",
          "0 件は演算子が無いという意味ではありません。ここでは、画像の表示・読み込み・保存のほかは日本語が当たらず、2 語以上もほとんど当たりません。英語の 1 語にするか、`fullseye-rag search \"ノイズ除去\"` のようにやりたい事を言葉で探します。必要なバックエンドと、前段と次段でデータ種がつながるかを確認します。"),
 )

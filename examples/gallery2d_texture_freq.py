@@ -170,10 +170,10 @@ def run_contracts() -> int:
                         f"on input '{iname}' (a={a}, b={b})")
 
         # (3) declared out_sort on the primary input
-        primary = input_for(op.in_sort)
+        primary = input_for(op.in_kind)
         out = op.fn(np.array(primary, copy=True)
                     if isinstance(primary, np.ndarray) else primary, 0.5, 0.5)
-        _check_out_sort(name, out, op.out_sort)
+        _check_out_sort(name, out, op.out_kind)
 
         # (4) determinism: bit-identical on repeated calls, across the battery
         for iname, iv in battery.items():

@@ -4,7 +4,7 @@
     py -3.11 examples/typed_results_markdown.py
 
 【この例が示すこと】
-``fs.to_markdown(value, sort)`` で table / points / region / image を Markdown に。表は本物の
+``fs.to_markdown(value, data_kind)`` で table / points / region / image を Markdown に。表は本物の
 GFM、画素にできないものは 1 行要約。``fs.json_block`` で厳密な JSON を ```json フェンスに包み、
 ``fs.extract_json`` で Markdown 文書から fullseye 封筒だけを bit 一致で回収する(assert)。
 ``fs.report`` は「読める」と「機械で戻せる」を 1 文書で両立する(with_json=True)。
@@ -50,9 +50,9 @@ def main() -> int:
 
     # 埋め込んだ厳密な JSON を回収 —— points は bit 一致で戻る。
     recovered = fs.extract_json(doc)
-    got = {sort: val for val, sort in recovered}
+    got = {data_kind: val for val, data_kind in recovered}
     assert "points" in got and np.array_equal(got["points"].view(np.uint8), pts.view(np.uint8))
-    print("\nextract_json: 回収した sort =", sorted(got))
+    print("\nextract_json: 回収したデータ種 =", sorted(got))
     print("points 往復 bit 一致 =", np.array_equal(got["points"].view(np.uint8), pts.view(np.uint8)))
 
     # 異種フェンス(普通の json)は無視、fail-closed も確認。

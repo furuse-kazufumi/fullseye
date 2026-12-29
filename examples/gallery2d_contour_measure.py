@@ -256,14 +256,14 @@ def main() -> int:
     failures = []
     for name in OPS:
         op = ops._BY_NAME[name]
-        x = input_for(op.in_sort)
+        x = input_for(op.in_kind)
         try:
             out1 = op.fn(_copy_input(x), 0.5, 0.5)
         except Exception as e:  # 例外は握り潰さず記録して大声で失敗させる
             failures.append(f"{name}: RAISED {type(e).__name__}: {e}")
             continue
         # 契約1: 有限 + 宣言 out_sort に一致
-        _assert_finite_and_typed(name, out1, op.out_sort)
+        _assert_finite_and_typed(name, out1, op.out_kind)
         # 契約2: 決定的（同一入力 → ビット一致）
         out2 = op.fn(_copy_input(x), 0.5, 0.5)
         assert _equal(out1, out2), f"{name}: 非決定的（同一入力で出力が異なる）"

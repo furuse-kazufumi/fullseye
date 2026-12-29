@@ -131,9 +131,9 @@ def check_universal_contracts() -> tuple[int, list[str]]:
     for name in active_ops:
         assert name in BY, f"op '{name}' が REGISTRY に存在しない(登録漏れ/改名)"
         op = BY[name]
-        assert op.in_sort == "image" and op.out_sort == "image", (
-            f"{name}: 期待した image->image でない ({op.in_sort}->{op.out_sort})")
-        base = input_for(op.in_sort)
+        assert op.in_kind == "image" and op.out_kind == "image", (
+            f"{name}: 期待した image->image でない ({op.in_kind}->{op.out_kind})")
+        base = input_for(op.in_kind)
         for a, b in KNOBS:
             out = BY[name].fn(base.copy(), a, b)   # 例外はここで伝播 = FAIL loudly
             out = np.asarray(out)

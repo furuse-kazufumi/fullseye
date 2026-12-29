@@ -192,9 +192,9 @@ def _color_names() -> set:
 def build_md() -> str:
     rows = ["# imgevolve — cross-library operator catalog", "",
             f"{ops.N_OPS} operators across {len(ops.categories())} categories, "
-            f"typed by sort (image/region/feature). Each maps to the nearest single-call API "
+            f"typed by data kind (image/region/feature). Each maps to the nearest single-call API "
             "in HALCON / OpenCV / scikit-image / MATLAB. `-` = no direct one-call analog.", "",
-            "| op | sort | category | halcon | opencv | skimage | matlab |",
+            "| op | data kind | category | halcon | opencv | skimage | matlab |",
             "|---|---|---|---|---|---|---|"]
     for op in ops.REGISTRY:
         an = _analogs(op.name)
@@ -207,7 +207,7 @@ def build_md() -> str:
         have = sum(1 for op in ops.REGISTRY if _analogs(op.name).get(lib, "-") != "-")
         rows.append(f"- {lib}: {have}/{ops.N_OPS}")
     rows += ["", "## Roadmap toward full coverage",
-             "- HALCON ~2100 operators: add regions/XLD-contours/matching/OCR/calibration sorts.",
+             "- HALCON ~2100 operators: add regions/XLD-contours/matching/OCR/calibration data kinds.",
              "- OpenCV ~2500 functions, scikit-image ~300: extend registry per family; analogs auto-tracked here.",
              "- Adding an op with its ANALOGS row extends the catalog + search + codegen automatically.", ""]
     return "\n".join(rows)

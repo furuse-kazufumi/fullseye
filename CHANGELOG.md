@@ -7,6 +7,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.0 — Unreleased
 
+<<<<<<< HEAD
 ### Planned for 2.0.0
 
 1.4.0 keeps the programs written for 1.3 running with the same answers. These changes are left for 2.0.0.
@@ -28,6 +29,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   without a measurement, a smaller halo, colour images) runs as before, with a warning. `trusted_callable=True` turns the warning off.
 - Fullseye Studio keeps a read-only copy of the input image so cached results stay consistent when the caller
   edits the original array. Assign a new image or call `set_image` to update the pipeline input.
+=======
+### Data kind names
+
+- Python operator listings and pipeline descriptions include `in_kind` and `out_kind` alongside their legacy keys.
+- CLI and MCP search hints use “data kind” wording and recommend the new argument names.
+- `fullseye.JSON_SORTS` remains available by attribute lookup. `vars(fullseye)` lists `JSON_DATA_KINDS` and omits `JSON_SORTS`.
+>>>>>>> src/datakind
 
 ### Results that say why an answer is undecided
 

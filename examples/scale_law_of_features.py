@@ -92,7 +92,7 @@ def nearest_dim(p: float) -> str:
 
 def main() -> int:
     names = sorted(o.name for o in _ops._BY_NAME.values()
-                   if o.in_sort == "region" and o.out_sort in ("feature", "match", "counts"))
+                   if o.in_kind == "region" and o.out_kind in ("feature", "match", "counts"))
     print("=" * 78)
     print("特徴の次元を、真値を一つも使わずに測る —— 形を k 倍にして何倍になるか")
     print("  対象 %d op / 拡大は np.kron(整数倍・補間なし)で 2 倍と 3 倍" % len(names))

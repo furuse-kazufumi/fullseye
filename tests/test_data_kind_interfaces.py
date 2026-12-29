@@ -70,6 +70,32 @@ def test_ordering_flags_and_algorithms_keep_their_meaning(monkeypatch, capsys):
         assert old[:2] == current[:2]
 
 
+def test_cli_and_guides_explain_data_kinds(monkeypatch, capsys):
+    from fullseye.first_run import DATA_KIND_HELP, guide
+
+    code, help_text, stderr = _cli(imgevolve.main, ["ops", "--help"], monkeypatch, capsys)
+    assert code == 0 and not stderr
+    assert DATA_KIND_HELP.en in " ".join(help_text.split())
+    package = Path(fullseye.__file__).parent
+    readme = (package.parent / "README.md").read_text(encoding="utf-8")
+    assert DATA_KIND_HELP.en in " ".join(readme.replace("**", "").split())
+    llms = (package / "llms.txt").read_text(encoding="utf-8")
+    assert llms == guide("en", for_llm=True)
+    assert DATA_KIND_HELP.en in llms and "start_kind" in llms and "start_sort" not in llms
+    skill = (package / "skill_template" / "SKILL.md").read_text(encoding="utf-8")
+    assert 'list_ops(data_kind="region"' in skill and "type (sort)" not in skill
+
+
+@pytest.mark.parametrize("lang", ["ja", "en", "de", "hi", "ko", "zh", "tw"])
+def test_studio_operator_help_uses_data_kind_wording(lang):
+    import studio
+
+    html = studio.op_help_html("quat_color_filter", lang, dim="quat")
+    for kind in ("rgbimage", "qimage"):
+        assert f"{kind}</code> data kind" in html
+        assert f"{kind}</code> sort" not in html
+
+
 def test_index_keeps_its_default_shape(tmp_path):
     entry = Path(imgevolve.__file__).resolve()
     command = [sys.executable, str(entry), "index"]
@@ -177,6 +203,29 @@ def test_advertised_schemas_and_describe_enum(catalog, tmp_path):
     assert new["result"]["structuredContent"]["description"]["data_kind"]["data_kind"] == "region"
 
 
+@pytest.mark.parametrize("modern", [False, True])
+@pytest.mark.parametrize("preferred", [False, True])
+def test_suggested_pipeline_matches_both_advertised_validation_schemas(
+    catalog, tmp_path, monkeypatch, modern, preferred
+):
+    store = HandleStore(roots=[], thumb_dir=tmp_path)
+    args = {"query": "otsu"}
+    args.update({"start_kind": "image", "goal_kind": "region"} if preferred else
+                {"start_sort": "image", "goal_sort": "region"})
+    suggestion = server.dispatch(_request("suggest_pipeline", args, modern=modern), catalog, store)
+    pipeline = suggestion["result"]["structuredContent"]["pipeline"]
+    assert pipeline["start_kind" if preferred else "start_sort"] == "image"
+    for profile in ("full", "minimal"):
+        monkeypatch.setenv("FULLSEYE_MCP_PROFILE", profile)
+        advertised = server.handle_tools_list({})
+        schema = next(row["inputSchema"] for row in advertised["tools"]
+                      if row["name"] == "fullseye_validate_pipeline")
+        server._validate(schema, pipeline)
+        checked = server.dispatch(_request("validate_pipeline", pipeline, modern=modern), catalog, store)
+        assert checked["result"]["structuredContent"]["valid"]
+        assert checked["result"]["structuredContent"]["out_sort"] == "region"
+
+
 def test_mcp_metadata_aliases_keep_diagnostic_codes(catalog, tmp_path):
     store = HandleStore(roots=[], thumb_dir=tmp_path)
     no_input = {"start_kind": "image", "stages": [{"op": "gaussian", "inputs": []}]}
@@ -203,6 +252,12 @@ def test_mcp_metadata_aliases_keep_diagnostic_codes(catalog, tmp_path):
     envelope = inspected["structuredContent"]["json"]
     assert envelope["fullseye_data_kind"] == envelope["fullseye_sort"] == "signal"
     np.testing.assert_array_equal(fullseye.from_jsonable(envelope)[0], value)
+
+
+def test_mcp_operator_help_uses_data_kind_wording(catalog):
+    body = catalog.help("quat_color_filter")["body"]
+    assert "``rgbimage`` data kind" in body
+    assert "``qimage`` data kind" in body
 
 
 @pytest.mark.parametrize("as_json", [False, True])

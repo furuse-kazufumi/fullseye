@@ -133,12 +133,12 @@ def exercise_all(op_names: list[str]) -> int:
         op = BY[name]
         # 族不変条件: この族は宣言上すべて image -> image。
         assert op.category in TARGET_CATS, f"{name}: category {op.category!r} が対象外"
-        assert op.in_sort == "image" and op.out_sort == "image", (
-            f"{name}: この族は image->image のはずが {op.in_sort}->{op.out_sort}")
+        assert op.in_kind == "image" and op.out_kind == "image", (
+            f"{name}: この族は image->image のはずが {op.in_kind}->{op.out_kind}")
 
         for a, b in KNOBS:
             try:
-                out = op.fn(input_for(op.in_sort), a, b)
+                out = op.fn(input_for(op.in_kind), a, b)
             except Exception as e:  # noqa: BLE001 — 落ちた op は隠さず大声で失敗させる
                 raise AssertionError(f"{name} が knob ({a},{b}) で例外: {type(e).__name__}: {e}") from e
 
@@ -155,7 +155,7 @@ def exercise_all(op_names: list[str]) -> int:
             assert amin >= -1e-6, f"{name}: 負の強度 min={amin} (knob {a},{b})"
             assert amax <= 2.0 + 1e-6, f"{name}: 強度が暴走 max={amax} (knob {a},{b})"
             # 決定的: 同じ入力・同じ knob → ビット同一。
-            again = op.fn(input_for(op.in_sort), a, b)
+            again = op.fn(input_for(op.in_kind), a, b)
             assert np.array_equal(out, again, equal_nan=True), (
                 f"{name}: 非決定的(同一入力で出力が変わった, knob {a},{b})")
 

@@ -126,13 +126,13 @@ def main() -> int:
     # --- 全 op 普遍契約: 有限 / out_sort 一致 / [0,1] / 決定性(ビット一致) ---
     for name in OPS:
         op = BY[name]
-        x = input_for(op.in_sort)
+        x = input_for(op.in_kind)
         try:
-            o1 = op.fn(input_for(op.in_sort), 0.5, 0.5)
-            o2 = op.fn(input_for(op.in_sort), 0.5, 0.5)
+            o1 = op.fn(input_for(op.in_kind), 0.5, 0.5)
+            o2 = op.fn(input_for(op.in_kind), 0.5, 0.5)
         except Exception as e:  # 落ちた op は握りつぶさず大声で失敗
             raise AssertionError(f"op {name!r} が例外を送出: {type(e).__name__}: {e}") from e
-        _assert_out_sort(name, o1, op.out_sort)
+        _assert_out_sort(name, o1, op.out_kind)
         a1, a2 = np.asarray(o1, float), np.asarray(o2, float)
         assert a1.shape == a2.shape and np.array_equal(a1, a2), \
             f"{name}: 非決定的(同一入力で出力がビット不一致)"

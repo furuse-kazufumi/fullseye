@@ -109,8 +109,8 @@ def _same(x, y) -> bool:
 
 
 def _check_contract(name, op, out) -> None:
-    """out が op.out_sort の契約を満たすか(有限・型・値域)を検証。違反は AssertionError。"""
-    os_ = op.out_sort
+    """out が op.out_kind の契約を満たすか(有限・型・値域)を検証。違反は AssertionError。"""
+    os_ = op.out_kind
     if os_ in ("region", "image"):
         assert isinstance(out, np.ndarray), f"{name}: out_sort={os_} だが ndarray でない ({type(out)})"
         assert out.ndim == 2, f"{name}: 2 次元でない (ndim={out.ndim})"
@@ -148,7 +148,7 @@ def main() -> int:
     failed = []
     for name in OPS:
         op = BY[name]
-        inp = input_for(op.in_sort)
+        inp = input_for(op.in_kind)
         try:
             for (a, b) in KNOBS:
                 out = op.fn(inp.copy() if isinstance(inp, np.ndarray) else dict(inp), a, b)

@@ -128,13 +128,13 @@ def run_family() -> tuple[int, list[str]]:
     exercised = 0
     for name in active_ops:
         op = ops._BY_NAME[name]                       # name→op(重複名は同じ実体へ解決)
-        img = input_for(op.in_sort)
+        img = input_for(op.in_kind)
         try:
             out1 = op.fn(img.copy(), *KNOB)
             out2 = op.fn(img.copy(), *KNOB)           # 決定性: 同一入力 → ビット一致
         except Exception as exc:                       # 握りつぶさず大声で失敗させる
             raise AssertionError(f"{name}: raised {type(exc).__name__}: {exc}") from exc
-        _assert_typed_finite(name, out1, op.out_sort)
+        _assert_typed_finite(name, out1, op.out_kind)
         assert np.array_equal(out1, out2), f"{name}: non-deterministic (same input, different output)"
         exercised += 1
     expected = len(BASE_OPS) + (len(KORNIA_OPTIONAL) - len(skipped))

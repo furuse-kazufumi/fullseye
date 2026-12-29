@@ -445,7 +445,7 @@ EXAMPLES = [
      "name": "op の返り値(型付き)を Markdown で読める形にし、JSON を埋め込んで戻す",
      "summary": "table / points は本物の GFM 表、image / region は 1 行要約(画素は描かない)。json_block で厳密な "
                 "JSON を ```json フェンスに包み、extract_json で Markdown 文書から fullseye 封筒だけを bit 一致で回収。"
-                "report は『読める』と『機械で戻せる』を with_json で 1 文書に両立。異種フェンスは無視し未知 sort は断る。"},
+                "report は『読める』と『機械で戻せる』を with_json で 1 文書に両立。異種フェンスは無視し未知のデータ種は断る。"},
     {"id": "inspection_fixture", "task": "workflow", "data": "synthetic",
      "name": "既知の良品/不良品セットで検査レシピと仕様を配備前に検定し、余裕(margin)を測る",
      "summary": "inspection_fixture(good, bad, recipe, measure, spec) = 良品が全部 ok かつ不良品が全部 ng なら passed、"
@@ -637,12 +637,12 @@ EXAMPLES = [
                 "それらしい数を返さずに落ちることまで見せる。ハードは 1 つも要らない。"},
     {"id": "xlsx_report", "task": "workflow", "data": "synthetic",
      "name": "型付きの検査結果を Excel(.xlsx)レポートに書き出す",
-     "summary": "mdio.report と同じ (見出し, value, sort) の列から現場が使う .xlsx を作る。測定表・点群・"
+     "summary": "mdio.report と同じ (見出し, value, data_kind) の列から現場が使う .xlsx を作る。測定表・点群・"
                 "スカラはセルに、画像はサムネイルを 1 枚埋め込む(openpyxl、optional)。書いて openpyxl で開き直し "
-                "セル値と埋め込み画像数を assert。jsonio=機械 / mdio=読む / xlsxio=配る の第 3 系統。未知 sort は断る。"},
+                "セル値と埋め込み画像数を assert。jsonio=機械 / mdio=読む / xlsxio=配る の第 3 系統。未知のデータ種は断る。"},
     {"id": "typed_results_json", "task": "workflow", "data": "synthetic",
      "name": "op の返り値(型付き)を JSON に出して bit そのままで戻す",
-     "summary": "image / region / points / contour / feature / matrix / table を sort ごとの一つの JSON 形に。"
+     "summary": "image / region / points / contour / feature / matrix / table を データ種ごとの一つの JSON 形に。"
                 "浮動小数は base64 の float64 で往復 bit 一致、region は run-length、非有限値は封筒に印を立てて運ぶ。"
                 "save_json / load_json でファイル一往復、to_json_lines / from_json_lines で JSONL 台帳。"
                 "★match は慣例が 2 つ混在するので橋を作らず断る(fail-closed)。"},
@@ -1352,7 +1352,7 @@ EXAMPLES = [
     {"id": "gallery2d_smoothing_rank", "task": "family_coverage", "data": "synthetic",
      "name": "平滑化・ランク・復元フィルタ族を総なめ", "summary":
          "gaussian/median/bilateral/rank/restoration など平滑化フィルタ族の全 op を実行し、"
-         "有限性・out_sort・決定性を機械検証(代表 op は beat-the-null GT)。"},
+         "有限性・出力データ種・決定性を機械検証(代表 op は beat-the-null GT)。"},
     {"id": "gallery2d_edges", "task": "family_coverage", "data": "synthetic",
      "name": "エッジ・微分・コーナー演算子族を総なめ", "summary":
          "sobel/laplace/canny/harris などエッジ・勾配・コーナー検出族の全 op を GT 検証。"},

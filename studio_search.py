@@ -5,7 +5,7 @@ Studio の UX 案 ①(目的検索): 利用者は正式な op 名を知らない
 名前の一覧ではなく次の 3 群で返す。
 
 * ``applicable``         — 今の入力の型(sort)のまま適用できる(台帳が宣言している、または
-  :func:`opassist.accepted_sorts` の**実測**が ``works``)。
+  :func:`opassist.accepted_data_kinds` の**実測**が ``works``)。
 * ``needs_preprocessing`` — 型が合わないが、2 手以内の前処理(producers / consumers で繋ぐ op の列 = ``bridge``)で届く。
 * ``other``              — 今の入力が分からない、または 2 手以内では届かない。
 
@@ -13,7 +13,7 @@ Studio の UX 案 ①(目的検索): 利用者は正式な op 名を知らない
 
 * 検索そのものは :func:`fullseye.opsearch.search_ops` に任せ、**順位は作り直さない**
   (群の中の並びは検索の点数順 = 同点は ``search_ops`` の並びのまま)。
-* :func:`opassist.accepted_sorts` は op を何度も走らせて測る高価な関数。**上位 k 件にだけ**、
+* :func:`opassist.accepted_data_kinds` は op を何度も走らせて測る高価な関数。**上位 k 件にだけ**、
   型が宣言と合わなかった台帳 op にだけ使い、op ごとに ``_ACCEPTED`` へ覚える(全レジストリには掛けない)。
 * 型の語彙は 2 つある(台帳 = ``image2d`` / ``mask`` …、2-D レジストリ = ``image`` / ``region`` …)。
   同じものを指す対を :data:`SORT_ALIASES` で同一視してから比べる。
@@ -167,7 +167,7 @@ STAPLE_COMPOUND_OK_JA = ("エッジ", "ノイズ", "ネガ", "サーモ")
 #: 定番の欄に出す件数の上限
 STAPLES_MAX = 6
 
-#: ``accepted_sorts`` の実測結果を op ごとに覚える(高価なので。テストは :func:`clear_caches` で空にする)
+#: ``accepted_data_kinds`` の実測結果を op ごとに覚える(高価なので。テストは :func:`clear_caches` で空にする)
 _ACCEPTED: dict = {}
 _EDGE_CACHE: dict = {}
 _BRIDGE_CACHE: dict = {}
@@ -353,7 +353,7 @@ def _edges() -> dict:
 def _class_members(cls: str) -> list:
     """代表型 ``cls`` に寄る台帳側の型名(``producers`` / ``consumers`` に渡せるもの)。"""
     import opassist
-    known = set(opassist.known_sorts())
+    known = set(opassist.known_data_kinds())
     return [s for s in known if canonical_sort(s) == cls]
 
 
@@ -446,11 +446,11 @@ def _fits_declared(in_sort: Optional[str], cur: Optional[str]) -> bool:
 
 
 def _measured_works(name: str, cur_sort: str) -> bool:
-    """台帳 op が宣言外の今の型も**実測で通す**か(``accepted_sorts`` の ``works``)。結果は op ごとに覚える。"""
+    """台帳 op が宣言外の今の型も**実測で通す**か(``accepted_data_kinds`` の ``works``)。結果は op ごとに覚える。"""
     import opassist
     if name not in _ACCEPTED:
         try:
-            _ACCEPTED[name] = opassist.accepted_sorts(name)
+            _ACCEPTED[name] = opassist.accepted_data_kinds(name)
         except Exception:                                    # noqa: BLE001 - 測れない op は「通すとは言わない」
             _ACCEPTED[name] = {}
     got = _ACCEPTED[name]
@@ -515,7 +515,7 @@ def search_grouped(query: str, current_value: Any = None, current_sort: Optional
     query : 検索語(:data:`fullseye.opsearch.LANGS` のどの言語でも)。
     current_value : 今の入力の値。型は :func:`current_sort_of` が推す。
     current_sort : 型を呼び出し側が分かっているときはこれが優先(推定を上書き)。
-    k : 検索で取る件数の上限。``accepted_sorts`` の実測も**高々 k 回**。
+    k : 検索で取る件数の上限。``accepted_data_kinds`` の実測も**高々 k 回**。
     lang : 表示言語(既定は問い合わせから推す)。
 
     Returns

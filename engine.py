@@ -7,7 +7,7 @@ procedure from your own application without rewriting it).
 
 A pipeline is a list of ``(op, a, b)`` stages. The engine loads one from the JSON
 Studio's "Save pipeline" writes, from an ``--ops`` string, or from a Python list,
-then lets you introspect its input/output sorts, tune each stage's knobs, and
+then lets you inspect its input and output data kinds, tune each stage's knobs, and
 execute it on a numpy frame (whole, up to a stage, or stage-by-stage). It also
 ``validate``-s the pipeline (unknown ops, sort mismatches) — the same check that
 powers the Studio diagnostics panel.
@@ -213,7 +213,7 @@ def _thread_sort(cur, op) -> str:
     so it KEEPS the incoming sort rather than resetting it to "matches everything".
     Reading the declaration literally made ``diagnose_stages`` go blind after an
     identity stage (``[gaussian, identity, vol_gaussian]`` -> no warning while
-    ``[gaussian, vol_gaussian]`` warns) and ``output_sort()`` report ``"any"``
+    ``[gaussian, vol_gaussian]`` warns) and ``output_kind()`` report ``"any"``
     for a pipeline that plainly produces an image (2026-09-02 review)."""
     if op.out_kind == _ANY and cur is not None:
         return cur
@@ -486,6 +486,11 @@ class FullseyeEngine:
 
     def input_kind(self):
         """The first known operator’s input data kind / 最初の既知の op の入力データ種。"""
+        if type(self).input_sort is not FullseyeEngine.input_sort:
+            return self.input_sort()
+        return self._infer_input_kind()
+
+    def _infer_input_kind(self):
         for name, *_ in self.stages:
             op = api.find_op(name)
             if op is not None:
@@ -498,6 +503,11 @@ class FullseyeEngine:
         A pass-through op such as ``identity`` keeps its input data kind.
         そのまま通す op は入力データ種を引き継ぎ、先頭では ``"any"`` になる。
         """
+        if type(self).output_sort is not FullseyeEngine.output_sort:
+            return self.output_sort()
+        return self._infer_output_kind()
+
+    def _infer_output_kind(self):
         cur = None
         for name, *_ in self.stages:
             op = api.find_op(name)
@@ -505,8 +515,8 @@ class FullseyeEngine:
                 cur = _thread_sort(cur, op)
         return cur
 
-    input_sort = _deprecated_name(input_kind, "input_sort")
-    output_sort = _deprecated_name(output_kind, "output_sort")
+    input_sort = _deprecated_name(_infer_input_kind, "input_sort", "input_kind")
+    output_sort = _deprecated_name(_infer_output_kind, "output_sort", "output_kind")
 
     def validate(self) -> list[dict]:
         """Structural problems (unknown ops / sort mismatches); [] if sound."""

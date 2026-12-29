@@ -42,6 +42,12 @@ def test_source_mirrors_runtime_conditional_clip(tmp_path):
     assert "isinstance(_v, np.ndarray) and _v.ndim in (2, 3)" in src
 
 
+def test_codegen_uses_a_known_problems_input_kind(tmp_path):
+    name = "vol_denoise"
+    info, _ = _emit_and_load(np.zeros(ops.GENOME_LEN), tmp_path, name)
+    assert info["input_sort"] == "volume"
+
+
 def test_feature_final_matches_runtime_and_is_not_clipped(tmp_path):
     g = _final_genome("feature")
     assert g is not None, "expected to find a feature-final genome"
