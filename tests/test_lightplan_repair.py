@@ -145,14 +145,14 @@ def test_settled_checks_the_lead_and_refuses_ties_and_unchecked_widths():
         f"{dimension} x{factor}" for dimension in ("width", "depth", "length", "all") for factor in (0.9, 1.1)
     }
 
-    single = fs.light_plan(h, p, CUT, {"across": lights["across"]}, surface="satin")
-    assert not single["settled"] and single["margin"] is None and single["score_error"] is None
-    assert "only one candidate" in single["settled_reasons"][0]
+    single = fs.light_plan(h, p, CUT, {"across": lights["across"]}, surface=SURFACE)
+    assert single["visible"] is True and single["settled"] and single["best_group"] == ["across"]
+    assert single["margin"] is None and single["score_error"] is None
     tie = fs.light_plan(h, p, CUT, dict.fromkeys(("b", "a"), lights["across"]), surface="satin")
     assert not tie["settled"] and not tie["decided"] and tie["margin"] == 0
     assert "tie" in tie["settled_reasons"][0]
     narrow = fs.light_plan(h, p, dict(CUT, width_mm=2.05 * p), lights, surface=SURFACE, pairs=False)
-    assert not narrow["settled"]
+    assert not narrow["settled"] and narrow["visible"] is None
     width_down = next(row for row in narrow["size_check"] if row["case"] == "width x0.9")
     assert not width_down["holds"] and "2 pixels" in width_down["reason"]
     unchecked = fs.light_plan(h, p, CUT, lights, check_size=False, surface="satin")
@@ -170,6 +170,22 @@ def test_unknown_angles_include_the_midpoints_in_the_stability_trial():
     merged = fs.light_plan(h, p, dict(CUT, angle_deg=None), lamps, surface=SURFACE, n_angles=6,
                            pairs=False, check_size=False)
     assert trial["best"] == merged["best"]
+
+
+def test_an_individual_direction_can_put_a_light_in_the_group():
+    # 方向別の首位は最悪角で負けても候補に残す。 / Keep a direction's winner even if its worst angle loses.
+    h, p = np.zeros((24, 24)), 0.08
+    lights = {"shallow": fs.light_source("point", position=(0, 40, 40)),
+              "oblique": fs.light_source("point", position=(15, 15, 60))}
+    plan = fs.light_plan(h, p, dict(CUT, angle_deg=None), lights, surface=SURFACE, n_angles=2, pairs=False,
+                         min_lead=0, noise=0.006)
+    rows = {row["light"]: row["score_by_angle"] for row in plan["table"]}
+    assert rows["shallow"][0] > rows["oblique"][0] > rows["shallow"][1]
+    assert rows["oblique"][1] > rows["shallow"][1]
+    bounds = plan["stability"]["score_bounds"]
+    assert bounds["shallow"]["upper"] < bounds["oblique"]["lower"]
+    assert plan["best"] == "oblique" and set(plan["best_group"]) == set(lights)
+    assert plan["visible"] is True and not plan["settled"]
 
 
 def test_a_highlight_between_the_subpixels_does_not_settle_the_wrong_light():
@@ -343,6 +359,34 @@ def test_map_reading_matches_a_smooth_surface():
     np.testing.assert_allclose(z, -0.05 * q**2, atol=2e-4)
     np.testing.assert_allclose(zx, 0.2 * q * x / 0.36, atol=1e-2)
     np.testing.assert_allclose(zy, 0.2 * q * y / 0.36, atol=1e-2)
+
+
+@pytest.mark.parametrize("angle, fine, core, dtype", [(0, 1, False, np.float64), (31, 2, True, np.float64),
+                                                     (113, 3, False, np.float32)])
+def test_sampled_v_groove_uses_the_same_walls_as_its_dimensions(angle, fine, core, dtype):
+    # 芯と溝全体のマスクのどちらでも同じ壁を使う。 / Use the same walls for a core mask or the entire groove.
+    p, shape = 0.05, (24, 28)
+    x, y = lightplan._grid(shape, p)
+    h = 0.001 * np.sin(4 * x + 11 * y)
+    dims = dict(width_mm=0.25, depth_mm=0.023, length_mm=0.425, angle_deg=angle, center_mm=(0.02, -0.03))
+    height = fs.groove(tuple(n * fine for n in shape), p / fine, **dims).astype(dtype)
+    maps = {"mask": height < (-0.1 * dims["depth_mm"] if core else 0), "height_mm": height}
+    lights = side_lights()
+    given = fs.light_plan(h, p, dims, lights, surface="satin")
+    sampled = fs.light_plan(h, p, maps, lights, surface="satin")
+    for key in ("best", "settled", "visible", "best_group"):
+        assert sampled[key] == given[key]
+    for a, b in zip(sampled["table"], given["table"]):
+        assert a["score"] == pytest.approx(b["score"], rel=1e-6)
+        assert a["mean_contrast"] == pytest.approx(b["mean_contrast"], abs=1e-7)
+
+
+def test_undersampled_v_groove_map_names_the_resolution_limit():
+    p, shape = 0.05, (24, 28)
+    dims = dict(width_mm=0.16, depth_mm=0.023, length_mm=0.43, angle_deg=27, center_mm=(0.01, -0.03))
+    height = fs.groove(shape, p, **dims)
+    with pytest.raises(ValueError, match="height map resolution is too coarse to resolve the V-groove walls"):
+        fs.light_plan(np.zeros(shape), p, {"mask": height < 0, "height_mm": height}, side_lights(), surface=SURFACE)
 
 
 def test_a_dent_a_bump_and_a_stain_are_ranked():
@@ -524,7 +568,10 @@ def test_nearly_equal_lights_come_back_as_a_group():
     assert not plan["settled"] and set(plan["best_group"]) == {"low", "near"} and plan["visible"] is True
     distant = dict(low, emitters=low["emitters"] * [1, 1, 1.02])
     plan = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, near=distant, top=top), **options)
-    assert not plan["settled"] and plan["best_group"] == ["low"]
+    assert not plan["settled"] and plan["visible"] is True and plan["best_group"] == ["low", "near"]
+    narrowed = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, near=distant, top=top),
+                             min_lead=0, **options)
+    assert narrowed["settled"] and narrowed["best_group"] == ["low"]
     alone = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, top=top), **options)
     assert alone["settled"] and alone["best_group"] == ["low"]
 

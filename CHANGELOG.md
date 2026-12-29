@@ -45,9 +45,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `light_plan` includes emitter sampling in its score intervals for bars, rectangular grids, concentric rings, discs,
   partial domes, lights with separated parts, and scattered point sets. It also carries radiance uncertainty into the
   combined-light scores. `stability["light_points"]` lists the layouts and scores tested.
-- `light_plan` needs a `surface` and no longer assumes satin. It says when no light shows the defect (`visible`, `min_score`) and
-  lists the lights that can reach first place within their score intervals (`best_group`). The exposure rule, its level and the allowed share of
-  saturated pixels can be set (`exposure`, `exposure_level`, `max_saturated`).
+- `light_plan` needs a `surface` and says when no light shows the defect (`visible`, `min_score`). `best_group` includes
+  every light within the lead after sampling error and every trial winner. A visible group of one light settles.
+  The exposure rule, level and allowed share of saturated pixels can be set (`exposure`, `exposure_level`, `max_saturated`).
+- A height map sampled from a finite V groove uses the same walls and scoring region as the groove dimensions.
+  A recognized groove with undersampled walls reports a resolution error.
 - `light_plan` scores a round region without a direction. Earlier, the arrangement of its pixels chose the averaging direction.
 
 ### Fixed
