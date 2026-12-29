@@ -116,6 +116,8 @@ def encode_tree(value, folder: str, _depth: int = 0, _counter: list | None = Non
             raise TypeError("unsupported numpy scalar dtype %s" % value.dtype)
         return {"t": "g", "dtype": value.dtype.str, "v": encode_tree(value.item(), folder, _depth + 1, counter)}
     if isinstance(value, np.ndarray):
+        if value.dtype.kind == "U" and value.nbytes <= INLINE_TOTAL_BYTES:      # words, one per row of a result: a plain list of texts
+            return encode_tree(value.tolist(), folder, _depth + 1, counter)
         if value.dtype.kind not in _NUMERIC_KINDS:
             raise TypeError("unsupported array dtype %s (only numeric arrays cross the worker boundary)" % value.dtype)
         arr = np.asarray(value, order="C")                 # np.ascontiguousarray would turn shape () into (1,)

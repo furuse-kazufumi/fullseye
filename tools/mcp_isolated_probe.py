@@ -61,6 +61,18 @@ def _ramp(top: float) -> np.ndarray:
     return np.tile(np.linspace(0.0, top, 32), (24, 1))
 
 
+def _disk() -> np.ndarray:
+    """A bright disk with a soft edge, radius 8 px, in the middle of 33 x 33 pixels."""
+    r = np.hypot(*(np.mgrid[0:33, 0:33] - 16.0))
+    return np.clip(8.5 - r, 0.0, 1.0)
+
+
+def _ringing(rate: float = 8000.0) -> np.ndarray:
+    """Half a second of a bearing: a resonance at 2000 Hz that swells 100 times a second / 軸受の音: 2 kHz の共振が毎秒 100 回大きくなる。"""
+    t = np.arange(int(rate / 2)) / rate
+    return (1.0 + 0.5 * np.cos(2 * np.pi * 100.0 * t)) * np.sin(2 * np.pi * 2000.0 * t)
+
+
 #: 見本の値を自動で作れない op の、手で書いた見本(物理として意味のある値)。
 EXAMPLES: dict[str, dict] = {
     # ★2026-12-27: 条件の文と、項目の列のある表・線分の一覧が要る
@@ -98,6 +110,11 @@ EXAMPLES: dict[str, dict] = {
     "object_judge": {"producers": ["object_learn"], "args": [None, {"area": [110.0, 150.0], "length": [32.0, 33.0]}]},
     "mt_distance": {"producers": ["mt_space"], "args": [None, {"area": [120, 150], "length": [30, 31]}]},
     "mt_limit": {"args": [[0.5, 0.8, 1.1, 0.9, 1.4, 1.2]], "kwargs": {"bad": [2.5, 4.0, 1.3]}},
+    # ★2026-12-29: 標本化の速さと帯域は、型から作った 1 では決まらない(帯域の幅が 0 になる)
+    "bandpass": {"args": [_ringing()], "kwargs": {"rate": 8000.0, "low": 1500.0, "high": 2500.0}},
+    "envelope_spectrum": {"args": [_ringing()], "kwargs": {"rate": 8000.0, "low": 1500.0, "high": 2500.0}},
+    "order_spectrum": {"args": [_ringing()], "kwargs": {"rate": 8000.0, "rpm": 3000.0, "samples_per_rev": 128}},
+    "apply_metrology_model_select": {"args": [{"objects": [{"type": "circle", "p": [16.0, 16.0, 8.0], "n": 24}]}, _disk()]},
     "group_labelimage": {"args": [[[1, 1, 0], [0, 2, 2], [3, 0, 0]], [1, 2, 1]]},
     "bottle_image": {"kwargs": {"radius_mm": 30.0, "wall_mm": 2.0, "height_mm": 120.0, "fill_fraction": 0.6,
                                 "n_glass": 1.52, "n_liquid": 1.333, "pixel_pitch_um": 200.0}},
