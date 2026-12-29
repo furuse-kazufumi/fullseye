@@ -39,6 +39,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from contextvars import ContextVar
 from dataclasses import dataclass
+from fractions import Fraction
 from heapq import heappop, heappush
 import math
 import os
@@ -84,6 +85,10 @@ class StepError(ValueError):
     def __init__(self, message, *, reason=None):
         super().__init__(message)
         self.reason = reason
+
+
+class _MeshInterference(StepError):
+    """A verified triangle intersection. 実際に交差する三角形を検出した。"""
 
 
 _REFUSAL = {
@@ -1651,7 +1656,12 @@ def _band(surf, face, wrapping, tol, limit, holes=()):
         xyz[:len(low)] = low_xyz
     if high_xyz is not None:
         xyz[-len(high):] = high_xyz
-    return uv, xyz, tri, surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE"), caps
+    radial = surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE")
+    if isinstance(surf, _Revolution) and surf.curve.kind == "LINE" and (singular_lo or singular_hi):
+        rim = high if singular_lo else low
+        radial = (abs(surf.curve.d @ surf.z) > 64 * np.finfo(float).eps
+                  and np.ptp(rim[:, 1]) <= _slop(surf.eval(*rim.T)))
+    return uv, xyz, tri, radial, caps
 
 
 def _rotate_rim(uv, xyz, index):
@@ -1985,6 +1995,10 @@ def _face_chord_error(surf, uv, triangles, radial, caps):
         probes = np.einsum("bi,tij->tbj", _FACET_SAMPLES, tri)
         if radial:
             puv, _ = surf.params(probes)
+            if isinstance(surf, _Revolution):
+                # Preserve height along the axis at a conical pole.
+                # 円錐の極では軸方向の高さを保って射影する。
+                puv[..., 1] = ((probes - surf.curve.p) @ surf.z) / (surf.curve.d @ surf.z)
             if caps is not None:
                 # Preserve height fraction between the two trims while moving the chord
                 # point to the corresponding polar angle on the cylinder.
@@ -2113,6 +2127,28 @@ def _weld(vertices, faces):
         vertices, faces = vertices[first], inv.reshape(-1)[faces]
     used, index = np.unique(faces, return_inverse=True)
     return vertices[used], index.reshape(faces.shape)
+
+
+def _welded_triangles(faces, owners, vertex_count):
+    """A collapsed facet must still be covered by an edge of its own face.
+    縮退した三角形は、同じ面の残った辺で覆われていることを確認する。
+    """
+    ordered = np.sort(faces, axis=1)
+    keep = (ordered[:, 0] != ordered[:, 1]) & (ordered[:, 1] != ordered[:, 2])
+    if keep.all():
+        return keep
+    collapsed = ordered[~keep]
+    invalid = owners[~keep]
+    if np.any(collapsed[:, 0] == collapsed[:, 2]):
+        raise StepError("STEP: shell vertex welding collapsed a triangle to a point", reason="topology")
+    for f in np.unique(invalid):
+        tri = faces[keep & (owners == f)]
+        side = np.sort(tri[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+        keys = np.unique(side @ [vertex_count, 1])
+        wanted = collapsed[invalid == f][:, [0, 2]] @ [vertex_count, 1]
+        if not np.isin(wanted, keys).all():
+            raise StepError("STEP: welding would erase a boundary of face #%d" % f, reason="topology")
+    return keep
 
 
 def _components(links, size):
@@ -2264,6 +2300,69 @@ def _pierces(a, b, normal, signed, shared, eps):
     return np.any(ends & within & ~np.any(at_shared & shared[:, None], axis=2), axis=1)
 
 
+def _exact_triangle_contact(a, b, shared):
+    """Resolve a suspect intersection on the exact binary vertex coordinates.
+    交差の疑いを、頂点の二進浮動小数点の値そのものから判定する。
+    """
+    coords = [float(x).as_integer_ratio() for x in np.r_[a.ravel(), b.ravel()]]
+    # The denominators are powers of two, so one integer scale preserves all signs.
+    # 分母は二の累乗なので、一つの整数尺度で符号を正確に保てる。
+    scale = max(d for _, d in coords)
+    values = [n * (scale // d) for n, d in coords]
+    points = list(zip(values[::3], values[1::3], values[2::3]))
+    a, b = points[:3], points[3:]
+    allowed = [a[k] for k in np.flatnonzero(shared)]
+
+    def sub(p, q):
+        return tuple(x - y for x, y in zip(p, q))
+
+    def dot(p, q):
+        return sum(x * y for x, y in zip(p, q))
+
+    def cross(p, q):
+        return tuple(p[i - 2] * q[i - 1] - p[i - 1] * q[i - 2] for i in range(3))
+
+    def sides(p):
+        return [sub(p[i], p[i - 1]) for i in range(3)]
+
+    ea, eb = sides(a), sides(b)
+    na, nb = cross(ea[1], ea[2]), cross(eb[1], eb[2])
+    da, db = ([dot(sub(v, p0), n) for v in p] for p, p0, n in ((a, b[0], nb), (b, a[0], na)))
+    if min(da) > 0 or max(da) < 0 or min(db) > 0 or max(db) < 0:
+        return False
+    line = cross(na, nb)
+    if not any(line):
+        contact = None
+        for edge in (*ea, *eb):
+            axis = cross(na, edge)
+            pa, pb = ([dot(v, axis) for v in p] for p in (a, b))
+            lo, hi = max(min(pa), min(pb)), min(max(pa), max(pb))
+            if lo > hi:
+                return False
+            if lo == hi:
+                ta, tb = ([dot(v, edge) for v, s in zip(p, proj) if s == lo]
+                          for p, proj in ((a, pa), (b, pb)))
+                contact = (max(min(ta), min(tb)), min(max(ta), max(tb)), [dot(v, edge) for v in allowed])
+        if contact is None:
+            return True
+        lo, hi, span = contact
+    else:
+        axis = max(range(3), key=lambda i: abs(line[i]))
+
+        def section(p, d):
+            stations = [v[axis] for v, s in zip(p, d) if s == 0]
+            for i in range(3):
+                j = i - 1
+                if d[i] * d[j] < 0:
+                    stations.append(Fraction(d[j] * p[i][axis] - d[i] * p[j][axis], d[j] - d[i]))
+            return min(stations), max(stations)
+
+        a0, a1 = section(a, da)
+        b0, b1 = section(b, db)
+        lo, hi, span = max(a0, b0), min(a1, b1), [v[axis] for v in allowed]
+    return lo <= hi and (not span or lo < min(span) or hi > max(span))
+
+
 def _check_crossings(vertices, faces, owners):
     triangles = vertices[faces]
     normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
@@ -2290,10 +2389,11 @@ def _check_crossings(vertices, faces, owners):
         hit[plane] = _coplanar_hits(a[plane], b[plane], na[plane], eps, shared_count[plane] == 0)
         hit[cross] = (_pierces(a[cross], b[cross], nb[cross], da[cross], on_a[cross], eps)
                       | _pierces(b[cross], a[cross], na[cross], db[cross], on_b[cross], eps))
-        if hit.any():
-            k = np.flatnonzero(hit)[0]
-            raise StepError("STEP: crossing or overlap between faces #%d and #%d (triangles %d and %d)"
-                            % (owners[i[k]], owners[j[k]], i[k], j[k]), reason="topology")
+        for k in np.flatnonzero(hit):
+            _spend(1, "resolving a close triangle contact")
+            if _exact_triangle_contact(a[k], b[k], on_a[k]):
+                raise _MeshInterference("STEP: crossing or overlap between faces #%d and #%d (triangles %d and %d)"
+                                        % (owners[i[k]], owners[j[k]], i[k], j[k]), reason="topology")
 
 
 def _inside(point, mesh):
@@ -2727,19 +2827,22 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
         source_gap = max(source_gap, gap)
     V, F = _weld(*_join_meshes(parts))
     owners = np.concatenate(ids)
-    open_edges = _check_shell_edges(V, F, owners, bool(shell.omitted))
+    keep = _welded_triangles(F, owners, len(V))
+    open_edges = _check_shell_edges(V, F[keep], owners[keep], bool(shell.omitted))
     worst, offset = 0., 0
     for face, (_, part), (uv, radial, caps, gap) in zip(faces, parts, samples):
         tri = V[F[offset:offset + len(part)]]
+        intact = keep[offset:offset + len(part)]
         offset += len(part)
         if isinstance(face.surface, (*_BOUNDED_PATCHES, _Revolution)):
-            centre = uv.mean(axis=1)
+            centre = uv[intact].mean(axis=1)
         else:
-            centre, _ = face.surface.params(tri.mean(axis=1))
+            centre, _ = face.surface.params(tri[intact].mean(axis=1))
         norm = face.surface.normal(*centre.T)
         if not face.forward:
             norm = -norm
-        signed = np.einsum("ij,ij->i", norm, np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]))
+        sound = tri[intact]
+        signed = np.einsum("ij,ij->i", norm, np.cross(sound[:, 1] - sound[:, 0], sound[:, 2] - sound[:, 0]))
         if np.any(signed <= 0) or not np.isfinite(signed).all():
             raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref,
                             reason="topology")
@@ -2764,6 +2867,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             raise StepError("STEP: face #%d cannot meet %.9g mm (sampled patch deviation %.9g mm, "
                             "trim deviation %.9g mm)" % (face.ref, tol, error, trim), reason="tolerance")
         worst = max(worst, error, trim, input_gap)
+    F, owners = F[keep], owners[keep]
     volume = None
     if not shell.omitted:
         volume = mesh_volume((V - V.mean(axis=0), F))
@@ -2849,7 +2953,14 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         # File uncertainty uses at most a quarter of the chord budget. / ファイルの不確かさは弦誤差予算の四分の一まで。
         allowance = min(uncertainty, _MAX_UNCERTAINTY_MM, tol / 4)
         try:
-            prototypes[sid] = _mesh_solid(model, shells, mm, rad, tol, limit, allowance)
+            try:
+                prototypes[sid] = _mesh_solid(model, shells, mm, rad, tol, limit, allowance)
+            except _MeshInterference:
+                pass
+            if sid not in prototypes:
+                # Retry a verified intersection using a finer mesh under the same read budget.
+                # 交差を確認した場合は、同じ読み込み予算でより細かく分割して再検証する。
+                prototypes[sid] = _mesh_solid(model, shells, mm, rad, tol / 2, limit, min(allowance, tol / 8))
         except StepError as err:
             raise _with_detail("STEP: solid #%d" % sid, err) from err
 

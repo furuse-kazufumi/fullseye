@@ -423,16 +423,16 @@ def test_refuses_untrusted_and_unsupported():
     with pytest.raises(S.StepError, match="cycle"):
         S.read_step_mesh(cyc)
     # Two unsupported faces, identified by name, count and ID. / 非対応の二面を名前・件数・ID で通知する。
-    bad = good.replace("CYLINDRICAL_SURFACE(", "SURFACE_OF_LINEAR_EXTRUSION(")
+    bad = good.replace("CYLINDRICAL_SURFACE(", "RECTANGULAR_TRIMMED_SURFACE(")
     bad = bad.replace("PLANE('',#", "B_SPLINE_SURFACE('',#", 1)
-    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, SURFACE_OF_LINEAR_EXTRUSION x 1") as refused:
+    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, RECTANGULAR_TRIMMED_SURFACE x 1") as refused:
         S.read_step_mesh(bad)
     assert refused.value.reason == "unsupported" and str(refused.value).startswith(
         "This STEP file uses unsupported solid or surface geometry. Export a solid B-rep, STL or 3MF.")
     with pytest.raises(S.StepError, match="requires return_info"):
         S.read_step_mesh(bad, skip_unsupported=True)
     _, r = _read(bad, skip_unsupported=True)
-    assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "SURFACE_OF_LINEAR_EXTRUSION": 1}
+    assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "RECTANGULAR_TRIMMED_SURFACE": 1}
     assert not r["closed"] and r["volume_mm3"] is None
     assert (r["solids"], r["solids_in_file"], r["faces_meshed"], r["faces_in_file"]) == (0, 1, 1, 3)
     assert len(r["omitted_solids"]) == 1 and len(r["omitted_faces"]) == 2 and r["open_edges"] > 0
@@ -1002,6 +1002,17 @@ def test_closed_spline_seams_and_pole(seam, swapped, pole):
 def test_closed_spline_requires_matching_sides():
     with pytest.raises(S.StepError, match="closed B-spline sides do not meet"):
         _read(_closed_spline_tube(3., 4., mismatch=True))
+
+
+def test_grazing_faces_distinguish_separation_from_intersection():
+    a = np.array([[-1., 0., 0.], [1., 0., 0.], [0., 1., 0.]])
+    b = np.array([[0., -.25, 1e-12], [0., .5, 1e-12], [.3, .5, 1e-12]])
+    f = np.arange(6).reshape(2, 3)
+    owners = np.array([5, 6])
+    S._check_crossings(np.vstack((a, b)), f, owners)
+    b[0, 2] = -b[0, 2]
+    with pytest.raises(S.StepError, match="crossing or overlap between faces #5 and #6"):
+        S._check_crossings(np.vstack((a, b)), f, owners)
 
 
 @pytest.mark.parametrize("support", ["extrusion", "spline extrusion"])
