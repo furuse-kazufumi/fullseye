@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_rgb.inputs.jpg">img_to_rgb: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>회색 영상에 색상과 채도를 주어 (H,W,3) RGB 영상(sort <code style="color:#22d3bf">rgbimage</code>)으로 만든다.</p>
+<p>회색 영상에 색상과 채도를 주어 (H,W,3) RGB 영상(데이터 종류 <code style="color:#22d3bf">rgbimage</code>)으로 만든다.</p>
 <p>이색성 반사 모델(확산 = 착색, 경면 = 흰색)의 형태로 만든다:</p>
 <p><code style="color:#22d3bf">mix = (1 - sat) + sat * chroma</code>, <code style="color:#22d3bf">chroma = HSV(hue, 1, 1)</code>, <code style="color:#22d3bf">spec = clip((gray - 0.75) / 0.25, 0, 1) ** 2</code>, <code style="color:#22d3bf">rgb = gray * (mix * (1 - spec) + spec)</code>. 즉 어두운~중간 화소는 색상으로 착색되고, <b>밝기 0.75를 넘는 화소일수록 흰색(무채색)으로돌아간다</b>. 채도 0이면 3채널이 같은 값인 회색(<code style="color:#22d3bf">spec</code>과 무관하게 입력 그 자체). 어느 채널도 입력 이하이므로 값 범위는 [0,1]에 머문다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 색상 <code style="color:#22d3bf">hue = a</code>(0에서 빨강, 1/3에서 초록, 2/3에서 파랑, 1에서 빨강으로 돌아온다).</p>

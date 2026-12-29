@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">varmodel_score — SPC <code style="color:#22d3bf">variation</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">image2d × table</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.varmodel_score(image, model, mask=None, align=&#x27;check&#x27;)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import varmodel; varmodel.varmodel_score(image, model, mask=None, align=&#x27;check&#x27;)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsspc.get(&quot;varmodel_score&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
@@ -24,6 +24,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_good_sample_variation_model">poc_good_sample_variation_model</a> — <code style="color:#22d3bf">py -3.11 examples/poc_good_sample_variation_model.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_patch_anomaly">poc_patch_anomaly</a> — <code style="color:#22d3bf">py -3.11 examples/poc_patch_anomaly.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_match_deform_inspect">shape_match_deform_inspect</a> — <code style="color:#22d3bf">py -3.11 examples/shape_match_deform_inspect.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
 <p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">variation</code>)</h3>

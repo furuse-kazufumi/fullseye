@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_reconstruction, poc_aoi_ct_traceability, poc_ct_fidelity, poc_sem_tem_same_particle]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # radon_transform — TOMOGRAPHY `forward` op
@@ -25,7 +25,7 @@ Rows of the result are projection angles and columns are detector bins. The
 convention is fixed here and never negotiated again; every other operator in
 this module reads it the same way, and a transposed sinogram is structurally
 indistinguishable from a valid one (see :mod:`opstomography` for the measured
-consequences of not giving it its own sort).
+consequences of not giving it its own data kind).
 
 The ray at detector bin ``j`` and angle ``theta`` is the line
 ``x cos(theta) + y sin(theta) = j - (n_det-1)/2``, with ``x`` the column

@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 771efcdb3836 -->
+<!-- i18n-source-sha: 00b9e106c3a7 -->
 # Speed-condition guide
 
 [日本語](SPEED_GUIDE.md) · **English**

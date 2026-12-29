@@ -6,10 +6,10 @@ in: video
 out: table
 halcon: train_variation_model
 gpu: あり(許可リスト)
-examples: [poc_good_sample_variation_model, poc_patch_anomaly]
+examples: [poc_good_sample_variation_model, poc_patch_anomaly, shape_match_deform_inspect]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # varmodel_fit — SPC `variation` op
@@ -64,6 +64,7 @@ wrong shape, or zero spread left after the floor.
 
 - [poc_good_sample_variation_model](../../../../examples/poc_good_sample_variation_model.py) — `py -3.11 examples/poc_good_sample_variation_model.py`
 - [poc_patch_anomaly](../../../../examples/poc_patch_anomaly.py) — `py -3.11 examples/poc_patch_anomaly.py`
+- [shape_match_deform_inspect](../../../../examples/shape_match_deform_inspect.py) — `py -3.11 examples/shape_match_deform_inspect.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

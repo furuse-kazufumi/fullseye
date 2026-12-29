@@ -18,20 +18,20 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1668,
-  "refused": 1174,
+  "allowed": 1676,
+  "refused": 1177,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 128,
-   "mcp_pipeline_failed": 9,
+   "mcp_pipeline_failed": 10,
    "memory_limit": 3,
-   "no_sample_input": 32,
+   "no_sample_input": 33,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
    "sample_run_failed": 919,
    "time_limit": 9,
-   "unsupported_value": 20
+   "unsupported_value": 21
   }
  },
  "ops": {
@@ -20439,6 +20439,97 @@
    },
    "array_params": []
   },
+  "effort_cost": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "effort_cost",
+   "data": [
+    {
+     "name": "arm",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "q_rad",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "masses_kg",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "com_m",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "payload_kg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "payload_com_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "g_mps2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.80665
+    },
+    {
+     "name": "torque_scale_Nm",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "motion_weight",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.01
+    },
+    {
+     "name": "start_rad",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "effort_cost",
+      "inputs": [
+       "have:table",
+       "have:signal",
+       "have:signal",
+       "have:matrix"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "elastic_deform": {
    "ledger": [
     "ops3d",
@@ -24269,6 +24360,99 @@
      {
       "op": "find_caltab",
       "inputs": [
+       "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "find_deformable_shape_model": {
+   "ledger": [
+    "opsmatchreg",
+    "OPSMATCHREG"
+   ],
+   "key": "find_deformable_shape_model",
+   "data": [
+    {
+     "name": "model",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "angles",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "sequence of float or None"
+    },
+    {
+     "name": "max_displacement",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "float or None"
+    },
+    {
+     "name": "max_slope",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.25,
+     "doc": "float"
+    },
+    {
+     "name": "min_score",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "min_explained",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.55
+    },
+    {
+     "name": "max_matches",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1,
+     "doc": "int"
+    },
+    {
+     "name": "grid_pitch",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "smooth_sigma",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "find_deformable_shape_model",
+      "inputs": [
+       "have:table",
        "have:image"
       ]
      }
@@ -30695,6 +30879,76 @@
        "sin_in": 1.0,
        "sin_out": 1.0
       }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "gravity_torque": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "gravity_torque",
+   "data": [
+    {
+     "name": "arm",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "q_rad",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "masses_kg",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "com_m",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "payload_kg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "payload_com_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "g_mps2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.80665
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "gravity_torque",
+      "inputs": [
+       "have:table",
+       "have:signal",
+       "have:signal",
+       "have:matrix"
+      ]
      }
     ]
    },
@@ -38653,6 +38907,132 @@
      {
       "op": "learn_ndim_norm",
       "inputs": [
+       "have:matrix"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "least_effort_pose": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "least_effort_pose",
+   "data": [
+    {
+     "name": "arm",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "tip_pose",
+     "sort": "matrix",
+     "literal": false
+    },
+    {
+     "name": "masses_kg",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "com_m",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "payload_kg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "payload_com_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "g_mps2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.80665
+    },
+    {
+     "name": "torque_scale_Nm",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "motion_weight",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.01
+    },
+    {
+     "name": "start_rad",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "fixed_joints",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": []
+    },
+    {
+     "name": "task_mask",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "pos_tol_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-07
+    },
+    {
+     "name": "ang_tol_rad",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-07
+    },
+    {
+     "name": "near_cost_slack",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "least_effort_pose",
+      "inputs": [
+       "have:table",
+       "have:matrix",
+       "have:signal",
        "have:matrix"
       ]
      }
@@ -59960,6 +60340,76 @@
    },
    "array_params": []
   },
+  "potential_energy": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "potential_energy",
+   "data": [
+    {
+     "name": "arm",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "q_rad",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "masses_kg",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "com_m",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "payload_kg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "payload_com_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "g_mps2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 9.80665
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "potential_energy",
+      "inputs": [
+       "have:table",
+       "have:signal",
+       "have:signal",
+       "have:matrix"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "potential_flow_joukowski": {
    "ledger": [
     "opsmath",
@@ -64705,6 +65155,53 @@
    },
    "array_params": []
   },
+  "rectify_deformable_shape_match": {
+   "ledger": [
+    "opsmatchreg",
+    "OPSMATCHREG"
+   ],
+   "key": "rectify_deformable_shape_match",
+   "data": [
+    {
+     "name": "model",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "match",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "scene_valid",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "array-like of bool or None"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "rectify_deformable_shape_match",
+      "inputs": [
+       "have:table",
+       "have:image",
+       "have:table"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "refine_lm": {
    "ledger": [
     "ops3d",
@@ -68251,6 +68748,122 @@
    },
    "array_params": []
   },
+  "rough_contact": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "rough_contact",
+   "data": [
+    {
+     "name": "height1_mm",
+     "sort": "matrix",
+     "literal": false
+    },
+    {
+     "name": "pixel_mm",
+     "sort": "scalar",
+     "literal": true
+    }
+   ],
+   "params": [
+    {
+     "name": "height2_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "E1_MPa",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "nu1",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "E2_MPa",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "nu2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "force_N",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "approach_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "periodic",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    },
+    {
+     "name": "hardness_MPa",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-10
+    },
+    {
+     "name": "max_iter",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 2000
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "rough_contact",
+      "inputs": [
+       "have:matrix"
+      ],
+      "params": {
+       "pixel_mm": 0.01,
+       "E1_MPa": 80.0,
+       "nu1": 0.25,
+       "force_N": 0.025,
+       "periodic": true
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "rough_transmission": {
    "ledger": [
     "opsoptics",
@@ -68329,6 +68942,61 @@
       "op": "roughness_map",
       "inputs": [
        "have:depth"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "roundness_profile": {
+   "ledger": [
+    "opsfit",
+    "OPSFIT"
+   ],
+   "key": "roundness_profile",
+   "data": [
+    {
+     "name": "points",
+     "sort": "keypoints",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "form_order",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "max_order",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 8
+    },
+    {
+     "name": "max_gap_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 30.0
+    },
+    {
+     "name": "source_max_order",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "roundness_profile",
+      "inputs": [
+       "have:keypoints"
       ]
      }
     ]
@@ -94854,6 +95522,7 @@
   "anomaly_pro": "sample_run_failed",
   "anomaly_region_overlap": "sample_run_failed",
   "antialias": "sample_run_failed",
+  "apply_metrology_model_select": "no_sample_input",
   "apply_transport": "io_parameter",
   "arc": "sample_run_failed",
   "arm_clearance": "sample_run_failed",
@@ -95361,6 +96030,7 @@
   "lockin_walsh_codes": "sample_run_failed",
   "lomb_scargle": "sample_run_failed",
   "lookup_lexicon": "sample_run_failed",
+  "love_kernel": "mcp_pipeline_failed",
   "m3c2_distance": "sample_run_failed",
   "map_image": "sample_run_failed",
   "mapf_cbs": "sample_run_failed",
@@ -95387,6 +96057,7 @@
   "mdr_spring_bed": "sample_run_failed",
   "mean_edge_error": "sample_run_failed",
   "mean_reprojection_error": "sample_run_failed",
+  "measure_curved_width": "unsupported_value",
   "measure_text": "io_parameter",
   "membrane_delta_from_normals": "sample_run_failed",
   "membrane_indent_shape": "sample_run_failed",
@@ -96267,6 +96938,7 @@
   "riesz_transform",
   "rms",
   "rough_transmission",
+  "roundness_profile",
   "running_gaussian_background",
   "running_gaussian_foreground",
   "running_mean_std",

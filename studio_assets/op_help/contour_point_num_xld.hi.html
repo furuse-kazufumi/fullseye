@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">contour_point_num_xld — 2D <code style="color:#22d3bf">contour</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">contour</code> → <code style="color:#22d3bf">feature</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">contour</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;contour_point_num_xld&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">contour_point_num_xld</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/contour_point_num_xld.chain.jpg">contour_point_num_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>XLD contours में से सबसे ज़्यादा points वाला contour चुनकर उसके vertices की संख्या को 500 points से normalise करके [0,1] में लौटाता है (500 या ज़्यादा points पर 1.0 पर saturate)। a, b इस्तेमाल नहीं होते। Contour न हो तो 0 लौटाता है।</p>
-<p>HALCON के <code style="color:#22d3bf">contour_point_num_xld</code> (XLD contour में शामिल points की वास्तविक संख्या को सीधे लौटाने वाला operation) से अलग, यह implementation points की संख्या स्वयं नहीं, बल्कि 500 points से scale किया गया अनुपात लौटाने वाला सन्निकटन है (क्योंकि feature sort का contract [0,1] मानकर चलने वाले मान ले जाने का है)।</p>
+<p>HALCON के <code style="color:#22d3bf">contour_point_num_xld</code> (XLD contour में शामिल points की वास्तविक संख्या को सीधे लौटाने वाला operation) से अलग, यह implementation points की संख्या स्वयं नहीं, बल्कि 500 points से scale किया गया अनुपात लौटाने वाला सन्निकटन है (क्योंकि feature डेटा प्रकार का contract [0,1] मानकर चलने वाले मान ले जाने का है)।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -14,6 +14,7 @@ import pytest
 
 import studio_panels
 import studio_theme
+from conftest import take_back_fonts
 
 
 #: header section の border を除く inset(px) / inset excluding the section border.
@@ -862,7 +863,7 @@ def test_top_band_text_buttons_only_run_and_examples(tmp_path, monkeypatch):
         texty = [w for w in buttons if w.icon().isNull() or (                # words beside / under a picture too
             w.toolButtonStyle() != QtCore.Qt.ToolButtonIconOnly and (w.text() or "").replace("&", "").strip())]
         allowed = {"Run", "Examples", "実行", "例を開く"}
-        assert [w.objectName() for w in texty if w.text() not in allowed] == ["work_mode_switch"], \
+        assert [w.objectName() for w in texty if w.text() not in allowed] == ["suggest_tool", "work_mode_switch"], \
             [(w.objectName(), w.text()) for w in texty]
         sw = win._mode_switch                                               # one switch for the four modes
         modes = list(win._work_mode_actions.values())
@@ -903,7 +904,7 @@ def test_top_band_text_buttons_only_run_and_examples(tmp_path, monkeypatch):
                 w.icon().isNull() or (w.toolButtonStyle() != QtCore.Qt.ToolButtonIconOnly
                                       and (w.text() or "").replace("&", "").strip()))
                 and w.text().replace("&", "") not in allowed]
-            assert words == ["work_mode_switch"], words                      # still pictures only, in Japanese
+            assert words == ["suggest_tool", "work_mode_switch"], words                   # still pictures only, in Japanese
             for a, _n in drawn:                                             # the name AND what happens
                 name, _dash, effect = a.toolTip().partition(" — ")
                 assert re.search(r"[぀-ヿ一-鿿]", name) and re.search(r"[぀-ヿ]", effect), a.toolTip()
@@ -1490,9 +1491,8 @@ def _take_back_lent_fonts():
     test_state_glyphs_have_a_font_or_are_drawn (the two alone: fails; each alone: passes). Take them back."""
     yield
     if _LENT_FONT_IDS:
-        from PySide6 import QtGui
-        while _LENT_FONT_IDS:
-            QtGui.QFontDatabase.removeApplicationFont(_LENT_FONT_IDS.pop())
+        take_back_fonts(_LENT_FONT_IDS)
+        _LENT_FONT_IDS.clear()
 
 
 def _lend_windows_fonts():

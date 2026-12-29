@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_shape_from_polarization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # sfp_normals — OPTICS `shape_from_polarization` op
@@ -22,7 +22,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 From a polariser sweep to the explicit set of candidate surface normals per pixel — 2 for the diffuse model, 4 for the specular model (2 zeniths x 2 azimuths).
 
 *sweep* is an ``(N, H, W)`` stack through linear analysers at *angles_deg*
-(the ``polsweep`` sort; :func:`optics.polarization_demosaic` gives it from a
+(the ``polsweep`` data kind; :func:`optics.polarization_demosaic` gives it from a
 raw mosaic). Per pixel the sinusoid ``I(t) = a0 + a1 cos 2t + a2 sin 2t`` is
 fitted (the same least-squares fit as :func:`specularity.polarization_dolp_map`),
 giving ``DoLP = hypot(a1, a2)/a0`` and ``AoLP = 0.5 atan2(a2, a1)``; then

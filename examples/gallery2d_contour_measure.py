@@ -127,6 +127,8 @@ OPS = [
     "select_shape_xld",              # contour -> contour 形状特徴で輪郭選別
     "contour_point_num_xld",         # contour -> feature 輪郭点数
     "edges_color_sub_pix",           # color -> contour   カラー下位画素エッジ
+    "edges_color_sub_pix_dizenzo",   # color -> contour   同上。3 つの色の勾配をまとめた Di Zenzo の向き
+    "edges_sub_pix_step",            # image -> contour   段の縁の位置を、ぼけの幅から起こす下位画素エッジ
     "lines_color",                   # color -> contour   カラー線抽出
     "m1_measure_projection",         # image -> feature   計測線上の輝度射影(平均)
     "m1_measure_pos",                # image -> contour   計測線上のエッジ位置

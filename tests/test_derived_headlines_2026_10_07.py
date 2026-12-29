@@ -65,6 +65,19 @@ def test_halcon_parity_headline_matches_a_recount_from_the_shipped_names():
         % (n_registry, reg_cov))
 
 
+def test_halcon_coverage_headline_matches_the_same_recount():
+    """HALCON_COVERAGE.md is outside the chain of regen_all as well, and had no gate: it kept the number of 1.3 in 1.4.0."""
+    _total, n_real, reg_cov, n_registry = _halcon_counts()
+    md = (ROOT / "docs" / "HALCON_COVERAGE.md").read_text(encoding="utf-8")
+    m = re.search(r"maps to (\d+) / (\d+) HALCON operators.*?the registry has (\d+) ops", md, re.S)
+    assert m, "docs/HALCON_COVERAGE.md に見出し `maps to N / M HALCON operators … the registry has K ops` が無い"
+    from conftest import requires_full_registry
+    requires_full_registry()
+    assert tuple(map(int, m.groups())) == (reg_cov, n_real, n_registry), (
+        "HALCON_COVERAGE.md の見出しが古い —— data/halcon_operators.json と data/halcon_versions.json のある checkout で "
+        "`py -3.11 halcon_coverage.py` を回すこと")
+
+
 def test_lib_coverage_registry_table_matches_the_shipped_index():
     import lib_coverage as L
 

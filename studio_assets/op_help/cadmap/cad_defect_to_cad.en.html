@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code> is an (H, W) integer label image (<code style="color:#22d3bf">background</code> is ignored; a bool mask is also allowed). For each label it casts rays for all pixels and accumulates the hit faces and <b>the real area the pixels occupy on the face</b>. The area is not the pixel count but</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>where <code style="color:#22d3bf">cosα</code> is the tilt from the optical axis and <code style="color:#22d3bf">cosθ</code> the angle between the ray and the face normal. <b>The more obliquely a face is seen, the larger the area 1 pixel covers</b> -- this is exactly the Jacobian of perspective projection, and leaving it as <code style="color:#22d3bf">Z^2/(fx*fy)</code> makes defects on tilted faces come out small (at 60 degrees exactly half).</p>
-<p>The return is a list of dicts, one per label (<code style="color:#22d3bf">table</code> sort):</p>
+<p>The return is a list of dicts, one per label (<code style="color:#22d3bf">table</code> data kind):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        label value.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     number of pixels of that label.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        number of pixels that hit the CAD. <code style="color:#22d3bf">hit_fraction</code> = their ratio.</p>

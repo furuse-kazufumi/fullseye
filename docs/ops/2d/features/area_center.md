@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_area_center)
 examples: [example_inner_diameter_mm, gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # area_center — 2D `features` op
@@ -35,7 +35,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 領域の面積と重心を ``(面積 [画素数], 重心の行 [px], 重心の列 [px])`` の 3 成分ベクトルで返す。HALCON の ``area_center``（Area and center of regions.）と同じ 3 値・同じ単位。
 
-1 スカラーでは (Area, Row, Column) を表せないため、``match`` ソート(1 次元
+1 スカラーでは (Area, Row, Column) を表せないため、``match`` データ種(1 次元
 ベクトル、``ncc_locate`` と同じ形)で返す点が他の region 特徴 op と異なる。
 領域が空のときは ``(0, (H-1)/2, (W-1)/2)``(面積ゼロ・中心 = 画像中心の画素座標)を
 返す fail-soft 仕様。

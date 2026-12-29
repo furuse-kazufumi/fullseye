@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code> ist ein (H, W)-Label-Bild aus Ganzzahlen (<code style="color:#22d3bf">background</code> wird ignoriert, eine bool-Maske ist auch erlaubt). Pro Label werden Strahlen für alle Pixel geschossen und die getroffenen Flächen sowie <b>die reale Fläche, die die Pixel auf der Oberfläche einnehmen</b>, aufsummiert. Die Fläche ist nicht die Pixelzahl, sondern</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>wobei <code style="color:#22d3bf">cosα</code> die Neigung zur optischen Achse und <code style="color:#22d3bf">cosθ</code> der Winkel zwischen Sehstrahl und Flächennormale ist. <b>Je schräger eine Fläche gesehen wird, desto größer die Fläche, die 1 Pixel abdeckt</b> -- das ist genau die Jacobi-Matrix der perspektivischen Projektion, und belässt man es bei <code style="color:#22d3bf">Z^2/(fx*fy)</code>, erscheinen Defekte auf geneigten Flächen zu klein (bei 60 Grad genau halb so groß).</p>
-<p>Die Rückgabe ist eine list von dicts, eines pro Label (<code style="color:#22d3bf">table</code> sort):</p>
+<p>Die Rückgabe ist eine list von dicts, eines pro Label (Datenart <code style="color:#22d3bf">table</code>):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        Label-Wert.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     Anzahl der Pixel dieses Labels.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        Anzahl der Pixel, die das CAD getroffen haben. <code style="color:#22d3bf">hit_fraction</code> = deren Anteil.</p>

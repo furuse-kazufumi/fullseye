@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code> は (H, W) の整数ラベル画像(<code style="color:#22d3bf">background</code> は無視、bool マスクも可)。ラベルごとに全画素の視線を撃ち、当たった面と、その画素が<b>面の上で占める実面積</b>を積む。面積は画素数ではなく</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>で、<code style="color:#22d3bf">cosα</code> は光軸からの傾き、<code style="color:#22d3bf">cosθ</code> は視線と面法線のなす角。<b>斜めから見た面ほど 1 画素が広い面積を覆う</b>という透視投影のヤコビアンそのもので、ここを <code style="color:#22d3bf">Z^2/(fx*fy)</code> のままにすると傾いた面の欠陥が小さく出る(60 度でちょうど半分になる)。</p>
-<p>返りはラベルごとの dict の list(<code style="color:#22d3bf">table</code> sort):</p>
+<p>返りはラベルごとの dict の list(<code style="color:#22d3bf">table</code> データ種):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        ラベル値。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     そのラベルの画素数。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        CAD に当たった画素数。<code style="color:#22d3bf">hit_fraction</code> = その比。</p>

@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">edges_sub_pix — 2D <code style="color:#22d3bf">contour</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">contour</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">contour</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;edges_sub_pix&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">edges_sub_pix</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: हाँ (allow-list का mechanical GPU path, CuPy)। <code style="color:#22d3bf">device=&quot;auto&quot;</code> मापे गए आकार (4,194,304 pixel) और उससे बड़े पर GPU चुनता है</p>
@@ -17,6 +17,7 @@
 <p>हर कंटूर के बिंदु <b>वक्र के साथ क्रम में</b> हैं (पड़ोसी बिंदुओं में लगभग 1 px), इसलिए <code style="color:#22d3bf">length_xld</code> किनारे की लंबाई और <code style="color:#22d3bf">area_center_xld</code> / <code style="color:#22d3bf">circularity_xld</code> बंद किनारे से घिरी आकृति माप सकते हैं (r = 18 px की चकती में length_xld लगभग 113 px = 2πr)।</p>
 <p>★2026-11-03 तक सीमा से ऊपर की 2〜3 px चौड़ी <b>पट्टी</b> के पिक्सेल <b>रास्टर क्रम</b> में ही एक कंटूर बनाए जाते थे —— उसी चकती में length_xld 2508 px (बिंदु हर पंक्ति में आगे-पीछे जाते थे)। बिंदु-क्रम पर निर्भर न रहने वाली मात्राएँ (<code style="color:#22d3bf">fit_line_contour_xld</code> जैसी रेखा फ़िटिंग) पहले के मानों के क़रीब रहती हैं।</p>
 <p><code style="color:#22d3bf">a</code> किनारे की ताक़त की सीमा बदलता है। <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p>कौन सा चुनें: आकार का पीछा करने और बनावट वाली तस्वीरों के लिए यह op। बिना संतृप्त सीढ़ी की स्थिति हर बिंदु की मानक त्रुटि के साथ चाहिए तो <code style="color:#22d3bf">edges_sub_pix_step</code> लें (समय अधिक लगता है)।</p>
 <p>Raises:</p>
 <p>FsValueError: NaN / inf वाली छवि।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
@@ -29,6 +30,7 @@
 <p>नीचे का program सच में चलता है, यह जाँचा गया है (figure वाला ही input)। Studio की help में यह block buttons बन जाता है, जिनसे इसे वहीं load करके चलाया जा सकता है।</p>
 <pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">edges_sub_pix 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:edges_sub_pix%200.50%200.50">▸ यह pipeline load करें</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:edges_sub_pix%200.50%200.50">Load करके चलाएँ</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:colour_subpixel_edge">colour_subpixel_edge</a> — <code style="color:#22d3bf">py -3.11 examples/colour_subpixel_edge.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_contour_measure">gallery2d_contour_measure</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_contour_measure.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:quickstart">quickstart</a> — <code style="color:#22d3bf">py -3.11 examples/quickstart.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">contour</code> को input के रूप में लेते हैं)</h3>

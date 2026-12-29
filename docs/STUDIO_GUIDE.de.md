@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 20a83d7c712a -->
+<!-- i18n-source-sha: 8cedd3ed08cc -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->

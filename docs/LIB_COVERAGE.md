@@ -5,14 +5,14 @@ registry references counted via the cross-library catalog.
 
 | library | referenced by registry | in installed inventory | matched |
 |---|---|---|---|
-| OpenCV (cv2) | 98 | 717 public callables | 44 |
+| OpenCV (cv2) | 98 | 749 public callables | 44 |
 | scikit-image | 132 | 316 submodule functions | 84 |
 
 ## Registry ops by source library (10+ libraries incorporated)
 
 | library | ops |
 |---|---|
-| core (numpy/scipy) | 727 |
+| core (numpy/scipy) | 729 |
 | scikit-image | 86 |
 | OpenCV | 50 |
 | SimpleITK | 14 |
@@ -23,10 +23,10 @@ registry references counted via the cross-library catalog.
 | mahotas | 10 |
 | PyWavelets | 9 |
 | torch | 2 |
-| **total** | **947** |
+| **total** | **949** |
 
 ## Honest reading
-- Inventories are ALL public callables (cv2 ~717, skimage ~316); most are not
+- Inventories are ALL public callables (cv2 ~749, skimage ~316); most are not
   image-transform operators (IO, drawing, math, GUI, ML), so raw ratios understate reach.
 - imgevolve wraps ecosystems rather than reimplementing them; adding an op with its
   catalog analogue extends this automatically. Distinctive incorporations live in

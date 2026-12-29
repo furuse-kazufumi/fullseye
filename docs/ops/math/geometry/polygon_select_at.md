@@ -8,7 +8,7 @@ gpu: なし
 examples: [click_select_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # polygon_select_at — MATH `geometry` op

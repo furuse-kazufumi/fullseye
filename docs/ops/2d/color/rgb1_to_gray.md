@@ -6,10 +6,10 @@ in: color
 out: image
 halcon: rgb1_to_gray
 gpu: なし
-examples: [gallery2d_color_artistic]
+examples: [colour_subpixel_edge, gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # rgb1_to_gray — 2D `color` op
@@ -69,6 +69,7 @@ rgb1_to_gray 0.50 0.50
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [colour_subpixel_edge](../../../../examples/colour_subpixel_edge.py) — `py -3.11 examples/colour_subpixel_edge.py`
 - [gallery2d_color_artistic](../../../../examples/gallery2d_color_artistic.py) — `py -3.11 examples/gallery2d_color_artistic.py`
 
 ## 型が繋がる次の op(`image` を入力に取れる)

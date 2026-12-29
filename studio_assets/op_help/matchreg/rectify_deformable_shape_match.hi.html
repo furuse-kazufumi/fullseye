@@ -1,0 +1,55 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">rectify_deformable_shape_match — MATCHREG <code style="color:#22d3bf">featmatch</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">table × image2d × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.rectify_deformable_shape_match(model, image, match, *, scene_valid=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import shapematch; shapematch.rectify_deformable_shape_match(model, image, match, *, scene_valid=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsmatchreg.get(&quot;rectify_deformable_shape_match&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>विकृत मिलान को टेम्पलेट निर्देशांकों में सैंपल करें और दृश्यता तथा विस्थापन फ़ील्ड के समर्थन के मास्क लौटाएँ।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Sample a deformable match in template coordinates and return visibility and field support masks.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>model : dict</p>
+<p>The shape model used for the match, with its original template and origin.</p>
+<p>照合に使用した、元のテンプレートと原点を持つモデル。</p>
+<p>image : array-like</p>
+<p>The scene image used for the match, finite 2-D grayscale in [0, 1].</p>
+<p>照合に使用した、有限な [0, 1] の二次元濃淡画像。</p>
+<p>match : dict</p>
+<p>The result of <code style="color:#22d3bf">find_deformable_shape_model</code> or one entry in its <code style="color:#22d3bf">matches</code>.</p>
+<p>照合結果の表、または <code style="color:#22d3bf">matches</code> の候補一件。保存した表も可。</p>
+<p>scene_valid : array-like of bool or None</p>
+<p>True for scene pixels available to sample. Supply this mask for known occluders.</p>
+<p>参照可能な入力画素が真。既知の遮蔽物はここで除く。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">image</code> is the bilinearly sampled scene, in the template&#x27;s shape and scale.</p>
+<p><code style="color:#22d3bf">unseen</code> marks positions outside the scene or using an invalid scene pixel</p>
+<p>with nonzero weight. These positions have value zero in <code style="color:#22d3bf">image</code>. <code style="color:#22d3bf">unsupported</code></p>
+<p>marks locations whose bilinear field estimate uses an unsupported node or</p>
+<p>clamps a nonzero field outside its grid. A zero field uses the pose outside the grid.</p>
+<p><code style="color:#22d3bf">valid</code> is true where both masks are false. For a miss the image is zero,</p>
+<p>both masks are true, and <code style="color:#22d3bf">valid</code> is false everywhere.</p>
+<p><code style="color:#22d3bf">image</code> は教示画像と同じ形・濃淡尺度で双線形補間した入力像。<code style="color:#22d3bf">unseen</code> は画面外か無効な入力画素が</p>
+<p>補間に寄与した場所で真、その画素値は零。<code style="color:#22d3bf">unsupported</code> は支持されない節点が寄与したか、</p>
+<p>格子外で非零の場を端の値に固定した場所で真。零変位の場合は格子外でも姿勢を使う。</p>
+<p><code style="color:#22d3bf">valid</code> は両マスクが偽の場所。未検出時は画像が零、両マスクが真、<code style="color:#22d3bf">valid</code> はすべて偽。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
+<p>ValueError</p>
+<p>Invalid model, image, match, or mask. / モデル、画像、照合結果、マスクに不正な入力。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>The masks describe sampling and node support. Interior occlusion requires scene visibility information. Tangential motion between edges can rely on regularization even where the mask permits sampling. See the match&#x27;s <code style="color:#22d3bf">field_confirmed</code> for the whole-field check and <code style="color:#22d3bf">shape_departures</code> for evidence of local deviations. マスクは標本の可視性と節点の支持を表す。内部の遮蔽には入力の可視情報が必要。有効画素でも縁の間の接線変位は正則化に依存しうる。場全体は <code style="color:#22d3bf">field_confirmed</code>、局所のずれは <code style="color:#22d3bf">shape_departures</code> を参照する。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">matching_registration family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_match_deform_inspect">shape_match_deform_inspect</a> — <code style="color:#22d3bf">py -3.11 examples/shape_match_deform_inspect.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opmatchreg:features_match">features_match</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_homography">ransac_homography</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_fundamental">ransac_fundamental</a> · <a style="color:#22d3bf" href="opmatchreg:find_deformable_shape_model">find_deformable_shape_model</a> · <a style="color:#22d3bf" href="opmatchreg:registration_to_flow2d">registration_to_flow2d</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">featmatch</code>)</h3>
+<p><a style="color:#22d3bf" href="opmatchreg:features_sift">features_sift</a> · <a style="color:#22d3bf" href="opmatchreg:features_orb">features_orb</a> · <a style="color:#22d3bf" href="opmatchreg:features_match">features_match</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_homography">ransac_homography</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_fundamental">ransac_fundamental</a> · <a style="color:#22d3bf" href="opmatchreg:features_accuracy_table">features_accuracy_table</a> · <a style="color:#22d3bf" href="opmatchreg:find_deformable_shape_model">find_deformable_shape_model</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapematch.py — MATCHREG operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

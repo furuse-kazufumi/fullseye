@@ -88,8 +88,12 @@ WAVE = (0.8e-3, 12.0)                      # うねり: 振幅 0.8 µm、波長 
 POLISH = (6.0, -11.0, 0.12e-3, 0.9)        # 研磨ムラ: 中心、振幅 0.12 µm、波長 0.9 mm(楕円の斑)
 
 
+WORK = figs.WorkLimit(typical=410)      # 所要の門(手元の実測。基準の計算の何回分か)
+
+
 def check(ok, label, detail=""):
     _CHECKS(label, ok, detail)
+    WORK.tick()
 
 
 # --------------------------------------------------------------------------- #
@@ -185,7 +189,7 @@ def peak_snr(k, XX, YY, dimple, noise_mask):
 
 def main():
     t0 = time.time()
-    c0 = time.process_time()
+    WORK.start()
     rig = fs.ledger.deflectometry_rig()          # θ 20°、カメラ 400 mm、画面 300 mm、視野 40 mm、開口 4 mm
     X = (np.arange(N) - (N - 1) / 2.0) * rig["field_mm"] / (N - 1)
     XX, YY = np.meshgrid(X, X)
@@ -493,15 +497,15 @@ def main():
     real = real_chapter()
 
     elapsed = time.time() - t0
-    cpu = time.process_time() - c0
     # 原本 280 枚の解析し直し(FULLSEYE_PMD_HAMMER_DATA があるときだけ、CI では走らない)は、この門の外で数える
     re_cpu = real["reanalysis_cpu"] if real is not None else 0.0
-    cpu -= re_cpu
+    light, spent = WORK.result(leave_out=re_cpu)
     # ★2026-10-15: 手元 23 秒の計算が、CI の並列のシャード(py3.12 3/4)では壁時計 120.6 秒になり、この門だけが赤に
     #   なった。壁時計は同じ機械で走る他のテストの負荷を数えてしまう。この門が抑えたいのは「この PoC 自身の計算量」
     #   なので、プロセスの CPU 時間で測る(壁時計は併記する。テスト側の 600 秒の打ち切りは別にある)。
-    check(cpu < 120.0, "所要時間(この PoC 自身の CPU 時間。CI の上限に余裕を残す)",
-          "CPU %.1f 秒(壁時計 %.1f 秒%s)" % (cpu, elapsed, "、原本の解析し直し CPU %.1f 秒を除く" % re_cpu if re_cpu else ""))
+    # ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
+    check(light, "所要(この PoC 自身の計算の重さ)",
+          "%s(壁時計 %.1f 秒%s)" % (spent, elapsed, "、原本の解析し直し CPU %.1f 秒を除く" % re_cpu if re_cpu else ""))
 
     if figs.enabled():
         small = fs.ledger.deflectometry_screen_pattern(rig, PERIOD, 4, "x", max_side_px=480)
@@ -1121,9 +1125,9 @@ def real_chapter():
     data_dir = os.environ.get(REAL_ENV, "")
     if data_dir:
         print("  %s = %s があるので、原本の 280 枚から全部を解析し直す(数分)" % (REAL_ENV, data_dir))
-        c_re = time.process_time()
+        c_re = time.thread_time()
         res = analyze_hammer_dataset(data_dir)
-        reanalysis_cpu = time.process_time() - c_re
+        reanalysis_cpu = time.thread_time() - c_re
         live = {"rec_t": res["t"], "rec_F": res["F"], "rec_hammer_smooth": res["hammer_smooth"],
                 "rec_floor": res["floor"], "rec_half": res["half"], "rec_m": res["m"]}
         drift = float(np.max(np.abs(live["rec_F"] - rec["rec_F"])))

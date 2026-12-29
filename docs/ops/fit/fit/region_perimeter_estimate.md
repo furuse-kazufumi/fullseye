@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # region_perimeter_estimate — FIT `fit` op
@@ -64,7 +64,7 @@ optional dependency is unavailable. 既存 op の既定値は変更しない。�
 
 ## 同カテゴリ(`fit`)
 
-[fit_circle_geometric](fit_circle_geometric.md) · [fit_curve_principal_axis](fit_curve_principal_axis.md)
+[fit_circle_geometric](fit_circle_geometric.md) · [roundness_profile](roundness_profile.md) · [fit_curve_principal_axis](fit_curve_principal_axis.md)
 
 ---
 *Provenance: measure.py — FIT operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -4,7 +4,7 @@
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.match_component(match, index=0)</code> (to call the implementation directly, <code style="color:#22d3bf">import reprconv; reprconv.match_component(match, index=0)</code>; from the registry, <code style="color:#22d3bf">opsreprconv.get(&quot;match_component&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>The <code style="color:#22d3bf">match</code> sort (a 1-D result vector) → one of its components as a <code style="color:#22d3bf">measurement</code>. The exit from <code style="color:#22d3bf">match</code>.</p>
+<p>The <code style="color:#22d3bf">match</code> data kind (a 1-D result vector) → one of its components as a <code style="color:#22d3bf">measurement</code>. The exit from <code style="color:#22d3bf">match</code>.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <p>2-D レジストリの <code style="color:#22d3bf">match</code> 型は「1 スカラーでは表せない複数の値」を 1 本のベクトルで運ぶ:</p>
 <p><code style="color:#22d3bf">area_center</code> = (面積 [px], 重心の行 [px], 重心の列 [px])、<code style="color:#22d3bf">ncc_locate</code> / <code style="color:#22d3bf">shape_locate</code> = (相関値, 行, 列)、<code style="color:#22d3bf">eccentricity</code> = (Anisometry, Bulkiness, StructureFactor) など。HALCON でも <code style="color:#22d3bf">area_center</code> の Row だけを次の処理に渡すように、<b>成分を名指しで 1 つ取り出す</b>のがこの型の自然な出口。どの成分が何かは産んだ op の docstring が決めている(ここでは解釈しない)。</p>

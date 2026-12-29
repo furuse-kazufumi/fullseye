@@ -29,7 +29,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 
 | 族 | op 数 | レシピ | 使った op |
 |---|---:|---:|---:|
-| 2d | 964 | 90 | 99 |
+| 2d | 966 | 90 | 99 |
 | 3d | 423 | 26 | 38 |
 | acceptance | 8 | 1 | 1 |
 | acoustics | 27 | 4 | 6 |
@@ -46,10 +46,10 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | converge | 6 | 2 | 2 |
 | dem | 25 | 2 | 3 |
 | display | 1 | 1 | 1 |
-| drive | 787 | 10 | 15 |
+| drive | 793 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
-| fit | 4 | 2 | 2 |
+| fit | 5 | 2 | 2 |
 | flyvision | 22 | 3 | 6 |
 | generative | 42 | 3 | 5 |
 | geocam | 9 | 2 | 4 |
@@ -61,9 +61,9 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | lightfield | 17 | 3 | 6 |
 | live4d | 14 | 1 | 2 |
 | llmcore | 10 | 1 | 4 |
-| matchreg | 12 | 1 | 1 |
+| matchreg | 14 | 1 | 1 |
 | math | 119 | 5 | 9 |
-| measure1d | 17 | 3 | 7 |
+| measure1d | 19 | 3 | 7 |
 | motionmag | 9 | 3 | 4 |
 | multivar | 18 | 3 | 5 |
 | mv | 47 | 1 | 1 |

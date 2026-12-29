@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">matmul_ozaki — DRIVE <code style="color:#22d3bf">ozaki</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">matrix × matrix</code> → <code style="color:#22d3bf">matrix</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">matrix × matrix</code> → <code style="color:#22d3bf">matrix</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.matmul_ozaki(A, B, n_slices=None, scheme: &#x27;str&#x27; = &#x27;ozaki1&#x27;, tol: &#x27;float&#x27; = 1.1102230246251565e-16, on_insufficient: &#x27;str&#x27; = &#x27;raise&#x27;, return_info: &#x27;bool&#x27; = False)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import ozakimm; ozakimm.matmul_ozaki(A, B, n_slices=None, scheme: &#x27;str&#x27; = &#x27;ozaki1&#x27;, tol: &#x27;float&#x27; = 1.1102230246251565e-16, on_insufficient: &#x27;str&#x27; = &#x27;raise&#x27;, return_info: &#x27;bool&#x27; = False)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;matmul_ozaki&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>

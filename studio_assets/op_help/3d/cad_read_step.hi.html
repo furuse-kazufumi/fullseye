@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">cad_read_step — 3D <code style="color:#22d3bf">part_stress</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">कोई नहीं</code> → <code style="color:#22d3bf">table</code> (केवल arguments से तय होने वाला op — यह कोई image या data input नहीं लेता)</p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">कोई नहीं</code> → <code style="color:#22d3bf">table</code> (केवल arguments से तय होने वाला op — यह कोई image या data input नहीं लेता)</p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cad_read_step(path, *, tolerance_mm=0.01) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import cadstress; cadstress.cad_read_step(path, *, tolerance_mm=0.01) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;cad_read_step&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
@@ -12,8 +12,11 @@
 <p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.  A file with several bodies is read as one shape.</p>
 <p>tolerance_mm: largest distance between a curved face and its triangles.</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file names none; mm is</p>
-<p>then assumed), <code style="color:#22d3bf">bodies</code> (separate closed pieces), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.  <code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (<code style="color:#22d3bf">None</code> when the file</p>
+<p>names none; mm is then assumed), <code style="color:#22d3bf">bodies</code> (separate pieces), <code style="color:#22d3bf">parts</code> (all part names), <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
+<p>Volume and centroid combine the individually checked parts and are both <code style="color:#22d3bf">None</code> if any part fails; <code style="color:#22d3bf">warnings</code> then names the part.</p>
+<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
+<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
 <p>Raises:</p>
 <p>ImportError: <code style="color:#22d3bf">cascadio</code> is not installed; the message says how to install it.</p>
 <p>ValueError: the file is missing or not a STEP file, it cannot be converted, or it holds no surface.</p>

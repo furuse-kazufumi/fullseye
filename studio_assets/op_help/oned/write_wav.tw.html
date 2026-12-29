@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>把 float <code style="color:#22d3bf">[-1,1]</code> 單聲道訊號寫成 16-bit PCM WAV(標準函式庫)。非有限樣本會拋出例外(否則會變成損壞的 PCM)。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>Returns the path written (<code style="color:#22d3bf">str</code>) -- the ledger declares this op&#x27;s output as the <code style="color:#22d3bf">file</code> sort, which <code style="color:#22d3bf">read_wav</code> / <code style="color:#22d3bf">read_audio</code> consume (it used to return <code style="color:#22d3bf">None</code>).</p>
+<p>Returns the path written (<code style="color:#22d3bf">str</code>) -- the ledger declares this op&#x27;s output as the <code style="color:#22d3bf">file</code> data kind, which <code style="color:#22d3bf">read_wav</code> / <code style="color:#22d3bf">read_audio</code> consume (it used to return <code style="color:#22d3bf">None</code>).</p>
 <p>Empty input (<code style="color:#22d3bf">path</code> an empty string) raises <code style="color:#22d3bf">ValueError</code>.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>

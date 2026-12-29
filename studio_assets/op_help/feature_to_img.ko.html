@@ -14,7 +14,7 @@
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/feature_to_img.inputs.jpg">feature_to_img: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>스칼라 feature를 <b>눈금이 있는 띠</b>로 만들어 영상으로 되돌린다 — 2-D 대장에서 <b>125개의 op가 만드는데도 영상으로 떨어뜨릴 수 있는 op가 1개도 없었던</b> sort.</p>
+<p>스칼라 feature를 <b>눈금이 있는 띠</b>로 만들어 영상으로 되돌린다 — 2-D 대장에서 <b>125개의 op가 만드는데도 영상으로 떨어뜨릴 수 있는 op가 1개도 없었던</b> 데이터 종류.</p>
 <p>★<b>숫자 자체는 그리지 않는다.</b> 문자를 새겨 넣으면 그림이 <b>환경에 설치된 글꼴</b>에 따라달라져, 같은 입력이면 같은 화소라는 계약이 깨진다. 그리는 것은 값의 <b>위치</b>이며, 눈금(0·1/4·1/2·3/4·1)이 읽기의 실마리가 된다. 수치가 필요하면 <code style="color:#22d3bf">annotate_table</code> / <code style="color:#22d3bf">annotate_leader</code>(paper 계열)에 넘길 것.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 스케일의 상한 <code style="color:#22d3bf">hi = 10 ** (4a - 2)</code>(a=0에서 0.01, a=0.5에서 <b>1.0</b>, a=1에서 100). 특징량은 자릿수가 제각각이므로, 보고 싶은 자릿수를 여기서 고른다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 눈금을 펼치는 방식. <code style="color:#22d3bf">b &lt; 0.5</code>는 <b>한쪽</b> <code style="color:#22d3bf">[0, hi]</code>(왼쪽 끝이 0), <code style="color:#22d3bf">b &gt;= 0.5</code>는 <b>양쪽</b> <code style="color:#22d3bf">[-hi, +hi]</code>(<b>가운데가 0</b>. 상관·왜도 등 부호가있는 양용).</p>

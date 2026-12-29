@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 763,
+      "line": 778,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -99,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 797,
+      "line": 812,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -110,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 817,
+      "line": 832,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -121,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 853,
+      "line": 868,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -132,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 867,
+      "line": 882,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -170,7 +170,7 @@
     {
       "module": "fslib.py",
       "function": "check_count",
-      "line": 77,
+      "line": 79,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -181,7 +181,7 @@
     {
       "module": "fslib.py",
       "function": "check_nonnegative_count",
-      "line": 91,
+      "line": 93,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -192,7 +192,7 @@
     {
       "module": "fslib.py",
       "function": "Region.runs",
-      "line": 145,
+      "line": 147,
       "exception_types": [],
       "returned_or_assigned": "np.zeros((0, 3), dtype=np.int32)",
       "classification": "legitimate_empty",
@@ -201,7 +201,7 @@
     {
       "module": "fslib.py",
       "function": "FImage.__post_init__",
-      "line": 185,
+      "line": 189,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -212,7 +212,7 @@
     {
       "module": "fslib.py",
       "function": "Seq.__post_init__",
-      "line": 321,
+      "line": 329,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -223,7 +223,7 @@
     {
       "module": "fslib.py",
       "function": "_have_cv2",
-      "line": 500,
+      "line": 528,
       "exception_types": [
         "Exception"
       ],
@@ -234,7 +234,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_gauss_sigma",
-      "line": 769,
+      "line": 816,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -245,7 +245,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_finite_relative",
-      "line": 806,
+      "line": 853,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -318,7 +318,7 @@
     {
       "module": "ops.py",
       "function": "_MatchCtx.__getitem__",
-      "line": 115,
+      "line": 116,
       "exception_types": [
         "AttributeError"
       ],
@@ -329,18 +329,18 @@
     {
       "module": "ops.py",
       "function": "_median",
-      "line": 263,
+      "line": 264,
       "exception_types": [
         "cv2.error"
       ],
-      "returned_or_assigned": "selected = ndimage.median_filter(byte_source, size=k, mode=mode)",
+      "returned_or_assigned": "selected = ndimage.median_filter(byte_samples, size=k, mode=mode)",
       "classification": "silent_fallback",
       "reason": "例外を値またはpassへ変換して呼出側から失敗を隠す"
     },
     {
       "module": "ops.py",
       "function": "_effective_bit_depth",
-      "line": 1453,
+      "line": 1454,
       "exception_types": [],
       "returned_or_assigned": "1.0 / 16.0",
       "classification": "legitimate_empty",
@@ -349,7 +349,7 @@
     {
       "module": "ops.py",
       "function": "_morph",
-      "line": 1530,
+      "line": 1531,
       "exception_types": [
         "fast.cv2.error"
       ],
@@ -360,7 +360,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 2121,
+      "line": 2122,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -369,7 +369,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2457,
+      "line": 2458,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -378,7 +378,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2464,
+      "line": 2465,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -387,7 +387,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2884,
+      "line": 2890,
       "exception_types": [
         "Exception"
       ],
@@ -398,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2899,
+      "line": 2905,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -409,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2978,
+      "line": 2984,
       "exception_types": [
         "Exception"
       ],
@@ -420,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2986,
+      "line": 2992,
       "exception_types": [
         "Exception"
       ],
@@ -431,7 +431,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3274,
+      "line": 3281,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -442,7 +442,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3337,
+      "line": 3344,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -451,7 +451,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3397,
+      "line": 3404,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -462,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3399,
+      "line": 3406,
       "exception_types": [
         "Exception"
       ],
@@ -473,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3444,
+      "line": 3451,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -484,7 +484,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3471,
+      "line": 3480,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -495,7 +495,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3550,
+      "line": 3559,
       "exception_types": [
         "Exception"
       ],

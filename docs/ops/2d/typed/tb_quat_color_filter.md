@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # tb_quat_color_filter — 2D `typed` op
@@ -53,11 +53,11 @@ Not a new algorithm, and this docstring will not pretend otherwise
 -----------------------------------------------------------------
 The ``remove`` branch **is** the specular-invariant projection of Mallick et
 al. (2005), which this repository already implements as
-``specularity.specular_free_transform`` for the ``rgbimage`` sort. Rather
+``specularity.specular_free_transform`` for the ``rgbimage`` data kind. Rather
 than write the same three lines twice, this operator *delegates* to it — so
-agreement between the two sorts is by construction rather than by luck, and a
+agreement between the two data kinds is by construction rather than by luck, and a
 future fix in one is a fix in both. What is added here is the ``keep``
-branch (which has no counterpart there) and the ``qimage`` sort, so the
+branch (which has no counterpart there) and the ``qimage`` data kind, so the
 projection composes with :func:`quat_color_rotate` and :func:`qft2`.
 
 What this can do that a channelwise pipeline cannot

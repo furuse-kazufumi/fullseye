@@ -8,7 +8,7 @@ gpu: なし
 examples: [cup_label_and_depth_holes]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # cone_flatten — 3D `curvilinear` op

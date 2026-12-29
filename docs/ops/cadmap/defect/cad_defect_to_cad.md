@@ -8,7 +8,7 @@ gpu: なし
 examples: [defect_to_cad]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # cad_defect_to_cad — CADMAP `defect` op
@@ -32,7 +32,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 ここを ``Z^2/(fx*fy)`` のままにすると傾いた面の欠陥が小さく出る(60 度で
 ちょうど半分になる)。
 
-返りはラベルごとの dict の list(``table`` sort):
+返りはラベルごとの dict の list(``table`` データ種):
 
   * ``label``        ラベル値。
   * ``n_pixels``     そのラベルの画素数。

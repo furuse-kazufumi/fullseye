@@ -1332,3 +1332,16 @@ def test_menu_keys_are_written_the_way_qt_writes_them(app):
     assert "Duplicate line: Alt+Shift+D / Ctrl+D" in ops.howto_text()
     ops.set_bindings(None)
     assert "Alt + Shift + arrow keys" in ops.howto_text() and "Shift + Alt" not in ops.howto_text()
+
+
+
+def test_an_uninstalled_editor_no_longer_calls_its_editops(app):
+    """After uninstall, the end of the editor must not reach the EditOps that is deleted: it ended the process.
+    外した後にエディタが消えても、破棄された EditOps は呼ばれない(呼ばれるとプロセスごと落ちた)。"""
+    editor = QtWidgets.QPlainTextEdit()
+    signal = QtCore.QMetaMethod.fromSignal(editor.destroyed)
+    assert not editor.isSignalConnected(signal)
+    eq.install(editor)
+    assert editor.isSignalConnected(signal)
+    assert eq.uninstall(editor)
+    assert not editor.isSignalConnected(signal)

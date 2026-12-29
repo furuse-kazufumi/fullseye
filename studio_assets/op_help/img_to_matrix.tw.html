@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_matrix.inputs.jpg">img_to_matrix: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>把 (H,W) 影像直接當作 H×W 數值矩陣(sort <code style="color:#22d3bf">matrix</code>)—— 純粹的型別轉換。</p>
+<p>把 (H,W) 影像直接當作 H×W 數值矩陣(資料種類 <code style="color:#22d3bf">matrix</code>)—— 純粹的型別轉換。</p>
 <p>值和形狀都不改變(只是複製為 <code style="color:#22d3bf">float64</code>)。是把影像交給線性代數族(<code style="color:#22d3bf">tb_mat_cond</code> / <code style="color:#22d3bf">tb_mat_pinv</code> / <code style="color:#22d3bf">tb_stat_covariance</code> …) 所做的型別轉讀，<b>a, b 未使用</b>。</p>
 <p>注意: 影像一般既非正則也非對稱。條件數很大(<code style="color:#22d3bf">tb_mat_cond</code>)，共變異數(<code style="color:#22d3bf">tb_stat_covariance</code>)依「列 = 樣本、行 = 變數」來讀取 —— 也就是說，得到的是把 <b>各行(x 位置)視為變數、各列視為觀測</b> 的統計。若想轉置後傳入，在前級放置 <code style="color:#22d3bf">transpose</code>(台帳)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

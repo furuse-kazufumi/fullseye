@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_bridge]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # feature_to_img — 2D `bridge` op
@@ -40,7 +40,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 ## 使い方
 
 スカラの feature を**目盛りつきの帯**にして画像へ戻す —— 2-D 台帳で
-**125 本の op が作るのに、画像に落とせる op が 1 本も無かった** sort。
+**125 本の op が作るのに、画像に落とせる op が 1 本も無かった** データ種。
 
 ★**数字そのものは描かない。** 文字を焼くと絵が**環境に入っている書体**で
 変わり、同じ入力で同じ画素という契約が壊れる。描くのは値の**位置**で、

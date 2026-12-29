@@ -8,7 +8,7 @@ gpu: なし
 examples: [duct_flow_wear]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # duct_flow — DRIVE `duct_flow` op

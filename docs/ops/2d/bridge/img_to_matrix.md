@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_bridge]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # img_to_matrix — 2D `bridge` op
@@ -33,7 +33,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 使い方
 
-画像 (H,W) をそのまま H×W の数値行列(sort ``matrix``)として扱う —— 純粋なキャスト。
+画像 (H,W) をそのまま H×W の数値行列(データ種 ``matrix``)として扱う —— 純粋なキャスト。
 
 値も形も変えない(``float64`` へのコピーのみ)。線形代数の族
 (``tb_mat_cond`` / ``tb_mat_pinv`` / ``tb_stat_covariance`` …)に画像を渡す

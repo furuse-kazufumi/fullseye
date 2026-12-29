@@ -11,7 +11,11 @@ from operator import index
 from sys import float_info
 
 import numpy as np
-from scipy import fft, ndimage
+
+from lazy_optional import lazy_module
+
+fft = lazy_module("scipy.fft")               # loaded at the first call, not when Fullseye starts
+ndimage = lazy_module("scipy.ndimage")
 
 
 def _heights(h, name):

@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_bridge]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # img_to_rgb — 2D `bridge` op
@@ -37,7 +37,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 使い方
 
-グレー画像に色相・彩度を与え、(H,W,3) の RGB 画像(sort ``rgbimage``)にする。
+グレー画像に色相・彩度を与え、(H,W,3) の RGB 画像(データ種 ``rgbimage``)にする。
 
 二色性反射モデル(拡散 = 着色、鏡面 = 白)の形で作る:
 ``mix = (1 - sat) + sat * chroma``、``chroma = HSV(hue, 1, 1)``、

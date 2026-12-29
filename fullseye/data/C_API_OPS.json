@@ -8,8 +8,8 @@
     "region",
     "volume"
   ],
-  "n_callable": 805,
-  "n_ops": 952,
+  "n_callable": 807,
+  "n_ops": 954,
   "n_rejected": 147,
   "ops": [
     {
@@ -36,7 +36,7 @@
       "in_sort": "region",
       "name": "connection",
       "out_sort": "objectset",
-      "reason": "C ABI cannot represent declared sort(s): objectset",
+      "reason": "C ABI cannot represent declared data kind(s): objectset",
       "tier": "contract"
     },
     {
@@ -45,7 +45,7 @@
       "in_sort": "objectset",
       "name": "measure_all",
       "out_sort": "unknown",
-      "reason": "C ABI cannot represent declared sort(s): objectset, unknown",
+      "reason": "C ABI cannot represent declared data kind(s): objectset, unknown",
       "tier": "contract"
     },
     {
@@ -54,7 +54,7 @@
       "in_sort": "objectset",
       "name": "select_shape",
       "out_sort": "objectset",
-      "reason": "C ABI cannot represent declared sort(s): objectset",
+      "reason": "C ABI cannot represent declared data kind(s): objectset",
       "tier": "contract"
     },
     {
@@ -65,7 +65,7 @@
       "in_sort": "any",
       "name": "identity",
       "out_sort": "any",
-      "reason": "C ABI cannot represent declared sort(s): any",
+      "reason": "C ABI cannot represent declared data kind(s): any",
       "tier": "registry"
     },
     {
@@ -912,7 +912,7 @@
       "in_sort": "image",
       "name": "ncc_locate",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -1011,7 +1011,7 @@
       "in_sort": "image",
       "name": "shape_locate",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -3178,7 +3178,7 @@
       "in_sort": "region",
       "name": "area_center",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -3244,7 +3244,7 @@
       "in_sort": "region",
       "name": "eccentricity",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -3563,7 +3563,7 @@
       "in_sort": "contour",
       "name": "area_center_xld",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -3772,7 +3772,7 @@
       "in_sort": "contour",
       "name": "eccentricity_xld",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -3794,7 +3794,7 @@
       "in_sort": "contour",
       "name": "elliptic_axis_xld",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -4476,7 +4476,7 @@
       "in_sort": "region",
       "name": "elliptic_axis",
       "out_sort": "match",
-      "reason": "C ABI cannot represent declared sort(s): match",
+      "reason": "C ABI cannot represent declared data kind(s): match",
       "tier": "registry"
     },
     {
@@ -8513,7 +8513,7 @@
       "in_sort": "points",
       "name": "tb_iss_keypoints",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8524,7 +8524,7 @@
       "in_sort": "points",
       "name": "tb_project_points",
       "out_sort": "keypoints",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -8546,7 +8546,7 @@
       "in_sort": "points",
       "name": "tb_points_render",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -8601,7 +8601,7 @@
       "in_sort": "points",
       "name": "tb_alpha_shape_boundary",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8656,7 +8656,7 @@
       "in_sort": "points",
       "name": "tb_mean_curvature",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8667,7 +8667,7 @@
       "in_sort": "points",
       "name": "tb_gaussian_curvature",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8689,7 +8689,7 @@
       "in_sort": "points",
       "name": "tb_inertia_tensor",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -8700,7 +8700,7 @@
       "in_sort": "points",
       "name": "tb_geodesic_distances",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8711,7 +8711,7 @@
       "in_sort": "points",
       "name": "tb_farthest_point_sampling",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8733,7 +8733,7 @@
       "in_sort": "points",
       "name": "tb_inside_outside",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -8755,7 +8755,7 @@
       "in_sort": "points",
       "name": "tb_project",
       "out_sort": "keypoints",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -9030,7 +9030,7 @@
       "in_sort": "signal",
       "name": "tb_create_funct_1d_array",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9041,7 +9041,7 @@
       "in_sort": "signal",
       "name": "tb_smooth_funct_1d_gauss",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9052,7 +9052,7 @@
       "in_sort": "signal",
       "name": "tb_smooth_funct_1d_mean",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9063,7 +9063,7 @@
       "in_sort": "signal",
       "name": "tb_derivate_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9074,7 +9074,7 @@
       "in_sort": "signal",
       "name": "tb_integrate_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9085,7 +9085,7 @@
       "in_sort": "signal",
       "name": "tb_zero_crossings_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9096,7 +9096,7 @@
       "in_sort": "signal",
       "name": "tb_abs_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9107,7 +9107,7 @@
       "in_sort": "signal",
       "name": "tb_negate_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9118,7 +9118,7 @@
       "in_sort": "signal",
       "name": "tb_scale_y_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9129,7 +9129,7 @@
       "in_sort": "signal",
       "name": "tb_sample_funct_1d",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9140,7 +9140,7 @@
       "in_sort": "signal",
       "name": "tb_num_points_funct_1d",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9151,7 +9151,7 @@
       "in_sort": "signal",
       "name": "tb_get_y_value_funct_1d",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9162,7 +9162,7 @@
       "in_sort": "signal",
       "name": "tb_lowpass",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9173,7 +9173,7 @@
       "in_sort": "signal",
       "name": "tb_highpass",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9184,7 +9184,7 @@
       "in_sort": "signal",
       "name": "tb_bandpass",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9195,7 +9195,7 @@
       "in_sort": "signal",
       "name": "tb_envelope",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9206,7 +9206,7 @@
       "in_sort": "signal",
       "name": "tb_rms",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9217,7 +9217,7 @@
       "in_sort": "signal",
       "name": "tb_local_std",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9228,7 +9228,7 @@
       "in_sort": "signal",
       "name": "tb_quantize",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9239,7 +9239,7 @@
       "in_sort": "signal",
       "name": "tb_companding_mu_law",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9250,7 +9250,7 @@
       "in_sort": "signal",
       "name": "tb_resample",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9261,7 +9261,7 @@
       "in_sort": "signal",
       "name": "tb_spectrogram",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9272,7 +9272,7 @@
       "in_sort": "signal",
       "name": "tb_zero_crossing_rate",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9283,7 +9283,7 @@
       "in_sort": "signal",
       "name": "tb_find_peaks",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9294,7 +9294,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_ifft",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9305,7 +9305,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_magnitude",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9316,7 +9316,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_phase",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9327,7 +9327,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_real",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9338,7 +9338,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_imag",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9349,7 +9349,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_log_magnitude",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9360,7 +9360,7 @@
       "in_sort": "cimage",
       "name": "tb_cx_apply_transfer_function",
       "out_sort": "cimage",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9371,7 +9371,7 @@
       "in_sort": "matrix",
       "name": "tb_mat_pinv",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -9382,7 +9382,7 @@
       "in_sort": "matrix",
       "name": "tb_mat_cond",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -9393,7 +9393,7 @@
       "in_sort": "matrix",
       "name": "tb_stat_covariance",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -9404,7 +9404,7 @@
       "in_sort": "matrix",
       "name": "tb_stat_correlation",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -9415,7 +9415,7 @@
       "in_sort": "signal",
       "name": "tb_stat_zscore",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9426,7 +9426,7 @@
       "in_sort": "cimage",
       "name": "tb_cplx_cr_residual",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9448,7 +9448,7 @@
       "in_sort": "cimage",
       "name": "tb_angular_spectrum_propagate",
       "out_sort": "cimage",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -9459,7 +9459,7 @@
       "in_sort": "rgbimage",
       "name": "tb_wetness",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -9470,7 +9470,7 @@
       "in_sort": "points",
       "name": "tb_env_studio",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9481,7 +9481,7 @@
       "in_sort": "points",
       "name": "tb_env_lightbox",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9492,7 +9492,7 @@
       "in_sort": "rgbimage",
       "name": "tb_sensor_capture",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -9503,7 +9503,7 @@
       "in_sort": "rgbimage",
       "name": "tb_viewport_from_equirect",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -9514,7 +9514,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_to_mla",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9525,7 +9525,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_subaperture",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9536,7 +9536,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_center_view",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9547,7 +9547,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_epi",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9558,7 +9558,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_refocus",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9569,7 +9569,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_synthetic_aperture",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9580,7 +9580,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_depth_from_focus",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9591,7 +9591,7 @@
       "in_sort": "lightfield",
       "name": "tb_lf_epi_slope",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -9602,7 +9602,7 @@
       "in_sort": "counts",
       "name": "tb_spad_deadtime_apply",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -9613,7 +9613,7 @@
       "in_sort": "counts",
       "name": "tb_spad_deadtime_correct",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -9624,7 +9624,7 @@
       "in_sort": "counts",
       "name": "tb_tcspc_coates_correct",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -9635,7 +9635,7 @@
       "in_sort": "counts",
       "name": "tb_tcspc_irf_convolve",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -9646,7 +9646,7 @@
       "in_sort": "counts",
       "name": "tb_tcspc_background_subtract",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -9657,7 +9657,7 @@
       "in_sort": "counts",
       "name": "tb_dtof_depth",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -9668,7 +9668,7 @@
       "in_sort": "rgbimage",
       "name": "tb_specular_diffuse_split",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -9679,7 +9679,7 @@
       "in_sort": "rgbimage",
       "name": "tb_specular_coefficient_map",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -9690,7 +9690,7 @@
       "in_sort": "rgbimage",
       "name": "tb_specular_free_transform",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -9701,7 +9701,7 @@
       "in_sort": "video",
       "name": "tb_temporal_bandpass",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -9712,7 +9712,7 @@
       "in_sort": "video",
       "name": "tb_temporal_band_power",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -9723,7 +9723,7 @@
       "in_sort": "rgbimage",
       "name": "tb_rgb_to_quaternion",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage, rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage, rgbimage",
       "tier": "registry"
     },
     {
@@ -9734,7 +9734,7 @@
       "in_sort": "qimage",
       "name": "tb_quaternion_to_rgb",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage, rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage, rgbimage",
       "tier": "registry"
     },
     {
@@ -9745,7 +9745,7 @@
       "in_sort": "qimage",
       "name": "tb_quat_norm",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9756,7 +9756,7 @@
       "in_sort": "qimage",
       "name": "tb_quat_conjugate_image",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9767,7 +9767,7 @@
       "in_sort": "qimage",
       "name": "tb_quat_normalize_image",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9778,7 +9778,7 @@
       "in_sort": "qimage",
       "name": "tb_monogenic_amplitude",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9789,7 +9789,7 @@
       "in_sort": "qimage",
       "name": "tb_monogenic_phase",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9800,7 +9800,7 @@
       "in_sort": "qimage",
       "name": "tb_monogenic_orientation",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9811,7 +9811,7 @@
       "in_sort": "qimage",
       "name": "tb_quat_color_rotate",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9822,7 +9822,7 @@
       "in_sort": "qimage",
       "name": "tb_quat_color_filter",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9833,7 +9833,7 @@
       "in_sort": "qimage",
       "name": "tb_qft2",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9844,7 +9844,7 @@
       "in_sort": "qimage",
       "name": "tb_iqft2",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -9855,7 +9855,7 @@
       "in_sort": "beatcube",
       "name": "tb_fmcw_window_apply",
       "out_sort": "beatcube",
-      "reason": "C ABI cannot represent declared sort(s): beatcube",
+      "reason": "C ABI cannot represent declared data kind(s): beatcube",
       "tier": "registry"
     },
     {
@@ -9866,7 +9866,7 @@
       "in_sort": "beatcube",
       "name": "tb_range_doppler_map",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): beatcube",
+      "reason": "C ABI cannot represent declared data kind(s): beatcube",
       "tier": "registry"
     },
     {
@@ -9877,7 +9877,7 @@
       "in_sort": "beatcube",
       "name": "tb_fmcw_range_profile",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): beatcube, signal",
+      "reason": "C ABI cannot represent declared data kind(s): beatcube, signal",
       "tier": "registry"
     },
     {
@@ -9888,7 +9888,7 @@
       "in_sort": "beatcube",
       "name": "tb_beamform_delay_sum",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): beatcube, signal",
+      "reason": "C ABI cannot represent declared data kind(s): beatcube, signal",
       "tier": "registry"
     },
     {
@@ -9899,7 +9899,7 @@
       "in_sort": "signal",
       "name": "tb_weighting_response",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9910,7 +9910,7 @@
       "in_sort": "signal",
       "name": "tb_apply_weighting",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9921,7 +9921,7 @@
       "in_sort": "signal",
       "name": "tb_equivalent_level",
       "out_sort": "feature",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9932,7 +9932,7 @@
       "in_sort": "signal",
       "name": "tb_fly_lgmd_eta",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9943,7 +9943,7 @@
       "in_sort": "signal",
       "name": "tb_fly_tau_from_expansion",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9954,7 +9954,7 @@
       "in_sort": "signal",
       "name": "tb_magnus_lift_coefficient",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9965,7 +9965,7 @@
       "in_sort": "signal",
       "name": "tb_drag_coefficient_sphere",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -9976,7 +9976,7 @@
       "in_sort": "matrix",
       "name": "tb_intrinsics_to_fullseye",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -9987,7 +9987,7 @@
       "in_sort": "matrix",
       "name": "tb_intrinsics_to_carla",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -10009,7 +10009,7 @@
       "in_sort": "keypoints",
       "name": "tb_keypoints_uv_to_points",
       "out_sort": "points",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -10020,7 +10020,7 @@
       "in_sort": "points",
       "name": "tb_points_zyx_to_keypoints_uv",
       "out_sort": "keypoints",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -10031,7 +10031,7 @@
       "in_sort": "keypoints",
       "name": "tb_keypoints_to_image2d",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -10042,7 +10042,7 @@
       "in_sort": "keypoints",
       "name": "tb_keypoints_rowcol_to_uv",
       "out_sort": "keypoints",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -10053,7 +10053,7 @@
       "in_sort": "keypoints",
       "name": "tb_keypoints_uv_to_rowcol",
       "out_sort": "keypoints",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -10064,7 +10064,7 @@
       "in_sort": "counts",
       "name": "tb_countrate_to_counts",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -10075,7 +10075,7 @@
       "in_sort": "counts",
       "name": "tb_counts_to_countrate",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -10086,7 +10086,7 @@
       "in_sort": "video",
       "name": "tb_temporal_median_window",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10097,7 +10097,7 @@
       "in_sort": "video",
       "name": "tb_moving_average_window",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10108,7 +10108,7 @@
       "in_sort": "video",
       "name": "tb_background_subtraction_window",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10119,7 +10119,7 @@
       "in_sort": "video",
       "name": "tb_frame_difference_causal",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10130,7 +10130,7 @@
       "in_sort": "video",
       "name": "tb_exponential_background",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10141,7 +10141,7 @@
       "in_sort": "video",
       "name": "tb_exponential_foreground",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10152,7 +10152,7 @@
       "in_sort": "video",
       "name": "tb_optical_flow_magnitude_stream",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10163,7 +10163,7 @@
       "in_sort": "video",
       "name": "tb_motion_history_image",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10174,7 +10174,7 @@
       "in_sort": "video",
       "name": "tb_motion_energy_image",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10185,7 +10185,7 @@
       "in_sort": "video",
       "name": "tb_three_frame_difference",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10196,7 +10196,7 @@
       "in_sort": "video",
       "name": "tb_running_gaussian_foreground",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10207,7 +10207,7 @@
       "in_sort": "video",
       "name": "tb_running_gaussian_background",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10218,7 +10218,7 @@
       "in_sort": "video",
       "name": "tb_temporal_bilateral",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10229,7 +10229,7 @@
       "in_sort": "video",
       "name": "tb_deflicker",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10251,7 +10251,7 @@
       "in_sort": "points",
       "name": "tb_mirror_plane_from_pairs",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -10262,7 +10262,7 @@
       "in_sort": "points",
       "name": "tb_landmark_asymmetry",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -10295,7 +10295,7 @@
       "in_sort": "image",
       "name": "img_to_keypoints",
       "out_sort": "keypoints",
-      "reason": "C ABI cannot represent declared sort(s): keypoints",
+      "reason": "C ABI cannot represent declared data kind(s): keypoints",
       "tier": "registry"
     },
     {
@@ -10306,7 +10306,7 @@
       "in_sort": "image",
       "name": "img_to_signal",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -10317,7 +10317,7 @@
       "in_sort": "image",
       "name": "img_to_projection_profile",
       "out_sort": "signal",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -10328,7 +10328,7 @@
       "in_sort": "image",
       "name": "img_to_counts",
       "out_sort": "counts",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -10339,7 +10339,7 @@
       "in_sort": "image",
       "name": "img_to_matrix",
       "out_sort": "matrix",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -10350,7 +10350,7 @@
       "in_sort": "image",
       "name": "img_to_video",
       "out_sort": "video",
-      "reason": "C ABI cannot represent declared sort(s): video",
+      "reason": "C ABI cannot represent declared data kind(s): video",
       "tier": "registry"
     },
     {
@@ -10372,7 +10372,7 @@
       "in_sort": "image",
       "name": "img_to_lightfield",
       "out_sort": "lightfield",
-      "reason": "C ABI cannot represent declared sort(s): lightfield",
+      "reason": "C ABI cannot represent declared data kind(s): lightfield",
       "tier": "registry"
     },
     {
@@ -10383,7 +10383,7 @@
       "in_sort": "image",
       "name": "img_to_rgb",
       "out_sort": "rgbimage",
-      "reason": "C ABI cannot represent declared sort(s): rgbimage",
+      "reason": "C ABI cannot represent declared data kind(s): rgbimage",
       "tier": "registry"
     },
     {
@@ -10394,7 +10394,7 @@
       "in_sort": "image",
       "name": "img_to_cimage",
       "out_sort": "cimage",
-      "reason": "C ABI cannot represent declared sort(s): cimage",
+      "reason": "C ABI cannot represent declared data kind(s): cimage",
       "tier": "registry"
     },
     {
@@ -10405,7 +10405,7 @@
       "in_sort": "image",
       "name": "img_to_beatcube",
       "out_sort": "beatcube",
-      "reason": "C ABI cannot represent declared sort(s): beatcube",
+      "reason": "C ABI cannot represent declared data kind(s): beatcube",
       "tier": "registry"
     },
     {
@@ -10416,7 +10416,7 @@
       "in_sort": "image",
       "name": "img_to_monogenic",
       "out_sort": "qimage",
-      "reason": "C ABI cannot represent declared sort(s): qimage",
+      "reason": "C ABI cannot represent declared data kind(s): qimage",
       "tier": "registry"
     },
     {
@@ -10427,7 +10427,7 @@
       "in_sort": "signal",
       "name": "signal_to_img",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): signal",
+      "reason": "C ABI cannot represent declared data kind(s): signal",
       "tier": "registry"
     },
     {
@@ -10438,7 +10438,7 @@
       "in_sort": "counts",
       "name": "counts_to_img",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): counts",
+      "reason": "C ABI cannot represent declared data kind(s): counts",
       "tier": "registry"
     },
     {
@@ -10449,7 +10449,7 @@
       "in_sort": "matrix",
       "name": "matrix_to_img",
       "out_sort": "image",
-      "reason": "C ABI cannot represent declared sort(s): matrix",
+      "reason": "C ABI cannot represent declared data kind(s): matrix",
       "tier": "registry"
     },
     {
@@ -10471,6 +10471,28 @@
       "in_sort": "feature",
       "name": "feature_to_img",
       "out_sort": "image",
+      "reason": "",
+      "tier": "registry"
+    },
+    {
+      "callable": true,
+      "category": "contour",
+      "halcon": "",
+      "id": "registry:edges_color_sub_pix_dizenzo",
+      "in_sort": "color",
+      "name": "edges_color_sub_pix_dizenzo",
+      "out_sort": "contour",
+      "reason": "",
+      "tier": "registry"
+    },
+    {
+      "callable": true,
+      "category": "contour",
+      "halcon": "",
+      "id": "registry:edges_sub_pix_step",
+      "in_sort": "image",
+      "name": "edges_sub_pix_step",
+      "out_sort": "contour",
       "reason": "",
       "tier": "registry"
     }

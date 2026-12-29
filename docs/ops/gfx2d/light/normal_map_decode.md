@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gfx2d_scene]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # normal_map_decode — GFX2D `light` op
@@ -22,7 +22,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 Tangent-space normal map ``rgb`` in ``[0, 1]`` to unit vectors ``(H, W, 3)``.
 
 The usual encoding ``n = 2c - 1`` followed by normalisation. The result is
-the ``normalmap`` sort the rest of the library already speaks, so a decoded
+the ``normalmap`` data kind the rest of the library already speaks, so a decoded
 map can go straight into the 3-D normals family.
 
 Raises ValueError: a pixel whose decoded vector has zero length (the encoded

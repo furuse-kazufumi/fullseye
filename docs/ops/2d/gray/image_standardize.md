@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # image_standardize — 2D `gray` op
@@ -42,7 +42,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 ``a`` の 3 帯が ``zscore`` / ``robust`` / ``percentile``。``b`` はクリップ幅を
 1〜6 尺度に写し、``-幅`` / ``+幅`` を 0 / 1、零偏差を 0.5 にする。百分位方式は
 1 / 99 % を使う。生の σ 単位は ``normalized_threshold.image_standardize_raw`` を使う。
-image sort が ``[0,1]`` を要求するため、登録 op は生の標準化値を返さない。
+image データ種 が ``[0,1]`` を要求するため、登録 op は生の標準化値を返さない。
 
 **空入力は尺度を推定できないため拒否する。定数入力は全 0.5 を返す（理由: 偏差 0
 を符号付き強度表現の中立点へ写すため）。**

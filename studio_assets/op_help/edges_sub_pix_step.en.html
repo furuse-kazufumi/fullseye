@@ -1,0 +1,43 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">edges_sub_pix_step — 2D <code style="color:#22d3bf">contour</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">contour</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;edges_sub_pix_step&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<p><img src="fig/edges_sub_pix_step.png" alt="edges_sub_pix_step: input → output"></p>
+<p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
+<p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
+<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/edges_sub_pix_step.a.jpg">edges_sub_pix_step: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
+<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
+<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/edges_sub_pix_step.inputs.jpg">edges_sub_pix_step: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
+<p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Measures steps in a grey image along the local normal with subpixel precision.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>有限な非負の 2 次元グレー画像から XLD を返す。<code style="color:#22d3bf">a</code> は最大強度に対するしきい値 <code style="color:#22d3bf">0.15 + 0.5*a</code> を決める。<code style="color:#22d3bf">b</code> は未使用。接線に沿う走査線をまとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。飽和していない直線でも、急峻な段差や量子化で裾が見えない場合、ぼけと雑音で段差の融合と区別できない場合、画像枠付近などで有効な走査線が足りない場合は放物線補間を使う。<code style="color:#22d3bf">direction</code>、<code style="color:#22d3bf">strength</code>、<code style="color:#22d3bf">snr</code>、<code style="color:#22d3bf">refined</code>、<code style="color:#22d3bf">standard_error</code> と適する画像とゲインの条件は <code style="color:#22d3bf">edges_color_sub_pix_dizenzo</code> と同じ。飽和していない逆光のシルエットや加工品の直線端に向く。模様のある普通の保留写真ではサブピクセルの移動再現性は改善しなかった。</p>
+<p>Extract XLD contours from a finite nonnegative two-dimensional gray image. <code style="color:#22d3bf">a</code> sets the relative Sobel threshold <code style="color:#22d3bf">0.15 + 0.5*a</code> and <code style="color:#22d3bf">b</code> is unused. The shared local fit pools neighboring scans along the tangent to estimate the normal and step location. Profiles with competing edges or insufficient support can fall back to the Sobel parabola. An unclipped straight edge can also fall back when sharp sampling or quantisation hides a shoulder, when a broad noisy profile could be a merged step, or when too few scans support the fit, such as near the frame. The gain range, point metadata and image suitability follow <code style="color:#22d3bf">edges_color_sub_pix_dizenzo</code>. The standard error is in pixels along the normal. It is NaN when the data cannot support an estimate.</p>
+<p>Suitable for unclipped backlit silhouettes and straight machined edges. Held-out ordinary textured photographs showed no improvement in fractional-shift repeatability.</p>
+<p>どちらを使うか: 物の形をたどる時や模様のある写真は <code style="color:#22d3bf">edges_sub_pix</code>(速い)。飽和していない段差の位置を点ごとの標準誤差つきで求める時はこの op。Which to use: take <code style="color:#22d3bf">edges_sub_pix</code> (faster) to trace shapes and for textured photographs, and this operator for the position of an unclipped step with a standard error at each point.</p>
+<p><code style="color:#22d3bf">reasons</code> は決まらなかった答えの理由の並びで、全部決まれば空。<code style="color:#22d3bf">fullseye.explain_result(result)</code> で文になる。<code style="color:#22d3bf">reasons</code> lists why an answer is undecided and is empty when nothing is left open. <code style="color:#22d3bf">fullseye.explain_result(result, lang=&quot;en&quot;)</code> puts it into words.</p>
+<p>Raises:</p>
+<p>ValueError: Empty, invalid-shape, nonfinite or out-of-range input.</p>
+<p>空、形状不正、非有限、範囲外の画像。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Try it in Studio</h3>
+<p>The program below has been verified to run (same input as the figure). In Studio&#x27;s help this block becomes buttons that load and run it on the spot.</p>
+<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">edges_sub_pix_step 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:edges_sub_pix_step%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:edges_sub_pix_step%200.50%200.50">Load &amp; run</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_contour_measure">gallery2d_contour_measure</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_contour_measure.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gray_subpixel_step">gray_subpixel_step</a> — <code style="color:#22d3bf">py -3.11 examples/gray_subpixel_step.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">contour</code> as input)</h3>
+<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:select_contours">select_contours</a> · <a style="color:#22d3bf" href="op:smooth_contours">smooth_contours</a> · <a style="color:#22d3bf" href="op:fit_line_contours">fit_line_contours</a> · <a style="color:#22d3bf" href="op:contours_to_region">contours_to_region</a> · <a style="color:#22d3bf" href="op:count_contours">count_contours</a> · <a style="color:#22d3bf" href="op:total_length">total_length</a> · <a style="color:#22d3bf" href="op:select_contours_xld">select_contours_xld</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">contour</code>)</h3>
+<p><a style="color:#22d3bf" href="op:select_contours">select_contours</a> · <a style="color:#22d3bf" href="op:smooth_contours">smooth_contours</a> · <a style="color:#22d3bf" href="op:fit_line_contours">fit_line_contours</a> · <a style="color:#22d3bf" href="op:contours_to_region">contours_to_region</a> · <a style="color:#22d3bf" href="op:sk_find_contours">sk_find_contours</a> · <a style="color:#22d3bf" href="op:edges_sub_pix">edges_sub_pix</a> · <a style="color:#22d3bf" href="op:lines_gauss">lines_gauss</a> · <a style="color:#22d3bf" href="op:select_contours_xld">select_contours_xld</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: ops.py — 2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

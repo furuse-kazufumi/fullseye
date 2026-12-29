@@ -1,0 +1,26 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">rough_contact — DRIVE <code style="color:#22d3bf">roughcontact</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">matrix × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=None, nu2=None, force_N=None, approach_mm=None, periodic=False, hardness_MPa=None, tol=1e-10, max_iter=2000)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import roughcontact; roughcontact.rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=None, nu2=None, force_N=None, approach_mm=None, periodic=False, hardness_MPa=None, tol=1e-10, max_iter=2000)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;rough_contact&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>आमने-सामने की खुरदरी सतहों के प्रत्यास्थ संपर्क से दाब, संपर्क क्षेत्र और अंतराल निकालता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Solve frictionless elastic contact of facing height maps for pressure, contact area and gap.</p>
+<p>Input heights in mm point toward the opposing surface. Square pixels take a single pitch in mm. Give a normal force in N or an approach in mm from first touch. Approach control requires padded edges. The two moduli (MPa) and Poisson ratios combine as 1/E* = sum((1 - nu**2)/E). An omitted second height map is flat and an omitted second modulus denotes a rigid body.</p>
+<p>Results include pressure in MPa, signed gap and minimum gap in mm, contact area in mm² and a convergence flag. The gap tolerance is relative to the height/displacement scale. The gap error is the largest backward correction in height needed to satisfy the discrete equilibrium, plus a roundoff allowance. The iteration limit applies per grid. Subnormal forces or mean pressures are refused. The small-slope, elastic half-space model marks pressure above an optional hardness without modeling yield. The gap is known at the measured points only, and a scratch narrower than the pitch can fall between them.</p>
+<p>向かい合う面の高さ [mm] を足し、等質弾性半空間の摩擦なし法線接触を解く。ピッチ [mm] は正方画素の一値。荷重 [N] または初接触からの押し込み [mm] を指定する。押し込み指定はパディング境界のみ。弾性率 [MPa] とポアソン比から合成弾性率を求める。硬さ超過は表示するだけで塑性は解かない。</p>
+<p>圧力 [MPa]、符号付きすき間とその最小値 [mm]、接触面積 [mm²]、収束を返す。荷重または平均圧力が非正規化数になる入力は受け付けない。すき間が分かるのは測った点だけで、ピッチより細い傷は点の間に落ちる事がある。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rough_contact_scratch">poc_rough_contact_scratch</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rough_contact_scratch.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">roughcontact</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:love_kernel">love_kernel</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: roughcontact.py — DRIVE operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -1,10 +1,10 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">match_component — REPRCONV <code style="color:#22d3bf">structure</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">match</code> → <code style="color:#22d3bf">measurement</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">match</code> → <code style="color:#22d3bf">measurement</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.match_component(match, index=0)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import reprconv; reprconv.match_component(match, index=0)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsreprconv.get(&quot;match_component&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p><code style="color:#22d3bf">match</code> sort (1-D result vector) → उसका एक component <code style="color:#22d3bf">measurement</code> के रूप में। <code style="color:#22d3bf">match</code> प्रकार से निकास।</p>
+<p><code style="color:#22d3bf">match</code> डेटा प्रकार (1-D result vector) → उसका एक component <code style="color:#22d3bf">measurement</code> के रूप में। <code style="color:#22d3bf">match</code> प्रकार से निकास।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p>2-D レジストリの <code style="color:#22d3bf">match</code> 型は「1 スカラーでは表せない複数の値」を 1 本のベクトルで運ぶ:</p>
 <p><code style="color:#22d3bf">area_center</code> = (面積 [px], 重心の行 [px], 重心の列 [px])、<code style="color:#22d3bf">ncc_locate</code> / <code style="color:#22d3bf">shape_locate</code> = (相関値, 行, 列)、<code style="color:#22d3bf">eccentricity</code> = (Anisometry, Bulkiness, StructureFactor) など。HALCON でも <code style="color:#22d3bf">area_center</code> の Row だけを次の処理に渡すように、<b>成分を名指しで 1 つ取り出す</b>のがこの型の自然な出口。どの成分が何かは産んだ op の docstring が決めている(ここでは解釈しない)。</p>

@@ -61,10 +61,10 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3820,
+    "executable": 3832,
     "reasons": {
-      "python_signature": 2855,
-      "registry": 964
+      "python_signature": 2865,
+      "registry": 966
     },
     "not_executable_reasons": {
       "generic_algorithm_layer_run_by_api.run_algo": 3,
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4057,
+    "edges": 4069,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2763
+    "conversion_edge_incidence": 2787
   },
   "nodes": [
     {
@@ -535,7 +535,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 5,
-      "consumed_by": 11,
+      "consumed_by": 12,
       "generator": false,
       "type_check": false,
       "choose_when": "undocumented",
@@ -556,7 +556,7 @@
       "sort": "contour",
       "container": "sparse_set",
       "size_hint": "input-dependent",
-      "produced_by": 44,
+      "produced_by": 46,
       "consumed_by": 69,
       "generator": true,
       "type_check": true,
@@ -843,7 +843,7 @@
       "container": "dense_array",
       "size_hint": "input-dependent",
       "produced_by": 742,
-      "consumed_by": 1139,
+      "consumed_by": 1144,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -876,7 +876,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 26,
-      "consumed_by": 38,
+      "consumed_by": 39,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -952,8 +952,8 @@
       "sort": "matrix",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 97,
-      "consumed_by": 287,
+      "produced_by": 98,
+      "consumed_by": 293,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1008,7 +1008,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 2,
-      "consumed_by": 7,
+      "consumed_by": 8,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1293,8 +1293,8 @@
       "sort": "scalar",
       "container": "scalar",
       "size_hint": "input-dependent",
-      "produced_by": 93,
-      "consumed_by": 445,
+      "produced_by": 94,
+      "consumed_by": 450,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1392,8 +1392,8 @@
       "sort": "signal",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 166,
-      "consumed_by": 441,
+      "produced_by": 167,
+      "consumed_by": 448,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1444,
-      "consumed_by": 697,
+      "produced_by": 1451,
+      "consumed_by": 703,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -41905,6 +41905,115 @@
           "shape",
           "finite",
           "meaningful_synthetic_input"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00003"
+    },
+    {
+      "op": "roundness_profile",
+      "inputs": [
+        "keypoints"
+      ],
+      "output": "table",
+      "category": "fit",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00003"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00003"
+        }
+      ],
+      "runtime_target": {
+        "module": "measure",
+        "callable": "roundness_profile"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "measure",
+        "callable": "roundness_profile",
+        "isolation": "worker",
+        "ledger_module": "opsfit",
+        "ledger_table": "OPSFIT",
+        "key": "roundness_profile",
+        "data_names": [
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "form_order",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 3
+        },
+        {
+          "name": "max_order",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8
+        },
+        {
+          "name": "max_gap_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 30.0
+        },
+        {
+          "name": "source_max_order",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "roundness_profile",
+            "inputs": [
+              "have:keypoints"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
         ]
       },
       "bundle_semantics": "unknown",
@@ -170696,6 +170805,239 @@
       "source_ref": "S00022"
     },
     {
+      "op": "love_kernel",
+      "inputs": [
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "matrix",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "nr",
+        "nc",
+        "pixel_mm",
+        "E_star_MPa"
+      ],
+      "runtime_target": {
+        "module": "roughcontact",
+        "callable": "love_kernel"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "roughcontact",
+        "callable": "love_kernel"
+      },
+      "parameter_schema": [],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "rough_contact",
+      "inputs": [
+        "matrix",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "roughcontact",
+        "callable": "rough_contact"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "roughcontact",
+        "callable": "rough_contact",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "rough_contact",
+        "data_names": [
+          "height1_mm",
+          "pixel_mm"
+        ],
+        "literal_inputs": [
+          "pixel_mm"
+        ],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "height2_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "E1_MPa",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "nu1",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "E2_MPa",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "nu2",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "force_N",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "approach_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "periodic",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "hardness_MPa",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-10
+        },
+        {
+          "name": "max_iter",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2000
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "rough_contact",
+            "inputs": [
+              "have:matrix"
+            ],
+            "params": {
+              "pixel_mm": 0.01,
+              "E1_MPa": 80.0,
+              "nu1": 0.25,
+              "force_N": 0.025,
+              "periodic": true
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
       "op": "puck_table",
       "inputs": [],
       "output": "table",
@@ -173310,6 +173652,581 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "sample_run_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "gravity_torque",
+      "inputs": [
+        "table",
+        "signal",
+        "signal",
+        "matrix"
+      ],
+      "output": "signal",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "q_rad",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "gravity_torque"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "gravity_torque",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "gravity_torque",
+        "data_names": [
+          "arm",
+          "q_rad",
+          "masses_kg",
+          "com_m"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "gravity_torque",
+            "inputs": [
+              "have:table",
+              "have:signal",
+              "have:signal",
+              "have:matrix"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "potential_energy",
+      "inputs": [
+        "table",
+        "signal",
+        "signal",
+        "matrix"
+      ],
+      "output": "scalar",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "q_rad",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "potential_energy"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "potential_energy",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "potential_energy",
+        "data_names": [
+          "arm",
+          "q_rad",
+          "masses_kg",
+          "com_m"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "potential_energy",
+            "inputs": [
+              "have:table",
+              "have:signal",
+              "have:signal",
+              "have:matrix"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "effort_cost",
+      "inputs": [
+        "table",
+        "signal",
+        "signal",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "q_rad",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "effort_cost"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "effort_cost",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "effort_cost",
+        "data_names": [
+          "arm",
+          "q_rad",
+          "masses_kg",
+          "com_m"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        },
+        {
+          "name": "torque_scale_Nm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "motion_weight",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        },
+        {
+          "name": "start_rad",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "effort_cost",
+            "inputs": [
+              "have:table",
+              "have:signal",
+              "have:signal",
+              "have:matrix"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "least_effort_pose",
+      "inputs": [
+        "table",
+        "matrix",
+        "signal",
+        "matrix"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "arm",
+        "tip_pose",
+        "masses_kg",
+        "com_m"
+      ],
+      "runtime_target": {
+        "module": "jointeffort",
+        "callable": "least_effort_pose"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "jointeffort",
+        "callable": "least_effort_pose",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "least_effort_pose",
+        "data_names": [
+          "arm",
+          "tip_pose",
+          "masses_kg",
+          "com_m"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "payload_kg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "payload_com_m",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "g_mps2",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 9.80665
+        },
+        {
+          "name": "torque_scale_Nm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "motion_weight",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        },
+        {
+          "name": "start_rad",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "fixed_joints",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": []
+        },
+        {
+          "name": "task_mask",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "pos_tol_m",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-07
+        },
+        {
+          "name": "ang_tol_rad",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-07
+        },
+        {
+          "name": "near_cost_slack",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "least_effort_pose",
+            "inputs": [
+              "have:table",
+              "have:matrix",
+              "have:signal",
+              "have:matrix"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -203278,6 +204195,252 @@
             "op": "features_accuracy_table",
             "inputs": [
               "have:image"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00028"
+    },
+    {
+      "op": "find_deformable_shape_model",
+      "inputs": [
+        "table",
+        "image"
+      ],
+      "output": "table",
+      "category": "matchreg",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00028"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00028"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapematch",
+        "callable": "find_deformable_shape_model"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapematch",
+        "callable": "find_deformable_shape_model",
+        "isolation": "worker",
+        "ledger_module": "opsmatchreg",
+        "ledger_table": "OPSMATCHREG",
+        "key": "find_deformable_shape_model",
+        "data_names": [
+          "model",
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "angles",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "sequence of float or None"
+        },
+        {
+          "name": "max_displacement",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "float or None"
+        },
+        {
+          "name": "max_slope",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.25,
+          "doc": "float"
+        },
+        {
+          "name": "min_score",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.5
+        },
+        {
+          "name": "min_explained",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.55
+        },
+        {
+          "name": "max_matches",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1,
+          "doc": "int"
+        },
+        {
+          "name": "grid_pitch",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "smooth_sigma",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "find_deformable_shape_model",
+            "inputs": [
+              "have:table",
+              "have:image"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00028"
+    },
+    {
+      "op": "rectify_deformable_shape_match",
+      "inputs": [
+        "table",
+        "image",
+        "table"
+      ],
+      "output": "table",
+      "category": "matchreg",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00028"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00028"
+        }
+      ],
+      "input_roles": [
+        "model",
+        "image",
+        "match"
+      ],
+      "runtime_target": {
+        "module": "shapematch",
+        "callable": "rectify_deformable_shape_match"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapematch",
+        "callable": "rectify_deformable_shape_match",
+        "isolation": "worker",
+        "ledger_module": "opsmatchreg",
+        "ledger_table": "OPSMATCHREG",
+        "key": "rectify_deformable_shape_match",
+        "data_names": [
+          "model",
+          "image",
+          "match"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "scene_valid",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "array-like of bool or None"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "rectify_deformable_shape_match",
+            "inputs": [
+              "have:table",
+              "have:image",
+              "have:table"
             ]
           }
         ]
@@ -261174,6 +262337,103 @@
       "source_ref": "S00053"
     },
     {
+      "op": "measure_curved_width",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "measure1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00053"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00053"
+        }
+      ],
+      "runtime_target": {
+        "module": "measuring1d",
+        "callable": "measure_curved_width"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "measuring1d",
+        "callable": "measure_curved_width"
+      },
+      "parameter_schema": [
+        {
+          "name": "centerline",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "step",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "search_radius",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 40.0
+        },
+        {
+          "name": "polarity",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "auto"
+        },
+        {
+          "name": "min_contrast",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1
+        },
+        {
+          "name": "mask",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "include_suspect",
+          "type": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "unsupported_value",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00053"
+    },
+    {
       "op": "create_metrology_model",
       "inputs": [],
       "output": "metrologymodel",
@@ -262023,6 +263283,129 @@
           "verified_through_mcp_pipeline"
         ]
       },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00053"
+    },
+    {
+      "op": "apply_metrology_model_select",
+      "inputs": [
+        "metrologymodel",
+        "image"
+      ],
+      "output": "table",
+      "category": "measure1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00053"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00053"
+        }
+      ],
+      "runtime_target": {
+        "module": "metrology",
+        "callable": "apply_metrology_model_select"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "metrology",
+        "callable": "apply_metrology_model_select"
+      },
+      "parameter_schema": [
+        {
+          "name": "measure_length",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 6.0
+        },
+        {
+          "name": "sigma",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "threshold",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
+        },
+        {
+          "name": "transition",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "all"
+        },
+        {
+          "name": "select",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "nearest"
+        },
+        {
+          "name": "angle_range",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "exclude_mask",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "outlier_tolerance",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_uncertainty_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "max_uncertainty_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00053"
     },
@@ -299457,6 +300840,73 @@
       "source_ref": "S00065"
     },
     {
+      "op": "edges_color_sub_pix_dizenzo",
+      "inputs": [
+        "color"
+      ],
+      "output": "contour",
+      "category": "contour",
+      "family": null,
+      "family_candidate": "edge_detection",
+      "family_candidate_source": "heuristic_regex",
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "unknown",
+        "source_ref": "S00065"
+      },
+      "implementations": [
+        {
+          "backend": "backends_color",
+          "status": "available",
+          "source_ref": "S00065"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "executor": {
+        "kind": "registry",
+        "alias": "edges_color_sub_pix_dizenzo",
+        "module": "backend_safe",
+        "callable": "_safe(_edges_color_sub_pix_dizenzo)"
+      },
+      "runtime_target": {
+        "module": "backend_safe",
+        "callable": "_safe(_edges_color_sub_pix_dizenzo)"
+      },
+      "verified_executable": true,
+      "verification": {
+        "source": "tools/gen_op_facets.py::_verified_registry_ops",
+        "status": "ok",
+        "checks": [
+          "executed",
+          "typed",
+          "shape",
+          "finite",
+          "temporary_cwd",
+          "filesystem_unchanged",
+          "random_state_unchanged",
+          "under_2_seconds"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00065"
+    },
+    {
       "op": "edges_image",
       "inputs": [
         "image"
@@ -299576,6 +301026,73 @@
       "runtime_target": {
         "module": "backend_safe",
         "callable": "_safe(_sh_xld.<locals>.fn)"
+      },
+      "verified_executable": true,
+      "verification": {
+        "source": "tools/gen_op_facets.py::_verified_registry_ops",
+        "status": "ok",
+        "checks": [
+          "executed",
+          "typed",
+          "shape",
+          "finite",
+          "temporary_cwd",
+          "filesystem_unchanged",
+          "random_state_unchanged",
+          "under_2_seconds"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00065"
+    },
+    {
+      "op": "edges_sub_pix_step",
+      "inputs": [
+        "image"
+      ],
+      "output": "contour",
+      "category": "contour",
+      "family": null,
+      "family_candidate": "edge_detection",
+      "family_candidate_source": "heuristic_regex",
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "unknown",
+        "source_ref": "S00065"
+      },
+      "implementations": [
+        {
+          "backend": "backends_color",
+          "status": "available",
+          "source_ref": "S00065"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "executor": {
+        "kind": "registry",
+        "alias": "edges_sub_pix_step",
+        "module": "backend_safe",
+        "callable": "_safe(_edges_sub_pix_step)"
+      },
+      "runtime_target": {
+        "module": "backend_safe",
+        "callable": "_safe(_edges_sub_pix_step)"
       },
       "verified_executable": true,
       "verification": {

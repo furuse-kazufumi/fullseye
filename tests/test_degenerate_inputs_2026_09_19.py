@@ -50,7 +50,7 @@ def test_empty_input_in_a_pipeline_names_the_first_stage():
 def test_non_raster_sorts_are_not_touched_by_the_empty_check():
     # feature / 1-D signal など、空が正当でありうる sort には空の門を掛けない
     class _Op:
-        in_sort, name = "signal", "demo"
+        in_kind, name = "signal", "demo"
     assert api._check_input_empty(np.zeros(0), _Op()) is None
     assert api._check_input_empty(np.zeros((0, 0)), _Op()) is None
 

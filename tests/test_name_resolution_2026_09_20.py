@@ -66,7 +66,7 @@ def test_op_run_refuses_to_call_with_a_none_sample_and_names_the_sort(name):
     args, _kw = A.sample_input(name)
     if all(a is not None for a in args):
         pytest.skip("%s now has a sample" % name)
-    with pytest.raises(ValueError, match="no built-in sample for input sort"):
+    with pytest.raises(ValueError, match="no built-in sample for input data kind"):
         fs.op_run(name)
 
 

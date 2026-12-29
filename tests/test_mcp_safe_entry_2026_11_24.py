@@ -21,6 +21,8 @@ import tomllib
 import venv
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DECOY_MARKER = "cwd decoy fullseye was imported"
@@ -145,3 +147,56 @@ def test_module_entry_accepts_legacy_editable_metadata_that_resolves_the_checkou
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert "refusing to start fullseye MCP" not in done.stderr
     assert "No module named 'api'" in done.stderr
+
+
+# --------------------------------------------------------------------------- a folder full of files with our names
+def _our_top_level_names():
+    """Every module that Fullseye loads by a top-level name, read from the tree: a new file is covered by itself."""
+    root = Path(__file__).resolve().parents[1]
+    names = sorted(p.stem for p in root.glob("*.py") if p.stem not in ("setup", "conftest"))
+    assert len(names) >= 400 and {"api", "ops", "studio", "_data_kind", "fullseye_view"} <= set(names), len(names)
+    return names
+
+
+_ENTRIES = {
+    "mcp": (["-m", "fullseye.mcp"], b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",'
+            b'"capabilities":{},"clientInfo":{"name":"t","version":"0"}}}\n'),
+    "mcp as registered": (["-P", "-m", "fullseye.mcp"], b""),
+    "studio as started": (["-P", "-c", "import studio, studio_editops_qt, fullseye_suggest_qt"], b""),
+    "window service as started": (["-P", "-c", "import fullseye_view_service"], b""),
+    "show": (["-m", "fullseye", "show", "--help"], b""),
+}
+
+
+@pytest.mark.parametrize("entry", _ENTRIES)
+def test_no_entry_reads_a_file_with_our_name_from_the_working_folder(tmp_path, entry):
+    """1.4.0 で改名のために足した import が、MCP の確認より前に作業フォルダの ``_data_kind.py`` を読んだ。どの入口も読まない事。"""
+    planted, marker = tmp_path / "project", tmp_path / "marker.txt"
+    planted.mkdir()
+    code = "with open(%r, 'a', encoding='utf-8') as fh:\n    fh.write(__name__ + chr(10))\nraise ImportError('planted')\n" % str(marker)
+    for name in _our_top_level_names():
+        (planted / (name + ".py")).write_text(code, encoding="utf-8")
+    arguments, text = _ENTRIES[entry]
+    env = dict(os.environ, PYTHONUTF8="1", QT_QPA_PLATFORM="offscreen", PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+    r = subprocess.run([sys.executable, *arguments], cwd=planted, env=env, input=text, capture_output=True, timeout=600)
+    assert not marker.exists(), marker.read_text(encoding="utf-8")
+    says = r.stderr.decode("utf-8", "replace")
+    # a checkout that is not the installed one is refused by the check itself: that is an answer too (CI installs its own)
+    assert r.returncode == 0 or (entry.startswith("mcp") and "refusing to start fullseye MCP" in says), says[-800:]
+
+
+def test_the_package_imports_only_the_standard_library_before_the_mcp_check():
+    import ast
+    path = Path(__file__).resolve().parents[1] / "fullseye" / "__init__.py"
+    seen, checked = [], False
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) \
+                and getattr(node.value.func, "id", "") == "_drop_the_cwd_entry_for_the_mcp_server":
+            checked = True
+            break
+        if isinstance(node, ast.Import):
+            seen += [a.name.partition(".")[0] for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            seen.append((node.module or "").partition(".")[0])
+    assert checked and len(seen) >= 3
+    assert set(seen) <= set(sys.stdlib_module_names), seen

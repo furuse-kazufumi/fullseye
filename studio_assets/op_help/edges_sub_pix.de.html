@@ -17,6 +17,7 @@
 <p>Die Punkte jeder Kontur liegen <b>in Reihenfolge entlang der Kurve</b> (benachbarte Punkte etwa 1 px auseinander), daher misst <code style="color:#22d3bf">length_xld</code> die Kantenlänge und <code style="color:#22d3bf">area_center_xld</code> / <code style="color:#22d3bf">circularity_xld</code> die von einer geschlossenen Kante umschlossene Form (eine Scheibe mit r = 18 px ergibt length_xld etwa 113 px = 2πr).</p>
 <p>★Bis 2026-11-03 wurden die Pixel des 2–3 px breiten <b>Bandes</b> über der Schwelle <b>in Rasterreihenfolge</b> zu einer Kontur gemacht — dieselbe Scheibe ergab length_xld 2508 px (die Punkte liefen zeilenweise hin und her). Von der Punktreihenfolge unabhängige Größen (Geradenanpassung wie <code style="color:#22d3bf">fit_line_contour_xld</code>) bleiben nahe an den früheren Werten.</p>
 <p><code style="color:#22d3bf">a</code> stellt die Schwelle der Kantenstärke ein. <code style="color:#22d3bf">b</code> wird nicht verwendet.</p>
+<p>Welcher Operator: dieser zum Verfolgen von Formen und für Fotos mit Textur. Für die Lage einer nicht gesättigten Stufe mit Standardfehler an jedem Punkt <code style="color:#22d3bf">edges_sub_pix_step</code> nehmen (dauert länger).</p>
 <p>Raises:</p>
 <p>FsValueError: ein Bild mit NaN / inf.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
@@ -29,6 +30,7 @@
 <p>Das Programm unten ist nachweislich lauffähig (gleiche Eingabe wie die Abbildung). In der Studio-Hilfe wird dieser Block zu Schaltflächen, die es sofort laden und ausführen.</p>
 <pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">edges_sub_pix 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:edges_sub_pix%200.50%200.50">▸ Diese Pipeline laden</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:edges_sub_pix%200.50%200.50">Laden &amp; ausführen</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:colour_subpixel_edge">colour_subpixel_edge</a> — <code style="color:#22d3bf">py -3.11 examples/colour_subpixel_edge.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_contour_measure">gallery2d_contour_measure</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_contour_measure.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:quickstart">quickstart</a> — <code style="color:#22d3bf">py -3.11 examples/quickstart.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">contour</code> als Eingabe)</h3>

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # eccentricity_xld — 2D `features` op
@@ -34,7 +34,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 ## 使い方
 
 ``eccentricity`` の輪郭版。最大の輪郭について ``(Anisometry, Bulkiness,
-StructureFactor)`` を ``match`` ソートの 3 成分ベクトルで返す。HALCON の
+StructureFactor)`` を ``match`` データ種の 3 成分ベクトルで返す。HALCON の
 ``eccentricity_xld``（Shape features derived from the ellipse parameters of
 contours or polygons.）**と同じ 3 値・同じ式**。
 

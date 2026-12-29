@@ -950,9 +950,9 @@
     },
     {
       "source": "examples/poc_*.py",
-      "found": 319,
+      "found": 320,
       "included": 0,
-      "excluded": 319,
+      "excluded": 320,
       "reason": "PoC programs are arbitrary Python; a linear MCP pipeline cannot be extracted statically without guessing."
     },
     {
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4687,
+      "found": 4698,
       "included": 0,
-      "excluded": 4687,
+      "excluded": 4698,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]
