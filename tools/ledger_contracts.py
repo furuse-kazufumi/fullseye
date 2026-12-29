@@ -1407,12 +1407,22 @@ def _knob_builders():
         scene = np.vstack([sb, sw, sc]) @ R.T + np.array([0.4, -0.2, 0.1]) + 0.01 * rng.standard_normal((n, 3))
         return [model, scene], {}
 
+    def metrology_edge(pool, rng):
+        # 窓半幅とコントラストの境界に弱い縁。 / A weak edge near the search and contrast limits.
+        import metrology
+
+        model = metrology.create_metrology_model()
+        metrology.add_metrology_object_line_measure(model, 24, 8, 24, 39, n=12)
+        row = np.indices((48, 48), dtype=float)[0]
+        image = 0.075 * np.clip(28.2 - row, 0, 1)
+        return [model, image], {}
+
     return {"refract_rays": oblique, "env_lightbox": sphere_dirs,
             "print_layer_defect_map": layers, "photometric_stereo": ps, "gs_render": gs,
             "slope_to_curvature": bowl_normals, "deflectometry_render": plate,
             "iterate_fixed_point": fixed_point, "mc_sequential_mean": seq_mean,
             "iv_richardson_lucy_until": rl_until, "register_image": ghost_checker,
-            "fit_circle_geometric": short_arc,
+            "fit_circle_geometric": short_arc, "apply_metrology_model_select": metrology_edge,
             "phase_correlation_shift": subpixel_pair,
             "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
             "gs_features": measure_gaussians, "gs_select": select_gaussians, "gs_remove_floaters": gaussians,

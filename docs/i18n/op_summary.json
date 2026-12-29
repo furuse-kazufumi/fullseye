@@ -28725,6 +28725,15 @@
    "de": "Misst Subpixel-Kanten entlang der Normalen der Referenzform jedes Messobjekts, passt die Form neu an und gibt das Ergebnis zurück (apply_metrology_model).",
    "hi": "हर metrology object के reference shape के normal के साथ subpixel edge मापता है, shape को फिर से fit करता है और परिणाम लौटाता है (apply_metrology_model)।"
   },
+  "measure1d/apply_metrology_model_select": {
+   "fp": "33406a581674",
+   "en": "Selects metrology edges by polarity, position and visibility, and reports the decisions.",
+   "zh": "按极性、位置和可见范围选择计量边缘，并报告取舍原因。",
+   "tw": "依極性、位置與可見範圍選擇量測邊緣，並回報取捨原因。",
+   "ko": "극성, 위치, 가시 범위에 따라 계측 에지를 선택하고 채택과 제외 이유를 반환한다.",
+   "de": "Wählt Messkanten nach Polarität, Position und Sichtbarkeit aus und gibt die Gründe für die Auswahl zurück.",
+   "hi": "ध्रुवता, स्थिति और दृश्यता के आधार पर मापन किनारे चुनता है और चयन या अस्वीकृति के कारण बताता है।"
+  },
   "roughness/surface_synth_psd": {
    "fp": "bd4311ebb173",
    "en": "Synthesizes a height field from a specified PSD. Returns ``(z, sq_analytic)``.",

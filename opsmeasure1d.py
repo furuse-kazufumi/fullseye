@@ -93,6 +93,7 @@ _CATALOG = {
     "apply": [
         ("align_metrology_model", "metrology", ["metrologymodel"], "metrologymodel"),
         ("apply_metrology_model", "metrology", ["metrologymodel", "image2d"], "table"),
+        ("apply_metrology_model_select", "metrology", ["metrologymodel", "image2d"], "table"),
     ],
     # 実寸 —— 画素を mm にする(2026-09-15)。文書だけを渡した AI の導線が px で
     # 止まり、4 層のどこにも換算 op が無かった。新語は作らない(``measurement`` /
