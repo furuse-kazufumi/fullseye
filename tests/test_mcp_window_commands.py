@@ -243,7 +243,7 @@ def test_only_the_files_of_the_table_pass(place):
 
 @pytest.fixture
 def older(monkeypatch):
-    """The windows as those of 1.3.8 to 1.3.11, which do not say what they can / 能力を名乗らない窓の代わり。"""
+    """The windows as those of 1.3.8 to 1.3.10, which do not say what they can / 能力を名乗らない窓の代わり。"""
     sent, real = [], view.request
 
     def request(header, *args, **options):
@@ -289,3 +289,12 @@ def test_the_news_of_the_first_question_are_not_lost(place, shown, monkeypatch):
         answer = view.windows("do", "picture", what="inset add 8,8,9,9 p.png", server=server._myself())
     assert answer["closed_by_person"] == ["W9: x"] and "added" in answer["done"]
     view.windows("do", "picture", what="inset remove all")
+
+
+@pytest.mark.parametrize("words", ["inset add 8,8,9,9 p.png", 'inset add {"target": [8, 8, 9, 9], "blocks": [{"text": "a.b / c: d"}]}', "inset list", "lut turbo", "help"])
+def test_a_window_of_this_version_is_never_taken_for_an_older_one(place, shown, words):
+    """The real process with the windows says what it can, so nothing is refused for its age / 同じ版の窓は断られない。"""
+    assert "files" in view.windows("list", server=server._myself())["viewer"]["can"]
+    ok, answer = _do(place, "picture", words)
+    assert ok and "older version" not in str(answer), answer
+    _do(place, "picture", "inset remove all")
