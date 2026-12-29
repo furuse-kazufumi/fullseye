@@ -325,6 +325,10 @@ def sentence(how):
 
 # words of the strip; English is the key: ja, zh, tw, ko, de, hi (not read by native speakers)
 WORDS = {
+    "Drag an end: other limits · Double click: the whole range": (
+        "端を引く: 範囲を変える · ダブルクリック: 全範囲", "拖动一端: 改变范围 · 双击: 全范围", "拖曳一端: 改變範圍 · 按兩下: 全範圍", "끝을 끌기: 범위 변경 · 두 번 클릭: 전체 범위",
+        "Ende ziehen: andere Grenzen · Doppelklick: ganzer Bereich", "सिरा खींचें: सीमा बदलें · डबल क्लिक: पूरी सीमा"),
+    "Right button: other colours": ("右クリック: ほかの色", "右键: 其他颜色", "右鍵: 其他顏色", "오른쪽 버튼: 다른 색", "Rechte Taste: andere Farben", "दायाँ बटन: अन्य रंग"),
     "even steps, also without red and green": ("等間隔に見える・色覚によらず読める", "等距感知・色觉障碍也可读", "等距感知・色覺障礙也可讀", "균등한 단계, 색각과 무관",
                                                  "gleiche Stufen, auch bei Rotgrünschwäche", "समान चरण, वर्णांधता में भी"),
     "vivid, steps not even": ("鮮やか・等間隔ではない", "鲜艳・非等距", "鮮豔・非等距", "선명, 균등하지 않음", "bunt, Stufen nicht gleich", "चटक, चरण असमान"),
@@ -394,6 +398,9 @@ def strip_class(QtWidgets, QtGui, QtCore):
             self.how, self.array, self.covered, self.counts, self.value, self.held, self._look = None, None, (0.0, 1.0), (), None, None, None
             self.setFixedWidth(WIDTH)
             self.setMouseTracking(True)
+            import fullseye_view_tips as tips
+            tips.watch(self, lambda _point: [], hint=lambda _point: (self.rect(), tr("Drag an end: other limits · Double click: the whole range") + "\n" + tr("Right button: other colours"))
+                       if self.how and not self.held else None)
             self.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
             self.hide()
 

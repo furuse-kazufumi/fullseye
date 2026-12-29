@@ -22,6 +22,8 @@ import time
 import unicodedata
 
 PROTOCOL = 1
+#: What the process with the windows can do beyond version 1.3.10, told in every answer. "files": it opens only the files of the table that comes with a command.
+CAN = ("files",)
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
 ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays")
@@ -792,11 +794,18 @@ class Item(dict):
     """Something made ready for a window by :func:`pack`: kind, label, meta, arrays. :func:`show` takes it as it is."""
 
 
-def pack(value, kind=None, **options):
+_MISSING = object()
+
+
+def pack(value=_MISSING, /, kind=None, **options):
     """The message for *value*: asks the kinds of content in turn (``fullseye_view_kinds``). ``TypeError`` when none can show it.
 
     *kind* is a name of ``KINDS``, or points, mesh, height, depth, volume for 3-D; *sort* is the type that Fullseye gave the value;
     the other *options* are those of the kind."""
+    if value is _MISSING:                                        # pack(value=picture); beside a value it is an option of a chart
+        if "value" not in options:
+            raise TypeError("pack() needs a value")
+        value = options.pop("value")
     if isinstance(value, Item):
         return value
     import fullseye_view_kinds
@@ -852,7 +861,9 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         ``.md``, ``.txt`` or ``.log`` file. ``format`` = "markdown", "plain" or "ansi" when it is taken wrongly.
     table : list of dicts, dict of columns, array, DataFrame or ``.csv`` file, optional
         With ``columns`` (which, in this order), ``units={"area": "px"}``, ``limits={"area": [0, 800]}`` (rows outside are marked as not OK),
-        ``marks`` (one word per row: "ok", "ng", "warning") and ``digits={"area": 1}``.
+        ``marks`` (one word per row: "ok", "ng", "warning") and ``digits={"area": 1}``. How a file is read, when it is taken wrongly (also for
+        ``graph`` and the charts of :func:`fullseye.plot`): ``encoding="cp1252"``, ``delimiter=";"``, ``decimal=","``, ``header`` (the line with the
+        names, from 1, or ``False``), ``skip_footer`` (how many last lines are no rows). The line below the table says how it was read.
     number : number, dict or list, optional
         One or a few values in large figures, with ``name``, ``unit``, ``limits=[low, high]``, ``state`` ("ok", "ng", "warning").
     graph : list, dict of lists, ``{"x": [...], "y": [...]}``, optional
@@ -868,6 +879,13 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     overlays : str or list, optional
         What the window lays over the content (mark, numbers and colours of regions, colour bar, legend, scale bar, names ...): "none", "all", names
         ("legend scale": only these; "legend off"), "tidy" (nothing but the content, for a screenshot) or "back". Only the drawing changes, never a number.
+    insets : list of dicts, optional
+        Small windows over a picture, each with a line to the place it is about: ``insets=[{"target": [x, y, width, height], "title": "Scratch",
+        "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}]``. The line stays at the same pixels when
+        the person zooms or moves the picture. Later changes: ``windows("do", "main", what="inset list")``. A block is also ``{"scene": plot}`` (a chart, or
+        ``fullseye.plot(..., image=, regions=)``: a click on a point shows its region in the picture), ``{"image": array}`` or ``{"zoom": {"of": array, "name": "after"}}``, the same place in another picture of the same size.
+        ``windows("save", "main", path="part.insets.json")`` keeps them, and ``insets="part.insets.json"`` brings them back. For a picture with other
+        pixels that is refused, unless it is written as ``insets={"file": "part.insets.json", "anyway": True}``: then each says what it was made for.
     options : dict, optional
         The options of the kind in a dict, the same as writing them as arguments: ``options={"unit": "mm"}`` is ``unit="mm"``.
 
@@ -887,7 +905,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
     words = {k: v for k, v in {**(options or {}), **words}.items() if v is not None}      # an option that was left out on the command line
-    overlays = _overlay_words(words.pop("overlays", None))
+    overlays, insets = _overlay_words(words.pop("overlays", None)), words.pop("insets", None)
     if x is None or any(v is not None for v in (text, table, number, graph)):
         from fullseye_view_text import ready
         item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)
@@ -904,6 +922,11 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         item["meta"]["source"] = str(source or path)
     if file and not path:
         item["meta"]["file"] = str(file)
+    if insets:
+        if item["kind"] != "picture":
+            raise ValueError("insets belong to a picture, not to %s" % item["kind"])
+        item["arrays"] = [item["arrays"][0], _inset_words(insets, item["arrays"][0])]
+        item["meta"]["insets_follow"] = True
     if timing is not None and item["kind"] == "picture":
         from fullseye_time import wire
         item["meta"]["timing"] = wire(timing)
@@ -945,6 +968,25 @@ def _overlay_words(words):
     from fullseye_view_overlays import read
     read({True: "all", False: "none"}.get(words, words) if isinstance(words, bool) else words)
     return ("all" if words else "none") if isinstance(words, bool) else words if isinstance(words, str) else " ".join(map(str, words))
+
+
+def _inset_words(insets, array):
+    """The small windows in their full form, as the bytes of a JSON text, checked here: a wrong one is a mistake of the caller."""
+    from fullseye_view_insets_files import is_document, listed, plain, read_file
+    from fullseye_view_insets_model import read_all
+    anyway = False
+    if isinstance(insets, dict) and "file" in insets:
+        if set(insets) - {"file", "anyway"}:
+            raise ValueError('insets from a file: {"file": "part.insets.json", "anyway": true}, not %s' % ", ".join(map(str, insets)))
+        insets, anyway = insets["file"], insets.get("anyway", False)
+        if not isinstance(anyway, bool):                         # "false" and 0 would else open what they refuse
+            raise ValueError("anyway is true or false, not %r" % (anyway,))
+    if isinstance(insets, (str, os.PathLike)):
+        insets = read_file(os.path.expanduser(os.fspath(insets)))
+    if is_document(insets):
+        insets = listed(insets, array, anyway)
+    import numpy as np
+    return np.frombuffer(json.dumps(plain(read_all(insets, array.shape[1::-1]))).encode("utf-8"), np.uint8)
 
 
 def _plain(value):
@@ -1304,6 +1346,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     path : str, optional
         File for ``save``: .png, .tif, .jpg for a picture; .csv, .tsv, .md or .png for a table; .txt, .md or .png for a text;
         a name with ``.ini`` for the list of the windows. ``result.seen.png`` is a picture as the window shows it, ``result.png`` only the original picture.
+        A picture with its small windows (``insets`` of :func:`show`): ``.svg`` as seen, ``.html``, ``.docx`` and ``.pptx`` as a report with tables that
+        can be changed, ``part.insets.json`` only the small windows, to be opened again on this picture.
     what : str, optional
         For ``copy``. Picture: "picture", "visible" (as seen in the window, with what is laid over it), "original" (without false colours) or "value"
         (of the marked pixel). Table: "cells" (Excel),
@@ -1364,9 +1408,20 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
               "zoom": zoom, "at": _plain(at), "area": _plain(area), "view": _plain(view), "yaw": yaw, "pitch": pitch, "pivot": _plain(pivot), "name": name,
               "path": path, "what": what, "server": server,
               "on": None if on is None else bool(on), "everyone": bool(everyone)}
+    if action == "do":
+        import fullseye_view_kinds as kinds
+        if kinds._guarded():                                     # from the MCP server: the windows open the files of this table and no other
+            header["files"] = kinds._file_table(what)
     reason = why_not()
     if reason:
         return Answer(windows=[], reason=reason)
+    news = {}
+    if "files" in header and kinds._may_name(what):              # an older process would open the names without the table: it is asked first
+        viewer = request({"do": "windows", "owner": header["owner"], "action": "list", "server": server}, start=False, seconds=LIST_SECONDS)
+        news = {k: viewer[k] for k in ("closed_by_person", "lost") if viewer and viewer.get(k)}               # told only once
+        if viewer is not None and "files" not in ((viewer.get("viewer") or {}).get("can") or ()):
+            raise ValueError("the open windows belong to an older version of Fullseye, which does not check the names of files in a command. Ask the person to "
+                             "close them, then show the picture again%s" % (". News: %s" % news if news else ""))
     asks = action == "list" or all(v is None for v in (action, window, place, screen, zoom, at, area, view, yaw, pitch, pivot))
     try:                                                         # the list tells the size of the screens, also before the first window
         answer = request(header, start=asks, seconds=LIST_SECONDS if asks else CHANGE_SECONDS)
@@ -1379,7 +1434,7 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         if named or action not in (None, "list", "close"):
             raise ValueError("there is no window %s: no window is open" % named if named else "no window is open")
         return Answer(windows=[], **({"done": "no window was open"} if action == "close" else {}))
-    return Answer(answer)
+    return Answer({**news, **answer})
 
 
 def _save_list(path, answer):

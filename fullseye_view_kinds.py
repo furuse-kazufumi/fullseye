@@ -8,14 +8,16 @@ kind and lives in ``fullseye_view_service``.
 import contextlib
 import contextvars
 import difflib
+import threading
 from typing import NamedTuple
 
 
 # -- files that a value names --------------------------------------------------------- #
 #: ``f(name, endings) -> path`` that says whether a file may be read, or ``None`` when there is nobody to ask (:func:`_checked_files`).
 _CHECK = contextvars.ContextVar("fullseye_view_check", default=None)
-#: True in the process of the MCP server: without a check no file is read by its name there / MCP サーバーの中か。検査が無ければ名前では読まない。
-_SERVING = False
+#: How many MCP servers run in this process: above 0 no file is read by its name without a check / 動いているサーバーの数。検査が無ければ名前では読まない。
+_SERVING = 0
+_COUNTING = threading.Lock()
 
 
 @contextlib.contextmanager
@@ -33,17 +35,21 @@ def _checked_files(check):
 
 @contextlib.contextmanager
 def _serving():
-    """The block is the MCP server: a reader that runs without a check, in another thread too, refuses / 検査なしで動いた読み手は断る。"""
+    """The block is the MCP server: a reader that runs without a check, in another thread too, refuses / 検査なしで動いた読み手は断る。
+
+    Counted, so that blocks may overlap and end in any order / 数えるので、重なって始まり、どの順で終わってもよい。"""
     global _SERVING
-    before, _SERVING = _SERVING, True
+    with _COUNTING:
+        _SERVING += 1
     try:
         yield
     finally:
-        _SERVING = before
+        with _COUNTING:
+            _SERVING -= 1
 
 
 def _guarded():
-    return _SERVING or _CHECK.get() is not None
+    return _SERVING > 0 or _CHECK.get() is not None
 
 
 def _name_to_read(name, endings=("",)):
@@ -54,6 +60,69 @@ def _name_to_read(name, endings=("",)):
     if _SERVING:
         raise ValueError("no file is read by its name here")
     return name
+
+
+def _strings(value):
+    if isinstance(value, dict):
+        value = [*value, *value.values()]
+    for part in value if isinstance(value, (list, tuple)) else ():
+        yield from _strings(part)
+    if isinstance(value, str):
+        yield value
+
+
+def _file_table(what):
+    """``{name: path}`` of the files that the command *what* (action "do") may open, each through the check of the server / do の文が開いてよいファイルの表。
+
+    Nothing is refused here: a title or a unit may look like the name of a file. What the check refuses is left out, and the process with the
+    windows, which knows what it reads, opens only what stands in this table and refuses every other name (:func:`_only_from`)."""
+    import json
+    text = what if isinstance(what, str) else " ".join(map(str, what or ()))
+    known = tuple({e for kind in KINDS for e in files_of(kind)} | {".npy", ".npz", ".json", ".csv", ".tsv", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"})
+    names, at = {name for name in text.split() if name.lower().endswith(known)}, text.find("{")
+    while at >= 0:
+        try:
+            value, at = json.JSONDecoder().raw_decode(text, at)
+            names |= set(_strings(value))
+        except (ValueError, RecursionError):                     # a brace in a title; JSON that cannot be read is refused where it is used
+            at += 1
+        at = text.find("{", at)
+    table = {}
+    for name in names:
+        bare = name.strip().strip("\"'").strip()
+        if bare and len(bare) <= 1000:
+            try:
+                table[name] = str(_name_to_read(bare))
+            except (ValueError, OSError):
+                pass
+    return table
+
+
+def _may_name(what):
+    """May the command *what* name a file? Plain words and numbers do not / 名前を含みうる文か。"""
+    import re
+    text = what if isinstance(what, str) else " ".join(map(str, what or ()))
+    return re.search(r"[{\[\"'/\\~]|\.\s*[^\W\d]|\b[A-Za-z]:", text) is not None
+
+
+NOT_OPEN = "a name in this command is no file that can be read in the open folders"
+
+
+def _only_from(table):
+    """The check of the process with the windows for a command of the MCP server: only the files of *table* / 窓の側の検査。表に無い名前は開かない。"""
+    import os
+    paths = {}
+    for name, path in (table or {}).items():
+        bare = name.strip().strip("\"'").strip()
+        for form in (name, bare, path):
+            paths[form] = paths[os.path.normcase(os.path.abspath(os.path.expanduser(form)))] = path
+
+    def check(name, _endings):
+        found = paths.get(name) or paths.get(os.path.normcase(os.path.abspath(name)))
+        if found is None:
+            raise ValueError(NOT_OPEN)
+        return found
+    return _checked_files(check)
 
 
 class Kind(NamedTuple):
@@ -80,11 +149,16 @@ KINDS = {
     "chart": Kind("fullseye_view_chart_model", "fullseye_view_chart_pane", asked=False),
     "features": Kind("fullseye_view_features_model", "fullseye_view_features_pane", asked=False),
     "formula": Kind("fullseye_view_formula_model", "fullseye_view_formula_pane", asked=False),
+    "plot": Kind("fullseye_plot", "fullseye_plot_pane"),
     "picture": Kind("fullseye_view_source", "fullseye_view_widget"),
 }
 #: Other words for a kind. The word itself is handed to ``pack``, so that "mesh" and "height" can mean different things in one kind.
 ALIASES = {"image": "picture", "feature": "features", "regions": "features", "film": "video", "times": "timing", "movie": "video", "formulas": "formula", "latex": "formula",
-           **dict.fromkeys(("histogram", "profile", "joint", "scatter"), "chart"), "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d")}
+           **dict.fromkeys(("histogram", "profile", "joint", "scatter"), "chart"), "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d"),
+           **dict.fromkeys(("individuals", "xbar_r", "ewma", "cusum", "capability", "box", "errorbar", "pareto"), "plot")}
+
+
+_MISSING = object()
 
 
 def options_of(name):
@@ -104,22 +178,27 @@ def _wrong(name, option):
 
 def _own(name, options):
     """Is one of the *options* known to the kind *name* alone?"""
-    others = {o for other in KINDS if other != name for o in options_of(other)}
+    # "plot" is shown only when it is asked for (or for a finished Plot): its many words take nothing away from the others
+    others = {o for other in KINDS if other not in (name, "plot") for o in options_of(other)}
     return any(o in options_of(name) and o not in others for o in options)
 
 
-def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", **options):
+def pack(value=_MISSING, /, kind=None, *, sort=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
 
     Without *kind* the kinds are asked in turn. A kind that does not know one of the *options* is left out: ``where="area > 200"``
     alone already says that a table of features is meant."""
+    if value is _MISSING:                                        # pack(value=picture); beside a value it is an option of a chart
+        if "value" not in options:
+            raise TypeError("pack() needs a value")
+        value = options.pop("value")
     options = {key: v for key, v in options.items() if v is not None}
     if kind is None and not isinstance(labels, (bool, int)) and labels is not None:      # labels="3,7": these regions of the table of features
         kind = "features"
     word = str(kind).strip().casefold() if kind is not None else None
     name = ALIASES.get(word, word)
     if word is not None and name not in KINDS:
-        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a, k in ALIASES.items() if k in ("3d", "chart") and a != "3-d")])))
+        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a, k in ALIASES.items() if k in ("3d", "chart", "plot") and a != "3-d")])))
     names, unfit = [name] if name else list(KINDS), None
     guessed = {}
     for name in names:
@@ -159,7 +238,7 @@ def files_of(name):
 
 
 #: Options that may name a file. The MCP server reads such a file only from the folders that the person has opened.
-FILE_OPTIONS = frozenset(("image", "colors", "compare", "source_image", "glass"))
+FILE_OPTIONS = frozenset(("image", "images", "colors", "compare", "source_image", "glass", "regions"))
 
 
 def settings(pairs):

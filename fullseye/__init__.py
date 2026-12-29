@@ -1649,6 +1649,11 @@ from fullseye_time import Cycles  # noqa: E402
 
 __all__ += ["Cycles", "Drawing", "as_drawing"]
 
+# Charts of measured values: control charts, histogram with specification limits. plot(values, "individuals") computes; show(...) opens a window.
+from fullseye_plot import plot  # noqa: E402
+
+__all__ += ["plot"]
+
 # 名前の当て推量への案内(外部 AI レビュー N223): `fullseye.Engine` / `fullseye.Graph` / `fullseye.op_info` は
 #   存在したことがない(公開名は FullseyeEngine / FullseyeGraph、op の情報は op_assist / op_find)。
 #   別名(alias)は足さない —— 同じものに名前が 2 つ出来るので。代わりに AttributeError の文面で本名を案内する。
@@ -1665,7 +1670,7 @@ _NAME_HINTS = {
     "list_operators": ("list_ops / op_names", "list operators"),
     # The same with names from other libraries: a picture is shown with show, read with read_image, written with write_image.
     **{name: ("show", "show a picture to the person in a window: fullseye.show(img) or fullseye.show('out.png')")
-       for name in ("imshow", "display", "view", "plot", "show_png", "show_picture", "show_result", "display_image", "view_image",
+       for name in ("imshow", "display", "view", "show_png", "show_picture", "show_result", "display_image", "view_image",
                     "open_image", "namedWindow")},
     **{name: ("windows", "list, move, arrange and close the windows: fullseye.windows('close', 'all')")
        for name in ("close_window", "close_windows", "close_all", "destroyAllWindows", "destroyWindow", "moveWindow", "tile_windows")},

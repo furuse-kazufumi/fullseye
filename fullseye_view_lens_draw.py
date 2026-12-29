@@ -19,6 +19,7 @@ import os
 
 import numpy as np
 
+from fullseye_view_tips import Cut
 import fullseye_view_lens_trace as tracing
 from fullseye_view_lens_data import glass_name, show
 from fullseye_view_lens_result import sag
@@ -516,9 +517,10 @@ def elide(text, room, measure, size):
     """*text*, cut at its end so that it fits."""
     if measure(text, size, False) <= room:
         return text
+    whole = text
     while text and measure(text + "…", size, False) > room:
         text = text[:-1]
-    return text + "…" if text else ""
+    return Cut(text + "…", whole) if text else ""
 
 
 # --------------------------------------------------------------------------- #

@@ -665,8 +665,41 @@ def test_result_owns_data_after_input_is_freed(abi):
     assert lib.fs_result_release_n(result) == FS_OK
 
 
+LEAK_CALLS = 100          # calls in one window / 1 区間の呼出し
+LEAK_TAIL = 8             # the last windows are judged / 判定する最後の区間の数
+LEAK_WINDOWS = 10, 40     # at least, at most / 最少と、落ち着かない時に延長する上限
+
+
+def _keeps_growing(step, count=None):
+    """Whether *step* keeps blocks, and the growth in each window of 100 calls / 呼ぶたびに確保が残るか。
+
+    A cache of CPython may grow once by any amount (CI, 2026-12-29: +59 in one run, none in another run of the same commit), and
+    it grows a little during the early calls. A leak does not stop. So, of the last eight windows,
+
+    - the median may be 8 blocks at most: one object kept in every 10 calls gives 10, one in every call 100;
+    - all but the largest may add up to 64 at most: one jump is let through, jumps that come again are not.
+
+    Growth that does not settle within 10 windows is followed for up to 40: a cache settles, a leak is still there at the end.
+    一度の跳ねは通し、続く増えと繰り返す跳ねは捕まえる。落ち着かない間は延長する。
+    """
+    count = count or sys.getallocatedblocks
+    gc.collect()
+    before, growth = count(), []
+    while len(growth) < LEAK_WINDOWS[1]:
+        for _ in range(LEAK_CALLS):
+            step()
+        gc.collect()
+        now = count()
+        growth.append(now - before)
+        before = now
+        tail = sorted(growth[-LEAK_TAIL:])
+        if len(growth) >= LEAK_WINDOWS[0] and (tail[LEAK_TAIL // 2 - 1] + tail[LEAK_TAIL // 2]) / 2 <= 8 and sum(tail[:-1]) <= 64:
+            return False, growth
+    return True, growth
+
+
 def test_released_c_api_calls_do_not_keep_growing_cpython_allocations(abi):
-    """同じ C API 呼出しを 1,000 回解放しても CPython の確保数は増え続けない。
+    """同じ C API 呼出しを 1,000 回以上解放しても CPython の確保数は増え続けない。
 
     ``native/lsan.supp`` は CPython / NumPy / SciPy の終了時グローバル状態を
     ``libpython3`` で抑制する。そのため、CPython 内部で確保される Fullseye の
@@ -680,33 +713,54 @@ def test_released_c_api_calls_do_not_keep_growing_cpython_allocations(abi):
         pytest.skip("CPython getallocatedblocks is unavailable")
     lib, _runtime = abi
     pixels = np.array([[0.0, 1.0], [1.0, 0.0]], dtype=np.float64)
-    params = '{"lo":0.5,"hi":1.0}'
 
-    # Warm caches before the baseline; then measure every 100 released calls.
-    for _ in range(20):
-        status, result = _call(abi, "contract:threshold", [_image(pixels)], params)
+    def call():
+        status, result = _call(abi, "contract:threshold", [_image(pixels)], '{"lo":0.5,"hi":1.0}')
         assert status == FS_OK and result.value
         assert lib.fs_result_release_n(result) == FS_OK
-    gc.collect()
-    samples = [sys.getallocatedblocks()]
-    for iteration in range(1, 1001):
-        status, result = _call(abi, "contract:threshold", [_image(pixels)], params)
-        assert status == FS_OK and result.value
-        assert lib.fs_result_release_n(result) == FS_OK
-        if iteration % 100 == 0:
-            gc.collect()
-            samples.append(sys.getallocatedblocks())
 
-    # CPython lazily interns import and signature objects during the early
-    # calls. On the 2026-11-25 ASan reproduction, the final 200 calls moved by
-    # 34 blocks after that cache settled; allow 64. A retained object per call
-    # would add hundreds of blocks in the same tail window.
-    # CPython は初期呼出しで import / signature 用の object を遅延 intern する。
-    # 2026-11-25 の ASan 再現では、cache が落ち着いた後の最後の 200 回は 34 block
-    # だけ動いたので 64 まで許す。呼出しごとの保持なら同じ区間で数百 block 増える。
-    tail_drift = samples[-1] - samples[-3]
-    assert tail_drift <= 64, "1,000 released C calls grew allocated blocks: %s (tail drift=%d)" % (
-        samples, tail_drift)
+    for _ in range(20):                                    # warm caches / 先に cache を温める
+        call()
+    grows, growth = _keeps_growing(call)
+    assert not grows, "released C calls keep growing the allocated blocks, per %d calls: %s" % (LEAK_CALLS, growth)
+
+
+@pytest.mark.parametrize("every", [1, 3, 10])
+def test_the_leak_gate_sees_objects_that_are_really_kept(every):
+    """Objects kept on purpose, counted by CPython itself / わざと残した object を実際の確保数で捕まえる。"""
+    if not hasattr(sys, "getallocatedblocks"):
+        pytest.skip("CPython getallocatedblocks is unavailable")
+    kept, calls = [], [0]
+
+    def leaky():
+        calls[0] += 1
+        if calls[0] % every == 0:
+            kept.append(object())
+
+    grows, growth = _keeps_growing(leaky)
+    assert grows, growth
+    assert len(growth) == LEAK_WINDOWS[1]
+
+
+@pytest.mark.parametrize("name,blocks,leak", [
+    ("nothing", lambda n: 0, False),
+    ("the one jump in CI", lambda n: 59 if n == 850 else 0, False),
+    ("one large jump", lambda n: 5000 if n == 950 else 0, False),
+    ("a cache that settles", lambda n: 1 if n < 1500 and n % 4 == 0 else 0, False),
+    ("one in every call", lambda n: 1, True),
+    ("one in every 10 calls", lambda n: n % 10 == 0, True),
+    ("a jump in every 300 calls", lambda n: 200 if n % 300 == 0 else 0, True),
+    ("a leak that begins with a jump", lambda n: 500 if n == 100 else n % 5 == 0, True),
+], ids=lambda v: v if isinstance(v, str) else "")
+def test_the_leak_gate_lets_one_jump_through_and_no_leak(name, blocks, leak):
+    held, calls = [700000], [0]
+
+    def step():
+        calls[0] += 1
+        held[0] += int(blocks(calls[0]))
+
+    grows, growth = _keeps_growing(step, lambda: held[0])
+    assert grows is leak, (name, growth)
 
 
 @pytest.mark.parametrize("case,expected", [

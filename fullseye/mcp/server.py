@@ -189,7 +189,8 @@ _CONTENT = {
                             "<span style=\"color:red\">色</span>、ANSI の色、ただの文"},
     "table": {"description": "表を見せる。行 [{\"grain\": 1, \"area\": 812.4}, ...]、列 {\"grain\": [1, 2], \"area\": [812.4, 640]}、表のハンドル、"
                              "CSV のファイル。単位と限度: {\"rows\": [...], \"units\": {\"area\": \"px\"}, \"limits\": {\"area\": [0, 800]}}"
-                             "(限度の外の行に NG の印が付く)"},
+                             "(限度の外の行に NG の印が付く)。CSV の読み方が違う時は encoding \"cp1252\"、delimiter、decimal \",\"、header(見出しの行番号か false)、"
+                             "skip_footer を横に書く"},
     "number": {"description": "1 つか数個の値を大きな字で見せる。3.02、または {\"name\": \"Width\", \"value\": 3.02, \"unit\": \"mm\", "
                               "\"limits\": [2.95, 3.05]}、またはその列"},
     "graph": {"description": "グラフを見せる。[3, 5, 4]、{\"before\": [3, 5, 4], \"after\": [2, 2, 1]}、または {\"x\": [0, 1, 2], \"y\": [3, 5, 4], "
@@ -424,6 +425,11 @@ TOOLS: dict[str, dict] = {
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
                          "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth。数式は formula(text に LaTeX、値は options の values {\"A\": 812.4})"},
+                "insets": {"description":
+                           "絵の上の小窓。指す所まで線を引く。[{\"target\": [x,y,幅,高さ], \"title\": \"傷\", \"blocks\": [{\"zoom\": {}}, {\"table\": [[\"長さ\", 0.42, \"mm\", \"ng\"]]}, "
+                           "{\"text\": \"...\"}], \"source\": \"数の出どころ(op と列)\"}]。target は画素で [x,y]、{\"circle\": [x,y,半径]}、点の列でもよい。表の 4 つ目は ok、ng、warning。"
+                           "別の結果の同じ場所は {\"zoom\": {\"of\": handle, \"name\": \"処理後\"}}、画像は {\"image\": handle}、グラフは {\"scene\": {\"chart\": handle, \"view\": \"histogram\"}}。"
+                           "保存した \"part.insets.json\" も渡せる(別の絵なら断る)。後から変えるのは fullseye_windows の do、\"inset help\""},
                 "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]。どれも: overlays \"none\"(重ねた物を隠す)"},
             },
             "additionalProperties": False,
@@ -449,7 +455,7 @@ TOOLS: dict[str, dict] = {
                 "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "pivot": {"type": "string", "maxLength": 60, "description": "3-D の回転の中心: view(見えている中央) object origin mark、または \"x,y,z\""},
                 "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
-                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、見えているとおりなら result.seen.png、表は .csv も、文字は .md .txt も)"},
+                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、見えているとおりなら result.seen.png か .svg、小窓つきの報告書は .html .docx .pptx、小窓だけは part.insets.json、表は .csv も、文字は .md .txt も)"},
                 "what": {"type": "string", "maxLength": 4000,
                          "description": "do の命令(窓の中でマウスでできることを文で。例 \"find camera\"、\"where area > 200\"。\"help\" で一覧)。または copy の中身。絵: picture(全体)、visible(見えているとおり)、original(元の絵)、value(印の画素の位置と値)。"
                                         "表: cells(Excel)、tsv、table(Word)、markdown、csv。文字: text(色つき)、plain。どれも picture か light(明るい色の絵)"},
@@ -4671,6 +4677,8 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     if any(a.get(k) is not None for k in fullseye_view_text.KINDS):
         if a.get("handle") is not None or a.get("path") is not None:
             raise ArgError("fullseye_show shows one thing in one call: call it once for each, they get windows of their own")
+        if a.get("insets") is not None:
+            raise ArgError("insets lie over a picture: give them together with its handle or path")
         if str(a.get("kind") or "").strip().casefold() == "formula" and isinstance(a.get("text"), str):
             return _show_formula(a, store, max_structured_bytes)
         return _show_content(a, store, max_structured_bytes)
@@ -4720,16 +4728,65 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
 
 def _kind_options(a: dict, store: HandleStore) -> dict:
     """``kind`` と ``options``: 窓の種類とその設定。ハンドルは値に、ファイル名は開いてよい場所か確かめてから渡す。"""
-    more = {**(a.get("options") or {}), **{k: a[k] for k in ("kind", "view") if a.get(k) is not None}}
+    more = {**(a.get("options") or {}), **{k: a[k] for k in ("kind", "view", "insets") if a.get(k) is not None}}
     for key, value in more.items():
-        if isinstance(value, str) and value.startswith(PREFIX):
+        if key == "insets":
+            more[key] = _insets(value, store)
+        elif isinstance(value, str) and value.startswith(PREFIX):
             more[key] = store.get(value)[1]
+        elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, str) and value.lower().startswith("window:"):
+            continue                                             # 開いている窓の名前。ファイルではない
         elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, str):
             more[key] = store._check_path(value)
         elif key in fullseye_view_kinds.FILE_OPTIONS and isinstance(value, list):
             more[key] = [store.get(v)[1] if isinstance(v, str) and v.startswith(PREFIX) else store._check_path(v) if isinstance(v, str) else v
                          for v in value]
     return more
+
+
+def _insets(value, store: HandleStore):
+    """絵の上の小窓: 中のハンドルは値に、ファイル名は開いてよい場所か確かめてから渡す。"""
+    from .handles import PREFIX
+    if isinstance(value, str):
+        return store._check_path(value, (".json",))
+    if isinstance(value, dict) and "file" in value:
+        if not isinstance(value["file"], str):
+            raise ArgError('insets from a file: {"file": "part.insets.json", "anyway": true}')
+        return dict(value, file=store._check_path(value["file"], (".json",)))
+
+    def got(v):
+        if not isinstance(v, str):
+            return v
+        v = _window_handle(v, store, "any", [])
+        if not v.startswith(PREFIX):
+            raise ArgError("a picture inside of insets is a handle (fullseye://img/...), not %s" % _json_value(v))
+        return store.get(v)[1]
+
+    def block(b):
+        if not isinstance(b, dict):
+            return b
+        b = dict(b)
+        if isinstance(b.get("zoom"), dict) and "of" in b["zoom"]:
+            b["zoom"] = dict(b["zoom"], of=got(b["zoom"]["of"]))
+        if "image" in b:
+            b["image"] = got(b["image"])
+        if isinstance(b.get("scene"), dict) and "chart" in b["scene"]:
+            chart = b["scene"]["chart"]
+            b["scene"] = dict(b["scene"], chart=[got(v) for v in chart] if isinstance(chart, list) else got(chart))
+        if isinstance(b.get("scene"), dict) and "plot" in b["scene"]:                      # 測った値のグラフ: 値・表のファイル・部品の番号の絵
+            plot = dict(b["scene"])
+            if isinstance(plot["plot"], str):
+                plot["plot"] = store.get(plot["plot"])[1] if plot["plot"].startswith(PREFIX) else store._check_path(plot["plot"], (".csv", ".tsv"))
+            for name in ("image", "regions"):
+                if isinstance(plot.get(name), str) and not (name == "image" and plot[name].lower().startswith("window:")):
+                    plot[name] = store.get(plot[name])[1] if plot[name].startswith(PREFIX) else store._check_path(plot[name])
+            b["scene"] = plot
+        return b
+    listed = [value] if isinstance(value, dict) else value
+    if not isinstance(listed, list):
+        raise ArgError("insets is a list such as [{\"target\": [x, y, width, height], \"title\": \"...\"}]")
+    return [dict(i, blocks=[block(b) for b in ([i["blocks"]] if isinstance(i["blocks"], dict) else i["blocks"])])
+            if isinstance(i, dict) and isinstance(i.get("blocks"), (list, dict)) else i for i in listed]
 
 
 def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -4743,7 +4800,7 @@ def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_stru
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc).replace(real, store.display_path(real))) from None
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer), {**answer, "shown": _shown_part(answer)}, max_structured_bytes=max_structured_bytes)
 
 
 def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -4759,7 +4816,7 @@ def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None)
     if note:
         answer["note"] = note
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), {**answer, "shown": _shown_part(answer)}, max_structured_bytes=max_structured_bytes)
 
 
 def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -4840,7 +4897,7 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer), {**answer, "shown": _shown_part(answer)}, max_structured_bytes=max_structured_bytes)
 
 
 def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None) -> str:
@@ -4866,12 +4923,12 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     if "%" in os.path.basename(real):                            # name_%04d.png would write files that nobody has checked
         raise ArgError("a file name without %% is needed here, not %s" % _json_value(os.path.basename(real)))
     # 表と文字、図とグラフ、レンズ、動画の窓、窓の一覧。合わない組み合わせは窓が断る
-    endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini", ".svg", ".pdf", ".json", ".zmx", ".gif", ".mp4", ".avi")
+    endings = (*IMAGE_EXT, ".csv", ".tsv", ".md", ".txt", ".ini", ".svg", ".pdf", ".json", ".html", ".docx", ".pptx", ".zmx", ".gif", ".mp4", ".avi")
     if kinds is not None:
         if os.path.splitext(real)[1].lower() not in kinds:
             raise ArgError("the file name ends in %s, not %s" % (" ".join(kinds), _json_value(os.path.basename(real))))
     elif os.path.splitext(real)[1].lower() not in endings:
-        raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text), .svg .pdf .json (a drawing), .zmx (a lens), .gif .mp4 .avi "
+        raise ArgError("the file name ends in %s (a picture), .csv .tsv .md (a table), .md .txt (a text), .svg .pdf .json (a drawing), .html .docx .pptx (a picture with its small windows as a report), .zmx (a lens), .gif .mp4 .avi "
                        "(a film) or .ini (the list of the windows), not %s"
                        % (" ".join(IMAGE_EXT), _json_value(os.path.basename(real))))
     if os.path.lexists(real) and os.path.normcase(real) not in store.saved:
@@ -4882,6 +4939,19 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     return real
 
 
+def _without_roots(value, store):
+    """*value* with ``<root>`` in place of the whole path of an open folder, in every text of it / 答えの中の絶対パスを根の印に。"""
+    if isinstance(value, dict):
+        return {_without_roots(k, store): _without_roots(v, store) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_without_roots(v, store) for v in value]
+    if isinstance(value, str):
+        for folder in sorted({str(r) for r in store.roots} | {os.path.realpath(r) for r in store.roots}, key=len, reverse=True):
+            for form in {folder, folder.replace("\\", "/"), folder.replace("\\", "\\\\")}:
+                value = re.sub(re.escape(form.rstrip("/\\")) + r"(?=[/\\]|$)", "<root>", value, flags=re.I if os.name == "nt" else 0)
+    return value
+
+
 def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
     """fullseye_windows: 窓の一覧、場所、整列、倍率、保存、名前、閉じる。"""
     import fullseye_view
@@ -4890,9 +4960,11 @@ def _windows(a: dict, store: HandleStore, max_structured_bytes: int | None = Non
     try:
         answer = fullseye_view.windows(a.get("action"), path=real, server=_myself(), **options)
     except ValueError as exc:
-        raise ArgError(str(exc)) from None
+        raise ArgError(_without_roots(str(exc), store)) from None
     except fullseye_view.ViewError as exc:
         return _tool_error("the viewer cannot be reached: %s" % exc)
+    for key in [k for k in answer if a.get("action") == "do" and k != "windows"]:
+        answer[key] = _without_roots(answer[key], store)
     if real is not None:
         store.saved.add(os.path.normcase(real))
         answer["done"] = str(answer.get("done", "")).replace(real, store.display_path(real))

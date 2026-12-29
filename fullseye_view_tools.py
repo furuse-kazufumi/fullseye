@@ -27,6 +27,7 @@ RULES = {
     "3d": "shape",                                               # it can be turned: no proportions of its own
     "chart": "shape",                                            # these fill the room that they get
     "graph": "shape",
+    "plot": "shape",
     "timing": "shape",
     "diagram": "shape",
     "lens": "shape",                                             # the drawing and its tables

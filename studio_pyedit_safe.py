@@ -157,6 +157,7 @@ def is_library_module_name(name) -> bool:
 _T = type.__dict__
 _MODULE_OF = _T["__module__"]
 _HEAPTYPE = 1 << 9                 # Py_TPFLAGS_HEAPTYPE: Python の class 文(と一部の C 拡張)で作った型
+_IMMUTABLETYPE = 1 << 8            # Py_TPFLAGS_IMMUTABLETYPE: 属性を後から差し替えられない型
 
 
 def class_dict(cls):
@@ -306,16 +307,35 @@ def _is_library_path(path) -> bool:
     return hit
 
 
+def _numpy_dispatcher_type():
+    """``np.linspace`` などの型(C の ``_ArrayFunctionDispatcher``)。NumPy 2.6 からヒープ型になったので、名前でなく
+    C 拡張から取った型そのものと比べる。書き換えられる型(IMMUTABLETYPE でない)なら使わない。
+    The C type of NumPy's dispatched functions, taken from the extension itself; None if a program could alter it."""
+    try:
+        from numpy._core import _multiarray_umath as um       # NumPy 2
+    except ImportError:
+        return None                                          # NumPy 1: 静的な型のままなので要らない
+    t = getattr(um, "_ArrayFunctionDispatcher", None)
+    if type(t) is not type or not _T["__flags__"].__get__(t) & _IMMUTABLETYPE:
+        return None
+    return t
+
+
 def _is_numpy_static(t) -> bool:
     """*t* が numpy の、C で定義された静的な型か(``ndarray``・スカラ・``dtype``・``ufunc`` …)。Python の
     プログラムからは作れないので、名前を偽った型は入らない。``dir`` / 説明 / シグネチャは要素に触らない。"""
     try:
+        if _NUMPY_DISPATCHER is not None and t is _NUMPY_DISPATCHER:
+            return True
         if _T["__flags__"].__get__(t) & _HEAPTYPE:
             return False
         mod = module_of(t)
         return type(mod) is str and mod.split(".")[0] == "numpy"
     except Exception:                                        # noqa: BLE001
         return False
+
+
+_NUMPY_DISPATCHER = _numpy_dispatcher_type()
 
 
 def _plain_repr(obj, depth: int) -> bool:

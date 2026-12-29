@@ -35,15 +35,16 @@ import numpy as np
 
 import studio_theme
 import fullseye_view_kinds as kinds
+import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
 
 KINDS = ("text", "table", "number", "graph")
 #: The words that belong to each kind, besides ``title`` and ``append``.
 OPTIONS = {
     "text": ("format",),
-    "table": ("columns", "units", "limits", "marks", "digits"),
+    "table": ("columns", "units", "limits", "marks", "digits", "encoding", "delimiter", "decimal", "header", "skip_footer"),
     "number": ("name", "unit", "limits", "state", "digits"),
-    "graph": ("x", "names", "style", "xlabel", "ylabel", "limits", "log", "bins"),
+    "graph": ("x", "names", "style", "xlabel", "ylabel", "limits", "log", "bins", "encoding", "delimiter", "decimal", "header", "skip_footer"),
 }
 TABLE_FILES = (".csv", ".tsv")
 TEXT_FILES = (".txt", ".md", ".markdown", ".log", ".out", ".err")
@@ -338,18 +339,20 @@ def _file(value, endings):
     return path
 
 
-def _read_text(path):
-    """A text file in UTF-8 (with or without mark), UTF-16 with mark, or the Japanese encoding of Windows."""
+def _read_text(path, encoding=None):
+    return _read_letters(path, encoding)[0]
+
+
+def _read_letters(path, encoding=None):
+    """``(text, encoding, doubt, has it the mark of UTF-8)`` of a text file: see :func:`_decode`."""
     if os.path.getsize(path) > 400_000_000:
         raise ValueError("%s is larger than 400 MB" % path)
     with open(path, "rb") as fh:
         data = fh.read()
-    for code in (("utf-16",) if data[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8-sig", "cp932")):
-        try:
-            return data.decode(code)
-        except UnicodeDecodeError:
-            pass
-    return data.decode("utf-8", "replace")
+    try:
+        return (*_decode(data, encoding), data[:3] == b"\xef\xbb\xbf")
+    except ValueError as exc:
+        raise ValueError("%s: %s" % (os.path.basename(path), exc)) from None
 
 
 # --------------------------------------------------------------------------- #
@@ -874,8 +877,8 @@ def plain_text(text):
 _ROW_WORDS = ("rows", "data", "records", "table")
 
 
-def _pack_table(value, columns=None, units=None, limits=None, marks=None, digits=None):
-    names, cells, inside = table_columns(value, columns)
+def _pack_table(value, columns=None, units=None, limits=None, marks=None, digits=None, **reading):
+    names, cells, inside = table_columns(value, columns, **reading)
     words = {"units": units, "limits": limits, "marks": marks, "digits": digits}
     for key, given in words.items():                             # said twice: what stands beside the table counts
         words[key] = given if given is not None else inside.get(key)
@@ -889,10 +892,12 @@ def _pack_table(value, columns=None, units=None, limits=None, marks=None, digits
         arrays.append(np.ascontiguousarray(array))
         return len(arrays) - 1
 
+    shown = [_name(n) for n in names]                            # the heads as they are drawn: one line, not endless, and still different
+    shown = [s if s == n or shown.count(s) == 1 else "%s (%s)" % (s[:180], _nth(i)) for i, (s, n) in enumerate(zip(shown, names))]
     per_name = {k: _per_column(words[k], names, k, inside.get("others", ()), cells) for k in ("units", "limits", "digits")}
     for at, (name, column) in enumerate(zip(names, cells)):
         head, data, codes = _column(column)
-        head.update(name=name, unit=_unit(per_name["units"].get(at)))
+        head.update(name=shown[at], unit=_unit(per_name["units"].get(at)))
         rule = per_name["limits"].get(at)
         column_marks = np.zeros(count, np.uint8)
         if rule is not None:
@@ -938,12 +943,14 @@ def _pack_table(value, columns=None, units=None, limits=None, marks=None, digits
         body["states"] = keep(states)
         body["result"] = not any(h.get("judge") for h in heads)  # a column of its own unless the table brings one
     arrays[0] = _json(body)
-    meta = {"rows": count, "columns": len(names), "header": [n[:40] for n in names[:12]]}
+    meta = {"rows": count, "columns": len(names), "header": [n[:40] for n in shown[:12]]}
     if judged:
         meta["states"] = np.bincount(states, minlength=5)[:5].tolist()
     for key in ("path", "title", "beside"):
         if inside.get(key):
             meta[key] = str(inside[key])
+    if reading_facts(inside):
+        meta["read"], meta["read_notes"] = reading_facts(inside), [list(n) for n in reading_notes(inside)]
     return {"kind": "table", "label": "", "meta": meta, "arrays": arrays}
 
 
@@ -957,23 +964,37 @@ def _unit(text):
     return re.sub(r"\^(-?\d)(?!\d)", lambda m: m.group(1).translate(str.maketrans("-0123456789", "\u207b\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")), text)[:40]
 
 
-def table_columns(value, columns=None):
-    """``(names, columns, words)`` from everything that can be a table; *words* = units and more that stood in the value."""
+def table_columns(value, columns=None, **reading):
+    """``(names, columns, words)`` from everything that can be a table; *words* = units and more that stood in the value.
+
+    *reading*: how a .csv file or a text of columns is to be read, when it is not to be found out: ``encoding``, ``delimiter``, ``decimal``,
+    ``header``, ``skip_footer`` (:func:`reading_words`). ``words["read"]`` says how it was read."""
+    reading = reading_words(**reading)
     path = _file(value, COLUMN_FILES)
     if path is None and isinstance(value, str) and value.lstrip()[:1] in ("[", "{"):
-        return table_columns(_from_json(value, "table"), columns)
+        return table_columns(_from_json(value, "table"), columns, **reading)
     if path is None and isinstance(value, str) and "\n" in value.strip():
-        names, cells, words = _read_csv(value)
+        reading.pop("encoding", None)                            # a text that is here already has letters
+        separator = reading.pop("delimiter", None)
+        names, cells, words = _read_csv(value, separator, **reading)
         return _choose(names, cells, columns, words)
     if path is not None:
+        text, code, doubt, bom = _read_letters(path, reading.pop("encoding", None))
         if path.lower().endswith(".json"):
-            names, cells, words = table_columns(_from_json(_read_text(path), "table"), columns)
+            names, cells, words = table_columns(_from_json(text, "table"), columns, **reading)
         else:
-            names, cells, words = _read_csv(_read_text(path), "\t" if path.lower().endswith(".tsv") else None)
+            separator = reading.pop("delimiter", None) or ("\t" if path.lower().endswith(".tsv") else None)
+            names, cells, words = _read_csv(text, separator, bom=bom, **reading)
+            if words.get("read"):
+                words["read"] = {"encoding": code, **words["read"]}
+            if doubt:
+                words["doubts"] = [doubt, *words.get("doubts", [])]
             if len(names) == 1 and path.lower().endswith((".txt", ".dat")) and not any(isinstance(c, (int, float)) for c in cells[0]):
                 raise ValueError("%s has no columns, it is no table: show it as text" % os.path.basename(path))
             names, cells, words = _choose(names, cells, columns, words)
         return names, cells, {**words, "path": path}
+    if reading and not (isinstance(value, dict) and any(_is_source(value.get(k)) for k in _ROW_WORDS)):
+        raise ValueError("%s says how a file or a text is read; these values are here already" % next(iter(reading)))
     if isinstance(value, (str, bytes)) or value is None:
         raise ValueError("table: give rows such as [{\"grain\": 1, \"area\": 812.4}, ...] or the name of a .csv file, not %r" % (value,))
     if hasattr(value, "iloc") and hasattr(value, "columns"):      # pandas
@@ -994,7 +1015,7 @@ def table_columns(value, columns=None):
         cells = [value[:, i] for i in range(value.shape[1])]
         return _named(cells, columns, "value" if len(cells) == 1 else None)
     if isinstance(value, dict):
-        return _from_dict(value, columns)
+        return _from_dict(value, columns, reading)
     if hasattr(value, "_asdict"):
         return _from_dict(value._asdict(), columns)
     try:
@@ -1049,8 +1070,8 @@ def _choose(names, cells, columns, words):
 def _find_column(name, names):
     if name in names:
         return names.index(name)
-    plain = [n.lower().strip() for n in names]
-    word = str(name).lower().strip()
+    plain = [" ".join(n.lower().split()) for n in names]
+    word = " ".join(str(name).lower().split())
     if word.isdigit() and word not in plain:                     # 2 for "column 2", a column without a name
         word = "column " + word
     return plain.index(word) if plain.count(word) == 1 else None
@@ -1067,15 +1088,20 @@ def _is_list(value):
     return isinstance(value, (list, tuple, range)) or hasattr(value, "to_numpy") and not hasattr(value, "columns")
 
 
-def _from_dict(value, columns):
+def _from_dict(value, columns, reading=None):
     words = {k: value[k] for k in ("units", "limits", "marks", "digits") if isinstance(value.get(k), (dict, list, tuple, int, str))}
     inner = next((k for k in _ROW_WORDS if k in value and (_is_list(value[k]) or isinstance(value[k], dict) or hasattr(value[k], "iloc") or _is_source(value[k]))), None)
+    if inner is not None and _is_source(value[inner]):           # {"rows": "data.csv", "header": 3}
+        reading = {**{k: value[k] for k in READING if isinstance(value.get(k), (str, int))}, **(reading or {})}
+        value = {k: v for k, v in value.items() if k not in reading}
+    else:
+        reading = {}
     names = next((value[k] for k in ("columns", "header", "names") if k in value), None)
     if isinstance(names, dict):                                  # the result of fullseye.table_read_csv
         found, cells, _ = table_columns(names, columns)
         return found, cells, words
     if inner is not None and set(value) <= {inner, "columns", "header", "names", "units", "limits", "marks", "digits", "title", "index", "meta"}:
-        found, cells, more = table_columns(value[inner], columns if columns is not None else names)
+        found, cells, more = table_columns(value[inner], columns if columns is not None else names, **reading)
         return found, cells, {**more, **words, **({"title": value["title"]} if isinstance(value.get("title"), str) else {})}
     for key in ("units", "limits", "marks", "digits"):           # {"a": [...], "b": [...], "units": {...}}
         if isinstance(value.get(key), dict) and any(_is_list(v) for k, v in value.items() if k != key):
@@ -1352,8 +1378,18 @@ def _marks(marks, names, count):
 
 
 # -- CSV -------------------------------------------------------------------------------- #
+# How a text of columns becomes a table. Every question has one place, and they are asked in this order; each can be answered by the caller instead:
+#   letters (_decode, encoding=) - separator (_read_csv, delimiter=) - where the table begins (_instrument, header=) - which records are rows
+#   (_csv_rows, _footer, skip_footer=) - names or data in the first one (_is_head, header=) - decimal sign (_decimal_sign, decimal=) - types (_typed).
+# What was found stands in words["read"]; a guess that could have come out otherwise stands in words["doubts"], too.
+READING = ("encoding", "delimiter", "decimal", "header", "skip_footer")
 _NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
-_ZEROS = re.compile(r"[+-]?0\d")                                 # 007 is a name, not seven
+_ZEROS = re.compile(r"[+-]?0\d+")                                # 007 is a name, not seven; 00.200 is a number
+_GROUPS = {".": re.compile(r"[+-]?[1-9]\d{0,2}(?:[,\u00a0\u202f]\d{3})+(?:\.\d*)?"), ",": re.compile(r"[+-]?[1-9]\d{0,2}(?:[.\u00a0\u202f]\d{3})+(?:,\d*)?")}
+_COMMA = re.compile(r"[+-]?(?:\d+,\d*|,\d+)(?:[eE][+-]?\d+)?")
+_DIRECTIVE = re.compile(r'"?sep=(.)"?\s*', re.I)                 # what Excel understands in the first line
+#: The columns of the files that ``Plot.csv`` writes: one of these sets is in every one of them.
+_OWN_COLUMNS = ({"lcl", "cl", "ucl"}, {"xbar_lcl", "xbar_ucl"}, {"lcl", "ucl", "ewma"}, {"c_plus", "c_minus"}, {"from", "to"}, {"q1", "q3"}, {"sd", "error"}, {"cumulative_percent"})
 
 
 def _nth(i):
@@ -1361,76 +1397,347 @@ def _nth(i):
     return "column %d" % (i + 1)
 
 
-def _read_csv(text, separator=None):
-    """A CSV text -> ``(names, columns, words)``. Lines with ``#`` before the table are notes; ``# units: ...`` is understood."""
-    words, lines, start = {}, text.split("\n"), 0
-    notes = []
-    while start < len(lines) and (lines[start].startswith("#") or not lines[start].strip()):
-        notes.append(lines[start].lstrip("#").strip())
+#: The last line of some instruments, also with empty cells behind it.
+_THE_END = re.compile(r"\W*(?:eof|end(?: of \w+)?|(?:データ|測定|計測|記録|検査)?の?(?:終了|終わり)|以上)\W*", re.I)
+#: The same with what has ended: ``Export complete``, ``測定完了``, ``Messung beendet``.
+_IS_DONE = re.compile(r"\W*(?:\w+ ){0,3}(?:complete|completed|finished|done|ended|beendet|abgeschlossen|terminée?|finie?)\W*|\w{0,12}?(?:完了|終了|完成|结束|結束|완료|종료)\W*", re.I)
+#: Words before the number of the rows in a last line. Only together with that very number.
+_COUNTS = frozenset(("計", "合計", "総計", "件数", "点数", "総数", "個数", "データ数", "測定数", "n", "count", "total", "totalcount", "samples", "rows", "records", "anzahl", "gesamt",
+                     "nombre", "总数", "合计", "總數", "合計數", "개수", "합계"))
+_GUARDED = re.compile(r"'['=+\-@\t]")
+
+
+def reading_words(encoding=None, delimiter=None, decimal=None, header=None, skip_footer=None):
+    """The words of the caller about how a file is to be read, checked: ``{name: value}`` of those that were given."""
+    out = {}
+    if encoding not in (None, ""):
+        import codecs
+        try:
+            out["encoding"] = codecs.lookup(str(encoding)).name
+        except LookupError:
+            raise ValueError("encoding %r is not known; for example utf-8, cp932 (Japanese Windows), cp1252 (Western Windows), utf-16" % (encoding,)) from None
+    if delimiter not in (None, ""):
+        out["delimiter"] = {"tab": "\t", "\\t": "\t", "space": " ", "comma": ",", "semicolon": ";"}.get(str(delimiter).lower(), str(delimiter))
+        if len(out["delimiter"]) != 1 or out["delimiter"] in "\"\r\n":
+            raise ValueError("delimiter is one character such as \",\" or \";\", or \"tab\" or \"space\", got %r" % (delimiter,))
+    if decimal not in (None, ""):
+        if decimal not in (".", ","):
+            raise ValueError("decimal is \".\" or \",\", got %r" % (decimal,))
+        out["decimal"] = decimal
+    if isinstance(header, str):
+        header = False if header.strip().lower() in ("false", "no", "none") else int(header) if header.strip().isdigit() else header
+    if header is not None:
+        if header is not False and (isinstance(header, (bool, str)) or not isinstance(header, (int, np.integer)) or header < 1):
+            raise ValueError("header is the number of the line with the names, counted from 1, or False when there is none; got %r" % (header,))
+        out["header"] = header if header is False else int(header)
+    if isinstance(skip_footer, str) and skip_footer.strip().isdigit():
+        skip_footer = int(skip_footer)
+    if skip_footer is not None:
+        if isinstance(skip_footer, (bool, str)) or not isinstance(skip_footer, (int, np.integer)) or skip_footer < 0:
+            raise ValueError("skip_footer is how many of the last lines are no rows, got %r" % (skip_footer,))
+        out["skip_footer"] = int(skip_footer)
+    return out
+
+
+def _keep_byte(error):
+    """A byte that has no letter in cp1252 stays a character of its own: two names never become one."""
+    if not isinstance(error, UnicodeDecodeError):
+        raise error
+    return error.object[error.start:error.end].decode("latin-1"), error.end
+
+
+def _decode(data, encoding=None):
+    """``(text, encoding, doubt)``. UTF-16 with its mark, UTF-8, the Japanese and then the Western letters of Windows. A *doubt* is a note for the
+    reader: the bytes fit two encodings, or none."""
+    import codecs
+    if encoding:
+        try:
+            return data.decode(encoding).lstrip("\ufeff"), encoding, None
+        except UnicodeError as exc:
+            raise ValueError("the file is not written in %s (%s)" % (encoding, exc)) from None
+    for code in ("utf-16",) if data[:2] in (b"\xff\xfe", b"\xfe\xff") else ("utf-8", "cp932", "cp1252"):
+        try:
+            text = data.decode(code).lstrip("\ufeff")
+        except UnicodeDecodeError:
+            continue
+        if code == "cp932":
+            try:
+                data.decode("cp1252")
+                return text, code, ("the letters fit two encodings: %s, %s", "cp932", "cp1252")
+            except UnicodeDecodeError:
+                pass
+        return text, code, None
+    codecs.register_error("fullseye.keep", _keep_byte)
+    return data.decode("cp1252", "fullseye.keep"), "cp1252", ("some letters fit no encoding: %s", "cp1252")
+
+
+def _unguard(cells):
+    """``fullseye.plot(...).csv()`` writes a ``'`` before a text that a spreadsheet would run as a formula. Taken off only where the whole
+    column is written so: then two texts stay two."""
+    marked = [c.startswith("'") for c in cells]
+    if not any(marked) or any(not _GUARDED.match(c) if m else c[:1] in tuple("=+-@\t") for m, c in zip(marked, cells)):
+        return cells, False
+    return [c[1:] if m else c for m, c in zip(marked, cells)], True
+
+
+def _is_ours(names, body, text, bom):
+    """Was this file written by ``Plot.csv``? Its first column counts from 1, its lines end without a carriage return, and it has the columns of
+    a kind of chart or the mark of UTF-8 that ``save`` puts in front."""
+    return (names[0] == "number" and "\r\n" not in text and (bom or any(own <= set(names) for own in _OWN_COLUMNS))
+            and all(r and r[0] == str(i) for i, r in enumerate(body, 1)))
+
+
+def _csv_rows(pieces, separator):
+    """The records of the part of a CSV text that is the table: ``(rows, their lines from 1, units, notes, skipped)``.
+
+    Below the first record a line is a note only when it begins with a ``#`` that does not stand in quotation marks, and it is a line of
+    ``fullseye.table_write_csv`` (``# units:``, then ``# key: ...``) or has fewer cells than there are names. ``skipped`` has each other line."""
+    skipped, units, notes = [], None, False
+    limit = csv.field_size_limit(10_000_000)
+    try:
+        reader = csv.reader(pieces, delimiter=separator)
+        head = next((r for r in reader if r), None)
+        if head is None:
+            return [], [], None, False, []
+        at = reader.line_num
+        rows, places = [head], [at]
+        while at < len(pieces) and pieces[at].startswith("#"):
+            line = pieces[at].strip()
+            cells = next(csv.reader([line], delimiter=separator))
+            if at == places[0] and cells[0].strip() == "# units:":
+                units = {n.strip(): u.strip() for n, u in zip(head, cells[1:]) if u.strip()}
+            elif not (units is not None and re.match(r"#[^:\"%s]+:" % re.escape(separator), line)
+                      or len(cells) < len(head) or len(head) == 1 and line[1:2] in ("", " ")):
+                break
+            skipped.append((at + 1, line, "note"))
+            at += 1
+            notes = True
+        blank, before = [], 0
+        reader = csv.reader(pieces[at:], delimiter=separator)
+        for r in reader:
+            if r:
+                rows.append(r)
+                places.append(at + before + 1)
+                skipped += [(n, "", "blank") for n in blank]
+                blank = []
+            else:
+                blank.append(at + reader.line_num)
+            before = reader.line_num
+        return rows, places, units, notes, skipped
+    except csv.Error as exc:
+        raise ValueError("the table cannot be read: %s" % exc) from None
+    finally:
+        csv.field_size_limit(limit)
+
+
+def _head_key(cell):
+    """The name of a column as it stands in the file; only the blanks around it are no part of it."""
+    return cell.strip()
+
+
+def _looks_a_number(text):
+    """With a point or a comma, with groups of three or without."""
+    return bool(_NUMBER.fullmatch(text) or _COMMA.fullmatch(text) or _GROUPS["."].fullmatch(text) or _GROUPS[","].fullmatch(text))
+
+
+def _is_moment(text):
+    return bool(_TIME.fullmatch(text) or _CLOCK.fullmatch(text))
+
+
+def _is_head(row, body):
+    """Does the first record hold the names of the columns? Without a number in it: yes. ``Part,2025,2026`` has numbers, too, and the whole record
+    decides against the ones below: a word above cells that all have digits; years; or whole numbers in even steps above numbers with decimals."""
+    row, body = [c.strip() for c in row], [[c.strip() for c in r] for r in body[:20]]
+    numbers = [i for i, c in enumerate(row) if _looks_a_number(c)]
+    if not numbers:                                              # words; a time above times is data whose number is missing
+        return not any(_is_moment(c) and any(i < len(r) and _is_moment(r[i]) for r in body) for i, c in enumerate(row))
+    if len(body) < 2 or len({row[i] for i in numbers}) < len(numbers):
+        return False
+    below = lambda i: [r[i] for r in body if i < len(r) and r[i]]   # noqa: E731
+    shape = lambda t: re.sub(r"\d+", "0", t)   # noqa: E731
+    others = [i for i, c in enumerate(row) if i not in numbers and c.lower() not in _NO_VALUE]
+    if any(shape(row[i]) in map(shape, below(i)) and re.search(r"\d", row[i]) for i in others):
+        return False                                             # Part 01 above Part 02: one of them
+    if any(not re.search(r"\d", row[i]) and len(below(i)) > 1 and all(re.search(r"\d", c) for c in below(i)) for i in others):
+        return True
+    if not all(row[i].isdigit() for i in numbers):
+        return False
+    steps = {int(row[b]) - int(row[a]) for a, b in zip(numbers, numbers[1:])}
+    under = [c for i in numbers for c in below(i)]
+    if all(1900 <= int(row[i]) <= 2100 for i in numbers) and len(steps) <= 1 and not any(c.isdigit() and 1900 <= int(c) <= 2100 for c in under):
+        return bool(under)
+    return len(numbers) > 1 and len(steps) == 1 and len(numbers) < len(row) and bool(under) and not any(c.isdigit() for c in under)
+
+
+def _footer(body, width):
+    """Is the last record of *body* no row but a remark: ``End of data``, ``Export complete,,`` or ``Total,5000,`` with the number of the rows?
+    Its form decides against the rows above, not its words alone: ``End,`` below ``Bore 24,10.2`` is a part with a missing value. ``"maybe"``: it
+    looks like a remark, but a name may stand there; the row stays and a note says so."""
+    last = [c.strip() for c in body[-1]]
+    filled = [i for i, c in enumerate(last) if c]
+    if not filled or filled[0] or len(filled) > 2 or _looks_a_number(last[0]) or _is_moment(last[0]):
+        return False
+    above = body[max(0, len(body) - 200):-1]
+    firsts = [r[0].strip() for r in above if r[0].strip()]
+    counted = sum(_looks_a_number(c) or _is_moment(c) for c in firsts) >= max(1, 0.5 * len(firsts), len(firsts) - 3)      # numbers or times in the first column
+    if len(filled) == 1:
+        if not any(c.strip() for r in above[-5:] for c in r[1:]):
+            return False
+        ends = bool(_THE_END.fullmatch(last[0]) or _IS_DONE.fullmatch(last[0]))
+        if len(last) > width or len(last) == 1 and (ends or counted) or ends and counted:
+            return True
+        times = sum(map(_is_moment, firsts)) >= max(1, len(firsts) - 1) and not any(c.isdigit() for c in last[0])       # no time: no name either
+        return times or ("maybe" if ends or counted else False)
+    at = filled[1]
+    if last[at] != str(len(body) - 1) or "".join(re.split(r"[\s:：.=-]+", last[0])).casefold() not in _COUNTS:
+        return False
+    try:                                                         # a sum that happens to be the number of the rows counts as every other sum
+        return sum(float(r[at]) for r in body[:-1] if at < len(r) and r[at].strip()) != len(body) - 1
+    except ValueError:
+        return True
+
+
+def _decimal_sign(cells, separator):
+    """``(sign, points too, doubt)`` for the whole table. A comma counts as the decimal sign when a cell shows it (``20,5``) and none shows the
+    opposite. *points too*: 1.5 is a number beside 20,5. The *doubt* is a cell such as ``1,234`` that could be read either way."""
+    commas = [c for c in (c.strip() for column in cells for c in column if "," in c) if _looks_a_number(c)]
+    if not commas:
+        return ".", True, None
+    points = any(_NUMBER.fullmatch(c) and not _GROUPS[","].fullmatch(c) for c in (c.strip() for column in cells for c in column if "." in c))
+    grouped = any(_GROUPS["."].fullmatch(c) and ("." in c or c.count(",") > 1) for c in commas)
+    sure = any(not _GROUPS["."].fullmatch(c) for c in commas)
+    if grouped or points and separator != ";":
+        return ".", True, None
+    if sure or separator == ";":
+        doubt = next((c for c in (c.strip() for column in cells for c in column if "." in c) if _GROUPS[","].fullmatch(c) and "," not in c), None)
+        return ",", points, commas[0] if separator == "," else None if points else doubt
+    return ("." if separator == "," else ","), True, commas[0]
+
+
+def _read_csv(text, separator=None, decimal=None, header=None, skip_footer=None, bom=False):
+    """A CSV text -> ``(names, columns, words)``. Lines with ``#`` before the table are notes; ``# units: ...`` is understood.
+
+    ``words["skipped"]`` has every line that became no row, as ``(line, text, why)``: note, above, units, blank, repeated, footer. ``words["read"]``
+    says how the text was read, ``words["doubts"]`` which guess could be wrong. *header*, *skip_footer*: see :func:`reading_words`."""
+    words, pieces, start, skipped, doubts, notes = {}, io.StringIO(text, newline="").readlines(), 0, [], [], []
+    if skip_footer:
+        filled = [i for i, line in enumerate(pieces) if line.strip()]
+        if len(filled) <= skip_footer:
+            raise ValueError("skip_footer=%d leaves nothing of %d lines" % (skip_footer, len(filled)))
+        skipped += [(i + 1, pieces[i].strip(), "footer") for i in filled[-skip_footer:]]
+        pieces = pieces[:filled[-skip_footer]]
+    if header and (header > len(pieces) or not pieces[header - 1].strip()):
+        raise ValueError("header=%d: there is no such line, or it is empty" % header)
+    fresh = True
+    while start < (header - 1 if header else len(pieces)):
+        line = pieces[start].strip()
+        directive = _DIRECTIVE.fullmatch(pieces[start].rstrip("\r\n")) if fresh else None
+        if directive:
+            separator = separator or directive.group(1)
+            skipped.append((start + 1, line, "note"))
+        elif line.startswith("#"):
+            notes.append(line.lstrip("#").strip())
+            if notes[-1]:
+                skipped.append((start + 1, line, "note"))
+        elif line and not header:
+            break
+        elif line:
+            skipped.append((start + 1, line, "above"))
+        fresh = fresh and not line
         start += 1
-    found = _instrument(lines[start:start + 300], separator)
+    found = _instrument([line.rstrip("\r\n") for line in pieces[start:start + 300]], separator) if header is None else None
+    named, unit_row = None if header is None else bool(header), False
     if found is not None:
-        separator, names_at, units_at, first = found
-        about = [" ".join(c for c in _line_cells(line, separator) if c) for line in lines[start:start + (first if names_at is None else names_at)]]
+        separator, top, named, unit_row = found
+        about = [" ".join(c for c in _line_cells(line, separator) if c) for line in pieces[start:start + top]]
         words["beside"] = ", ".join(filter(None, about))[:200]
-        width = len(_line_cells(lines[start + first], separator))
-        head = [_nth(i) for i in range(width)] if names_at is None else _line_cells(lines[start + names_at], separator)
-        if units_at is not None:
-            words["units"] = {_name(n): re.sub(r"^[\[(](.*)[\])]$", r"\1", u) for n, u in zip(head, _line_cells(lines[start + units_at], separator))
-                              if u and u.lower() not in ("no", "no.") and u.lower() not in n.lower().replace("&", " ").split()}
-        names, cells, more = _read_csv("\n".join(["#"] + lines[start + first:]), separator)      # a line of its own: no names in it
-        names = [_name(n) or _nth(i) for i, n in enumerate(head[:len(names)])] + names[len(head):]
-        return names, cells, {**more, **{k: v for k, v in words.items() if v}}
+        skipped += [(start + i + 1, line.strip(), "above") for i, line in enumerate(pieces[start:start + top]) if line.strip()]
+        start += top
     if separator is None:
-        sample = lines[start] if start < len(lines) else ""
-        if len(lines) > start + 1 and "|" in sample and _TABLE_LINE.match(lines[start + 1]):
-            rows = [[plain_text(c) if c else "" for c in _cells(line)] for i, line in enumerate(lines[start:]) if i != 1 and "|" in line]
+        lines = [line.rstrip("\r\n") for line in pieces[start:start + 40]]
+        sample = lines[0] if lines else ""
+        bare = re.sub(r'"(?:[^"]|"")*(?:"|$)', "", sample)       # a separator inside quotation marks separates nothing
+        if len(lines) > 1 and "|" in sample and _TABLE_LINE.match(lines[1]):
+            rows = [[plain_text(c) if c else "" for c in _cells(line.rstrip("\r\n"))] for i, line in enumerate(pieces[start:]) if i != 1 and "|" in line]
             names, rows = rows[0], rows[1:]                      # a table in Markdown
             width = len(names)
-            return names, [_typed([r[i] if i < len(r) else "" for r in rows]) for i in range(width)], {}
-        separator = max("\t;,|", key=lambda c: (sample.count(c), c == ","))
-        if not sample.count(separator):
-            separator = " " if _in_columns(lines[start:start + 40]) else ","
+            return names, [_typed([r[i] if i < len(r) else "" for r in rows], decimal or ".") for i in range(width)], {}
+        separator = max("\t;,|", key=lambda c: (bare.count(c), c == ","))
+        if not bare.count(separator):
+            separator = " " if bare == sample and _in_columns(lines) else ","
     if separator == " ":
-        rows = [line.split() for line in lines[start:] if line.strip() and not line.lstrip().startswith("#")]
+        places = [i for i, line in enumerate(pieces[start:]) if line.strip() and not line.lstrip().startswith("#")]
+        rows, units = [pieces[start + i].split() for i in places], None
+        skipped += [(start + i + 1, line.strip(), "note") for i, line in enumerate(pieces[start:]) if line.lstrip().startswith("#") and line.strip("# \r\n")]
+        places, noted = [i + 1 for i in places], False
         if len(rows) > 1 and len(rows[0]) == len(rows[1]) - 1 and _times([" ".join(rows[1][:2])]) is not None:   # "time value" above "2026-12-25 04:00 20.1"
             rows = rows[:1] + [[" ".join(r[:2]), *r[2:]] for r in rows[1:]]
     else:
-        limit = csv.field_size_limit(10_000_000)
-        try:
-            rows = [r for r in csv.reader(io.StringIO("\n".join(lines[start:]), newline=""), delimiter=separator) if r]
-        except csv.Error as exc:
-            raise ValueError("the table cannot be read: %s" % exc) from None
-        finally:
-            csv.field_size_limit(limit)
+        rows, places, units, noted, more = _csv_rows(pieces[start:], separator)
+        skipped += [(start + i, line, why) for i, line, why in more]
+    if units:
+        words["units"] = units
     if not rows:
         return [], [], {}
-    second = 1
-    while second < len(rows) and rows[second][0].startswith("#"):    # fullseye.table_write_csv writes its notes below the names
-        if rows[second][0].strip() == "# units:":
-            words["units"] = {_name(n): u.strip() for n, u in zip(rows[0], rows[second][1:]) if u.strip()}
-        second += 1
-    comma = separator == ";"
-    if any(_NUMBER.fullmatch(c.strip().replace(",", ".") if comma else c.strip()) for c in rows[0]) and second == 1:
-        names, body = [_nth(i) for i in range(len(rows[0]))], rows       # no names in the first line
-        said = notes[-1].split() if notes and separator == " " else [c.strip() for c in notes[-1].split(separator)] if notes else []
-        if len(said) == len(names) and not any(_NUMBER.fullmatch(c) for c in said):
-            names = [_name(c) for c in said]                     # numpy.savetxt writes them after a #
+    places = [start + n for n in places]
+    if named is None:
+        named = noted or _is_head(rows[0], rows[1:21])
+    if named:
+        if header is None and not noted and any(_looks_a_number(c.strip()) for c in rows[0]):
+            doubts.append(("line %s is taken for names: %s", str(places[0]), ", ".join(c.strip() for c in rows[0] if _looks_a_number(c.strip()))[:40]))
+        names, body, head_at, places = [_head_key(c) or (_nth(i) if found is not None else "") for i, c in enumerate(rows[0])], rows[1:], places[0], places[1:]
+        if header and body and _is_unit_row(body[0], body[1:]):
+            unit_row = True
+        over = []
+        if unit_row:
+            words["units"] = {n: re.sub(r"^[\[(](.*)[\])]$", r"\1", u.strip()) for n, u in zip(names, body[0])
+                              if u.strip() and u.strip().lower() not in ("no", "no.") and u.strip().lower() not in n.lower().replace("&", " ").split()}
+            skipped.append((places.pop(0), separator.join(body[0]), "units"))
+            over = body[0]
+            body = body[1:]
+        again = [i for i, r in enumerate(body) if r[0] == rows[0][0] and r == rows[0] or over and r == over] if len(rows[0]) > 1 else []
+        if again:                                                # the names once more, where a second run was added to the file
+            skipped += [(places[i], separator.join(body[i]), "repeated") for i in again]
+            left = set(again)
+            body, places = [r for i, r in enumerate(body) if i not in left], [p for i, p in enumerate(places) if i not in left]
     else:
-        names, body = [_name(c) for c in rows[0]], rows[second:]
+        names, body, head_at = [_nth(i) for i in range(len(rows[0]))], rows, False
+        said = notes[-1].split() if notes and separator == " " else [c.strip() for c in notes[-1].split(separator)] if notes else []
+        if len(said) == len(names) and not any(_looks_a_number(c) for c in said) and found is None:
+            names = [_head_key(c) for c in said]                 # numpy.savetxt writes them after a #
+    last, wide = [], max(len(names), len(body[0]) if body else 0)
+    kind = None
+    while skip_footer is None and len(body) > 2 and wide > 1 and (kind := _footer(body, wide)) is True:
+        last.insert(0, " ".join(c.strip() for c in body[-1] if c.strip()))
+        skipped.append((places.pop(), separator.join(body.pop()).rstrip(separator + " "), "footer"))
+    if kind == "maybe" and skip_footer is None:
+        doubts.append(("the last line %s stays a row without a value", " ".join(c.strip() for c in body[-1] if c.strip())[:80]))
+    if last:
+        words["beside"] = words.get("beside") or ", ".join(last)[:200]
     width = max([len(names)] + [len(r) for r in body])
     names += [_nth(i) for i in range(len(names), width)]
     if any(len(r) != width for r in body):
         body = [r + [""] * (width - len(r)) for r in body]
-    last = []
-    while len(body) > 2 and width > 1 and body[-1][0].strip() and not any(c.strip() for c in body[-1][1:]) and any(c.strip() for c in body[-2][1:]) and \
-            not _NUMBER.fullmatch(body[-1][0].strip()) and _NUMBER.fullmatch(body[-2][0].strip().replace(",", ".") if comma else body[-2][0].strip()):
-        last.insert(0, body.pop()[0].strip())                    # "End of data" below a column of numbers
-    if last:
-        words["beside"] = ", ".join(last)[:200]
-    cells = [_typed(list(c), comma) for c in zip(*body)] if body else [[] for _ in names]
+    columns = [(list(c), False) for c in zip(*body)]
+    if named and body and separator == "," and _is_ours(names, body, text, bom):
+        names, columns = _unguard(names)[0], [_unguard(c) for c, _ in columns]
+        if any(marked for _c, marked in columns):
+            words["unguarded"] = [n for n, (_c, marked) in zip(names, columns) if marked]
+    points = decimal is None
+    if decimal is None:
+        decimal, points, doubt = _decimal_sign([c for c, _ in columns], separator)
+        if doubt:
+            doubts.append(("%s is read with %s as the decimal sign", doubt, decimal))
+    cells = [_typed(c, decimal, points) for c, _marked in columns] if body else [[] for _ in names]
     while len(names) > 1 and names[-1] in ("", _nth(len(names) - 1)) and body and not any(isinstance(v, (int, float)) or v and v.strip() for v in cells[-1]):
         names, cells = names[:-1], cells[:-1]                    # every line ends with the separator
+    missing = {}
+    for name, column in zip(names, cells):
+        if any(isinstance(v, (int, float)) for v in column):
+            for v in column:
+                if isinstance(v, str):
+                    missing.setdefault(name, {}).setdefault(v, 0)
+                    missing[name][v] += 1
     for note in notes:
         key, _, rest = note.partition(":")
         if key.strip().lower() == "units" and rest.strip():
@@ -1440,7 +1747,34 @@ def _read_csv(text, separator=None):
                 words["units"] = {p[0].strip(): p[2].strip() for p in pairs if p[0].strip() in names}
             elif len(parts) == len(names):
                 words["units"] = {n: u.strip() for n, u in zip(names, parts) if u.strip()}
-    return names, cells, words
+    words["read"] = {"delimiter": separator, "decimal": decimal, "header": head_at}
+    for key, found in (("skipped", sorted(skipped)), ("missing", missing), ("doubts", doubts)):
+        if found:
+            words[key] = found
+    return names, cells, {k: v for k, v in words.items() if v}
+
+
+def reading_facts(words):
+    """How the file was read, as one small dict for the facts of a chart and the table window; nothing that was left out is left unsaid."""
+    if not words.get("read"):
+        return None
+    skipped = words.get("skipped", ())
+    out = {**words["read"], "skipped": ["%d: %s (%s)" % (n, " ".join(t.split())[:80], why) for n, t, why in skipped[:20]]}
+    if len(skipped) > 20:
+        out["skipped"].append("... (%d)" % len(skipped))
+    if words.get("missing"):
+        out["missing"] = {name[:80]: found for name, found in words["missing"].items()}
+    return out
+
+
+def reading_notes(words):
+    """The guesses that could have come out otherwise, as ``(key, texts ...)`` of ``fullseye_plot_words``: the letters, the lines that are no rows
+    (without the notes of the file and its units), the decimal sign, the names."""
+    doubts = words.get("doubts", [])
+    letters = [d for d in doubts if "encoding" in d[0]]
+    lines = ["%d: %s" % (n, " ".join(t.split())[:40] or "–") for n, t, why in words.get("skipped", ()) if why not in ("note", "units")]
+    left = [("lines of the file that are no rows: %s", "; ".join(lines[:3]) + (" … (%d)" % len(lines) if len(lines) > 3 else ""))] if lines else []
+    return letters + left + [d for d in doubts if d not in letters]
 
 
 _ATOM = re.compile(r"(?:[yzafpnu\u00b5\u03bcmcdhkMGT]?(?:s|V|A|W|Hz|m|g|N|Pa|bar|J|K|C|F|H|T|Wb|lm|lx|cd|mol|l|L|\u03a9|\u2126|Ohm|ohm|rad|Wh|VA|var|eV|px|B|dB|Nm)"
@@ -1455,10 +1789,18 @@ def _is_unit(text):
     return bool(parts) and len(text) <= 24 and (all(_ATOM.fullmatch(_EXPONENT.sub("", p) or p) for p in parts) or re.fullmatch(r"[-/.: yYmMdDhHsS]+", text) is not None)
 
 
+def _is_unit_row(row, below):
+    """The line of the units below names that the caller has pointed at: units above numbers, nothing above words."""
+    row = [c.strip() for c in row]
+    numeric = [i for i in range(len(row)) if any(i < len(r) and (_looks_a_number(r[i].strip()) or _is_moment(r[i].strip())) for r in below[:20])]
+    units = [row[i] for i in numeric if row[i]]
+    return bool(units) and sum(map(_is_unit, units)) >= 0.6 * len(units) and all(c in ("", "-") for i, c in enumerate(row) if i not in numeric)
+
+
 def _line_cells(line, separator):
     if separator == " ":
         return line.split()
-    return [c.strip() for c in next(csv.reader([line], delimiter=separator), [])] if line.strip(separator + " \r") else []
+    return [c.strip() for c in next(csv.reader([line], delimiter=separator), [])] if line.strip(separator + " \r\n") else []
 
 
 #: What stands in a column of numbers where there is none.
@@ -1469,19 +1811,28 @@ _NO_VALUE = frozenset(("", "nan", "n/a", "na", "#n/a", "none", "null", "-", "--"
 def _instrument(lines, separator=None):
     """A file as loggers and measuring instruments write it: lines about the device, the names, often the units, then numbers.
 
-    ``(separator, line of the names or None, line of the units or None, first line of the numbers)``; ``None`` for a plain table.
+    ``(separator, line where the table begins, has it names, has it units)``; ``None`` for a plain table. Empty lines count as none here: a pause
+    between two runs begins no new table.
     """
+    if len(lines) > 1 and lines[1].startswith("# units:"):
+        return None                                              # fullseye.table_write_csv: the names stand above this line
     last = [line for line in lines if line.strip()][-20:]
     if len(last) < 2 or any('"' in line and line.count('"') % 2 for line in last):
         return None
     for c in (separator,) if separator else ("\t", ";", "|", ",", " "):
-        rows = [_line_cells(line, c) for line in lines]
-        while rows and (not rows[-1] or len(rows) > 3 and len(rows[-1]) == 1 and len(rows) > len(lines) - 6):
-            rows.pop()                                           # "End of data"
-        width = len(rows[-1]) if rows else 0
-        is_number = lambda t, c=c: bool(_NUMBER.fullmatch(t.replace(",", ".") if c == ";" else t) or _TIME.fullmatch(t) or _CLOCK.fullmatch(t))   # noqa: E731
-        numeric = [i for i, t in enumerate(rows[-1] if rows else ()) if is_number(t)]
-        if width < 2 or not numeric or c == " " and len(numeric) < width:
+        filled = [(i, r) for i, r in enumerate(_line_cells(line, c) for line in lines) if r]
+        at, rows = [i for i, _ in filled], [r for _, r in filled]
+        sizes = [len(r) for r in rows[-20:]]
+        width = max(sizes, key=lambda n: (sizes.count(n), n)) if sizes else 0
+        if width < 2:
+            continue
+        known, numeric = [r for r in rows[-20:] if len(r) == width][-8:], []
+        is_number = lambda t: _looks_a_number(t) or _is_moment(t)   # noqa: E731
+        for i in range(width):
+            here = [is_number(r[i]) for r in known if r[i].lower() not in _NO_VALUE]
+            if any(here) and 2 * sum(here) >= len(here):
+                numeric.append(i)
+        if not numeric or c == " " and len(numeric) < width:
             continue
 
         def is_data(row):
@@ -1490,10 +1841,27 @@ def _instrument(lines, separator=None):
         def is_names(row):
             return max(2, width - 1) <= len(row) <= width + 1 and all(row[i].lower() not in _NO_VALUE - {"-"} and not is_number(row[i]) for i in numeric if i < len(row))   # noqa: B023
         top = len(rows)
-        while top and is_data(rows[top - 1]):
-            top -= 1
-        if top == 0 or top == len(rows):
+        while top and not is_data(rows[top - 1]) and len(rows) - top < 10:
+            top -= 1                                             # "End of data" and what else stands below
+        if not top or not is_data(rows[top - 1]):
+            continue
+        while top:
+            gaps = top                                           # rows without any value: a sensor was off
+            while gaps and len(rows[gaps - 1]) == width and all(rows[gaps - 1][i].lower() in _NO_VALUE for i in numeric):
+                gaps -= 1
+            above = gaps if gaps < top or is_data(rows[top - 1]) or is_names(rows[top - 1]) else top - 1          # one line of another form ends nothing
+            if is_data(rows[top - 1]):
+                top -= 1
+            elif 0 < above < top and is_data(rows[above - 1]):
+                top = above
+            else:
+                break
+        if gaps and (is_names(rows[gaps - 1]) or gaps > 1 and is_names(rows[gaps - 2]) and any(map(_is_unit, filter(None, rows[gaps - 1])))):
+            top = gaps                                           # the first rows have no value yet
+        if top == 0:
             return None
+        if not (len(rows[top - 1]) == width and is_names(rows[top - 1])) and _is_head(rows[top], rows[top + 1:top + 21]):
+            return c, at[top], True, False
         names_at, units_at = top - 1 if is_names(rows[top - 1]) else None, None
         units = [t for t in rows[top - 1] if t]
         if top > 1 and is_names(rows[top - 2]) and len(rows[top - 1]) <= width + 1 and units and not any(map(is_number, units)) and \
@@ -1502,9 +1870,14 @@ def _instrument(lines, separator=None):
         if names_at == 0 and (units_at is None or any(t not in ("", "-") for i, t in enumerate(rows[units_at]) if i not in numeric)):
             return None
         above = rows[:top if names_at is None else names_at]
-        if above and above[-1] and any(len(r) >= width for r in above) and (names_at is None or len(numeric) < width):
+        close = above and at[len(above)] - at[len(above) - 1] == 1
+        if any(len(r) >= width for r in above) and (names_at is None or close and len(numeric) < width):
             return None                                          # a table whose first lines have no numbers
-        return c, names_at, units_at, top
+        if names_at is None:
+            return c, at[top], False, False
+        first = rows.index(rows[names_at])                       # the same names further up: two runs in one file
+        between = [r for r in rows[first:names_at] if r not in (rows[names_at], rows[units_at] if units_at else None)]
+        return c, at[first if all(map(is_data, between)) else names_at], True, units_at is not None
     return None
 
 
@@ -1597,21 +1970,42 @@ def _time_parts(text):
     return day, hour, minute, second, zone
 
 
-def _typed(cells, comma=False):
-    """Cells of a text file: numbers when every one that is not empty is a number."""
+class _Cells(list):
+    """A column that was read from a text; ``texts`` are its cells as they stand there ("1.0" and "1" are two names)."""
+
+    texts = ()
+
+
+def _typed(cells, decimal=".", points=True):
+    out = _Cells(_typed_cells(cells, decimal, points))
+    out.texts = list(cells)
+    return out
+
+
+def _as_number(text, decimal, points):
+    """The cell as Python writes the number, or ``None``: ``1.234,5`` and ``20,5`` with a decimal comma, ``1,234.5`` with a point."""
+    if decimal == "," and _GROUPS[","].fullmatch(text) and (not points or "," in text or text.count(".") != 1):
+        return re.sub("[.\u00a0\u202f]", "", text).replace(",", ".")
+    plain = text.replace(",", ".") if decimal == "," and "." not in text else text
+    if _NUMBER.fullmatch(plain):
+        return plain
+    return re.sub("[,\u00a0\u202f]", "", text) if decimal == "." and _GROUPS["."].fullmatch(text) else None
+
+
+def _typed_cells(cells, decimal=".", points=True):
+    """Cells of a text file: numbers when every one that is not empty is a number or a word for none (``#N/A``, ``OVER``), which stays."""
     texts = [c.strip() for c in cells]
-    numbers = [t.replace(",", ".") if comma else t for t in texts]
-    filled = [t for t in numbers if t]
-    if any(_ZEROS.match(t) for t in filled):
+    if any(_ZEROS.fullmatch(t) for t in texts):
         return cells
-    words = [t for t in filled if not (_NUMBER.fullmatch(t) or t.lower() in ("nan", "inf", "-inf"))]
-    if words and 2 * len(words) < len(filled) and all(t.lower() in _NO_VALUE for t in words):
-        return [None if not t else t if t in words else int(t) if t.lstrip("+-").isdigit() and len(t) < 19 else float(t) for t in numbers]
-    if words or not filled:
+    numbers = [t if t.lower() in ("nan", "inf", "-inf") else _as_number(t, decimal, points) if t else None for t in texts]
+    words = {t for t, n in zip(texts, numbers) if t and n is None}
+    filled = [n for n in numbers if n is not None]
+    if not filled or any(t.lower() not in _NO_VALUE for t in words):
         return cells
-    if all(t.lstrip("+-").isdigit() and len(t) < 19 for t in filled):
-        return [int(t) if t else None for t in numbers]
-    return [float(t) if t else None for t in numbers]
+    whole = all(n.lstrip("+-").isdigit() and len(n) < 19 for n in filled)
+    if words:
+        return [t or None if n is None else int(n) if n.lstrip("+-").isdigit() and len(n) < 19 else float(n) for t, n in zip(texts, numbers)]
+    return [None if n is None else int(n) if whole else float(n) for n in numbers]
 
 
 class Table:
@@ -2016,7 +2410,7 @@ def _style(word):
     return style
 
 
-def _pack_graph(value, x=None, names=None, style=None, xlabel="", ylabel="", limits=None, log=None, bins=None):
+def _pack_graph(value, x=None, names=None, style=None, xlabel="", ylabel="", limits=None, log=None, bins=None, **reading):
     given, title = {"x": x, "names": names, "style": style, "xlabel": xlabel, "ylabel": ylabel, "limits": limits, "log": log, "bins": bins}, None
     path, notes = _file(value, COLUMN_FILES), {}
     value = _graph_source(value, path)
@@ -2037,6 +2431,7 @@ def _pack_graph(value, x=None, names=None, style=None, xlabel="", ylabel="", lim
             if inside.get("edges") is not None:
                 given["x"], given["style"] = inside["edges"], "edges"
         title = inside.get("title")
+        reading = {**{k: inside[k] for k in READING if inside.get(k) is not None}, **reading}
         if isinstance(value, (str, os.PathLike)):                # {"y": "data.csv", "x": "time"}
             path = _file(value, COLUMN_FILES)
             value = _graph_source(value, path)
@@ -2047,7 +2442,8 @@ def _pack_graph(value, x=None, names=None, style=None, xlabel="", ylabel="", lim
             value = {k: v for k, v in value.items() if k is not key}
     if isinstance(value, (str, os.PathLike)) or hasattr(value, "iloc") or isinstance(value, np.ndarray) and value.dtype.names or \
             isinstance(value, (list, tuple)) and value and isinstance(value[0], dict) and not {"y", "values"} & set(value[0]):
-        columns, cells, said = table_columns(value)
+        columns, cells, said = table_columns(value, **reading)
+        reading = {}
         value, given["x"], name, notes = _pick_columns(columns, cells, given["x"])
         units = said.get("units") or {}
         named = lambda n: "%s [%s]" % (n, _unit(units[n])) if _unit(units.get(n)) else n   # noqa: E731
@@ -2056,6 +2452,8 @@ def _pack_graph(value, x=None, names=None, style=None, xlabel="", ylabel="", lim
         given["ylabel"] = given["ylabel"] or (named(*value) if len(value) == 1 else "[%s]" % next(iter(shared)) if len(shared) == 1 and any(shared) else "")
         if len(shared) > 1 and isinstance(value, dict):          # volts and degrees in one graph: the unit stands at each name
             value = {named(n): c for n, c in value.items()}
+    if reading_words(**reading):
+        raise ValueError("%s says how a file is read; these values are here already" % next(iter(reading_words(**reading))))
     style = given["style"]
     base = "edges" if style == "edges" else _style(style) if isinstance(style, str) else None
     series = _series(value, given["names"], given["x"], base != "histogram")
@@ -2414,13 +2812,24 @@ def join(old, new):
     if old is None or old["kind"] != new["kind"]:
         return new
     whole = {"text": _join_text, "table": _join_tables, "number": _join_numbers, "graph": _join_graphs}[new["kind"]](old, new)
-    for key in ("title", "path", "beside"):
+    for key in ("title", "path", "beside", "read", "read_notes"):
         if old["meta"].get(key) and key not in whole["meta"]:
             whole["meta"][key] = old["meta"][key]
     whole["meta"]["append"] = True
     whole["label"] = new["label"] or old["label"]
     whole["meta"]["content"] = contents(whole)
     return whole
+
+
+def _read_said(meta, lang):
+    """How the file was read, for the line below the table and for the answer of ``show``: nothing for a plain file in UTF-8."""
+    read = meta.get("read")
+    if not read or read.get("encoding", "utf-8") == "utf-8" and read["delimiter"] in ",\t" and read["decimal"] == "." and read["header"] == 1 and not meta["read_notes"]:
+        return []
+    from fullseye_plot_words import word
+    sign = {"\t": "tab", " ": "space"}.get(read["delimiter"], read["delimiter"])
+    return [word(key, lang, *more) for key, *more in meta["read_notes"]] + [
+        word("file: %s, separator %s, decimal sign %s, names: line %s", lang, read.get("encoding", "–"), sign, read["decimal"], str(read["header"] or "–"))]
 
 
 def contents(item):
@@ -2434,7 +2843,7 @@ def contents(item):
         text = "table, %d rows x %d columns" % (meta["rows"], meta["columns"]) + (": " + ", ".join(names) if names else "")
         found = ["%d %s" % (meta["states"][s], STATE_NAMES[s]) for s in (BAD, ERROR, WARN, GOOD) if meta.get("states") and meta["states"][s]]
         beside = ["beside the table: " + meta["beside"]] if meta.get("beside") else []
-        return "; ".join([text, *([", ".join(found)] if found else []), *beside])
+        return "; ".join([text, *([", ".join(found)] if found else []), *beside, *_read_said(meta, "en")])
     if kind == "number":
         return "; ".join([_tile_text(t, STATE_NAMES, exact=False) for t in head[:6]] + (["..."] if len(head) > 6 else []))
     names = [s["name"] for s in head["series"] if s["name"]]
@@ -2613,7 +3022,8 @@ def _join_graphs(old, new):
 # --------------------------------------------------------------------------- #
 # for show, the command line and MCP
 # --------------------------------------------------------------------------- #
-_VIEW_WORDS = ("format", "columns", "units", "unit", "limits", "marks", "digits", "name", "state", "x", "names", "style", "xlabel", "ylabel", "log", "bins")
+_VIEW_WORDS = ("format", "columns", "units", "unit", "limits", "marks", "digits", "name", "state", "x", "names", "style", "xlabel", "ylabel", "log", "bins",
+               "encoding", "delimiter", "decimal", "header", "skip_footer")
 
 
 def ready(value, title=None, kind=None, append=False, **words):
@@ -2674,7 +3084,7 @@ def fold(arguments):
     the value, ``table={"rows": [...], "units": {...}}``. Both ways of writing mean the same."""
     kind = next((k for k in ("table", "number", "graph") if arguments.get(k) is not None), None)
     for word, meant in _SLIPS.get(kind, {}).items():             # unit for units and the like
-        if word in arguments and meant not in arguments:
+        if word in arguments and meant not in arguments and not (word == "header" and isinstance(arguments[word], (bool, int))):     # header=3 is a line
             arguments[meant] = arguments.pop(word)
     words = {k: arguments.pop(k) for k in OPTIONS.get(kind, ()) if k in arguments}
     words = {k: v for k, v in words.items() if v is not None}
@@ -3167,8 +3577,7 @@ def draw_numbers(p, QtGui, QtCore, width, height, tiles, look, font, words):
         p.drawRoundedRect(R(x + 0.5, y + 0.5, w - 1, h - 1), 6, 6)
         left = x + (w - inner) / 2
         top = y + max(2, (h - needed()) / 2)
-        elide = lambda text, px, bold=False, room=inner: QtGui.QFontMetricsF(_font(QtGui, font, px, bold)).elidedText(   # noqa: E731
-            text, Qt.TextElideMode.ElideRight, room)
+        elide = lambda text, px, bold=False, room=inner: tips.elided(p, text, room, R(x, y, w, h), QtGui.QFontMetricsF(_font(QtGui, font, px, bold)))   # noqa: E731
         if has_name:
             p.setFont(_font(QtGui, font, small))
             p.setPen(QtGui.QColor(look.muted))
@@ -3433,19 +3842,19 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False, h
                     last = middle + half
         if xlabel:
             p.setPen(Colour(look.muted))
-            p.drawText(R(area.left(), below.bottom() + 1, area.width(), line * 1.2), Align.AlignCenter, metrics.elidedText(xlabel, Qt.TextElideMode.ElideRight, area.width()))
+            p.drawText(R(area.left(), below.bottom() + 1, area.width(), line * 1.2), Align.AlignCenter, tips.elided(p, xlabel, area.width(), R(area.left(), below.bottom() + 1, area.width(), line * 1.2), metrics))
         if graph.ylabel and titles:
             p.save()
             p.translate(2 + line * 0.55, area.center().y())
             p.rotate(-90)
             p.setPen(Colour(look.muted))
             p.drawText(R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), Align.AlignCenter,
-                       metrics.elidedText(graph.ylabel, Qt.TextElideMode.ElideRight, area.height()))
+                       tips.elided(p, graph.ylabel, area.height(), R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), metrics))
             p.restore()
         if graph.title and titles:
             p.setFont(_font(QtGui, font, px * 1.08, True))
             p.setPen(Colour(look.title))
-            p.drawText(R(12, 5, width - 24, line * 1.4), Align.AlignLeft | Align.AlignVCenter, p.fontMetrics().elidedText(graph.title, Qt.TextElideMode.ElideRight, int(width - 24)))
+            p.drawText(R(12, 5, width - 24, line * 1.4), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, graph.title, int(width - 24), R(12, 5, width - 24, line * 1.4)))
             p.setFont(face)
     base = min(max(0.0, y0), y1) if not logy else y0
     p.setPen(QtGui.QPen(Colour(look.line), 1))
@@ -3495,7 +3904,7 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False, h
             i = graph.series.index(one)
             draw_key(p, QtGui, QtCore, x, y + line * 0.6, one["style"], look, i)
             p.setPen(Colour(look.text))
-            p.drawText(R(x + 27, y, wide, line * 1.2), Align.AlignLeft | Align.AlignVCenter, metrics.elidedText(one["name"], Qt.TextElideMode.ElideRight, wide))
+            p.drawText(R(x + 27, y, wide, line * 1.2), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, one["name"], wide, R(x, y, wide + 27, line * 1.2), metrics))
             x += 27 + wide + 16
         y += line * 1.35
     p.restore()
@@ -3722,7 +4131,7 @@ def _category_labels(p, QtCore, names, plot, below, metrics):
         x = plot.x(i)
         room = step * slot - 6
         p.drawText(QtCore.QRectF(x - room / 2, below.top(), room, below.height()), QtCore.Qt.AlignmentFlag.AlignCenter,
-                   metrics.elidedText(names[i], QtCore.Qt.TextElideMode.ElideRight, room))
+                   tips.elided(p, names[i], room, QtCore.QRectF(x - room / 2, below.top(), room, below.height()), metrics))
 
 
 def graph_at(graph, plot, x, y):
@@ -4533,13 +4942,13 @@ def _paint_head(p, QtGui, QtCore, rect, name, more, right, arrow, look, font, px
     p.setFont(_font(QtGui, font, px, True))
     p.setPen(QtGui.QColor(look.text))
     metrics = p.fontMetrics()
-    text = metrics.elidedText(name, Qt.TextElideMode.ElideRight, int(room.width()) + 1)
+    text = tips.elided(p, name, int(room.width()) + 1, QtCore.QRectF(rect.left(), rect.top(), rect.width(), high), metrics)
     p.drawText(QtCore.QRectF(room.left(), rect.top() + (1 if more else 0), room.width(), high), Qt.AlignmentFlag.AlignVCenter | side, text)
     if more:
         p.setFont(_font(QtGui, font, px * 0.88))
         p.setPen(QtGui.QColor(readable(look.muted, look.head)))
         p.drawText(QtCore.QRectF(rect.left() + 8, rect.top() + high - 2, rect.width() - 16, high), Qt.AlignmentFlag.AlignVCenter | side,
-                   p.fontMetrics().elidedText(more, Qt.TextElideMode.ElideRight, int(rect.width() - 16)))
+                   tips.elided(p, more, int(rect.width() - 16), QtCore.QRectF(rect.left(), rect.top() + high, rect.width(), high)))
     if arrow:
         x, y, s = rect.right() - 7 - 0.6 * px, rect.top() + high / 2 + (1 if more else 0), 0.3 * px * arrow
         p.save()
@@ -4575,7 +4984,7 @@ def _paint_cell(p, QtGui, QtCore, rect, table, row, column, look, font, px, word
         text = text.replace("\r", "").replace("\n", " \u21b5 ")
     metrics, wide = p.fontMetrics(), max(8, int(room.width()) + 1)
     if not number:
-        text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, wide)
+        text = tips.elided(p, text, wide, rect, metrics)
     elif metrics.horizontalAdvance(text) > wide:                 # as in a spreadsheet: half of a number would be a wrong number
         text = "#" * max(1, wide // max(1, metrics.horizontalAdvance("#")))
     p.drawText(room, Qt.AlignmentFlag.AlignVCenter | (Qt.AlignmentFlag.AlignRight if number else Qt.AlignmentFlag.AlignLeft), text)
@@ -4654,6 +5063,8 @@ def table_pane(QtWidgets, QtGui, QtCore):
             self.pane = pane
             self.setHorizontalHeader(Header(self, pane))
             self.setItemDelegate(Cells(pane))
+            tips.watch(self.horizontalHeader().viewport())
+            tips.watch(self.viewport(), about=lambda point: self.indexAt(point).data(Role.ToolTipRole))
             self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
             self.setShowGrid(False)
             self.setWordWrap(False)
@@ -4897,7 +5308,7 @@ def table_pane(QtWidgets, QtGui, QtCore):
                 return "\n".join(r for r in reasons if r)
             exact, shown = self.table.exact(row, column), self.table.shown(row, column)
             unit = self.table.columns[column]["unit"]
-            lines = [exact + (" " + unit if unit and exact and self.table.is_number(row, column) else "")] if exact != shown or len(exact) > 30 else []
+            lines = [exact + (" " + unit if unit and exact and self.table.is_number(row, column) else "")] if exact != shown else []
             return "\n".join(filter(None, lines + [self.reason(row, column)]))
 
         def reason(self, row, column):
@@ -4968,6 +5379,8 @@ def table_pane(QtWidgets, QtGui, QtCore):
                 parts.append(tr("sorted by %s") % name + (" \u2193" if self.sorted[1] else " \u2191"))
             elif chosen is None and table.item["meta"].get("beside"):   # single values that came with the table
                 parts.append(table.item["meta"]["beside"])
+            if chosen is None and not self.sorted:
+                parts += _read_said(table.item["meta"], language())
             if self.zoom != 1.0:
                 parts.append("%d %%" % round(self.zoom * 100))
             self.status.emit("   \u00b7   ".join(p for p in parts if p))
@@ -5129,6 +5542,7 @@ def _drawn(QtWidgets, QtGui, QtCore):
     class Drawn(Base):
         def make_view(self, box):
             canvas = Canvas(self)
+            tips.watch(canvas, lambda _point: tips.painted(canvas, lambda: setattr(canvas, "kept", None)))
             box.addWidget(canvas, 1)
             return canvas
 
