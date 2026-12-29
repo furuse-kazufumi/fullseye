@@ -50,7 +50,9 @@ MAX_EXAMPLE_STAGES = 12
 #: 名前がこの接尾辞で終わる引数は数(``path_mm`` は光路長で、ファイルの path ではない)。
 _UNIT_SUFFIXES = ("_mm", "_um", "_nm", "_cm", "_m", "_deg", "_rad", "_px", "_s", "_ms", "_hz", "_k", "_ev", "_kev",
                   # 放射量(``source_radiance`` は光源の放射輝度で、ファイルの source ではない)
-                  "_radiance", "_irradiance", "_intensity", "_power", "_flux")
+                  "_radiance", "_irradiance", "_intensity", "_power", "_flux",
+                  # 次数(``source_max_order`` は形の次数の上限) / a harmonic order is a number
+                  "_order")
 #: MCP の隔離実行で受ける計算先。GPU のメモリは子の見張りで縛れないので CPU だけ。
 CPU_ONLY = ["cpu"]
 
