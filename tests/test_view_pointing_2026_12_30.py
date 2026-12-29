@@ -105,7 +105,7 @@ class Tally:
         self.count[what] = self.count.get(what, 0) + 1
         told = None if told is None else [float(v) if isinstance(v, float) else int(v) for v in told]
         if told is None or len(told) != len(true) or max(abs(a - b) for a, b in zip([0, *told], [0, *true])) > 1e-3:
-            self.wrong.append([what, round(zoom, 3), list(place), told, list(true)])
+            self.wrong.append([what, round(zoom, 3), list(place), told, [v if isinstance(v, float) else int(v) for v in true]])
 
 
 def corners():
@@ -270,8 +270,9 @@ def both_ways(tally, random):
     import studio
     kit, shift = (QtWidgets, QtGui, QtCore), QtCore.Qt.KeyboardModifier.ShiftModifier
 
-    def compare(name, desk, place, read, keys=shift, least=2):
-        """*place(zoom, at)* sets the view, *read()* gives the area of the last drag; *least*: the smallest side that is taken for an area."""
+    def compare(name, desk, place, read, keys=shift, least=2, narrow=0):
+        """*place(zoom, at)* sets the view, *read()* gives the area of the last drag; *least*: the smallest side that is taken for an area;
+        *narrow*: a drag that is narrower or lower than this on the screen is a click."""
         for zoom in (0.4, 1, 1.25, 3.7, 8, 33.3):
             for at in corners():
                 place(zoom, at)
@@ -298,6 +299,8 @@ def both_ways(tally, random):
                     far = max(abs(one[i] - other[i]) for i in (0, 1)) > 6 * desk.ratio
                     if zoom * desk.ratio >= 1 and far and all(there[r, c] for c, r in (one, other)):
                         true = pixels(one + ends[0], other + ends[1])
+                        if min(abs(one[i] - other[i]) for i in (0, 1)) / desk.ratio < narrow:
+                            true = (-1,) * 4
                         tally.add(name + ", the pixels", zoom, told[0] or (-1,) * 4, true if min(true[2:]) >= least else (-1,) * 4, one + other)
         desk.window.close()
 
@@ -313,7 +316,7 @@ def both_ways(tally, random):
             canvas.mode = "free"
             canvas.centerOn(*at)
         return place
-    compare("Studio", Desk(view, view.viewport()), free(view), lambda: told.pop("area", None))
+    compare("Studio", Desk(view, view.viewport()), free(view), lambda: told.pop("area", None), narrow=3)
 
     pane = fullseye_view_widget.pane_class(*kit)()
     pane.set_content({"meta": {"type": "uint8", "low": 0, "high": 255}, "arrays": [CODE]}, 1)
