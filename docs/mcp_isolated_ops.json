@@ -14,22 +14,20 @@
   "declared_output_type",
   "finite",
   "json_tree_and_numeric_arrays_only",
-  "within_time_and_memory",
-  "verified_through_mcp_pipeline"
+  "within_time_and_memory"
  ],
  "counts": {
-  "allowed": 1668,
-  "refused": 1174,
+  "allowed": 1678,
+  "refused": 1164,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 128,
-   "mcp_pipeline_failed": 9,
    "memory_limit": 3,
    "no_sample_input": 32,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 919,
+   "sample_run_failed": 918,
    "time_limit": 9,
    "unsupported_value": 20
   }
@@ -2909,6 +2907,115 @@
     ]
    },
    "array_params": []
+  },
+  "arm_scene_write": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "arm_scene_write",
+   "data": [
+    {
+     "name": "arm",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "things",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "q_rad",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "leave_out",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": []
+    },
+    {
+     "name": "frame",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "world"
+    },
+    {
+     "name": "tool_radius_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.005
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "arm_scene_write",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "things": {
+        "part": {
+         "box": [
+          0.05,
+          0.2,
+          0.05
+         ],
+         "pose": [
+          [
+           0.11031288855200466,
+           0.7854093084896668,
+           0.6090675535251376,
+           -0.35604903952648087
+          ],
+          [
+           0.993640251734369,
+           -0.07322456462556348,
+           -0.08554071117693891,
+           -0.35172465504369094
+          ],
+          [
+           -0.022585764378758616,
+           0.6146302801466749,
+           -0.7884919162389981,
+           0.30832530248048917
+          ],
+          [
+           0.0,
+           0.0,
+           0.0,
+           1.0
+          ]
+         ]
+        }
+       },
+       "q_rad": [
+        0.35478467492858173,
+        -1.2920853144944517,
+        1.316389409574478,
+        -0.9933889457885884,
+        -1.274691904319891,
+        0.36510223091108873
+       ]
+      }
+     }
+    ]
+   },
+   "array_params": [
+    "q_rad"
+   ]
   },
   "arm_urdf_write": {
    "ledger": [
@@ -6247,6 +6354,148 @@
    },
    "array_params": []
   },
+  "cable_shape": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cable_shape",
+   "data": [
+    {
+     "name": "cable",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "length_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null,
+     "doc": "length between the first and the last point, without load."
+    },
+    {
+     "name": "holds",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "a list of ``{\"at_mm\": s, \"point_mm\": (x, y, z), \"direction\": (x, y, z), \"twist_deg\": a}``; ``s`` is the distance along the cable from its"
+    },
+    {
+     "name": "gravity",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "doc": "direction of gravity, ``None`` for none."
+    },
+    {
+     "name": "forces",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "a list of ``{\"at_mm\": s, \"force_n\": (x, y, z)}``, for example a weight or a connector."
+    },
+    {
+     "name": "natural_radius_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null,
+     "doc": "the cable is curved with this radius when nothing holds it (from the drum); ``natural_axis`` is the axis of that curve in the"
+    },
+    {
+     "name": "natural_axis",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "name": "guess_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null,
+     "doc": "points of a rough shape (M, 3) from start to end. A long loose cable can rest in several shapes; this picks the one nearby."
+    },
+    {
+     "name": "surfaces",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "things the cable cannot enter, without friction: ``{\"shape\": \"plane\", \"point_mm\", \"normal\"}`` (floor, wall),"
+    },
+    {
+     "name": "elements",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 80,
+     "doc": "pieces of the first pass; the second pass has twice as many, and the difference gives the error estimate."
+    },
+    {
+     "name": "steps",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 20,
+     "doc": "steps in which the holds go to their places."
+    },
+    {
+     "name": "other_starts",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 6,
+     "doc": "from how many changed shapes (0 to 6: turned about the line between the ends, pushed sideways, with a loop) the search is"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cable_shape",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "elements": 16,
+       "other_starts": 1,
+       "length_mm": 200.0,
+       "holds": [
+        {
+         "at_mm": 0,
+         "point_mm": [
+          0,
+          0,
+          0
+         ],
+         "direction": [
+          1,
+          0,
+          0
+         ]
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "cable_stiffness_from_shape": {
    "ledger": [
     "ops3d",
@@ -6443,6 +6692,149 @@
        "stage:1",
        "stage:2"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cad_solve_stress": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cad_solve_stress",
+   "data": [
+    {
+     "name": "shape",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "young_mpa",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "Young's modulus, MPa (steel about 210000, aluminium about 70000)."
+    },
+    {
+     "name": "poisson",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "Poisson's ratio, 0 to below 0.5."
+    },
+    {
+     "name": "supports",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "a list of ``{\"where\": place, \"move_mm\": (x, y, z)}``; ``None`` leaves a direction free. ``place`` is a box ``{\"low_mm\": (x, y, z),"
+    },
+    {
+     "name": "loads",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "a list of ``{\"where\": place}`` with one of ``\"force_n\": (x, y, z)`` (total, spread evenly), ``\"traction_mpa\": (x, y, z)`` or"
+    },
+    {
+     "name": "thickness_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null,
+     "doc": "thickness, for an outline or a picture."
+    },
+    {
+     "name": "mm_per_px",
+     "kind": "number",
+     "required": false,
+     "unit": "mm/px",
+     "default": null,
+     "doc": "size of a pixel, for a picture."
+    },
+    {
+     "name": "method",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "auto",
+     "doc": "``\"auto\"``, ``\"plane\"`` or ``\"solid\"``."
+    },
+    {
+     "name": "edge_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null,
+     "doc": "edge length of the coarse mesh; the fine one has 0.6 of it (a plate) or is finer around the largest stress (a solid). Default from the size of the part."
+    },
+    {
+     "name": "refine",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "places with shorter edges, ``[{\"center_mm\": (x, y, z), \"radius_mm\": r, \"edge_mm\": e}]``."
+    },
+    {
+     "name": "read_at_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null,
+     "doc": "``(k, 3)`` points where the stress is wanted; a point outside the part is moved to the nearest place of the mesh"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cad_solve_stress",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "young_mpa": 70000.0,
+       "poisson": 0.33,
+       "loads": [
+        {
+         "where": {
+          "low_mm": [
+           40,
+           null,
+           null
+          ]
+         },
+         "force_n": [
+          4000,
+          0,
+          0
+         ]
+        }
+       ],
+       "supports": [
+        {
+         "where": {
+          "high_mm": [
+           0,
+           null,
+           null
+          ]
+         },
+         "move_mm": [
+          0,
+          0,
+          null
+         ]
+        }
+       ]
+      }
      }
     ]
    },
@@ -9403,6 +9795,258 @@
    },
    "array_params": []
   },
+  "cloud_remove_outliers": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cloud_remove_outliers",
+   "data": [
+    {
+     "name": "cloud",
+     "sort": "cloud",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "limit",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 5.0,
+     "doc": "float"
+    },
+    {
+     "name": "measure",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "neighbor_distance",
+     "doc": "str"
+    },
+    {
+     "name": "side",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "high",
+     "choices": [
+      "high",
+      "low",
+      "both"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "group",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str, optional"
+    },
+    {
+     "name": "k",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 16
+    },
+    {
+     "name": "radius",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "reference",
+     "kind": "null",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cloud_select",
+      "inputs": [
+       "have:cloud"
+      ],
+      "params": {
+       "condition": "x > 0.5"
+      }
+     },
+     {
+      "op": "cloud_remove_outliers",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cloud_select": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cloud_select",
+   "data": [
+    {
+     "name": "cloud",
+     "sort": "cloud",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "condition",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "str"
+    },
+    {
+     "name": "missing",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "drop",
+     "choices": [
+      "drop",
+      "keep",
+      "error"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "k",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 16
+    },
+    {
+     "name": "radius",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "reference",
+     "kind": "null",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "up",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cloud_select",
+      "inputs": [
+       "have:cloud"
+      ],
+      "params": {
+       "condition": "x > 0.5"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cloud_select_groups": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cloud_select_groups",
+   "data": [
+    {
+     "name": "cloud",
+     "sort": "cloud",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "condition",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str, optional"
+    },
+    {
+     "name": "group",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "label",
+     "doc": "str"
+    },
+    {
+     "name": "none",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "int, optional"
+    },
+    {
+     "name": "at",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "(x, y, z) or array (M, 3), optional"
+    },
+    {
+     "name": "missing",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "drop",
+     "choices": [
+      "drop",
+      "keep",
+      "error"
+     ],
+     "doc": "str"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cloud_select_groups",
+      "inputs": [
+       "have:cloud"
+      ],
+      "params": {
+       "condition": "points > 1"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "cloud_select_in": {
    "ledger": [
     "ops3d",
@@ -10135,6 +10779,44 @@
     "stages": [
      {
       "op": "color_lut"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "color_rule_mask": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "color_rule_mask",
+   "data": [
+    {
+     "name": "image",
+     "sort": "rgbimage",
+     "literal": false
+    },
+    {
+     "name": "rules",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "ball_detect",
+      "inputs": [
+       "have:image"
+      ]
+     },
+     {
+      "op": "color_rule_mask",
+      "inputs": [
+       "have:rgbimage",
+       "stage:1"
+      ]
      }
     ]
    },
@@ -41322,6 +42004,65 @@
    },
    "array_params": []
   },
+  "line_select": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "line_select",
+   "data": [
+    {
+     "name": "segments",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "condition",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "str"
+    },
+    {
+     "name": "missing",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "drop",
+     "choices": [
+      "drop",
+      "keep",
+      "error"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "spacing",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0,
+     "doc": "float"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "line_select",
+      "inputs": [
+       "have:matrix"
+      ],
+      "params": {
+       "condition": "length > 10"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "linear_to_srgb": {
    "ledger": [
     "opsgfx2d",
@@ -71912,6 +72653,65 @@
    },
    "array_params": []
   },
+  "select_rows": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "select_rows",
+   "data": [
+    {
+     "name": "table",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "condition",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "str, Condition or mapping"
+    },
+    {
+     "name": "missing",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "drop",
+     "choices": [
+      "drop",
+      "keep",
+      "error"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "periods",
+     "kind": "null",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "mapping, optional"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "select_rows",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "condition": "area > 200 and circularity > 0.8"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "sem_cd_measure": {
    "ledger": [
     "opsgenerative",
@@ -76821,6 +77621,139 @@
       "inputs": [
        "have:image"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "soft_equilibrium": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "soft_equilibrium",
+   "data": [
+    {
+     "name": "mesh",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "material",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "supports",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "a list of ``{\"where\": place, \"move_mm\": (x, y, z)}``. ``place`` is a box ``{\"low_mm\": (x, y, z), \"high_mm\": (x, y, z)}`` in the"
+    },
+    {
+     "name": "loads",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "a list of ``{\"where\": place, \"force_n\": (x, y, z)}``: a total force spread evenly over the outside triangles whose centre is"
+    },
+    {
+     "name": "contacts",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [],
+     "doc": "rigid shapes that the body cannot enter: ``{\"shape\": \"plane\", \"point_mm\", \"normal\", \"friction\"}`` (the body is on the side the"
+    },
+    {
+     "name": "gravity_mm_s2",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "acceleration ``(x, y, z)`` in mm/s2, for example ``(0, 0, -9806.65)``; needs ``density_kg_m3``."
+    },
+    {
+     "name": "gravity_ramp",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": [
+      0.0,
+      1.0
+     ],
+     "doc": "the same for gravity, for example ``(0.5, 1)`` to squeeze first and let go of the table later."
+    },
+    {
+     "name": "steps",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1,
+     "doc": "number of load steps to start with; more are taken when Newton's method needs them."
+    },
+    {
+     "name": "max_stress_jump",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.35,
+     "doc": "refuse the answer when the stress differs between neighbouring elements by more than this fraction (the mesh is too coarse)."
+    },
+    {
+     "name": "tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1e-09,
+     "doc": "relative force imbalance at which Newton's method stops."
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "soft_equilibrium",
+      "inputs": [
+       "have:table",
+       "have:table"
+      ],
+      "params": {
+       "supports": [
+        {
+         "where": {
+          "high_mm": [
+           null,
+           null,
+           0.0
+          ]
+         },
+         "move_mm": [
+          0,
+          0,
+          0
+         ]
+        },
+        {
+         "where": {
+          "low_mm": [
+           null,
+           null,
+           10.0
+          ]
+         },
+         "move_mm": [
+          0,
+          0,
+          -0.5
+         ]
+        }
+       ],
+       "max_stress_jump": 1.0
+      }
      }
     ]
    },
@@ -94867,7 +95800,6 @@
   "arm_path": "sample_run_failed",
   "arm_path_error": "sample_run_failed",
   "arm_reach": "unsupported_value",
-  "arm_scene_write": "mcp_pipeline_failed",
   "arrow": "sample_run_failed",
   "axes_frame": "sample_run_failed",
   "axes_transform": "sample_run_failed",
@@ -94901,11 +95833,9 @@
   "bundle_adjust": "sample_run_failed",
   "bus_departure_yield_check": "sample_run_failed",
   "cable_properties": "io_parameter",
-  "cable_shape": "mcp_pipeline_failed",
   "cad_compare_photo": "nonfinite_output",
   "cad_defect_to_cad": "sample_run_failed",
   "cad_read_step": "io_parameter",
-  "cad_solve_stress": "mcp_pipeline_failed",
   "calib_pack_load": "io_parameter",
   "calibration_error_map": "sample_run_failed",
   "calibration_next_pose": "sample_run_failed",
@@ -94955,13 +95885,9 @@
   "clearcoat_shade": "sample_run_failed",
   "cloud_groups": "nonfinite_output",
   "cloud_read": "io_parameter",
-  "cloud_remove_outliers": "mcp_pipeline_failed",
-  "cloud_select": "mcp_pipeline_failed",
-  "cloud_select_groups": "mcp_pipeline_failed",
   "cloud_write": "io_parameter",
   "color_bar": "io_parameter",
   "color_correction_matrix": "sample_run_failed",
-  "color_rule_mask": "sample_run_failed",
   "color_transfer": "sample_run_failed",
   "com_from_silhouette": "output_type_differs_from_declared",
   "comminution_law_fit": "sample_run_failed",
@@ -95347,7 +96273,6 @@
   "light_spec": "io_parameter",
   "lights_fit_from_sphere": "sample_run_failed",
   "line_from_2points": "sample_run_failed",
-  "line_select": "mcp_pipeline_failed",
   "linescan_capture": "sample_run_failed",
   "linescan_lens_columns": "sample_run_failed",
   "lockin_amplitude": "sample_run_failed",
@@ -95718,7 +96643,6 @@
   "seg_synapse_partners": "sample_run_failed",
   "seg_wiring_exposure": "sample_run_failed",
   "seg_wiring_variation": "sample_run_failed",
-  "select_rows": "mcp_pipeline_failed",
   "sellmeier": "sample_run_failed",
   "sem_image": "time_limit",
   "sens_morris": "sample_run_failed",
@@ -95752,7 +96676,6 @@
   "slope_to_curvature": "sample_run_failed",
   "sobel3d": "unsupported_value",
   "soft_box_mesh": "sample_run_failed",
-  "soft_equilibrium": "mcp_pipeline_failed",
   "soft_material": "io_parameter",
   "spc_capability": "sample_run_failed",
   "spc_cusum": "io_parameter",
@@ -95962,393 +96885,5 @@
   "xray_channel_projection": "sample_run_failed",
   "yield_maneuver_check": "sample_run_failed",
   "zoom_inset": "sample_run_failed"
- },
- "input_independent": {
-  "copy_move_regions": {
-   "in_sort": "image",
-   "out_sort": "table"
-  },
-  "grid_hole_points": {
-   "in_sort": "image",
-   "out_sort": "matrix"
-  },
-  "num_points_funct_1d": {
-   "in_sort": "signal",
-   "out_sort": "measurement"
-  },
-  "read_symbols_zxing": {
-   "in_sort": "image",
-   "out_sort": "table"
-  },
-  "support_polygon": {
-   "in_sort": "points",
-   "out_sort": "table"
-  },
-  "wave_nodal_lines": {
-   "in_sort": "matrix",
-   "out_sort": "region"
-  },
-  "x_range_funct_1d": {
-   "in_sort": "signal",
-   "out_sort": "pairs"
-  },
-  "zero_crossing_rate": {
-   "in_sort": "signal",
-   "out_sort": "measurement"
-  },
-  "zero_crossings_funct_1d": {
-   "in_sort": "signal",
-   "out_sort": "indices"
-  }
- },
- "input_independence_tested": [
-  "a3_distribution",
-  "aabb",
-  "abel_inverse",
-  "abel_inverse_image",
-  "abel_revolve",
-  "abel_transform",
-  "abs_funct_1d",
-  "alpha_expansion",
-  "alpha_tree",
-  "angle_wrap",
-  "angular_spectrum_propagate",
-  "annotate_outline_layout",
-  "anscombe_inverse",
-  "anscombe_transform",
-  "aolp_to_azimuth",
-  "arc_length",
-  "area_center_gray",
-  "area_opening_attr",
-  "assign_hungarian",
-  "background_flatten",
-  "background_subtraction_window",
-  "ball_detect",
-  "barcode_scan_profiles",
-  "beer_lambert_transmittance",
-  "bessel",
-  "blob_count_interval",
-  "blob_distance",
-  "blob_label",
-  "bos_density_from_temperature",
-  "capture_degrade",
-  "carla_depth_encode",
-  "caustic_floor_segmentation",
-  "chebyshev_coeffs_nd",
-  "cie_xyz_from_wavelength",
-  "cloud_make",
-  "complex_steerable_decompose",
-  "compressed_size",
-  "container_fill_level",
-  "convex_hull",
-  "copy_move_regions",
-  "cosmic_ray_reject",
-  "cosmic_ray_reject_stack",
-  "cover_ratio_grade",
-  "cplx_cr_residual",
-  "cplx_domain_colour",
-  "cplx_newton_basins",
-  "create_bg_esti",
-  "create_funct_1d_array",
-  "curvature_torsion",
-  "curve3d_tube_mesh",
-  "d2_distribution",
-  "dct_transform",
-  "deflectometry_render",
-  "deflicker",
-  "derivate_funct_1d",
-  "describe",
-  "detect_reflection_symmetry",
-  "detect_rotational_symmetry",
-  "detect_shapes",
-  "dither",
-  "dolp_to_zenith",
-  "drag_coefficient_sphere",
-  "drizzle_resample",
-  "dwt_transform",
-  "dynsys_correlation_dimension",
-  "edge_alias_energy",
-  "edge_stop_g",
-  "emva_filter_distortion",
-  "emva_highpass",
-  "emva_spectrogram",
-  "encircled_energy",
-  "engrave_lines",
-  "ensquared_energy",
-  "env_lightbox",
-  "env_studio",
-  "envelope",
-  "equirect_defect_unwrap_pipe",
-  "equirect_stabilize",
-  "erf",
-  "erfc",
-  "error_level_map",
-  "esprit_doa",
-  "estimate_alpha",
-  "estimate_covariances",
-  "estimate_normals",
-  "estimate_point_normals",
-  "exponential_background",
-  "exponential_foreground",
-  "exposure_fusion_mertens",
-  "extent_signature",
-  "false_color_metric",
-  "feat_image_vector",
-  "features_accuracy_table",
-  "features_orb",
-  "features_sift",
-  "find_caltab",
-  "find_peaks",
-  "fit_box3",
-  "fit_bspline_curve",
-  "fit_circle3",
-  "fit_circle_3d",
-  "fit_ellipsoid",
-  "fit_line3",
-  "fit_line_3d",
-  "fit_plane3",
-  "fit_plane_3d",
-  "fit_sphere3",
-  "fit_sphere_3d",
-  "fit_spline_curve",
-  "fit_superquadric",
-  "fit_torus",
-  "fly_hex_quantize",
-  "fmcw_range_profile",
-  "fmcw_window_apply",
-  "frame_difference_causal",
-  "frame_quality",
-  "fraunhofer_pattern",
-  "frenet_frame",
-  "fresnel_dielectric",
-  "funct_1d_to_pairs",
-  "fuse_elevation",
-  "gait_phase",
-  "gaussian_curvature",
-  "get_pair_funct_1d",
-  "grade_barcode_profile",
-  "grade_datacode2d",
-  "graph_activation_latency",
-  "graph_cut_binary",
-  "grating_stepping_simulate",
-  "gray_histo",
-  "gray_projections",
-  "graycode_decode",
-  "grid_hole_points",
-  "gvf_field",
-  "halftone_screen",
-  "hankel_image",
-  "hatch_field",
-  "hilbert_analytic",
-  "illuminant_estimate",
-  "illumination_uniformity",
-  "image_entropy",
-  "increment_sign",
-  "inertia_tensor",
-  "insertion_stall_detect",
-  "integrate_funct_1d",
-  "invert_funct_1d",
-  "jpeg_ghost_map",
-  "jpeg_quality_estimate",
-  "keypoints_from_image2d",
-  "keypoints_rowcol_to_uv",
-  "keypoints_uv_to_points",
-  "keypoints_uv_to_rowcol",
-  "knn_graph",
-  "landmark_asymmetry",
-  "laser_line_center_centroid",
-  "learn_ndim_norm",
-  "lf_center_view",
-  "lf_depth_from_focus",
-  "lf_epi",
-  "lf_epi_slope",
-  "lf_focal_stack",
-  "lf_refocus",
-  "lf_stats",
-  "lf_subaperture",
-  "lf_synthetic_aperture",
-  "lf_to_mla",
-  "lf_views",
-  "line_defects",
-  "linescan_acquire",
-  "local_min_max_funct_1d",
-  "lucky_select",
-  "magnus_lift_coefficient",
-  "mandelbrot_interior",
-  "mat_cond",
-  "mat_pinv",
-  "mat_qr",
-  "mat_svd",
-  "matrix_to_descriptor",
-  "max_tree",
-  "mean_curvature",
-  "min_enclosing_sphere",
-  "mirror_plane_from_pairs",
-  "moment_axes",
-  "moment_invariants",
-  "monogenic_amplitude",
-  "monogenic_orientation",
-  "monogenic_phase",
-  "monogenic_signal",
-  "morph_skiz",
-  "mosaic_tiles_sites",
-  "motion_energy_image",
-  "motion_history_image",
-  "moving_average_window",
-  "mtf_tangential_sagittal",
-  "music_doa",
-  "mv_residual_pca",
-  "n_sources_mdl",
-  "negate_funct_1d",
-  "noise_inconsistency_map",
-  "noise_sigma",
-  "null_distribution",
-  "num_points_funct_1d",
-  "obb",
-  "ocr_features",
-  "ocr_segment_line",
-  "optical_flow_magnitude_stream",
-  "orientation_code",
-  "patch_features",
-  "patchdist_fit",
-  "pc_density",
-  "perceptual_hash",
-  "phase_congruency_pc",
-  "photoelastic_polarization_images",
-  "photon_sample",
-  "photon_statistics",
-  "photon_uncertainty",
-  "piv_time_statistics",
-  "pl_image_simulate",
-  "plane_flatness_error",
-  "plane_frame",
-  "plane_region_to_polygon",
-  "plant_color_index",
-  "points_lepetit",
-  "points_render",
-  "points_to_gaussians",
-  "points_to_position",
-  "points_write_xyz",
-  "points_zyx_to_keypoints_uv",
-  "poisson_lite",
-  "polar_unwrap",
-  "polariscope_intensity",
-  "polarization_demosaic",
-  "polarization_demosaic_color",
-  "polygon_yaw_read",
-  "principal_curvatures",
-  "principal_moments",
-  "project_cylindrical",
-  "project_spherical",
-  "psd_welch",
-  "psf_to_mtf",
-  "pupil_psf",
-  "quantize",
-  "quasi_flat_zones",
-  "quat_conjugate_image",
-  "quat_norm",
-  "quat_normalize_image",
-  "radon_transform",
-  "random_rotation",
-  "range_doppler_map",
-  "range_doppler_peaks",
-  "raw_dead_pixel_correct",
-  "raw_dead_pixel_mask",
-  "raw_demosaic_bilinear",
-  "read_symbols_zxing",
-  "reconstruct_surface_stereo",
-  "region_growing",
-  "region_perimeter_estimate",
-  "regiongrowing_n",
-  "retardation_convert",
-  "rgb_to_lab",
-  "rgb_to_quaternion",
-  "rgb_to_xyz",
-  "riesz_transform",
-  "rms",
-  "rough_transmission",
-  "running_gaussian_background",
-  "running_gaussian_foreground",
-  "running_mean_std",
-  "sample_funct_1d",
-  "scale_y_funct_1d",
-  "scene_cut_detection",
-  "scratch_reference",
-  "scratch_regions",
-  "seg_membrane_response",
-  "segment_characters",
-  "sem_render",
-  "sensor_capture",
-  "sensor_fingerprint",
-  "separate_direct_global",
-  "shape_index",
-  "shape_perturb",
-  "sigma_clip_stack",
-  "signal_features",
-  "slab_transmittance",
-  "slip_entropy",
-  "smallest_box3",
-  "smallest_box3_axis",
-  "smallest_sphere3",
-  "smooth_funct_1d_gauss",
-  "smooth_funct_1d_mean",
-  "snic_superpixels",
-  "spc_mt_distance",
-  "spc_mt_unit_space",
-  "speckle_quality",
-  "speckle_statistics",
-  "spectrogram",
-  "spectrum",
-  "specular_coefficient_map",
-  "specular_diffuse_split",
-  "specular_free_transform",
-  "star_detect",
-  "stat_chi2_gof",
-  "stat_covariance",
-  "stat_describe",
-  "stat_histogram",
-  "stat_ks_test",
-  "stat_zscore",
-  "states_participation_ratio",
-  "statistical_outlier_removal",
-  "statistical_region_merging",
-  "support_polygon",
-  "surface_form_error",
-  "surface_normals",
-  "swt_map",
-  "synthesize_fringes",
-  "tem_ctf_correct",
-  "tem_image_weak_phase",
-  "tem_multislice",
-  "tem_power_spectrum",
-  "temporal_bilateral",
-  "temporal_median_window",
-  "text_candidates",
-  "text_line_orientation",
-  "text_line_slant",
-  "thin_film_reflectance",
-  "three_frame_difference",
-  "threshold_isodata",
-  "tiled_map",
-  "tonemap_aces",
-  "tonemap_reinhard",
-  "transform_funct_1d",
-  "unproject_spherical",
-  "unwrap_phase_2d",
-  "varmodel_alignment",
-  "video_cube_cut",
-  "video_interpolate_flow",
-  "video_spacetime_cube",
-  "video_summary_keyframes",
-  "viewport_from_equirect",
-  "wave_dominant_frequency",
-  "wave_fringe_period",
-  "wave_nodal_lines",
-  "weighting_response",
-  "wetness",
-  "x_range_funct_1d",
-  "y_range_funct_1d",
-  "zero_crossing_rate",
-  "zero_crossings_funct_1d"
- ]
+ }
 }

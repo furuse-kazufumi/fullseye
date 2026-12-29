@@ -8,7 +8,7 @@ gpu: なし
 examples: [optical_design_metrics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.3.12  # fullseye lib version this note was generated for
 ---
 
 # lens_file_drawing — OPTICS `drawing` op

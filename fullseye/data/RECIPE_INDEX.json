@@ -1048,7 +1048,7 @@
       "family": "2d",
       "task_class": "preprocess",
       "halcon": "Filters",
-      "runner": "mcp",
+      "runner": "python",
       "input_sort": "image",
       "output_sort": "match",
       "stages": [
@@ -1091,7 +1091,7 @@
       "family": "2d",
       "task_class": "preprocess",
       "halcon": "Filters",
-      "runner": "mcp",
+      "runner": "python",
       "input_sort": "image",
       "output_sort": "feature",
       "stages": [
