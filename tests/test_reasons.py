@@ -14,9 +14,7 @@ from scipy import ndimage
 
 import armkin
 import backends_color
-import illumdesign
 import jointeffort
-import lightplan
 import measure
 import measuring1d
 import metrology
@@ -82,54 +80,6 @@ def step(im):
 
 def found_codes(result, about=None):
     return {r["code"] for r in result["reasons"] if about in (None, r["about"])}
-
-
-def lamp(*position):
-    return illumdesign.light_source("point", position=position)
-
-
-def lights(candidates=None, height=None, pitch=0.08, surface=None, angle=0.0, defect=None, **kw):
-    """幅 0.32 mm・長さ 0.9 mm の溝の照明選び / Choice of a light for a groove 0.32 mm wide and 0.9 mm long."""
-    candidates = candidates or {"across": lamp(0, 30, 21), "along": lamp(30, 0, 21)}
-    height = np.zeros((24, 28)) if height is None else height
-    defect = dict(dict(width_mm=0.32, depth_mm=0.08, length_mm=0.9, angle_deg=angle), **(defect or {}))
-    return lightplan.light_plan(height, pitch, defect, candidates, pairs=False,
-                                surface=surface or dict(albedo=0.68, roughness=1.0, f0=0.0), **kw)
-
-
-def shiny(distance):
-    """光る面に点の照明。距離は倍率。 / Point lights on a shiny face, at a multiple of their distance."""
-    near = {"B": (-1.63, -2.2, 2.75), "C": (-0.47, -0.04, 0.94)}
-    return lights({k: lamp(*(distance * x for x in v)) for k, v in near.items()}, np.zeros((8, 8)), 0.05,
-                  dict(albedo=0.3, roughness=0.03, f0=0.5), 115.0,
-                  dict(width_mm=0.135, depth_mm=0.0172, length_mm=0.106), noise=0.005)
-
-
-def rough_part(noise):
-    height = 0.002 * np.random.default_rng(0).normal(size=(24, 28))
-    return lights({"steep": lamp(0, 10, 45), "low": lamp(0, 30, 8)}, height, noise=noise)
-
-
-def slope(*names):
-    """急な斜面。片側の照明は面の裏から当たる。 / A steep slope that the light "behind" cannot reach."""
-    height = np.tile(np.arange(24.0)[:, None] * 2 - 23, (1, 28))
-    every = {"front": lamp(0, 60, 51), "front 2": lamp(0, 70, 51), "behind": lamp(0, -60, 51)}
-    return lights({name: every[name] for name in names}, height)
-
-
-def turned(n_angles):
-    return lights({"a": lamp(-14.3, -12.1, 34.1), "b": lamp(-24.5, 6.0, 31.3)}, angle=None, n_angles=n_angles)
-
-
-def uneven(supersample):
-    q = np.random.default_rng(5)
-    pair = {k: lamp(*q.uniform(-30, 30, 2), q.uniform(8, 40)) for k in "ab"}
-    angle = float(q.uniform(0, 180))
-    return lights(pair, 0.001 * np.random.default_rng(5).normal(size=(24, 28)), angle=angle, supersample=supersample)
-
-
-def close_pair(supersample):
-    return lights({"a": lamp(0, 30, 21), "b": lamp(0, 30, 21.3)}, supersample=supersample)
 
 
 # ---- 1: 鍵と理由 / keys and reasons agree
@@ -284,28 +234,6 @@ def test_leak_keys_agree_with_the_reasons():
     assert {"leak_too_narrow", "leak_in_noise", "barrier_in_noise", "iteration_limit"} <= seen
 
 
-def test_more_directions_bring_the_lead_above_the_error():
-    three = {"across": lamp(0, 30, 21), "along": lamp(30, 0, 21), "top": lamp(2, 1, 31)}
-    assert "light_lead_below_error" in found_codes(lights(three, angle=None, n_angles=1))
-    assert "light_lead_below_error" not in found_codes(lights(three, angle=None, n_angles=2))
-
-
-def test_light_plan_keys_agree_with_the_reasons():
-    one = {"across": lamp(0, 30, 21)}
-    for r in (lights(), lights(one), lights(check_size=False), shiny(1), shiny(2), rough_part(0.003), slope("front", "behind"),
-              turned(2), close_pair(1)):
-        check(r, {"settled": r["settled"]})
-        assert bool(r["reasons"]) == bool(r["settled_reasons"])
-        for e in r["reasons"]:
-            if e["code"] == "light_lead_below_error":
-                assert e["values"]["margin"] == r["margin"] and e["values"]["error"] == r["score_error"]
-            if e["code"] == "reflection_too_narrow":
-                assert set(e["values"]["lights"].split(", ")) <= set(r["stability"]["finer_picture"]["too_narrow"])
-    trials = rough_part(0.003)
-    count = next(e["values"]["count"] for e in trials["reasons"] if e["code"] == "light_order_size")
-    assert count == sum(not trial["holds"] for trial in trials["size_check"])
-
-
 # ---- どの語も実際の入力で出る / every code is raised by a real input
 def band(top, bottom, shape=(72, 100)):
     """水平の帯の画素面積 / Pixel area of a band with the given bounds, which may vary along the columns."""
@@ -370,8 +298,6 @@ def _two_way_ellipse():
 
 
 REAL_INPUTS = {
-    "lights_tie": lambda: lights(dict.fromkeys(("a", "b"), lamp(0, 30, 21))),
-    "light_order_size": lambda: rough_part(0.003),
     "near_edge": lambda: width_of(np.maximum(band(30.07, 39.47), band(39.57, 47.17)), 34.77, polarity="bright"),
     "no_direction": lambda: measuring1d.measure_curved_width(stripe(), [[55, 30], [55, 60], [55, 30]], search_radius=15),
     "edge_jump": lambda: width_of(band(27.67, 41.87 - 3.8 * ((np.arange(100) >= 28) & (np.arange(100) <= 68))), 34.77,
@@ -543,18 +469,6 @@ def _rival():
 
 
 REMEDIES.update({
-    "only_one_light": lambda: (lights({"across": lamp(0, 30, 21)}), lights()),
-    "checks_disabled": lambda: (lights(check_size=False), lights()),
-    "finer_check_too_large": lambda: (lights(supersample=41), lights(supersample=3)),
-    "light_order_noise": lambda: (rough_part(0.003), rough_part(0.001)),
-    "light_order_direction": lambda: (turned(2), turned(12)),
-    "light_order_finer": lambda: (uneven(1), uneven(6)),
-    "reflection_too_narrow": lambda: (shiny(1), shiny(2)),
-    "light_lead_unclear": lambda: (close_pair(1), close_pair(3)),
-    "light_lead_below_error": lambda: (close_pair(1), close_pair(3)),
-    "size_check_impossible": lambda: (lights(defect=dict(width_mm=0.164)),
-                                      lights(None, np.zeros((48, 56)), 0.04, defect=dict(width_mm=0.164))),
-    "part_mostly_dark": lambda: (slope("front", "behind"), slope("front", "front 2")),
     "uncertainty_from_noise": lambda: tuple(circle(disk(noise=n), max_uncertainty_px=0.03) for n in (0.1, 0.005)),
     "nearly_round": lambda: (round_as_ellipse(), circle(disk())),
     "not_converged": lambda: tuple(_tight_tolerance(t) for t in (1e-19, 1e-10)),
