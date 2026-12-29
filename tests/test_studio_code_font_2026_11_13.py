@@ -9,6 +9,8 @@ dual-width family).
 Offscreen, own settings file; nothing outside tmp_path is written.
 """
 import os
+import subprocess
+import sys
 import time
 
 import pytest
@@ -562,23 +564,16 @@ def test_choosing_another_family_reaches_every_surface(win, qapp):
         assert _resolved(w) == (others[-1], True, 11), (kind, type(w).__name__, _resolved(w))
 
 
-def test_a_lent_font_leaves_nothing_behind_in_the_application():
-    """The application's own font, first measured while a face was lent, stayed 14 px high after it was given back: two tests of other files
-    failed in a long run only."""
+def test_a_lent_font_leaves_nothing_behind_for_the_tests_after_it():
+    """The application kept a lent face (14 px high instead of 12) after two of these tests in a row, and a test of the keyboard window and one
+    of a saved SVG failed after them, in a long run only. The shortest such order, in a process of its own."""
     pytest.importorskip("PySide6")
-    from PySide6 import QtGui, QtWidgets
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    files = [p for p in _FONT_FILES if os.path.isfile(p)]
-    if QtGui.QFontDatabase.families() or not files:
-        pytest.skip("only a platform without fonts of its own is lent any")
-
-    def new():
-        font = QtGui.QFont()
-        font.fromString(app.font().toString())
-        return font
-    app.setFont(new())                                    # not measured yet, as at the start of a process
-    ids = [QtGui.QFontDatabase.addApplicationFont(p) for p in files]
-    lent = QtGui.QFontMetrics(app.font()).height()
-    take_back_fonts(ids)
-    after = QtGui.QFontMetrics(app.font()).height()
-    assert not QtGui.QFontDatabase.families() and after == QtGui.QFontMetrics(new()).height() != lent
+    here = "tests/test_studio_code_font_2026_11_13.py::"
+    order = [here + "test_marks_are_painted_over_a_full_width_space_and_its_kin",
+             here + "test_apply_keeps_the_widgets_own_rules_and_does_not_pile_up",
+             "tests/test_studio_keymap_2026_11_13.py::test_dialog_search_record_conflict_and_assign",
+             "tests/test_view_insets_2026_12_28.py::test_the_svg_is_what_is_seen"]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *order], cwd=root, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=600, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+    assert run.returncode == 0, run.stdout[-2000:]
