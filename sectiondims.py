@@ -536,8 +536,10 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     are disk diameters. ``min_at`` and ``max_at`` give the two contacts and
     ``min_centre_mm`` and ``max_centre_mm`` give the disk centres. For annotation
     pass ``min_label`` or ``max_label`` as ``label_fmt`` with ``unit=""``.
-    ``dimension`` distinguishes wall thickness around a void from the width of
-    a solid shape. ``burrs`` locates small outward projections between flat
+    ``dimension`` distinguishes wall thickness around a void or along a resolved
+    sheet from the width of a solid shape. A resolved bend measures thickness
+    from paired tangent faces, including when the samples miss part of an arc.
+    ``burrs`` locates small outward projections between flat
     spans. When detected, ``min_with_burr_mm`` and ``min_without_burr_mm`` give
     the measured minimum and the minimum after continuing the adjoining flat.
     A sharp burr with opposed flanks can have a zero infimum at its tip.
@@ -561,6 +563,7 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
     ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
     雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
+    解像できる曲げ板の肉厚は、円弧の点が欠けても対向する接線連続面から求める。
     平坦部のバリは位置と高さを返し、除去前後の最小値を示す。鋭いバリでは先端の最小値の下限がゼロになる。
     対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
     """
@@ -584,26 +587,32 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     for i in np.flatnonzero(~section.hole):
         ids = [i, *np.flatnonzero(section.parent == i)]
         part = [model[j] for j in ids]
-        limits, bounds, count, valid = _wall_extrema(part, angle)
-        if not valid:
-            raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
-        if not section.sigma:
-            sag = max(sag, *(_chord_sag(r, paired=len(part) > 1, continuous=True) for r in part))
-        if sum(map(len, part)) < 1024:
-            limits, bounds, corners_u = _corner_limits(section, part, ids, angle, op, limits, bounds)
-            corner_allowance = np.maximum(corner_allowance, corners_u)
-        numerical = np.maximum(numerical, bounds)
-        all_walls &= len(part) > 1
         clean_part = []
+        has_burr = False
         for j, outline in zip(ids, part):
             cleaned, defects = _wall_burrs(outline, section, angle)
             clean_part.append(cleaned)
             for where, height, sharp in defects:
+                has_burr = True
                 burrs.append({"ring": int(j), "at_mm": section.xy(where), "height_mm": section.mm(height),
                               "height_uncertainty_mm": section.mm(2*section.point_u)})
                 if len(sharp):
                     sharp_tip = sharp[0]
-        if any(len(a) != len(b) for a, b in zip(part, clean_part)):
+        sheet = _bend_wall(section, section.rings[i], part[0]) if len(part) == 1 and not has_burr else None
+        all_walls &= len(part) > 1 or sheet is not None
+        if sheet is None:
+            limits, bounds, count, valid = _wall_extrema(part, angle)
+            if not valid:
+                raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
+            if not section.sigma:
+                sag = max(sag, *(_chord_sag(r, paired=len(part) > 1, continuous=True) for r in part))
+            if sum(map(len, part)) < 1024:
+                limits, bounds, corners_u = _corner_limits(section, part, ids, angle, op, limits, bounds)
+                corner_allowance = np.maximum(corner_allowance, corners_u)
+        else:
+            limits, bounds, count, valid = sheet
+        numerical = np.maximum(numerical, bounds)
+        if has_burr:
             try:
                 _repair_boundaries(clean_part, 0., op)
                 parent, _, _ = _nesting(clean_part, op)
@@ -1277,6 +1286,75 @@ def _drawing_dimensions(x, count, k):
                  x[2]+np.r_[0., np.cumsum(turns)], lengths.sum()+theta @ (inner+k*t)]
 
 
+def _fit_sheet(ring, section, thickness_tol, straight_tol):
+    """Fit the shared flat and arc model. / 平面と円弧の共通モデルを当てはめる。"""
+    from scipy.optimize import least_squares
+
+    x, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
+    points = ring if section.sigma else _collinear(ring)
+    if count > 24 or len(points)*(count+1) > 250_000:
+        _check_budget("too many samples and bends for the sheet fit")
+    turn = x[5+count:5+2*count]
+    lower = np.r_[[-np.inf]*3, np.full(count+2, _EPS), np.where(turn > 0, _EPS, -math.pi+_EPS), np.zeros(count)]
+    upper = np.r_[[np.inf]*(count+5), np.where(turn > 0, math.pi-_EPS, -_EPS), np.full(count, np.inf)]
+    try:
+        fit = least_squares(_sheet_samples, x, args=(count, points, ends), bounds=(lower, upper), max_nfev=80,
+                            jac=lambda *args: _sheet_samples(*args, derivative=True),
+                            gtol=1e-15, ftol=1e-12, xtol=1e-13)
+    except (ValueError, np.linalg.LinAlgError) as exc:
+        raise ValueError("bent_sheet: cannot fit a connected sheet. Include both ends and sample the flats and arcs") from exc
+    rms = float(np.sqrt(np.mean(fit.fun**2)))
+    budget = 1.7*section.sigma + section.chord + 128*section.rounding
+    allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
+    if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
+        raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
+    return fit, x, count, ends, points, rms
+
+
+def _bend_wall(section, ring, polygon):
+    """Use the resolved sheet surfaces for disk extrema. / 解像した曲げ板の実面で円の極値を求める。"""
+    if not 6 <= len(polygon) <= 512:
+        return None
+    edge = np.roll(polygon, -1, axis=0)-polygon
+    if not np.any(_cross(np.roll(edge, 1, axis=0), edge) < -32*_EPS):
+        return None
+    try:
+        fit, seed, count, _, points, rms = _fit_sheet(ring, section, .05, math.radians(.05))
+        grad = np.zeros((1, len(fit.x)))
+        grad[0, 3] = 1.
+        uncertainty = _fit_error(fit.jac, grad, section, model_error=3*max(0., rms-section.sigma))[0]
+    except ValueError:
+        return None
+    thickness = float(fit.x[3])
+    residual, labels = _sheet_samples(fit.x, count, points, identify=True)
+    if np.max(np.abs(residual)) > 2*section.point_u + section.chord + 128*section.rounding:
+        return None
+    observed = (labels[labels > 0]-1) % count
+    if len(np.unique(observed)) != count:
+        return None
+    uncertainty += abs(thickness-seed[3])/2 + 2*rms
+    if uncertainty >= thickness:
+        return None
+    faces, _ = _sheet_faces(fit.x, count)
+    sides = [faces[1:-1:2], faces[2:-1:2]]
+    paths = []
+    for side in sides:
+        samples = [f.at(np.linspace(0., 1., max(1, math.ceil(16*abs(f.turn))), endpoint=False)) for f in side]
+        paths.append(np.vstack([*samples, side[-1].at(np.array([1.]))]))
+    profile = np.vstack([paths[0], paths[1][::-1]])
+    try:
+        _repair_boundaries([profile], 0., "section_wall_thickness")
+    except ValueError:
+        return None
+    for i, (a, b) in enumerate(zip(*sides), start=1):
+        p, q = (f.at(np.array([.5]))[0] for f in (a, b))
+        c = (p+q)/2
+        if all(abs(f.closest(c[None])[0][0]) >= thickness/2-128*_EPS for f in faces):
+            disk = thickness, (c, p, q)
+            return [disk, disk], (uncertainty, uncertainty), i, 1
+    return None
+
+
 @_bounded_section
 def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = None,
                straight_tol_deg: float = 0.05, noise_mm: float | None = None,
@@ -1303,8 +1381,6 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
     ``k_factor`` を指定すると展開長も求める。雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
     """
-    from scipy.optimize import least_squares
-
     op = "bent_sheet"
     thickness_tol = _number(thickness_tol, op, "thickness_tol", 0, 1)
     straight_tol = math.radians(_number(straight_tol_deg, op, "straight_tol_deg", 0, 90))
@@ -1312,25 +1388,7 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     section = _section(rings, noise_mm, op, chord_error_mm)
     if len(section.rings) != 1:
         raise ValueError(f"{op}: a bent sheet section is one ring. Isolate one sheet without holes")
-    ring = section.rings[0]
-    x, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
-    points = ring if section.sigma else _collinear(ring)
-    if count > 24 or len(points)*(count+1) > 250_000:
-        _check_budget("too many samples and bends for the sheet fit")
-    turn = x[5+count:5+2*count]
-    lower = np.r_[[-np.inf]*3, np.full(count+2, _EPS), np.where(turn > 0, _EPS, -math.pi+_EPS), np.zeros(count)]
-    upper = np.r_[[np.inf]*(count+5), np.where(turn > 0, math.pi-_EPS, -_EPS), np.full(count, np.inf)]
-    try:
-        fit = least_squares(_sheet_samples, x, args=(count, points, ends), bounds=(lower, upper), max_nfev=80,
-                            jac=lambda *args: _sheet_samples(*args, derivative=True),
-                            gtol=1e-15, ftol=1e-12, xtol=1e-13)
-    except (ValueError, np.linalg.LinAlgError) as exc:
-        raise ValueError(f"{op}: cannot fit a connected sheet. Include both ends and sample the flats and arcs") from exc
-    rms = float(np.sqrt(np.mean(fit.fun**2)))
-    budget = 1.7*section.sigma + section.chord + 128*section.rounding
-    allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
-    if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
-        raise ValueError(f"{op}: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
+    fit, x, count, ends, points, rms = _fit_sheet(section.rings[0], section, thickness_tol, straight_tol)
 
     values = _drawing_dimensions(fit.x, count, k or 0.)
     # 展開長・仮想交点にも相関を含める / Include covariance in developed length and virtual sharps.

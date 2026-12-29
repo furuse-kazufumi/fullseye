@@ -54,3 +54,29 @@ def test_solid_rectangular_section_has_a_width_and_no_burr():
     assert out["dimension"] == "shape_width"
     assert out["burrs"] == []
     assert out["min_mm"] == pytest.approx(4.)
+
+
+def _sparse_bend():
+    t, r, a, b = 1.8, 2.7, 16., 12.
+    faces = []
+    for rad, theta in ((r+t, .61), (r, .88)):
+        straight1 = np.column_stack([np.full(18, rad), -a+a*(np.arange(18)+.17)/18])
+        straight2 = np.column_stack([-b*(np.arange(15)+.34)/15, np.full(15, rad)])
+        arc = rad*np.array([[np.cos(theta), np.sin(theta)]])
+        faces.append(np.vstack([straight1, arc, straight2]))
+    cap1 = [[r+f*t, -a] for f in (.2, .5, .85)]
+    cap2 = [[-b, r+f*t] for f in (.77, .43, .16)]
+    return np.vstack([faces[0], cap2, faces[1][::-1], cap1]), t
+
+
+@pytest.mark.parametrize("sigma", [0., .01])
+def test_bend_thickness_uses_the_resolved_faces_across_a_missing_arc(sigma):
+    ring, thickness = _sparse_bend()
+    ring += np.random.default_rng(42).normal(0., sigma, ring.shape)
+    result = fs.section_wall_thickness([ring], noise_mm=sigma)
+    assert result["dimension"] == "wall_thickness"
+    largest = result["max_mm"]
+    assert abs(largest-thickness) <= result["uncertainty"]["max_mm"]
+    assert largest == pytest.approx(thickness, abs=max(2*sigma, 1e-9))
+    a, b = result["max_at"]
+    assert np.linalg.norm(np.subtract(a, b)) == pytest.approx(largest)
