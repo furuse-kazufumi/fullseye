@@ -103,6 +103,10 @@ EXAMPLES: dict[str, dict] = {
                                 "n_glass": 1.52, "n_liquid": 1.333, "pixel_pitch_um": 200.0}},
     "pixel_to_world": {"args": [46.3], "kwargs": {"mm_per_px": 0.02}},
     "mm_per_px_from_reference": {"args": [250.0], "kwargs": {"known_mm": 5.0}},
+    # 3 山の輪郭(山の高さ 0.2 px) / an outline with three lobes
+    "roundness_profile": {"args": [[[round(50.0 + (20.0 + 0.2 * np.cos(3 * a)) * np.sin(a), 6),
+                                     round(50.0 + (20.0 + 0.2 * np.cos(3 * a)) * np.cos(a), 6)]
+                                    for a in np.linspace(0.0, 2 * np.pi, 72, endpoint=False).tolist()]]},
     # ★2026-11-13: 見本の自動の値(数 1 個)では形が合わず落ちていた物(中心は 3 成分、絞りは f 値か NA の一方)
     # ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
     "lens_design_start": {"kwargs": {"sensor_px": [2448, 2048], "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}},
@@ -156,6 +160,7 @@ arm_urdf_write arm_srdf_read arm_scene_write arm_scene_read
 scalar_transport_2d scalar_transport_3d gaussian_puff shallow_water_2d thacker_bowl duct_flow tank_drain pour_from_tilt slosh_modes slosh_period_fit
 formula_values op_formula annotate_formula result_latex illuminant_estimate white_balance
 rs_distort rs_correct rs_estimate_motion rs_estimate_from_line
+measure_curved_width love_kernel rough_contact find_deformable_shape_model rectify_deformable_shape_match gravity_torque potential_energy effort_cost least_effort_pose
 """.split())
 
 
