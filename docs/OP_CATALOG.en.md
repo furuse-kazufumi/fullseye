@@ -907,9 +907,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4058 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4060 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 789 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -3813,7 +3813,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: none — Non-maximum suppression (Section 3.39). A pixel (x, y) survives only if, within the window, it is **≥ its preceding neighbors (the row above and the left in the same row) and > its following neighbors** (REQ-0337). This asymmetry is why exactly 1 pixel survives on a flat peak. Nonzero pixels of *mask* are not compared and are kept as is (nor are they used in comparisons for other pixels, REQ-0336). Suppressed pixels become 0 for U8 and INT16_MIN for S16 (REQ-0335). Neighbors that fall outside the window are not compared. · examples: `gallery_openvx_spec_values`
 
-### drive (787 ops / 62 categories)
+### drive (789 ops / 63 categories)
 
 The name says driving, but the content is a **ledger of physics-simulation and robot PoCs**: besides driving (courses, traffic, decisions, CARLA / CommonRoad), categories such as touch (tac*), peg-in-hole (peg*), polishing (polish), grinding (grind), cutting (cutting), granular media (granular / scoop), powder X-ray diffraction (pxrd) and ball games (ball / puck) live side by side. Look things up by category name.
 
@@ -4487,6 +4487,10 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `sign_mesh` `no input → table` GPU: none — :func:`sign_image` + :func:`sign_params` + :func:`plate_mesh_from_image`. Adds ``width``, ``height`` and ``params`` to the return value. · examples: `gallery_drive_japan_roads`
 - `sign_params` `no input → table` GPU: none — Returns the shape, dimensions and colors of road sign ``kind`` (published values; to be checked against the primary source). · examples: `gallery_drive_japan_roads`
 - `signal_jp_mesh` `no input → table` GPU: none — Horizontal vehicle signal head (Japanese style). Origin = center of the bottom face of the signal head; the display face points to −x. · examples: `gallery_drive_japan_roads`
+
+#### drive / roughcontact (2)
+- `love_kernel` `scalar × scalar × scalar × scalar → matrix` GPU: none — Return the square-pixel half-space compliance on a doubled FFT grid. · examples: `poc_rough_contact_scratch`
+- `rough_contact` `matrix × scalar → table` GPU: none — Solve elastic contact between facing rough surfaces and assess leakage using the sampling pitch and height uncertainty. · examples: `poc_rough_contact_scratch`
 
 #### drive / roverslip (15)
 - `bekker_pressure` `signal × scalar × any → signal` GPU: none — Bekker pressure–sinkage ``p = (k_c / b + k_φ) zⁿ`` [kPa]. ``sinkage`` [m] is a scalar or an array (≥ 0); ``width`` = b [m]. · examples: `gallery_drive_soil_tactile`

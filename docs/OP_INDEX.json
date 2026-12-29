@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4054,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3090,
   "nary": 17,
   "registry": 935
  },
@@ -20879,6 +20879,23 @@
    "gpu_tier": "none"
   },
   {
+   "name": "love_kernel",
+   "halcon": "",
+   "in_sort": "scalar",
+   "out_sort": "matrix",
+   "category": "roughcontact",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "low_discrepancy",
    "halcon": "",
    "in_sort": null,
@@ -32678,6 +32695,21 @@
    "dim": "aoi",
    "in_sorts": [
     "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "rough_contact",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "roughcontact",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "matrix",
+    "scalar"
    ],
    "gpu_tier": "suitable"
   },

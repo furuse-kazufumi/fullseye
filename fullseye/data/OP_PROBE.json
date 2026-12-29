@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4058, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4060, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -1846,6 +1846,7 @@
 {"name":"long_params","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"long_simulate","status":"not_in_registry","in_sort":"scalar × scalar × any","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"lookup_lexicon","status":"not_in_registry","in_sort":"table","out_sort":"scalar","reason":"not executable by fullseye.apply"},
+{"name":"love_kernel","status":"not_in_registry","in_sort":"scalar × scalar × scalar × scalar","out_sort":"matrix","reason":"not executable by fullseye.apply"},
 {"name":"low_discrepancy","status":"not_in_registry","in_sort":null,"out_sort":"matrix","reason":"not executable by fullseye.apply"},
 {"name":"lowpass","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"lowpass","status":"not_in_registry","in_sort":"signal","out_sort":"signal","reason":"not executable by fullseye.apply"},
@@ -2813,6 +2814,7 @@
 {"name":"rotation_translation_error","status":"not_in_registry","in_sort":"pose × pose","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"rotation_window","status":"not_in_registry","in_sort":"scalar × scalar × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"rotational_symmetry","status":"not_in_registry","in_sort":"image","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"rough_contact","status":"not_in_registry","in_sort":"matrix × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"rough_transmission","status":"not_in_registry","in_sort":"signal","out_sort":"pairs","reason":"not executable by fullseye.apply"},
 {"name":"roughness_map","status":"not_in_registry","in_sort":"depth","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"roundabout_entry_check","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},

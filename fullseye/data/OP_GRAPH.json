@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3819,
+    "executable": 3821,
     "reasons": {
-      "python_signature": 2854,
+      "python_signature": 2856,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4056,
+    "edges": 4058,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2763
+    "conversion_edge_incidence": 2769
   },
   "nodes": [
     {
@@ -952,8 +952,8 @@
       "sort": "matrix",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 97,
-      "consumed_by": 287,
+      "produced_by": 98,
+      "consumed_by": 288,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1294,7 +1294,7 @@
       "container": "scalar",
       "size_hint": "input-dependent",
       "produced_by": 93,
-      "consumed_by": 445,
+      "consumed_by": 450,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,7 +1480,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1443,
+      "produced_by": 1444,
       "consumed_by": 696,
       "generator": true,
       "type_check": true,
@@ -170696,6 +170696,199 @@
       "source_ref": "S00022"
     },
     {
+      "op": "love_kernel",
+      "inputs": [
+        "scalar",
+        "scalar",
+        "scalar",
+        "scalar"
+      ],
+      "output": "matrix",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "input_roles": [
+        "nr",
+        "nc",
+        "pixel_mm",
+        "E_star_MPa"
+      ],
+      "runtime_target": {
+        "module": "roughcontact",
+        "callable": "love_kernel"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "roughcontact",
+        "callable": "love_kernel"
+      },
+      "parameter_schema": [],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
+      "op": "rough_contact",
+      "inputs": [
+        "matrix",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "roughcontact",
+        "callable": "rough_contact"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "roughcontact",
+        "callable": "rough_contact"
+      },
+      "parameter_schema": [
+        {
+          "name": "height2_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "E1_MPa",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "nu1",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "E2_MPa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "nu2",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "force_N",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "approach_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "periodic",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        },
+        {
+          "name": "hardness_MPa",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "leak_from",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "left"
+        },
+        {
+          "name": "tol",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-10
+        },
+        {
+          "name": "max_iter",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2000
+        },
+        {
+          "name": "height_noise_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
       "op": "puck_table",
       "inputs": [],
       "output": "table",
@@ -316178,21 +316371,9 @@
         "module": "backend_safe",
         "callable": "_safe(_median)"
       },
-      "verified_executable": true,
-      "verification": {
-        "source": "tools/gen_op_facets.py::_verified_registry_ops",
-        "status": "ok",
-        "checks": [
-          "executed",
-          "typed",
-          "shape",
-          "finite",
-          "temporary_cwd",
-          "filesystem_unchanged",
-          "random_state_unchanged",
-          "under_2_seconds"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: byte_source",
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

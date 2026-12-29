@@ -106,7 +106,7 @@ Nicht gemessen: plausible, aber falsche Werte (Abstand zur Grundwahrheit), Gesch
 
 ### Verifikationsstufe
 
-Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.3.10) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
+Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.3.11) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
 
 | Stufe | Bedeutung | Fähigkeiten |
 |---|---|---|
@@ -115,7 +115,7 @@ Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, vo
 | `validated-public-real-data` | ein Beispiel mit öffentlichen Messdaten läuft in einem Gate | 9 |
 | `validated-hardware` | an Hardware validiert (nur über angenommene externe Berichte) | 0 |
 
-Von 537 Beispielen werden 532 tatsächlich von einem Gate ausgeführt.
+Von 538 Beispielen werden 533 tatsächlich von einem Gate ausgeführt.
 
 ### Operatorzahlen pro Version
 
@@ -157,6 +157,7 @@ PoC-Beispiele außerhalb der ViEW2026-Präsentation, neueste zuerst.
 <table class="vent">
 <tr>
 <td align="center" width="25%"><a href="pocs/en/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>Alle PoC-Beispiele ansehen</b></a></td>
+<td align="center" width="25%"><a href="pocs/en/#poc_rough_contact_scratch"><img src="articles/assets/poc/poc_rough_contact_scratch/01_scratch.png" alt="" width="160" height="160" loading="lazy"><br><b>Find a leak path through a scratched sealing face</b></a></td>
 <td align="center" width="25%"><a href="pocs/en/#poc_dic_stress"><img src="articles/assets/poc/poc_dic_stress/stress.png" alt="" width="160" height="160" loading="lazy"><br><b>Measure surface stress change from a photo pair</b></a></td>
 </tr>
 </table>
@@ -564,16 +565,16 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 ## Einen Operator finden
 
-**4,058 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
+**4,060 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
 
-**Gemessene Abdeckung**: evolvierbare Ops 947/947, typisiertes Ledger 3088/3088, Fassade `fullseye.<name>` 864/1765 — **die Fassade ist erst zur Hälfte abgedeckt**.
+**Gemessene Abdeckung**: evolvierbare Ops 947/947, typisiertes Ledger 3090/3090, Fassade `fullseye.<name>` 864/1766 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4058 Notizen verweisen **3961** auf mindestens ein lauffähiges Beispiel (97 ohne), **3868** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4058.
+**Gemessener Inhalt**: von 4060 Notizen verweisen **3963** auf mindestens ein lauffähiges Beispiel (97 ohne), **3870** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4060.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|
 | `2d` | 964 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 787 | [INDEX](ops/drive/INDEX.md) |
+| `drive` | 789 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 519 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
@@ -864,7 +865,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## Dokumentkarte — alle 371
 
-Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 4,058 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
+Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 4,060 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
 
 **Getting started**(13)
 

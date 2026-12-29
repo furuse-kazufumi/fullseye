@@ -28,7 +28,7 @@ All figures are regenerable with `py -3.11 tools/gen_article_assets.py`
 
 <!-- articles:start -->
 
-## この下にあるもの(全 66 本 —— 生成)
+## この下にあるもの(全 67 本 —— 生成)
 
 `py -3.11 tools/gen_docs_index_ops.py` が `docs/articles/` を歩いて作ります。**ここから辿れない文書を作らない**ための一覧なので、手で足し引きしないでください。
 
@@ -100,7 +100,7 @@ All figures are regenerable with `py -3.11 tools/gen_article_assets.py`
 | [`exhibits/wingvox.en.md`](exhibits/wingvox.en.md) | The Voxel-Colouring Wing — exhibit caption drafts |
 | [`exhibits/wingvox.ja.md`](exhibits/wingvox.ja.md) | ボクセルの色分けウィング ―― 展示キャプション原稿 |
 
-**図版まわりの資料**(8) —— 図版の出典表記と、記事へ差し込む断片(`_*_snippet.md`)。断片は生成物で、手で編集しない。
+**図版まわりの資料**(9) —— 図版の出典表記と、記事へ差し込む断片(`_*_snippet.md`)。断片は生成物で、手で編集しない。
 
 | ファイル | 見出し |
 |---|---|
@@ -112,5 +112,6 @@ All figures are regenerable with `py -3.11 tools/gen_article_assets.py`
 | [`assets/_science_gallery_snippet.md`](assets/_science_gallery_snippet.md) | 科学ギャラリー追加分 — GALLERY.md 追記セクション + 記事挿入候補 |
 | [`assets/_studio_shots_snippet.md`](assets/_studio_shots_snippet.md) | Studio スクリーンショット — GALLERY.md / 記事への挿入用スニペット |
 | [`assets/_wing3d_manifest.md`](assets/_wing3d_manifest.md) | wing3d 生成物の実測(読み戻して確認した値) |
+| [`assets/poc/poc_rough_contact_scratch/README.md`](assets/poc/poc_rough_contact_scratch/README.md) | シール面を横切る傷 / Scratch across a sealing face |
 
 <!-- articles:end -->

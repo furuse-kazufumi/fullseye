@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">love_kernel — DRIVE <code style="color:#22d3bf">roughcontact</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">scalar × scalar × scalar × scalar</code> → <code style="color:#22d3bf">matrix</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.love_kernel(nr, nc, pixel_mm, E_star_MPa)</code> (die Implementierung direkt: <code style="color:#22d3bf">import roughcontact; roughcontact.love_kernel(nr, nc, pixel_mm, E_star_MPa)</code>; aus dem Register: <code style="color:#22d3bf">opsdrive.get(&quot;love_kernel&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Gibt die Nachgiebigkeit eines elastischen Halbraums für quadratische Pixel auf einem verdoppelten FFT-Gitter zurück.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Return the square-cell half-space compliance for a doubled FFT grid.</p>
+<p>Inputs are row/column counts, a scalar pitch in mm and the effective modulus in MPa. Entries are displacements in mm due to 1 MPa uniformly applied over one pixel (Love&#x27;s integral). The zero offset is at [0, 0]. This uses a homogeneous elastic half-space and a normal load on square pixels.</p>
+<p>行列の画素数、正方画素のピッチ [mm]、有効弾性率 [MPa] を受け取る。一画素に一様な 1 MPa を載せた変位 [mm] を Love の積分で求め、倍寸の FFT 配列で返す。[0, 0] が原点。等質弾性半空間の法線荷重に限る。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rough_contact_scratch">poc_rough_contact_scratch</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rough_contact_scratch.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">matrix</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:relative_motion">relative_motion</a> · <a style="color:#22d3bf" href="opdrive:foe_from_motion">foe_from_motion</a> · <a style="color:#22d3bf" href="opdrive:flow_from_depth_motion">flow_from_depth_motion</a> · <a style="color:#22d3bf" href="opdrive:ttc_truth">ttc_truth</a> · <a style="color:#22d3bf" href="opdrive:world_materials">world_materials</a> · <a style="color:#22d3bf" href="opdrive:mesh_signed_volume">mesh_signed_volume</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">roughcontact</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:rough_contact">rough_contact</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: roughcontact.py — DRIVE Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

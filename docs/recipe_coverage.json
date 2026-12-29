@@ -44,8 +44,8 @@
    "XLD": 10
   },
   "runner": {
-   "mcp": 133,
-   "python": 148
+   "mcp": 131,
+   "python": 150
   },
   "truth_gated": 257,
   "type_cuts_total": 0,
@@ -198,7 +198,7 @@
   },
   {
    "family": "drive",
-   "ops": 787,
+   "ops": 789,
    "recipes": 10,
    "ops_used": 15
   },
@@ -987,7 +987,7 @@
    "family": "2d",
    "task_class": "preprocess",
    "halcon": "Filters",
-   "runner": "mcp",
+   "runner": "python",
    "stages": 3,
    "ops": [
     "median",
@@ -1006,7 +1006,7 @@
    "family": "2d",
    "task_class": "preprocess",
    "halcon": "Filters",
-   "runner": "mcp",
+   "runner": "python",
    "stages": 2,
    "ops": [
     "median",

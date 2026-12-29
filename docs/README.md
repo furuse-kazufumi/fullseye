@@ -109,7 +109,7 @@ permalink: /
 
 ### 検証の段
 
-能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.10)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.11)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|
@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 537 本のうち、門が実際に走らせるもの 532 本。
+例 538 本のうち、門が実際に走らせるもの 533 本。
 
 ### 版ごとの op の数
 
@@ -160,6 +160,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 <table class="vent">
 <tr>
 <td align="center" width="25%"><a href="pocs/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>PoC の事例を一覧で見る</b></a></td>
+<td align="center" width="25%"><a href="pocs/#poc_rough_contact_scratch"><img src="articles/assets/poc/poc_rough_contact_scratch/01_scratch.png" alt="" width="160" height="160" loading="lazy"><br><b>シール面の傷から流路を判定する</b></a></td>
 <td align="center" width="25%"><a href="pocs/#poc_dic_stress"><img src="articles/assets/poc/poc_dic_stress/stress.png" alt="" width="160" height="160" loading="lazy"><br><b>写真対で穴あき板の表面応力変化を測る</b></a></td>
 </tr>
 </table>
@@ -567,16 +568,16 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,058 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,060 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 3088/3088、1 行ファサード `fullseye.<名前>` 864/1765。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 947/947、型つき台帳 3090/3090、1 行ファサード `fullseye.<名前>` 864/1766。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4058 本のうち、実行できる例が付いているのは **3961 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3868 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4058 本すべてにある。
+**ノートの中身の実測**: 4060 本のうち、実行できる例が付いているのは **3963 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3870 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4060 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
 | `2d` — 進化する 2-D op(`fullseye.op.<名前>`) | 964 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 787 | [INDEX](ops/drive/INDEX.md) |
+| `drive` | 789 | [INDEX](ops/drive/INDEX.md) |
 | `optics` — レンズ・収差・光線追跡・照明設計 | 519 | [INDEX](ops/optics/INDEX.md) · [ガイド](ops/optics/guides/optics_imaging.md) |
 | `3d` — 点群 / メッシュ / 体積 / SDF / 6-DoF | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` — 数値・線形代数 | 119 | [INDEX](ops/math/INDEX.md) · [ガイド](ops/math/guides/math_metrology.md) |
@@ -886,7 +887,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## ドキュメント地図 — 全 371 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,058 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,060 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 

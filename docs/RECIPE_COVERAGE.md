@@ -13,7 +13,7 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 | 2-D の category の網羅 | 25 / 49 |
 | 使った op(重複なし) | 431 |
 | 真値の門つき | 257 |
-| runner | mcp 133, python 148 |
+| runner | mcp 131, python 150 |
 | 型の切れ目 | 合計 0(切れ目のあるレシピ 0) |
 | GPU 経路の切り替わり | 合計 96(測ったレシピ 247、GPU 段を含む 127、未計測 34、snapshot `a3f91eae72`) |
 
@@ -46,7 +46,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | converge | 6 | 2 | 2 |
 | dem | 25 | 2 | 3 |
 | display | 1 | 1 | 1 |
-| drive | 787 | 10 | 15 |
+| drive | 789 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
 | fit | 4 | 2 | 2 |
@@ -127,8 +127,8 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | FA — weld porosity (X-ray) | 2d | inspection | mcp | 3 | 0 | 3 | 0 | あり |
 | Measure — diameter of a bright round part | 2d | measurement | mcp | 4 | 0 | 3 | 1 | あり |
 | Inspect — roundness of a punched disk (circularity) | 2d | inspection | mcp | 3 | 0 | 2 | 1 | あり |
-| Preprocess — remove salt-and-pepper impulses before measuring part area | 2d | preprocess | mcp | 3 | 0 | 3 | 0 | あり |
-| Preprocess — denoise a flat field and verify the residual noise level | 2d | preprocess | mcp | 2 | 0 | 1 | 1 | あり |
+| Preprocess — remove salt-and-pepper impulses before measuring part area | 2d | preprocess | python | 3 | 0 | 3 | 0 | あり |
+| Preprocess — denoise a flat field and verify the residual noise level | 2d | preprocess | python | 2 | 0 | 1 | 1 | あり |
 | Inspect — count parts under strongly uneven illumination (local threshold) | 2d | inspection | mcp | 3 | 0 | 3 | 0 | あり |
 | Preprocess — flatten an illumination gradient with a plane fit, then count parts | 2d | preprocess | mcp | 3 | 0 | 3 | 0 | あり |
 | Inspect — split touching round parts and count them (distance-transform peaks) | 2d | inspection | mcp | 4 | 0 | 3 | 2 | あり |

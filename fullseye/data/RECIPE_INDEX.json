@@ -1048,7 +1048,7 @@
       "family": "2d",
       "task_class": "preprocess",
       "halcon": "Filters",
-      "runner": "mcp",
+      "runner": "python",
       "input_sort": "image",
       "output_sort": "match",
       "stages": [
@@ -1091,7 +1091,7 @@
       "family": "2d",
       "task_class": "preprocess",
       "halcon": "Filters",
-      "runner": "mcp",
+      "runner": "python",
       "input_sort": "image",
       "output_sort": "feature",
       "stages": [
@@ -11880,9 +11880,9 @@
     },
     {
       "source": "examples/poc_*.py",
-      "found": 319,
+      "found": 320,
       "included": 0,
-      "excluded": 319,
+      "excluded": 320,
       "reason": "PoC programs are arbitrary Python; a linear MCP pipeline cannot be extracted statically without guessing."
     },
     {
@@ -11894,9 +11894,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4684,
+      "found": 4687,
       "included": 0,
-      "excluded": 4684,
+      "excluded": 4687,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]
