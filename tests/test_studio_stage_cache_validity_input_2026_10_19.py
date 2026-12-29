@@ -127,6 +127,23 @@ def test_a3_set_image_invalidates_everything(monkeypatch):
     assert m.cache_status() == ["computed"] * 4
 
 
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, np.uint8, bool])
+@pytest.mark.parametrize("make", [lambda a: a, lambda a: a[::2, 1:], np.asfortranarray])
+def test_the_array_of_the_caller_stays_writeable(dtype, make):
+    """読み取り専用になるのは Studio の写しだけ。 / Only the copy in the Studio is read-only."""
+    backing = np.zeros((9, 11), dtype)
+    given = make(backing)
+    model = studio.PipelineModel(given)
+    for hand_over in (lambda: None, lambda: model.set_image(given), lambda: setattr(model, "image", given)):
+        hand_over()
+        model.add_stage("invert")
+        model.output()
+        assert given.flags.writeable and backing.flags.writeable
+        assert not model.image.flags.writeable and not np.shares_memory(model.image, given)
+        given[1, 1] = not given[1, 1]                       # raises if it had become read-only
+        given += np.ones((), dtype) if dtype is not bool else False
+
+
 def test_input_snapshot_does_not_alias_mutable_arrays():
     backing = np.zeros((9, 11))
     image = backing[::2, ::2]

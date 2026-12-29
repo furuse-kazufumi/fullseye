@@ -10,6 +10,7 @@ running sums, or aligned patch origins.
 from __future__ import annotations
 
 import os
+import warnings
 
 import numpy as np
 
@@ -55,36 +56,54 @@ def _scale_info(op):
 
 
 def _checked_op(fn, image, a, b, halo, where, trusted_callable):
-    """Check the actual callable against the measurement / 呼び出し先を測定結果と照合する。"""
+    """Return ``(operator or None, checked)`` for the actual callable / 呼び出し先を測定結果と照合する。
+
+    What the measurement does not cover (your own function, a smaller halo, a colour image) runs as it did
+    before 1.4.0, with a warning (``checked`` is False).
+    測定の範囲に無い使い方(自作の関数、小さいハロー、カラー画像)は、1.4.0 より前と同じ計算で動かし、警告だけを出す。
+    """
     import api
     import ops
+    from tile_data import REASONS
     from tiled import TilingError
 
+    unsure = f"{getattr(fn, '__name__', type(fn).__name__)} has not been measured in tiles"
+    if not callable(fn):
+        raise TypeError(f"{where}: fn must be callable, got {type(fn).__name__}")
     for op in ops.REGISTRY:
         if fn is op.fn or fn is ops.RT.get(op.name):
             info, _, reason = _scale_info(op)
+            if ops.RT.get(op.name) is not op.fn or info["reason"] == REASONS["unmeasured"]:
+                break
             if reason is None:
-                _, sb = api._check_call_args(image, op.name, a, b, "raise")
-                if info["wraps"] and ops._border(sb) == "wrap":
-                    reason = "periodic borders read the opposite edge; use a non-periodic border"
+                if (np.ma.isMaskedArray(image) or np.ndim(image) != 2 or 0 in np.shape(image)
+                        or np.asarray(image).dtype.kind not in "buif"):
+                    unsure = f"{op.name} has been measured in tiles for plain 2-D images only"
+                    break
+                if info["wraps"] and ops._border(b) == "wrap":
+                    reason = "periodic borders read the opposite edge; use a non-periodic border or fullseye.run_tiled"
                 elif halo < info["reach"]:
-                    reason = f"halo {halo} is too small; need at least {info['reach']} pixels"
+                    unsure = f"{op.name} can need a halo of {info['reach']} pixels, depending on a and b"
+                    break
             if reason:
                 raise TilingError(f"{where}: {op.name} cannot run in independent tiles: {reason}")
-            return op
-    if not (trusted_callable and callable(fn)):
-        raise TilingError(f"{where}: callable is not measured; custom functions require trusted_callable=True")
-    return None
+            return op, True
+    if not trusted_callable:
+        warnings.warn(f"{where}: {unsure}. The result "
+                      f"equals the whole-image result only if each pixel depends on no more than {halo} pixels around it. "
+                      "Compare with scale.tiling_error, then pass trusted_callable=True to silence this warning.",
+                      UserWarning, stacklevel=3)
+    return None, bool(trusted_callable)
 
 
-def _source(img, op, where):
+def _source(img, op, where, checked=True):
     """Check the measured image domain / 実測対象の画像形式を確認する。"""
     import api
 
+    if not checked:
+        return np.asarray(img)
     api._refuse_masked(img, where)
     src = np.asarray(img)
-    if op is not None and (src.ndim != 2 or src.dtype.kind not in "buif"):
-        raise ValueError(f"{where}: {op.name} expects a real numeric 2-D image")
     if src.ndim < 2 or 0 in src.shape:
         raise ValueError(f"{where}: expected a non-empty image")
     return src
@@ -110,18 +129,20 @@ def process_tiled(fn, img, a=0.5, b=0.5, tile=1024, halo=16, *, trusted_callable
 
     Pass the registered function (for example ``ops.RT["gaussian"]``) and at least
     the halo from ``tiled.tile_info``. Each tile is evaluated in float64 and only its
-    core is copied out. For a custom function with ``trusted_callable=True``, the
-    caller certifies the halo, numerical agreement and shape preservation.
+    core is copied out. A use without a measurement, such as your own function,
+    a smaller halo or a colour image, runs with a warning. With ``trusted_callable=True`` the caller certifies the halo, numerical
+    agreement and shape preservation, and there is no warning.
 
     有限値の二次元画像をハロー付きで分割し、登録済みの関数を適用する。各タイルは
-    float64 で計算し、中央部だけを書き出す。独自関数に ``trusted_callable=True`` を
-    指定する場合、必要なハロー・数値の一致・形状の維持は呼び出し側が保証する。
+    float64 で計算し、中央部だけを書き出す。自作の関数、小さいハロー、カラー画像など測定の
+    無い使い方は、警告を出して動く。``trusted_callable=True`` を指定すると警告は出ず、必要なハロー・数値の一致・
+    形状の維持は呼び出し側が保証する。
     """
     where = "process_tiled"
     tile, halo = _check_tile_halo(tile, halo, where)
-    op = _checked_op(fn, img, a, b, halo, where, trusted_callable)
-    src = _source(img, op, where)
-    return _process(fn, src, a, b, tile, halo, op)
+    op, checked = _checked_op(fn, img, a, b, halo, where, trusted_callable)
+    src = _source(img, op, where, checked)
+    return _process(fn, src, a, b, tile, halo, op, checked=checked)
 
 
 def tiling_error(fn, img, a=0.5, b=0.5, tile=64, halo=16):
@@ -138,13 +159,15 @@ def tiling_error(fn, img, a=0.5, b=0.5, tile=64, halo=16):
     return float(np.max(np.abs(whole - cut)))
 
 
-def _tile_specs(H, W, tile, halo):
+def _tile_specs(H, W, tile, halo, full_window=True):
     """Yield the core and patch bounds / タイル本体とハロー付き領域の座標を返す。"""
     t, h = _check_tile_halo(tile, halo, "_tile_specs")
 
     def window(lo, hi, size):
         # 境界の細いタイルにも窓全体を入れる。Fit a full window even in a thin edge tile.
         start, stop = max(0, lo - h), min(size, hi + h)
+        if not full_window:
+            return start, stop
         need = min(size, 2 * h + 1)
         start = max(0, min(start, stop - need))
         return start, max(stop, min(size, start + need))
@@ -161,7 +184,7 @@ def _tile_specs(H, W, tile, halo):
     return specs()
 
 
-def _run_tile(fn, src, dst, spec, a, b, op):
+def _run_tile(fn, src, dst, spec, a, b, op, checked):
     """Read and evaluate a patch and write its core / ハロー付き領域を評価して中央部を書き出す。"""
     from backend_safe import current_op, strict_mode
     from tiled import TilingError
@@ -170,10 +193,14 @@ def _run_tile(fn, src, dst, spec, a, b, op):
     patch = np.array(src[ey0:ey1, ex0:ex1], dtype=np.float64, order="C", copy=True)
     if op is None:
         result = np.asarray(fn(patch, a, b))
+        if not checked:
+            dst[y0:y1, x0:x1] = np.asarray(result, np.float64)[y0 - ey0:y1 - ey0, x0 - ex0:x1 - ex0]
+            return
     else:
-        if not np.isfinite(patch).all():
-            raise TilingError(f"{op.name}: input contains NaN or infinity")
-        with current_op(op.name), strict_mode():
+        if np.isfinite(patch).all():
+            with current_op(op.name), strict_mode():
+                result = np.asarray(fn(patch, a, b))
+        else:                                               # NaN と無限大は op の扱いに任せる / the operator decides about them
             result = np.asarray(fn(patch, a, b))
     if result.shape != patch.shape or result.dtype.kind not in "buif":
         raise TilingError("tile function must return a real numeric array of the same shape")
@@ -184,22 +211,22 @@ def _run_tile(fn, src, dst, spec, a, b, op):
     dst[y0:y1, x0:x1] = cast
 
 
-def _write_tiles(fn, src, dst, a, b, tile, halo, op, workers):
+def _write_tiles(fn, src, dst, a, b, tile, halo, op, workers, checked):
     """Dispatch disjoint cores / 重ならないタイル本体を処理する。"""
     from tiled import _for_each
 
     height, width = src.shape[:2]
-    specs = _tile_specs(height, width, tile, halo)
+    specs = _tile_specs(height, width, tile, halo, checked)
     count = ((height + tile - 1) // tile) * ((width + tile - 1) // tile)
     cpus = os.cpu_count() or 1
     threads = max(1, min(count, cpus, cpus if workers is None else int(workers)))
-    _for_each(specs, lambda spec: _run_tile(fn, src, dst, spec, a, b, op), threads)
+    _for_each(specs, lambda spec: _run_tile(fn, src, dst, spec, a, b, op, checked), threads)
 
 
-def _process(fn, src, a, b, tile, halo, op, workers=1):
+def _process(fn, src, a, b, tile, halo, op, workers=1, checked=True):
     """Allocate the in-memory result / メモリ内の出力を確保する。"""
     dst = np.empty(src.shape, dtype=np.float64)
-    _write_tiles(fn, src, dst, a, b, tile, halo, op, workers)
+    _write_tiles(fn, src, dst, a, b, tile, halo, op, workers, checked)
     return dst
 
 
@@ -210,9 +237,9 @@ def process_tiled_mt(fn, img, a=0.5, b=0.5, tile=1024, halo=16, workers=None, *,
     """
     where = "process_tiled_mt"
     tile, halo = _check_tile_halo(tile, halo, where)
-    op = _checked_op(fn, img, a, b, halo, where, trusted_callable)
-    src = _source(img, op, where)
-    return _process(fn, src, a, b, tile, halo, op, workers)
+    op, checked = _checked_op(fn, img, a, b, halo, where, trusted_callable)
+    src = _source(img, op, where, checked)
+    return _process(fn, src, a, b, tile, halo, op, workers, checked)
 
 
 def open_memmap(path, shape=None, dtype=np.float64, mode="r+"):
@@ -243,13 +270,15 @@ def process_tiled_memmap(fn, src, dst, a=0.5, b=0.5, tile=1024, halo=16, workers
 
     where = "process_tiled_memmap"
     tile, halo = _check_tile_halo(tile, halo, where)
-    op = _checked_op(fn, src, a, b, halo, where, trusted_callable)
-    _check_output(src, dst)
-    source = _source(open_memmap(src, mode="r") if isinstance(src, str) else src, op, where)
+    opened = open_memmap(src, mode="r") if isinstance(src, str) else src
+    op, checked = _checked_op(fn, opened, a, b, halo, where, trusted_callable)
+    if checked:
+        _check_output(src, dst)
+    source = _source(opened, op, where, checked)
     target = open_memmap(dst, shape=source.shape, dtype=np.float64, mode="w+") if isinstance(dst, str) else dst
-    if target.shape != source.shape:
+    if checked and target.shape != source.shape:
         raise ValueError(f"{where}: destination shape must match the source")
-    _write_tiles(fn, source, target, a, b, tile, halo, op, workers)
+    _write_tiles(fn, source, target, a, b, tile, halo, op, workers, checked)
     if hasattr(target, "flush"):
         target.flush()
     return target

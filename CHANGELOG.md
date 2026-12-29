@@ -11,7 +11,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Large-image halo tiling uses the measured operator table and checks the requested halo and border. Pointwise
   `threshold` runs with no halo. Use `fullseye.run_tiled` for `mean_box`, which carries running sums across strips
-  to preserve threshold decisions. Custom tile functions require `trusted_callable=True`.
+  to preserve threshold decisions. What the table does not cover (your own functions, operators
+  without a measurement, a smaller halo, colour images) runs as before, with a warning. `trusted_callable=True` turns the warning off.
 - Fullseye Studio keeps a read-only copy of the input image so cached results stay consistent when the caller
   edits the original array. Assign a new image or call `set_image` to update the pipeline input.
 

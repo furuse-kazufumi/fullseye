@@ -59,7 +59,7 @@ def test_not_offered_for_tiles_with_a_short_halo():
     img = np.random.default_rng(139).random((51, 53))
     fn = ops.RT[name]
     assert scale.scale_class(name)["tile_safe"]
-    with pytest.raises(fs.TilingError, match="halo .* too small"):
+    with pytest.warns(UserWarning, match="can need a halo of 25 pixels"):
         scale.process_tiled(fn, img, a=1.0, tile=23)
     halo = fs.tile_info(name)["reach"]
     np.testing.assert_array_equal(scale.process_tiled(fn, img, a=1.0, tile=23, halo=halo), fn(img, 1.0, 0.5))

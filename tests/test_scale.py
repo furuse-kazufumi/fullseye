@@ -59,8 +59,9 @@ def test_measured_reach_boundary_and_periodic_border():
     img = np.arange(3315, dtype=np.float64).reshape(51, 65) / 3315
     fn = ops.RT["gaussian"]
     halo = tile_info("gaussian")["reach"]
-    with pytest.raises(TilingError, match="halo .* too small"):
-        scale.process_tiled(fn, img, a=1, tile=17, halo=halo - 1)
+    with pytest.warns(UserWarning, match=f"can need a halo of {halo} pixels"):
+        less = scale.process_tiled(fn, img, a=0.1, tile=17, halo=halo // 2)
+    np.testing.assert_array_equal(less, fn(img, 0.1, 0.5))
     with pytest.raises(TilingError, match="periodic border"):
         scale.process_tiled(fn, img, a=1, b=1, tile=17, halo=halo)
     got = scale.process_tiled_mt(fn, img, a=1, b=0.8, tile=17, halo=halo, workers=2)
@@ -75,20 +76,73 @@ def test_registered_threshold_at_zero_halo_and_ties(tmp_path):
     np.testing.assert_array_equal(out, expected)
     out._mmap.close()
     img[-1, -1] = np.nan
-    with pytest.raises(TilingError, match="NaN or infinity"):
-        scale.process_tiled(fn, img, tile=7, halo=0)
+    np.testing.assert_array_equal(scale.process_tiled(fn, img, tile=7, halo=0), _previous_tiles(fn, img, 0.5, 0.5, 7, 0))
 
 
-def test_unknown_callable_and_changed_implementation_are_refused(monkeypatch):
+def _previous_tiles(fn, img, a, b, tile, halo):
+    """1.3.x の分割の計算 / The tiling loop of 1.3.x."""
+    src = np.asarray(img, np.float64)
+    out = np.empty(src.shape)
+    for y in range(0, src.shape[0], tile):
+        for x in range(0, src.shape[1], tile):
+            top, left = max(0, y - halo), max(0, x - halo)
+            part = np.asarray(fn(src[top:y + tile + halo, left:x + tile + halo], a, b), np.float64)
+            core = out[y:y + tile, x:x + tile]
+            core[...] = part[y - top:y - top + core.shape[0], x - left:x - left + core.shape[1]]
+    return out
+
+
+@pytest.mark.parametrize("halo", [0, 2, 16])
+def test_own_and_unmeasured_functions_keep_the_answer_of_1_3_with_a_warning(halo, tmp_path):
+    def own(v, a, _b):                                       # 端の幅で答えが変わる / depends on its window
+        return v - a * v.mean()
+
+    grey = np.random.default_rng(4).random((70, 65))
+    colour, holes, masked = np.dstack([grey] * 3), grey.copy(), np.ma.array(grey, mask=grey > 0.5)
+    holes[33, 20] = np.nan
+    for fn, images in ((own, (grey, colour, holes, masked, grey[:0])), (ops.RT["cv_gaussian"], (grey,))):
+        for img in images:
+            want = _previous_tiles(fn, img, 0.4, 0.5, 32, halo)
+            for call in (scale.process_tiled, scale.process_tiled_mt):
+                with pytest.warns(UserWarning, match="has not been measured.*trusted_callable=True"):
+                    np.testing.assert_array_equal(call(fn, img, 0.4, 0.5, tile=32, halo=halo), want)
+    with pytest.warns(UserWarning, match="has not been measured"):
+        out = scale.process_tiled_memmap(own, grey, np.empty_like(grey), 0.4, 0.5, tile=32, halo=halo)
+    np.testing.assert_array_equal(out, _previous_tiles(own, grey, 0.4, 0.5, 32, halo))
+    same = grey.copy()                                       # 同じ配列へ書き戻す使い方も続く / in place, as before
+    with pytest.warns(UserWarning, match="has not been measured"):
+        scale.process_tiled_memmap(lambda v, _a, _b: 2 * v, same, same, tile=32, halo=0)
+    np.testing.assert_array_equal(same, 2 * grey)
+
+
+@pytest.mark.parametrize("name", ["gaussian", "median", "max_filter", "threshold", "gdilate"])
+def test_colour_and_nan_images_keep_the_answer_of_1_3(name):
+    grey = np.random.default_rng(5).random((70, 65))
+    holes = grey.copy()
+    holes[33, 20] = np.nan
+    fn = ops.RT[name]
+    np.testing.assert_array_equal(scale.process_tiled(fn, holes, tile=32), _previous_tiles(fn, holes, 0.5, 0.5, 32, 16))
+    for img in (np.dstack([grey] * 3), np.ma.array(grey, mask=grey > 0.5)):
+        with pytest.warns(UserWarning, match="plain 2-D images only"):
+            got = scale.process_tiled(fn, img, tile=32)
+        np.testing.assert_array_equal(got, _previous_tiles(fn, img, 0.5, 0.5, 32, 16))
+
+
+def test_mean_box_is_refused_with_the_way_to_go():
+    with pytest.raises(TilingError, match=r"use fullseye\.run_tiled"):
+        scale.process_tiled(ops.RT["mean_box"], np.eye(40))
+
+
+def test_trusted_functions_are_silent_and_a_replaced_operator_counts_as_unmeasured(monkeypatch, recwarn):
     img = np.eye(5)
 
     def custom(v, _a, _b):
         return v
 
-    with pytest.raises(TilingError, match="callable is not measured"):
-        scale.process_tiled(custom, img)
     np.testing.assert_array_equal(scale.process_tiled(custom, img, trusted_callable=True), img)
     monkeypatch.setitem(ops.RT, "gaussian", custom)
     assert scale.scale_class("gaussian")["tile_safe"] is False
-    with pytest.raises(TilingError, match="registered implementation was replaced"):
-        scale.process_tiled(custom, img, trusted_callable=True)
+    np.testing.assert_array_equal(scale.process_tiled(custom, img, trusted_callable=True), img)
+    assert not [w for w in recwarn if "has not been measured" in str(w.message)]
+    with pytest.raises(TypeError, match="callable"):
+        scale.process_tiled("gaussian", img)
