@@ -30,6 +30,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_params_model as M
 import studio_settings
+from fullseye_view_paint import guard_paint
 
 __all__ = ["ParamsPanel", "ParamsWindow", "show_params_window", "main", "ROW_EXTRA_PX", "BUTTON_PX", "GAP_PX",
            "MARK_DIFFER", "MARK_PARTIAL", "MARK_NOTATION", "MARK_USED"]
@@ -117,76 +118,75 @@ def _draw_pixmap(name: str, color: QtGui.QColor, px: int = _ICON_PX) -> QtGui.QP
     pm = QtGui.QPixmap(px * r, px * r)
     pm.setDevicePixelRatio(r)
     pm.fill(Qt.transparent)
-    p = QtGui.QPainter(pm)
-    p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-    pen = QtGui.QPen(color)
-    pen.setWidthF(1.5)
-    pen.setCapStyle(Qt.RoundCap)
-    pen.setJoinStyle(Qt.RoundJoin)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-    s = px / 16.0
+    with QtGui.QPainter(pm) as p:
+        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        pen = QtGui.QPen(color)
+        pen.setWidthF(1.5)
+        pen.setCapStyle(Qt.RoundCap)
+        pen.setJoinStyle(Qt.RoundJoin)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        s = px / 16.0
 
-    def P(x: float, y: float) -> QtCore.QPointF:
-        return QtCore.QPointF(x * s, y * s)
+        def P(x: float, y: float) -> QtCore.QPointF:
+            return QtCore.QPointF(x * s, y * s)
 
-    def line(*pts: float) -> None:
-        poly = QtGui.QPolygonF([P(pts[i], pts[i + 1]) for i in range(0, len(pts), 2)])
-        p.drawPolyline(poly)
+        def line(*pts: float) -> None:
+            poly = QtGui.QPolygonF([P(pts[i], pts[i + 1]) for i in range(0, len(pts), 2)])
+            p.drawPolyline(poly)
 
-    def arrow_arc(flip: bool) -> None:
-        rect = QtCore.QRectF(3 * s, 4.5 * s, 10 * s, 9 * s)
-        p.drawArc(rect, (20 if flip else 160) * 16, (140 if flip else -140) * 16)
-        if flip:
-            line(9.5, 3.2, 12.6, 6.4, 8.6, 7.6)
+        def arrow_arc(flip: bool) -> None:
+            rect = QtCore.QRectF(3 * s, 4.5 * s, 10 * s, 9 * s)
+            p.drawArc(rect, (20 if flip else 160) * 16, (140 if flip else -140) * 16)
+            if flip:
+                line(9.5, 3.2, 12.6, 6.4, 8.6, 7.6)
+            else:
+                line(6.5, 3.2, 3.4, 6.4, 7.4, 7.6)
+
+        if name == "open":                     # フォルダ
+            line(2, 12.5, 2, 4, 6, 4, 7.5, 5.5, 14, 5.5, 14, 12.5, 2, 12.5)
+        elif name == "add":                    # 列 + 足す
+            line(3, 3, 3, 13)
+            line(6.5, 3, 6.5, 13)
+            line(11.5, 5, 11.5, 11)
+            line(8.5, 8, 14.5, 8)
+        elif name == "remove":                 # 列 + 外す
+            line(3, 3, 3, 13)
+            line(6.5, 3, 6.5, 13)
+            line(9, 8, 14.5, 8)
+        elif name == "save":                   # フロッピー
+            line(2.5, 2.5, 11, 2.5, 13.5, 5, 13.5, 13.5, 2.5, 13.5, 2.5, 2.5)
+            line(5, 2.5, 5, 6, 10, 6, 10, 2.5)
+            line(5, 13.5, 5, 9.5, 11, 9.5, 11, 13.5)
+        elif name == "saveas":                 # フロッピー + 鉛筆
+            line(2.5, 2.5, 9, 2.5, 11.5, 5, 11.5, 7)
+            line(2.5, 2.5, 2.5, 13.5, 7, 13.5)
+            line(5, 2.5, 5, 6, 8.5, 6)
+            line(9, 13.8, 9.6, 11.4, 13.4, 7.6, 15, 9.2, 11.2, 13, 9, 13.8)
+        elif name == "reload":                 # 回る矢印
+            p.drawArc(QtCore.QRectF(3 * s, 3 * s, 10 * s, 10 * s), 40 * 16, 280 * 16)
+            line(9.2, 2.2, 12.4, 3.6, 11.4, 6.8)
+        elif name == "undo":
+            arrow_arc(False)
+        elif name == "redo":
+            arrow_arc(True)
+        elif name == "copy":                   # 列から列へ
+            line(3, 3, 3, 13)
+            line(13, 3, 13, 13)
+            line(5, 8, 11, 8)
+            line(8.8, 5.6, 11.2, 8, 8.8, 10.4)
+        elif name == "diff":                   # ≠
+            line(3.5, 6, 12.5, 6)
+            line(3.5, 10, 12.5, 10)
+            line(10.5, 3, 5.5, 13)
+        elif name == "search":
+            p.drawEllipse(P(7, 7), 4 * s, 4 * s)
+            line(10, 10, 13.5, 13.5)
+        elif name == "celldiff":               # セルの角の印(三角)
+            p.setBrush(color)
+            p.drawPolygon(QtGui.QPolygonF([P(3, 3), P(13, 3), P(3, 13)]))
         else:
-            line(6.5, 3.2, 3.4, 6.4, 7.4, 7.6)
-
-    if name == "open":                     # フォルダ
-        line(2, 12.5, 2, 4, 6, 4, 7.5, 5.5, 14, 5.5, 14, 12.5, 2, 12.5)
-    elif name == "add":                    # 列 + 足す
-        line(3, 3, 3, 13)
-        line(6.5, 3, 6.5, 13)
-        line(11.5, 5, 11.5, 11)
-        line(8.5, 8, 14.5, 8)
-    elif name == "remove":                 # 列 + 外す
-        line(3, 3, 3, 13)
-        line(6.5, 3, 6.5, 13)
-        line(9, 8, 14.5, 8)
-    elif name == "save":                   # フロッピー
-        line(2.5, 2.5, 11, 2.5, 13.5, 5, 13.5, 13.5, 2.5, 13.5, 2.5, 2.5)
-        line(5, 2.5, 5, 6, 10, 6, 10, 2.5)
-        line(5, 13.5, 5, 9.5, 11, 9.5, 11, 13.5)
-    elif name == "saveas":                 # フロッピー + 鉛筆
-        line(2.5, 2.5, 9, 2.5, 11.5, 5, 11.5, 7)
-        line(2.5, 2.5, 2.5, 13.5, 7, 13.5)
-        line(5, 2.5, 5, 6, 8.5, 6)
-        line(9, 13.8, 9.6, 11.4, 13.4, 7.6, 15, 9.2, 11.2, 13, 9, 13.8)
-    elif name == "reload":                 # 回る矢印
-        p.drawArc(QtCore.QRectF(3 * s, 3 * s, 10 * s, 10 * s), 40 * 16, 280 * 16)
-        line(9.2, 2.2, 12.4, 3.6, 11.4, 6.8)
-    elif name == "undo":
-        arrow_arc(False)
-    elif name == "redo":
-        arrow_arc(True)
-    elif name == "copy":                   # 列から列へ
-        line(3, 3, 3, 13)
-        line(13, 3, 13, 13)
-        line(5, 8, 11, 8)
-        line(8.8, 5.6, 11.2, 8, 8.8, 10.4)
-    elif name == "diff":                   # ≠
-        line(3.5, 6, 12.5, 6)
-        line(3.5, 10, 12.5, 10)
-        line(10.5, 3, 5.5, 13)
-    elif name == "search":
-        p.drawEllipse(P(7, 7), 4 * s, 4 * s)
-        line(10, 10, 13.5, 13.5)
-    elif name == "celldiff":               # セルの角の印(三角)
-        p.setBrush(color)
-        p.drawPolygon(QtGui.QPolygonF([P(3, 3), P(13, 3), P(3, 13)]))
-    else:
-        raise ValueError("unknown icon %r" % name)
-    p.end()
+            raise ValueError("unknown icon %r" % name)
     return pm
 
 
@@ -392,20 +392,20 @@ class _ToolStrip(QtWidgets.QWidget):
         n = len(self._buttons)
         return n * px + (n - 1 - len(self._heads)) * gap + len(self._heads) * group_gap if n else 0
 
+    @guard_paint
     def paintEvent(self, ev: QtGui.QPaintEvent) -> None:
         """群の間に細い線を 1 本(設計書 P04-2)。色は theme の役割 line、無ければパレットの Mid。"""
         if not self._heads:
             return
         half = self._metrics[3] // 2
-        painter = QtGui.QPainter(self)
-        painter.setPen(QtGui.QPen(_theme_colour("line") or self.palette().color(QtGui.QPalette.Mid), 1))
-        for b in self._heads:
-            g = b.geometry()
-            if self.orientation() == Qt.Vertical:
-                painter.drawLine(3, g.top() - half, self.width() - 4, g.top() - half)
-            else:
-                painter.drawLine(g.left() - half, 3, g.left() - half, self.height() - 4)
-        painter.end()
+        with QtGui.QPainter(self) as painter:
+            painter.setPen(QtGui.QPen(_theme_colour("line") or self.palette().color(QtGui.QPalette.Mid), 1))
+            for b in self._heads:
+                g = b.geometry()
+                if self.orientation() == Qt.Vertical:
+                    painter.drawLine(3, g.top() - half, self.width() - 4, g.top() - half)
+                else:
+                    painter.drawLine(g.left() - half, 3, g.left() - half, self.height() - 4)
 
 
 class _FlowPort:

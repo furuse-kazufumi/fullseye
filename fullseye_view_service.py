@@ -26,6 +26,7 @@ import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
 import fullseye_view_kinds
 import fullseye_view_owner as owners
+from fullseye_view_paint import grab_picture, paint_error_reporter
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
 import fullseye_view_tools as rows
@@ -2208,13 +2209,12 @@ def serve(endpoint):
                 sign = app.windowIcon().pixmap(QtCore.QSize(size, size), 1.0)
                 if sign.isNull():
                     continue
-                pen = QtGui.QPainter(sign)
-                pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                side = sign.width() / sign.devicePixelRatio()
-                pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
-                pen.setBrush(QtGui.QColor(color))
-                pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
-                pen.end()
+                with QtGui.QPainter(sign) as pen:
+                    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                    side = sign.width() / sign.devicePixelRatio()
+                    pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
+                    pen.setBrush(QtGui.QColor(color))
+                    pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
                 self.icon.addPixmap(sign)
 
         def pinned_icon(self):
@@ -3009,7 +3009,7 @@ def serve(endpoint):
                 part = QtCore.QRect(canvas.mapTo(window, QtCore.QPoint(0, 0)), canvas.size())
             space = QtCore.QBuffer()
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
-            window.grab(part).toImage().save(space, "PNG")
+            grab_picture(window, part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
                     "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
 
@@ -3030,7 +3030,7 @@ def serve(endpoint):
                             "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
                 window.resize(640, 640)
                 window.winId()
-                window.grab()
+                grab_picture(window)
             finally:
                 window.by_call = True
                 if window.pane is not None:
@@ -3136,19 +3136,21 @@ def serve(endpoint):
 
     service = Service()
 
-    def trouble(kind, value, where):
-        """An error while drawing has no caller: keep it for the answer to the one who waits for the picture."""
+    def trouble(kind, value, where, *, report=True):
+        """待っている表示要求には毎回エラーを記録する。 / Record every failure for the pending show request."""
         text = str(value).rsplit("Error calling Python override of ", 1)[-1].partition("(): ")     # Qt repeats this for every level
         text = " ".join((text[2] or text[0]).split())[:200]
         service.trouble = time.monotonic(), "%s: %s" % (kind.__name__, text) if text else kind.__name__
-        sys.__excepthook__(kind, value, where)
+        if report:
+            sys.__excepthook__(kind, value, where)
     sys.excepthook = trouble
     app.installEventFilter(service)
     if os.name != "nt":                                          # the system ends or somebody ends this program: leave no socket and no lock
         import signal
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
-    code = app.exec()
+    with paint_error_reporter(trouble):
+        code = app.exec()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)
@@ -3164,18 +3166,17 @@ def program_icon(QtGui, QtCore, folder=None):
             return found
     drawn = QtGui.QPixmap(256, 256)
     drawn.fill(QtCore.Qt.GlobalColor.transparent)
-    pen = QtGui.QPainter(drawn)
-    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    pen.setPen(QtCore.Qt.PenStyle.NoPen)
-    dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
-    for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
-        pen.setBrush(QtGui.QColor(color))
-        pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
-    pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
-    pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
-    pen.setBrush(QtGui.QColor("#FFF3D6"))
-    pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
-    pen.end()
+    with QtGui.QPainter(drawn) as pen:
+        pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        pen.setPen(QtCore.Qt.PenStyle.NoPen)
+        dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
+        for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
+            pen.setBrush(QtGui.QColor(color))
+            pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
+        pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
+        pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
+        pen.setBrush(QtGui.QColor("#FFF3D6"))
+        pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
     return QtGui.QIcon(drawn)
 
 

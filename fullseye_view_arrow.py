@@ -39,18 +39,17 @@ def pinned_icon(QtGui, QtCore, plain):
             picture = picture.scaled(size, size, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         picture = picture.convertToFormat(QtGui.QImage.Format.Format_ARGB32_Premultiplied)
         picture.setDevicePixelRatio(1.0)
-        pen = QtGui.QPainter(picture)
-        pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        for what, colour, width, points in arrow(size):
-            shape = QtGui.QPolygonF([QtCore.QPointF(x, y) for x, y in points])
-            if what == "line":
-                pen.setPen(QtGui.QPen(QtGui.QColor(colour), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap if len(points) == 2 else Qt.PenCapStyle.RoundCap,
-                                      Qt.PenJoinStyle.RoundJoin))
-                pen.drawPolyline(shape)
-            else:
-                pen.setPen(Qt.PenStyle.NoPen)
-                pen.setBrush(QtGui.QColor(colour))
-                pen.drawPolygon(shape)
-        pen.end()
+        with QtGui.QPainter(picture) as pen:
+            pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            for what, colour, width, points in arrow(size):
+                shape = QtGui.QPolygonF([QtCore.QPointF(x, y) for x, y in points])
+                if what == "line":
+                    pen.setPen(QtGui.QPen(QtGui.QColor(colour), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap if len(points) == 2 else Qt.PenCapStyle.RoundCap,
+                                          Qt.PenJoinStyle.RoundJoin))
+                    pen.drawPolyline(shape)
+                else:
+                    pen.setPen(Qt.PenStyle.NoPen)
+                    pen.setBrush(QtGui.QColor(colour))
+                    pen.drawPolygon(shape)
         icon.addPixmap(QtGui.QPixmap.fromImage(picture))
     return icon

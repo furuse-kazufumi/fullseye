@@ -31,6 +31,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_editops as eo
 import studio_settings
+from fullseye_view_paint import guard_paint
 
 _K = QtCore.Qt
 _MODS = _K.ShiftModifier | _K.ControlModifier | _K.AltModifier | _K.MetaModifier
@@ -202,6 +203,7 @@ class _Overlay(QtWidgets.QWidget):
         self.setAttribute(_K.WA_NoSystemBackground, True)
         self.setFocusPolicy(_K.NoFocus)
 
+    @guard_paint
     def paintEvent(self, ev):                                   # noqa: N802 (Qt の名前)
         ops = self._ops()
         if ops is not None:
@@ -1305,19 +1307,18 @@ class EditOps(QtCore.QObject):
 
     def paint_overlay(self, widget: QtWidgets.QWidget) -> None:
         """重ねた部品の描画(桁の目安の線 → カーソル)。"""
-        p = QtGui.QPainter(widget)
-        col = self.colors()
-        line = QtGui.QColor(col["fg"])
-        line.setAlpha(46)
-        h = widget.height()
-        for c in self.rulers:
-            x = int(round(self.ruler_x(c)))
-            if 0 <= x < widget.width():
-                p.fillRect(x, 0, 1, h, line)
-        for r in self.caret_rects():
-            if r.bottom() >= 0 and r.top() <= h:
-                p.fillRect(r, col["fg"])
-        p.end()
+        with QtGui.QPainter(widget) as p:
+            col = self.colors()
+            line = QtGui.QColor(col["fg"])
+            line.setAlpha(46)
+            h = widget.height()
+            for c in self.rulers:
+                x = int(round(self.ruler_x(c)))
+                if 0 <= x < widget.width():
+                    p.fillRect(x, 0, 1, h, line)
+            for r in self.caret_rects():
+                if r.bottom() >= 0 and r.top() <= h:
+                    p.fillRect(r, col["fg"])
 
     # ------------------------------------------------------------------ #
     # メニュー(右クリック・Edit メニュー・コマンドパレット)

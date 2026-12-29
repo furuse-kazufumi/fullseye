@@ -20,6 +20,7 @@ Pure Python on purpose: the contrast and table tests run without a display.
 from __future__ import annotations
 
 from typing import NamedTuple
+from fullseye_view_paint import guard_paint
 
 #: Role -> what it colours (the vocabulary the rest of Studio uses).
 ROLES = {
@@ -647,53 +648,53 @@ def mark_code(editor, trailing=True):
                 self.busy = False
             return True
 
+        @guard_paint
         def paint(self, viewport):
             p = PALETTES[_STATE["theme"]]
-            painter = QtGui.QPainter(viewport)
-            fm = QtGui.QFontMetricsF(editor.font())
-            block = editor.firstVisibleBlock()
-            bottom = viewport.height()
-            count, kinds = 0, {}
-            while block.isValid():
-                top = editor.blockBoundingGeometry(block).translated(editor.contentOffset()).top()
-                if top > bottom:
-                    break
-                found = suspicious_chars(block.text()) if block.isVisible() else []
-                for idx, kind in found:
-                    if kind in ("trailing", "tab") and not self.trailing:
-                        continue
-                    cur = QtGui.QTextCursor(block)
-                    cur.setPosition(block.position() + idx)
-                    r0 = editor.cursorRect(cur)
-                    cur.setPosition(block.position() + idx + 1)
-                    r1 = editor.cursorRect(cur)
-                    w = r1.left() - r0.left() if r1.top() == r0.top() and r1.left() > r0.left() else 0
-                    box = QtCore.QRectF(r0.left(), r0.top(), max(w, 2), r0.height())
-                    if kind in ("wide_space", "wide_ascii", "lookalike"):
-                        # the caution colour as a translucent ground (the glyph stays readable) + a shape:
-                        # a frame for the space that is not a space, an underline for the others
-                        ground = QtGui.QColor(p["warn"]); ground.setAlpha(70)
-                        painter.fillRect(box, ground)
-                        if kind == "wide_space":
-                            painter.setPen(QtGui.QPen(QtGui.QColor(p["warn"]), 1))
-                            painter.drawRect(box.adjusted(1.5, 2.5, -1.5, -2.5))
-                        else:
-                            painter.fillRect(QtCore.QRectF(box.left(), box.bottom() - 2, box.width(), 2),
-                                             QtGui.QColor(p["warn"]))
-                    elif kind == "invisible":
-                        painter.fillRect(QtCore.QRectF(box.left() - 1, box.top() + 1, 2, box.height() - 2), QtGui.QColor(p["err"]))
-                    else:                                    # trailing space / tab: faint
-                        col = QtGui.QColor(p["off"]); col.setAlpha(110)
-                        if kind == "tab" or block.text()[idx] == "\t":
-                            y = box.center().y()
-                            painter.setPen(QtGui.QPen(col, 1))
-                            painter.drawLine(QtCore.QPointF(box.left() + 2, y), QtCore.QPointF(box.right() - 2, y))
-                        else:
-                            painter.fillRect(QtCore.QRectF(box.center().x() - 1, box.center().y() - 1, 2, 2), col)
-                    count += 1
-                    kinds[kind] = kinds.get(kind, 0) + 1
-                block = block.next()
-            painter.end()
+            with QtGui.QPainter(viewport) as painter:
+                fm = QtGui.QFontMetricsF(editor.font())
+                block = editor.firstVisibleBlock()
+                bottom = viewport.height()
+                count, kinds = 0, {}
+                while block.isValid():
+                    top = editor.blockBoundingGeometry(block).translated(editor.contentOffset()).top()
+                    if top > bottom:
+                        break
+                    found = suspicious_chars(block.text()) if block.isVisible() else []
+                    for idx, kind in found:
+                        if kind in ("trailing", "tab") and not self.trailing:
+                            continue
+                        cur = QtGui.QTextCursor(block)
+                        cur.setPosition(block.position() + idx)
+                        r0 = editor.cursorRect(cur)
+                        cur.setPosition(block.position() + idx + 1)
+                        r1 = editor.cursorRect(cur)
+                        w = r1.left() - r0.left() if r1.top() == r0.top() and r1.left() > r0.left() else 0
+                        box = QtCore.QRectF(r0.left(), r0.top(), max(w, 2), r0.height())
+                        if kind in ("wide_space", "wide_ascii", "lookalike"):
+                            # the caution colour as a translucent ground (the glyph stays readable) + a shape:
+                            # a frame for the space that is not a space, an underline for the others
+                            ground = QtGui.QColor(p["warn"]); ground.setAlpha(70)
+                            painter.fillRect(box, ground)
+                            if kind == "wide_space":
+                                painter.setPen(QtGui.QPen(QtGui.QColor(p["warn"]), 1))
+                                painter.drawRect(box.adjusted(1.5, 2.5, -1.5, -2.5))
+                            else:
+                                painter.fillRect(QtCore.QRectF(box.left(), box.bottom() - 2, box.width(), 2),
+                                                 QtGui.QColor(p["warn"]))
+                        elif kind == "invisible":
+                            painter.fillRect(QtCore.QRectF(box.left() - 1, box.top() + 1, 2, box.height() - 2), QtGui.QColor(p["err"]))
+                        else:                                    # trailing space / tab: faint
+                            col = QtGui.QColor(p["off"]); col.setAlpha(110)
+                            if kind == "tab" or block.text()[idx] == "\t":
+                                y = box.center().y()
+                                painter.setPen(QtGui.QPen(col, 1))
+                                painter.drawLine(QtCore.QPointF(box.left() + 2, y), QtCore.QPointF(box.right() - 2, y))
+                            else:
+                                painter.fillRect(QtCore.QRectF(box.center().x() - 1, box.center().y() - 1, 2, 2), col)
+                        count += 1
+                        kinds[kind] = kinds.get(kind, 0) + 1
+                    block = block.next()
             self.count, self.kinds = count, kinds
             del fm
 

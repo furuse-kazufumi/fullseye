@@ -14,6 +14,7 @@ import fullseye_view_tips as tips
 from fullseye_view_chart_draw import Scene, paint, qt_width
 from fullseye_view_insets_model import BUTTONS, Look, View, panel
 from fullseye_view_insets_words import tr
+from fullseye_view_paint import guard_paint
 
 LARGER = 1.25                                                    # the letters of the notes in a large window
 _classes = {}
@@ -407,14 +408,14 @@ def parts(QtWidgets, QtGui, QtCore):
             if found and event.button() == Qt.MouseButton.LeftButton:
                 insets.choose(found[0], found[1], "turn" if event.modifiers() & MORE else "set")
 
+        @guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg1")))
-            if self.made:
-                draw(self.made.scene, p, self.font())
-            if self.notes.alone:                                 # the picture is hidden: this is the drawing that the window waits for
-                p.end()
-                self.notes.parent().canvas.drawn.emit()
+            with QtGui.QPainter(self) as p:
+                p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg1")))
+                if self.made:
+                    draw(self.made.scene, p, self.font())
+                if self.notes.alone:                                 # the picture is hidden: this is the drawing that the window waits for
+                    self.notes.parent().canvas.drawn.emit()
 
     class Notes(QtWidgets.QScrollArea):
         """Beside the picture in the large window of an inset: its numbers, texts and drawings."""

@@ -19,6 +19,7 @@ from fullseye_plot_words import word
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import Look
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import guard_paint
 
 _classes = {}
 
@@ -34,97 +35,97 @@ def icon(QtGui, QtCore, name, px=40):
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
-    p, s = QtGui.QPainter(pm), px / 20.0
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
-    ink = QtGui.QColor(studio_theme.colour("text"))
+    with QtGui.QPainter(pm) as p:
+        s = px / 20.0
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+        ink = QtGui.QColor(studio_theme.colour("text"))
 
-    def lines(*points, width=1.7):
-        p.setPen(QtGui.QPen(ink, width * s, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
-        p.drawPolyline([QtCore.QPointF(x * s, y * s) for x, y in points])
+        def lines(*points, width=1.7):
+            p.setPen(QtGui.QPen(ink, width * s, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin))
+            p.drawPolyline([QtCore.QPointF(x * s, y * s) for x, y in points])
 
-    def dashes(y):
-        for x in (3.2, 8.4, 13.6):
-            lines((x, y), (x + 3, y), width=1.1)
-    if name == "individuals":
-        dashes(4)
-        dashes(16)
-        lines((3.5, 11), (6.5, 8), (9.5, 12.5), (13, 7), (16.5, 10.5))
-    elif name == "xbar_r":                                       # two charts, one above the other
-        lines((3.5, 6), (7, 3.5), (10.5, 7.5), (14, 4), (16.5, 6))
-        lines((3, 10), (17, 10), width=1.1)
-        lines((3.5, 16), (7, 13), (10.5, 15.5), (14, 12.8), (16.5, 15))
-    elif name == "ewma":                                         # limits that open
-        lines((3.5, 8), (6, 5.5), (9, 4.3), (16.5, 4), width=1.1)
-        lines((3.5, 12), (6, 14.5), (9, 15.7), (16.5, 16), width=1.1)
-        lines((3.5, 10), (8, 10.8), (12, 9), (16.5, 7))
-    elif name == "cusum":
-        dashes(4)
-        lines((3.5, 16), (8, 16), (10, 13.5), (12, 14), (16.5, 5.5))
-    elif name == "capability":                                   # bars between two limits
-        lines((3.6, 3.5), (3.6, 16.5), width=1.1)
-        lines((16.4, 3.5), (16.4, 16.5), width=1.1)
-        for x, y in ((6.6, 12.5), (10, 5.5), (13.4, 11.5)):
-            lines((x, 16), (x, y), width=2.2)
-    elif name == "box":
-        for x, a, b, c, d in ((6, 3.5, 7, 12, 15), (14, 5, 9, 14, 17)):
-            lines((x, a), (x, b), width=1.1)
-            lines((x, c), (x, d), width=1.1)
-            lines((x - 2.6, b), (x + 2.6, b), (x + 2.6, c), (x - 2.6, c), (x - 2.6, b))
-    elif name == "errorbar":
-        for x, a, b in ((5, 5, 13), (10, 3.5, 10), (15, 8, 16)):
-            lines((x, a), (x, b), width=1.3)
-            lines((x - 1.8, a), (x + 1.8, a), width=1.3)
-            lines((x - 1.8, b), (x + 1.8, b), width=1.3)
-            lines((x - 0.4, (a + b) / 2), (x + 0.4, (a + b) / 2), width=3.6)
-    elif name == "pareto":
-        for x, y in ((5, 8.5), (10, 12), (15, 14)):
-            lines((x, 16.5), (x, y), width=2.4)
-        lines((5, 7), (10, 4.5), (16, 3.5), width=1.1)
-    elif name == "bar":
-        for x, y in ((4.5, 10), (7.5, 6), (12.5, 12), (15.5, 4.5)):
-            lines((x, 16), (x, y), width=2.2)
-    elif name == "area":
-        lines((3.5, 16.5), (3.5, 10), (8, 5.5), (12, 9), (16.5, 4), (16.5, 16.5), (3.5, 16.5))
-        lines((3.5, 13.5), (8, 11), (12, 13), (16.5, 10), width=1.1)
-    elif name == "radar":
-        lines((10, 2.5), (17, 7.8), (14.4, 16.2), (5.6, 16.2), (3, 7.8), (10, 2.5), width=1.1)
-        lines((10, 5.5), (13.4, 9), (12.6, 13.6), (7.6, 13), (6, 8.8), (10, 5.5))
-    elif name == "pie":
-        p.setPen(QtGui.QPen(ink, 1.5 * s))
-        p.drawEllipse(QtCore.QPointF(10 * s, 10 * s), 7 * s, 7 * s)
-        lines((10, 3), (10, 10), (16, 13.5), width=1.5)
-        lines((10, 10), (4.2, 13.8), width=1.5)
-    elif name == "treemap":
-        lines((3, 3), (17, 3), (17, 17), (3, 17), (3, 3))
-        lines((10.5, 3), (10.5, 17), width=1.4)
-        lines((10.5, 10.5), (17, 10.5), width=1.4)
-        lines((14, 10.5), (14, 17), width=1.4)
-    elif name == "waterfall":
-        for x, a, b in ((4, 16.5, 11), (8, 11, 5), (12, 5, 9), (16, 16.5, 9)):
-            lines((x, a), (x, b), width=2.4)
-    elif name == "combo":
-        for x, y in ((5, 11), (10, 9), (15, 12)):
-            lines((x, 16.5), (x, y), width=2.4)
-        lines((4, 8), (10, 3.5), (16, 6), width=1.4)
-    elif name == "bubble":
-        p.setPen(QtGui.QPen(ink, 1.5 * s))
-        for x, y, r in ((7, 12, 3.6), (14, 6.5, 2.5), (15, 15, 1.4)):
-            p.drawEllipse(QtCore.QPointF(x * s, y * s), r * s, r * s)
-    elif name == "heatmap":
-        for i, strong in enumerate((1.0, 0.3, 0.6, 0.45, 0.8, 0.2, 0.15, 0.55, 1.0)):
-            p.setOpacity(strong)
-            p.fillRect(QtCore.QRectF((3 + i % 3 * 4.8) * s, (3 + i // 3 * 4.8) * s, 4.2 * s, 4.2 * s), ink)
-        p.setOpacity(1.0)
-    elif name == "contour":
-        p.setPen(QtGui.QPen(ink, 1.4 * s))
-        for r in (2.0, 4.5, 7.2):
-            p.drawEllipse(QtCore.QPointF((10 + (7.2 - r) * 0.25) * s, 10 * s), r * s, r * 0.85 * s)
-    elif name == "marked":
-        p.setPen(QtCore.Qt.PenStyle.NoPen)
-        p.setBrush(ink)
-        p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((10, 4), (15, 9), (10, 14), (5, 9))])
-        lines((3.5, 17), (16.5, 17), width=1.1)
-    p.end()
+        def dashes(y):
+            for x in (3.2, 8.4, 13.6):
+                lines((x, y), (x + 3, y), width=1.1)
+        if name == "individuals":
+            dashes(4)
+            dashes(16)
+            lines((3.5, 11), (6.5, 8), (9.5, 12.5), (13, 7), (16.5, 10.5))
+        elif name == "xbar_r":                                       # two charts, one above the other
+            lines((3.5, 6), (7, 3.5), (10.5, 7.5), (14, 4), (16.5, 6))
+            lines((3, 10), (17, 10), width=1.1)
+            lines((3.5, 16), (7, 13), (10.5, 15.5), (14, 12.8), (16.5, 15))
+        elif name == "ewma":                                         # limits that open
+            lines((3.5, 8), (6, 5.5), (9, 4.3), (16.5, 4), width=1.1)
+            lines((3.5, 12), (6, 14.5), (9, 15.7), (16.5, 16), width=1.1)
+            lines((3.5, 10), (8, 10.8), (12, 9), (16.5, 7))
+        elif name == "cusum":
+            dashes(4)
+            lines((3.5, 16), (8, 16), (10, 13.5), (12, 14), (16.5, 5.5))
+        elif name == "capability":                                   # bars between two limits
+            lines((3.6, 3.5), (3.6, 16.5), width=1.1)
+            lines((16.4, 3.5), (16.4, 16.5), width=1.1)
+            for x, y in ((6.6, 12.5), (10, 5.5), (13.4, 11.5)):
+                lines((x, 16), (x, y), width=2.2)
+        elif name == "box":
+            for x, a, b, c, d in ((6, 3.5, 7, 12, 15), (14, 5, 9, 14, 17)):
+                lines((x, a), (x, b), width=1.1)
+                lines((x, c), (x, d), width=1.1)
+                lines((x - 2.6, b), (x + 2.6, b), (x + 2.6, c), (x - 2.6, c), (x - 2.6, b))
+        elif name == "errorbar":
+            for x, a, b in ((5, 5, 13), (10, 3.5, 10), (15, 8, 16)):
+                lines((x, a), (x, b), width=1.3)
+                lines((x - 1.8, a), (x + 1.8, a), width=1.3)
+                lines((x - 1.8, b), (x + 1.8, b), width=1.3)
+                lines((x - 0.4, (a + b) / 2), (x + 0.4, (a + b) / 2), width=3.6)
+        elif name == "pareto":
+            for x, y in ((5, 8.5), (10, 12), (15, 14)):
+                lines((x, 16.5), (x, y), width=2.4)
+            lines((5, 7), (10, 4.5), (16, 3.5), width=1.1)
+        elif name == "bar":
+            for x, y in ((4.5, 10), (7.5, 6), (12.5, 12), (15.5, 4.5)):
+                lines((x, 16), (x, y), width=2.2)
+        elif name == "area":
+            lines((3.5, 16.5), (3.5, 10), (8, 5.5), (12, 9), (16.5, 4), (16.5, 16.5), (3.5, 16.5))
+            lines((3.5, 13.5), (8, 11), (12, 13), (16.5, 10), width=1.1)
+        elif name == "radar":
+            lines((10, 2.5), (17, 7.8), (14.4, 16.2), (5.6, 16.2), (3, 7.8), (10, 2.5), width=1.1)
+            lines((10, 5.5), (13.4, 9), (12.6, 13.6), (7.6, 13), (6, 8.8), (10, 5.5))
+        elif name == "pie":
+            p.setPen(QtGui.QPen(ink, 1.5 * s))
+            p.drawEllipse(QtCore.QPointF(10 * s, 10 * s), 7 * s, 7 * s)
+            lines((10, 3), (10, 10), (16, 13.5), width=1.5)
+            lines((10, 10), (4.2, 13.8), width=1.5)
+        elif name == "treemap":
+            lines((3, 3), (17, 3), (17, 17), (3, 17), (3, 3))
+            lines((10.5, 3), (10.5, 17), width=1.4)
+            lines((10.5, 10.5), (17, 10.5), width=1.4)
+            lines((14, 10.5), (14, 17), width=1.4)
+        elif name == "waterfall":
+            for x, a, b in ((4, 16.5, 11), (8, 11, 5), (12, 5, 9), (16, 16.5, 9)):
+                lines((x, a), (x, b), width=2.4)
+        elif name == "combo":
+            for x, y in ((5, 11), (10, 9), (15, 12)):
+                lines((x, 16.5), (x, y), width=2.4)
+            lines((4, 8), (10, 3.5), (16, 6), width=1.4)
+        elif name == "bubble":
+            p.setPen(QtGui.QPen(ink, 1.5 * s))
+            for x, y, r in ((7, 12, 3.6), (14, 6.5, 2.5), (15, 15, 1.4)):
+                p.drawEllipse(QtCore.QPointF(x * s, y * s), r * s, r * s)
+        elif name == "heatmap":
+            for i, strong in enumerate((1.0, 0.3, 0.6, 0.45, 0.8, 0.2, 0.15, 0.55, 1.0)):
+                p.setOpacity(strong)
+                p.fillRect(QtCore.QRectF((3 + i % 3 * 4.8) * s, (3 + i // 3 * 4.8) * s, 4.2 * s, 4.2 * s), ink)
+            p.setOpacity(1.0)
+        elif name == "contour":
+            p.setPen(QtGui.QPen(ink, 1.4 * s))
+            for r in (2.0, 4.5, 7.2):
+                p.drawEllipse(QtCore.QPointF((10 + (7.2 - r) * 0.25) * s, 10 * s), r * s, r * 0.85 * s)
+        elif name == "marked":
+            p.setPen(QtCore.Qt.PenStyle.NoPen)
+            p.setBrush(ink)
+            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((10, 4), (15, 9), (10, 14), (5, 9))])
+            lines((3.5, 17), (16.5, 17), width=1.1)
     return QtGui.QIcon(pm)
 
 
@@ -181,20 +182,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.still = QtGui.QPixmap(round(self.width() * ratio), round(self.height() * ratio))
                 self.still.setDevicePixelRatio(ratio)
                 self.scene = scene
-                painter = QtGui.QPainter(self.still)
-                paint(scene, painter, QtGui, QtCore, self.font())
-                painter.end()
+                with QtGui.QPainter(self.still) as painter:
+                    paint(scene, painter, QtGui, QtCore, self.font())
                 self.still_for = key
             return self.still
 
+        @guard_paint
         def paintEvent(self, _event):
-            pane, painter = self.pane, QtGui.QPainter(self)
-            if pane.seen is None:
-                painter.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
-            else:
-                painter.drawPixmap(0, 0, self.draw_still())
-                paint(pane.seen.draw_over(), painter, QtGui, QtCore, self.font())
-            painter.end()
+            pane = self.pane
+            with QtGui.QPainter(self) as painter:
+                if pane.seen is None:
+                    painter.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
+                else:
+                    painter.drawPixmap(0, 0, self.draw_still())
+                    paint(pane.seen.draw_over(), painter, QtGui, QtCore, self.font())
             pane.painted.emit(pane.serial)
 
         def mousePressEvent(self, event):
@@ -289,6 +290,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def boundingRect(self):
             return self.link.canvas.sceneRect()
 
+        @guard_paint
         def paint(self, painter, _option, _widget=None):
             if not self.there() or self.overlay in self.link.other.hidden:
                 return
@@ -305,15 +307,17 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 painter.drawRect(QtCore.QRectF(x0 - gap, y0 - gap, x1 - x0 + 2 * gap, y1 - y0 + 2 * gap))
                 if rows.size <= 40:                    # the number of the point, at the size of the screen
                     painter.save()
-                    painter.translate(x0 - gap, y0 - gap)
-                    painter.scale(1 / scale, 1 / scale)
-                    painter.setFont(font)
-                    size, text = QtGui.QFontMetricsF(font), str(row + 1)
-                    plate = QtCore.QRectF(0, -size.height(), size.horizontalAdvance(text) + 6, size.height())
-                    painter.fillRect(plate, QtGui.QColor(studio_theme.colour("bg0")))
-                    painter.setPen(QtGui.QColor(studio_theme.colour("text")))
-                    painter.drawText(plate, Qt.AlignmentFlag.AlignCenter, text)
-                    painter.restore()
+                    try:
+                        painter.translate(x0 - gap, y0 - gap)
+                        painter.scale(1 / scale, 1 / scale)
+                        painter.setFont(font)
+                        size, text = QtGui.QFontMetricsF(font), str(row + 1)
+                        plate = QtCore.QRectF(0, -size.height(), size.horizontalAdvance(text) + 6, size.height())
+                        painter.fillRect(plate, QtGui.QColor(studio_theme.colour("bg0")))
+                        painter.setPen(QtGui.QColor(studio_theme.colour("text")))
+                        painter.drawText(plate, Qt.AlignmentFlag.AlignCenter, text)
+                    finally:
+                        painter.restore()
 
     class PictureLink(QtCore.QObject):
         """Between a chart and a picture window: an event filter and one item in its scene; the picture pane itself is not changed."""
@@ -615,23 +619,21 @@ def pane_class(QtWidgets, QtGui, QtCore):
             image.fill(QtGui.QColor(studio_theme.colour("bg1")))
             values = item["arrays"][0].ravel()
             values = values[values == values][:: max(1, values.size // 120)]
-            painter = QtGui.QPainter(image)
-            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
-            painter.setPen(QtGui.QPen(QtGui.QColor(studio_theme.colour("accent")), 2))
-            if item["meta"].get("groups"):                       # bars: the share of each group
-                counts = {}
-                for name, v in zip(item["meta"]["groups"], item["arrays"][0].tolist()):
-                    counts[name] = counts.get(name, 0) + (v if item["meta"]["plot"] == "pareto" else 1)
-                counts = sorted(counts.values(), reverse=True)[:12]
-                for i, v in enumerate(counts):
-                    wide, high = image.width() * 0.92 / len(counts), image.height() * 0.85 * v / (max(counts) or 1)
-                    painter.fillRect(QtCore.QRectF(image.width() * 0.04 + i * wide, image.height() * 0.95 - high, wide * 0.8, high), QtGui.QColor(studio_theme.colour("accent")))
-                painter.end()
-                return image
-            low, span = float(values.min()), float(values.max() - values.min()) or 1.0
-            painter.drawPolyline([QtCore.QPointF(image.width() * (0.04 + 0.92 * i / max(1, values.size - 1)), image.height() * (0.9 - 0.8 * (float(v) - low) / span))
-                                  for i, v in enumerate(values)])
-            painter.end()
+            with QtGui.QPainter(image) as painter:
+                painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+                painter.setPen(QtGui.QPen(QtGui.QColor(studio_theme.colour("accent")), 2))
+                if item["meta"].get("groups"):                       # bars: the share of each group
+                    counts = {}
+                    for name, v in zip(item["meta"]["groups"], item["arrays"][0].tolist()):
+                        counts[name] = counts.get(name, 0) + (v if item["meta"]["plot"] == "pareto" else 1)
+                    counts = sorted(counts.values(), reverse=True)[:12]
+                    for i, v in enumerate(counts):
+                        wide, high = image.width() * 0.92 / len(counts), image.height() * 0.85 * v / (max(counts) or 1)
+                        painter.fillRect(QtCore.QRectF(image.width() * 0.04 + i * wide, image.height() * 0.95 - high, wide * 0.8, high), QtGui.QColor(studio_theme.colour("accent")))
+                    return image
+                low, span = float(values.min()), float(values.max() - values.min()) or 1.0
+                painter.drawPolyline([QtCore.QPointF(image.width() * (0.04 + 0.92 * i / max(1, values.size - 1)), image.height() * (0.9 - 0.8 * (float(v) - low) / span))
+                                      for i, v in enumerate(values)])
             return image
 
         def tool_actions(self):
@@ -710,9 +712,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             scene = self.seen.whole(*size, look.dark, self.lang, look.em)
             image = QtGui.QImage(round(size[0] * scale), round(size[1] * scale), QtGui.QImage.Format.Format_RGB32)
             image.setDevicePixelRatio(scale)
-            painter = QtGui.QPainter(image)
-            paint(scene, painter, QtGui, QtCore, self.canvas.font())
-            painter.end()
+            with QtGui.QPainter(image) as painter:
+                paint(scene, painter, QtGui, QtCore, self.canvas.font())
             return image
 
         def save(self, path):

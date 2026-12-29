@@ -26,6 +26,7 @@ from fullseye_view_overlays import Overlays
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, UNKNOWN_COLOUR, FeatureModel
 from fullseye_view_features_words import language, word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
+from fullseye_view_paint import grab_picture, guard_paint
 
 LOOK_LEAST = 24                                                  # a region smaller than this on the screen is enlarged when it is looked at
 NUMBERS_MOST, NUMBERS_ALL, NUMBERS_SURE = 400, 2000, 20          # numbers drawn in one picture: automatic, all; selected ones that are always there
@@ -660,6 +661,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._ground = ground
             return self._ground
 
+        @guard_paint
         def paintEvent(self, event):
             with QtGui.QPainter(self) as pen:
                 if self.model is None:
@@ -1000,6 +1002,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._measure()
 
         # -- drawing ------------------------------------------------------------------------------ #
+        @guard_paint
         def paintEvent(self, event):
             with QtGui.QPainter(self.viewport()) as pen:
                 area = self.viewport().rect()
@@ -1886,7 +1889,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 for part, over in hovers:                        # buttons that are there only under the mouse
                     part._hover = -1 if type(over) is int else None
                 try:
-                    image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
+                    image = grab_picture(self).toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
                 finally:
                     self.canvas.bare = False
                     for part, over in hovers:

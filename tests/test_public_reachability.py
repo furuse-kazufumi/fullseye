@@ -55,8 +55,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 違うので名前照合では届かないが、op 経由では毎回走っている)、例の登録簿。
 #: 数字は不可視な関数の本数で、増減しても意図的なら書き換えてよい。
 _INTERNAL = {
-    # Shared Python, CLI and MCP compatibility helpers / Python・CLI・MCP の旧名を解決する内部部品。
-    "_data_kind": 10,
     # 2026-12-27 領域の特徴量の表(公開の入口は object_table / object_select / object_items / object_suggest)の内側の 2 層:
     # objruns = 領域を行ごとの区間で持つ、objitems = 項目の辞書(object_items がそのまま返す)。
     "objruns": 2, "objitems": 2,
@@ -677,9 +675,7 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-28 feat/charts-more: 2427 → 2435(+8)。fullseye_plot_more の入口で、窓と描画のモジュールが呼ぶ(build・again・possible・draw・at・rows_in・draw_selection・tell)。
 # 2026-12-29 1.3.12 を合わせた木で数え直した値: 2428 → 2450(+22)。窓の部品だけで、fullseye_plot_more 8・fullseye_view_tour 7・
 #   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
-# Data-kind migration: measured 2452 at e2cf2338d6 and 2465 with the aliases.
-# データ種移行の実測。互換層 10 本、fslib と opassist の正準名 3 本が増えた。
-_HIDDEN_FUNCTIONS_TODAY = 2465
+_HIDDEN_FUNCTIONS_TODAY = 2450
 
 
 def _hidden_total():

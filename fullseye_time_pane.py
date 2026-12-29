@@ -19,6 +19,7 @@ from defs_io import write_output
 from fullseye_time import FORMAT, KINDS, Report, _union, number, parse_limit, parse_rule, shown_ms, text_limit, text_ms
 from fullseye_time_widget import tr
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import grab_picture, guard_paint
 
 COLOURS = {"compute": "accent", "read": "ok", "write": "ok", "display": "title", "load": "off", "start": "off", "other": "off"}
 PLOTS = ("steps", "compare", "cycles")
@@ -171,49 +172,50 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.setToolTip(self.accessibleName())
             self.update()
 
+        @guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), colour("bg1"))
-            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-            large = QtGui.QFont(self.font())
-            large.setPixelSize(round(max(12, QtGui.QFontInfo(self.font()).pixelSize()) * 1.75))
-            large.setBold(True)
-            small, left, right, middle = self.fontMetrics(), self.room, self.width() - 10, Qt.AlignmentFlag.AlignVCenter
-            number_wide, rest, badge = QtGui.QFontMetrics(large).horizontalAdvance(self.big), self.facts, self.badge
-            wide = small.horizontalAdvance(badge[0]) + 18 if badge else 0
-            if badge and left + number_wide + 12 > right - wide:  # a narrow window: pass or fail comes first in the second line
-                rest, badge = "   ·   ".join(filter(None, (badge[0], rest))), None
-            if badge:
-                text, good = badge
-                box = QtCore.QRect(right - wide, (self.ROW - small.height() - 6) // 2 + 1, wide, small.height() + 6)
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(colour("ok" if good else "err"))
-                p.drawRoundedRect(box, 4, 4)
-                p.setPen(colour("accent_ink"))
-                p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
-                right = box.left() - 10
-            p.setFont(large)
-            p.setPen(colour("readout" if self.big != "-" else "muted"))
-            p.drawText(QtCore.QRect(left, 0, max(0, right - left), self.ROW), middle, self.big)
-            p.setFont(self.font())
-            p.setPen(colour("text"))
-            at = left + number_wide + 12
-            if small.horizontalAdvance(self.how) <= right - at:
-                p.drawText(QtCore.QRect(at, 3, right - at, self.ROW - 3), middle, self.how)
-            else:                                                # no room beside the number: it comes first in the second line
-                rest = "   ·   ".join(filter(None, (self.how, rest)))
-            p.setPen(colour("muted"))
-            line = QtCore.QRect(10, self.ROW, self.width() - 20, small.height() + 4)
-            p.drawText(line, middle, small.elidedText(rest, Qt.TextElideMode.ElideRight, line.width()))
-            signs = ((tr("computing"), colour("text")), (tr("waiting"), colour("off", 90)))
-            need = sum(small.horizontalAdvance(word) + 34 for word, _ in signs)
-            self.fits = need + small.horizontalAdvance(rest) + 20 < line.width()
-            if self.legend and self.fits and "legend" not in self.hidden:
-                at = line.right() - need + 12
-                for word, ink in signs:
-                    p.fillRect(at, line.center().y(), 16, 3, ink)
-                    p.drawText(QtCore.QRect(at + 21, line.top(), need, line.height()), middle, word)
-                    at += small.horizontalAdvance(word) + 34
+            with QtGui.QPainter(self) as p:
+                p.fillRect(self.rect(), colour("bg1"))
+                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                large = QtGui.QFont(self.font())
+                large.setPixelSize(round(max(12, QtGui.QFontInfo(self.font()).pixelSize()) * 1.75))
+                large.setBold(True)
+                small, left, right, middle = self.fontMetrics(), self.room, self.width() - 10, Qt.AlignmentFlag.AlignVCenter
+                number_wide, rest, badge = QtGui.QFontMetrics(large).horizontalAdvance(self.big), self.facts, self.badge
+                wide = small.horizontalAdvance(badge[0]) + 18 if badge else 0
+                if badge and left + number_wide + 12 > right - wide:  # a narrow window: pass or fail comes first in the second line
+                    rest, badge = "   ·   ".join(filter(None, (badge[0], rest))), None
+                if badge:
+                    text, good = badge
+                    box = QtCore.QRect(right - wide, (self.ROW - small.height() - 6) // 2 + 1, wide, small.height() + 6)
+                    p.setPen(Qt.PenStyle.NoPen)
+                    p.setBrush(colour("ok" if good else "err"))
+                    p.drawRoundedRect(box, 4, 4)
+                    p.setPen(colour("accent_ink"))
+                    p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
+                    right = box.left() - 10
+                p.setFont(large)
+                p.setPen(colour("readout" if self.big != "-" else "muted"))
+                p.drawText(QtCore.QRect(left, 0, max(0, right - left), self.ROW), middle, self.big)
+                p.setFont(self.font())
+                p.setPen(colour("text"))
+                at = left + number_wide + 12
+                if small.horizontalAdvance(self.how) <= right - at:
+                    p.drawText(QtCore.QRect(at, 3, right - at, self.ROW - 3), middle, self.how)
+                else:                                                # no room beside the number: it comes first in the second line
+                    rest = "   ·   ".join(filter(None, (self.how, rest)))
+                p.setPen(colour("muted"))
+                line = QtCore.QRect(10, self.ROW, self.width() - 20, small.height() + 4)
+                p.drawText(line, middle, small.elidedText(rest, Qt.TextElideMode.ElideRight, line.width()))
+                signs = ((tr("computing"), colour("text")), (tr("waiting"), colour("off", 90)))
+                need = sum(small.horizontalAdvance(word) + 34 for word, _ in signs)
+                self.fits = need + small.horizontalAdvance(rest) + 20 < line.width()
+                if self.legend and self.fits and "legend" not in self.hidden:
+                    at = line.right() - need + 12
+                    for word, ink in signs:
+                        p.fillRect(at, line.center().y(), 16, 3, ink)
+                        p.drawText(QtCore.QRect(at + 21, line.top(), need, line.height()), middle, word)
+                        at += small.horizontalAdvance(word) + 34
 
     # ----------------------------------------------------------------------- #
     class Chart(QtWidgets.QWidget):
@@ -520,17 +522,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
             usual = max(self.lines.get("p99") or 0.0, self.lines.get("median") or 0.0) * 1.6
             return max(min(most, usual or most) * 1.1, (self.limit or 0.0) * 1.15, 1e-6)
 
+        @guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.drawPixmap(0, 0, self.picture())
-            field = self.field()
-            if self.mouse is not None and field.left() <= self.mouse.x() <= field.right():
-                p.setPen(colour("text", 170))
-                p.drawLine(self.mouse.x(), field.top(), self.mouse.x(), field.bottom())
-            if self.hasFocus():
-                p.setPen(colour("accent_hi"))
-                p.drawRect(self.rect().adjusted(0, 0, -1, -1))
-            self.drawn.emit()
+            with QtGui.QPainter(self) as p:
+                p.drawPixmap(0, 0, self.picture())
+                field = self.field()
+                if self.mouse is not None and field.left() <= self.mouse.x() <= field.right():
+                    p.setPen(colour("text", 170))
+                    p.drawLine(self.mouse.x(), field.top(), self.mouse.x(), field.bottom())
+                if self.hasFocus():
+                    p.setPen(colour("accent_hi"))
+                    p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+                self.drawn.emit()
 
         # -- the mouse ------------------------------------------------------------ #
         def under(self, position):
@@ -1179,7 +1182,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             try:
                 for one in tools:
                     one.hide()
-                return self.grab().toImage()
+                return grab_picture(self).toImage()
             finally:
                 self.chart.mouse, self.head.room = mouse, room
                 for one in tools:

@@ -411,11 +411,13 @@ def paint(scene, painter, QtGui, QtCore, base_font):
                 "left": Qt.AlignmentFlag.AlignLeft, "center": Qt.AlignmentFlag.AlignHCenter, "right": Qt.AlignmentFlag.AlignRight}[align]
             box = QtCore.QRectF({"left": 0, "center": -1500, "right": -3000}[align], -40, 3000, 80)
             painter.save()
-            painter.translate(x, y)
-            if turn:
-                painter.rotate(-90)
-            painter.drawText(box, int(flags), text)
-            painter.restore()
+            try:
+                painter.translate(x, y)
+                if turn:
+                    painter.rotate(-90)
+                painter.drawText(box, int(flags), text)
+            finally:
+                painter.restore()
 
 
 def sized(base, size, bold, QtGui):
