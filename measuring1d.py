@@ -490,7 +490,7 @@ _WIDTH_BLUR_RATIO = 3.2
 _WIDTH_LOCALIZATION_LIMIT = 1.0
 _WIDTH_POOL_SIGMA = 3.3
 _WIDTH_POOL_NOISE_REDUCTION = 0.58
-_WIDTH_POWER_Z = float(special.ndtri(0.95))
+_WIDTH_POWER_Z = 1.6448536269514722      # special.ndtri(0.95), written out: asking for it here loads scipy.special at every start
 
 
 def _width_noise(im):

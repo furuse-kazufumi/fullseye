@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: 20a83d7c712a -->
+<!-- i18n-source-sha: 8cedd3ed08cc -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->

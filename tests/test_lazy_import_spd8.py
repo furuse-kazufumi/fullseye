@@ -18,8 +18,8 @@ import ops
 listed = fullseye.list_ops()
 expected = len(ops.REGISTRY) + len(imgops_nary.build_nary())
 assert len(listed) == expected, (len(listed), expected)
-if len(ops.REGISTRY) == 947:
-    assert len(listed) == 964
+if len(ops.REGISTRY) == 949:
+    assert len(listed) == 966
 """
 
 
@@ -52,6 +52,13 @@ assert all(name not in sys.modules for name in targets), {
         text=True,
     )
     assert result.returncode == 0, result.stderr or result.stdout
+
+
+def test_the_number_written_out_is_the_one_of_scipy():
+    from scipy import special
+
+    import measuring1d
+    assert abs(measuring1d._WIDTH_POWER_Z - float(special.ndtri(0.95))) <= 2.3e-10
 
 
 def test_lazy_backend_representatives_resolve_on_first_call():
