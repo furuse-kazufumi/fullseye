@@ -1,16 +1,23 @@
 """Robot-to-object separation from pinhole depth images. / ピンホール深度画像からロボットと物体の距離を求める。
 
-This is not a safety device and is not certified for protecting people. It is a planning and checking aid.
-これは人を保護する安全装置ではなく、計画と確認のための道具。
+This is for planning and for studying a layout. It is not a monitor for a moving robot, not a safety device,
+and not certified for protecting people. Nothing can be decided about space the cameras do not reach. If their
+range is shorter than the diagonal of the room, the far walls give no return and the answer is often unknown.
+計画・配置の検討用。動いている間の監視にも安全装置にも使えず、人を保護する認証も受けていない。
+カメラの届かない空間は判定できない。届く距離が部屋の対角より短いと奥の壁が写らず、unknown になりやすい。
 
 A camera supplies fx, fy, cx, cy, width, height, R (camera-to-world rotation), t_mm (optical centre),
 and depth_mm (first-return optical-axis depth along each pixel's centre ray). Camera origins must be
-free. Use NaN for missing, blended, or ambiguous returns. A radius derived from smallest_object_mm
+free. NaN, 0 and values of max_range_mm or more mean no return. Pixels at a depth step, their neighbours and the
+neighbours of missing pixels are not used as evidence of free space, because such pixels can blend two surfaces.
+Mark other ambiguous returns as NaN. A radius derived from smallest_object_mm
 tests whether a ball can fit between the observed rays, the robot, and the floor. Thinner objects or
 features that cannot contain such a ball at the point of closest approach may be missed.
 The centre ray at column c and row r is ((c - cx) / fx, (r - cy) / fy, 1) in camera coordinates.
 カメラは焦点距離、主点、画素数、カメラから世界への回転 R、光学中心 t_mm、光軸深度 depth_mm を渡す。
-カメラ位置は空いていること。深度は画素中心光線の最初の交差を表し、欠測・混合・曖昧な画素は NaN にする。
+カメラ位置は空いていること。深度は画素中心光線の最初の交差を表す。NaN・0・max_range_mm 以上は欠測とする。
+深度の段差と欠測の画素、その隣の画素は二つの面が混ざり得るため、空きの証拠に使わない。
+その他の曖昧な画素は NaN にする。
 smallest_object_mm の直径の球が観測光線とロボット・床の間に入るかを調べる。
 それより薄い物体や最近点に球が収まらない形状は見落とすことがある。
 列 c、行 r の中心光線はカメラ座標で ((c - cx) / fx, (r - cy) / fy, 1)。
@@ -51,8 +58,9 @@ import numpy as np
 
 NOT_A_SAFETY_DEVICE = ("this is not a safety device and is not certified for protecting people; use it to plan "
                        "and check, never as the protective function")
-SOURCE = ("required distance after the idea of speed and separation monitoring in ISO/TS 15066:2016, with the "
-          "approach speed idea of ISO 13855:2010; the formula only, no text of either")
+SOURCE = ("sum of the approach, reaction, stopping, intrusion and uncertainty distances; choose every value from the "
+          "standards that apply and the data of the equipment")
+NOTHING_FOUND = "nothing_found_nearer"
 _GEOMETRY_EPS_MM = 1e-7
 _MAX_GRID_CELLS = 4_000_000
 _CENTRE_REFINEMENT_LEVELS = 4
@@ -81,8 +89,10 @@ def _floor(value, op):
     return z
 
 
-def _depth_array(values, name, h, w, op):
+def _depth_array(values, name, h, w, op, missing_zero=False):
     depth = np.asarray(values, dtype=np.float64)
+    if missing_zero:
+        depth = np.where(depth == 0, np.nan, depth)
     if depth.shape != (h, w):
         raise ValueError("%s: %s must be (height, width) = (%d, %d), got %s" % (op, name, h, w, depth.shape))
     if np.any(np.isinf(depth) | (depth <= 0)):
@@ -110,7 +120,7 @@ def _camera(cam, op, need_depth=True):
     t = _vec(cam.get("t_mm"), "t_mm", op)
     out = {"fx": fx, "fy": fy, "cx": cx, "cy": cy, "W": w, "H": h, "R": R, "t": t}
     if need_depth:
-        out["D"] = _depth_array(cam.get("depth_mm"), "depth_mm", h, w, op)
+        out["D"] = _depth_array(cam.get("depth_mm"), "depth_mm", h, w, op, missing_zero=True)
         if "model_clear_mm" in cam:
             out["model_clear"] = _depth_array(cam["model_clear_mm"], "model_clear_mm", h, w, op)
     return out
@@ -515,6 +525,42 @@ def _resized_parts(parts, offset):
     return [(name, a, b, r + offset) for name, a, b, r in parts if r + offset > 0]
 
 
+def _dilate(mask):
+    """Add the eight neighbours of every marked pixel. / 印の付いた画素の周囲八画素を加える。"""
+    padded = np.pad(mask, 1)
+    rows = padded[:-2] | padded[1:-1] | padded[2:]
+    return rows[:, :-2] | rows[:, 1:-1] | rows[:, 2:]
+
+
+def _depth_steps(depth, cam, depth_error):
+    """Mark pixels at a depth step. / 深度の段差にある画素を求める。
+
+    A plane has inverse depth linear in the pixel position, so a bend of the inverse depth separates a step
+    from a slanted surface. Both the bend and the step must exceed the noise plus the pixel pitch at that depth.
+    平面の逆深度は画素位置の一次式なので、逆深度の折れで段差と斜めの面を区別する。
+    折れと段差の両方が、雑音とその深度での画素間隔の和を超える画素を選ぶ。
+    """
+    steps = np.zeros(depth.shape, dtype=bool)
+    for values, marked, f in ((depth, steps, cam["fx"]), (depth.T, steps.T, cam["fy"])):
+        if values.shape[1] < 3:
+            marked[:] = True
+            continue
+        a, b, c = values[:, :-2], values[:, 1:-1], values[:, 2:]
+        near = np.minimum(np.minimum(a, b), c)
+        step = np.maximum(np.maximum(a, b), c) - near
+        with np.errstate(invalid="ignore"):
+            bend = np.abs(1 / a + 1 / c - 2 / b) * near * near
+            marked[:, 1:-1] |= (step > 2 * depth_error + near / f) & (bend > 4 * depth_error + 2 * near / f)
+    return steps
+
+
+def _nearest_neighbour_depth(depth):
+    """Smallest depth in each pixel's neighbourhood. / 各画素の周囲で最小の深度。"""
+    padded = np.pad(np.where(np.isfinite(depth), depth, np.inf), 1, constant_values=np.inf)
+    rows = np.minimum(np.minimum(padded[:-2], padded[1:-1]), padded[2:])
+    return np.minimum(np.minimum(rows[:, :-2], rows[:, 1:-1]), rows[:, 2:])
+
+
 def _free_segments(cam, rays, world_rays, stop, low, high, calibration):
     """Clip the known free part of each ray to the grid. / 空き区間を格子の境界で切る。"""
     lo = (low + calibration) - cam["t"]
@@ -685,19 +731,34 @@ def _unseen_balls(low, high, floor, parts, views, voxel, size, required, error, 
 
 
 def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
-                     human_speed_mm_s=1600.0, robot_speed_mm_s,
-                     reaction_s, stop_time_s, stop_distance_mm=None, intrusion_mm=0.0, depth_sd_mm=0.0, k_sigma=3.0,
+                     max_range_mm, human_speed_mm_s, robot_speed_mm_s,
+                     reaction_s, stop_time_s, stop_distance_mm, intrusion_mm, depth_sd_mm=0.0, k_sigma=3.0,
                      robot_pose_error_mm=0.0, calibration_error_mm=None, margin_mm=None, robot_margin_mm=None,
                      floor_z_mm=None):
     """Compare lower bounds on the nearest measured and unseen space with the required distance S.
     実測点と未観測空間までの距離下限を、必要距離 S と比較する。
 
-    Returns a dict with status (clear, too_close, or unknown), required_mm and its terms, nearest_occupied,
+    For planning and for studying a layout, not for monitoring a moving robot. Not a safety device and not
+    certified for protecting people. The status nothing_found_nearer means that no object of at least
+    smallest_object_mm is nearer than S in the space the cameras cover. Smaller objects, such as a hand or an arm
+    below that size, and the absence of people have not been checked.
+    human_speed_mm_s, intrusion_mm, stop_time_s and stop_distance_mm have no default. Choose them from the
+    standards that apply and the data of the equipment. max_range_mm is the value from which a depth means no
+    return. Give None only if the camera never writes its range limit as a number. Cameras whose range is shorter
+    than the diagonal of the room often leave the answer unknown.
+    計画・配置の検討用。動いている間の監視・安全装置ではなく、人を保護する認証も受けていない。
+    nothing_found_nearer は、smallest_object_mm 以上の物が見える範囲で S より近くに無いことを表す。
+    それより小さい物(手や腕など)と、人がいないことは確かめていない。人の速さ・侵入距離・停止時間・停止距離は
+    規格と装置の資料から使う人が決める。max_range_mm 以上の深度は欠測とする。上限を数値で書かないカメラだけ None。
+    カメラの届く距離が部屋の対角より短いと unknown になりやすい。
+
+    Returns a dict with status (nothing_found_nearer, too_close, or unknown), required_mm and its terms, nearest_occupied,
     nearest_unknown, nearest_outside, largest_unseen, a summary, cube counts, and notes. A nearest item gives
     distance_mm, lower_bound_mm, where_mm, robot_part, and from. An unseen-ball item's where_mm gives
     its centre, with the distance referring to its surface. S is the sum of the approach, stopping,
     intrusion and uncertainty terms. A measured lower bound below S gives too_close. An exterior bound below S,
     or an unseen ball of the declared smallest_object_mm that could reach within S, gives unknown.
+    With too_close the search for unseen balls is skipped, and largest_unseen is None.
     largest_unseen brackets the largest possible diameter near the guarded region using a sampled
     fit at where_mm and an upper bound over candidate cells (None if unbounded). The fit uses the
     free segments supported by the depth evidence. A centre cell can stay unresolved at the refinement
@@ -707,6 +768,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     and smallest_supported_mm. Depth, robot pose and calibration allowances must bound actual errors.
     calibration_error_mm bounds displacement of a corresponding point anywhere along a ray, including
     the camera origin. robot_margin_mm can increase the pose allowance. margin_mm can shorten free rays.
+    too_close の時は未観測の球を探さず、largest_unseen は None とする。
     判定、必要距離の各項、最も近い実測・未観測箇所、最大の未観測箇所、概要、セル数、注記を返す。
     未観測の球では位置は中心、距離は球の表面までを表す。
     接近・停止・侵入・不確かさの項の和を S とする。実測の距離下限が S 未満なら too_close、
@@ -732,7 +794,10 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     vr = _pos(robot_speed_mm_s, "robot_speed_mm_s", op, True)
     Tr = _pos(reaction_s, "reaction_s", op, True)
     Ts = _pos(stop_time_s, "stop_time_s", op, True)
-    Ss = 0.5 * vr * Ts if stop_distance_mm is None else _pos(stop_distance_mm, "stop_distance_mm", op, True)
+    if stop_distance_mm is None or intrusion_mm is None:
+        raise ValueError("%s: stop_distance_mm and intrusion_mm must be numbers" % op)
+    Ss = _pos(stop_distance_mm, "stop_distance_mm", op, True)
+    max_range = math.inf if max_range_mm is None else _pos(max_range_mm, "max_range_mm", op)
     C = _pos(intrusion_mm, "intrusion_mm", op, True)
     sd = _pos(depth_sd_mm, "depth_sd_mm", op, True)
     depth_error = sd * _pos(k_sigma, "k_sigma", op, True)
@@ -751,7 +816,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         raise ValueError("%s: required distance and combined errors must be finite" % op)
     notes = [NOT_A_SAFETY_DEVICE]
     if calibration_error_mm is None:
-        notes.append("no calibration error was given. Clear requires exact camera calibration.")
+        notes.append("no calibration error was given. The answer assumes exact camera calibration.")
 
     low, high = bounds[0].copy(), bounds[1]
     if floor is not None:
@@ -788,10 +853,16 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         if _inside_model(cam["t"], parts, floor, pose_error + calibration):
             skipped += 1
             continue
-        D = cam["D"]
+        D = np.where(cam["D"] < max_range, cam["D"], np.nan)
         rays = _pixel_rays(cam)
-        valid = np.isfinite(D)
+        steps = _dilate(_depth_steps(D, cam, depth_error))
+        unsure = steps | _dilate(np.isnan(D))
         world_rays = rays @ cam["R"].T
+        # Blended returns along the robot's own outline are no measured object. / ロボットの輪郭の混合画素は物体としない。
+        outline = (_dilate(np.isfinite(_render_depth(cam, rays, possible_parts, (), None)))
+                   & _dilate(~np.isfinite(_render_depth(cam, rays, certain_parts, (), None))))
+        D = np.where(steps & outline, np.nan, D)
+        valid = np.isfinite(D)
         expected = _render_depth(cam, rays, certain_parts, (), None if floor is None else floor - calibration)
         if error == 0.0:
             match = valid & np.isclose(D, expected, rtol=1e-12, atol=_GEOMETRY_EPS_MM)
@@ -831,7 +902,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
             contradictions.append((cam["t"] + world_rays[r, c] * expected[r, c]).tolist())
             continue
 
-        depth = np.where(valid, D, 0.0)
+        depth = np.where(valid & ~unsure, _nearest_neighbour_depth(D), 0.0)
         model_clear = cam.get("model_clear")
         model_evidence = None
         stop = depth
@@ -871,8 +942,12 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     occupied &= ~inside
     unknown = ~inside & ~occupied & ~free
     exterior, bounds_notes = _outside_bounds(bounds, floor, parts, S, error)
-    hidden, largest = _unseen_balls(low, high, floor, parts, ray_views, v, size, S, error,
-                                   pose_error, calibration, op)
+    nearest_occupied = _nearest_points(np.vstack(vertices), np.concatenate(gaps), parts) if vertices else None
+    too_close = nearest_occupied is not None and nearest_occupied["lower_bound_mm"] < S
+    hidden = largest = None
+    if not too_close:
+        hidden, largest = _unseen_balls(low, high, floor, parts, ray_views, v, size, S, error,
+                                       pose_error, calibration, op)
     unseen = exterior + ([hidden] if hidden is not None else [])
     if contradictions:
         where = min(contradictions)
@@ -892,10 +967,9 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
 
     nearest_unknown = min(unseen, key=lambda x: x["lower_bound_mm"])
     nearest_outside = min(exterior, key=lambda x: x["lower_bound_mm"])
-    nearest_occupied = _nearest_points(np.vstack(vertices), np.concatenate(gaps), parts) if vertices else None
-    status = "clear"
+    status = NOTHING_FOUND
     action = None
-    if nearest_occupied is not None and nearest_occupied["lower_bound_mm"] < S:
+    if too_close:
         status = "too_close"
         action = "Move the measured obstruction until its distance lower bound reaches S."
     elif nearest_unknown["lower_bound_mm"] < S:
@@ -914,11 +988,11 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         if action is None:
             action = "Supply valid depth returns from cameras with free origins."
     notes.extend(bounds_notes)
-    if Ss and stop_distance_mm is None:
-        notes.append("the robot's stopping distance was taken as v_r T_s / 2 (even braking); give stop_distance_mm "
-                     "from the robot's data")
     diameter_text = str(size).removesuffix(".0")
-    label = f"clear for objects of at least {diameter_text} mm" if status == "clear" else status.replace("_", " ")
+    label = status.replace("_", " ")
+    if status == NOTHING_FOUND:
+        label = (f"no object of at least {diameter_text} mm is nearer than S in the space the cameras cover. "
+                 f"Objects smaller than {diameter_text} mm and the absence of people were not checked")
     measured = "none" if nearest_occupied is None else f"{nearest_occupied['distance_mm']:.1f} mm"
     summary = f"{label}. S = {S:.1f} mm. Nearest measured distance {measured}."
     if largest is not None:
