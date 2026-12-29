@@ -2409,7 +2409,7 @@ def _clip_limit_cdf(hist, climit_counts):
     return cdf / cdf[-1] if cdf[-1] > 0 else cdf
 
 
-def _clahe(v, a, b):
+def _clahe(v, a, b, *, byte_source=None):
     """Contrast-Limited Adaptive Histogram Equalization (tiled, bilinearly blended).
 
     - ``a`` — タイル数 ``nb = 2 + int(3a)`` (画像を nb×nb に分割)
@@ -2439,7 +2439,8 @@ def _clahe(v, a, b):
     """
     nb = 2 + int(a * 3)
     H, W = v.shape
-    x = np.clip(np.asarray(v, np.float64), 0, 1)
+    use_bytes = byte_source is not None and byte_source.size >= 16384 and min(byte_source.shape) >= 32
+    x = byte_source if use_bytes else np.clip(np.asarray(v, np.float64), 0, 1)
     # clip limit を「その領域の全画素数に対する割合」で持つ。
     #   b=1 -> 256**0 = 1.0 (きっかり) -> climit = n -> どのビンも超えられない = 素の AHE
     #   b=0 -> 256**-1 = 1/256        -> climit = 平均カウント -> 完全平坦 = 強調ゼロ
@@ -2455,7 +2456,8 @@ def _clahe(v, a, b):
 
     # Global CDF: the fallback map for degenerate (empty) tiles, which linspace
     # can produce when nb exceeds the image side.
-    ghist, _ = np.histogram(x, 256, (0, 1))
+    # バイトを 255 で割った各値は対応する等幅ビンに入る。 / Each normalized byte falls in its own uniform bin.
+    ghist = np.bincount(x.ravel(), minlength=256) if use_bytes else np.histogram(x, 256, (0, 1))[0]
     gcdf = _clip_limit_cdf(ghist, clip_frac * float(x.size))
 
     cdfs = np.empty((nb, nb, 256), np.float64)          # per-tile tone maps at bin mids
@@ -2463,7 +2465,8 @@ def _clahe(v, a, b):
         for j in range(nb):
             blk = x[ys[i]:ys[i + 1], xs[j]:xs[j + 1]]
             if blk.size:
-                hist, _ = np.histogram(blk, 256, (0, 1))
+                hist = (np.bincount(blk.ravel(), minlength=256) if use_bytes
+                        else np.histogram(blk, 256, (0, 1))[0])
                 # clip limit はタイルの画素数に対する割合(b=1 で blk.size = 切り取り無効)
                 cdfs[i, j] = _clip_limit_cdf(hist, clip_frac * float(blk.size))
             else:
@@ -2491,7 +2494,7 @@ def _clahe(v, a, b):
         return ws
 
     wy, wx = _tent(cy, H), _tent(cx, W)
-    out = np.zeros_like(x)
+    out = np.zeros_like(x, dtype=np.float64)
     for i in range(nb):
         ri = np.nonzero(wy[i] > 0)[0]
         if ri.size == 0:
@@ -2503,7 +2506,10 @@ def _clahe(v, a, b):
                 continue
             c0, c1 = int(ci[0]), int(ci[-1]) + 1
             sub = x[r0:r1, c0:c1]
-            mapped = np.interp(sub.ravel(), mids, cdfs[i, j]).reshape(sub.shape)
+            if use_bytes:
+                mapped = np.interp(_BYTE_UNIT, mids, cdfs[i, j])[sub]
+            else:
+                mapped = np.interp(sub.ravel(), mids, cdfs[i, j]).reshape(sub.shape)
             out[r0:r1, c0:c1] += (wy[i][r0:r1, None] * wx[j][None, c0:c1]) * mapped
     return np.clip(out, 0.0, 1.0)
 
