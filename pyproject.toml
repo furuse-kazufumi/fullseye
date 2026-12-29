@@ -222,6 +222,8 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # photoelastic: 光弾性の族(12 op、#135)。api が import するので、py-modules に無いと wheel の import fullseye ごと落ちる。
   "photoelastic",
   # 滴の形・背景のずれ(BOS)・器の中の液体(2026-12-27)
+  # ロボットと人の距離を深度画像から調べる(2026-12-29)
+  "separation",
   "goodshape", "dropshape", "bos", "liquidvessel", "colorconstancy",
   # 流れに運ばれて広がる煙・ガス(2026-12-27)
   "scalartransport",

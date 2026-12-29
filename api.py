@@ -659,6 +659,10 @@ from rsssafety import (  # noqa: E402,F401
     rss_longitudinal_check, rss_lateral_check, rss_worst_case_gap, rss_worst_case_gap_opposite,
     rss_worst_case_gap_lateral,
 )
+import separation  # noqa: E402  (ロボットの周りの距離を深度画像から調べる。計画用で、安全装置ではない)
+from separation import (  # noqa: E402,F401
+    separation_check, separation_picture, depth_noise, depth_image,
+)
 import lidarsim  # noqa: E402  (回転式 LiDAR をメッシュに撃つ)
 import driveterrain  # noqa: E402  (閉形式の地形・路面の材質・手続きの木と歩行者: 世界は生成時に真値を持つ)
 from driveterrain import (  # noqa: E402,F401

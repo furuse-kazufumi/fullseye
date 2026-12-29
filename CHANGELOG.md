@@ -103,6 +103,11 @@ The operators made faster in this version give exactly the same answers as befor
 
 ## 1.3.12 — 2026-12-29
 
+- New `separation_check` tells from the depth pictures of one or more cameras whether anything is nearer to a robot than the
+  distance required by speeds, stopping and errors, or whether a place that size is unseen. It is for planning a cell. It is not a
+  safety device. It answers `nothing_found_nearer` only when the age of the pictures, the time between the cameras and
+  `raw_depth` are declared, and it repeats these values in the summary. `separation_picture` draws the answer from above,
+  `depth_noise` measures the size of a camera's noise and the width over which it moves together (`noise_correlation_px`), and `depth_image` renders depth for a planned cell.
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
   sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.
