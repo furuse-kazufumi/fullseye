@@ -1,5 +1,6 @@
 """Robot-to-person distance from depth cameras, never calling hidden space free (R109 I)."""
 import json
+import textwrap
 import math
 
 import numpy as np
@@ -628,3 +629,89 @@ def test_unknown_says_what_to_change():
         assert any("bounds_mm" in a and "at least" in a for a in small["advice"])
     with pytest.raises(ValueError, match="Use voxel_mm of at most 115.5"):
         separation_check(shots, robot, **dict(args, voxel_mm=150.0))
+
+
+def test_chance_is_shared_by_all_cameras_and_model_edges_do_not_enlarge_a_group():
+    one = separation._chance_rule(19200, 3.0, 4.0)
+    eight = separation._chance_rule(19200, 3.0, 4.0, separation._CHANCE / 24)
+    assert eight[1] >= one[1] and eight[2] > one[2]
+    mask = np.zeros((40, 40), dtype=bool)
+    mask[10:13, 10:20] = True
+    deviation = np.where(mask, 3.5, 0.0)
+    assert separation._split_by_chance(mask, deviation, 1600, 3.0, True, 1.0)[2].all(where=mask)
+    assert not separation._split_by_chance(mask, deviation, 1600, 3.0, True, 1.0, blend=mask)[2].any()
+    assert separation._split_by_chance(mask, 3 * deviation, 1600, 3.0, True, 1.0, blend=mask)[2].all(where=mask)
+
+
+def test_search_stops_at_its_limit_with_unknown_and_says_so(monkeypatch):
+    shots, robot, args = _noisy_cell()
+    monkeypatch.setattr(separation, "_MAX_RAY_TESTS", 100)
+    r = separation_check(shots, robot, **args)
+    assert r["status"] == "unknown" and any("stopped at its limit" in a for a in r["advice"])
+
+
+def test_age_and_spread_enlarge_what_is_needed_and_are_stated_when_missing():
+    shots, robot, args = _noisy_cell()
+    plain = separation_check(shots, robot, **args)
+    assert plain["status"] == "nothing_found_nearer"
+    assert sum("assumed, not checked" in n for n in plain["notes"]) == 3 and "Assumed, not checked" in plain["summary"]
+    told = separation_check(shots, robot, picture_age_s=.1, camera_time_spread_s=0, holes_filled=False, **args)
+    assert told["required_mm"] - plain["required_mm"] == pytest.approx(.1 * args["human_speed_mm_s"])
+    assert not any("assumed" in n for n in told["notes"])
+    late = separation_check(shots, robot, picture_age_s=.4, camera_time_spread_s=.4, **args)
+    assert late["status"] == "unknown" and any("time spread" in a for a in late["advice"])
+    with pytest.raises(ValueError, match="oldest picture"):
+        separation_check(shots, robot, picture_age_s=.1, camera_time_spread_s=.2, **args)
+
+
+@pytest.mark.parametrize("name, value, words", [
+    ("human_speed_mm_s", 1.6, "mm/s"), ("human_speed_mm_s", 0, "above 0"), ("human_speed_mm_s", None, "must be a number"),
+    ("robot_speed_mm_s", .5, "mm/s"), ("reaction_s", 100, "in s"), ("stop_time_s", 300, "in s"),
+    ("stop_distance_mm", .06, "in mm"), ("intrusion_mm", .85, "in mm"), ("smallest_object_mm", .2, "in mm"),
+    ("voxel_mm", .1, "too many cubes"), ("max_range_mm", 6., "in mm"), ("picture_age_s", 33, "in s"),
+    ("holes_filled", True, "filled holes")])
+def test_values_in_another_unit_are_refused(name, value, words):
+    shots, robot, args = _noisy_cell()
+    with pytest.raises(ValueError, match=words):
+        separation_check(shots, robot, **{**args, name: value})
+
+
+def test_robot_keys_and_depth_unit_are_checked():
+    shots, robot, args = _noisy_cell()
+    with pytest.raises(ValueError, match="unknown keys capsule"):
+        separation_check(shots, {**robot, "capsule": []}, **args)
+    with pytest.raises(ValueError, match="depth_mm in mm"):
+        separation_check([dict(c, depth_mm=np.asarray(c["depth_mm"]) / 1000) for c in shots], robot, **args)
+
+
+def test_copied_pixels_are_holes_and_plain_noise_is_not():
+    r = np.random.default_rng(5)
+    z = 3000 + r.normal(size=(120, 160)) * 5
+    sigma = np.full(z.shape, 5.)
+    assert separation._filled_holes(z, sigma, 1.).mean() < .001
+    assert separation._filled_holes(np.round(z), sigma, 1.).mean() < .001
+    z[40:70, 60:90] = z[40:70, 59:60]
+    found = separation._filled_holes(z, sigma, 1.)
+    assert found[40:70, 61:89].all() and found[:30].mean() < .001
+    slope = 1 / (1 / 3000 + np.arange(160) * 1e-6 + np.arange(120)[:, None] * 2e-6)
+    assert not separation._filled_holes(slope, sigma, 1.).any()
+
+
+def test_zero_warning_and_advice_against_filling():
+    shots, robot, args = _noisy_cell()
+    r = separation_check(shots, robot, **{**args, "zero_depth": "nothing_in_range", "max_range_mm": 9000.})
+    assert any("dark or shiny" in n for n in r["notes"])
+    holes = [dict(c, depth_mm=np.where(np.arange(np.shape(c["depth_mm"])[1]) % 160 > 70, np.nan, c["depth_mm"])) for c in shots]
+    r = separation_check(holes, robot, **args)
+    assert r["status"] == "unknown" and any("Do not fill" in a for a in r["advice"])
+
+
+def test_example_in_the_help_runs_and_draws(capsys):
+    text = separation.separation_check.__doc__.split("Example / 最初の例:")[1].split("For planning and for")[0]
+    space = {}
+    exec(textwrap.dedent(text.strip("\n")), space)
+    assert space["result"]["status"] == "nothing_found_nearer" and "nearer than S" in capsys.readouterr().out
+    picture = space["picture"]
+    assert picture.shape == (480, 480, 3) and picture.dtype == np.uint8
+    for colour in ((110, 110, 110), (255, 226, 190), (30, 90, 200)):
+        assert np.any(np.all(picture == colour, axis=-1))
