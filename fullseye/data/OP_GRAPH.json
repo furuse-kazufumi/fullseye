@@ -316178,9 +316178,21 @@
         "module": "backend_safe",
         "callable": "_safe(_median)"
       },
-      "verified_executable": false,
-      "not_executable_in_mcp": "io_side_effect",
-      "mcp_rejection_detail": "unsafe parameter: byte_source",
+      "verified_executable": true,
+      "verification": {
+        "source": "tools/gen_op_facets.py::_verified_registry_ops",
+        "status": "ok",
+        "checks": [
+          "executed",
+          "typed",
+          "shape",
+          "finite",
+          "temporary_cwd",
+          "filesystem_unchanged",
+          "random_state_unchanged",
+          "under_2_seconds"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

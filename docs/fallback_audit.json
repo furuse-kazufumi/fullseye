@@ -333,7 +333,7 @@
       "exception_types": [
         "cv2.error"
       ],
-      "returned_or_assigned": "selected = ndimage.median_filter(byte_source, size=k, mode=mode)",
+      "returned_or_assigned": "selected = ndimage.median_filter(byte_samples, size=k, mode=mode)",
       "classification": "silent_fallback",
       "reason": "例外を値またはpassへ変換して呼出側から失敗を隠す"
     },
