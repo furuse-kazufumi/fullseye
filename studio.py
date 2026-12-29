@@ -50,7 +50,7 @@ import studio_layout
 import studio_project
 import studio_settings
 from defs_io import atomic_write
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import grab_picture, guard_paint
 from json_safety import _loads_limited
 
 
@@ -6485,7 +6485,7 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             if not path:
                 return
             try:
-                pixmap = self.grab()
+                pixmap = grab_picture(self)
                 def write(temporary):
                     if not pixmap.save(temporary):
                         raise OSError("could not write %s" % path)

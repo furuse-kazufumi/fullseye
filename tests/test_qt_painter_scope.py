@@ -84,6 +84,39 @@ def test_failed_sign_restores_the_borrowed_painter():
         assert not painter.testRenderHint(hint)
 
 
+def test_completion_paint_reports_each_error_once_per_view(monkeypatch):
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    from PySide6 import QtCore
+    from studio_pyedit_complete import Completion
+    from studio_pyedit_qt import _ItemDelegate
+    from studio_pyedit_syntax import theme_by_name
+
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    reports = []
+    monkeypatch.setattr(sys, "excepthook", lambda kind, error, _tb: reports.append((kind, str(error))))
+    views = [QtWidgets.QListWidget(), QtWidgets.QListWidget()]
+    delegate = _ItemDelegate(views[0], lambda: theme_by_name("dark"), 24)
+    try:
+        for view in views:
+            view.setAttribute(QtCore.Qt.WidgetAttribute.WA_DontShowOnScreen)
+            view.resize(250, 200)
+            view.setItemDelegate(delegate)
+            for data in (None, Completion("a", "function"), "invalid", Completion("b", "function")):
+                item = QtWidgets.QListWidgetItem(view)
+                item.setData(QtCore.Qt.ItemDataRole.UserRole, data)
+            view.show()
+            app.processEvents()
+            for _ in range(3):
+                view.viewport().repaint()
+        assert reports == [
+            (AttributeError, "'NoneType' object has no attribute 'kind'"),
+            (AttributeError, "'str' object has no attribute 'kind'"),
+        ] * len(views)
+    finally:
+        for view in views:
+            view.close()
+
+
 def _case(name, QtWidgets, QtGui, QtCore):
     qt = QtWidgets, QtGui, QtCore
     if name == "cube":
@@ -134,6 +167,7 @@ def _case(name, QtWidgets, QtGui, QtCore):
 def _child(name):
     import ctypes
     from PySide6 import QtCore, QtGui, QtWidgets
+    from fullseye_view_paint import grab_picture
 
     if os.name == "nt":
         ctypes.windll.kernel32.SetErrorMode(0x0002)
@@ -166,6 +200,15 @@ def _child(name):
             app.processEvents()
         assert len(calls) >= 2, calls
         assert reports == [(RuntimeError, "injected paint failure", [False])], reports
+        with pytest.raises(RuntimeError, match="injected paint failure") as failure:
+            grab_picture(surface)
+        tb = failure.value.__traceback__
+        active = []
+        while tb is not None:
+            active.extend(p.isActive() for p in tb.tb_frame.f_locals.values() if isinstance(p, QtGui.QPainter))
+            tb = tb.tb_next
+        assert active == [False], active
+        assert len(reports) == 1, reports
 
         setattr(target, helper, original)
         assert not surface.grab().isNull()
@@ -190,5 +233,105 @@ def test_failed_paint_cleans_up_and_reports_once_in_a_child(name):
     assert "Closed after paint recovery" in result.stdout
 
 
+def _service_child(endpoint):
+    from PySide6 import QtGui
+    import fullseye_view_service as service
+    import fullseye_view_widget as raster
+
+    original = raster.pane_class
+
+    def make_pane(*qt):
+        class FailingRaster(original(*qt)):
+            def __init__(self, *args):
+                super().__init__(*args)
+                self.canvas._draw_background = self._fail
+
+            def _fail(self, *_args):
+                kind, message = self.called.split(": ", 1)
+                raise {"memory": MemoryError, "key": KeyError, "value": ValueError}[kind](message)
+
+        return FailingRaster
+
+    raster.pane_class = make_pane
+    raster.to_clipboard = lambda *_args: print("Wrote clipboard", flush=True)
+    QtGui.QGuiApplication.clipboard = staticmethod(lambda: SimpleNamespace(clear=lambda: None))
+    service.HIDDEN_SECONDS, service.FIRST_SECONDS = 0.05, 2
+    sys.__excepthook__ = lambda kind, error, _tb: print("Paint", kind.__name__, str(error), flush=True)
+    return service.serve(endpoint)
+
+
+@pytest.fixture
+def paint_desk(tmp_path):
+    pytest.importorskip("PySide6.QtWidgets")
+    from test_show_2026_12_25 import Desk
+    import fullseye_view as view
+
+    desk = Desk()
+    log = tmp_path / "viewer.log"
+
+    def start(endpoint):
+        with log.open("w", encoding="utf-8") as stream:
+            child = subprocess.Popen([sys.executable, "-X", "faulthandler", __file__, "service", endpoint],
+                                     cwd=ROOT, stdout=stream, stderr=stream)
+        return desk.watched(child)
+
+    desk.patch.setattr(view, "_start", start)
+    yield view, log
+    gone, left = desk.close()
+    assert gone and not left
+    assert desk.codes == [0]
+
+
+def test_repeated_show_returns_the_paint_failure(paint_desk):
+    import numpy as np
+
+    view, log = paint_desk
+    image = np.arange(80, dtype=np.uint8).reshape(8, 10)
+    for _ in range(2):
+        answer = view.show(image, "value: broken picture")
+        assert answer["shown"] is False
+        assert "picture could not be drawn (ValueError: broken picture)" in str(answer)
+    assert log.read_text(encoding="utf-8").count("Paint ValueError broken picture") == 1
+
+
+def test_visible_copy_save_and_grab_return_the_paint_failure(paint_desk, tmp_path):
+    import numpy as np
+
+    view, log = paint_desk
+    view.show(np.zeros((8, 10), np.uint8), "value: broken capture")
+    with pytest.raises(ValueError, match="broken capture"):
+        view.windows("copy", "main", what="visible")
+    for path in (tmp_path / "broken.seen.png", tmp_path / "broken.svg"):
+        with pytest.raises(ValueError, match="broken capture"):
+            view.windows("save", "main", path=str(path))
+        assert not path.exists()
+    with pytest.raises(ValueError, match="broken capture"):
+        view.request({"do": "grab", "owner": view._owner(), "whole": True}, start=False)
+    assert "Wrote clipboard" not in log.read_text(encoding="utf-8")
+
+
+def test_different_paint_errors_each_reach_the_viewer(paint_desk):
+    import numpy as np
+
+    view, log = paint_desk
+    image = np.arange(80, dtype=np.uint8).reshape(8, 10)
+    for kind, error, reason in [
+        ("memory", "MemoryError", "same message"),
+        ("key", "KeyError", "same message"),
+        ("key", "KeyError", "another message"),
+        ("memory", "MemoryError", "same message"),
+    ]:
+        answer = view.show(image, f"{kind}: {reason}")
+        assert answer["shown"] is False
+        assert f"picture could not be drawn ({error}:" in str(answer) and reason in str(answer)
+    assert [line for line in log.read_text(encoding="utf-8").splitlines() if line.startswith("Paint ")] == [
+        "Paint MemoryError same message",
+        "Paint KeyError 'same message'",
+        "Paint KeyError 'another message'",
+    ]
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "service":
+        sys.exit(_service_child(sys.argv[2]))
     _child(sys.argv[1])

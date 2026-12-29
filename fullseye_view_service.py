@@ -25,6 +25,7 @@ import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
 import fullseye_view_kinds
 import fullseye_view_owner as owners
+from fullseye_view_paint import grab_picture, paint_error_reporter
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
 import fullseye_view_tools as rows
@@ -2958,7 +2959,7 @@ def serve(endpoint):
                 part = QtCore.QRect(canvas.mapTo(window, QtCore.QPoint(0, 0)), canvas.size())
             space = QtCore.QBuffer()
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
-            window.grab(part).toImage().save(space, "PNG")
+            grab_picture(window, part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
                     "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
 
@@ -2979,7 +2980,7 @@ def serve(endpoint):
                             "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
                 window.resize(640, 640)
                 window.winId()
-                window.grab()
+                grab_picture(window)
             finally:
                 window.by_call = True
                 if window.pane is not None:
@@ -3085,19 +3086,21 @@ def serve(endpoint):
 
     service = Service()
 
-    def trouble(kind, value, where):
-        """An error while drawing has no caller: keep it for the answer to the one who waits for the picture."""
+    def trouble(kind, value, where, *, report=True):
+        """待っている表示要求には毎回エラーを記録する。 / Record every failure for the pending show request."""
         text = str(value).rsplit("Error calling Python override of ", 1)[-1].partition("(): ")     # Qt repeats this for every level
         text = " ".join((text[2] or text[0]).split())[:200]
         service.trouble = time.monotonic(), "%s: %s" % (kind.__name__, text) if text else kind.__name__
-        sys.__excepthook__(kind, value, where)
+        if report:
+            sys.__excepthook__(kind, value, where)
     sys.excepthook = trouble
     app.installEventFilter(service)
     if os.name != "nt":                                          # the system ends or somebody ends this program: leave no socket and no lock
         import signal
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
-    code = app.exec()
+    with paint_error_reporter(trouble):
+        code = app.exec()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)

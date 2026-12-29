@@ -19,7 +19,7 @@ import studio_theme
 from fullseye_diagram_format import Line, Shape, Text
 from fullseye_diagram_model import KIND, LANGUAGES, LARGE, DiagramModel, level_word, tr as word, unpack, write
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import grab_picture, guard_paint
 
 GLIDE = 0.2                                                      # seconds in which an element goes to its new place
 QUICK = 0.022                                                    # a full drawing that takes longer is not repeated while the wheel turns
@@ -1358,7 +1358,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
             if what == "visible":
                 self.canvas.cursor = None                        # the outline that follows the mouse is no part of it
-            image = self.canvas.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
+            image = grab_picture(self.canvas).toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
             png = self._png(image)
             _to_clipboard(QtGui, lambda: self._mime(image=image, png=png))
             return tr("copied")

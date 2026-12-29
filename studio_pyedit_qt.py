@@ -30,7 +30,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_pyedit_complete as comp
 import studio_pyedit_syntax as syn
 from studio_pyedit_i18n import identity_tr
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import guard_item_paint, guard_paint
 
 #: 一覧・木・表の行の高さ = 文字の高さ + この値。部品の全部がここから出す(1 つの定数)。
 ROW_EXTRA_PX = 4
@@ -170,7 +170,7 @@ class _ItemDelegate(QtWidgets.QStyledItemDelegate):
     def sizeHint(self, option, index):
         return QtCore.QSize(option.rect.width(), self._h)
 
-    @guard_paint
+    @guard_item_paint
     def paint(self, painter, option, index):
         c: comp.Completion = index.data(QtCore.Qt.UserRole)
         th = self._theme()

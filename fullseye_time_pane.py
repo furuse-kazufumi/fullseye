@@ -19,7 +19,7 @@ from defs_io import write_output
 from fullseye_time import FORMAT, KINDS, Report, _union, number, parse_limit, parse_rule, shown_ms, text_limit, text_ms
 from fullseye_time_widget import tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import grab_picture, guard_paint
 
 COLOURS = {"compute": "accent", "read": "ok", "write": "ok", "display": "title", "load": "off", "start": "off", "other": "off"}
 PLOTS = ("steps", "compare", "cycles")
@@ -1182,7 +1182,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             try:
                 for one in tools:
                     one.hide()
-                return self.grab().toImage()
+                return grab_picture(self).toImage()
             finally:
                 self.chart.mouse, self.head.room = mouse, room
                 for one in tools:

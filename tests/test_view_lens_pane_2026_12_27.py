@@ -91,6 +91,20 @@ def test_drawn_with_its_serial(pane, app):
     assert got[-1] == 7
 
 
+@pytest.mark.parametrize("clips, clipped", [
+    ([("clip", 0, 0, 12, 12)], True),
+    ([("end",)], False),
+])
+def test_picture_accepts_unbalanced_clip_commands(pane, monkeypatch, clips, clipped):
+    ink, background = "#123456", "#ffffff"
+    ops = [("rect", 0, 0, 32, 32, background, None), *clips, ("rect", 0, 0, 32, 32, ink, None)]
+    monkeypatch.setattr(draw, "report", lambda *_args: ops)
+    image, _ = pane.picture(scale=1)
+    assert image.pixelColor(4, 4).name() == ink
+    assert image.pixelColor(24, 24).name() == (background if clipped else ink)
+    assert not image.paintingActive()
+
+
 def test_click_selects_a_surface(pane):
     got = []
     pane.selected.connect(got.append)

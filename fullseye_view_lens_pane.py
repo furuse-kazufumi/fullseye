@@ -202,13 +202,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     p.save()
                     clips += 1
                     p.setClipRect(QtCore.QRectF(*o[1:5]), Qt.ClipOperation.IntersectClip)
-                elif kind == "end":
-                    if clips == 0:
-                        raise ValueError("unmatched end of lens drawing clip")
+                elif kind == "end" and clips:
                     p.restore()
                     clips -= 1
-            if clips:
-                raise ValueError("unclosed lens drawing clip")
         finally:
             for _ in range(clips):
                 p.restore()

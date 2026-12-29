@@ -26,7 +26,7 @@ import studio_theme
 from argcheck import finite_numbers as _numbers
 from fullseye_view_insets_words import tr as tr_inset
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import grab_picture, guard_paint
 
 _DRAWN = (".svg", ".html", ".htm", ".docx", ".pptx")            # files of what is seen, also without ".seen" in the name
 PIXELS_FROM = 12                                                 # pixels of the screen for one of the picture: then their borders are drawn
@@ -1516,8 +1516,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.layer.plain = True
             try:
                 if self.canvas.picture.meta.get("colours") or not self.notes.isHidden():
-                    return self.grab(self.rect().adjusted(0, self._top(), 0, 0)).toImage()
-                return self.canvas.viewport().grab().toImage()
+                    return grab_picture(self, self.rect().adjusted(0, self._top(), 0, 0)).toImage()
+                return grab_picture(self.canvas.viewport()).toImage()
             finally:
                 self.layer.plain = False
 

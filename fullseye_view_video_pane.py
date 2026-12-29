@@ -26,7 +26,7 @@ from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import grab_picture, guard_paint
 
 FULL_SECONDS = 60.0                                              # a frame that is to be saved may take this long to compute
 
@@ -1032,7 +1032,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 if what == "visible":
                     self.canvas.cursor = None                    # the cross that follows the mouse is no part of it
-                    image = self.canvas.grab().toImage()
+                    image = grab_picture(self.canvas).toImage()
                 else:
                     image = level_image(model.frame, model._what(), 1e9) or level_image(model.frame, "original", 1e9)
                     if image is None:
