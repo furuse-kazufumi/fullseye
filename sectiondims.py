@@ -511,6 +511,83 @@ def _circle(points, section):
     return c, r, residual, jac
 
 
+def _bore_sag(angle, radii, noise):
+    """Bound the sag of any noise-compatible facet. / 雑音内で可能なすべての弦の矢高を囲む。"""
+    # 同じ弦上の三点の中央点は、観測された両端の弦から 2*noise 以内。
+    # Three samples on one facet can deviate at most 2*noise from their observed chord.
+    points = radii[:, None]*np.column_stack([np.cos(angle), np.sin(angle)])
+    cycle = np.r_[angle, angle+2*math.pi]
+    points = np.vstack([points, points])
+    margin = 2*math.asin(min(1., noise/radii.min()))
+
+    def chord_possible(span):
+        end = np.searchsorted(cycle, angle+span, side="left")
+        mid = np.searchsorted(cycle, (angle+cycle[end])/2)
+        reliable = (cycle[mid]-angle > margin) & (cycle[end]-cycle[mid] > margin)
+        chord = points[end]-points[:len(angle)]
+        dev = np.abs(_cross(chord, points[mid]-points[:len(angle)]))
+        return np.any(~reliable | (dev <= 2*noise*_norm(chord)))
+
+    lo, hi = 0., math.pi/2
+    if chord_possible(hi):
+        return None
+    for _ in range(12):
+        span = (lo+hi)/2
+        if chord_possible(span):
+            lo = span
+        else:
+            hi = span
+    # 全頂点が観測される切断輪郭。角度の並び替えの余裕も含める。
+    # Mesh cuts include the facet joins. Leave room for noise to swap the angular order near a join.
+    half_chord = .5*math.hypot(np.ptp(radii), 2*radii.max()*math.sin((hi+margin)/2))+noise
+    ring = points[:len(angle)]
+    a, b = ring.argmin(axis=0), ring.argmax(axis=0)
+    radius_min = .5*_norm(ring[b]-ring[a]).max()-noise
+    if half_chord >= radius_min:
+        return None
+    return half_chord**2/(radius_min+math.sqrt(radius_min**2-half_chord**2))
+
+
+def _faceted_bore(points, section, circle_rms):
+    """Find supported, equally spaced facet joins. / 観測で裏付けられた等角の弦の継ぎ目を探す。"""
+    # 三角形の対角辺との交点が継ぎ目の間に繰り返し現れる / Triangle diagonals leave repeated subdivisions.
+    best = None
+    best_rms = .7*circle_rms
+    for stride in range(2, 5):
+        if len(points) % stride or len(points) < 6*stride:
+            continue
+        for phase in range(stride):
+            blocks = np.roll(points, -phase, axis=0).reshape(-1, stride, 2)
+            corners = blocks[:, 0]
+            try:
+                c, rad, residual, jac = _circle(corners, section)
+            except ValueError:
+                continue
+            radial = corners-c
+            angle = np.sort(np.arctan2(radial[:, 1], radial[:, 0]))
+            pitch = 2*math.pi/len(corners)
+            gap = np.diff(np.r_[angle, angle[0]+2*math.pi])
+            if np.max(np.abs(gap-pitch)) > min(.2*pitch, 4*section.point_u/rad):
+                continue
+            edge = np.roll(corners, -1, axis=0)-corners
+            length = _norm(edge)
+            delta = blocks[:, 1:]-corners[:, None]
+            f = np.clip(np.sum(delta*edge[:, None], axis=2)/length[:, None]**2, 0., 1.)
+            dev = _norm(delta-f[..., None]*edge[:, None])
+            # A shared chord has noise at both ends. / 弦の両端の雑音も含める。
+            errors = np.r_[residual, (dev/np.sqrt(1+f*f+(1-f)**2)).ravel()]
+            rms = float(np.sqrt(np.mean(errors**2)))
+            if rms < best_rms:
+                e = section.point_u if section.source == "declared" else 4*rms+32*section.rounding
+                upper = length.max()/2+e
+                lower = rad-2*e
+                if upper < lower:
+                    best_rms = rms
+                    sag = upper**2/(lower+math.sqrt(lower**2-upper**2))
+                    best = c, rad, jac, rms, sag
+    return best
+
+
 def _slot(points, section):
     """Fit parallel sides and two tangent semicircles. / 二つの平行辺と接する半円を当てはめる。"""
     from scipy.optimize import least_squares
@@ -581,15 +658,20 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
 
     Use ``uncertainty`` for absolute half-widths in the same units as the outputs.
     ``noise_mm`` is per-coordinate point standard deviation. Its default estimates
-    noise. For a mesh, ``chord_error_mm`` is a maximum boundary sag. Signed edge
-    distance and ligament use fitted circles, with ``None`` for ligaments between
-    parts or on the diagonal. ``other_inner_rings`` counts non-circular outlines,
-    including slots. Invalid cuts or the absence of a usable hole raise ``ValueError``.
+    noise. For a mesh, give the maximum boundary sag as ``chord_error_mm``. With
+    the default, noisy circles allow for straight facets consistent with the
+    samples. This assumes the cut sampled the facet joins. Each fitted hole
+    reports the sag allowance used. If the chord span cannot be bounded, supply
+    the measured sag or use a finer cut. Signed edge distance and ligament use
+    fitted circles, with ``None`` for ligaments between parts or on the diagonal.
+    ``other_inner_rings`` counts non-circular outlines, including slots. Invalid
+    cuts or the absence of a usable hole raise ``ValueError``.
 
     奇数深さの輪を穴として調べる。真円度が判定できなくても円の中心と直径を返す。長穴は中心、
     全長、幅、軸角を返す。縁までの距離とリガメントは当てはめた円に対する符号付きの寸法。
     ``uncertainty`` は各寸法の絶対誤差幅。``noise_mm`` は座標ごとの点雑音、
-    ``chord_error_mm`` はメッシュの弦の最大矢高。中心間距離は異なる部品間でも測る。
+    ``chord_error_mm`` はメッシュの弦の最大矢高。既定では弦の継ぎ目を観測した輪郭から矢高を囲み、
+    上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。
     """
     op = "section_holes"
     tolerance = _number(round_tol, op, "round_tol", 0, 1)
@@ -604,17 +686,35 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
             other += 1
             continue
         circle = None
+        sag_reason = None
         try:
             c, rad, residual, jac = _circle(vertices, section)
             rms = float(np.sqrt(np.mean(residual**2)))
+            fit_tol = math.hypot(1.45*section.sigma, .55*tolerance*rad)+section.chord+32*section.rounding
+            inferred = 0.
+            if not section.chord and section.sigma and 32*section.rounding < rms:
+                faceted = _faceted_bore(vertices, section, rms)
+                if faceted is not None:
+                    c, rad, jac, rms, inferred = faceted
+                    residual = _norm(vertices-c)-rad
             delta = vertices-c
-            angle = np.sort(np.arctan2(delta[:, 1], delta[:, 0]))
+            angle = np.arctan2(delta[:, 1], delta[:, 0])
+            order = np.argsort(angle)
+            angle = angle[order]
             arc_gap = np.diff(np.r_[angle, angle[0]+2*math.pi])
-            if (rms <= math.hypot(1.45*section.sigma, .55*tolerance*rad)+section.chord+32*section.rounding
-                    and arc_gap.max() < math.pi/2+_EPS and points_in_polygon(c, outline) == 1):
-                cx, cy, ur = _fit_error(jac, np.eye(3), section, model_error=max(0., rms-section.sigma)+section.sigma**2/rad)
-                if rad > max(ur, 2*section.point_u):
-                    circle = cx, cy, ur
+            if rms <= fit_tol and arc_gap.max() < math.pi/2+_EPS and points_in_polygon(c, outline) == 1:
+                if not (inferred or section.chord) and section.sigma and rms > 32*section.rounding:
+                    noise = section.point_u
+                    if section.source == "estimated":
+                        noise = min(noise, 4*rms+32*section.rounding)
+                    inferred = _bore_sag(angle, (rad+residual)[order], noise)
+                if inferred is not None:
+                    error = inferred + max(0., rms-section.sigma) + section.sigma**2/rad
+                    cx, cy, ur = _fit_error(jac, np.eye(3), section, model_error=error)
+                    if rad > max(ur, 2*section.point_u):
+                        circle = cx, cy, ur, inferred
+                if circle is None and (inferred is None or inferred > 0):
+                    sag_reason = "Noise and sampling leave the bore facet span unresolved. Supply the mesh sag as chord_error_mm or use a finer cut"
         except ValueError:
             pass
         if circle is None:
@@ -626,10 +726,12 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
                               "length_mm": section.mm(2*(run+rad)), "angle_deg": math.degrees(phi) % 180.})
                 slot_u.append({"centre_mm": [section.mm(cx), section.mm(cy)], "width_mm": section.mm(uw),
                                "length_mm": section.mm(ul), "angle_deg": math.degrees(ua)})
+            elif sag_reason is not None:
+                uncertain.append({"ring": int(i), "reason": sag_reason})
             continue
-        cx, cy, ur = circle
+        cx, cy, ur, inferred = circle
         dev = max(float(np.max(np.abs(residual))), rad-_ring_distance(c[None], outline)[0])
-        u_round = section.point_u + section.chord + max(cx, cy) + ur
+        u_round = section.point_u + section.chord + inferred + math.hypot(cx, cy) + ur
         round_enough = bool(dev+u_round <= tolerance*(rad-ur))
         if not round_enough:
             why = ("Use a finer cut through the bore" if dev > tolerance*rad and
@@ -637,10 +739,13 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
                    "Reduce point noise to resolve roundness")
             uncertain.append({"ring": int(i), "reason": why})
         holes.append({"ring": int(i), "centre_mm": section.xy(c), "diameter_mm": section.mm(2*rad),
-                      "roundness_mm": section.mm(2*dev), "roundness_resolved": round_enough})
+                      "roundness_mm": section.mm(2*dev), "roundness_resolved": round_enough,
+                      "chord_error_mm": section.mm(inferred) if inferred else float(chord_error_mm)})
         measurements.append((c, rad, int(section.parent[i])))
         bounds.append((cx, cy, ur, u_round))
     if not holes and not slots:
+        if uncertain:
+            raise ValueError(f"{op}: {uncertain[0]['reason']}")
         if not section.hole.any():
             raise ValueError(f"{op}: no round hole or slot in this section. Move the cut plane into the bore or slot")
         raise ValueError(f"{op}: no round hole or slot could be fit. Inspect the bore profile or use a finer cut")
@@ -650,12 +755,13 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
         distances, clearances, dist_u, clearance_u = [], [], [], []
         for j, ((c2, r2, parent2), (cx2, cy2, ur2, _)) in enumerate(zip(measurements, bounds)):
             d = float(_norm(c-c2))
-            u = math.hypot(max(cx, cy), max(cx2, cy2)) + 2*section.chord
+            # 二つの穴の矢高による偏りは打ち消し合わない / Facet biases of two bores can add.
+            u = math.hypot(cx, cy) + math.hypot(cx2, cy2)
             distances.append(section.mm(d))
             dist_u.append(section.mm(u) if i != j else 0.)
             shared = i != j and parent == parent2
             clearances.append(section.mm(d-r-r2) if shared else None)
-            clearance_u.append(section.mm(math.hypot(u, ur, ur2)+2*section.chord) if shared else None)
+            clearance_u.append(section.mm(u+ur+ur2) if shared else None)
         cd.append(distances)
         lig.append(clearances)
         cd_u.append(dist_u)
@@ -663,8 +769,8 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
         edge.append(section.mm(_ring_distance(c[None], section.rings[parent])[0]-r))
         if not section.sigma and parent not in edge_sags:
             edge_sags[parent] = _chord_sag(_collinear(section.rings[parent]))
-        edge_u.append(section.mm(math.hypot(max(cx, cy), ur, 1.25*section.point_u)
-                                 + max(2*section.chord, edge_sags.get(parent, 0.))))
+        edge_u.append(section.mm(math.hypot(cx, cy) + ur + 1.25*section.point_u
+                                 + max(section.chord, edge_sags.get(parent, 0.))))
     hole_u = [{"centre_mm": [section.mm(cx), section.mm(cy)], "diameter_mm": section.mm(2*ur),
                "roundness_mm": section.mm(2*u)} for cx, cy, ur, u in bounds]
     return {"holes": holes, "slots": slots, "centre_distance_mm": cd, "ligament_mm": lig, "edge_distance_mm": edge,
