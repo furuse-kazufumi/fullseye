@@ -7,11 +7,11 @@
 設定の本体は pyproject.toml。このファイルは build_py の差し替えだけを持つ。
 """
 import os
+import shutil
 import sys
 
-from setuptools import setup
-import shutil
-
+from setuptools import Extension, setup
+from setuptools.command.build_ext import build_ext as _build_ext
 from setuptools.command.build_py import build_py as _build_py
 from setuptools.command.sdist import sdist as _sdist
 
@@ -104,4 +104,22 @@ class sdist(_sdist):
         shutil.copyfile(header, header_dst)
 
 
-setup(cmdclass={"build_py": build_py, "sdist": sdist})
+class build_ext(_build_ext):
+    """加算の順序を保つ。 / Keep the NumPy arithmetic order in the optional raster."""
+
+    def build_extensions(self):
+        for ext in self.extensions:
+            if self.compiler.compiler_type == "msvc":
+                ext.extra_compile_args = ["/O2", "/fp:precise"]
+            else:
+                # 演算順序を保つ SIMD。 / Enable SIMD while preserving arithmetic order.
+                ext.extra_compile_args = ["-O3", "-ffp-contract=off", "-fno-math-errno",
+                                          "-fno-trapping-math", "-fno-signed-zeros"]
+        super().build_extensions()
+
+
+extensions = []
+if os.environ.get("FULLSEYE_BUILD_LIGHT_RASTER") == "1":
+    extensions.append(Extension("_lightplan_raster", ["native/lightplan_raster.c"]))
+
+setup(cmdclass={"build_py": build_py, "sdist": sdist, "build_ext": build_ext}, ext_modules=extensions)

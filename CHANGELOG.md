@@ -5,6 +5,21 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.2 — unreleased
+
+### New
+
+- `light_plan` ranks lights by how well they show a defect on a height map and says whether first place is certain (`settled`). Give a V groove by its
+  dimensions, and any other shape as a map: a mask with a height change (a dent or bump), an albedo (a stain), or both. The scores come from a
+  reflection model, not from photographs. For dents and shiny surfaces first place often stays open; `best_group` then lists the lights to try.
+  A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
+  around the camera axis.
+
+### Fixed
+
+- `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
+  1e170 and beyond were refused as "zero length" or silently gave a dark result.
+
 ## 1.4.1 — 2026-12-30
 
 ### New
