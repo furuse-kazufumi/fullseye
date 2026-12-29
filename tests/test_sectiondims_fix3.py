@@ -35,3 +35,22 @@ def test_wall_covers_both_the_missed_corner_and_an_observed_chamfer():
 def test_unbounded_missed_corner_can_open_the_wall():
     with pytest.raises(ValueError, match="plausible corners change boundary topology"):
         fs.section_wall_thickness([_missed_tip(-.1)], noise_mm=0.)
+
+
+@pytest.mark.parametrize("top, minimum", [([[7.2, 2.5], [6.8, 2.5]], .4), ([[7., 2.6]], 0.)])
+def test_burr_is_located_and_the_minimum_is_reported_both_ways(top, minimum):
+    outline = [[0, 0], [14, 0], [14, 2], [7.2, 2], *top, [6.8, 2], [0, 2]]
+    out = fs.section_wall_thickness([outline], noise_mm=0.)
+    assert out["dimension"] == "shape_width"
+    assert out["burrs"][0]["ring"] == 0
+    assert any(np.allclose(out["burrs"][0]["at_mm"], p) for p in top)
+    assert out["burrs"][0]["height_mm"] == pytest.approx(top[0][1]-2)
+    assert out["min_mm"] == out["min_with_burr_mm"] == pytest.approx(minimum, abs=1e-10)
+    assert out["min_without_burr_mm"] == pytest.approx(2., abs=1e-10)
+
+
+def test_solid_rectangular_section_has_a_width_and_no_burr():
+    out = fs.section_wall_thickness([[[0, 0], [12, 0], [12, 4], [0, 4]]], noise_mm=0.)
+    assert out["dimension"] == "shape_width"
+    assert out["burrs"] == []
+    assert out["min_mm"] == pytest.approx(4.)

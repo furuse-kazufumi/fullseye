@@ -489,6 +489,43 @@ def _chord_sag(ring, *, paired=False, continuous=False):
     return float(sag.max())
 
 
+def _wall_burrs(ring, section, angle):
+    """Find local protrusions between two supported portions of one flat. / 同一直線上の両側の面に挟まれたバリを探す。"""
+    n = len(ring)
+    if n < 6 or n > 1024:
+        return ring, []
+    edge = np.roll(ring, -1, axis=0)-ring
+    length = _norm(edge)
+    axis = edge/length[:, None]
+    ids = np.arange(n)
+    keep = np.ones(n, dtype=bool)
+    found = []
+    position_u = 2*section.point_u
+    for span in range(2, min(6, n-2)):
+        j = (ids+span+1) % n
+        flank = np.minimum(length, length[j])
+        gap = ring[j]-np.roll(ring, -1, axis=0)
+        width = np.sum(gap*axis, axis=1)
+        aligned = ((np.sum(axis*axis[j], axis=1) > 0) & (np.abs(_cross(axis, gap)) <= position_u)
+                   & (np.abs(_cross(axis, edge[j])) <= position_u))
+        possible = aligned & (width > position_u) & (width < flank/2)
+        for i in np.flatnonzero(possible):
+            region = np.arange(i, i+span+3) % n
+            if not keep[region].all():
+                continue
+            inside = region[2:-2]
+            rise = -_cross(axis[i], ring[inside]-ring[region[1]])
+            peak = int(np.argmax(rise))
+            height = rise[peak]
+            if height <= position_u or height > flank[i]/4 or rise.min() < -position_u:
+                continue
+            before, after = axis[(inside-1) % n], axis[inside]
+            sharp = (_cross(before, after) > 0) & (np.sum(before*after, axis=1) <= math.cos(angle))
+            keep[inside] = False
+            found.append((ring[inside[peak]], height, ring[inside[sharp]]))
+    return ring[keep], found
+
+
 @_bounded_section
 def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float | None = None,
                            noise_mm: float | None = None, chord_error_mm: float = 0.) -> dict:
@@ -499,7 +536,11 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     are disk diameters. ``min_at`` and ``max_at`` give the two contacts and
     ``min_centre_mm`` and ``max_centre_mm`` give the disk centres. For annotation
     pass ``min_label`` or ``max_label`` as ``label_fmt`` with ``unit=""``.
-    ``dimension`` distinguishes wall thickness from the width of a solid shape.
+    ``dimension`` distinguishes wall thickness around a void from the width of
+    a solid shape. ``burrs`` locates small outward projections between flat
+    spans. When detected, ``min_with_burr_mm`` and ``min_without_burr_mm`` give
+    the measured minimum and the minimum after continuing the adjoining flat.
+    A sharp burr with opposed flanks can have a zero infimum at its tip.
 
     The segment calculation bounds entire contact intervals. Very finely faceted
     circular outlines can use concentric bounds on all eligible disks. The legacy
@@ -520,6 +561,7 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
     ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
     雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
+    平坦部のバリは位置と高さを返し、除去前後の最小値を示す。鋭いバリでは先端の最小値の下限がゼロになる。
     対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
     """
     op = "section_wall_thickness"
@@ -536,6 +578,9 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     sag = 0.
     corner_allowance = np.zeros(2)
     all_walls = True
+    burrs = []
+    sharp_tip = None
+    clean_min, clean_numeric = math.inf, 0.
     for i in np.flatnonzero(~section.hole):
         ids = [i, *np.flatnonzero(section.parent == i)]
         part = [model[j] for j in ids]
@@ -548,8 +593,31 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
             limits, bounds, corners_u = _corner_limits(section, part, ids, angle, op, limits, bounds)
             corner_allowance = np.maximum(corner_allowance, corners_u)
         numerical = np.maximum(numerical, bounds)
-        perimeter = float(_norm(part[0]-np.roll(part[0], 1, axis=0)).sum())
-        all_walls &= len(part) > 1 or limits[1][0] <= .18*perimeter
+        all_walls &= len(part) > 1
+        clean_part = []
+        for j, outline in zip(ids, part):
+            cleaned, defects = _wall_burrs(outline, section, angle)
+            clean_part.append(cleaned)
+            for where, height, sharp in defects:
+                burrs.append({"ring": int(j), "at_mm": section.xy(where), "height_mm": section.mm(height),
+                              "height_uncertainty_mm": section.mm(2*section.point_u)})
+                if len(sharp):
+                    sharp_tip = sharp[0]
+        if any(len(a) != len(b) for a, b in zip(part, clean_part)):
+            try:
+                _repair_boundaries(clean_part, 0., op)
+                parent, _, _ = _nesting(clean_part, op)
+            except ValueError as exc:
+                raise ValueError(f"{op}: cannot resolve the outline under the burr. Sample the adjoining faces") from exc
+            if parent[0] != -1 or np.any(parent[1:] != 0):
+                raise ValueError(f"{op}: removing the burr changes boundary topology. Sample the adjoining faces")
+            clean_limits, clean_u, _, ok = _wall_extrema(clean_part, angle)
+            if not ok:
+                raise ValueError(f"{op}: cannot resolve opposite contacts without the burr. Sample both faces")
+            clean_min = min(clean_min, clean_limits[0][0])
+            clean_numeric = max(clean_numeric, clean_u[0])
+        else:
+            clean_min = min(clean_min, limits[0][0])
         tested += count
         accepted += valid
         if limits[0][0] < low[0]:
@@ -560,7 +628,9 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     boundary = (max(sag, section.chord)*2 + 128*section.rounding)/angular
     noise = (section.sigma/angular)*np.array([7.4, 4.8] if section.source == "declared" else [8., 5.4])
     errors = boundary+noise+numerical+corner_allowance
-    if low[0] <= errors[0]:
+    if sharp_tip is not None:
+        low = 0., (sharp_tip, sharp_tip, sharp_tip)
+    elif low[0] <= errors[0]:
         raise ValueError(f"{op}: the thinnest wall is within uncertainty. Improve point accuracy or use a finer CAD mesh")
     result = {"dimension": "wall_thickness" if all_walls else "shape_width", "samples": tested,
               "accepted": accepted, "step_mm": step, "uncertainty": {}, **section.noise()}
@@ -571,6 +641,12 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
         result[label+"_centre_mm"] = section.xy(centre)
         result[label+"_label"] = f"{diameter:.6g} ± {half:.2g} mm"
         result["uncertainty"][label+"_mm"] = half
+    result["burrs"] = burrs
+    if burrs:
+        result["min_with_burr_mm"] = result["min_mm"]
+        result["min_without_burr_mm"] = section.mm(clean_min)
+        result["uncertainty"]["min_with_burr_mm"] = result["uncertainty"]["min_mm"]
+        result["uncertainty"]["min_without_burr_mm"] = section.mm(errors[0]+clean_numeric+4*section.point_u/angular)
     return result
 
 
