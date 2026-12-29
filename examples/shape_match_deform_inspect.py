@@ -8,13 +8,19 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from pathlib import Path
+import sys
 from time import perf_counter
 
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-import fullseye as fs
-from shapematch import create_shape_model
+# スクリプト実行でもこのチェックアウトの実装を使う / Use this checkout when run as a script.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import fullseye as fs  # noqa: E402
+from shapematch import create_shape_model  # noqa: E402
 
 
 TEMPLATE_SHAPE = (77, 203)
