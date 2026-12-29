@@ -2415,6 +2415,9 @@ EXAMPLES = [
 # honest reason. test_examples2d enforces: registry ∪ EXCLUDED == files on disk,
 # and the two sets are disjoint, so a new script cannot slip in unlisted.
 EXCLUDED = {
+    # 信号入力の例は画像の展示対象外。 / The signal input sample belongs outside the vision gallery.
+    "read_simulated_signal": "signal acquisition requires a dedicated check before vision processing, "
+                             "provided by tests/test_signal_input.py",
     "itodd_bop_stage1_val": "needs a local public ITODD validation dataset; the dataset is not "
                             "shipped, so this real-data example cannot self-run",
     "lensfile_tolerance_worst_mtf": "runnable composability sample covered by the lens-tolerancing exhibit; "

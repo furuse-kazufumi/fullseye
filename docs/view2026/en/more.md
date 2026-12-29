@@ -1287,7 +1287,7 @@ Follow the pictures on the back of the business card from here.
 </div>
 </div>
 
-[All 228 usage examples that are not PoCs](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[All 229 usage examples that are not PoCs](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## Figure licences (share-alike)
 

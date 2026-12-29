@@ -144,7 +144,7 @@ The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebu
 | `validated-public-real-data` | an example on public measured data runs in a gate | 9 |
 | `validated-hardware` | validated on hardware (only from accepted external reports) | 0 |
 
-Of 548 examples, 543 are actually run by a gate.
+Of 549 examples, 544 are actually run by a gate.
 
 ### Operator counts by version
 
