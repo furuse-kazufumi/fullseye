@@ -14,10 +14,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `cad_read_step` in earlier versions could return a wrong volume without a warning for a mesh that is not closed (7 of 79 real files).
   The volume is now `None` in that case and a warning names the part. The result also has `centroid_mm` and `parts`, and `cad_solve_stress`
   refuses a part without a volume.
+- `poly_fit` accepts x values in any order and repeated ones, which it refused before. Sorted x values give the same answer as before, except
+  that the RMS for very large y (about 1e154 and more), which was `inf`, is now the value when it can be represented.
+- `find_local_deformable_model` gave a different answer at each call when the searched image was empty, and in some images with a side
+  of a few pixels. It now gives one answer. For an empty image that is score 0 and a zero field.
+- `optical_flow_mg` refuses an empty image.
+- `xcv_inpaint` and `xcv3_inpaint_ns` could give a different answer at each call for an image one pixel wide or high. They now give one answer.
+
+The operators made faster in this version give exactly the same answers as before.
 
 ### Planned for 2.0.0
 
-1.4.0 keeps the programs written for 1.3 running with the same answers, apart from the two changes above. These changes are left for 2.0.0.
+1.4.0 keeps the programs written for 1.3 running with the same answers, apart from the changes above. These changes are left for 2.0.0.
 
 - Names that give a notice today are removed: `sort` and its forms (`in_sort`, `--sort` and so on) for data kind, `algo.graph_components`
   for `graph_component_count`, and `algo.convex_hull` for `convex_hull_2d`.
@@ -73,14 +81,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_deformable_shape_model` finds a part whose outline is bent a little and reports the pose, the displacement field and whether the trained edges were seen (`trained_edges_confirmed`, `unconfirmed_parts`, `shape_departures`). It checks the trained edges only: to see an extra hole, a plug or a small dent, straighten the picture with `rectify_deformable_shape_match` and compare it with a good part. Differences of 1 to 2 px cannot be told apart. See `examples/shape_match_deform_inspect.py`.
 - `find_shape_model` adds a `note` when no rotated template fits inside the image. The other keys are as before.
 
-### Added: roundness, and points in any order
+### Added: roundness
 
 - `roundness_profile` measures the roundness of an outline: the deviation by angle, the harmonics, stray points and the number of lobes. `status="ok"` means only that the points go all the way round and none is a stray. The roundness is established when `roundness_confirmed` is true, the number of lobes when `lobe_count` is not None. `peak_to_valley_px` is the range of all points, noise included; `fitted_peak_to_valley_px` is the range of the fitted shape.
-- `poly_fit` accepts x values in any order and repeated ones, which it refused before. Sorted x values give the same answer as before.
-- Fixed: the RMS of `poly_fit` was `inf` for sorted x and very large y (about 1e154 and more) although it can be represented.
-- Fixed: `find_local_deformable_model` gave a different answer at each call when the searched image was empty, and in some images with a side
-  of a few pixels. An empty image now gives score 0 and a zero field. `optical_flow_mg` refuses an empty image.
-- Fixed: `xcv_inpaint` and `xcv3_inpaint_ns` could give a different answer at each call for an image one pixel wide or high.
 
 ### Added: arm postures chosen by weight
 
