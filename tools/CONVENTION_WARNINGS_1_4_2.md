@@ -6,20 +6,22 @@ Use the resolved operator, bindings and effective policy. A runtime notice uses 
 
 `python -m tools.conv_gate --check-call-contracts` checks call contracts against the 1.4.0 pin. It reports the number and share of shipped IDs whose Python bodies execute during the small call corpus. The denominator includes registry, n-ary, typed ledger, algorithm, fslib and realrun IDs. Aliases sharing an executed body count separately. Use the release gate for answer changes.
 
-The release workflow and on-demand command use two trusted checkouts in the same Python environment. The fixtures reuse the operator samples, ledger builders and algorithm holdouts. The gate replays identical inputs and compares values, dtypes, shapes, fields, refusals and generated file contents. Integer and label values are exact. Float and complex components use a relative tolerance of `2.3e-10` with zero absolute tolerance, preserving NaN locations, infinity and signed zero. Documented wall-clock fields in `inspection_dataset` retain their field and type checks. The `select_rows` snapshot uses the public selection and its explanations.
+Master CI runs the answer gate before tagging. It checks out the highest reachable stable release tag from a prior commit and compares two trusted source trees in the same Python environment. The gate builds inputs in a fresh case folder and replays the same bytes in the other tree's case folder. It compares values, dtypes, shapes, fields, refusals and generated file contents. Integer and label values are exact. Float and complex components use a relative tolerance of `2.3e-10` with zero absolute tolerance, preserving NaN locations, infinity and signed zero. Documented wall-clock fields in `inspection_dataset` retain their field and type checks. The `select_rows` snapshot uses the public selection and its explanations.
 
 ```sh
-git worktree add --detach _cx/answer-base bc6ed2c888
-python -m tools.conv_answers _cx/answer-base . --report _cx/answers.json
+git worktree add --detach _cx/answer-base "refs/tags/$base_tag"
+python -m tools.conv_answers _cx/answer-base . --base-tag "$base_tag" --report _cx/answers.json
 ```
 
-With `--report`, a matching run is quiet. The report gives elapsed time, coverage by ID, IDs with a single successful setting, uncovered IDs and their reasons, and the required minimum coverage by tier. An operator needs a successful value comparison to count toward coverage. Matching refusals count as compared calls. Run all portions with `--shard 1/4` through `--shard 4/4` and a separate report for each. Use `--id ledger:opsacoustics:order_spectrum` to diagnose an individual target.
+Set `base_tag` to the previous release tag for an on-demand run. With `--report`, a matching run is quiet. The JSON includes coverage, fixture measurements for failed checks and notices for IDs first shipped in the head. Pairs of empty arrays or `None` on nonempty input have their own coverage reason. Procedures declared to return nothing can earn coverage through a successful call. Use `--id ledger:opsacoustics:order_spectrum` to diagnose an individual target. A diagnostic without coverage fails. Use `--merge` with the reports from all shards to check the tier floors.
+
+An intentional answer change needs a row in [the answer approval ledger](conv_answer_approvals.json). Copy the ID and both observed fingerprints from the report, add the head package version and explain the change in `reason`. The gate requires every row to match an observed change and records each applied approval in the report.
 
 ## Static upgrade check
 
 `fullseye upgrade-check PATH` inspects Python source, saved linear pipelines and saved graphs. Add `--json` for the same coverage and findings in machine-readable form. The report lists the ledger rows without a rule, recognized scope, numeric scan limits and counts of skipped entries by reason. A directory that is skipped counts as one entry. If a scan budget is exhausted, the report gives the known pending entry count. The contents of untraversed directories are unknown.
 
-Findings identify migration uses resolved from source or saved stage definitions. Look-here notes identify call sites that need manual review with their real data or runtime settings. For example, omitted antialiasing on a literal angular downsampling call exposes a changed default, while folding depends on the signal's content.
+Findings identify migration uses resolved from source or saved stage definitions. The checker follows simple string expressions, single assignments and partial applications of `apply`, including uses inside comprehensions and lambdas. Look-here notes identify calls that need manual review with their real data or runtime settings.
 
 - **0** means complete coverage and zero findings.
 - **1** means one or more findings, regardless of coverage.

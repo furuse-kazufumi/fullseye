@@ -642,10 +642,22 @@ def test_release_answer_replays_input_files_and_empty_output_directories(tmp_pat
     assert Path(decoded[1]["out"]).parent.is_dir()
 
 
-def test_release_build_waits_for_answer_gate():
+def test_master_ci_compares_tagged_answers_before_release():
     import yaml
 
-    doc = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
-    assert doc["jobs"]["build"]["needs"] == "answers"
-    runs = [step["run"] for step in doc["jobs"]["answers"]["steps"] if "run" in step]
-    assert any("python -m tools.conv_answers" in run and "bc6ed2c888" in run for run in runs)
+    workflows = ROOT / ".github/workflows"
+    release = yaml.safe_load((workflows / "release.yml").read_text(encoding="utf-8"))
+    ci = yaml.safe_load((workflows / "ci.yml").read_text(encoding="utf-8"))
+    assert "answers" not in release["jobs"]
+    assert any("CI is green" in step.get("name", "") for step in release["jobs"]["build"]["steps"])
+    shards = ci["jobs"]["answer-shards"]
+    assert "refs/heads/master" in shards["if"]
+    assert len(shards["strategy"]["matrix"]["shard"]) > 1
+    runs = [step["run"] for step in shards["steps"] if "run" in step]
+    assert any("git for-each-ref" in run and "refs/tags/$base" in run for run in runs)
+    assert any("python -m tools.conv_answers" in run and "--shard" in run for run in runs)
+    assert shards["steps"][-1]["if"] == "always()" and "did not complete setup" in runs[0]
+    aggregate = ci["jobs"]["answer-coverage"]
+    assert aggregate["needs"] == "answer-shards" and "always()" in aggregate["if"]
+    assert any("tools.conv_answers --merge" in step.get("run", "") for step in aggregate["steps"])
+    assert aggregate["steps"][-1]["if"] == "always()"

@@ -22,6 +22,33 @@ def type_name(value):
     return f"{cls.__module__}.{cls.__qualname__}"
 
 
+def empty_answer(value):
+    """空の応答を分類する。Classify empty answer values before type and shape comparison."""
+    if value is None:
+        return "None"
+    if isinstance(value, np.ndarray) and value.size == 0:
+        return "empty array"
+    return None
+
+
+def has_input(args, kw):
+    """空配列に付く設定値を入力と数えない。An empty array stays empty when it has scalar settings."""
+    def sizes(value):
+        if isinstance(value, np.ndarray):
+            yield value.size
+        elif isinstance(value, (tuple, list, dict)):
+            items = value.values() if isinstance(value, dict) else value
+            if not items:
+                yield 0
+            for item in items:
+                yield from sizes(item)
+
+    inputs = (*args, *kw.values())
+    if counts := list(sizes(inputs)):
+        return any(counts)
+    return any(value is not None and (not isinstance(value, (str, bytes)) or len(value)) for value in inputs)
+
+
 def snapshot(value, text=str, *, _active=None):
     """1.4.0 比較器に沿って配列と構造を保持する。Keep arrays and structure as in the 1.4.0 comparison."""
     if value is None or type(value) in (bool, int, float, complex, bytes):

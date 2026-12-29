@@ -22,9 +22,10 @@ _MAX_AST_NODES = 100_000
 _LEDGER_PATH = Path(__file__).with_name("data") / "changes_2_0.json"
 _SUFFIXES = frozenset({".py", ".pyw", ".json"})
 _LIMITATIONS = (
-    "Checks direct Python imports, simple aliases and supported literal calls, plus saved linear pipelines and graphs. "
-    "It assumes ordinary 1.x defaults and does not resolve computed names, re-exports, wildcard imports, "
-    "rebound names, dynamic arguments, mutation through other calls or control flow.",
+    "Checks direct Python imports, single assignments, supported string expressions and partial apply calls, "
+    "plus saved linear pipelines and graphs. It assumes ordinary 1.x defaults. Runtime dispatch and arguments "
+    "at recognized calls may require manual review. Re-exports, wildcard imports, mutation through other calls "
+    "and control flow limit resolution.",
     "It does not compare results on images or signals, including clipping, borders, folding, distance corrections, "
     "or data-dependent fallbacks. Runtime routes, external files, notebooks, bundles, genomes, shell source "
     "and ledger changes outside the listed rules are also out of scope.",
@@ -144,6 +145,12 @@ class _Finding:
     replacement: str
 
 
+@dataclass(eq=False)
+class _Scope:
+    kind: str
+    names: dict
+
+
 def _ledger_rows():
     path = _LEDGER_PATH if _LEDGER_PATH.is_file() else Path(__file__).resolve().parents[1] / "docs/changes_2_0.json"
     ledger = read_untrusted(path, label="2.0 change ledger")
@@ -259,6 +266,12 @@ class _Bindings(ast.NodeVisitor):
     def visit_Lambda(self, node):
         self.visit(node.args)
 
+    def visit_comprehension(self, node):
+        # 反復変数の束縛は内側だけ。Iteration targets belong to the comprehension.
+        self.visit(node.iter)
+        for test in node.ifs:
+            self.visit(test)
+
 
 def _value(node):
     if isinstance(node, ast.Constant):
@@ -323,6 +336,8 @@ class _PythonScan(ast.NodeVisitor):
         self.findings = set()
         self.notes = set()
         self.scopes = []
+        self.origins = {}
+        self.literals = {}
 
     def _add(self, node, use, rule, reason, replacement):
         self.findings.add(_Finding(self.file, node.lineno, node.col_offset + 1, rule, use, reason, replacement))
@@ -332,13 +347,13 @@ class _PythonScan(ast.NodeVisitor):
 
     def _binding(self, name, scopes):
         for index in reversed(range(len(scopes))):
-            _, names = scopes[index]
+            names = scopes[index].names
             if "*" in names or name in names:
                 return names.get(name), scopes[:index + 1]
         return None, ()
 
     def _expression(self, node, scopes=None):
-        scopes = self.scopes if scopes is None else scopes
+        scopes = self.origins.get(node, self.scopes) if scopes is None else scopes
         while isinstance(node, ast.Name):
             target, owner = self._binding(node.id, scopes)
             if (not isinstance(target, ast.expr)
@@ -357,13 +372,12 @@ class _PythonScan(ast.NodeVisitor):
             base = self._name(node.value, scopes, depth + 1)
             return _qualified(f"{base}.{node.attr}") if base else ""
         if isinstance(node, ast.Subscript) and self._name(node.value, scopes, depth + 1) == "fullseye.op":
-            name = _value(node.slice)
+            name = self._literal(node.slice, scopes)
             return f"fullseye.op.{name}" if isinstance(name, str) else ""
         if isinstance(node, ast.Call):
-            if (isinstance(node.func, ast.Name) and node.func.id == "getattr"
-                    and not self._binding("getattr", scopes)[1] and len(node.args) in (2, 3) and not node.keywords):
+            if self._is_getattr(node, scopes):
                 base = self._name(node.args[0], scopes, depth + 1)
-                name = _value(self._expression(node.args[1], scopes)[0])
+                name = self._literal(node.args[1], scopes)
                 return _qualified(f"{base}.{name}") if base and isinstance(name, str) and name.isidentifier() else ""
             cls = self._name(node.func, scopes, depth + 1)
             if cls in _ENGINE_TYPES | _GRAPH_TYPES:
@@ -373,28 +387,85 @@ class _PythonScan(ast.NodeVisitor):
                 return owner
         return ""
 
-    def _literal(self, node):
-        return _value(self._expression(node)[0])
+    def _is_getattr(self, node, scopes):
+        return (isinstance(node.func, ast.Name) and node.func.id == "getattr"
+                and not self._binding("getattr", scopes)[1] and len(node.args) in (2, 3) and not node.keywords)
 
-    def _array(self, node):
-        node, scopes = self._expression(node)
+    def _literal(self, node, scopes=None, depth=0):
+        if depth >= MAX_JSON_DEPTH:
+            return None
+        node, scopes = self._expression(node, scopes)
+        if not isinstance(node, (ast.BinOp, ast.JoinedStr, ast.Call, ast.UnaryOp)):
+            return _value(node)
+        key = (node, tuple(scopes), depth)
+        if key not in self.literals:
+            self.literals[key] = self._computed_literal(node, scopes, depth)
+        return self.literals[key]
+
+    def _computed_literal(self, node, scopes, depth):
+        def part(child):
+            return self._literal(child, scopes, depth + 1)
+
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            value = part(node.operand)
+            if type(value) in (int, float):
+                return -value if isinstance(node.op, ast.USub) else value
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            left, right = part(node.left), part(node.right)
+            if type(left) is type(right) is str and len(left) + len(right) <= _MAX_AST_NODES:
+                return left + right
+        elif isinstance(node, ast.JoinedStr):
+            parts, length = [], 0
+            for piece in node.values:
+                if isinstance(piece, ast.FormattedValue):
+                    value = part(piece.value)
+                    if type(value) not in (str, int, float, bool) or piece.format_spec is not None:
+                        return None
+                    convert = {ord("r"): repr, ord("a"): ascii}.get(piece.conversion, str)
+                    value = convert(value)
+                else:
+                    value = part(piece)
+                if type(value) is not str or (length := length + len(value)) > _MAX_AST_NODES:
+                    return None
+                parts.append(value)
+            return "".join(parts)
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "join"
+              and len(node.args) == 1 and not node.keywords):
+            separator = part(node.func.value)
+            items, owner = self._expression(node.args[0], scopes)
+            if type(separator) is str and isinstance(items, (ast.List, ast.Tuple)):
+                chunks = [self._literal(item, owner, depth + 1) for item in items.elts]
+                if (all(type(chunk) is str for chunk in chunks)
+                        and sum(map(len, chunks)) + len(separator) * max(0, len(chunks) - 1) <= _MAX_AST_NODES):
+                    return separator.join(chunks)
+        return None
+
+    def _is_none(self, node):
+        value, _ = self._expression(node)
+        return isinstance(value, ast.Constant) and value.value is None
+
+    def _array(self, node, scopes=None, depth=0):
+        if depth >= MAX_JSON_DEPTH:
+            return None
+        node, scopes = self._expression(node, scopes)
         if not isinstance(node, ast.Call):
             return _literal_array(node)
         constructor = self._name(node.func, scopes)
         if constructor in {"numpy.array", "numpy.asarray"}:
             return _literal_array(_argument(node, 0, "object"))
         if constructor in {"numpy.zeros_like", "numpy.ones_like"}:
-            reference = self._array(_argument(node, 0, "a"))
+            reference = self._array(_argument(node, 0, "a"), scopes, depth + 1)
             if reference and all(kw.arg not in (None, "shape") for kw in node.keywords):
                 return reference[0], constructor == "numpy.zeros_like" or 0 in reference[0]
         if constructor in {"numpy.zeros", "numpy.ones", "numpy.empty", "numpy.full"}:
             shape = _argument(node, 0, "shape")
-            dims = tuple(map(self._literal, shape.elts)) if isinstance(shape, (ast.List, ast.Tuple)) else (
-                self._literal(shape),)
+            shape, owner = self._expression(shape, scopes)
+            dims = tuple(self._literal(dim, owner) for dim in shape.elts) if isinstance(shape, (ast.List, ast.Tuple)) else (
+                self._literal(shape, owner),)
             if not dims or any(type(size) is not int or not 0 <= size <= 2**31-1 for size in dims):
                 return None
             zero = constructor == "numpy.zeros" or 0 in dims
-            fill = self._literal(_argument(node, 1, "fill_value"))
+            fill = self._literal(_argument(node, 1, "fill_value"), scopes)
             if constructor == "numpy.full" and _numeric(fill):
                 zero = fill == 0 or 0 in dims
             if constructor in {"numpy.zeros", "numpy.ones"} or zero:
@@ -402,12 +473,12 @@ class _PythonScan(ast.NodeVisitor):
             return dims, None
         return None
 
-    def _scope(self, body, args=None, *, kind):
+    def _scope(self, body, args=None, *, kind, bindings=None):
         previous = self.scopes
         # 関数と内側のクラスは、クラス属性を外側のローカル変数として読まない。
         # A class namespace does not supply lexical locals to nested scopes.
-        self.scopes = [scope for scope in previous if scope[0] != "class"]
-        self.scopes.append((kind, _Bindings(body, args).names))
+        self.scopes = [scope for scope in previous if scope.kind != "class"]
+        self.scopes.append(_Scope(kind, _Bindings(body, args).names if bindings is None else bindings))
         for stmt in body:
             self.visit(stmt)
         self.scopes = previous
@@ -431,6 +502,17 @@ class _PythonScan(ast.NodeVisitor):
         self.visit(node.args)
         self._scope([node.body], node.args, kind="function")
 
+    def visit_ListComp(self, node):
+        first, *rest = node.generators
+        self.visit(first.iter)
+        body = list(first.ifs)
+        for generator in rest:
+            body.extend([generator.iter, *generator.ifs])
+        body.extend((node.key, node.value) if isinstance(node, ast.DictComp) else (node.elt,))
+        self._scope(body, kind="comprehension", bindings=_Bindings([gen.target for gen in node.generators]).names)
+
+    visit_SetComp = visit_DictComp = visit_GeneratorExp = visit_ListComp
+
     def _sort_name(self, node, path):
         if replacement := _SORT_NAMES.get(path):
             self._add(node, path, "sort_names", "The legacy data-kind name is removed.", f"Use {replacement}.")
@@ -445,12 +527,14 @@ class _PythonScan(ast.NodeVisitor):
             self._sort_name(node, self._name(node))
         self.generic_visit(node)
 
-    def _algorithm(self, node):
+    def _algorithm(self, node, *, use=None):
         from algo import _DEPRECATED_ALGO_NAMES
 
         name = self._literal(node)
         if isinstance(name, str) and (replacement := _DEPRECATED_ALGO_NAMES.get(name)):
             self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.", f"Use {replacement}.")
+        elif not isinstance(name, str):
+            self._look(use or node, "algorithm", "algo_aliases", "Check the runtime algorithm name for retired aliases.")
 
     def visit_Subscript(self, node):
         if isinstance(node.ctx, ast.Load):
@@ -461,13 +545,16 @@ class _PythonScan(ast.NodeVisitor):
                 self._operator(node.slice)
         self.generic_visit(node)
 
-    def _operator(self, node, *, named=None):
-        name = named if named is not None else self._literal(node)
+    def _operator(self, node, *, named=None, use=None, scopes=None):
+        name = named if named is not None else self._literal(node, scopes)
+        source = use or node
         if isinstance(name, str) and (change := _op_change(name)):
             rule, reason, replacement = change
-            self._add(node, name, rule, reason, f"Use {replacement}." if rule == "region_moments_alias" else replacement)
+            self._add(source, name, rule, reason, f"Use {replacement}." if rule == "region_moments_alias" else replacement)
         elif isinstance(name, str) and name in _ZERO_CROSSING:
-            self._look(node, name, "signed_xld_chain", "Compare the legacy internal LoG to the planned direct crossing.")
+            self._look(source, name, "signed_xld_chain", "Compare the legacy internal LoG to the planned direct crossing.")
+        elif not isinstance(name, str) and source is not None:
+            self._look(source, "operator", "d6_names_and_ids", "Check the runtime operator name in the migration ledger.")
 
     def _sort_keywords(self, node, path):
         module, _, name = path.rpartition(".")
@@ -514,18 +601,20 @@ class _PythonScan(ast.NodeVisitor):
             self._look(node, kind, "d1_colour_kinds", "Check the actual colour encoding and its declared kind.")
         elif isinstance(kind, str) and kind in {"volume", "voxel", "fvolume", "label", "labels"}:
             self._look(node, kind, "d1_volume_labels_points", "Check the rank and dtype used to choose the new kind.")
+        elif not isinstance(kind, str):
+            self._look(node, "data kind", "d6_names_and_ids", "Check the runtime data-kind declaration.")
 
     def _stages(self, node, *, names_only=False):
-        stages, _ = self._expression(node)
-        if isinstance(value := _value(stages), str):
+        stages, scopes = self._expression(node)
+        if isinstance(value := self._literal(stages, scopes), str):
             for name in (part.strip() for part in value.split(",")):
                 self._operator(node, named=name)
         elif names_only and isinstance(stages, (ast.List, ast.Tuple)):
             for name in stages.elts:
-                self._operator(name)
+                self._operator(name, scopes=scopes)
         else:
             for name in _stage_nodes(stages):
-                self._operator(name)
+                self._operator(name, scopes=scopes)
             if node is not None and not isinstance(stages, (ast.List, ast.Tuple)):
                 self._look(node, "stages", "d6_names_and_ids", "Check the runtime stage names in the migration ledger.")
 
@@ -545,7 +634,7 @@ class _PythonScan(ast.NodeVisitor):
                     self._add(arg, flag, "sort_names", "The legacy data-kind CLI flag is removed.",
                               f"Use {replacement} in the {executable} {subcommand} command.")
 
-    def _apply(self, call, path):
+    def _apply(self, call, path, *, partial_call=False):
         namespace = path.startswith("fullseye.op.")
         if namespace:
             name = path.removeprefix("fullseye.op.")
@@ -555,13 +644,13 @@ class _PythonScan(ast.NodeVisitor):
         else:
             op = _argument(call, 1, "name")
             name = self._literal(op)
-            self._operator(op)
+            self._operator(op, use=call if partial_call else op)
             first_knob = 2
-            if not isinstance(name, str) and op is not None:
-                self._look(op, "apply", "d6_names_and_ids", "Check the runtime operator name in the migration ledger.")
+            if op is None and not partial_call:
+                self._operator(None, use=call)
         if not isinstance(name, str) or any(
             kw.arg in (None, "audit_sink", "execution_context") or (
-                kw.arg == "on_error" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None)
+                kw.arg == "on_error" and not self._is_none(kw.value)
             ) for kw in call.keywords
         ) or not namespace and len(call.args) > 6:
             if isinstance(name, str):
@@ -569,12 +658,12 @@ class _PythonScan(ast.NodeVisitor):
             return
         for index, key in enumerate(("a", "b"), first_knob):
             arg = _argument(call, index, key)
-            value = _value(arg)
+            value = self._literal(arg)
             if (type(value) is float and math.isfinite(value) or type(value) is int) and not 0 <= value <= 1:
                 from api import find_op
 
                 if find_op(name) is not None:
-                    self._add(arg, f"{name}({key}=…)", "strict_empty_fallback",
+                    self._add(call if partial_call else arg, f"{name}({key}=…)", "strict_empty_fallback",
                               "An out-of-range legacy knob is clamped by the implicit 1.x fallback. "
                               "The new default refuses it.",
                               f"Pass {key}={int(value > 1)} to preserve the clamped knob, or choose on_error='fallback'.")
@@ -590,8 +679,7 @@ class _PythonScan(ast.NodeVisitor):
         keywords = {kw.arg: kw.value for kw in call.keywords}
         data = _argument(call, 0, "image")
         if op.name in {"ncc_locate", "shape_locate"} and None not in keywords and (
-                "template" not in keywords or isinstance(keywords["template"], ast.Constant)
-                and keywords["template"].value is None):
+                "template" not in keywords or self._is_none(keywords["template"])):
             self._add(call, name, "d4_locate_empty", "The planned locate call requires an explicit template.",
                       "Pass template= and review the no-match result and score threshold.")
         if {"a", "b"} & keywords.keys() or len(call.args) > (1 if namespace else 2):
@@ -603,7 +691,7 @@ class _PythonScan(ast.NodeVisitor):
         literal, scope = self._expression(data)
         if isinstance(literal, ast.Call) and self._name(literal.func, scope).startswith("numpy."):
             dtype = next((kw.value for kw in literal.keywords if kw.arg == "dtype"), None)
-            name_dtype = self._name(dtype, scope).removeprefix("numpy.") or self._literal(dtype)
+            name_dtype = self._name(dtype, scope).removeprefix("numpy.") or self._literal(dtype, scope)
             if isinstance(name_dtype, str) and name_dtype.startswith(("uint", "int", "bool")):
                 self._look(call, name, "d8_integer_results", "Check the planned integer input and output policy.")
             if isinstance(name_dtype, str) and name_dtype in {"float32", "float64"}:
@@ -612,8 +700,7 @@ class _PythonScan(ast.NodeVisitor):
             dims, _ = shape
             if (0 in dims and op.in_kind in _REAL_RASTER_SORTS and None not in keywords
                     and "execution_context" not in keywords and "audit_sink" not in keywords
-                    and ("on_error" not in keywords or isinstance(keywords["on_error"], ast.Constant)
-                         and keywords["on_error"].value is None)):
+                    and ("on_error" not in keywords or self._is_none(keywords["on_error"]))):
                 self._add(call, name, "strict_empty_fallback", "An empty raster reaches the implicit 1.x fallback.",
                           "Guard empty input or request an explicit fallback if supported.")
             if len(dims) != 3 or not all(dims):
@@ -625,8 +712,8 @@ class _PythonScan(ast.NodeVisitor):
             volume = (op.in_kind in {"image", "region"} and op.name not in _STACK_POINTWISE_2D_OPS
                       and dims[-1] not in _IMAGE_LAST_AXIS_OK)
             rgb = dims[-1] in (3, 4) and op.name in _CHANNEL_UNSAFE_OPS
-            implicit = "channel_mode" not in keywords or isinstance(keywords["channel_mode"], ast.Constant)
-            known_policy = "on_error" not in keywords or isinstance(keywords["on_error"], ast.Constant)
+            implicit = "channel_mode" not in keywords or channel is not None or self._is_none(keywords["channel_mode"])
+            known_policy = "on_error" not in keywords or policy is not None or self._is_none(keywords["on_error"])
             if (None not in keywords and implicit and known_policy and channel in (None, "legacy")
                     and "execution_context" not in keywords
                     and (volume and policy != "raise" or rgb and (policy != "raise" or op.name not in _CHANNEL_REFUSED_BY_RAISE))):
@@ -652,10 +739,12 @@ class _PythonScan(ast.NodeVisitor):
 
     def _tiling(self, node):
         fn = _argument(node, 0, "fn")
-        if not isinstance(fn, ast.Subscript) or self._name(fn.value) != "ops.RT":
+        ref, scopes = self._expression(fn)
+        if not isinstance(ref, ast.Subscript) or self._name(ref.value, scopes) != "ops.RT":
             return
-        name = _value(fn.slice)
+        name = self._literal(ref.slice, scopes)
         if not isinstance(name, str):
+            self._look(fn, "process_tiled", "whole_image_tiling", "Check whether the selected operator can be tiled.")
             return
         from api import find_op
         from ops import RT
@@ -704,8 +793,9 @@ class _PythonScan(ast.NodeVisitor):
         if name != "contains" and len(node.args) > 1:
             return
         ctor = self._name(region.func, scope).replace("realrun.runset.", "realrun.", 1)
-        extent, shape, empty = self._runset(region, ctor)
-        if name == "centroid" and empty and self._literal(_argument(node, 1, "family")) is None:
+        extent, shape, empty = self._runset(region, ctor, scope)
+        family = _argument(node, 1, "family")
+        if name == "centroid" and empty and (family is None or self._is_none(family)):
             self._add(node, name, "realrun_centroid_empty", "The empty scalar centroid becomes NaN coordinates.",
                       "Use np.isnan(center).all() after migration.")
         if name == "contains" and extent:
@@ -735,23 +825,23 @@ class _PythonScan(ast.NodeVisitor):
             self._add(node, name, "realrun_ellipsoid", "The 3-D radii use the corrected covariance formula.",
                       "Use the corrected radii and refit limits derived from the legacy radii.")
 
-    def _runset(self, node, ctor):
+    def _runset(self, node, ctor, scopes):
         if ctor == "realrun.RunSet.empty":
-            dims = self._literal(_argument(node, 0, "ndim"))
+            dims = self._literal(_argument(node, 0, "ndim"), scopes)
             if type(dims) is int and 1 <= dims <= 3:
                 return (), (0,) * dims, True
         if ctor == "realrun.RunSet.from_dense":
-            info = self._array(_argument(node, 0, "mask"))
+            info = self._array(_argument(node, 0, "mask"), scopes)
             if info is not None and 1 <= len(info[0]) <= 3:
                 return (), *info
         if ctor == "realrun.RunSet.full":
-            value, _ = self._expression(_argument(node, 0, "extent"))
+            value, owner = self._expression(_argument(node, 0, "extent"), scopes)
             if isinstance(value, (ast.List, ast.Tuple)) and 1 <= len(value.elts) <= 3:
                 extent = []
                 for edge in value.elts:
                     if not isinstance(edge, (ast.List, ast.Tuple)) or len(edge.elts) != 2:
                         break
-                    lo, hi = map(self._literal, edge.elts)
+                    lo, hi = (self._literal(item, owner) for item in edge.elts)
                     if type(lo) is not int or type(hi) is not int or not -2**31 <= lo < hi < 2**31:
                         break
                     extent.append((lo, hi))
@@ -779,15 +869,61 @@ class _PythonScan(ast.NodeVisitor):
         if module.startswith("fullseye.ledger") and name in _ZERO_CROSSING:
             self._operator(node.func, named=name)
 
+    def _dynamic_dispatch(self, node, scopes=None):
+        node, scopes = self._expression(node, scopes)
+        if isinstance(node, ast.Subscript):
+            return self._name(node.value, scopes) == "fullseye.op"
+        if isinstance(node, ast.Call) and self._is_getattr(node, scopes):
+            return self._name(node.args[0], scopes) in {
+                "fullseye", "api", "algo", "fullseye.op", "fullseye.ledger",
+            } and not self._name(node, scopes)
+        return False
+
+    def _partial_apply(self, node, scopes=None, depth=0):
+        if depth >= MAX_JSON_DEPTH:
+            return None
+        node, scopes = self._expression(node, scopes)
+        if not isinstance(node, ast.Call) or not node.args or self._name(node.func, scopes) != "functools.partial":
+            return None
+        fn, *args = node.args
+        path = self._name(fn, scopes)
+        if path in {"fullseye.apply", "api.apply"} or path.startswith("fullseye.op."):
+            previous, keywords = [], {}
+        elif inherited := self._partial_apply(fn, scopes, depth + 1):
+            path, previous, keywords = inherited
+        elif self._dynamic_dispatch(fn, scopes):
+            return "", None, {}
+        else:
+            return None
+        if previous is None or any(isinstance(arg, ast.Starred) for arg in args) or any(
+                kw.arg is None for kw in node.keywords):
+            return path, None, {}
+        # 部分適用の引数は定義元のスコープで評価する。Bound arguments use their definition scope.
+        self.origins.update((arg, scopes) for arg in args)
+        self.origins.update((kw.value, scopes) for kw in node.keywords)
+        return path, [*previous, *args], keywords | {kw.arg: kw for kw in node.keywords}
+
     def visit_Call(self, node):
         path = self._name(node.func)
+        if not path:
+            if partial := self._partial_apply(node.func):
+                target, args, keywords = partial
+                if args is None:
+                    self._operator(None, use=node)
+                else:
+                    merged = keywords | {kw.arg: kw for kw in node.keywords}
+                    effective = ast.copy_location(ast.Call(func=node.func, args=[*args, *node.args],
+                                                          keywords=list(merged.values())), node)
+                    self._apply(effective, target, partial_call=True)
+            elif not isinstance(node.func, ast.Subscript) and self._dynamic_dispatch(node.func):
+                self._operator(None, use=node)
         if path:
             self._sort_keywords(node, path)
             self._call_notes(node, path)
         if isinstance(node.func, ast.Name) and node.func.id == "getattr":
             self._sort_name(node, self._name(node))
         if path in _ALGO_LOOKUPS or path == "algo.ALGO_BY_NAME.get":
-            self._algorithm(_argument(node, 0, "name"))
+            self._algorithm(_argument(node, 0, "name"), use=node)
         elif path in {"subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output",
                        "subprocess.Popen"}:
             self._cli_flags(node)

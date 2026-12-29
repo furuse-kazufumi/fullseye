@@ -306,3 +306,57 @@ def test_uncertain_result_and_skip_counts(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(upgrade_check, "_ledger_rows", lambda: dict.fromkeys(upgrade_check._RULES))
     script.write_text("x = 1\n", encoding="utf-8")
     assert upgrade_check._cli([str(script)]) == 0
+
+
+def test_computed_names_and_once_assigned_values_in_nested_calls():
+    findings, notes = upgrade_check._python_findings(
+        "import fullseye as fs\n"
+        "import numpy as np\n"
+        "prefix = 'moments_region_'\n"
+        "suffix = '2nd_invar'\n"
+        "op = f'{prefix}{suffix}'\n"
+        "limit: float = -0.25\n"
+        "dims = (3, 5, 3)\n"
+        "data = np.zeros(dims)\n"
+        "[getattr(fs, 'app' + 'ly')(im, op) for im in images]\n"
+        "(lambda im: fs.apply(im, 'thresh' + 'old', a=limit))\n"
+        "{im: fs.op[''.join((prefix, suffix))](im) for im in images}\n"
+        "fs.apply(data, 'sobel_amp')\n"
+        "[fs.apply(im, op) for op in supplied]\n"
+        "fs.apply(im, name_from_config())\n"
+        "fs.op[name_from_config()](im)\n"
+        "getattr(fs, method_from_config())(im, op)\n"
+        "[fs.apply(im, op) for fs in other_libraries]\n"
+        "fs.apply(im, op)\n",
+        "ops.py",
+    )
+    assert sorted((finding.line, finding.change) for finding in findings) == [
+        (9, "region_moments_alias"), (10, "strict_empty_fallback"), (11, "region_moments_alias"),
+        (12, "unsafe_axes"), (18, "region_moments_alias"),
+    ]
+    assert sorted(note.line for note in notes if note.change == "d6_names_and_ids") == [13, 14, 15, 16]
+
+
+def test_partial_apply_uses_bound_values_and_call_overrides():
+    findings, notes = upgrade_check._python_findings(
+        "from functools import partial as bind\n"
+        "from fullseye import apply as fs_apply\n"
+        "import functools as ft\n"
+        "old = 'moments_region_' + '2nd_invar'\n"
+        "bad = 1.5\n"
+        "p = bind(fs_apply, name=old)\n"
+        "q = ft.partial(bind(fs_apply, img), 'threshold', a=bad)\n"
+        "def use(old, bad):\n"
+        "    p(mask)\n"
+        "    q()\n"
+        "    q(a=0.5)\n"
+        "    p(mask, name='invert')\n"
+        "    bind(fs_apply, **settings)(mask)\n"
+        "    bind(fs_apply, img, 'threshold')(b=bad)\n",
+        "partial_ops.py",
+    )
+    assert sorted((finding.line, finding.change) for finding in findings) == [
+        (9, "region_moments_alias"), (10, "strict_empty_fallback"),
+    ]
+    assert any(note.line == 13 and note.change == "d6_names_and_ids" for note in notes)
+    assert any(note.line == 14 and note.change == "d5_parameters" for note in notes)

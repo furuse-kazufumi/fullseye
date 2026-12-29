@@ -45,6 +45,100 @@ permissions:
   contents: read
 
 jobs:
+  answer-shards:
+    name: Compare release answers (shard ${{ matrix.shard }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      ANSWER_SHARD: ${{ matrix.shard }}
+      FULLSEYE_NO_SHORTCUTS: "1"
+    steps:
+      # checkout や準備が失敗しても JSON を残す。Keep JSON even if checkout or setup fails.
+      - name: Initialize the answer report
+        run: |
+          report="$RUNNER_TEMP/conv-answers-$ANSWER_SHARD.json"
+          printf '%s\n' '{"error":"Answer shard did not complete setup"}' > "$report"
+          echo "ANSWER_REPORT=$report" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check out the previous release tag
+        id: answer-base
+        run: |
+          base=$(git for-each-ref --merged=HEAD --sort=-version:refname \
+            --format='%(refname:short) %(objectname) %(*objectname)' 'refs/tags/v*' |
+            awk -v head="$GITHUB_SHA" '$1 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && $2 != head && $3 != head && !found++ {print $1}')
+          if [ -z "$base" ]; then
+            printf '%s\n' '{"error":"No previous release tag is reachable from HEAD"}' > "$ANSWER_REPORT"
+            exit 1
+          fi
+          mkdir -p _cx
+          git worktree add --detach _cx/release-answer-base "refs/tags/$base"
+          echo "tag=$base" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install answer gate dependencies
+        timeout-minutes: 15
+        run: |
+          python -m pip install -e ".[skimage,pil,wavelets,video,volume,gltf,lidar,pcd,xlsx,export-verify]"
+          python -m pip install "opencv-contrib-python>=4.8.1.78" matplotlib mahotas
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.13"
+          python -m pip install "kornia>=0.9"
+      - name: Compare answers
+        timeout-minutes: 15
+        env:
+          ANSWER_BASE_TAG: ${{ steps.answer-base.outputs.tag }}
+        run: |
+          nice -n 10 python -m tools.conv_answers _cx/release-answer-base . \
+            --base-tag "$ANSWER_BASE_TAG" --shard "$ANSWER_SHARD/4" --report "$ANSWER_REPORT"
+      - name: Upload the answer shard
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: conv-answer-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/conv-answers-${{ matrix.shard }}.json
+          if-no-files-found: error
+
+  answer-coverage:
+    name: Enforce release answer coverage
+    needs: answer-shards
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Initialize the merged report
+        run: |
+          report="$RUNNER_TEMP/conv-answers.json"
+          printf '%s\n' '{"error":"Answer shard reports could not be merged"}' > "$report"
+          echo "ANSWER_REPORT=$report" >> "$GITHUB_ENV"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: conv-answer-shard-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/conv-answer-shards
+      - name: Check coverage across all shards
+        run: |
+          python -m tools.conv_answers --merge "$RUNNER_TEMP"/conv-answer-shards/conv-answers-{1,2,3,4}.json \
+            --report "$ANSWER_REPORT"
+      - name: Upload the merged report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: conv-answer-coverage
+          path: ${{ runner.temp }}/conv-answers.json
+          if-no-files-found: error
+
   changes:
     name: classify changes
     runs-on: ubuntu-latest

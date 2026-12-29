@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 import importlib
 import inspect
+import os
 from pathlib import Path
 import random
 import sys
@@ -11,6 +12,8 @@ from unittest.mock import patch
 import zlib
 
 import numpy as np
+
+from tools.conv_fixture_audit import ALGO_GRAPHS, _OPERANDS, parameters
 
 
 @dataclass
@@ -21,6 +24,23 @@ class Target:
     kinds: tuple = ()
     out: str = ""
     carrier: str = ""
+
+    @property
+    def returns_nothing(self):
+        if self.out in {"none", "void"}:
+            return True
+        try:
+            note = inspect.signature(self.fn).return_annotation
+        except (TypeError, ValueError):
+            return False
+        return note is None or note is type(None) or note == "None"
+
+
+def _declared_kinds(op, *, nary=False):
+    """旧タグの sort 名も読む。Read declarations from releases using the earlier sort names."""
+    if hasattr(op, "out_kind"):
+        return (tuple(op.in_kinds) if nary else (op.in_kind,)), op.out_kind
+    return (tuple(op.in_sorts) if nary else (op.in_sort,)), op.out_sort
 
 
 def inventory():
@@ -43,9 +63,11 @@ def inventory():
     nary = {op.name: op for op in imgops_nary.build_nary()}
     targets = {}
     for name, op in registry.items():
-        targets[f"registry:{name}"] = Target(op.fn, "registry", name, (op.in_kind,), op.out_kind)
+        kinds, out = _declared_kinds(op)
+        targets[f"registry:{name}"] = Target(op.fn, "registry", name, kinds, out)
     for name, op in nary.items():
-        targets[f"nary:{name}"] = Target(op.fn, "nary", name, tuple(op.in_kinds), op.out_kind)
+        kinds, out = _declared_kinds(op, nary=True)
+        targets[f"nary:{name}"] = Target(op.fn, "nary", name, kinds, out)
     for module, table in opassist._LEDGERS:
         for name, meta in getattr(importlib.import_module(module), table).items():
             targets[f"ledger:{module}:{name}"] = Target(meta["func"], "ledger", name, tuple(meta["in"]), meta["out"])
@@ -83,8 +105,12 @@ def inventory():
     for name in sorted(dir(fs.op)):
         op = api.find_op(name)
         if op is not None:
-            kinds = tuple(nary[name].in_kinds) if name in nary else (op.in_kind,)
-            targets[f"public:op:{name}"] = Target(getattr(fs.op, name), "op", name, kinds, op.out_kind)
+            if name in nary:
+                kinds, _ = _declared_kinds(nary[name], nary=True)
+                out = op.out_kind if hasattr(op, "out_kind") else op.out_sort
+            else:
+                kinds, out = _declared_kinds(op)
+            targets[f"public:op:{name}"] = Target(getattr(fs.op, name), "op", name, kinds, out)
     ledger_by_fn = {row.fn: row for row in targets.values() if row.mode == "ledger"}
     for name in sorted(dir(fs.ledger)):
         fn = getattr(fs.ledger, name)
@@ -128,9 +154,54 @@ def _points(rng, i):
     return rng.normal(size=(19 + 5*i, 3)) * [0.6, 1.5, 2.4] + [2.5, -3.0, 0.75]
 
 
+def _rotation(i, n=3):
+    angle = 0.17 + 0.16*i
+    c, s = np.cos(angle), np.sin(angle)
+    result = np.eye(n)
+    result[:2, :2] = [[c, -s], [s, c]]
+    if n == 4:
+        result[:3, 3] = [0.14 + 0.08*i, -0.22, 0.31]
+    return result
+
+
+def _adjacency_mask(i, ndim):
+    """面・辺・角の接続が異なる形。Use separated components and face, edge and corner contacts."""
+    if ndim == 3:
+        volume = np.zeros((7+i, 10+i, 13+i), dtype=bool)
+        volume[1:3, 2:5, 3:7] = True
+        volume[3, 4, 7] = True
+        volume[4, 5, 8] = True
+        volume[5+i, 2, 9] = True
+        return volume
+    mask = np.zeros((11+i, 17+i), dtype=bool)
+    mask[:2, 1:4] = mask[2:4, 4:7] = mask[4:7, 7:11+i] = True
+    mask[5, 8] = False
+    mask[8:10, 11+i:15+i] = True
+    if i:
+        mask[-2, 2] = True
+    return mask
+
+
+def _event_pair(i):
+    y, x = np.mgrid[:11+i, :17+2*i]
+    prev = 0.48 + 0.006*x + 0.012*y
+    delta = 0.26*(x < 5+i) - 0.23*(x > 10+i) + 0.02*np.cos(y)
+    return prev, prev + delta
+
+
+def _contrast_image(i):
+    y, x = np.mgrid[:23+i, :31+2*i]
+    image = 0.46 + 0.003*x + 0.002*y
+    light = (np.abs(y - (4 + 0.16*x)) < 1.35) & (x > 2+i) & (x < 25)
+    dark = (np.abs(y - (18 - 0.09*x)) < 1.65) & (x > 5) & (x < 29+i)
+    return image + (0.30 + 0.05*i)*light - (0.25 + 0.04*i)*dark
+
+
 def _raster_sample(kind, name, rng, i):
     import op_probe
 
+    if name == "blob_count":
+        return _adjacency_mask(i, 2)
     if name in op_probe.OP_PROBE_OVERRIDE:
         return op_probe.OP_PROBE_OVERRIDE[name][0]()
     value = op_probe.sample_input(kind, rng, structured=i == 0)
@@ -145,6 +216,7 @@ def _raster_sample(kind, name, rng, i):
 _LIVE = frozenset({
     "show", "show_image", "plot", "launch_studio", "open_poc", "camera_open", "open_camera", "acquire_live",
     "start_server", "serve", "connect_comm", "connect", "send_to", "draw_live", "show_point_cloud",
+    "list_cameras", "list_devices",
 })
 # 実データが必要な入口。Entries that require external datasets or executable tools.
 _EXTERNAL = frozenset({"tid2013_evaluate", "algo_difftest", "listen", "run_studio", "capture_camera"})
@@ -156,6 +228,22 @@ _COST = {
 _IMAGE_NAMES = {"img", "im", "image", "image1", "image2", "frame1", "frame2", "ref", "mov",
                 "gray", "grey", "depth", "rgb", "disp", "mask"}
 _POINT_NAMES = {"points", "pts", "xyz", "pointcloud", "cloud", "points3d", "pts3d"}
+
+
+def check_file_inputs(target, args, kw, folder, sources):
+    """読み込み入口には試行内で作ったパスだけを渡す。Require staged inputs at file reader entry points."""
+    name = target.name
+    if not (name in {"load", "inspection_dataset", "inspection_fixture", "inspect_batch"}
+            or name.startswith(("read_", "load_", "open_")) or name.endswith(("_read", "_load", "_open", "_read_csv"))):
+        return
+    values = parameters(target, args, kw)
+    for key in ("path", "filename", "file_path", "source", "src_path", "input_path", "root", "folder", "directory"):
+        value = values.get(key)
+        if not isinstance(value, (str, Path)) or not value:
+            continue
+        path = Path(os.path.abspath(value))
+        if not path.is_relative_to(folder) or (path != folder and path.relative_to(folder).as_posix() not in sources):
+            raise ValueError(f"File fixture for {key} was not created in the case folder: {value}")
 
 
 class Fixtures:
@@ -198,7 +286,9 @@ class Fixtures:
         name, fn = target.name, target.fn
         # ファイル付きの型作成器は前の試行の一時パスを再利用しない。
         # File-backed builders must regenerate fixtures inside the current trial.
-        caches = ("_FUZZ_TID", "_FUZZ_TCAL") + (("_FUZZ_SLIP",) if name == "fem_nodes_load" else ())
+        caches = ("_FUZZ_TID", "_FUZZ_TCAL")
+        if name == "fem_nodes_load":
+            caches += ("_FUZZ_SLIP",)
         for cache in caches:
             saved = getattr(self.cf, cache, None)
             if isinstance(saved, dict):
@@ -219,30 +309,65 @@ class Fixtures:
                 bound.arguments[key] = _COST[key] - i
         return bound.args, bound.kwargs
 
-    def alternate(self, target, args, kw):
+    def _exercise(self, target, args, kw, i):
+        """非自明な変換と別の同型入力を使う。Exercise nontrivial transforms and distinct compatible operands."""
+        try:
+            bound = inspect.signature(target.fn).bind(*args, **kw)
+        except (TypeError, ValueError):
+            return args, kw
+        for lhs, rhs in _OPERANDS:
+            a, b = bound.arguments.get(lhs), bound.arguments.get(rhs)
+            if (isinstance(a, np.ndarray) and isinstance(b, np.ndarray) and b.ndim and b.size
+                    and b.dtype.kind in "biufc" and np.array_equal(a, b)):
+                moved = np.roll(b, 1+i, axis=-1)
+                if not np.array_equal(b, moved):
+                    bound.arguments[rhs] = moved
+        for index, (name, value) in enumerate(bound.arguments.items()):
+            if (name in {"R", "R1", "R2", "R_est", "R_true", "R_gt", "H", "T", "pose", "transform"}
+                    and isinstance(value, np.ndarray) and value.shape in {(3, 3), (4, 4)}
+                    and np.array_equal(value, np.eye(len(value)))
+                    and getattr(target.fn, "__module__", "") not in {"kalman", "spc", "control"}):
+                bound.arguments[name] = _rotation(i + index, len(value))
+            elif name in {"pose", "estimate", "truth"} and isinstance(value, (list, tuple)) and len(value) == 2:
+                R, t = value
+                if isinstance(R, np.ndarray) and R.shape == (3, 3) and np.array_equal(R, np.eye(3)):
+                    bound.arguments[name] = type(value)((_rotation(i + index), t))
+        return bound.args, bound.kwargs
+
+    def alternates(self, target, args, kw):
         """同じ見本でも別の有効値を試す。Try a different setting when the standard cases coincide or refuse."""
         if target.mode == "algo":
-            return None
+            return
         bound = inspect.signature(target.fn).bind(*args, **kw)
+
+        def replace(key, value):
+            updated = inspect.BoundArguments(bound.signature, bound.arguments | {key: value})
+            return updated.args, updated.kwargs
+
         knobs = ("a", "b", "sigma", "radius", "threshold", "angle", "angle_deg", "min_area", "seed",
-                 "iterations", "max_iter", "spacing", "pitch", "scale", "gain", "offset", "hi", "fps")
+                 "iterations", "max_iter", "spacing", "pitch", "scale", "gain", "offset", "hi", "fps",
+                 "normalize", "weighted", "holes", "signed", "keepdims")
         for key in knobs:
             if key not in bound.signature.parameters:
                 continue
             value = bound.arguments.get(key, bound.signature.parameters[key].default)
             if type(value) is int and (0 <= value if key == "seed" else 0 < value) and value < 2**30:
-                bound.arguments[key] = value + 1
-                return bound.args, bound.kwargs
-            if type(value) is float and np.isfinite(value):
-                bound.arguments[key] = (0.82*value + 0.08) if 0.0 <= value <= 1.0 else 0.89*value
-                return bound.args, bound.kwargs
+                yield replace(key, value + 1)
+            elif type(value) is float and np.isfinite(value):
+                changed = (0.82*value + 0.08) if 0.0 <= value <= 1.0 else 0.89*value
+                if changed != value:
+                    yield replace(key, changed)
+            elif type(value) is bool:
+                yield replace(key, not value)
         for key, value in bound.arguments.items():
             if isinstance(value, np.ndarray) and value.dtype.kind == "f" and value.size and np.isfinite(value).all():
                 slope = np.linspace(0.01, 0.08, value.shape[-1] if value.ndim else 1)
                 changed = np.asarray(0.91*value + (slope if value.ndim else slope[0]), dtype=value.dtype)
-                bound.arguments[key] = changed
-                return bound.args, bound.kwargs
-        return None
+                yield replace(key, changed)
+            elif isinstance(value, np.ndarray) and value.ndim and value.dtype.kind in "biu":
+                changed = np.roll(value, 1, axis=-1)
+                if not np.array_equal(value, changed):
+                    yield replace(key, changed)
 
     def case(self, target, op_id, i):
         """一つの呼び出しまたは理由付きの構築エラー。Build one call or raise a reasoned fixture error."""
@@ -254,20 +379,19 @@ class Fixtures:
             raise ValueError("Needs a live window, device or service")
         if name in _EXTERNAL:
             raise ValueError("Needs an external data set or executable tool")
-        if mode == "ledger":
-            return self._ledger(target, rng, i)
         if mode == "algo":
-            cases = holdout_for(name, seed=106)
-            if not cases:
-                raise ValueError("No repository holdout for this algorithm")
-            return (cases[i % len(cases)],), {}
-        if mode in {"registry", "op", "nary"}:
+            return _algorithm_case(name, holdout_for, i)
+        if mode == "ledger":
+            args, kw = self._ledger(target, rng, i)
+        elif mode in {"registry", "op", "nary"}:
             return self._operator(target, rng, i)
-        if mode == "realrun":
-            return self._bind(target, _realrun_values(target, rng, i), rng, i)
-        if existing := self.typed.get(inspect.unwrap(target.fn)):
-            return self._ledger(Target(target.fn, "ledger", existing.name, existing.kinds, existing.out), rng, i)
-        return self._public(target, rng, i)
+        elif mode == "realrun":
+            args, kw = self._bind(target, _realrun_values(target, rng, i), rng, i)
+        elif existing := self.typed.get(inspect.unwrap(target.fn)):
+            args, kw = self._ledger(Target(target.fn, "ledger", existing.name, existing.kinds, existing.out), rng, i)
+        else:
+            args, kw = self._public(target, rng, i)
+        return self._exercise(target, args, kw, i)
 
     def _operator(self, target, rng, i):
         name, mode = target.name, target.mode
@@ -287,10 +411,15 @@ class Fixtures:
                 return (inputs, a, b), {}
             value = inputs
         else:
-            value = _raster_sample(target.kinds[0], name, rng, i)
+            if name in {"ptile_threshold", "sigma_threshold"}:
+                value, b = _contrast_image(i), (0.19, 0.57)[i]
+            else:
+                value = _raster_sample(target.kinds[0], name, rng, i)
             if value is None:
                 raise ValueError(f"No registry sample for {target.kinds[0]}")
         kwargs = {"fast": False, "on_error": "raise"} if mode == "op" else {}
+        if name == "blob_count" and "connectivity" in inspect.signature(target.fn, follow_wrapped=False).parameters:
+            kwargs["connectivity"] = (4, 8)[i]
         return (value, a, b), kwargs
 
     def _bind(self, target, values, rng, i):
@@ -322,10 +451,13 @@ class Fixtures:
         import fullseye as fs
 
         image = _image(rng, i)
+        other = _image(rng, i)
         points = _points(rng, i)
         module = getattr(target.fn, "__module__", "")
         signal = np.sin(np.linspace(0.19, 19.4 + i, 128 + 32*i)) + 0.17*rng.random(128 + 32*i)
         values = {name: image.copy() for name in _IMAGE_NAMES}
+        values.update(image2=other, frame2=other, mov=other, im1=image, im2=other,
+                      img1=image, img2=other, reference=image, moving=other, y=other)
         values.update({name: points.copy() for name in _POINT_NAMES})
         values.update(rows=points[:, 0], cols=points[:, 1], row=4.3 + i, col=6.7 + i, center=(3.8, 6.2 + i),
                       labels=(image > 0.44).astype(np.int32) + (image > 0.65), rgb=np.stack(
@@ -335,22 +467,30 @@ class Fixtures:
                       threshold=0.4 + 0.1*i, sigma=0.7 + 0.4*i, radius=2+i, theta=0.21 + 0.13*i,
                       weights=np.linspace(0.6, 1.7, len(points)))
         values.update(_public_values(target.name, image, i))
+        if target.name == "blob_count":
+            values["v"] = _adjacency_mask(i, 2)
+            if "connectivity" in inspect.signature(target.fn, follow_wrapped=False).parameters:
+                values["connectivity"] = (4, 8)[i]
+        if target.name in {"simulate_events", "event_count", "event_image"}:
+            values["prev"], values["nxt"] = _event_pair(i)
+            values.update(thr=0.12 + 0.06*i, polarity=("signed", "both")[i])
         if any(tag in module for tag in ("acoustics", "dsp", "func1d", "signal1d")):
             values.update(x=signal, y=signal[::-1], t=np.arange(len(signal))*0.007, data=signal, samples=signal)
         if module in {"camera", "twoview", "mvgeom", "camcalib", "camgeom"}:
             K = np.array([[33., 0., 12.6], [0., 41.2, 8.7], [0., 0., 1.]])
             P = points.copy()
             P[:, 2] += 12
-            uv = (P @ K.T)[:, :2] / P[:, 2:3]
+            R, t = _rotation(i), np.array([0.4, i+0.2, 0.5])
+            camera = P @ R.T + t
+            uv = (camera @ K.T)[:, :2] / camera[:, 2:3]
             values.update(K=K, P=P, X=P, x=uv, uv=uv, uv1=uv, uv2=uv+[0.8, -0.4],
-                          pixels=uv, object_points=P, image_points=uv, R=np.eye(3), t=np.array([0.4, i+0.2, 0.5]))
+                          pixels=uv, object_points=P, image_points=uv, R=R, t=t)
         if target.carrier == "FullseyeEngine":
             values.update(self=fs.FullseyeEngine(values["stages"]), index=i, stage=0)
         elif target.carrier == "FullseyeGraph":
             values.update(self=fs.FullseyeGraph())
-        if target.mode == "fslib":
-            mask = image > 0.53
-            region = fslib.Region(mask)
+        if target.mode == "fslib" or module == "fslib":
+            region = fslib.Region(_adjacency_mask(i, 2))
             values.update(im=fslib.FImage(image), img=fslib.FImage(image), image=fslib.FImage(image),
                           reg=region, objs=fslib.connection_opts(region, neighborhood=4+4*i), neighborhood=4+4*i,
                           lo=0.25 + 0.13*i, hi=0.64 + 0.1*i)
@@ -359,12 +499,47 @@ class Fixtures:
         return self._bind(target, values, rng, i)
 
 
+def _algorithm_case(name, holdout_for, i):
+    if name in ALGO_GRAPHS:
+        # 探索の前後両向きで端点を渡す。Store edges both along and against traversal.
+        route = [0, 3, 1, 4, 2] if not i else [4, 2, 0, 3, 1, 5]
+        edges = [(b, a, j+2+i) if j % 3 == 2 else (a, b, j+2+i)
+                 for j, (a, b) in enumerate(zip(route, route[1:]))]
+        if name == "graph_component_count" and i:
+            edges.pop()
+        elif name in {"graph_dijkstra", "graph_mst_weight"}:
+            edges.append((route[-1], route[1], 1+i))
+        packed = [float(len(route)), float(len(edges))]
+        if name == "graph_dijkstra":
+            packed.append(float(route[0]))
+        packed.extend(float(value) for edge in edges for value in edge)
+        return (packed,), {}
+    cases = holdout_for(name, seed=106)
+    if not cases:
+        raise ValueError("No repository holdout for this algorithm")
+    return (cases[(2+i) % len(cases)],), {}
+
+
 def _volume_half(value):
     """直列化できるタイル処理。A serializable tile callback."""
     return value * 0.5
 
 
 def _ledger_fixture(name, signature, rng, i):
+    if name == "ae_read_csv":
+        samples = 32768 + np.rint((5700 + 1200*i) * np.sin(np.arange(53 + 20*i) / (3.1 + i))).astype(int)
+        path = Path.cwd() / "acoustic.csv"
+        path.write_text("header,0\n" * 12 + "".join(f"{sample}\n" for sample in samples), encoding="utf-8")
+        return (path,), {}
+    if name == "particle_size_read":
+        from grind import particle_size_dx, particle_size_synth
+
+        psd = particle_size_synth(72.0 + 13*i, 0.41 + 0.08*i)
+        header = f"Sample Name,synthetic\nDx (50),{particle_size_dx(psd):.17g}\nSizeClasses(um),VolumeDensity(%)\n"
+        path = Path.cwd() / "particle-size.csv"
+        path.write_text(header + "".join(f"{x:.17g},{v:.17g}\n" for x, v in zip(psd["edges"], psd["volume"])),
+                        encoding="utf-8")
+        return (path,), {}
     if name in {"read_audio", "read_wav"}:
         from dsp import write_wav
 
@@ -380,14 +555,31 @@ def _ledger_fixture(name, signature, rng, i):
     if name == "vol_tiled_map":
         volume = rng.random((9+i, 13+i, 18+i))
         return (volume, _volume_half), {"tile": 6+i, "overlap": 2}
-    if name == "vol_rle_components":
-        # 面・辺・角の接続が区別できる形。Distinguish face, edge and corner adjacency.
-        volume = np.zeros((7+i, 10+i, 13+i), dtype=bool)
-        volume[1:3, 2:5, 3:7] = True
-        volume[3, 5, 7] = True
-        volume[3, 6, 8] = True
-        volume[5+i, 2, 9] = True
-        return (volume,), {"connectivity": (6, 26)[i]}
+    if name in {"vol_rle_components", "vol_label", "label_components", "region_props", "largest_component",
+                "filter_by_volume", "vol_boundary", "vol_boundary_points", "vol_euler_number"} and (
+                    "connectivity" in signature.parameters):
+        extra = {"min_voxels": 2+i} if name == "filter_by_volume" else {}
+        return (_adjacency_mask(i, 3),), {"connectivity": (6, 26)[i], **extra}
+    if name in {"blob_label", "blob_seeds", "blob_count_interval", "region_select_in", "region_select_at"} and (
+            "connectivity" in signature.parameters):
+        mask = _adjacency_mask(i, 2)
+        data = {"region_select_in": (mask, (0, 0, *mask.shape)), "blob_label": (mask,),
+                "blob_seeds": (mask.astype(float), 0.24 + 0.1*i),
+                "blob_count_interval": (mask,), "region_select_at": (mask,)}
+        extra = {"row": 2+i, "col": 5} if name == "region_select_at" else {}
+        return data[name], {"connectivity": (4, 8)[i], **extra}
+    if name in {"simulate_events", "event_count", "event_image"}:
+        extra = {"polarity": ("signed", "both")[i]} if name == "event_image" else {}
+        return _event_pair(i), {"thr": 0.12 + 0.06*i, **extra}
+    if name in {"ptile_threshold", "sigma_threshold", "line_defects", "scratch_regions"} and (
+            "polarity" in signature.parameters):
+        light = "light" if name in {"line_defects", "scratch_regions"} else "bright"
+        extra = {"p": 0.05 + 0.03*i} if name == "ptile_threshold" else {}
+        return (_contrast_image(i),), {"polarity": (light, "dark")[i], **extra}
+    if name == "vol_edge_probe":
+        z, y, x = np.mgrid[:9+i, :11, :25+i]
+        volume = 0.34 + 0.01*z + 0.006*y + 0.47*((x > 5+i) & (x < 15+i)) - 0.17*(x > 19+i)
+        return (volume, (4, 5, 1), (4, 5, 23+i)), {"threshold": 0.06, "polarity": ("positive", "negative")[i]}
     if name == "gaussians_to_voxel" and "means" in signature.parameters:
         means = rng.uniform([0.2, -1.1, 0.2], [1.15, 1.4, 2.1], (7+i, 3))
         scales = rng.uniform(0.18, 0.46, means.shape)
@@ -398,8 +590,13 @@ def _ledger_fixture(name, signature, rng, i):
         c, s = np.cos(d), np.sin(d)
         R = np.array([[c, -s, 0.], [s, c, 0.], [0., 0., 1.]])
         est = (R, np.array([1.3 + i, -2.1, 4.5]))
-        truth = (np.eye(3), np.array([0.2, -0.8, 2.3]))
+        truth = (_rotation(i + 2), np.array([0.2, -0.8, 2.3]))
         return ((*est, *truth) if "R_est" in signature.parameters else (est, truth)), {}
+    if name == "mueller_checks":
+        c, s = np.cos(0.37 + 0.25*i), np.sin(0.37 + 0.25*i)
+        return (np.array([[1., 0., 0., 0.], [0., 1., 0., 0.], [0., 0., c, s], [0., 0., -s, c]]),), {}
+    if name == "pose_to_matrix":
+        return ((_rotation(i), np.array([0.1 + 0.15*i, -0.05, 3.0])),), {}
     return None
 
 
@@ -458,14 +655,17 @@ def _realrun_values(target, rng, i):
     import realrun as rr
 
     name = target.name
+    connectivity = "connectivity" in inspect.signature(target.fn).parameters
     three_d = name in {"convex_hull3", "hull_volume", "iso_surface", "surface_area", "surface_area_crofton",
                        "mean_breadth", "sphericity", "sphericity_crofton", "intrinsic_volumes", "slice_at", "project",
                        "to_volrle", "from_volrle"}
-    shape = (7+i, 9+i, 12+i) if three_d else (11+i, 17+i)
+    mask = _adjacency_mask(i, 3 if three_d else 2) if connectivity else None
+    shape = mask.shape if connectivity else (7+i, 9+i, 12+i) if three_d else (11+i, 17+i)
     ndim = len(shape)
     frame = rr.Frame.make(ndim, pitch=(0.7+i*0.4, 1.25, 2.3)[:ndim], origin=(-3.5, 4.2, 1.)[:ndim])
     indices = np.indices(shape)
-    mask = (sum((grid - (2+j))**2 / (3+j)**2 for j, grid in enumerate(indices)) < 1)
+    if mask is None:
+        mask = (sum((grid - (2+j))**2 / (3+j)**2 for j, grid in enumerate(indices)) < 1)
     other_mask = np.roll(mask, 2+i, axis=-1)
     a = rr.RunSet.from_dense(mask, frame=frame, native="off")
     b = rr.RunSet.from_dense(other_mask, frame=frame, native="off")
@@ -496,4 +696,16 @@ def _realrun_values(target, rng, i):
         vals["runs"] = a.to_region_tuples()
     if name == "from_volrle":
         vals["rle"] = a.to_volrle()
+    if connectivity:
+        vals["connectivity"] = (4, 8)[i] if ndim == 2 else (6, 26)[i]
+    if name in {"expand_regions", "influence_zones"}:
+        vals.update(mask=a, iterations=2+i)
+    if name == "change_domain":
+        vals.update(img=domain, region=b)
+    if name == "extrude":
+        vals.update(lo=-1-i, hi=3+i)
+    if name == "reconstruct":
+        marker = mask.copy()
+        marker[:, shape[-1] // 2:] = False
+        vals.update(marker=rr.RunSet.from_dense(marker, frame=frame, native="off"), mask=a)
     return region | vals
