@@ -269,6 +269,10 @@ KNOB_SKIP_SLOW = frozenset({
 # for accepted input.  KnobHook ignores rejected variants, so sweeping them cannot
 # establish liveness from output comparison.  Keep this list narrow and reviewed.
 KNOB_EXEMPT = {
+    ("bent_sheet", "thickness_tol"):
+        "rejects excess thickness variation, 厚さ差の許容 (tests/test_sectiondims_noise.py::test_sheet_tolerances_change_acceptance)",
+    ("bent_sheet", "straight_tol_deg"):
+        "rejects angular disagreement between faces, 面の角度差の許容 (tests/test_sectiondims_noise.py::test_sheet_tolerances_change_acceptance)",
     ("good_shape_inspect", "max_unmeasured"):
         "acts only where points are NaN; the probe's part is complete (tests/test_goodshape_107.py::test_unmeasured_points)",
     # 1.3.8: each of them changes an answer in the test that is named

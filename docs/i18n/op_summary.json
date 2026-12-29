@@ -13215,6 +13215,33 @@
    "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
    "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
   },
+  "solidconv/section_wall_thickness": {
+   "fp": "d4d8ebd7f340",
+   "ja": "平面断面で向かい合う壁の局所的な肉厚を測ります。",
+   "zh": "测量平面截面上相对两壁之间的局部厚度。",
+   "tw": "量測平面截面上相對兩壁之間的局部厚度。",
+   "ko": "평면 단면에서 마주 보는 벽 사이의 국소 두께를 측정합니다.",
+   "de": "Misst die lokale Dicke zwischen gegenüberliegenden Wänden eines ebenen Querschnitts.",
+   "hi": "समतल अनुप्रस्थ काट में आमने-सामने की दीवारों के बीच स्थानीय मोटाई मापता है।"
+  },
+  "solidconv/section_holes": {
+   "fp": "74ff05fe0b2c",
+   "ja": "平面断面の丸穴と符号付きの間隔を測ります。",
+   "zh": "测量平面截面中的圆孔和带符号的间距。",
+   "tw": "量測平面截面中的圓孔和帶正負號的間距。",
+   "ko": "평면 단면의 원형 구멍과 부호가 있는 간격을 측정합니다.",
+   "de": "Misst Rundlöcher und vorzeichenbehaftete Abstände in einem ebenen Querschnitt.",
+   "hi": "समतल अनुप्रस्थ काट में गोल छेद और चिह्न सहित अंतराल मापता है।"
+  },
+  "solidconv/bent_sheet": {
+   "fp": "35555278265a",
+   "ja": "曲げ板の直線部、曲げ半径、展開長を測ります。",
+   "zh": "测量折弯板材的直边长度、弯曲半径和展开长度。",
+   "tw": "量測折彎板材的直邊長度、彎曲半徑和展開長度。",
+   "ko": "굽힌 판재의 직선부 길이, 굽힘 반지름과 전개 길이를 측정합니다.",
+   "de": "Misst gerade Schenkel, Biegeradien und Abwicklungslänge eines gebogenen Blechs.",
+   "hi": "मुड़ी हुई शीट के सीधे हिस्सों, मोड़ की त्रिज्याओं और खोलने पर मिलने वाली लंबाई को मापता है।"
+  },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",
    "en": "Pull ``target_values`` back onto the source points through a transport plan (the barycentric map).",

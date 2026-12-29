@@ -448,6 +448,15 @@ def cmd_has(a):
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
     import api as _api
     exact = _api._shipped_index().get(a.op) or {}
+    if not exact:
+        # 公開済みの索引より新しい台帳も引ける / The live ledger can contain newer operators than the shipped index.
+        from opassist import _ledger_entry
+
+        ledger, entry = _ledger_entry(a.op)
+        if entry is not None:
+            inputs = entry.get("in", [])
+            exact = {"tier": "ledger", "ledger": ledger, "module": entry.get("module"),
+                     "in_sort": " × ".join(inputs), "out_sort": entry.get("out")}
     if hits and exact.get("tier") == "ledger" and not any(r["name"] == a.op for r in hits):
         # ★2026-12-25: `has measure_pairs` listed only m1_measure_pairs (a count under the same HALCON name), not the op of this very name.
         print("IMPLEMENTED (typed ledger): name=%s  %s->%s  ledger=%s  module=%s  tier=ledger"
@@ -458,8 +467,7 @@ def cmd_has(a):
         # ★2026-09-20(GenSpark 第 37 報 N131): 台帳 op(`color_lut`)と汎用アルゴリズム(`quicksort`)は索引に
         # 載っているのに `has` が「unknown」と答えていた —— 発見面(索引)と判定面(registry + nary)が別だった。
         # 索引(同梱複製)の台帳行と algo 層をここで引く。
-        import api as _api
-        row = _api._shipped_index().get(a.op) or {}
+        row = exact
         if row.get("tier") == "ledger":
             print("IMPLEMENTED (typed ledger): name=%s  %s->%s  ledger=%s  module=%s  tier=ledger"
                   % (a.op, row.get("in_sort") or "?", row.get("out_sort") or "?", row.get("ledger"), row.get("module")))
