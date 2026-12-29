@@ -1406,7 +1406,8 @@ def _sheet_seed(r, section, thickness_tol, straight_tol, *, resolve_ends=False):
     for i, (cap, c, u) in enumerate(((cap1, start, -u0), (cap2, stop, u1))):
         relative = cap-c
         axial = relative @ u
-        mid = np.abs(relative @ _left(u)) < .4*t
+        transverse = relative @ _left(u)
+        mid = np.abs(transverse) < .4*t
         at_end = np.abs(axial) <= 1.5*section.point_u + section.chord
         usable = mid & at_end
         # 直線の端面は矢高に頼らず、板厚を横切る内点で裏付ける。
@@ -1414,31 +1415,46 @@ def _sheet_seed(r, section, thickness_tol, straight_tol, *, resolve_ends=False):
         on_face = np.abs(axial) <= 1.5*section.point_u
         across = relative[on_face] @ _left(u)
         measured = bool((mid & on_face)[1:-1].any() and np.ptp(across) > t/2)
-        sparse_u = None
+        end_u = None
         if resolve_ends:
             terminal = 0 if i == 0 else -1
             flank_a, flank_b = la[terminal], lb[terminal]
-            # 端面の候補点は、角までの空白があっても同じ平面上にある必要がある。
-            # Check coplanarity of the cap samples, allowing gaps to the corners.
-            if measured:
-                quant = 2*section.quantization+128*section.rounding
-                band = quant+t*(flank_a.angle_u+flank_b.angle_u)
-                sigma = section.sigma
-                measured = np.ptp(axial[on_face]) <= band+3*sigma
-                setback = np.min(np.abs(axial[[0, -1]]))
-                if measured and setback > band+4*sigma:
-                    # 矢高は端面の向きの誤差に依存しない。
-                    # Sag across the cap separates bow from a tilt in the estimated end plane.
-                    cap_samples = cap[on_face]
-                    across_cap = cap_samples[-1]-cap_samples[0]
-                    bow = np.max(np.abs(_cross(across_cap, cap_samples-cap_samples[0])))
-                    measured = bow <= _norm(across_cap)*(quant+2.5*sigma)
-            if len(cap) == 2:
+            if len(cap) > 2:
+                band = 2*section.point_u
+                measured = False
+                if mid[1:-1].any():
+                    # 端面候補に入った側面の標本を除き、残りが板厚を横断するか確かめる。
+                    # Trim inboard flank samples from the candidate cap, then require support across the sheet.
+                    axial_u = band+t*(flank_a.angle_u+flank_b.angle_u)
+                    face = mid | (axial >= np.median(axial[mid])-axial_u)
+                    samples = cap[face]
+                    span = np.ptp(axial[face])
+                    chord = samples[-1]-samples[0]
+                    chord_length = _norm(chord)
+                    bow = _cross(chord, samples[1:-1]-samples[0])
+                    across = transverse[face]
+                    maximum_bow = np.max(np.abs(bow), initial=0.)
+                    reaches_flanks = across.min() <= -.4*t and across.max() >= .4*t
+                    # 角を欠く端面では、同じ標本間隔の半円が測定幅より深くたわむ必要がある。
+                    # With corners missing, require enough span to resolve the sag of a semicircular cap.
+                    first, last = across[0], across[-1]
+                    semicircle_sag = np.max((across[1:-1]-first)*(last-across[1:-1]), initial=0.)/t
+                    resolves_sag = (abs(last-first) > t/2
+                                    and chord_length*(semicircle_sag-band) > maximum_bow)
+                    measured = ((reaches_flanks or resolves_sag) and span <= axial_u
+                                and maximum_bow <= chord_length*band
+                                and np.linalg.norm(bow) <= (chord_length*math.sqrt(len(bow))
+                                                           *(section.point_u+1.5*section.sigma)))
+                    if measured:
+                        usable = mid
+                        end_u = span
+            else:
                 flanks = [(p[:line.end+1], line) if i == 0 else (p[line.start:][::-1], line)
                           for p, line in ((a, flank_a), (b, flank_b))]
-                sparse_u = _two_corner_end(cap, flanks, u, t, section)
+                end_u = _two_corner_end(cap, flanks, u, t, section)
+                measured = end_u is not None
         # 観測の打ち切り位置は当てはめの範囲にのみ使う / A clipped end only bounds the fitted outline.
-        ends.append((cap[usable] if usable.any() else cap[at_end], measured or sparse_u is not None, sparse_u))
+        ends.append((cap[usable] if usable.any() else cap[at_end], measured, end_u))
     return np.r_[start, math.atan2(u0[1], u0[0]), t, lengths, turns, radii], len(turns), ends
 
 

@@ -180,6 +180,21 @@ def test_developed_length_covers_noise_in_shared_end_samples():
     assert abs(result["flat_length_mm"]-flat(k)) <= result["uncertainty"]["flat_length_mm"]
 
 
+def test_sampled_end_allows_axial_jitter_at_the_middle():
+    """A noisy cap remains measurable. / 端面の中点に雑音があっても長さを測れる。"""
+    straight = [16., 21.]
+    ring, outside, inside, flat = bent_sheet_ring(straight, [75.], 1.6, 2.4, step=.62)
+    sigma, k = .015, .39
+    ring[-1, 0] -= 3.75*sigma
+    result = fs.bent_sheet([ring], noise_mm=sigma, k_factor=k)
+    half = result["uncertainty"]
+    assert abs(result["flat_length_mm"]-flat(k)) <= half["flat_length_mm"]
+    legs = sorted(zip(result["legs"], half["legs"]), key=lambda pair: pair[0]["straight_length_mm"])
+    keys = ("straight_length_mm", "inside_length_mm", "outside_length_mm")
+    for (leg, error), values in zip(legs, zip(straight, inside, outside)):
+        assert all(abs(leg[key]-truth) <= error[key] for key, truth in zip(keys, values))
+
+
 @pytest.mark.parametrize("sigma", [0., .008])
 def test_two_sharp_corners_resolve_each_sheet_end_with_wider_intervals(sigma):
     straight = [8., 11.]
