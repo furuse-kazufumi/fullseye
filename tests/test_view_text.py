@@ -13,6 +13,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -373,3 +374,48 @@ print(f.windows("close", "all"))
     assert "True W1 table text, 2 lines" in done.stdout and "2 rows x 2 columns: grain, area; 1 not ok, 1 ok" in done.stdout, done.stdout
     assert done.stdout.count("text, 2 lines") == 2 and "closed W1: table, W2: log" in done.stdout, done.stdout
     assert (tmp_path / "out.csv").read_text(encoding="utf-8-sig").splitlines()[1].endswith("1,812.5")
+
+
+def test_a_line_without_an_end_stands_in_pieces_and_copies_have_no_trace_of_them():
+    for text in ("a" * 10_000, "word " * 5000, "x\n" + "失敗" * 6000 + "\nlast", "e\u0301" * 5000, "short\n" * 9000):
+        made, _ = v.in_pieces(text)
+        assert max(map(len, made.replace(v.CUT, "").split("\n"))) <= v.PIECE and made.replace(v.CUT + "\n", "") == text
+        first, column = v.in_pieces(text[:4000])                 # the same in two parts, as runs of another colour come
+        assert (first + v.in_pieces(text[4000:], column)[0]).replace(v.CUT + "\n", "") == text
+    assert v.in_pieces("e\u0301" * 5000)[0].count(v.CUT + "\n\u0301") == 0
+
+
+@pytest.mark.parametrize("form", ["ansi", "markdown"])
+@pytest.mark.parametrize("word", ["a", "a & <b "])
+def test_a_long_line_is_shown_soon_and_copied_as_it_is(pane, form, word):
+    text = "first\n\n" + (word * 1_000_000)[:1_000_000].strip() + "\n\nlast"
+    begin = time.monotonic()
+    one = pane(v.pack(text, format=form))
+    one.grab()
+    assert time.monotonic() - begin < 20                         # it took a minute or two
+    assert one.form == form and one.plain().split() == text.split()
+    one.canvas.selectAll()
+    assert one.selected().split() == text.split()
+    whole = one.web(everything=True)
+    assert v.CUT not in whole and re.sub("<[^>]*>", "", whole[whole.index("<body"):]).count("a") >= text.count("a")
+    if form == "ansi":
+        one.go_to(5)
+        assert one.canvas.textCursor().block().text() == "last"
+
+
+@pytest.mark.parametrize("low, high", [(1e12, 1e12 + 100), (1 - 1e-12, 1 + 1e-12), (-1e12 - 100, -1e12), (123456789012, 123456789013)])
+def test_the_ticks_of_a_narrow_axis_can_be_told_apart(low, high):
+    ticks, labels, factor = v._axis(low, high, 5, False)
+    assert len(set(labels)) == len(labels) >= 2 and factor
+    scale = 10.0 ** int(re.search("\u00d710(\\S+)", factor)[1].translate(str.maketrans("\u207b\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079", "-0123456789"))) if "\u00d7" in factor else 1.0
+    base = re.search("[+\u2212]([\\d.e+]+)$", factor)
+    base = float(base[0].replace("\u2212", "-")) if base else 0.0
+    for tick, label in zip(ticks, labels):                       # what is read is the place of the tick
+        assert abs(base + float(label.replace("\u2212", "-").replace(",", "")) * scale - tick) < 0.02 * (high - low)
+
+
+def test_real_numbers_without_limits_go_from_0_to_1():
+    import fullseye_view_widget as widget
+    ramp = np.array([[0.0, 0.25, 0.5, 1.0]], np.float32)
+    assert np.abs(widget.eight_bit(ramp, {}).astype(int) - [[0, 64, 128, 255]]).max() <= 1
+    assert widget.eight_bit((ramp * 255).astype(np.uint8), {}).tolist() == [[0, 63, 127, 255]]

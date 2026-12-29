@@ -425,7 +425,7 @@ def eight_bit(array, meta):
             return done
         numbers = array.astype(np.int64)
         return table[np.where(numbers > 0, (numbers - 1) % (len(table) - 1) + 1, 0)]
-    low, high = float(meta.get("low", 0)), float(meta.get("high", 255))
+    low, high = float(meta.get("low", 0)), float(meta.get("high", 1 if array.dtype.kind == "f" else 255))
     if array.dtype == np.uint8 and (low, high) == (0.0, 255.0):
         return array
     out = np.empty(array.shape, np.uint8)
