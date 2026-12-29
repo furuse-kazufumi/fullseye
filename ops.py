@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import threading
 import warnings
+import weakref
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -2524,12 +2525,56 @@ def _corner_response(v, a, b):
     return _signed01(axx * ayy - axy * axy - 0.04 * (axx + ayy) ** 2)
 
 
+@dataclass(slots=True)
+class _AdaptiveFrame:
+    """スレッドごとに保持する直近の入力。 / Most recent input on this thread."""
+
+    source: weakref.ReferenceType
+    scale: float
+    first_offset: float
+    probe: np.ndarray
+    snapshot: np.ndarray | None = None
+    residual: np.ndarray | None = None
+    changed: bool = False
+
+
+_ADAPTIVE_FRAME = threading.local()
+
+
+def _adaptive_residual(v, a, b):
+    """同じ画像と尺度でオフセットを変える間は残差を再利用。 / Reuse the residual across offset changes."""
+    sigma = 1.0 + 3.0 * a
+    if (type(v) is np.ndarray and 65536 <= v.size <= 1048576 and v.ndim == 2
+            and v.dtype == np.float64 and v.flags.c_contiguous and 0.0 <= a <= 1.0):
+        frame = getattr(_ADAPTIVE_FRAME, "frame", None)
+        sy, sx = (max(1, v.shape[0] // 16), max(1, v.shape[1] // 16))
+        probe = v[::sy, ::sx].view(np.uint64)
+        if frame is None or frame.source() is not v or frame.scale != a:
+            _ADAPTIVE_FRAME.frame = _AdaptiveFrame(weakref.ref(v), a, b, probe.copy())
+        elif not frame.changed:
+            if frame.snapshot is not None:
+                if np.array_equal(v.view(np.uint64), frame.snapshot.view(np.uint64)):
+                    return frame.residual
+                frame.snapshot = frame.residual = None
+                frame.changed = True
+            elif frame.first_offset != b:
+                # 試し読みが変わった入力では控えを作らない。 / Skip the snapshot if sampled pixels changed.
+                if np.array_equal(probe, frame.probe):
+                    # 再利用には全ビット照合が必要。 / A cache hit still requires a full bitwise comparison.
+                    snapshot = v.copy()
+                    if 0.0 <= snapshot.min() and snapshot.max() <= 1.0:
+                        residual = snapshot - gausskern._gaussian_filter(snapshot, sigma)
+                        frame.snapshot, frame.residual = snapshot, residual
+                        return residual
+                frame.changed = True
+    return v - gausskern._gaussian_filter(v, sigma)
+
+
 def _adaptive_gauss_thresh(v, a, b):
     """ガウシアン平滑化した局所平均を基準にした適応的しきい値処理。HALCON の ``local_threshold``（Segment an image using local thresholding.）に相当。
 
 ``a`` が基準を作るガウシアンの σ を ``1.0〜4.0`` に、``b`` がオフセットを ``-0.15〜+0.15``（``(b-0.5)*0.3``）に振る。``v - gaussian_filter(v, σ) > offset`` を満たす画素を前景にする。**完全に平坦な面は(オフセットが 0 でも)前景にならない** —— 差が ``1e-9`` を超えたときだけ前景とするので、一様な面で平滑化が最下位 1 ビットずれても全面が前景に反転しない。照明ムラがある画像で大域しきい値（``_threshold``/``_otsu``）より安定する。近い op に ``_dyn_threshold`` があるが、そちらは箱型平均（``uniform_filter``）を基準にし、オフセット幅も異なる（``±0.2``）——同じ「適応的しきい値」でも基準の平滑化方式とパラメータ範囲が違う別実装。"""
-    return (v - gausskern._gaussian_filter(v, 1.0 + 3.0 * a)           # R131: the same weights on every CPU
-            > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
+    return (_adaptive_residual(v, a, b) > (b - 0.5) * 0.3 + _FLAT_TOL).astype(np.float64)
 
 
 # --- shape-based matching (rotation invariant; image -> match) --------------- #
