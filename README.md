@@ -10,7 +10,7 @@ It chains typed operators, checks them against ground truth produced by physics 
 and hands them to AI assistants through MCP and RAG.
 
 **Documentation: [furuse.work](https://furuse.work/)** — the operator index (4,052
-operators in the machine-readable index, `docs/OP_INDEX.json`: 947 single-input 2-D operators +
+operators in the machine-readable index, `docs/OP_INDEX.json`: 949 single-input 2-D operators +
 17 n-ary + 3,088 in the typed ledgers, each with a per-operator note), the family guides, and the
 release notes.
 
@@ -203,7 +203,7 @@ Two more doors, both new since 0.1.11 and both honest about their limits:
 |---|---|---|---|
 | **From an LLM (MCP)** | Claude Code / Claude Desktop users | `fullseye-mcp --demo` — search an op, read its note, load a sample, run a pipeline, get a verdict | PoC. A `full` and a smaller `minimal` tool profile (the tool list is `tools/list`; see docs/MCP.md), strict by default, runs from the wheel (the catalog index and the notes' front matter ship as package data; note bodies fall back to the shipped help HTML). As measured on 2026-11-13, 2,456 of the 3,842 entries of the type graph could be run from MCP (the breakdown is in docs/MCP.md) — the ledger ops (optics and lighting design, synthetic inputs, px→mm) in an isolated worker with a time and memory limit; the rest are read-only and say why. A verdict of ok checks the output's shape, not whether the value is right. Checked with the official `mcp` Python client (initialize → tools/list → tools/call). [`docs/MCP.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MCP.md) |
 | **From C / C++ (native SDK)** | embedding into an existing product | `pip install fullseye`, then use `-Dfullseye_DIR="$(python -m fullseye.sdk --cmakedir)"` in a normal CMake consumer project | Preview: a development SDK. Header/source SDK and CMake Config ship in the standard wheel. The consumer compiler builds the pybind11 bridge for its own ABI; the bridge embeds CPython 3.11, so Python is needed at run time too, and `Runtime()` automatically uses the Python environment that located the Config. Checked: GCC on Linux by CI on every push and pull request; MSVC and MinGW-w64 gcc on a windows-2022 runner by CI on every push and pull request (the runner's versions); on Windows 11 x64, MSVC 19.38 / 19.44 and MinGW-w64 gcc 16.1.0, measured on one PC on 2026-11-30 with CMake 4.4.1 (from 1.2.1 the CMake bundled with Visual Studio 2022 configures too; with 1.2.0 on Windows use CMake 4.x). [Five-minute C/C++ start](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md) · [compilers, Windows steps and what is not verified](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/C_API.md#compilers) |
-| **From C / C++ / C# / Lua** (and Python `ctypes`) | embedding into an existing product | `cargo build --release` in `rust/fullseye_core`, then one example per language in [`rust/fullseye_core/examples/`](https://github.com/furuse-kazufumi/fullseye/tree/master/rust/fullseye_core/examples) — all four print the same five lines | A C ABI (`fullseye_abi.h`) with **one generic entry point, `fs_apply`, that reaches the whole 2-D registry** (947 single-input operators, by name + JSON parameters; 0.2.0, the registry runs in an embedded CPython, `cargo build --features embed` — the n-ary 2-D operators and the typed-ledger operators (counts: the index line at the top), whose inputs are not one image or region, are refused with a reason, not yet routed), plus a **5-operator contract** that also has a native Rust route. The contract's job is to find specification bugs by being a second implementation (nine found so far); `fs_apply` always reports which route ran |
+| **From C / C++ / C# / Lua** (and Python `ctypes`) | embedding into an existing product | `cargo build --release` in `rust/fullseye_core`, then one example per language in [`rust/fullseye_core/examples/`](https://github.com/furuse-kazufumi/fullseye/tree/master/rust/fullseye_core/examples) — all four print the same five lines | A C ABI (`fullseye_abi.h`) with **one generic entry point, `fs_apply`, that reaches the whole 2-D registry** (949 single-input operators, by name + JSON parameters; 0.2.0, the registry runs in an embedded CPython, `cargo build --features embed` — the n-ary 2-D operators and the typed-ledger operators (counts: the index line at the top), whose inputs are not one image or region, are refused with a reason, not yet routed), plus a **5-operator contract** that also has a native Rust route. The contract's job is to find specification bugs by being a second implementation (nine found so far); `fs_apply` always reports which route ran |
 
 ## Install
 
@@ -443,7 +443,7 @@ cmp = fullseye.params_compare([p, p.with_(**{"camera.fx": 820})])   # bundles si
 
 ## Operator library
 
-**4,052 typed operators** (964 2-D in the registry, 17 of them n-ary, + 3,088 in the typed ledgers,
+**4,052 typed operators** (966 2-D in the registry, 17 of them n-ary, + 3,088 in the typed ledgers,
 the 3-D ledger among them), covering denoising, smoothing, sharpening,
 thresholding/segmentation, morphology, edge/corner/blob detection, distance
 transforms, color-space conversion, texture/shape features, contours, and the 3-D
@@ -480,14 +480,14 @@ version (`fullseye.list_ops(include_ledger=True)`, then `hasattr` per name):
 
 | way of calling | reaches | what it covers |
 |---|---|---|
-| `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (947 single-input + 17 n-ary, by name) | the evolvable vocabulary |
-| `fullseye.op.<name>(img)` | 947 (935 registry + 12 colour) | the same 2-D ops, by attribute |
+| `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (949 single-input + 17 n-ary, by name) | the evolvable vocabulary |
+| `fullseye.op.<name>(img)` | 949 (937 registry + 12 colour) | the same 2-D ops, by attribute |
 | `fullseye.ledger.<name>(...)` | all 3,088 typed-ledger ops | everything outside the 2-D registry |
-| `fullseye.<name>(...)` directly | only 775 of the 4,052 (772 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
+| `fullseye.<name>(...)` directly | only 871 of the 4,052 (868 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
 
 So `fullseye.<name>` is a convenience for a minority of names; when a name is not an attribute of
 `fullseye`, call it with `fullseye.apply` (2-D ops, `fullseye.op.<name>`) or `fullseye.ledger.<name>` /
-`fullseye.op_run("name")` (ledger ops). `fullseye.list_ops()` lists only the 964 2-D ops by default;
+`fullseye.op_run("name")` (ledger ops). `fullseye.list_ops()` lists only the 966 2-D ops by default;
 pass `include_ledger=True` for the full 4,052.
 
 ![Real outputs of classic 2-D vision operators — edges, segmentation, contour measurement](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/vision_ops_montage.png)
