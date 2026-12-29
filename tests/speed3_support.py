@@ -15,15 +15,15 @@ def _old_cpu_core(op, v, a, b, source):
     if (op.name == "median" and type(source) is np.ndarray and source.dtype == np.uint8
             and source.ndim == 2 and source.size):
         out = ops._median(v, a, b, byte_samples=source)
-        backend_safe._note_nonfinite(out, v, op.out_sort, op.name)
-        return backend_safe.sanitize(out, v, op.out_sort)
+        backend_safe._note_nonfinite(out, v, op.out_kind, op.name)
+        return backend_safe.sanitize(out, v, op.out_kind)
     return ops.RT[op.name](v, a, b)
 
 
 @contextmanager
 def legacy_registry(name, reference):
     original = ops.RT[name]
-    ops.RT[name] = backend_safe.guard(reference, fs.find_op(name).out_sort, name=name)
+    ops.RT[name] = backend_safe.guard(reference, fs.find_op(name).out_kind, name=name)
     try:
         with patch.object(api, "_cpu_core", _old_cpu_core):
             yield

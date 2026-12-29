@@ -338,6 +338,92 @@ def test_glb_refuses_sidecar_buffers(cat, store, uri):
     _refused(cat, store, "load_image", "must contain its buffers in the binary chunk", path="sidecar.glb")
 
 
+def test_step_load_has_mesh_handles_and_reports_the_reader(cat, store):
+    from spikes.cad_stress.step_write import plate_step
+
+    path = _path(store, "part.STP")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    loaded = _call(cat, store, "load_image", path=path.name, target_unit="cm")
+    assert loaded["sort"] == "mesh" and loaded["unit"] == "cm" and loaded["boundary_edges"] == 0
+    step = loaded["step"]
+    assert step["backend"] in {"cascadio", "stepmesh"} and step["part_count"] == step["solids"] == 1
+    assert step["tolerance_mm"] == 0.05
+    assert step["volume_mm3"] == pytest.approx((200 - 4 * np.pi) * 2, abs=1)
+    assert step["centroid_mm"] == pytest.approx([0, 0, 1], abs=1e-3)
+    assert step["mass_properties_reason"] is None
+    assert loaded["handle"] == loaded["mesh"]["handle"]
+    V, F = store.get(loaded["handle"])[1]
+    assert np.ptp(V, axis=0) == pytest.approx([2, 1, 0.2])
+    np.testing.assert_array_equal(store.get(loaded["vertices"]["handle"])[1], V)
+    np.testing.assert_array_equal(store.get(loaded["faces"]["handle"])[1], F)
+    _refused(cat, store, "load_image", "STEP geometry is read in millimetres", path=path.name, unit="in")
+
+
+def test_step_load_reports_why_mass_properties_are_unavailable(cat, store, monkeypatch):
+    from fullseye.mcp import opworker
+    from spikes.cad_stress.step_write import plate_step
+
+    path = _path(store, "open.step")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    # Simulate a missing mesh triangle at the reader boundary / 読み手が返すメッシュの三角形の欠落を模擬する。
+    reader = """
+import cadstress
+read = cadstress._step_mass_properties
+def missing_face(vertices, faces, name):
+    return read(vertices, faces[:-1], name)
+cadstress._step_mass_properties = missing_face
+"""
+    hook = f"exec({reader!r}); sys.exit(_child_main"
+    monkeypatch.setattr(opworker, "_BOOT", opworker._BOOT.replace("sys.exit(_child_main", hook))
+    opworker.close_worker()
+    try:
+        reply = server.dispatch(
+            {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+             "params": {"name": "fullseye_load_image", "arguments": {"path": path.name}}},
+            cat, store,
+        )["result"]
+    finally:
+        opworker.close_worker()
+    step = reply["structuredContent"]["step"]
+    assert step["volume_mm3"] is step["centroid_mm"] is None
+    assert "open edges" in step["mass_properties_reason"]
+    assert step["mass_properties_reason"] in reply["content"][0]["text"]
+
+
+def test_step_checks_open_folders_bytes_and_self_contained_input(cat, store, tmp_path):
+    from spikes.cad_stress.step_write import plate_step
+
+    outside = tmp_path / "outside.step"
+    plate_step(outside, size=(20., 10., 2.), radius=2.)
+    _refused(cat, store, "load_image", "outside the open roots", path=str(outside))
+    path = _path(store, "part.step")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    with path.open("a", encoding="ascii") as f:
+        f.write("\nREFERENCE;\nENDSEC;\n")
+    _refused(cat, store, "load_image", "STEP file must be self-contained", path=path.name)
+    store.max_bytes = path.stat().st_size - 1
+    _refused(cat, store, "load_image", "exceeds the byte limit", path=path.name)
+    assert not store._meta
+
+
+@pytest.mark.parametrize(("limit", "value", "message"), [
+    ("mcp_op_time_limit_s", 0.0001, "ran longer"),
+    ("mcp_op_memory_limit_bytes", 1, "memory by more than"),
+])
+def test_step_worker_uses_time_and_memory_limits(cat, store, monkeypatch, limit, value, message):
+    from fullseye.mcp import tables
+    from fullseye.mcp.opworker import close_worker
+    from spikes.cad_stress.step_write import plate_step
+
+    path = _path(store, "limited.step")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    get_setting = tables.get_system
+    monkeypatch.setattr(tables, "get_system", lambda key: value if key == limit else get_setting(key))
+    close_worker()
+    _refused(cat, store, "load_image", message, path=path.name)
+    assert not store._meta
+
+
 @pytest.mark.parametrize("suffix", ["xyz", "pts"])
 def test_xyz_point_files_produce_a_typed_handle(cat, store, suffix):
     import fileio

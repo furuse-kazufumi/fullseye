@@ -98,7 +98,7 @@ opencv = ["opencv-python>=4.10.0.84"]
 # These backends are now portable standard dependencies.  Keep the extra names as
 # empty compatibility aliases so existing requirements files continue to resolve.
 skimage = []
-# STEP(CAD の形)を読む ``cad_read_step`` だけが使う(2026-12-27)。無ければ入れ方を言って断る。
+# Optional preferred STEP reader / STEP 取り込み時に優先する追加リーダー。
 step = ["cascadio>=0.1.1"]
 # Pillow は標準依存。既存の ``fullseye[pil]`` を壊さない空の互換別名。
 pil = []
@@ -438,7 +438,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # --- 3-D vision toolkit (ops3d registry + method modules) + examples gallery ---
   "examples3d", "ops3d", "opsfit", "measure3d", "pipeline3d", "pipeline_evolve", "evolve_params", "metrics3d", "match3d", "bspline_surf", "bundle3d", "curvature3d", "curve3d", "deform3d", "depth_bilateral", "depthcomplete", "descriptors3d", "edges3d", "feat_fpfh", "feat_harris", "feat_shot", "feat_spin", "fringe", "fuse3d", "geodesic3d", "gicp", "medial", "moments3d", "motion_seg3d", "normals_orient", "pcl_augment", "pcl_filter", "photometric", "plane_sweep", "pnp3d", "pose_graph", "range_image", "ransac_fit", "recon3d", "regionprops3d", "registration_eval", "scene_flow3d", "sdf_ops", "segment3d", "spherical_proj", "superquadric", "symmetry3d", "tsdf_fusion", "twoview", "visualhull",
   # 3-D mesh / rendering support (imported by ops3d.py + render_beauty.py)
-  "fit_primitives_ext", "hull3d", "mesh_props", "mesh_smooth", "render_ao", "render_beauty", "render_shade", "render_shadow", "render_ssaa", "render_tonemap",
+  "fit_primitives_ext", "hull3d", "mesh_props", "mesh_smooth", "stepmesh", "_stepmesh_spline", "render_ao", "render_beauty", "render_shade", "render_shadow", "render_ssaa", "render_tonemap",
   # imported by shipped examples/examples_3d (release audit 2026-08-30: these were
   # missing, so the corresponding samples ImportError'd on a pip install)
   "mesh_decimate", "watershed3d", "gi_render", "g1_policy_bridge", "evis_fullseye_bridge",
