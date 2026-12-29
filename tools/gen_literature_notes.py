@@ -1004,9 +1004,9 @@ def restate_counts(repo: str = _ROOT) -> list[str]:
         new, k = rx.subn(lambda m: m.group(1) + f"{n:,}" + m.group(3), text)
         if k != 1:
             raise SystemExit("%s: expected exactly one count to restate, found %d (fail-closed)" % (path, k))
+        with open(path, "w", encoding="utf-8", newline="") as f:     # 同じ文でも書く: regen_all.py は書いた事を「走った」証拠に数える
+            f.write(new)
         if new != text:
-            with open(path, "w", encoding="utf-8", newline="") as f:
-                f.write(new)
             changed.append(path)
     return changed
 
