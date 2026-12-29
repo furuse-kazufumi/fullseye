@@ -1856,6 +1856,17 @@ Raises:
     m = _bin(v)
     if m.size and m.all():
         return np.ones(m.shape, np.float64)       # 背景なし -> どこも最遠 = 正規化 1.0
+    # タイル統計は元のタイルの座標で集計する。 / Tile statistics use the complete tile's coordinates.
+    if m.ndim == 2 and m.size >= 4096 and not _tilestat.in_tile():
+        box = foreground_box(m, halo=1)
+        if box is None:
+            return np.zeros(m.shape, np.float64)
+        crop = m[box]
+        if crop.size * 2 <= m.size:
+            # 省く背景より手前に余白の背景がある。 / Halo zeros are nearer than the omitted background.
+            out = np.zeros(m.shape, np.float64)
+            out[box] = _norm(ndimage.distance_transform_edt(crop))
+            return out
     return _norm(ndimage.distance_transform_edt(m))
 
 
