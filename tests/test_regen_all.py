@@ -299,6 +299,7 @@ def test_every_chain_stage_is_traced_for_real(tmp_path):
     assert r.returncode == 0, r.stderr[-2000:]
     t = json.loads(out.read_text(encoding="utf-8"))
     assert t["w"] == [], "--md 無しの conversion_matrix は何も書かない(はず)"
+    assert t["written"] == []
     reads = t["r"]
     assert reads, "読みが 1 本も記録されていない —— hook が効いていない"
     assert any(p.endswith(".py") for p in reads), "読みに .py が無い —— import の記録が効いていない"
@@ -351,6 +352,53 @@ def test_trace_with_in_tree_temp_records_durable_stage_outputs(tmp_path):
     expected = ["output.txt", "scratch/leftover.txt", "scratch/stage-preview.pgm"]
     assert [path for path in trace["w"] if not path.startswith("scratch/reused-")] == expected
     assert sum(path.startswith("scratch/reused-") for path in trace["w"]) == 1
+
+
+def test_regen_stops_after_an_outputless_or_failed_step(tmp_path, monkeypatch, capsys):
+    """A stale file cannot give a failed stage write credit. / 古いファイルで失敗した段を通さない。"""
+    import shutil
+
+    driver = tmp_path / "tools" / "regen_all.py"
+    driver.parent.mkdir()
+    shutil.copyfile(RA.__file__, driver)
+    stages = {"upstream.py": ["upstream.json"], "downstream.py": ["downstream.json"]}
+    (tmp_path / "downstream.py").write_text(
+        "from pathlib import Path\nPath('downstream.json').write_text('{}\\n', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    downstream = tmp_path / "downstream.json"
+    upstream = tmp_path / "upstream.json"
+    upstream.write_text("{}\n", encoding="utf-8")
+    monkeypatch.setattr(RA, "_ROOT", str(tmp_path))
+    monkeypatch.setattr(RA, "__file__", str(driver))
+    monkeypatch.setattr(RA, "CHAIN", [([script], "") for script in stages])
+    monkeypatch.setattr(RA, "OUTPUTS", stages)
+    monkeypatch.setattr(RA, "READS", {})
+    monkeypatch.setattr(RA, "MAY_OUTPUTS", {})
+    monkeypatch.setattr(RA, "ORDER_EXEMPT", {})
+    monkeypatch.setattr(RA, "_tracked_files", lambda: ())
+
+    script = tmp_path / "upstream.py"
+    for source, message in (
+        ("path.read_text(encoding='utf-8')", "wrote no nonempty output files"),
+        ("with path.open('r+', encoding='utf-8') as handle: handle.read()", "wrote no nonempty output files"),
+        ("path.write_text('', encoding='utf-8')", "wrote no nonempty output files"),
+        ("raise SystemExit(7)", "exit 7"),
+    ):
+        script.write_text("from pathlib import Path\npath = Path('upstream.json')\n" + source + "\n",
+                          encoding="utf-8")
+        assert RA.main([]) != 0
+        assert f"FAILED upstream.py: {message}" in capsys.readouterr().err
+        assert not downstream.exists()
+
+    script.write_text("from pathlib import Path\nPath('upstream.json').write_text('{}\\n', encoding='utf-8')\n",
+                      encoding="utf-8")
+    upstream.write_text("{}\n", encoding="utf-8")
+    assert RA.main([]) == 0
+    output = capsys.readouterr().out
+    assert "Ran upstream.py: wrote 1 output file\n" in output
+    assert "Ran downstream.py: wrote 1 output file\n" in output
+    assert downstream.read_text(encoding="utf-8") == "{}\n"
 
 
 # ---- 書くかもしれない出力(2026-10-18)----------------------------------------------------
