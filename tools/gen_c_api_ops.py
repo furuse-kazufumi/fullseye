@@ -64,10 +64,10 @@ def _help(data: dict) -> str:
 
 
 def _write_or_check(path: str, text: str, check: bool) -> bool:
-    old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
-    if old == text:
-        return True
     if check:
+        old = open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+        if old == text:
+            return True
         sys.stderr.writelines(difflib.unified_diff(old.splitlines(True), text.splitlines(True),
                                                    fromfile=path, tofile=path))
         return False
