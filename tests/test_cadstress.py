@@ -2,6 +2,8 @@
 """Stress of a part: problems with a known answer, refusals, places without a finite stress, units of STEP files."""
 import importlib.util
 import json
+from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -185,20 +187,145 @@ def test_step_needs_the_optional_package_and_says_how(tmp_path, monkeypatch):
         C.cad_read_step(tmp_path / "none.step")
 
 
-def test_glb_reader():
-    v, f = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], "<f4"), np.array([0, 1, 2], "<u2")
-    blob = v.tobytes() + f.tobytes() + b"\0\0"
-    doc = {"scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"translation": [0, 0, 5], "scale": [2, 2, 2], "mesh": 0}], "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
-           "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}, {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}],
-           "bufferViews": [{"buffer": 0, "byteLength": 36}, {"buffer": 0, "byteOffset": 36, "byteLength": 6}]}
+def test_step_units_use_context(tmp_path):
+    path = tmp_path / "units.step"
+    text = """ISO-10303-21;
+#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));
+#2=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));
+#3=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#2))REPRESENTATION_CONTEXT('','3D'));
+"""
+    path.write_text(text, encoding="ascii")
+    assert C._step_units(path) == ["mm"]
+    path.write_text(text + text.splitlines()[-1].replace("#3", "#4").replace("#2", "#1"), encoding="ascii")
+    assert C._step_units(path) == ["m", "mm"]
+
+
+def _test_glb(nodes, *meshes, roots=None):
+    blob = bytearray()
+    doc = {"scene": 0, "scenes": [{"nodes": list(range(len(nodes))) if roots is None else roots}], "nodes": nodes,
+           "meshes": [], "accessors": [], "bufferViews": []}
+    for vertices, faces in meshes:
+        v, f = np.asarray(vertices, dtype="<f4"), np.asarray(faces, dtype="<u2")
+        access = len(doc["accessors"])
+        doc["meshes"].append({"primitives": [{"attributes": {"POSITION": access}, "indices": access + 1}]})
+        for table, kind, count, width in ((v, 5126, len(v), "VEC3"), (f, 5123, f.size, "SCALAR")):
+            view = len(doc["bufferViews"])
+            doc["accessors"].append({"bufferView": view, "componentType": kind, "count": count, "type": width})
+            doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": table.nbytes})
+            blob.extend(table.tobytes())
+            blob.extend(b"\0" * (-len(blob) % 4))
     j = json.dumps(doc).encode()
     j += b" " * (-len(j) % 4)
     head = b"glTF" + (2).to_bytes(4, "little") + (28 + len(j) + len(blob)).to_bytes(4, "little")
-    data = head + len(j).to_bytes(4, "little") + b"JSON" + j + len(blob).to_bytes(4, "little") + b"BIN\0" + blob
-    V, F = C._glb_triangles(data)
+    return head + len(j).to_bytes(4, "little") + b"JSON" + j + len(blob).to_bytes(4, "little") + b"BIN\0" + blob
+
+
+def test_glb_reader():
+    data = _test_glb([{"translation": [0, 0, 5], "scale": [2, 2, 2], "mesh": 0}], ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]))
+    V, F, parts = C._glb_triangles(data)
     assert V.tolist() == [[0, 0, 5], [2, 0, 5], [0, 2, 5]] and F.tolist() == [[0, 1, 2]]
+    assert parts == [("node 0", slice(0, 3), slice(0, 1))]
     with pytest.raises(ValueError, match="could not be read"):
         C._glb_triangles(data[:60])
+
+
+@pytest.fixture
+def read_generated_step(tmp_path, monkeypatch):
+    import sys
+
+    path = tmp_path / "solids.step"
+    path.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+
+    def read(nodes, *meshes):
+        def convert(_path, output, **_kwargs):
+            Path(output).write_bytes(_test_glb(nodes, *((v / 1000, f) for v, f in meshes)))
+            return 0
+
+        monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
+        return C.cad_read_step(path)
+
+    return read
+
+
+@pytest.mark.parametrize("offset", [(4, 2, 0), (4, 0, 0)], ids=["shared-edge", "shared-face"])
+@pytest.mark.parametrize("separate", [False, True], ids=["one-part", "two-parts"])
+def test_step_touching_solids(read_generated_step, offset, separate):
+    v, f = block(l=4, w=2, t=1)
+    other, g = block(l=6, w=2, t=1)
+    other += offset
+    if separate:
+        part = read_generated_step([{"mesh": 0, "name": "Left"}, {"mesh": 1, "name": "Right"}], (v, f), (other, g))
+    else:
+        part = read_generated_step([{"mesh": 0}], (np.concatenate([v, other]), np.concatenate([f, g + len(v)])))
+    assert part["volume_mm3"] == pytest.approx(8 + 12)
+    assert part["centroid_mm"] == pytest.approx((8 * np.array([2, 1, 0]) + 12 * np.array([7, 1 + offset[1], 0])) / 20)
+
+
+def test_step_weld_tolerance_is_local_to_each_part(read_generated_step):
+    v, f = block(l=4, w=2, t=1)
+    nodes = [{"mesh": 0, "name": "Near"}, {"mesh": 0, "name": "Far", "translation": [1e4, 0, 0]}]
+    part = read_generated_step(nodes, (v, f))
+    assert part["volume_mm3"] == pytest.approx(16)
+    assert part["centroid_mm"] == pytest.approx([5e6 + 2, 1, 0])
+
+
+@pytest.mark.parametrize("inward", [True, False], ids=["cavity", "wrong-direction"])
+def test_step_inner_shell(read_generated_step, inward):
+    v, f = block(l=8, w=6, t=4)
+    inner, g = block(l=2, w=2, t=2)
+    if inward:
+        g = g[:, ::-1]
+    part = read_generated_step([{"mesh": 0, "name": "Housing"}],
+                               (np.concatenate([v, inner + [1, 1, 0]]), np.concatenate([f, g + len(v)])))
+    if inward:
+        assert part["volume_mm3"] == pytest.approx(192 - 8)
+        assert part["centroid_mm"] == pytest.approx((192 * np.array([4, 3, 0]) - 8 * np.array([2, 2, 0])) / (192 - 8))
+    else:
+        assert part["volume_mm3"] is None and part["centroid_mm"] is None
+        assert any("Housing" in w and "triangles face away from the cavity" in w for w in part["warnings"])
+
+
+def test_step_warning_limits_names(read_generated_step):
+    v, f = block(l=4, w=2, t=1)
+    names = [f"Part {i:03d}" for i in range(233)]
+    part = read_generated_step([{"mesh": 0, "name": name} for name in names], (v, f[:-1]))
+    assert part["volume_mm3"] is None and part["centroid_mm"] is None
+    assert [p["name"] for p in part["parts"]] == names
+    warnings = "\n".join(part["warnings"])
+    assert [name for name in names if name in warnings] == names[:5]
+    assert "and 228 more" in warnings
+
+
+@pytest.mark.parametrize("defect, diagnostic", [
+    ("hole", "3 open edges"), ("reversed", "turned inside out"), ("flipped-triangle", "running unevenly"),
+])
+def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, defect, diagnostic):
+    import sys
+
+    path = tmp_path / "parts.step"
+    path.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+    v, f = block(l=4, w=2, t=1)
+    nodes = [{"mesh": 0, "name": "sound"}]
+    data = _test_glb(nodes, (v / 1000, f))
+
+    def convert(_path, output, **_kwargs):
+        Path(output).write_bytes(data)
+        return 0
+
+    monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
+    part = C.cad_read_step(path)
+    assert part["volume_mm3"] == pytest.approx(8)
+    assert part["centroid_mm"] == pytest.approx([2, 1, 0])
+
+    bad = {"hole": f[:-1], "reversed": f[:, ::-1], "flipped-triangle": np.vstack([f[0, ::-1], f[1:]])}[defect]
+    nodes.append({"mesh": 1, "name": "defective casting", "translation": [0.01, 0, 0]})
+    data = _test_glb(nodes, (v / 1000, f), (v / 1000, bad))
+    part = C.cad_read_step(path)
+    assert part["volume_mm3"] is None and part["centroid_mm"] is None
+    assert any("defective casting" in w and diagnostic in w for w in part["warnings"])
+    assert all("0 open edges" not in w for w in part["warnings"])
+    with pytest.raises(ValueError, match="no valid solid volume"):
+        C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
 
 
 @pytest.mark.skipif(importlib.util.find_spec("cascadio") is None, reason="the optional package cascadio is not installed")
