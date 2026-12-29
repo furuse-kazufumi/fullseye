@@ -160,7 +160,7 @@ def test_each_mcp_typed_slot_keeps_results_and_accepts_equal_duplicates(catalog,
         return server.dispatch(_request(tool, args | arguments, **meta), catalog, store)
     old = call(legacy)
     assert {notice["old"] for notice in _notices(old)} == legacy.keys()
-    assert all(notice["code"] == "deprecated_data_kind_name" for notice in _notices(old))
+    assert {notice["code"] for notice in _notices(old)} == {"deprecated_data_kind_name"}
     assert "deprecations" not in old["result"]["structuredContent"]
     assert "deprecated" not in old["result"]["content"][0]["text"]
     new = call(current)

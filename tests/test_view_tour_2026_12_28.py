@@ -32,7 +32,9 @@ def test_the_places_are_those_of_the_real_parts(app):  # noqa: F811
     from PySide6 import QtCore
     key, x, wide = one.table.places()[0]
     bars, corner = one.table.bars_of(x, wide), one.table.viewport().mapTo(one, QtCore.QPoint(0, 0))
-    assert all(bars.contains(int(a - corner.x()), int(b - corner.y())) for a, b in tours.place_of(one, "range"))
+    spots = tours.place_of(one, "range")
+    assert len(spots) > 0
+    assert all(bars.contains(int(a - corner.x()), int(b - corner.y())) for a, b in spots)
     one._ranged(key, 1, 400, False)
     assert "unrange" in [s[0] for s in tours.steps(one)]
     one.release()

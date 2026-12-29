@@ -281,6 +281,7 @@ def test_the_three_kinds_are_always_seen(box, code):
         box.resize(2 * together + 100 if wide else box.minimumSizeHint().width(), box.height())
         box.app.processEvents()
         assert [c.isChecked() for c in choices] == [False, True, False] and all(c.isVisible() and c.text() for c in choices)
+        assert len(choices) == 3
         assert all(c.width() >= c.sizeHint().width() for c in choices)
         if wide:
             assert max(c.y() for c in choices) < min(c.geometry().bottom() for c in choices) and choices[0].x() < choices[1].x() < choices[2].x()

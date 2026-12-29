@@ -38,6 +38,7 @@ def test_the_click_selects_the_value_that_gave_the_colour(turned, first, second)
     pixels = next(s for s in scene if s[0] == "image")[5].astype(int)
     odd = np.argwhere(np.abs(pixels[:, :, 0] - pixels[:, :, 2]) > 60)
     x, y, w, h = place["box"]
+    assert len(odd) > 0
     for i, j in odd[[0, -1]]:
         found = click(view, x + (j + 0.5) * w / pixels.shape[1], y + (i + 0.5) * h / pixels.shape[0])["values"]
         assert found == [7.0 if pixels[i, j, 0] > pixels[i, j, 2] else -7.0]

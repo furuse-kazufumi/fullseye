@@ -74,6 +74,7 @@ def bilinear(z, u, v):
 def test_lines_follow_the_field_of_the_colours(z, level, ends):
     lines = more._contour_lines(np.array(z, float), level, 8)
     found = set()
+    assert len(lines) > 0
     for line in lines:
         assert bilinear(z, *line.T) == pytest.approx(np.full(len(line), level), abs=1e-9) and len(line) == 9
         found.add("".join(sorted("L" if u < 1e-9 else "R" if u > 1 - 1e-9 else "T" if v < 1e-9 else "B" for u, v in line[[0, -1]])))
@@ -205,6 +206,7 @@ def test_the_area_of_every_bubble_is_its_size(sizes):
     small = [i for i, s in enumerate(sizes) if s <= sizes[0] / 2500]
     assert notes(p, "cross")[0].endswith("rows " + ", ".join(str(i + 1) for i in small))
     assert sum(s[0] == "line" and s[3] == 1.5 for s in scene) == 2 * len(small)
+    assert len(small) > 0
     for i in small:
         assert click(view, view.to_x(place, i), view.to_y(place, i % 3))["rows"] == [i]
 

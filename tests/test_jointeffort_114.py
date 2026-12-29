@@ -146,6 +146,7 @@ def test_elbow_circle_respects_narrow_ranges_and_a_lock(pole):
     start = q + np.array([0, 4e-6, -3e-6, 2e-6, 1e-6, -3e-6, 1e-6])
     r = J.least_effort_pose(arm, tip, MASS7, COM7, start_rad=start, fixed_joints=[0], payload_kg=7)
     assert r["reached"] and "approximate" in r["note"]
+    assert len(r["candidates"]) > 0
     for item in r["candidates"]:
         assert item["q_rad"][0] == start[0]
         f = A.arm_fk(arm, item["q_rad"])
@@ -201,6 +202,7 @@ def test_ur_wrist_singularity_with_a_locked_planar_joint(locked):
     start[locked] = witness[locked]
     r = J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)), start_rad=start, fixed_joints=[locked])
     assert r["reached"]
+    assert len(r["candidates"]) > 0
     for item in r["candidates"]:
         assert item["q_rad"][locked] == start[locked]
         found = A.arm_fk(arm, item["q_rad"])
@@ -225,6 +227,7 @@ def test_extended_iiwa_solves_for_unlocked_yaw_joints(fixed):
     start[list(fixed)] = witness[list(fixed)]
     r = J.least_effort_pose(arm, tip, MASS7, COM7, start_rad=start, fixed_joints=fixed)
     assert r["reached"]
+    assert len(r["candidates"]) > 0
     for item in r["candidates"]:
         np.testing.assert_array_equal(item["q_rad"][list(fixed)], start[list(fixed)])
         found = A.arm_fk(arm, item["q_rad"])

@@ -96,6 +96,7 @@ def test_gray_layouts_match_and_fallback_stays_in_frame(layout):
     assert want["cs"] and len(got["cs"]) == len(want["cs"])
     gray_step = fs.apply(gray, GRAY, on_error="raise")
     bound = np.array(gray.shape) - 1
+    assert len(got["cs"]) > 0
     for actual, expected, gray_points in zip(got["cs"], want["cs"], gray_step["cs"], strict=True):
         inside = ((expected >= 0) & (expected <= bound)).all(axis=1)
         np.testing.assert_array_equal(actual[inside], expected[inside])

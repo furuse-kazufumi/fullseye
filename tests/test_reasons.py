@@ -124,6 +124,7 @@ def test_metrology_keys_agree_with_the_reasons(seed):
     extent = float(rng.choice([0.3, 1.5, 2 * np.pi]))
     results = metrology.apply_metrology_model_select(
         model, im, transition=["all", "positive"][seed % 2], exclude_mask=mask, angle_range=(0.0, extent))
+    assert len(results) > 0
     for r in results:
         check(r, {"well_determined": r["well_determined"], "ambiguity_warning": not r["ambiguity_warning"]})
         assert "_near_ties" not in r

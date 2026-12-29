@@ -156,6 +156,7 @@ def test_mask_between_good_stations_prevents_confirmation():
     hidden = fs.ledger.measure_curved_width(image, path, step=4., mask=mask)
     assert (hidden["status"] == "good").all()
     np.testing.assert_allclose(hidden["width"], clear["width"], atol=0.17)
+    assert len(hidden["extrema_confirmed"]) == 2
     assert not any(hidden["extrema_confirmed"].values())
 
 
@@ -398,6 +399,7 @@ def test_blurred_uniform_ring_has_no_shading_and_confirms_across_seam():
     mask[round(path[0, 0] - width / 2), round(path[0, 1])] = False
     concealed = fs.ledger.measure_curved_width(image, path, step=1.3, mask=mask)
     assert concealed["status"][0] == concealed["status"][-1] == "missing"
+    assert len(concealed["extrema_confirmed"]) == 2
     assert not any(concealed["extrema_confirmed"].values())
 
 
@@ -444,6 +446,7 @@ def test_open_path_through_a_folded_circular_band(ratio, reason):
         assert (table["status"] == "suspect").all()
         np.testing.assert_allclose(table["width"], 2 * (radius + half_width), atol=0.25)
         assert table["narrowest"] is None and table["widest"] is None
+        assert len(table["extrema_confirmed"]) == 2
         assert not any(table["extrema_confirmed"].values())
         assert table["smallest_visible"] is None
         assert table["suspect_extrema"]["widest"]["width"] > 2 * half_width

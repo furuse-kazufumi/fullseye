@@ -153,7 +153,7 @@ def test_missing_corners_have_no_line():
     z[2, 2] = np.nan
     lines = more._contour_lines(z, 2.5)
     assert len(lines) == 2 and all((v[:, 1] <= 1).all() or (v[:, 1] >= 3).all() for v in lines)
-    assert any("missing" in n.lower() for n in fp.plot(z, "contour").notes)
+    assert "missing" in " ".join(fp.plot(z, "contour").notes).lower()
 
 
 def test_heat_map_colours_and_axes():

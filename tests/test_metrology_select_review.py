@@ -1,4 +1,4 @@
-"""????????????? / Metrology cases from the independent review."""
+"""独立レビューで挙がった計測の例。 / Metrology cases from the independent review."""
 
 import math
 import warnings
@@ -95,7 +95,7 @@ def outline(kind, geometry):
 
 
 def fixture(kind, obscured, gap, *, strip=False):
-    """?????????????????? / Integrate the step over subpixels and add optical blur."""
+    """段差を細かい格子で積分し、光学のぼけを足す。 / Integrate the step over subpixels and add optical blur."""
     geometry = TRUTH[kind]
     y, x = np.indices(SHAPE, dtype=float)
     normal = axis(3.82)
@@ -230,6 +230,7 @@ def test_masked_bilinear_pixel_can_reject_an_unmasked_peak():
     assert result["used_sample_indices"].tolist() == list(range(1, 9))
     drops = [p for p in result["dropped_points"] if p["sample_index"] == 0]
     assert {p["reason"] for p in drops} == {"excluded_mask", "masked_nearer_edge"}
+    assert len(drops) > 0
     assert all(not mt._mask_hit(mask, np.asarray(p["point"])) for p in drops)
 
 
