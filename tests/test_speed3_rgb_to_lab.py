@@ -40,3 +40,13 @@ def test_rgb_to_lab_matches_original():
              (np.ma.array(byte, mask=byte == 0), D65_WHITE), ([1.0, 0.2, 0.0], D65_WHITE))
     for i, (rgb, white) in enumerate(extra):
         assert_same(outcome(fs.rgb_to_lab, rgb, white), outcome(old_impl, rgb, white), ("extra", i))
+
+
+def test_rgb_to_lab_preserves_order_on_fortran_batches():
+    rgb = np.empty((2, 2, 1024, 3), dtype=np.uint8, order="F")
+    rgb[...] = (1, 128, 1)
+    expected = old_impl(rgb)
+    actual = fs.rgb_to_lab(rgb)
+    assert_same(actual, expected, "Fortran RGB batch")
+    assert actual.flags.c_contiguous == expected.flags.c_contiguous
+    assert actual.flags.f_contiguous == expected.flags.f_contiguous

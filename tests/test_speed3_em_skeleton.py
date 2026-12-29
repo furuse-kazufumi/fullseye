@@ -1,8 +1,9 @@
 import numpy as np
 from scipy import ndimage
 
+import fullseye as fs
 from backends_regions2 import _as_mask, _em_simple_lut
-from speed3_support import check_registry, region_cases
+from speed3_support import assert_same, check_registry, legacy_registry, region_cases
 
 
 def old_impl(v, a, b):
@@ -41,3 +42,15 @@ def old_impl(v, a, b):
 
 def test_em_skeleton_matches_original():
     check_registry("em_skeleton", old_impl, region_cases())
+
+
+def test_em_skeleton_preserves_order_on_fortran_masks():
+    for height in (1, 3):
+        mask = np.zeros((128, 128), dtype=bool, order="F")
+        mask[11:11 + height, 19:22] = True
+        with legacy_registry("em_skeleton", old_impl):
+            expected = fs.apply(mask, "em_skeleton", fast=False, on_error="raise")
+        actual = fs.apply(mask, "em_skeleton", fast=False, on_error="raise")
+        assert_same(actual, expected, height)
+        assert actual.flags.c_contiguous == expected.flags.c_contiguous
+        assert actual.flags.f_contiguous == expected.flags.f_contiguous

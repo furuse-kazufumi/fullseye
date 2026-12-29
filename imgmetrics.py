@@ -418,7 +418,9 @@ def rgb_to_lab(rgb, white=D65_WHITE):
     if (len(rgb) if isinstance(rgb, (list, tuple)) else np.asarray(rgb).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("rgb_to_lab: rgb is empty — pass at least one element")
     if type(rgb) is np.ndarray and rgb.size >= 12288 and rgb.dtype == np.uint8 and rgb.shape[-1] == 3:
-        return xyz_to_lab(_srgb_byte_table()[rgb] @ _M_RGB2XYZ.T, white=white)
+        # 伝達関数と同じ C 順で XYZ に変換する。 / Convert to XYZ in the transfer function's C order.
+        linear = _srgb_byte_table()[np.ascontiguousarray(rgb)]
+        return xyz_to_lab(linear @ _M_RGB2XYZ.T, white=white)
     return xyz_to_lab(rgb_to_xyz(rgb), white=white)
 
 
@@ -956,12 +958,10 @@ def _binned(a, b, bins, data_range):
     return fa.ravel(), fb.ravel(), int(bins), (lo, lo + dr)
 
 
-def _joint_byte_counts(a, b, bins, data_range):
-    """バイト組を数え、既存の境界で集計する。 / Count byte pairs, then group them by the original bin edges."""
+def _joint_byte_counts(a, b, bins):
+    """既存のビン境界でバイト組を数える。 / Count byte pairs using the original bin edges."""
     lo = min(float(a.min()), float(b.min()))
-    hi = lo + data_range_of(a, b, data_range=data_range)
-    if hi == lo:
-        return np.histogram2d(a.ravel(), b.ravel(), bins=bins, range=[(lo, hi)] * 2)[0]
+    hi = lo + data_range_of(a, b)
     edges = np.linspace(lo, hi, bins + 1)
 
     def code(values):
@@ -970,14 +970,10 @@ def _joint_byte_counts(a, b, bins, data_range):
         return ids
 
     codes = byte_table(code)
-    valid = (codes >= 0) & (codes < bins)
-    pair = np.left_shift(a, 8, dtype=np.uint16)
-    np.bitwise_or(pair, b, out=pair)
-    counts = np.bincount(pair.ravel(), minlength=256 * 256).reshape(256, 256)
-    ids = codes[valid]
-    group = ids[:, None] * bins + ids[None, :]
-    weights = counts[np.ix_(valid, valid)]
-    return np.bincount(group.ravel(), weights=weights.ravel(), minlength=bins * bins).reshape(bins, bins)
+    # 既定の値幅は全標本を含む。 / The default range contains every sample.
+    pair = (bins * codes)[a]
+    pair += codes[b]
+    return np.bincount(pair.ravel(), minlength=bins * bins).reshape(bins, bins)
 
 
 def joint_histogram(a, b, bins=64, data_range=None):
@@ -1002,11 +998,10 @@ def joint_histogram(a, b, bins=64, data_range=None):
 
     ``joint_entropy`` / ``mutual_information`` / ``image_entropy`` はこの表から計算する。
     """
-    if (type(a) is np.ndarray and type(b) is np.ndarray and a.size >= 16384
+    if (data_range is None and type(a) is np.ndarray and a.size >= 4096 and type(b) is np.ndarray
             and a.dtype == b.dtype == np.uint8 and a.shape == b.shape
-            and (data_range is None or type(data_range) in (int, float))
             and isinstance(bins, (int, np.integer)) and 2 <= bins <= 256):
-        h = _joint_byte_counts(a, b, int(bins), data_range)
+        h = _joint_byte_counts(a, b, int(bins))
     else:
         x, y, nb, rng = _binned(a, b, bins, data_range)
         h, _, _ = np.histogram2d(x, y, bins=nb, range=[rng, rng])
