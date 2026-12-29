@@ -5,7 +5,13 @@ import math
 import numpy as np
 import pytest
 
-from separation import depth_image, separation_check
+import separation
+from separation import depth_image
+
+
+def separation_check(cameras, robot, **args):
+    """Call with every error allowance the scene does not state written out as unknown."""
+    return separation.separation_check(cameras, robot, **dict(ERRORS, **args))
 
 
 def look_at(eye, target, up=(0.0, 0.0, 1.0)):
@@ -31,6 +37,7 @@ RING = [TOP] + [camera((2800 * math.cos(a), 2800 * math.sin(a), 1600.0), (0.0, 0
 BOUNDS = [[-2000, -2000, 0], [2000, 2000, 2200]]
 TIMING = {"human_speed_mm_s": 1600.0, "robot_speed_mm_s": 250.0, "reaction_s": 0.1, "stop_time_s": 0.2,
           "stop_distance_mm": 25.0, "intrusion_mm": 0.0, "max_range_mm": None}
+ERRORS = {"depth_sd_mm": None, "robot_pose_error_mm": None, "calibration_error_mm": None}
 CHECK = dict(TIMING, smallest_object_mm=180.0)
 
 
@@ -234,9 +241,10 @@ def test_raised_return_survives_floor_filter_even_when_blended():
         blend = np.isfinite(a) & np.isfinite(b) & (b < a)
         b[blend] = 0.5 * (a[blend] + b[blend])
     r = separation_check(cams, ROBOT, bounds_mm=BOUNDS, voxel_mm=50.0, floor_z_mm=0.0, **CHECK)
-    assert r["status"] == "too_close"
-    assert r["nearest_occupied"]["distance_mm"] == pytest.approx(520.0, abs=18.0)
-    assert r["nearest_occupied"]["where_mm"][2] == pytest.approx(0.125)
+    assert r["status"] in ("too_close", "edge_pixels_only")
+    near = r["nearest_occupied"] or r["nearest_edge"]
+    assert near["distance_mm"] == pytest.approx(520.0, abs=18.0)
+    assert near["where_mm"][2] == pytest.approx(0.125)
 
 
 @pytest.mark.parametrize("voxel, margin", [(40.0, None), (50.0, 0.0)])
@@ -445,11 +453,12 @@ def test_missing_returns_are_unseen_however_they_are_written(missing):
     assert r["status"] == "unknown"
 
 
-@pytest.mark.parametrize("name", ["max_range_mm", "human_speed_mm_s", "intrusion_mm", "stop_time_s", "stop_distance_mm"])
+@pytest.mark.parametrize("name", ["max_range_mm", "human_speed_mm_s", "intrusion_mm", "stop_time_s", "stop_distance_mm",
+                                  "depth_sd_mm", "robot_pose_error_mm", "calibration_error_mm"])
 def test_values_chosen_by_the_user_have_no_default(name):
-    args = {k: v for k, v in CHECK.items() if k != name}
+    args = {k: v for k, v in dict(CHECK, **ERRORS).items() if k != name}
     with pytest.raises(TypeError, match=name):
-        separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **args)
+        separation.separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **args)
 
 
 def test_answer_says_what_was_not_checked_and_too_close_skips_the_search(monkeypatch):
@@ -461,3 +470,29 @@ def test_answer_says_what_was_not_checked_and_too_close_skips_the_search(monkeyp
     near = separation_check([dict(c, depth_mm=depth_image(c, spheres=robot["spheres"] + [ball], boxes=room))
                              for c in cams], robot, **args)
     assert near["status"] == "too_close" and near["largest_unseen"] is None
+
+
+def test_unknown_error_allowances_are_named_in_the_answer():
+    r = separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **dict(CHECK, depth_sd_mm=2.0))
+    assert r["summary"].endswith("Not included, no value given: robot pose error, calibration error.")
+
+
+def _two_part_robot(size, gap):
+    cams, robot, ball, room, args = _side_views(size, gap)
+    robot = {"spheres": robot["spheres"] + [((-70.0, 0.0, 1560.0), 45.0)]}
+    return cams, robot, ball, room, dict(args, depth_sd_mm=1.0, bounds_mm=[[-420, -320, 1180], [320, 320, 1880]])
+
+
+def test_blend_of_two_robot_parts_is_not_too_close():
+    cams, robot, _, room, args = _two_part_robot(130.0, 0.0)
+    r = separation_check([_blended(c, robot["spheres"], room) for c in cams], robot, **args)
+    assert r["status"] in ("nothing_found_nearer", "edge_pixels_only")
+
+
+@pytest.mark.parametrize("size", [50.0, 80.0])
+@pytest.mark.parametrize("gap", [5.0, 25.0, 60.0])
+def test_a_visible_hand_or_arm_is_not_set_aside_as_a_blend(size, gap):
+    cams, robot, _, room, args = _two_part_robot(130.0, 0.0)
+    ball = ((50.0 + gap + size / 2, 0.0, 1500.0), size / 2)
+    r = separation_check([_blended(c, robot["spheres"] + [ball], room) for c in cams], robot, **args)
+    assert r["status"] != "nothing_found_nearer"

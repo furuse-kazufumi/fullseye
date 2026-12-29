@@ -61,6 +61,7 @@ NOT_A_SAFETY_DEVICE = ("this is not a safety device and is not certified for pro
 SOURCE = ("sum of the approach, reaction, stopping, intrusion and uncertainty distances; choose every value from the "
           "standards that apply and the data of the equipment")
 NOTHING_FOUND = "nothing_found_nearer"
+EDGES_ONLY = "edge_pixels_only"
 _GEOMETRY_EPS_MM = 1e-7
 _MAX_GRID_CELLS = 4_000_000
 _CENTRE_REFINEMENT_LEVELS = 4
@@ -555,8 +556,8 @@ def _depth_steps(depth, cam, depth_error):
 
 
 def _nearest_neighbour_depth(depth):
-    """Smallest depth in each pixel's neighbourhood. / 各画素の周囲で最小の深度。"""
-    padded = np.pad(np.where(np.isfinite(depth), depth, np.inf), 1, constant_values=np.inf)
+    """Smallest value in each pixel's neighbourhood, ignoring NaN. / NaN を除き、各画素の周囲で最小の値。"""
+    padded = np.pad(np.where(np.isnan(depth), np.inf, depth), 1, constant_values=np.inf)
     rows = np.minimum(np.minimum(padded[:-2], padded[1:-1]), padded[2:])
     return np.minimum(np.minimum(rows[:, :-2], rows[:, 1:-1]), rows[:, 2:])
 
@@ -598,6 +599,51 @@ def _sample_clearance(points, view):
     ix = row[use], col[use]
     distance[use] = _segment_clearance(q[use], rays[ix], first[ix], last[ix])
     return distance
+
+
+def _edge_doubts(cam, depth, mask, gap, parts, floor, required, allowance, views):
+    """Edge pixels near the robot whose sight line no other camera has seen to be free.
+    ほかのカメラが視線の空きを確かめていない、ロボット近くの縁の画素。
+
+    A blend of two model surfaces and a thin object at the edge can give the same depth. The object could be
+    anywhere in front of the reading, so every place on the sight line within the required distance must lie
+    within one pixel of a free ray of another camera. Places too close to the robot to tell apart are skipped.
+    二つのモデル面の混合と縁にある細い物は同じ深度になり得る。物は読みより手前のどこにもあり得るため、
+    必要距離内の視線上の全点が、ほかのカメラの空き光線から一画素以内にある時だけ疑いを外す。
+    ロボットに近すぎて区別できない点は除く。
+    """
+    row, col = np.nonzero(mask)
+    ray = np.stack(((col - cam["cx"]) / cam["fx"], (row - cam["cy"]) / cam["fy"], np.ones(len(row))), axis=-1)
+    ray = ray @ cam["R"].T
+    z = depth[row, col]
+    points = cam["t"] + z[:, None] * ray
+    distance, _ = _robot_dist(points, parts)
+    near = np.flatnonzero((distance - gap[row, col] < required) & ((floor is None) | (points[:, 2] > (floor or 0.0))))
+    doubt = np.zeros(len(row), dtype=bool)
+    pitch = math.hypot(1 / cam["fx"], 1 / cam["fy"])
+    for start in range(0, len(near), 256):
+        rows = near[start:start + 256]
+        step = z[rows] * pitch
+        # The required distance bounds the useful part of each sight line. / 必要距離で視線の調べる範囲を限る。
+        span = np.max([np.linalg.norm(np.asarray([p, q]) - cam["t"], axis=1).max() + r for _, p, q, r in parts]) + required
+        count = int(min(np.ceil(min(z[rows].max(), span) / step.min()), 4096))
+        t = z[rows, None] - step[:, None] * np.arange(count)
+        line = cam["t"] + t[..., None] * ray[rows, None]
+        flat = line.reshape(-1, 3)
+        d, _ = _robot_dist(flat, parts)
+        tested = (t.ravel() > 0) & (d < required) & (d > np.repeat(step, count) + allowance)
+        if floor is not None:
+            tested &= flat[:, 2] > floor + np.repeat(step, count) + allowance
+        left = np.flatnonzero(tested)
+        for view in views:
+            if view[0] is cam or not len(left):
+                continue
+            other = view[0]
+            ahead = (flat[left] - other["t"]) @ other["R"][:, 2]
+            limit = np.maximum(ahead, 0.0) * math.hypot(1 / other["fx"], 1 / other["fy"])
+            left = left[~(_sample_clearance(flat[left], view) <= limit)]
+        doubt[rows[np.unique(left // count)]] = True
+    return points[doubt], gap[row, col][doubt]
 
 
 def _nearby_clearance(points, radius, view):
@@ -732,8 +778,8 @@ def _unseen_balls(low, high, floor, parts, views, voxel, size, required, error, 
 
 def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
                      max_range_mm, human_speed_mm_s, robot_speed_mm_s,
-                     reaction_s, stop_time_s, stop_distance_mm, intrusion_mm, depth_sd_mm=0.0, k_sigma=3.0,
-                     robot_pose_error_mm=0.0, calibration_error_mm=None, margin_mm=None, robot_margin_mm=None,
+                     reaction_s, stop_time_s, stop_distance_mm, intrusion_mm, depth_sd_mm,
+                     robot_pose_error_mm, calibration_error_mm, k_sigma=3.0, margin_mm=None, robot_margin_mm=None,
                      floor_z_mm=None):
     """Compare lower bounds on the nearest measured and unseen space with the required distance S.
     実測点と未観測空間までの距離下限を、必要距離 S と比較する。
@@ -752,8 +798,17 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     規格と装置の資料から使う人が決める。max_range_mm 以上の深度は欠測とする。上限を数値で書かないカメラだけ None。
     カメラの届く距離が部屋の対角より短いと unknown になりやすい。
 
-    Returns a dict with status (nothing_found_nearer, too_close, or unknown), required_mm and its terms, nearest_occupied,
-    nearest_unknown, nearest_outside, largest_unseen, a summary, cube counts, and notes. A nearest item gives
+    depth_sd_mm, robot_pose_error_mm and calibration_error_mm have no default either. Give None where the value is
+    not known. The summary then says that it is not included.
+    edge_pixels_only means that the only near readings are at edges of the robot or the floor, where two surfaces
+    in one pixel and a thin object look the same. Such readings are set aside only where other cameras have seen
+    their whole sight line to be free within the required distance. nearest_edge names the place.
+    深度の雑音・ロボットの姿勢誤差・校正誤差にも既定は無い。分からない時は None とし、答えの文に入れていないと出す。
+    edge_pixels_only は、近い読みがロボットか床の縁の画素だけの時の答え。二つの面の混合と細い物は区別できない。
+    ほかのカメラが必要距離内の視線全体を空きと見た時だけ、その読みを外す。場所は nearest_edge に入る。
+
+    Returns a dict with status (nothing_found_nearer, too_close, edge_pixels_only, or unknown), required_mm and its
+    terms, nearest_occupied, nearest_unknown, nearest_outside, nearest_edge, largest_unseen, a summary, cube counts, and notes. A nearest item gives
     distance_mm, lower_bound_mm, where_mm, robot_part, and from. An unseen-ball item's where_mm gives
     its centre, with the distance referring to its surface. S is the sum of the approach, stopping,
     intrusion and uncertainty terms. A measured lower bound below S gives too_close. An exterior bound below S,
@@ -799,9 +854,11 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     Ss = _pos(stop_distance_mm, "stop_distance_mm", op, True)
     max_range = math.inf if max_range_mm is None else _pos(max_range_mm, "max_range_mm", op)
     C = _pos(intrusion_mm, "intrusion_mm", op, True)
-    sd = _pos(depth_sd_mm, "depth_sd_mm", op, True)
+    left_out = [name for name, value in (("depth noise", depth_sd_mm), ("robot pose error", robot_pose_error_mm),
+                                         ("calibration error", calibration_error_mm)) if value is None]
+    sd = 0.0 if depth_sd_mm is None else _pos(depth_sd_mm, "depth_sd_mm", op, True)
     depth_error = sd * _pos(k_sigma, "k_sigma", op, True)
-    pose_error = _pos(robot_pose_error_mm, "robot_pose_error_mm", op, True)
+    pose_error = 0.0 if robot_pose_error_mm is None else _pos(robot_pose_error_mm, "robot_pose_error_mm", op, True)
     if robot_margin_mm is not None:
         pose_error = max(pose_error, _pos(robot_margin_mm, "robot_margin_mm", op, True))
     calibration = 0.0 if calibration_error_mm is None else _pos(calibration_error_mm, "calibration_error_mm", op, True)
@@ -815,8 +872,8 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     if not math.isfinite(S + error):
         raise ValueError("%s: required distance and combined errors must be finite" % op)
     notes = [NOT_A_SAFETY_DEVICE]
-    if calibration_error_mm is None:
-        notes.append("no calibration error was given. The answer assumes exact camera calibration.")
+    if left_out:
+        notes.append("no value was given for " + ", ".join(left_out) + ". The answer does not include them.")
 
     low, high = bounds[0].copy(), bounds[1]
     if floor is not None:
@@ -844,7 +901,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     usable = False
     exact = sd == 0.0 and error == 0.0
     refine = exact and any("model_clear" in cam for cam in cams)
-    views, ray_views = [], []
+    views, ray_views, edges = [], [], []
     model_error = pose_error + calibration
     possible_parts = _resized_parts(parts, model_error)
     certain_parts = _resized_parts(parts, -model_error)
@@ -858,10 +915,6 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         steps = _dilate(_depth_steps(D, cam, depth_error))
         unsure = steps | _dilate(np.isnan(D))
         world_rays = rays @ cam["R"].T
-        # Blended returns along the robot's own outline are no measured object. / ロボットの輪郭の混合画素は物体としない。
-        outline = (_dilate(np.isfinite(_render_depth(cam, rays, possible_parts, (), None)))
-                   & _dilate(~np.isfinite(_render_depth(cam, rays, certain_parts, (), None))))
-        D = np.where(steps & outline, np.nan, D)
         valid = np.isfinite(D)
         expected = _render_depth(cam, rays, certain_parts, (), None if floor is None else floor - calibration)
         if error == 0.0:
@@ -883,7 +936,18 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
             match = np.zeros_like(valid)
             match[plausible] = on_surface
         model_returns += int(np.count_nonzero(match))
-        keep = valid & ~match
+        # The robot and the floor alone can give these depths where two of their surfaces share a pixel.
+        # ロボットと床の二面が一画素に入るだけで、この深度になり得る。
+        slack = depth_error + _GEOMETRY_EPS_MM
+        front = _nearest_neighbour_depth(expected if model_error == 0.0 else first_possible)
+        back = -_nearest_neighbour_depth(-expected)
+        edge = valid & ~match & (D + slack >= front) & (D - slack <= back)
+        passes_model &= ~edge
+        unsure |= edge
+        if np.any(edge):
+            edges.append((cam, D, edge, D * math.hypot(0.5 / cam["fx"], 0.5 / cam["fy"])
+                          + depth_error * np.linalg.norm(rays, axis=-1) + pose_error + calibration))
+        keep = valid & ~match & ~edge
         pts = cam["t"] + D[keep, None] * world_rays[keep]
         if not np.all(np.isfinite(pts)):
             raise ValueError("%s: depth_mm back-projection must be finite" % op)
@@ -944,8 +1008,13 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     exterior, bounds_notes = _outside_bounds(bounds, floor, parts, S, error)
     nearest_occupied = _nearest_points(np.vstack(vertices), np.concatenate(gaps), parts) if vertices else None
     too_close = nearest_occupied is not None and nearest_occupied["lower_bound_mm"] < S
-    hidden = largest = None
+    hidden = largest = nearest_edge = None
     if not too_close:
+        doubts = [_edge_doubts(*item, parts, floor, S, error + ray_margin, ray_views) for item in edges]
+        if doubts:
+            nearest_edge = _nearest_points(np.vstack([d[0] for d in doubts]), np.concatenate([d[1] for d in doubts]), parts)
+        if nearest_edge is not None:
+            nearest_edge["from"] = "edge pixels"
         hidden, largest = _unseen_balls(low, high, floor, parts, ray_views, v, size, S, error,
                                        pose_error, calibration, op)
     unseen = exterior + ([hidden] if hidden is not None else [])
@@ -983,6 +1052,11 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
             action = f"Aim a camera at ({where}) mm from a different angle to cover this gap."
     elif not usable:
         status = "unknown"
+    if status == NOTHING_FOUND and nearest_edge is not None:
+        status = EDGES_ONLY
+        where = ", ".join(f"{x:.1f}" for x in nearest_edge["where_mm"])
+        action = (f"Only pixels on the edges of the robot or the floor read nearer than S, near ({where}) mm. They may "
+                  "be two surfaces blended in one pixel or a thin object. Check that place, or let another camera see it.")
     if not usable:
         notes.append("camera evidence is unavailable for visibility checks")
         if action is None:
@@ -1003,11 +1077,13 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
                     f"Largest possible gap {upper_text}.")
     if action is not None:
         summary += f" {action}"
+    if left_out:
+        summary += " Not included, no value given: " + ", ".join(left_out) + "."
     return {"status": status, "required_mm": float(S), "required_terms_mm": terms,
             "formula": "S = v_h (T_r + T_s) + v_r T_r + S_s + C + Z_d + Z_r", "source": SOURCE,
             "smallest_object_mm": size, "smallest_supported_mm": float(supported_size), "resolution_mm": resolution,
             "nearest_occupied": nearest_occupied, "nearest_unknown": nearest_unknown, "nearest_outside": nearest_outside,
-            "largest_unseen": largest, "summary": summary,
+            "nearest_edge": nearest_edge, "largest_unseen": largest, "summary": summary,
             "cubes": {"free": int(free.sum()), "occupied": int(occupied.sum()), "unknown": int(unknown.sum()),
                       "robot": int(inside.sum()), "size_mm": v, "never_seen": int((~observed & ~inside).sum())},
             "notes": notes}
