@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.11 — 2026-12-29
 
+1.3.10 was not published on PyPI; its changes are in this version.
+
 ### Fixed
 
 - Fullseye Studio: with NumPy 2.6.0 the completion no longer showed the arguments and the help of most NumPy functions (`np.linspace`, `np.sum` …).
