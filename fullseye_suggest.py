@@ -54,17 +54,28 @@ _SECRETS = (
     re.compile(r"-----BEGIN [A-Z ]+-----.*?(?:-----END [A-Z ]+-----|\Z)", re.S),
     re.compile(r"\b(?:sk|pk|rk|ghp|gho|ghs|ghu|github_pat|glpat|xox[a-z]|hf|pypi|AKIA|ASIA|AIza|ya29)[\-_.]?[A-Za-z0-9_\-.]{12,}"),
     re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}[A-Za-z0-9_\-.]*"),
-    re.compile(r"(?<![A-Za-z0-9])(?=[A-Za-z+/_\-]*[0-9])[A-Za-z0-9+/_\-]{32,}={0,2}(?![A-Za-z0-9])"),
 )
 _BEARER = re.compile(r"\b(Bearer|Basic)\s+[^\s\"',;]+", re.I)
-_NAMED_SECRET = re.compile(r"((?<![A-Za-z])[\w\-]*%s[\w\-]*[\"']?\s*(?:[:=]|は|is\b)\s*)(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;]+)" % _SECRET_NAME, re.I)
+# Of each run of letters without a gap only the first place can begin a match: a later one would match from there as well. The functions below look at a run
+# once. Written as one expression, each letter reads the rest of its run again, and a long text without spaces takes the square of its length.
+_KEY = re.compile(r"[A-Za-z0-9+/_\-]+={0,2}(?![A-Za-z0-9])")
+_DIGIT = re.compile("[0-9]")
+_WORD_BEGINS = re.compile(r"(?<![A-Za-z])[\w\-]", re.I)
+_WORD = re.compile(r"[\w\-]*")
+#: The names of :data:`_SECRET_NAME` that go on over a gap, with the number of letters before it, and the shortest form of all others.
+_SPLIT_NAMES = ((1, re.compile("पासवर्ड")), (3, re.compile("api key", re.I)), (6, re.compile("access key", re.I)), (7, re.compile("private key", re.I)))
+_SHORT_NAME = re.compile(r"pass|pwd|secret|token|(?:api|access|private)[_\-]?key|credential|auth|パスワード|暗証番号|密码|密碼|비밀번호", re.I)
+_INNER_SIGN = re.compile(r"は|is\b", re.I)
+_VALUE = re.compile(r"[\"']?\s*(?:[:=]|は|is\b)\s*(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;]+)", re.I)
 _VARIABLE = re.compile(r"(?<![\w.])(\$env:\w+\s*=\s*|[A-Z][A-Z0-9]*_[A-Z0-9_]+=)(\"[^\"\n]*\"|'[^'\n]*'|[^\s,;]+)")
-_MAIL = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")
-_LINK = re.compile(r"\b(?!file:)[A-Za-z][A-Za-z0-9+.\-]*://[^\s<>\"'`「」、。]+", re.I)
+_MAIL = re.compile(r"[\w.+\-]+(@[\w\-]+(?:\.[\w\-]+)+)?")
+_LINK = re.compile(r"\b(?!file:)[A-Za-z][A-Za-z0-9+.\-]*(://[^\s<>\"'`「」、。]+)?", re.I)
 _IP = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?(?![\w.])|(?<![\w:])(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}(?![\w:])", re.I)
-_BACKSLASHED = re.compile(r"[^\s\"'`<>|()\[\]{},;]*\w\\+\w[^\s\"'`<>|()\[\]{},;]*")
-_RELATIVE_FILE = re.compile(r"[^\s\"'`<>|()\[\]{},;=]*/[^\s\"'`<>|()\[\]{},;=/]*\.(?:%s)(?![A-Za-z0-9_])" % studio_ask._FILE_TYPES, re.I)
-_FOLDERS = re.compile(r"(?<![\w/.])[\w.\-]+(?:/[\w.\-]+){2,}/?")
+_BACKSLASHED = re.compile(r"[^\s\"'`<>|()\[\]{},;]+")
+_BACKSLASH = re.compile(r"\w\\+\w")
+_RELATIVE_FILE = re.compile(r"[^\s\"'`<>|()\[\]{},;=]+")
+_FILE_END = re.compile(r"\.(?:%s)(?![A-Za-z0-9_])" % studio_ask._FILE_TYPES, re.I)
+_FOLDERS = re.compile(r"(?<![\w/.])[\w.\-]+((?:/[\w.\-]+){2,}/?)?")
 _OWN_PLACES = (REPOSITORY, "https://furuse.work/", "https://pypi.org/project/fullseye")
 
 
@@ -85,31 +96,77 @@ def _secret_values():
     return {v.strip() for k, v in os.environ.items() if len(v.strip()) >= 6 and re.search(_SECRET_NAME, k, re.I)}
 
 
+def _hide_named_secrets(text):
+    """What stands behind ``password:``, ``api_key =``, ``token is`` and the like, in any of the languages of :data:`_SECRET_NAME`."""
+    def value(first, last):
+        """The last place from *first* to *last*, both in one run that ends at *last*, behind which a sign and a value follow."""
+        found = _VALUE.match(text, last)
+        for sign in () if found else reversed([m.start() for m in _INNER_SIGN.finditer(text, first, last)]):
+            found = _VALUE.match(text, sign)
+            if found:
+                break
+        return found
+    out, done, begin = [], 0, _WORD_BEGINS.search(text)
+    while begin:
+        start, end, found = begin.start(), _WORD.match(text, begin.start()).end(), None
+        for before, name in _SPLIT_NAMES:                        # the later one in the run comes first
+            split = name.match(text, end - before) if end - before >= start else None
+            found = found or split and value(split.end(), _WORD.match(text, split.end()).end())
+        if not found:
+            name = _SHORT_NAME.search(text, start, end)
+            found = value(name.end(), end) if name else None
+        if found:
+            out += [text[done:found.start(1)], MARK]
+            done = end = found.end()
+        begin = _WORD_BEGINS.search(text, end)
+    return "".join(out) + text[done:]
+
+
+def _hide_relative_file(run):
+    """``one/two/name.png``: up to the last name with a known ending that has a slash before it."""
+    text = run.group(0)
+    end = len(text)
+    while True:
+        slash = text.rfind("/", 0, end)
+        if slash < 0:
+            return text
+        ends = [m.end() for m in _FILE_END.finditer(text[slash + 1:end])]
+        if ends:
+            return MARK + text[slash + 1 + ends[-1]:]
+        end = slash
+
+
 def _redact(text, private=(), strict=False):
     """*text* without what must not go out. *private*: more names to take out (of a window, a file). *strict* is for the text of an error and for settings:
     there also ``one/two/three`` is taken for folders; in the words of a person it may be a list. Doing it twice changes nothing."""
     text = studio_ask._clean(text)
     for value in sorted(_secret_values(), key=len, reverse=True):
         text = text.replace(value, MARK)
-    text = _LINK.sub(lambda m: m.group(0) if m.group(0).startswith(_OWN_PLACES) and "@" not in m.group(0) and "?" not in m.group(0) else MARK, text)
-    text = _MAIL.sub(MARK, text)
+    text = _LINK.sub(lambda m: m.group(0) if not m.group(1) or m.group(0).startswith(_OWN_PLACES) and "@" not in m.group(0) and "?" not in m.group(0) else MARK, text)
+    text = _MAIL.sub(lambda m: MARK if m.group(1) else m.group(0), text)
     kept = []                                                    # links to Fullseye itself are not paths
 
     def keep(match):
+        if not match.group(1):
+            return match.group(0)
         kept.append(match.group(0))
         return "\x01%d\x01" % (len(kept) - 1)
     text = _LINK.sub(keep, text)
     text = _BEARER.sub(r"\1 " + MARK, text)
-    text = _NAMED_SECRET.sub(lambda m: m.group(1) + MARK, text)
+    text = _hide_named_secrets(text)
     text = _VARIABLE.sub(lambda m: m.group(1) + MARK, text)
     text, _ = studio_ask._hide(text)
     text = studio_ask._PATH_NAME.sub(MARK, text)
-    for pattern in (_BACKSLASHED, _RELATIVE_FILE, *((_FOLDERS,) if strict else ())):     # whole, before only the last name of them is seen
-        text = pattern.sub(MARK, text)
+    text = _BACKSLASHED.sub(lambda m: MARK if _BACKSLASH.search(m.group(0)) else m.group(0), text)      # whole, before only the last name of them is seen
+    text = _RELATIVE_FILE.sub(_hide_relative_file, text)
+    if strict:
+        text = _FOLDERS.sub(lambda m: MARK if m.group(1) else m.group(0), text)
     text, _ = studio_ask._hide_file_names(text, "file")
     text = text.replace(studio_ask.PATH_MARK + "/file", MARK)
-    for pattern in (*_SECRETS, _IP):
+    for pattern in _SECRETS:
         text = pattern.sub(MARK, text)
+    text = _KEY.sub(lambda m: MARK if len(m.group(0).rstrip("=")) >= 32 and _DIGIT.search(m.group(0)) else m.group(0), text)
+    text = _IP.sub(MARK, text)
     names = _own_names() | {str(n).strip() for n in private if n and len(str(n).strip()) >= 2}
     for name in sorted(names, key=len, reverse=True):
         text = re.sub(r"(?<![A-Za-z0-9])%s(?![A-Za-z0-9])" % re.escape(name), lambda _m: MARK, text, flags=re.I)

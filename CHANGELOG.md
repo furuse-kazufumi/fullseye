@@ -44,6 +44,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - In the 3-D window the position under the mouse was 0.25 pixels of the window beside the place that is seen once the edges had been drawn smooth,
   so that the answer differed from the one just before. On a screen at 100 % the answer before the edges are smooth is unchanged.
 - An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved to whole pixels of the screen, up to half a pixel.
+- The suggestion box takes private names, paths and secrets out of a long text without spaces in milliseconds. The time grew with the square of the
+  length: 16,000 characters took about 10 seconds. What is taken out is the same.
 - The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30
