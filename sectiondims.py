@@ -660,7 +660,9 @@ def _slot(points, section):
         return None
     gradients = np.vstack([np.eye(5), [0, 0, 0, 2, 2]])
     try:
-        ucx, ucy, ua, uh, ur, ul = _fit_error(fit.jac, gradients, section, model_error=section.sigma**2/r)
+        # 弦の偏りは標本数で小さくならない / A cap's chord bias does not average away with more samples.
+        bias = max(0., rms-section.sigma) if section.chord else rms
+        ucx, ucy, ua, uh, ur, ul = _fit_error(fit.jac, gradients, section, model_error=bias+section.sigma**2/r)
     except ValueError:
         return None
     if run <= uh or r <= ur or ua >= math.pi/4:
