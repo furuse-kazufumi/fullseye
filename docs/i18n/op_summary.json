@@ -13246,6 +13246,15 @@
    "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
    "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
   },
+  "solidconv/section_holes": {
+   "fp": "90108970bf25",
+   "en": "Measures round bores and rounded-end slots in a planar section.",
+   "zh": "测量平面截面中的圆孔和圆头长孔。",
+   "tw": "量測平面截面中的圓孔和圓頭長孔。",
+   "ko": "평면 단면의 원형 구멍과 끝이 둥근 장공을 측정합니다.",
+   "de": "Misst Rundbohrungen und Langlöcher mit runden Enden in einem ebenen Querschnitt.",
+   "hi": "समतल अनुप्रस्थ काट में गोल छेद और गोल सिरों वाले लंबे छेद मापता है।"
+  },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",
    "en": "Pull ``target_values`` back onto the source points through a transport plan (the barycentric map).",

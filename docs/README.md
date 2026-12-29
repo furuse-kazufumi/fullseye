@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 537 本のうち、門が実際に走らせるもの 532 本。
+例 538 本のうち、門が実際に走らせるもの 533 本。
 
 ### 版ごとの op の数
 
@@ -567,11 +567,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,058 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,061 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 3088/3088、1 行ファサード `fullseye.<名前>` 864/1766。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 947/947、型つき台帳 3091/3091、1 行ファサード `fullseye.<名前>` 867/1769。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4058 本のうち、実行できる例が付いているのは **3961 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3868 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4058 本すべてにある。
+**ノートの中身の実測**: 4061 本のうち、実行できる例が付いているのは **3967 本**(94 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3871 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4061 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -629,13 +629,13 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `acceptance` | 8 | [INDEX](ops/acceptance/INDEX.md) · [ガイド](ops/acceptance/guides/optical_3d_acceptance.md) |
 | `aoi` | 8 | [INDEX](ops/aoi/INDEX.md) · [ガイド](ops/aoi/guides/aoi_frontend.md) |
 | `rangedoppler` — FMCW レンジドップラー | 8 | [INDEX](ops/rangedoppler/INDEX.md) · [ガイド](ops/rangedoppler/guides/fmcw_range_doppler.md) |
+| `solidconv` — 平らな形と立体の行き来 | 8 | [INDEX](ops/solidconv/INDEX.md) |
 | `planeconv` — 平面の上の行き来 | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [ガイド](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [ガイド](ops/converge/guides/convergent_computation.md) |
 | `posetree` — 座標の木 | 6 | [INDEX](ops/posetree/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [ガイド](ops/videocube/guides/videocube.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
-| `solidconv` — 平らな形と立体の行き来 | 5 | [INDEX](ops/solidconv/INDEX.md) |
 | `cadmap` — CAD 対応づけ | 4 | [INDEX](ops/cadmap/INDEX.md) |
 | `fit` | 4 | [INDEX](ops/fit/INDEX.md) |
 | `text` | 3 | [INDEX](ops/text/INDEX.md) |
@@ -886,7 +886,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## ドキュメント地図 — 全 371 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,058 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,061 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 

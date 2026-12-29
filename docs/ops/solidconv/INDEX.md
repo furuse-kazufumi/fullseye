@@ -1,12 +1,12 @@
-# SOLIDCONV operator help — 5 ops in 2 categories
+# SOLIDCONV operator help — 6 ops in 2 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/solidconv/<category>/<op>.md` を走査。
 
 ## カテゴリ
 
-### section (2)
+### section (3)
 
-[mesh_cut_by_plane](section/mesh_cut_by_plane.md) · [mesh_shadow_region](section/mesh_shadow_region.md)
+[mesh_cut_by_plane](section/mesh_cut_by_plane.md) · [mesh_shadow_region](section/mesh_shadow_region.md) · [section_holes](section/section_holes.md)
 
 ### solid (3)
 

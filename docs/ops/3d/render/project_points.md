@@ -29,6 +29,8 @@ K=カメラ内部行列 [[fx,0,cx],[0,fy,cy],[0,0,1]]。R,t で外部姿勢。�
 ``v = fy·Y/Z + cy`` で投影する。返り値 ``(uv (N,2), depth (N,))``: ``uv[:,0] = u``(列)、
 ``uv[:,1] = v``(行)、``depth`` はカメラ座標の Z(clip 前の生値で、負もそのまま)。
 ``K`` は ``K[0,0]`` 等で添字するので numpy 配列(nested list は不可)。
+``K`` の最終行は ``[0, 0, s]`` (``s != 0``)。
+The last row of ``K`` must be ``[0, 0, s]`` with nonzero ``s``.
 Z は ``1e-6`` 以上に clip してから割るので、**カメラ後方の点も捨てず**巨大な u,v になる
 (``depth > 0`` で呼び手が除く)。画像外の点も返す(``render_point_depth`` が範囲で切る)。
 ``depth_to_points`` の逆で、``depth_to_points(render_point_depth(...))`` が往復になる。

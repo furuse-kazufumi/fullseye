@@ -255,5 +255,9 @@ def test_face_numbers_match_the_view():
 def test_names_come_from_one_table():
     import fullseye
     import opssolidconv as ledger
-    assert set(ledger.NAMES) == set(sc.__all__) and len(ledger.OPSSOLIDCONV) == 5 and not ledger.missing()
-    assert all(getattr(fullseye, new) is getattr(sc, old) for old, new in ledger.NAMES.items())
+    import sectiondims
+
+    expected = {name: getattr(mod, name) for mod in (sc, sectiondims) for name in mod.__all__}
+    assert set(ledger.NAMES) == set(expected) and set(ledger.OPSSOLIDCONV) == set(ledger.NAMES.values())
+    assert not ledger.missing()
+    assert all(getattr(fullseye, new) is expected[old] for old, new in ledger.NAMES.items())

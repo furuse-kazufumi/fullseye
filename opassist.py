@@ -1086,7 +1086,19 @@ def sample_input(op_name: str):
     if key == "blob_select":
         # 見本では最初の領域を除く / The sample excludes the first labelled region.
         kwargs["vmin"] = 2
+    if key == "section_holes":
+        args = [_sample_section_holes()]
+        kwargs["noise_mm"] = 0.
     return args, kwargs
+
+
+def _sample_section_holes():
+    """Closed rings with known bore diameters. / 穴径が既知の閉じた輪郭。"""
+    import numpy as np
+
+    theta = np.linspace(0., 2*np.pi, 64, endpoint=False)
+    circle = np.column_stack([np.cos(theta), np.sin(theta)])
+    return [[[0., 0.], [18., 0.], [18., 12.], [0., 12.]], [4., 5.]+2*circle, [11., 5.]+1.5*circle]
 
 
 def _sample_flow2d():

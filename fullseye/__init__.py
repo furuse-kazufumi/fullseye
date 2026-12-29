@@ -1629,7 +1629,7 @@ from opsplaneconv import public as _planeconv_public  # noqa: E402
 globals().update(_planeconv_public())
 __all__ += list(_planeconv_public())
 
-# Flat shapes and solids: extrusion, revolution, section, shadow, basic shapes (solidconv). Provisional names, from opssolidconv.NAMES.
+# Solid conversions and section dimensions, from opssolidconv.NAMES. / 立体変換と断面寸法。
 from opssolidconv import public as _solidconv_public  # noqa: E402
 
 globals().update(_solidconv_public())

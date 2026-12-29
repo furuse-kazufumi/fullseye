@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4052,
- "n_notes": 4058,
+ "n_ops": 4053,
+ "n_notes": 4059,
  "notes": {
   "vol_dilate": [
    {
@@ -42857,6 +42857,16 @@
     "in": "mesh × table × scalar",
     "out": "table",
     "path": "docs/ops/solidconv/section/mesh_shadow_region.md"
+   }
+  ],
+  "section_holes": [
+   {
+    "op": "section_holes",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/section_holes.md"
    }
   ],
   "mesh_extrude_polygon": [
