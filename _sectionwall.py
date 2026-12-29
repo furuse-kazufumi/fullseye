@@ -2,10 +2,42 @@
 from __future__ import annotations
 
 import math
+from contextvars import ContextVar
+from functools import wraps
+from time import monotonic
 
 import numpy as np
 
 _EPS = 64 * np.finfo(float).eps
+_DEADLINE = ContextVar("section_deadline", default=math.inf)
+
+
+class _WorkLimit(TimeoutError):
+    """Internal deadline signal. / 内部の時間切れ通知。"""
+
+
+def _check_budget(reason=None):
+    if reason is not None or monotonic() >= _DEADLINE.get():
+        raise _WorkLimit(reason or "geometry search ran out of time")
+
+
+def _bounded_section(measure):
+    """Keep one deadline through all stages of a call. / 一回の呼び出しの全工程で期限を共有する。"""
+    @wraps(measure)
+    def run(*args, **kwargs):
+        # 数値処理の一区間を終える余裕を残す / Leave time to finish the current numerical batch.
+        token = _DEADLINE.set(monotonic()+4.5)
+        try:
+            result = measure(*args, **kwargs)
+            _check_budget()
+            return result
+        except _WorkLimit as exc:
+            raise ValueError(f"{measure.__name__}: {exc}. The work limit is 5 s per section. "
+                             "Reduce outline samples or split the section") from None
+        finally:
+            _DEADLINE.reset(token)
+
+    return run
 
 
 def _norm(v):
@@ -111,6 +143,7 @@ class _Disks:
             # 三角形分割で分かれた同時接触も結合する / Join coincident facets from a multiple contact.
             live = np.flatnonzero(vertices[:, 2] > _EPS)
             while len(live):
+                _check_budget()
                 idx = live[i(vertices[live, 2])]
                 same = np.max(np.abs(vertices[live] - vertices[idx]), axis=1) <= 16*_EPS
                 contacts = np.unique(hull.simplices[live[same]])
@@ -162,6 +195,7 @@ class _Disks:
         span = y * math.sqrt(max(0., 1-self.sine**2))/self.sine
         allowed = np.r_[den[edges] >= 1-self.cos-_EPS, (x+span >= -_EPS) & (x-span <= length+_EPS)]
         for k in np.flatnonzero(allowed):
+            _check_budget()
             l, h = domains[k]
             j = k-len(edges)
             if j >= 0:
@@ -193,6 +227,7 @@ class _Disks:
         domain = np.broadcast_to([-np.inf, np.inf], (len(a), 2))
         cot = math.sqrt(max(0., 1-self.sine**2))/self.sine
         for l, i in enumerate(self.reflex):
+            _check_budget()
             others = self.reflex[l+1:]
             v = a[others]-a[i]
             half = _norm(v)/2
@@ -204,6 +239,7 @@ class _Disks:
                     lo, hi = _clip(lo, hi, sign*np.sum(axis*side, axis=1),
                                    sign*np.sum((mid-a[end])*side, axis=1))
             for k in np.flatnonzero(lo <= hi + _EPS):
+                _check_budget()
                 m, e, w = mid[k], axis[k], half[k]
                 delta = m-a
                 foot_b, foot_s = np.sum(delta*u, axis=1), u @ e
@@ -333,6 +369,7 @@ def _dense_round(disks, rings):
             matrix = np.column_stack([-n, np.ones(count)])
             spread = max(outermost-inner, _EPS)
             for _ in range(32):
+                _check_budget()
                 fit = linprog([0, 0, -1], A_ub=matrix[live], b_ub=(distance[live]-inner)/spread,
                               bounds=[(None, None)]*3, method="highs-ds",
                               options={"primal_feasibility_tolerance": 1e-10, "dual_feasibility_tolerance": 1e-10})
@@ -366,8 +403,14 @@ def _extrema(rings, angle):
     bounds = _dense_round(disks, rings)
     if bounds is None:
         bounds = (0., 0.)
-        if len(rings) != 1 or len(disks.reflex) or not disks.convex():
+        convex = len(rings) == 1 and not len(disks.reflex)
+        if convex and len(disks.a) > 4096:
+            _check_budget("too many faces for the convex disk search")
+        if not convex or not disks.convex():
+            if len(disks.a) > 1024:
+                _check_budget("too many edges for the general disk search")
             for i in range(len(disks.a)):
+                _check_budget()
                 disks.edge_disks(i)
             disks.vertex_disks()
     return [(2*r, witness) for r, witness in disks.best], bounds, disks.tested, disks.accepted

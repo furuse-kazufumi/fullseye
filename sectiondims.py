@@ -8,10 +8,11 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from itertools import islice
 
 import numpy as np
 
-from _sectionwall import _EPS, _cross, _extrema as _wall_extrema, _left, _norm
+from _sectionwall import _EPS, _bounded_section, _check_budget, _cross, _extrema as _wall_extrema, _left, _norm
 from geompred import _ring_distance, _sides, points_in_polygon
 from measure import fit_circle, fit_circle_geometric
 from planeconv import _area, _rings
@@ -19,6 +20,8 @@ from planeconv import _area, _rings
 __all__ = ["section_wall_thickness", "section_holes", "bent_sheet"]
 
 _PAIR_BATCH = 1 << 16
+_MAX_POINTS = 200_000
+_MAX_RINGS = 256
 
 
 def _number(value, op, key, lo, hi=math.inf, *, positive=False):
@@ -42,9 +45,13 @@ def _boundary_conflicts(rings):
     ids = np.repeat(np.arange(len(rings)), size)
     local = np.arange(len(a))-np.repeat(np.r_[0, np.cumsum(size)[:-1]], size)
     following = np.arange(len(a))+np.where(local+1 < np.repeat(size, size), 1, -local)
-    double = (_sides(a, b, b[following]) == 0) & (np.sum((b-a)*(b[following]-b), axis=1) < 0)
-    for i in np.flatnonzero(double):
-        yield ids[i], local[i], ids[i], local[following[i]], None
+    for start in range(0, len(a), _PAIR_BATCH):
+        _check_budget()
+        k = slice(start, start+_PAIR_BATCH)
+        tail = b[following[k]]
+        double = (_sides(a[k], b[k], tail) == 0) & (np.sum((b[k]-a[k])*(tail-b[k]), axis=1) < 0)
+        for i in start+np.flatnonzero(double):
+            yield ids[i], local[i], ids[i], local[following[i]], None
     lo, hi = np.minimum(a, b), np.maximum(a, b)
     orders = [np.argsort(lo[:, k], kind="stable") for k in range(2)]
     counts = [np.searchsorted(lo[order, k], hi[order, k]+_EPS, side="right")-np.arange(len(a))-1
@@ -55,6 +62,7 @@ def _boundary_conflicts(rings):
     offsets = np.r_[0, np.cumsum(count)]
     first = 0
     while first < len(a):
+        _check_budget()
         last = max(first + 1, np.searchsorted(offsets, offsets[first] + _PAIR_BATCH, side="right") - 1)
         i = np.repeat(np.arange(first, last), count[first:last])
         j = i + 1 + np.arange(len(i)) + offsets[first] - offsets[i]
@@ -142,6 +150,7 @@ def _nesting(rings, op):
     depth = np.zeros(len(rings), dtype=int)
     parent = np.full(len(rings), -1)
     for i, ring in enumerate(rings):
+        _check_budget()
         possible = (np.abs(areas) > abs(areas[i])) & (lo <= lo[i]).all(axis=1) & (hi >= hi[i]).all(axis=1)
         containers = [j for j in np.flatnonzero(possible) if points_in_polygon(ring[0], rings[j]) == 1]
         depth[i] = len(containers)
@@ -154,6 +163,7 @@ def _estimated_noise(rings):
     """MAD of local cubic prediction residuals. / 局所三次補間残差の MAD から点の雑音を測る。"""
     residuals = []
     for r in rings:
+        _check_budget()
         if len(r) < 7:
             continue
         edge = np.roll(r, -1, axis=0) - r
@@ -217,8 +227,21 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
             raise ValueError(f"{op}: the cut contains open lines. Repair the mesh before measuring the closed section")
         rings = rings.get("rings", [])
     try:
-        if not isinstance(rings, np.ndarray):
-            rings = list(rings)
+        if isinstance(rings, np.ndarray):
+            if rings.size > 2*_MAX_POINTS or (rings.ndim == 3 and len(rings) > _MAX_RINGS):
+                _check_budget("too many section points or rings")
+        else:
+            collected = []
+            for r in islice(rings, _MAX_POINTS+1):
+                if len(collected) % 256 == 0:
+                    _check_budget()
+                collected.append(r)
+            rings = collected
+            if len(rings) > _MAX_POINTS or (rings and len(rings[0]) > _MAX_POINTS):
+                _check_budget("too many section points")
+            if rings and np.ndim(rings[0]) != 1:
+                if len(rings) > _MAX_RINGS or sum(len(r) for r in rings) > _MAX_POINTS:
+                    _check_budget("too many section points or rings")
         if any(np.iscomplexobj(r) for r in ((rings,) if isinstance(rings, np.ndarray) else rings)):
             raise ValueError("Complex coordinates are unsupported")
         rings = _rings(rings, op)
@@ -277,6 +300,7 @@ def _simplify(points, tol):
     keep[[0, -1]] = True
     stack = [(0, len(points)-1)]
     while stack:
+        _check_budget()
         i, j = stack.pop()
         if j <= i + 1:
             continue
@@ -393,6 +417,7 @@ def _chord_sag(ring, *, paired=False):
     return float(sag.max())
 
 
+@_bounded_section
 def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float | None = None,
                            noise_mm: float | None = None, chord_error_mm: float = 0.) -> dict:
     """断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm.
@@ -415,12 +440,13 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     arc chords, possible intersections of observed flats at missed corners, and
     numeric error. It presumes the same opposing features on the underlying
     surfaces. Invalid cuts and walls within the uncertainty raise
-    ``ValueError``. A cut cannot reveal features entirely between samples.
+    ``ValueError``. Large searches can refuse within the 5 s work limit. A cut
+    cannot reveal features entirely between samples.
 
     閉じた輪の対向する接点で内接円の最小・最大直径を測る。接点、円の中心、直径のラベルを返す。
     ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
     ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
-    誤差幅は同じ対向面が存在する前提で、弦の矢高と数値誤差も含む。未観測の形状は測れない。
+    誤差幅は同じ対向面が存在する前提で、弦の矢高と数値誤差も含む。探索時間は最大 5 秒。未観測の形状は測れない。
     """
     op = "section_wall_thickness"
     angle = math.radians(_number(opposite_deg, op, "opposite_deg", 0, 180, positive=True))
@@ -496,9 +522,11 @@ def _fit_error(jac, gradients, section, *, model_error=0.):
 
 def _circle(points, section):
     """Fit the vertices to a circle. / 頂点に円を当てはめる。"""
+    _check_budget()
     fit = fit_circle(points)
     if fit["rms"] > section.rounding:
-        fit = fit_circle_geometric(points)
+        evaluations = min(100, max(12, 1_600_000//len(points)))
+        fit = fit_circle_geometric(points, max_iterations=evaluations)
         if not fit["converged"]:
             raise ValueError("Circle fit did not converge")
     c, r = np.array([fit["cy"], fit["cx"]]), fit["r"]
@@ -521,6 +549,7 @@ def _bore_sag(angle, radii, noise):
     margin = 2*math.asin(min(1., noise/radii.min()))
 
     def chord_possible(span):
+        _check_budget()
         end = np.searchsorted(cycle, angle+span, side="left")
         mid = np.searchsorted(cycle, (angle+cycle[end])/2)
         reliable = (cycle[mid]-angle > margin) & (cycle[end]-cycle[mid] > margin)
@@ -551,6 +580,8 @@ def _bore_sag(angle, radii, noise):
 def _faceted_bore(points, section, circle_rms):
     """Find supported, equally spaced facet joins. / 観測で裏付けられた等角の弦の継ぎ目を探す。"""
     # 三角形の対角辺との交点が継ぎ目の間に繰り返し現れる / Triangle diagonals leave repeated subdivisions.
+    if len(points) > 4096:
+        return None
     best = None
     best_rms = .7*circle_rms
     for stride in range(2, 5):
@@ -605,6 +636,7 @@ def _slot(points, section):
         return None
 
     def evaluate(v, *, jac=False):
+        _check_budget()
         c, phi, run, r = v[:2], v[2], v[3], v[4]
         u = np.array([math.cos(phi), math.sin(phi)])
         n = _left(u)
@@ -667,6 +699,7 @@ def _edge_allowance(section, parent, sags):
     return 1.25*section.point_u + max(section.chord, sags.get(parent, 0.))
 
 
+@_bounded_section
 def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = None,
                   chord_error_mm: float = 0.) -> dict:
     """丸穴と長穴の寸法を測る / Measure round bores and rounded-end slots in mm.
@@ -689,14 +722,15 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     the measured sag or use a finer cut. Signed edge distance and ligament use
     fitted circles, with ``None`` for ligaments between parts or on the diagonal.
     ``other_inner_rings`` counts non-circular outlines, including slots. Invalid
-    cuts or the absence of a usable hole raise ``ValueError``.
+    cuts, the absence of a usable hole, or a search that exceeds the 5 s work
+    limit raise ``ValueError``.
 
     奇数深さの輪を穴として調べる。真円度が判定できなくても円の中心と直径を返す。長穴は中心、
     全長、幅、軸角、直近の親輪郭までの符号付き距離を返す。長穴の縁距離は軸線分から縁までの最短距離から半径を引く。
     丸穴の縁距離とリガメントは当てはめた円に対する符号付きの寸法。
     ``uncertainty`` は各寸法の絶対誤差幅。``noise_mm`` は座標ごとの点雑音、
     ``chord_error_mm`` はメッシュの弦の最大矢高。既定では弦の継ぎ目を観測した輪郭から矢高を囲み、
-    上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。
+    上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。探索時間は最大 5 秒。
     """
     op = "section_holes"
     tolerance = _number(round_tol, op, "round_tol", 0, 1)
@@ -705,6 +739,7 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     edge_sags = {}
     other = 0
     for i in np.flatnonzero(section.hole):
+        _check_budget()
         outline = section.rings[i]
         vertices = _collinear(outline)
         if len(vertices) < 6:
@@ -784,6 +819,7 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     cd, lig, cd_u, lig_u = [], [], [], []
     edge, edge_u = [], []
     for i, ((c, r, parent), (cx, cy, ur, _)) in enumerate(zip(measurements, bounds)):
+        _check_budget()
         distances, clearances, dist_u, clearance_u = [], [], [], []
         for j, ((c2, r2, parent2), (cx2, cy2, ur2, _)) in enumerate(zip(measurements, bounds)):
             d = float(_norm(c-c2))
@@ -853,11 +889,15 @@ def _sheet_ends(ring, section, tol):
         path = sum(np.roll(length, -k) for k in range(1, span+1))
         keep = ((dot < -.94) & (flank > .55*t) & (t > 2*section.point_u)
                 & (axial < 1.7*t) & (path < 3.6*t))
-        for k in np.flatnonzero(keep):
+        candidates = np.flatnonzero(keep)
+        if len(ends)+len(candidates) > 512:
+            _check_budget("too many possible sheet ends")
+        for k in candidates:
             score = 6*(1+dot[k]) + .35*axial[k]/t[k] + path[k]/t[k] + .1*t[k]/flank[k]
             ends.append((score, (k+1) % len(p), int(after[k]), float(t[k])))
     pairs = []
     for i, (s, a, b, t) in enumerate(ends):
+        _check_budget()
         for q, c, d, t2 in ends[i+1:]:
             offsets = np.array([b, c, d])-a
             b1, c1, d1 = offsets % len(p)
@@ -1051,6 +1091,7 @@ def _cap_residual(ends, pose):
 
 def _sheet_samples(x, count, points, ends=(), *, identify=False, derivative=False):
     """Closest residuals and derivatives on the fitted sheet. / 当てはめた板の最近点残差と微分。"""
+    _check_budget()
     faces, pose = _sheet_faces(x, count)
     distances, parameters, normals = zip(*(face.closest(points) for face in faces))
     ds = np.asarray(distances)
@@ -1066,6 +1107,7 @@ def _sheet_samples(x, count, points, ends=(), *, identify=False, derivative=Fals
     columns = []
     step = 1e-6
     for dx in np.eye(len(x))*step:
+        _check_budget()
         above, forward = _sheet_faces(x+dx, count)
         below, backward = _sheet_faces(x-dx, count)
         col = np.empty(len(points))
@@ -1089,6 +1131,7 @@ def _drawing_dimensions(x, count, k):
                  x[2]+np.r_[0., np.cumsum(turns)], lengths.sum()+theta @ (inner+k*t)]
 
 
+@_bounded_section
 def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = None,
                straight_tol_deg: float = 0.05, noise_mm: float | None = None,
                chord_error_mm: float = 0.) -> dict:
@@ -1107,11 +1150,12 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     ``chord_error_mm`` to the maximum boundary sag. ``uncertainty`` gives individual
     absolute half-widths. The developed length needs observable end faces. Invalid
     or ambiguous geometry, including a 180-degree return, raises ``ValueError``.
+    Large searches can refuse within the 5 s work limit.
 
     一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
     曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
     ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
-    ``k_factor`` を指定すると展開長も求める。雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。
+    ``k_factor`` を指定すると展開長も求める。雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
     """
     from scipy.optimize import least_squares
 
@@ -1125,6 +1169,8 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     ring = section.rings[0]
     x, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
     points = ring if section.sigma else _collinear(ring)
+    if count > 24 or len(points)*(count+1) > 250_000:
+        _check_budget("too many samples and bends for the sheet fit")
     turn = x[5+count:5+2*count]
     lower = np.r_[[-np.inf]*3, np.full(count+2, _EPS), np.where(turn > 0, _EPS, -math.pi+_EPS), np.zeros(count)]
     upper = np.r_[[np.inf]*(count+5), np.where(turn > 0, math.pi-_EPS, -_EPS), np.full(count, np.inf)]
