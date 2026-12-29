@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**57,402 Regressionstests** — in 1.3.12 enthalten, Commit `c9b335b648`, am 2026-12-29 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
+**57,403 Regressionstests** — in 1.3.12 enthalten, Commit `4118e8f389`, am 2026-12-29 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -139,7 +139,7 @@ Von 537 Beispielen werden 532 tatsächlich von einem Gate ausgeführt.
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.10 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 55,341 |
 | 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
-| 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,402 |
+| 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 
 - Der HALCON-Wert 323 für 0.1.0–0.1.8 ist der damals festgehaltene Wert; ab 0.1.9 beträgt er nach geänderter Zählung 979 (keine 656 neuen Implementierungen).
 - 0.2.0 ist die erste Version, deren Index das typisierte Register enthält: 918 → 1,942 ist eine Änderung der Zählweise, keine neue Implementierung (das Register gab es ab 0.1.6, aber außerhalb des Index).
