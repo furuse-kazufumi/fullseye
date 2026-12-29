@@ -1,6 +1,7 @@
 """What the third independent review found in the charts of a table. Two inputs for each that the review did not use; all failed before the repair,
 except those named ``..._still_...``."""
 import math
+import re
 
 import numpy as np
 import pytest
@@ -72,7 +73,7 @@ def test_a_figure_with_cells_in_one_pixel_says_so(shape, size):
     p = fp.plot(np.arange(math.prod(shape), dtype=float).reshape(shape), "heatmap")
     assert "cells of pixels" in seen(p, size)[0].frame and said(p, size, "differs most from the median")
     assert said(p, size, "中央値から最も離れた", "ja")
-    assert "differs most" in p.svg(*size)
+    assert "differs most" in " ".join(re.findall(r">([^<>]+)</text>", p.svg(*size)))      # a line may end between the two words
 
 
 @pytest.mark.parametrize("shape, size", [((1, 420), (1300, 500)), ((260, 3), (900, 900))])
