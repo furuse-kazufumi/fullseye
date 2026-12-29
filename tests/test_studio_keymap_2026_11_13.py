@@ -2805,3 +2805,29 @@ def test_escape_in_the_settings_window_clears_the_search_first(win, ctl):
     QTest.keyClick(dlg.table, K.Key_Escape)
     _pump(0.05)
     assert dlg.isVisible() and dlg.search.text() == ""
+
+
+def test_the_rows_are_as_high_as_the_font_of_the_style_sheet(win, ctl):
+    """The height was measured before the style sheet gave the font (1.4.1): a larger font was cut, a smaller one stood in high rows."""
+    import studio_keymap_qt
+
+    def rows(dlg):
+        return dlg.table.verticalHeader().defaultSectionSize(), dlg.table.fontMetrics().height() + 4
+    before, seen = win.styleSheet(), []
+    try:
+        for size in (11, 34):
+            win.setStyleSheet(before + " QWidget { font-size: %dpx; }" % size)          # in force before the window is made
+            dlg = studio_keymap_qt.KeyboardDialog(ctl)
+            dlg.show()
+            _pump(0.05)
+            assert rows(dlg)[0] == rows(dlg)[1]
+            seen.append(rows(dlg)[0])
+            win.setStyleSheet(before + " QWidget { font-size: %dpx; }" % (45 - size))    # and changed while it is open
+            _pump(0.05)
+            assert rows(dlg)[0] == rows(dlg)[1] != seen[-1]
+            dlg.close()
+            dlg.deleteLater()
+    finally:
+        win.setStyleSheet(before)
+        _pump(0.05)
+    assert seen[1] > seen[0] + 10

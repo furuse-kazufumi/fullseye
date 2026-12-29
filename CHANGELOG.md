@@ -24,6 +24,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   list of the windows failed. An open window keeps what it showed, and a refusal uses up no window number.
 - When the sample of `like(41, ...)` or `nearest(41, ...)` has no value, the message names region 41 and not its row in the table. The reasons of
   `cloud_select_groups` had the same mix-up and now name the group.
+- `python -m fullseye ...`, `python -m fullseye.sdk` and `python -m fullseye.rag_setup` always load Fullseye's own modules from where Fullseye is
+  installed. A file in the working folder with the same name is no longer read by these commands. The working folder is searched last.
+- The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30
 
