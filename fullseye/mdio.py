@@ -25,6 +25,8 @@ wherever a machine reads it back (the JSON fence, never the rendered table).
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import json
 import re
 
@@ -166,19 +168,23 @@ def _table_to_md(value, max_rows, max_cols, float_fmt):
     return "`%s`" % _fmt(value, float_fmt)
 
 
-def to_markdown(value, sort, *, max_rows=20, max_cols=12, float_fmt="%.6g", title=None):
-    """A Markdown rendering of *value* of *sort*. Tables and small numeric arrays
+@_kind_keywords(sort="data_kind")
+def to_markdown(value, data_kind, *, max_rows=20, max_cols=12, float_fmt="%.6g", title=None):
+    """A Markdown rendering of *value* of *data_kind*. Tables and small numeric arrays
     become real GFM tables (capped at *max_rows* x *max_cols*, with a note when
     truncated); values that are not text become a one-line summary. Fail-closed on
-    an unknown sort. *title*, if given, is prepended as a bold line."""
-    if sort not in _J.JSON_SORTS:
-        raise ValueError("to_markdown: sort %r has no Markdown rendering (have %s)"
-                         % (sort, _J.JSON_SORTS))
-    if sort == "table":
+    an unknown data kind. *title*, if given, is prepended as a bold line.
+
+    データ種を指定して Markdown に整形する。
+    """
+    if data_kind not in _J.JSON_DATA_KINDS:
+        raise ValueError("to_markdown: data kind %r has no Markdown rendering (have %s)"
+                         % (data_kind, _J.JSON_DATA_KINDS))
+    if data_kind == "table":
         body = _table_to_md(value, max_rows, max_cols, float_fmt)
-    elif sort in ("feature", "scalar"):
+    elif data_kind in ("feature", "scalar"):
         body = "`%s`" % _fmt(float(value), float_fmt)
-    elif sort in ("region", "mask"):
+    elif data_kind in ("region", "mask"):
         a = np.asarray(value) > 0.5
         n = int(a.sum())
         h, w = a.shape
@@ -189,23 +195,27 @@ def to_markdown(value, sort, *, max_rows=20, max_cols=12, float_fmt="%.6g", titl
             body = ("coverage %.1f%% (%d of %d px) / bbox rows %d-%d, cols %d-%d on %dx%d"
                     % (100.0 * n / (h * w), n, h * w, int(rs.min()), int(rs.max()),
                        int(cs.min()), int(cs.max()), h, w))
-    elif sort == "contour":
+    elif data_kind == "contour":
         cs = value.get("cs", [])
         total = int(sum(np.asarray(c).shape[0] for c in cs))
         sh = tuple(int(s) for s in value.get("shape", ()))
         body = "%d contour(s), %d points total on %s" % (len(cs), total, "x".join(map(str, sh)))
-    elif sort in ("points", "keypoints", "matrix", "signal", "counts", "vector", "stokes"):
+    elif data_kind in ("points", "keypoints", "matrix", "signal", "counts", "vector", "stokes"):
         body = _num_table(value, max_rows, max_cols, float_fmt)
     else:                                                        # image / color / volume / rgbvolume / polsweep
         a = np.asarray(value)
-        body = "%s %s %s / %s" % (sort, "x".join(map(str, a.shape)), a.dtype, _stats_line(a))
+        body = "%s %s %s / %s" % (data_kind, "x".join(map(str, a.shape)), a.dtype, _stats_line(a))
     return ("**%s**\n\n%s" % (title, body)) if title else body
 
 
-def json_block(value, sort, *, readable=True, lang="json"):
+@_kind_keywords(sort="data_kind")
+def json_block(value, data_kind, *, readable=True, lang="json"):
     """The exact JSON envelope for *value* wrapped in a fenced code block, ready to
-    paste into a Markdown document. Round-trips through :func:`extract_json`."""
-    text = _J.to_json(value, sort, readable=readable, indent=1)
+    paste into a Markdown document. Round-trips through :func:`extract_json`.
+
+    データ種つきの JSON を Markdown のコードブロックにする。
+    """
+    text = _J.to_json(value, data_kind, readable=readable, indent=1)
     return "```%s\n%s\n```" % (lang, text)
 
 
@@ -222,7 +232,7 @@ def extract_json(md):
             obj = json.loads(block)
         except ValueError:
             continue                                            # not JSON -> not ours
-        if not (isinstance(obj, dict) and "fullseye_sort" in obj):
+        if not (isinstance(obj, dict) and _J.is_envelope(obj)):
             continue                                            # JSON, but not a fullseye envelope
         out.append(_J.from_jsonable(obj))                       # malformed fullseye envelope -> ValueError
     return out

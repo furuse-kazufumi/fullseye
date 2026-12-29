@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_ballistics, poc_air_hockey_intercept]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # puck_table — DRIVE `puck` op
@@ -24,7 +24,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 壁の内面: 端の rim は中心 |x| = 1.019・半厚 0.045 → ``x_half`` = 0.974、横の rim は |y| = 0.564・半厚 0.045 → ``y_half`` = 0.519。
 端の rim は |y| < 0.125 が空いている(ゴール、``goal_half``)。パック: 円柱 半径 0.03165、質量 0.01 kg。
 ``mu``(Coulomb)と ``e``・``kt``(壁の法線・接線の反発係数)は MJCF に **無い**(減速は粘性 ``damping``、壁は軟接触)ので
-こちらの既定は仮定。返り値は dict(``table`` sort)。
+こちらの既定は仮定。返り値は dict(``table`` データ種)。
 
 ## 参考(サンプルデータ・文献)
 

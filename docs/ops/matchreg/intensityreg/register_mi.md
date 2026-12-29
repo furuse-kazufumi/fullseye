@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_multimodal_mi_registration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # register_mi — MATCHREG `intensityreg` op
@@ -71,7 +71,7 @@ Raises:
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[features_match](../featmatch/features_match.md) · [ransac_homography](../featmatch/ransac_homography.md) · [ransac_fundamental](../featmatch/ransac_fundamental.md) · [registration_to_flow2d](registration_to_flow2d.md)
+[features_match](../featmatch/features_match.md) · [ransac_homography](../featmatch/ransac_homography.md) · [ransac_fundamental](../featmatch/ransac_fundamental.md) · [find_deformable_shape_model](../featmatch/find_deformable_shape_model.md) · [rectify_deformable_shape_match](../featmatch/rectify_deformable_shape_match.md) · [registration_to_flow2d](registration_to_flow2d.md)
 
 ## 同カテゴリ(`intensityreg`)
 

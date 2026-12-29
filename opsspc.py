@@ -34,7 +34,7 @@ yard-stick every defect-map method is compared with — image AUROC, pixel AUROC
 (per-region overlap integrated to FPR 0.3, Bergmann et al. 2020) and the per-region overlap at
 one operating point. It depends on no detection method, only on score maps and masks, so the
 variation model, RPCA, golden comparison and later patch-feature methods share one scorer.
-Score / mask stacks are the existing ``video`` sort ((n, H, W)), per-image scores ``signal``;
+Score / mask stacks are the existing ``video`` data kind ((n, H, W)), per-image scores ``signal``;
 every op returns a table, so no 2-D bridge is built (TYPE_TO_SORT has no ``table``).
 
 Variation model (2026-10-18): the ``variation`` category (varmodel.py, 5 ops) is the classic
@@ -76,7 +76,7 @@ _MOD = {"spc": spc, "pod": pod, "anomeval": anomeval, "varmodel": varmodel, "ano
 #   * signal  — `spc_cusum` / `spc_capability` eat a 1-D measurement series, the
 #     same sort measure1d / dsp produce and consume.
 #   * table   — every op returns a dict of chart limits, statistics and the
-#     out-of-control indices: the existing table sort.
+#     out-of-control indices: the existing table data kind.
 #
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {

@@ -315,7 +315,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
         a が低いしきい値（``0.1 + 0.3 * a``）、b が高いしきい値
         （``max(低いしきい値 + 1e-3, 0.3 + 0.4 * b)``、低い方を必ず上回るよう
-        下駄を履かせている）を振る。出力の sort は `region`。
+        下駄を履かせている）を振る。出力のデータ種 は `region`。
         """
         low = 0.1 + 0.3 * a
         _, edges = _m()["KF"].canny(_t(v), low_threshold=low,

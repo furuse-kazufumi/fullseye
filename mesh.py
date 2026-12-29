@@ -10,7 +10,7 @@ a robot something to look at and to grasp:
     model = fs.sample_surface(V, F, 4000)      # -> (N,3) cloud
     n     = fs.estimate_normals(model)         # pointcloud.py: grasp approach dirs
     T     = fs.register(scan, model)           # registration.py: object pose
-    occ, origin = fs.voxelize(V, F, 0.01)      # -> the `volume` sort (3-D array)
+    occ, origin = fs.voxelize(V, F, 0.01)      # -> the `volume` data kind (3-D array)
 
 Four formats are read, chosen because each is completely specified by a public,
 dependency-free spec — no third-party parser (and no GPL code) is needed:
@@ -1689,7 +1689,7 @@ def mesh_to_points(V, F, n: int, seed: int = 0) -> np.ndarray:
 def voxelize(V, F, pitch: float):
     """Rasterise the mesh onto a regular grid -> ``(occ, origin)``.
 
-    *occ* is a bool (nx, ny, nz) array (the ``volume`` sort, indexed x, y, z) and
+    *occ* is a bool (nx, ny, nz) array (the ``volume`` data kind, indexed x, y, z) and
     *origin* is the float64 (3,) world coordinate of the **corner** of cell
     ``occ[0, 0, 0]`` — i.e. that cell covers ``[origin, origin + pitch)`` on each
     axis, so a world point maps to ``floor((p - origin) / pitch)``. *origin* is

@@ -849,6 +849,24 @@ def test_translated_help_is_generated_from_the_generator_no_drift(lang):
     assert not bad, ("翻訳ヘルプが生成器とずれている(%s): %s" % (lang, ", ".join(bad)))
 
 
+@pytest.mark.parametrize("lang", ["en", "de", "hi", "ko", "zh", "tw"])
+def test_metrology_selector_has_localized_geometry_and_diagnostics(lang):
+    by = {(rec["dim"], rec["name"]): rec for rec in _RECS}
+    rec = by["measure1d", "apply_metrology_model_select"]
+    source, translated = OD.op_rest(rec, lang)
+    assert translated
+    for name in ("row1,col1,row2,col2,angle_deg", "row,col,radius", "row,col,phi,ra,rb",
+                 "row,col,phi,l1,l2", "visible_span_px", "ambiguity_share",
+                 "second_candidate_distance_px", "caution_below_sigma_ratio", "standard_uncertainty",
+                 "well_determined", "determination_reason", "ambiguity_warning"):
+        assert name in source
+    path = os.path.join(ROOT, "studio_assets", "op_help", rec["dim"], f"{rec['name']}.{lang}.html")
+    md = OD._op_md(rec, OD._op_path(rec), by, lang=lang)
+    expected = OD._GEN_MARK + "\n" + OD._anchor_rewrite(OD.md_to_html(md, lang=lang), rec["dim"])
+    with open(path, encoding="utf-8") as stream:
+        assert stream.read() == expected
+
+
 def rec_is_japanese_body(rec):
     """詳細説明の本文が日本語か(= どの読み手にとっても原文のままになる op)。"""
     return OD.has_japanese(OD.summary_and_rest(rec.get("doc"))[1])

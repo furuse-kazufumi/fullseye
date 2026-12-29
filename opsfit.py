@@ -8,6 +8,7 @@ _CATALOG = {
     "fit": [
         ("region_perimeter_estimate", "measure", ["mask"], "measurement"),
         ("fit_circle_geometric", "measure", ["keypoints"], "table"),
+        ("roundness_profile", "measure", ["keypoints"], "table"),
         ("fit_curve_principal_axis", "measure", ["keypoints"], "table"),
     ],
     "registration": [

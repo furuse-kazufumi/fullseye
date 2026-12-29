@@ -46,6 +46,7 @@ import math
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -232,6 +233,110 @@ def _figure_scale(scale=None) -> int:
 def errors() -> list[str]:
     """図を書こうとして失敗した理由(例の本文は落とさないので、ここに残す)。"""
     return list(_errors)
+
+
+class WorkLimit:
+    """例の計算が重くなった事を、秒でなく「同じ実行の中で測った基準の計算の何回分か」で見る門。
+
+    秒の上限は機械の速さで決まる。手元で 26 秒の例が、同じ計算のまま共有ランナーで 62.2 秒になり、60 秒の上限で落ちた
+    (2026-12-30)。基準の計算も同じ機械で同じだけ遅くなるので、比は機械によらずほぼ同じになる。
+
+    ``typical`` は、手元で測った「基準の何回分か」。上限はその 1.5 倍で、計算が 2 倍重くなれば超える。
+    ``start`` の後、``tick`` を途中で何度も呼ぶ(前から CPU 時間で 2 秒たつまでは何もしない)。基準を 1 回だけ測ると、
+    その時だけ混んでいた機械で比が狂う。基準に使った時間は、例の計算の時間から引く。
+
+    数えるのは、呼んだスレッドの CPU 時間。プロセス全体で数えると、行列計算の後に空回りして待つスレッドの分が入り、
+    Linux では同じ基準が 3 倍の時間に見えた。
+
+    ``like`` は、例がいちばん時間を使う計算に近い基準の名前。Windows と Linux の速さの比は計算の種類で 1.2〜3 倍と違うので、
+    種類を合わせないと、同じ計算でも「何回分か」が OS で変わる。``"images"`` = 乱数・並べ替え・FFT、
+    ``"small"`` = 小さい配列の計算を何度も、``"spectra"`` = スペクトルの積と逆変換、
+    ``"random"`` = 乱数。
+    """
+
+    MOST = 1.5
+
+    def __init__(self, typical: float, like: str = "images"):
+        self.typical = float(typical)
+        self.reference = {"images": self._images, "small": self._small, "spectra": self._spectra,
+                          "random": self._random}[like]
+        self.begun = None
+        self.references: list[float] = []
+
+    @staticmethod
+    def _images() -> float:
+        """乱数・四則・並べ替え・FFT を素の NumPy で 1 回ずつ。その CPU 時間 [秒](手元で 0.1 秒ほど)。"""
+        rng = np.random.default_rng(0)
+        begun = time.thread_time()
+        for _ in range(3):
+            x = rng.normal(100.0, 6.0, (512, 512))
+            x += rng.poisson(x)
+            y = np.sort(x, axis=1)
+            y[1:-1] = (x[:-2] + x[1:-1] + x[2:]) / 3.0
+            np.exp(-np.abs(np.fft.fft2(y)) / x.size)
+        return time.thread_time() - begun
+
+    @staticmethod
+    def _small() -> float:
+        """40 行 3 列の内積・最小・最大・平方根を何度も。その CPU 時間 [秒]。"""
+        rng = np.random.default_rng(0)
+        p, d = rng.normal(size=(40, 3)), rng.normal(size=(40, 3))
+        begun = time.thread_time()
+        for _ in range(24000):
+            a = (p * d).sum(axis=1)
+            a.min()
+            a.max()
+            np.sqrt(np.abs(a))
+        return time.thread_time() - begun
+
+    @staticmethod
+    def _spectra() -> float:
+        """複素スペクトルの積・逆変換・最大値を何度も。その CPU 時間 [秒]。"""
+        rng = np.random.default_rng(0)
+        f, g = rng.normal(size=(224, 513)) + 0j, np.exp(1j * rng.normal(size=(224, 513)))
+        begun = time.thread_time()
+        for _ in range(40):
+            np.abs(np.fft.irfft(f * g, axis=1)).max(axis=1)
+        return time.thread_time() - begun
+
+    @staticmethod
+    def _random() -> float:
+        """正規・ポアソン・一様の乱数と四則を何度も。その CPU 時間 [秒]。"""
+        rng = np.random.default_rng(0)
+        level = np.full((256, 512), 9000.0)
+        begun = time.thread_time()
+        for _ in range(12):
+            x = rng.normal(0.0, 6.0, level.shape)
+            x += rng.poisson(level)
+            x *= rng.random(level.shape)
+        return time.thread_time() - begun
+
+    def start(self) -> None:
+        self.references = [self.reference()]
+        self.begun = self.last = time.thread_time()
+        self.spent = 0.0
+
+    def tick(self) -> None:
+        if self.begun is None or time.thread_time() - self.last < 2.0:
+            return
+        self._measure()
+
+    def _measure(self) -> None:
+        begun = time.thread_time()
+        self.references.append(self.reference())
+        self.last = time.thread_time()
+        self.spent += self.last - begun
+
+    def result(self, leave_out: float = 0.0) -> tuple[bool, str]:
+        """(上限より軽いか, 説明)。``leave_out`` は数えない CPU 時間 [秒]。"""
+        cpu = time.thread_time() - self.begun - self.spent - leave_out
+        self._measure()
+        return self.judge(cpu, sum(self.references) / len(self.references))
+
+    def judge(self, cpu: float, reference: float) -> tuple[bool, str]:
+        most = self.MOST * self.typical
+        return cpu < most * reference, ("基準の計算 %.0f 回分(上限 %.0f 回分)。CPU %.1f 秒、基準 1 回 %.0f ms"
+                                        % (cpu / reference, most, cpu, 1000 * reference))
 
 
 def _report_errors_at_exit():

@@ -24,7 +24,7 @@ permalink: /
 
 *実際のオペレータ出力だけで作った 6 幕(エッジと方位 / 連結成分の選別 / サブピクセル計測 / SDF からのメッシュ化 / 点群クラスタリング / レンズのデフォーカス)。*
 
-**Fullseye**（作業名 imgevolve）は、numpy-native な画像処理オペレータ・ライブラリと、HDevelop 風のビジュアル・パイプライン設計環境（Fullseye Studio）+ 実行ランタイム（FullseyeEngine）を備えた、HALCON/HDevelop 級の実用ツールです。オペレータは約 **947**（レジストリ）、実 HALCON オペレータ **1016/2313** を genuine 実装、48 カテゴリをカバーします。
+**Fullseye**（作業名 imgevolve）は、numpy-native な画像処理オペレータ・ライブラリと、HDevelop 風のビジュアル・パイプライン設計環境（Fullseye Studio）+ 実行ランタイム（FullseyeEngine）を備えた、HALCON/HDevelop 級の実用ツールです。オペレータは約 **949**（レジストリ）、実 HALCON オペレータ **1016/2313** を genuine 実装、48 カテゴリをカバーします。
 
 ★ **画像処理ライブラリでは珍しく「仮想の光学設計」まで内蔵** —— 薄肉/厚肉レンズ・光線追跡・Seidel 収差・PSF/MTF に加え、damped-least-squares（Levenberg–Marquardt）でレンズ処方そのものを最適化（`optimize_lens`）。**撮像系を設計して、その像を上のオペレータで検査するまでを一気通貫**でできる（半導体・精密計測で効く差別化）。
 
@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 57,403 件** — 1.3.12 に含まれる、commit `4118e8f389`、2026-12-29 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 58,461 件** — 1.4.0 に含まれる、commit `fea650a75a`、2026-12-30 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -109,7 +109,7 @@ permalink: /
 
 ### 検証の段
 
-能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.3.12)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.4.0)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|
@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 537 本のうち、門が実際に走らせるもの 532 本。
+例 546 本のうち、門が実際に走らせるもの 541 本。
 
 ### 版ごとの op の数
 
@@ -140,9 +140,9 @@ permalink: /
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.10 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 55,341 |
 | 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
 | 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
+| 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
 
 - 0.1.0〜0.1.8 の HALCON 対応 323 は当時の記録値。0.1.9 からは数え方を改めた 979(実装が 656 本増えたのではない)。
 - 0.2.0 で型付き台帳を初めて索引に含めた。918 → 1,942 は数え方の変更で、新しい実装ではない(台帳は 0.1.6 から在ったが索引の外だった)。
@@ -160,6 +160,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 <table class="vent">
 <tr>
 <td align="center" width="25%"><a href="pocs/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>PoC の事例を一覧で見る</b></a></td>
+<td align="center" width="25%"><a href="pocs/#poc_rough_contact_scratch"><img src="articles/assets/poc/poc_rough_contact_scratch/01_scratch.png" alt="" width="160" height="160" loading="lazy"><br><b>平らな面の傷のすき間を求める</b></a></td>
 <td align="center" width="25%"><a href="pocs/#poc_dic_stress"><img src="articles/assets/poc/poc_dic_stress/stress.png" alt="" width="160" height="160" loading="lazy"><br><b>写真対で穴あき板の表面応力変化を測る</b></a></td>
 </tr>
 </table>
@@ -168,7 +169,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 <!-- poc-index:start -->
 
-## PoC シリーズ — 真値つきで実問題を解いた 319 本
+## PoC シリーズ — 真値つきで実問題を解いた 320 本
 
 どれも**真値を閉形式か合成で厳密に持ち、ゼロ点(何もしない場合)を必ず併記**します。壊れ方は 1 つの指標に畳まず別々に数え、原因は対照群で分けます。全文と実行手順は [examples/README.md](../examples/README.md)。 分野を押すと開きます。
 
@@ -552,10 +553,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>そのほか</b> (4)</summary>
+<details class="vpoc"><summary><b>そのほか</b> (5)</summary>
 <ul>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> 写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない)</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> 重力レンズの像を、産業用の測定 op で採点する</li>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rough_contact_scratch.py"><code>poc_rough_contact_scratch</code></a> 平らな面の細い傷と測る間隔 / A narrow scratch and the measuring pitch</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> 沈下の有意性を検出限界で切る(平均は「全体が沈んだ」、LoD は「沈んだのは半分」)</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> 星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める</li>
 </ul>
@@ -567,16 +569,16 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,058 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,071 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 947/947、型つき台帳 3088/3088、1 行ファサード `fullseye.<名前>` 864/1766。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 949/949、型つき台帳 3099/3099、1 行ファサード `fullseye.<名前>` 871/1776。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4058 本のうち、実行できる例が付いているのは **3961 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3868 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4058 本すべてにある。
+**ノートの中身の実測**: 4071 本のうち、実行できる例が付いているのは **3974 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3881 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4071 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
-| `2d` — 進化する 2-D op(`fullseye.op.<名前>`) | 964 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 787 | [INDEX](ops/drive/INDEX.md) |
+| `2d` — 進化する 2-D op(`fullseye.op.<名前>`) | 966 | [INDEX](ops/2d/INDEX.md) |
+| `drive` | 793 | [INDEX](ops/drive/INDEX.md) |
 | `optics` — レンズ・収差・光線追跡・照明設計 | 519 | [INDEX](ops/optics/INDEX.md) · [ガイド](ops/optics/guides/optics_imaging.md) |
 | `3d` — 点群 / メッシュ / 体積 / SDF / 6-DoF | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` — 数値・線形代数 | 119 | [INDEX](ops/math/INDEX.md) · [ガイド](ops/math/guides/math_metrology.md) |
@@ -603,11 +605,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `graph` | 20 | [INDEX](ops/graph/INDEX.md) |
 | `specular` — 鏡面分離 | 20 | [INDEX](ops/specular/INDEX.md) · [ガイド](ops/specular/guides/specular_photometric.md) |
 | `blob` — 2-D の連結成分解析 | 19 | [INDEX](ops/blob/INDEX.md) · [ガイド](ops/blob/guides/blob_analysis.md) |
+| `measure1d` — サブピクセル計測 | 19 | [INDEX](ops/measure1d/INDEX.md) · [ガイド](ops/measure1d/guides/subpixel_measuring.md) |
 | `quat` — 四元数・単元信号 | 19 | [INDEX](ops/quat/INDEX.md) · [ガイド](ops/quat/guides/quaternion_monogenic.md) |
 | `multivar` | 18 | [INDEX](ops/multivar/INDEX.md) · [ガイド](ops/multivar/guides/design_of_experiments.md) |
 | `camview` — カメラの目 | 17 | [INDEX](ops/camview/INDEX.md) |
 | `lightfield` — ライトフィールド | 17 | [INDEX](ops/lightfield/INDEX.md) · [ガイド](ops/lightfield/guides/lightfield_depth.md) |
-| `measure1d` — サブピクセル計測 | 17 | [INDEX](ops/measure1d/INDEX.md) · [ガイド](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` — 光子計数 / dToF | 17 | [INDEX](ops/photon/INDEX.md) · [ガイド](ops/photon/guides/photon_timeresolved.md) |
 | `imgforensics` — 改ざん検出 | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` — 形態統計 | 16 | [INDEX](ops/shapestat/INDEX.md) · [ガイド](ops/shapestat/guides/shape_statistics.md) |
@@ -615,8 +617,8 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `astrostack` — 天体スタック | 14 | [INDEX](ops/astrostack/INDEX.md) |
 | `emproof` | 14 | [INDEX](ops/emproof/INDEX.md) · [ガイド](ops/emproof/guides/emproof.md) |
 | `live4d` | 14 | [INDEX](ops/live4d/INDEX.md) · [ガイド](ops/live4d/guides/live4d.md) |
+| `matchreg` | 14 | [INDEX](ops/matchreg/INDEX.md) · [ガイド](ops/matchreg/guides/matching_registration.md) |
 | `colortransport` — 色の輸送 | 13 | [INDEX](ops/colortransport/INDEX.md) |
-| `matchreg` | 12 | [INDEX](ops/matchreg/INDEX.md) · [ガイド](ops/matchreg/guides/matching_registration.md) |
 | `profile` — 断面形状 | 12 | [INDEX](ops/profile/INDEX.md) · [ガイド](ops/profile/guides/profile_metrology.md) |
 | `volcolor` — 体積の色 | 11 | [INDEX](ops/volcolor/INDEX.md) |
 | `llmcore` | 10 | [INDEX](ops/llmcore/INDEX.md) · [ガイド](ops/llmcore/guides/llmcore.md) |
@@ -634,10 +636,10 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [ガイド](ops/converge/guides/convergent_computation.md) |
 | `posetree` — 座標の木 | 6 | [INDEX](ops/posetree/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [ガイド](ops/videocube/guides/videocube.md) |
+| `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
 | `solidconv` — 平らな形と立体の行き来 | 5 | [INDEX](ops/solidconv/INDEX.md) |
 | `cadmap` — CAD 対応づけ | 4 | [INDEX](ops/cadmap/INDEX.md) |
-| `fit` | 4 | [INDEX](ops/fit/INDEX.md) |
 | `text` | 3 | [INDEX](ops/text/INDEX.md) |
 | `pharma` | 2 | [INDEX](ops/pharma/INDEX.md) |
 | `display` | 1 | [INDEX](ops/display/INDEX.md) |
@@ -652,7 +654,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## C / C++ から使う
 
-Fullseye の op のうち **805** 個(C SDK の台帳 952 行中)を C の関数として呼べる、開発用のプレビュー SDK です(C++ には RAII の薄い層 `fullseye.hpp`)。pybind11 で **CPython 3.11 を同じプロセスに埋め込む**方式なので、ビルドにも実行にも、Fullseye を入れた Python 3.11 の環境が要ります(Python 無しでは動きません)。DLL は配りません —— ヘッダ・ブリッジのソース・CMake の設定が `pip install fullseye` に入っていて、利用者のコンパイラでビルドします。
+Fullseye の op のうち **807** 個(C SDK の台帳 954 行中)を C の関数として呼べる、開発用のプレビュー SDK です(C++ には RAII の薄い層 `fullseye.hpp`)。pybind11 で **CPython 3.11 を同じプロセスに埋め込む**方式なので、ビルドにも実行にも、Fullseye を入れた Python 3.11 の環境が要ります(Python 無しでは動きません)。DLL は配りません —— ヘッダ・ブリッジのソース・CMake の設定が `pip install fullseye` に入っていて、利用者のコンパイラでビルドします。
 
 ビルドは 3 行です:
 
@@ -886,7 +888,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## ドキュメント地図 — 全 371 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,058 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,071 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [object_segmentation, select_points_by_condition]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # euclidean_cluster — 3D `segment` op

@@ -29,9 +29,12 @@ def test_crossed_gratings():
 
 
 def test_tiles_give_the_whole_picture():
-    import ops
+    import fullseye as fs
     import scale
-    op = next(o for o in ops.REGISTRY if o.name == "xsk_struct_coherence")
+    name = "xsk_struct_coherence"
     x = np.random.default_rng(0).random((90, 90))
-    assert scale.scale_class(op)["tile_safe"]
-    assert max(scale.tiling_error(op.fn, x, a, 0.5, tile=40) for a in (0.0, 0.5, 1.0)) < 1e-9
+    assert not scale.scale_class(name)["tile_safe"]
+    assert fs.tile_info(name)["statistics"] == 1
+    for a in (0.0, 0.5, 1.0):
+        expected = fs.run_pipeline(x, name, a, on_error="raise")
+        np.testing.assert_array_equal(fs.run_tiled(x, name, a, tile=41), expected)

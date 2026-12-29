@@ -235,7 +235,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
     raised), ``"gpu"`` (an accelerated path failed and the CPU op ran instead),
     ``"import"`` (a whole backend module failed to import at registry build),
     ``"input"`` (the facade was handed an array that does not match the op's
-    declared input sort).  *slot* gives a kind of event its own once-per-name warning,
+    declared input data kind).  *slot* gives a kind of event its own once-per-name warning,
     so that it neither hides nor is hidden by the warning of another kind.
     """
     global _SEQ
@@ -447,6 +447,21 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     w.__fullseye_guarded__ = True
     return w
 
+
+
+def _inpaint_u8(image, mask, method):
+    """``cv2.inpaint`` (半径 3) の入口。1 画素幅の画像は 3 本に並べて真ん中を返す。
+
+    OpenCV reads outside of an image that is one pixel wide or high, so that the answer changed from call to call.
+    """
+    import cv2
+    rows, cols = image.shape
+    pad = (int(rows == 1), int(cols == 1))
+    if not any(pad):
+        return cv2.inpaint(image, mask, 3, method)
+    width = [(pad[0],) * 2, (pad[1],) * 2]
+    out = cv2.inpaint(np.pad(image, width, mode="edge"), np.pad(mask, width, mode="edge"), 3, method)
+    return out[pad[0]:pad[0] + rows, pad[1]:pad[1] + cols]
 
 
 def _at_least_3(fn, v, closing=False):
@@ -743,7 +758,7 @@ def sanitize(out, v, out_sort=None):
 
 
 def _finite(out, v, out_sort=None):
-    """Return a finite result of the declared sort.
+    """Return a finite result of the declared data kind.
 
     * out is None (op raised)                 -> sort fallback
     * out is a float/complex array w/ NaN/Inf -> keep finite pixels, patch the

@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">ct_dual_energy_reconstruct — TOMOGRAPHY <code style="color:#22d3bf">ct_scan</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">projstack × projstack × ctgeometry</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">projstack × projstack × ctgeometry</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.ct_dual_energy_reconstruct(proj_low, proj_high, geometry, mu_low=(1.0, 0.4), mu_high=(0.6, 0.3), method=&#x27;fdk&#x27;, device=&#x27;auto&#x27;, **options)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import ctscan; ctscan.ct_dual_energy_reconstruct(proj_low, proj_high, geometry, mu_low=(1.0, 0.4), mu_high=(0.6, 0.3), method=&#x27;fdk&#x27;, device=&#x27;auto&#x27;, **options)</code>, registry से लेना हो तो <code style="color:#22d3bf">opstomography.get(&quot;ct_dual_energy_reconstruct&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>

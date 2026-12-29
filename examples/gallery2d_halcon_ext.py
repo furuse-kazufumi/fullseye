@@ -174,10 +174,10 @@ def run_contract_battery() -> int:
         op = by[name]
         for (a, b) in KNOBS:
             # (1)(2) 有限性 + 型: raise はここで表面化して FAIL。
-            out = op.fn(_fresh(input_for(op.in_sort)), a, b)
-            _assert_typed_finite(name, out, op.out_sort)
+            out = op.fn(_fresh(input_for(op.in_kind)), a, b)
+            _assert_typed_finite(name, out, op.out_kind)
             # (3) 決定性: 独立コピー入力で 2 回、ビット一致。
-            out2 = op.fn(_fresh(input_for(op.in_sort)), a, b)
+            out2 = op.fn(_fresh(input_for(op.in_kind)), a, b)
             assert _equal(out, out2), f"{name}: 非決定的(ノブ a={a},b={b} で 2 回の出力が不一致)"
     return len(OPS)
 

@@ -30,6 +30,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 import studio_pyedit_complete as comp
 import studio_pyedit_syntax as syn
 from studio_pyedit_i18n import identity_tr
+from fullseye_view_paint import _guard_item_paint, _guard_paint
 
 #: 一覧・木・表の行の高さ = 文字の高さ + この値。部品の全部がここから出す(1 つの定数)。
 ROW_EXTRA_PX = 4
@@ -169,39 +170,42 @@ class _ItemDelegate(QtWidgets.QStyledItemDelegate):
     def sizeHint(self, option, index):
         return QtCore.QSize(option.rect.width(), self._h)
 
+    @_guard_item_paint
     def paint(self, painter, option, index):
         c: comp.Completion = index.data(QtCore.Qt.UserRole)
         th = self._theme()
         painter.save()
-        r = option.rect
-        sel = bool(option.state & QtWidgets.QStyle.State_Selected)
-        painter.fillRect(r, _qcolor(th.selection_bg if sel else th.bg))
-        fg = _qcolor(th.selection_fg if sel else th.fg)
-        muted = _qcolor(th.selection_fg if sel else th.gutter_fg)
-        s = r.height() - 4
-        badge = QtCore.QRect(r.left() + 3, r.top() + 2, s, s)
-        painter.setPen(QtCore.Qt.NoPen)
-        painter.setBrush(_qcolor(_MARK_COLORS.get(c.kind, "#555")))
-        painter.drawRoundedRect(badge, 3, 3)
-        painter.setPen(_qcolor("#ffffff"))
-        f = painter.font()
-        f.setBold(True)
-        painter.setFont(f)
-        painter.drawText(badge, QtCore.Qt.AlignCenter, comp.KIND_MARK.get(c.kind, "?"))
-        f.setBold(False)
-        painter.setFont(f)
-        x = badge.right() + 6
-        name_w = painter.fontMetrics().horizontalAdvance(c.name)
-        painter.setPen(fg)
-        painter.drawText(QtCore.QRect(x, r.top(), r.right() - x, r.height()), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, c.name)
-        if c.detail:
-            dx = x + name_w + 14
-            avail = r.right() - dx - 6
-            if avail > 20:
-                painter.setPen(muted)
-                el = painter.fontMetrics().elidedText(c.detail, QtCore.Qt.ElideRight, avail)
-                painter.drawText(QtCore.QRect(dx, r.top(), avail, r.height()), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, el)
-        painter.restore()
+        try:
+            r = option.rect
+            sel = bool(option.state & QtWidgets.QStyle.State_Selected)
+            painter.fillRect(r, _qcolor(th.selection_bg if sel else th.bg))
+            fg = _qcolor(th.selection_fg if sel else th.fg)
+            muted = _qcolor(th.selection_fg if sel else th.gutter_fg)
+            s = r.height() - 4
+            badge = QtCore.QRect(r.left() + 3, r.top() + 2, s, s)
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(_qcolor(_MARK_COLORS.get(c.kind, "#555")))
+            painter.drawRoundedRect(badge, 3, 3)
+            painter.setPen(_qcolor("#ffffff"))
+            f = painter.font()
+            f.setBold(True)
+            painter.setFont(f)
+            painter.drawText(badge, QtCore.Qt.AlignCenter, comp.KIND_MARK.get(c.kind, "?"))
+            f.setBold(False)
+            painter.setFont(f)
+            x = badge.right() + 6
+            name_w = painter.fontMetrics().horizontalAdvance(c.name)
+            painter.setPen(fg)
+            painter.drawText(QtCore.QRect(x, r.top(), r.right() - x, r.height()), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, c.name)
+            if c.detail:
+                dx = x + name_w + 14
+                avail = r.right() - dx - 6
+                if avail > 20:
+                    painter.setPen(muted)
+                    el = painter.fontMetrics().elidedText(c.detail, QtCore.Qt.ElideRight, avail)
+                    painter.drawText(QtCore.QRect(dx, r.top(), avail, r.height()), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, el)
+        finally:
+            painter.restore()
 
 
 class CompletionPopup(QtWidgets.QFrame):
@@ -866,6 +870,7 @@ class _Gutter(QtWidgets.QWidget):
     def sizeHint(self):
         return QtCore.QSize(self._ed.gutter_width(), 0)
 
+    @_guard_paint
     def paintEvent(self, ev):
         self._ed.paint_gutter(ev)
 
@@ -915,37 +920,36 @@ class PyEditor(QtWidgets.QPlainTextEdit):
 
     def paint_gutter(self, ev):
         th = self.assist.theme
-        p = QtGui.QPainter(self._gutter)
-        p.fillRect(ev.rect(), _qcolor(th.gutter_bg))
-        blk = self.firstVisibleBlock()
-        top = self.blockBoundingGeometry(blk).translated(self.contentOffset()).top()
-        fm = self.fontMetrics()
-        m = self.assist.marks
-        while blk.isValid() and top <= ev.rect().bottom():
-            bh = self.blockBoundingRect(blk).height()
-            if blk.isVisible() and top + bh >= ev.rect().top():
-                ln = blk.blockNumber() + 1
-                p.setPen(_qcolor(th.gutter_fg))
-                p.drawText(0, int(top), self._gutter.width() - 6, fm.height(), QtCore.Qt.AlignRight, str(ln))
-                cy = int(top) + fm.height() // 2
-                if ln in m.breakpoints:
-                    p.setPen(QtCore.Qt.NoPen)
-                    p.setBrush(_qcolor(th.error_line_color))
-                    p.drawEllipse(QtCore.QPoint(8, cy), 4, 4)
-                if m.executing == ln:
-                    p.setPen(_qcolor(th.styles["keyword"].color))
-                    p.drawText(14, int(top), 12, fm.height(), QtCore.Qt.AlignCenter, "▶")
-                if ln in m.errors:
-                    p.setPen(_qcolor(th.error_line_color))
-                    f = p.font()
-                    f.setBold(True)
-                    p.setFont(f)
-                    p.drawText(14, int(top), 12, fm.height(), QtCore.Qt.AlignCenter, "!")
-                    f.setBold(False)
-                    p.setFont(f)
-            blk = blk.next()
-            top += bh
-        p.end()
+        with QtGui.QPainter(self._gutter) as p:
+            p.fillRect(ev.rect(), _qcolor(th.gutter_bg))
+            blk = self.firstVisibleBlock()
+            top = self.blockBoundingGeometry(blk).translated(self.contentOffset()).top()
+            fm = self.fontMetrics()
+            m = self.assist.marks
+            while blk.isValid() and top <= ev.rect().bottom():
+                bh = self.blockBoundingRect(blk).height()
+                if blk.isVisible() and top + bh >= ev.rect().top():
+                    ln = blk.blockNumber() + 1
+                    p.setPen(_qcolor(th.gutter_fg))
+                    p.drawText(0, int(top), self._gutter.width() - 6, fm.height(), QtCore.Qt.AlignRight, str(ln))
+                    cy = int(top) + fm.height() // 2
+                    if ln in m.breakpoints:
+                        p.setPen(QtCore.Qt.NoPen)
+                        p.setBrush(_qcolor(th.error_line_color))
+                        p.drawEllipse(QtCore.QPoint(8, cy), 4, 4)
+                    if m.executing == ln:
+                        p.setPen(_qcolor(th.styles["keyword"].color))
+                        p.drawText(14, int(top), 12, fm.height(), QtCore.Qt.AlignCenter, "▶")
+                    if ln in m.errors:
+                        p.setPen(_qcolor(th.error_line_color))
+                        f = p.font()
+                        f.setBold(True)
+                        p.setFont(f)
+                        p.drawText(14, int(top), 12, fm.height(), QtCore.Qt.AlignCenter, "!")
+                        f.setBold(False)
+                        p.setFont(f)
+                blk = blk.next()
+                top += bh
 
     def gutter_click(self, ev):
         blk = self.cursorForPosition(QtCore.QPoint(0, int(ev.position().y()))).block()

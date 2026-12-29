@@ -38,11 +38,14 @@ from typing import Any
 import numpy as np
 
 from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
+from _data_kind import _AliasConflict, _kind_keywords
 import fullseye_time
 import fullseye_view_kinds
 from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_message
 
 from .catalog import Catalog, CatalogError, SOURCES
+from ._data_kinds import (DATA_KIND_KEYS_META, attach_notices, normalize_arguments,
+                          note_legacy, publish_kind_keys, schema_with_legacy_names)
 from .diagnose import side_by_side, stats_of, verdict_of
 from . import files
 from .handles import IMAGE_EXT, PREFIX, HandleError, HandleStore, safe_exception_detail, value_nbytes
@@ -78,10 +81,10 @@ def _response_budget(value=None) -> int:
 
 
 def _normalize_pipeline_ref(ref):
-    """Canonicalize a ``have:<sort>`` pipeline reference / ``have`` 参照を正規化する。"""
+    """Canonicalize a ``have:<data_kind>`` reference / ``have`` 参照を正規化する。"""
     if isinstance(ref, str) and ref.startswith("have:"):
-        from fullseye.opsearch import normalize_sort
-        return "have:%s" % normalize_sort(ref.split(":", 1)[1])
+        from fullseye.opsearch import normalize_data_kind
+        return "have:%s" % normalize_data_kind(ref.split(":", 1)[1])
     return ref
 
 
@@ -165,7 +168,7 @@ VISION = ("auto", "none", "thumb")
 # --------------------------------------------------------------------------- #
 # tool の宣言(入力スキーマは additionalProperties: false で余計なキーを拒む)     #
 # --------------------------------------------------------------------------- #
-_SORT_DESC = "型(image / region / points / volume …)。知らない型は断る"
+_DATA_KIND_DESC = "Data kind / データ種 (image / region / points / volume …)"
 _HANDLE = {"type": "string", "maxLength": 120, "description": "fullseye://img/<16 hex>、または window:<名前>(その窓の絵)"}
 #: 人の画面の窓(★2026-12-25): fullseye_load_image / fullseye_apply / fullseye_pipeline と fullseye_show / fullseye_windows で同じ書き方。
 _SHOW = {"oneOf": [{"type": "boolean"}, {"type": "string", "enum": ["steps"]}],
@@ -223,8 +226,8 @@ TOOLS: dict[str, dict] = {
             "direction":{"type":"string","enum":["forward","backward"]},
             "pattern":{"type":"string"}},"required":["have","want"],"additionalProperties":False}},
     "fullseye_describe": {
-        "description": "型・op・族を1件説明する。候補の詳細が必要なときに使い、full profile では次に fullseye_choose、minimal profile では fullseye_op_cards を呼ぶ。",
-        "inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["sort","op","family"]},"name":{"type":"string"}},
+        "description": "データ種・op・族を説明する。データ種には kind=data_kind を使う。候補の詳細が必要なときに使い、full profile では次に fullseye_choose、minimal profile では fullseye_op_cards を呼ぶ。",
+        "inputSchema":{"type":"object","properties":{"kind":{"type":"string","enum":["data_kind","op","family"]},"name":{"type":"string"}},
                        "required":["kind","name"],"additionalProperties":False}},
     "fullseye_choose": {
         "description": "候補を測定済み制約だけで絞る。候補名が揃った後に使い、次に fullseye_op_cards を呼ぶ。",
@@ -249,14 +252,14 @@ TOOLS: dict[str, dict] = {
             "返り値の sources が出どころ: index=機械可読索引 / registry=fullseye_apply で"
             "実行できる / ledger=型付き台帳 / note=知識層ノートあり / facade=import fullseye で"
             "呼べる関数。by_sources に層別の内訳が出る。日本語ややりたい事の文では当たらないので fullseye_find_ops を使う。0 件は op が無いという意味ではない。truncated が真なら limit(既定 20、最大 100)を上げる。"
-            "層の名前にも当たる(例: edge は ledger に含まれ、台帳の op が全部当たる)。total が最大を大きく超える時は、limit でなく語を足すか source・in_sort で絞る。"),
+            "層の名前にも当たる(例: edge は ledger に含まれ、台帳の op が全部当たる)。total が最大を大きく超える時は、limit でなく語を足すか source・in_kind で絞る。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "maxLength": 200,
                           "description": "空白かカンマで区切った英語の語。全部の語を含む op が該当"},
-                "in_sort": {"type": "string", "description": _SORT_DESC},
-                "out_sort": {"type": "string", "description": _SORT_DESC},
+                "in_kind": {"type": "string", "description": _DATA_KIND_DESC},
+                "out_kind": {"type": "string", "description": _DATA_KIND_DESC},
                 "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
                 "source": {"type": "string", "enum": list(SOURCES),
                            "description": "この層に居る op だけに絞る"},
@@ -268,14 +271,14 @@ TOOLS: dict[str, dict] = {
     "fullseye_find_ops": {
         "description": (
             "やりたい事から op を探す。日本語・英語・中文・한국어・Deutsch・हिन्दीで検索できる。"
-            "順位・要約・ノートの場所と次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。op は数千本あり、全部を並べる道具は無いのでここで探す。直接 0 件で、決まった現場の言い方か in_sort・out_sort がある時だけ、英語の言い換えと型の同義語で引き直す(retry_queries・retry_ops)。0 件は op が無いという意味ではない。言い換える・英語にする・limit(最大 100)を上げる。名前の一部が分かっているなら fullseye_search_ops。"),
+            "順位・要約・ノートの場所と次の呼び出しの骨格を返す(MCP で走らない op は理由つき)。op は数千本あり、全部を並べる道具は無いのでここで探す。直接 0 件で、決まった現場の言い方か in_kind・out_kind がある時だけ、英語の言い換えと型の同義語で引き直す(retry_queries・retry_ops)。0 件は op が無いという意味ではない。言い換える・英語にする・limit(最大 100)を上げる。名前の一部が分かっているなら fullseye_search_ops。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "minLength": 1, "maxLength": 200,
                           "description": "やりたいこと(例: ノイズ除去 / remove noise / 边缘检测)"},
-                "in_sort": {"type": "string", "description": _SORT_DESC},
-                "out_sort": {"type": "string", "description": _SORT_DESC},
+                "in_kind": {"type": "string", "description": _DATA_KIND_DESC},
+                "out_kind": {"type": "string", "description": _DATA_KIND_DESC},
                 "dim": {"type": "string", "description": "operator dimension (2d / 3d / optics / piv)"},
                 "limit": {"type":"integer","minimum":1,"maximum":MAX_SEARCH_LIMIT,"default":7},
                 "detail": {"type":"boolean","default":False,
@@ -295,10 +298,10 @@ TOOLS: dict[str, dict] = {
         "description": "Plan a type-compatible op chain without execution. Use before op_cards, validate_pipeline, then pipeline.",
         "inputSchema": {"type": "object", "properties": {
             "query": {"type": "string", "minLength": 1, "maxLength": 200},
-            "start_sort": {"type": "string"}, "goal_sort": {"type": "string"},
+            "start_kind": {"type": "string"}, "goal_kind": {"type": "string"},
             "k": {"type": "integer", "minimum": 1, "maximum": 100},
             "max_depth": {"type": "integer", "minimum": 1, "maximum": 16}},
-            "required": ["query", "start_sort", "goal_sort"], "additionalProperties": False},
+            "required": ["query", "start_kind", "goal_kind"], "additionalProperties": False},
     },
     "fullseye_choose_op": {
         "description": "族の候補を実測済みの事実だけで絞る。族を選んだ後に使い、次に fullseye_op_cards を呼ぶ。",
@@ -307,11 +310,11 @@ TOOLS: dict[str, dict] = {
             "required": ["family"], "additionalProperties": False},
     },
     "fullseye_required_inputs": {
-        "description": "Search the transposed AND-OR op graph from a desired output to required input sort sets.",
+        "description": "Search the transposed AND-OR op graph from a desired output to sets of required input data kinds.",
         "inputSchema": {"type": "object", "properties": {
-            "goal_sort": {"type": "string"}, "max_depth": {"type": "integer", "minimum": 0, "maximum": 16},
+            "goal_kind": {"type": "string"}, "max_depth": {"type": "integer", "minimum": 0, "maximum": 16},
             "k": {"type": "integer", "minimum": 1, "maximum": 100}},
-            "required": ["goal_sort"], "additionalProperties": False},
+            "required": ["goal_kind"], "additionalProperties": False},
     },
     "fullseye_param_space": {
         "description": "入力文脈と実測からopのつまみ範囲を返す。op決定後に使い、次に validate_pipeline を呼ぶ。",
@@ -326,12 +329,12 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_patterns": {
         "description": "Return a typed design-pattern skeleton whose candidates come from plan_chain.",
-        "inputSchema": {"type":"object","properties":{"name":{"type":"string"},"start_sort":{"type":"string"},"goal_sort":{"type":"string"}},
-                       "required":["name","start_sort","goal_sort"],"additionalProperties":False},
+        "inputSchema": {"type":"object","properties":{"name":{"type":"string"},"start_kind":{"type":"string"},"goal_kind":{"type":"string"}},
+                       "required":["name","start_kind","goal_kind"],"additionalProperties":False},
     },
-    "fullseye_sort_guide": {
-        "description": "Explain a sort as a computer-science container with graph-derived counts.",
-        "inputSchema": {"type":"object","properties":{"sort":{"type":"string"}},"additionalProperties":False},
+    "fullseye_data_kind_guide": {
+        "description": "Explain a data kind as a computer-science container with graph-derived counts.",
+        "inputSchema": {"type":"object","properties":{"data_kind":{"type":"string"}},"additionalProperties":False},
     },
     "fullseye_op_cards": {
         "description": "op のカード(型・引数・MCP で走るか)をトークンの上限内で返す。途中で切らず、収まらない名前は missing に書く。",
@@ -348,13 +351,13 @@ TOOLS: dict[str, dict] = {
             "1 回で返す。曖昧なら候補を返すだけで勝手に選ばない。次に fullseye_pipeline を呼ぶ。"),
         "inputSchema": {"type":"object","properties":{
             "query":{"type":"string","minLength":1,"maxLength":200},
-            "start_sort":{"type":"string"},"goal_sort":{"type":"string"}},
-            "required":["query","start_sort","goal_sort"],"additionalProperties":False},
+            "start_kind":{"type":"string"},"goal_kind":{"type":"string"}},
+            "required":["query","start_kind","goal_kind"],"additionalProperties":False},
     },
     "fullseye_validate_pipeline": {
-        "description": "走らせずに検査する: op の有無・引数・段数・型の連鎖(fail-closed)。不合格は段ごとに理由を返す。",
+        "description": "パイプラインを検査する。実行前に op・引数・段数・データ種の連鎖を確認し、不合格は段ごとに理由を返す。",
         "inputSchema": {"type": "object", "properties": {
-            "start_sort": {"type": "string"},
+            "start_kind": {"type": "string"},
             "bindings": {"type":"object","additionalProperties":_HANDLE},
             "stages": {"type": "array", "minItems": 1, "maxItems": MAX_PROGRAM_STAGES, "items": {"type": "object",
                 "properties": {"op": {"type": "string", "maxLength": 120},
@@ -523,16 +526,16 @@ TOOLS: dict[str, dict] = {
         "description": "作業場所の画像を何枚か読み、多フレームの op が受ける列のハンドル(seq<image> など)にする。",
         "inputSchema": {"type":"object","properties":{
             "paths":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"string"}},
-            "sort":{"type":"string","enum":["seq<image>","images","polsweep"]},
+            "data_kind":{"type":"string","enum":["seq<image>","images","polsweep"]},
             "color":{"type":"boolean"},"force_color":{"type":"boolean"}},
-            "required":["paths","sort"],"additionalProperties":False},
+            "required":["paths","data_kind"],"additionalProperties":False},
     },
     "fullseye_apply": {
         "description": (
             "ハンドルの画像に op を 1 つ適用し、出力ハンドル + 数値統計 + 判定 + 劣化台帳を返す。"
             "既定は strict(op が劣化したら拒否)。allow_degraded=true で fail-soft を許し、"
             "degraded に何が起きたかを載せる。判定が ok でなければ入出力対比の小図を自動で付ける。"
-            "op の in_sort とハンドルの sort が違えば拒否する。"
+            "op の in_kind とハンドルのデータ種が違えば拒否する。"
             "入力の無い台帳 op(abbe_number・illumination_design など)は handle を省ける。"),
         "inputSchema": {
             "type": "object",
@@ -569,7 +572,7 @@ TOOLS: dict[str, dict] = {
     "fullseye_pipeline": {
         "description": (
             "op を順に適用する。段ごとに数値統計・判定・劣化台帳を記録し、最終ハンドル(と最後が"
-            "計測なら値)を返す。走らせる前に段間の型連鎖(前段の out_sort = 次段の in_sort)を検査し、"
+            "計測なら値)を返す。走らせる前に段間の型連鎖(前段の out_kind = 次段の in_kind)を検査し、"
             "破れていれば 1 段も走らせず拒否。strict(既定)では劣化した段で止まり、どこまで走ったかを"
             "返す。判定が最初に割れた段の入出力対比の小図を自動で付ける。"),
         "inputSchema": {
@@ -679,12 +682,12 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_import_json": {
         "description": (
-            "型付きの値を JSON 封筒で受け取り、以後の op が使えるハンドルにする(引数で JSON を"
-            "渡す入口)。fullseye.to_json / to_jsonable が作る自己記述の封筒 "
-            "{fullseye_sort, version, payload} を、文字列なら json= に、オブジェクトなら envelope= に"
-            "渡す(どちらか一方)。image / color / region / points / matrix / signal … の配列 sort は"
-            "ハンドルにして返す(handle + sort + shape)。feature / contour / table は配列でないので"
-            "ハンドルにせず値を structuredContent に返す。壊れた封筒・未知 sort・形の不一致は"
+            "型付きの値を JSON 封筒で受け取り、以後の op が使えるハンドルにする。"
+            "データ種の鍵は fullseye_data_kind か fullseye_sort (fullseye.to_json / to_jsonable の保存形式)。"
+            "version と payload を含む封筒を、文字列なら json= に、オブジェクトなら envelope= に"
+            "渡す(どちらか一方)。image / color / region / points / matrix / signal … の配列のデータ種は"
+            "ハンドルにして返す(handle + データ種 + shape)。feature / contour / table は配列でないので"
+            "ハンドルにせず値を structuredContent に返す。壊れた封筒・未知のデータ種・形の不一致は"
             "-32602 で断る(fail-closed、推測しない)。"),
         "inputSchema": {
             "type": "object",
@@ -704,7 +707,7 @@ TOOLS: dict[str, dict] = {
             "戻せる)、本文に fullseye.to_markdown の読める描画(表または 1 行要約)を返す。"
             "readable=true なら封筒の数を base64 でなくリストにする(人が読める・往復は厳密)。"
             "封筒が上限(%d バイト)を超える大きな画像は isError で断る —— 画像はハンドルか小図で"
-            "扱うこと。sort が JSON にできないハンドルも断る。" % MAX_STRUCTURED_BYTES),
+            "扱うこと。データ種が JSON にできないハンドルも断る。" % MAX_STRUCTURED_BYTES),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -819,21 +822,23 @@ class ArgError(ValueError):
     def __init__(self, message: str, *, data: dict | None = None):
         super().__init__(message)
         self.data = data
+        self.deprecations: list[dict] = []
 
 
 def _check_vocab(value: str | None, field: str) -> str | None:
     """Apply the shared public vocabulary gate / 共通公開語彙ゲートを適用する。"""
     if value is None or value == "":
         return value
-    from fullseye.opsearch import (check_vocab, known_sorts, known_vocab_preview,
+    from fullseye.opsearch import (check_vocab, known_data_kinds, known_vocab_preview,
                                    near_names)
     try:
         return check_vocab(value, field)
     except ValueError as exc:
-        label = field.removesuffix("_sort") if field.endswith("_sort") else field
-        if label in {"sort", "in", "out", "start", "goal"}:
-            choices = known_sorts()
-            noun = "型"
+        label = field.removesuffix("_sort").removesuffix("_kind")
+        is_data_kind = field == "data_kind" or label in {"sort", "in", "out", "start", "goal"}
+        if is_data_kind:
+            choices = known_data_kinds()
+            noun = "データ種"
         elif label == "dim":
             from fullseye.opsearch import known_dims
             choices = known_dims()
@@ -841,6 +846,7 @@ def _check_vocab(value: str | None, field: str) -> str | None:
         else:
             choices = None
             noun = label
+        message = str(exc)
         data = {"field": field, "value": value}
         if choices is not None:
             data["candidates"] = near_names(value, choices)
@@ -848,7 +854,7 @@ def _check_vocab(value: str | None, field: str) -> str | None:
             if close:
                 message = "知らない種別(%s) %r。近い%s: %s" % (noun, value, noun, ", ".join(close))
             else:
-                known = known_vocab_preview("sort" if label in {"sort", "in", "out", "start", "goal"} else label, choices)
+                known = known_vocab_preview("data_kind" if is_data_kind else label, choices)
                 message = "知らない種別(%s) %r。利用できる%s: %s" % (
                     noun, value, noun, ", ".join(known))
             if close:
@@ -1524,7 +1530,7 @@ def _help_of_every_variant(h: dict, cat, max_structured_bytes) -> dict:
     """One name, several typed operators (``fill_holes``: region or depth): the help of each of them.
 
     The tool takes only a name, so a refusal would leave the caller without a next step."""
-    pages = [cat.help(h["name"], in_sort=v["in_sort"], out_sort=v["out_sort"]) for v in h["variants"]]
+    pages = [cat.help(h["name"], in_kind=v["in_sort"], out_kind=v["out_sort"]) for v in h["variants"]]
     pages = [p for p in pages if p["found"]]
     if not pages:
         return _tool_error(_help_text(h))
@@ -1620,7 +1626,7 @@ def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
 
 def _commit_loaded(store: HandleStore, loaded: dict) -> dict:
     """Register a successfully validated read / 検証済みの読み込みだけを登録する。"""
-    meta = store.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+    meta = store.put(loaded["_value"], data_kind=loaded["sort"], provenance=loaded["provenance"])
     store.remember_source(meta["handle"], loaded)
     if loaded.get("note"):
         meta["note"] = loaded["note"]
@@ -1687,13 +1693,13 @@ def _load_data(a: dict, store: HandleStore) -> dict:
         raise ArgError(f"The file needs {slots} handle slots. The store allows {store.max_items}.")
     sorts = {"vertices": "points", "faces": "matrix", "points": "points", "table": "matrix"}
     with store.transaction():
-        result = {key: store.put(value, sort=sorts[key], provenance=[{"load": label, "field": key}],
+        result = {key: store.put(value, data_kind=sorts[key], provenance=[{"load": label, "field": key}],
                                  coordinates=coordinate_system if key in ("vertices", "points") else None)
                   for key, value in values.items()}
         if "faces" in values:
             # Reuse the part arrays already held by the store / 保存済みの頂点と面の配列を共有する。
             parts = tuple(store.get(result[key]["handle"])[1] for key in ("vertices", "faces"))
-            result["mesh"] = store.put(parts, sort="mesh", provenance=[{"load": label}], coordinates=coordinate_system)
+            result["mesh"] = store.put(parts, data_kind="mesh", provenance=[{"load": label}], coordinates=coordinate_system)
     text = "\n".join(f"{key}: {meta['handle']} ({meta['dtype']}, shape {meta['shape']})" for key, meta in result.items())
     structured = next(iter(result.values())) if len(result) == 1 else result
     if "mesh" in result:
@@ -1794,7 +1800,7 @@ def _load_stack(a: dict, store: HandleStore) -> dict:
         if np.ndim(arr) != 2:                                    # every sort of this tool is a list of (H,W) frames
             raise ArgError("load_stack: %s has the shape %s, but every frame of %s is one grey picture (H,W). For a picture file leave out "
                            "color and force_color; for a .npy with colours save one (H,W) array per frame, for example its grey version"
-                           % (path, list(np.shape(arr)), a["sort"]))
+                           % (path, list(np.shape(arr)), a["data_kind"]))
         arrays.append(arr); provenance.extend(meta["provenance"])
         shapes.append((path, tuple(np.asarray(arr).shape)))
         if meta.get("note"):
@@ -1808,9 +1814,9 @@ def _load_stack(a: dict, store: HandleStore) -> dict:
             "Stack images have different shapes: {details} (pass images with one shape)",
             details=details))
     stack = np.stack(arrays)
-    from fullseye.opsearch import normalize_sort
-    sort = normalize_sort(a["sort"])
-    meta = store.put(stack, sort=sort, provenance=provenance + [{"load_stack":len(arrays)}])
+    from fullseye.opsearch import normalize_data_kind
+    sort = normalize_data_kind(a["data_kind"])
+    meta = store.put(stack, data_kind=sort, provenance=provenance + [{"load_stack":len(arrays)}])
     if notes:
         meta["note"] = notes[0] if len(notes) == len(arrays) else "%d/%d files were gray and read as image" % (len(notes), len(arrays))
     return tool_result("%s sort=%s shape=%s" % (meta["handle"],sort,meta["shape"]), meta)
@@ -1877,27 +1883,27 @@ def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
 
 def _check_sort(op, cur_sort: str, *, stage: int | None = None, prev: str = "ハンドル") -> None:
     """型契約を境界で守る。in_sort が合わなければ走らせない。"""
-    if op.in_sort in ("any", cur_sort):
+    if op.in_kind in ("any", cur_sort):
         return
     where = "(段 %d)" % stage if stage else ""
-    fixes = _sort_mismatch_fixes(cur_sort, op.in_sort)
+    fixes = _sort_mismatch_fixes(cur_sort, op.in_kind)
     candidates = [fix.get("stage") or fix.get("call") for fix in fixes
                   if fix.get("stage") or fix.get("call")]
     detail = ("。" + _schema_message(
         "Repair candidates: {candidates}", candidates=" / ".join(dict.fromkeys(candidates)))) if candidates else ""
     raise ArgError(
         "型の不一致%s: %s は %s を受けるが、%s は %s(変換 op を先に挟むこと)%s"
-        % (where, op.name, op.in_sort, prev, cur_sort, detail),
-        data={"reason": "sort_mismatch", "actual": [cur_sort], "expected": [op.in_sort],
+        % (where, op.name, op.in_kind, prev, cur_sort, detail),
+        data={"reason": "sort_mismatch", "actual": [cur_sort], "expected": [op.in_kind],
               "fixes": fixes},
     )
 
 
 def _out_sort(op, in_sort: str | None) -> str:
     """op が出す型。``out_sort == "any"``(素通し)は受けた型を保つ(engine._thread_sort と同じ)。"""
-    if op.out_sort == "any" and in_sort:
+    if op.out_kind == "any" and in_sort:
         return in_sort
-    return op.out_sort
+    return op.out_kind
 
 
 def _resolve_pipeline_ref(ref: str, values: dict, store: HandleStore | None):
@@ -2252,7 +2258,7 @@ def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: 
                     return desc
                 checkpoint = store.checkpoint()
             try:
-                meta = store.put(item, sort=sort, provenance=provenance + [{"field": key}])
+                meta = store.put(item, data_kind=sort, provenance=provenance + [{"field": key}])
                 if preserve_handle is not None and preserve_handle not in store._meta:
                     store.restore(checkpoint)
                     desc["handle"] = None
@@ -2519,7 +2525,7 @@ def _sort_mismatch_fixes(actual: str, expected: str) -> list[dict]:
                       "call":"fullseye_load_image(path=..., color=%s)" % (expected == "color")})
     elif expected in ("seq<image>", "polsweep"):
         fixes.append({"kind":"loader", "tool":"fullseye_load_stack",
-                      "call":"fullseye_load_stack(paths=[...], sort=%r)" % expected})
+                      "call":"fullseye_load_stack(paths=[...], data_kind=%r)" % expected})
     try:
         from fullseye.opsearch import plan
         route = plan(actual, expected, constraints={"k":3, "max_depth":3,
@@ -2631,7 +2637,7 @@ def _registry_graph_fingerprint() -> tuple:
 
     rows = getattr(runtime_ops, "REGISTRY", ())
     return (len(rows), tuple(
-        (op.name, op.in_sort, op.out_sort, getattr(op, "halcon", None),
+        (op.name, op.in_kind, op.out_kind, getattr(op, "halcon", None),
          getattr(op, "category", None), id(getattr(op, "fn", None)))
         for op in rows
     ))
@@ -2640,15 +2646,16 @@ def _registry_graph_fingerprint() -> tuple:
 def _catalog_graph_fingerprint(cat: Catalog) -> tuple:
     """Return catalog data that can affect unknown-op and sort validation."""
     entries = getattr(cat, "entries", {})
+    kinds = cat.data_kinds if isinstance(cat, Catalog) else getattr(cat, "sorts", ())
     return (
         tuple(sorted(
             (name, tuple(sorted(getattr(entry, "sources", ()))),
-             getattr(entry, "in_sort", None), getattr(entry, "out_sort", None),
+             getattr(entry, "in_kind", None), getattr(entry, "out_kind", None),
              getattr(entry, "category", None), getattr(entry, "tier", None),
              getattr(entry, "halcon", None), getattr(entry, "dim", None))
             for name, entry in entries.items()
         )),
-        tuple(getattr(cat, "sorts", ())),
+        tuple(kinds),
         getattr(cat, "index_source", None), getattr(cat, "notes_source", None),
     )
 
@@ -2754,7 +2761,8 @@ def _unused_knob_cautions_for_stages(stages: list[dict]) -> list[str]:
     return cautions
 
 
-def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, *,
+@_kind_keywords(start_sort="start_kind")
+def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, *,
                       max_stages: int | None = None, bindings: dict | None = None,
                       store: HandleStore | None = None, outputs: list[str] | None = None,
                       binding_values: dict | None = None,
@@ -2769,19 +2777,19 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
     errors, normalized = [], []
     table_bytes = 0
     table_limit = int(get_system("mcp_pipeline_max_intermediate_bytes"))
-    from fullseye.opsearch import known_sorts, normalize_sort
+    from fullseye.opsearch import known_data_kinds, normalize_data_kind
     try:
-        start_sort = _check_vocab(start_sort, "start_sort")
+        start_kind = _check_vocab(start_kind, "start_sort")
     except ArgError as exc:
-        errors.append({"layer": "pipeline", "stage": 0, "reason": "unknown_sort", "value": start_sort,
+        errors.append({"layer": "pipeline", "stage": 0, "reason": "unknown_sort", "value": start_kind,
                        "candidates": (exc.data or {}).get("candidates", []), "detail": str(exc)})
-        start_sort = normalize_sort(start_sort)
+        start_kind = normalize_data_kind(start_kind)
     bindings = {
         _normalize_pipeline_ref(ref): handle
         for ref, handle in dict(bindings or {}).items()
     }
-    if start_sort is not None and start_sort not in known_sorts() and not any(e.get("reason") == "unknown_sort" for e in errors):
-        errors.append({"layer": "pipeline", "stage": 0, "reason": "unknown_sort", "value": start_sort,
+    if start_kind is not None and start_kind not in known_data_kinds() and not any(e.get("reason") == "unknown_sort" for e in errors):
+        errors.append({"layer": "pipeline", "stage": 0, "reason": "unknown_sort", "value": start_kind,
                        "candidates": []})
     if not stages:
         errors.append({"layer": "pipeline", "stage": 0, "reason": "empty_pipeline", "candidates": []})
@@ -2810,7 +2818,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                                 for expected, actual in zip(wanted, input_sorts)))
             if input_sort is None:
                 return True
-            actual = normalize_sort(input_sort)
+            actual = normalize_data_kind(input_sort)
             return any(sort_matches(expected, actual) for expected in edge["inputs"])
 
         candidates = [e for e in all_candidates if edge_matches(e)]
@@ -2833,8 +2841,8 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
             errors.append({"layer":"binding","stage":0,"reason":"invalid_binding_name","value":ref,"candidates":[]})
         elif ref in provided_values:
             binding_values[ref] = provided_values[ref]
-            binding_sorts[ref] = normalize_sort(binding_values[ref][0]["sort"])
-            declared=normalize_sort(ref.split(":",1)[1])
+            binding_sorts[ref] = normalize_data_kind(binding_values[ref][0]["sort"])
+            declared=normalize_data_kind(ref.split(":",1)[1])
             if declared != binding_sorts[ref]:
                 errors.append({"layer":"binding","stage":0,"reason":"binding_sort_mismatch",
                                "value":binding_sorts[ref],"expected":declared,"candidates":[]})
@@ -2844,17 +2852,17 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         else:
             try:
                 binding_values[ref] = store.get(handle)
-                binding_sorts[ref] = normalize_sort(binding_values[ref][0]["sort"])
-                declared=normalize_sort(ref.split(":",1)[1])
+                binding_sorts[ref] = normalize_data_kind(binding_values[ref][0]["sort"])
+                declared=normalize_data_kind(ref.split(":",1)[1])
                 if declared != binding_sorts[ref]:
                     errors.append({"layer":"binding","stage":0,"reason":"binding_sort_mismatch",
                                    "value":binding_sorts[ref],"expected":declared,"candidates":[]})
             except HandleError as exc:
                 errors.append({"layer":"binding","stage":0,"reason":"invalid_handle","value":handle,
                                "detail":str(exc),"candidates":[]})
-    if start_sort is not None:
-        binding_sorts.setdefault("have:%s" % start_sort, start_sort)
-        binding_values.setdefault("have:%s" % start_sort,({"sort":start_sort,"handle":None},None))
+    if start_kind is not None:
+        binding_sorts.setdefault("have:%s" % start_kind, start_kind)
+        binding_values.setdefault("have:%s" % start_kind,({"sort":start_kind,"handle":None},None))
     indexed = {"stage:%d" % i: (i, spec) for i, spec in enumerate(stages[:max_stages], 1)}
     deps = {ref: ({x for x in spec.get("inputs", []) if isinstance(x,str) and x.startswith("stage:")} |
                   {v["ref"] for v in spec.get("params",{}).values()
@@ -2882,7 +2890,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
             errors.append({"layer":"pipeline","stage":0,"reason":"dependency_cycle","value":sorted(pending),"candidates":[]})
             break
         for ref in ready: ordered.append(pending.pop(ref));
-    cur = start_sort
+    cur = start_kind
     stage_sorts = {}
     for i, spec in ordered:
         name = spec.get("op")
@@ -2890,7 +2898,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         if refs is not None:
             refs = [_normalize_pipeline_ref(ref) for ref in refs]
         else:                                                    # 受け取るのは番号が 1 つ前の段の出力(直前に走った段とは限らない)
-            cur = start_sort if i == 1 else stage_sorts.get("stage:%d" % (i - 1), cur)
+            cur = start_kind if i == 1 else stage_sorts.get("stage:%d" % (i - 1), cur)
         input_sorts = None
         if refs is not None:
             # Resolve explicit handles/stage references before selecting an overloaded
@@ -2908,7 +2916,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 except (ArgError, HandleError):
                     resolved_sorts = []
                     break
-                resolved_sorts.append(normalize_sort(meta["sort"]))
+                resolved_sorts.append(normalize_data_kind(meta["sort"]))
             if len(resolved_sorts) == len(refs):
                 input_sorts = resolved_sorts
         edge = graph_edge_for_variant(name, cur, input_sorts, spec.get("params") or {})
@@ -2923,7 +2931,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                                if n not in literal_names]
         if refs is None:
             refs = [] if not edge or not expected_inputs else (["stage:%d"%(i-1)] if i>1 else
-                    (["have:%s"%start_sort] if start_sort else []))
+                    (["have:%s"%start_kind] if start_kind else []))
         if refs is not None:
             prior_unresolved = any(e.get("stage", 0) < i and e.get("reason") in
                                    {"unknown_op", "no_executable_variant", "ambiguous_op_variant"}
@@ -2963,16 +2971,16 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
                 try:
                     meta,_value=_resolve_pipeline_ref(ref,known,store)
-                    actual.append(normalize_sort(meta["sort"])); resolved.append(meta.get("handle") or ref)
+                    actual.append(normalize_data_kind(meta["sort"])); resolved.append(meta.get("handle") or ref)
                 except (ArgError,HandleError) as exc:
                     actual.append("unknown"); resolved.append(ref)
                     available = sorted(binding_sorts.values())
                     have_hint = ", ".join("have:%s" % sort for sort in dict.fromkeys(available))
                     if i <= 1:
-                        reference_hint = "最初の段は have:<sort> を使う"
+                        reference_hint = "最初の段は have:<data_kind> を使う"
                     else:
                         reference_hint = "stage references are stage:1 through stage:%d (1-based)" % (i - 1)
-                    detail = ("%s; %s; input handles use have:<sort>%s" %
+                    detail = ("%s; %s; input handles use have:<data_kind>%s" %
                               (str(exc), reference_hint, (" (%s)" % have_hint) if have_hint else ""))
                     if i <= 1:
                         detail = "stage:1; " + detail
@@ -3022,9 +3030,9 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     if isinstance(pvalue, dict) and set(pvalue) == {"ref"}:
                         known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
                         try:
-                            ref_sort=normalize_sort(_resolve_pipeline_ref(_normalize_pipeline_ref(pvalue["ref"]),known,store)[0]["sort"])
+                            ref_sort=normalize_data_kind(_resolve_pipeline_ref(_normalize_pipeline_ref(pvalue["ref"]),known,store)[0]["sort"])
                         except (ArgError,HandleError) as exc:
-                            ref_hint = ("最初の段は have:<sort> を使う" if i <= 1 else
+                            ref_hint = ("最初の段は have:<data_kind> を使う" if i <= 1 else
                                         "stage references are stage:1 through stage:%d (1-based)" % (i - 1))
                             errors.append({"layer":"stage","stage":i,"reason":"unknown_parameter_ref",
                                            "value":pvalue["ref"],"detail":str(exc) + "; " + ref_hint,
@@ -3076,10 +3084,10 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                     expected=edge.get("ref_parameters",{}).get(pname)
                     known={**binding_values,**{r:({"sort":s,"handle":r},None) for r,s in stage_sorts.items()}}
                     param_ref = _normalize_pipeline_ref(pvalue["ref"])
-                    try: actual_sort=normalize_sort(_resolve_pipeline_ref(param_ref,known,store)[0]["sort"])
+                    try: actual_sort=normalize_data_kind(_resolve_pipeline_ref(param_ref,known,store)[0]["sort"])
                     except (ArgError,HandleError) as exc:
                         actual_sort=None
-                        ref_hint = ("最初の段は have:<sort> を使う" if i <= 1 else
+                        ref_hint = ("最初の段は have:<data_kind> を使う" if i <= 1 else
                                     "stage references are stage:1 through stage:%d (1-based)" % (i - 1))
                         errors.append({"layer":"stage","stage":i,"reason":"unknown_parameter_ref",
                                        "value":pvalue["ref"],"detail":str(exc) + "; " + ref_hint,
@@ -3161,7 +3169,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         except (ArgError,HandleError) as exc:
             errors.append({"layer":"pipeline","stage":0,"reason":"unknown_output_ref",
                            "value":ref,"detail":str(exc),"candidates":[]})
-    result = {"valid": not errors, "start_sort": start_sort, "bindings": bindings,
+    result = {"valid": not errors, "start_sort": start_kind, "bindings": bindings,
               "out_sort": stage_sorts.get("stage:%d" % len(stages), cur),
               "stages": normalized, "outputs": normalized_outputs,
               "execution_order": [x[0] for x in ordered], "errors": errors}
@@ -3178,7 +3186,7 @@ def _python_stage_inputs(args, in_sorts, name):
     を通る(敵対的検証 C2)のに、``python`` の段(``phase_correlation_shift`` / ``polarization_render`` /
     ``deflectometry_phase_to_slope`` の 2 入力と ``fringe_ftp_phase`` など)は値をそのまま関数に渡していた ——
     ``.npy`` から読んだ uint8 のハンドルが、同じパイプラインの ``gauss_filter`` では拒否されるのに、
-    こちらでは 0..255 の値のまま黙って計算された。入力ごとに、宣言 sort が dtype 契約の対象
+    こちらでは 0..255 の値のまま黙って計算された。入力ごとに、宣言データ種 が dtype 契約の対象
     (``image`` / ``color`` / ``volume``)なら :func:`api._contract_dtype` を strict で当て(整数・bool は拒否、
     float16/32 は float64 へ無損失に昇格)、非有限値は ``fullseye.apply`` と同じ文で拒否する。
     それ以外の sort(``points`` / ``seq<image>`` / ``polsweep`` ...)は型つきの値の表現が別なので触らない。
@@ -3278,9 +3286,9 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
     import ops
     out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots, channel_mode=channel_mode)
     split = channel_mode is not None and meta.get("sort") in _COLOUR_SORTS
-    out_sort = meta["sort"] if split and op.out_sort == "image" else _out_sort(op, meta.get("sort"))
+    out_sort = meta["sort"] if split and op.out_kind == "image" else _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
-                 "in_sort": op.in_sort, "out_sort": out_sort,
+                 "in_sort": op.in_kind, "out_sort": out_sort,
                  "degraded": degraded, "strict": not allow}
     if err is not None:
         rec["error"] = err
@@ -3297,7 +3305,7 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
     links: list[dict] = []
     m2 = None
     if isinstance(out, np.ndarray):
-        m2 = store.put(out, sort=out_sort, provenance=prov)
+        m2 = store.put(out, data_kind=out_sort, provenance=prov)
         rec["handle"] = m2["handle"]
         if thumb_allowed:
             links = _maybe_thumb(store, m2, arr, out, vision=vision, escalate=vd["escalate"],
@@ -3339,7 +3347,7 @@ def _typed_json_addon(arr, sort, max_bytes):
     import json as _json
 
     import fullseye
-    if sort not in fullseye.JSON_SORTS or sort in _BULKY_SORTS:
+    if sort not in fullseye.JSON_DATA_KINDS or sort in _BULKY_SORTS:
         return None
     estimated = _estimated_json_bytes(arr, sort, readable=True)
     if estimated is not None and estimated > max_bytes:
@@ -3393,7 +3401,7 @@ def _pipeline_json_value(value, store: HandleStore, *, sort: str, provenance: li
             if preserve_handle is not None and (
                     int(store.max_items) <= len(store._meta) or preserve_handle not in store._meta):
                 raise HandleError("quota reserved for value handle")
-            meta = store.put(item, sort=sort, provenance=provenance)
+            meta = store.put(item, data_kind=sort, provenance=provenance)
             if preserve_handle is not None and preserve_handle not in store._meta:
                 store.restore(checkpoint)
                 raise HandleError("quota reserved for value handle")
@@ -3613,14 +3621,14 @@ def _check_split(op, meta) -> None:
     """``channel_mode="split"`` を MCP で受けられる組か。断るときは MCP で呼べる道を言う。"""
     if meta["sort"] not in _COLOUR_SORTS:
         return _check_sort(op, meta["sort"], prev="ハンドル %s" % meta["handle"])
-    if op.in_sort in _COLOUR_SORTS:
+    if op.in_kind in _COLOUR_SORTS:
         raise ArgError("channel_mode=split: %s is meant for colour and needs all channels together; call it without "
                        "channel_mode" % op.name)
-    if op.in_sort not in ("image", "region", "any") or op.out_sort not in ("image", "any", "feature"):
+    if op.in_kind not in ("image", "region", "any") or op.out_kind not in ("image", "any", "feature"):
         raise ArgError("channel_mode=split: %s (%s -> %s) does not give one picture or one number per channel. For one channel "
                        "at a time: fullseye_apply(op=\"access_channel\", handle=..., a=0 / 0.5 / 1) gives R / G / B as an image, "
                        "then %s on it"
-                       % (op.name, op.in_sort, op.out_sort, op.name))
+                       % (op.name, op.in_kind, op.out_kind, op.name))
 
 
 def _apply(a: dict, cat: Catalog, store: HandleStore, *,
@@ -3674,9 +3682,9 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         text = _stage_text(rec) + "\n(allow_degraded=true で fail-soft を許せるが、劣化は degraded に載る)"
         return _tool_error(text, rec, max_structured_bytes=max_structured_bytes)
     if course is not None:
-        course.add(arr, "input", source=meta["handle"], labels=meta["sort"] in _LABEL_SORTS, sort=meta["sort"])
+        course.add(arr, "input", source=meta["handle"], labels=meta["sort"] in _LABEL_SORTS, data_kind=meta["sort"])
         course.add(out, _step_label(op.name, ka, kb, named), source=rec["handle"], labels=rec["out_sort"] in _LABEL_SORTS,
-                   sort=rec["out_sort"])
+                   data_kind=rec["out_sort"])
     if named:
         rec["named_params"] = named
     import fullseye
@@ -3756,10 +3764,10 @@ def _pipeline_dry_run(a: dict, cat: Catalog, store: HandleStore, max_structured_
     assumed = None
     if start_sort is None and not bindings and (stages[0].get("inputs") is None or any(
             str(ref).startswith("have:") for spec in stages for ref in spec.get("inputs") or ())):
-        from fullseye.opsearch import known_sorts, normalize_sort
+        from fullseye.opsearch import known_data_kinds, normalize_data_kind
         assumed = next((e["inputs"][0] for e in _normalized_graph_edges(cat).get(stages[0].get("op"), ()) if e["inputs"]), None)
         if assumed is not None:
-            assumed = normalize_sort(assumed) if normalize_sort(assumed) in known_sorts() and assumed not in ("any", "poly") else "image"
+            assumed = normalize_data_kind(assumed) if normalize_data_kind(assumed) in known_data_kinds() and assumed not in ("any", "poly") else "image"
     checked = validate_pipeline(stages, start_sort or assumed, cat, bindings=bindings, store=store, outputs=a.get("outputs"),
                                 available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
     errors = list(checked["errors"])
@@ -3885,7 +3893,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     values={ref:store.get(handle) for ref,handle in bindings.items()}; records=[]; failed=set(); links=[]
     if course is not None and a.get("handle"):
         start_meta, start_value = store.get(a["handle"])
-        course.add(start_value, "input", source=start_meta["handle"], labels=start_meta["sort"] in _LABEL_SORTS, sort=start_meta["sort"])
+        course.add(start_value, "input", source=start_meta["handle"], labels=start_meta["sort"] in _LABEL_SORTS, data_kind=start_meta["sort"])
     narrow_wedges = []
     forced = {}                                                   # vision="thumb": 見せる絵の候補(出力の段、無ければ最後の配列の段)
     intermediate_bytes=0
@@ -4106,7 +4114,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         output_coordinates = coordinates if edge["op"] in ("mesh_cut_open", "mesh_unfold") else None
         if output_coordinates is not None and edge["op"] == "mesh_unfold":
             output_coordinates = dict(output_coordinates, up="z")
-        meta=store.put(out,sort=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}],
+        meta=store.put(out,data_kind=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}],
                        coordinates=output_coordinates)
         values[ref]=(meta,out); handle=meta["handle"]
         st=stats_of(out) if isinstance(out,np.ndarray) else {"kind":type(out).__name__}
@@ -4175,7 +4183,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         records.append(rec)
         if course is not None and edge["executor"]["kind"] != "identity":
             course.add(out, _step_label(edge["op"], rec["a"], rec["b"], rec.get("named_params") or params),
-                       source=handle, labels=out_sort in _LABEL_SORTS, sort=out_sort)
+                       source=handle, labels=out_sort in _LABEL_SORTS, data_kind=out_sort)
         release(refs + param_refs)
         if remaining[ref] <= 0:
             values.pop(ref,None)
@@ -4367,7 +4375,7 @@ def _fix_text_impl(a: dict, store: HandleStore) -> dict:
     prov = list(meta["provenance"]) + [{"fix_text": {
         "mode": rep["mode"], "items": len(spec["items"]),
         "threshold": rep["threshold"], "floor_source": rep["floor_source"]}}]
-    om = store.put(out, sort="color", provenance=prov)
+    om = store.put(out, data_kind="color", provenance=prov)
     full = store.write_thumb(om["handle"], out, "fixed")
     links = [_file_link(full, os.path.basename(full), "image/png",
                         "直した画像そのもの(全解像度、縮小していない)")]
@@ -4456,6 +4464,8 @@ _PICTURE_SORTS = frozenset({"image", "image2d", "color", "rgb", "rgbimage", "rgb
 #: 道具の説明を読まない模型にも「人には見せた物しか見えない」を伝える(initialize と server/discover)。
 INSTRUCTIONS = (
     "Search the Fullseye catalog before selecting and calling image operators. "
+    "Use data_kind, in_kind and out_kind for data-kind arguments. Request both spellings in structured results "
+    "with params._meta['fullseye/dataKindKeys']=true. "
     "The person sees only what you show: pass show=true to fullseye_load_image, fullseye_apply or fullseye_pipeline, or call "
     "fullseye_show(handle=...), fullseye_show(text=...), (table=...), (number=...) or (graph=...). "
     "fullseye_windows lists, arranges, saves and closes the windows. For an image file that you have "
@@ -4686,8 +4696,8 @@ def _put_3d(value, sort: str, provenance: list, store: HandleStore) -> tuple[dic
     more = {}
     for part in parts[n:]:
         key, kind = ("values", "signal") if part.ndim == 1 else ("colors", "matrix")
-        more[key] = store.put(part, sort=kind, provenance=provenance + [{"attribute": key}])["handle"]
-    meta = store.put(parts[:2] if sort == "mesh" else parts[0], sort=sort, provenance=provenance)
+        more[key] = store.put(part, data_kind=kind, provenance=provenance + [{"attribute": key}])["handle"]
+    meta = store.put(parts[:2] if sort == "mesh" else parts[0], data_kind=sort, provenance=provenance)
     more = {key: handle for key, handle in more.items() if handle in store._meta}
     if len(parts) == n:
         return meta, ""
@@ -4725,7 +4735,7 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
             value, facts = fullseye_view.window_image(name, want, _myself(), readable=store._inside_roots)
             if facts["grey_from_colour"] and said is not None:
                 said.append(turned)
-            return store.put(value, sort=want, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+            return store.put(value, data_kind=want, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     except (ValueError, fullseye_view.ViewError) as exc:
         raise ArgError(str(exc)) from None
     if facts.get("sort"):                                        # 3-D: 点群、メッシュ(頂点と面)、高さ
@@ -4734,12 +4744,12 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
             said.append(note)
         return meta["handle"]
     if facts.get("kind") in ("text", "table", "number", "graph"):   # the numbers of a table or a graph are no picture
-        return store.put(array, sort="signal" if array.ndim == 1 else "matrix", provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+        return store.put(array, data_kind="signal" if array.ndim == 1 else "matrix", provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     if array.ndim < 2:
         raise ArgError("the window %s shows a %s, which holds no picture" % (facts["window"], facts.get("kind")))
     sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
             else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
-    return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+    return store.put(array, data_kind=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
 
 
 def _with_said(result: dict, said: list, envelope: bool = False) -> dict:
@@ -4860,7 +4870,7 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     chosen = more.pop("labels", None)                           # 番号を言われたら、その領域だけの表
     try:
         answer = fullseye_view.show(
-            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS if chosen is None else chosen, sort=meta["sort"],
+            value, title=a.get("title") or None, label=_provenance_label(meta), labels=meta["sort"] in _LABEL_SORTS if chosen is None else chosen, data_kind=meta["sort"],
             source=meta["handle"], file=_provenance_file(meta), server=_myself(),
             **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")}, **more)
     except (OSError, TypeError, ValueError) as exc:
@@ -5237,7 +5247,7 @@ MINIMAL_TOOLS = {"fullseye_find_ops", "fullseye_plan", "fullseye_describe", "ful
                  "fullseye_load_template", "fullseye_load_stack", "fullseye_list_samples", "fullseye_inspect",
                  "fullseye_show", "fullseye_windows"}
 for _internal_tool in ("fullseye_patterns", "fullseye_plan_chain", "fullseye_required_inputs",
-                       "fullseye_pipeline_shape", "fullseye_sort_guide", "fullseye_param_space",
+                       "fullseye_pipeline_shape", "fullseye_data_kind_guide", "fullseye_param_space",
                        "fullseye_choose_op"):
     TOOLS.pop(_internal_tool, None)
 
@@ -5268,6 +5278,14 @@ MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
 
 def _advertised_schema(name: str, profile: str) -> dict:
     schema = TOOLS[name]["inputSchema"]
+    # Both profiles accept the pipeline object returned by suggest_pipeline.
+    # どちらのプロファイルでも suggest_pipeline が返すパイプラインを受け付ける。
+    if profile == "full":
+        return schema_with_legacy_names(schema)
+    if name == "fullseye_validate_pipeline":
+        schema = schema_with_legacy_names(schema)
+        schema["properties"]["start_sort"].pop("deprecated")
+        return schema
     hidden = MINIMAL_HIDDEN_ARGS.get(name, ()) if profile == "minimal" else ()
     if not hidden:
         return schema
@@ -5339,7 +5357,7 @@ def _non_finite_count(value) -> int:
     return 0
 
 
-def _import_json(a: dict, store: HandleStore) -> dict:
+def _import_json(a: dict, store: HandleStore, notices, max_structured_bytes: int) -> dict:
     """JSON 封筒(引数)→ 配列 sort はハンドル、非配列は値。壊れた封筒は -32602。"""
     import numpy as np
     import fullseye
@@ -5354,6 +5372,7 @@ def _import_json(a: dict, store: HandleStore) -> dict:
     # ★2026-11-05(敵対的検証 C10): 宣言された形を、確保する**前**にサーバの上限で検査する
     #   (116 バイトの RLE 封筒で 576 MB を確保してから HandleStore.put が断っていた)。
     limits = {"max_bytes": int(store.max_bytes), "max_pixels": int(get_system("mcp_stack_max_pixels"))}
+    envelope = a.get("envelope")
     # ★2026-11-13(報告 10 / S6): NaN・Infinity(JSON の決まりに無い定数、または封筒の中の非有限の数)を受けていた。
     #   取り込みの前に断る(他の入口と同じく、非有限は受けない)。
     if has_json and isinstance(a["json"], str):
@@ -5366,11 +5385,13 @@ def _import_json(a: dict, store: HandleStore) -> dict:
         def _no_constants(token):
             raise ArgError("json に %s がある(JSON の決まりに無い非有限の定数は取り込まない)" % token)
         try:
-            json.loads(a["json"], parse_constant=_no_constants)
+            envelope = json.loads(a["json"], parse_constant=_no_constants)
         except json.JSONDecodeError:
             pass                                                 # 形の崩れは from_json が理由つきで断る
     if has_env and _has_non_finite(a["envelope"]):
         raise ArgError("envelope に非有限の数(NaN / Infinity)がある。取り込まない")
+    if isinstance(envelope, dict) and "fullseye_sort" in envelope:
+        note_legacy(notices, "fullseye_sort", "fullseye_data_kind")
     try:
         value, sort = (fullseye.from_json(a["json"], strict=True, **limits) if has_json
                        else fullseye.from_jsonable(a["envelope"], **limits))
@@ -5381,16 +5402,21 @@ def _import_json(a: dict, store: HandleStore) -> dict:
         raise ArgError("取り込む配列に非有限の値(NaN / Inf)が %d 個ある。取り込まない(有限の値にしてから渡す)"
                        % nonfinite_count)
     if isinstance(value, np.ndarray):
-        meta = store.put(value, sort=sort, provenance=[{"import_json": sort}])
+        meta = store.put(value, data_kind=sort, provenance=[{"import_json": sort}])
         text = "取り込んだ: %s  sort=%s  shape=%s%s" % (
             meta["handle"], sort, meta["shape"], "  (既出=同じ内容)" if meta.get("dedup") else "")
-        return tool_result(text, {"handle": meta["handle"], "sort": sort,
-                                  "shape": meta["shape"], "dedup": bool(meta.get("dedup"))})
-    # feature / contour / table は配列でないのでハンドルにしない。値を返す。
-    env = fullseye.to_jsonable(value, sort)
-    text = (fullseye.to_markdown(value, sort)
-            + "\n\n(%s は配列でないのでハンドルにしない。値を structuredContent に返す)" % sort)
-    return tool_result(text, {"sort": sort, "handle": None, "value": env})
+        body = {"handle": meta["handle"], "sort": sort,
+                "shape": meta["shape"], "dedup": bool(meta.get("dedup"))}
+    else:
+        # Return non-array values inline / feature・contour・table の値は直接返す。
+        env = fullseye.to_jsonable(value, sort)
+        text = (fullseye.to_markdown(value, sort)
+                + "\n\n(%s は配列でないのでハンドルにしない。値を structuredContent に返す)" % sort)
+        body = {"sort": sort, "handle": None, "value": env}
+    result = tool_result(text, body)
+    if isinstance(envelope, dict) and "fullseye_data_kind" in envelope:
+        result = publish_kind_keys("fullseye_import_json", result, max_structured_bytes)
+    return result
 
 
 def _export_json(a: dict, store: HandleStore, *, max_structured_bytes: int) -> dict:
@@ -5400,10 +5426,10 @@ def _export_json(a: dict, store: HandleStore, *, max_structured_bytes: int) -> d
 
     meta, arr = store.get(a["handle"])                           # 未知ハンドルは HandleError→ArgError
     sort = meta["sort"]
-    if sort not in fullseye.JSON_SORTS:
+    if sort not in fullseye.JSON_DATA_KINDS:
         return _tool_error(
             "handle の sort=%r は JSON 橋が無い(JSON にできるのは %s)。"
-            % (sort, ", ".join(fullseye.JSON_SORTS)))
+            % (sort, ", ".join(fullseye.JSON_DATA_KINDS)))
     estimated = _estimated_json_bytes(arr, sort, readable=bool(a.get("readable", False)))
     if estimated is not None and estimated > max_structured_bytes:
         return _tool_error(
@@ -5561,7 +5587,7 @@ def _make_task(a: dict, store: HandleStore) -> dict:
         raise ArgError("%s: %s" % (exc.reason, exc)) from None
     fam = FAMILIES[rec.kind]
     try:
-        meta = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])
+        meta = store.put(rec.input, data_kind=fam.input_sort, provenance=[{"task": rec.task_id}])
     except BaseException:
         tasks.restore(checkpoint)
         raise
@@ -5711,7 +5737,7 @@ def _score_pipeline_impl(a: dict, cat: Catalog, store: HandleStore) -> dict:
         tasks.ensure_audit_available()
     except TaskError as exc:
         return refuse(exc.reason, str(exc), **base)
-    handle = store.put(rec.input, sort=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
+    handle = store.put(rec.input, data_kind=fam.input_sort, provenance=[{"task": rec.task_id}])["handle"]
     try:
         rec = tasks.claim(task_id)                    # ここから 1 回に数える(従来どおり、出力の型の検査も含む)
     except TaskError as exc:
@@ -5767,7 +5793,7 @@ def _score_pipeline_impl(a: dict, cat: Catalog, store: HandleStore) -> dict:
     try:
         alt_rec = tasks.alternate(rec)
         alt = alt_rec.input
-        alt_handle = store.put(alt, sort=fam.input_sort, provenance=[{"task_alt": rec.task_id}])["handle"]
+        alt_handle = store.put(alt, data_kind=fam.input_sort, provenance=[{"task_alt": rec.task_id}])["handle"]
         alt_res = _pipeline_dag({"handle": alt_handle, "stages": stages, "vision": "none"}, cat, store,
                                 max_structured_bytes=1 << 30)
         alt_rows = (alt_res.get("structuredContent") or {}).get("outputs") or []
@@ -5873,29 +5899,42 @@ def _refuse_swapped(a: dict) -> None:
 
 
 def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = None, *,
-              max_structured_bytes: int | None = None) -> dict:
+              max_structured_bytes: int | None = None, data_kind_keys: bool = False) -> dict:
     """tool 本体。引数違反は ArgError(= -32602)、実行の失敗は isError の結果。"""
-    store = store if store is not None else HandleStore()
-
-    def check(name, endings):
-        return store._check_path(name, endings)
-    # Every tool runs in here, so a name that a window finds in a value or in a file is checked too, whoever calls the window
-    # 道具は全部この中で走る。値やファイルの中に窓が見つけた名前も、どこから呼んでも同じ検査を通る
-    with fullseye_view_kinds._checked_files(check):
-        return _call_tool(name, args, cat, store, max_structured_bytes=max_structured_bytes)
-
-
-def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_structured_bytes: int | None = None) -> dict:
-    """The tool itself, behind the check of :func:`call_tool` / 検査の内側の本体。"""
-    max_structured_bytes = _response_budget(max_structured_bytes)
     if name not in TOOLS:
         raise ArgError("知らない tool: %r(あるのは %s)" % (name, sorted(TOOLS)))
     profile = os.environ.get("FULLSEYE_MCP_PROFILE", "full")
     if name not in _profile_tool_names(profile):
         raise ArgError("tool %r is not available in MCP profile %r; set FULLSEYE_MCP_PROFILE=full to use it"
                        % (name, profile))
-    a = _validate(TOOLS[name]["inputSchema"], _plain_view_args(name, args) if args is not None else {})
+    notices: list[dict] = []
+    schema = TOOLS[name]["inputSchema"]
+    budget = _response_budget(max_structured_bytes)
     store = store if store is not None else HandleStore()
+
+    def check(name, endings):
+        return store._check_path(name, endings)
+    # Every tool runs in here, so a name that a window finds in a value or in a file is checked too, whoever calls the window
+    # 道具は全部この中で走る。値やファイルの中に窓が見つけた名前も、どこから呼んでも同じ検査を通る
+    try:
+        try:
+            normalized, preferred = normalize_arguments(schema, args, notices)
+        except _AliasConflict as exc:
+            raise ArgError(str(exc), data={"field": exc.new, "legacy_field": exc.old}) from None
+        with fullseye_view_kinds._checked_files(check):
+            a = _validate(schema, _plain_view_args(name, normalized) if normalized is not None else {})
+            result = _call_tool(name, a, cat, store, profile=profile, max_structured_bytes=budget, notices=notices)
+    except ArgError as exc:
+        exc.deprecations = notices
+        raise
+    if preferred or data_kind_keys:
+        result = publish_kind_keys(name, result, budget)
+    return attach_notices(result, notices)
+
+
+def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile: str,
+               max_structured_bytes: int, notices: list[dict]) -> dict:
+    """The tool itself, behind the check of :func:`call_tool` / 検査の内側の本体。"""
     if name == "fullseye_apply":
         _refuse_swapped(a)
     a, said = _windows_as_handles(a, store, name)
@@ -5919,8 +5958,8 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
                      goal=a.get("goal"), _surface="mcp")
         elif name == "fullseye_describe":
             try:
-                if a["kind"] == "sort":
-                    a["name"] = _check_vocab(a["name"], "sort")
+                if a["kind"] == "data_kind":
+                    a["name"] = _check_vocab(a["name"], "data_kind")
             except ArgError as exc:
                 error = {"ok": False, "reason": "invalid sort", "hint": str(exc),
                          "next_tool": "fullseye_find_ops"}
@@ -5951,18 +5990,18 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
     if name in ("fullseye_search_ops", "fullseye_find_ops"):
         # ★2026-10-11: find_ops は「既知の種別以外は拒否する」と書きながら typo を受け、
         # 0 件を返していた。search_ops と同じ門を通す。
-        from fullseye.opsearch import known_sorts, normalize_sort
-        for k in ("in_sort", "out_sort"):
+        from fullseye.opsearch import known_data_kinds, normalize_data_kind
+        for k in ("in_kind", "out_kind"):
             a[k] = _check_vocab(a.get(k), k)
         a["dim"] = _check_vocab(a.get("dim"), "dim")
-        for k in ("in_sort", "out_sort"):
+        for k in ("in_kind", "out_kind"):
             if a.get(k):
-                a[k] = normalize_sort(a[k])
-            if a.get(k) and a[k] not in known_sorts():
-                raise ArgError("%s=%r は知らない種別(あるのは %s)" % (k, a[k], cat.sorts))
+                a[k] = normalize_data_kind(a[k])
+            if a.get(k) and a[k] not in known_data_kinds():
+                raise ArgError("%s=%r は知らないデータ種(あるのは %s)" % (k, a[k], sorted(known_data_kinds())))
     if name == "fullseye_search_ops":
         limit = a.get("limit", 20)
-        r = cat.search(a.get("query", ""), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
+        r = cat.search(a.get("query", ""), in_kind=a.get("in_kind"), out_kind=a.get("out_kind"),
                        source=a.get("source"), limit=max(limit, len(cat.entries) * 2))
         if a.get("dim"):
             filtered = [row for row in r.get("ops", [])
@@ -5975,7 +6014,7 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
             r["by_sources"] = dict(Counter("+".join(sorted(row.get("sources", [])))
                                               for row in filtered))
         else:
-            if not (a.get("in_sort") or a.get("out_sort") or a.get("source")):
+            if not (a.get("in_kind") or a.get("out_kind") or a.get("source")):
                 _everyday_first(r)
             r["ops"] = r.get("ops", [])[:limit]
             r["returned"] = len(r["ops"])
@@ -5983,7 +6022,7 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
         from collections import Counter
-        from fullseye.opsearch import (_format, _graph, _load_data, mcp_search_pool, normalize_sort,
+        from fullseye.opsearch import (_format, _graph, _load_data, mcp_search_pool, normalize_data_kind,
                                       prefer_mcp_executable, search_ops, tuning_cards)
         # 走る op の集合は try の外で読む(グラフの読み込みの ValueError を引数違反 -32602 にしない)。
         card_counts = Counter(row["name"] for row in _load_data("OP_CARDS.json")["ops"])
@@ -5992,8 +6031,8 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
         for edge in _graph()["edges"]:
             if not edge.get("verified_executable"):
                 continue
-            inputs = [normalize_sort(value) for value in edge.get("inputs", ())]
-            output = normalize_sort(edge.get("output"))
+            inputs = [normalize_data_kind(value) for value in edge.get("inputs", ())]
+            output = normalize_data_kind(edge.get("output"))
             # Keep both the one-input public key and the complete n-ary key.
             # A name alone is deliberately not runnable: overloaded names may
             # have a Python-only sibling with no MCP graph edge.
@@ -6021,7 +6060,7 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
             # The number found depends on the query alone, so a larger limit still never returns fewer ops.
             from fullseye.recipesearch import find_recipes
             recipes = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
-                                   in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
+                                   in_kind=a.get("in_kind"), out_kind=a.get("out_kind"), runner="mcp")
             op_limit = total_limit - len(recipes)
             executable_only = bool(a.get("executable_only", False))
             # ★2026-11-22: 呼び手は結果を MCP で走らせる。PR #322 の heightmap_depth_camera(光線が
@@ -6030,7 +6069,7 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
             # executable_only: 多めに引いて MCP で走る op だけを残す(順位は検索のまま)
             r = search_ops(a["query"], min(MAX_SEARCH_LIMIT, op_limit * 8) if executable_only
                            else mcp_search_pool(op_limit),
-                           lang=a.get("lang"), in_sort=a.get("in_sort"), out_sort=a.get("out_sort"),
+                           lang=a.get("lang"), in_kind=a.get("in_kind"), out_kind=a.get("out_kind"),
                            dim=a.get("dim"), _surface="mcp")
             if executable_only:
                 r["ops"] = [dict(row, executable=True) for row in r["ops"]
@@ -6104,10 +6143,10 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
         return tool_result(text, r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_suggest_pipeline":
         from fullseye.opsearch import search_ops, op_cards
-        start, goal = _check_vocab(a["start_sort"], "start_sort"), _check_vocab(a["goal_sort"], "goal_sort")
+        start, goal = _check_vocab(a["start_kind"], "start_sort"), _check_vocab(a["goal_kind"], "goal_sort")
         if not a["query"].strip():                       # D10: blank query = -32602, not an internal error
             raise ArgError("query が空白だけの文字列")
-        found = search_ops(a["query"], 5, in_sort=start, out_sort=goal, _surface="mcp")
+        found = search_ops(a["query"], 5, in_kind=start, out_kind=goal, _surface="mcp")
         candidates = found["ops"] or found.get("retry_ops", [])
         qkey = a["query"].strip().lower().replace(" ", "_")
         exact = [row for row in candidates if qkey in
@@ -6147,10 +6186,10 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
                                                    max_structured_bytes=max_structured_bytes))
     if name == "fullseye_plan_chain":
         from fullseye.opsearch import plan_chain
-        a["start_sort"] = _check_vocab(a["start_sort"], "start_sort")
-        a["goal_sort"] = _check_vocab(a["goal_sort"], "goal_sort")
+        a["start_kind"] = _check_vocab(a["start_kind"], "start_sort")
+        a["goal_kind"] = _check_vocab(a["goal_kind"], "goal_sort")
         try:
-            r = plan_chain(a["query"], a["start_sort"], a["goal_sort"], a.get("k", 5), a.get("max_depth", 4))
+            r = plan_chain(a["query"], a["start_kind"], a["goal_kind"], a.get("k", 5), a.get("max_depth", 4))
         except ValueError as exc:
             raise ArgError(str(exc)) from exc
         return tool_result(json.dumps(r, ensure_ascii=False, indent=2), r, max_structured_bytes=max_structured_bytes)
@@ -6160,8 +6199,8 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
             if name == "fullseye_choose_op":
                 r = choose_op(a["family"], a.get("constraints"))
             elif name == "fullseye_required_inputs":
-                a["goal_sort"] = _check_vocab(a["goal_sort"], "goal_sort")
-                r = required_inputs(a["goal_sort"], a.get("max_depth", 4), a.get("k", 10))
+                a["goal_kind"] = _check_vocab(a["goal_kind"], "goal_sort")
+                r = required_inputs(a["goal_kind"], a.get("max_depth", 4), a.get("k", 10))
             else:
                 r = param_space(a["op"], a.get("input_context"))
         except ValueError as exc:
@@ -6169,16 +6208,16 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
         text = json.dumps(r, ensure_ascii=False, separators=(",", ":"))
         failed = r.get("fail_closed") or (name == "fullseye_required_inputs" and not r.get("solutions"))
         return _tool_error(text, r) if failed else tool_result(text, r, max_structured_bytes=max_structured_bytes)
-    if name in ("fullseye_pipeline_shape", "fullseye_patterns", "fullseye_sort_guide"):
-        from fullseye.opsearch import pipeline_shape, pattern_skeleton, sort_guide
+    if name in ("fullseye_pipeline_shape", "fullseye_patterns", "fullseye_data_kind_guide"):
+        from fullseye.opsearch import pipeline_shape, pattern_skeleton, data_kind_guide
         if name == "fullseye_pipeline_shape":
             r = pipeline_shape(a["input_form"], a["output_form"])
         elif name == "fullseye_patterns":
-            a["start_sort"] = _check_vocab(a["start_sort"], "start_sort")
-            a["goal_sort"] = _check_vocab(a["goal_sort"], "goal_sort")
-            r = pattern_skeleton(a["name"], a["start_sort"], a["goal_sort"])
+            a["start_kind"] = _check_vocab(a["start_kind"], "start_sort")
+            a["goal_kind"] = _check_vocab(a["goal_kind"], "goal_sort")
+            r = pattern_skeleton(a["name"], a["start_kind"], a["goal_kind"])
         else:
-            r = sort_guide(_check_vocab(a.get("sort"), "sort") if a.get("sort") else None)
+            r = data_kind_guide(_check_vocab(a.get("data_kind"), "sort") if a.get("data_kind") else None)
         text = json.dumps(r, ensure_ascii=False, indent=2)
         return (_tool_error(text, r) if r.get("found") is False else
                 tool_result(text, r, max_structured_bytes=max_structured_bytes))
@@ -6201,7 +6240,7 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
         # ★2026-11-05(敵対的検証 第 2 巡 T3): 上限 64 を固定で渡しており(schema に max_stages は無い)、
         #   pipeline_max_stages=16 の下で validate tool は 40 段を valid、pipeline tool は拒否と割れた。
         #   None = validate_pipeline が fssystem の pipeline_max_stages を読む(pipeline と同じ上限)。
-        r = validate_pipeline(a["stages"], a.get("start_sort"), cat, max_stages=None,
+        r = validate_pipeline(a["stages"], a.get("start_kind"), cat, max_stages=None,
                               bindings=a.get("bindings"),store=store,
                               available_tools=_profile_tool_names(profile))
         text = _validation_text(r, a["stages"])
@@ -6278,7 +6317,7 @@ def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_st
         if name == "fullseye_fix_text":
             return _tell_unseen(_fix_text(a, store), store)
         if name == "fullseye_import_json":
-            return _tell_unseen(_import_json(a, store), store)
+            return _tell_unseen(_import_json(a, store, notices, max_structured_bytes), store)
         if name == "fullseye_export_json":
             return _with_said(_export_json(a, store, max_structured_bytes=max_structured_bytes), said, envelope=True)
         if name == "fullseye_estimate_distortion":
@@ -6351,10 +6390,13 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
             if modern and (name not in TOOLS or name not in _profile_tool_names(
                     os.environ.get("FULLSEYE_MCP_PROFILE", "full"))):
                 raise ProtocolRequestError(-32602, "unknown or unavailable tool: %r" % name)
+            data_kind_keys = params.get("_meta", {}).get(DATA_KIND_KEYS_META, False)
+            if not isinstance(data_kind_keys, bool):
+                raise ProtocolRequestError(-32602, "%s must be a boolean" % DATA_KIND_KEYS_META)
             _get_ready()
             try:
                 with store.holding() if store is not None else contextlib.nullcontext():
-                    res = call_tool(name, arguments, cat, store)
+                    res = call_tool(name, arguments, cat, store, data_kind_keys=data_kind_keys)
             except HandleError as exc:                  # a file that changed until the end of the call
                 raise ArgError(str(exc)) from None
             except ArgError as exc:
@@ -6362,6 +6404,7 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
                     raise
                 _log("tools/call", name, "era=modern", "isError", str(exc)[:200])
                 res = _tool_error(str(exc), {"error": "invalid_arguments", **(exc.data or {})})
+                attach_notices(res, exc.deprecations)
             if modern:
                 res = _modern_result(res)
             _log("tools/call", name, "ok" if not res.get("isError") else "isError")
@@ -6376,7 +6419,7 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
         return None if is_notification else _err(req_id, exc.code, str(exc), data=exc.data)
     except ArgError as exc:
         _log("tools/call", repr(params.get("name"))[:80], "-32602", str(exc)[:200])
-        return None if is_notification else _err(req_id, -32602, str(exc), data=exc.data)
+        return None if is_notification else attach_notices(_err(req_id, -32602, str(exc), data=exc.data), exc.deprecations)
     except CatalogError as exc:
         return None if is_notification else _err(req_id, -32603, "カタログ: %s" % exc)
     except Exception as exc:                                    # noqa: BLE001 - 最後の網: ループを殺さない
@@ -6395,8 +6438,8 @@ def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
     cat = catalog if catalog is not None else Catalog.load()
     store = store if store is not None else HandleStore()
     # ★2026-09-20(GenSpark 第 38 報 N135): 「2390 names」が op 数と読まれた —— 数えているのは op 名 + HALCON 別名。
-    _log("ready: %d catalog names (op names + HALCON aliases; ops = fullseye_catalog_coverage), %d sorts, roots=%s"
-         % (len(cat.entries), len(cat.sorts), store.roots))
+    _log("ready: %d catalog names (op names + HALCON aliases; ops = fullseye_catalog_coverage), %d data kinds, roots=%s"
+         % (len(cat.entries), len(cat.data_kinds), store.roots))
     framing = FRAMING_HEADERS            # 相手が最後に使った枠で返す(最初の 1 通が来るまでは従来の形)
     while True:
         try:

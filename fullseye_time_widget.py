@@ -13,6 +13,7 @@ import fullseye_view_tips as tips
 
 from fullseye_time import number, text_limit, text_ms, wire
 from fullseye_time_words import LANGUAGES, tr as _tr
+from fullseye_view_paint import _guard_paint
 
 #: "on request": megapixels per second in the status line (menu, ``--mps`` or ``FULLSEYE_TIME=mps``)
 state = {"rate": os.environ.get("FULLSEYE_TIME", "").strip().lower() == "mps", "language": None}
@@ -186,29 +187,30 @@ def row_class(QtWidgets, QtGui, QtCore):
                 result.append((index, QtCore.QRect(bar.left() + left, bar.top(), max(1, round(at * bar.width()) - left), bar.height())))
             return result
 
+        @_guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
-            p.fillRect(0, 0, self.width(), 1, QtGui.QColor(studio_theme.colour("line")))
-            places, (_bar, words) = self._places(), self._layout()
-            accent, warn = QtGui.QColor(studio_theme.colour("accent")), QtGui.QColor(studio_theme.colour("warn"))
-            slow = None
-            if not self.work and places:
-                slow = max(range(len(self.timing["steps"])), key=lambda i: self.timing["steps"][i][1] or 0)
-            for index, place in places:
-                colour = QtGui.QColor(warn if index == slow else accent)
-                if self.work:
-                    colour.setAlpha(255 if index < self.work["number"] - 1 else 140 if index == self.work["number"] - 1 else 40)
-                elif index != slow and index % 2:
-                    colour.setAlpha(130)
-                gap = 1 if place.width() > 3 else 0
-                p.fillRect(place.adjusted(0, 0, -gap, 0), colour)
-                if index == self.step and not self.work:         # the step whose picture is in the window
-                    p.fillRect(place.adjusted(0, place.height() + 1, -gap, 3), QtGui.QColor(studio_theme.colour("text")))
-            p.setPen(QtGui.QColor(studio_theme.colour("text" if self.work else "muted")))
-            text = tips.elided(p, self.text(), words.width(), words)
-            self.tip = tips.tip(text, self.text())
-            p.drawText(words, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+            with QtGui.QPainter(self) as p:
+                p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
+                p.fillRect(0, 0, self.width(), 1, QtGui.QColor(studio_theme.colour("line")))
+                places, (_bar, words) = self._places(), self._layout()
+                accent, warn = QtGui.QColor(studio_theme.colour("accent")), QtGui.QColor(studio_theme.colour("warn"))
+                slow = None
+                if not self.work and places:
+                    slow = max(range(len(self.timing["steps"])), key=lambda i: self.timing["steps"][i][1] or 0)
+                for index, place in places:
+                    colour = QtGui.QColor(warn if index == slow else accent)
+                    if self.work:
+                        colour.setAlpha(255 if index < self.work["number"] - 1 else 140 if index == self.work["number"] - 1 else 40)
+                    elif index != slow and index % 2:
+                        colour.setAlpha(130)
+                    gap = 1 if place.width() > 3 else 0
+                    p.fillRect(place.adjusted(0, 0, -gap, 0), colour)
+                    if index == self.step and not self.work:         # the step whose picture is in the window
+                        p.fillRect(place.adjusted(0, place.height() + 1, -gap, 3), QtGui.QColor(studio_theme.colour("text")))
+                p.setPen(QtGui.QColor(studio_theme.colour("text" if self.work else "muted")))
+                text = tips.elided(p, self.text(), words.width(), words)
+                self.tip = tips.tip(text, self.text())
+                p.drawText(words, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
 
         tip = ""                                                 # all of the words, when they do not fit
 

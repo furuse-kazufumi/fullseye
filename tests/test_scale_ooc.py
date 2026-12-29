@@ -22,8 +22,8 @@ def _img(h=200, w=260, seed=0):
 def test_process_tiled_mt_matches_serial_and_whole():
     img = _img()
     whole = _op(img)
-    serial = scale.process_tiled(_op, img, tile=64, halo=4)
-    par = scale.process_tiled_mt(_op, img, tile=64, halo=4, workers=4)
+    serial = scale.process_tiled(_op, img, tile=64, halo=4, trusted_callable=True)
+    par = scale.process_tiled_mt(_op, img, tile=64, halo=4, trusted_callable=True, workers=4)
     assert np.array_equal(serial, par)                 # parallel == serial, bit-identical
     # interior matches whole-image (halo 4 >= receptive field 2)
     assert np.allclose(par[8:-8, 8:-8], whole[8:-8, 8:-8], atol=1e-9)
@@ -31,8 +31,8 @@ def test_process_tiled_mt_matches_serial_and_whole():
 
 def test_process_tiled_mt_single_worker():
     img = _img(seed=1)
-    a = scale.process_tiled_mt(_op, img, tile=50, halo=4, workers=1)
-    b = scale.process_tiled(_op, img, tile=50, halo=4)
+    a = scale.process_tiled_mt(_op, img, tile=50, halo=4, trusted_callable=True, workers=1)
+    b = scale.process_tiled(_op, img, tile=50, halo=4, trusted_callable=True)
     assert np.array_equal(a, b)
 
 
@@ -54,12 +54,12 @@ def test_process_tiled_memmap_out_of_core(tmp_path):
     m = scale.open_memmap(src_p, shape=img.shape, dtype=np.float64, mode="w+")
     m[:] = img
     m.flush(); del m
-    out = scale.process_tiled_memmap(_op, src_p, dst_p, tile=64, halo=4, workers=2)
+    out = scale.process_tiled_memmap(_op, src_p, dst_p, tile=64, halo=4, trusted_callable=True, workers=2)
     whole = _op(img)
     assert out.shape == img.shape
     assert np.allclose(out[8:-8, 8:-8], whole[8:-8, 8:-8], atol=1e-9)
     # and it equals the in-memory tiled result exactly
-    assert np.allclose(np.asarray(out), scale.process_tiled(_op, img, tile=64, halo=4),
+    assert np.allclose(np.asarray(out), scale.process_tiled(_op, img, tile=64, halo=4, trusted_callable=True),
                        atol=1e-12)
 
 
@@ -72,8 +72,8 @@ def test_process_tiled_multichannel():
         return ndimage.uniform_filter(np.asarray(arr, np.float64), (5, 5, 1), mode="nearest")
 
     whole = perchan(rgb)
-    tiled = scale.process_tiled(perchan, rgb, tile=24, halo=4)
-    par = scale.process_tiled_mt(perchan, rgb, tile=24, halo=4, workers=3)
+    tiled = scale.process_tiled(perchan, rgb, tile=24, halo=4, trusted_callable=True)
+    par = scale.process_tiled_mt(perchan, rgb, tile=24, halo=4, trusted_callable=True, workers=3)
     assert tiled.shape == rgb.shape and par.shape == rgb.shape
     assert np.allclose(par[8:-8, 8:-8], whole[8:-8, 8:-8], atol=1e-9)
     assert np.array_equal(tiled, par)

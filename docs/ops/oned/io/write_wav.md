@@ -8,7 +8,7 @@ gpu: なし
 examples: [genspark_external_review]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # write_wav — ONED `io` op
@@ -23,7 +23,7 @@ Write a float ``[-1,1]`` mono signal to a 16-bit PCM WAV (stdlib).
 Non-finite samples raise (they would become garbage PCM).
 
 Returns the path written (``str``) -- the ledger declares this op's output as the
-``file`` sort, which ``read_wav`` / ``read_audio`` consume (it used to return ``None``).
+``file`` data kind, which ``read_wav`` / ``read_audio`` consume (it used to return ``None``).
 
 Empty input (``path`` an empty string) raises ``ValueError``.
 

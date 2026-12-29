@@ -7,14 +7,14 @@ procedure from your own application without rewriting it).
 
 A pipeline is a list of ``(op, a, b)`` stages. The engine loads one from the JSON
 Studio's "Save pipeline" writes, from an ``--ops`` string, or from a Python list,
-then lets you introspect its input/output sorts, tune each stage's knobs, and
+then lets you inspect its input and output data kinds, tune each stage's knobs, and
 execute it on a numpy frame (whole, up to a stage, or stage-by-stage). It also
 ``validate``-s the pipeline (unknown ops, sort mismatches) — the same check that
 powers the Studio diagnostics panel.
 
     import fullseye
     eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-    print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+    print(eng.input_kind(), "->", eng.output_kind())    # image -> region
     out = eng.run(frame)                                # numpy in, numpy out
     steps = eng.run_stepwise(frame)                     # intermediate result per stage
 """
@@ -27,6 +27,7 @@ from typing import Iterable
 import numpy as np
 
 import api
+from _data_kind import _deprecated_name, _with_kind_keys
 from fssystem import MAX_PROGRAM_STAGES, pipeline_stage_limit_message
 from json_safety import _loads_limited
 from json_strict import read_untrusted
@@ -191,8 +192,10 @@ def pipeline_states(stages, image, coerce=True):
 _ANY = "any"
 
 
-def _compatible(out_sort: str, in_sort: str) -> bool:
-    return out_sort == in_sort or out_sort == _ANY or in_sort == _ANY
+def _compatible(out_sort: str, in_sort: str, op_name: str | None = None) -> bool:
+    # Di Zenzo は色画像とグレー画像を受ける。 / Di Zenzo accepts both colour and gray.
+    return (out_sort == in_sort or out_sort == _ANY or in_sort == _ANY
+            or (out_sort == "image" and op_name == "edges_color_sub_pix_dizenzo"))
 
 
 def _chain_remedy(out_sort: str, in_sort: str, name: str) -> str:
@@ -210,11 +213,11 @@ def _thread_sort(cur, op) -> str:
     so it KEEPS the incoming sort rather than resetting it to "matches everything".
     Reading the declaration literally made ``diagnose_stages`` go blind after an
     identity stage (``[gaussian, identity, vol_gaussian]`` -> no warning while
-    ``[gaussian, vol_gaussian]`` warns) and ``output_sort()`` report ``"any"``
+    ``[gaussian, vol_gaussian]`` warns) and ``output_kind()`` report ``"any"``
     for a pipeline that plainly produces an image (2026-09-02 review)."""
-    if op.out_sort == _ANY and cur is not None:
+    if op.out_kind == _ANY and cur is not None:
         return cur
-    return op.out_sort
+    return op.out_kind
 
 
 _STAGE_FORMS = "'name', (name, a, b), (name, {'a': .., 'b': ..}) or {'op': name, 'a': .., 'b': ..}"
@@ -299,15 +302,15 @@ def diagnose_stages(stages) -> list[dict]:
             prev_name = name
             prev_index = i
             continue
-        if prev_out is not None and not _compatible(prev_out, op.in_sort):
+        if prev_out is not None and not _compatible(prev_out, op.in_kind, op.name):
             problems.append({
                 "index": i, "op": op.name, "severity": "error", "kind": "sort_mismatch",
                 "prev_index": prev_index, "prev_op": prev_name,
                 # 1-based in the prose, to match the Problems-panel heading that
                 # renders this same line's own index as index+1.
                 "message": "stage %d (%s) outputs '%s' but %s expects '%s'"
-                           % (prev_index + 1, prev_name, prev_out, op.name, op.in_sort)
-                           + ("; " + _chain_remedy(prev_out, op.in_sort, op.name) if prev_out == "region" and op.in_sort == "image" else "")})
+                           % (prev_index + 1, prev_name, prev_out, op.name, op.in_kind)
+                           + ("; " + _chain_remedy(prev_out, op.in_kind, op.name) if prev_out == "region" and op.in_kind == "image" else "")})
         prev_out = _thread_sort(prev_out, op)
         prev_name = op.name
         prev_index = i
@@ -468,37 +471,52 @@ class FullseyeEngine:
         return [s[0] for s in self.stages]
 
     def describe(self) -> list[dict]:
-        """Per-stage metadata: index, op, knobs, sort transform, HALCON alias."""
+        """Per-stage metadata including data kinds / 段ごとのデータ種を含むメタデータ。"""
         out = []
         for i, (name, a, b) in enumerate(self.stages):
             op = api.find_op(name)
-            out.append({
+            out.append(_with_kind_keys({
                 "index": i, "op": name, "a": a, "b": b,
-                "in_sort": op.in_sort if op else None,
-                "out_sort": op.out_sort if op else None,
+                "in_sort": op.in_kind if op else None,
+                "out_sort": op.out_kind if op else None,
                 "halcon": (op.halcon or None) if op else None,
                 "known": op is not None,
-            })
+            }))
         return out
 
-    def input_sort(self):
-        """The sort the pipeline expects as input (first known op's in_sort)."""
+    def input_kind(self):
+        """The first known operator’s input data kind / 最初の既知の op の入力データ種。"""
+        if "input_sort" in vars(self) or type(self).input_sort is not FullseyeEngine.input_sort:
+            return self.input_sort()
+        return self._infer_input_kind()
+
+    def _infer_input_kind(self):
         for name, *_ in self.stages:
             op = api.find_op(name)
             if op is not None:
-                return op.in_sort
+                return op.in_kind
         return None
 
-    def output_sort(self):
-        """The sort the pipeline produces — the sort threaded through every known
-        op (a pass-through op such as ``identity`` keeps the sort of the stage
-        before it; only a leading pass-through op yields ``"any"``)."""
+    def output_kind(self):
+        """The data kind after the last known operator / 最後の既知の op を通ったデータ種。
+
+        A pass-through op such as ``identity`` keeps its input data kind.
+        そのまま通す op は入力データ種を引き継ぎ、先頭では ``"any"`` になる。
+        """
+        if "output_sort" in vars(self) or type(self).output_sort is not FullseyeEngine.output_sort:
+            return self.output_sort()
+        return self._infer_output_kind()
+
+    def _infer_output_kind(self):
         cur = None
         for name, *_ in self.stages:
             op = api.find_op(name)
             if op is not None:
                 cur = _thread_sort(cur, op)
         return cur
+
+    input_sort = _deprecated_name(_infer_input_kind, "input_sort", "input_kind")
+    output_sort = _deprecated_name(_infer_output_kind, "output_sort", "output_kind")
 
     def validate(self) -> list[dict]:
         """Structural problems (unknown ops / sort mismatches); [] if sound."""
@@ -727,7 +745,7 @@ def _pipeline_problem(where: str, problem: dict) -> ValueError:
     op = problem.get("op", "<unknown>")
     message = str(problem.get("message", "invalid pipeline stage"))
     if "sort_mismatch" == problem.get("kind"):
-        fix = "Make the preceding stage produce the input sort this operator expects, or insert a converting operator."
+        fix = "Make the preceding stage produce the input data kind this operator expects, or insert a converting operator."
     elif "unknown operator" in message:
         fix = "Choose an operator listed by fullseye.list_ops() and save the pipeline again from Studio."
     else:
@@ -808,10 +826,10 @@ def pipeline_interface(pipeline: FullseyeEngine) -> dict:
     """
     if not isinstance(pipeline, FullseyeEngine) or not pipeline.stages:
         raise ValueError("pipeline interface needs a validated, non-empty Studio pipeline. Load it with fullseye.load_pipeline().")
-    input_sort, output_sort = pipeline.input_sort(), pipeline.output_sort()
+    input_sort, output_sort = pipeline.input_kind(), pipeline.output_kind()
     if input_sort == "any" or output_sort == "any" or input_sort is None or output_sort is None:
-        raise ValueError("pipeline %r has no concrete input/output sort (input=%r, output=%r). Start and end with "
-                         "operators that declare a concrete sort before embedding it." %
+        raise ValueError("pipeline %r has no concrete input/output data kind (input=%r, output=%r). Start and end with "
+                         "operators that declare a concrete data kind before embedding it." %
                          (pipeline.name, input_sort, output_sort))
     return {"inputs": [{"name": "image", "sort": input_sort}],
             "outputs": [{"name": "result", "sort": output_sort}]}
@@ -840,7 +858,7 @@ def _stage_comment(name: str) -> str:
         doc = (getattr(op.fn, "__doc__", "") or "").strip().splitlines()
         doc1 = doc[0].strip() if doc else ""
         halcon = " (HALCON: %s)" % op.halcon if getattr(op, "halcon", None) else ""
-        sorts = "%s -> %s" % (op.in_sort, op.out_sort)
+        sorts = "%s -> %s" % (op.in_kind, op.out_kind)
         return " | ".join(x for x in ("%s%s" % (op.category, halcon), sorts, doc1) if x)
     except Exception:
         return "pipeline op"

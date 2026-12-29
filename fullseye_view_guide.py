@@ -327,6 +327,8 @@ def sheet_class(QtWidgets, QtGui, QtCore):
                     head.setExpanded(True)
                 item = QtWidgets.QTreeWidgetItem(head, [entry[1], entry[2]])
                 item.setData(0, Qt.ItemDataRole.UserRole, self.entries.index(entry))
+                if entry[3] is not None and entry[3].objectName() == "suggest":
+                    item.setIcon(0, entry[3].icon())
                 if entry[3] is not None and not entry[3].isEnabled():
                     item.setForeground(0, QtGui.QColor(studio_theme.colour("muted")))
                 item.setForeground(1, QtGui.QColor(studio_theme.colour("muted")))

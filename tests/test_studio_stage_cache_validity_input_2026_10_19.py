@@ -127,6 +127,52 @@ def test_a3_set_image_invalidates_everything(monkeypatch):
     assert m.cache_status() == ["computed"] * 4
 
 
+@pytest.mark.parametrize("dtype", [np.float64, np.float32, np.uint8, bool])
+@pytest.mark.parametrize("make", [lambda a: a, lambda a: a[::2, 1:], np.asfortranarray])
+def test_the_array_of_the_caller_stays_writeable(dtype, make):
+    """読み取り専用になるのは Studio の写しだけ。 / Only the copy in the Studio is read-only."""
+    backing = np.zeros((9, 11), dtype)
+    given = make(backing)
+    model = studio.PipelineModel(given)
+    for hand_over in (lambda: None, lambda: model.set_image(given), lambda: setattr(model, "image", given)):
+        hand_over()
+        model.add_stage("invert")
+        model.output()
+        assert given.flags.writeable and backing.flags.writeable
+        assert not model.image.flags.writeable and not np.shares_memory(model.image, given)
+        given[1, 1] = not given[1, 1]                       # raises if it had become read-only
+        given += np.ones((), dtype) if dtype is not bool else False
+
+
+def test_input_snapshot_does_not_alias_mutable_arrays():
+    backing = np.zeros((9, 11))
+    image = backing[::2, ::2]
+    model = studio.PipelineModel(image)
+    model.add_stage("invert")
+    np.testing.assert_array_equal(model.output(), np.ones(image.shape))
+
+    backing[4, 6] = 1
+    assert model.image[2, 3] == 0
+    np.testing.assert_array_equal(model.output(), 1 - model.image)
+    assert model.last_cache_hits == (True,)
+    with pytest.raises(ValueError, match="read-only"):
+        model.result_upto(-1)[2, 3] = 1
+    with pytest.raises(ValueError, match="WRITEABLE"):
+        model.image.setflags(write=True)
+
+    model.set_image(image)
+    assert model.output()[2, 3] == 0
+    assert model.last_cache_hits == (False,)
+    backing[4, 6] = 0
+    assert model.image[2, 3] == 1
+    assert model.output()[2, 3] == 0
+
+    model.image = image
+    np.testing.assert_array_equal(model.output(), np.ones(image.shape))
+    model.image = None
+    assert model.output() is None
+
+
 def test_a4_move_stage_invalidates_from_min_index(monkeypatch):
     m = _model4()
     m.stages = [["gaussian", 0.4, 0.5], ["gaussian", 0.5, 0.5], ["invert", 0.4, 0.5],

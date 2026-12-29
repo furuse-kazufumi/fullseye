@@ -16,7 +16,7 @@ import sys
 
 import numpy as np
 import tilestat as _tilestat
-from backend_safe import _at_least_3
+from backend_safe import _at_least_3, _inpaint_u8
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
@@ -25,7 +25,7 @@ OPTIONAL_DEPENDENCIES = ("skimage",)
 
 from backend_safe import _zero_if_plain  # noqa: E402  (the recipes use it)
 
-_NS = {"np": np, "_at_least_3": _at_least_3, "_tilestat": _tilestat, "_zero_if_plain": _zero_if_plain}
+_NS = {"np": np, "_at_least_3": _at_least_3, "_inpaint_u8": _inpaint_u8, "_tilestat": _tilestat, "_zero_if_plain": _zero_if_plain}
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -406,7 +406,7 @@ RECIPES = {
  "xcv3_inpaint_ns": {
   "in": "image",
   "out": "image",
-  "recipe": "cv2.inpaint((np.clip(v,0,1)*255).astype(np.uint8),(((np.clip(v,0,1)*255).astype(np.uint8)>235)|((np.clip(v,0,1)*255).astype(np.uint8)<20)).astype(np.uint8)*255,3,cv2.INPAINT_NS).astype(np.float64)/255",
+  "recipe": "_inpaint_u8((np.clip(v,0,1)*255).astype(np.uint8),(((np.clip(v,0,1)*255).astype(np.uint8)>235)|((np.clip(v,0,1)*255).astype(np.uint8)<20)).astype(np.uint8)*255,cv2.INPAINT_NS).astype(np.float64)/255",
   "cat": "restoration"
  },
  "xcv3_pyr_laplacian": {
@@ -452,7 +452,7 @@ RECIPES = {
 
 
 def _gate(fn, in_sort, out_sort, raw=None):
-    """Fail-closed: only ops that run and return the declared sort enter the registry.
+    """Fail-closed: only ops that run and return the declared data kind enter the registry.
 
     *raw* を渡すと、**sanitize を通す前のレシピ**を先に実行する。これが要点で、
     ``fn`` だけを見るゲートは何も落とせない —— ``_make`` の fail-soft が例外を

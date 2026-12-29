@@ -73,8 +73,8 @@ def bilinear(z, u, v):
 @pytest.mark.parametrize("z, level, ends", [([[9, 1], [0, 3]], 2, {"RT", "BL"}), ([[1, 7], [2, -6]], 0.5, {"BR"})])
 def test_lines_follow_the_field_of_the_colours(z, level, ends):
     lines = more._contour_lines(np.array(z, float), level, 8)
-    assert len(lines) >= 1
     found = set()
+    assert len(lines) > 0
     for line in lines:
         assert bilinear(z, *line.T) == pytest.approx(np.full(len(line), level), abs=1e-9) and len(line) == 9
         found.add("".join(sorted("L" if u < 1e-9 else "R" if u > 1 - 1e-9 else "T" if v < 1e-9 else "B" for u, v in line[[0, -1]])))
@@ -204,9 +204,9 @@ def test_the_area_of_every_bubble_is_its_size(sizes):
     r = {round(view.from_x(place, s[1])): s[3] for s in scene if s[0] == "dot" and x < s[1] < x + w and s[4]}
     assert [r[i] ** 2 / r[0] ** 2 for i in range(4)] == pytest.approx([s / sizes[0] for s in sizes])
     small = [i for i, s in enumerate(sizes) if s <= sizes[0] / 2500]
-    assert len(small) >= 1
     assert notes(p, "cross")[0].endswith("rows " + ", ".join(str(i + 1) for i in small))
     assert sum(s[0] == "line" and s[3] == 1.5 for s in scene) == 2 * len(small)
+    assert len(small) > 0
     for i in small:
         assert click(view, view.to_x(place, i), view.to_y(place, i % 3))["rows"] == [i]
 

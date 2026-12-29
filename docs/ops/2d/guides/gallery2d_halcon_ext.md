@@ -11,7 +11,7 @@ version: 0.1.0
 
 ## この族は何をする道具箱か
 
-`hx_` 族は、Fullseye の既存 registry では未カバーだった **実在の HALCON operator**（`data/halcon_operators.json` に載るもの）を、外部 HALCON に依存せず自作 numpy で genuine に再実装した「拡充 tier」です。1 つのファイルに複数分野が同居する寄せ集めですが、全 op が Fullseye 共通の進化契約 `fn(v, a, b)` を守ります — 入力 `v`（1 枚の 2-D 画像 or 二値 region、あるいは XLD 輪郭 dict）と 2 つのスカラつまみ `a, b ∈ [0,1]` を受け取り、1 つの「種（sort）」を別の種へ写します。呼び出しは全 op 共通で `fullseye.apply(v, "<op名>", a, b)` です。
+`hx_` 族は、Fullseye の既存 registry では未カバーだった **実在の HALCON operator**（`data/halcon_operators.json` に載るもの）を、外部 HALCON に依存せず自作 numpy で genuine に再実装した「拡充 tier」です。1 つのファイルに複数分野が同居する寄せ集めですが、全 op が Fullseye 共通の進化契約 `fn(v, a, b)` を守ります — 入力 `v`（1 枚の 2-D 画像 or 二値 region、あるいは XLD 輪郭 dict）と 2 つのスカラつまみ `a, b ∈ [0,1]` を受け取り、1 つのデータ種を別の種へ写します。呼び出しは全 op 共通で `fullseye.apply(v, "<op名>", a, b)` です。
 
 扱う入出力の「種」は 4 つ — **image**（`[0,1]` の 2-D float 配列）、**region**（`{0,1}` の 2-D マスク）、**contour**（XLD 輪郭 `{"shape": (H,W), "cs": [Nx2 の (row,col) 配列, ...]}`）、**feature**（有限スカラ）。この族は「幾何 region を作る（gen_*）」「region を形態変換する（erosion1/dilation1/…）」「グレー画像を照明面近似・陰影・周波数マスクで加工する（fit_surface/shade/gen_lowpass/…）」「画像を region へ切り出す（char_threshold/lowlands/…）」「XLD 輪郭を整形しフィットして 1 つのスカラ計測値を出す（sort/split/fit_circle/…）」「陰影から光源方向・アルベドを推定する（estimate_*）」といった、産業ビジョンの前処理〜計測〜復元の断片を横断的に供給します。
 

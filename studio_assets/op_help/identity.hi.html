@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">identity — 2D <code style="color:#22d3bf">misc</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">any</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">any</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;identity&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">copy_image</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
@@ -13,7 +13,7 @@
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Identity mapping। इसे HALCON के <code style="color:#22d3bf">copy_image</code> (Copy an image and allocate new memory for it.) से जोड़ा गया है, लेकिन implementation नई memory allocate करके copy बनाने वाले <code style="color:#22d3bf">copy_image</code> से अलग है: यह इनपुट array को जैसा है वैसा ही लौटा देता है (copy नहीं बनाता)।</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते। sort का <code style="color:#22d3bf">ANY</code> होना (image/region/feature किसी भी input से match करता है) केवल इसी op की विशेष व्यवस्था है; इसका उपयोग pipeline के type बदले बिना &quot;कुछ न करने वाला&quot; slot रखने के लिए होता है (जैसे जब evolution केवल slot की संख्या भरना चाहता हो)। यह value को दोबारा बनाए बिना input को जैसा का तैसा लौटाता है, इसलिए ध्यान रखें कि caller की ओर से return value बदलने पर input array भी साथ में बदल जाता है।</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते। डेटा प्रकार का <code style="color:#22d3bf">ANY</code> होना (image/region/feature किसी भी input से match करता है) केवल इसी op की विशेष व्यवस्था है; इसका उपयोग pipeline के type बदले बिना &quot;कुछ न करने वाला&quot; slot रखने के लिए होता है (जैसे जब evolution केवल slot की संख्या भरना चाहता हो)। यह value को दोबारा बनाए बिना input को जैसा का तैसा लौटाता है, इसलिए ध्यान रखें कि caller की ओर से return value बदलने पर input array भी साथ में बदल जाता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

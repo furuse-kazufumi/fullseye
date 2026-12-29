@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # mesh_read_obj — FILEIO `mesh` op
@@ -21,7 +21,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 
 Wavefront OBJ の ``v`` / ``f``(``v//vn`` を含む)を読み、三角形 ``mesh`` を返す。
 
-``vn`` は構文として許すが mesh sort は幾何だけなので返さない。``mtllib`` / ``usemtl`` と material は
+``vn`` は構文として許すが mesh データ種 は幾何だけなので返さない。``mtllib`` / ``usemtl`` と material は
 読まず、形状に影響させない。呼び出し例: ``mesh = mesh_read_obj(obj_text)``。
 
 ## 参考(サンプルデータ・文献)

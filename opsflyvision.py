@@ -124,7 +124,7 @@ _CATALOG = {
         ("lattice_moire_peak", "flyvision", ["signal", "table"], "table"),
     ],
     # 2026-10-13: the external truth — a measured 3-D path (N, 3) = existing
-    #   `points` sort, its time stamps a `signal`; distance / speed / tau / tau-dot
+    #   `points` data kind, its time stamps a `signal`; distance / speed / tau / tau-dot
     #   as a table of columns.
     "trajectory": [
         ("traj_tau_dot", "flyvision", ["points", "signal"], "table"),

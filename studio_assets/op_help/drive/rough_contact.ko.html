@@ -1,0 +1,26 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">rough_contact — DRIVE <code style="color:#22d3bf">roughcontact</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">matrix × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=None, nu2=None, force_N=None, approach_mm=None, periodic=False, hardness_MPa=None, tol=1e-10, max_iter=2000)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import roughcontact; roughcontact.rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=None, nu2=None, force_N=None, approach_mm=None, periodic=False, hardness_MPa=None, tol=1e-10, max_iter=2000)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsdrive.get(&quot;rough_contact&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>마주 보는 거친 표면의 탄성 접촉을 풀어 압력, 접촉 면적, 틈을 구한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>Solve frictionless elastic contact of facing height maps for pressure, contact area and gap.</p>
+<p>Input heights in mm point toward the opposing surface. Square pixels take a single pitch in mm. Give a normal force in N or an approach in mm from first touch. Approach control requires padded edges. The two moduli (MPa) and Poisson ratios combine as 1/E* = sum((1 - nu**2)/E). An omitted second height map is flat and an omitted second modulus denotes a rigid body.</p>
+<p>Results include pressure in MPa, signed gap and minimum gap in mm, contact area in mm² and a convergence flag. The gap tolerance is relative to the height/displacement scale. The gap error is the largest backward correction in height needed to satisfy the discrete equilibrium, plus a roundoff allowance. The iteration limit applies per grid. Subnormal forces or mean pressures are refused. The small-slope, elastic half-space model marks pressure above an optional hardness without modeling yield. The gap is known at the measured points only, and a scratch narrower than the pitch can fall between them.</p>
+<p>向かい合う面の高さ [mm] を足し、等質弾性半空間の摩擦なし法線接触を解く。ピッチ [mm] は正方画素の一値。荷重 [N] または初接触からの押し込み [mm] を指定する。押し込み指定はパディング境界のみ。弾性率 [MPa] とポアソン比から合成弾性率を求める。硬さ超過は表示するだけで塑性は解かない。</p>
+<p>圧力 [MPa]、符号付きすき間とその最小値 [mm]、接触面積 [mm²]、収束を返す。荷重または平均圧力が非正規化数になる入力は受け付けない。すき間が分かるのは測った点だけで、ピッチより細い傷は点の間に落ちる事がある。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rough_contact_scratch">poc_rough_contact_scratch</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rough_contact_scratch.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">roughcontact</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:love_kernel">love_kernel</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: roughcontact.py — DRIVE 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

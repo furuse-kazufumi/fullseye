@@ -1,6 +1,6 @@
 """3-D volume intensity-transform operators (numpy only).
 
-The *grey-value* side of the ``volume`` sort. :mod:`volops` gave a CT / MRI /
+The *grey-value* side of the ``volume`` data kind. :mod:`volops` gave a CT / MRI /
 industrial-laminography volume its analysis primitives (vesselness, distance
 transform, labelling, region props); this module fills the confirmed gap on the
 *intensity* axis — the 2-D operator set carries 41 grey-value ops while the voxel

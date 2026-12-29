@@ -18,6 +18,8 @@ Nothing here loads anything: text is taken as text. Scripts, pictures and links 
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import ast
 import csv
 import difflib
@@ -37,6 +39,7 @@ import studio_theme
 import fullseye_view_kinds as kinds
 import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _guard_paint
 
 KINDS = ("text", "table", "number", "graph")
 #: The words that belong to each kind, besides ``title`` and ``append``.
@@ -233,7 +236,8 @@ def _tidy(value):
 # --------------------------------------------------------------------------- #
 # value -> message
 # --------------------------------------------------------------------------- #
-def pack(value=None, kind=None, append=False, title="", sort=None, labels=False, **options):
+@_kind_keywords(sort="data_kind")
+def pack(value=None, kind=None, append=False, title="", data_kind=None, labels=False, **options):
     """The message for the viewer, or ``None`` when *value* is none of the four kinds.
 
     *kind* is "text", "table", "number" or "graph"; without it only a value that can be nothing else is taken (see
@@ -3148,9 +3152,11 @@ def _fetched(value, source, fetch):
     return value
 
 
-def of_result(value, sort=""):
+@_kind_keywords(sort="data_kind")
+def of_result(value, data_kind=""):
     """What a result that is no picture is shown as: a text, one number, a row of numbers as a graph, all else as a table.
-    ``None`` when it fits none of them. *sort* is the kind of data that the op says it gives."""
+    ``None`` when it fits none of them. *data_kind* is the operator's output data kind.
+    表示方法を選ぶときに演算子の出力データ種を使う。"""
     if isinstance(value, str):
         return "text"
     if _number(value) is not None or isinstance(value, (bool, np.bool_)):
@@ -3161,7 +3167,7 @@ def of_result(value, sort=""):
         if value.size == 1:
             return "number"
         if value.ndim == 1:
-            return "table" if sort in ("indices", "tokens", "pairs") else "graph"
+            return "table" if data_kind in ("indices", "tokens", "pairs") else "graph"
         return "table" if value.shape[1] <= 64 else None
     if isinstance(value, bytes) or value is None:
         return None
@@ -3479,38 +3485,40 @@ def draw_sign(p, QtGui, QtCore, x, y, size, state, look, on=None):
         return
     F, Qt = QtCore.QPointF, QtCore.Qt
     p.save()
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    colour = QtGui.QColor(on or look.states[state])
-    ink = QtGui.QColor(look.ground if on is None else look.select)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(colour)
-    s = size / 16.0
-    at = lambda a, b: F(x + a * s, y + b * s)                    # noqa: E731
-    pen = QtGui.QPen(ink, max(1.3, 2.0 * s))
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    if state == GOOD:
-        p.drawEllipse(QtCore.QRectF(x + s, y + s, 14 * s, 14 * s))
-        p.setPen(pen)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPolyline([at(4.8, 8.3), at(7.1, 10.6), at(11.3, 5.8)])
-    elif state == BAD:
-        p.drawRoundedRect(QtCore.QRectF(x + 1.5 * s, y + 1.5 * s, 13 * s, 13 * s), 2.5 * s, 2.5 * s)
-        p.setPen(pen)
-        p.drawLine(at(5.3, 5.3), at(10.7, 10.7))
-        p.drawLine(at(10.7, 5.3), at(5.3, 10.7))
-    elif state == WARN:
-        p.drawPolygon([at(8, 1), at(15.4, 14.3), at(0.6, 14.3)])
-        p.setPen(pen)
-        p.drawLine(at(8, 5.8), at(8, 9.3))
-        p.drawPoint(at(8, 11.9))
-    else:
-        pen.setColor(colour)
-        p.setPen(pen)
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawEllipse(QtCore.QRectF(x + 2 * s, y + 2 * s, 12 * s, 12 * s))
-        p.drawLine(at(12.1, 3.9), at(3.9, 12.1))
-    p.restore()
+    try:
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        colour = QtGui.QColor(on or look.states[state])
+        ink = QtGui.QColor(look.ground if on is None else look.select)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(colour)
+        s = size / 16.0
+        at = lambda a, b: F(x + a * s, y + b * s)                    # noqa: E731
+        pen = QtGui.QPen(ink, max(1.3, 2.0 * s))
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        if state == GOOD:
+            p.drawEllipse(QtCore.QRectF(x + s, y + s, 14 * s, 14 * s))
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPolyline([at(4.8, 8.3), at(7.1, 10.6), at(11.3, 5.8)])
+        elif state == BAD:
+            p.drawRoundedRect(QtCore.QRectF(x + 1.5 * s, y + 1.5 * s, 13 * s, 13 * s), 2.5 * s, 2.5 * s)
+            p.setPen(pen)
+            p.drawLine(at(5.3, 5.3), at(10.7, 10.7))
+            p.drawLine(at(10.7, 5.3), at(5.3, 10.7))
+        elif state == WARN:
+            p.drawPolygon([at(8, 1), at(15.4, 14.3), at(0.6, 14.3)])
+            p.setPen(pen)
+            p.drawLine(at(8, 5.8), at(8, 9.3))
+            p.drawPoint(at(8, 11.9))
+        else:
+            pen.setColor(colour)
+            p.setPen(pen)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawEllipse(QtCore.QRectF(x + 2 * s, y + 2 * s, 12 * s, 12 * s))
+            p.drawLine(at(12.1, 3.9), at(3.9, 12.1))
+    finally:
+        p.restore()
 
 
 def _font(QtGui, base, px, bold=False):
@@ -3639,19 +3647,21 @@ def _scale(p, QtGui, QtCore, x, y, width, height, tile, look):
     place = lambda v: x + width * min(1.0, max(0.0, (v - first) / (last - first)))   # noqa: E731
     Qt = QtCore.Qt
     p.save()
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QtGui.QColor(_mix(look.ground, look.text, 0.14)))
-    p.drawRoundedRect(QtCore.QRectF(x, y, width, height), height / 2, height / 2)
-    left, right = x if low is None else place(a), x + width if high is None else place(b)
-    p.setBrush(QtGui.QColor(_mix(look.ground, look.states[GOOD], 0.55)))
-    p.drawRect(QtCore.QRectF(left, y, right - left, height))
-    if value is not None:
-        at = place(value)
-        p.setBrush(QtGui.QColor(look.states[tile["state"]] if tile["state"] in (WARN, BAD) else look.text))
-        p.setPen(QtGui.QPen(QtGui.QColor(look.ground), 1))
-        p.drawRoundedRect(QtCore.QRectF(at - height * 0.42, y - height * 0.7, height * 0.84, height * 2.4), height * 0.3, height * 0.3)
-    p.restore()
+    try:
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QtGui.QColor(_mix(look.ground, look.text, 0.14)))
+        p.drawRoundedRect(QtCore.QRectF(x, y, width, height), height / 2, height / 2)
+        left, right = x if low is None else place(a), x + width if high is None else place(b)
+        p.setBrush(QtGui.QColor(_mix(look.ground, look.states[GOOD], 0.55)))
+        p.drawRect(QtCore.QRectF(left, y, right - left, height))
+        if value is not None:
+            at = place(value)
+            p.setBrush(QtGui.QColor(look.states[tile["state"]] if tile["state"] in (WARN, BAD) else look.text))
+            p.setPen(QtGui.QPen(QtGui.QColor(look.ground), 1))
+            p.drawRoundedRect(QtCore.QRectF(at - height * 0.42, y - height * 0.7, height * 0.84, height * 2.4), height * 0.3, height * 0.3)
+    finally:
+        p.restore()
 
 
 # -- graph ------------------------------------------------------------------------------ #
@@ -3765,154 +3775,159 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False, h
     metrics = QtGui.QFontMetricsF(face)
     line = metrics.height()
     p.save()
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    p.setFont(face)
-    if span is None:
-        p.setPen(Colour(look.muted))
-        if not bare:
-            p.drawText(R(0, 0, width, height), Align.AlignCenter, tr("no finite values"))
-        p.restore()
-        return None
-    x0, x1, y0, y1 = span
-    logx, logy = "x" in graph.log, "y" in graph.log
-    styles = {s["style"] for s in graph.series}
-    if graph.limits:
-        inside = [v for v in graph.limits if v is not None and (v > 0 or not logy)]
-        y0, y1 = min([y0] + inside), max([y1] + inside)
-    if styles & {"bars", "edges"} and not logy:
-        y0, y1 = min(0.0, y0), max(0.0, y1)
-    if y0 == y1:
-        room = abs(y0) * 0.1 or 1.0
-        y0, y1 = (y0 / 2, y1 * 2) if logy else (y0 - room, y1 + room)
-    elif logy:
-        y0, y1 = y0 / (y1 / y0) ** 0.04, y1 * (y1 / y0) ** 0.06
-    else:
-        room = 0.06 * (y1 - y0)
-        solid = styles & {"bars", "edges"}
-        y0, y1 = (y0 if solid and y0 == 0 else y0 - room), (y1 if solid and y1 == 0 else y1 + room)
-    bars = [s for s in graph.series if s["style"] == "bars"]
-    if graph.categories:
-        x0, x1 = min(x0, 0) - 0.5, max(x1, len(graph.categories) - 1) + 0.5
-    elif bars:
-        half = 0.5 * min([_spacing(s["x"]) for s in bars])
-        x0, x1 = x0 - half, x1 + half
-    elif x0 == x1:
-        x0, x1 = (x0 / 2, x1 * 2) if logx else (x0 - 0.5, x1 + 0.5)
-    elif "edges" not in styles:
-        x0, x1 = (x0, x1) if logx else (x0 - 0.015 * (x1 - x0), x1 + 0.015 * (x1 - x0))
-
-    # -- room for the texts ---------------------------------------------------- #
-    named = [s for s in graph.series if s["name"]]
-    legend = _legend(named, metrics, width - 24, line) if len(graph.series) > 1 and named and height > 95 and not bare and "legend" not in hidden else []
-    titles = height > 150 and width > 200 and not bare
-    top = 8 + (line * 1.5 if graph.title and titles else 0) + (len(legend) * line * 1.35 + 4 if legend else 0)
-    ticks_y, labels_y, factor_y = _axis(y0, y1, int(max(2, (height - top) / max(34, 2.6 * line))), logy, _whole([s["y"] for s in graph.series]))
-    left = (0 if bare else 8 + max([metrics.horizontalAdvance(t) for t in labels_y] or [0])) + (line * 1.25 if graph.ylabel and titles else 0) + 6
-    right = 8 if bare else 14
-    ticks_x, labels_x, factor_x = ([], [], "") if graph.categories or bare else _time_axis(
-        x0, x1, max(20.0, width - left - right), metrics.horizontalAdvance("00:00") + 24, graph.time) if graph.time else _axis(x0, x1, int(max(2, (width - left - right) / max(64, 6.5 * px))), logx, _whole([s["x"] for s in graph.series]))
-    xlabel = "  ".join(filter(None, (graph.xlabel if titles else "", factor_x)))      # the factor belongs to the numbers: it is never left out
-    bottom = 4 if bare else 6 + line + (line * 1.3 if xlabel else 0) + 4
-    if factor_y and not bare:
-        top += line
-    if bare:
-        left, top = 4, 4
-    plot = Plot(R(left, top, max(20.0, width - left - right), max(16.0, height - top - bottom)), x0, x1, y0, y1, logx, logy)
-    area = plot.area
-
-    # -- grid and axes ----------------------------------------------------------- #
-    hair = QtGui.QPen(Colour(look.faint_line), 1)
-    if not bare:
-        for value, label in zip(ticks_y, labels_y):
-            y = round(plot.y(value)) + 0.5
-            p.setPen(hair)
-            p.drawLine(F(area.left(), y), F(area.right(), y))
+    try:
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        p.setFont(face)
+        if span is None:
             p.setPen(Colour(look.muted))
-            p.drawText(R(0, y - line, left - 6, 2 * line), Align.AlignRight | Align.AlignVCenter, label)
-        if factor_y:
-            p.drawText(F(max(2.0, left - 6 - metrics.horizontalAdvance(factor_y)), area.top() - line * 0.45), factor_y)
-        below = R(area.left(), area.bottom() + 4, area.width(), line * 1.1)
+            if not bare:
+                p.drawText(R(0, 0, width, height), Align.AlignCenter, tr("no finite values"))
+            return None
+        x0, x1, y0, y1 = span
+        logx, logy = "x" in graph.log, "y" in graph.log
+        styles = {s["style"] for s in graph.series}
+        if graph.limits:
+            inside = [v for v in graph.limits if v is not None and (v > 0 or not logy)]
+            y0, y1 = min([y0] + inside), max([y1] + inside)
+        if styles & {"bars", "edges"} and not logy:
+            y0, y1 = min(0.0, y0), max(0.0, y1)
+        if y0 == y1:
+            room = abs(y0) * 0.1 or 1.0
+            y0, y1 = (y0 / 2, y1 * 2) if logy else (y0 - room, y1 + room)
+        elif logy:
+            y0, y1 = y0 / (y1 / y0) ** 0.04, y1 * (y1 / y0) ** 0.06
+        else:
+            room = 0.06 * (y1 - y0)
+            solid = styles & {"bars", "edges"}
+            y0, y1 = (y0 if solid and y0 == 0 else y0 - room), (y1 if solid and y1 == 0 else y1 + room)
+        bars = [s for s in graph.series if s["style"] == "bars"]
         if graph.categories:
-            _category_labels(p, QtCore, graph.categories, plot, below, metrics)
-        else:
-            last = -1e9
-            for value, label in zip(ticks_x, labels_x):
-                x, half = round(plot.x(value)) + 0.5, metrics.horizontalAdvance(label) / 2
-                p.setPen(QtGui.QPen(Colour(look.line), 1))
-                p.drawLine(F(x, area.bottom()), F(x, area.bottom() + 4))
-                middle = min(max(x, half + 1), width - half - 1)
-                if middle - half > last + 6:
-                    p.setPen(Colour(look.muted))
-                    p.drawText(R(middle - half - 2, below.top(), 2 * half + 4, below.height()), Align.AlignCenter, label)
-                    last = middle + half
-        if xlabel:
-            p.setPen(Colour(look.muted))
-            p.drawText(R(area.left(), below.bottom() + 1, area.width(), line * 1.2), Align.AlignCenter, tips.elided(p, xlabel, area.width(), R(area.left(), below.bottom() + 1, area.width(), line * 1.2), metrics))
-        if graph.ylabel and titles:
-            p.save()
-            p.translate(2 + line * 0.55, area.center().y())
-            p.rotate(-90)
-            p.setPen(Colour(look.muted))
-            p.drawText(R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), Align.AlignCenter,
-                       tips.elided(p, graph.ylabel, area.height(), R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), metrics))
-            p.restore()
-        if graph.title and titles:
-            p.setFont(_font(QtGui, font, px * 1.08, True))
-            p.setPen(Colour(look.title))
-            p.drawText(R(12, 5, width - 24, line * 1.4), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, graph.title, int(width - 24), R(12, 5, width - 24, line * 1.4)))
-            p.setFont(face)
-    base = min(max(0.0, y0), y1) if not logy else y0
-    p.setPen(QtGui.QPen(Colour(look.line), 1))
-    y = round(plot.y(base if styles & {"bars", "edges"} else y0)) + 0.5
-    p.drawLine(F(area.left(), y), F(area.right(), y))
+            x0, x1 = min(x0, 0) - 0.5, max(x1, len(graph.categories) - 1) + 0.5
+        elif bars:
+            half = 0.5 * min([_spacing(s["x"]) for s in bars])
+            x0, x1 = x0 - half, x1 + half
+        elif x0 == x1:
+            x0, x1 = (x0 / 2, x1 * 2) if logx else (x0 - 0.5, x1 + 0.5)
+        elif "edges" not in styles:
+            x0, x1 = (x0, x1) if logx else (x0 - 0.015 * (x1 - x0), x1 + 0.015 * (x1 - x0))
 
-    # -- the values --------------------------------------------------------------- #
-    p.save()
-    p.setClipRect(area.adjusted(-5, -5, 5, 5))
-    histograms = [s for s in graph.series if s["style"] == "edges"]
-    for i, one in enumerate(graph.series):
-        colour = Colour(look.series[i % 8])
-        kind = one["style"]
-        if kind == "bars":
-            _draw_bars(p, QtGui, QtCore, plot, one, bars.index(one), len(bars), base, colour, look)
-        elif kind == "edges":
-            _draw_histogram(p, QtGui, QtCore, plot, one, len(histograms), base, colour, i)
-        elif kind == "points":
-            _draw_points(p, QtGui, QtCore, plot, one, colour, look, i, bare)
-        else:
-            _draw_line(p, QtGui, QtCore, plot, one, colour, look, i, kind == "steps", bare)
-    p.restore()
-    if graph.limits and "limits" not in hidden:
-        pen = QtGui.QPen(Colour(look.muted), 1.5)
-        pen.setDashPattern([4, 3])
-        for value, sign in zip(graph.limits, ("\u2265 ", "\u2264 ")):
-            if value is None or logy and value <= 0:
-                continue
-            y = plot.y(value)
-            p.setPen(pen)
-            p.drawLine(F(area.left(), y), F(area.right(), y))
-            if not bare and area.height() > 60:
-                text = sign + _tidy(value)
-                w = metrics.horizontalAdvance(text)
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(Colour(look.ground))
-                place = R(area.right() - w - 6, y - line - 1 if y - line - 2 > area.top() else y + 2, w + 6, line)
-                p.setOpacity(0.8)
-                p.drawRect(place)
-                p.setOpacity(1.0)
+        # -- room for the texts ---------------------------------------------------- #
+        named = [s for s in graph.series if s["name"]]
+        legend = _legend(named, metrics, width - 24, line) if len(graph.series) > 1 and named and height > 95 and not bare and "legend" not in hidden else []
+        titles = height > 150 and width > 200 and not bare
+        top = 8 + (line * 1.5 if graph.title and titles else 0) + (len(legend) * line * 1.35 + 4 if legend else 0)
+        ticks_y, labels_y, factor_y = _axis(y0, y1, int(max(2, (height - top) / max(34, 2.6 * line))), logy, _whole([s["y"] for s in graph.series]))
+        left = (0 if bare else 8 + max([metrics.horizontalAdvance(t) for t in labels_y] or [0])) + (line * 1.25 if graph.ylabel and titles else 0) + 6
+        right = 8 if bare else 14
+        ticks_x, labels_x, factor_x = ([], [], "") if graph.categories or bare else _time_axis(
+            x0, x1, max(20.0, width - left - right), metrics.horizontalAdvance("00:00") + 24, graph.time) if graph.time else _axis(x0, x1, int(max(2, (width - left - right) / max(64, 6.5 * px))), logx, _whole([s["x"] for s in graph.series]))
+        xlabel = "  ".join(filter(None, (graph.xlabel if titles else "", factor_x)))      # the factor belongs to the numbers: it is never left out
+        bottom = 4 if bare else 6 + line + (line * 1.3 if xlabel else 0) + 4
+        if factor_y and not bare:
+            top += line
+        if bare:
+            left, top = 4, 4
+        plot = Plot(R(left, top, max(20.0, width - left - right), max(16.0, height - top - bottom)), x0, x1, y0, y1, logx, logy)
+        area = plot.area
+
+        # -- grid and axes ----------------------------------------------------------- #
+        hair = QtGui.QPen(Colour(look.faint_line), 1)
+        if not bare:
+            for value, label in zip(ticks_y, labels_y):
+                y = round(plot.y(value)) + 0.5
+                p.setPen(hair)
+                p.drawLine(F(area.left(), y), F(area.right(), y))
                 p.setPen(Colour(look.muted))
-                p.drawText(place, Align.AlignCenter, text)
-    y = 6 + (line * 1.5 if graph.title and titles else 0)
-    for row in legend:
-        x = 12.0
-        for one, wide in row:
-            i = graph.series.index(one)
-            draw_key(p, QtGui, QtCore, x, y + line * 0.6, one["style"], look, i)
-            p.setPen(Colour(look.text))
-            p.drawText(R(x + 27, y, wide, line * 1.2), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, one["name"], wide, R(x, y, wide + 27, line * 1.2), metrics))
-            x += 27 + wide + 16
-        y += line * 1.35
-    p.restore()
+                p.drawText(R(0, y - line, left - 6, 2 * line), Align.AlignRight | Align.AlignVCenter, label)
+            if factor_y:
+                p.drawText(F(max(2.0, left - 6 - metrics.horizontalAdvance(factor_y)), area.top() - line * 0.45), factor_y)
+            below = R(area.left(), area.bottom() + 4, area.width(), line * 1.1)
+            if graph.categories:
+                _category_labels(p, QtCore, graph.categories, plot, below, metrics)
+            else:
+                last = -1e9
+                for value, label in zip(ticks_x, labels_x):
+                    x, half = round(plot.x(value)) + 0.5, metrics.horizontalAdvance(label) / 2
+                    p.setPen(QtGui.QPen(Colour(look.line), 1))
+                    p.drawLine(F(x, area.bottom()), F(x, area.bottom() + 4))
+                    middle = min(max(x, half + 1), width - half - 1)
+                    if middle - half > last + 6:
+                        p.setPen(Colour(look.muted))
+                        p.drawText(R(middle - half - 2, below.top(), 2 * half + 4, below.height()), Align.AlignCenter, label)
+                        last = middle + half
+            if xlabel:
+                p.setPen(Colour(look.muted))
+                p.drawText(R(area.left(), below.bottom() + 1, area.width(), line * 1.2), Align.AlignCenter, tips.elided(p, xlabel, area.width(), R(area.left(), below.bottom() + 1, area.width(), line * 1.2), metrics))
+            if graph.ylabel and titles:
+                p.save()
+                try:
+                    p.translate(2 + line * 0.55, area.center().y())
+                    p.rotate(-90)
+                    p.setPen(Colour(look.muted))
+                    p.drawText(R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), Align.AlignCenter,
+                               tips.elided(p, graph.ylabel, area.height(), R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), metrics))
+                finally:
+                    p.restore()
+            if graph.title and titles:
+                p.setFont(_font(QtGui, font, px * 1.08, True))
+                p.setPen(Colour(look.title))
+                p.drawText(R(12, 5, width - 24, line * 1.4), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, graph.title, int(width - 24), R(12, 5, width - 24, line * 1.4)))
+                p.setFont(face)
+        base = min(max(0.0, y0), y1) if not logy else y0
+        p.setPen(QtGui.QPen(Colour(look.line), 1))
+        y = round(plot.y(base if styles & {"bars", "edges"} else y0)) + 0.5
+        p.drawLine(F(area.left(), y), F(area.right(), y))
+
+        # -- the values --------------------------------------------------------------- #
+        p.save()
+        try:
+            p.setClipRect(area.adjusted(-5, -5, 5, 5))
+            histograms = [s for s in graph.series if s["style"] == "edges"]
+            for i, one in enumerate(graph.series):
+                colour = Colour(look.series[i % 8])
+                kind = one["style"]
+                if kind == "bars":
+                    _draw_bars(p, QtGui, QtCore, plot, one, bars.index(one), len(bars), base, colour, look)
+                elif kind == "edges":
+                    _draw_histogram(p, QtGui, QtCore, plot, one, len(histograms), base, colour, i)
+                elif kind == "points":
+                    _draw_points(p, QtGui, QtCore, plot, one, colour, look, i, bare)
+                else:
+                    _draw_line(p, QtGui, QtCore, plot, one, colour, look, i, kind == "steps", bare)
+        finally:
+            p.restore()
+        if graph.limits and "limits" not in hidden:
+            pen = QtGui.QPen(Colour(look.muted), 1.5)
+            pen.setDashPattern([4, 3])
+            for value, sign in zip(graph.limits, ("\u2265 ", "\u2264 ")):
+                if value is None or logy and value <= 0:
+                    continue
+                y = plot.y(value)
+                p.setPen(pen)
+                p.drawLine(F(area.left(), y), F(area.right(), y))
+                if not bare and area.height() > 60:
+                    text = sign + _tidy(value)
+                    w = metrics.horizontalAdvance(text)
+                    p.setPen(Qt.PenStyle.NoPen)
+                    p.setBrush(Colour(look.ground))
+                    place = R(area.right() - w - 6, y - line - 1 if y - line - 2 > area.top() else y + 2, w + 6, line)
+                    p.setOpacity(0.8)
+                    p.drawRect(place)
+                    p.setOpacity(1.0)
+                    p.setPen(Colour(look.muted))
+                    p.drawText(place, Align.AlignCenter, text)
+        y = 6 + (line * 1.5 if graph.title and titles else 0)
+        for row in legend:
+            x = 12.0
+            for one, wide in row:
+                i = graph.series.index(one)
+                draw_key(p, QtGui, QtCore, x, y + line * 0.6, one["style"], look, i)
+                p.setPen(Colour(look.text))
+                p.drawText(R(x + 27, y, wide, line * 1.2), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, one["name"], wide, R(x, y, wide + 27, line * 1.2), metrics))
+                x += 27 + wide + 16
+            y += line * 1.35
+    finally:
+        p.restore()
     return plot
 
 
@@ -3999,11 +4014,13 @@ def draw_key(p, QtGui, QtCore, x, y, style, look, index):
         p.setPen(_pen(QtGui, QtCore, colour, index))
         p.drawLine(QtCore.QPointF(x, y), QtCore.QPointF(x + 20, y))
     p.save()
-    p.setPen(QtCore.Qt.PenStyle.NoPen)
-    p.setBrush(colour)
-    p.translate(x + 10, y)
-    p.drawPath(_marker(QtGui, QtCore, index, 3.8))
-    p.restore()
+    try:
+        p.setPen(QtCore.Qt.PenStyle.NoPen)
+        p.setBrush(colour)
+        p.translate(x + 10, y)
+        p.drawPath(_marker(QtGui, QtCore, index, 3.8))
+    finally:
+        p.restore()
 
 
 def _draw_line(p, QtGui, QtCore, plot, one, colour, look, index, steps, bare):
@@ -4042,13 +4059,15 @@ def _thin(x, y, width):
 
 def _stamp(p, QtGui, QtCore, x, y, path, colour, look, ring=True):
     p.save()
-    p.setPen(QtGui.QPen(QtGui.QColor(look.ground), 1.4) if ring else QtCore.Qt.PenStyle.NoPen)
-    p.setBrush(colour)
-    for u, v in zip(x.tolist(), y.tolist()):
-        p.translate(u, v)
-        p.drawPath(path)
-        p.translate(-u, -v)
-    p.restore()
+    try:
+        p.setPen(QtGui.QPen(QtGui.QColor(look.ground), 1.4) if ring else QtCore.Qt.PenStyle.NoPen)
+        p.setBrush(colour)
+        for u, v in zip(x.tolist(), y.tolist()):
+            p.translate(u, v)
+            p.drawPath(path)
+            p.translate(-u, -v)
+    finally:
+        p.restore()
 
 
 def _draw_points(p, QtGui, QtCore, plot, one, colour, look, index, bare):
@@ -4073,15 +4092,17 @@ def _draw_bars(p, QtGui, QtCore, plot, one, place, count, base, colour, look):
     gap = 2.0 if each >= 8 and count > 1 else 0.0
     zero = float(plot.y(base))
     p.save()
-    p.setPen(QtCore.Qt.PenStyle.NoPen)
-    p.setBrush(colour)
-    places, tops = np.asarray(plot.x(x), np.float64), np.asarray(plot.y(y), np.float64)
-    for u, v in zip(places.tolist(), tops.tolist()):
-        if not (math.isfinite(u) and math.isfinite(v)) or v == zero:
-            continue
-        left = u + (place - count / 2) * each + gap / 2
-        _bar(p, QtGui, QtCore, left, each - gap, zero, v)
-    p.restore()
+    try:
+        p.setPen(QtCore.Qt.PenStyle.NoPen)
+        p.setBrush(colour)
+        places, tops = np.asarray(plot.x(x), np.float64), np.asarray(plot.y(y), np.float64)
+        for u, v in zip(places.tolist(), tops.tolist()):
+            if not (math.isfinite(u) and math.isfinite(v)) or v == zero:
+                continue
+            left = u + (place - count / 2) * each + gap / 2
+            _bar(p, QtGui, QtCore, left, each - gap, zero, v)
+    finally:
+        p.restore()
 
 
 def _bar(p, QtGui, QtCore, left, width, zero, end):
@@ -4106,26 +4127,28 @@ def _draw_histogram(p, QtGui, QtCore, plot, one, count, base, colour, index):
     zero = float(plot.y(base))
     y = np.where(np.isfinite(y), y, zero)
     p.save()
-    if count == 1 and len(y) and (edges[-1] - edges[0]) / len(y) >= 3:
-        p.setPen(QtCore.Qt.PenStyle.NoPen)
-        p.setBrush(colour)
-        gap = 1.0 if (edges[-1] - edges[0]) / len(y) < 8 else 2.0
-        for a, b, v in zip(edges[:-1].tolist(), edges[1:].tolist(), y.tolist()):
-            if v != zero:
-                p.drawRect(QtCore.QRectF(a + gap / 2, min(v, zero), max(0.5, b - a - gap), abs(v - zero)))
-    else:                                                        # many bars or several histograms: outline and a light ground
-        xs, ys = _thin(np.repeat(edges, 2)[1:-1], np.repeat(y, 2), plot.area.width())
-        points = [QtCore.QPointF(edges[0], zero)] + [QtCore.QPointF(a, b) for a, b in zip(xs.tolist(), ys.tolist())] + [QtCore.QPointF(edges[-1], zero)]
-        ground = QtGui.QColor(colour)
-        ground.setAlphaF(0.9 if count == 1 else 0.14)
-        p.setPen(QtCore.Qt.PenStyle.NoPen)
-        p.setBrush(ground)
-        p.drawPolygon(QtGui.QPolygonF(points))
-        if count > 1:
-            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-            p.setPen(_pen(QtGui, QtCore, colour, index, 1.8))
-            p.drawPolyline(QtGui.QPolygonF(points))
-    p.restore()
+    try:
+        if count == 1 and len(y) and (edges[-1] - edges[0]) / len(y) >= 3:
+            p.setPen(QtCore.Qt.PenStyle.NoPen)
+            p.setBrush(colour)
+            gap = 1.0 if (edges[-1] - edges[0]) / len(y) < 8 else 2.0
+            for a, b, v in zip(edges[:-1].tolist(), edges[1:].tolist(), y.tolist()):
+                if v != zero:
+                    p.drawRect(QtCore.QRectF(a + gap / 2, min(v, zero), max(0.5, b - a - gap), abs(v - zero)))
+        else:                                                        # many bars or several histograms: outline and a light ground
+            xs, ys = _thin(np.repeat(edges, 2)[1:-1], np.repeat(y, 2), plot.area.width())
+            points = [QtCore.QPointF(edges[0], zero)] + [QtCore.QPointF(a, b) for a, b in zip(xs.tolist(), ys.tolist())] + [QtCore.QPointF(edges[-1], zero)]
+            ground = QtGui.QColor(colour)
+            ground.setAlphaF(0.9 if count == 1 else 0.14)
+            p.setPen(QtCore.Qt.PenStyle.NoPen)
+            p.setBrush(ground)
+            p.drawPolygon(QtGui.QPolygonF(points))
+            if count > 1:
+                p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+                p.setPen(_pen(QtGui, QtCore, colour, index, 1.8))
+                p.drawPolyline(QtGui.QPolygonF(points))
+    finally:
+        p.restore()
 
 
 def _category_labels(p, QtCore, names, plot, below, metrics):
@@ -4227,28 +4250,28 @@ def _base(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.counts = []
 
+        @_guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
-            p.setPen(QtGui.QColor(studio_theme.colour("line")))
-            p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
-            if self.counts:
-                look = Look()
-                look.ground = studio_theme.colour("chrome")
-                look.states = (look.text, *(readable(studio_theme.colour(r), look.ground) for r in ("ok", "warn", "err", "muted")))
-                p.setFont(_font(QtGui, self.font(), 12.5, True))
-                x = self.width() - 12.0
-                for state, text in self.counts:
-                    wide = p.fontMetrics().horizontalAdvance(text)
-                    if x - wide - 24 < 150:
-                        break
-                    x -= wide
-                    p.setPen(QtGui.QColor(look.states[state]))
-                    p.drawText(QtCore.QRectF(x, 0, wide + 2, self.height() - 1), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
-                    x -= 20
-                    draw_sign(p, QtGui, QtCore, x, self.height() / 2 - 8.5, 16, state, look)
-                    x -= 14
-            p.end()
+            with QtGui.QPainter(self) as p:
+                p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
+                p.setPen(QtGui.QColor(studio_theme.colour("line")))
+                p.drawLine(0, self.height() - 1, self.width(), self.height() - 1)
+                if self.counts:
+                    look = Look()
+                    look.ground = studio_theme.colour("chrome")
+                    look.states = (look.text, *(readable(studio_theme.colour(r), look.ground) for r in ("ok", "warn", "err", "muted")))
+                    p.setFont(_font(QtGui, self.font(), 12.5, True))
+                    x = self.width() - 12.0
+                    for state, text in self.counts:
+                        wide = p.fontMetrics().horizontalAdvance(text)
+                        if x - wide - 24 < 150:
+                            break
+                        x -= wide
+                        p.setPen(QtGui.QColor(look.states[state]))
+                        p.drawText(QtCore.QRectF(x, 0, wide + 2, self.height() - 1), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+                        x -= 20
+                        draw_sign(p, QtGui, QtCore, x, self.height() / 2 - 8.5, 16, state, look)
+                        x -= 14
 
         def judge(self, counts):
             """*counts* of the states -> the signs at the right, the worst at the far right."""
@@ -4395,13 +4418,10 @@ def _base(QtWidgets, QtGui, QtCore):
             image.setDotsPerMeterX(round(96 * scale / 0.0254))   # so that a report shows it as large as the window
             image.setDotsPerMeterY(round(96 * scale / 0.0254))
             image.fill(QtGui.QColor(look.ground))
-            p = QtGui.QPainter(image)
-            p.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing)
-            p.scale(scale, scale)
-            try:
+            with QtGui.QPainter(image) as p:
+                p.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing)
+                p.scale(scale, scale)
                 draw(p)
-            finally:
-                p.end()
             return image, whole
 
         def copy(self, what=None):
@@ -4957,11 +4977,13 @@ def _paint_head(p, QtGui, QtCore, rect, name, more, right, arrow, look, font, px
     if arrow:
         x, y, s = rect.right() - 7 - 0.6 * px, rect.top() + high / 2 + (1 if more else 0), 0.3 * px * arrow
         p.save()
-        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QtGui.QColor(look.accent))
-        p.drawPolygon([QtCore.QPointF(x - 0.38 * px, y + s * 0.6), QtCore.QPointF(x + 0.38 * px, y + s * 0.6), QtCore.QPointF(x, y - s * 0.9)])
-        p.restore()
+        try:
+            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QtGui.QColor(look.accent))
+            p.drawPolygon([QtCore.QPointF(x - 0.38 * px, y + s * 0.6), QtCore.QPointF(x + 0.38 * px, y + s * 0.6), QtCore.QPointF(x, y - s * 0.9)])
+        finally:
+            p.restore()
 
 
 def _paint_cell(p, QtGui, QtCore, rect, table, row, column, look, font, px, words, chosen=False):
@@ -5106,13 +5128,13 @@ def table_pane(QtWidgets, QtGui, QtCore):
             else:
                 super().wheelEvent(event)
 
+        @_guard_paint
         def paintEvent(self, event):
             super().paintEvent(event)
             if self.pane.table is not None and self.pane.table.rows == 0:
-                p = QtGui.QPainter(self.viewport())
-                p.setPen(QtGui.QColor(self.pane.look.muted))
-                p.drawText(self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, tr("no rows"))
-                p.end()
+                with QtGui.QPainter(self.viewport()) as p:
+                    p.setPen(QtGui.QColor(self.pane.look.muted))
+                    p.drawText(self.viewport().rect(), Qt.AlignmentFlag.AlignCenter, tr("no rows"))
             self.pane.was_drawn()
 
     class TablePane(Base):
@@ -5511,6 +5533,7 @@ def _drawn(QtWidgets, QtGui, QtCore):
         def viewport(self):
             return self
 
+        @_guard_paint
         def paintEvent(self, _event):
             ratio = self.devicePixelRatioF()
             size = QtCore.QSize(round(self.width() * ratio), round(self.height() * ratio))

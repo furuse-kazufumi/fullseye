@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_eccentricity)
 examples: [gallery2d_features, group_parts, poc_rotation_invariance_audit]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # eccentricity — 2D `features` op
@@ -34,7 +34,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 ## 使い方
 
 楕円パラメータ由来の 3 つの形状指標 ``(Anisometry, Bulkiness, StructureFactor)``
-を、``match`` ソートの 3 成分ベクトルで返す(1 スカラーでは 3 値を表せないため、
+を、``match`` データ種の 3 成分ベクトルで返す(1 スカラーでは 3 値を表せないため、
 ``area_center`` と同じ形)。
 
 ``Ra``/``Rb`` を同じモーメントを持つ楕円の半径、``A`` を面積として

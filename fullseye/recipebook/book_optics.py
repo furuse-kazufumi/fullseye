@@ -6,7 +6,7 @@ acoustics, piv, flyvision, specular, lightfield, photon, astrostack, interferome
 
 Every sample is synthetic with a closed-form truth (thick-lens EFL, Wien's law, Malus's law, Fresnel DoLP,
 round-trip time of flight, FMCW range / Doppler bins, Airy MTF50 and so on). Stages run through
-``fs.ledger.<op>``, whose result adapters return the declared sort (the raw bodies of the astrostack / piv /
+``fs.ledger.<op>``, whose result adapters return the declared data kind (the raw bodies of the astrostack / piv /
 lightfield simulators and estimators return ``(value, info)`` tuples), so simulators start the chains.
 """
 from __future__ import annotations

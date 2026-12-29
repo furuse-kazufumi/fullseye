@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 8d925234d62d -->
+<!-- i18n-source-sha: 52f66035f064 -->
 # FullseyeEngine — 執行已設計管線的執行環境
 
 <!-- i18n-switcher -->
@@ -10,7 +10,7 @@
 - **設計(author)**：Fullseye Studio → `Save pipeline` 匯出 JSON([STUDIO_GUIDE.md](STUDIO_GUIDE.md))。
 - **執行(execute)**：`FullseyeEngine.load("pipeline.json").run(frame)` —— **輸入 numpy 陣列，輸出 numpy 陣列**。不需要檔案 I/O，也不需要 GUI。
 
-管線是由 `(op, a, b)` 組成的階段清單。引擎可以從 Studio 的 JSON、`--ops` 字串，或 Python 清單載入，檢查輸入輸出的 sort，調整每個階段的旋鈕，並對 numpy 影格執行(整體執行、執行到中途、或逐階段執行)。它也會進行結構驗證(未知運算子、sort 不一致)，這與 Studio 診斷面板中的檢查完全相同。
+管線是由 `(op, a, b)` 組成的階段清單。引擎可以從 Studio 的 JSON、`--ops` 字串，或 Python 清單載入，檢查輸入輸出的 資料種類，調整每個階段的旋鈕，並對 numpy 影格執行(整體執行、執行到中途、或逐階段執行)。它也會進行結構驗證(未知運算子、資料種類 不一致)，這與 Studio 診斷面板中的檢查完全相同。
 
 ---
 
@@ -22,7 +22,7 @@ import fullseye, numpy as np
 frame = np.clip(np.random.default_rng(0).random((64, 64)), 0, 1)   # gray H×W in [0,1]
 
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 各階段的中間結果(清單)
 ```
@@ -51,10 +51,10 @@ steps = eng.run_stepwise(frame)                     # 各階段的中間結果(�
 | `load(path)` *(classmethod)* | `FullseyeEngine` | 從 Studio 的 JSON 載入 |
 | `from_ops(ops, a=0.5, b=0.5, name=…)` *(classmethod)* | `FullseyeEngine` | 從逗號分隔的 ops 字串載入(共用旋鈕) |
 | `from_dict(d, name=…)` *(classmethod)* | `FullseyeEngine` | 從 `{"stages": [...]}` 載入 |
-| `describe()` | `list[dict]` | 每個階段的 `{index, op, a, b, in_sort, out_sort, halcon, known}` |
+| `describe()` | `list[dict]` | 每個階段的 `{index, op, a, b, in_kind, out_kind, halcon, known}` |
 | `op_names()` | `list[str]` | 各階段的運算子名稱 |
-| `input_sort()` | `str \| None` | 管線所期望的輸入 sort(第一個已知 op 的 in_sort) |
-| `output_sort()` | `str \| None` | 管線回傳的輸出 sort(最後一個已知 op 的 out_sort) |
+| `input_kind()` | `str \| None` | 管線所期望的輸入 資料種類(第一個已知 op 的 in_kind) |
+| `output_kind()` | `str \| None` | 管線回傳的輸出 資料種類(最後一個已知 op 的 out_kind) |
 | `validate()` | `list[dict]` | 結構性問題 `{index, op, severity, message}`。`[]` 表示健全 |
 | `is_runnable()` | `bool` | 若所有階段都能解析為已知運算子(沒有 error)則為 `True` |
 | `get_knobs(i)` | `tuple` | 階段 `i` 的旋鈕 `(a, b)` |
@@ -68,11 +68,11 @@ steps = eng.run_stepwise(frame)                     # 各階段的中間結果(�
 | `save(path)` | `None` | 將 `to_dict()` 儲存為 JSON |
 | `len(eng)` | `int` | 階段數 |
 
-`diagnose_stages(stages)` 是一個不需要建立引擎即可驗證階段清單的函式，是 `validate()` 的實際實作。未知運算子的 `severity` 為 `"error"`，相鄰階段 sort 不一致時為 `"warning"`。
+`diagnose_stages(stages)` 是一個不需要建立引擎即可驗證階段清單的函式，是 `validate()` 的實際實作。未知運算子的 `severity` 為 `"error"`，相鄰階段 資料種類 不一致時為 `"warning"`。
 
-### 關於 sort(型別)
+### 關於 資料種類(型別)
 
-每個運算子都宣告輸入/輸出的 **sort**：`image`(gray H×W float64 [0,1]) / `region`(二值 {0,1}) / `color`(H×W×3 RGB) / `feature`(純量 float) / `contour`(XLD dict) / `volume`(3D 堆疊) / `any`(可與任何型別連接)。當相鄰階段的 out→in 不相符時，`validate()` 會發出警告(`any` 永遠視為相符)。
+每個運算子都宣告輸入/輸出的 **資料種類**：`image`(gray H×W float64 [0,1]) / `region`(二值 {0,1}) / `color`(H×W×3 RGB) / `feature`(純量 float) / `contour`(XLD dict) / `volume`(3D 堆疊) / `any`(可與任何型別連接)。當相鄰階段的 out→in 不相符時，`validate()` 會發出警告(`any` 永遠視為相符)。
 
 ---
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_shape_from_polarization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # sfp_disambiguate — OPTICS `shape_from_polarization` op
@@ -49,7 +49,7 @@ Pixels outside *mask* (default ``candidates["valid"]``) are set to
 reach): ``invalid="raise"`` refuses (fail-closed), ``"exclude"`` drops them
 to the background.
 
-Returns an ``(H, W, 3)`` float64 unit normal map (the ``normalmap`` sort).
+Returns an ``(H, W, 3)`` float64 unit normal map (the ``normalmap`` data kind).
 
 **Raises** ``ValueError``: *candidates* not an :func:`sfp_normals`
 result; unknown *prior* / *invalid*; a prior's array missing or of the

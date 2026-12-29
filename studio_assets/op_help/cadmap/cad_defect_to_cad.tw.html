@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code> 是 (H, W) 的整數標籤影像(忽略 <code style="color:#22d3bf">background</code>,bool 遮罩也可以)。對每個標籤發射所有像素的視線,累計命中的面以及這些像素<b>在面上所佔的實際面積</b>。面積不是像素數,而是</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>其中 <code style="color:#22d3bf">cosα</code> 是相對光軸的傾斜,<code style="color:#22d3bf">cosθ</code> 是視線與面法線的夾角。<b>越是斜著看的面,1 個像素覆蓋的面積越大</b>,這正是透視投影的 Jacobian, 若這裡維持 <code style="color:#22d3bf">Z^2/(fx*fy)</code>,傾斜面上的瑕疵就會顯得偏小(60 度時正好減半)。</p>
-<p>回傳值是每個標籤一個 dict 的 list(<code style="color:#22d3bf">table</code> sort):</p>
+<p>回傳值是每個標籤一個 dict 的 list(<code style="color:#22d3bf">table</code> 資料種類):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        標籤值。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     該標籤的像素數。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        命中 CAD 的像素數。<code style="color:#22d3bf">hit_fraction</code> = 其比例。</p>

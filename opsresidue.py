@@ -39,7 +39,7 @@ _MOD = {"residue": residue}
 #   * matrix  — residues of many samples at once, band axis first, (N, M).
 #   * image2d — the two images compared by the image ops.
 #   * table   — every op returns a dict (value, margins, per-band residuals, the
-#     faulty band): the existing table sort.
+#     faulty band): the existing table data kind.
 #
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {

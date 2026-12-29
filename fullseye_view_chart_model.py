@@ -12,6 +12,8 @@ its pixels are ``table[codes]``: chart and picture cannot disagree, and a drag n
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import csv
 import io
 import math
@@ -3057,7 +3059,8 @@ def _packed(images, names=None, units=None, planes=None, note="", **options):
     return {"kind": "chart", "label": "", "meta": meta, "arrays": [_wire(a) for a in arrays] + [_wire(as_image(v, k)) for k, v in planes.items()]}
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", **options):
+@_kind_keywords(sort="data_kind")
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", **options):
     """The message for ``fullseye.show(value, kind="chart", view="hue")``: one picture, or a list of pictures to be laid over each other.
     *kind* may also be the name of the view: "histogram", "profile", "joint", "scatter"."""
     if kind in VIEWS:

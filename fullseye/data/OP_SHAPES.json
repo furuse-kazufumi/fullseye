@@ -91,7 +91,7 @@
       ],
       "shape": "join",
       "derived_from": {
-        "direct_edges": 61,
+        "direct_edges": 62,
         "join_edges": 1,
         "reduce_edges": 0
       },
@@ -1138,7 +1138,7 @@
       ],
       "shape": "join",
       "derived_from": {
-        "direct_edges": 61,
+        "direct_edges": 62,
         "join_edges": 1,
         "reduce_edges": 0
       },

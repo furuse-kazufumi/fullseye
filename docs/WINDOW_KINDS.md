@@ -51,7 +51,7 @@ import numpy as np
 OPTIONS = ("colour",)
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", colour="#ff8800"):
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", colour="#ff8800"):
     if kind != "swatch":                 # None = "not mine": the next kind is asked
         return None
     return {"kind": "swatch", "label": "", "meta": {"colour": colour}, "arrays": [np.zeros(1)]}

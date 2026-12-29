@@ -1,10 +1,10 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">keypoints_rowcol_to_uv — REPRCONV <code style="color:#22d3bf">keypoint</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">keypoints</code> → <code style="color:#22d3bf">keypoints</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">keypoints</code> → <code style="color:#22d3bf">keypoints</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.keypoints_rowcol_to_uv(keypoints)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import reprconv; reprconv.keypoints_rowcol_to_uv(keypoints)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsreprconv.get(&quot;keypoints_rowcol_to_uv&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>image points <code style="color:#22d3bf">(row, col)</code> → <code style="color:#22d3bf">(u, v) = (col, row)</code>। <code style="color:#22d3bf">keypoints</code> sort की दो conventions के बीच का पुल।</p>
+<p>image points <code style="color:#22d3bf">(row, col)</code> → <code style="color:#22d3bf">(u, v) = (col, row)</code>। <code style="color:#22d3bf">keypoints</code> डेटा प्रकार की दो conventions के बीच का पुल।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p><code style="color:#22d3bf">keypoints</code> 型には 2 つの軸の約束が同居している(実測): <code style="color:#22d3bf">calib.project_3d_point</code> などは <b>(row, col)</b>、<code style="color:#22d3bf">project_points</code> / <code style="color:#22d3bf">dlt_pose</code> / <code style="color:#22d3bf">pnp_ransac</code> は <b>(u, v) = (列, 行)</b>。取り違えても例外は出ず、姿勢が鏡に映ったように出る(W2 の実測: t = (−0.565, 0.61, 3.21) のはずが (0.1, −0.05, 3.0))。列を入れ替えるだけだが、<b>どちらの向きかを op 名に書く</b>ため</p>
 <p>逆向きの <code style="color:#22d3bf">keypoints_uv_to_rowcol</code> と 2 本に分けてある(中身は同じ入れ替え)。</p>

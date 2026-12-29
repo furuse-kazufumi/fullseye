@@ -563,7 +563,7 @@ def rec_dstretch(col):
     """DStretch-style decorrelation on RGB.
 
     NOTE (recorded as a finding): fs.spec_decorrelation_stretch refuses B=3
-    (RGB is the `color` sort, cubes are B>3) -- by-contract fail-closed, but it
+    (RGB is the `color` data kind, cubes are B>3) -- by-contract fail-closed, but it
     means the classic archaeology "DStretch on an RGB photo" use case has no
     spectral-op path. The registered HALCON-parity op `principal_comp`
     (color->color PCA) covers it.

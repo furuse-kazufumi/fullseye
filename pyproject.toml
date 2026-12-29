@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.3.12"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,052 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+version = "1.4.0"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,065 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -198,8 +198,8 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # `torch_lazy` is the lazy torch/torch.nn.functional shim imported by
   # accel_match / match3d / feat_* — it MUST ship or those modules ImportError
   # on a pip install (it keeps `import torch`, ~700 ms, off every start-up).
-  "api", "param_specs", "ops", "backend_safe", "torch_lazy", "safe_xml", "json_safety", "fileio", "opsfileio", "_archive_tarxz",
-  "geometry_validation", "jacobian_stats",
+  "api", "param_specs", "ops", "backend_safe", "torch_lazy", "safe_xml", "json_safety", "fileio", "opsfileio", "_archive_tarxz", "_data_kind",
+  "geometry_validation", "jacobian_stats", "roughcontact",
   # arrayguard: shared pre-conversion array-size refusal formatter.  volops and
   # several public operators import it, so it must be present in every wheel.
   "arrayguard",
@@ -239,7 +239,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # root モジュールが py-modules から落ちると wheel から黙って消える(2026-09-05 / 09-14 の事故と同じ族)。
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
-  "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
+  "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_paint", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
   "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_tips", "fullseye_view_guide", "fullseye_view_tour", "fullseye_view_ask", "fullseye_view_insets", "fullseye_view_insets_model", "fullseye_view_insets_words", "fullseye_view_insets_files", "fullseye_view_insets_plot", "fullseye_view_insets_report", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
   # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.
@@ -364,6 +364,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # グリフ照合(指定の字と合っているかを測り、誤字を置き換える)。annotate の
   # フォント解決と豆腐検出を使い回す。2026-09-17 追加。
   "glyphops",
+  "jointeffort", "armfamilies", "reasons",
   # AOI(自動外観検査)の前段 3 op(フラット補正 / 平行移動の位置合わせ / タイル統計の地図)。
   # 測る層の手前が公開面のどこにも無かった(実装 2026-09-15、台帳に載せたのは 2026-10-23)。
   "aoi", "symmetry2d", "opsaoi",
@@ -389,6 +390,8 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "defs_io", "json_strict", "studio_editops", "studio_editops_qt", "studio_keymap", "studio_keymap_qt", "studio_panels", "studio_params_model", "studio_params_qt", "studio_program", "studio_program_i18n", "studio_project", "studio_pyedit_complete", "studio_pyedit_i18n", "studio_pyedit_qt", "studio_pyedit_safe", "studio_pyedit_syntax", "studio_pyedit_values", "studio_pyedit_vars_qt", "studio_pymode", "studio_settings", "studio_theme",
   # Studio の「?」(AI に聞く、2026-11-30): 相談文と URL を作る論理(Qt なし)と、その窓。studio.py が import する
   "studio_ask", "studio_ask_qt",
+  # The suggestion box: the text and the links (no Qt), its words, its window. / 目安箱
+  "fullseye_suggest", "fullseye_suggest_icon", "fullseye_suggest_words", "fullseye_suggest_qt",
   "studio_result", "sample_images", "sample_data", "accuracy_bench",
   "evolve", "problems", "baseline", "robust",
   "verify_auto", "honest_summary", "dispositions", "catalog", "report",

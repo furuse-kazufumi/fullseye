@@ -127,6 +127,8 @@ OPS = [
     "select_shape_xld",              # contour -> contour 形状特徴で輪郭選別
     "contour_point_num_xld",         # contour -> feature 輪郭点数
     "edges_color_sub_pix",           # color -> contour   カラー下位画素エッジ
+    "edges_color_sub_pix_dizenzo",   # color -> contour   同上。3 つの色の勾配をまとめた Di Zenzo の向き
+    "edges_sub_pix_step",            # image -> contour   段の縁の位置を、ぼけの幅から起こす下位画素エッジ
     "lines_color",                   # color -> contour   カラー線抽出
     "m1_measure_projection",         # image -> feature   計測線上の輝度射影(平均)
     "m1_measure_pos",                # image -> contour   計測線上のエッジ位置
@@ -256,14 +258,14 @@ def main() -> int:
     failures = []
     for name in OPS:
         op = ops._BY_NAME[name]
-        x = input_for(op.in_sort)
+        x = input_for(op.in_kind)
         try:
             out1 = op.fn(_copy_input(x), 0.5, 0.5)
         except Exception as e:  # 例外は握り潰さず記録して大声で失敗させる
             failures.append(f"{name}: RAISED {type(e).__name__}: {e}")
             continue
         # 契約1: 有限 + 宣言 out_sort に一致
-        _assert_finite_and_typed(name, out1, op.out_sort)
+        _assert_finite_and_typed(name, out1, op.out_kind)
         # 契約2: 決定的（同一入力 → ビット一致）
         out2 = op.fn(_copy_input(x), 0.5, 0.5)
         assert _equal(out1, out2), f"{name}: 非決定的（同一入力で出力が異なる）"

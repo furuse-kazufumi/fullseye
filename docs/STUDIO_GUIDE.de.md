@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 8cedd3ed08cc -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -85,8 +85,8 @@ den Inhalt zu studieren.
 - **Kategoriefilter**: "all categories" + alle Kategorien der Op-Liste (die `category` von `api.list_ops(include_algo=True)`: smoothing / edges / morphology / segmentation / features /
   texture / region / contour / color / frequency / restoration / 3d …).
 - **Suchfeld**: Teilstring-Filterung über Operatorname · HALCON-Alias · Kategorie (mit Lösch-Schaltfläche).
-- **Liste**: Jede Zeile zeigt `name [in_sort → out_sort]`. **Per Doppelklick einfügen**. Beim Überfahren mit der
-  Maus erscheint ein Tooltip mit "Name / HALCON-Alias / Kategorie / sort-Umwandlung / Erklärung der Regler a, b".
+- **Liste**: Jede Zeile zeigt `name [in_kind → out_kind]`. **Per Doppelklick einfügen**. Beim Überfahren mit der
+  Maus erscheint ein Tooltip mit "Name / HALCON-Alias / Kategorie / Datenart-Umwandlung / Erklärung der Regler a, b".
 
 Die Einfügeposition ist "direkt nach der ausgewählten Stufe". Ist keine Stufe ausgewählt, wird am Ende angehängt.
 
@@ -111,7 +111,7 @@ auch die ANALYSIS darunter (Histogramm / Inspector) wird synchron aktualisiert. 
 "Schritt-für-Schritt-Debugger".
 
 ### SELECTED STAGE · KNOBS (Reglereinstellung)
-Zeigt die Details der ausgewählten Stufe (`op_detail`: Name · sort von `in → out` · Kategorie · HALCON-Alias) und
+Zeigt die Details der ausgewählten Stufe (`op_detail`: Name · Datenart von `in → out` · Kategorie · HALCON-Alias) und
 erlaubt die Einstellung über **zwei Schieberegler a / b (0,00 bis 1,00)**. Bewegt man den Wert, wird das Ergebnis
 sofort neu berechnet. Ist keine Stufe ausgewählt, sind die Schieberegler deaktiviert (ein bewusstes Design, das
 einen bedeutungslosen Regler nicht in einem toten Zustand belässt).
@@ -162,7 +162,7 @@ Der Bericht enthält niemals einen absoluten Pfad oder den Benutzernamen. Hat ei
 
 ### ANALYSIS
 - **Histogram** — Helligkeitshistogramm des aktuellen 2D-Ergebnisses.
-- **Inspector (variable / image / region)** — prüft das Ergebnis je nach sort. Bei image/color: Shape ·
+- **Inspector (variable / image / region)** — prüft das Ergebnis je nach Datenart. Bei image/color: Shape ·
   min/max/mean · Anzahl nicht-endlicher Werte; bei region: Anzahl zusammenhängender Komponenten · Fläche · größte
   Region; bei feature: der Wert; bei contour: Anzahl der Konturen. Bei Binärregionen wird zusätzlich eine
   Merkmalstabelle je Region (`detect.feature_table`) angezeigt.
@@ -386,6 +386,7 @@ namentlich abgelehnt, nie repariert. Zuordnungen gelten je Operation und Kopfzei
 - **Ergebnis-Cache je Stufe**: Wenn Sie einen Regler bewegen, werden nur diese Stufe und die folgenden neu berechnet; frühere Ergebnisse werden wiederverwendet. Am rechten Ende jeder Stufenzeile steht `⟳ calc` für eine diesmal berechnete und `↺ cache` für eine aus dem Cache gelieferte Stufe. Ein Bildwechsel, Umsortieren oder Löschen verwirft alles ab der betroffenen Stufe. Der Cache hält je Stufe nur das neueste Ergebnis und wächst daher beim wiederholten Ziehen nicht.
 - **Prüfmarke (⚠)**: „Lief es" (`ran`) und „ist das Ergebnis tragfähig" (`valid`) werden getrennt geführt. Enthält ein Ergebnis NaN / Inf, ist es leer oder haben alle Pixel denselben Wert, erhält die Stufenzeile ein `⚠`; der Grund steht im Tooltip und in Problems (eine andere Zeile als die `✕`-Fehler). Ist das Ergebnis eine Tabelle mit Feldern wie `converged` / `valid` / `ok`, übernimmt Studio diese Angabe. Ein Ergebnis ohne Gültigkeitsangabe heißt „Gültigkeit nicht beurteilt“, nie OK. Nach Run all zeigt die Statuszeile „Lauf: fertig / Ergebnis: prüfen (Grund)“ oder „Lauf: fertig / Ergebnis: Gültigkeit nicht beurteilt“. Studio **meldet nur**; es behebt das numerische Problem der Operation nicht und ändert keinen Wert.
 - **Eingabebild-Referenz**: Save pipeline legt im JSON unter `input` eine Referenz auf die geladene Bilddatei ab (Pfad wie angegeben, sha256 der Datei, shape, dtype). Beim Öffnen wird eine vorhandene Datei mit passendem sha256 stillschweigend neu geladen. Eine vorhandene, aber geänderte Datei wird geladen, und Problems zeigt „input file changed since save“. Fehlt sie, bleibt das aktuelle Bild, und Problems zeigt „input not found: Pfad“ (eine gleichnamige Datei neben der `.json` wird als Kandidat zum Neu-Verknüpfen versucht). Ältere JSON-Dateien ohne `input` werden wie bisher geladen.
+- **Wenn Sie das ursprüngliche Array ändern (seit 1.4.0)**: Studio behält eine schreibgeschützte Kopie des übergebenen Eingangsbilds. Wenn Ihr eigenes Programm das Studio-Modell verwendet und das ursprüngliche Array danach ändert, übergeben Sie es erneut mit `set_image`. Bis dahin werden die Ergebnisse aus dem Bild im Zustand der Übergabe berechnet.
 - **Stufen-Vorschaubilder (2026-10-20)**: Jede Stufenzeile beginnt mit einem kleinen Bild (etwa 48×36 px) des Ergebnisses dieser Stufe: ein Gebiet als Binärbild, eine Kontur als Linien, eine Tabelle oder ein Skalar als Symbol seiner Art. Das Bild entsteht nur aus dem Ergebnis, das schon im Cache liegt, und löst nie eine Neuberechnung aus. Eine noch nicht berechnete Stufe zeigt „未計算 / not computed“; eine früher berechnete, deren Regler oder Bild sich geändert hat, zeigt „再計算が必要 / recompute needed“ statt eines alten Bildes, das als aktuell ausgegeben würde. Pro Stufe wird nur ein kleines Array gehalten, der Speicher wächst also auch bei großen Bildern kaum. Das bloße Neuaufbauen der Liste berechnet keine Stufe (gerechnet wird bei Run, Step oder wenn ein Reglerzug endet). _(ja)_
 - **Panel Stufe Ein → Aus (Window ▸ Panels ▸ Stage in → out)**: Die gewählte Stufe zeigt Ein- und Ausgabe nebeneinander, mit gleichem Anzeigemodus und Wertebereich, darunter eine Zeile mit dem Unterschied: bei Gebiets- oder Label-Ergebnissen „Regionen 128 → 37“, bei Bildern Mittelwert / σ / Minimum / Maximum davor → danach, bei Tabellen Zeilen und Spalten, bei Konturen deren Anzahl. Solange das Panel geschlossen ist, wird nichts berechnet.
 - **Bypass (Strg+B / Kontextmenü der Stufe)**: Schaltet die gewählte Stufe vorübergehend ab, ohne sie zu entfernen. Sie reicht ihre Eingabe unverändert durch und erscheint in der Liste grau und durchgestrichen. Der Undo-Eintrag heißt „bypass“, nicht „remove“. Bypass wird in der Projektdatei als 4. Element `true` der Stufe gespeichert (ist er aus, wird nichts geschrieben; eine Datei ohne Bypass bleibt byte-identisch); er gehört zum Cache-Schlüssel, ein Umschalten berechnet also ab dieser Stufe neu. Der Python-Export behält nur die Kommentarzeile `# bypassed: op`, und das exportierte Skript liefert dasselbe Ergebnis wie der Bildschirm. Im Program-Text ist eine überbrückte Stufe die Zeile `# bypassed: op (a, b)`; „Apply“ liest sie zurück, die Marke bleibt also erhalten.

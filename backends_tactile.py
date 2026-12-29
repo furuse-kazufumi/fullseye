@@ -56,7 +56,7 @@ unrecoverable from one frame, and absolute depth/force units are not calibrated
 (outputs are relative, min-max normalised maps).
 
 Contract: ``fn(v, a, b)`` maps a 2-D float64 image in [0,1] (knobs a,b in [0,1])
-to a 2-D float64 array in [0,1] of the declared sort, refit to the input HxW.
+to a 2-D float64 array in [0,1] of the declared data kind, refit to the input HxW.
 Deterministic, finite on every battery input (including const0 / const1 /
 const_mid / tiny4 / single_bright), fail-soft via the shared ``sanitize``.
 """

@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">fuse_to_voxel — 3D <code style="color:#22d3bf">fusion</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">voxel</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">voxel</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.fuse_to_voxel(items, size=64, bounds=None, device=&#x27;cpu&#x27;, smooth=0.8)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import fuse3d; fuse3d.fuse_to_voxel(items, size=64, bounds=None, device=&#x27;cpu&#x27;, smooth=0.8)</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;fuse_to_voxel&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>Ledger के ज़रिए return value</b>: <code style="color:#22d3bf">fullseye.ledger.fuse_to_voxel(...)</code> <b>केवल घोषित out type <code style="color:#22d3bf">voxel</code> का value</b> लौटाता है (मूल function सहायक जानकारी भी लौटाता है)। जो हिस्सा छोड़ दिया गया है उसकी ज़रूरत हो तो <code style="color:#22d3bf">fullseye.ledger.fuse_to_voxel.raw(...)</code> का उपयोग करें, या <code style="color:#22d3bf">fuse3d.fuse_to_voxel</code> को सीधे call करें।</p>
 <p style="margin:2px 0 2px 12px">• मूल function का return: <code style="color:#22d3bf">(voxel, bounds)</code></p>

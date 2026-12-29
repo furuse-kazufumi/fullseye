@@ -118,9 +118,11 @@ def read_step(path) -> None:
     """The part of a STEP file: its unit and outer size, to compare with the drawing before anything is calculated."""
     from cadstress import cad_read_step
     part = cad_read_step(path)
-    print("単位 %s、外形 %s mm、体積 %.1f mm³、%d 個" % (part["unit_in_file"], part["size_mm"], part["volume_mm3"], part["bodies"]))
+    volume = part["volume_mm3"]
+    volume_text = "unavailable" if volume is None else f"{volume:.1f} mm³"
+    print(f"Unit {part['unit_in_file']}, size {part['size_mm']} mm, volume {volume_text}, bodies {part['bodies']}")
     for line in part["warnings"]:
-        print("注意:", line)
+        print("Warning:", line)
 
 
 def main() -> int:

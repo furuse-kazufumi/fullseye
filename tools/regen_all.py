@@ -1272,11 +1272,16 @@ def _trace_one(argv) -> int:
     repo 内で開いた/書いたパスを OUT.json に落とす。子プロセスは追わない(鎖の段は使わない)。"""
     import json
     import runpy
+    import tempfile
     out, script, rest = argv[0], argv[1], argv[2:]
+    temp_dir = _rel_in_root(tempfile.gettempdir())
     rd, wr = set(), set()
+    temporary, removed_temporary = set(), set()
+    pending_temp = None
     _W = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 
     def hook(ev, args):
+        nonlocal pending_temp
         if ev == "open":
             rel = _rel_in_root(args[0])
             if rel is None:
@@ -1288,19 +1293,43 @@ def _trace_one(argv) -> int:
                 writing = any(c in str(mode) for c in "wax+")
             if writing and "__pycache__" in str(args[0]):
                 return   # ★import が .pyc を書くのは段の出力ではない(新しい .py を足した直後の初回だけ X.py を「書いた」と誤検出した)
-            (wr if writing else rd).add(rel)
+            if writing:
+                # NamedTemporaryFile のカスタム opener は実ファイルの前にディレクトリを渡すことがある。
+                # NamedTemporaryFile's custom opener can report the directory before opening the file.
+                if rel == temp_dir and os.path.isdir(args[0]):
+                    return
+                if rel == pending_temp and rel not in wr:
+                    temporary.add(rel)
+                # 再オープンは同じ一時ファイルの寿命内。 / Reopening a temporary keeps its provenance.
+                pending_temp = None
+                if rel not in temporary:
+                    wr.add(rel)
+            else:
+                rd.add(rel)
+        elif ev == "tempfile.mkstemp":
+            pending_temp = _rel_in_root(args[0])
+        elif ev == "os.remove":
+            rel = _rel_in_root(args[0])
+            if rel in temporary:
+                temporary.remove(rel)
+                removed_temporary.add(rel)
         elif ev == "os.rename":
             if "__pycache__" in str(args[1]):
                 return   # .pyc の原子的な置き換え(os.replace)も同じく出力ではない
             src, dst = _rel_in_root(args[0]), _rel_in_root(args[1])
             wr.discard(src)
+            temporary.discard(src)
             if dst is not None:
+                temporary.discard(dst)
                 wr.add(dst)
 
     def dump(rc):
+        # tempfile が作って消えたファイルだけを除く。通常の書き込みは削除後も記録する。
+        # Exempt only deleted tempfile creations. Record ordinary writes even after deletion.
+        outputs = sorted(wr | {p for p in temporary | removed_temporary if os.path.lexists(os.path.join(_ROOT, p))})
+        trace = {"script": script, "rc": rc, "r": sorted(rd), "w": outputs}
         with open(out, "w", encoding="utf-8") as f:
-            json.dump({"script": script, "rc": rc, "r": sorted(rd), "w": sorted(wr)}, f,
-                      ensure_ascii=False)
+            json.dump(trace, f, ensure_ascii=False)
 
     real_exit = os._exit
 

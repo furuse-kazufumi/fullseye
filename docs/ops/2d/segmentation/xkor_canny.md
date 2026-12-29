@@ -8,7 +8,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # xkor_canny — 2D `segmentation` op
@@ -42,7 +42,7 @@ Canny 法によるエッジ（二値領域）検出。``kornia.filters.canny`` �
 
 a が低いしきい値（``0.1 + 0.3 * a``）、b が高いしきい値
 （``max(低いしきい値 + 1e-3, 0.3 + 0.4 * b)``、低い方を必ず上回るよう
-下駄を履かせている）を振る。出力の sort は `region`。
+下駄を履かせている）を振る。出力のデータ種 は `region`。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

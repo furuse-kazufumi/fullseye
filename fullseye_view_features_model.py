@@ -26,6 +26,8 @@ in the window is a method here, and ``run`` takes the same as one line of text::
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import copy
 import csv
 import difflib
@@ -287,7 +289,8 @@ def make_item(value, image=None, labels=False, scale=None, unit=None, note="", *
     return item
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", note="", image=None, **options):
+@_kind_keywords(sort="data_kind")
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", note="", image=None, **options):
     """For ``fullseye_view.pack``: a mask, a label image, a file with one, or ``{"labels": ..., "image": ...}``. ``None`` when *value* holds
     neither numbers nor a file name, so that the next kind is asked."""
     if value is None or isinstance(value, (bool, int, float, complex, bytes)):
@@ -297,7 +300,7 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", note
     if not isinstance(labels, (bool, np.bool_)):                 # labels="3,7" or [3, 7]: only these regions in the table
         options = {"select": labels, "only": "selected", **options}
         labels = True
-    labels = labels or sort in ("labels", "labelimage")
+    labels = labels or data_kind in ("labels", "labelimage")
     item = make_item(value, image=image, labels=labels, note=note, **options)
     path = value if isinstance(value, (str, os.PathLike)) else ""
     if path:

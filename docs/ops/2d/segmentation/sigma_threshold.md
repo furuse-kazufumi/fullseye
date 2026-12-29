@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_threshold_transfer_after_normalization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # sigma_threshold — 2D `segmentation` op
@@ -35,7 +35,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 
 画像を頑健標準化し、``k = 2 + 3*a`` σで二値化する。
 
-``b`` の 3 帯が明側 ``x>k`` / 暗側 ``x<-k`` / 両側 ``|x|>k``。``image`` sort
+``b`` の 3 帯が明側 ``x>k`` / 暗側 ``x<-k`` / 両側 ``|x|>k``。``image`` データ種
 の入力は ``[0,1]`` 強度なので、この 2-D レジストリ版は中央値と 1.4826×MAD で
 内部標準化してから比較する。名前付き API は既に σ 単位の入力も直接扱える。
 

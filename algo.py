@@ -59,7 +59,9 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 
-# --- value sorts for the general tier (distinct from the image sorts) -------- #
+from _data_kind import _kind_fields
+
+# --- value sorts for the general tier (distinct from the image data kinds) -------- #
 SEQ = "seq"        # a 1-D sequence of real numbers (Python: list[float]; C: double*)
 SCALAR = "scalar"  # a single real number (Python: float; C: double)
 
@@ -77,6 +79,7 @@ KIND_REDUCE = "reduce"
 KIND_MAP = "map_varlen"
 
 
+@_kind_fields(in_sort="in_kind", out_sort="out_kind")
 @dataclass(frozen=True)
 class AlgoOp:
     """One general-purpose algorithm, with a Python reference and a C reference.
@@ -3100,7 +3103,7 @@ def _canonical_algo_name(name: str) -> str:
     target = _DEPRECATED_ALGO_NAMES.get(name)
     if target is not None:
         warnings.warn(
-            "algo.%s is deprecated; use algo.%s instead; the old name will be removed in Fullseye 1.4.0"
+            "algo.%s is deprecated; use algo.%s instead; the old name will be removed in Fullseye 2.0.0"
             % (name, target),
             DeprecationWarning,
             stacklevel=3,

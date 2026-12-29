@@ -2,19 +2,19 @@
   "header": {
     "command": "py -3.11 tools/audit_nan_inputs.py",
     "timeout_seconds": 20.0,
-    "elapsed_seconds": 1566.062,
-    "registry_entries": 947
+    "elapsed_seconds": 1569.353,
+    "registry_entries": 949
   },
   "summary": {
     "families": {
       "any": 1,
       "beatcube": 4,
       "cimage": 9,
-      "color": 11,
+      "color": 12,
       "contour": 66,
       "counts": 9,
       "feature": 1,
-      "image": 558,
+      "image": 559,
       "keypoints": 4,
       "lightfield": 8,
       "matrix": 7,
@@ -29,7 +29,7 @@
     "counts": {
       "nan": {
         "raises_fsvalueerror": 0,
-        "raises_other": 37,
+        "raises_other": 39,
         "propagates_nan": 302,
         "silent_finite": 282,
         "silent_identical": 258,
@@ -39,7 +39,7 @@
       },
       "inf": {
         "raises_fsvalueerror": 0,
-        "raises_other": 30,
+        "raises_other": 32,
         "propagates_nan": 227,
         "silent_finite": 392,
         "silent_identical": 230,
@@ -2942,13 +2942,13 @@
     "contaminated": true,
     "wrapper": {
       "refusal": "raised_FsValueError",
-      "applicable": 880,
+      "applicable": 882,
       "counts": {
         "nan": {
-          "raised_FsValueError": 880
+          "raised_FsValueError": 882
         },
         "inf": {
-          "raised_FsValueError": 880
+          "raised_FsValueError": 882
         }
       },
       "passthrough": []
@@ -26599,6 +26599,72 @@
       "wrapper_behaviour": {},
       "warnings": {},
       "elapsed": {}
+    },
+    {
+      "name": "edges_color_sub_pix_dizenzo",
+      "category": "contour",
+      "in_sort": "color",
+      "out_sort": "contour",
+      "module": "backends_color",
+      "nan_outcome": "raises_other",
+      "inf_outcome": "raises_other",
+      "exceptions": {
+        "nan": {
+          "type": "_ColorEdgeInputError",
+          "message": "edges_color_sub_pix_dizenzo: expected finite nonnegative samples with representable Sobel strength"
+        },
+        "inf": {
+          "type": "_ColorEdgeInputError",
+          "message": "edges_color_sub_pix_dizenzo: expected finite nonnegative samples with representable Sobel strength"
+        }
+      },
+      "wrapper_behaviour": {
+        "nan": "raised_FsValueError",
+        "inf": "raised_FsValueError"
+      },
+      "warnings": {
+        "baseline": [],
+        "nan": [],
+        "inf": []
+      },
+      "elapsed": {
+        "baseline": 0.740161,
+        "nan": 0.000372,
+        "inf": 0.000441
+      }
+    },
+    {
+      "name": "edges_sub_pix_step",
+      "category": "contour",
+      "in_sort": "image",
+      "out_sort": "contour",
+      "module": "backends_color",
+      "nan_outcome": "raises_other",
+      "inf_outcome": "raises_other",
+      "exceptions": {
+        "nan": {
+          "type": "_ColorEdgeInputError",
+          "message": "edges_sub_pix_step: expected finite nonnegative samples with representable Sobel strength"
+        },
+        "inf": {
+          "type": "_ColorEdgeInputError",
+          "message": "edges_sub_pix_step: expected finite nonnegative samples with representable Sobel strength"
+        }
+      },
+      "wrapper_behaviour": {
+        "nan": "raised_FsValueError",
+        "inf": "raised_FsValueError"
+      },
+      "warnings": {
+        "baseline": [],
+        "nan": [],
+        "inf": []
+      },
+      "elapsed": {
+        "baseline": 0.706216,
+        "nan": 0.00042,
+        "inf": 0.000497
+      }
     }
   ]
 }

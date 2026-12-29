@@ -4,7 +4,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">この族は何をする道具箱か</h3>
 <p>fullseye の 2-D レジストリには、<b>画像以外の「種」を受ける op が 161 本</b>ある —— 点群(<code style="color:#22d3bf">points</code>)、1-D 信号(<code style="color:#22d3bf">signal</code>)、動画(<code style="color:#22d3bf">video</code>)、体積(<code style="color:#22d3bf">volume</code>)、4-D ライトフィールド(<code style="color:#22d3bf">lightfield</code>)、複素場(<code style="color:#22d3bf">cimage</code>)、光子カウント列(<code style="color:#22d3bf">counts</code>)、FMCW レーダーのビート立方体(<code style="color:#22d3bf">beatcube</code>)、行列(<code style="color:#22d3bf">matrix</code>)、像面上の点(<code style="color:#22d3bf">keypoints</code>)、四元数画像(<code style="color:#22d3bf">qimage</code>)、RGB 画像(<code style="color:#22d3bf">rgbimage</code>)。ところが 2026-09-06 までは <b>画像からそれらの種を作る登録 op が無かった</b>。Studio の「1 枚の画像 + つまみ 2 つ」のプログラムからは一度も呼べず、op ノートには</p>
 <p>「図なし: 型が届かない」としか書けなかった。</p>
-<p><code style="color:#22d3bf">img_to_*</code> はその入口。<b>画像を、各 sort の意味のある値として読み替える</b>:</p>
+<p><code style="color:#22d3bf">img_to_*</code> はその入口。<b>画像を、各データ種の意味のある値として読み替える</b>:</p>
 <p>| op | 画像をどう読むか | 出力 |</p>
 <p>|---|---|---|</p>
 <p>| <code style="color:#22d3bf">img_to_points</code> | 高さ場(一辺 10 の箱、z = 値 × 10 × s) | <code style="color:#22d3bf">(N,3)</code> の (x, y, z) |</p>

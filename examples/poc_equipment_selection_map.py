@@ -93,7 +93,11 @@ GATES: list[str] = []
 NUMBERS: dict[str, float] = {}
 
 
+WORK = figs.WorkLimit(typical=2790)      # 所要の門(手元の実測。基準の計算の何回分か)
+
+
 def gate(name: str, ok: bool, detail: str = "") -> None:
+    WORK.tick()
     print("   [%s] %s%s" % ("ok" if ok else "NG", name, (" — " + detail) if detail else ""))
     GATES.append(name)
     if not ok:
@@ -2336,6 +2340,7 @@ def main():
 def _main():
     t0 = time.time()
     c0 = time.process_time()
+    WORK.start()
     print("=" * 78)
     print("PoC: 機材選びの事前試験 —— 照明 × カメラ × レンズの地図(予算 %s)" % ("reduced" if REDUCED else "full"))
     print("=" * 78)
@@ -2367,8 +2372,9 @@ def _main():
     wall = time.time() - t0
     print("\n所要 %.0f 秒(CPU %.0f 秒。threadpoolctl があれば BLAS を 1 スレッドに絞って測る)" % (wall, cpu))
     if REDUCED:
-        # 門はこの PoC 自身の計算量(プロセスの CPU 時間)で見る。壁時計は同じ機械の他の負荷まで数えるので併記だけ。
-        gate("所要(CI の縮小版、CPU)< 400 秒", cpu < 400.0, "CPU %.0f 秒(壁時計 %.0f 秒)" % (cpu, wall))
+        # 門はこの PoC 自身の計算量で見る。秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit、2026-12-30)。
+        light, spent = WORK.result()
+        gate("所要(CI の縮小版、計算の重さ)", light, "%s(壁時計 %.0f 秒)" % (spent, wall))
     if not REDUCED and figs.target_dir() is not None:
         make_map_figure(grid, cheap)
         make_glance_figure(grid)

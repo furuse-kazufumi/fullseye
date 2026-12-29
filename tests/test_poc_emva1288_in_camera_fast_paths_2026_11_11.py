@@ -126,3 +126,41 @@ def test_the_gain2_camera_uses_gain2_clip(poc):
     src = Path(poc.__file__).read_text(encoding="utf-8")
     assert src.count("proc=gain2_clip, kernel=W_GAIN") == 1
     assert "lambda y: clip_dn" not in src
+
+
+@pytest.mark.parametrize("slower", [0.4, 1.0, 2.4, 6.0])
+def test_the_limit_of_time_follows_the_machine_and_not_the_clock(poc, slower):
+    """2026-12-30: the limit of 60 s failed at 62.2 s on a shared runner, for the same work that takes 26 s here."""
+    reference = 0.011 * slower
+    work = poc.TYPICAL_FRAMES * reference
+    assert poc.light_enough(work, reference)                  # a slow machine is slow for both
+    assert poc.light_enough(1.2 * work, reference)            # and the two are not measured at the same moment
+    assert not poc.light_enough(2.0 * work, reference)        # twice the work is twice the work everywhere
+
+
+def test_the_reference_does_not_use_what_it_judges(poc, monkeypatch):
+    def heavy(*_a, **_k):
+        raise AssertionError("the reference would become slow together with the work")
+    for name in ("clip_dn", "round_clip_dn", "box3_wrap", "make_sensor"):
+        monkeypatch.setattr(poc, name, heavy)
+    monkeypatch.setattr(poc.Camera, "raw", heavy)
+    assert poc.reference_seconds() > 0.0
+
+
+def test_frames_made_twice_as_heavy_cost_twice_the_reference(poc, monkeypatch):
+    """With real clocks: the frames of the camera in units of the reference, as they are and computed twice."""
+    import time
+    camera = poc.Camera("raw", "", poc.make_sensor(), np.random.default_rng(7))
+
+    def units():
+        reference, spent = 0.0, 0.0
+        for _ in range(5):                                    # in turns, so that a busy moment meets both
+            reference += poc.reference_seconds()
+            start = time.process_time()
+            for _ in range(poc.REF_FRAMES):
+                camera.raw(9000.0)
+            spent += time.process_time() - start
+        return spent / poc.REF_FRAMES / reference
+    once, raw = units(), poc.Camera.raw
+    monkeypatch.setattr(poc.Camera, "raw", lambda self, mu_p: (raw(self, mu_p), raw(self, mu_p))[1])
+    assert units() > 1.5 * once

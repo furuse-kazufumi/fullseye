@@ -11,6 +11,8 @@ import html
 import re
 import unicodedata
 
+from fullseye_view_paint import _grab_picture
+
 COLUMNS, LINES = 80, 10                                          # of a tooltip; a letter of Chinese or Japanese takes two columns
 _CONTROL = re.compile("[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]+")
 _found = None                                                    # while a widget paints for watch(): [(rect, whole)]
@@ -102,7 +104,7 @@ def painted(widget, before=None):
         before()
     _found, done = [], []
     try:
-        widget.grab()
+        _grab_picture(widget)
         done = _found
     finally:
         _found = None

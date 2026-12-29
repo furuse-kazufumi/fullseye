@@ -346,8 +346,8 @@ with warnings.catch_warnings():
         sheen_shade, weave_normals, wood_grain, wetness, corrosion_mask,
         subsurface_approx, rough_transmission,
         op_find, op_run, op_path, op_assist, op_presets, op_producers,
-        op_consumers, op_accepts, op_sorts,
-        region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric, fit_curve_principal_axis, phase_correlation_shift, fit_ellipse, fit_rectangle2, fit_rectangle2_lsq,
+        op_consumers, op_accepts, op_data_kinds, op_sorts,
+        region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric, roundness_profile, fit_curve_principal_axis, phase_correlation_shift, fit_ellipse, fit_rectangle2, fit_rectangle2_lsq,
         fit_line3, fit_plane3, fit_sphere3, fit_circle3, fit_surface_principal_axes,
         smallest_box3, smallest_box3_axis, fit_box3, smallest_sphere3, inner_box3,
         measure3d, regionprops3d, ops3d, pipeline3d,
@@ -696,6 +696,7 @@ with warnings.catch_warnings():
     from objmodel3d import get_bounding_box_object_model_3d  # noqa: E402,F401
     from photometric import normals_to_gradients, integrate_gradients  # noqa: E402,F401
     from reconstruction import triangulate_points, rel_pose_to_essential_matrix  # noqa: E402,F401
+    from roughcontact import love_kernel, rough_contact  # noqa: E402,F401
     from shapematch import pyr_down, image_pyramid  # noqa: E402,F401
     from symmetry3d import rotational_symmetry_score  # noqa: E402,F401
     from symmetry2d import (  # noqa: E402,F401
@@ -852,7 +853,7 @@ class _OpNamespace:
         parts = [body.strip()] if body and body.strip() else []
         parts.extend(param_lines)
         parts.append("(%s: %s -> %s. Same operation as fullseye.apply(image, %r)." %
-                     (op.category, op.in_sort, op.out_sort, name))
+                     (op.category, op.in_kind, op.out_kind, name))
         _call.__doc__ = "\n".join(parts)
         return _call
 
@@ -1065,7 +1066,7 @@ wet_surface_color = wetness  # opnames
 # op の返り値(型つき)を JSON に出し、bit そのままで戻す橋(fullseye/jsonio.py)。
 # 台帳 op ではなく facade の入出力ユーティリティ(sort ごとに 1 つの JSON 形)。
 from fullseye.jsonio import (  # noqa: E402,F401
-    JSON_SORTS, to_jsonable, to_json, from_jsonable, from_json,
+    JSON_DATA_KINDS, to_jsonable, to_json, from_jsonable, from_json,
     save_json, load_json, to_json_lines, from_json_lines,
     is_envelope, as_value, apply_json,
 )
@@ -1129,8 +1130,9 @@ __all__ = [
     "material_catalog", "oren_nayar", "clearcoat_shade", "metallic_flake_normals",
     "sheen_shade", "weave_normals", "wood_grain", "wetness", "corrosion_mask",
     "subsurface_approx", "rough_transmission",
+    "rough_contact", "love_kernel",
     "op_find", "op_run", "op_path", "op_assist", "op_presets", "op_producers",
-    "op_consumers", "op_accepts", "op_sorts",
+    "op_consumers", "op_accepts", "op_data_kinds", "op_sorts",
     "run_tiled", "tile_info", "TilingError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names", "categories", "knob_summary",
     "load_pipeline", "load_pipeline_text", "pipeline_interface", "PipelineFile", "pipeline_from_dict",
@@ -1264,7 +1266,7 @@ __all__ = [
     "event_rate_map", "time_surface", "warp_frame", "contrast_maximization",
     "video", "read_frames", "iter_frames", "frame_pairs", "write_video", "probe",
     "recipes", "recipe", "measure", "line_profile", "distance", "angle",
-    "region_perimeter_estimate", "fit_line", "fit_circle", "fit_circle_geometric", "fit_curve_principal_axis", "phase_correlation_shift", "fit_ellipse", "fit_rectangle2", "fit_rectangle2_lsq",
+    "region_perimeter_estimate", "fit_line", "fit_circle", "fit_circle_geometric", "roundness_profile", "fit_curve_principal_axis", "phase_correlation_shift", "fit_ellipse", "fit_rectangle2", "fit_rectangle2_lsq",
     "fit_line3", "fit_plane3", "fit_sphere3", "fit_circle3", "fit_surface_principal_axes",
     "smallest_box3", "smallest_box3_axis", "fit_box3", "smallest_sphere3", "inner_box3",
     "measure3d", "regionprops3d", "ops3d", "pipeline3d",
@@ -1560,7 +1562,7 @@ __all__ = [
     "search_ops",
     "ParamBundle", "load_params", "save_params", "params_compare", "param_grid", "param_zip", "sweep", "run_params",
     "ParamError", "MissingParam",
-    "JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
+    "JSON_DATA_KINDS", "JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
     "save_json", "load_json", "to_json_lines", "from_json_lines",
     "is_envelope", "as_value", "apply_json",
     "to_markdown", "json_block", "extract_json", "report",
@@ -1636,6 +1638,15 @@ from opsposetree import public as _posetree_public  # noqa: E402
 
 globals().update(_posetree_public())
 __all__ += list(_posetree_public())
+
+from jointeffort import effort_cost, gravity_torque, least_effort_pose, potential_energy  # noqa: E402
+
+__all__ += ["gravity_torque", "potential_energy", "effort_cost", "least_effort_pose"]
+
+# Why an answer is undecided, in words: explain_result(result, lang="ja").
+from reasons import explain_result  # noqa: E402
+
+__all__ += ["explain_result"]
 
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
@@ -1779,8 +1790,16 @@ def _op_attr_hint(name):
     return None
 
 
+def __dir__():
+    return sorted(set(globals()) | {"JSON_SORTS"})
+
+
 def __getattr__(name):
     """Module-level hook: only reached when ``name`` is NOT a real attribute."""
+    if name == "JSON_SORTS":
+        from _data_kind import _warn_legacy        # here, not at the top: nothing may be imported before the MCP check of the package
+        _warn_legacy(name, "JSON_DATA_KINDS")
+        return JSON_DATA_KINDS
     hint = _NAME_HINTS.get(name)
     if hint is not None:
         real, what = hint

@@ -62,7 +62,7 @@ def tile_info(name: str) -> dict:
     op = api._resolve(name)
     row = TILE_CLASSES.get(op.name)
     if row is None:
-        flat = op.in_sort in ("image", "region") and op.out_sort in ("image", "region")
+        flat = op.in_kind in ("image", "region") and op.out_kind in ("image", "region")
         row = ("refused", "unmeasured" if flat else "sort")
     elif row[0] != "refused" and row[7] != _module_of(op.name):
         row = ("refused", "unmeasured")
@@ -618,8 +618,8 @@ def _entry(op, source, channel, coerce, block, from_file):
     """``api._pipeline_entry`` for tiles: what it decides from the whole image is decided here, once."""
     import api
     kind = source.dtype.kind
-    region = op.in_sort == "region" and coerce and op.name not in api._LABEL_READING_OPS
-    image = op.in_sort in api._DTYPE_CONTRACT_SORTS
+    region = op.in_kind == "region" and coerce and op.name not in api._LABEL_READING_OPS
+    image = op.in_kind in api._DTYPE_CONTRACT_SORTS
     scale, binarise = api._DTYPE_FULL_SCALE.get(source.dtype.name) if image and kind in "iu" else 1.0, False
     if (region and kind != "b") or scale is None:
         lo, hi, two_levels = _scan(op, source, channel, block)
@@ -629,7 +629,7 @@ def _entry(op, source, channel, coerce, block, from_file):
     if image and kind in "bui" and not from_file:    # one entry for the image, not one per tile; a file is simply read so
         how = "bool -> float64 {0,1}" if kind == "b" else "%s -> float64 (/%g)" % (source.dtype, scale)
         _bs.record(op.name, ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-                   op.out_sort, source="input")
+                   op.out_kind, source="input")
 
     def convert(v):
         if kind == "f" and not np.isfinite(v).all():

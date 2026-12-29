@@ -9,7 +9,7 @@ gpu: なし
 examples: [example_scratch_width, poc_calipers_under_illusion, poc_dimensional_inspection, poc_weld_radiograph_porosity]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # measure_pairs — MEASURE1D `caliper` op
@@ -57,7 +57,7 @@ mm が要るときは ``table_px_to_mm`` / ``pixel_to_world`` に渡す。
 
 ## 同カテゴリ(`caliper`)
 
-[gen_measure_rectangle2](gen_measure_rectangle2.md) · [gen_measure_arc](gen_measure_arc.md) · [translate_measure](translate_measure.md) · [measure_pos](measure_pos.md) · [fuzzy_measure_pairing](fuzzy_measure_pairing.md)
+[gen_measure_rectangle2](gen_measure_rectangle2.md) · [gen_measure_arc](gen_measure_arc.md) · [translate_measure](translate_measure.md) · [measure_pos](measure_pos.md) · [fuzzy_measure_pairing](fuzzy_measure_pairing.md) · [measure_curved_width](measure_curved_width.md)
 
 ---
 *Provenance: measuring1d.py — MEASURE1D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -71,6 +71,11 @@ FUNCTIONS = {
         {"en": "Show a grey image or a map of values in false colours (viridis and others).",
          "ja": "灰色の画像や数値の分布を疑似カラー(viridis など)で見せる。"},
         'fullseye.apply_cmap(img, "viridis")'),
+    "explain_result": (
+        "report", "result", "text",
+        {"en": "Say in plain words why a result is undecided, missing or uncertain, and what to change in the picture or the settings.",
+         "ja": "結果が決まらない・測れない・確かでない理由と、撮り方や設定の直し方を、普通の言葉で返す。"},
+        'fullseye.explain_result(fullseye.op.edges_sub_pix_step(img), lang="en")'),
 }
 
 _IMG = r"\b(image|picture|photo|photograph|scan|pic)s?\b|画像|写真|イメージ|スキャン|(?<!地)図"
@@ -338,8 +343,61 @@ _TASKS_NAMED_DATA = (
      ("mt_space", "patchdist_fit", "varmodel_fit")),
 )
 
+_BENT_PART = (r"\b(bent|flex\w*|deform\w*|warp\w*|bend\w*|soft|rubber|curved)\b|曲がっ|たわん|たわみ|ゆがん|歪んだ|変形し|変形する|反った|しなっ|柔らかい")
+_POSTURE = r"\b(postures?|poses?|robot\w*|arms?|joints?|manipulators?)\b|姿勢|ロボット|アーム|腕|関節"
+_BEAD = r"\b(beads?|curv\w+|cent(?:er|re) ?lines?|winding|wavy|hoses?|cables?|glue|sealant|weld\w*)\b|曲線|曲がった|曲がり|ビード|中心線|うねっ|ケーブル|ホース|接着剤|溶接|シール剤|くねっ"
+_ROUGH = r"\b(rough\w*|surfaces?|faces?|elastic|height maps?|asperit\w*)\b|粗い|粗さ|粗面|ざらざら|凹凸|面どうし|面同士|表面|高さマップ|弾性|2 ?つの面|二つの面"
+_STEP_EDGE = r"\b(edges?|steps?|borders?|boundar(?:y|ies))\b|エッジ|縁|段差|境目|境界"
+#: 1.4.0 の機能 / The features of 1.4.0.
+_TASKS_140 = (
+    ((r"\b(why|reasons?|explain\w*|what (?:to do|can i do)|how (?:do|can) i fix)\b|なぜ|なんで|どうして|理由|原因|わけ",
+      r"\b(results?|undecided|unsettled|uncertain|not (?:found|settled|measured|decided)|fail\w*|no answer|missing|measur\w*|inspection)\b"
+      r"|結果|決まら|測れな|測れま|見つから|出ない|判定|答え"),
+     r"\b(crash\w*|import\w*|install\w*|pipelines?|shader|window)\b|パイプライン|インストール|ウィンドウ|窓", ("explain_result",)),
+    ((r"\b(roundness|lob(?:e|es|ing)|out[- ]of[- ]round\w*|how round|run ?out)\b|真円度|真円|丸さ|まるさ|どれくらい丸|どのくらい丸|三角おむすび|おむすび形",
+      r"\b(measur\w*|check\w*|profile|holes?|shafts?|rings?|circles?|outlines?|parts?|discs?|disks?|bearings?|how|number|harmonics?|lobes?)\b"
+      r"|測|調べ|穴|軸|輪郭|円|部品|どれくらい|どのくらい|山の数"),
+     r"\b(regions?|blobs?|select\w*|filter\w*|table)\b|領域|選ぶ|選び|表に|一覧|3-?d|点群|1 ?本ずつ|長さ|\b(?:each|length)\b", ("roundness_profile", "circularity", "fit_circle_geometric")),
+    ((r"\b(widths?|how wide|thickness|thick)\b|幅|太さ", _BEAD, _MEASURE), r"\b(text|strokes?|letters?|beam|spectr\w*|line profile|peaks?)\b|文字|ビーム|スペクトル|山の幅",
+     ("measure_curved_width", "measure_pairs")),
+    ((_BENT_PART, r"\b(straighten\w*|unbend\w*|rectif\w*|flatten\w*|undo)\b|まっすぐ|真っ直ぐ|真っすぐ|平らに戻|元の形|伸ばして比べ",
+      _OBJ + r"|\b(match\w*|shape|picture|image)\b|型|絵|画像|製品|物"),
+     r"\b(mesh|text|page|document|lens|label|can|bottle|sheet metal)\b|メッシュ|文字|書類|ページ|レンズ|ラベル|缶|ボトル|板金|展開",
+     ("rectify_deformable_shape_match", "find_deformable_shape_model")),
+    ((_BENT_PART, _FIND, _OBJ + r"|\b(shapes?|outlines?|templates?|objects?|gaskets?)\b|形|輪郭|型|製品|パッキン|物"),
+     r"\b(stress|mesh|lines?|beads?|widths?|cables?|text|labels?|cans?|bottles?|surface normals?|curvature|straighten\w*|3-?d)\b"
+     r"|応力|メッシュ|線|ビード|幅|ケーブル|文字|ラベル|缶|ボトル|曲率|まっすぐ|点群",
+     ("find_deformable_shape_model", "rectify_deformable_shape_match")),
+    ((r"\b(same|equal\w*|equally)\b|同じ|等し", r"\b(bright\w*|luminance|gr[ae]y|lightness)\b|明るさ|輝度|明度", _COLOUR, _STEP_EDGE), None,
+     ("edges_color_sub_pix_dizenzo", "edges_color")),
+    ((_COLOUR + r"|\b(red|green|blue|paints?)\b|塗り分け", _STEP_EDGE, r"\b(sub-?pixels?|precis\w*|accurate\w*|exact\w*|trace\w*|between)\b|サブピクセル|正確|精密|細かく|1 ?画素より|なぞ|の間"),
+     r"\b(segment\w*|flat colou?r|palette|label\w*)\b|領域分割|ラベル", ("edges_color_sub_pix_dizenzo", "edges_color")),
+    ((_STEP_EDGE, r"\b(uncertaint\w*|standard errors?|error bars?|nois[ey]\w*|how (?:sure|certain|reliable))\b|不確かさ|標準誤差|誤差つき|誤差付き|どれくらい確か|ざらつ|ノイズ(?:の多い|がある|があって|まじり)",
+      r"\b(positions?|locat\w*|sub-?pixels?|fit\w*|measur\w*|where|precis\w*)\b|位置|サブピクセル|測|どこ|正確"),
+     r"\b(depth|3-?d|colou?r\w*|remove|denoise)\b|奥行き|深度|色|取り除|消す|除去", ("edges_sub_pix_step", "edges_sub_pix")),
+    ((r"\b(metrology|gaug\w*|probes?|callipers?|calipers?|measure lines?)\b|計測モデル|計測線|測定線|測る線|プローブ|キャリパ|メトロロジ",
+      r"\b(first|last|strongest|select\w*|pick\w*|choos\w*|which|masks?|ignor\w*)\b|最初|最後|一番強い|選ぶ|選び|選んで|どの縁|マスク|無視",
+      _STEP_EDGE + r"|\b(points?|masks?)\b|点|マスク"), None, ("apply_metrology_model_select", "apply_metrology_model")),
+    ((r"\b(compliance|kernel|influence)\b|たわみやすさ|影響係数|カーネル|核|へこみ方", r"\b(elastic\w*|surface|half-?space|contact|love|load\w*|press\w*)\b|弾性|半空間|接触|荷重|押し|押す",),
+     r"\b(blur|convolution|gaussian)\b|ぼか|畳み込み", ("love_kernel", "rough_contact")),
+    ((r"\b(point|small|unit|square) (?:load|force|patch)\b|一点を押|1 ?点を押|1 ?マス|一部を押", r"\b(surface|sink\w*|deflect\w*|displace\w*|dent\w*|deform\w*)\b|沈|へこ|変位"),
+     r"\b(beam|plate|cloth)\b|梁|布", ("love_kernel", "rough_contact")),
+    ((_ROUGH, r"\b(contact\w*|press\w* (?:together|against)|touch\w*|pressed)\b|接触|押し付け|押しつけ|触れ|当たる|押し当て",
+      r"\b(pressures?|area|gaps?|elastic|real|rough\w*|forces?)\b|圧力|面積|すき間|隙間|弾性|力|粗"),
+     r"\b(tactile|finger|gripper|robot|sensor|coins?|cells?|blobs?)\b|触覚|指|ロボット|センサ|コイン|細胞", ("rough_contact", "love_kernel")),
+    ((r"\b(potential energy|gravitational energy|energy)\b|位置エネルギ|エネルギ", _POSTURE + r"|\b(gravit\w*|height)\b|重力|高さ", _POSTURE), None,
+     ("potential_energy", "gravity_torque")),
+    ((r"\b(least|less|lowest|minimum|minimal|smallest|easiest|little|low)\b|一番楽|楽な|最小|最も少な|少ない|小さい|負担",
+      r"\b(effort|torques?|loads?|strain|motors?|gravity)\b|力|トルク|負荷|負担|重力|モータ|楽", _POSTURE), r"\b(rank\w*|scores?|compare\w*|costs?)\b|点数|採点|比べ|順位",
+     ("least_effort_pose", "effort_cost", "gravity_torque")),
+    ((r"\b(costs?|scores?|rank\w*|compare\w*|effort)\b|点数|採点|比べ|順位|コスト|負担を数", _POSTURE, r"\b(torques?|efforts?|travel|loads?|gravity|motion)\b|トルク|力|負担|負荷|動く量|重力"),
+     None, ("effort_cost", "least_effort_pose", "gravity_torque")),
+    ((r"\b(torques?|loads? on|hold\w*|weight|heavy|forces?)\b|トルク|支える|支えて|重さ|かかる力|自重|負荷", r"\b(gravity|weight|payloads?|heavy|own weight|hold\w* (?:up|still))\b|重力|重さ|自重|荷物|重い|支え",
+      _POSTURE), r"\b(energy|vision|camera)\b|エネルギ|カメラ", ("gravity_torque", "effort_cost", "least_effort_pose")),
+)
+
 #: (all of these must be named, none of these may be named, the operators, the best one first).
-TASKS = _TASKS_NAMED_DATA + (
+TASKS = _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),
@@ -419,6 +477,9 @@ TASKS = _TASKS_NAMED_DATA + (
      r"\b(camera|depth|3-?d|disparity|lens|stereo|clouds?|curves?|working|vehicles?|lines?|planes?)\b|カメラ|深度|レンズ|ステレオ|点群|曲線|車|直線|平面", ("blob_features", "area_center", "table_px_to_mm")),
     ((r"\b(area|how big|how large|size)\b|面積|大きさ", _OBJ, _MEASURE + r"|\b(area|of|each)\b|面積|それぞれ|ごと"), r"\b(resiz\w*|mak\w*|chang\w*|bigger|smaller|fraction|surface area|distribution|pore|image size)\b|変え|分布|合わせ|表面積|揃え|検出",
      ("blob_features", "area_center")),
+    ((r"\b(width|widest|narrowest)\b|幅|太さ", r"\b(curved?|curving|along|cent(?:er|re)\s*line)\b|曲線|中心線|沿",
+      r"\b(beads?|wires?|grooves?|cracks?|lines?|strips?|curved?)\b|ビード|線|溝|ひび|曲線"), "",
+     ("measure_curved_width",)),
     ((r"\b(width|wide|thick\w*|narrow\w*)\b|幅|太さ|厚み|厚さ", _MEASURE + "|" + _OBJ + r"|\b(wire|line|bar|rib|strip|thread|of)\b|線|棒"), r"\b(film|coat\w*|lens|layers?|slit|beam|band|line ?width|3-?d|pulse|image|window|scratch\w*|crack\w*|cuts?)\b|膜|塗|レンズ|層|スリット|パルス|視野|傷|きず|キズ|切断",
      ("measure_pairs", "get_region_thickness", "local_thickness")),
     ((r"\b(angle|tilt|orientation|which way|which direction|direction|pointing|rotated|facing|crooked|slanted|straight)\b|傾き|角度|向き|方向|何度", _OBJ, _MEASURE + r"|\b(which|angle of|check\w*|whether|if|is)\b|向い"),

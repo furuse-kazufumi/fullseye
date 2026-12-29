@@ -21,7 +21,7 @@ from lazy_optional import lazy_module, module_available
 # 2 つの optional 実装族を、この backend の契約として明示する。
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
-from backend_safe import _reflect_padded, _zero_if_plain, signed01
+from backend_safe import _inpaint_u8, _reflect_padded, _zero_if_plain, signed01
 from lazy_scipy import ndimage
 import tilestat as _tilestat
 
@@ -409,7 +409,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             """
             x = _u8(v)
             mask = (((x > 235) | (x < 20)) * 255).astype(np.uint8)
-            return cv2.inpaint(x, mask, 3, cv2.INPAINT_TELEA).astype(np.float64) / 255
+            return _inpaint_u8(x, mask, cv2.INPAINT_TELEA).astype(np.float64) / 255
 
         def _grabcut(v, a, b):
             """GrabCut(反復グラフカット)による前景/背景の自動分離。

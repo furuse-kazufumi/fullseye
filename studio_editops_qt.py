@@ -31,6 +31,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_editops as eo
 import studio_settings
+from fullseye_view_paint import _guard_paint
 
 _K = QtCore.Qt
 _MODS = _K.ShiftModifier | _K.ControlModifier | _K.AltModifier | _K.MetaModifier
@@ -202,6 +203,7 @@ class _Overlay(QtWidgets.QWidget):
         self.setAttribute(_K.WA_NoSystemBackground, True)
         self.setFocusPolicy(_K.NoFocus)
 
+    @_guard_paint
     def paintEvent(self, ev):                                   # noqa: N802 (Qt の名前)
         ops = self._ops()
         if ops is not None:
@@ -296,6 +298,9 @@ class EditOps(QtCore.QObject):
         self.trim_on_save = self._load_bool("trim_on_save", False)
         self._overlay = _Overlay(self)
         self._on = True
+        # The viewport still receives events during editor destruction.
+        # エディタの破棄中もビューポートにイベントが届く。
+        editor.destroyed.connect(self._retire)
         # この 1 つのエディタの setExtraSelections を包む(持ち主の印 + 箱の印)。クラスは変えない。
         editor.setExtraSelections = self._set_base_selections
         if type(editor).contextMenuEvent is not QtWidgets.QPlainTextEdit.contextMenuEvent:
@@ -312,17 +317,19 @@ class EditOps(QtCore.QObject):
     # ------------------------------------------------------------------ #
     # 取り付け・取り外し
     # ------------------------------------------------------------------ #
+    def _retire(self) -> None:
+        """Stop dispatch before Qt tears down the children.
+        Qt が子を破棄する前にイベント処理と一括更新を止める。
+        """
+        self._on = False
+        _LIVE.discard(self)
+
     def detach(self) -> None:
         """エディタから外す(フィルタ・包んだ関数・重ねた部品)。何度呼んでもよい。"""
         if not self._on:
             return
-        self._on = False
-        try:
-            import shiboken6                                    # noqa: PLC0415  (PySide6 に付いてくる)
-            alive = shiboken6.isValid(self.editor)
-        except ImportError:
-            alive = True
-        if not alive:
+        self._retire()
+        if not _alive(self.editor):
             return
         try:
             ed = self.editor
@@ -333,7 +340,8 @@ class EditOps(QtCore.QObject):
                 if name in vars(ed):
                     delattr(ed, name)
             for sig, slot in ((ed.cursorPositionChanged, self._on_cursor), (ed.updateRequest, self._on_update_request),
-                              (ed.document().contentsChange, self._on_contents_change)):
+                              (ed.document().contentsChange, self._on_contents_change),
+                              (ed.destroyed, self._retire)):   # left connected, it reaches this object after it is deleted / 残すと破棄の後に呼ばれて落ちる
                 try:
                     sig.disconnect(slot)
                 except (RuntimeError, TypeError):
@@ -1128,7 +1136,7 @@ class EditOps(QtCore.QObject):
                     self._send(ev)                              # 未確定の文字: 主のカーソルの所に出すだけ(箱は保つ)
                 return True
             elif et == QtCore.QEvent.Resize:
-                QtCore.QTimer.singleShot(0, self._place_overlay)
+                QtCore.QTimer.singleShot(0, self, self._place_overlay)
             elif et == QtCore.QEvent.ContextMenu and self._own_context_menu():
                 self._show_context_menu(ev.globalPos(), ed.viewport().mapFromGlobal(ev.globalPos()))
                 return True
@@ -1300,19 +1308,18 @@ class EditOps(QtCore.QObject):
 
     def paint_overlay(self, widget: QtWidgets.QWidget) -> None:
         """重ねた部品の描画(桁の目安の線 → カーソル)。"""
-        p = QtGui.QPainter(widget)
-        col = self.colors()
-        line = QtGui.QColor(col["fg"])
-        line.setAlpha(46)
-        h = widget.height()
-        for c in self.rulers:
-            x = int(round(self.ruler_x(c)))
-            if 0 <= x < widget.width():
-                p.fillRect(x, 0, 1, h, line)
-        for r in self.caret_rects():
-            if r.bottom() >= 0 and r.top() <= h:
-                p.fillRect(r, col["fg"])
-        p.end()
+        with QtGui.QPainter(widget) as p:
+            col = self.colors()
+            line = QtGui.QColor(col["fg"])
+            line.setAlpha(46)
+            h = widget.height()
+            for c in self.rulers:
+                x = int(round(self.ruler_x(c)))
+                if 0 <= x < widget.width():
+                    p.fillRect(x, 0, 1, h, line)
+            for r in self.caret_rects():
+                if r.bottom() >= 0 and r.top() <= h:
+                    p.fillRect(r, col["fg"])
 
     # ------------------------------------------------------------------ #
     # メニュー(右クリック・Edit メニュー・コマンドパレット)

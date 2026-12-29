@@ -38,7 +38,7 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fullseye.mcp.catalog import NOTE_KEYS, OP_INDEX, OP_KNOB, OPS_DOCS, PKG_INDEX, PKG_KNOBS, PKG_NOTES, scan_notes  # noqa: E402
-from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, normalize_sort  # noqa: E402
+from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, normalize_data_kind  # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "fullseye", "data")
 TUNING_SOURCE = os.path.join(_ROOT, "docs", "ops", "segmentation", "guides",
@@ -109,15 +109,15 @@ def build_index() -> dict:
     # into it even while docs/OP_INDEX.json still contains them.
     # 配布用の生成物は公開境界なので、docs 側に旧別名が残っていても写さない。
     out = dict(idx)
-    out["sorts"] = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])})
+    out["sorts"] = sorted({normalize_data_kind(sort) for sort in (idx.get("sorts") or [])})
     ops = []
     for row in idx["ops"]:
         item = dict(row)
         for key in ("in_sort", "out_sort"):
             if key in item:
-                item[key] = normalize_sort(item[key])
+                item[key] = normalize_data_kind(item[key])
         if "in_sorts" in item:
-            item["in_sorts"] = [normalize_sort(sort) for sort in item["in_sorts"]]
+            item["in_sorts"] = [normalize_data_kind(sort) for sort in item["in_sorts"]]
         ops.append(item)
     out["ops"] = ops
     return out
@@ -276,7 +276,7 @@ def build_search() -> dict:
                 path = fm["path"]
                 break
         row = {"n": r["name"], "d": r["dim"], "c": r.get("category"),
-               "i": normalize_sort(r.get("in")), "o": normalize_sort(r.get("out")),
+               "i": normalize_data_kind(r.get("in")), "o": normalize_data_kind(r.get("out")),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
                "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし"),
                "ja_summary": ja_summary or None, "ja_detail": ja_rest or None,

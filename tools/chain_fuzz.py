@@ -1159,7 +1159,8 @@ def _b_particles(pool, rng):
 
 
 def _b_sorted_xy(n_extra):
-    """``interp_*`` / ``poly_fit`` は **x が狭義単調増加**であることを要求する。
+    """補間検査用には狭義単調増加の x を使う。多項式当てはめにも利用できる。
+    Use strictly increasing x for interpolation probes, also valid for polynomial fitting.
     ``signal`` プールは雑音つき正弦波なので順序がなく、必ず拒否されていた。"""
     def build(pool, rng):
         src = pool.get("signal")
@@ -4353,6 +4354,44 @@ def _b_tq_conv(pool, rng):
     return (f["p0"] * float(rng.uniform(0.5, 2.0)), f["kb"]), {}
 
 
+def _b_love_kernel(pool, rng):
+    return (12, 16, float(rng.uniform(0.005, 0.02)), 80.0), {}
+
+
+def _b_curved_width(pool, rng):
+    """中心線が既知の帯。 / A band along a known centre line."""
+    x = np.arange(96.0)
+    centre = 40 + 5 * np.sin(x / 20 + float(rng.uniform(0, 1)))
+    image = 0.2 + 0.6 * np.clip(6.0 - np.abs(np.arange(80.0)[:, None] - centre), 0, 1)
+    return (image, np.column_stack((centre, x))[12:84:2]), {"search_radius": 14.0}
+
+
+def _b_deformable(rectify=False):
+    """穴のある板を教え、少し曲げて探す。 / Teach a perforated plate and look for it slightly bent."""
+    def build(pool, rng):
+        import shapematch
+
+        def plate(bend):
+            y, x = np.mgrid[:120, :140].astype(float)
+            y = y - 60 - bend * ((x - 70) / 35) ** 2
+            body = np.clip(18.5 - np.abs(y), 0, 1) * np.clip(35.5 - np.abs(x - 70), 0, 1)
+            return 0.2 + 0.6 * body * np.clip(np.hypot(y, x - 85) - 6.5, 0, 1)
+        model = shapematch.create_shape_model(plate(0.0)[32:89, 25:116])
+        scene = plate(float(rng.uniform(1.0, 2.0)))
+        if not rectify:
+            return (model, scene), {}
+        return (model, scene, shapematch.find_deformable_shape_model(model, scene)), {}
+    return build
+
+
+def _b_rough_contact(pool, rng):
+    # A physical amplitude and pitch for the periodic pressure probe.
+    # 周期接触の探針に高さの振幅とピッチを与える。
+    y, x = np.ogrid[:12, :16]
+    height = float(rng.uniform(1e-4, 2e-4)) * (np.cos(2 * np.pi * x / 16) + np.sin(2 * np.pi * y / 12))
+    return (height, 0.01), {"E1_MPa": 80.0, "nu1": 0.25, "force_N": 0.025, "periodic": True}
+
+
 def _b_tq_div_cf(pool, rng):
     f = _fuzz_tq()
     return (f["pM"], f["G"], f["nu"]), {}
@@ -4478,6 +4517,9 @@ def _b_arm(kind):
         if kind == "reach":
             many = AK.arm_fk(arm, q + rng.uniform(-0.3, 0.3, (5, 6)))["tip"]
             return [arm, many, "margin_deg > 5 then top(smallest, 3)"], {"floor_z_m": 0.0, "mounted": ("base",)}
+        if kind in ("effort", "least_effort"):
+            # 模擬の質量と重心。Synthetic link masses and centres of mass.
+            return [arm, q if kind == "effort" else tip, rng.uniform(0.3, 4, 6), rng.uniform(-0.2, 0.2, (6, 3))], {}
         return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
                 "q": ([arm, q], {}), "pose": ([arm, tip], {}),
                 "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
@@ -9271,6 +9313,9 @@ OP_ARG_BUILDERS = {
     "torsion_stick_field": _b_tq_torsion, "marker_divergence": _b_tq_div, "rigid_rotation_fit": _b_tq_rot, "tactile_dipole_moment": _b_tq_dipole,
     "dipole_to_torque_fit": _b_tq_fit, "torque_decompose": _b_tq_decompose, "dipole_torque_resolution": _b_tq_resolution,
     "grasp_torque_frame": _b_tq_frame,
+    "love_kernel": _b_love_kernel, "rough_contact": _b_rough_contact,
+    "measure_curved_width": _b_curved_width, "find_deformable_shape_model": _b_deformable(),
+    "rectify_deformable_shape_match": _b_deformable(rectify=True),
     "puck_table": _b_pk_table, "puck_wall_bounce": _b_pk_bounce, "puck_slide_predict": _b_pk_predict, "puck_state_at": _b_pk_state,
     "puck_crossing_point": _b_pk_crossing, "puck_mirror_path": _b_pk_mirror, "puck_stop_distance": _b_pk_stop, "puck_camera": _b_pk_camera,
     "puck_pinhole_camera": _b_pk_pinhole, "puck_world_to_pixel": _b_pk_w2p, "puck_pixel_to_world": _b_pk_p2w, "puck_render_frame": _b_pk_render,
@@ -9280,6 +9325,8 @@ OP_ARG_BUILDERS = {
     "arm_from_dh": _b_arm("dh"), "arm_from_urdf": _b_arm("urdf"), "arm_preset": _b_arm("preset"), "arm_with_tool": _b_arm("tool"),
     "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
     "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
+    "gravity_torque": _b_arm("effort"), "potential_energy": _b_arm("effort"), "effort_cost": _b_arm("effort"),
+    "least_effort_pose": _b_arm("least_effort"),
     "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
     "arm_reach": _b_arm("reach"), "arm_with_rods": _b_arm("rods"),
     "arm_motion_clearance": _b_arm("motion"), "arm_free_path": _b_arm("free"), "arm_gripper_clearance": _b_arm("fingers"),
@@ -10099,7 +10146,7 @@ TYPE_CHECKS = {
     # (face_normals / vertex_normals / mesh_area / vertex_curvature)は
     # 3-tuple に対して "mesh must be a 2-element tuple (vertices, faces)" を
     # 送出し、cadmap の `_mesh` と render3d._mesh_arrays も 2 要素しか受けない。
-    # つまり **この repo の mesh sort の正典は 2-tuple** で、余分な要素は
+    # つまり **この repo の mesh データ種 の正典は 2-tuple** で、余分な要素は
     # 「情報が多い」のではなく下流が全滅する型の嘘になる。唯一の例外だった
     # `voxel_to_mesh`((v, f, n) を返す)は ops3d.RESULT_ADAPTERS で正典の
     # 並びを取り出すようにした(gicp / vol_label と同じ扱い)。

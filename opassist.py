@@ -23,6 +23,8 @@
 """
 from __future__ import annotations
 
+from _data_kind import _deprecated_name, _kind_keywords
+
 import ast
 import importlib
 import inspect
@@ -177,6 +179,7 @@ _CHOICE_SOURCES = {
 
 #: **手書きの列挙**(モジュール定数が無いもの)。docstring に列挙されている値を写した。
 _CHOICE_LITERAL = {
+    ("measure_curved_width", "polarity"): ("auto", "bright", "dark"),
     ("rs_estimate_motion", "model"): ("translation", "translation+rotation"),
     **{(op, "read_from"): ("top", "bottom") for op in ("rs_correct", "rs_distort", "rs_estimate_motion", "rs_estimate_from_line")},
     ("stress_from_strain", "mode"): ("plane_stress", "plane_strain"),
@@ -402,6 +405,14 @@ _ROLE_LENGTH = {
 SCALAR_CONTAINER = {"form": "scalar", "shape": (), "elem": None, "role": "scalar",
                     "labels": None, "inner": None}
 
+#: 署名の既定値から形を推定できない配列引数 / Array parameters whose shape cannot be inferred from their defaults.
+_ARRAY_PARAM_CONTAINERS = {
+    ("measure_curved_width", "centerline"): dict(
+        SCALAR_CONTAINER, form="matrix", shape=(None, 2), elem="number", role="points"),
+    ("measure_curved_width", "mask"): dict(
+        SCALAR_CONTAINER, form="matrix", shape=(None, None), elem="bool", role="image_mask"),
+}
+
 
 def _container_from_structure(st: dict) -> dict:
     """内部表現(`_seq_structure` の返り)→ 統一スキーマの容器記述。"""
@@ -582,11 +593,11 @@ def _choices_for(op_name: str, param: str):
         return None
 
 
-#: パス名を取る引数の名前。宣言 sort が "file" のとき(読む側)だけデータ入力として扱う。
+#: パス名を取る引数の名前。宣言データ種 が "file" のとき(読む側)だけデータ入力として扱う。
 _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outpath"})
 
 
-#: パス名を取る引数の名前。宣言 sort が "file" のとき(読む側)だけデータ入力として扱う。
+#: パス名を取る引数の名前。宣言データ種 が "file" のとき(読む側)だけデータ入力として扱う。
 _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outpath"})
 
 
@@ -698,7 +709,7 @@ def param_spec(op_name: str) -> list[dict]:
 
     未知の op には ``ValueError``(黙って空を返すと「引数が無い op」と区別できない)。
 
-    Parameter kinds follow the ledger input sorts, explicit choices, defaults and signature documentation.
+    Parameter kinds follow the ledger input data kinds, explicit choices, defaults and signature documentation.
     """
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
@@ -718,12 +729,12 @@ def param_spec(op_name: str) -> list[dict]:
         spec = {"name": p.name, "doc": _doc_line(doc, p.name), "unit": _unit_for(p.name)}
         # ★2026-09-20(GenSpark 第 15 報 N71): ``write_wav(path, x, rate)`` は in=["signal"] なので、
         # 第 1 引数の ``path`` に signal が割り当てられ、``op_run("write_wav")`` が配列をファイル名として
-        # 開こうとしていた。パス名の引数は、宣言 sort が "file" のときだけデータ(読む側)で、
+        # 開こうとしていた。パス名の引数は、宣言データ種 が "file" のときだけデータ(読む側)で、
         # それ以外は書き先のパラメータ —— データ型は次の引数へ送る。
         is_path = (p.name in _PATH_PARAMS and entry.get("out") == "file"
                    and not (di < len(ins) and ins[di] == "file"))
         if di < len(ins) and not is_path:
-            spec.update(kind="data", sort=ins[di], required=True, default=None,
+            spec.update(kind="data", sort=ins[di], data_kind=ins[di], required=True, default=None,
                         container=dict(SCALAR_CONTAINER, form="data", role=ins[di]))
             out.append(spec)
             di += 1
@@ -732,6 +743,7 @@ def param_spec(op_name: str) -> list[dict]:
         spec["default"] = default
         spec["required"] = p.default is inspect.Parameter.empty
         choices = _choices_for(op_name, p.name)
+        array = _ARRAY_PARAM_CONTAINERS.get((_ledger_key(op_name), p.name))
         annotated = _annotation_kind(p.annotation)
         declared = annotated if annotated in _TEXT_NUMERIC_KINDS else None
         if default is None:
@@ -741,6 +753,8 @@ def param_spec(op_name: str) -> list[dict]:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
             spec.update(kind="choice", choices=choices)
+        elif array is not None:
+            spec.update(kind=array["elem"], container=dict(array))
         elif declared in _TEXT_NUMERIC_KINDS:
             spec["kind"] = declared
             spec["type_known"] = True
@@ -797,8 +811,8 @@ def presets(op_name: str) -> dict:
     return {k: dict(v) for k, v in PRESETS.get(_ledger_key(op_name), {}).items()}
 
 
-def known_sorts() -> list[str]:
-    """台帳のどれかが in か out に持つ型(sort)名の一覧(:func:`producers` / :func:`consumers` の引数)。"""
+def known_data_kinds() -> list[str]:
+    """Declared input and output data kinds / 台帳に宣言された入出力データ種の一覧。"""
     sorts: set[str] = set()
     for mod_name, table in _LEDGERS:
         try:
@@ -822,7 +836,7 @@ def _require_known_sort(fn: str, sort) -> None:
     """
     if not isinstance(sort, str) or not sort:
         raise ValueError("opassist.%s: sort must be a non-empty string" % fn)
-    sorts = known_sorts()
+    sorts = known_data_kinds()
     if sort in sorts:
         return
     if _ledger_entry(sort)[1] is not None or _is_registry_op(sort):
@@ -840,14 +854,15 @@ def _is_registry_op(name: str) -> bool:
         return False
 
 
-def producers(sort: str) -> list[str]:
+@_kind_keywords(sort="data_kind")
+def producers(data_kind: str) -> list[str]:
     """その型(sort)を**産む** op の一覧。「この入力はどう作る?」への答え。
 
     型で繋ぐライブラリなので、UI で一番効く導線がこれ ―― 「normalmap が要る」と
     言われた利用者が、次にどの op を押せばよいかが分かる。引数は :func:`known_sorts` の
     型名。未知の型・op 名は ``ValueError``(黙って空を返さない)。
     """
-    _require_known_sort("producers", sort)
+    _require_known_sort("producers", data_kind)
     found = []
     for mod_name, table in _LEDGERS:
         try:
@@ -858,14 +873,15 @@ def producers(sort: str) -> list[str]:
         if not isinstance(entries, dict):
             continue
         for name, info in entries.items():
-            if info.get("out") == sort:
+            if info.get("out") == data_kind:
                 found.append(name)
     return sorted(set(found))
 
 
-def consumers(sort: str) -> list[str]:
+@_kind_keywords(sort="data_kind")
+def consumers(data_kind: str) -> list[str]:
     """その型を**受け取れる** op の一覧(産んだ後にどこへ繋げるか)。未知の型・op 名は ``ValueError``。"""
-    _require_known_sort("consumers", sort)
+    _require_known_sort("consumers", data_kind)
     found = []
     for mod_name, table in _LEDGERS:
         try:
@@ -876,7 +892,7 @@ def consumers(sort: str) -> list[str]:
         if not isinstance(entries, dict):
             continue
         for name, info in entries.items():
-            if sort in (info.get("in") or []):
+            if data_kind in (info.get("in") or []):
                 found.append(name)
     return sorted(set(found))
 
@@ -948,7 +964,7 @@ def _sample_value(spec: dict):
 def sample_input(op_name: str):
     """その op を**今すぐ動かせる**引数を 1 組作って返す ``(args, kwargs)``。
 
-    データ引数は宣言 sort に応じた最小の種を作る。作れない sort は ``None`` を入れて
+    データ引数は宣言データ種 に応じた最小の種を作る。作れない sort は ``None`` を入れて
     返す(黙って別の型を渡すより、埋められなかったことが見える方がよい)。
 
     有効な値の分からない必須引数は省く。
@@ -1177,7 +1193,7 @@ def _probe_seeds():
     }
 
 
-def accepted_sorts(op_name: str, extra_kwargs=None) -> dict:
+def accepted_data_kinds(op_name: str, extra_kwargs=None) -> dict:
     """その op が**実際に受け取れる型**を測って返す(宣言ではなく実測)。
 
     返り値: ``{sort: "declared" | "works" | "rejected" | "error"}``。
@@ -1836,7 +1852,7 @@ def _facade_callables():
             return ()
     out = []
     for n in getattr(fs, "__all__", ()):
-        obj = getattr(fs, n, None)
+        obj = vars(fs).get(n)
         if obj is None or isinstance(obj, types.ModuleType) or not callable(obj):
             continue
         out.append((n, obj))
@@ -1923,7 +1939,7 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
         # 呼ばずに、どの入力を渡せばよいかを言う。
         missing = [sp["sort"] for sp, a in zip([x for x in param_spec(op_name) if x["kind"] == "data"], args) if a is None]
         if missing:
-            raise ValueError("opassist.run(%r): no built-in sample for input sort(s) %s — pass the input(s) "
+            raise ValueError("opassist.run(%r): no built-in sample for input data kind(s) %s — pass the input(s) "
                              "explicitly: op_run(%r, <%s>)" % (op_name, ", ".join(repr(m) for m in missing), op_name,
                                                               ">, <".join(sp["sort"] for sp in param_spec(op_name) if sp["kind"] == "data")))
         for k, v in auto_kw.items():
@@ -1972,10 +1988,17 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
                              "(%s: %s) — pass them explicitly, e.g. op_run(%r, **{...})"
                              % (op_name, sorted(auto_keys), type(e).__name__, str(e)[:80], op_name)) from e
         raise
+    if op_name == "measure_curved_width" and result["smallest_visible"] is not None:
+        length = result["smallest_visible"]["length_px"]
+        step = float(kw.get("step", 1.0))
+        if step > length:
+            notes.append(f"Sampling step {step:.3g} px exceeds the shortest visible length {length:.3g} px. "
+                         "The extrema are unconfirmed.")
     return result, notes
 
 
-def path(from_sort: str, to_sort: str, max_len: int = 4) -> list[list[str]]:
+@_kind_keywords(from_sort="from_kind", to_sort="to_kind")
+def path(from_kind: str, to_kind: str, max_len: int = 4) -> list[list[str]]:
     """型 A から型 B へ**繋ぐ op の列**を探す(型グラフ上の最短路)。
 
     ``path("coordgrid", "mesh")`` → ``[["sphere_sdf", "marching_cubes"], ...]``
@@ -1984,9 +2007,9 @@ def path(from_sort: str, to_sort: str, max_len: int = 4) -> list[list[str]]:
 
     max_len: 段数の上限(既定 4)。同じ長さの経路は op 名の辞書順で返す。
     """
-    if not isinstance(from_sort, str) or not isinstance(to_sort, str):
+    if not isinstance(from_kind, str) or not isinstance(to_kind, str):
         raise ValueError("opassist.path: sorts must be strings")
-    if from_sort == to_sort:
+    if from_kind == to_kind:
         return [[]]
     edges: dict[str, list[tuple[str, str]]] = {}
     for mod_name, table in _LEDGERS:
@@ -2005,13 +2028,13 @@ def path(from_sort: str, to_sort: str, max_len: int = 4) -> list[list[str]]:
             for src in ins:
                 edges.setdefault(src, []).append((name, out))
     # 幅優先。同じ段数の解を全部集めてから返す(最短だけを見せる)
-    frontier = [(from_sort, [])]
-    seen = {from_sort}
+    frontier = [(from_kind, [])]
+    seen = {from_kind}
     for _ in range(max(int(max_len), 1)):
         found, nxt, reached = [], [], set()
         for sort, chain in frontier:
             for name, out in sorted(edges.get(sort, [])):
-                if out == to_sort:
+                if out == to_kind:
                     found.append(chain + [name])
                 elif out not in seen and out not in reached:
                     reached.add(out)
@@ -2036,12 +2059,15 @@ def assist(op_name: str, measure: bool = True) -> dict:
         raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     specs = param_spec(op_name)
     needs = [s.get("sort") for s in specs if s["kind"] == "data"]
+    doc = entry.get("doc")
+    if op_name == "measure_curved_width":
+        doc = inspect.getdoc(entry["func"]).split("\n\n", 2)[1]
     return {
         "op": op_name,
         "ledger": mod_name,
         "module": entry.get("module"),
         "category": entry.get("category"),
-        "doc": entry.get("doc"),
+        "doc": doc,
         "params": specs,
         "presets": presets(op_name),
         "inputs": {sort: producers(sort) for sort in dict.fromkeys(needs) if sort},
@@ -2049,7 +2075,7 @@ def assist(op_name: str, measure: bool = True) -> dict:
         "preflight": preflight(op_name),
         # 宣言は 1 型でも実体は多態なことが多い。UI が「この型も入る」を出せるよう
         # **実測**して返す(measure=False で省略できる — 一覧表示など数を捌く場面用)。
-        "accepts": accepted_sorts(op_name) if measure else {},
+        "accepts": accepted_data_kinds(op_name) if measure else {},
     }
 
 
@@ -2065,6 +2091,15 @@ op_assist = assist
 op_presets = presets
 op_producers = producers
 op_consumers = consumers
-op_accepts = accepted_sorts
-op_sorts = known_sorts
-op_sorts = known_sorts
+op_accepts = accepted_data_kinds
+op_data_kinds = known_data_kinds
+op_sorts = _deprecated_name(op_data_kinds, "op_sorts", "op_data_kinds")
+_OLD_NAMES = {"known_sorts": _deprecated_name(known_data_kinds, "known_sorts"),
+              "accepted_sorts": _deprecated_name(accepted_data_kinds, "accepted_sorts")}
+
+
+def __getattr__(name):
+    """1.3 の名前も使える。 / The names of 1.3 still work."""
+    if name in _OLD_NAMES:
+        return _OLD_NAMES[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

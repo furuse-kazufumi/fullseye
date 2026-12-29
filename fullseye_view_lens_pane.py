@@ -20,6 +20,7 @@ import fullseye_view_lens_model as models
 from fullseye_view_lens_data import LensError, show
 from fullseye_view_lens_words import language, tr
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _guard_paint
 
 GAP = 1
 
@@ -138,67 +139,74 @@ def pane_class(QtWidgets, QtGui, QtCore):
         moves any more (not *quick*)."""
         smooth = QtGui.QPainter.RenderHint.Antialiasing
         p.setRenderHint(smooth, True)
-        for o in ops:
-            kind = o[0]
-            if kind == "line":
-                straight = o[1] == o[3] or o[2] == o[4]
-                p.setRenderHint(smooth, not straight)
-                p.setPen(pen_of(o[5], o[6], o[7]))
-                p.drawLine(QtCore.QPointF(o[1], o[2]), QtCore.QPointF(o[3], o[4]))
-                p.setRenderHint(smooth, True)
-            elif kind == "rays":
-                lines, width = o[1], o[3]
-                if ratio >= 1.5 and width == 0 and not quick:
-                    width = 1.0001
-                if width > 1 and len(lines) > 4:                 # one wide path would take seconds: Qt joins all of it to one outline
-                    p.setPen(pen_of(o[2], width, o[4]))
-                    p.setBrush(Qt.BrushStyle.NoBrush)
-                    for line in lines:
-                        p.drawPath(path_of(line[None]))
-                    continue
-                rough = quick and ratio >= 1.5 and width <= 1    # small pixels in motion: smooth edges cannot be seen, but cost a third of the time
-                p.setRenderHint(smooth, not rough)
-                p.strokePath(path_of(lines), pen_of(o[2], width, o[4]))
-                p.setRenderHint(smooth, True)
-            elif kind == "poly":
-                path = path_of(np.asarray(o[1], float)[None], o[6])
-                if o[5]:
-                    p.fillPath(path, colour_of(o[5]))
-                if o[2]:
-                    p.strokePath(path, pen_of(o[2], o[3], o[4]))
-            elif kind == "marks":
-                points, shape, size, colour = np.asarray(o[1], float), o[2], o[3], colour_of(o[4])
-                if shape in ("dot", "disc"):
-                    pen = QtGui.QPen(colour, size)
-                    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-                    p.setPen(pen)
-                    p.drawPoints([QtCore.QPointF(x, y) for x, y in points.tolist()])
-                    continue
-                for line, full in draw.mark(shape, 0.0, 0.0, size):
-                    path = path_of(points[:, None, :] + np.asarray(line, float)[None])
-                    p.fillPath(path, colour) if full else p.strokePath(path, QtGui.QPen(colour, 1.0 if size < 5 else 1.4))
-            elif kind == "rect":
-                box = QtCore.QRectF(*o[1:5])
-                if o[5]:
-                    p.fillRect(box, colour_of(o[5]))
-                if o[6]:
-                    p.setRenderHint(smooth, False)
-                    p.setPen(QtGui.QPen(colour_of(o[6]), 1))
-                    p.setBrush(Qt.BrushStyle.NoBrush)
-                    p.drawRect(box)
+        clips = 0
+        try:
+            for o in ops:
+                kind = o[0]
+                if kind == "line":
+                    straight = o[1] == o[3] or o[2] == o[4]
+                    p.setRenderHint(smooth, not straight)
+                    p.setPen(pen_of(o[5], o[6], o[7]))
+                    p.drawLine(QtCore.QPointF(o[1], o[2]), QtCore.QPointF(o[3], o[4]))
                     p.setRenderHint(smooth, True)
-            elif kind == "text":
-                _, x, y, text, colour, size, align, bold = o
-                p.setFont(font_of(size, bold))
-                p.setPen(colour_of(colour))
-                m = metrics[size, bold]
-                x -= {"l": 0.0, "c": 0.5, "r": 1.0}[align[0]] * measure(text, size, bold)
-                y += {"t": m.ascent(), "m": (m.ascent() - m.descent()) / 2, "b": -m.descent()}[align[1]]
-                p.drawText(QtCore.QPointF(x, y), text)
-            elif kind == "clip":
-                p.save()
-                p.setClipRect(QtCore.QRectF(*o[1:5]), Qt.ClipOperation.IntersectClip)
-            elif kind == "end":
+                elif kind == "rays":
+                    lines, width = o[1], o[3]
+                    if ratio >= 1.5 and width == 0 and not quick:
+                        width = 1.0001
+                    if width > 1 and len(lines) > 4:                 # one wide path would take seconds: Qt joins all of it to one outline
+                        p.setPen(pen_of(o[2], width, o[4]))
+                        p.setBrush(Qt.BrushStyle.NoBrush)
+                        for line in lines:
+                            p.drawPath(path_of(line[None]))
+                        continue
+                    rough = quick and ratio >= 1.5 and width <= 1    # small pixels in motion: smooth edges cannot be seen, but cost a third of the time
+                    p.setRenderHint(smooth, not rough)
+                    p.strokePath(path_of(lines), pen_of(o[2], width, o[4]))
+                    p.setRenderHint(smooth, True)
+                elif kind == "poly":
+                    path = path_of(np.asarray(o[1], float)[None], o[6])
+                    if o[5]:
+                        p.fillPath(path, colour_of(o[5]))
+                    if o[2]:
+                        p.strokePath(path, pen_of(o[2], o[3], o[4]))
+                elif kind == "marks":
+                    points, shape, size, colour = np.asarray(o[1], float), o[2], o[3], colour_of(o[4])
+                    if shape in ("dot", "disc"):
+                        pen = QtGui.QPen(colour, size)
+                        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                        p.setPen(pen)
+                        p.drawPoints([QtCore.QPointF(x, y) for x, y in points.tolist()])
+                        continue
+                    for line, full in draw.mark(shape, 0.0, 0.0, size):
+                        path = path_of(points[:, None, :] + np.asarray(line, float)[None])
+                        p.fillPath(path, colour) if full else p.strokePath(path, QtGui.QPen(colour, 1.0 if size < 5 else 1.4))
+                elif kind == "rect":
+                    box = QtCore.QRectF(*o[1:5])
+                    if o[5]:
+                        p.fillRect(box, colour_of(o[5]))
+                    if o[6]:
+                        p.setRenderHint(smooth, False)
+                        p.setPen(QtGui.QPen(colour_of(o[6]), 1))
+                        p.setBrush(Qt.BrushStyle.NoBrush)
+                        p.drawRect(box)
+                        p.setRenderHint(smooth, True)
+                elif kind == "text":
+                    _, x, y, text, colour, size, align, bold = o
+                    p.setFont(font_of(size, bold))
+                    p.setPen(colour_of(colour))
+                    m = metrics[size, bold]
+                    x -= {"l": 0.0, "c": 0.5, "r": 1.0}[align[0]] * measure(text, size, bold)
+                    y += {"t": m.ascent(), "m": (m.ascent() - m.descent()) / 2, "b": -m.descent()}[align[1]]
+                    p.drawText(QtCore.QPointF(x, y), text)
+                elif kind == "clip":
+                    p.save()
+                    clips += 1
+                    p.setClipRect(QtCore.QRectF(*o[1:5]), Qt.ClipOperation.IntersectClip)
+                elif kind == "end" and clips:
+                    p.restore()
+                    clips -= 1
+        finally:
+            for _ in range(clips):
                 p.restore()
 
     def image_of(ops, width, height, scale):
@@ -262,6 +270,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     done.append((QtCore.QRectF(x - wide * {"l": 0, "c": .5, "r": 1}[anchor[0]], y - high * {"t": 0, "m": .5}.get(anchor[1], 1), wide, high), text.whole))
             return done
 
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 try:

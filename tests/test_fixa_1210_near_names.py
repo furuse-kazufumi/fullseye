@@ -70,7 +70,7 @@ _OP_FIND_129_TOP3.update({
     # 1.3.6: with two more ops named "remove", "noise" is the rarer word: the noise ops with score 17 stand in name order
     "remove_noise_region": ["remove_noise_region", "add_noise_distribution", "add_noise_white"],
     # 1.3.6: contour_select has the same score as the two behind it, "select" being less rare now
-    "select_contours_xld": ["select_contours_xld", "contour_select", "hx_select_xld_point"],
+    "select_contours_xld": ["select_contours_xld", "contour_select", "contour_to_world_plane_xld"],  # 1.4.0: see below / 下を参照
     "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
     # 1.3.6: 67 new ops share the words find, region, point, select, image, contour, so each of these words counts a little
     # less; the exact name is still first, and neighbours a point or two apart changed places.
@@ -82,6 +82,21 @@ _OP_FIND_129_TOP3.update({
     "closest_point_transform": ["closest_point_transform", "dual_quat_trans_point_3d", "close_contours_xld"],
     "zoom_region": ["zoom_region", "zoom_inset", "zoom_image_factor"],
     "it_region_to_bin": ["it_region_to_bin", "bin_threshold", "plane_polygon_to_region"],
+    # 1.4.0: two new edge operators have edges, sub and pix in their names, and stand beside the ones they are chosen against
+    # 1.4.0: 新しい縁の op 2 本が edges・sub・pix を名に持ち、比べて選ぶ相手の隣に来た
+    "edges_sub_pix_step": ["edges_sub_pix_step", "edges_color_sub_pix", "edges_color_sub_pix_dizenzo"],
+    "edges_color_sub_pix_dizenzo": ["edges_color_sub_pix_dizenzo", "edges_color_sub_pix", "edges_sub_pix"],
+    "edges_sub_pix": ["edges_sub_pix", "edges_sub_pix_step", "edges_color_sub_pix"],
+    "edges_color_sub_pix": ["edges_color_sub_pix", "edges_color_sub_pix_dizenzo", "edges_sub_pix"],
+    "edges_color": ["edges_color", "edges_color_sub_pix", "edges_color_sub_pix_dizenzo"],
+    "threshold_sub_pix": ["threshold_sub_pix", "edges_color_sub_pix", "edges_color_sub_pix_dizenzo"],
+    "zero_crossing_sub_pix": ["zero_crossing_sub_pix", "edges_color_sub_pix", "edges_color_sub_pix_dizenzo"],
+    # 1.4.0: "sort" is no longer the word for the kind of a value, and new operators have other words; the second or third
+    # neighbour of four names moved. The exact name is still first.
+    # 1.4.0: 値の種類を sort と呼ばなくなり、新しい op の語も増えたので、4 件で 2〜3 番目の隣が動いた。先頭は同じ。
+    "r2_sort_region": ["r2_sort_region", "hx_sort_contours", "r2_endpoints_skeleton"],
+    "roundness": ["roundness", "roundness_profile", "inspect_roundness"],
+    "deform_ffd": ["deform_ffd", "register_ffd", "deformation_to_points"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

@@ -48,6 +48,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 
+
 DOCS = os.path.join(_ROOT, "docs", "ops")
 HELP_ROOT = os.path.join(_ROOT, "studio_assets", "op_help")
 _GEN_MARK = "<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->"
@@ -1098,7 +1099,7 @@ def _records_uncached():
             sig = "(v, a, b)"
         recs.append({
             "dim": "2d", "name": o.name, "category": o.category,
-            "in": o.in_sort, "out": o.out_sort,
+            "in": o.in_kind, "out": o.out_kind,
             "halcon": (o.halcon or "").strip(),
             # ``Op.doc``(登録時に op 名で指定したもの)が第一で、無ければ実装の
             # docstring。逆にすると、汎用ファクトリが返す**共有の関数オブジェクト**
@@ -1135,7 +1136,7 @@ def _records_uncached():
         recs.append({
             "dim": "2d", "name": o.name, "category": "nary",
             # 入力が複数あることを型で見せる —— 連鎖を組む側はここだけを見る。
-            "in": " × ".join(o.in_sorts), "out": o.out_sort,
+            "in": " × ".join(o.in_kinds), "out": o.out_kind,
             "halcon": (o.halcon or "").strip(),
             "doc": _defuse_pseudolinks(
                 inspect.cleandoc(o.desc or o.fn.__doc__ or "").strip()),
@@ -1498,7 +1499,7 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     lines.append("")
     lines.append(f"# {name} — {dim.upper()} `{cat}` op")
     lines.append("")
-    # 入力ソートが空の op が 82 個ある —— **引数だけで動く** op(`thin_lens(focal_mm=…)`
+    # 入力のデータ種が空の op が 82 個ある —— **引数だけで動く** op(`thin_lens(focal_mm=…)`
     # のように画像やデータを取らない)。空のまま流すと `` → `table` という中身の無い
     # コードスパンになり、「型が抜けている」のか「入力が無い」のかが読み手に区別
     # できない(2026-09-05 に 5 言語へ複製する直前に発見)。名指しで書く。

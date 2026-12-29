@@ -5,6 +5,102 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.0 — 2026-12-30
+
+### Changed: where an answer can differ from 1.3
+
+- A program that passes an array to the Studio model and edits it afterwards must pass it again with `set_image`. Fullseye Studio now keeps a
+  read-only copy of the input image, so that cached results stay consistent. Until 1.3 a later edit could reach results that were not cached yet.
+- `cad_read_step` in earlier versions could return a wrong volume without a warning for a mesh that is not closed (7 of 79 real files).
+  The volume is now `None` in that case and a warning names the part. The result also has `centroid_mm` and `parts`, and `cad_solve_stress`
+  refuses a part without a volume.
+- `poly_fit` accepts x values in any order and repeated ones, which it refused before. Sorted x values give the same answer as before, except
+  that the RMS for very large y (about 1e154 and more), which was `inf`, is now the value when it can be represented.
+- `find_local_deformable_model` gave a different answer at each call when the searched image was empty, and in some images with a side
+  of a few pixels. It now gives one answer. For an empty image that is score 0 and a zero field.
+- `optical_flow_mg` refuses an empty image.
+- `xcv_inpaint` and `xcv3_inpaint_ns` could give a different answer at each call for an image one pixel wide or high. They now give one answer.
+
+The operators made faster in this version give exactly the same answers as before.
+
+### Planned for 2.0.0
+
+1.4.0 keeps the programs written for 1.3 running with the same answers, apart from the changes above. These changes are left for 2.0.0.
+
+- Names that give a notice today are removed: `sort` and its forms (`in_sort`, `--sort` and so on) for data kind, `algo.graph_components`
+  for `graph_component_count`, and `algo.convex_hull` for `convex_hull_2d`.
+- `process_tiled` and its variants refuse operators that need the whole image. Use `fullseye.run_tiled`.
+- `realrun`, regions on a pixel grid with a real pitch, changes in nine ways: the distance and nearest pixel at pitches such as 0.1 are
+  corrected, positions are returned and accepted in frame units, boxes are in frame coordinates with `bbox_index` for the pixel box,
+  the centroid of an empty region is NaN instead of `None`, the hull and the outer contour turn the same way, `-0.0` becomes `0.0`,
+  measurements are in frame units, and the radii of the equivalent ellipsoid in 3-D are corrected. 1.3.1 had planned these for 1.4.0.
+
+### Fixed
+
+- Large-image halo tiling uses the measured operator table and checks the requested halo and border. Pointwise
+  `threshold` runs with no halo. Operators that need the whole image, such as `mean_box` with its running sums, `local_std` or
+  `kuwahara`, give the same answer as before, with a warning that it can differ from the whole-image answer. Use
+  `fullseye.run_tiled` for them. What the table does not cover (your own functions, operators
+  without a measurement, a smaller halo, colour images) runs as before, with a warning. `trusted_callable=True` turns the warning off.
+
+### Results that say why an answer is undecided
+
+- Seven new operators return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` and `least_effort_pose`. Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
+- `fullseye.explain_result(result, lang="ja")` puts these entries into sentences in ja, en, de, hi, ko, zh or tw. For a result without the key it says that no reasons were recorded.
+
+### CPU performance: the same answers in less time
+
+- `find_ncc_model` keeps raster-ordered ties while sorting only the sparse set of eligible scores. When requesting up to six matches, single-thread CPU time fell from 63 to 55 ms at 640×480 and from 1,422 to 797 ms at 2448×2048 on seeded textured images. On a large half-flat scene it fell from 23,859 to 1,141 ms by skipping recomputation of exactly constant windows.
+- `measure_pos` checks the full image with a reusable Boolean buffer. On the 2448×2048 rectangle grid, single-thread CPU time fell from 13,078 to 8,469 ms. The 640×480 grid took 19 ms in both runs.
+- `sg_kmeans_intensity` assigns pixels at verified binary64 boundaries while retaining the original centroid reductions. Single-thread CPU time fell from 156 to 29 ms at 640×480 and from 3,234 to 969 ms at 2448×2048 on seeded intensity bands.
+- `edges_sub_pix` links points using raster indices and retains contour order. Single-thread CPU time fell from 70 to 43 ms at 640×480 and from 2,031 to 922 ms at 2448×2048 on seeded arrays of small high-contrast targets.
+- `region_features` accumulates sparse areas and centroids from foreground coordinates in the NumPy backend. Single-thread CPU time fell from 18.2 to 0.69 ms at 640×480 and from 266 to 23.4 ms at 2448×2048 for many small regions.
+- `dm_read` limits its distance transform and dilation to the dark-pixel extent with a margin. Single-thread CPU time fell from 28 to 16 ms at 640×480 and from 320 to 117 ms at 2448×2048 for a small Data Matrix symbol on a bright field.
+
+### Added: positions of edges in colour pictures and in noise
+
+- `edges_color_sub_pix_dizenzo` traces subpixel contours at colour boundaries, including equal-luminance paints.
+  It returns a normal direction and a Sobel strength for each contour point. The contours feed the existing XLD fit and measurement operators.
+- `edges_sub_pix_step` fits a local step profile to a noisy grey edge and reports a standard error for each point where one can be estimated.
+
+### Added: measuring
+
+- `measure_curved_width` requires an ordered centre line and measures subpixel edge pairs along it.
+  Sections where the bend radius falls below half the measured width are suspect. The narrowest and widest
+  widths come from good stations. `extrema_confirmed` says whether full good coverage supports each
+  extremum at the resolution given by `smallest_visible`, the estimated pair of detectable length along
+  the path and width change across it. See `examples/example_curved_width.py`.
+- `apply_metrology_model_select` measures the same models as `apply_metrology_model` and lets one choose the edge (first, last, strongest or nearest, by transition, with a mask). It reports the uncertainty of each fit, the rejected candidates and a warning when a rival edge is close. `apply_metrology_model` is unchanged.
+
+### Added: contact of rough surfaces
+
+- `rough_contact` computes the elastic contact of measured rough surfaces: pressure, contact area and gap. `love_kernel` gives the compliance it uses. The gap is known at the measured points only, so a scratch narrower than the pitch can be missed. See `examples/poc_rough_contact_scratch.py`.
+
+### Added: bent parts found by their outline
+
+- `find_deformable_shape_model` finds a part whose outline is bent a little and reports the pose, the displacement field and whether the trained edges were seen (`trained_edges_confirmed`, `unconfirmed_parts`, `shape_departures`). It checks the trained edges only: to see an extra hole, a plug or a small dent, straighten the picture with `rectify_deformable_shape_match` and compare it with a good part. Differences of 1 to 2 px cannot be told apart. See `examples/shape_match_deform_inspect.py`.
+- `find_shape_model` adds a `note` when no rotated template fits inside the image. The other keys are as before.
+
+### Added: roundness
+
+- `roundness_profile` measures the roundness of an outline: the deviation by angle, the harmonics, stray points and the number of lobes. `status="ok"` means only that the points go all the way round and none is a stray. The roundness is established when `roundness_confirmed` is true, the number of lobes when `lobe_count` is not None. `peak_to_valley_px` is the range of all points, noise included; `fitted_peak_to_valley_px` is the range of the fitted shape.
+
+### Added: arm postures chosen by weight
+
+- `least_effort_pose` picks, among the postures that reach a target, the one that needs the least gravity torque and joint travel. `gravity_torque`, `potential_energy` and `effort_cost` give the numbers behind the choice. The answers of `arm_ik`, `arm_ik_pen` and `arm_ik_numeric` are unchanged. See `examples/arm_effort.py`.
+
+### Changed: "sort" is now "data kind"
+
+- What an operator takes and gives (image, region, contour, table and so on) is called data kind instead of sort, in Python, the command
+  line, MCP, Studio and the guides. Use `data_kind=` in Python, `--data-kind` in `fullseye ops`, `--in-kind` and `--out-kind` in the search.
+  Every old name still works and gives one notice per process. Rows of `list_ops` carry both names, and saved pipelines load as before.
+- `fullseye.JSON_SORTS` still works, but `vars(fullseye)` lists only the new name `JSON_DATA_KINDS`.
+
+### Suggestion box
+
+- Suggestion box in Fullseye Studio, in the windows with results and as `fullseye suggest`: write what is troublesome, wished for or liked, read and
+  change the draft, and send it yourself. Nothing is sent by itself; paths, names and secrets are taken out.
+
 ## 1.3.12 — 2026-12-29
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
@@ -63,6 +159,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Fixed: the window process ends without a crash
 
+- Drawing errors in result windows and Studio release Qt painters and report once across repeated failed repaints.
 - The process of the result windows no longer crashes at its end (signal 11, on Windows 0xC0000005) after a copy without a screen
   (`offscreen`) or after an error while a picture was drawn. Saved files were not affected.
 

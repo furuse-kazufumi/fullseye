@@ -18,6 +18,8 @@ margin は仕様の単位で返し、``tol`` / (max−min) があれば正規化
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import math
 from fractions import Fraction
 
@@ -95,7 +97,8 @@ def spec_margins(measurements, spec) -> dict:
     return out
 
 
-def inspection_fixture(good, bad, recipe=None, *, measure, spec, sort="image",
+@_kind_keywords(sort="data_kind")
+def inspection_fixture(good, bad, recipe=None, *, measure, spec, data_kind="image",
                        on_error="record", report_path=None, title=None) -> dict:
     """既知の良品セット ``good`` と不良品セット ``bad`` で recipe + spec を検定する。
 
@@ -117,9 +120,9 @@ def inspection_fixture(good, bad, recipe=None, *, measure, spec, sort="image",
         stem, ext = os.path.splitext(os.fspath(report_path))
         rp_good, rp_bad = stem + "_good" + ext, stem + "_bad" + ext
     t = title or "Inspection fixture"
-    res_good = inspect_batch(good, recipe, measure=measure, spec=spec, sort=sort, on_error=on_error,
+    res_good = inspect_batch(good, recipe, measure=measure, spec=spec, data_kind=data_kind, on_error=on_error,
                              report_path=rp_good, title=t + " / good")
-    res_bad = inspect_batch(bad, recipe, measure=measure, spec=spec, sort=sort, on_error=on_error,
+    res_bad = inspect_batch(bad, recipe, measure=measure, spec=spec, data_kind=data_kind, on_error=on_error,
                             report_path=rp_bad, title=t + " / bad")
 
     def _conf(res):

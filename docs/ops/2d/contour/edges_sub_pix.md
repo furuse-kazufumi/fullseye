@@ -6,10 +6,10 @@ in: image
 out: contour
 halcon: edges_sub_pix
 gpu: あり(許可リスト)
-examples: [gallery2d_contour_measure, quickstart]
+examples: [colour_subpixel_edge, gallery2d_contour_measure, quickstart]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # edges_sub_pix — 2D `contour` op
@@ -57,6 +57,9 @@ Deriche, Lanser, Shen, or Canny filters.）に相当。
 
 ``a`` がエッジ強度のしきい値を振る。``b`` は未使用。
 
+どちらを使うか: 物の形をたどる時や模様のある写真はこの op。飽和していない段差の位置を、点ごとの標準誤差つきで
+求める時は ``edges_sub_pix_step``(時間は長くかかる)。
+
 Raises:
     FsValueError: NaN / inf を含む画像。
 
@@ -80,6 +83,7 @@ edges_sub_pix 0.50 0.50
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [colour_subpixel_edge](../../../../examples/colour_subpixel_edge.py) — `py -3.11 examples/colour_subpixel_edge.py`
 - [gallery2d_contour_measure](../../../../examples/gallery2d_contour_measure.py) — `py -3.11 examples/gallery2d_contour_measure.py`
 - [quickstart](../../../../examples/quickstart.py) — `py -3.11 examples/quickstart.py`
 

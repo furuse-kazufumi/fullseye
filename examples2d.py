@@ -445,7 +445,7 @@ EXAMPLES = [
      "name": "op の返り値(型付き)を Markdown で読める形にし、JSON を埋め込んで戻す",
      "summary": "table / points は本物の GFM 表、image / region は 1 行要約(画素は描かない)。json_block で厳密な "
                 "JSON を ```json フェンスに包み、extract_json で Markdown 文書から fullseye 封筒だけを bit 一致で回収。"
-                "report は『読める』と『機械で戻せる』を with_json で 1 文書に両立。異種フェンスは無視し未知 sort は断る。"},
+                "report は『読める』と『機械で戻せる』を with_json で 1 文書に両立。異種フェンスは無視し未知のデータ種は断る。"},
     {"id": "inspection_fixture", "task": "workflow", "data": "synthetic",
      "name": "既知の良品/不良品セットで検査レシピと仕様を配備前に検定し、余裕(margin)を測る",
      "summary": "inspection_fixture(good, bad, recipe, measure, spec) = 良品が全部 ok かつ不良品が全部 ng なら passed、"
@@ -637,12 +637,12 @@ EXAMPLES = [
                 "それらしい数を返さずに落ちることまで見せる。ハードは 1 つも要らない。"},
     {"id": "xlsx_report", "task": "workflow", "data": "synthetic",
      "name": "型付きの検査結果を Excel(.xlsx)レポートに書き出す",
-     "summary": "mdio.report と同じ (見出し, value, sort) の列から現場が使う .xlsx を作る。測定表・点群・"
+     "summary": "mdio.report と同じ (見出し, value, data_kind) の列から現場が使う .xlsx を作る。測定表・点群・"
                 "スカラはセルに、画像はサムネイルを 1 枚埋め込む(openpyxl、optional)。書いて openpyxl で開き直し "
-                "セル値と埋め込み画像数を assert。jsonio=機械 / mdio=読む / xlsxio=配る の第 3 系統。未知 sort は断る。"},
+                "セル値と埋め込み画像数を assert。jsonio=機械 / mdio=読む / xlsxio=配る の第 3 系統。未知のデータ種は断る。"},
     {"id": "typed_results_json", "task": "workflow", "data": "synthetic",
      "name": "op の返り値(型付き)を JSON に出して bit そのままで戻す",
-     "summary": "image / region / points / contour / feature / matrix / table を sort ごとの一つの JSON 形に。"
+     "summary": "image / region / points / contour / feature / matrix / table を データ種ごとの一つの JSON 形に。"
                 "浮動小数は base64 の float64 で往復 bit 一致、region は run-length、非有限値は封筒に印を立てて運ぶ。"
                 "save_json / load_json でファイル一往復、to_json_lines / from_json_lines で JSONL 台帳。"
                 "★match は慣例が 2 つ混在するので橋を作らず断る(fail-closed)。"},
@@ -806,6 +806,10 @@ EXAMPLES = [
                 "`mm_per_px_from_reference` → `pixel_to_world` で内径を mm に。★半径の偏り −0.011 px、内径 −0.4 µm。"
                 "★公称倍率(作動距離 4 % ずれ)で換算すると −246 µm。★円周の 25 % が欠けても半径は返り(−5.0 px)、"
                 "欠けは `rms`(0.067 → 1.90)と縁の点数(128 → 54)で見張る。"},
+    {"id": "example_metrology_select", "task": "metrology", "data": "synthetic",
+     "name": "隠れた円のエッジを選んで半径を測る",
+     "summary": "隠れた円弧と外側に強い縁のある円を描き、`apply_metrology_model_select` で可視角を指定して"
+                "参照円に近い正極性の縁を選ぶ。中心と半径を描画の真値と照合し、棄却理由も確かめる。"},
     {"id": "example_scratch_width", "task": "metrology", "data": "synthetic",
      "name": "微細スクラッチの検出と幅計測(幅 1〜3 px は measure_pairs の危険域)",
      "summary": "被覆率で描いた幅 1〜5 px の暗い傷(ぼけ σ=0.7)を真値に、`lines_gauss` の検出、"
@@ -814,6 +818,21 @@ EXAMPLES = [
                 "★`measure_pairs` は細いほど大きい側へ偏る —— 幅 1 px で +2.25 px(σ=1.0)/ +1.67 px(σ=0.5)、"
                 "3 px で +0.78 / +0.35、5 px で +0.06 / +0.01 —— しかも失敗を返さない。積分法は全幅で 1e-4 px 以内。"
                 "mm は基準帯(40 px = 2.000 mm)を同じ op で測った校正値を通すだけ。"},
+    {"id": "gray_subpixel_step", "task": "metrology", "data": "synthetic",
+     "name": "濃淡の段差の位置 / Position of a gray step",
+     "summary": "位置が分かっている段差を画素より細かく測って真値と照合する。黒つぶれした段差では細かい推定を控える。 "
+                "Measure a step of known position below one pixel. A clipped step keeps the coarser estimate."},
+    {"id": "poc_rough_contact_scratch", "task": "workflow", "data": "synthetic",
+     "name": "平らな面の細い傷と測る間隔 / A narrow scratch and the measuring pitch",
+     "summary": "三角溝の傷を粗い間隔と細かい間隔で測り、最初に触れた時のすき間を厳密な溝の形と比べる。"
+                "粗い間隔では細い傷が点の間に落ちて写らない。 "
+                "Measure a triangular scratch at a coarse and a fine pitch and compare the gap at first touch with the "
+                "exact groove. A narrow scratch can fall between the coarse samples."},
+    {"id": "example_curved_width", "task": "metrology", "data": "synthetic",
+     "name": "曲線に沿った幅の計測 / Width along a curved line",
+     "summary": "`measure_curved_width` で円弧の幅・極値・欠測を真値と照合。短い切欠きで幅変化の検出限界を確認。 "
+                "Check an arc's widths, extrema and missing sections against ground truth. "
+                "A short notch demonstrates the visibility limit for a confirmed minimum."},
     {"id": "example_polarization_metal", "task": "separation", "data": "synthetic",
      "name": "偏光 4 方向の鏡面除去は金属では効かない(残る量を閉形式で当てる)",
      "summary": "鏡面の偏光度 p を `fresnel_dielectric` / `fresnel_conductor` の s/p 反射率から出し、部分偏光の掃引を "
@@ -1047,6 +1066,10 @@ EXAMPLES = [
     {"id": "fit_circle_xld_bore", "task": "analysis", "data": "synthetic",
      "name": "穴の位置と半径を XLD 輪郭から読む(fit_circle_xld)",
      "summary": "新 op `fit_circle_xld`(HALCON fit_circle_contour_xld の Row / Column / Radius)の呼び出し例。被覆率で描いた円板(中心 (50.3, 44.6)、半径 20.5 px)を threshold_sub_pix で輪郭にし、輪郭ごとに幾何距離(既定)と代数法で円を当てる。中心は 0.05 px、半径は 0.15 px 以内で真値に戻る(半径の 0.08 px の偏りは輪郭抽出の側)。60° の短い円弧でも幾何法は半径を 1 px 以内に保つ。"},
+    {"id": "roundness_profile", "task": "metrology", "data": "synthetic",
+     "name": "輪郭の真円度と欠測角度 / Roundness and missing bearings",
+     "summary": "既知の高調波を重ねた輪郭で動径偏差の形状とうねりを検算し、欠測弧を特定する。 "
+                "Check form and waviness against known contour harmonics and identify a missing arc."},
     {"id": "wave_dominant_frequency_grating", "task": "analysis", "data": "synthetic",
      "name": "縞・格子の周期と向きを 1 回で読む(wave_dominant_frequency)",
      "summary": "新 op `wave_dominant_frequency` の呼び出し例。向き θ・周期 p の縞を 4 組描き、2-D FFT の DC 以外の最大の山(Hann 窓 + 対数放物線)から周期を 2 % 以内、向きを 0.3° 以内で読み返す。1 軸の wave_fringe_period は斜めの縞で見かけの周期 p / cosθ(30° で 4.94 px、60° で 16 px)を返すことを並べて示す。"},
@@ -1329,7 +1352,7 @@ EXAMPLES = [
     {"id": "gallery2d_smoothing_rank", "task": "family_coverage", "data": "synthetic",
      "name": "平滑化・ランク・復元フィルタ族を総なめ", "summary":
          "gaussian/median/bilateral/rank/restoration など平滑化フィルタ族の全 op を実行し、"
-         "有限性・out_sort・決定性を機械検証(代表 op は beat-the-null GT)。"},
+         "有限性・出力データ種・決定性を機械検証(代表 op は beat-the-null GT)。"},
     {"id": "gallery2d_edges", "task": "family_coverage", "data": "synthetic",
      "name": "エッジ・微分・コーナー演算子族を総なめ", "summary":
          "sobel/laplace/canny/harris などエッジ・勾配・コーナー検出族の全 op を GT 検証。"},
@@ -1633,6 +1656,9 @@ EXAMPLES = [
     {"id": "duct_flow_wear", "task": "analysis", "data": "synthetic",
      "name": "摩耗した溝の断面から、流れる量がどれだけ変わるかを計算する",
      "summary": "断面の絵から、同じ圧力の落ち方での流量を求める。溝の深さのわずかな違いが流量に大きく効くことを数字で見る。"},
+    {"id": "colour_subpixel_edge", "task": "analysis", "data": "synthetic",
+     "name": "等輝度の塗装境界にサブピクセル直線を当てはめる",
+     "summary": "画素面積から作った塗装境界を RGB の勾配テンソルで検出し、真の位置と直線当てはめを比較する。"},
     {"id": "good_shape_from_pictures", "task": "workflow", "data": "synthetic",
      "name": "良品の写真だけから輪郭のばらつきを学び、外れた所と量を言う",
      "summary": "輪郭 → 対応する点 → モデル → 良・不確か・不良。欠けた縁、1 % 大きい部品、裏返しの部品で確かめる。"},
@@ -1668,6 +1694,10 @@ EXAMPLES = [
      "name": "ロボットの腕(UR5e)が傾いた紙に文字を書く計算",
      "summary": "文字を線にし、傾いた紙に置き、ペンを持つ 6 軸の腕の関節角を道筋全体で選ぶ。関節角から戻した線と元の線のずれ、"
                 "紙からの浮き、関節の速さ、紙・床・腕自身とのすき間を測る。計算だけで、実機は動かさない。"},
+    {"id": "arm_effort", "task": "workflow", "data": "synthetic",
+     "name": "同じ把持姿勢を支える腕の形を荷重ごとに選ぶ",
+     "summary": "UR5e が同じ位置・向きで把持するときの重力トルクと関節の移動を比べる。"
+                "選んだ姿勢の手先とトルクを独立の計算で検算する。"},
     {"id": "arm_picks_box", "task": "workflow", "data": "synthetic",
      "name": "ばらばらの箱から 1 つを選び、ロボットの腕(UR5e)が壁を越えてトレーへ運ぶ計算",
      "summary": "つかみ方の候補ごとに、届くか・関節の余裕・すき間を 1 つの表にして条件で選ぶ。箱の上へ下り、持ち上げ、壁を越え、"
@@ -2338,7 +2368,15 @@ EXAMPLES = [
     {"id": "poc_star_tracker", "task": "space", "data": "synthetic",
      "name": "星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める",
      "summary": "固定 seed の合成星表 196 星と PSF・光子雑音・読み出し雑音を含む 128×128 像を作り、star_detect の 18 検出(真の星 16 + ホットピクセル 2)を三角形の角距離で全星表へ照合し、偽点を捨てて kabsch で姿勢を推定する。誤対応 0・偽点棄却 2/2・姿勢角誤差 0.0046 度。太陽・月の迷光、星不足、高速回転の星の流れは未計算の限界。"},
-    # -- 2026-11-03: 照合と位置合わせ(opsmatchreg 12 op)。真値 = 合成に使った既知の変換・既知の場 ------------ #
+    # 照合と位置合わせ。真値は既知の変換と変位場 / Registration with known transforms and fields.
+    {"id": "shape_match_deform", "task": "registration", "data": "synthetic",
+     "name": "曲がった穴あきラベルの照合 / Locate a bent, perforated label",
+     "summary": "解析形状を面積積分し、曲げ・伸びの変位場を真値と比較する。"
+                "Integrate the analytic silhouette and check the recovered bend and stretch against ground truth."},
+    {"id": "shape_match_deform_inspect", "task": "registration", "data": "synthetic",
+     "name": "曲げを戻した板の濃淡比較 / Inspect a straightened plate",
+     "summary": "変形照合の画像を教示座標に戻し、可視性と格子の支持を使って濃淡の許容帯を比較する。"
+                "Rectify the match and compare its intensities with a variation model using the visibility and support masks."},
     {"id": "poc_part_locate_features", "task": "registration", "data": "synthetic",
      "name": "散らかった台の上の部品を、SIFT / ORB の照合 + ホモグラフィで位置決めする(真値つき)",
      "summary": "寸法表から描いた板金部品(穴 4・長穴・面取り・刻印)を回転 37 度・0.85 倍・わずかな遠近・照明 0.8 倍・ぼけ・雑音で背景に置き、features_sift → features_match → ransac_homography で位置決め: 4 隅誤差 0.367 px、中心 0.011 mm、回転 0.062 度。ORB でも 0.733 px。★既存の Harris + パッチ記述子(features.match_keypoints)は 37 度回転で 4 隅誤差 158 px。features_accuracy_table が部品のテンプレートで壊れる条件を表にする(最悪はぼけ σ=4 の 5.9 px)。★貼り合わせ: 重なり 80 px の帯に正しい組が 9 つだけのとき、8 自由度の射影は 4 隅誤差 9.38 px、物理に合わせた並進の模型は 0.081 px —— ransac_homography(model=\"translation\") と既存の mosaic.gen_projective_mosaic で貼った絵と真の絵の差 rms 0.0094(撮像の雑音 0.0100 以下)。"},

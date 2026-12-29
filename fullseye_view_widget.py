@@ -26,6 +26,7 @@ import studio_theme
 from argcheck import finite_numbers as _numbers
 from fullseye_view_insets_words import tr as tr_inset
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _grab_picture, _guard_paint
 
 _DRAWN = (".svg", ".html", ".htm", ".docx", ".pptx")            # files of what is seen, also without ".seen" in the name
 PIXELS_FROM = 12                                                 # pixels of the screen for one of the picture: then their borders are drawn
@@ -244,154 +245,155 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
-    p = QtGui.QPainter(pm)
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
-    s = px / 20.0
-    ink = QtGui.QColor(colour or studio_theme.colour("text"))
-    pen = QtGui.QPen(ink)
-    pen.setWidthF(1.8 * s)
-    pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
+    with QtGui.QPainter(pm) as p:
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+        s = px / 20.0
+        ink = QtGui.QColor(colour or studio_theme.colour("text"))
+        pen = QtGui.QPen(ink)
+        pen.setWidthF(1.8 * s)
+        pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
 
-    def line(*c):
-        p.drawLine(QtCore.QPointF(c[0] * s, c[1] * s), QtCore.QPointF(c[2] * s, c[3] * s))
+        def line(*c):
+            p.drawLine(QtCore.QPointF(c[0] * s, c[1] * s), QtCore.QPointF(c[2] * s, c[3] * s))
 
-    def rect(x, y, w, h, r):
-        p.drawRoundedRect(QtCore.QRectF(x * s, y * s, w * s, h * s), r * s, r * s)
+        def rect(x, y, w, h, r):
+            p.drawRoundedRect(QtCore.QRectF(x * s, y * s, w * s, h * s), r * s, r * s)
 
-    def ring(x, y, w, h, fill=False):
-        p.setBrush(ink if fill else QtCore.Qt.BrushStyle.NoBrush)
-        p.drawEllipse(QtCore.QRectF(x * s, y * s, w * s, h * s))
-        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-
-    if name == "help":                                           # the question mark of Studio and of the pages, in the colours of the window
-        ring(3, 3, 14, 14)
-        letters = p.font()
-        letters.setPixelSize(round(10.5 * s))
-        letters.setBold(True)
-        p.setFont(letters)
-        p.drawText(QtCore.QRectF(3 * s, 3 * s, 14 * s, 14 * s), int(QtCore.Qt.AlignmentFlag.AlignCenter), "?")
-    elif name == "mark_area":                                      # a dashed rectangle with a corner to drag
-        for c in ((4, 4, 6.5, 4), (9.5, 4, 12, 4), (15, 4, 16, 4), (4, 4, 4, 6.5), (4, 9.5, 4, 12), (16, 4, 16, 6.5), (4, 15, 4, 16), (4, 16, 6.5, 16), (9.5, 16, 11, 16), (16, 9, 16, 10.5)):
-            line(*c)
-        ring(13, 13, 4, 4, True)
-    elif name == "mark_line":                                    # a line between two ends
-        line(5.5, 14.5, 14.5, 5.5)
-        ring(3, 13, 4, 4, True)
-        ring(13, 3, 4, 4, True)
-    elif name in ("zin", "zout"):
-        ring(4, 4, 9, 9)
-        line(12, 12, 16.5, 16.5)
-        line(6, 8.5, 11, 8.5)
-        if name == "zin":
-            line(8.5, 6, 8.5, 11)
-    elif name == "fit":
-        for c in ((4, 7, 4, 4), (4, 4, 7, 4), (16, 7, 16, 4), (16, 4, 13, 4), (4, 13, 4, 16), (4, 16, 7, 16), (16, 13, 16, 16), (16, 16, 13, 16)):
-            line(*c)
-    elif name == "actual":
-        rect(6, 6, 8, 8, 1.0)
-        ring(9.2, 9.2, 1.6, 1.6, True)
-    elif name == "save":
-        rect(4, 4, 12, 12, 1.2)
-        rect(7, 4, 4.5, 3.6, 0.2)
-        rect(6.5, 10.5, 7, 4.5, 0.2)
-    elif name == "copy":
-        rect(7.5, 7.5, 8.5, 8.5, 1.2)
-        for c in ((4, 12, 4, 5.2), (5.2, 4, 12, 4), (4, 5.2, 5.2, 4), (12, 4, 12.6, 4.6)):
-            line(*c)
-    elif name in ("pin", "pin_off"):                             # stuck in: upright and filled; not: lying askew, only its outline
-        if name == "pin_off":
-            p.translate(10 * s, 10 * s)
-            p.rotate(45)
-            p.translate(-10 * s, -10 * s)
-        p.setBrush(ink if name == "pin" else QtCore.Qt.BrushStyle.NoBrush)
-        p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((7.5, 3.5), (12.5, 3.5), (12, 9), (14.5, 11.5), (5.5, 11.5), (8, 9))])
-        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        line(10, 11.5, 10, 17)
-    elif name in ("front", "front_off"):                         # up to the top edge; two sheets would look like "copy"
-        line(4, 3.5, 16, 3.5)
-        if name == "front":                                      # on: a broad filled arrow; not: a thin one of lines
-            p.setBrush(ink)
-            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((10, 6.5), (16, 12), (12.5, 12), (12.5, 16.5), (7.5, 16.5), (7.5, 12), (4, 12))])
-        else:
-            for c in ((10, 7, 10, 16.5), (10, 7, 5.5, 11.5), (10, 7, 14.5, 11.5)):
-                line(*c)
-        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-    elif name in ("eye", "eye_off"):                             # what is laid over the content is seen; crossed out: hidden
-        path = QtGui.QPainterPath(QtCore.QPointF(2.5 * s, 10 * s))
-        path.quadTo(10 * s, 1.5 * s, 17.5 * s, 10 * s)
-        path.quadTo(10 * s, 18.5 * s, 2.5 * s, 10 * s)
-        p.drawPath(path)
-        ring(7.8, 7.8, 4.4, 4.4, name == "eye")
-        if name == "eye_off":
-            line(4, 16.5, 16, 3.5)
-    elif name in ("move", "move_on"):                            # four arrows
-        p.setBrush(ink if name == "move_on" else QtCore.Qt.BrushStyle.NoBrush)
-        for turn in range(4):
-            p.save()
-            p.translate(10 * s, 10 * s)
-            p.rotate(90 * turn)
-            line(0, 0, 0, -4)
-            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((0, -7.5), (2.4, -4.6), (-2.4, -4.6))])
-            p.restore()
-        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-    elif name in ("pick", "pick_on"):                            # the arrow of the mouse
-        p.setBrush(ink if name == "pick_on" else QtCore.Qt.BrushStyle.NoBrush)
-        p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((5, 3), (5, 15), (8.2, 12.2), (10.6, 17), (12.8, 16), (10.5, 11.3), (14.8, 11))])
-        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-    elif name in ("frame", "frame_on"):                          # a broad dashed rectangle; on: filled
-        if name == "frame_on":
-            p.fillRect(QtCore.QRectF(5 * s, 7 * s, 10 * s, 6 * s), ink)
-        for a in (2.5, 8.5, 14.5):
-            for y in (4.5, 15.5):
-                line(a, y, a + 3, y)
-        for x in (2.5, 17.5):
-            line(x, 8.5, x, 11.5)
-    elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
-        rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
-        ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
-    elif name.startswith(("row_", "list_")):                             # a window with its row of buttons: a filled band; hidden: only dots at its edge
-        p.translate(10 * s, 10 * s)
-        p.rotate({"top": 0, "right": 90, "bottom": 180, "left": 270}[name.split("_")[1]])
-        p.translate(-10 * s, -10 * s)
-        rect(3, 3.5, 14, 13, 1.2)
-        if name.startswith("list_"):                             # with its small pictures: two filled ones; hidden: their outlines
-            pen.setWidthF(1.2 * s)
-            p.setPen(pen)
-            for x in (5.6, 11.2):
-                p.setBrush(QtCore.Qt.BrushStyle.NoBrush if name.endswith("off") else ink)
-                rect(x, 6, 3.2, 3.2, 0.2)
+        def ring(x, y, w, h, fill=False):
+            p.setBrush(ink if fill else QtCore.Qt.BrushStyle.NoBrush)
+            p.drawEllipse(QtCore.QRectF(x * s, y * s, w * s, h * s))
             p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-        elif name.endswith("off"):
-            for x in (6.5, 10, 13.5):
-                ring(x - 0.6, 6.6, 1.2, 1.2, True)
-        else:
-            p.fillRect(QtCore.QRectF(3 * s, 3.5 * s, 14 * s, 5 * s), ink)
-    elif name == "menu":
-        for y in (5, 10, 15):
-            line(3, y, 17, y)
-    elif name == "layers":                                       # an outline and a filled region
-        ring(3, 3, 9, 9)
-        p.setBrush(ink)
-        rect(9.5, 9.5, 7, 7, 1)
-        p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-    elif name == "number":                                       # the sign for numbers
-        line(8, 4, 6.5, 16)
-        line(13.5, 4, 12, 16)
-        line(4.5, 8, 16, 8)
-        line(4, 12.5, 15.5, 12.5)
-    elif name == "clear":                                        # a cross in a ring
-        ring(3.5, 3.5, 13, 13)
-        line(7.5, 7.5, 12.5, 12.5)
-        line(12.5, 7.5, 7.5, 12.5)
-    elif name == "left":
-        line(12.5, 5, 7, 10)
-        line(7, 10, 12.5, 15)
-    elif name == "right":
-        line(7.5, 5, 13, 10)
-        line(13, 10, 7.5, 15)
-    p.end()
+
+        if name == "help":                                           # the question mark of Studio and of the pages, in the colours of the window
+            ring(3, 3, 14, 14)
+            letters = p.font()
+            letters.setPixelSize(round(10.5 * s))
+            letters.setBold(True)
+            p.setFont(letters)
+            p.drawText(QtCore.QRectF(3 * s, 3 * s, 14 * s, 14 * s), int(QtCore.Qt.AlignmentFlag.AlignCenter), "?")
+        elif name == "mark_area":                                      # a dashed rectangle with a corner to drag
+            for c in ((4, 4, 6.5, 4), (9.5, 4, 12, 4), (15, 4, 16, 4), (4, 4, 4, 6.5), (4, 9.5, 4, 12), (16, 4, 16, 6.5), (4, 15, 4, 16), (4, 16, 6.5, 16), (9.5, 16, 11, 16), (16, 9, 16, 10.5)):
+                line(*c)
+            ring(13, 13, 4, 4, True)
+        elif name == "mark_line":                                    # a line between two ends
+            line(5.5, 14.5, 14.5, 5.5)
+            ring(3, 13, 4, 4, True)
+            ring(13, 3, 4, 4, True)
+        elif name in ("zin", "zout"):
+            ring(4, 4, 9, 9)
+            line(12, 12, 16.5, 16.5)
+            line(6, 8.5, 11, 8.5)
+            if name == "zin":
+                line(8.5, 6, 8.5, 11)
+        elif name == "fit":
+            for c in ((4, 7, 4, 4), (4, 4, 7, 4), (16, 7, 16, 4), (16, 4, 13, 4), (4, 13, 4, 16), (4, 16, 7, 16), (16, 13, 16, 16), (16, 16, 13, 16)):
+                line(*c)
+        elif name == "actual":
+            rect(6, 6, 8, 8, 1.0)
+            ring(9.2, 9.2, 1.6, 1.6, True)
+        elif name == "save":
+            rect(4, 4, 12, 12, 1.2)
+            rect(7, 4, 4.5, 3.6, 0.2)
+            rect(6.5, 10.5, 7, 4.5, 0.2)
+        elif name == "copy":
+            rect(7.5, 7.5, 8.5, 8.5, 1.2)
+            for c in ((4, 12, 4, 5.2), (5.2, 4, 12, 4), (4, 5.2, 5.2, 4), (12, 4, 12.6, 4.6)):
+                line(*c)
+        elif name in ("pin", "pin_off"):                             # stuck in: upright and filled; not: lying askew, only its outline
+            if name == "pin_off":
+                p.translate(10 * s, 10 * s)
+                p.rotate(45)
+                p.translate(-10 * s, -10 * s)
+            p.setBrush(ink if name == "pin" else QtCore.Qt.BrushStyle.NoBrush)
+            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((7.5, 3.5), (12.5, 3.5), (12, 9), (14.5, 11.5), (5.5, 11.5), (8, 9))])
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+            line(10, 11.5, 10, 17)
+        elif name in ("front", "front_off"):                         # up to the top edge; two sheets would look like "copy"
+            line(4, 3.5, 16, 3.5)
+            if name == "front":                                      # on: a broad filled arrow; not: a thin one of lines
+                p.setBrush(ink)
+                p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((10, 6.5), (16, 12), (12.5, 12), (12.5, 16.5), (7.5, 16.5), (7.5, 12), (4, 12))])
+            else:
+                for c in ((10, 7, 10, 16.5), (10, 7, 5.5, 11.5), (10, 7, 14.5, 11.5)):
+                    line(*c)
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        elif name in ("eye", "eye_off"):                             # what is laid over the content is seen; crossed out: hidden
+            path = QtGui.QPainterPath(QtCore.QPointF(2.5 * s, 10 * s))
+            path.quadTo(10 * s, 1.5 * s, 17.5 * s, 10 * s)
+            path.quadTo(10 * s, 18.5 * s, 2.5 * s, 10 * s)
+            p.drawPath(path)
+            ring(7.8, 7.8, 4.4, 4.4, name == "eye")
+            if name == "eye_off":
+                line(4, 16.5, 16, 3.5)
+        elif name in ("move", "move_on"):                            # four arrows
+            p.setBrush(ink if name == "move_on" else QtCore.Qt.BrushStyle.NoBrush)
+            for turn in range(4):
+                p.save()
+                try:
+                    p.translate(10 * s, 10 * s)
+                    p.rotate(90 * turn)
+                    line(0, 0, 0, -4)
+                    p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((0, -7.5), (2.4, -4.6), (-2.4, -4.6))])
+                finally:
+                    p.restore()
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        elif name in ("pick", "pick_on"):                            # the arrow of the mouse
+            p.setBrush(ink if name == "pick_on" else QtCore.Qt.BrushStyle.NoBrush)
+            p.drawPolygon([QtCore.QPointF(x * s, y * s) for x, y in ((5, 3), (5, 15), (8.2, 12.2), (10.6, 17), (12.8, 16), (10.5, 11.3), (14.8, 11))])
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        elif name in ("frame", "frame_on"):                          # a broad dashed rectangle; on: filled
+            if name == "frame_on":
+                p.fillRect(QtCore.QRectF(5 * s, 7 * s, 10 * s, 6 * s), ink)
+            for a in (2.5, 8.5, 14.5):
+                for y in (4.5, 15.5):
+                    line(a, y, a + 3, y)
+            for x in (2.5, 17.5):
+                line(x, 8.5, x, 11.5)
+        elif name in ("whole", "touch"):                             # a rectangle with a disc inside, or a disc over its edge
+            rect(3, 5, 10 if name == "touch" else 14, 10, 0.6)
+            ring(*((7.2, 7.2, 5.6, 5.6) if name == "whole" else (9.5, 6.5, 7, 7)), True)
+        elif name.startswith(("row_", "list_")):                             # a window with its row of buttons: a filled band; hidden: only dots at its edge
+            p.translate(10 * s, 10 * s)
+            p.rotate({"top": 0, "right": 90, "bottom": 180, "left": 270}[name.split("_")[1]])
+            p.translate(-10 * s, -10 * s)
+            rect(3, 3.5, 14, 13, 1.2)
+            if name.startswith("list_"):                             # with its small pictures: two filled ones; hidden: their outlines
+                pen.setWidthF(1.2 * s)
+                p.setPen(pen)
+                for x in (5.6, 11.2):
+                    p.setBrush(QtCore.Qt.BrushStyle.NoBrush if name.endswith("off") else ink)
+                    rect(x, 6, 3.2, 3.2, 0.2)
+                p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+            elif name.endswith("off"):
+                for x in (6.5, 10, 13.5):
+                    ring(x - 0.6, 6.6, 1.2, 1.2, True)
+            else:
+                p.fillRect(QtCore.QRectF(3 * s, 3.5 * s, 14 * s, 5 * s), ink)
+        elif name == "menu":
+            for y in (5, 10, 15):
+                line(3, y, 17, y)
+        elif name == "layers":                                       # an outline and a filled region
+            ring(3, 3, 9, 9)
+            p.setBrush(ink)
+            rect(9.5, 9.5, 7, 7, 1)
+            p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        elif name == "number":                                       # the sign for numbers
+            line(8, 4, 6.5, 16)
+            line(13.5, 4, 12, 16)
+            line(4.5, 8, 16, 8)
+            line(4, 12.5, 15.5, 12.5)
+        elif name == "clear":                                        # a cross in a ring
+            ring(3.5, 3.5, 13, 13)
+            line(7.5, 7.5, 12.5, 12.5)
+            line(12.5, 7.5, 7.5, 12.5)
+        elif name == "left":
+            line(12.5, 5, 7, 10)
+            line(7, 10, 12.5, 15)
+        elif name == "right":
+            line(7.5, 5, 13, 10)
+            line(13, 10, 7.5, 15)
     return QtGui.QIcon(pm)
 
 
@@ -457,15 +459,15 @@ def cross(QtGui, QtCore, ratio=1.0):
     size, centre, arm, gap, line = 32, 15, 12, 3, max(1, round(ratio))
     pixmap = QtGui.QPixmap(round(size * ratio), round(size * ratio))
     pixmap.fill(QtCore.Qt.GlobalColor.transparent)
-    pen, middle = QtGui.QPainter(pixmap), int(centre * ratio)
-    inner, outer = round(gap * ratio), round(arm * ratio)
-    for color, border in (("white", line), ("black", 0)):
-        for start in (middle - outer, middle + inner):           # the two arms on either side of the middle, which is *line* wide
-            start += line - 1 if start > middle else 0
-            length, wide = outer - inner + 1 + 2 * border, line + 2 * border
-            pen.fillRect(start - border, middle - border, length, wide, QtGui.QColor(color))
-            pen.fillRect(middle - border, start - border, wide, length, QtGui.QColor(color))
-    pen.end()
+    with QtGui.QPainter(pixmap) as pen:
+        middle = int(centre * ratio)
+        inner, outer = round(gap * ratio), round(arm * ratio)
+        for color, border in (("white", line), ("black", 0)):
+            for start in (middle - outer, middle + inner):           # the two arms on either side of the middle, which is *line* wide
+                start += line - 1 if start > middle else 0
+                length, wide = outer - inner + 1 + 2 * border, line + 2 * border
+                pen.fillRect(start - border, middle - border, length, wide, QtGui.QColor(color))
+                pen.fillRect(middle - border, start - border, wide, length, QtGui.QColor(color))
     pixmap.setDevicePixelRatio(ratio)
     return QtGui.QCursor(pixmap, centre, centre)
 
@@ -706,9 +708,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 target = QtCore.QRectF(left, top, right - left, bottom - top)
                 if image.hasAlphaChannel():
                     painter.save()
-                    self._board.setTransform(QtGui.QTransform.fromScale(1 / self.transform().m11(), 1 / self.transform().m11()))
-                    painter.fillRect(target, self._board)
-                    painter.restore()
+                    try:
+                        self._board.setTransform(QtGui.QTransform.fromScale(1 / self.transform().m11(), 1 / self.transform().m11()))
+                        painter.fillRect(target, self._board)
+                    finally:
+                        painter.restore()
                 painter.drawImage(target, image, QtCore.QRectF(left * fx, top * fy, target.width() * fx, target.height() * fy))
             self.drawn.emit()
 
@@ -716,9 +720,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._marks(painter, area)
             if self.layer is not None:                           # over all: nothing is drawn through a small window
                 painter.save()
-                painter.resetTransform()
-                self.layer.paint(painter)
-                painter.restore()
+                try:
+                    painter.resetTransform()
+                    self.layer.paint(painter)
+                finally:
+                    painter.restore()
 
         def _marks(self, painter, area):
             """The mark; from 12 pixels of the screen per picture pixel on the borders of the pixels; from 44 on their values."""
@@ -749,28 +755,30 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.pixel_scale() < 44:
                 return
             painter.save()
-            painter.resetTransform()
-            texts = {(x, y): self.picture.value(x, y).strip("()").replace(", ", "\n") for y in range(top, bottom) for x in range(left, right)}
-            font, metrics = painter.font(), QtGui.QFontMetrics(painter.font())
-            rows = max((t.count("\n") + 1 for t in texts.values()), default=1)
-            widest = max((metrics.horizontalAdvance(line) for t in texts.values() for line in t.split("\n")), default=1)
-            part = min(1.0, (scale - 5) / max(1, widest), (scale - 5) / (metrics.height() * rows))
-            if part < 1:                                         # a fine screen: smaller letters are still sharp there
-                least = max(5, math.ceil(9 / self.devicePixelRatioF()))
-                font.setPixelSize(max(least, int(QtGui.QFontInfo(font).pixelSize() * part)))
-                painter.setFont(font)
-                metrics = QtGui.QFontMetrics(font)
-            for y in range(top, bottom):
-                for x in range(left, right):
-                    text = texts[x, y]
-                    lines = text.split("\n")
-                    if max(map(metrics.horizontalAdvance, lines)) > scale - 4 or metrics.height() * len(lines) > scale - 4:
-                        continue
-                    corner = self.mapFromScene(QtCore.QPointF(x, y))
-                    colour = self.picture.levels[0].pixelColor(x, y)
-                    painter.setPen(QtGui.QColor("black" if colour.lightnessF() > 0.55 else "white"))
-                    painter.drawText(QtCore.QRectF(corner.x(), corner.y(), scale, scale), int(Qt.AlignmentFlag.AlignCenter), text)
-            painter.restore()
+            try:
+                painter.resetTransform()
+                texts = {(x, y): self.picture.value(x, y).strip("()").replace(", ", "\n") for y in range(top, bottom) for x in range(left, right)}
+                font, metrics = painter.font(), QtGui.QFontMetrics(painter.font())
+                rows = max((t.count("\n") + 1 for t in texts.values()), default=1)
+                widest = max((metrics.horizontalAdvance(line) for t in texts.values() for line in t.split("\n")), default=1)
+                part = min(1.0, (scale - 5) / max(1, widest), (scale - 5) / (metrics.height() * rows))
+                if part < 1:                                         # a fine screen: smaller letters are still sharp there
+                    least = max(5, math.ceil(9 / self.devicePixelRatioF()))
+                    font.setPixelSize(max(least, int(QtGui.QFontInfo(font).pixelSize() * part)))
+                    painter.setFont(font)
+                    metrics = QtGui.QFontMetrics(font)
+                for y in range(top, bottom):
+                    for x in range(left, right):
+                        text = texts[x, y]
+                        lines = text.split("\n")
+                        if max(map(metrics.horizontalAdvance, lines)) > scale - 4 or metrics.height() * len(lines) > scale - 4:
+                            continue
+                        corner = self.mapFromScene(QtCore.QPointF(x, y))
+                        colour = self.picture.levels[0].pixelColor(x, y)
+                        painter.setPen(QtGui.QColor("black" if colour.lightnessF() > 0.55 else "white"))
+                        painter.drawText(QtCore.QRectF(corner.x(), corner.y(), scale, scale), int(Qt.AlignmentFlag.AlignCenter), text)
+            finally:
+                painter.restore()
 
         # -- mouse and keys ------------------------------------------------------------- #
         def mousePressEvent(self, event):
@@ -895,13 +903,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 event.accept()
                 return True
             done = super().viewportEvent(event)
+            if event.type() == QtCore.QEvent.Type.Paint or self.unpainted is not None:
+                self._finish_paint()
+            return done
+
+        @_guard_paint
+        def _finish_paint(self):
             if self.unpainted is not None:
                 error, self.unpainted = self.unpainted, None
                 try:
                     raise error
                 finally:
                     del error                                    # else the error holds this frame and the frame holds the error
-            return done
 
         def keyPressEvent(self, event):
             if event.key() in (Qt.Key.Key_Shift, Qt.Key.Key_Control):
@@ -1503,8 +1516,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.layer.plain = True
             try:
                 if self.canvas.picture.meta.get("colours") or not self.notes.isHidden():
-                    return self.grab(self.rect().adjusted(0, self._top(), 0, 0)).toImage()
-                return self.canvas.viewport().grab().toImage()
+                    return _grab_picture(self, self.rect().adjusted(0, self._top(), 0, 0)).toImage()
+                return _grab_picture(self.canvas.viewport()).toImage()
             finally:
                 self.layer.plain = False
 

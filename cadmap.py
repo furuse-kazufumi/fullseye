@@ -38,7 +38,7 @@
     — 残る違いは上記の軸の向き(+Z / -Z、``v`` の符号)だけ。
   * ``depth`` はカメラ座標の Z(視線方向の距離ではない)。
 
-mesh は本 repo の ``mesh`` sort、すなわち **``(V, F)`` タプル**をそのまま 1 引数
+mesh は本 repo の ``mesh`` データ種、すなわち **``(V, F)`` タプル**をそのまま 1 引数
 で受ける(``meshrepair.convex_hull`` の返りと同じ形)。``V`` は (nv, 3) float、
 ``F`` は (nf, 3) int。面の巻き方は **外から見て反時計回り**(外向き法線
 ``(B-A) x (C-A)``)を仮定する — STL / ``convex_hull`` / 多くの CAD 出力の規約で、
@@ -215,7 +215,7 @@ def _size(x, name: str) -> int:
 # mesh / カメラの検証                                                         #
 # --------------------------------------------------------------------------- #
 def _mesh(m):
-    """``mesh`` sort = ``(V, F)`` タプル → 検証済み ``(V float64, F int64)``。
+    """``mesh`` データ種 = ``(V, F)`` タプル → 検証済み ``(V float64, F int64)``。
 
     形とインデックス範囲の検査は :func:`render3d._mesh_arrays` を**再実装せず
     そのまま使う**(あちらが正典で、二重実装すると片方だけ直る事故になる)。
@@ -229,7 +229,7 @@ def _mesh(m):
         V, F = m
     else:
         raise ValueError(
-            "mesh must be the (vertices, faces) pair this library's `mesh` sort "
+            "mesh must be the (vertices, faces) pair this library's `mesh` data kind "
             "uses (e.g. the return of meshrepair.convex_hull), got %r"
             % (type(m).__name__,))
     Vv = _real_array(V, "mesh vertices")
@@ -714,7 +714,7 @@ def cad_defect_to_cad(mesh, labels, K=None, R=None, t=None, cull_backfaces=True,
     ここを ``Z^2/(fx*fy)`` のままにすると傾いた面の欠陥が小さく出る(60 度で
     ちょうど半分になる)。
 
-    返りはラベルごとの dict の list(``table`` sort):
+    返りはラベルごとの dict の list(``table`` データ種):
 
       * ``label``        ラベル値。
       * ``n_pixels``     そのラベルの画素数。
@@ -832,7 +832,7 @@ def cad_defect_to_cad(mesh, labels, K=None, R=None, t=None, cull_backfaces=True,
 # --------------------------------------------------------------------------- #
 def cad_visible_faces(mesh, K=None, R=None, t=None, width=64, height=64,
                       cull_backfaces=True, strict=True):
-    """このカメラから**実際に見えている**面の ID(昇順、``indices`` sort)。
+    """このカメラから**実際に見えている**面の ID(昇順、``indices`` データ種)。
 
     画像格子(``width`` x ``height``、画素中心は整数座標)へ光線を撃ち、最も
     手前に来た面を集める。裏面(法線がカメラを向いていない)と、手前の面に

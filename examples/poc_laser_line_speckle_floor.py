@@ -72,8 +72,12 @@ NOISE = 0.015             # 読み出し雑音(光条の山の平均に対する
 NY = 49                   # 行(光条を横切る向き)。中心が画素の中央に来る奇数
 
 
+WORK = figs.WorkLimit(typical=245)      # 所要の門(手元の実測。基準の計算の何回分か)
+
+
 def check(ok, label, detail=""):
     CHECKS.append((bool(ok), label, detail))
+    WORK.tick()
     print("  [%s] %s %s" % ("OK" if ok else "NG", label, detail))
 
 
@@ -176,7 +180,7 @@ def contrast(img, row):
 # --------------------------------------------------------------------------- #
 def main():
     t0 = time.time()
-    c0 = time.process_time()
+    WORK.start()
     lim = fs.ledger.triangulation_speckle_limit(WAVE_UM, SIN_U, sin_t(), 1.0)
     print("=" * 76)
     print("PoC: レーザー光切断の誤差の床はスペックルが決める")
@@ -345,11 +349,12 @@ def main():
                        caption="Analytically integrated Gaussian (centre 0.23, sigma 0.3): assigning each integral to a pixel centre introduces phase bias when undersampled.")
 
     elapsed = time.time() - t0
-    cpu = time.process_time() - c0
+    light, spent = WORK.result()
     # ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える
     #   (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間
-    #   (time.process_time)で測り、壁時計は併記する。
-    check(cpu < 60.0, "所要時間(CI の上限に余裕を残す)", "CPU %.1f 秒(壁時計 %.1f 秒)" % (cpu, elapsed))
+    #   (time.thread_time)で測り、壁時計は併記する。
+    # ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
+    check(light, "所要(計算の重さ)", "%s(壁時計 %.1f 秒)" % (spent, elapsed))
 
     if figs.enabled():
         _figures(imgs_s, imgs_c, res, NS, curves, us, eu, du, degs, et, dt, su_slope, th_slope)

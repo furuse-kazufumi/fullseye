@@ -73,23 +73,28 @@ def _entries() -> list[dict]:
 
     rows = _contract_entries()
     rows += [{"id": "registry:" + op.name, "tier": "registry", "name": op.name,
-              "in_sort": op.in_sort, "out_sort": op.out_sort,
+              "in_sort": op.in_kind, "out_sort": op.out_kind,
               "category": op.category, "halcon": op.halcon} for op in ops.REGISTRY]
     for row in rows:
         unsupported = sorted({row["in_sort"], row["out_sort"]} - ABI_SORTS)
         row["callable"] = not unsupported
         row["reason"] = "" if not unsupported else (
-            "C ABI cannot represent declared sort(s): " + ", ".join(unsupported))
+            "C ABI cannot represent declared data kind(s): " + ", ".join(unsupported))
     return rows
 
 
-def catalog() -> dict:
+def catalog(*, data_kind_keys=False) -> dict:
     """Machine-readable C SDK operator ledger / 機械可読 C SDK op 台帳。"""
     rows = _entries()
     callable_rows = [row for row in rows if row["callable"]]
-    return {"schema_version": 3, "abi_sorts": sorted(ABI_SORTS),
-            "n_ops": len(rows), "n_callable": len(callable_rows),
-            "n_rejected": len(rows) - len(callable_rows), "ops": rows}
+    result = {"schema_version": 3, "abi_sorts": sorted(ABI_SORTS),
+              "n_ops": len(rows), "n_callable": len(callable_rows),
+              "n_rejected": len(rows) - len(callable_rows), "ops": rows}
+    if data_kind_keys:
+        from _data_kind import _with_kind_keys
+        result["abi_data_kinds"] = result["abi_sorts"]
+        result["ops"] = [_with_kind_keys(row) for row in rows]
+    return result
 
 
 def catalog_json() -> str:
@@ -325,8 +330,11 @@ def find_ops(query_json: str | None) -> str:
         value = _loads_limited(query_json or "{}", label="query_json", parse_constant=_reject_constant)
     except (TypeError, ValueError) as exc:
         raise ValueError("query_json is not valid RFC 8259 JSON: %s" % exc) from exc
-    if not isinstance(value, dict) or set(value) - {"query", "limit"}:
-        raise ValueError("query_json must be an object containing only query and limit")
+    if not isinstance(value, dict) or set(value) - {"query", "limit", "data_kind_keys"}:
+        raise ValueError("query_json must be an object containing only query, limit and data_kind_keys")
+    data_kind_keys = value.get("data_kind_keys", False)
+    if not isinstance(data_kind_keys, bool):
+        raise ValueError("data_kind_keys must be a boolean")
     query = value.get("query", "")
     if not isinstance(query, str):
         raise ValueError("query must be a string")
@@ -334,7 +342,11 @@ def find_ops(query_json: str | None) -> str:
     limit = value.get("limit", len(rows))
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
         raise ValueError("limit must be an integer in [1, 1000]")
-    return json.dumps({"schema_version": 3, "n_callable": len(rows), "ops": rows[:limit]},
+    selected = rows[:limit]
+    if data_kind_keys:
+        from _data_kind import _with_kind_keys
+        selected = [_with_kind_keys(row) for row in selected]
+    return json.dumps({"schema_version": 3, "n_callable": len(rows), "ops": selected},
                       ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
@@ -384,7 +396,7 @@ def _pipeline_input_value(value: dict, expected_sort: str):
         return np.asarray(raw, dtype=np.float64)
     if expected_sort == "feature":
         return float(raw)
-    raise _Refuse(FS_E_UNSUPPORTED, "pipeline declares unsupported input sort %r" % expected_sort)
+    raise _Refuse(FS_E_UNSUPPORTED, "pipeline declares unsupported input data kind %r" % expected_sort)
 
 
 def pipeline_run_json(text: str, inputs: list[dict]) -> dict:

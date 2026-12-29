@@ -83,7 +83,7 @@ _MOD = {"volcolor": volcolor}
 #       ValueError で fail-closed**だった。つまり「混ぜると黙って間違う」条件を
 #       満たさない。満たさないものに語彙を足すと、消費者ゼロの新語彙 = 袋小路が
 #       1 つ増えるだけである(``docs/OP_COMBINATION_MATRIX.md`` の判断基準)。
-#       なお個々のメッシュを ``mesh`` sort として下流へ流したいときは
+#       なお個々のメッシュを ``mesh`` データ種 として下流へ流したいときは
 #       ``[(m["vertices"], m["faces"]) for m in result]`` と剥がす —— 色を
 #       捨てる操作なので、adapter で暗黙にはやらない。
 #

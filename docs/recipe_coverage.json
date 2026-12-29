@@ -96,7 +96,7 @@
  "families": [
   {
    "family": "2d",
-   "ops": 964,
+   "ops": 966,
    "recipes": 90,
    "ops_used": 99
   },
@@ -198,7 +198,7 @@
   },
   {
    "family": "drive",
-   "ops": 787,
+   "ops": 793,
    "recipes": 10,
    "ops_used": 15
   },
@@ -216,7 +216,7 @@
   },
   {
    "family": "fit",
-   "ops": 4,
+   "ops": 5,
    "recipes": 2,
    "ops_used": 2
   },
@@ -288,7 +288,7 @@
   },
   {
    "family": "matchreg",
-   "ops": 12,
+   "ops": 14,
    "recipes": 1,
    "ops_used": 1
   },
@@ -300,7 +300,7 @@
   },
   {
    "family": "measure1d",
-   "ops": 17,
+   "ops": 19,
    "recipes": 3,
    "ops_used": 7
   },

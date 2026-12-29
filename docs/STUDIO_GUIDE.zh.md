@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介绍Fullseye Studio的功能和键盘操作。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 8cedd3ed08cc -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -64,7 +64,7 @@ python -m studio                       # shell 找不到 fullseye-studio 时（�
 ### 算子浏览器（OPERATORS）
 - **分类筛选**: "all categories" + 算子列表中的全部分类（`api.list_ops(include_algo=True)` 的 category：smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
 - **搜索框**: 按算子名·HALCON 别名·分类做部分匹配过滤（带清除按钮）。
-- **列表**: 每行显示 `name [in_sort → out_sort]`。**双击插入**。悬停会以工具提示显示"名称 / HALCON 别名 / 分类 / sort 转换 / 旋钮 a,b 的说明"。
+- **列表**: 每行显示 `name [in_kind → out_kind]`。**双击插入**。悬停会以工具提示显示"名称 / HALCON 别名 / 分类 / 数据种类 转换 / 旋钮 a,b 的说明"。
 
 插入位置为"当前选中阶段的下一个位置"。如果没有选中任何阶段，则追加到末尾。
 
@@ -85,7 +85,7 @@ python -m studio                       # shell 找不到 fullseye-studio 时（�
 选中某一阶段后，该阶段为止的中间结果会绘制在右侧 IMAGE 面板，下方的 ANALYSIS（直方图 / Inspector）也会同步更新。这相当于"逐步调试器"。
 
 ### SELECTED STAGE · KNOBS（旋钮调节）
-显示所选阶段的详细信息（`op_detail`: 名称·`in → out` sort·分类·HALCON 别名），并通过 **2 个滑块 a / b（0.00～1.00）** 调节。拖动数值会立即重新计算结果。未选中任何阶段时，滑块会被禁用（不让"无意义的旋钮"处于可用状态的设计）。
+显示所选阶段的详细信息（`op_detail`: 名称·`in → out` 数据种类·分类·HALCON 别名），并通过 **2 个滑块 a / b（0.00～1.00）** 调节。拖动数值会立即重新计算结果。未选中任何阶段时，滑块会被禁用（不让"无意义的旋钮"处于可用状态的设计）。
 
 旋钮的含义因算子而异（半径 / 阈值 / σ / 方向等）。要调节的是什么，可通过阶段详情标签和工具提示确认。
 
@@ -125,7 +125,7 @@ python -m studio                       # shell 找不到 fullseye-studio 时（�
 
 ### ANALYSIS
 - **Histogram** — 当前 2D 结果的亮度直方图。
-- **Inspector（variable / image / region）** — 按 sort 检查结果。image/color 显示 shape·min/max/mean·非有限值数量，region 显示连通分量数·面积·最大区域，feature 显示数值，contour 显示轮廓数。二值区域时还会附上各区域的特征表（`detect.feature_table`）。
+- **Inspector（variable / image / region）** — 按 数据种类 检查结果。image/color 显示 shape·min/max/mean·非有限值数量，region 显示连通分量数·面积·最大区域，feature 显示数值，contour 显示轮廓数。二值区域时还会附上各区域的特征表（`detect.feature_table`）。
 
 ---
 
@@ -315,6 +315,7 @@ Studio 已经超越了"只能从流水线调用代码"的阶段，也可以作�
 - **逐段结果缓存**:拖动旋钮时,只重新计算该段及其后的各段,前面的结果直接复用。每段行的右端,本次计算的段显示 `⟳ calc`,取自缓存的段显示 `↺ cache`。更换图像、调整顺序或删除某段时,从受影响的段起的缓存会被丢弃。每段只保留最新的一份结果,反复拖动旋钮也不会增长。
 - **需确认标记(⚠)**:"是否运行成功(ran)"与"结果是否有效(valid)"分开记录。结果含 NaN / Inf、为空、或所有像素相同时,该段行会带 `⚠`,原因显示在提示和 Problems 中(与 `✕` 错误是不同的行)。若结果是带有 `converged` / `valid` / `ok` 等字段的表,则照录其申报。没有有效性信息的结果显示为"妥当性未判定",不会显示 OK。Run all 之后状态栏显示"运行:完成 / 结果:需确认(原因)"或"运行:完成 / 结果:未判定有效性"。Studio 只**报告**,不会修复 op 的数值问题,也不会改动任何值。
 - **输入图像引用**:Save pipeline 会把已载入图像文件的引用(原样路径、文件 sha256、shape、dtype)写入 JSON 的 `input`。打开时,文件存在且 sha256 一致则静默重新载入;文件存在但内容已变,则载入并在 Problems 显示 "input file changed since save";找不到则保留当前图像,并显示 "input not found: 路径"(会尝试 `.json` 同目录下的同名文件作为重新链接的候选)。没有 `input` 的旧 JSON 与以前完全一样地读取。
+- **改写原数组时（从 1.4.0 起）**：Studio 会保存一份传入图像的只读副本。如果您自己的程序使用 Studio 的模型，并在传入之后改写了原数组，请用 `set_image` 重新传入。在此之前，结果按传入时的图像计算。
 - **阶段缩略图(2026-10-20)**: 每个阶段行左侧显示该阶段结果的小图(约 48×36 像素):区域为二值图,轮廓为线条,表或标量为表示其种类的符号。小图只由缓存中已有的结果生成,不会为了画图而重新计算阶段。尚未计算的阶段显示“未计算 / not computed”;之前算过但旋钮或图像已改变的阶段显示“再计算が必要 / recompute needed”,不会把旧图当作当前结果。每个阶段只保留一个很小的数组,因此大图像下内存几乎不增加。 重建列表本身不会计算任何阶段(只在运行、单步或旋钮拖动结束时计算)。 _(ja)_
 - **阶段输入→输出面板(Window ▸ Panels ▸ Stage in → out)**: 选中某个阶段后,以相同的显示模式和数值范围并排显示它的输入和输出,下方一行给出差异:区域/标签结果为“区域数 128 → 37”,图像为平均值、σ、最小值、最大值的前后变化,表为行数和列数,轮廓为条数。面板关闭时不做任何计算。
 - **旁路(Ctrl+B / 阶段右键菜单)**: 暂时关闭所选阶段而不删除它。该阶段原样传递输入,在列表中显示为灰色并带删除线。撤销记录显示为“bypass”,与“remove”不同。旁路作为阶段的第 4 个元素 `true` 保存在项目文件中(关闭时不写任何内容,所以不使用旁路的文件与以前逐字节相同);它是缓存键的一部分,因此切换后从该阶段起重新计算。Python 导出只保留 `# bypassed: op` 注释行,导出的脚本结果与画面一致。在 Program 文本中,旁路阶段是一行 `# bypassed: op (a, b)`,“Apply” 会把它读回来,标记因此得以保留。

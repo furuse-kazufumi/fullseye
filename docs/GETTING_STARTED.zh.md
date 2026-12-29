@@ -3,7 +3,7 @@ title: "快速上手（5 分钟运行起来）"
 description: "本页介绍如何安装Fullseye并在五分钟内运行第一个算子。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: a5c2d4da52c5 -->
+<!-- i18n-source-sha: 43cbcef0f6db -->
 # 快速上手（5 分钟运行起来）
 
 <!-- i18n-switcher -->
@@ -102,8 +102,8 @@ print(n)                                       # 例如: 25.0
 
 - `apply(image, name, a=0.5, b=0.5)` 用于应用**单个算子**。`name` 既可以是**算子名**（例如 `gaussian`），也可以是**HALCON 别名**（例如 `gauss_filter`），都能被解析。
 - `a`、`b` 是每个算子拥有的 **2 个旋钮（0.0～1.0）**。含义因算子而异（半径、阈值、σ 等）。
-- 输出的类型（sort）由算子决定: `image`（灰度）/ `region`（二值）/ `feature`（标量 float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
-- **失败时会怎样**（自 2026-09-03 起）: 默认 `on_error="fallback"` 下，即使算子内部失败，也会返回与类型相符的无害值（例如图像会返回输入的副本），并且**每个算子只会弹出一次** `FullseyeFallbackWarning`。什么发生了多少次回退，可以用 `fullseye.fallbacks()` / `fullseye.fallback_counts()` 确认。传入 `on_error="raise"`（或设置环境变量 `FULLSEYE_ON_ERROR=raise`）则变为**fail-closed**，算子真正的异常、dtype 违约（整数/bool 图像）、GPU 内核失败都会原样抛出。**sort 不一致只会被部分检测到**（例如把 RGB `(H,W,3)` 传给一个 2-D 算子会被当作体数据处理，即使在 `raise` 模式下也不会报错 —— 见 `docs/KNOWN_ISSUES.md` #32-4）。在 CI 或验证中建议使用 `raise`。
+- 输出数据种类由算子决定: `image`（灰度）/ `region`（二值）/ `feature`（标量 float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
+- **失败时会怎样**（自 2026-09-03 起）: 默认 `on_error="fallback"` 下，即使算子内部失败，也会返回与类型相符的无害值（例如图像会返回输入的副本），并且**每个算子只会弹出一次** `FullseyeFallbackWarning`。什么发生了多少次回退，可以用 `fullseye.fallbacks()` / `fullseye.fallback_counts()` 确认。传入 `on_error="raise"`（或设置环境变量 `FULLSEYE_ON_ERROR=raise`）则变为**fail-closed**，算子真正的异常、dtype 违约（整数/bool 图像）、GPU 内核失败都会原样抛出。**数据种类不一致只会被部分检测到**（例如把 RGB `(H,W,3)` 传给一个 2-D 算子会被当作体数据处理，即使在 `raise` 模式下也不会报错 —— 见 `docs/KNOWN_ISSUES.md` #32-4）。在 CI 或验证中建议使用 `raise`。
 整数图像的处理方式如下。
 
 | 输入 | 默认 `on_error="fallback"` | 验证时 `on_error="raise"` |
@@ -123,9 +123,11 @@ print(n)                                       # 例如: 25.0
 ```python
 fullseye.op_names()                 # 全部注册的算子名
 fullseye.list_ops(search="edge")    # 按名称 / HALCON 名 / 分类做部分匹配搜索
-fullseye.list_ops(sort="region")    # 按输入 sort 筛选
+fullseye.list_ops(data_kind="region")  # 按输入数据种类筛选
 fullseye.categories()               # 分类列表
 ```
+
+已有的 `sort=` 调用仍能运行，并会提示弃用。新代码请使用 `data_kind=`。
 
 ---
 
@@ -193,7 +195,7 @@ python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 各阶段的中间结果（列表）
 ```

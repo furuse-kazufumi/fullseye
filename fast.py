@@ -517,7 +517,7 @@ def parity(name: str | None = None, images=None, params=None, tol: float = PARIT
         # 二値かどうかは **宣言された out_sort** で決める(観測値で決めると定数画像で
         # 全 0 になった連続 op を二値と誤判定する)。
         op = ops._BY_NAME.get(nm)
-        binary = (nm in _BINARY_OUT) or (op is not None and op.out_sort == "region")
+        binary = (nm in _BINARY_OUT) or (op is not None and op.out_kind == "region")
         err = None
         for a, b in abs_:
             m = _margin(a)

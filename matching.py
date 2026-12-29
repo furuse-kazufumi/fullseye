@@ -102,6 +102,25 @@ def _ncc_exact_windows(out, img, t0, coordinates, h, w, *, local_scale=False):
         if done is not None:
             out[coordinates[:, 0], coordinates[:, 1]] = done
             return
+    if (not local_scale and len(coordinates) >= img.size // 8 and h * w >= 64
+            and np.geterr()["under"] == "ignore" and type(t0) is np.ndarray
+            and t0.shape == (h, w) and t0.dtype == np.float64
+            and -1.0 <= float(t0.min()) <= float(t0.max()) <= 1.0
+            and -1.0 <= float(img.min()) <= float(img.max()) <= 1.0):
+        from lazy_scipy import ndimage
+
+        # 定数窓は相関がゼロ。 / A constant window already has score zero.
+        # 左上に整列した極値で、再計算が必要な窓だけを残す。
+        # Align the extrema to each window's top left and keep only nonconstant windows.
+        origin = (-(h // 2), -(w // 2))
+        upper = ndimage.maximum_filter(img, size=(h, w), origin=origin)
+        lower = ndimage.minimum_filter(img, size=(h, w), origin=origin)
+        row, col = coordinates.T
+        variable = (upper != lower)[row, col]
+        del upper, lower
+        constant = coordinates[~variable]
+        out[constant[:, 0], constant[:, 1]] = 0.0
+        coordinates = coordinates[variable]
     windows = sliding_window_view(img, (h, w))
     bytes_per_window = h * w * np.dtype(np.float64).itemsize
     block_size = max(1, (64 * 1024**2) // (4 * bytes_per_window))
@@ -345,7 +364,18 @@ def _quadratic_offset(score_map, r0, c0):
 def _ncc_candidates(score_map, shape, min_score, num_matches, max_overlap,
                     min_distance, subpixel, origin):
     h, w = shape
-    order = np.argsort(-score_map, axis=None, kind="stable")
+    order = None
+    if (score_map.size > 4096 and type(score_map) is np.ndarray and score_map.dtype == np.float64
+            and type(min_score) in (float, int, np.float64)
+            and -1.0 <= min_score <= 1.0):
+        flat = score_map.ravel()
+        keep = flat >= min_score
+        if np.count_nonzero(keep) < flat.size // 4 and not np.isnan(flat).any():
+            # 同点は行優先のまま。 / Keep raster order within equal scores.
+            indices = np.flatnonzero(keep)
+            order = indices[np.argsort(-flat[indices], kind="stable")]
+    if order is None:
+        order = np.argsort(-score_map, axis=None, kind="stable")
     accepted = []
     for flat_index in order:
         map_index = np.unravel_index(int(flat_index), score_map.shape)

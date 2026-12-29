@@ -8,7 +8,7 @@ gpu: なし
 examples: [bridges_to_other_tools, learn_good_bad, mt_good_bad, object_table_select]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # object_table — BLOB `measure` op

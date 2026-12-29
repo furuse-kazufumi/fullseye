@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">arm_clearance — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × matrix</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">table × matrix</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_clearance(arm: &#x27;dict&#x27;, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: &#x27;float&#x27; = 0.005, radius_m=None, mounted=None, things=None, leave_out=()) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import armpath; armpath.arm_clearance(arm: &#x27;dict&#x27;, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: &#x27;float&#x27; = 0.005, radius_m=None, mounted=None, things=None, leave_out=()) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;arm_clearance&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
@@ -20,6 +20,7 @@
 <p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_carries_bar">arm_carries_bar</a> — <code style="color:#22d3bf">py -3.11 examples/arm_carries_bar.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_effort">arm_effort</a> — <code style="color:#22d3bf">py -3.11 examples/arm_effort.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_to_moveit">arm_to_moveit</a> — <code style="color:#22d3bf">py -3.11 examples/arm_to_moveit.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_writes_text">arm_writes_text</a> — <code style="color:#22d3bf">py -3.11 examples/arm_writes_text.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>

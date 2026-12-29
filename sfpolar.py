@@ -440,7 +440,7 @@ def sfp_render(normals, refractive_index=1.5, specular_radiance=1.0, diffuse_rad
     Both radiances are scalars or ``(H, W)`` maps, ``>= 0``, not both zero.
     Pixels outside *mask* are black.
 
-    Returns ``(N, H, W)`` float64 — the ``polsweep`` sort, in the order of
+    Returns ``(N, H, W)`` float64 — the ``polsweep`` data kind, in the order of
     *angles_deg* (default 0/45/90/135, :func:`optics.polarization_demosaic`'s
     order), ready for :func:`sfp_normals` and the specularity polarisation ops.
 
@@ -482,7 +482,7 @@ def sfp_normals(sweep, refractive_index=1.5, model="specular", angles_deg=_DEFAU
     """From a polariser sweep to the explicit set of candidate surface normals per pixel — 2 for the diffuse model, 4 for the specular model (2 zeniths x 2 azimuths).
 
     *sweep* is an ``(N, H, W)`` stack through linear analysers at *angles_deg*
-    (the ``polsweep`` sort; :func:`optics.polarization_demosaic` gives it from a
+    (the ``polsweep`` data kind; :func:`optics.polarization_demosaic` gives it from a
     raw mosaic). Per pixel the sinusoid ``I(t) = a0 + a1 cos 2t + a2 sin 2t`` is
     fitted (the same least-squares fit as :func:`specularity.polarization_dolp_map`),
     giving ``DoLP = hypot(a1, a2)/a0`` and ``AoLP = 0.5 atan2(a2, a1)``; then
@@ -663,7 +663,7 @@ def sfp_disambiguate(candidates, prior="convex", mask=None, center=None, prior_n
     reach): ``invalid="raise"`` refuses (fail-closed), ``"exclude"`` drops them
     to the background.
 
-    Returns an ``(H, W, 3)`` float64 unit normal map (the ``normalmap`` sort).
+    Returns an ``(H, W, 3)`` float64 unit normal map (the ``normalmap`` data kind).
 
     **Raises** ``ValueError``: *candidates* not an :func:`sfp_normals`
     result; unknown *prior* / *invalid*; a prior's array missing or of the

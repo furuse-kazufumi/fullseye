@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_part_locate_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # features_orb — MATCHREG `featmatch` op
@@ -48,7 +48,7 @@ Raises:
     ValueError: 2-D でない / 16 px 未満 / 非有限 / 定数画像 / 引数が値域外
         (``scale_factor <= 1``、安全な ``n_levels`` 上限超過など)。
 
-経路 / Route: 1.3.0 から 1.3.12 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python. So do 1.3.1 to 1.3.12. Native routing is planned for a later release.
+経路 / Route: 1.3.0 から 1.4.0 の PyPI 版ではコアを配布せず、Python で実行します。 native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python. So do 1.3.1 to 1.4.0. Native routing is planned for a later release.
 
 ## 詳しい使い方ガイド
 
@@ -66,11 +66,11 @@ Raises:
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[features_match](features_match.md) · [ransac_homography](ransac_homography.md) · [ransac_fundamental](ransac_fundamental.md) · [registration_to_flow2d](../intensityreg/registration_to_flow2d.md)
+[features_match](features_match.md) · [ransac_homography](ransac_homography.md) · [ransac_fundamental](ransac_fundamental.md) · [find_deformable_shape_model](find_deformable_shape_model.md) · [rectify_deformable_shape_match](rectify_deformable_shape_match.md) · [registration_to_flow2d](../intensityreg/registration_to_flow2d.md)
 
 ## 同カテゴリ(`featmatch`)
 
-[features_sift](features_sift.md) · [features_match](features_match.md) · [ransac_homography](ransac_homography.md) · [ransac_fundamental](ransac_fundamental.md) · [features_accuracy_table](features_accuracy_table.md)
+[features_sift](features_sift.md) · [features_match](features_match.md) · [ransac_homography](ransac_homography.md) · [ransac_fundamental](ransac_fundamental.md) · [features_accuracy_table](features_accuracy_table.md) · [find_deformable_shape_model](find_deformable_shape_model.md) · [rectify_deformable_shape_match](rectify_deformable_shape_match.md)
 
 ---
 *Provenance: featmatch.py — MATCHREG operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -861,9 +861,9 @@ def _task_rows(J: np.ndarray, tip: np.ndarray, goal: np.ndarray, task: str, L: f
     """(residual, Jacobian) of a task, lengths divided by ``L``. ``axis`` has 5 rows: turning about the pen is free."""
     e = (goal[:, :3, 3] - tip[:, :3, 3]) / L
     Jp = J[:, :3] / L
-    if task == "position":
+    if isinstance(task, str) and task == "position":
         return e, Jp
-    if task == "axis":
+    if isinstance(task, str) and task == "axis":
         z, g = tip[:, :3, 2], goal[:, :3, 2]
         c = np.cross(z, g)
         s = np.linalg.norm(c, axis=1)
@@ -875,14 +875,20 @@ def _task_rows(J: np.ndarray, tip: np.ndarray, goal: np.ndarray, task: str, L: f
         return np.concatenate([e, np.einsum("nij,nj->ni", B, rot)], axis=1), np.concatenate([Jp, B @ J[:, 3:]], axis=1)
     from scipy.spatial.transform import Rotation
     rot = Rotation.from_matrix(goal[:, :3, :3] @ np.swapaxes(tip[:, :3, :3], 1, 2)).as_rotvec()
-    return np.concatenate([e, rot], axis=1), np.concatenate([Jp, J[:, 3:]], axis=1)
+    rows, jac = np.concatenate([e, rot], axis=1), np.concatenate([Jp, J[:, 3:]], axis=1)
+    if isinstance(task, np.ndarray):
+        # Keep the positional rows for _errors, with zero weight on unselected components.
+        # _errors のために行を残し、指定外の成分の重みを零にする。
+        rows *= task
+        jac *= task[:, None]
+    return rows, jac
 
 
 def _errors(e: np.ndarray, L: float) -> tuple[np.ndarray, np.ndarray]:
     return np.linalg.norm(e[:, :3], axis=1) * L, np.linalg.norm(e[:, 3:], axis=1)
 
 
-def _descend(arm, goal, q, task, limits, L, pos_tol, ang_tol, iterations):
+def _descend(arm, goal, q, task, limits, L, pos_tol, ang_tol, iterations, *, all_starts=False):
     """Damped least squares from several starts at once; the joints never leave ``limits``."""
     lo, hi = limits[:, 0], limits[:, 1]
     q = np.clip(q, lo, hi)
@@ -898,11 +904,13 @@ def _descend(arm, goal, q, task, limits, L, pos_tol, ang_tol, iterations):
     eye = np.eye(arm["n"])
     for _ in range(iterations):
         d, a = _errors(e, L)
-        if ((d <= 0.01 * pos_tol) & (a <= 0.01 * ang_tol)).any():
+        close = (d <= 0.01 * pos_tol) & (a <= 0.01 * ang_tol)
+        done = close.all() if all_starts else close.any()
+        if done:
             break
         g = np.einsum("nji,nj->ni", J, e)
         # a joint at the end of its range that is pushed further out is held for this step
-        held = ((q <= lo) & (g < 0)) | ((q >= hi) & (g > 0))
+        held = (lo == hi) | ((q <= lo) & (g < 0)) | ((q >= hi) & (g > 0))
         Jf = np.where(held[:, None, :], 0.0, J)
         H = np.swapaxes(Jf, 1, 2) @ Jf + lam[:, None, None] * eye
         step = np.linalg.solve(H, np.where(held, 0.0, g)[..., None])[..., 0]

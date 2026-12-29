@@ -161,7 +161,7 @@ def build_entry(champion_path: str, name: str, meta: dict) -> dict:
         ref = ops.decode_by_names(REFERENCE_PIPELINES[problem])
         baselines["reference"] = _score3(ops, prob, ref, cfg)
 
-    out_sort = ops._BY_NAME[stages_spec[-1]["op"]].out_sort
+    out_sort = ops._BY_NAME[stages_spec[-1]["op"]].out_kind
     in_sort = prob.in_sort
 
     # Honest verdict against the strongest available hand baseline on the LOCKED split.

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # gray_histo_abs — 2D `features` op
@@ -33,7 +33,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 （Calculate the gray value distribution.）は本来ヒストグラム全体
 (各階調のビン度数)を返す演算子だが、この代役ではヒストグラムそのものでは
 なく分布の広がりを表す標準偏差 1 個のスカラーに要約している(近似 ―― この
-パイプラインの ``feature`` ソートが 1 スカラーである契約上の制約)。
+パイプラインの ``feature`` データ種が 1 スカラーである契約上の制約)。
 
 ``a``, ``b`` は未使用。
 

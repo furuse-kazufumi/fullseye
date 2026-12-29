@@ -3,7 +3,7 @@
 Fullseye ships ~3,600 operators in 56 documentation families (``docs/ops/<family>/``). ``recipes.py``
 holds the 25 Studio sample pipelines (2-D registry ops only, ``(op, a, b)``). This package adds
 **coverage recipes**: at least one per family, each one a typed chain whose every stage feeds the
-next by the op graph's declared sorts, and each one executed by the test suite on a structured,
+next by the op graph's declared data kinds, and each one executed by the test suite on a structured,
 synthetic input with a known answer (``tests/test_recipebook.py``).
 
 A recipe is plain data::
@@ -28,7 +28,7 @@ Stage forms
   ``["$prev"]`` (the previous stage's output; the recipe input for stage 1; nothing for a generator).
 
 A ledger stage is called through ``fs.ledger.<op>`` (the call line of every op note; it returns the
-declared sort). ``"call": "raw"`` (with a ``"call_reason"``) calls the OP_GRAPH executor instead — only
+declared data kind). ``"call": "raw"`` (with a ``"call_reason"``) calls the OP_GRAPH executor instead — only
 for stages whose ledger entry is broken; the reason is the finding.
 
 References inside ``args`` / ``kw`` (strings starting with ``$``): ``$prev``, ``$in`` (recipe input),
@@ -47,6 +47,8 @@ Honest scope: the inputs are synthetic; a passing recipe proves the chain runs, 
 (where an ``expect`` exists) that it recovers a closed-form truth on that input — not real-data accuracy.
 """
 from __future__ import annotations
+
+from _data_kind import _deprecated_name
 
 import importlib
 import math
@@ -127,9 +129,9 @@ def edge(op: str) -> dict | None:
     return _edges().get(op)
 
 
-def norm_sort(s):
-    from fullseye.opsearch import normalize_sort
-    return normalize_sort(s)
+def normalize_data_kind(s):
+    from fullseye.opsearch import normalize_data_kind as normalize
+    return normalize(s)
 
 
 @lru_cache(maxsize=1)
@@ -224,14 +226,14 @@ def connections(recipe: dict) -> list:
     「来る型」は参照先の段の宣言した出力型(``any``/``poly`` は受けた型を通す)、段 0 はレシピの
     ``input_sort``。受ける型は OP_GRAPH の ``inputs[j]``。どちらかが ``any``/``poly`` なら繋がる。
     """
-    rows, out_sorts = [], {0: norm_sort(recipe.get("input_sort"))}
+    rows, out_sorts = [], {0: normalize_data_kind(recipe.get("input_sort"))}
     for i, st in enumerate(recipe["stages"], 1):
         e = edge(st["op"])
         if e is None:
             rows.append((i, 0, None, None, False))
             out_sorts[i] = None
             continue
-        ins = [norm_sort(x) for x in e.get("inputs", [])]
+        ins = [normalize_data_kind(x) for x in e.get("inputs", [])]
         first_actual = None
         for j, ref in enumerate(stage_args(st, i)):
             k = _ref_stage(ref, i)
@@ -243,7 +245,7 @@ def connections(recipe: dict) -> list:
                 first_actual = got
             ok = (want in ("any", "poly") or got in ("any", "poly") or (got is not None and got == want))
             rows.append((i, j, got, want, ok))
-        o = norm_sort(e.get("output"))
+        o = normalize_data_kind(e.get("output"))
         out_sorts[i] = first_actual if o in ("any", "poly") and first_actual else o
     return rows
 
@@ -253,11 +255,11 @@ def type_cuts(recipe: dict) -> int:
     return sum(1 for r in connections(recipe) if not r[4])
 
 
-def output_sort(recipe: dict):
-    rows_out = {0: norm_sort(recipe.get("input_sort"))}
+def output_kind(recipe: dict):
+    rows_out = {0: normalize_data_kind(recipe.get("input_sort"))}
     for i, st in enumerate(recipe["stages"], 1):
         e = edge(st["op"]) or {}
-        o = norm_sort(e.get("output"))
+        o = normalize_data_kind(e.get("output"))
         if o in ("any", "poly"):
             refs = [r for r in stage_args(st, i) if _ref_stage(r, i) is not None]
             o = rows_out.get(_ref_stage(refs[0], i)) if refs else o
@@ -289,7 +291,7 @@ def mcp_stages(recipe: dict):
                 k = _ref_stage(r, i)
                 if k is None:
                     return None
-                refs.append("have:%s" % norm_sort(recipe["input_sort"]) if k == 0 else "stage:%d" % k)
+                refs.append("have:%s" % normalize_data_kind(recipe["input_sort"]) if k == 0 else "stage:%d" % k)
             spec["inputs"] = refs
         if "kw" in st:
             if any(isinstance(v, str) and v.startswith("$") for v in st["kw"].values()):
@@ -493,5 +495,9 @@ def sample(recipe: dict, variant: int = 0) -> dict:
 
 
 __all__ = ["RECIPES", "SAMPLES", "MISSING_OPS", "FAILED_ATTEMPTS", "BOOK_OF", "TASK_CLASSES", "names", "get", "run", "sample",
-           "families", "op_families", "edge", "connections", "type_cuts", "output_sort", "is_mcp_runnable",
+           "families", "op_families", "edge", "connections", "type_cuts", "output_kind", "output_sort", "is_mcp_runnable",
            "check_expect", "degeneracy", "fingerprint", "get_path", "RecipeStageError"]
+
+
+norm_sort = _deprecated_name(normalize_data_kind, "norm_sort")
+output_sort = _deprecated_name(output_kind, "output_sort")

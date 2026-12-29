@@ -8,7 +8,7 @@ gpu: なし
 examples: [fileio_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # points_read_xyz — FILEIO `points` op
@@ -21,7 +21,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 
 空白区切りの XYZ テキストを読み、`(N,3)` の ``points`` を返す。
 
-色列は受け付けるが points sort では返さない。列数不一致・非有限値は拒否する。呼び出し例:
+色列は受け付けるが points データ種 では返さない。列数不一致・非有限値は拒否する。呼び出し例:
 ``points = points_read_xyz(xyz_text)``。
 
 ## 参考(サンプルデータ・文献)

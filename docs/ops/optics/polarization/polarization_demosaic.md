@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_shape_from_polarization, polarization_camera_pipeline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # polarization_demosaic — OPTICS `polarization` op
@@ -24,7 +24,7 @@ Split a polarisation-sensor mosaic into the four analyser images.
 A polarisation camera puts four micro-polarisers on each 2x2 block of
 pixels; the raw frame is one (H, W) array in which neighbouring pixels saw
 the scene through different analysers. This returns a ``(4, H, W)`` array
-of images ``[I_0, I_45, I_90, I_135]`` (the ``polsweep`` sort, in
+of images ``[I_0, I_45, I_90, I_135]`` (the ``polsweep`` data kind, in
 :data:`POLARIZATION_SWEEP_ANGLES` order, so the result feeds
 :func:`specularity.polarization_stokes` and ``polarization_dolp_map``
 directly), each interpolated to full resolution.

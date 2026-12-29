@@ -8,7 +8,7 @@ gpu: なし
 examples: [vision_layout_from_catalog]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # light_wavelengths — OPTICS `scene` op
@@ -38,7 +38,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 重みはエネルギーの割合で、光子数への換算(λ/hc)と QE は ``layout_capture(mode="spectral")`` が掛ける。
 
 - ``light``: ``light_spec`` の結果(dict)。キーが無ければ既定値で進む(dict でなければ
-  ``ValueError``。sort ``table`` の行リストが流れ込むのを止める)。
+  ``ValueError``。データ種 ``table`` の行リストが流れ込むのを止める)。
 - ``samples``: 本数。既定 5。1 未満は 1 に丸める。
 - 返り値: ``(wavelengths (k,), weights (k,))`` の 2 本の float64 配列(台帳の型 pairs へは
   ``opsoptics.call`` の adapter が (k, 2) に揃える)。

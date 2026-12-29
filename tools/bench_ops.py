@@ -422,7 +422,7 @@ def cv_twin(name: str) -> tuple[str | None, list[str]]:
     (``Op.halcon``)が core と cv2 ラッパで共有されているのが repo の実在する
     対応関係(``gaussian``/``cv_gaussian`` = ``gauss_filter``、``median``/
     ``cv_median`` = ``median_image`` …、``backends.py`` の登録表)。空の HALCON 名は
-    「別名なし」を意味するので除外し、in/out sort が一致するものだけを twin とする
+    「別名なし」を意味するので除外し、in/out データ種 が一致するものだけを twin とする
     (``edges_image`` は ``cv_scharr``(image)と ``cv_canny``(region)の両方が名乗る)。
 
     返り値 ``(twin_name_or_None, all_candidates)``。候補が複数のときは registry の

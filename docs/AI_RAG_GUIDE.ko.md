@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: d97feb43833e -->
+<!-- i18n-source-sha: 34edac403522 -->
 # Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용)
 
 <!-- i18n-switcher -->
@@ -18,7 +18,7 @@ Fullseye의 권장 운용 방식은 "**AI 코딩 어시스턴트의 지식 베�
 1. **용도로** → [`docs/CAPABILITIES.md`](CAPABILITIES.md). 과제 하나에 파일 하나(`docs/capabilities/`)로 **권장 파이프라인(순서 있는 op)/ 대안 / 한계 / 실측 보정**을 가지며, op 이름이 실제로 있는지와 **타입(in → out)이 앞 단계에서 뒷 단계로 이어지는지**를 `tests/test_capabilities.py` 가 검사합니다.
 2. **하고 싶은 일의 말로** → `fullseye-rag search` / `fullseye.search_ops`(다음 절).
 3. **op 이름·개념으로** → [`docs/ops/INDEX.md`](ops/INDEX.ko.md) → 계열 목차 → op 노트.
-4. **기계로 찾기** → `fs.op_find(query)`(자유어·어간)/ `fs.op_assist(op)`(사양·프리셋·다음에 이을 곳)/ `fs.op_path(from_sort, to_sort)`(타입 A → 타입 B 를 잇는 op 열)/ `fs.op_producers(sort)`(그 타입을 만드는 op)/ `fs.op_accepts(op)`(실측으로 받아들이는 타입), CLI 는 `fullseye has <op>`(HALCON 이름으로도 찾을 수 있음).
+4. **기계로 찾기** → `fs.op_find(query)`(자유어·어간)/ `fs.op_assist(op)`(사양·프리셋·다음에 이을 곳)/ `fs.op_path(from_kind, to_kind)`(데이터 종류 A → 데이터 종류 B 를 잇는 op 열)/ `fs.op_producers(data_kind)`(그 타입을 만드는 op)/ `fs.op_accepts(op)`(실측으로 받아들이는 타입), CLI 는 `fullseye has <op>`(HALCON 이름으로도 찾을 수 있음).
 5. **색인 파일** → [`docs/OP_INDEX.json`](OP_INDEX.json)(전 op 의 타입 계약), wheel 에 동봉된 `OP_CATALOG.md`.
 
 **Windows 셸에서 읽을 때는 UTF-8 을 명시한다** —— 노트는 BOM 없는 UTF-8 이라 기본 코드 페이지로 열면 일본어가 깨지고, AI 가 "읽지 못한" 것을 "없다"고 판단합니다(Codex 에서 실제로 일어남). PowerShell 은 `Get-Content -Encoding utf8`, Python 은 `PYTHONUTF8=1`.
@@ -31,6 +31,8 @@ Fullseye의 권장 운용 방식은 "**AI 코딩 어시스턴트의 지식 베�
 fullseye-rag search "노이즈 제거"             # 명령(pip install fullseye 만으로 동작)
 fullseye-rag search "edge detection" -k 5 --lang ko
 ```
+
+입력과 출력의 데이터 종류로 거르려면 `--in-kind`와 `--out-kind`를 사용합니다.
 ```python
 import fullseye
 fullseye.search_ops("에지 검출", k=5)          # Python. MCP 에서는 fullseye_find_ops
@@ -86,11 +88,11 @@ py -3.11 tools/setup_claude_rag.py --uninstall  # 제거
 
 동봉된 스킬 `skills/fullseye-ops`가 `~/.claude/skills/fullseye-ops`로 복사되고, SKILL.md의 `FULLSEYE_REPO =` 줄이 **이 checkout의 절대 경로로 자동 고정**됩니다(AI가 어느 프로젝트에서 작업하든 코퍼스 위치를 알 수 있게 됩니다). 코퍼스(`docs/ops`)를 찾을 수 없는 checkout에서는 설치를 거부합니다(fail-closed).
 
-이후로는 이미지 처리·기하 비전 주제에서 Claude Code가 자동으로 이 스킬을 실행하여, `docs/ops`를 검색(retrieve) → 타입(sort)이 이어지는 op를 선택해 구현 → 동봉된 worked example로 검증, 이라는 흐름으로 동작합니다. 스킬 본문 자체가 "AI를 위한 사용 지침서"입니다. 수동으로 설치하고 싶다면 `skills/fullseye-ops`를 `~/.claude/skills/`로 복사하는 것만으로도 동작합니다(경로 고정이 없는 만큼 AI가 매번 저장소 위치를 탐색합니다).
+이후로는 이미지 처리·기하 비전 주제에서 Claude Code가 자동으로 이 스킬을 실행하여, `docs/ops`를 검색(retrieve) → 데이터 종류이 이어지는 op를 선택해 구현 → 동봉된 worked example로 검증, 이라는 흐름으로 동작합니다. 스킬 본문 자체가 "AI를 위한 사용 지침서"입니다. 수동으로 설치하고 싶다면 `skills/fullseye-ops`를 `~/.claude/skills/`로 복사하는 것만으로도 동작합니다(경로 고정이 없는 만큼 AI가 매번 저장소 위치를 탐색합니다).
 
 ## Tier 2(선택): 클러스터링된 코퍼스 — 외부 도구를 이용한 발전형
 
-**4,058개**의 노트를 주제 클러스터로 계층화하고, 각 클러스터에 LLM 요약을 붙인 "내비게이션이 있는 코퍼스"도 만들 수 있습니다. 내부적으로는 [RAPTOR](https://github.com/gadievron/raptor) 포크의 `corpus2skill`(TF-IDF + k-means + LLM 요약)을 사용하고 있지만, **이는 어디까지나 선택적인 최적화이며 필수가 아닙니다**. 요구 사항은 "`docs/ops`를 입력으로 클러스터별 SKILL.md 계층을 출력"하는 것뿐이므로, 동등한 도구라면 무엇으로든 대체할 수 있습니다.
+**4,071개**의 노트를 주제 클러스터로 계층화하고, 각 클러스터에 LLM 요약을 붙인 "내비게이션이 있는 코퍼스"도 만들 수 있습니다. 내부적으로는 [RAPTOR](https://github.com/gadievron/raptor) 포크의 `corpus2skill`(TF-IDF + k-means + LLM 요약)을 사용하고 있지만, **이는 어디까지나 선택적인 최적화이며 필수가 아닙니다**. 요구 사항은 "`docs/ops`를 입력으로 클러스터별 SKILL.md 계층을 출력"하는 것뿐이므로, 동등한 도구라면 무엇으로든 대체할 수 있습니다.
 
 재수집(노트 업데이트 후)의 예 — 내부 운용을 그대로 정직하게 기록한 것입니다.
 
@@ -123,7 +125,7 @@ op 노트(타입 계약·실행 가능한 예)→ 구현」. 초록은 옮기지
 ## 이 방식이 동작하는 이유(설계상의 근거)
 
 1. **md = 단일 진실 원천**: 노트는 레지스트리로부터 결정론적으로 자동 생성되며, CI의 drift 테스트가 "커밋된 노트 == 현재 코드로부터 생성한 노트"임을 강제합니다. **AI가 읽는 문서와 실제 코드는 항상 같은 버전**입니다(frontmatter의 `version` + fingerprint).
-2. **타입(sort) 계약**: 각 노트는 `in:`/`out:`과 "타입이 이어지는 관련 op"를 가지고 있어, AI가 **타입을 검사하면서** 파이프라인을 구성할 수 있습니다.
+2. **데이터 종류 계약**: 각 노트는 `in:`/`out:`과 "타입이 이어지는 관련 op"를 가지고 있어, AI가 **타입을 검사하면서** 파이프라인을 구성할 수 있습니다.
 3. **검증 가능**: 모든 op에는 ground truth가 포함된 worked example(`examples/` / `examples_3d/`)이 있어, AI가 스스로 자신의 제안을 실행해 확인할 수 있습니다.
 4. **표시까지 일관되게 이어짐**: Studio(`fullseye-studio`, 셸이 찾지 못하면 `python -m studio`, 설치하지 않은 checkout에서는 루트에서 `py -3.11 studio.py`)를 열면, AI가 구성한 결과를 이미지 창·3D 표시로 사람이 같은 화면에서 검사할 수 있습니다(`dev_open_window` 등을 통해 스크립트에서 여러 창을 배치할 수도 있습니다).
 

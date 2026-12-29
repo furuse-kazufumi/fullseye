@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_halcon_ext, poc_metal_grain_size]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # hx_close_edges — 2D `halcon_ext` op
@@ -51,7 +51,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 画像の縁: 平面は画像の外へ続き、外は背景とみなす(余白を付けて閉じてから切り戻す)。closing は拡大的なので
 縁に接するエッジも削らない(全面 1 の 20×20 は 20×20 のまま)。2026-11-05(敵対的検証 第 2 巡 P3)までは画像の
 外を 0 として収縮し、画像端から ``it`` 画素の帯が必ず 0 になっていた。入力は image(エッジ振幅)で出力も
-image sort だが中身は二値。``hx_nonmax_dir`` や ``sobel_amp`` の
+image データ種 だが中身は二値。``hx_nonmax_dir`` や ``sobel_amp`` の
 後に置き、つながったエッジは ``hx_region_to_label`` や ``hx_detect_edge_segments`` へ渡す。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。

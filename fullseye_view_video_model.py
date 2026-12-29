@@ -8,6 +8,8 @@ written in ``fullseye_view_video_engine``.
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import csv
 import io
 import json
@@ -102,7 +104,8 @@ def _source(value, asked):
 FILES = src.VIDEO + (".gif", ".apng")
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", **video):
+@_kind_keywords(sort="data_kind")
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", **video):
     """The message for a moving picture (see PANE in ``fullseye_view_service``), or ``None`` when *value* is something else.
 
     Video files, animated GIF, WebP and PNG, TIFF with several pages, folders, patterns, lists of files and arrays (time, height, width,

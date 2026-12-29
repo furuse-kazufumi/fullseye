@@ -2715,14 +2715,13 @@ def test_system_settings_dialog_tree_and_pages():
 
 
 def test_feedback_action_links_issue_tracker():
-    """Release feedback loop (user spec 2026-08-30): Help carries a "Feedback /
-    Report an issue" action pointing at the GitHub tracker (templates: bug /
-    operator request / accuracy report). Presence + URL only — no browser launch."""
+    """Release feedback loop (user spec 2026-08-30): Help carries one entry to the GitHub tracker,
+    since 1.4.0 the suggestion box. Presence only — no browser launch."""
     _app()
     win, _ = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
-    assert win._act_feedback.text().startswith("Feedback")
-    assert win._feedback_url.startswith("https://github.com/") \
-        and win._feedback_url.endswith("/issues")
+    import fullseye_suggest
+    assert win._act_feedback.text() == "Suggestion box…" and win._act_feedback in win._more_menu.actions()
+    assert fullseye_suggest.ISSUES.startswith("https://github.com/") and fullseye_suggest.ISSUES.endswith("/issues")
 
 
 def test_ui_language_table_switches_labels_ja():

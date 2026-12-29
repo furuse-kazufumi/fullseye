@@ -13,6 +13,7 @@ import os
 import studio_theme
 import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _guard_paint
 
 GLOW = 1500                                                      # ms that a changed value stays marked
 SIZE = 30.0                                                      # pixels of the letters at zoom 1
@@ -68,10 +69,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 painter.drawRect(QtCore.QRectF(x + m[1], y - m[2] - m[4], m[3], m[4]))
                 continue
             painter.save()
-            painter.translate(x + m[1], y - m[2])
-            painter.scale(m[5], m[5])
-            painter.drawPath(glyph(m[3], m[4]))
-            painter.restore()
+            try:
+                painter.translate(x + m[1], y - m[2])
+                painter.scale(m[5], m[5])
+                painter.drawPath(glyph(m[3], m[4]))
+            finally:
+                painter.restore()
 
     class Canvas(QtWidgets.QAbstractScrollArea):
         def __init__(self, pane):
@@ -88,14 +91,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def offset(self):
             return self.horizontalScrollBar().value(), self.verticalScrollBar().value()
 
+        @_guard_paint
         def paintEvent(self, _event):
-            painter = QtGui.QPainter(self.viewport())
-            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-            dx, dy = self.offset()
-            painter.fillRect(self.viewport().rect(), colour("bg1"))
-            painter.translate(-dx, -dy)
-            self.pane.draw(painter, QtCore.QRectF(dx, dy, self.viewport().width(), self.viewport().height()))
-            painter.end()
+            with QtGui.QPainter(self.viewport()) as painter:
+                painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                dx, dy = self.offset()
+                painter.fillRect(self.viewport().rect(), colour("bg1"))
+                painter.translate(-dx, -dy)
+                self.pane.draw(painter, QtCore.QRectF(dx, dy, self.viewport().width(), self.viewport().height()))
             self.pane.painted.emit(self.pane.serial)
 
         def _place(self, event):
@@ -474,12 +477,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             _caption, left, sign, right = line.steps[0]
             box = formula_set.Setter(24).row([*left, *([sign] if sign else []), *right], 0)
             share = min(1.0, (width - 8) / max(1.0, box.w), (height - 8) / max(1.0, box.h + box.d))
-            painter = QtGui.QPainter(image)
-            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-            painter.translate((width - share * box.w) / 2, (height + share * (box.h - box.d)) / 2)
-            painter.scale(share, share)
-            draw_box(painter, box, 0, 0, colour("text"))
-            painter.end()
+            with QtGui.QPainter(image) as painter:
+                painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                painter.translate((width - share * box.w) / 2, (height + share * (box.h - box.d)) / 2)
+                painter.scale(share, share)
+                draw_box(painter, box, 0, 0, colour("text"))
             return image
 
         def tool_actions(self):

@@ -9,6 +9,7 @@ import itertools
 import math
 
 import numpy as np
+from fullseye_view_paint import _guard_paint
 
 EDGE = 0.26                                              #: width of the slanted edges, half a side of the cube is 1
 STEP = 45.0                                              #: degrees for one click on an arrow
@@ -60,15 +61,16 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             self.cube = cube
             self.setFixedSize(26, 26)
 
+        @_guard_paint
         def paintEvent(self, _event):
-            p, R = QtGui.QPainter(self), self.cube._camera()
-            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-            corner = np.array([-1.0, -1.0, -1.0])
-            ends = np.array([corner, *(corner + 2.0 * np.eye(3))]) @ R[:2].T * 6.5 + 13.0
-            for ink, width in ((colour("bg0"), 4.0), (colour("muted"), 1.6)):
-                p.setPen(QtGui.QPen(QtGui.QColor(ink), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                p.drawLines([QtCore.QLineF(*ends[0], *end) for end in ends[1:]])
-            p.end()
+            with QtGui.QPainter(self) as p:
+                R = self.cube._camera()
+                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                corner = np.array([-1.0, -1.0, -1.0])
+                ends = np.array([corner, *(corner + 2.0 * np.eye(3))]) @ R[:2].T * 6.5 + 13.0
+                for ink, width in ((colour("bg0"), 4.0), (colour("muted"), 1.6)):
+                    p.setPen(QtGui.QPen(QtGui.QColor(ink), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                    p.drawLines([QtCore.QLineF(*ends[0], *end) for end in ends[1:]])
 
     class Cube(QtWidgets.QWidget):
         look = QtCore.Signal(float, float)                                 # from there
@@ -152,37 +154,37 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             return tip(sorted(names, key=("front", "back", "left", "right", "top", "bottom").index))
 
         # -- drawing -------------------------------------------------------------------- #
+        @_guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-            busy = self.over is not None or self.underMouse()
-            p.setOpacity(1.0 if busy else 0.88)
-            R = self._camera()
-            ink, accent, ground = QtGui.QColor(colour("text")), QtGui.QColor(colour("accent_hi")), QtGui.QColor(colour("bg0"))
-            for d in self._seen():
-                shape, n = self._polygon(FACES[d]), np.array(d, float) / math.sqrt(sum(v * v for v in d))
-                light = 0.62 + 0.30 * max(0.0, -float(R[2] @ n)) + 0.14 * max(0.0, float(n[2]))
-                base = QtGui.QColor(*(min(255, round(v * light)) for v in (96, 108, 124)))
-                p.setBrush(accent if d == self.over else base)
-                p.setPen(QtGui.QPen(QtGui.QColor(20, 24, 29), 1.1))
-                p.drawPolygon(shape)
-            for d, name in SIDES.items():
-                if d in self._seen() and -float(R[2] @ np.array(d, float)) > 0.17:
-                    self._draw_word(p, d, word(name), QtGui.QColor(16, 20, 25) if d == self.over else ink)
-            if busy:
-                for name, shape in self._arrows().items():
-                    p.setPen(QtGui.QPen(ground, 1.0))
-                    p.setBrush(accent if name == self.over else QtGui.QColor(168, 178, 190))
+            with QtGui.QPainter(self) as p:
+                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                busy = self.over is not None or self.underMouse()
+                p.setOpacity(1.0 if busy else 0.88)
+                R = self._camera()
+                ink, accent, ground = QtGui.QColor(colour("text")), QtGui.QColor(colour("accent_hi")), QtGui.QColor(colour("bg0"))
+                for d in self._seen():
+                    shape, n = self._polygon(FACES[d]), np.array(d, float) / math.sqrt(sum(v * v for v in d))
+                    light = 0.62 + 0.30 * max(0.0, -float(R[2] @ n)) + 0.14 * max(0.0, float(n[2]))
+                    base = QtGui.QColor(*(min(255, round(v * light)) for v in (96, 108, 124)))
+                    p.setBrush(accent if d == self.over else base)
+                    p.setPen(QtGui.QPen(QtGui.QColor(20, 24, 29), 1.1))
                     p.drawPolygon(shape)
-                    if name == "keep":                                     # a sheet with the cube in its corner; an empty one: it hides
-                        box = shape.boundingRect().adjusted(2, 2, -2, -2)
-                        p.setPen(QtGui.QPen(ground, 1.4))
-                        p.setBrush(Qt.BrushStyle.NoBrush if self.hides else ground)
-                        size = QtCore.QSizeF(box.width() * 0.5, box.height() * 0.6)
-                        down, side = self.corner.split("_")
-                        p.drawRect(QtCore.QRectF(QtCore.QPointF(box.left() if side == "left" else box.right() - size.width(),
-                                                                box.top() if down == "top" else box.bottom() - size.height()), size))
-            p.end()
+                for d, name in SIDES.items():
+                    if d in self._seen() and -float(R[2] @ np.array(d, float)) > 0.17:
+                        self._draw_word(p, d, word(name), QtGui.QColor(16, 20, 25) if d == self.over else ink)
+                if busy:
+                    for name, shape in self._arrows().items():
+                        p.setPen(QtGui.QPen(ground, 1.0))
+                        p.setBrush(accent if name == self.over else QtGui.QColor(168, 178, 190))
+                        p.drawPolygon(shape)
+                        if name == "keep":                                     # a sheet with the cube in its corner; an empty one: it hides
+                            box = shape.boundingRect().adjusted(2, 2, -2, -2)
+                            p.setPen(QtGui.QPen(ground, 1.4))
+                            p.setBrush(Qt.BrushStyle.NoBrush if self.hides else ground)
+                            size = QtCore.QSizeF(box.width() * 0.5, box.height() * 0.6)
+                            down, side = self.corner.split("_")
+                            p.drawRect(QtCore.QRectF(QtCore.QPointF(box.left() if side == "left" else box.right() - size.width(),
+                                                                    box.top() if down == "top" else box.bottom() - size.height()), size))
 
         def _draw_word(self, p, d, text, ink):
             """The name lies on its side of the cube, turned with it; all six have the same size."""
@@ -199,10 +201,12 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             M = self._camera()[:2] * self.unit() * size
             right, down = M @ S[0], M @ S[1]
             p.save()
-            p.setTransform(QtGui.QTransform(right[0], right[1], down[0], down[1], middle[0], middle[1]), True)
-            p.translate(-box.center())
-            p.fillPath(path, ink)
-            p.restore()
+            try:
+                p.setTransform(QtGui.QTransform(right[0], right[1], down[0], down[1], middle[0], middle[1]), True)
+                p.translate(-box.center())
+                p.fillPath(path, ink)
+            finally:
+                p.restore()
 
         # -- mouse ---------------------------------------------------------------------- #
         def mousePressEvent(self, e):

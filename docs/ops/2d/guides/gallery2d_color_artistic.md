@@ -11,13 +11,13 @@ version: 0.1.0
 
 ## この族は何をする道具箱か
 
-この族は「白黒 1 枚」の外側に踏み出す 4 系統の 2-D オペレータ箱です。(1) **color** は 1 チャンネルの `image (H×W)` を第一級の `color (H×W×3, RGB, [0,1])` sort に持ち上げて扱う HALCON 由来の色オペ群 — 色空間変換・3×3 チャンネル混合・チャンネル PCA・輝度化・チャンネル取り出し。gray から color への橋渡しは `cfa_to_rgb`(Bayer デモザイク)が一手に担い、`rgb1_to_gray` / `access_channel` が color を gray に戻します。(2) **artistic** は非写実(NPR)フィルタ(OpenCV の stylization / pencil sketch、PIL の emboss)。(3) **augmentation**(`aug_`)は理想画像を「実カメラが吐く画像」に劣化させる sim-to-real / ドメインランダム化 — ショット/読み出し/固定パターンノイズ、モーションブラー、周辺減光、色収差、ローリングシャッター、JPEG ブロック、cutout、レンズ歪み。(4) **extra**(`xsitk_`)は SimpleITK 由来で HALCON に無い曲率フロー拡散・再構成モルフォロジ・領域拡張/エントロピー閾値・符号付き距離場。
+この族は「白黒 1 枚」の外側に踏み出す 4 系統の 2-D オペレータ箱です。(1) **color** は 1 チャンネルの `image (H×W)` を第一級の `color (H×W×3, RGB, [0,1])` のデータ種に持ち上げて扱う HALCON 由来の色オペ群 — 色空間変換・3×3 チャンネル混合・チャンネル PCA・輝度化・チャンネル取り出し。gray から color への橋渡しは `cfa_to_rgb`(Bayer デモザイク)が一手に担い、`rgb1_to_gray` / `access_channel` が color を gray に戻します。(2) **artistic** は非写実(NPR)フィルタ(OpenCV の stylization / pencil sketch、PIL の emboss)。(3) **augmentation**(`aug_`)は理想画像を「実カメラが吐く画像」に劣化させる sim-to-real / ドメインランダム化 — ショット/読み出し/固定パターンノイズ、モーションブラー、周辺減光、色収差、ローリングシャッター、JPEG ブロック、cutout、レンズ歪み。(4) **extra**(`xsitk_`)は SimpleITK 由来で HALCON に無い曲率フロー拡散・再構成モルフォロジ・領域拡張/エントロピー閾値・符号付き距離場。
 
-呼び出しは全 op 共通で「1 枚の配列 + 2 つのスカラつまみ `a, b ∈ [0,1]`」: `fullseye.apply(img, "op名", a, b)`。ただし **sort(型)は繋げると変わります** — `image → color`(`cfa_to_rgb`)、`color → image`(`rgb1_to_gray`)、`image → region`(`xsitk_maxentropy_thresh`)、`region → image`(`xsitk_signed_maurer_dist`)。augmentation は入出力とも `image`。augmentation/extra のノイズ・パターン・位置は **つまみ (a,b) からシードされた固定実現**で、同一入力なら 2 回呼んでも bit 完全一致します(再現可能ホールドアウト評価のための registry 契約。1 回の呼び出しは 1 つの固定実現なので、ノイズ集合を見たければつまみを掃引します)。
+呼び出しは全 op 共通で「1 枚の配列 + 2 つのスカラつまみ `a, b ∈ [0,1]`」: `fullseye.apply(img, "op名", a, b)`。ただし **データ種は繋げると変わります** — `image → color`(`cfa_to_rgb`)、`color → image`(`rgb1_to_gray`)、`image → region`(`xsitk_maxentropy_thresh`)、`region → image`(`xsitk_signed_maurer_dist`)。augmentation は入出力とも `image`。augmentation/extra のノイズ・パターン・位置は **つまみ (a,b) からシードされた固定実現**で、同一入力なら 2 回呼んでも bit 完全一致します(再現可能ホールドアウト評価のための registry 契約。1 回の呼び出しは 1 つの固定実現なので、ノイズ集合を見たければつまみを掃引します)。
 
 ## 代表的なパイプライン(op の繋がり)
 
-色 sort への持ち上げ → 色空間で加工 → gray へ戻す、という色の道筋:
+色のデータ種への持ち上げ → 色空間で加工 → gray へ戻す、という色の道筋:
 
 ```mermaid
 flowchart LR
@@ -99,7 +99,7 @@ flowchart LR
 
 ## 動く最小例(検証済み gallery2d_color_artistic から)
 
-repo 直下で `py -3.11 this.py`。検証済みギャラリーの GT を凝縮した自己完結・GT アサート付きスニペット(sort の橋渡し・BT.601 輝度の厳密一致・チャンネル選択・cos⁴ 減光・cutout・最大エントロピー閾値を確認):
+repo 直下で `py -3.11 this.py`。検証済みギャラリーの GT を凝縮した自己完結・GT アサート付きスニペット(データ種の橋渡し・BT.601 輝度の厳密一致・チャンネル選択・cos⁴ 減光・cutout・最大エントロピー閾値を確認):
 
 ```python
 # repo 直下で: py -3.11 this.py
@@ -122,7 +122,7 @@ def make_color(n=_N):
 img = make_image()
 col = make_color()
 
-# 1) cfa_to_rgb: 1 枚のグレー画像 (H,W) から色 sort (H,W,3) への橋渡し
+# 1) cfa_to_rgb: 1 枚のグレー画像 (H,W) から色のデータ種 (H,W,3) への橋渡し
 rgb = fullseye.apply(img, "cfa_to_rgb", 0.0, 0.0)
 assert rgb.ndim == 3 and rgb.shape[-1] == 3, "cfa_to_rgb must yield H x W x 3"
 assert rgb.min() >= -1e-6 and rgb.max() <= 1 + 1e-6, "color stays in [0,1]"
@@ -181,7 +181,7 @@ $$\text{out} = 0.5 + 0.5\,\tanh\!\Big(\frac{d}{1 + 9a}\Big)$$
 
 ## サンプルデータ
 
-デバッグ用の 2-D 画像源は [`../../SAMPLES.md`](../../SAMPLES.md) を参照(同梱せずユーザー DL 方式、fail-closed)。この族には合成の `checker_noisy` / `gradient`(色の橋渡しやノイズ拡張の効きを可視化しやすい)と、`skimage.data` の `coins` / `camera`(NPR フィルタ・閾値・領域拡張の実写題材)が向きます — `import sample_images; sample_images.load("camera")`。cfa_to_rgb 以降の color op は 1 枚の gray からその場で色 sort を作れるので、追加素材なしでも動きます。
+デバッグ用の 2-D 画像源は [`../../SAMPLES.md`](../../SAMPLES.md) を参照(同梱せずユーザー DL 方式、fail-closed)。この族には合成の `checker_noisy` / `gradient`(色の橋渡しやノイズ拡張の効きを可視化しやすい)と、`skimage.data` の `coins` / `camera`(NPR フィルタ・閾値・領域拡張の実写題材)が向きます — `import sample_images; sample_images.load("camera")`。cfa_to_rgb 以降の color op は 1 枚の gray からその場で色のデータ種を作れるので、追加素材なしでも動きます。
 
 ## 参考文献(正典)
 

@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对图像进行稳健标准化，并以 <code style="color:#22d3bf">k = 2 + 3*a</code> 个标准差二值化。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p><code style="color:#22d3bf">b</code> の 3 帯が明側 <code style="color:#22d3bf">x&gt;k</code> / 暗側 <code style="color:#22d3bf">x&lt;-k</code> / 両側 <code style="color:#22d3bf">|x|&gt;k</code>。<code style="color:#22d3bf">image</code> sort の入力は <code style="color:#22d3bf">[0,1]</code> 強度なので、この 2-D レジストリ版は中央値と 1.4826×MAD で内部標準化してから比較する。名前付き API は既に σ 単位の入力も直接扱える。</p>
+<p><code style="color:#22d3bf">b</code> の 3 帯が明側 <code style="color:#22d3bf">x&gt;k</code> / 暗側 <code style="color:#22d3bf">x&lt;-k</code> / 両側 <code style="color:#22d3bf">|x|&gt;k</code>。<code style="color:#22d3bf">image</code> データ種の入力は <code style="color:#22d3bf">[0,1]</code> 強度なので、この 2-D レジストリ版は中央値と 1.4826×MAD で内部標準化してから比較する。名前付き API は既に σ 単位の入力も直接扱える。</p>
 <p><b>空入力は σ単位を検査できないため拒否し、空 region へ黙って落とさない。</b></p>
 <p><b>旋钮（实测）</b>：<code style="color:#22d3bf">a</code> 以<b>离散档位</b>生效，切换点在 a ≈ 0.01、0.03、0.05（以步长 0.02 扫描实测）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

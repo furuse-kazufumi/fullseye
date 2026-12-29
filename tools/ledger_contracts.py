@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Contract probe for EVERY typed-ledger op (the index's ``ledger`` tier).
 
-Each ledger op is called on representative inputs built from its declared input sorts
+Each ledger op is called on representative inputs built from its declared input data kinds
 and judged on four contracts:
 
 1. ``raises``           -- it runs without raising.  A ``ValueError`` is a typed refusal
@@ -1264,6 +1264,13 @@ def _knob_builders():
                                   -7.0 + 12.0 * np.cos(t)]) + noise
         return [points], {"max_iterations": 8}
 
+    def lobed_outline(pool, rng):
+        # 低次と高次を重ね、弧を欠かす / Mix low and high orders and leave an angular gap.
+        theta = np.deg2rad(np.arange(24., 333., 2.))
+        radius = 40.0 + 2.0 * np.cos(3 * theta) + 0.7 * np.sin(5 * theta)
+        points = radius[:, None] * np.c_[np.sin(theta), np.cos(theta)]
+        return [points], {"max_order": 7}
+
     def subpixel_pair(pool, rng):
         # Fourier shifting preserves texture and gives a genuine off-grid peak.
         from scipy.ndimage import fourier_shift
@@ -1407,12 +1414,42 @@ def _knob_builders():
         scene = np.vstack([sb, sw, sc]) @ R.T + np.array([0.4, -0.2, 0.1]) + 0.01 * rng.standard_normal((n, 3))
         return [model, scene], {}
 
-    return {"refract_rays": oblique, "env_lightbox": sphere_dirs,
+    def metrology_edge(pool, rng):
+        # 窓半幅とコントラストの境界に弱い縁。 / A weak edge near the search and contrast limits.
+        import metrology
+
+        model = metrology.create_metrology_model()
+        metrology.add_metrology_object_line_measure(model, 24, 8, 24, 39, n=12)
+        row = np.indices((48, 48), dtype=float)[0]
+        image = 0.075 * np.clip(28.2 - row, 0, 1)
+        # 許す不確かさは実測の少し上。半分にすると寸法が決まらない。 / Limits just above the measured uncertainty.
+        found = metrology.apply_metrology_model_select(model, image)[0]["standard_uncertainty"]
+        return [model, image], {"max_uncertainty_px": 1.4 * found["row1"],
+                                "max_uncertainty_rad": 1.4 * found["angle_rad"]}
+
+    def bent_plates(pool, rng):
+        # 強く曲げた板と、端の隠れた板。傾き・説明率・件数の上限がどれも答えに効く。
+        # A strongly bent plate and a partly hidden one, so the slope, coverage and count limits all matter.
+        import shapematch
+
+        def plate(bend, col, hidden, cols):
+            y, x = np.mgrid[:120, :cols].astype(float)
+            y = y - 60 - bend * ((x - col) / 35) ** 2
+            body = np.clip(18.5 - np.abs(y), 0, 1) * np.clip(35.5 - np.abs(x - col), 0, 1)
+            body = body * np.clip(np.hypot(y, x - col - 15) - 6.5, 0, 1)
+            body[:, col + 35 - hidden:] = 0
+            return body
+        model = shapematch.create_shape_model(0.2 + 0.6 * plate(0, 70, -10, 140)[32:89, 25:116])
+        return [model, 0.2 + 0.6 * (plate(4, 60, -10, 260) + plate(1, 180, 22, 260))], {
+            "max_matches": 2, "min_score": 0.4, "min_explained": 0.35}
+
+    return {"refract_rays": oblique, "env_lightbox": sphere_dirs, "find_deformable_shape_model": bent_plates,
             "print_layer_defect_map": layers, "photometric_stereo": ps, "gs_render": gs,
             "slope_to_curvature": bowl_normals, "deflectometry_render": plate,
             "iterate_fixed_point": fixed_point, "mc_sequential_mean": seq_mean,
             "iv_richardson_lucy_until": rl_until, "register_image": ghost_checker,
-            "fit_circle_geometric": short_arc,
+            "fit_circle_geometric": short_arc, "apply_metrology_model_select": metrology_edge,
+            "roundness_profile": lobed_outline,
             "phase_correlation_shift": subpixel_pair,
             "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
             "gs_features": measure_gaussians, "gs_select": select_gaussians, "gs_remove_floaters": gaussians,
@@ -1467,7 +1504,31 @@ def _arm_builders():
             "near_singular": 1.5 * float(r["smallest"].min()),
             "max_jump_rad": 1.5 * float(np.abs(np.diff(r["q_rad"], axis=0)).max())}
 
-    return {"arm_ik": wrist, "arm_ik_numeric": hard_poses, "arm_path": tight_path}
+    def near_start(pool, rng):
+        # 始点の姿勢は目標から許容差の 7 割だけ外れ、費用は最小より大きい。許容差か費用差を半分にすると選ばれない。
+        # The start misses the target by 0.7 of each tolerance and costs more than the best posture. Half of a
+        # tolerance or of the slack therefore drops it.
+        import jointeffort as JE
+        AK, arm = arm_()
+        q = np.array([0.4, -1.1, 1.3, -0.7, 1.1, 0.3])
+        target = AK.arm_fk(arm, q)["tip"]
+        c, s = np.cos(7e-4), np.sin(7e-4)
+        target[:3, :3] = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.0]]) @ target[:3, :3]
+        target[0, 3] += 7e-4
+        load = [np.array([3.7, 8.4, 2.3, 1.2, 1.2, 0.2]), np.full((6, 3), 0.05)]
+        kw = {"start_rad": q, "pos_tol_m": 1e-3, "ang_tol_rad": 1e-3}
+        r = JE.least_effort_pose(arm, target, *load, **kw)
+        start = min(r["candidates"], key=lambda row: row["motion_rad"])
+        return [arm, target, *load], dict(kw, near_cost_slack=1.4 * (start["cost"] - r["best_cost"]))
+
+    def last_iteration(pool, rng):
+        # 収束に要る回数ちょうど。 / Exactly as many iterations as the solution needs.
+        import roughcontact as RC
+        args, kw = _cf()._b_rough_contact(pool, rng)
+        return list(args), dict(kw, max_iter=int(RC.rough_contact(*args, **kw)["iterations"]))
+
+    return {"arm_ik": wrist, "arm_ik_numeric": hard_poses, "arm_path": tight_path,
+            "least_effort_pose": near_start, "rough_contact": last_iteration}
 
 
 def _liquid_builders():
@@ -1990,7 +2051,7 @@ def probe_one(name, ins, out, fn, pool, cf=None, extra=None, hooks=None):
     elif res is None:
         failures.append(("sort", "declared %r but returned None" % out))
     elif pred is None:
-        failures.append(("sort", "declared sort %r has no predicate in TYPE_CHECKS" % out))
+        failures.append(("sort", "declared data kind %r has no predicate in TYPE_CHECKS" % out))
     else:
         try:
             ok = bool(pred(res))
@@ -2074,7 +2135,7 @@ def why_nondeterministic(fn, args, kwargs, adapter):
 def run(ops=None, verbose=False, hooks=None):
     """Probe every op → ``{name: verdict}`` (verdicts keep no results, to stay small).
 
-    Ops run in index order, in rounds: an op whose input sort has no generator waits
+    Ops run in index order, in rounds: an op whose input data kind has no generator waits
     until the sort's **declared** producer has run and returned a value of that sort.
     """
     cf = _cf()

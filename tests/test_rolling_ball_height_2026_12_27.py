@@ -53,10 +53,16 @@ def test_shipped_scratch_recipe_still_finds_the_scratch_only():
 
 
 def test_not_offered_for_tiles_with_a_short_halo():
-    # the ball reaches 25 px, the standard halo is 16: tiles would give other numbers than the whole picture
     import ops
     import scale
-    assert not scale.scale_class(next(o for o in ops.REGISTRY if o.name == "sk_rolling_ball"))["tile_safe"]
+    name = "sk_rolling_ball"
+    img = np.random.default_rng(139).random((51, 53))
+    fn = ops.RT[name]
+    assert scale.scale_class(name)["tile_safe"]
+    with pytest.warns(UserWarning, match="can need a halo of 25 pixels"):
+        scale.process_tiled(fn, img, a=1.0, tile=23)
+    halo = fs.tile_info(name)["reach"]
+    np.testing.assert_array_equal(scale.process_tiled(fn, img, a=1.0, tile=23, halo=halo), fn(img, 1.0, 0.5))
 
 
 def test_gpu_twin_agrees():

@@ -6,10 +6,10 @@ in: contour
 out: contour
 halcon: fit_line_contour_xld
 gpu: なし
-examples: [gallery2d_contour_measure, poc_screw_thread_metrology]
+examples: [colour_subpixel_edge, gallery2d_contour_measure, poc_screw_thread_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # fit_line_contours — 2D `contour` op
@@ -63,6 +63,7 @@ fit_line_contours 0.50 0.50
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [colour_subpixel_edge](../../../../examples/colour_subpixel_edge.py) — `py -3.11 examples/colour_subpixel_edge.py`
 - [gallery2d_contour_measure](../../../../examples/gallery2d_contour_measure.py) — `py -3.11 examples/gallery2d_contour_measure.py`
 - [poc_screw_thread_metrology](../../../../examples/poc_screw_thread_metrology.py) — `py -3.11 examples/poc_screw_thread_metrology.py`
 

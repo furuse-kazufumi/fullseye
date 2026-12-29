@@ -1,8 +1,9 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opsmatchreg —— 照合と位置合わせの op の統一レジストリ / matching and registration ledger.
 
-実体は ``featmatch.py``(特徴点と照合と頑健推定、6 op)と ``intensityreg.py``(強度による位置合わせ、
-6 op)。numpy + scipy だけ。
+実体は ``featmatch.py``(特徴点と頑健推定)、``intensityreg.py``(強度による位置合わせ)、
+``shapematch.py``(輪郭の局所変形を許す照合)。numpy + scipy だけ。
+Implementations cover feature matching, intensity registration and bounded shape deformation.
 
 ## なぜ足したか(2026-11-03)
 
@@ -45,8 +46,9 @@ Usage::
 """
 import featmatch
 import intensityreg
+import shapematch
 
-_MOD = {"featmatch": featmatch, "intensityreg": intensityreg}
+_MOD = {"featmatch": featmatch, "intensityreg": intensityreg, "shapematch": shapematch}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -58,6 +60,8 @@ _CATALOG = {
         ("ransac_homography", "featmatch", ["table"], "table"),
         ("ransac_fundamental", "featmatch", ["table"], "table"),
         ("features_accuracy_table", "featmatch", ["image2d"], "table"),
+        ("find_deformable_shape_model", "shapematch", ["table", "image2d"], "table"),
+        ("rectify_deformable_shape_match", "shapematch", ["table", "image2d", "table"], "table"),
     ],
     # 強度による位置合わせ —— ECC / MI / B-spline FFD、場の取り出し、精度の地図、収束の範囲。
     "intensityreg": [
@@ -98,7 +102,7 @@ def categories():
     return list(_CATALOG.keys())
 
 
-#: 宣言 out 型と素の返りの橋渡し。**空 —— 意図的**。12 op とも宣言型どおりの値を 1 つだけ素で返す
+#: 宣言 out 型と素の返りの橋渡し。**空 —— 意図的**。全 op が宣言型どおりの値を 1 つだけ素で返す
 #: (table は dict、flow2d は (2, H, W) の ndarray)。量(内れ値・収束・誤差の内訳)は dict の中にある。
 RESULT_ADAPTERS = {}
 

@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2259 |
-| `partial` | 683 |
-| `none` | 1061 |
-| **合計** | **4052** |
+| `suitable` | 2265 |
+| `partial` | 684 |
+| `none` | 1067 |
+| **合計** | **4065** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2308**
-- **GPU 対応率 = 7.0%** (161 / 2308)
+- `required` + `suitable`: **2314**
+- **GPU 対応率 = 7.0%** (161 / 2314)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -48,12 +48,12 @@
 | morphology | 0 | 51 | 0 | 1 | 52 |
 | smoothing | 5 | 45 | 0 | 0 | 50 |
 | scene | 1 | 10 | 5 | 28 | 44 |
+| contour | 0 | 20 | 17 | 0 | 37 |
 | transform | 1 | 31 | 2 | 2 | 36 |
-| contour | 0 | 18 | 17 | 0 | 35 |
 | ball | 0 | 15 | 0 | 18 | 33 |
+| armkin | 0 | 3 | 0 | 28 | 31 |
 | terrain | 0 | 11 | 6 | 11 | 28 |
 | texture | 0 | 28 | 0 | 0 | 28 |
-| armkin | 0 | 2 | 0 | 25 | 27 |
 | puck | 0 | 13 | 0 | 13 | 26 |
 | render | 1 | 23 | 2 | 0 | 26 |
 | carla | 0 | 15 | 0 | 10 | 25 |
@@ -155,6 +155,7 @@
 | commonroad | 0 | 0 | 0 | 10 | 10 |
 | datacode2d | 0 | 8 | 0 | 2 | 10 |
 | drawing | 0 | 1 | 0 | 9 | 10 |
+| fit | 0 | 5 | 3 | 2 | 10 |
 | linalg | 0 | 10 | 0 | 0 | 10 |
 | mesh_process | 0 | 2 | 8 | 0 | 10 |
 | racket | 0 | 0 | 0 | 10 | 10 |
@@ -164,7 +165,6 @@
 | watermedia | 0 | 1 | 0 | 9 | 10 |
 | xldgeom | 0 | 0 | 10 | 0 | 10 |
 | ballworld | 0 | 1 | 0 | 8 | 9 |
-| fit | 0 | 5 | 2 | 2 | 9 |
 | lenssolve | 0 | 0 | 0 | 9 | 9 |
 | lockin | 0 | 7 | 0 | 2 | 9 |
 | mt | 0 | 3 | 0 | 6 | 9 |
@@ -177,6 +177,7 @@
 | watervision | 0 | 5 | 0 | 4 | 9 |
 | curvature | 0 | 6 | 2 | 0 | 8 |
 | curvilinear | 0 | 5 | 0 | 3 | 8 |
+| featmatch | 0 | 3 | 0 | 5 | 8 |
 | formula | 0 | 2 | 0 | 6 | 8 |
 | grating_interf | 0 | 3 | 0 | 5 | 8 |
 | group | 0 | 1 | 2 | 5 | 8 |
@@ -196,6 +197,7 @@
 | annotate3d | 0 | 6 | 1 | 0 | 7 |
 | anomaly_eval | 0 | 7 | 0 | 0 | 7 |
 | appearance | 0 | 6 | 1 | 0 | 7 |
+| caliper | 0 | 4 | 0 | 3 | 7 |
 | decomposition | 0 | 7 | 0 | 0 | 7 |
 | domain | 0 | 7 | 0 | 0 | 7 |
 | feature_register | 1 | 1 | 5 | 0 | 7 |
@@ -217,7 +219,6 @@
 | telecentric | 0 | 0 | 3 | 4 | 7 |
 | ultrasonic | 0 | 0 | 1 | 6 | 7 |
 | augment | 0 | 0 | 6 | 0 | 6 |
-| caliper | 0 | 3 | 0 | 3 | 6 |
 | coherent | 0 | 4 | 0 | 2 | 6 |
 | colorspace | 0 | 6 | 0 | 0 | 6 |
 | composite | 0 | 6 | 0 | 0 | 6 |
@@ -227,7 +228,6 @@
 | deflectometry | 0 | 4 | 0 | 2 | 6 |
 | detect | 0 | 5 | 0 | 1 | 6 |
 | dynsys | 0 | 2 | 3 | 1 | 6 |
-| featmatch | 0 | 3 | 0 | 3 | 6 |
 | fidelity | 0 | 6 | 0 | 0 | 6 |
 | fpm | 0 | 3 | 0 | 3 | 6 |
 | frame | 0 | 0 | 5 | 1 | 6 |
@@ -352,6 +352,7 @@
 | window | 0 | 4 | 0 | 0 | 4 |
 | wiring | 0 | 0 | 4 | 0 | 4 |
 | activity | 0 | 3 | 0 | 0 | 3 |
+| apply | 0 | 0 | 0 | 3 | 3 |
 | artistic | 0 | 3 | 0 | 0 | 3 |
 | bundle_adjust | 0 | 0 | 3 | 0 | 3 |
 | calib_truth | 0 | 0 | 0 | 3 | 3 |
@@ -422,7 +423,6 @@
 | watershed3d | 0 | 3 | 0 | 0 | 3 |
 | alias | 0 | 1 | 0 | 1 | 2 |
 | align | 0 | 2 | 0 | 0 | 2 |
-| apply | 0 | 0 | 0 | 2 | 2 |
 | background | 0 | 2 | 0 | 0 | 2 |
 | beamform | 0 | 2 | 0 | 0 | 2 |
 | boundary | 0 | 2 | 0 | 0 | 2 |
@@ -465,6 +465,7 @@
 | points | 0 | 0 | 2 | 0 | 2 |
 | polygrav | 0 | 0 | 0 | 2 | 2 |
 | robust | 0 | 2 | 0 | 0 | 2 |
+| roughcontact | 0 | 2 | 0 | 0 | 2 |
 | sample | 0 | 2 | 0 | 0 | 2 |
 | section | 0 | 0 | 2 | 0 | 2 |
 | series | 0 | 2 | 0 | 0 | 2 |

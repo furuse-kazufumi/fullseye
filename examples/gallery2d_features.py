@@ -167,10 +167,10 @@ def main() -> int:
     # 1) Exercise EVERY op: finite, correctly typed, deterministic. Raises -> FAIL loudly.
     for name in OPS:
         op = BY[name]
-        base = input_for(op.in_sort)
+        base = input_for(op.in_kind)
         for a, b in KNOBS:
             out = op.fn(copy_input(base), a, b)          # must not raise
-            check_output(name, out, op.out_sort)
+            check_output(name, out, op.out_kind)
         ref = op.fn(copy_input(base), 0.5, 0.5)
         for _ in range(3):
             again = op.fn(copy_input(base), 0.5, 0.5)

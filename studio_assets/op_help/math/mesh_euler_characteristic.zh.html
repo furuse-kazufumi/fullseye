@@ -7,7 +7,7 @@
 <p>三角网格的 V − E + F，以及若为闭合可定向曲面时的亏格 g = (2 − χ)/2。</p>
 <p>不计入未被使用的顶点(防止悬空顶点使 χ 偏移)。边界边(只属于 1 个面的边)与非流形边(3 个以上)也一并返回 —— 有边界时 χ = 2 − 2g − b(b = 边界环的数量)，亏格为 <code style="color:#22d3bf">None</code>。</p>
 <p>门禁：正二十面体 χ = 2，环面 χ = 0、亏格 1，圆盘 χ = 1。</p>
-<p><code style="color:#22d3bf">n_bodies</code> 是把被使用的顶点沿边连接后得到的连通分量数。<code style="color:#22d3bf">genera</code> 按最小顶点编号的顺序列出各分量的亏格，有边界或含非流形边的分量为 <code style="color:#22d3bf">None</code>。各分量都能求出时，<code style="color:#22d3bf">genus</code> 为它们之和，否则为 <code style="color:#22d3bf">None</code>。亏格公式以可定向的流形曲面为前提。</p>
+<p><code style="color:#22d3bf">n_bodies</code> 是由边相连的已用顶点的连通分量数。<code style="color:#22d3bf">genera</code> 按最小顶点编号的顺序列出各分量的亏格，带边界或非流形边的分量为 <code style="color:#22d3bf">None</code>。<code style="color:#22d3bf">genus</code> 是所有亏格都能确定时的总和。亏格的欧拉公式假定曲面是可定向流形。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">该族通用的输入契约(fail-closed)</h3>
 <p>mathops 的每个算子都先校验输入再计算(不让任何东西无声通过):</p>
 <p style="margin:2px 0 2px 12px">• <b>complex 输入一律 <code style="color:#22d3bf">ValueError</code></b> —— 强制转成 float64 会无声丢掉虚部(numpy 只发一个 ComplexWarning,然后返回一个「看着合理却是错的」实数)。请显式写出 <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code>,或改用支持复数的 complexops。</p>

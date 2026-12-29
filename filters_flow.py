@@ -98,6 +98,9 @@ def optical_flow_mg(image1, image2, alpha=1.0, iterations=100, levels=4, *,
     ``alpha`` は画像の値の単位を持つ(大きいほど滑らか。値を 255 倍したら ``alpha`` も 255 倍で同じ流れ)。"""
     from scipy.ndimage import zoom
     im1 = _img(image1); im2 = _img(image2)
+    if not im1.size or not im2.size:
+        raise ValueError("optical_flow_mg: both images need at least one pixel, got shapes %s and %s"
+                         % (im1.shape, im2.shape))
     pyr1 = [im1]; pyr2 = [im2]
     for _ in range(int(levels) - 1):
         if min(pyr1[-1].shape) < 8:
@@ -112,6 +115,8 @@ def optical_flow_mg(image1, image2, alpha=1.0, iterations=100, levels=4, *,
             sr = a.shape[0] / u.shape[0]; sc = a.shape[1] / u.shape[1]
             u = zoom(u, (sr, sc), order=1) * sc      # 流れは座標スケールに比例
             v = zoom(v, (sr, sc), order=1) * sr
+        if not b.size:
+            continue        # 1 画素幅の画像を縮めると空になる / A one-pixel side vanishes at a coarse level
         u, v, converged = _hs_iterate(a, b, u, v, alpha, iterations, tol, max_iterations)
         all_converged &= converged
     if not all_converged:

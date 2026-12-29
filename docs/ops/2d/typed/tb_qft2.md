@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # tb_qft2 — 2D `typed` op
@@ -62,7 +62,7 @@ exactly the size that survives a visual check.)
 
 The spectrum is returned **centred** (DC at the array centre, via
 ``fftshift``), matching the convention ``complexops.cx_fft`` established for
-the ``cimage`` sort. :func:`iqft2` un-centres before inverting, and the round
+the ``cimage`` data kind. :func:`iqft2` un-centres before inverting, and the round
 trip is exact: measured ``max|iqft2(qft2(q, s), s) - q| = 2.22e-15`` for both
 sides on a standard-normal ``(32, 32, 4)`` field.
 

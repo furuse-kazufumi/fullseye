@@ -26,6 +26,7 @@ from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _grab_picture, _guard_paint
 
 FULL_SECONDS = 60.0                                              # a frame that is to be saved may take this long to compute
 
@@ -174,6 +175,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.pane.say_status()
 
         # -- drawing -------------------------------------------------------------------- #
+        @_guard_paint
         def paintEvent(self, _event):
             model, frame = self.model, self.model.frame
             self.measure()
@@ -196,19 +198,21 @@ def pane_class(QtWidgets, QtGui, QtCore):
             room = room.adjusted(16, 8, -16, -8)
             flags = int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop) | int(Qt.TextFlag.TextWordWrap)
             p.save()
-            p.setClipRect(room)
-            p.setPen(QtGui.QColor("#f2f4f6" if colour("surround").lightnessF() < 0.45 else "#0e1318"))
-            normal, bold = p.font(), p.font()
-            bold.setBold(True)
-            tall = QtGui.QFontMetricsF(bold).boundingRect(room, flags, title).height()
-            rest = QtGui.QFontMetricsF(normal).boundingRect(room, flags, more).height() + 6 if more else 0
-            top = room.y() + max(0.0, (room.height() - tall - rest) / 2)
-            p.setFont(bold)
-            p.drawText(Rect(room.x(), top, room.width(), tall + 2), flags, title)
-            p.setFont(normal)
-            if more:
-                p.drawText(Rect(room.x(), top + tall + 6, room.width(), max(0.0, room.bottom() - top - tall - 6)), flags, more)
-            p.restore()
+            try:
+                p.setClipRect(room)
+                p.setPen(QtGui.QColor("#f2f4f6" if colour("surround").lightnessF() < 0.45 else "#0e1318"))
+                normal, bold = p.font(), p.font()
+                bold.setBold(True)
+                tall = QtGui.QFontMetricsF(bold).boundingRect(room, flags, title).height()
+                rest = QtGui.QFontMetricsF(normal).boundingRect(room, flags, more).height() + 6 if more else 0
+                top = room.y() + max(0.0, (room.height() - tall - rest) / 2)
+                p.setFont(bold)
+                p.drawText(Rect(room.x(), top, room.width(), tall + 2), flags, title)
+                p.setFont(normal)
+                if more:
+                    p.drawText(Rect(room.x(), top + tall + 6, room.width(), max(0.0, room.bottom() - top - tall - 6)), flags, more)
+            finally:
+                p.restore()
 
         def _caption(self, p, what, room, frame):
             model, metrics, tall, notes = self.model, p.fontMetrics(), self.caption(), []
@@ -248,25 +252,27 @@ def pane_class(QtWidgets, QtGui, QtCore):
             fx, fy = image.width() / (box[2] * scale), image.height() / (box[3] * scale)      # image pixels per screen pixel
             a, b, c, d = max(0.0, left), max(0.0, top), min(wide, left + box[2] * scale), min(high, top + box[3] * scale)
             p.save()
-            p.setClipRect(room)
-            p.translate(room.x(), room.y())
-            p.scale(1 / ratio, 1 / ratio)
-            if abs(image.width() - box[2] * scale) < 1 and abs(image.height() - box[3] * scale) < 1:      # one to one: no interpolation
-                p.drawImage(QtCore.QPoint(round(left), round(top)), image)
-            elif c > a and d > b:
-                p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, scale < 1 or frame.approx)
-                p.drawImage(Rect(a, b, c - a, d - b), image, Rect((a - left) * fx, (b - top) * fy, (c - a) * fx, (d - b) * fy))
-            mark = self._band or (None if "mark" in self.pane.hidden else model.point)
-            for thick, role in ((4 * ratio, "bg0"), (2 * ratio, "annot")) if mark else ():
-                p.setPen(pen(role, thick))
-                if len(mark) == 4:
-                    p.drawRect(Rect(base[0] + mark[0] * scale, base[1] + mark[1] * scale, mark[2] * scale, mark[3] * scale))
-                else:
-                    self._cross(p, base[0] + (mark[0] + 0.5) * scale, base[1] + (mark[1] + 0.5) * scale, 4 * ratio, 11 * ratio)
-            if self.cursor is not None and len(model.panels()) > 1 and self._press is None:
-                p.setPen(pen("annot", ratio))                    # the same pixel in both pictures
-                self._cross(p, base[0] + (self.cursor[0] + 0.5) * scale, base[1] + (self.cursor[1] + 0.5) * scale, 5 * ratio, 12 * ratio)
-            p.restore()
+            try:
+                p.setClipRect(room)
+                p.translate(room.x(), room.y())
+                p.scale(1 / ratio, 1 / ratio)
+                if abs(image.width() - box[2] * scale) < 1 and abs(image.height() - box[3] * scale) < 1:      # one to one: no interpolation
+                    p.drawImage(QtCore.QPoint(round(left), round(top)), image)
+                elif c > a and d > b:
+                    p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, scale < 1 or frame.approx)
+                    p.drawImage(Rect(a, b, c - a, d - b), image, Rect((a - left) * fx, (b - top) * fy, (c - a) * fx, (d - b) * fy))
+                mark = self._band or (None if "mark" in self.pane.hidden else model.point)
+                for thick, role in ((4 * ratio, "bg0"), (2 * ratio, "annot")) if mark else ():
+                    p.setPen(pen(role, thick))
+                    if len(mark) == 4:
+                        p.drawRect(Rect(base[0] + mark[0] * scale, base[1] + mark[1] * scale, mark[2] * scale, mark[3] * scale))
+                    else:
+                        self._cross(p, base[0] + (mark[0] + 0.5) * scale, base[1] + (mark[1] + 0.5) * scale, 4 * ratio, 11 * ratio)
+                if self.cursor is not None and len(model.panels()) > 1 and self._press is None:
+                    p.setPen(pen("annot", ratio))                    # the same pixel in both pictures
+                    self._cross(p, base[0] + (self.cursor[0] + 0.5) * scale, base[1] + (self.cursor[1] + 0.5) * scale, 5 * ratio, 12 * ratio)
+            finally:
+                p.restore()
             return None
 
         @staticmethod
@@ -390,6 +396,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self.model.at_time(self.seconds_at(x))
 
         # -- drawing -------------------------------------------------------------------- #
+        @_guard_paint
         def paintEvent(self, _event):
             model, ratio, now = self.model, self.devicePixelRatioF(), time.perf_counter()
             key = (self.width(), self.height(), ratio, model.window, model.curve, model.count, model.duration, studio_theme.colour("bg0"), len(model.thumbs), model.version)
@@ -647,6 +654,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     ("%s   %d / %d" % (now, model.n, model.count), dropped), ("%s   %d" % (now, model.n), dropped), (now, dropped),
                     (now, "−%d" % count if dropped else ""), (now, "")]
 
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 metrics, room, left, right = p.fontMetrics(), Rect(self.rect()).adjusted(6, 0, -4, 0), "", ""
@@ -1024,7 +1032,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 if what == "visible":
                     self.canvas.cursor = None                    # the cross that follows the mouse is no part of it
-                    image = self.canvas.grab().toImage()
+                    image = _grab_picture(self.canvas).toImage()
                 else:
                     image = level_image(model.frame, model._what(), 1e9) or level_image(model.frame, "original", 1e9)
                     if image is None:

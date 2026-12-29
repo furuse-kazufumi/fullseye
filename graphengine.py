@@ -103,7 +103,7 @@ class FullseyeGraph:
         Sorts are threaded through the graph in topological order the same way
         ``FullseyeEngine`` threads a chain (``engine._thread_sort``: an op whose
         ``out_sort`` is ``"any"`` keeps the incoming sort). External inputs carry no
-        declared sort, so one concrete first consumer defines its requirement. When
+        declared data kind, so one concrete first consumer defines its requirement. When
         several nodes read the same external input, their concrete requirements must
         be mutually compatible; ``any`` remains compatible with every sort. Every
         edge between two nodes is checked too. 2026-10-11: there was no sort check at all, so
@@ -157,14 +157,14 @@ class FullseyeGraph:
                                   "msg": "op %r needs %d inputs, got %d" % (op, nop.arity, k)})
                     sorts[n] = None
                     continue
-                for jj, (got, want) in enumerate(zip(in_sorts, nop.in_sorts)):
+                for jj, (got, want) in enumerate(zip(in_sorts, nop.in_kinds)):
                     external_checked = require_external(spec["inputs"][jj], n, jj, want)
                     if (not external_checked and got is not None
                             and not engine._compatible(got, want)):
                         probs.append({"node": n, "severity": "error", "kind": "sort_mismatch",
                                       "msg": "input %d of %r (%s) is %r but the op takes %r"
                                              % (jj, op, spec["inputs"][jj], got, want)})
-                out = nop.out_sort
+                out = nop.out_kind
                 sorts[n] = in_sorts[0] if (out == "any" and in_sorts[0] is not None) else out
             elif op in RT:
                 if k != 1:
@@ -177,7 +177,7 @@ class FullseyeGraph:
                     continue
                 if spec["inputs"]:
                     source = spec["inputs"][0]
-                    want = o.in_sort
+                    want = o.in_kind
                     external_checked = False
                     if source not in self.nodes and want not in (None, "any"):
                         external_checked = True
@@ -197,10 +197,10 @@ class FullseyeGraph:
                                 ),
                             })
                 if (not external_checked and got is not None
-                        and not engine._compatible(got, o.in_sort)):
+                        and not engine._compatible(got, o.in_kind, o.name)):
                     probs.append({"node": n, "severity": "error", "kind": "sort_mismatch",
                                   "msg": "op %r takes %r but its input %r outputs %r"
-                                         % (op, o.in_sort, spec["inputs"][0], got)})
+                                         % (op, o.in_kind, spec["inputs"][0], got)})
                 sorts[n] = engine._thread_sort(got, o)
             else:
                 probs.append({"node": n, "severity": "error", "msg": "unknown op %r" % op})

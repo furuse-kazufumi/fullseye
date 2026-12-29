@@ -71,7 +71,7 @@ def _color_normal(n: int = 48) -> np.ndarray:
 
 
 def input_for(in_sort: str) -> np.ndarray:
-    """op.in_sort に合う妥当な入力を返す。edges ファミリーで出会う sort は image / color のみ。"""
+    """op.in_kind に合う妥当な入力を返す。edges ファミリーが使うデータ種は image / color のみ。"""
     if in_sort == "image":
         return _image_normal()
     if in_sort == "color":
@@ -114,19 +114,19 @@ _TOL = 1e-6  # 値域 [0,1] 判定の浮動小数許容。
 
 def _validate(name: str, op, out) -> None:
     """1 op の出力に契約 (有限 / out_sort 一致 / 値域) を課す。違反は AssertionError。"""
-    if op.out_sort in ("image", "region"):
+    if op.out_kind in ("image", "region"):
         arr = np.asarray(out, dtype=np.float64)
-        assert arr.ndim == 2, f"{name}: {op.out_sort} は 2 次元のはず (got ndim={arr.ndim})"
+        assert arr.ndim == 2, f"{name}: {op.out_kind} は 2 次元のはず (got ndim={arr.ndim})"
         assert np.all(np.isfinite(arr)), f"{name}: 非有限値 (NaN/Inf) を含む"
         lo, hi = float(arr.min()), float(arr.max())
         assert -_TOL <= lo and hi <= 1 + _TOL, f"{name}: 値域が [0,1] 外: ({lo}, {hi})"
-    elif op.out_sort == "contour":
+    elif op.out_kind == "contour":
         assert isinstance(out, dict) and "cs" in out, f"{name}: contour は 'cs' を持つ dict のはず"
-    elif op.out_sort == "feature":
+    elif op.out_kind == "feature":
         arr = np.asarray(out, dtype=np.float64)
         assert arr.ndim <= 1 and np.all(np.isfinite(arr)), f"{name}: feature は有限のスカラ/1D"
     else:
-        raise AssertionError(f"{name}: 未対応の out_sort {op.out_sort!r}")
+        raise AssertionError(f"{name}: 未対応の out_sort {op.out_kind!r}")
 
 
 def _call_twice(op, sort):
@@ -297,7 +297,7 @@ def main() -> None:
     for name in active_ops:
         op = ops._BY_NAME[name]
         assert op.category == "edges", f"{name}: _BY_NAME が edges 以外を指している"
-        out, deterministic = _call_twice(op, op.in_sort)
+        out, deterministic = _call_twice(op, op.in_kind)
         assert deterministic, f"{name}: 非決定的 (同一入力で出力がビット不一致)"
         _validate(name, op, out)
         n_called += 1

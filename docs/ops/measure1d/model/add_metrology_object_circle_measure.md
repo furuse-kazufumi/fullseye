@@ -6,10 +6,10 @@ in: metrologymodel
 out: scalar
 halcon: add_metrology_object_circle_measure
 gpu: なし
-examples: [example_inner_diameter_mm, poc_calipers_under_illusion, poc_dimensional_inspection, poc_telecentric_metrology]
+examples: [example_inner_diameter_mm, example_metrology_select, poc_calipers_under_illusion, poc_dimensional_inspection, poc_telecentric_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # add_metrology_object_circle_measure — MEASURE1D `model` op
@@ -66,6 +66,7 @@ rms が跳ねる —— **欠けは rms だけでは見えない**ので ``edge_
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [example_inner_diameter_mm](../../../../examples/example_inner_diameter_mm.py) — `py -3.11 examples/example_inner_diameter_mm.py`
+- [example_metrology_select](../../../../examples/example_metrology_select.py) — `py -3.11 examples/example_metrology_select.py`
 - [poc_calipers_under_illusion](../../../../examples/poc_calipers_under_illusion.py) — `py -3.11 examples/poc_calipers_under_illusion.py`
 - [poc_dimensional_inspection](../../../../examples/poc_dimensional_inspection.py) — `py -3.11 examples/poc_dimensional_inspection.py`
 - [poc_telecentric_metrology](../../../../examples/poc_telecentric_metrology.py) — `py -3.11 examples/poc_telecentric_metrology.py`

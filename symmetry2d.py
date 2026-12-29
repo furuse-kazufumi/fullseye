@@ -3,7 +3,7 @@
 
 The five public functions deliberately exchange ordinary ``dict`` models.  This
 keeps the operators on Fullseye's existing ``image2d`` / ``table`` /
-``measurement`` sorts: an estimated axis or centre can be passed directly to a
+``measurement`` data kinds: an estimated axis or centre can be passed directly to a
 difference map and then to a score without inventing a symmetry-only sort.
 """
 from __future__ import annotations

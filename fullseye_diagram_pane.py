@@ -19,6 +19,7 @@ import studio_theme
 from fullseye_diagram_format import Line, Shape, Text
 from fullseye_diagram_model import KIND, LANGUAGES, LARGE, DiagramModel, level_word, tr as word, unpack, write
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _grab_picture, _guard_paint
 
 GLIDE = 0.2                                                      # seconds in which an element goes to its new place
 QUICK = 0.022                                                    # a full drawing that takes longer is not repeated while the wheel turns
@@ -81,26 +82,25 @@ def _icon(QtGui, QtCore, name, colour):
     image = QtGui.QPixmap(80, 80)
     image.setDevicePixelRatio(4)
     image.fill(QtCore.Qt.GlobalColor.transparent)
-    p = QtGui.QPainter(image)
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    pen = QtGui.QPen(QtGui.QColor(colour), 1.7)
-    pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
-    lines = {
-        "fit": ((4, 7, 4, 4, 7, 4), (13, 4, 16, 4, 16, 7), (16, 13, 16, 16, 13, 16), (7, 16, 4, 16, 4, 13)),
-        "actual": ((6, 6, 14, 6, 14, 14, 6, 14, 6, 6), (10, 9.8, 10, 10.2)),
-        "zin": ((12, 12, 16.5, 16.5), (6, 8.5, 11, 8.5), (8.5, 6, 8.5, 11)), "zout": ((12, 12, 16.5, 16.5), (6, 8.5, 11, 8.5)),
-        "copy": ((8, 8, 16, 8, 16, 16, 8, 16, 8, 8), (12, 4, 4, 4, 4, 12)),
-        "save": ((4, 4, 14, 4, 16, 6, 16, 16, 4, 16, 4, 4), (7, 4, 7, 8, 12, 8, 12, 4), (6.5, 16, 6.5, 11, 13.5, 11, 13.5, 16)),
-        "left": ((12.5, 5, 7, 10, 12.5, 15),), "right": ((7.5, 5, 13, 10, 7.5, 15),),
-        "map": ((3, 4, 17, 4, 17, 16, 3, 16, 3, 4), (10, 9, 17, 9), (10, 9, 10, 16)),
-    }[name]
-    if name in ("zin", "zout"):
-        p.drawEllipse(QtCore.QRectF(4, 4, 9, 9))
-    for c in lines:
-        p.drawPolyline([QtCore.QPointF(c[i], c[i + 1]) for i in range(0, len(c), 2)])
-    p.end()
+    with QtGui.QPainter(image) as p:
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        pen = QtGui.QPen(QtGui.QColor(colour), 1.7)
+        pen.setCapStyle(QtCore.Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(QtCore.Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        lines = {
+            "fit": ((4, 7, 4, 4, 7, 4), (13, 4, 16, 4, 16, 7), (16, 13, 16, 16, 13, 16), (7, 16, 4, 16, 4, 13)),
+            "actual": ((6, 6, 14, 6, 14, 14, 6, 14, 6, 6), (10, 9.8, 10, 10.2)),
+            "zin": ((12, 12, 16.5, 16.5), (6, 8.5, 11, 8.5), (8.5, 6, 8.5, 11)), "zout": ((12, 12, 16.5, 16.5), (6, 8.5, 11, 8.5)),
+            "copy": ((8, 8, 16, 8, 16, 16, 8, 16, 8, 8), (12, 4, 4, 4, 4, 12)),
+            "save": ((4, 4, 14, 4, 16, 6, 16, 16, 4, 16, 4, 4), (7, 4, 7, 8, 12, 8, 12, 4), (6.5, 16, 6.5, 11, 13.5, 11, 13.5, 16)),
+            "left": ((12.5, 5, 7, 10, 12.5, 15),), "right": ((7.5, 5, 13, 10, 7.5, 15),),
+            "map": ((3, 4, 17, 4, 17, 16, 3, 16, 3, 4), (10, 9, 17, 9), (10, 9, 10, 16)),
+        }[name]
+        if name in ("zin", "zout"):
+            p.drawEllipse(QtCore.QRectF(4, 4, 9, 9))
+        for c in lines:
+            p.drawPolyline([QtCore.QPointF(c[i], c[i + 1]) for i in range(0, len(c), 2)])
     return QtGui.QIcon(image)
 
 
@@ -235,29 +235,36 @@ def _scene_class(QtGui, QtCore):
                             tiny.setdefault(two, []).append(QRectF(x + w * 0.38, y, w * 0.24, h) if e.turn else QRectF(x, y + h * 0.38, w, h * 0.24))
                         continue
                     font, factor, letters, area = get(i)
-                    if e.turn:
+                    turned = e.turn
+                    if turned:
                         p.save()
-                        self._upwards(p, e)
-                    if one != "none":
-                        p.fillRect(area, QtGui.QColor(one))
-                    if two not in pens:
-                        pens[two] = QtGui.QPen(QtGui.QColor(two))
-                    p.setPen(pens[two])
-                    p.setFont(font)
-                    now_pen = None
-                    for static, left, top, line, base, _wide in letters:
-                        if factor != 1.0:
-                            p.save()
-                            p.translate(left, base)
-                            p.scale(factor, factor)
-                            p.drawText(QPointF(0, 0), line)
+                    try:
+                        if turned:
+                            self._upwards(p, e)
+                        if one != "none":
+                            p.fillRect(area, QtGui.QColor(one))
+                        if two not in pens:
+                            pens[two] = QtGui.QPen(QtGui.QColor(two))
+                        p.setPen(pens[two])
+                        p.setFont(font)
+                        now_pen = None
+                        for static, left, top, line, base, _wide in letters:
+                            if factor != 1.0:
+                                p.save()
+                                try:
+                                    p.translate(left, base)
+                                    p.scale(factor, factor)
+                                    p.drawText(QPointF(0, 0), line)
+                                finally:
+                                    p.restore()
+                            elif exact:
+                                p.drawText(QPointF(left, base), line)
+                            else:
+                                p.drawStaticText(QPointF(left, top), static)
+                    finally:
+                        if turned:
                             p.restore()
-                        elif exact:
-                            p.drawText(QPointF(left, base), line)
-                        else:
-                            p.drawStaticText(QPointF(left, top), static)
-                    if e.turn:
-                        p.restore()
+                    if turned:
                         now_brush = None
                     continue
                 if mark:
@@ -281,48 +288,54 @@ def _scene_class(QtGui, QtCore):
                     if e.width * scale < 0.3:                    # the arrow heads are smaller than a pixel or two
                         continue
                     skip = 1                                     # only the signs at its ends are left to draw
-                if e.alpha < 1:
+                translucent = e.alpha < 1
+                if translucent:
                     now_pen = now_brush = None
                     p.save()
-                    if type(e) is Line:
+                try:
+                    if translucent and type(e) is Line:
                         p.setOpacity(p.opacity() * e.alpha)
-                key = (two, e.width, e.dash)
-                if key not in pens:
-                    pens[key] = pens[key, 0] = NONE
-                    if two != "none" and e.width:
-                        wide = max(e.width, thin)
-                        pens[key, 0] = QtGui.QPen(QtGui.QColor(two), wide, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.RoundJoin)
-                        pens[key] = QtGui.QPen(pens[key, 0])
-                        if e.dash != "solid" and (exact or 6 * scale > 2.5):
-                            pens[key].setDashPattern([v / wide for v in fmt.DASH[e.dash]])
-                for n, (sort, path) in enumerate(get(i)):
-                    if n < skip:
-                        continue
-                    pen = NONE if sort == "solid" else pens[key] if n == 0 else pens[key, 0]
-                    paint = one if sort in ("both", "ground") else two if sort == "solid" else "none"
-                    if e.alpha < 1 and type(e) is Shape and paint != "none":
-                        paint = paint, e.alpha
-                    if paint not in brushes:
-                        color = QtGui.QColor(paint if isinstance(paint, str) else paint[0])
-                        if not isinstance(paint, str):
-                            color.setAlphaF(e.alpha)
-                        brushes[paint] = QtGui.QBrush(color)
-                    if pen is not now_pen:
-                        p.setPen(pen)
-                        now_pen = pen
-                    if brushes[paint] is not now_brush:
-                        now_brush = brushes[paint]
-                        p.setBrush(now_brush)
-                    p.drawPath(path)
-                if e.alpha < 1:
-                    p.restore()
+                    key = (two, e.width, e.dash)
+                    if key not in pens:
+                        pens[key] = pens[key, 0] = NONE
+                        if two != "none" and e.width:
+                            wide = max(e.width, thin)
+                            pens[key, 0] = QtGui.QPen(QtGui.QColor(two), wide, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap, Qt.PenJoinStyle.RoundJoin)
+                            pens[key] = QtGui.QPen(pens[key, 0])
+                            if e.dash != "solid" and (exact or 6 * scale > 2.5):
+                                pens[key].setDashPattern([v / wide for v in fmt.DASH[e.dash]])
+                    for n, (sort, path) in enumerate(get(i)):
+                        if n < skip:
+                            continue
+                        pen = NONE if sort == "solid" else pens[key] if n == 0 else pens[key, 0]
+                        paint = one if sort in ("both", "ground") else two if sort == "solid" else "none"
+                        if translucent and type(e) is Shape and paint != "none":
+                            paint = paint, e.alpha
+                        if paint not in brushes:
+                            color = QtGui.QColor(paint if isinstance(paint, str) else paint[0])
+                            if not isinstance(paint, str):
+                                color.setAlphaF(e.alpha)
+                            brushes[paint] = QtGui.QBrush(color)
+                        if pen is not now_pen:
+                            p.setPen(pen)
+                            now_pen = pen
+                        if brushes[paint] is not now_brush:
+                            now_brush = brushes[paint]
+                            p.setBrush(now_brush)
+                        p.drawPath(path)
+                finally:
+                    if translucent:
+                        p.restore()
+                if translucent:
                     now_pen = now_brush = None
                 if type(e) is Shape and e.image:
                     p.save()
-                    p.setRenderHint(p.RenderHint.SmoothPixmapTransform, True)
-                    p.setOpacity(p.opacity() * (0.3 if one != (e.fill or self.colours[e.role][0]) else 1.0))
-                    p.drawImage(QRectF(e.x, e.y, e.w, e.h), self.inside_picture(i))
-                    p.restore()
+                    try:
+                        p.setRenderHint(p.RenderHint.SmoothPixmapTransform, True)
+                        p.setOpacity(p.opacity() * (0.3 if one != (e.fill or self.colours[e.role][0]) else 1.0))
+                        p.drawImage(QRectF(e.x, e.y, e.w, e.h), self.inside_picture(i))
+                    finally:
+                        p.restore()
             p.setPen(NONE)
             for color, areas in tiny.items():
                 color = QtGui.QColor(color)
@@ -388,30 +401,34 @@ def _scene_class(QtGui, QtCore):
                 p.drawPolyline([QPointF(x, y) for x, y in value])
                 return
             p.save()
-            p.setOpacity(value) if sort == "new" else p.setTransform(value, True)
-            if type(e) is Text:
-                font, factor, letters, area = item
-                if e.turn:
-                    p.translate(e.x, e.y)
-                    p.rotate(-90)
-                    p.translate(-e.x, -e.y)
-                if one != "none":
-                    p.fillRect(area, QtGui.QColor(one))
-                p.setPen(pen)
-                p.setFont(font)
-                for _s, left, _t, line, base, _wide in letters if e.size * scale >= 3.2 else ():
-                    p.save()
-                    p.translate(left, base)
-                    p.scale(factor, factor)
-                    p.drawText(QPointF(0, 0), line)
-                    p.restore()
-            else:
-                for kind, path in item:
-                    p.setPen(NONE if kind == "solid" else pen)
-                    paint = one if kind in ("both", "ground") else two if kind == "solid" else "none"
-                    p.setBrush(EMPTY if paint == "none" else QtGui.QColor(paint))
-                    p.drawPath(path)
-            p.restore()
+            try:
+                p.setOpacity(value) if sort == "new" else p.setTransform(value, True)
+                if type(e) is Text:
+                    font, factor, letters, area = item
+                    if e.turn:
+                        p.translate(e.x, e.y)
+                        p.rotate(-90)
+                        p.translate(-e.x, -e.y)
+                    if one != "none":
+                        p.fillRect(area, QtGui.QColor(one))
+                    p.setPen(pen)
+                    p.setFont(font)
+                    for _s, left, _t, line, base, _wide in letters if e.size * scale >= 3.2 else ():
+                        p.save()
+                        try:
+                            p.translate(left, base)
+                            p.scale(factor, factor)
+                            p.drawText(QPointF(0, 0), line)
+                        finally:
+                            p.restore()
+                else:
+                    for kind, path in item:
+                        p.setPen(NONE if kind == "solid" else pen)
+                        paint = one if kind in ("both", "ground") else two if kind == "solid" else "none"
+                        p.setBrush(EMPTY if paint == "none" else QtGui.QColor(paint))
+                        p.drawPath(path)
+            finally:
+                p.restore()
 
         def cursors(self, p, thick, letters=11.0, words=False):
             """The time cursors with their names above the chart; *words*: with their times, too (in the window these are above it)."""
@@ -426,12 +443,14 @@ def _scene_class(QtGui, QtCore):
                 p.drawLine(QPointF(x, a.y0), QPointF(x, a.y1))
                 p.setFont(font)
                 p.save()
-                p.translate(x, a.y0)
-                p.scale(letters / 20, letters / 20)
-                wide = p.fontMetrics().horizontalAdvance(text)
-                p.drawText(QPointF({"start": 0, "middle": -wide / 2, "end": -wide}[side], -9) if words
-                           else QPointF(-p.fontMetrics().horizontalAdvance(text[0]) / 2, -9), text if words else text[0])
-                p.restore()
+                try:
+                    p.translate(x, a.y0)
+                    p.scale(letters / 20, letters / 20)
+                    wide = p.fontMetrics().horizontalAdvance(text)
+                    p.drawText(QPointF({"start": 0, "middle": -wide / 2, "end": -wide}[side], -9) if words
+                               else QPointF(-p.fontMetrics().horizontalAdvance(text[0]) / 2, -9), text if words else text[0])
+                finally:
+                    p.restore()
 
         def whole(self, p, width, exact=False):
             """The whole drawing on a painter, *width* pixels wide."""
@@ -439,11 +458,13 @@ def _scene_class(QtGui, QtCore):
             scale = width / w
             p.setRenderHints(p.RenderHint.Antialiasing | p.RenderHint.TextAntialiasing)
             p.save()
-            p.scale(scale, scale)
-            p.translate(-x, -y)
-            p.fillRect(QRectF(x, y, w, h), QtGui.QColor(self.colours["ground"]))
-            self.draw(p, range(len(self._items)), scale, exact)
-            p.restore()
+            try:
+                p.scale(scale, scale)
+                p.translate(-x, -y)
+                p.fillRect(QRectF(x, y, w, h), QtGui.QColor(self.colours["ground"]))
+                self.draw(p, range(len(self._items)), scale, exact)
+            finally:
+                p.restore()
 
         def image(self, width, height, exact=False):
             image = QtGui.QImage(max(1, round(width)), max(1, round(height)), QtGui.QImage.Format.Format_RGB32)
@@ -519,7 +540,6 @@ def _canvas_class(QtWidgets, QtGui, QtCore, Scene, measure):
             return self._overview
 
         def _begin_part(self, p, area, scale, x, y):
-            p.save()
             p.setClipRect(area)
             p.setRenderHints(p.RenderHint.Antialiasing | p.RenderHint.TextAntialiasing)
             p.translate(x, y)
@@ -529,16 +549,22 @@ def _canvas_class(QtWidgets, QtGui, QtCore, Scene, measure):
         def _paint_part(self, p, area, scale, x, y):
             """Draw what lies in *area* (device pixels) anew."""
             p.fillRect(area, QtGui.QColor(self.scene.colours["ground"]))
-            which = self._begin_part(p, area, scale, x, y)
-            self.scene.draw(p, which, scale)
-            p.restore()
+            p.save()
+            try:
+                which = self._begin_part(p, area, scale, x, y)
+                self.scene.draw(p, which, scale)
+            finally:
+                p.restore()
 
         def _paint_marks(self, p, area, scale, x, y):
             """The same part with the marks on it."""
             p.drawImage(area, self._layers[0][0], area)
-            which = self._begin_part(p, area, scale, x, y)
-            self._marks(p, set(which), scale)
-            p.restore()
+            p.save()
+            try:
+                which = self._begin_part(p, area, scale, x, y)
+                self._marks(p, set(which), scale)
+            finally:
+                p.restore()
 
         def _keep(self, layer, state, paint, patient=True):
             """Bring one kept picture up to date. False: it would take too long now (*patient*: it is done all the same)."""
@@ -589,6 +615,7 @@ def _canvas_class(QtWidgets, QtGui, QtCore, Scene, measure):
             self._turned = 0.0
             self.update()
 
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 if self.scene is None or not self.model.elements:
@@ -602,9 +629,11 @@ def _canvas_class(QtWidgets, QtGui, QtCore, Scene, measure):
                 else:
                     ratio, (layer, good) = self.devicePixelRatioF(), self._seen()
                     p.save()
-                    p.scale(1 / ratio, 1 / ratio)
-                    p.drawImage(0, 0, layer[0]) if good else self._stretched(p, ratio, layer)
-                    p.restore()
+                    try:
+                        p.scale(1 / ratio, 1 / ratio)
+                        p.drawImage(0, 0, layer[0]) if good else self._stretched(p, ratio, layer)
+                    finally:
+                        p.restore()
                     self._overlay(p)
             self.drawn.emit()
 
@@ -957,6 +986,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             f = min((self.width() - 12) / w, (self.height() - 12) / h)
             return QRectF((self.width() - w * f) / 2, 6, w * f, h * f), f
 
+        @_guard_paint
         def paintEvent(self, _event):
             canvas, ground = self.canvas, QtGui.QColor(studio_theme.colour("chrome"))
             with QtGui.QPainter(self) as p:
@@ -1013,6 +1043,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             value = max((metrics.horizontalAdvance(level_word(v)) for s in signals for v in set(s.levels[:500])), default=0)
             return int(max(90, min(room, min(name, 130) + 2 * (min(value, 90) + 10) + 22)))
 
+        @_guard_paint
         def paintEvent(self, _event):
             model, colours = self.canvas.model, fmt.LOOKS[theme_name()]
             with QtGui.QPainter(self) as p:
@@ -1327,7 +1358,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
             if what == "visible":
                 self.canvas.cursor = None                        # the outline that follows the mouse is no part of it
-            image = self.canvas.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
+            image = _grab_picture(self.canvas).toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
             png = self._png(image)
             _to_clipboard(QtGui, lambda: self._mime(image=image, png=png))
             return tr("copied")

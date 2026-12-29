@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code>는 (H, W)의 정수 라벨 영상(<code style="color:#22d3bf">background</code>는 무시, bool 마스크도가능). 라벨마다 모든 화소의 시선을 쏘아, 적중한 면과 그 화소가 <b>면 위에서차지하는 실면적</b>을 쌓는다. 면적은 화소 수가 아니라</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>이며, <code style="color:#22d3bf">cosα</code>는 광축으로부터의 기울기, <code style="color:#22d3bf">cosθ</code>는 시선과 면 법선이 이루는 각. <b>비스듬히본 면일수록 1 화소가 넓은 면적을 덮는다</b>는 투시 투영의 야코비안 그 자체이며, 여기를 <code style="color:#22d3bf">Z^2/(fx*fy)</code> 그대로 두면 기울어진 면의 결함이 작게 나온다(60도에서딱 절반이 된다).</p>
-<p>반환은 라벨마다의 dict의 list(<code style="color:#22d3bf">table</code> sort):</p>
+<p>반환은 라벨마다의 dict의 list(<code style="color:#22d3bf">table</code> 데이터 종류):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        라벨 값.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     그 라벨의 화소 수.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        CAD에 적중한 화소 수. <code style="color:#22d3bf">hit_fraction</code> = 그 비.</p>

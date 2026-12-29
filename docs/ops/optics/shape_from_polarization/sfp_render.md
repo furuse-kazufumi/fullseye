@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_shape_from_polarization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # sfp_render — OPTICS `shape_from_polarization` op
@@ -36,7 +36,7 @@ cancel, which is exactly why such a pixel misleads either single model.
 Both radiances are scalars or ``(H, W)`` maps, ``>= 0``, not both zero.
 Pixels outside *mask* are black.
 
-Returns ``(N, H, W)`` float64 — the ``polsweep`` sort, in the order of
+Returns ``(N, H, W)`` float64 — the ``polsweep`` data kind, in the order of
 *angles_deg* (default 0/45/90/135, :func:`optics.polarization_demosaic`'s
 order), ready for :func:`sfp_normals` and the specularity polarisation ops.
 

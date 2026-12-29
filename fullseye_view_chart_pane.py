@@ -20,6 +20,7 @@ from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
 from fullseye_view_overlays import Overlays
+from fullseye_view_paint import _guard_paint
 
 COUNT_AFTER = 90                                                 # milliseconds without a movement until everything is counted exactly
 
@@ -48,48 +49,50 @@ def icon(QtGui, QtCore, name, px=40):
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
-    p, s = QtGui.QPainter(pm), px / 20.0
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
-    ink = QtGui.QColor(studio_theme.colour("text"))
-    pen = QtGui.QPen(ink, 1.8 * s, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin)
-    p.setPen(pen)
+    with QtGui.QPainter(pm) as p:
+        s = px / 20.0
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+        ink = QtGui.QColor(studio_theme.colour("text"))
+        pen = QtGui.QPen(ink, 1.8 * s, QtCore.Qt.PenStyle.SolidLine, QtCore.Qt.PenCapStyle.RoundCap, QtCore.Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
 
-    def lines(*points):
-        p.drawPolyline([QtCore.QPointF(x * s, y * s) for x, y in points])
+        def lines(*points):
+            p.drawPolyline([QtCore.QPointF(x * s, y * s) for x, y in points])
 
-    def dot(x, y, r):
-        p.save()
-        p.setPen(QtCore.Qt.PenStyle.NoPen)
-        p.setBrush(ink)
-        p.drawEllipse(QtCore.QPointF(x * s, y * s), r * s, r * s)
-        p.restore()
-    if name == "histogram":
-        for x, y in ((4.5, 11), (8.2, 5), (11.9, 8), (15.6, 13)):
-            lines((x, 16), (x, y))
-    elif name == "hue":
-        p.drawEllipse(QtCore.QRectF(4 * s, 4 * s, 12 * s, 12 * s))
-        for angle in (90, 210, 330):
-            a = math.radians(angle)
-            lines((10, 10), (10 + 6 * math.cos(a), 10 - 6 * math.sin(a)))
-    elif name == "profile":
-        lines((3.5, 14), (7, 14), (8.5, 6), (12, 6), (13.5, 12), (16.5, 12))
-    elif name == "joint":
-        p.drawRect(QtCore.QRectF(4 * s, 4 * s, 12 * s, 12 * s))
-        for x, y in ((6.2, 11.2), (9, 11.2), (9, 8.4), (11.8, 8.4)):
-            p.fillRect(QtCore.QRectF(x * s, y * s, 2.4 * s, 2.4 * s), ink)
-    elif name == "scatter":
-        for x, y in ((5, 14.5), (8, 11.5), (9.5, 14), (11.5, 8.5), (13.5, 11), (15, 5.5)):
-            dot(x, y, 1.35)
-    elif name == "log":
-        for y in (4.5, 11, 14.2, 15.8):
-            lines((4, y), (16, y))
-    elif name == "cumulative":
-        lines((4, 15.5), (7, 14.5), (9.5, 10), (12, 5.5), (16, 4.5))
-    elif name == "threshold":
-        lines((10, 3.5), (10, 16.5))
-        p.setPen(QtGui.QPen(ink, 1.3 * s))
-        lines((3.5, 15), (7, 9), (10, 13), (13.5, 7), (16.5, 15))
-    p.end()
+        def dot(x, y, r):
+            p.save()
+            try:
+                p.setPen(QtCore.Qt.PenStyle.NoPen)
+                p.setBrush(ink)
+                p.drawEllipse(QtCore.QPointF(x * s, y * s), r * s, r * s)
+            finally:
+                p.restore()
+        if name == "histogram":
+            for x, y in ((4.5, 11), (8.2, 5), (11.9, 8), (15.6, 13)):
+                lines((x, 16), (x, y))
+        elif name == "hue":
+            p.drawEllipse(QtCore.QRectF(4 * s, 4 * s, 12 * s, 12 * s))
+            for angle in (90, 210, 330):
+                a = math.radians(angle)
+                lines((10, 10), (10 + 6 * math.cos(a), 10 - 6 * math.sin(a)))
+        elif name == "profile":
+            lines((3.5, 14), (7, 14), (8.5, 6), (12, 6), (13.5, 12), (16.5, 12))
+        elif name == "joint":
+            p.drawRect(QtCore.QRectF(4 * s, 4 * s, 12 * s, 12 * s))
+            for x, y in ((6.2, 11.2), (9, 11.2), (9, 8.4), (11.8, 8.4)):
+                p.fillRect(QtCore.QRectF(x * s, y * s, 2.4 * s, 2.4 * s), ink)
+        elif name == "scatter":
+            for x, y in ((5, 14.5), (8, 11.5), (9.5, 14), (11.5, 8.5), (13.5, 11), (15, 5.5)):
+                dot(x, y, 1.35)
+        elif name == "log":
+            for y in (4.5, 11, 14.2, 15.8):
+                lines((4, y), (16, y))
+        elif name == "cumulative":
+            lines((4, 15.5), (7, 14.5), (9.5, 10), (12, 5.5), (16, 4.5))
+        elif name == "threshold":
+            lines((10, 3.5), (10, 16.5))
+            p.setPen(QtGui.QPen(ink, 1.3 * s))
+            lines((3.5, 15), (7, 9), (10, 13), (13.5, 7), (16.5, 15))
     return QtGui.QIcon(pm)
 
 
@@ -154,6 +157,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             own = max(step, 1)
             return image, QtCore.QRectF(area[0], area[1], samples.shape[1] * own, samples.shape[0] * own)
 
+        @_guard_paint
         def paint(self, painter, _option, _widget=None):
             link = self.link
             model = link.pane.model
@@ -171,10 +175,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         self.key, (self.image, self.place) = key, self.as_image(model.mask(step=step, area=area, ink=self.ink()), jump, area)
                     image, place = self.image, self.place
                 painter.save()
-                painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, step > 1 and not model.dragging())
-                painter.setClipRect(self.boundingRect())
-                painter.drawImage(place, image)
-                painter.restore()
+                try:
+                    painter.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, step > 1 and not model.dragging())
+                    painter.setClipRect(self.boundingRect())
+                    painter.drawImage(place, image)
+                finally:
+                    painter.restore()
             elif model.view == "profile":
                 self.paint_line(painter, model)
 
@@ -183,39 +189,41 @@ def pane_class(QtWidgets, QtGui, QtCore):
             (x0, y0), (x1, y1) = ((x + 0.5, y + 0.5) for x, y in model.line)
             colour = QtGui.QColor(studio_theme.colour("annot"))
             painter.save()
-            painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
-            for ink, width in ((QtGui.QColor(0, 0, 0, 150), 4), (colour, 2)):
-                pen = QtGui.QPen(ink, width)
+            try:
+                painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+                for ink, width in ((QtGui.QColor(0, 0, 0, 150), 4), (colour, 2)):
+                    pen = QtGui.QPen(ink, width)
+                    pen.setCosmetic(True)
+                    if not model.own_line:
+                        pen.setStyle(Qt.PenStyle.DashLine)
+                    painter.setPen(pen)
+                    painter.drawLine(QtCore.QPointF(x0, y0), QtCore.QPointF(x1, y1))
+                length = math.hypot(x1 - x0, y1 - y0)
+                ux, uy = (x1 - x0) / length, (y1 - y0) / length
+                profile = model.profile()
+                unit = model.units.get("per_pixel", 1.0)
+                pen = QtGui.QPen(colour, 2)
                 pen.setCosmetic(True)
-                if not model.own_line:
-                    pen.setStyle(Qt.PenStyle.DashLine)
                 painter.setPen(pen)
-                painter.drawLine(QtCore.QPointF(x0, y0), QtCore.QPointF(x1, y1))
-            length = math.hypot(x1 - x0, y1 - y0)
-            ux, uy = (x1 - x0) / length, (y1 - y0) / length
-            profile = model.profile()
-            unit = model.units.get("per_pixel", 1.0)
-            pen = QtGui.QPen(colour, 2)
-            pen.setCosmetic(True)
-            painter.setPen(pen)
-            for edge in profile["edges"][:400]:                  # a short stroke across the line at each edge
-                x, y, arm = edge["x"] + 0.5, edge["y"] + 0.5, 5 / scale
-                painter.drawLine(QtCore.QPointF(x - uy * arm, y + ux * arm), QtCore.QPointF(x + uy * arm, y - ux * arm))
-            if model.along:
-                pen.setWidth(6)
+                for edge in profile["edges"][:400]:                  # a short stroke across the line at each edge
+                    x, y, arm = edge["x"] + 0.5, edge["y"] + 0.5, 5 / scale
+                    painter.drawLine(QtCore.QPointF(x - uy * arm, y + ux * arm), QtCore.QPointF(x + uy * arm, y - ux * arm))
+                if model.along:
+                    pen.setWidth(6)
+                    painter.setPen(pen)
+                    a, b = (v / unit for v in model.along)
+                    painter.drawLine(QtCore.QPointF(x0 + ux * a, y0 + uy * a), QtCore.QPointF(x0 + ux * b, y0 + uy * b))
+                    pen.setWidth(2)
+                painter.setBrush(QtGui.QColor("white"))
                 painter.setPen(pen)
-                a, b = (v / unit for v in model.along)
-                painter.drawLine(QtCore.QPointF(x0 + ux * a, y0 + uy * a), QtCore.QPointF(x0 + ux * b, y0 + uy * b))
-                pen.setWidth(2)
-            painter.setBrush(QtGui.QColor("white"))
-            painter.setPen(pen)
-            for x, y in ((x0, y0), (x1, y1)):
-                painter.drawEllipse(QtCore.QPointF(x, y), 4.5 / scale, 4.5 / scale)
-            if model.pointer is not None and model.probe is None:
-                at = model.pointer[0] / unit
-                painter.setBrush(colour)
-                painter.drawEllipse(QtCore.QPointF(x0 + ux * at, y0 + uy * at), 5 / scale, 5 / scale)
-            painter.restore()
+                for x, y in ((x0, y0), (x1, y1)):
+                    painter.drawEllipse(QtCore.QPointF(x, y), 4.5 / scale, 4.5 / scale)
+                if model.pointer is not None and model.probe is None:
+                    at = model.pointer[0] / unit
+                    painter.setBrush(colour)
+                    painter.drawEllipse(QtCore.QPointF(x0 + ux * at, y0 + uy * at), 5 / scale, 5 / scale)
+            finally:
+                painter.restore()
 
     class Link(QtCore.QObject):
         """Between a chart and the pane of a picture window. It is an event filter and one item in the scene: nothing in the picture pane changes."""
@@ -414,6 +422,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.still, self.still_for = pixmap, key
             return self.still
 
+        @_guard_paint
         def paintEvent(self, _event):
             pane, painter = self.pane, QtGui.QPainter(self)
             try:
@@ -840,11 +849,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 bars = np.sqrt(bars / (bars.max() or 1.0))
             except ValueError:
                 return image
-            painter = QtGui.QPainter(image)
-            colour, wide = QtGui.QColor(studio_theme.colour("accent")), image.width() / bars.size
-            for index, bar in enumerate(bars.tolist()):
-                painter.fillRect(QtCore.QRectF(index * wide, image.height() * (1 - 0.92 * bar), wide - 0.6, image.height() * 0.92 * bar), colour)
-            painter.end()
+            with QtGui.QPainter(image) as painter:
+                colour, wide = QtGui.QColor(studio_theme.colour("accent")), image.width() / bars.size
+                for index, bar in enumerate(bars.tolist()):
+                    painter.fillRect(QtCore.QRectF(index * wide, image.height() * (1 - 0.92 * bar), wide - 0.6, image.height() * 0.92 * bar), colour)
             return image
 
         def tool_actions(self):
@@ -939,9 +947,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 scene, _look = self.model._whole_scene(*size, self.canvas.look().dark, self.lang, self.canvas.look().em, scale)
                 image = QtGui.QImage(round(size[0] * scale), round(size[1] * scale), QtGui.QImage.Format.Format_RGB32)
                 image.setDevicePixelRatio(scale)
-                painter = QtGui.QPainter(image)
-                paint(scene, painter, QtGui, QtCore, self.canvas.font())
-                painter.end()
+                with QtGui.QPainter(image) as painter:
+                    paint(scene, painter, QtGui, QtCore, self.canvas.font())
                 png = QtCore.QBuffer()
                 png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
                 image.save(png, "PNG")

@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [polarization_camera_pipeline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # polarization_demosaic_color — OPTICS `polarization` op
@@ -23,7 +23,7 @@ Split a **colour** polarisation-sensor mosaic (Sony IMX250MYR family, a
 4x4 block = a 2x2 Bayer block whose every colour site is itself a 2x2 block
 of polarisers) into four RGB images: ``(4, H, W, 3)`` in
 :data:`POLARIZATION_SWEEP_ANGLES` order, each channel interpolated to full
-resolution. The ``rgbvolume`` sort carries it (four "slices" of RGB).
+resolution. The ``rgbvolume`` data kind carries it (four "slices" of RGB).
 
 Two closed forms composed, no new estimate: (1) the pixels at each of the
 four polariser positions form a plain Bayer mosaic at half resolution, so

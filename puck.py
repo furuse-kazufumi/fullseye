@@ -69,7 +69,7 @@ def puck_table(*, x_half: float = 0.974, y_half: float = 0.519, puck_radius: flo
     壁の内面: 端の rim は中心 |x| = 1.019・半厚 0.045 → ``x_half`` = 0.974、横の rim は |y| = 0.564・半厚 0.045 → ``y_half`` = 0.519。
     端の rim は |y| < 0.125 が空いている(ゴール、``goal_half``)。パック: 円柱 半径 0.03165、質量 0.01 kg。
     ``mu``(Coulomb)と ``e``・``kt``(壁の法線・接線の反発係数)は MJCF に **無い**(減速は粘性 ``damping``、壁は軟接触)ので
-    こちらの既定は仮定。返り値は dict(``table`` sort)。"""
+    こちらの既定は仮定。返り値は dict(``table`` データ種)。"""
     if not (x_half > puck_radius > 0 and y_half > puck_radius and mass > 0 and g > 0):
         raise ValueError("need x_half, y_half > puck_radius > 0, mass > 0, g > 0")
     if not (0.0 <= e <= 1.0 and 0.0 <= kt <= 1.0 and mu >= 0 and damping >= 0 and 0 <= goal_half < y_half):
@@ -596,7 +596,7 @@ def puck_restitution_from_wall(t, xy, table: dict, *, model: str = "coulomb") ->
 
 def fivebar_link(*, d: float = 0.30, l1: float = 0.25, l2: float = 0.35, base=(-1.05, 0.0)) -> dict:
     """平面 5 節リンク(2 本の 2 リンク腕の先端を 1 点で繋ぐ): 根元 A₁ = base + (0, −d/2)、A₂ = base + (0, +d/2)、
-    近位 l₁・遠位 l₂、前方 = +x。数は **仮定**(IROS 2024 の実機の寸法は原文を読めていない)。返り値 dict(``table`` sort)。"""
+    近位 l₁・遠位 l₂、前方 = +x。数は **仮定**(IROS 2024 の実機の寸法は原文を読めていない)。返り値 dict(``table`` データ種)。"""
     if not (d > 0 and l1 > 0 and l2 > 0):
         raise ValueError("need d, l1, l2 > 0")
     b = _v2(base, "base")

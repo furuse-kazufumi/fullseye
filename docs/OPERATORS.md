@@ -1,8 +1,8 @@
 # imgevolve — cross-library operator catalog
 
-947 operators across 48 categories, typed by sort (image/region/feature). Each maps to the nearest single-call API in HALCON / OpenCV / scikit-image / MATLAB. `-` = no direct one-call analog.
+949 operators across 48 categories, typed by data kind (image/region/feature). Each maps to the nearest single-call API in HALCON / OpenCV / scikit-image / MATLAB. `-` = no direct one-call analog.
 
-| op | sort | category | halcon | opencv | skimage | matlab |
+| op | data kind | category | halcon | opencv | skimage | matlab |
 |---|---|---|---|---|---|---|
 | `identity` | any | misc | copy_image | copyTo | - | - |
 | `gaussian` | image | smoothing | gauss_filter | GaussianBlur | filters.gaussian | imgaussfilt |
@@ -951,13 +951,15 @@
 | `matrix_to_img` | matrix->image | bridge |  | - | - | - |
 | `contour_to_img` | contour->image | bridge |  | - | - | - |
 | `feature_to_img` | feature->image | bridge |  | - | - | - |
+| `edges_color_sub_pix_dizenzo` | color->contour | contour |  | - | - | - |
+| `edges_sub_pix_step` | image->contour | contour |  | - | - | - |
 
 ## Coverage (ops with a direct analog)
-- opencv: 310/947
-- skimage: 383/947
-- matlab: 259/947
+- opencv: 310/949
+- skimage: 383/949
+- matlab: 259/949
 
 ## Roadmap toward full coverage
-- HALCON ~2100 operators: add regions/XLD-contours/matching/OCR/calibration sorts.
+- HALCON ~2100 operators: add regions/XLD-contours/matching/OCR/calibration data kinds.
 - OpenCV ~2500 functions, scikit-image ~300: extend registry per family; analogs auto-tracked here.
 - Adding an op with its ANALOGS row extends the catalog + search + codegen automatically.

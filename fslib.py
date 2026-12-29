@@ -27,16 +27,18 @@ from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import numpy as np
+from _data_kind import _deprecated_name, _warn_legacy
 from lazy_scipy import ndimage as ndi
 
 __all__ = [
-    "FImage", "Region", "ObjectSet", "Seq", "Scalar", "SORTS", "sort_of",
+    "FImage", "Region", "ObjectSet", "Seq", "Scalar", "DATA_KINDS", "data_kind_of",
     "FsValueError", "FsTypeError", "FsBackendError",
     "check_count", "check_nonnegative_count",
     "profile", "current_profile", "backends_for", "op",
     "unmet_ops", "readiness_report", "require_ready",
     "gauss", "threshold", "connection", "connection_opts", "region_features", "select_shape", "measure_all",
 ]
+__all__.extend(("SORTS", "sort_of"))  # Provided by __getattr__ / 旧定数は属性フックから返す。
 
 
 class FsValueError(ValueError):
@@ -152,8 +154,10 @@ class Region:
         return np.stack([rows[begin], cols[begin], cols[end] + 1], axis=1).astype(np.int32)
 
     @property
-    def sort(self) -> str:
+    def data_kind(self) -> str:
         return "region"
+
+    sort = property(_deprecated_name(data_kind.fget, "sort"))
 
     def __bool__(self):
         # Defect 4: `if (Region)` silently meant `.any()`.  Iconic values are not
@@ -215,9 +219,11 @@ class FImage:
         return replace(self, pixels=pixels)
 
     @property
-    def sort(self) -> str:
-        """The value's sort, carried by the type (never inferred)."""
+    def data_kind(self) -> str:
+        """Data kind carried by the type / 型が持つデータ種。"""
         return "image"
+
+    sort = property(_deprecated_name(data_kind.fget, "sort"))
 
     def __bool__(self):
         raise FsTypeError("an FImage has no truth value; compare a measurement instead")
@@ -271,8 +277,10 @@ class ObjectSet:
         return ObjectSet(self.labels, np.asarray(self.ids)[np.asarray(keep)], self.feats)
 
     @property
-    def sort(self) -> str:
+    def data_kind(self) -> str:
         return "objectset"
+
+    sort = property(_deprecated_name(data_kind.fget, "sort"))
 
     def __bool__(self):
         raise FsTypeError("an ObjectSet has no truth value; write `|Objects| > 0`")
@@ -294,7 +302,7 @@ class ObjectSet:
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True, eq=False)
 class Seq:
-    """A 1-D sequence of IEEE-754 float64 values (the ``seq`` sort).
+    """A 1-D sequence of IEEE-754 float64 values (the ``seq`` data kind).
 
     Storage is a private, **copied and write-protected** float64 array — building a
     Seq from a numpy array does not alias it, so the value is genuinely immutable
@@ -332,8 +340,10 @@ class Seq:
         return cls(values if isinstance(values, np.ndarray) else list(values))
 
     @property
-    def sort(self) -> str:
+    def data_kind(self) -> str:
         return "seq"
+
+    sort = property(_deprecated_name(data_kind.fget, "sort"))
 
     def length(self) -> int:
         """fs_tuple_length"""
@@ -375,7 +385,7 @@ class Seq:
 
 @dataclass(frozen=True)
 class Scalar:
-    """A single float64 value (the ``scalar`` sort).
+    """A single float64 value (the ``scalar`` data kind).
 
     ``float(scalar)`` converts explicitly and unambiguously and ``==``/``hash`` are
     by value; there is deliberately NO boolean value (write ``s.value() > 0``), so
@@ -394,8 +404,10 @@ class Scalar:
         return cls(float(x))
 
     @property
-    def sort(self) -> str:
+    def data_kind(self) -> str:
         return "scalar"
+
+    sort = property(_deprecated_name(data_kind.fget, "sort"))
 
     def value(self) -> float:
         return self._value
@@ -408,11 +420,11 @@ class Scalar:
 
 
 #: The full sort vocabulary of the Fullseye type model (iconic + control).
-SORTS = ("image", "region", "objectset", "seq", "scalar")
+DATA_KINDS = ("image", "region", "objectset", "seq", "scalar")
 
 
-def sort_of(value) -> str:
-    """The sort of a Fullseye value, carried by its type (fail-closed on unknown).
+def data_kind_of(value) -> str:
+    """The data kind carried by a Fullseye value / Fullseye の値が型として持つデータ種。
 
     One place that knows every value's sort — so a caller never infers a sort from
     an array's shape/content. Raises ``FsTypeError`` for anything not a Fullseye
@@ -454,6 +466,22 @@ PROFILES = {
 }
 
 _state = threading.local()
+
+
+_SORT_OF = _deprecated_name(data_kind_of, "sort_of")
+
+
+def __dir__():
+    return sorted(set(globals()) | {"SORTS"})
+
+
+def __getattr__(name):
+    if name == "SORTS":
+        _warn_legacy(name, "DATA_KINDS")
+        return DATA_KINDS
+    if name == "sort_of":
+        return _SORT_OF
+    raise AttributeError(name)
 
 
 def current_profile() -> str:
@@ -521,7 +549,7 @@ def _dispatch(name: str, *args, **kw):
 # Load-time self-check — the answer to the registry's fail-open hazard.
 #
 # The 650-op evolution registry (``backends._safe``) swallows an op failure and
-# returns a benign value of the declared sort, so on a line a missing dependency
+# returns a benign value of the declared data kind, so on a line a missing dependency
 # would silently report "no defects" (docs/FSCRIPT_DECISION.md 1.6b).  fslib's
 # dispatch already fails *closed at run time*; this adds the stronger guarantee
 # the decision doc requires (R-1 / R-4): a runtime must verify, *before it
@@ -689,6 +717,25 @@ def _tables_numpy(objs: ObjectSet) -> dict:
     if n == 0:
         z = np.zeros(1)
         return {"area": z, "row": z.copy(), "column": z.copy()}
+    labels = objs.labels
+    # サブクラスは従来の SciPy 経路へ。 / Preserve SciPy's handling of array subclasses.
+    if (type(labels) is np.ndarray and labels.size > 4096
+            and labels.ndim == 2 and labels.dtype == np.int32
+            and 0 < n <= labels.size and labels.min() >= 0
+            and labels.size * max(labels.shape) <= 2**53
+            and np.count_nonzero(labels) <= 3 * labels.size // 4):
+        # 座標の総和はこの範囲で厳密。 / Coordinate sums are exact in this range.
+        rows, cols = labels.nonzero()
+        ids = labels[rows, cols].astype(np.intp)
+        areas = np.bincount(ids, minlength=n + 1).astype(np.float64)
+        if areas[1:].all():
+            row = np.bincount(ids, weights=rows, minlength=n + 1)
+            col = np.bincount(ids, weights=cols, minlength=n + 1)
+            row[1:] /= areas[1:]
+            col[1:] /= areas[1:]
+            return {"area": areas, "row": row, "column": col}
+        # 欠番は従来の警告を返す。 / Preserve the legacy warnings for missing labels.
+        del rows, cols, ids, areas
     idx = np.arange(1, n + 1)
     binary = objs.labels > 0
     areas = np.asarray(ndi.sum_labels(binary, objs.labels, index=idx), dtype=np.float64)

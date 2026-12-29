@@ -29,7 +29,7 @@
 <p>ValueError: bin 數小於 1 / 超過上限 / 輸入不正確。</p>
 <p>ValueError: <code style="color:#22d3bf">extra_checks=&#x27;on&#x27;</code> 時，含有長度偏離 1 超過 1e-6 的</p>
 <p>向量時(捕捉把位置點雲當作法線傳入的事故)。</p>
-<p>橋接到 2-D 演化註冊表的 reprconv op <code style="color:#22d3bf">normals_to_egi</code>。實作相同，只是呼叫慣例改為 <code style="color:#22d3bf">op(v, a, b)</code>。<code style="color:#22d3bf">a</code> 調整 <code style="color:#22d3bf">n_az</code>(預設 36)，<code style="color:#22d3bf">b</code> 調整 <code style="color:#22d3bf">n_el</code>(預設 18)。★橋接 op 回傳計數除以總數得到的<b>比例</b>(落入各 bin 的法線所佔比率，和為 1，值域 [0,1]) —— 為了符合宣告 sort <code style="color:#22d3bf">image</code> 的 [0,1] 約定(若保持計數，會出現最大 48 之類的值，2026-10-07)。原始計數由 <code style="color:#22d3bf">reprconv.normals_to_egi</code> / <code style="color:#22d3bf">fullseye.ledger.normals_to_egi</code> 回傳。</p>
+<p>橋接到 2-D 演化註冊表的 reprconv op <code style="color:#22d3bf">normals_to_egi</code>。實作相同，只是呼叫慣例改為 <code style="color:#22d3bf">op(v, a, b)</code>。<code style="color:#22d3bf">a</code> 調整 <code style="color:#22d3bf">n_az</code>(預設 36)，<code style="color:#22d3bf">b</code> 調整 <code style="color:#22d3bf">n_el</code>(預設 18)。★橋接 op 回傳計數除以總數得到的<b>比例</b>(落入各 bin 的法線所佔比率，和為 1，值域 [0,1]) —— 為了符合宣告 資料種類 <code style="color:#22d3bf">image</code> 的 [0,1] 約定(若保持計數，會出現最大 48 之類的值，2026-10-07)。原始計數由 <code style="color:#22d3bf">reprconv.normals_to_egi</code> / <code style="color:#22d3bf">fullseye.ledger.normals_to_egi</code> 回傳。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

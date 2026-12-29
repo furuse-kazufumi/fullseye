@@ -20,11 +20,13 @@ import sys
 import time
 import types
 
+import fullseye_suggest_icon
 import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
 import fullseye_view_kinds
 import fullseye_view_owner as owners
+from fullseye_view_paint import _grab_picture, _paint_error_reporter
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
 import fullseye_view_tools as rows
@@ -816,6 +818,10 @@ def serve(endpoint):
             self.addAction(self.help_action)
             self.ask_action = QtGui.QAction(tr("Ask an AI…"), self)
             self.ask_action.triggered.connect(lambda _checked=False: self.ask_ai())
+            self.suggest_action = QtGui.QAction(tr("Suggestion box…"), self)
+            self.suggest_action.setIcon(fullseye_suggest_icon._icon())
+            self.suggest_action.setObjectName("suggest")
+            self.suggest_action.triggered.connect(lambda _checked=False: self.open_suggest())
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
             self.help.setDefaultAction(self.help_action)
             self.help.setObjectName("help")
@@ -918,6 +924,18 @@ def serve(endpoint):
             row.setSpacing(0)
             row.addWidget(self.badge)
             row.addWidget(self.line, 1)
+            self.suggest = QtWidgets.QPushButton(tr("Suggestion box…"), foot)      # beside the line, only after something could not be done
+            self.suggest.setObjectName("suggest")
+            self.suggest.setFlat(True)
+            self.suggest.setIcon(fullseye_suggest_icon._icon())
+            self.suggest.setAccessibleName(tr("Suggestion box…"))
+            self.suggest.setMinimumWidth(1)                      # it never keeps the window from being made small: then the words go, see place_suggest
+            self.suggest.setStyleSheet(studio_theme.fill("QPushButton {{ color: {accent_hi}; background: transparent; border: 1px solid {line}; border-radius: 4px; padding: 1px 8px; min-width: 0; }}"
+                                                         " QPushButton:hover {{ background: {hover}; }} QPushButton:focus {{ border: 1px solid {accent_hi}; }}"))
+            self.suggest.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            self.suggest.clicked.connect(lambda _checked=False: self.open_suggest())
+            self.suggest.hide()
+            row.addWidget(self.suggest)
             self.times = fullseye_time_widget.row_class(QtWidgets, QtGui, QtCore)(body)
             self.times.chosen.connect(self.turn_to_step)
             self.stack.addWidget(self.times)
@@ -1796,7 +1814,38 @@ def serve(endpoint):
             text = "W%d: %s" % (self.number, self.words())
             return text if self.index == len(self.results) - 1 else "%s, result %d of %d" % (text, self.index + 1, len(self.results))
 
+        trouble = None
+
+        def place_suggest(self):
+            """Beside the line when something could not be done. Without its words, which are its tooltip then, when the line would keep too little room."""
+            self.suggest.setText(tr("Suggestion box…"))
+            long = self.width() >= 2 * self.suggest.sizeHint().width() + self.badge.sizeHint().width()
+            self.suggest.setToolTip("" if long else self.suggest.text())
+            self.suggest.setText(self.suggest.text() if long else "")
+            self.suggest.setMinimumWidth(1 if long else self.suggest.sizeHint().width())
+            self.suggest.setVisible(self.trouble is not None)
+
+        def open_suggest(self):
+            """The suggestion box. Opening it sends nothing."""
+            import fullseye_suggest_qt
+            from fullseye_view_widget import language
+            fullseye_suggest_qt._open_dialog(self, self._suggest_about, language)
+
+        def _suggest_about(self):
+            """What the draft gets of this window: the operator and the last thing that could not be done. No name, no value, no picture."""
+            import fullseye_view_ask
+            result = self.results[self.index] if self.results else None
+            meta = result["item"]["meta"] if result else {}
+            names = [str(v) for v in (self.name, *((result["title"], result["item"]["label"], meta.get("path"), meta.get("file"), meta.get("source")) if result else ())) if v]
+            operator = fullseye_view_ask._operator(meta.get("source"))
+            names += [os.path.basename(n.replace("\\", "/")) for n in names]
+            names += [os.path.splitext(n)[0] for n in names]
+            return {"operator": operator.partition(":")[0], "message": self.trouble, "private": [n for n in names if n != operator]}
+
         def say(self, text):
+            # A pane says an error from where it caught it, or marks it when it comes from another thread.
+            self.trouble = text if sys.exc_info()[1] is not None or getattr(self.pane, "failing", False) else None
+            self.place_suggest()
             self.note.setText(text)
             self.note.adjustSize()
             self.note.move((self.centralWidget().width() - self.note.width()) // 2, 14)
@@ -1910,6 +1959,7 @@ def serve(endpoint):
             self.window_menu(menu.addMenu(tr("Window")))
             menu.addAction(self.help_action.icon(), self.help_action.text(), self.show_keys)
             menu.addAction(self.ask_action)
+            menu.addAction(self.suggest_action)
             self.row.come()
             size = menu.sizeHint()
             menu.popup(self.main.mapToGlobal(QtCore.QPoint(*{"top": (0, self.main.height() + 2), "bottom": (0, -size.height() - 2),
@@ -1992,7 +2042,7 @@ def serve(endpoint):
                     elif action is not None and not action.isSeparator() and action.isVisible() and action.isEnabled() and not (
                             action.shortcut().isEmpty() and any(action is row[3] for row in done)):           # the mouse has said it already
                         (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), key_of(action), action))
-            for action, key in ((self.ask_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
+            for action, key in ((self.ask_action, ""), (self.suggest_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
                 done.append((guide.word("window"), tr("Go to the buttons") if action is None else action.text(), key, action))
             if self.guide_menu is not None:
                 self.guide_menu.deleteLater()
@@ -2068,6 +2118,7 @@ def serve(endpoint):
         def resizeEvent(self, event):
             super().resizeEvent(event)
             self.fit_strip()
+            self.place_suggest()
 
         def closeEvent(self, event):
             event.accept()
@@ -2158,13 +2209,12 @@ def serve(endpoint):
                 sign = app.windowIcon().pixmap(QtCore.QSize(size, size), 1.0)
                 if sign.isNull():
                     continue
-                pen = QtGui.QPainter(sign)
-                pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                side = sign.width() / sign.devicePixelRatio()
-                pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
-                pen.setBrush(QtGui.QColor(color))
-                pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
-                pen.end()
+                with QtGui.QPainter(sign) as pen:
+                    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                    side = sign.width() / sign.devicePixelRatio()
+                    pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
+                    pen.setBrush(QtGui.QColor(color))
+                    pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
                 self.icon.addPixmap(sign)
 
         def pinned_icon(self):
@@ -2959,7 +3009,7 @@ def serve(endpoint):
                 part = QtCore.QRect(canvas.mapTo(window, QtCore.QPoint(0, 0)), canvas.size())
             space = QtCore.QBuffer()
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
-            window.grab(part).toImage().save(space, "PNG")
+            _grab_picture(window, part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
                     "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
 
@@ -2980,7 +3030,7 @@ def serve(endpoint):
                             "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
                 window.resize(640, 640)
                 window.winId()
-                window.grab()
+                _grab_picture(window)
             finally:
                 window.by_call = True
                 if window.pane is not None:
@@ -3086,19 +3136,21 @@ def serve(endpoint):
 
     service = Service()
 
-    def trouble(kind, value, where):
-        """An error while drawing has no caller: keep it for the answer to the one who waits for the picture."""
+    def trouble(kind, value, where, *, report=True):
+        """待っている表示要求には毎回エラーを記録する。 / Record every failure for the pending show request."""
         text = str(value).rsplit("Error calling Python override of ", 1)[-1].partition("(): ")     # Qt repeats this for every level
         text = " ".join((text[2] or text[0]).split())[:200]
         service.trouble = time.monotonic(), "%s: %s" % (kind.__name__, text) if text else kind.__name__
-        sys.__excepthook__(kind, value, where)
+        if report:
+            sys.__excepthook__(kind, value, where)
     sys.excepthook = trouble
     app.installEventFilter(service)
     if os.name != "nt":                                          # the system ends or somebody ends this program: leave no socket and no lock
         import signal
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
-    code = app.exec()
+    with _paint_error_reporter(trouble):
+        code = app.exec()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)
@@ -3114,18 +3166,17 @@ def program_icon(QtGui, QtCore, folder=None):
             return found
     drawn = QtGui.QPixmap(256, 256)
     drawn.fill(QtCore.Qt.GlobalColor.transparent)
-    pen = QtGui.QPainter(drawn)
-    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    pen.setPen(QtCore.Qt.PenStyle.NoPen)
-    dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
-    for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
-        pen.setBrush(QtGui.QColor(color))
-        pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
-    pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
-    pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
-    pen.setBrush(QtGui.QColor("#FFF3D6"))
-    pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
-    pen.end()
+    with QtGui.QPainter(drawn) as pen:
+        pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        pen.setPen(QtCore.Qt.PenStyle.NoPen)
+        dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
+        for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
+            pen.setBrush(QtGui.QColor(color))
+            pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
+        pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
+        pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
+        pen.setBrush(QtGui.QColor("#FFF3D6"))
+        pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
     return QtGui.QIcon(drawn)
 
 

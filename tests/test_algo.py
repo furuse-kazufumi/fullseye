@@ -105,9 +105,9 @@ def test_registry_names_are_distinct_and_expected():
 def test_renamed_algo_names_warn_and_keep_legacy_results():
     graph = [4.0, 2.0, 0.0, 1.0, 1.0, 1.0, 2.0, 1.0]
     points = [4.0, 0.0, 0.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0]
-    with pytest.warns(DeprecationWarning, match="graph_component_count"):
+    with pytest.warns(DeprecationWarning, match=r"graph_component_count.*2\.0\.0"):
         old_graph = algo.run_algo("graph_components", graph)
-    with pytest.warns(DeprecationWarning, match="convex_hull_2d"):
+    with pytest.warns(DeprecationWarning, match=r"convex_hull_2d.*2\.0\.0"):
         old_hull = algo.run_algo("convex_hull", points)
     assert old_graph == algo.run_algo("graph_component_count", graph)
     assert old_hull == algo.run_algo("convex_hull_2d", points)

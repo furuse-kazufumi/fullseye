@@ -31,7 +31,7 @@ def main() -> None:
     # 1. what's in the registry
     cats = ops.categories()
     print(f"registry: {ops.N_OPS} ops, {len(cats)} categories, "
-          f"sorts={sorted({o.in_sort for o in ops.REGISTRY} | {o.out_sort for o in ops.REGISTRY})}")
+          f"data_kinds={sorted({o.in_kind for o in ops.REGISTRY} | {o.out_kind for o in ops.REGISTRY})}")
 
     # 2. apply a typed HAND pipeline (image -> image): edge-preserving denoise
     img = problems._make_denoise(1, 64, 0)["input"][0]

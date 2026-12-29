@@ -1,0 +1,25 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">roundness_profile — FIT <code style="color:#22d3bf">fit</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">keypoints</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0, source_max_order=None)</code>(要直接呼叫實作,<code style="color:#22d3bf">import measure; measure.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0, source_max_order=None)</code>;從台帳取用則 <code style="color:#22d3bf">opsfit.get(&quot;roundness_profile&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>由輪廓點量測真圓度，依角度回傳帶正負號的徑向偏差與諧波分量。</p>
+<p><code style="color:#22d3bf">status=&quot;ok&quot;</code> 僅表示點涵蓋整圈且沒有離群點。只有 <code style="color:#22d3bf">roundness_confirmed</code> 為真時才能確定真圓度，只有 <code style="color:#22d3bf">lobe_count</code> 不為 None 時才能確定波峰數。<code style="color:#22d3bf">peak_to_valley_px</code> 是全部點的峰谷差，包含雜訊；<code style="color:#22d3bf">fitted_peak_to_valley_px</code> 是擬合形狀的峰谷差。</p>
+<p>輸入為 (N,2) 的像素輪廓點（列、欄），每個方位對應一個半徑。幾何最小平方參考圓依相鄰角度間隔加權，間隔上限為 <code style="color:#22d3bf">max_gap_deg</code>。回傳順時針角度、帶正負號的徑向偏差（像素及百分比）、觀測峰谷差、角度加權 RMS 與缺測區間。<code style="color:#22d3bf">coverage_status</code> 標示輪廓不完整或觀測方位落在半圓內，此時圓與圓度值為暫定值。正弦與餘弦聯合擬合將 <code style="color:#22d3bf">form_order</code> 以內的形狀與 <code style="color:#22d3bf">max_order</code> 以內的波紋分開。峰谷差至少 1 px 的最強二階以上分量給出候選瓣數。確認候選值須符合以下條件：獨立已知的 <code style="color:#22d3bf">source_max_order</code> 不低於候選值且在擬合頻帶內，頻帶內各階在最大間隔處每週期仍有超過兩個方位，且全周最大間隔不超過最小值的 1.25 倍。瓣數未確認時波紋分辨旗標為 None，否則須有至少 1 px 的採樣方位擬合波紋峰谷差。缺測區間不內插。</p>
+<p>在取樣充分的完整輪廓上，諧波殘差中的突變用來辨認離群點並重新擬合圓和諧波。此時 <code style="color:#22d3bf">status=&quot;stray_points&quot;</code>，<code style="color:#22d3bf">stray_indices</code> 列出原始列號。狹窄毛邊或凹痕也可能是真實缺陷。請檢查這些列與所有有效點的 <code style="color:#22d3bf">peak_to_valley_px</code>。<code style="color:#22d3bf">inlier_peak_to_valley_px</code> 是以同一參考圓量測保留點的峰谷差。</p>
+<p><code style="color:#22d3bf">noise_px</code> 以殘差的中位絕對偏差估計雜訊。<code style="color:#22d3bf">fitted_peak_to_valley_px</code> 是保留方位的擬合峰谷差，<code style="color:#22d3bf">peak_to_valley_uncertainty_px</code> 為殘差雜訊與已知上限以上成分 RMS 之和的六倍，再加上方位間遺漏極值的上界。<code style="color:#22d3bf">roundness_confirmed</code> 需要擬合 MAD 尺度超過殘差雜訊與上限以上 RMS 之和的兩倍、完整且充分的取樣、已知且可分辨的 <code style="color:#22d3bf">source_max_order</code>、無剔除點與未解決的突變，並且擬合峰谷差超過該不確定度。若最強兩階的振幅差落在雜訊及定心誤差範圍內，<code style="color:#22d3bf">lobe_count</code> 為 None，<code style="color:#22d3bf">lobe_count_candidates</code> 列出兩者。</p>
+<p><code style="color:#22d3bf">reasons</code> 列出未能確定答案的理由，全部確定時為空。<code style="color:#22d3bf">fullseye.explain_result(result, lang=&quot;tw&quot;)</code> 將其寫成文字。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:roundness_profile">roundness_profile</a> — <code style="color:#22d3bf">py -3.11 examples/roundness_profile.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">fit</code>)</h3>
+<p><a style="color:#22d3bf" href="opfit:region_perimeter_estimate">region_perimeter_estimate</a> · <a style="color:#22d3bf" href="opfit:fit_circle_geometric">fit_circle_geometric</a> · <a style="color:#22d3bf" href="opfit:fit_curve_principal_axis">fit_curve_principal_axis</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: measure.py — FIT 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

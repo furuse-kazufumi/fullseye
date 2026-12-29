@@ -1,6 +1,4 @@
-"""Large-image tiling (scale.py): local ops are bit-interior-identical under
-haloed tiling, and scale_class flags the ops that need an algorithm change.
-"""
+"""Measured halo tiling regressions / 実測済みハロー分割の回帰試験。"""
 from __future__ import annotations
 
 import numpy as np
@@ -8,167 +6,152 @@ import pytest
 
 import ops
 import scale
+from tiled import TilingError, run_tiled, tile_info
 
 
-def _img(n=200):
-    yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
-    return np.clip(0.5 + 0.3 * np.sin(xx / 9.0) * np.cos(yy / 7.0), 0, 1)
+@pytest.mark.parametrize("name", ["gaussian", "gerode", "gdilate", "median", "threshold"])
+def test_tiled_matches_whole_for_local_ops(name):
+    img = np.random.default_rng(139).random((77, 101))
+    fn = ops.RT[name]
+    halo = tile_info(name)["reach"]
+    out = scale.process_tiled(fn, img, a=1.0, tile=19, halo=halo)
+    np.testing.assert_array_equal(out, fn(img, 1.0, 0.5))
 
 
-# genuinely local ops with NO trailing global normalization -> bit-exact under tiling
-@pytest.mark.parametrize("name,halo", [
-    ("gaussian", 24), ("gerode", 8), ("gdilate", 8), ("mean_box", 8), ("median", 8),
-])
-def test_tiled_matches_whole_for_local_ops(name, halo):
-    err = scale.tiling_error(ops.RT[name], _img(), a=0.4, b=0.5, tile=64, halo=halo)
-    assert err < 1e-6, f"{name}: tiled result differs from whole-image by {err}"
-
-
-def test_globally_normalized_op_tiles_spatially_but_not_in_scale():
-    """sobel_mag ends in a global _norm, so tiling is structurally right but not
-    bit-identical — documents the scale.py caveat rather than pretending otherwise."""
-    err = scale.tiling_error(ops.RT["sobel_mag"], _img(), a=0.4, b=0.5, tile=64, halo=8)
-    assert err > 0.0   # differs (per-tile normalization) — expected, not a tile-safe op
-
-
-def test_process_tiled_handles_non_multiple_size():
-    img = _img(150)                                   # 150 not a multiple of tile=64
-    out = scale.process_tiled(ops.RT["gaussian"], img, a=0.5, tile=64, halo=16)
-    assert out.shape == img.shape and np.all(np.isfinite(out))
-
-
-def test_scale_class_flags_known_cases():
-    by = {o.name: o for o in ops.REGISTRY}
-    assert scale.scale_class(by["gaussian"])["tile_safe"] is True
-    assert scale.scale_class(by["lowpass"])["class"] == "memory_bound"        # FFT
-    assert scale.scale_class(by["polar_trans_image"])["class"] == "cv2_limited"
-    assert scale.scale_class(by["otsu"])["tile_safe"] is False                # global threshold
-
-
-# --- the tile-safe classification is measured, not guessed -------------------- #
-# A category-only classifier called 141 non-local ops "tile_safe" (region skeleton /
-# distance / shape, gray histogram, edge magnitude / corner / DoG, multiscale
-# texture, TV / diffusion / transform smoothers). scale._NOT_TILE_SAFE lists them.
-# These two tests keep that list honest against the actual haloed tiler, so the
-# classifier can never again silently promise a tiling that gives a wrong answer.
-
-def _probes():
-    """Structured (non-random) images with a bright feature parked in ONE tile, so a
-    whole-image normalization or a global region op diverges from the tiled result."""
-    yy, xx = np.mgrid[:192, :192]
-    a = (0.3 + 0.5 * xx / 192).astype(np.float64)
-    a[20:60, 20:120] = 0.9; a[120:170, 60:150] = 0.1; a[:8, :8] = 1.0
-    b = np.zeros((160, 160)); b[40:120, 40:120] = 1.0; b[70:90, 70:90] = 0.3; b[:6, -6:] = 0.8
-    c = np.sin(np.mgrid[:176, :176][1] / 9.0) * 0.4 + 0.5; c[10:30, 10:30] = 1.0
-    # ★d: **穴がタイル境界を跨ぐ**画像。これが無いと領域 op(fill_holes /
-    #   select_shape / fill_up …)がタイル分割で壊れることを検出できない ——
-    #   b の穴(70:90)はどのタイルにも収まっているので、埋めた結果が一致して
-    #   しまう。2026-09-17 にこの探針を足して、tile_safe と宣言されていた
-    #   6 本が誤差 1.0(全く別の結果)で割れることが分かった。
-    #   穴は 45..95 にとり、tile=64 の境界(64)と tile=60 の境界(60)の両方を跨ぐ。
-    d = np.zeros((192, 192)); d[20:170, 20:170] = 1.0; d[45:95, 45:95] = 0.0
-    d[110:140, 50:150] = 0.0                     # 横長の穴 —— halo をいくら広げても届かない
-    # ★e: **細かい周期**を持つ画像。変換ドメイン(ウェーブレット)・非局所平均・
-    #   LBP はここで初めて割れる。乱数でなく決まった模様にしてあるのは、
-    #   乱数だと対称性の破れが隠れるため。
-    yy2, xx2 = np.mgrid[:192, :192]
-    e = (((yy2 // 3 + xx2 // 3) % 2) * 0.6 + 0.2 + 0.2 * xx2 / 192.0)
-    e[80:112, 80:112] = 1.0
-    # ★f: **小さな粒と穴が多数**ある画像。面積で選ぶ op(remove_small_holes /
-    #   select_shape / diameter_opening)は、粒がタイル境界で切られて面積が変わる
-    #   ことでしか壊れない —— 大きな構造しか無い探針では 0.0 のまま通る。
-    #   種を固定してあるので実行ごとに同じ(乱数そのものを検査対象にはしない)。
-    #   ★種は 2 つ持つ。1 つの種は「構造の 1 標本」でしかない ——
-    #   ``xsk2_isotropic_close`` は種 0 と 7 で誤差 1.0(全く別の結果)、種 1 と
-    #   20260917 では 0.0 だった。半分の種で割れる op を「タイル安全」と呼ばない
-    #   ために、当たり外れのある探針は複数枚そろえる。
-    f = np.clip(np.random.default_rng(20260917).normal(0.5, 0.15, (192, 192)), 0.0, 1.0)
-    f[30:60, 30:60] = 1.0
-    g = np.clip(np.random.default_rng(0).normal(0.5, 0.15, (192, 192)), 0.0, 1.0)
-    g[100:140, 20:60] = 1.0
-    return [a, b, c, d, e, f, g]
-
-
-#: (tile, halo) の組。★**64/16 だけで測ってはいけない** —— どちらも 8 の倍数なので、
-#: 8x8 の周期を持つ処理(順序ディザの Bayer 行列など)はタイルの位相がそろって
-#: たまたま一致する。実測で ``dither_ordered`` は 64/16 で誤差 0.0000、60/12 でも
-#: 50/10 でも 37/7 でも 0.1429 だった。**整列していない幅を必ず 1 つ混ぜる。**
-#: これを入れた 2026-09-17 に、tile_safe と宣言された 168 本のうち **16 本**が
-#: 割れることが分かった(``fill_holes`` など 6 本は誤差 1.0 = 全く別の結果)。
-#: 3 組目 ``(50, 8)`` は**ハローが狭い**設定。「支持長がハローを超えるか」で決まる
-#: op(ウェーブレット再構成・大きな構造要素のモルフォロジー)は、広いハローでは
-#: たまたま一致するので、狭い側も試さないと分類が甘くなる。halo は利用者が選ぶ値
-#: なので、「ある halo でだけ安全」は tile_safe と呼べない。
-_TILINGS = ((64, 16), (60, 12), (50, 8))
-
-
-def _worst_tiling_error(op, stop_above=None):
-    """Max tiling_error over the probes x two param settings x two tilings (-1.0 if it never ran).
-
-    ★*stop_above* を渡すと、その値を**超えた時点で打ち切る**(2026-09-23)。
-    呼び出し側はどちらも「閾値を超えるか」という**真偽**しか見ないので、
-    打ち切っても判定は 1 件も変わらない —— 変わるのは「超えている op に
-    対して、超えたあとも全組み合わせを回し続けていた」ぶんだけ。
-    実測: `test_not_tile_safe_list_is_not_stale` は 166 op を全組み合わせで
-    回して **143 秒**、その大半が最初の探針で既に発散していた。
-    """
-    mx, ran = 0.0, False
-    for im in _probes():
-        for a, b in ((0.5, 0.5), (0.3, 0.7)):
-            for tile, halo in _TILINGS:
-                try:
-                    e = scale.tiling_error(op.fn, im, a, b, tile=tile, halo=halo)
-                except Exception:                            # noqa: BLE001 - optional backend / shape
-                    continue
-                if np.isfinite(e):
-                    mx, ran = max(mx, e), True
-                    if stop_above is not None and mx > stop_above:
-                        return mx
-    return mx if ran else -1.0
-
-
-def test_no_tile_safe_op_actually_breaks_under_tiling():
-    """Completeness: every op scale_class marks tile_safe is bit-interior-identical
-    under haloed tiling (the whole point of the class). Generous 1e-3 margin keeps
-    the handful of borderline iterative smoothers — which ARE listed non-tileable —
-    from making this flaky.
-    """
-    bad = []
+def test_scale_class_uses_the_measured_table():
     for op in ops.REGISTRY:
-        if not scale.scale_class(op).get("tile_safe"):
-            continue
-        err = _worst_tiling_error(op)
-        if err > 1e-3:
-            bad.append((op.name, getattr(op, "category", ""), round(err, 4)))
-    assert not bad, ("ops marked tile_safe that measurably break under tiling: %s\n"
-                     "add them to scale._NOT_TILE_SAFE (with the right category "
-                     "reason) or fix the op." % sorted(bad, key=lambda t: -t[2]))
+        info = tile_info(op.name)
+        allowed = info["tile_class"] == "exact" and not info["strips"] and not info["statistics"]
+        allowed = allowed and info["align"] == 1
+        assert scale.scale_class(op)["tile_safe"] is allowed, op.name
+    assert scale.scale_class("threshold")["class"] == "tile_safe"
+    assert scale.scale_class("mean_box")["tile_safe"] is False
+    assert scale.scale_class("mean_box")["reason"].startswith("running sums")
+    assert scale.scale_class("sobel_mag")["class"] == "global_reduce"
+    assert scale.scale_class("lowpass")["class"] == "memory_bound"
+    assert scale.scale_class("polar_trans_image")["class"] == "cv2_limited"
+    assert scale.scale_class("otsu")["tile_safe"] is False
 
 
-def test_not_tile_safe_list_is_not_stale():
-    """Staleness: every op in _NOT_TILE_SAFE really does diverge under tiling
-    (> 1e-9). If an op became genuinely local, drop it from the set so the class
-    stops under-reporting. Threshold is far below the completeness margin, so the
-    two never contradict on a borderline op.
-    """
-    by = {o.name: o for o in ops.REGISTRY}
-    stale = []
-    for name in scale._NOT_TILE_SAFE:
-        op = by.get(name)
-        if op is None:
-            continue                                         # optional backend absent
-        err = _worst_tiling_error(op, stop_above=1e-9)
-        if err >= 0.0 and err <= 1e-9:
-            stale.append((name, err))
-    assert not stale, ("_NOT_TILE_SAFE entries that are actually tileable now "
-                       "(remove them): %s" % stale)
+def test_mean_box_needs_carried_sums_to_preserve_threshold_decisions(tmp_path):
+    img = np.random.default_rng(139).random((96, 101))
+    mean = ops.RT["mean_box"]
+    threshold = ops.RT["threshold"]
+    a = 0.47711632303907836
+    whole = mean(img, 0.5, 0.5)
+    assert scale.tiling_error(mean, img, tile=39, halo=16) > 0
+    expected = threshold(whole, a, 0.5)
+    stages = [("mean_box", 0.5, 0.5), ("threshold", a, 0.5)]
+    np.testing.assert_array_equal(run_tiled(img, stages, tile=39), expected)
+    assert np.count_nonzero(expected) > 0
+    assert np.count_nonzero(expected == 0) > 0
+
+    dest = tmp_path / "out.npy"
+    before = _previous_tiles(mean, img, 0.5, 0.5, 39, 16)
+    for call, kwargs in [(scale.process_tiled, {}), (scale.process_tiled_mt, {}),
+                         (scale.process_tiled_memmap, {"dst": str(dest)})]:
+        source = {"src" if call is scale.process_tiled_memmap else "img": img}
+        with pytest.warns(UserWarning, match="mean_box can differ.*running sums.*run_tiled") as seen:
+            got = call(mean, **source, **kwargs, tile=39, halo=16)
+        assert len(seen) == 1
+        np.testing.assert_array_equal(got, before)
 
 
-def test_reclassified_ops_report_actionable_class():
-    """The measured non-tileable ops carry a real reason, not the tile_safe default."""
-    by = {o.name: o for o in ops.REGISTRY}
-    for name, cls in [("sobel_mag", "global_reduce"), ("sk_skeleton", "global"),
-                      ("clahe", "global"), ("dist_transform", "global")]:
-        if name in by:
-            sc = scale.scale_class(by[name])
-            assert sc["tile_safe"] is False and sc["class"] == cls, (name, sc)
+def test_measured_reach_boundary_and_periodic_border():
+    img = np.arange(3315, dtype=np.float64).reshape(51, 65) / 3315
+    fn = ops.RT["gaussian"]
+    halo = tile_info("gaussian")["reach"]
+    with pytest.warns(UserWarning, match=f"can need a halo of {halo} pixels"):
+        less = scale.process_tiled(fn, img, a=0.1, tile=17, halo=halo // 2)
+    np.testing.assert_array_equal(less, fn(img, 0.1, 0.5))
+    with pytest.warns(UserWarning, match="periodic border.*run_tiled"):
+        around = scale.process_tiled(fn, img, a=1, b=1, tile=17, halo=halo)
+    np.testing.assert_array_equal(around, _previous_tiles(fn, img, 1, 1, 17, halo))
+    got = scale.process_tiled_mt(fn, img, a=1, b=0.8, tile=17, halo=halo, workers=2)
+    np.testing.assert_array_equal(got, fn(img, 1, 0.8))
+
+
+def test_registered_threshold_at_zero_halo_and_ties(tmp_path):
+    img = np.tile([0.0, 0.499, 0.5, 0.501, 1.0], (23, 7))
+    expected = np.tile([0.0, 0.0, 0.0, 1.0, 1.0], (23, 7))
+    fn = ops.RT["threshold"]
+    out = scale.process_tiled_memmap(fn, img, str(tmp_path / "binary.npy"), tile=7, halo=0)
+    np.testing.assert_array_equal(out, expected)
+    out._mmap.close()
+    img[-1, -1] = np.nan
+    np.testing.assert_array_equal(scale.process_tiled(fn, img, tile=7, halo=0), _previous_tiles(fn, img, 0.5, 0.5, 7, 0))
+
+
+def _previous_tiles(fn, img, a, b, tile, halo):
+    """1.3.x の分割の計算 / The tiling loop of 1.3.x."""
+    src = np.asarray(img, np.float64)
+    out = np.empty(src.shape)
+    for y in range(0, src.shape[0], tile):
+        for x in range(0, src.shape[1], tile):
+            top, left = max(0, y - halo), max(0, x - halo)
+            part = np.asarray(fn(src[top:y + tile + halo, left:x + tile + halo], a, b), np.float64)
+            core = out[y:y + tile, x:x + tile]
+            core[...] = part[y - top:y - top + core.shape[0], x - left:x - left + core.shape[1]]
+    return out
+
+
+@pytest.mark.parametrize("halo", [0, 2, 16])
+def test_own_and_unmeasured_functions_keep_the_answer_of_1_3_with_a_warning(halo, tmp_path):
+    def own(v, a, _b):                                       # 端の幅で答えが変わる / depends on its window
+        return v - a * v.mean()
+
+    grey = np.random.default_rng(4).random((70, 65))
+    colour, holes, masked = np.dstack([grey] * 3), grey.copy(), np.ma.array(grey, mask=grey > 0.5)
+    holes[33, 20] = np.nan
+    for fn, images in ((own, (grey, colour, holes, masked, grey[:0])), (ops.RT["cv_gaussian"], (grey,))):
+        for img in images:
+            want = _previous_tiles(fn, img, 0.4, 0.5, 32, halo)
+            for call in (scale.process_tiled, scale.process_tiled_mt):
+                with pytest.warns(UserWarning, match="has not been measured.*trusted_callable=True"):
+                    np.testing.assert_array_equal(call(fn, img, 0.4, 0.5, tile=32, halo=halo), want)
+    with pytest.warns(UserWarning, match="has not been measured"):
+        out = scale.process_tiled_memmap(own, grey, np.empty_like(grey), 0.4, 0.5, tile=32, halo=halo)
+    np.testing.assert_array_equal(out, _previous_tiles(own, grey, 0.4, 0.5, 32, halo))
+    same = grey.copy()                                       # 同じ配列へ書き戻す使い方も続く / in place, as before
+    with pytest.warns(UserWarning, match="has not been measured"):
+        scale.process_tiled_memmap(lambda v, _a, _b: 2 * v, same, same, tile=32, halo=0)
+    np.testing.assert_array_equal(same, 2 * grey)
+
+
+@pytest.mark.parametrize("name", ["gaussian", "median", "max_filter", "threshold", "gdilate"])
+def test_colour_and_nan_images_keep_the_answer_of_1_3(name):
+    grey = np.random.default_rng(5).random((70, 65))
+    holes = grey.copy()
+    holes[33, 20] = np.nan
+    fn = ops.RT[name]
+    np.testing.assert_array_equal(scale.process_tiled(fn, holes, tile=32), _previous_tiles(fn, holes, 0.5, 0.5, 32, 16))
+    for img in (np.dstack([grey] * 3), np.ma.array(grey, mask=grey > 0.5)):
+        with pytest.warns(UserWarning, match="plain 2-D images only"):
+            got = scale.process_tiled(fn, img, tile=32)
+        np.testing.assert_array_equal(got, _previous_tiles(fn, img, 0.5, 0.5, 32, 16))
+
+
+@pytest.mark.parametrize("name", ["mean_box", "local_std", "kuwahara", "sigma_image", "local_thickness"])
+def test_operators_that_need_the_whole_image_keep_the_1_3_answer_with_one_warning(name):
+    img = np.random.default_rng(4).random((50, 60))
+    fn = ops.RT[name]
+    assert not scale.scale_class(name)["tile_safe"]
+    with pytest.warns(UserWarning, match="run_tiled") as seen:
+        got = scale.process_tiled(fn, img, tile=32, halo=16)
+    assert len([w for w in seen if "can differ" in str(w.message)]) == 1
+    np.testing.assert_array_equal(got, _previous_tiles(fn, img, 0.5, 0.5, 32, 16))
+
+
+def test_trusted_functions_are_silent_and_a_replaced_operator_counts_as_unmeasured(monkeypatch, recwarn):
+    img = np.eye(5)
+
+    def custom(v, _a, _b):
+        return v
+
+    np.testing.assert_array_equal(scale.process_tiled(custom, img, trusted_callable=True), img)
+    monkeypatch.setitem(ops.RT, "gaussian", custom)
+    assert scale.scale_class("gaussian")["tile_safe"] is False
+    np.testing.assert_array_equal(scale.process_tiled(custom, img, trusted_callable=True), img)
+    assert not [w for w in recwarn if "has not been measured" in str(w.message)]
+    with pytest.raises(TypeError, match="callable"):
+        scale.process_tiled("gaussian", img)

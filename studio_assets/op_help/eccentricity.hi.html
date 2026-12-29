@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">eccentricity — 2D <code style="color:#22d3bf">features</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">match</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">match</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;eccentricity&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">eccentricity</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (<code style="color:#22d3bf">lbl_eccentricity</code>)। जिस pipeline में पड़ोसी stage भी GPU पर हो, वहाँ GPU पर resident रहता है। अकेली call <code style="color:#22d3bf">device=&quot;cuda&quot;</code> होने पर भी CPU पर चलती है (मापा गया: अकेले यह CPU से तेज़ नहीं)</p>
@@ -11,13 +11,13 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/eccentricity.chain.jpg">eccentricity: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Ellipse parameters से निकले 3 shape संकेतक <code style="color:#22d3bf">(Anisometry, Bulkiness, StructureFactor)</code> को <code style="color:#22d3bf">match</code> sort के 3-component vector के रूप में लौटाता है (1 scalar से 3 मान नहीं दर्शाए जा सकते, इसलिए <code style="color:#22d3bf">area_center</code> जैसा ही रूप)।</p>
+<p>Ellipse parameters से निकले 3 shape संकेतक <code style="color:#22d3bf">(Anisometry, Bulkiness, StructureFactor)</code> को <code style="color:#22d3bf">match</code> डेटा प्रकार के 3-component vector के रूप में लौटाता है (1 scalar से 3 मान नहीं दर्शाए जा सकते, इसलिए <code style="color:#22d3bf">area_center</code> जैसा ही रूप)।</p>
 <p><code style="color:#22d3bf">Ra</code>/<code style="color:#22d3bf">Rb</code> को समान moments वाले ellipse की radii और <code style="color:#22d3bf">A</code> को क्षेत्रफल मानें तो</p>
 <p><code style="color:#22d3bf">Anisometry = Ra/Rb</code> (लंबापन; circle के लिए 1, निचली सीमा 1)</p>
 <p><code style="color:#22d3bf">Bulkiness = π·Ra·Rb / A</code> (ellipse का कितना भाग नहीं भरा है; circle के लिए 1)</p>
 <p><code style="color:#22d3bf">StructureFactor = Anisometry·Bulkiness - 1</code> (circle के लिए 0)</p>
 <p>HALCON के <code style="color:#22d3bf">eccentricity</code> (Shape features derived from the ellipse parameters.) के साथ <b>वही 3 मान, वही सूत्र</b> हैं। सभी 3 dimensionless हैं, इसलिए normalise नहीं किए गए।</p>
-<p>★2026-09-26 तक यह skimage की eccentricity <code style="color:#22d3bf">sqrt(1-(b/a)²)</code> लौटाता था, जो <b>इन 3 में से कोई भी नहीं है</b>, और वह भी 1 scalar के रूप में (circle पर 0.0 बनाम HALCON का 1.0, 4x80 की छड़ पर 0.999 बनाम 20.65)। 1 scalar से 3 मान व्यक्त नहीं हो सकते, इसलिए इसे <code style="color:#22d3bf">area_center</code> की तरह <code style="color:#22d3bf">match</code> sort में बदला गया। <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>।</p>
+<p>★2026-09-26 तक यह skimage की eccentricity <code style="color:#22d3bf">sqrt(1-(b/a)²)</code> लौटाता था, जो <b>इन 3 में से कोई भी नहीं है</b>, और वह भी 1 scalar के रूप में (circle पर 0.0 बनाम HALCON का 1.0, 4x80 की छड़ पर 0.999 बनाम 20.65)। 1 scalar से 3 मान व्यक्त नहीं हो सकते, इसलिए इसे <code style="color:#22d3bf">area_center</code> की तरह <code style="color:#22d3bf">match</code> डेटा प्रकार में बदला गया। <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>।</p>
 <p>region ख़ाली होने पर यह fail-soft नियम के अनुसार circle के मान <code style="color:#22d3bf">(1, 1, 0)</code> लौटाता है (components की संख्या input के साथ नहीं बदलती)। <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
 <p><code class="formula">S = \frac{\pi a^{2}}{A} - 1</code></p>
 <p>v के सबसे बड़े जुड़े हुए टुकड़े का मान</p>

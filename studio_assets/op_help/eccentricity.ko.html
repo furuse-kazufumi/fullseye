@@ -17,7 +17,7 @@
 <p><code style="color:#22d3bf">Bulkiness = π·Ra·Rb / A</code>(타원을 얼마나 채우지 못하는가. 원에서 1)</p>
 <p><code style="color:#22d3bf">StructureFactor = Anisometry·Bulkiness - 1</code>(원에서 0)</p>
 <p>HALCON의 <code style="color:#22d3bf">eccentricity</code> (Shape features derived from the ellipse parameters.)<b>와 같은 3개 값·같은 식</b>. 3개 모두 무차원이므로 정규화하지 않았다.</p>
-<p>★2026-09-26까지 skimage의 이심률 <code style="color:#22d3bf">sqrt(1-(b/a)²)</code>라는 <b>3개 중 어느 것도 아닌양</b>을 1개의 스칼라로 반환하고 있었다(원에서 0.0 대 HALCON의 1.0, 4x80 막대에서 0.999 대 20.65). 1개의 스칼라로는 3개 값을 표현할 수 없으므로 <code style="color:#22d3bf">area_center</code>와 같은 <code style="color:#22d3bf">match</code> sort로 바꿨다. <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
+<p>★2026-09-26까지 skimage의 이심률 <code style="color:#22d3bf">sqrt(1-(b/a)²)</code>라는 <b>3개 중 어느 것도 아닌양</b>을 1개의 스칼라로 반환하고 있었다(원에서 0.0 대 HALCON의 1.0, 4x80 막대에서 0.999 대 20.65). 1개의 스칼라로는 3개 값을 표현할 수 없으므로 <code style="color:#22d3bf">area_center</code>와 같은 <code style="color:#22d3bf">match</code> 데이터 종류로 바꿨다. <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p>영역이 비어 있을 때는 원의 값 <code style="color:#22d3bf">(1, 1, 0)</code>을 반환하는 fail-soft 사양이다(성분 수는 입력에 따라바뀌지 않는다). <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
 <p><code class="formula">S = \frac{\pi a^{2}}{A} - 1</code></p>
 <p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>

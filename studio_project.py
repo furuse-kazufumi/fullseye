@@ -482,14 +482,13 @@ def build_panel(parent, hooks):
         ic = _ICON.get(kind)
         if ic is None:
             pm = QtGui.QPixmap(16, 16); pm.fill(QtCore.Qt.transparent)
-            p = QtGui.QPainter(pm)
-            p.setRenderHint(QtGui.QPainter.Antialiasing)
-            p.setBrush(QtGui.QColor(_TONE.get(kind, "#6b7280"))); p.setPen(QtCore.Qt.NoPen)
-            p.drawRoundedRect(0, 0, 16, 16, 3, 3)
-            p.setPen(QtGui.QColor("#0b0e14"))
-            f = p.font(); f.setPixelSize(9 if len(_GLYPH.get(kind, "?")) > 1 else 11); f.setBold(True); p.setFont(f)
-            p.drawText(pm.rect(), QtCore.Qt.AlignCenter, _GLYPH.get(kind, "?"))
-            p.end()
+            with QtGui.QPainter(pm) as p:
+                p.setRenderHint(QtGui.QPainter.Antialiasing)
+                p.setBrush(QtGui.QColor(_TONE.get(kind, "#6b7280"))); p.setPen(QtCore.Qt.NoPen)
+                p.drawRoundedRect(0, 0, 16, 16, 3, 3)
+                p.setPen(QtGui.QColor("#0b0e14"))
+                f = p.font(); f.setPixelSize(9 if len(_GLYPH.get(kind, "?")) > 1 else 11); f.setBold(True); p.setFont(f)
+                p.drawText(pm.rect(), QtCore.Qt.AlignCenter, _GLYPH.get(kind, "?"))
             ic = _ICON[kind] = QtGui.QIcon(pm)
         return ic
 

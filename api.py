@@ -26,6 +26,8 @@ Discover ops with :func:`list_ops` / :func:`op_names`, or the CLI
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords, _with_kind_keys
+
 import os
 import warnings
 import sys
@@ -107,7 +109,7 @@ from stereo import (  # noqa: E402,F401
     speckle_filter, fill_disparity, disparity_confidence,
 )
 from measure import (line_profile, distance, angle,  # noqa: E402,F401
-                     region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric,
+                     region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric, roundness_profile,
                      fit_curve_principal_axis, fit_ellipse, fit_rectangle2,
                      fit_rectangle2_lsq)
 # 2026-11-09 op 点検: はみ出しを扱う NCC / 刻み指定の回転照合(ncc_locate / shape_locate の契約は不変)
@@ -153,7 +155,7 @@ from surfacelib import (material_catalog, oren_nayar, clearcoat_shade,  # noqa: 
 # op 別の入力補助(探す / すぐ動かす / 型を繋ぐ)。台帳 op ではなく利用の入口。
 import opassist  # noqa: E402,F401
 from opassist import (op_find, op_run, op_path, op_assist,  # noqa: E402,F401
-                      op_presets, op_producers, op_consumers, op_accepts, op_sorts)
+                      op_presets, op_producers, op_consumers, op_accepts, op_data_kinds, op_sorts)
 # 3-D metrology fits — the (depth, row, col) analogue of the 2-D fits above.
 # numpy-only (no torch), so always available; the torch-backed op registry below is guarded.
 from measure3d import (  # noqa: E402,F401
@@ -1373,7 +1375,7 @@ __all__ = [
     "match_descriptors", "match_keypoints",
     "video", "read_frames", "iter_frames", "frame_pairs", "write_video", "probe",
     "recipes", "recipe", "measure", "line_profile", "distance", "angle",
-    "region_perimeter_estimate", "fit_line", "fit_circle", "fit_circle_geometric", "fit_curve_principal_axis", "phase_correlation_shift", "fit_ellipse", "fit_rectangle2", "fit_rectangle2_lsq",
+    "region_perimeter_estimate", "fit_line", "fit_circle", "fit_circle_geometric", "roundness_profile", "fit_curve_principal_axis", "phase_correlation_shift", "fit_ellipse", "fit_rectangle2", "fit_rectangle2_lsq",
     "fit_line3", "fit_plane3", "fit_sphere3", "fit_circle3", "fit_surface_principal_axes",
     "smallest_box3", "smallest_box3_axis", "fit_box3", "smallest_sphere3", "inner_box3",
     "measure3d", "regionprops3d", "ops3d", "pipeline3d",
@@ -2004,7 +2006,7 @@ def _resolve(name: str):
             raise TypeError(
                 "%r is an n-ary operator (arity %d, inputs %s): call "
                 "fullseye.apply([%s], %r, a, b) with a list of inputs"
-                % (name, nop.arity, list(nop.in_sorts),
+                % (name, nop.arity, list(nop.in_kinds),
                    ", ".join("x%d" % i for i in range(nop.arity)), name))
         hint = _explain_unregistered(_opnames.REGISTRY_ALIASES.get(name, name))
         if hint is not None:
@@ -2037,7 +2039,7 @@ def _refuse_other_op(name, op) -> None:
         raise UnknownOperatorError(
             "%r is a typed-ledger operator with its own inputs, not an op for apply or a pipeline: fullseye.op_run(%r, <inputs>); "
             "fullseye.op_assist(%r) shows its inputs. For %s that apply gave under this name up to 1.3.3, write %r"
-            % (name, name, name, "the number" if op.out_sort == "feature" else "the result", op.name))
+            % (name, name, name, "the number" if op.out_kind == "feature" else "the result", op.name))
 
 
 #: 登録はされているが、その環境に無い optional 依存を要する op が投げる(fail-closed)。本体は backend_safe。
@@ -2229,7 +2231,7 @@ def _needs_binarise(a) -> bool:
 
 
 def _coerce_input(v, op):
-    """Gently match the array to the op's declared input sort (opt-in).
+    """Gently match the array to the op's declared input data kind (opt-in).
 
     Only a ``region`` input is touched. It is re-typed to a float64 {0,1} mask —
     never re-valued — when it is not already one:
@@ -2251,7 +2253,7 @@ def _coerce_input(v, op):
     the op could only ever return the whole foreground.
     """
     a = np.asarray(v)
-    if op.in_sort != "region":
+    if op.in_kind != "region":
         return v
     if op.name in _LABEL_READING_OPS:
         return v
@@ -2472,13 +2474,13 @@ def explain_pipeline(stages, shape=None, *, device: str = "auto", n: int = 1, as
     cur = None
     for i, nm in enumerate(names):
         op = found[i]
-        in_sort = getattr(op, "in_sort", None) or (op.in_sorts[0] if op is not None and hasattr(op, "in_sorts") else None)
-        out_sort = getattr(op, "out_sort", None)
+        in_sort = getattr(op, "in_kind", None) or (op.in_kinds[0] if op is not None and hasattr(op, "in_kinds") else None)
+        out_sort = getattr(op, "out_kind", None)
         if op is None:
             breaks.append({"index": i, "op": nm, "reason": "unknown_op", "expected": None, "got": cur})
             cur = None
         else:
-            if cur is not None and not _engine._compatible(cur, in_sort):
+            if cur is not None and not _engine._compatible(cur, in_sort, op.name):
                 breaks.append({"index": i, "op": nm, "reason": "sort_mismatch", "expected": in_sort, "got": cur})
             cur = _engine._thread_sort(cur, op)
         path = paths[i] if i < len(paths) else "cpu"
@@ -2750,9 +2752,9 @@ def _check_channel_axis(v, op):
         "operation cross colour channels. Process each channel separately %s, or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
         "%s"
-        % (op.name, op.in_sort, arr.shape[-1],
+        % (op.name, op.in_kind, arr.shape[-1],
            "(fullseye.apply(image[..., c], %r) for c in 0, 1, 2; channel_mode=\"split\" does it for a chain that ends in "
-           "an image or a number, not for a mask)" % op.name if op.out_sort == "region" else
+           "an image or a number, not for a mask)" % op.name if op.out_kind == "region" else
            "with channel_mode=\"split\" (in fullseye.apply and run_pipeline)",
            "The default policy preserves the historical numeric result but warns once per op; "
            "extra_checks='on' or on_error='raise' refuses this input."
@@ -2763,18 +2765,19 @@ def _check_channel_axis(v, op):
 
 def _check_input_sort(v, op):
     """Exception describing a clearly wrong input for *op*, or None (light, ndim-level check)."""
-    ok = _NDIM_OK.get(op.in_sort)
+    # この色境界 op は 2-D グレーも扱う。 / This colour edge op also accepts 2-D gray.
+    ok = (2, 3) if op.name == "edges_color_sub_pix_dizenzo" else _NDIM_OK.get(op.in_kind)
     if ok is None:
         return None
     try:
         arr = v if isinstance(v, np.ndarray) else np.asarray(v)
     except Exception as e:               # noqa: BLE001
-        return TypeError("op %r expects a %s array, got %r (%s)" % (op.name, op.in_sort, type(v).__name__, e))
+        return TypeError("op %r expects a %s array, got %r (%s)" % (op.name, op.in_kind, type(v).__name__, e))
     if arr.dtype.kind not in "biufc":
-        return TypeError("op %r expects a numeric %s array, got dtype %s" % (op.name, op.in_sort, arr.dtype))
+        return TypeError("op %r expects a numeric %s array, got dtype %s" % (op.name, op.in_kind, arr.dtype))
     if arr.ndim not in ok:
         return ValueError("op %r expects a %s (%s-D array), got shape %s"
-                          % (op.name, op.in_sort, "/".join(map(str, ok)), arr.shape))
+                          % (op.name, op.in_kind, "/".join(map(str, ok)), arr.shape))
     return None
 
 
@@ -2782,6 +2785,7 @@ def _check_input_sort(v, op):
 #: 見る sort。dtype は既に fail-closed だが、**値域は書いてあるだけで誰も検査して
 #: いなかった**(2026-09-08)。
 _RANGE_CONTRACT_SORTS = frozenset({"image", "color"})
+_SCALE_INVARIANT_EDGE_OPS = frozenset({"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"})
 
 #: [0,1] からこれだけ外れたら契約違反とみなす(丸め・フィルタのわずかな
 #: オーバーシュートを弾かないための幅)。
@@ -2803,9 +2807,9 @@ def _check_input_range(v, op, *, in_sort=None):
     """
     if _fssys().get_system("extra_checks") != "on":
         return None
-    in_sort = op.in_sort if in_sort is None else in_sort
+    in_sort = op.in_kind if in_sort is None else in_sort
     # abs_image は符号つき中間画像を受け取る。 / abs_image documents signed intermediates.
-    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image":
+    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image" or op.name in _SCALE_INVARIANT_EDGE_OPS:
         return None
     if isinstance(v, PrecisionUnion):
         if v.dtype.kind != "f" or 0 in v.shape:
@@ -2847,7 +2851,7 @@ def _check_image_volume_axis(v, op):
     and ``on_error='raise'`` reject it. Here a final axis of 1/3/4 is interpreted
     as gray/RGB/RGBA; any other 3-D shape is a volume.
     """
-    if op.in_sort not in ("image", "region"):
+    if op.in_kind not in ("image", "region"):
         return None
     # ``map::companding_mu_law`` は根拠付き seq<image> edge / a grounded
     # seq<image> edge. The base op is pointwise, so (N,H,W) is exactly the
@@ -2862,7 +2866,7 @@ def _check_image_volume_axis(v, op):
         "colour image). A volume needs a volume op (see fullseye.op_find); to run the 2-D op per slice, "
         "loop over the first axis. The default policy preserves the historical numeric result but warns "
         "once per op; extra_checks='on' or on_error='raise' refuses this input."
-        % (op.name, op.in_sort, arr.shape, arr.shape[-1]))
+        % (op.name, op.in_kind, arr.shape, arr.shape[-1]))
 
 
 def _check_color_channel_axis(v, op):
@@ -2875,11 +2879,13 @@ def _check_color_channel_axis(v, op):
     coercion; ``extra_checks='on'`` and ``on_error='raise'`` reject the ambiguous
     3-D shape at this boundary.
     """
-    if op.in_sort != "color" or op.name == "count_channels":
+    if op.in_kind != "color" or op.name == "count_channels":
         return None
     arr = v if isinstance(v, np.ndarray) else None
     if arr is None or arr.ndim != 3 or arr.shape[-1] in _IMAGE_LAST_AXIS_OK:
         return None
+    if op.name == "edges_color_sub_pix_dizenzo":
+        return ValueError(f"{op.name}: expected 1, 3 or 4 channels on the last axis, got shape {arr.shape}")
     return ValueError(
         "op %r expects a color array with last-axis length 1, 3, or 4, got shape %s "
         "(last axis %d). If channels are first, use np.moveaxis(x, 0, -1); for grayscale "
@@ -2903,7 +2909,7 @@ def _check_input_empty(v, op):
     空のフレームは「読めなかった」「ROI が画像の外」の下流症状なので、どの op でも同じ文で上流を指す。
     方針は他の入力検査と同じ(raise で止まり、fallback / warn では記録して sort の既定値)。
     """
-    if op.in_sort not in _REAL_RASTER_SORTS:
+    if op.in_kind not in _REAL_RASTER_SORTS:
         return None
     arr = v if isinstance(v, np.ndarray) else None
     if arr is not None and arr.size == 0:
@@ -2968,7 +2974,7 @@ def _guard_input(v, op, policy):
     range_error = _check_input_range(v, op) if err is None else None
     err = err or range_error or volume_axis or color_axis
     if err is None:
-        if op.in_sort in ("image", "color") and op.name != "abs_image":
+        if op.in_kind in ("image", "color") and op.name != "abs_image" and op.name not in _SCALE_INVARIANT_EDGE_OPS:
             _bs._warn_if_0_255(op.name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
@@ -2976,7 +2982,7 @@ def _guard_input(v, op, policy):
     warn_only = err is channel_axis and op.name not in _CHANNEL_REFUSED_BY_RAISE
     # 厳格な入口検査はフォールバック方針に優先する。
     # Opt-in range and axis checks take precedence over the fallback policy.
-    if ((policy == "raise" and not warn_only) or range_error is not None
+    if (op.name == "edges_color_sub_pix_dizenzo" or (policy == "raise" and not warn_only) or range_error is not None
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
@@ -2985,7 +2991,7 @@ def _guard_input(v, op, policy):
         _bs._notice(op.name, str(err))
         return
     # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
-    _bs.record(op.name, err, op.out_sort, source="input",
+    _bs.record(op.name, err, op.out_kind, source="input",
                slot="channel_axis" if err is channel_axis else "")
 
 
@@ -3059,7 +3065,7 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     (``atol`` scales by ``1/s``). The same ledger record / ``on_error="raise"``
     refusal as the dense rule, so an integer input is never silently accepted.
     """
-    in_sort = op.in_sort if in_sort is None else in_sort      # NaryOp has in_sorts[i]
+    in_sort = op.in_kind if in_sort is None else in_sort      # NaryOp has in_sorts[i]
     name = op.name if name is None else name
     if np.issubdtype(pu.dtype, np.floating):
         range_error = _check_input_range(pu, op, in_sort=in_sort)
@@ -3085,7 +3091,7 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
             "for uint8) or build the union from a float array." % (name, in_sort, pu.dtype))
     _bs.record(name,
                ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_sort, source="input")
+               op.out_kind, source="input")
     return pu.scale_shift(1.0 / s, 0.0)
 
 
@@ -3124,7 +3130,7 @@ def _reject_untyped(v, op_or_sort) -> None:
     "raise"`` でも止まらない)。|z| / Re / arg のどれを取るかは呼ぶ側の判断なので、ここでは
     選ばずに止める。
     """
-    sort = op_or_sort if isinstance(op_or_sort, str) else op_or_sort.in_sort
+    sort = op_or_sort if isinstance(op_or_sort, str) else op_or_sort.in_kind
     name = "" if isinstance(op_or_sort, str) else " %r" % op_or_sort.name
     if isinstance(v, np.ndarray):
         a = v
@@ -3178,10 +3184,10 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     the *sort*, not the dtype): a dtype outside the contract is wrong for every
     caller, and staying silent is what produced the wrong answers above.
 
-    ``in_sort`` / ``name`` override ``op.in_sort`` / ``op.name`` for one input of an
+    ``in_sort`` / ``name`` override ``op.in_kind`` / ``op.name`` for one input of an
     n-ary op (``NaryOp`` has ``in_sorts[i]``), exactly as in :func:`_pu_contract`.
     """
-    in_sort = op.in_sort if in_sort is None else in_sort
+    in_sort = op.in_kind if in_sort is None else in_sort
     name = op.name if name is None else name
     _refuse_masked(v, name)
     v = _plain_layout(v)
@@ -3211,7 +3217,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
         how = "%s -> float64 (/%g)" % (a.dtype, s)
     _bs.record(name,
                ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_sort, source="input")
+               op.out_kind, source="input")
     return out
 
 
@@ -3327,7 +3333,7 @@ def _try_fast(op, v, a, b):
         if _bs.is_strict():
             raise
         _FAST_OPEN.add(op.name)          # breaker opens: no more twin attempts until reset_fast()
-        _bs.record(op.name, e, op.out_sort, source="fast")
+        _bs.record(op.name, e, op.out_kind, source="fast")
         return _NOACCEL
 
 
@@ -3346,7 +3352,7 @@ def _try_accel(op, v, a, b, device):
         return _NOACCEL
     backend = accel
     try:
-        if op.in_sort == "volume":
+        if op.in_kind == "volume":
             import accel_vol
             accel_name = {core: name for name, (_fn, core) in accel_vol.VOL_ACCEL.items()}.get(op.name)
             backend = accel_vol
@@ -3359,7 +3365,7 @@ def _try_accel(op, v, a, b, device):
     except Exception as e:               # noqa: BLE001 - malformed table is a bug, not an absence
         if _bs.is_strict():
             raise
-        _bs.record(op.name, e, op.out_sort, source="gpu")
+        _bs.record(op.name, e, op.out_kind, source="gpu")
         _mark_gpu_decision_cpu("gpu_backend_error")
         return _NOACCEL
     if accel_name is None or (op.name in _GPU_OPEN and not _bs.is_strict()):
@@ -3380,7 +3386,7 @@ def _try_accel(op, v, a, b, device):
             raise RuntimeError("torch.cuda.is_available() is False")
         if backend is accel:
             return backend.run_batch(accel_name, [v], a, b, device)[0]
-        if op.in_sort == "volume":
+        if op.in_kind == "volume":
             return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
         template = _ops._MATCH_CTX.get("template")
         return backend.ncc_locate_batch([v], template, device)[0]
@@ -3389,7 +3395,7 @@ def _try_accel(op, v, a, b, device):
         if _bs.is_strict():
             raise e
         _GPU_OPEN.add(op.name)           # breaker opens: no more GPU attempts until reset_gpu()
-        _bs.record(op.name, e, op.out_sort, source="gpu")
+        _bs.record(op.name, e, op.out_kind, source="gpu")
         _mark_gpu_decision_cpu("gpu_failure")
         return _NOACCEL
 
@@ -3409,7 +3415,7 @@ def _try_accel_nary(nop, inputs, a, b, device):
         if _bs.is_strict():
             raise e
         _GPU_OPEN.add(nop.name)
-        _bs.record(nop.name, e, nop.out_sort, source="gpu")
+        _bs.record(nop.name, e, nop.out_kind, source="gpu")
         return _NOACCEL
 
 
@@ -3431,7 +3437,7 @@ def _try_shadow(op, v, a, b):
         if _bs.is_strict():
             raise
         _GPU_OPEN.add(op.name)
-        _bs.record(op.name, e, op.out_sort, source="gpu")
+        _bs.record(op.name, e, op.out_kind, source="gpu")
         return _NOACCEL
 
 
@@ -3552,12 +3558,12 @@ def _split_out_sort(ops_) -> str:
         if op is _SHOW_OP:
             raise ChannelModeError("channel_mode='split': the stage show_image has no single picture to show; "
                                    "use show=True for the result")
-        if {op.in_sort, op.out_sort} & {"color", "rgbimage"}:
+        if {op.in_kind, op.out_kind} & {"color", "rgbimage"}:
             raise ChannelModeError("channel_mode='split': op %r is meant for colour (%s -> %s) and needs all channels "
-                                   "together. Call it without channel_mode" % (op.name, op.in_sort, op.out_sort))
-        if i == 0 and op.in_sort not in ("image", "region", "any"):
+                                   "together. Call it without channel_mode" % (op.name, op.in_kind, op.out_kind))
+        if i == 0 and op.in_kind not in ("image", "region", "any"):
             raise ChannelModeError("channel_mode='split': op %r takes a %s, not a 2-D image, so there are no colour "
-                                   "channels to split. Call it without channel_mode" % (op.name, op.in_sort))
+                                   "channels to split. Call it without channel_mode" % (op.name, op.in_kind))
         out = _engine._thread_sort(out, op)
     return out
 
@@ -3745,8 +3751,8 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         op = find_op(name)
         several = isinstance(image, (list, tuple)) and op is None
         for i, x in enumerate(image if several else [image], 1):
-            course.add(_unwrap_image(x), "input %d" % i if several else "input", sort=getattr(op, "in_sort", None))
-        course.add(out, _stage_label(name, a, b), sort=getattr(op, "out_sort", None))
+            course.add(_unwrap_image(x), "input %d" % i if several else "input", data_kind=getattr(op, "in_kind", None))
+        course.add(out, _stage_label(name, a, b), data_kind=getattr(op, "out_kind", None))
         course.done()
         return out
     if _validation_enabled(execution_context):
@@ -3949,6 +3955,16 @@ def _nonfinite_leaf(x, depth=0):
         return None
     if isinstance(x, dict):
         for k, v in x.items():
+            # 段差の op の出力だけは、点と対応する位置誤差の NaN が未推定を表す。ほかの輪郭の NaN は 1.3 と同じく断る。
+            # Only the output of the step operators may hold an unavailable error. Other contours with NaN are refused.
+            if (k == "standard_error" and "shape" in x and isinstance(x.get("refined"), list)
+                    and isinstance(x.get("reasons"), list) and isinstance(x.get("cs"), list) and isinstance(v, list)):
+                if len(v) == len(x["cs"]) and all(
+                    isinstance(p, np.ndarray) and p.ndim == 2 and p.shape[1] == 2
+                    and isinstance(s, np.ndarray) and s.shape == (len(p),) and s.dtype.kind == "f"
+                    and not np.isinf(s).any() for p, s in zip(x["cs"], v)
+                ):
+                    continue
             hit = _nonfinite_leaf(v, depth + 1)
             if hit is not None:
                 return "key %r: %s" % (k, hit)
@@ -4003,8 +4019,8 @@ def _refuse_masked(image, name):
 class _NaryInput(NamedTuple):
     """n 項 op の入力 1 本を :func:`_guard_input` に渡すための op 相当(名前・その入力の sort・出力 sort)。"""
     name: str
-    in_sort: str
-    out_sort: str
+    in_kind: str
+    out_kind: str
 
 
 def _cpu_core(op, v, a, b, source):
@@ -4012,8 +4028,8 @@ def _cpu_core(op, v, a, b, source):
             and source.ndim == 2 and source.size):
         # 入力契約と警告の後で元のバイト値を使う。 / Use the original bytes after input checks and warnings.
         out = _ops._median(v, a, b, byte_samples=source)
-        _bs._note_nonfinite(out, v, op.out_sort, op.name)
-        return _bs.sanitize(out, v, op.out_sort)
+        _bs._note_nonfinite(out, v, op.out_kind, op.name)
+        return _bs.sanitize(out, v, op.out_kind)
     return _ops.RT[op.name](v, a, b)
 
 
@@ -4034,11 +4050,11 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
             raise TypeError(
                 "%r is an n-ary operator (arity %d, inputs %s): call "
                 "fullseye.apply([%s], %r, a, b) with a list of inputs"
-                % (name, nop.arity, list(nop.in_sorts),
+                % (name, nop.arity, list(nop.in_kinds),
                    ", ".join("x%d" % i for i in range(nop.arity)), name))
         if len(image) != nop.arity:
             raise TypeError("%r takes %d inputs %s, got %d"
-                            % (name, nop.arity, list(nop.in_sorts), len(image)))
+                            % (name, nop.arity, list(nop.in_kinds), len(image)))
         if any(isinstance(x, PrecisionUnion) for x in image):
             # two unions with the same tiling run a closed op (precision_union.LAZY_NARY)
             # tile-by-tile without materialising; anything else materialises the
@@ -4048,14 +4064,14 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                     and all(isinstance(x, PrecisionUnion) for x in image)
                     and image[0]._same_tiling(image[1])):
                 pus = [_pu_contract(x, nop, policy, in_sort=srt, name=name)
-                       for x, srt in zip(image, nop.in_sorts)]
+                       for x, srt in zip(image, nop.in_kinds)]
                 if all(p is not None for p in pus):
                     return lazy(pus[0], pus[1], a, b)
             image = [x.to_dense() if isinstance(x, PrecisionUnion) else x for x in image]
-        for x, srt in zip(image, nop.in_sorts):
+        for x, srt in zip(image, nop.in_kinds):
             _reject_untyped(x, srt)
         inputs = [(_coerce_sort(x, srt) if coerce else np.asarray(x))
-                  for x, srt in zip(image, nop.in_sorts)]
+                  for x, srt in zip(image, nop.in_kinds)]
         # ★2026-11-04(外部監査 v0.9.0 F2): 単入力の apply / run_pipeline と PrecisionUnion の n-ary 経路は
         #   dtype 契約(_contract_dtype)を通るのに、密な配列の n-ary だけが通らず、uint8 の 32 + 32 が
         #   on_error="raise" でも例外も台帳記録も無く 1.0(正しくは 64/255)になっていた。入力ごとに同じ規則で。
@@ -4063,14 +4079,14 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         inputs = [(np.asarray(x, np.float64) if (i == 1 and name in _NARY_KERNEL_SECOND
                                                  and np.asarray(x).dtype.kind in "bui")
                    else _contract_dtype(x, nop, policy, in_sort=srt, name=name))
-                  for i, (x, srt) in enumerate(zip(inputs, nop.in_sorts))]
+                  for i, (x, srt) in enumerate(zip(inputs, nop.in_kinds))]
         # ★2026-11-05(敵対的検証 C11): 単入力の apply にある _guard_input(空・次元・色軸・extra_checks の
         #   値域)が n 項に無く、空 (0, 0) / 1-D / 4-D / 0..50 の入力が on_error="raise" でも例外も台帳記録も
         #   無く通っていた。入力ごとに同じ検査(その入力の sort で)。畳み込みの核は画像でないので外す。
-        for i, (x, srt) in enumerate(zip(inputs, nop.in_sorts)):
+        for i, (x, srt) in enumerate(zip(inputs, nop.in_kinds)):
             if i == 1 and name in _NARY_KERNEL_SECOND:
                 continue
-            _guard_input(x, _NaryInput(name, srt, nop.out_sort), policy)
+            _guard_input(x, _NaryInput(name, srt, nop.out_kind), policy)
         # the n-ary functions carry no guard of their own: give them the same recorded,
         # sanitised fail-soft as every backend op (strict mode re-raises inside guard)
         def body(v0, aa, bb):
@@ -4088,7 +4104,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         # 付与で発見)。核を取る op だけ名指しで外す。
         shapes = [x.shape for x in inputs if isinstance(x, np.ndarray)]
         if (len(shapes) == len(inputs) and len(set(shapes)) > 1 and name not in _NARY_KERNEL_SECOND
-                and all(s in _REAL_RASTER_SORTS for s in nop.in_sorts)):
+                and all(s in _REAL_RASTER_SORTS for s in nop.in_kinds)):
             err = ValueError("%r: its %d raster inputs must share one shape, got %s — crop, pad or "
                              "resize explicitly first (e.g. fullseye.apply(x, 'crop_rectangle1') or "
                              "'zoom_image_size'); under on_error='fallback' the first input is returned unchanged"
@@ -4096,9 +4112,9 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
 
             def body(v0, aa, bb, _e=err):   # noqa: F811 - the mismatch replaces the op body on purpose
                 raise _e
-        w = _bs.guard(body, nop.out_sort, name=name)
-        out = _run_guarded(name, lambda: w(inputs[0], a, b), policy, nop.out_sort, inputs[0])
-        if nop.out_sort == "feature":
+        w = _bs.guard(body, nop.out_kind, name=name)
+        out = _run_guarded(name, lambda: w(inputs[0], a, b), policy, nop.out_kind, inputs[0])
+        if nop.out_kind == "feature":
             return float(np.asarray(out).reshape(-1)[0])
         return out
     if isinstance(image, (list, tuple)):                 # legacy: a nested list IS an image
@@ -4144,8 +4160,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return res
         return _cpu_core(op, v, a, b, image)
 
-    out = _run_guarded(op.name, _call, policy, op.out_sort, v)
-    if op.out_sort == "feature":
+    out = _run_guarded(op.name, _call, policy, op.out_kind, v)
+    if op.out_kind == "feature":
         return float(np.asarray(out).reshape(-1)[0])
     return out
 
@@ -4262,11 +4278,11 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> Non
     cur = None
     prev = None
     for i, op in enumerate(ops_, 1 + stage_offset):
-        if cur is not None and not _engine._compatible(cur, op.in_sort):
+        if cur is not None and not _engine._compatible(cur, op.in_kind, op.name):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
                 "-- the chain was refused before any stage ran; %s"
-                % (where, i, op.name, op.in_sort, i - 1, prev, cur, _engine._chain_remedy(cur, op.in_sort, op.name)))
+                % (where, i, op.name, op.in_kind, i - 1, prev, cur, _engine._chain_remedy(cur, op.in_kind, op.name)))
         cur = _engine._thread_sort(cur, op)
         prev = op.name
 
@@ -4361,7 +4377,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                     return res
             return _cpu_core(_op, _v, _a, _b, source)
 
-        v = _run_guarded(op.name, _stage, policy, op.out_sort, v)
+        v = _run_guarded(op.name, _stage, policy, op.out_kind, v)
         yield v
 
 
@@ -4377,7 +4393,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     tuning (the CLI cannot do this in a single call).
 
     ``coerce`` applies to the entry array only: every later value is an op output
-    that already carries its declared sort, and region ops binarise at 0.5
+    that already carries its declared data kind, and region ops binarise at 0.5
     themselves, so re-coercing mid-chain would only strip gray levels a stage may
     still want (see :func:`_coerce_input`).
 
@@ -4403,7 +4419,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     is the same with and without it.
 
     **Checked before any stage runs, whatever ``on_error`` is**: every op name resolves,
-    adjacent stages agree on their sort (a ``ValueError`` names the stage and both sorts;
+    adjacent stages agree on their data kind (a ``ValueError`` names the stage and both data kinds;
     ``identity``-style ``"any"`` ops keep the incoming sort) and every stage's knobs pass
     the same check as :func:`apply` (non-finite refused; outside 0..1 clamped and
     recorded, or refused under ``on_error="raise"``). See :func:`_check_chain_sorts`.
@@ -4550,10 +4566,10 @@ def _run_pipeline_unrecorded(image, stages, a, b, coerce, device, on_error, fast
 
     v = image
     if course is not None:
-        course.add(image, "input", sort=getattr(ops_[0], "in_sort", None) if ops_ else None)
+        course.add(image, "input", data_kind=getattr(ops_[0], "in_kind", None) if ops_ else None)
     for stage, op, v in zip(full, ops_, _pipeline_steps(image, full, ops_, coerce, policy, _fast_on(fast), course=course)):
         if course is not None and stage[0] != _SHOW:
-            course.add(v, _stage_label(*stage), sort=getattr(op, "out_sort", None))
+            course.add(v, _stage_label(*stage), data_kind=getattr(op, "out_kind", None))
     if course is not None:
         course.done()
     return v
@@ -4582,14 +4598,14 @@ def _rows():
     for o in _ops.REGISTRY:
         if o.halcon:
             peers.setdefault(o.halcon, []).append(o.name)
-    rows = [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_sort,
-             "out_sort": o.out_sort, "category": o.category, "tier": "registry",
+    rows = [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_kind,
+             "out_sort": o.out_kind, "category": o.category, "tier": "registry",
              "knobs": knob_summary(o.name), "native_guard": guards.get(o.name),
              "halcon_peers": sorted(n for n in peers.get(o.halcon, []) if n != o.name) if o.halcon else []}
             for o in _ops.REGISTRY]
-    rows += [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_sorts[0],
-              "out_sort": o.out_sort, "category": "nary", "tier": "nary",
-              "arity": o.arity, "in_sorts": list(o.in_sorts), "knobs": knob_summary(o.name)}
+    rows += [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_kinds[0],
+              "out_sort": o.out_kind, "category": "nary", "tier": "nary",
+              "arity": o.arity, "in_sorts": list(o.in_kinds), "knobs": knob_summary(o.name)}
              for o in {id(o): o for o in _nary_by_name().values()}.values()]
     return rows
 
@@ -4607,14 +4623,14 @@ def algo_rows() -> list[dict]:
         import algo
     except Exception:  # noqa: BLE001 - the general tier is optional; never break the image UI
         return []
-    return [{"name": op.name, "halcon": None, "in_sort": op.in_sort,
-             "out_sort": op.out_sort, "category": "algo:" + op.category,
+    return [_with_kind_keys({"name": op.name, "halcon": None, "in_sort": op.in_kind,
+             "out_sort": op.out_kind, "category": "algo:" + op.category,
              "tier": "z_algo", "backend": "general", "provenance": op.provenance,
-             "desc": op.doc}          # packed-input contract (surfaced read-only in the UI help card)
+             "desc": op.doc})          # packed-input contract (surfaced read-only in the UI help card)
             for op in algo.ALGO_REGISTRY]
 
 
-def ledger_rows() -> list[dict]:
+def ledger_rows(*, data_kind_keys: bool = True) -> list[dict]:
     """Rows for the typed-ledger tier (``opassist._LEDGERS``), shaped like ``_rows()``.
 
     ★2026-09-25(外部レポート 第 58 報 N218 の一次検証から): ``list_ops()`` は
@@ -4652,7 +4668,8 @@ def ledger_rows() -> list[dict]:
                          "tier": "ledger", "ledger": mod_name, "dim": dim,
                          "in_sorts": ins})
     assert rows, "台帳層が空(opassist._LEDGERS が 1 op も返さない)"
-    return rows
+    # Keep the legacy index projection available / 機械可読索引の既存の形も選べるようにする。
+    return [_with_kind_keys(row) for row in rows] if data_kind_keys else rows
 
 
 def _fold(text: str) -> str:
@@ -4661,9 +4678,10 @@ def _fold(text: str) -> str:
     return "".join(ch for ch in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(ch)).casefold()
 
 
-def list_ops(sort: str | None = None, search: str | None = None,
+@_kind_keywords(sort="data_kind")
+def list_ops(data_kind: str | None = None, search: str | None = None,
              include_algo: bool = False, include_ledger: bool = False) -> list[dict]:
-    """Every operator as a uniform dict. Filter by input *sort* and/or *search*
+    """Every operator as a uniform dict. Filter by input *data_kind* and/or *search*
     (substring over name/halcon/category). *include_algo* (default False, so the image
     focus is unchanged for every existing caller) appends the general-algorithm tier.
 
@@ -4677,7 +4695,7 @@ def list_ops(sort: str | None = None, search: str | None = None,
 
     Each row carries ``"knobs"`` = :func:`knob_summary` (what ``a`` / ``b`` do, as measured;
     ``None`` when the op has not been measured) and, for the ``"nary"`` tier, ``"arity"`` and
-    ``"in_sorts"`` (call those with ``apply([x0, x1], name)``). Registry rows also carry
+    ``"in_kinds"`` (call those with ``apply([x0, x1], name)``). Registry rows also carry
     ``"native_guard"``: the reason text when the op's native backend is known to crash or hang on
     degenerate input and an entry gate refuses such input first (``ops.NATIVE_CRASHES_ON_DEGENERATE``),
     ``None`` otherwise, and ``"halcon_peers"``: the other registry ops that claim the same HALCON
@@ -4685,31 +4703,34 @@ def list_ops(sort: str | None = None, search: str | None = None,
     name equals it, else to the explicit ``_ALIAS_CANONICAL`` row, so the choice is fixed, not the
     first hit.
 
-    *sort* and *search* are both case-insensitive, and *search* ignores accents
+    入力のデータ種と検索語で op のメタデータを絞り込む。
+
+    *data_kind* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
     kw = _fold(search or "")
-    requested_sort = sort
-    if sort and _fold(sort) != "any":
-        from fullseye.opsearch import check_vocab, normalize_sort
-        sort = check_vocab(sort, "sort")
-    sort_key = _fold(sort or "")
+    requested_sort = data_kind
+    if data_kind:
+        from fullseye.opsearch import check_vocab, normalize_data_kind
+        if _fold(data_kind) != "any":
+            data_kind = check_vocab(data_kind, "sort")
+    sort_key = _fold(data_kind or "")
     rows = (_rows() + (algo_rows() if include_algo else [])
             #: ``knobs`` はここで足す —— 台帳の行は**機械可読索引と 1 バイト同じ形**に
             #: 保つ(``imgevolve._ledger_rows`` がこの関数に委譲するため、鍵を 1 つ足すと
             #: ``docs/OP_INDEX.json`` が動く)。台帳 op は ``a`` / ``b`` を取らないので常に None。
-            + [dict(r, knobs=None) for r in (ledger_rows() if include_ledger else [])])
+            + [dict(r, knobs=None) for r in (ledger_rows(data_kind_keys=False) if include_ledger else [])])
     if sort_key:
         known = sorted({r["in_sort"] for r in rows if r["in_sort"]})
         raw_key = _fold(requested_sort or "")
         if raw_key not in {_fold(k) for k in known} and sort_key not in {_fold(k) for k in known} \
-                and normalize_sort(requested_sort) not in {normalize_sort(k) for k in known}:
+                and normalize_data_kind(requested_sort) not in {normalize_data_kind(k) for k in known}:
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
-            raise ValueError("list_ops: unknown sort %r; choose from: %s" % (sort, ", ".join(known)))
+            raise ValueError("list_ops: unknown data kind %r; choose from: %s" % (data_kind, ", ".join(known)))
     out = []
     for r in rows:
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
-            canonical_match = normalize_sort(r["in_sort"]) == normalize_sort(requested_sort)
+            canonical_match = normalize_data_kind(r["in_sort"]) == normalize_data_kind(requested_sort)
             if not (raw_match or canonical_match):
                 continue
         hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])
@@ -4719,7 +4740,8 @@ def list_ops(sort: str | None = None, search: str | None = None,
     #: ★台帳には**入力ゼロ**の op(カタログを返すだけ)が在り ``in_sort`` が None になる。
     #: 生の None を並べ替えの鍵に混ぜると TypeError で落ちる —— レジストリと n-ary だけ
     #: だった頃は None が現れなかったので、この鍵は 2026-09-25 まで壊れずに済んでいた。
-    return sorted(out, key=lambda r: (r["tier"], r["in_sort"] or "", r["name"]))
+    return sorted((_with_kind_keys(row) for row in out),
+                  key=lambda r: (r["tier"], r["in_kind"] or "", r["name"]))
 
 
 def op_names(include_nary: bool = False) -> list[str]:
@@ -4747,14 +4769,17 @@ def categories() -> list[str]:
 
 
 # ---- optional file helpers (cv2) ------------------------------------------- #
-def read_image(path: str, sort: str = "image"):
-    """Load *path* as a float64 array matching *sort* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
+@_kind_keywords(sort="data_kind")
+def read_image(path: str, data_kind: str = "image"):
+    """Load *path* as a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
     ``"region"`` = grey > 0.5). Goes through :func:`imgio.load` (needs opencv-python or Pillow):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
 
     ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
-    same numbers as from its file. A colour picture becomes grey unless ``sort="color"`` is asked for, as with files.
+    same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
+
+    データ種を指定して読み込む。未指定なら濃淡画像。
 
     ★2026-09-20(GenSpark 第 18 報 N78): 以前は cv2.imread の None を全部 FileNotFoundError にしていた
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
@@ -4762,10 +4787,10 @@ def read_image(path: str, sort: str = "image"):
     import imgio
     if isinstance(path, str) and path[:8].lower().startswith("window:"):
         from fullseye_view import source_window, window_image
-        g = window_image(source_window(path), "color" if sort == "color" else "image")[0]
+        g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
     else:
-        g = imgio.load(path, color=(sort == "color"))
-    if sort == "region":
+        g = imgio.load(path, color=(data_kind == "color"))
+    if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)
 

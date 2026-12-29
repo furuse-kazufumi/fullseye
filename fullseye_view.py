@@ -11,6 +11,8 @@ This module is light on purpose (standard library; NumPy and Pillow only when a 
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import json
 import math
 import numbers
@@ -797,10 +799,11 @@ class Item(dict):
 _MISSING = object()
 
 
-def pack(value=_MISSING, /, kind=None, **options):
+@_kind_keywords(sort="data_kind")
+def pack(value=_MISSING, /, kind=None, *, data_kind=None, **options):
     """The message for *value*: asks the kinds of content in turn (``fullseye_view_kinds``). ``TypeError`` when none can show it.
 
-    *kind* is a name of ``KINDS``, or points, mesh, height, depth, volume for 3-D; *sort* is the type that Fullseye gave the value;
+    *kind* is a name of ``KINDS``, or points, mesh, height, depth, volume for 3-D; *data_kind* is the type that Fullseye gave the value;
     the other *options* are those of the kind."""
     if value is _MISSING:                                        # pack(value=picture); beside a value it is an option of a chart
         if "value" not in options:
@@ -809,7 +812,7 @@ def pack(value=_MISSING, /, kind=None, **options):
     if isinstance(value, Item):
         return value
     import fullseye_view_kinds
-    item = fullseye_view_kinds.pack(value, kind, **options)
+    item = fullseye_view_kinds.pack(value, kind, data_kind=data_kind, **options)
     if item is None:
         raise TypeError("there is nothing to show in this %s: give a file name, an array or a result that holds a picture, a table or 3-D data"
                         % type(value).__name__)
@@ -821,9 +824,10 @@ def _title_of(item, value):
     return os.path.basename(path) if path else ""
 
 
+@_kind_keywords(sort="data_kind")
 def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None, at=None, area=None, labels=False, kind=None,
          label=None, source=None, file=None, server=None, run=None, text=None, table=None, number=None, graph=None, append=False,
-         sort=None, options=None, timing=None, **words):
+         data_kind=None, options=None, timing=None, **words):
     """Show a picture, a text, a table, a number, a graph or 3-D content to the person: in a window that stays open while you go on.
 
 
@@ -873,6 +877,9 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     kind : str, optional
         "3d" shows an N x 3 array as points and a 2-D array as heights; more exactly points, mesh, height, depth or volume. A mesh
         ``(vertices, faces)`` and files such as PLY, OBJ, STL are shown in 3-D without a word.
+    data_kind : str, optional
+        The data kind supplied by the operator, such as ``points`` or ``region``.
+        演算子が返した値のデータ種。例として ``points`` や ``region`` を指定できる。
     view, unit, up, spacing, exaggerate, colors, values, ... : optional
         For 3-D: ``view="top"`` (oblique, front, back, left, right, top, bottom, or "30,20": turned by 30, looking down by 20 degrees),
         ``unit="mm"``; the others are listed in ``fullseye_view3d.OPTIONS``. ``at`` is x, y, z here.
@@ -910,7 +917,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         from fullseye_view_text import ready
         item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)
     else:
-        item = pack(x, kind=kind, sort=sort, labels=labels, append=append, title=title or "", **words)
+        item = pack(x, kind=kind, data_kind=data_kind, labels=labels, append=append, title=title or "", **words)
         if item["kind"] in ("text", "table", "number", "graph"):
             from fullseye_view_text import headline
             title = title or (None if append else headline(item))   # the newest line of a log is no title
@@ -1043,13 +1050,14 @@ def say(answer):
         pass
 
 
-def picture_rank(value, sort=None):
+@_kind_keywords(sort="data_kind")
+def picture_rank(value, data_kind=None):
     """2: *value* can be shown; 1: numbers that could be a picture but look more like points or boxes (N x 2, N x 4); 0: nothing to see.
-    *sort* is the type that Fullseye gave it: points, a mesh and a volume are shown in 3-D."""
+    *data_kind* is the type that Fullseye gave it: points, a mesh and a volume are shown in 3-D."""
     if isinstance(value, (str, os.PathLike, Item)):
         return 2
     from fullseye_view3d import wanted
-    if wanted(value, sort=sort) is not None:
+    if wanted(value, data_kind=data_kind) is not None:
         return 2
     from fullseye_view_source import find_picture, looks_like_picture
     found = find_picture(value)
@@ -1089,13 +1097,15 @@ class Steps:
         self.numbers, self.former = [], None                     # numbers measured in the last picture; that picture as it was shown
         self.asked = True                                        # False: only the steps show_image are shown, not the result
 
-    def add(self, value, label, **options):
+    @_kind_keywords(sort="data_kind")
+    def add(self, value, label, *, data_kind=None, **options):
         """*value* after the next step; *label* is the name of the op with its values ("input" for what goes in: it has no number)."""
         first = label.startswith("input")
         self.count += not first
         text = "step %d: %s" % (self.count, label) if self.every and not first else label
         self.names += [] if first else [label]
-        rank = picture_rank(value, options.get("sort"))
+        options["data_kind"] = data_kind
+        rank = picture_rank(value, data_kind)
         self.other = None if rank else (value, text)
         if not rank or rank < self.rank:                         # a number, or points after a picture
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
@@ -1110,13 +1120,14 @@ class Steps:
             self.rank, self.missing, self.numbers, self.former = rank, [], [], None
             self.result = (value, " > ".join([n.split(" ")[0] for n in self.names[:-1]] + [label]), options)
 
-    def now(self, value=None, label="", **options):
+    @_kind_keywords(sort="data_kind")
+    def now(self, value=None, label="", *, data_kind=None, **options):
         """Show the last picture so far at once, also when only the result is wanted (the step ``show_image``).
 
         *value* with its *label*: the picture that this step was given, when that is another one than the last (steps that are
         no simple chain)."""
         if value is not None and not self.every and (self.result is None or self.result[0] is not value):
-            self._show(value, label, options)
+            self._show(value, label, dict(options, data_kind=data_kind))
         elif self.result is not None:
             value, label, options = self.result
             self.result, missing = None, self.missing
@@ -1134,7 +1145,7 @@ class Steps:
             if self.numbers:
                 value = pack(value, labels=options.get("labels", False))
                 value["meta"]["number"] = ", ".join(self.numbers)
-            one = picture_rank(value, options.get("sort")) and getattr(value, "ndim", 0) == 2
+            one = picture_rank(value, options.get("data_kind")) and getattr(value, "ndim", 0) == 2
             answer = show(value, label=text, options=self.colours if one and self.colours else None, **dict(self.options, **options))
         except TypeError:
             self.missing.append("%s gives %s, no picture" % (text, _called(value)))
@@ -1229,15 +1240,16 @@ def window_data(window=None, server=None, exact=False):
     return (arrays[0].astype(bool) if answer.get("bool") else arrays[0]), answer
 
 
-def window_image(window, sort="image", server=None, readable=os.path.isfile):
+@_kind_keywords(sort="data_kind")
+def window_image(window, data_kind="image", server=None, readable=os.path.isfile):
     """``(array, facts)``: the picture of a window as an input for an op: the same numbers as from the file that it was read from.
 
-    *sort*: "image" (grey), "color" or "region". ``facts["grey_from_colour"]`` is true when the window holds colour and grey was asked
+    *data_kind*: "image" (grey), "color" or "region". ``facts["grey_from_colour"]`` is true when the window holds colour and grey was asked
     for. *readable* says whether the file may be read again; when it may not, or has changed, the numbers of the window are taken."""
     array, facts = window_data(window, server)
     if array.ndim < 2:
         raise ValueError("the window %s holds no picture" % facts.get("window", window))
-    path, colour, value = facts.get("file"), sort == "color", None
+    path, colour, value = facts.get("file"), data_kind == "color", None
     if path and facts.get("stamp") and not path.lower().endswith(".npy") and readable(path):
         try:
             now = os.stat(path)
@@ -1250,7 +1262,7 @@ def window_image(window, sort="image", server=None, readable=os.path.isfile):
         from fullseye_view_source import as_loaded
         value = as_loaded(array, colour)
     facts["grey_from_colour"] = array.ndim == 3 and not colour
-    if sort == "region":
+    if data_kind == "region":
         import api
         api._warn_if_labels_are_lost(value, "window:%s" % (facts.get("window") or window))
         return (value > 0.5).astype(value.dtype), facts

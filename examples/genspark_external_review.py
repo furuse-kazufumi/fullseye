@@ -20,7 +20,7 @@
    ``knobs``(``a`` の効き方 continuous / discrete / unused、``b`` を使うか、実測の無い op は None)が乗り、
    CLI は ``fullseye apply add_image a.png out.png --input2 b.png`` で 2 入力の op を呼べる(第 18〜20 報 N60 / I1)
 8. 台帳の引き方は fail-closed —— ``op_producers`` / ``op_consumers`` は未知の型(と op 名)を ValueError で断り
-   (``op_sorts()`` が型名の一覧)、``op_presets`` は未知の op を断る。``write_wav`` の ``path`` は台帳でデータ扱いされず、
+   (``op_data_kinds()`` が型名の一覧)、``op_presets`` は未知の op を断る。``write_wav`` の ``path`` は台帳でデータ扱いされず、
    配列や None を渡すと 1 文の TypeError(stdlib の Wave_write が「Exception ignored」を吐かない)。
    入口の関門を持つ 4 op は ``list_ops()`` の ``native_guard`` に理由が載る(第 15・16 報 N67 / N68 / N69 / N71)
 9. 画像 I/O は失敗を捨てない —— ``write_image`` は親ディレクトリ不在・書けない拡張子で 1 文の例外(以前は cv2 の False を
@@ -175,8 +175,8 @@ def main() -> int:
     print("    CLI       : fullseye apply add_image a.png out.png --input2 b.png   (2 inputs; 1-input ops refuse --input2)")
 
     # 8. 台帳の引き方は fail-closed、write_wav の path、入口の関門の可視性(第 15・16 報)
-    sorts = fs.op_sorts()
-    assert "normalmap" in sorts and "signal" in sorts and fs.op_producers("normalmap")
+    data_kinds = fs.op_data_kinds()
+    assert "normalmap" in data_kinds and "signal" in data_kinds and fs.op_producers("normalmap")
     for bad, why in (("no_such_sort", "unknown sort"), ("gaussian", "op name")):
         try:
             fs.op_producers(bad)
@@ -201,8 +201,8 @@ def main() -> int:
     assert spec["path"]["kind"] != "data" and spec["x"]["kind"] == "data" and spec["x"]["sort"] == "signal"
     guarded = {r["name"]: r["native_guard"] for r in rows.values() if r.get("native_guard")}
     assert {"cv_cc_count", "xsitk_minmax_curv_flow", "xsk3_h_minima", "xsk_random_walker"} <= set(guarded)
-    print("8.  ledger    : %d sorts; unknown sort / op name / unknown op are ValueError; write_wav(path, x) refuses a non-path;"
-          " %d ops carry native_guard" % (len(sorts), len(guarded)))
+    print("8.  ledger    : %d data kinds; unknown data kind, op name or op raises ValueError; write_wav(path, x) refuses a non-path;"
+          " %d ops carry native_guard" % (len(data_kinds), len(guarded)))
 
     # 9. 画像 I/O は失敗を捨てない(第 18 報 N75〜N79)
     try:

@@ -17,6 +17,7 @@ import fullseye_view_mt as mt
 import studio_theme
 from fullseye_view_conditions import HIGH, LOW, MIDDLE, NEW, Grip
 from fullseye_view_features_words import word
+from fullseye_view_paint import _guard_paint
 
 HOW_WORDS = {">=": "at least", "<=": "at most", "in": "between", "==": "equal to", ">": "more than", "<": "less than", "!=": "not equal to", "near": "about",
              "top": "the largest", "bottom": "the smallest"}
@@ -59,15 +60,17 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             return
         values, row = model.value(key), {n: i for i, n in enumerate(model.numbers.tolist())}
         pen.save()
-        for keep in (True, False):
-            pen.setPen(QtGui.QPen(colour("text"), 1))
-            for x in sorted({place(model, key, box, float(values[row[n]])) for n, k in model.samples.items() if k is keep and n in row and math.isfinite(values[row[n]])}):
-                if keep:
-                    pen.drawLine(x, box.top(), x, box.top() + 5)
-                else:
-                    pen.drawLine(x - 2, box.bottom() - 4, x + 2, box.bottom())
-                    pen.drawLine(x + 2, box.bottom() - 4, x - 2, box.bottom())
-        pen.restore()
+        try:
+            for keep in (True, False):
+                pen.setPen(QtGui.QPen(colour("text"), 1))
+                for x in sorted({place(model, key, box, float(values[row[n]])) for n, k in model.samples.items() if k is keep and n in row and math.isfinite(values[row[n]])}):
+                    if keep:
+                        pen.drawLine(x, box.top(), x, box.top() + 5)
+                    else:
+                        pen.drawLine(x - 2, box.bottom() - 4, x + 2, box.bottom())
+                        pen.drawLine(x + 2, box.bottom() - 4, x - 2, box.bottom())
+        finally:
+            pen.restore()
 
     def draw_span(pen, box, model, key, span, hot="", limits=False):
         """The taken part of a histogram with its grips. The condition: a filled grip at the foot; the limits: a red dotted line with an open one on
@@ -96,26 +99,28 @@ def parts(QtWidgets, QtGui, QtCore, colour):
                 pen.fillRect(a, box.top() - thick, b - a + 1, thick, band)      # the bar on top: this can be moved
         size = 4 if box.height() > 24 else 3
         pen.save()
-        pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
-        for end, at, value in ((LOW, low, span[0]), (HIGH, high, span[1])):
-            if math.isinf(value):
-                continue
-            wide = size + 1.5 if hot == end else size
-            x = min(max(at + 0.5, box.left() + 1), box.right())
-            if limits:
-                pen.setPen(QtGui.QPen(colour("err"), 3 if hot == end else 2, Qt.PenStyle.DotLine))
-                pen.drawLine(QtCore.QPointF(x, box.top()), QtCore.QPointF(x, box.bottom()))
-                pen.setPen(QtGui.QPen(colour("err"), 1.6))
-                pen.setBrush(colour("chrome"))
-                y = box.top() + wide / 2 - 1
-                pen.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(x, y - wide), QtCore.QPointF(x + wide, y), QtCore.QPointF(x, y + wide), QtCore.QPointF(x - wide, y)]))
-            else:
-                pen.fillRect(QtCore.QRectF(x - (1.5 if hot == end else 1), box.top() - 1, 3 if hot == end else 2, box.height() + 2), colour("text"))
-                pen.setPen(QtGui.QPen(colour("chrome"), 1))
-                pen.setBrush(colour("accent_hi" if hot == end else "text"))
-                tall = min(box.height() * 0.62, 6 + 2.4 * size)
-                pen.drawRoundedRect(QtCore.QRectF(x - wide, box.center().y() + 0.5 - tall / 2, 2 * wide, tall), 2, 2)
-        pen.restore()
+        try:
+            pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
+            for end, at, value in ((LOW, low, span[0]), (HIGH, high, span[1])):
+                if math.isinf(value):
+                    continue
+                wide = size + 1.5 if hot == end else size
+                x = min(max(at + 0.5, box.left() + 1), box.right())
+                if limits:
+                    pen.setPen(QtGui.QPen(colour("err"), 3 if hot == end else 2, Qt.PenStyle.DotLine))
+                    pen.drawLine(QtCore.QPointF(x, box.top()), QtCore.QPointF(x, box.bottom()))
+                    pen.setPen(QtGui.QPen(colour("err"), 1.6))
+                    pen.setBrush(colour("chrome"))
+                    y = box.top() + wide / 2 - 1
+                    pen.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(x, y - wide), QtCore.QPointF(x + wide, y), QtCore.QPointF(x, y + wide), QtCore.QPointF(x - wide, y)]))
+                else:
+                    pen.fillRect(QtCore.QRectF(x - (1.5 if hot == end else 1), box.top() - 1, 3 if hot == end else 2, box.height() + 2), colour("text"))
+                    pen.setPen(QtGui.QPen(colour("chrome"), 1))
+                    pen.setBrush(colour("accent_hi" if hot == end else "text"))
+                    tall = min(box.height() * 0.62, 6 + 2.4 * size)
+                    pen.drawRoundedRect(QtCore.QRectF(x - wide, box.center().y() + 0.5 - tall / 2, 2 * wide, tall), 2, 2)
+        finally:
+            pen.restore()
 
     def span_text(model, key, span):
         low, high = (None if math.isinf(v) else model.text(key, v) if abs(v) < 1e15 else str(v) for v in span)
@@ -147,6 +152,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
         def box(self):
             return QtCore.QRect(8, 5, max(10, self.width() - 16), self.height() - 9)
 
+        @_guard_paint
         def paintEvent(self, event):
             model = self.model_of()
             if model is None or not self.key:

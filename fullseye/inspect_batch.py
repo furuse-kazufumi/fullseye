@@ -29,6 +29,8 @@
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import datetime as _dt
 import hashlib
 import math
@@ -82,7 +84,7 @@ def _load(path: str, sort: str):
                              % (os.path.basename(path), want, sort, arr.shape))
         return np.asarray(arr, np.float64)
     import api
-    return api.read_image(path, sort=sort)
+    return api.read_image(path, data_kind=sort)
 
 
 def _is_number(v) -> bool:
@@ -201,8 +203,9 @@ def _append_audit(path: str, title: str, recipe, spec, rows: list) -> None:
     append_text_record(path, to_json_lines(items) + "\n")
 
 
+@_kind_keywords(sort="data_kind")
 def inspect_batch(paths_or_dir, recipe=None, *, measure, spec=None, report_path=None,
-                  audit_path=None, title=None, sort="image", on_error="record",
+                  audit_path=None, title=None, data_kind="image", on_error="record",
                   a=0.5, b=0.5) -> dict:
     """画像フォルダ(または画像パス列)を一括で 前処理 → 計測 → 判定 → 集計 する。
 
@@ -243,7 +246,7 @@ def inspect_batch(paths_or_dir, recipe=None, *, measure, spec=None, report_path=
         row = {"path": path, "hash": None, "measurements": {}, "verdict": None, "elapsed_ms": 0.0}
         try:
             row["hash"] = _sha16(path)
-            img = _load(path, sort)
+            img = _load(path, data_kind)
             processed = api.run_pipeline(img, stages, a=a, b=b) if stages else img
             m = measure(processed)
             if not isinstance(m, dict):

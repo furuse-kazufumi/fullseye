@@ -20,6 +20,8 @@ has nothing else says so (``median`` is ``None``).
 """
 from __future__ import annotations
 
+from _data_kind import _kind_keywords
+
 import json
 import math
 import os
@@ -981,7 +983,8 @@ OPTIONS = ("limit", "rule")
 FILES = (".timing.json",)
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", limit=None, rule=None):
+@_kind_keywords(sort="data_kind")
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", limit=None, rule=None):
     """The message of one report for a window, or ``None`` when *value* is something else. A file is taken when it is called
     ``*.timing.json``. *limit* ("20ms") and *rule* ("p99" or "every") judge it anew."""
     if isinstance(value, Cycles):

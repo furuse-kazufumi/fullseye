@@ -3,7 +3,7 @@ title: "The complete guide to Fullseye Studio"
 description: "A guide to Fullseye Studio features and keyboard controls."
 lang: en
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 8cedd3ed08cc -->
 # The complete guide to Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -88,8 +88,8 @@ to run something first and then look at what it does.
   segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
 - **Search box**: filters operator names, HALCON aliases and categories by substring match (with a
   clear button).
-- **List**: each row shows `name [in_sort → out_sort]`. **Double-click to insert.** On hover a
-  tooltip shows "name / HALCON alias / category / sort conversion / description of the knobs a,b".
+- **List**: each row shows `name [in_kind → out_kind]`. **Double-click to insert.** On hover a
+  tooltip shows "name / HALCON alias / category / data kind conversion / description of the knobs a,b".
 
 The insertion position is "right after the selected stage". If no stage is selected, it is added
 at the end.
@@ -122,7 +122,7 @@ and the ANALYSIS below (histogram / Inspector) syncs too. This is what amounts t
 debugger".
 
 ### SELECTED STAGE · KNOBS (knob adjustment)
-Shows the details of the selected stage (`op_detail`: name, `in → out` sort, category, HALCON
+Shows the details of the selected stage (`op_detail`: name, `in → out` data kind, category, HALCON
 alias) and adjusts it with **two sliders a / b (0.00–1.00)**. Moving a value recomputes the result
 immediately. When no stage is selected the sliders are disabled (a design that doesn't leave a
 meaningless knob in a live state).
@@ -169,7 +169,7 @@ are adjusting can be confirmed in the stage's detail label and the tooltip.
 
 ### ANALYSIS
 - **Histogram** — the intensity histogram of the current 2D result.
-- **Inspector (variable / image / region)** — inspect the result according to its sort. For
+- **Inspector (variable / image / region)** — inspect the result according to its data kind. For
   image/color: shape, min/max/mean, non-finite counts; for region: number of connected components,
   area, largest region; for feature: the value; for contour: the number of contours. For a binary
   region it also shows a per-region feature table (`detect.feature_table`).
@@ -393,6 +393,7 @@ Results that are not pixels are drawn according to their shape (the right panel 
 - **Per-stage result cache**: when you move a knob, only that stage and the ones after it are recomputed; earlier results are reused. At the right end of each stage row, `⟳ calc` marks a stage computed this time and `↺ cache` one served from the cache. Changing the image, reordering or deleting stages drops everything from the affected stage onward. The cache keeps one latest result per stage, so dragging a knob repeatedly does not grow it.
 - **Review mark (⚠)**: "did it run" (`ran`) and "is the result sound" (`valid`) are kept apart. When a result contains NaN / Inf, is empty, or has every pixel equal, the stage row gets a `⚠`, with the reason in its tooltip and in Problems (a separate row from the `✕` errors). If the result is a table with fields such as `converged` / `valid` / `ok`, Studio mirrors that declaration. A result that carries no validity information is shown as "validity not judged", never as OK. After Run all the status bar reads "Run: done / Result: needs review (reason)" or "Run: done / Result: validity not judged". Studio only **reports**; it does not repair the operator's numerical problem or change any value.
 - **Input reference**: Save pipeline stores a reference to the loaded image file in the JSON under `input` (the path as given, the file's sha256, shape and dtype). On open, a file that exists with a matching sha256 is reloaded silently. A file that exists but differs is loaded and Problems shows "input file changed since save". If it is missing, the current image is kept and Problems shows "input not found: path" (a file with the same name next to the `.json` is tried as a relink candidate). Older JSON files without `input` load exactly as before.
+- **When you edit the original array (since 1.4.0)**: Studio keeps a read-only copy of the input image you pass. If your own program uses the Studio model and edits the original array afterwards, pass it again with `set_image`. Until then the results are computed from the image as it was when you passed it.
 - **Stage thumbnails (2026-10-20)**: each stage row starts with a small picture (about 48×36 px) of that stage's result: a region as its binary picture, a contour as its lines, a table or scalar as a symbol for its kind. The picture is made from the result already in the cache and never makes a stage recompute. A stage not computed yet shows "未計算 / not computed"; one computed earlier but with other knobs or another image shows "再計算が必要 / recompute needed" instead of an old picture passed off as current. Only a small array is kept per stage, so memory barely grows on large images. Rebuilding the list never runs a stage (computation happens on run, step, or when a knob drag settles). _(ja)_
 - **Stage in → out panel (Window ▸ Panels ▸ Stage in → out)**: selecting a stage shows its input and output side by side, in the same display mode and range, with a one-line difference below: for a region or label result "regions 128 → 37", for an image mean / σ / min / max before → after, for a table its rows and columns, for contours their count. While the panel is closed it computes nothing.
 - **Bypass (Ctrl+B / the stage's right-click menu)**: switches the selected stage off for now without removing it. It passes its input through unchanged and is drawn greyed and struck through in the list. The undo entry says "bypass", not "remove". Bypass is saved as a 4th element `true` of the stage in the project file (nothing is written when it is off, so a file that never uses it is byte-identical to before); it is part of the cache key, so toggling it recomputes from that stage on. The Python export keeps only a `# bypassed: op` comment line, and the exported script gives the same result as the screen. In the Program text a bypassed stage is the line `# bypassed: op (a, b)`, and "Apply" reads it back, so the mark survives.

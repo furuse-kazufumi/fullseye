@@ -8,7 +8,7 @@ gpu: なし
 examples: [defect_to_cad]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.12  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # cad_visible_faces — CADMAP `visibility` op
@@ -19,7 +19,7 @@ version: 1.3.12  # fullseye lib version this note was generated for
 
 ## 使い方
 
-このカメラから**実際に見えている**面の ID(昇順、``indices`` sort)。
+このカメラから**実際に見えている**面の ID(昇順、``indices`` データ種)。
 
 画像格子(``width`` x ``height``、画素中心は整数座標)へ光線を撃ち、最も
 手前に来た面を集める。裏面(法線がカメラを向いていない)と、手前の面に

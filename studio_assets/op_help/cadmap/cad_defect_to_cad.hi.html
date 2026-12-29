@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">cad_defect_to_cad — CADMAP <code style="color:#22d3bf">defect</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">mesh × labels</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">mesh × labels</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cad_defect_to_cad(mesh, labels, K=None, R=None, t=None, cull_backfaces=True, min_pixels=1, background=0, strict=False)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import cadmap; cadmap.cad_defect_to_cad(mesh, labels, K=None, R=None, t=None, cull_backfaces=True, min_pixels=1, background=0, strict=False)</code>, registry से लेना हो तो <code style="color:#22d3bf">opscadmap.get(&quot;cad_defect_to_cad&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code> एक (H, W) integer label image है (<code style="color:#22d3bf">background</code> अनदेखा किया जाता है, bool mask भी चलता है)। हर label के लिए सभी pixels की rays भेजता है, और hit हुए faces तथा उन pixels के <b>face पर घेरे गए वास्तविक क्षेत्रफल</b> को जोड़ता है। क्षेत्रफल pixel count नहीं बल्कि</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>है, जहाँ <code style="color:#22d3bf">cosα</code> optical axis से झुकाव है और <code style="color:#22d3bf">cosθ</code> ray और face normal के बीच का कोण है। <b>face जितना तिरछा दिखता है, 1 pixel उतना बड़ा क्षेत्रफल ढकता है</b> -- यह perspective projection का Jacobian ही है, और यहाँ <code style="color:#22d3bf">Z^2/(fx*fy)</code> ही रहने देने पर झुके हुए face के defect छोटे दिखते हैं (60 degree पर ठीक आधे)।</p>
-<p>return हर label के लिए एक dict की list है (<code style="color:#22d3bf">table</code> sort):</p>
+<p>return हर label के लिए एक dict की list है (<code style="color:#22d3bf">table</code> डेटा प्रकार):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        label मान।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     उस label के pixels की संख्या।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        CAD से टकराए pixels की संख्या। <code style="color:#22d3bf">hit_fraction</code> = उनका अनुपात।</p>

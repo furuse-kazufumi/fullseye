@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: a5c2d4da52c5 -->
+<!-- i18n-source-sha: 43cbcef0f6db -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -120,13 +120,13 @@ print(n)                                       # 예: 25.0
 - `apply(image, name, a=0.5, b=0.5)`는 **연산자 1개**를 적용합니다. `name`은 **연산자 이름**(예: `gaussian`)이어도
   **HALCON 별칭**(예: `gauss_filter`)이어도 모두 해석됩니다.
 - `a`, `b`는 각 연산자가 가진 **2개의 다이얼(0.0~1.0)**입니다. 의미는 연산자마다 다릅니다(반경·임계값·σ 등).
-- 출력 타입(sort)은 연산자에 따라 결정됩니다: `image`(그레이스케일) / `region`(이진) / `feature`(스칼라 float) /
+- 출력 데이터 종류은 연산자에 따라 결정됩니다: `image`(그레이스케일) / `region`(이진) / `feature`(스칼라 float) /
   `color`(RGB) / `contour`(XLD) / `volume`(3D).
 - **실패하면 어떻게 되는가**(2026-09-03부터): 기본값 `on_error="fallback"`에서는, 연산자가 내부에서 실패해도 타입에
   맞는 무해한 값(이미지라면 입력의 복사본 등)이 반환되고, **같은 연산자에 대해 1회만** `FullseyeFallbackWarning`이
   발생합니다. 무엇이 몇 번 폴백했는지는 `fullseye.fallbacks()` / `fullseye.fallback_counts()`로 확인할 수 있습니다.
   `on_error="raise"`를 넘기면(또는 환경 변수 `FULLSEYE_ON_ERROR=raise`) **fail-closed**가 되어, 연산자의 진짜
-  예외·dtype 계약 위반(정수/bool 이미지)·GPU 커널 실패가 그대로 발생합니다. **sort 불일치는 부분적으로만 검사됩니다**
+  예외·dtype 계약 위반(정수/bool 이미지)·GPU 커널 실패가 그대로 발생합니다. **데이터 종류 불일치는 부분적으로만 검사됩니다**
   (예: RGB `(H,W,3)`을 2-D 연산자에 넘기면 볼륨으로 처리되어, `raise`에서도 예외가 되지 않습니다 —
   `docs/KNOWN_ISSUES.md` #32-4). CI나 검증에서는 `raise`를 권장합니다.
 정수 이미지 처리는 다음과 같다.
@@ -151,9 +151,11 @@ print(n)                                       # 예: 25.0
 ```python
 fullseye.op_names()                 # 전체 레지스트리 연산자 이름
 fullseye.list_ops(search="edge")    # 이름 / HALCON 이름 / 카테고리로 부분 일치 검색
-fullseye.list_ops(sort="region")    # 입력 sort로 필터링
+fullseye.list_ops(data_kind="region")  # 입력 데이터 종류로 필터링
 fullseye.categories()               # 카테고리 목록
 ```
+
+기존 `sort=` 호출은 계속 작동하며 사용 중단 경고가 표시됩니다. 새 코드에는 `data_kind=`를 사용합니다.
 
 ---
 
@@ -240,7 +242,7 @@ python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 각 단계의 중간 결과(리스트)
 ```
