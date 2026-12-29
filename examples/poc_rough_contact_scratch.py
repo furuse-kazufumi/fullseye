@@ -48,7 +48,10 @@ def trial(label, center, width, refinement):
     leak = result["leak"]
     if measured.max() > 0:
         assert leak["status"] == "path found"
-        assert math.isclose(leak["throat_mm"], DEPTH_MM, rel_tol=1e-12)
+        # The straight groove must support two adjacent rows along its length.
+        # 直線溝は全長で隣り合う二行の開口を保つ必要がある。
+        throat = np.minimum(measured[1:, 0], measured[:-1, 0]).max()
+        assert math.isclose(leak["throat_mm"], throat, rel_tol=1e-12)
     else:
         assert leak["status"] == "not resolved"
         assert width < leak["resolution_limit_mm"]

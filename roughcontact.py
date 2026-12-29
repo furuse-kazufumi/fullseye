@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from operator import index
+from sys import float_info
 
 import numpy as np
 from scipy import fft, ndimage
@@ -251,7 +252,7 @@ def _solve_grid(z, pixel, modulus, periodic, *, force, separation, tol, max_iter
     if not (0 < cell_area < math.inf):
         raise ValueError("rough_contact: pixel area exceeds the numeric range")
     load = force / cell_area if force is not None else None
-    if load is not None and not (0 < load / z.size < math.inf):
+    if load is not None and not (float_info.min <= load / z.size < math.inf):
         raise ValueError("rough_contact: applied pressure exceeds the numeric range")
     if initial is None and z.size >= 128 ** 2 and all(n % 2 == 0 and n >= 8 for n in z.shape):
         # Restrict cell averages and prolong the pressure as an initial guess only.
@@ -335,6 +336,25 @@ def _bottleneck(values, wrap, *, diagonals=False, above=None):
     return float(levels[lo - 1]) if lo else -math.inf
 
 
+def _adjacent_rows(values, wrap):
+    next_rows = np.roll(values, -1, axis=0) if wrap else values[1:]
+    return values[:next_rows.shape[0]], next_rows
+
+
+def _block_clearance(values, wrap):
+    """Minimum clearance in each two-by-two block. / 各 2×2 ブロックの最小すき間。"""
+    pairs = np.minimum(*_adjacent_rows(values, wrap))
+    return np.minimum(pairs[:, :-1], pairs[:, 1:])
+
+
+def _block_open_counts(values, threshold, wrap):
+    """Count crossing samples in each block. / 各ブロック内の流路上の標本数。"""
+    opening = _crossing(values > threshold, wrap, region=True).astype(np.uint8)
+    upper, lower = _adjacent_rows(opening, wrap)
+    pairs = upper + lower
+    return pairs[:, :-1] + pairs[:, 1:]
+
+
 @dataclass
 class _LeakGrid:
     clearance: np.ndarray
@@ -344,7 +364,7 @@ class _LeakGrid:
     pitch: float
 
 
-def _leak_grid(solution, lower_compliance, pixel, noise, wrap, vertical):
+def _leak_grid(solution, lower_compliance, pixel, closure_noise, wrap, vertical):
     p, g = solution.pressure, solution.gap
     # A pointwise height perturbation e changes pressure in L2 by at most
     # sqrt(n)*e/lambda_min (strong monotonicity on the feasible pressure set).
@@ -353,12 +373,12 @@ def _leak_grid(solution, lower_compliance, pixel, noise, wrap, vertical):
     clearance = np.where(p > 0, -reserve, g)
     if vertical:
         clearance = clearance.T
-    error = solution.gap_error + noise
+    error = solution.gap_error + closure_noise
     open_throat = -math.inf
     closed = False
     if solution.converged:
-        if _crossing(clearance > error, wrap):
-            open_throat = _bottleneck(clearance, wrap, above=error)
+        if _crossing(clearance > solution.gap_error, wrap):
+            open_throat = _bottleneck(clearance, wrap, above=solution.gap_error)
         else:
             # Diagonal connections count as possible openings at an unresolved corner.
             # 角だけで接するすき間も、閉塞の判定では開き得る側に数える。
@@ -366,12 +386,21 @@ def _leak_grid(solution, lower_compliance, pixel, noise, wrap, vertical):
     return _LeakGrid(clearance, error, open_throat, closed, pixel)
 
 
-def _weakest(grid, measured_pitch, wrap, vertical):
+def _weakest(grid, measured_pitch, wrap, vertical, *, blocks=None):
     values = grid.clearance
-    level = _bottleneck(values, wrap, diagonals=True)
-    route = _crossing(values >= level, wrap, diagonals=True, region=True)
-    points = np.argwhere(route & (values == level))
-    r, c = points[np.argmin(np.sum((points - (np.asarray(values.shape) - 1) / 2) ** 2, axis=1))]
+    route_values = values if blocks is None else blocks
+    diagonals = blocks is None and grid.open_throat <= 0
+    level = _bottleneck(route_values, wrap, diagonals=diagonals)
+    route = _crossing(route_values >= level, wrap, diagonals=diagonals, region=True)
+    points = np.argwhere(route & (route_values == level))
+    r, c = points[np.argmin(np.sum((points - (np.asarray(route_values.shape) - 1) / 2) ** 2, axis=1))]
+    if blocks is not None:
+        # Locate the limiting sample of the block. / ブロック内で制約となる実測点を示す。
+        rows = (r, (r + 1) % values.shape[0])
+        patch = values[np.ix_(rows, (c, c + 1))]
+        dr, dc = np.unravel_index(patch.argmin(), patch.shape)
+        r, c = rows[dr], c + dc
+        level = float(values[r, c])
     # Width of the contiguous possibly open cross-section through the bottleneck.
     # 絞り位置を通る、開き得る区間の横断幅。
     band = values[:, c] >= min(level, -grid.error)
@@ -389,54 +418,100 @@ def _weakest(grid, measured_pitch, wrap, vertical):
     location = tuple(float((k + 0.5) * grid.pitch / measured_pitch - 0.5) for k in rc)
     return {"rc_px": location, "rc_mm": tuple(k * measured_pitch for k in location),
             "width_px": width / measured_pitch, "width_mm": width,
-            "clearance_mm": level, "required_pixel_mm": min(measured_pitch / 2, width / _LIMIT_PX)}
+            "clearance_mm": level, "required_pixel_mm": None}
 
 
 def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
                  force, separation, tol, max_iter, noise, inlet):
     vertical = inlet in ("top", "bottom")
-    # An error in the first-touch height also moves the fixed-approach reference.
-    # 押し込み指定では初接触高さの誤差も基準位置を動かす。
-    gap_noise = noise if force is not None else 2 * noise
-    sampled = _leak_grid(coarse, lower_compliance, pixel, gap_noise, periodic, vertical)
+    # Two heights can move in opposite directions. For fixed approach this
+    # also affects closure because the first-touch reference can move.
+    # 二つの高さは逆方向にずれ得る。押し込み指定では初接触基準も動く。
+    opening_noise = 2 * noise
+    closure_noise = noise if force is not None else opening_noise
+    sampled = _leak_grid(coarse, lower_compliance, pixel, closure_noise, periodic, vertical)
     refined = None
+    candidate = sampled
+    blocks = None
     status = "not resolved"
-    reason = "Sampled contact solver did not converge."
+    advice = None
+    needs_finer_pitch = False
+    limit = _LIMIT_PX * pixel
     margin = None
     throat = sampled.open_throat
-    if throat > 0:
-        status = "path found"
-        reason = "A sampled four-neighbour crossing exceeds the gap threshold."
-    elif coarse.converged:
+    if not coarse.converged:
+        reason = "Sampled contact solver did not converge."
+        if coarse.iterations == max_iter:
+            advice = "Increase max_iter and rerun the contact solve."
+    elif throat > 0:
+        # Adjacent open blocks overlap by two samples even at turns.
+        # 隣接する開口ブロックは曲がり角でも二つの標本を共有する。
+        blocks = _block_clearance(sampled.clearance, periodic)
+        wide_throat = _bottleneck(blocks, periodic, above=coarse.gap_error)
+        threshold = coarse.gap_error + opening_noise
+        if wide_throat > threshold:
+            throat = wide_throat
+            if not periodic and coarse.pressure.any() and not coarse.pressure[1:-1, 1:-1].any():
+                reason = "All sampled contact is on the padded edge, where the computed gap depends on the crop."
+            else:
+                status = "path found"
+                reason = ("A sampled four-neighbour crossing stays at least two samples wide "
+                          f"and above the {threshold:.6g} mm gap and height-noise threshold.")
+        elif wide_throat > 0:
+            throat = wide_throat
+            reason = "The two-sample crossing's throat is within the height-noise threshold."
+            advice = "Measure with lower height noise and reassess the throat."
+        else:
+            needs_finer_pitch = throat > threshold
+            opening_threshold = threshold if needs_finer_pitch else coarse.gap_error
+            blocks = _block_open_counts(sampled.clearance, opening_threshold, periodic)
+            if needs_finer_pitch:
+                reason = "The sampled crossing does not stay two samples wide along its length."
+            else:
+                reason = ("The sampled crossing lacks two-sample width and its throat is within "
+                          "the height-noise threshold.")
+    else:
         fine, lower = _solve_grid(_refine(z, periodic), pixel / 2, modulus, periodic,
                                   force=force, separation=separation, tol=tol, max_iter=max_iter,
                                   initial=_refine(coarse.pressure, periodic) if coarse.pressure.any() else None)
-        refined = _leak_grid(fine, lower, pixel / 2, gap_noise, periodic, vertical)
+        refined = _leak_grid(fine, lower, pixel / 2, closure_noise, periodic, vertical)
+        candidate = sampled if refined.closed else refined
         throat = refined.open_throat
-        if throat > 0:
-            status = "path found"
-            reason = "A four-neighbour crossing on the bilinear refinement exceeds the gap threshold."
-        elif sampled.closed and refined.closed:
-            status = "sealed"
-            reason = (f"The contact barrier holds on both grids down to {_LIMIT_PX:g} measured pixels "
-                      f"({_LIMIT_PX * pixel:.6g} mm).")
-            margin = min(-_bottleneck(grid.clearance, periodic, diagonals=True) for grid in (sampled, refined))
-        elif not fine.converged:
+        if not fine.converged:
             reason = "Bilinearly refined contact solver did not converge."
+            if fine.iterations == max_iter:
+                advice = "Increase max_iter and rerun the contact solve."
+        elif sampled.closed and refined.closed:
+            status = "no path wider than limit"
+            reason = (f"No path wider than {limit:.6g} mm was found at {pixel:.6g} mm measured spacing on the "
+                      "measured and half-pitch bilinear grids, and a path narrower than two measured samples may still exist.")
+            margin = min(-_bottleneck(grid.clearance, periodic, diagonals=True) for grid in (sampled, refined))
+        elif throat > fine.gap_error + opening_noise:
+            reason = "The crossing appears only on the bilinear refinement and lacks two-sample measured width."
+            needs_finer_pitch = True
+        elif throat > 0:
+            reason = "The interpolated crossing lacks two-sample measured width and is within the height-noise threshold."
+        elif noise > 0 and all(grid.closed or not _crossing(grid.clearance >= -error, periodic, diagonals=True)
+                               for grid, error in ((sampled, coarse.gap_error), (refined, fine.gap_error))):
+            reason = "The contact barrier has insufficient pressure reserve for the declared height noise."
+            advice = "Measure with lower height noise and reassess the contact barrier."
         else:
             reason = "A contact barrier above the gap error and height noise is missing on one or both grids."
     weakest = None
     if status == "not resolved":
-        candidate = refined if refined is not None and not refined.closed else sampled
-        weakest = _weakest(candidate, pixel, periodic, vertical)
+        weakest = _weakest(candidate, pixel, periodic, vertical, blocks=blocks)
+        if needs_finer_pitch:
+            target = min(pixel / 2, weakest["width_mm"] / _LIMIT_PX)
+            weakest["required_pixel_mm"] = target
+            advice = f"Try a measurement pitch of {target:.6g} mm or finer, and the result may still be unresolved."
     return {
         "from": inlet, "status": status, "connected": status == "path found", "throat_mm": max(0.0, throat),
-        "resolution_limit_px": _LIMIT_PX, "resolution_limit_mm": _LIMIT_PX * pixel,
+        "resolution_limit_px": _LIMIT_PX, "resolution_limit_mm": limit,
         "height_noise_mm": noise, "refinement": "bilinear, half-pitch cell centres",
         "refined_pixel_mm": refined.pitch if refined is not None else None,
         "sampled_margin_required_mm": sampled.error,
         "refined_margin_required_mm": refined.error if refined is not None else None,
-        "seal_margin_mm": margin, "weakest_spot": weakest, "reason": reason,
+        "seal_margin_mm": margin, "weakest_spot": weakest, "reason": reason, "advice": advice,
     }
 
 
@@ -457,31 +532,37 @@ def rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=
     area in mm² and a convergence flag. The gap tolerance is relative to the
     height/displacement scale. The gap error is the largest backward correction
     in height needed to satisfy the discrete equilibrium, plus a roundoff allowance.
-    The iteration limit applies per grid.
+    The iteration limit applies per grid. Subnormal forces or mean pressures
+    are refused.
     The small-slope, elastic half-space model marks pressure above an optional
     hardness without modeling yield.
 
-    The leak status is "path found", "sealed", or "not resolved". Four-neighbour
-    crossings above the gap error plus the declared absolute composite height
-    noise (mm) are reported. Under approach control the noise allowance also
-    covers the first-touch datum. A seal needs a contact barrier on both the measured
-    grid and a separately solved half-pitch grid of bilinear cell-centre heights
-    (edge heights extended constantly for padding, wrapped for periodicity).
+    The leak status is "path found", "no path wider than limit", or "not resolved".
+    A found path crosses the measured grid through four-neighbour 2×2 blocks.
+    The largest throat of such crossings must exceed the gap error plus twice
+    the declared absolute composite height noise (mm). Padded openings with
+    contact confined to the edge remain unresolved because the gap depends on
+    the crop. The "connected" flag indicates a found path.
+
+    The width-qualified no-path result needs a contact barrier on both the
+    measured grid and a separately solved half-pitch grid of bilinear cell-centre
+    heights (edge heights extended constantly for padding, wrapped for periodicity).
     Closure allows possible diagonal openings and requires a pressure reserve
-    sufficient for the combined gap error and height noise. The reported seal
-    margin is the smaller worst-route reserve on the two grids. The legacy
-    "connected" flag only indicates a found path.
+    sufficient for the combined gap error and height noise. Under approach
+    control the closure allowance also covers the first-touch datum. The
+    reported seal margin is the smaller worst-route reserve on the two grids.
+    The width limit, "resolution_limit_mm", is two measured pitches, and a path
+    narrower than that may still exist at this spacing.
 
     Periodic elasticity and interpolation wrap. A leak crosses a single cell
     from inlet to outlet, wrapping across the transverse seam. The cut
     inlet/outlet faces act as reservoirs and terminate the search in the flow direction.
-    A seal applies to the sampled model at a declared width limit of two
-    measured pitches. A groove narrower than the sampling of the measured
-    picture cannot be ruled out. An unresolved result locates a bottleneck and
-    gives its transverse possibly-open width in measured pixels and mm, with
-    a target measurement pitch for that width. The coordinates use (row, column)
-    with the first measured pixel centre as the origin. For a specific narrower
-    groove of width w, measure at pitch at most w/2 and with sufficient vertical precision.
+    An unresolved result reports the reason and a bottleneck location with its
+    transverse possibly-open width in measured pixels and mm. Coordinates use
+    (row, column), with the first measured pixel centre as the origin. "advice"
+    is given when there is a reason to change the measurement or iteration limit.
+    A target "required_pixel_mm" is given for a width-related result, and finer
+    measurement may still leave the result unresolved.
 
     向かい合う面の高さ [mm] を足し、等質弾性半空間の摩擦なし法線接触を解く。
     ピッチ [mm] は正方画素の一値。荷重 [N] または初接触からの押し込み [mm] を
@@ -489,11 +570,17 @@ def rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=
     合成弾性率を求める。硬さ超過は表示するだけで塑性は解かない。
 
     圧力 [MPa]、符号付きすき間とその最小値 [mm]、接触面積 [mm²]、収束を返す。
-    流路は "path found"（開通）、"sealed"（閉塞）、"not resolved"（判定不能）。
-    実測格子とセル中心を双線形補間した半ピッチ格子の両方で、圧縮の余裕が解の
-    すき間誤差と合成高さ雑音の上限 [mm] を越える場合に閉塞と判定する。
-    周期境界では流れと直交する継ぎ目も探索する。測定ピッチより細い溝は排除
-    できない。判定不能のときは絞り位置、横断幅 [px, mm]、必要な測定ピッチを返す。
+    荷重または平均圧力が非正規化数になる入力は受け付けない。
+    流路は "path found"（開通）、"no path wider than limit"（限界幅を越える流路なし）、
+    "not resolved"（判定不能）。開通には 2×2 の実測ブロックの四近傍経路が必要で、
+    絞り高さはすき間誤差と合成高さ雑音 [mm] の 2 倍の和を越える必要がある。
+    パディング端だけで接触する場合、すき間が切り出し範囲に依存するため開通は判定不能。
+    限界幅を越える流路なしとするには、実測格子と双線形補間した半ピッチ格子の両方で、
+    圧縮の余裕がすき間誤差と高さ雑音の許容値を越える必要がある。限界幅 [mm] は
+    実測ピッチの 2 倍で、それより狭い流路は存在し得る。周期境界では流れと直交する
+    継ぎ目も探索する。判定不能のときは理由、絞り位置と横断幅 [px, mm] を返す。
+    原因に応じて助言を返し、幅が原因の場合に限り測定ピッチの目安を示す。
+    より細かく測り直しても判定不能のままの場合がある。
     """
     h1 = _heights(height1_mm, "height1_mm")
     pixel = _pixel_pitch(pixel_mm)
@@ -532,6 +619,8 @@ def rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=
     separation = None
     if force_N is not None:
         force = _pos(force_N, "force_N")
+        if force < float_info.min:
+            raise ValueError("rough_contact: force_N is too small for reliable force balance")
     else:
         approach = float(approach_mm)
         if not (math.isfinite(approach) and approach >= 0):
