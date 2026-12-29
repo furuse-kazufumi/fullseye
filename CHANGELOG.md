@@ -13,7 +13,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   dimensions, and any other shape as a map: a mask with a height change (a dent or bump), an albedo (a stain), or both. The scores come from a
   reflection model, not from photographs. For dents and shiny surfaces first place often stays open; `best_group` then lists the lights to try.
   A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
-  around the camera axis.
+  around the camera axis. `fullseye.explain_result(result)` says in ja, en, de, hi, ko, zh or tw why first place is open.
+
+### What 2.0.0 will change
+
+The answers are the same. Three warnings now also say what 2.0.0 does:
+
+- A call of `apply` or `run_pipeline` that goes on after a problem gave `FullseyeFallbackWarning` once per operator. The same warning now adds that
+  2.0.0 raises an error there, and points at your line. `on_error='fallback'` keeps today's result. One call gives at most one such warning.
+- `apply(image, 'ncc_locate')` and `'shape_locate'` with a template left by `set_match_template` give one `FutureWarning` per operator. Pass
+  `template=` with the call. The result is the same.
+- `moments_region_2nd_invar`, the old name of `moments_region_2nd`, also gives its `DeprecationWarning` on the GPU.
 
 ### Fixed
 

@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 import illumdesign as _illum
+from reasons import _reason
 
 try:
     from _lightplan_raster import render as _compiled_raster
@@ -1400,6 +1401,17 @@ class _Highlights:
         return current, error, bound, settled
 
 
+class _Why(str):
+    """英語の理由と、同じ理由の ``reasons`` の項目(7 言語の文になる)。 / A reason in English with its entry for ``reasons``."""
+
+    __slots__ = ("entry",)
+
+    def __new__(cls, text, code, **values):
+        why = super().__new__(cls, text)
+        why.entry = _reason(code, "settled", **values)
+        return why
+
+
 def _finer_lead(bg, grid, defect, angles, mids, mid_scores, noise, ranks, pictures, winners):
     """全候補を細かく計算し直して首位を確かめる。 / Recompute every candidate finely and test first place.
 
@@ -1409,7 +1421,8 @@ def _finer_lead(bg, grid, defect, angles, mids, mid_scores, noise, ranks, pictur
     fine_ss = max(4, 2 * grid.ss)
     fine_ss += fine_ss % 2
     if bg.size * fine_ss**2 > _illum.MAX_HEIGHT_ELEMENTS:
-        return None, None, ["the finer picture would exceed the supersampled height map limit"]
+        return None, None, [_Why("the finer picture would exceed the supersampled height map limit", "finer_check_too_large",
+                                 supersample=grid.ss, points=int(bg.size * fine_ss**2), limit=_illum.MAX_HEIGHT_ELEMENTS)]
     fine = _PlanGrid(bg, grid.p, fine_ss, grid.lights, grid.sp, grid.cz, grid.shadow_pitch is not None, grid.rule,
                      grid.kernels)
     highlights = _Highlights(bg, grid, fine)
@@ -1438,13 +1451,13 @@ def _finer_lead(bg, grid, defect, angles, mids, mid_scores, noise, ranks, pictur
                 "scores": minima, "too_narrow": narrow}
     reasons = []
     if not holds:
-        reasons.append("first place changes or ties in the finer picture")
+        reasons.append(_Why("first place changes or ties in the finer picture", "light_order_finer", first=str(best)))
     rivals = [name for name in ranks[1:] if high[name] >= low[best]]
     undecided = [name for name in narrow if name == best or name in rivals]
     if undecided:
-        reasons.append("the reflection is too narrow to decide for " + ", ".join(map(str, undecided)))
+        reasons.append(_Why("the reflection is too narrow to decide for " + ", ".join(map(str, undecided)), "reflection_too_narrow", lights=", ".join(map(str, undecided))))
     elif rivals and holds:
-        reasons.append("the finer lead does not exceed its estimated error over " + ", ".join(map(str, rivals)))
+        reasons.append(_Why("the finer lead does not exceed its estimated error over " + ", ".join(map(str, rivals)), "light_lead_unclear", first=str(best), lights=", ".join(map(str, rivals))))
     return evidence, (highlights, low, high, refined), reasons
 
 
@@ -1998,14 +2011,14 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
     bounds = dict.fromkeys(ranks, (0.0, math.inf))
     evidence, reasons, sizes = {}, [], []
     if len(ranks) > 1 and _ties(nominal[best], nominal[ranks[1]]):
-        reasons.append("the first two candidate scores tie")
+        reasons.append(_Why("the first two candidate scores tie", "lights_tie", first=str(best), second=str(ranks[1])))
     if not check_size:
-        reasons.append("the dimension checks were disabled (check_size=False)")
+        reasons.append(_Why("the dimension checks were disabled (check_size=False)", "checks_disabled"))
         for sample in pictures.values():
             sample.valid = False
         return margin, None, sizes, evidence, reasons, None, bounds
     if isinstance(defect, _MapDefect) and defect.clipped:
-        reasons.append("the mask touches the picture edge. Use a larger field to check the whole defect")
+        reasons.append(_Why("the mask touches the picture edge. Use a larger field to check the whole defect", "defect_touches_edge"))
         for sample in pictures.values():
             sample.valid = False
         return margin, None, sizes, evidence, reasons, None, bounds
@@ -2024,7 +2037,7 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
         winner, holds = _winner(angular, best, winners)
         evidence["interleaved_angles"] = {"best": winner, "holds": holds, "angles_deg": mids}
         if not holds:
-            reasons.append("first place changes or ties with the interleaved groove directions")
+            reasons.append(_Why("first place changes or ties with the interleaved groove directions", "light_order_direction", first=str(best)))
     finer, state, finer_reasons = _finer_lead(bg, grid, defect, angles, mids, mid_scores, noise, ranks, pictures, winners)
     reasons.extend(finer_reasons)
     if state is None:
@@ -2036,12 +2049,13 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
     bounds = {name: (max(0.0, min(nominal[name], low[name])), max(nominal[name], high[name])) for name in ranks}
     exposure_missing = any(not grid.exposure(name).half_scale for name in ranks)
     if exposure_missing:
-        reasons.append("a plain picture has zero reference radiance, so the specified exposure cannot be set")
+        reasons.append(_Why("a plain picture has zero reference radiance, so the specified exposure cannot be set", "part_mostly_dark", lights=", ".join(
+            str(name) for name in ranks if not grid.exposure(name).half_scale)))
 
     readings, read_bounds = _reading_trials(grid, defect, None if mids else angles[0], signals, noise, best, winners)
     evidence["averaging"] = {"holds": all(trial["holds"] for trial in readings), "trials": readings}
     if not evidence["averaging"]["holds"]:
-        reasons.append("first place depends on the direction of the averaging")
+        reasons.append(_Why("first place depends on the direction of the averaging", "light_order_averaging", first=str(best)))
     reading = {name: tuple(score / nominal[name] for score in read_bounds[name]) if nominal[name] > 0 else (1.0, 1.0)
                for name in ranks}
 
@@ -2058,10 +2072,16 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
         winner, holds = _winner(doubled, best, winners)
         evidence["double_noise"] = {"best": winner, "holds": holds}
         if not holds:
-            reasons.append("first place changes or ties with twice the camera noise")
+            reasons.append(_Why("first place changes or ties with twice the camera noise", "light_order_noise", first=str(best), noise=float(noise)))
         sizes = _size_trials(grid, defect, angles, fit_angles, noise, best, bg.shape, winners)
-        if any(not trial["holds"] for trial in sizes):
-            reasons.append("first place changes, ties, or cannot be checked after a small change of the defect")
+        unchecked = sum("reason" in trial for trial in sizes)
+        changed = sum(not trial["holds"] for trial in sizes) - unchecked
+        if changed:
+            reasons.append(_Why("first place changes or ties after a small change of the defect", "light_order_size",
+                                first=str(best), count=changed, total=len(sizes)))
+        if unchecked:
+            reasons.append(_Why("first place cannot be checked after a small change of the defect", "size_check_impossible",
+                                count=unchecked, total=len(sizes)))
 
     detector = None
     if isinstance(defect, _MapDefect):
@@ -2096,18 +2116,18 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
         if before_points is not None and raw_visible is None:
             crossed = any(trial["lower"] > min_score if before_points is False else trial["upper"] < min_score
                           for entries in points["trials"].values() for trial in entries)
-            reasons.append("the score crosses the visibility limit when the points are doubled or rearranged"
-                           if crossed else "the light-point error reaches the visibility limit")
+            reasons.append(_Why("the score crosses the visibility limit when the points are doubled or rearranged" if crossed
+                                else "the light-point error reaches the visibility limit", "light_points_unclear"))
     if detector is not None and visible is not raw_visible:
-        reasons.append("visibility depends on the mask or the number of independent detector pixels along it")
+        reasons.append(_Why("visibility depends on the mask or the number of independent detector pixels along it", "visibility_sampling"))
     if visible is True and (exposure_missing or any("reason" in trial for trial in sizes)):
         visible = None
     if visible is False:
-        reasons.append(f"every light stays below the lowest visible score of {min_score:g}")
+        reasons.append(_Why(f"every light stays below the lowest visible score of {min_score:g}", "no_light_shows_it", limit=float(min_score)))
     elif visible is None:
-        reasons.append(f"no light is sure to reach the lowest visible score of {min_score:g}")
+        reasons.append(_Why(f"no light is sure to reach the lowest visible score of {min_score:g}", "visibility_unclear", limit=float(min_score)))
     elif len(bounded_group) > 1:
-        reasons.append(f"the score bounds do not leave a lead of {min_lead:.0%} of the best score")
+        reasons.append(_Why(f"the score bounds do not leave a lead of {min_lead:.0%} of the best score", "light_lead_small", lights=", ".join(map(str, bounded_group))))
     error = None
     if margin is not None:
         width = nominal[best] - bounds[best][0] + bounds[ranks[1]][1] - nominal[ranks[1]]
@@ -2163,7 +2183,7 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface=None, cam
     露光の "median" は、素地の画素値の中央値を exposure_level に合わせます。
     カメラの自動露光に多い画面全体の平均とは別で、明るさにむらがあると両者は
     ずれます。文中の「平均」は露光でなく、傷に沿って画素をならす計算です。
-    決まらない理由は settled_reasons に英語で入ります。
+    決まらない理由は ``fullseye.explain_result(result)`` で文になります(7 言語)。
 
     The dimensions (``width_mm`` and so on) describe a V groove only. Pass any
     other cross-section, such as a round or flat bottom, a dent or a bump, as
@@ -2378,17 +2398,20 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface=None, cam
         pictures, winners)
     out_pairs = _pairs(grid, rows, data, angles, nz, pictures, min_score, isinstance(cut, _MapDefect)) if data else []
     if _assumed(surface):
-        reasons.append("the surface lacks " + ", ".join(f"{key} (taken as {sp[key]:g})" for key in _assumed(surface)))
+        reasons.append(_Why("the surface lacks " + ", ".join(f"{key} (taken as {sp[key]:g})" for key in _assumed(surface)),
+                            "surface_assumed", names=", ".join(_assumed(surface))))
         if visible is True:
             visible = None
     if max_saturated is not None and rows[0]["saturated"] > max_saturated:
-        reasons.append(f"the defect itself saturates more than {max_saturated:.1%} of the picture")
+        reasons.append(_Why(f"the defect itself saturates more than {max_saturated:.1%} of the picture", "defect_saturates",
+                            first=str(ranks[0]), share=float(rows[0]["saturated"]), limit=float(max_saturated)))
         if visible is True:
             visible = None
     group = _group(ranks, bounds, min_lead * nominal[ranks[0]], winners)
     settled = len(group) == 1 and visible is True
     if not settled and not reasons:
-        reasons.append("different lights lead under the tested conditions")
+        reasons.append(_Why("different lights lead under the tested conditions", "light_lead_small",
+                            lights=", ".join(map(str, group))))
     notes = list(_NOT_MODELLED)
     if visible is False:
         notes.append(f"no light shows this defect: every score is below {min_score:g}")
@@ -2405,10 +2428,10 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface=None, cam
     for name in ranks:
         if not grid.exposure(name).half_scale:
             notes.append(f"{name}: the plain median is zero. Exposure uses the plain peak when present")
-    notes.extend(reasons)
+    notes.extend(map(str, reasons))
     return {"table": rows, "pairs": out_pairs, "best": ranks[0], "settled": settled, "decided": settled,
             "visible": visible, "best_group": group,
-            "settled_reasons": reasons, "margin": margin, "score_error": error, "stability": evidence,
+            "settled_reasons": list(map(str, reasons)), "reasons": [why.entry for why in reasons], "margin": margin, "score_error": error, "stability": evidence,
             "size_check": sizes, "angles_deg": angles, "shadows": bool(shadows), "noise": nz, "notes": notes,
             "checked": [f"{len(rows)} lights, {len(angles)} angles, "
                         f"{surface if isinstance(surface, str) else 'surface given'}, "

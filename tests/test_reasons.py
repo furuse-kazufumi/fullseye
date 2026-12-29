@@ -14,7 +14,9 @@ from scipy import ndimage
 
 import armkin
 import backends_color
+import illumdesign
 import jointeffort
+import lightplan
 import measure
 import measuring1d
 import metrology
@@ -79,6 +81,74 @@ def step(im):
 
 def found_codes(result, about=None):
     return {r["code"] for r in result["reasons"] if about in (None, r["about"])}
+
+
+def lamp(*position):
+    return illumdesign.light_source("point", position=position)
+
+
+def lights(candidates=None, height=None, pitch=0.08, surface=None, angle=0.0, defect=None, **kw):
+    """幅 0.32 mm・長さ 0.9 mm の溝の照明選び / Choice of a light for a groove 0.32 mm wide and 0.9 mm long."""
+    candidates = candidates or {"across": lamp(0, 30, 21), "along": lamp(30, 0, 21)}
+    height = np.zeros((24, 28)) if height is None else height
+    defect = dict(dict(width_mm=0.32, depth_mm=0.08, length_mm=0.9, angle_deg=angle), **(defect or {}))
+    return lightplan.light_plan(height, pitch, defect, candidates, pairs=False,
+                                surface=surface or dict(albedo=0.68, roughness=1.0, f0=0.0), **kw)
+
+
+def shiny(distance):
+    """光る面に点の照明。距離は倍率。 / Point lights on a shiny face, at a multiple of their distance."""
+    near = {"B": (-1.63, -2.2, 2.75), "C": (-0.47, -0.04, 0.94)}
+    return lights({k: lamp(*(distance * x for x in v)) for k, v in near.items()}, np.zeros((8, 8)), 0.05,
+                  dict(albedo=0.3, roughness=0.03, f0=0.5), 115.0,
+                  dict(width_mm=0.135, depth_mm=0.0172, length_mm=0.106), noise=0.005)
+
+
+def rough_part(noise):
+    height = 0.002 * np.random.default_rng(0).normal(size=(24, 28))
+    return lights({"steep": lamp(0, 10, 45), "low": lamp(0, 30, 8)}, height, noise=noise)
+
+
+def slope(*names):
+    """急な斜面。片側の照明は面の裏から当たる。 / A steep slope that the light "behind" cannot reach."""
+    height = np.tile(np.arange(24.0)[:, None] * 0.3 - 3.45, (1, 28))
+    every = {"front": lamp(0, 60, 51), "front 2": lamp(0, 70, 51), "behind": lamp(0, -60, 51)}
+    return lights({name: every[name] for name in names}, height)
+
+
+def turned(n_angles):
+    return lights({"a": lamp(-14.3, -12.1, 34.1), "b": lamp(-24.5, 6.0, 31.3)}, angle=None, n_angles=n_angles)
+
+
+def uneven(supersample):
+    q = np.random.default_rng(5)
+    pair = {k: lamp(*q.uniform(-30, 30, 2), q.uniform(8, 40)) for k in "ab"}
+    angle = float(q.uniform(0, 180))
+    return lights(pair, 0.001 * np.random.default_rng(5).normal(size=(24, 28)), angle=angle, supersample=supersample)
+
+
+def close_pair(supersample):
+    return lights({"a": lamp(0, 30, 21), "b": lamp(0, 30, 21.3)}, supersample=supersample)
+
+
+def dent(depth=0.02, shift=0.0, oval=False, bumps=0.0, surface=None, **kw):
+    """地図で渡すへこみ / A dent given as a map, 20 micrometres deep and 0.6 mm wide."""
+    row, col = np.indices((24, 24)) - 11.5
+    if oval:
+        mask = (0.05 * row / 0.35) ** 2 + (0.05 * col / 0.2) ** 2 < 1
+        change, candidates = np.where(mask, -depth, 0.0), {"a": lamp(0, 30, 20), "b": lamp(30, 0, 20)}
+    else:
+        r2 = 0.05**2 * ((row - shift) ** 2 + col**2) / 0.3**2
+        mask, change = r2 < 1, -depth * np.maximum(1 - r2, 0) ** 2
+        candidates = {"low": lamp(0, 40, 9), "top": lamp(0, 0, 60)}
+    plain = bumps * np.random.default_rng(1).normal(size=(2, 24, 24))[1]
+    return lightplan.light_plan(plain, 0.05, {"mask": mask, "height_mm": change}, candidates, pairs=False,
+                                surface=surface or dict(albedo=0.68, roughness=1.0, f0=0.0), **kw)
+
+
+def few_points():
+    dome = illumdesign.light_source("dome", n=12, radius_mm=30, height_mm=15)
+    return lights({"dome": dome}, noise=0.04)
 
 
 # ---- 1: 鍵と理由 / keys and reasons agree
@@ -202,6 +272,52 @@ def test_posture_keys_agree_with_the_reasons():
     assert found_codes(posture(far[:3, 3])) == {"no_posture_found"}
 
 
+def test_light_plan_keys_agree_with_the_reasons():
+    one = {"across": lamp(0, 30, 21)}
+    for r in (lights(), lights(one), lights(check_size=False), shiny(1), shiny(2), rough_part(0.003), slope("front", "behind"),
+              turned(2), close_pair(1)):
+        check(r, {"settled": r["settled"]})
+        assert bool(r["reasons"]) == bool(r["settled_reasons"])
+        for e in r["reasons"]:
+            if e["code"] == "light_lead_small":
+                assert set(e["values"]["lights"].split(", ")) <= set(r["best_group"])
+            if e["code"] == "reflection_too_narrow":
+                assert set(e["values"]["lights"].split(", ")) <= set(r["stability"]["finer_picture"]["too_narrow"])
+    trials = rough_part(0.003)
+    count = next(e["values"]["count"] for e in trials["reasons"] if e["code"] == "light_order_size")
+    assert count == sum(not trial["holds"] for trial in trials["size_check"])
+
+
+def test_every_reason_of_the_lighting_choice_becomes_a_sentence_in_each_language():
+    """英語のままの文や、埋まらない穴が残らない / No English sentence and no unfilled place is left in another language."""
+    seen = set()
+    for code in sorted(LIGHT_CODES):
+        result = (REAL_INPUTS.get(code) or (lambda: REMEDIES[code]()[0]))()
+        seen |= found_codes(result)
+        assert len(result["settled_reasons"]) == len(result["reasons"])
+        english = reasons.explain_result(result, "en")
+        for language in reasons.LANGUAGES:
+            text = reasons.explain_result(result, language)
+            assert text and "{" not in text and (language == "en" or text != english)
+            for sentence in result["settled_reasons"]:
+                assert sentence not in text, (language, sentence)
+    assert LIGHT_CODES <= seen
+    source = open(lightplan.__file__, encoding="utf-8").read()
+    assert source.count("reasons.append(") == source.count("reasons.append(_Why(")
+    for code, sentences in reasons._TABLE.items():
+        for part in sentences:
+            if part is not None and code in LIGHT_CODES:
+                assert len(set(part)) == len(part), code         # no sentence is copied from another language
+
+
+# 照明の選定の語 / the codes of the lighting choice
+LIGHT_CODES = {"lights_tie", "checks_disabled", "finer_check_too_large", "light_order_noise", "light_order_direction",
+               "light_order_finer", "reflection_too_narrow", "light_lead_unclear", "part_mostly_dark", "light_order_size",
+               "size_check_impossible", "defect_touches_edge", "light_order_averaging", "light_points_unclear",
+               "visibility_sampling", "no_light_shows_it", "visibility_unclear", "light_lead_small", "surface_assumed",
+               "defect_saturates"}
+
+
 # ---- どの語も実際の入力で出る / every code is raised by a real input
 def band(top, bottom, shape=(72, 100)):
     """水平の帯の画素面積 / Pixel area of a band with the given bounds, which may vary along the columns."""
@@ -266,6 +382,14 @@ def _two_way_ellipse():
 
 
 REAL_INPUTS = {
+    "lights_tie": lambda: lights(dict.fromkeys(("a", "b"), lamp(0, 30, 21))),
+    "light_order_size": lambda: rough_part(0.003),
+    "light_order_averaging": lambda: dent(0.004, oval=True, bumps=0.004),
+    "light_points_unclear": few_points,
+    "visibility_sampling": lambda: dent(0.009, min_score=4.4),
+    "no_light_shows_it": lambda: dent(1e-5),
+    "visibility_unclear": lambda: dent(0.006),
+    "light_lead_small": lambda: close_pair(3),
     "near_edge": lambda: width_of(np.maximum(band(30.07, 39.47), band(39.57, 47.17)), 34.77, polarity="bright"),
     "no_direction": lambda: measuring1d.measure_curved_width(stripe(), [[55, 30], [55, 60], [55, 30]], search_radius=15),
     "edge_jump": lambda: width_of(band(27.67, 41.87 - 3.8 * ((np.arange(100) >= 28) & (np.arange(100) <= 68))), 34.77,
@@ -419,6 +543,19 @@ def _rival():
 
 
 REMEDIES.update({
+    "defect_touches_edge": lambda: (dent(shift=8.0), dent()),
+    "surface_assumed": lambda: (dent(surface=dict(albedo=0.68)), dent()),
+    "defect_saturates": lambda: tuple(lights(max_saturated=0.0, exposure_level=level) for level in (0.95, 0.3)),
+    "checks_disabled": lambda: (lights(check_size=False), lights()),
+    "finer_check_too_large": lambda: (lights(supersample=41), lights(supersample=3)),
+    "light_order_noise": lambda: (rough_part(0.003), rough_part(0.001)),
+    "light_order_direction": lambda: (turned(2), turned(12)),
+    "light_order_finer": lambda: (uneven(1), uneven(6)),
+    "reflection_too_narrow": lambda: (shiny(1), shiny(2)),
+    "light_lead_unclear": lambda: (close_pair(1), close_pair(3)),
+    "size_check_impossible": lambda: (lights(defect=dict(width_mm=0.164)),
+                                      lights(None, np.zeros((48, 56)), 0.04, defect=dict(width_mm=0.164))),
+    "part_mostly_dark": lambda: (slope("front", "behind"), slope("front", "front 2")),
     "uncertainty_from_noise": lambda: tuple(circle(disk(noise=n), max_uncertainty_px=0.03) for n in (0.1, 0.005)),
     "nearly_round": lambda: (round_as_ellipse(), circle(disk())),
     "path_too_short": lambda: tuple(measuring1d.measure_curved_width(band(20.3, 34.6), [[27.4, 30], [27.4, 30 + n]])
