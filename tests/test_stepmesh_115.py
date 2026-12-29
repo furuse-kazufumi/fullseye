@@ -6,17 +6,30 @@ centres are within the chord tolerance of it; units (mm, m, inch; radian, degree
 (missing references, cycles, deep nesting, too many entities or bytes) and unsupported faces are refused by name.
 """
 import math
+from pathlib import Path
+import re
 
 import numpy as np
 import pytest
 
 import stepmesh as S
+from mesh import read_mesh
+from mesh_props import mesh_area, mesh_volume
+
+
+FIXTURES = Path(__file__).with_name("fixtures") / "stepmesh"
+
+
+def _read(text, **kwargs):
+    return S.read_step_mesh(text, return_info=True, **kwargs)
+
 
 class W:
     def __init__(self, unit="mm"):
         self.lines = []
         self.n = 0
         self.unit = unit
+        self.solids = []
 
     def add(self, s):
         self.n += 1
@@ -93,31 +106,40 @@ class W:
         return self.add("ADVANCED_FACE('',(%s),#%d,%s)" % (",".join("#%d" % b for b in bounds), surf,
                                                          ".T." if same else ".F."))
 
-    def solid(self, faces):
-        sh = self.add("CLOSED_SHELL('',(%s))" % ",".join("#%d" % f for f in faces))
-        return self.add("MANIFOLD_SOLID_BREP('',#%d)" % sh)
+    def shell(self, faces):
+        return self.add("CLOSED_SHELL('',(%s))" % ",".join("#%d" % f for f in faces))
+
+    def solid(self, faces, void=None):
+        sh = self.shell(faces)
+        if void is None:
+            solid = self.add("MANIFOLD_SOLID_BREP('',#%d)" % sh)
+        else:
+            oriented = self.add("ORIENTED_CLOSED_SHELL('',*,#%d,.F.)" % void)
+            solid = self.add("BREP_WITH_VOIDS('',#%d,(#%d))" % (sh, oriented))
+        self.solids.append(solid)
+        return solid
 
     def text(self, angle="radian"):
         if self.unit == "mm":
-            lu = "(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))"
-            self.add(lu)
+            lu = self.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
         elif self.unit == "m":
-            self.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT($,.METRE.))")
-        else:                                        # inch
+            lu = self.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT($,.METRE.))")
+        else:                                        # Inch / インチ
             mm = self.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
             dim = self.add("DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)")
             mw = self.add("LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#%d)" % mm)
-            self.add("(CONVERSION_BASED_UNIT('INCH',#%d) LENGTH_UNIT() NAMED_UNIT(#%d))" % (mw, dim))
-            # only one length unit may be "the" unit: drop the mm one by marking it a plain entity
-            self.lines = [l.replace("#%d=(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));" % mm,
-                                    "#%d=(NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.));" % mm) for l in self.lines]
+            lu = self.add("(CONVERSION_BASED_UNIT('INCH',#%d) LENGTH_UNIT() NAMED_UNIT(#%d))" % (mw, dim))
         if angle == "radian":
-            self.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))")
+            au = self.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))")
         else:
-            rad = self.add("(NAMED_UNIT(*) SI_UNIT($,.RADIAN.))")
+            rad = self.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))")
             dim = self.add("DIMENSIONAL_EXPONENTS(0.,0.,0.,0.,0.,0.,0.)")
             mw = self.add("PLANE_ANGLE_MEASURE_WITH_UNIT(PLANE_ANGLE_MEASURE(0.017453292519943295),#%d)" % rad)
-            self.add("(CONVERSION_BASED_UNIT('DEGREE',#%d) NAMED_UNIT(#%d) PLANE_ANGLE_UNIT())" % (mw, dim))
+            au = self.add("(CONVERSION_BASED_UNIT('DEGREE',#%d) NAMED_UNIT(#%d) PLANE_ANGLE_UNIT())" % (mw, dim))
+        context = self.add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNIT_ASSIGNED_CONTEXT((#%d,#%d)) "
+                           "REPRESENTATION_CONTEXT('',''))" % (lu, au))
+        self.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(%s),#%d)"
+                 % (",".join("#%d" % s for s in self.solids), context))
         return ("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('test solid'),'2;1');\nFILE_NAME('t.stp','2026-12-29',(''),"
                 "(''),'','','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n" + "\n".join(self.lines)
                 + "\nENDSEC;\nEND-ISO-10303-21;\n")
@@ -285,8 +307,11 @@ def pointed_cone(r=10.0, h=24.0):
     return w.text()
 
 
-def _va(r):
-    return S.mesh_volume_area(r["vertices_mm"], r["faces"])
+def _assert_wound(faces):
+    directed = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    _, inverse, counts = np.unique(np.sort(directed, axis=1), axis=0, return_inverse=True, return_counts=True)
+    assert np.all(counts == 2)
+    assert np.all(np.bincount(inverse.ravel(), weights=np.where(directed[:, 0] < directed[:, 1], 1, -1)) == 0)
 
 
 CASES = {
@@ -313,9 +338,12 @@ def test_closed_and_converges(name):
     txt = make()
     errs = []
     for tol in (0.2, 0.05):
-        r = S.read_step_mesh(txt, chord_tol_mm=tol)
-        assert r["closed"] and r["open_edges"] == 0 and r["unsupported"] == {}
-        v, a = _va(r)
+        (vertices, faces), info = _read(txt, chord_tol_mm=tol)
+        assert info["closed"] and info["open_edges"] == 0 and info["unsupported"] == {}
+        _assert_wound(faces)
+        v, a = S.mesh_volume_area(vertices, faces)
+        assert v == pytest.approx(info["volume_mm3"])
+        assert a == pytest.approx(info["area_mm2"])
         assert v > 0                                        # triangles face outwards
         assert abs(v - V0) <= 1.5 * A0 * tol                # inscribed: the deficit is at most area x tolerance
         errs.append(abs(v - V0))
@@ -325,14 +353,12 @@ def test_closed_and_converges(name):
 
 def test_points_on_surface_and_chord_error():
     tol = 0.05
-    r = S.read_step_mesh(sphere(), chord_tol_mm=tol)
-    V, F = r["vertices_mm"], r["faces"]
+    V, F = S.read_step_mesh(sphere(), chord_tol_mm=tol)
     c = np.array([1.0, 2.0, 3.0])
     assert np.abs(np.linalg.norm(V - c, axis=1) - 15).max() <= 1e-9
     cen = V[F].mean(1)
     assert (15 - np.linalg.norm(cen - c, axis=1)).max() <= tol * 1.0001
-    r = S.read_step_mesh(torus(), chord_tol_mm=tol)
-    V, F = r["vertices_mm"], r["faces"]
+    V, F = S.read_step_mesh(torus(), chord_tol_mm=tol)
     d = np.hypot(np.hypot(V[:, 0], V[:, 1]) - 20, V[:, 2])
     assert np.abs(d - 5).max() <= 1e-9
     cen = V[F].mean(1)
@@ -341,17 +367,17 @@ def test_points_on_surface_and_chord_error():
 
 
 def test_units():
-    mm = S.read_step_mesh(cylinder(r=1.0, h=2.0, unit="inch"), chord_tol_mm=0.05)
+    mesh, mm = _read(cylinder(r=1.0, h=2.0, unit="inch"), chord_tol_mm=0.05)
     assert mm["length_unit_mm"] == pytest.approx(25.4, rel=1e-12)
-    v, _ = _va(mm)
+    v = mesh_volume(mesh)
     assert abs(v - math.pi * 25.4 ** 3 * 2) <= 1.5 * (2 * math.pi * 25.4 ** 2 * 3) * 0.05
-    m = S.read_step_mesh(cylinder(r=0.01, h=0.03, unit="m"), chord_tol_mm=0.05)
+    (vertices, _), m = _read(cylinder(r=0.01, h=0.03, unit="m"), chord_tol_mm=0.05)
     assert m["length_unit_mm"] == pytest.approx(1000.0)
-    assert np.ptp(m["vertices_mm"][:, 2]) == pytest.approx(30.0, rel=1e-12)
-    d = S.read_step_mesh(frustum(angle="degree"), chord_tol_mm=0.05)
+    assert np.ptp(vertices[:, 2]) == pytest.approx(30.0, rel=1e-12)
+    dv, d = _read(frustum(angle="degree"), chord_tol_mm=0.05)
     rr = S.read_step_mesh(frustum(angle="radian"), chord_tol_mm=0.05)
     assert d["angle_unit_rad"] == pytest.approx(math.pi / 180)
-    assert _va(d)[0] == pytest.approx(_va(rr)[0], rel=1e-12)
+    assert mesh_volume(dv) == pytest.approx(mesh_volume(rr), rel=1e-12)
 
 
 def test_refuses_untrusted_and_unsupported():
@@ -369,18 +395,24 @@ def test_refuses_untrusted_and_unsupported():
     with pytest.raises(S.StepError, match="no length unit"):
         S.read_step_mesh(good.replace("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))",
                                       "(NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))"))
-    # a reference cycle inside a unit definition
-    cyc = ("ISO-10303-21;\nHEADER;ENDSEC;\nDATA;\n#1=(CONVERSION_BASED_UNIT('X',#2) LENGTH_UNIT() NAMED_UNIT(*));\n"
-           "#2=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(2.),#1);\nENDSEC;\nEND-ISO-10303-21;\n")
+    # A cycle in an active conversion chain. / 使用中の換算単位が循環参照する。
+    cyc = re.sub(r"#(\d+)=\(LENGTH_UNIT\(\) NAMED_UNIT\(\*\) SI_UNIT\(\.MILLI\.,\.METRE\.\)\);",
+                 r"#\1=(CONVERSION_BASED_UNIT('X',#9900) LENGTH_UNIT() NAMED_UNIT(*));\n"
+                 r"#9900=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(2.),#\1);", good)
     with pytest.raises(S.StepError, match="cycle"):
         S.read_step_mesh(cyc)
-    # two faces on a surface this reader does not take: refused by name and count
+    # Two unsupported faces, identified by name, count and ID. / 非対応の二面を名前・件数・ID で通知する。
     bad = good.replace("CYLINDRICAL_SURFACE(", "SURFACE_OF_REVOLUTION(")
     bad = bad.replace("PLANE('',#", "B_SPLINE_SURFACE('',#", 1)
     with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, SURFACE_OF_REVOLUTION x 1"):
         S.read_step_mesh(bad)
-    r = S.read_step_mesh(bad, skip_unsupported=True)
-    assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "SURFACE_OF_REVOLUTION": 1} and not r["closed"]
+    with pytest.raises(S.StepError, match="requires return_info"):
+        S.read_step_mesh(bad, skip_unsupported=True)
+    _, r = _read(bad, skip_unsupported=True)
+    assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "SURFACE_OF_REVOLUTION": 1}
+    assert not r["closed"] and r["volume_mm3"] is None
+    assert (r["solids"], r["solids_in_file"], r["faces_meshed"], r["faces_in_file"]) == (0, 1, 1, 3)
+    assert len(r["omitted_solids"]) == 1 and len(r["omitted_faces"]) == 2 and r["open_edges"] > 0
     with pytest.raises(ValueError):
         S.read_step_mesh(good, chord_tol_mm=0.0)
     asm = good.replace("ENDSEC;\nEND-ISO", "#9000=ITEM_DEFINED_TRANSFORMATION('','',$,$);\nENDSEC;\nEND-ISO")
@@ -399,4 +431,179 @@ def test_comments_strings_and_order():
     alt = alt.replace("FILE_DESCRIPTION(('test solid')", "FILE_DESCRIPTION(('it''s a solid')")
     a = S.read_step_mesh(txt, chord_tol_mm=0.1)
     b = S.read_step_mesh(alt, chord_tol_mm=0.1)
-    assert _va(a)[0] == pytest.approx(_va(b)[0], rel=1e-12)
+    assert mesh_volume(a) == pytest.approx(mesh_volume(b), rel=1e-12)
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("'t.stp'", "'DATA;'"),
+    ("MANIFOLD_SOLID_BREP(''", "MANIFOLD_SOLID_BREP('ENDSEC;'"),
+    ("\nDATA;", "\nDATA \n ;"),
+])
+def test_section_delimiters_outside_quoted_strings(old, new):
+    original = cylinder()
+    assert old in original
+    mesh = S.read_step_mesh(original.replace(old, new))
+    assert mesh_volume(mesh) == pytest.approx(mesh_volume(S.read_step_mesh(original)))
+
+
+def test_only_assigned_units_count():
+    good = cylinder()
+    stray = good.replace("\nENDSEC;\nEND-ISO", "\n#9999=(LENGTH_UNIT()SI_UNIT($,.METRE.));\nENDSEC;\nEND-ISO")
+    assert _read(stray)[1]["length_unit_mm"] == 1.0
+    missing = re.sub(r"(GLOBAL_UNIT_ASSIGNED_CONTEXT\(\()#\d+,", r"\1", stray)
+    with pytest.raises(S.StepError, match="no length unit for solid"):
+        S.read_step_mesh(missing)
+
+
+def _cube_faces(w, size, lower):
+    bits = np.array([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+                     [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]])
+    xyz = size * bits + lower
+    vertices = [w.vtx(p) for p in xyz]
+    edges, faces = {}, []
+    for loop in ([3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]):
+        uses = []
+        for i, j in zip(loop, loop[1:] + loop[:1]):
+            a, b = sorted((i, j))
+            if (a, b) not in edges:
+                edges[a, b] = w.edge(vertices[a], vertices[b], w.line(xyz[a], xyz[b] - xyz[a]))
+            uses.append(w.oe(edges[a, b], i == a))
+        p, q, r = xyz[loop[:3]]
+        surf = w.plane(p, np.cross(q - p, r - p), q - p)
+        faces.append(w.face([w.bound(w.loop(uses))], surf))
+    return faces
+
+
+def test_touching_solids_stay_separate_in_read_mesh(tmp_path):
+    w = W()
+    for lower in ((0, 0, 0), (2, 0, 0)):
+        w.solid(_cube_faces(w, 2, lower))
+    path = tmp_path / "touching.step"
+    path.write_text(w.text(), encoding="ascii")
+    (V, F), info = _read(path)
+    assert info["closed"] and info["solids"] == info["solids_in_file"] == 2
+    assert V.dtype == np.float64 and F.dtype == np.int64 and len(V) == 16
+    assert len(np.unique(V, axis=0)) == 12
+    _assert_wound(F)
+    np.testing.assert_array_equal(read_mesh(path)[1], F)
+    assert mesh_volume(read_mesh(path)) == pytest.approx(2 * 2 ** 3)
+    bad_faces = F - int(F.min()) - 1
+    with pytest.raises(ValueError, match="out-of-range vertex indices"):
+        S.mesh_volume_area(V, bad_faces)
+
+
+def test_cavity_is_inward_and_subtracts_volume():
+    w = W()
+    inner = w.shell(_cube_faces(w, 2, (1, 1, 1)))
+    w.solid(_cube_faces(w, 4, (0, 0, 0)), void=inner)
+    (V, F), info = _read(w.text())
+    _assert_wound(F)
+    inner_faces = F[np.all((V[F] >= 1) & (V[F] <= 3), axis=(1, 2))]
+    assert mesh_volume((V, inner_faces)) == pytest.approx(-(2 ** 3))
+    assert info["volume_mm3"] == pytest.approx(4 ** 3 - 2 ** 3)
+    assert info["area_mm2"] == pytest.approx(6 * (4 ** 2 + 2 ** 2))
+    assert info["faces_meshed"] == info["faces_in_file"] == 12
+
+
+@pytest.mark.parametrize(("x", "message"), [(3, "crossing or overlap"), (5, "outside the outer shell")])
+def test_refuse_invalid_cavity_placement(x, message):
+    w = W()
+    inner = w.shell(_cube_faces(w, 2, (x, 1, 1)))
+    w.solid(_cube_faces(w, 4, (0, 0, 0)), void=inner)
+    with pytest.raises(S.StepError, match=message):
+        S.read_step_mesh(w.text())
+
+
+def test_unsupported_solid_cannot_disappear_from_a_mixed_file():
+    w = W()
+    w.solid(_cube_faces(w, 2, (0, 0, 0)))
+    missed = w.solid(_cube_faces(w, 2, (3, 0, 0)))
+    text = w.text().replace(f"#{missed}=MANIFOLD_SOLID_BREP", f"#{missed}=FACETED_BREP")
+    with pytest.raises(S.StepError, match=rf"FACETED_BREP x 1; incomplete solids 1/2: #{missed}"):
+        S.read_step_mesh(text)
+    (V, F), info = _read(text, skip_unsupported=True)
+    assert info["omitted_solids"] == [missed] and info["solids"] == 1 and info["solids_in_file"] == 2
+    assert not info["closed"] and info["volume_mm3"] is None
+    assert mesh_volume((V, F)) == pytest.approx(8)
+
+
+def test_identify_missing_face_and_seam_vertex():
+    text = cylinder().replace("CLOSED_SHELL('',(#", "CLOSED_SHELL('',(#999")
+    with pytest.raises(S.StepError, match=r"solid #\d+.*reference #999\d+ points to no entity"):
+        S.read_step_mesh(text)
+    text = cylinder().replace("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#",
+                              "ADVANCED_BREP_SHAPE_REPRESENTATION('',(#99999,#")
+    with pytest.raises(S.StepError, match=r"shape representation #\d+ has missing or invalid item #99999"):
+        S.read_step_mesh(text)
+    with pytest.raises(S.StepError, match=r"solid #\d+.*face #\d+.*edge #\d+ is missing a vertex endpoint"):
+        S.read_step_mesh(FIXTURES / "topology-vertexless-seam.step")
+
+
+def _distance_to_mesh(point, triangles):
+    a, b, c = triangles.transpose(1, 0, 2)
+    ab, ac, ap = b - a, c - a, point - a
+    n = np.cross(ab, ac)
+    n2 = np.einsum("ij,ij->i", n, n)
+    u = np.einsum("ij,ij->i", np.cross(ap, ac), n) / n2
+    v = np.einsum("ij,ij->i", np.cross(ab, ap), n) / n2
+    normal_distance = np.abs(np.einsum("ij,ij->i", ap, n)) / np.sqrt(n2)
+    distance = np.where((u >= 0) & (v >= 0) & (u + v <= 1), normal_distance, np.inf)
+    for start, stop in ((a, b), (b, c), (c, a)):
+        edge = stop - start
+        t = np.einsum("ij,ij->i", point - start, edge) / np.einsum("ij,ij->i", edge, edge)
+        distance = np.minimum(distance, np.linalg.norm(point - start - t.clip(0, 1)[:, None] * edge, axis=1))
+    return distance.min()
+
+
+def test_split_torus_winding_and_two_directions():
+    tol = 0.08
+    (V, F), info = _read(FIXTURES / "torus_split.step", chord_tol_mm=tol)
+    assert info["closed"] and info["faces_meshed"] == 2
+    _assert_wound(F)
+    triangles = V[F]
+    x, y, z = triangles.mean(axis=1).T
+    assert np.max(np.abs(np.hypot(np.hypot(x, y) - 3, z) - 1)) <= tol
+    u, v = np.meshgrid(np.linspace(0, 2 * math.pi, 17), np.linspace(0, 2 * math.pi, 13))
+    r = 3 + np.cos(v)
+    exact = np.column_stack((r.ravel() * np.cos(u).ravel(), r.ravel() * np.sin(u).ravel(), np.sin(v).ravel()))
+    assert max(_distance_to_mesh(p, triangles) for p in exact) <= tol
+    assert 0 < 6 * math.pi ** 2 - mesh_volume((V, F)) <= 12 * math.pi ** 2 * tol
+
+
+@pytest.mark.parametrize("shift_start", [False, True])
+def test_oblique_cylinder_default_ellipse(shift_start):
+    text = (FIXTURES / "repro-ellipse-omitted.step").read_text(encoding="ascii")
+    if shift_start:
+        text = text.replace("#18=CARTESIAN_POINT('',(2.,0.,0.))", "#18=CARTESIAN_POINT('',(1.2,1.6,0.))")
+    tol = 0.04
+    (V, F), info = _read(text, chord_tol_mm=tol)
+    _assert_wound(F)
+    assert info["closed"] and info["faces_meshed"] == 3
+    theta = np.linspace(0, 2 * math.pi, 47)
+    x, y = 2 * np.cos(theta), 2 * np.sin(theta)
+    for fraction in (0., 0.5, 1.):
+        probes = np.column_stack((x, y, fraction * (6 + 2.5 * x)))
+        assert max(_distance_to_mesh(p, V[F]) for p in probes) <= tol
+    x, y, z = V[F].mean(axis=1).T
+    to_face = np.minimum.reduce((np.abs(np.hypot(x, y) - 2), np.abs(z),
+                                 np.abs(z - 6 - 2.5 * x) / math.hypot(1, 2.5)))
+    assert to_face.max() <= tol
+    assert 0 < 24 * math.pi - mesh_volume((V, F)) < mesh_area((V, F)) * tol
+
+
+@pytest.mark.parametrize(("filename", "volume"), [
+    ("repro-cone-fold.step", 9 * math.pi),
+    ("repro-sphere-poles.step", 36 * math.pi),
+])
+def test_singular_faces_keep_consistent_winding(filename, volume):
+    (V, F), info = _read(FIXTURES / filename, chord_tol_mm=0.08)
+    assert info["closed"]
+    _assert_wound(F)
+    assert 0 < volume - mesh_volume((V, F)) < mesh_area((V, F)) * 0.08
+
+
+def test_report_sampled_deviation_when_point_budget_binds():
+    with pytest.raises(S.StepError, match=r"cannot meet 0.01 mm .*sampled patch deviation ([0-9.e+-]+) mm") as exc:
+        _read(FIXTURES / "repro-sphere-poles.step", chord_tol_mm=.01, max_points_per_face=100)
+    quoted = re.search(r"sampled patch deviation ([0-9.e+-]+) mm", str(exc.value))[1]
+    assert float(quoted) > .01

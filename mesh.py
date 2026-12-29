@@ -80,7 +80,7 @@ __all__ = [
 ]
 
 #: Extensions :func:`read_mesh` accepts.
-MESH_FORMATS = (".obj", ".stl", ".ply", ".off")
+MESH_FORMATS = (".obj", ".stl", ".ply", ".off", ".step", ".stp")
 #: Extensions :func:`read_points` accepts.
 POINT_FORMATS = (".ply", ".xyz", ".txt", ".pts", ".asc", ".obj", ".pcd", ".off",
                  ".stl", ".npy", ".npz")
@@ -1335,7 +1335,9 @@ def read_mesh(path: str):
     """Read a triangle mesh -> ``(V, F)``: vertices (nv, 3) float64 and triangle
     indices (nf, 3) int64.
 
-    The format comes from the extension (``.obj``, ``.stl``, ``.ply``, ``.off``);
+    The format comes from the extension (``.obj``, ``.stl``, ``.ply``, ``.off``, ``.step``, ``.stp``).
+    STEP delegates to :func:`stepmesh.read_step_mesh` and returns vertices in
+    millimetres. STEP は専用リーダーで読み、座標を mm 単位で返す。
     STL and PLY additionally sniff **binary vs ASCII** from the header/content and
     honour the declared endianness. Polygons are triangulated in the projection
     along their Newell normal, preserving winding and retaining the original fan
@@ -1355,6 +1357,10 @@ def read_mesh(path: str):
     if ext not in MESH_FORMATS:
         raise ValueError("unsupported mesh format %r for %s — read_mesh handles %s"
                          % (ext, src, ", ".join(MESH_FORMATS)))
+    if ext in (".step", ".stp"):
+        from stepmesh import read_step_mesh
+
+        return read_step_mesh(src)
     raw = _read_bytes(src)
     if ext == ".obj":
         return _read_obj(raw, src)

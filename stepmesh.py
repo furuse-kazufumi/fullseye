@@ -1,53 +1,66 @@
-"""A small STEP (ISO 10303-21; AP203, AP214, AP242 geometry) reader: closed B-rep solids to a closed triangle mesh.
+"""Read analytic STEP B-rep solids as triangle meshes in millimetres.
+解析曲面による STEP の B-rep ソリッドをミリメートル単位の三角形メッシュとして読む。
 
-numpy and the standard library only, written from the exchange-file syntax and the geometry definitions.
+Supported geometry comprises CLOSED_SHELLs of ADVANCED_FACEs on planes,
+cylinders, cones, spheres and ring tori, including BREP_WITH_VOIDS. Edge geometry
+uses lines, circles, ellipses and splines with knots (including rational ones).
+平面、円柱、円錐、球、リングトーラスを扱う。空洞付きソリッドと有理スプライン辺にも対応する。
 
-What it reads:
-  * Surfaces: PLANE, CYLINDRICAL_SURFACE, CONICAL_SURFACE, SPHERICAL_SURFACE, TOROIDAL_SURFACE.
-  * Edge curves: LINE, CIRCLE, ELLIPSE, B_SPLINE_CURVE_WITH_KNOTS (also rational, as the complex entity with
-    RATIONAL_B_SPLINE_CURVE).
-  * Topology: MANIFOLD_SOLID_BREP / CLOSED_SHELL / ADVANCED_FACE / FACE_(OUTER_)BOUND / EDGE_LOOP / VERTEX_LOOP /
-    ORIENTED_EDGE / EDGE_CURVE / VERTEX_POINT.
-  * Units: the length unit (SI with a prefix, or a conversion-based unit such as the inch) and the plane angle unit
-    (radian or degree) of the representation context; output is in millimetres.
+Unsupported inputs include assembly placements and mapped items, faceted or
+tessellated B-reps, CSG solids, spline, swept and offset surfaces, pcurve-only
+edges, horn/spindle tori, and loops winding in both parameters or wrapping
+repeatedly. Periodic bands require monotone rims with matching stations.
+Apertures within a wrapped band and nonplanar full cylinder rims are
+unsupported. The reader takes one unnamed DATA section and one scale each for
+length and angle across the solid representation contexts.
+アセンブリ配置、ファセット・分割済み形状、CSG、自由曲面、パラメータ曲線のみの辺、
+両方向に巻く境界、複数の単位スケールは非対応。周期曲面の帯には対応する単調な境界が必要。
 
-A file that places parts (MAPPED_ITEM, CONTEXT_DEPENDENT_SHAPE_REPRESENTATION, ITEM_DEFINED_TRANSFORMATION) is
-refused, since placements are not applied. A face of any other surface type (for example B_SPLINE_SURFACE or
-SURFACE_OF_REVOLUTION) is refused: the error
-names each type and how many faces have it (``skip_unsupported=True`` meshes the rest and lists what was left out;
-the mesh is then open).
-
-How a face is meshed: every edge curve is cut into pieces whose chord error is at most ``chord_tol_mm`` (each edge
-once, so the two faces that share it share its points). The face's loops are mapped into the surface's own
-parameters (u along the turn, v along the axis or latitude; turns unwrapped, seams and poles closed), the polygon is
-triangulated by ear clipping, and inner edges are split (the new point placed on the surface) until no inner edge
-midpoint and no triangle centre is farther than ``chord_tol_mm`` from the surface. Points that coincide (seams,
-poles, shared vertices) are welded and zero-area triangles dropped; triangles face outwards.
-
-The file is read as untrusted: ``max_bytes``, ``max_entities`` and ``max_depth`` (nesting of lists) bound the work,
-references must exist, and a reference cycle is refused.
+The reader samples chord deviation on the triangulated patches and trim curves.
+Its tolerance is a tessellation target checked at those samples. Solid and
+cavity boundaries are checked individually; distinct solids retain separate
+indices, and their volumes are summed. This reader covers a subset of Part 21
+geometry and provides no continuous Hausdorff bound or EXPRESS conformance check.
+弦誤差の判定は曲面と境界の標本に基づく。ソリッドや空洞の境界を検査し、
+別々のソリッドは頂点を共有せず体積を合算する。連続誤差の上界や全規格適合は対象外。
 """
 from __future__ import annotations
 
+from collections import Counter
+from dataclasses import dataclass
 import math
 import os
 import re
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+
+from mesh_props import mesh_area, mesh_volume
 
 MAX_BYTES = 256 * 1024 * 1024
 MAX_ENTITIES = 5_000_000
 MAX_DEPTH = 64
 SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE")
 SUPPORTED_CURVES = ("LINE", "CIRCLE", "ELLIPSE", "B_SPLINE_CURVE_WITH_KNOTS")
-ASSEMBLY_TYPES = ("MAPPED_ITEM", "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "ITEM_DEFINED_TRANSFORMATION")
+ASSEMBLY_TYPES = (
+    "MAPPED_ITEM", "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "ITEM_DEFINED_TRANSFORMATION",
+    "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION", "NEXT_ASSEMBLY_USAGE_OCCURRENCE",
+)
+SOLID_TYPES = (
+    "SOLID_MODEL", "MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "FACETED_BREP", "FACETED_BREP_AND_BREP_WITH_VOIDS",
+    "TESSELLATED_SOLID", "CSG_SOLID", "SWEPT_AREA_SOLID", "EXTRUDED_AREA_SOLID", "REVOLVED_AREA_SOLID",
+    "SWEPT_DISK_SOLID", "SOLID_REPLICA", "SECTIONED_SOLID_HORIZONTAL", "SHELL_BASED_SURFACE_MODEL",
+    "FACE_BASED_SURFACE_MODEL",
+)
 
 
 class StepError(ValueError):
     pass
 
 
-# ---------------------------------------------------------------- Part 21 syntax
+# ---------------------------------------------------------------- Part 21 syntax / 交換ファイル構文
 class Ref(int):
     pass
 
@@ -64,7 +77,7 @@ class Typed:
 
 
 _TOKEN = re.compile(r"""\s*(?:
-    (?P<str>'(?:[^']|'')*')
+    (?P<str>'(?:[^']++|'')*+')
   | (?P<ref>\#\d+)
   | (?P<enum>\.[A-Z_][A-Z0-9_]*\.)
   | (?P<num>[+-]?(?:\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?))
@@ -74,84 +87,68 @@ _TOKEN = re.compile(r"""\s*(?:
 )""", re.X)
 
 
-def _strip_comments(text):
-    out, i, n = [], 0, len(text)
-    while i < n:
-        j = text.find("/*", i)
-        q = text.find("'", i)
-        if j < 0:
-            out.append(text[i:])
-            break
-        if 0 <= q < j:                                 # a string comes first: copy it whole
-            k = q + 1
-            while True:
-                k = text.find("'", k)
-                if k < 0:
-                    raise StepError("STEP: a string is not closed")
-                if k + 1 < n and text[k + 1] == "'":
-                    k += 2
-                    continue
-                break
-            out.append(text[i:k + 1])
-            i = k + 1
+_FILE_TOKEN = re.compile(
+    r"""(?P<comment>/\*.*?\*/)|'(?:[^']++|'')*+'|"[0-9A-F]*"|"""
+    r"""(?P<delimiter>\b(?:HEADER|DATA|ENDSEC|END-ISO-10303-21)\s*;)|(?P<unclosed>/\*|['"])""",
+    re.S,
+)
+_ENTITY_HEAD = re.compile(r"#(\d+)\s*=\s*")
+_ENTITY_NAME = re.compile(r"([A-Z_][A-Z0-9_]*)\s*")
+
+
+def _data_section(text):
+    if not text.lstrip().startswith("ISO-10303-21;"):
+        raise StepError("STEP: not an ISO-10303-21 exchange file")
+    sections, chunks = [], []
+    start = end = None
+    for m in _FILE_TOKEN.finditer(text):
+        if m.lastgroup == "unclosed":
+            raise StepError("STEP: an unterminated string or comment")
+        if m.lastgroup == "comment" and start is not None:
+            chunks.extend((text[start:m.start()], " "))
+            start = m.end()
+        if m.lastgroup != "delimiter":
             continue
-        out.append(text[i:j])
-        k = text.find("*/", j + 2)
-        if k < 0:
-            raise StepError("STEP: a comment is not closed")
-        i = k + 2
-    return "".join(out)
+        label = m[0][:-1].rstrip()
+        sections.append(label)
+        if label == "DATA":
+            if sections != ["HEADER", "ENDSEC", "DATA"]:
+                raise StepError("STEP: expected one unnamed DATA section after the HEADER")
+            start = m.end()
+        elif label == "ENDSEC" and start is not None:
+            chunks.append(text[start:m.start()])
+            start = None
+        elif label == "END-ISO-10303-21":
+            end = m.end()
+    if sections != ["HEADER", "ENDSEC", "DATA", "ENDSEC", "END-ISO-10303-21"]:
+        raise StepError("STEP: not an ISO-10303-21 exchange file with a complete DATA section")
+    if re.sub(r"/\*.*?\*/", "", text[end:], flags=re.S).strip():
+        raise StepError("STEP: unexpected data after END-ISO-10303-21")
+    return "".join(chunks)
 
 
-def _parse_params(s, pos, max_depth):
-    """Parse '(' ... ')' starting at s[pos] == '('. Returns (list, new_pos)."""
-    stack = [[]]
-    depth = 0
-    i = pos
-    n = len(s)
-    pending_kw = None
-    while i < n:
+def _parse_params(s, pos, max_depth, depth=1):
+    """Parse a parameter list from its opening parenthesis. 開き括弧からパラメータ列を読む。"""
+    if depth > max_depth:
+        raise StepError("STEP: lists nested deeper than %d" % max_depth)
+    start = _TOKEN.match(s, pos)
+    if start is None or start["p"] != "(":
+        raise StepError("STEP: expected '(' before parameters")
+    i, values = start.end(), []
+    while True:
         m = _TOKEN.match(s, i)
-        if not m:
+        if m is None:
             raise StepError("STEP: cannot read near %r" % s[i:i + 40])
-        i = m.end()
         kind = m.lastgroup
-        tok = m.group(kind)
-        if kind == "p":
-            if tok == "(":
-                depth += 1
-                if depth > max_depth:
-                    raise StepError("STEP: lists nested deeper than %d" % max_depth)
-                stack.append([])
-                if pending_kw is not None:
-                    stack[-1] = Typed(pending_kw, [])
-                    pending_kw = None
-            elif tok == ")":
-                if pending_kw is not None:
-                    raise StepError("STEP: a keyword without arguments inside a list")
-                top = stack.pop()
-                depth -= 1
-                if isinstance(top, Typed):
-                    val = top
-                else:
-                    val = top
-                if depth == 0:
-                    return val, i
-                parent = stack[-1]
-                (parent.args if isinstance(parent, Typed) else parent).append(val)
-            elif tok == ",":
-                continue
-            elif tok == "$":
-                (stack[-1].args if isinstance(stack[-1], Typed) else stack[-1]).append(None)
-            elif tok == "*":
-                (stack[-1].args if isinstance(stack[-1], Typed) else stack[-1]).append("*")
-            else:
-                raise StepError("STEP: unexpected %r inside parameters" % tok)
-            continue
-        if kind == "kw":
-            pending_kw = tok
-            continue
-        if kind == "str":
+        tok, i = m[kind], m.end()
+        if kind == "p" and tok == ")" and not values:
+            return values, i
+        if kind == "p" and tok == "(":
+            val, i = _parse_params(s, m.start(), max_depth, depth + 1)
+        elif kind == "kw":
+            args, i = _parse_params(s, i, max_depth, depth + 1)
+            val = Typed(tok, args)
+        elif kind == "str":
             val = tok[1:-1].replace("''", "'")
         elif kind == "ref":
             val = Ref(int(tok[1:]))
@@ -159,31 +156,32 @@ def _parse_params(s, pos, max_depth):
             val = Enum(tok[1:-1])
         elif kind == "num":
             val = float(tok) if any(c in tok for c in ".eE") else int(tok)
+        elif kind == "p":
+            if tok not in ("$", "*"):
+                raise StepError("STEP: unexpected %r inside parameters" % tok)
+            val = None if tok == "$" else "*"
         else:
             val = tok
-        (stack[-1].args if isinstance(stack[-1], Typed) else stack[-1]).append(val)
-    raise StepError("STEP: parameters are not closed")
+        values.append(val)
+        separator = _TOKEN.match(s, i)
+        if separator is None or separator["p"] not in (",", ")"):
+            raise StepError("STEP: expected ',' or ')' near %r" % s[i:i + 40])
+        i = separator.end()
+        if separator["p"] == ")":
+            return values, i
 
 
 def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
-    """{id: (type_name, args)} for simple entities and {id: [(type_name, args), ...]} parts for complex ones."""
-    text = _strip_comments(text)
-    a = text.find("DATA;")
-    if not text.lstrip().startswith("ISO-10303-21;") or a < 0:
-        raise StepError("STEP: not an ISO-10303-21 exchange file (no ISO-10303-21; header or no DATA; section)")
-    body_end = text.find("ENDSEC;", a)
-    if body_end < 0:
-        raise StepError("STEP: the DATA section has no ENDSEC;")
-    s = text[a + 5:body_end]
+    """Return entity records by ID, with all parts of complex entities. ID ごとに要素と複合要素の各部分を返す。"""
+    s = _data_section(text)
     ent = {}
     i, n = 0, len(s)
-    head = re.compile(r"\s*#(\d+)\s*=\s*")
     while True:
         while i < n and s[i] in " \t\r\n":
             i += 1
         if i >= n:
             break
-        m = head.match(s, i)
+        m = _ENTITY_HEAD.match(s, i)
         if not m:
             raise StepError("STEP: expected '#n =' near %r" % s[i:i + 40])
         eid = int(m.group(1))
@@ -192,16 +190,16 @@ def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
         i = m.end()
         if len(ent) >= max_entities:
             raise StepError("STEP: more than %d entities" % max_entities)
-        if s[i] == "(":                                     # complex entity: (A(...) B(...))
+        if i < n and s[i] == "(":                           # Complex entity / 複合要素
             i += 1
             parts = []
             while True:
                 while i < n and s[i] in " \t\r\n":
                     i += 1
-                if s[i] == ")":
+                if i < n and s[i] == ")":
                     i += 1
                     break
-                km = re.compile(r"([A-Z_][A-Z0-9_]*)\s*").match(s, i)
+                km = _ENTITY_NAME.match(s, i)
                 if not km:
                     raise StepError("STEP: bad complex entity #%d" % eid)
                 i = km.end()
@@ -209,7 +207,7 @@ def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
                 parts.append((km.group(1), args))
             ent[eid] = parts
         else:
-            km = re.compile(r"([A-Z_][A-Z0-9_]*)\s*").match(s, i)
+            km = _ENTITY_NAME.match(s, i)
             if not km:
                 raise StepError("STEP: bad entity #%d" % eid)
             i = km.end()
@@ -223,14 +221,16 @@ def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
     return ent
 
 
-# ---------------------------------------------------------------- the model
+# ---------------------------------------------------------------- Model / モデル
 class _Model:
     def __init__(self, ent):
         self.ent = ent
         self._busy = set()
 
     def get(self, ref, want=None):
-        r = int(ref)
+        if not isinstance(ref, int):
+            raise StepError("STEP: expected an entity reference, got %r" % (ref,))
+        r = ref
         if r not in self.ent:
             raise StepError("STEP: reference #%d points to no entity" % r)
         e = self.ent[r]
@@ -245,15 +245,9 @@ class _Model:
             raise StepError("STEP: #%d is %s, expected %s" % (r, e[0], want))
         return e
 
-    def type_of(self, ref):
-        e = self.ent.get(int(ref))
-        if e is None:
-            raise StepError("STEP: reference #%d points to no entity" % int(ref))
-        return "COMPLEX" if isinstance(e, list) else e[0]
-
     def parts(self, ref):
-        e = self.ent[int(ref)]
-        return {n: a for n, a in e} if isinstance(e, list) else {e[0]: e[1]}
+        name, args = self.get(ref)
+        return dict(args) if name == "COMPLEX" else {name: args}
 
     def enter(self, ref):
         r = int(ref)
@@ -265,73 +259,95 @@ class _Model:
         self._busy.discard(int(ref))
 
 
-def _units(model):
-    """(mm per file length unit, radians per file angle unit) from the representation contexts."""
-    length, angle = [], []
-
-    def si_scale(parts, kind):
-        si = parts.get("SI_UNIT")
-        if si is None:
-            return None
-        prefix, name = si[-2], si[-1]
-        pre = {None: 1.0, "EXA": 1e18, "PETA": 1e15, "TERA": 1e12, "GIGA": 1e9, "MEGA": 1e6, "KILO": 1e3,
-               "HECTO": 1e2, "DECA": 1e1, "DECI": 1e-1, "CENTI": 1e-2, "MILLI": 1e-3, "MICRO": 1e-6, "NANO": 1e-9,
-               "PICO": 1e-12, "FEMTO": 1e-15, "ATTO": 1e-18}
-        p = None if prefix in (None, "*") else str(prefix)
-        if p not in pre:
-            raise StepError("STEP: unknown SI prefix %r" % (prefix,))
-        if kind == "len" and str(name) == "METRE":
-            return pre[p] * 1000.0
-        if kind == "ang" and str(name) == "RADIAN":
-            return pre[p]
-        return None
-
-    def unit_scale(ref, kind, depth=0):
-        if depth > 8:
-            raise StepError("STEP: unit definitions nested too deep")
-        model.enter(ref)
-        try:
-            parts = model.parts(ref)
-            s = si_scale(parts, kind)
-            if s is not None:
-                return s
-            cb = parts.get("CONVERSION_BASED_UNIT")
-            if cb is not None:
-                mw = model.parts(cb[1])
-                key = "LENGTH_MEASURE_WITH_UNIT" if kind == "len" else "PLANE_ANGLE_MEASURE_WITH_UNIT"
-                args = mw.get(key) or mw.get("MEASURE_WITH_UNIT")
-                if args is None:
-                    raise StepError("STEP: conversion-based unit #%d has no measure" % int(ref))
-                val = args[0]
-                v = float(val.args[0]) if isinstance(val, Typed) else float(val)
-                return v * unit_scale(args[1], kind, depth + 1)
-            raise StepError("STEP: unit #%d is neither SI nor conversion-based" % int(ref))
-        finally:
-            model.leave(ref)
-
-    for eid, e in model.ent.items():
-        if not isinstance(e, list):
-            continue
-        names = {n for n, _ in e}
-        if "LENGTH_UNIT" in names:
-            length.append(unit_scale(eid, "len"))
-        if "PLANE_ANGLE_UNIT" in names:
-            angle.append(unit_scale(eid, "ang"))
-    L = sorted(set(round(x, 12) for x in length))
-    A = sorted(set(round(x, 15) for x in angle))
-    if len(L) > 1:
-        raise StepError("STEP: more than one length unit (%s mm); this reader takes one"
-                        % ", ".join("%g" % x for x in L))
-    if len(A) > 1:
-        raise StepError("STEP: more than one plane angle unit; this reader takes one")
-    return (L[0] if L else None), (A[0] if A else 1.0)
+_PREFIXES = {
+    None: 1., "EXA": 1e18, "PETA": 1e15, "TERA": 1e12, "GIGA": 1e9, "MEGA": 1e6, "KILO": 1e3,
+    "HECTO": 1e2, "DECA": 1e1, "DECI": 1e-1, "CENTI": 1e-2, "MILLI": 1e-3, "MICRO": 1e-6,
+    "NANO": 1e-9, "PICO": 1e-12, "FEMTO": 1e-15, "ATTO": 1e-18,
+}
 
 
-# ---------------------------------------------------------------- geometry
+def _unit_scale(model, ref, kind, depth=0):
+    if depth > MAX_DEPTH:
+        raise StepError("STEP: unit definitions nested too deep")
+    model.enter(ref)
+    try:
+        parts = model.parts(ref)
+        if "SI_UNIT" in parts:
+            prefix, name = parts["SI_UNIT"][-2:]
+            expected, to_output = ("METRE", 1000.) if kind == "LENGTH" else ("RADIAN", 1.)
+            if name != expected or prefix not in _PREFIXES:
+                raise StepError("STEP: wrong dimension or SI prefix for %s unit #%d" % (kind, ref))
+            return _PREFIXES[prefix] * to_output
+        conv = parts.get("CONVERSION_BASED_UNIT")
+        if conv is None:
+            raise StepError("STEP: unit #%d is neither SI nor conversion-based" % ref)
+        measure = model.parts(conv[-1])
+        args = measure.get("MEASURE_WITH_UNIT") or measure.get(kind + "_MEASURE_WITH_UNIT")
+        if args is None:
+            raise StepError("STEP: conversion-based unit #%d has no %s measure" % (ref, kind))
+        value, basis = args
+        if isinstance(value, Typed):
+            if value.name not in (kind + "_MEASURE", "POSITIVE_" + kind + "_MEASURE"):
+                raise StepError("STEP: conversion-based unit #%d has the wrong measure dimension" % ref)
+            value, = value.args
+        scale = float(value) * _unit_scale(model, basis, kind, depth + 1)
+        if not (math.isfinite(scale) and scale > 0):
+            raise StepError("STEP: unit #%d has a non-positive or non-finite scale" % ref)
+        return scale
+    finally:
+        model.leave(ref)
+
+
+def _units(model, solid_ids):
+    """Resolve output scales from the contexts referring to the solids. ソリッドを参照する文脈から単位を解決する。"""
+    contexts = {}
+    for eid, record in model.ent.items():
+        parts = dict(record) if isinstance(record, list) else {record[0]: record[1]}
+        for name, args in parts.items():
+            if name != "REPRESENTATION" and not name.endswith("SHAPE_REPRESENTATION"):
+                continue
+            if len(args) == 3 and isinstance(args[1], list):
+                members = solid_ids.intersection(item for item in args[1] if isinstance(item, Ref))
+                if members or name.endswith("SHAPE_REPRESENTATION"):
+                    for item in args[1]:
+                        if not isinstance(item, Ref) or item not in model.ent:
+                            raise StepError("STEP: shape representation #%d has missing or invalid item %s"
+                                            % (eid, "#%d" % item if isinstance(item, Ref) else repr(item)))
+                if members:
+                    contexts.setdefault(args[2], set()).update(members)
+    missing = solid_ids.difference(*(contexts.values()))
+    if missing:
+        raise StepError("STEP: no length unit context for solid(s) " + _id_list(missing))
+
+    lengths, angles = set(), set()
+    for ref, members in contexts.items():
+        parts = model.parts(ref)
+        dimension = parts.get("GEOMETRIC_REPRESENTATION_CONTEXT")
+        if dimension and dimension[0] != 3:
+            raise StepError("STEP: context #%d for solid(s) %s is not 3D" % (ref, _id_list(members)))
+        unit_args = parts.get("GLOBAL_UNIT_ASSIGNED_CONTEXT")
+        units = {"LENGTH": set(), "PLANE_ANGLE": set()}
+        for unit in unit_args[0] if unit_args else ():
+            parts = model.parts(unit)
+            for kind in units:
+                if kind + "_UNIT" in parts:
+                    units[kind].add(_unit_scale(model, unit, kind))
+        if not units["LENGTH"]:
+            raise StepError("STEP: context #%d has no length unit for solid(s) %s" % (ref, _id_list(members)))
+        lengths.update(units["LENGTH"])
+        angles.update(units["PLANE_ANGLE"] or {1.})
+    if len(lengths) != 1:
+        raise StepError("STEP: more than one length unit scale across solid representation contexts")
+    if len(angles) != 1:
+        raise StepError("STEP: more than one plane angle unit scale across solid representation contexts")
+    return next(iter(lengths)), next(iter(angles))
+
+
+# ---------------------------------------------------------------- Geometry / 幾何
 def _point(model, ref):
     _, a = model.get(ref, "CARTESIAN_POINT")
     c = [float(x) for x in a[1]]
-    if len(c) != 3:
+    if len(c) != 3 or not np.isfinite(c).all():
         raise StepError("STEP: #%d is not a 3D point" % int(ref))
     return np.array(c)
 
@@ -339,8 +355,9 @@ def _point(model, ref):
 def _direction(model, ref):
     _, a = model.get(ref, "DIRECTION")
     d = np.array([float(x) for x in a[1]])
-    if d.shape != (3,) or not np.linalg.norm(d) > 0:
+    if d.shape != (3,) or not np.isfinite(d).all() or not np.any(d):
         raise StepError("STEP: #%d is not a 3D direction" % int(ref))
+    d /= np.max(np.abs(d))
     return d / np.linalg.norm(d)
 
 
@@ -348,8 +365,10 @@ def _placement(model, ref):
     _, a = model.get(ref, "AXIS2_PLACEMENT_3D")
     o = _point(model, a[1])
     z = _direction(model, a[2]) if a[2] is not None else np.array([0.0, 0, 1])
-    x0 = _direction(model, a[3]) if a[3] is not None else (np.array([1.0, 0, 0]) if abs(z[0]) < 0.9
-                                                           else np.array([0.0, 1, 0]))
+    # STEP first projects global X unless it is parallel to the axis. / 軸と平行な場合を除き全体座標の X を射影する。
+    x0 = _direction(model, a[3]) if a[3] is not None else np.array([1., 0., 0.])
+    if a[3] is None and np.linalg.norm(np.cross(x0, z)) < 1e-12:
+        x0 = np.array([0., 1., 0.])
     x = x0 - (x0 @ z) * z
     if np.linalg.norm(x) < 1e-12:
         raise StepError("STEP: placement #%d has its reference direction along its axis" % int(ref))
@@ -384,7 +403,7 @@ class _Surface:
         return self.o + r
 
     def normal(self, u, v):
-        """Outward (the surface's own) normal."""
+        """Normal in the surface's parameter orientation. 曲面パラメータの向きに従う法線。"""
         p = self.eval(u, v)
         k = self.kind
         if k == "PLANE":
@@ -419,19 +438,24 @@ class _Surface:
 
 def _surface(model, ref, mm, rad):
     name, a = model.get(ref)
-    if name not in SUPPORTED_SURFACES:
-        return name
     o, x, y, z = _placement(model, a[1])
     o = o * mm
     if name == "PLANE":
         return _Surface(name, o, x, y, z)
-    if name == "CYLINDRICAL_SURFACE":
-        return _Surface(name, o, x, y, z, float(a[2]) * mm)
+    radius = float(a[2]) * mm
+    if not (math.isfinite(radius) and (radius > 0 or radius == 0 and name == "CONICAL_SURFACE")):
+        raise StepError("STEP: surface #%d has an invalid radius" % ref)
     if name == "CONICAL_SURFACE":
-        return _Surface(name, o, x, y, z, float(a[2]) * mm, float(a[3]) * rad)
-    if name == "SPHERICAL_SURFACE":
-        return _Surface(name, o, x, y, z, float(a[2]) * mm)
-    return _Surface(name, o, x, y, z, float(a[2]) * mm, float(a[3]) * mm)
+        angle = float(a[3]) * rad
+        if not 0 < abs(angle) < math.pi / 2:
+            raise StepError("STEP: cone #%d has an invalid semi-angle" % ref)
+        return _Surface(name, o, x, y, z, radius, angle)
+    if name == "TOROIDAL_SURFACE":
+        minor = float(a[3]) * mm
+        if not 0 < minor < radius:
+            raise StepError("STEP: torus #%d is not a ring torus" % ref)
+        return _Surface(name, o, x, y, z, radius, minor)
+    return _Surface(name, o, x, y, z, radius)
 
 
 class _Curve:
@@ -459,7 +483,7 @@ class _Curve:
         P = self.eval(ts)
         i = int(np.argmin(np.linalg.norm(P - p, axis=1)))
         lo, hi = ts[max(i - 1, 0)], ts[min(i + 1, len(ts) - 1)]
-        for _ in range(60):                                 # golden section on the distance
+        for _ in range(60):                                 # Golden-section search / 黄金分割探索
             m1, m2 = lo + 0.382 * (hi - lo), lo + 0.618 * (hi - lo)
             if np.linalg.norm(self.eval(m1) - p) < np.linalg.norm(self.eval(m2) - p):
                 hi = m2
@@ -474,7 +498,7 @@ def _bspline_eval(c, t):
     n = len(P)
     s = np.clip(np.searchsorted(U, t, side="right") - 1, k, n - 1)
     Pw = np.concatenate([P * w[:, None], w[:, None]], 1)
-    d = np.stack([Pw[s - k + i] for i in range(k + 1)], 1)          # (T, k+1, 4)
+    d = np.stack([Pw[s - k + i] for i in range(k + 1)], 1)
     for r in range(1, k + 1):
         for i in range(k, r - 1, -1):
             ii = s - k + i
@@ -492,80 +516,90 @@ def _curve(model, ref, mm):
             bc = parts["B_SPLINE_CURVE"]
             kn = parts["B_SPLINE_CURVE_WITH_KNOTS"]
             wts = parts.get("RATIONAL_B_SPLINE_CURVE", [None])[0]
-            return _bspline(model, int(bc[0]), [_point(model, r) * mm for r in bc[1]], kn[0], kn[1],
+            return _bspline(int(bc[0]), [_point(model, r) * mm for r in bc[1]], kn[0], kn[1],
                             None if wts is None else [float(x) for x in wts])
         return "+".join(n for n, _ in model.ent[int(ref)])
     if name == "LINE":
         p = _point(model, a[1]) * mm
         _, va = model.get(a[2], "VECTOR")
         return _Curve("LINE", p=p, d=_direction(model, va[1]))
-    if name == "CIRCLE":
-        o, x, y, z = _placement(model, a[1])
-        r = float(a[2]) * mm
-        return _Curve("CIRCLE", o=o * mm, x=x, y=y, a=r, b=r)
-    if name == "ELLIPSE":
-        o, x, y, z = _placement(model, a[1])
-        return _Curve("ELLIPSE", o=o * mm, x=x, y=y, a=float(a[2]) * mm, b=float(a[3]) * mm)
+    if name in ("CIRCLE", "ELLIPSE"):
+        o, x, y, _ = _placement(model, a[1])
+        radius = float(a[2]) * mm
+        minor = radius if name == "CIRCLE" else float(a[3]) * mm
+        if not (math.isfinite(radius) and math.isfinite(minor) and min(radius, minor) > 0):
+            raise StepError("STEP: %s #%d has invalid radii" % (name, ref))
+        return _Curve(name, o=o * mm, x=x, y=y, a=radius, b=minor)
     if name == "B_SPLINE_CURVE_WITH_KNOTS":
-        return _bspline(model, int(a[1]), [_point(model, r) * mm for r in a[2]], a[6], a[7], None)
+        return _bspline(int(a[1]), [_point(model, r) * mm for r in a[2]], a[6], a[7], None)
     return name
 
 
-def _bspline(model, degree, ctrl, mults, knots, weights):
-    U = []
-    for m, k in zip(mults, knots):
-        U += [float(k)] * int(m)
-    U = np.array(U)
+def _bspline(degree, ctrl, mults, knots, weights):
     P = np.array(ctrl)
     n = len(P)
-    if degree < 1 or len(U) != n + degree + 1 or np.any(np.diff(U) < 0):
+    if not (0 < degree < n and len(mults) == len(knots)
+            and all(type(m) is int and m > 0 for m in mults) and sum(mults) == n + degree + 1):
+        raise StepError("STEP: a B-spline curve has inconsistent degree, control points and knots")
+    U = np.repeat(np.asarray(knots, dtype=float), mults)
+    if not np.isfinite(U).all() or np.any(np.diff(U) < 0) or U[n] <= U[degree]:
         raise StepError("STEP: a B-spline curve has inconsistent degree, control points and knots")
     w = np.ones(n) if weights is None else np.array(weights)
-    if len(w) != n or np.any(w <= 0):
+    if len(w) != n or not np.isfinite(w).all() or np.any(w <= 0):
         raise StepError("STEP: a rational B-spline curve has bad weights")
     return _Curve("B_SPLINE_CURVE_WITH_KNOTS", ctrl=P, knots=U, degree=degree, w=w, t0=U[degree], t1=U[n])
 
 
-# ---------------------------------------------------------------- edges
-def _sample_curve(c, ta, tb, tol):
-    """Points from t = ta to t = tb (inclusive) whose chord error is at most tol."""
+# ---------------------------------------------------------------- Chord samples / 弦誤差の標本
+_FRACTIONS = np.array([.25, .5, .75])
+_PERIOD = 2 * math.pi
+
+
+def _angle_step(radius, tol):
+    return min(math.pi / 2, 4 * math.asin(math.sqrt(min(.5, .5 * (tol / radius)))))
+
+
+def _segments(span, step, budget):
+    return budget if step * budget < span else max(1, math.ceil(span / step))
+
+
+def _curve_errors(c, ts, points):
+    spans = ts[:-1, None] + np.diff(ts)[:, None] * _FRACTIONS
+    samples = c.eval(spans.ravel()).reshape(-1, 3, 3)
+    chords = points[:-1, None] + _FRACTIONS[None, :, None] * (points[1:] - points[:-1])[:, None]
+    return np.linalg.norm(samples - chords, axis=2).max(axis=1)
+
+
+def _sample_curve(c, ta, tb, tol, limit):
+    """Sample a 3D curve between its endpoints. 両端点の間で三次元曲線を標本化する。"""
     if c.kind == "LINE":
         return np.array([ta, tb])
     if c.kind in ("CIRCLE", "ELLIPSE"):
-        r = max(c.a, c.b)
-        r_min = min(c.a, c.b)
-        curv = r / (r_min * r_min) if c.kind == "ELLIPSE" else 1 / r       # largest curvature
-        rr = 1 / curv
-        dth = 2 * math.acos(max(-1.0, 1 - tol / rr)) if tol < rr else math.pi / 2
-        n = max(2, int(math.ceil(abs(tb - ta) * (rr / max(r_min, 1e-300)) / max(dth, 1e-6))) + 1) \
-            if c.kind == "ELLIPSE" else max(2, int(math.ceil(abs(tb - ta) / max(dth, 1e-6))) + 1)
-        return np.linspace(ta, tb, max(n, 3))
-    # B-spline: subdivide until every chord is within tol of the curve
-    ts = list(np.linspace(ta, tb, max(4, len(c.ctrl) * 2)))
-    for _ in range(30):
-        new = [ts[0]]
-        changed = False
-        for t0, t1 in zip(ts[:-1], ts[1:]):
-            p0, p1 = c.eval(t0)[0], c.eval(t1)[0]
-            ok = True
-            for f in (0.25, 0.5, 0.75):
-                tm = t0 + f * (t1 - t0)
-                pm = c.eval(tm)[0]
-                q = p0 + f * (p1 - p0)
-                if np.linalg.norm(pm - q) > tol:
-                    ok = False
-                    break
-            if not ok:
-                new.append(0.5 * (t0 + t1))
-                changed = True
-            new.append(t1)
-        ts = new
-        if not changed:
+        # The ellipse's maximum second derivative bounds linear interpolation error.
+        # 楕円の二階微分の最大値で線形補間誤差を抑える。
+        step = min(math.pi / 2, math.sqrt(8 * (tol / max(c.a, c.b))))
+        count = max(2, _segments(abs(tb - ta), step, limit - 1))
+        return np.linspace(ta, tb, count + 1)
+    low, high = sorted((ta, tb))
+    knots = np.unique(c.knots[(c.knots > low) & (c.knots < high)])
+    ts = np.unique(np.r_[low, knots, high, np.linspace(low, high, min(limit, max(4, 2 * len(c.ctrl))))])
+    if len(ts) > limit:
+        ts = np.linspace(low, high, limit)
+    while len(ts) < limit:
+        errors = _curve_errors(c, ts, c.eval(ts))
+        indices = np.flatnonzero(errors > tol)
+        if not len(indices):
             break
-    return np.array(ts)
+        if len(indices) > limit - len(ts):
+            indices = indices[np.argsort(-errors[indices], kind="stable")[:limit - len(ts)]]
+        refined = np.unique(np.r_[ts, (ts[indices] + ts[indices + 1]) / 2])
+        if len(refined) == len(ts):
+            break
+        ts = refined
+    return ts if ta <= tb else ts[::-1]
 
 
-# ---------------------------------------------------------------- polygon tools
+# ---------------------------------------------------------------- Polygon triangulation / 多角形の三角形分割
 def _area2(P):
     x, y = P[:, 0], P[:, 1]
     return float(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y))
@@ -586,7 +620,7 @@ def _point_in_poly(pt, P):
 
 
 def _bridge_holes(outer, holes):
-    """One simple polygon (index list into a joined point array) from a CCW outer ring and CW holes."""
+    """Join a CCW outer ring and CW holes. 反時計回りの外周と時計回りの内周を橋でつなぐ。"""
     pts = [p for p in outer]
     ring = list(range(len(outer)))
     order = sorted(range(len(holes)), key=lambda h: -holes[h][:, 0].max())
@@ -596,7 +630,7 @@ def _bridge_holes(outer, holes):
         pts += [p for p in H]
         hi = int(np.argmax(H[:, 0]))
         M = H[hi]
-        # nearest ring vertex to the right that is visible (no ring edge crosses the bridge)
+        # Nearest visible vertex, preferring the right. / 右側を優先し、見通せる最寄りの頂点を選ぶ。
         P = np.array([pts[i] for i in ring])
         cand = sorted(range(len(ring)), key=lambda k: (P[k, 0] < M[0] - 1e-12, np.hypot(*(P[k] - M))))
         chosen = None
@@ -610,7 +644,8 @@ def _bridge_holes(outer, holes):
                 if _seg_cross(M, A, B0, B1):
                     ok = False
                     break
-            if ok:
+            midpoint = (M + A) / 2
+            if ok and _point_in_poly(midpoint, outer) and not any(_point_in_poly(midpoint, hole) for hole in holes):
                 chosen = k
                 break
         if chosen is None:
@@ -629,9 +664,7 @@ def _seg_cross(p1, p2, q1, q2):
 
 
 def _ear_clip(P, ring, metric=(1.0, 1.0)):
-    """Triangles (index triples) of the simple polygon P[ring] (counter-clockwise). Each step cuts the best-shaped
-    valid ear (area over longest side squared, with the parameters scaled by *metric*); the inside test is done
-    for all remaining vertices at once."""
+    """Clip the best-shaped valid ear from a CCW polygon. 反時計回りの多角形から形状のよい耳を順次切る。"""
     idx = np.array(ring)
     tris = []
     M = P * np.asarray(metric, float)
@@ -660,12 +693,12 @@ def _ear_clip(P, ring, metric=(1.0, 1.0)):
             if not np.any(inside & ~same):
                 chosen = int(i)
                 break
-        if chosen is None:                                  # nothing clean is left: cut the flattest corner
-            chosen = int(np.argmin(np.abs(cr)))
+        if chosen is None:
+            raise StepError("STEP: a face polygon could not be triangulated without a fold or degenerate ear")
         tris.append((int(A[chosen]), int(B[chosen]), int(C[chosen])))
         idx = np.delete(idx, chosen)
     tris.append(tuple(int(x) for x in idx))
-    return tris
+    return np.asarray(tris, dtype=np.int64)
 
 
 def _metric(surf, P):
@@ -681,500 +714,908 @@ def _metric(surf, P):
     return (surf.a + surf.b, surf.b)
 
 
-# ---------------------------------------------------------------- refinement on the surface
-def _refine(surf, UV, tris, boundary_edges, tol, max_points):
-    """Split inner edges (new points on the surface) until inner edge midpoints and triangle centres are within
-    tol of the surface."""
-    UV = [tuple(p) for p in UV]
-    X = [surf.eval(p[0], p[1]) for p in UV]
-    tris = [list(t) for t in tris]
-    edge_tris = {}
-
-    def key(a, b):
-        return (a, b) if a < b else (b, a)
-
-    for ti, t in enumerate(tris):
-        for k in range(3):
-            edge_tris.setdefault(key(t[k], t[(k + 1) % 3]), []).append(ti)
-    bset = {key(a, b) for a, b in boundary_edges}
-    if surf.kind == "PLANE":
-        return np.array(UV), np.array(X), np.array(tris)
-
-    def mid_err(a, b):
-        m = surf.eval(0.5 * (UV[a][0] + UV[b][0]), 0.5 * (UV[a][1] + UV[b][1]))
-        return float(np.linalg.norm(m - 0.5 * (X[a] + X[b])))
-
-    def centre_err(t):
-        a, b, c = t
-        m = surf.eval((UV[a][0] + UV[b][0] + UV[c][0]) / 3, (UV[a][1] + UV[b][1] + UV[c][1]) / 3)
-        return float(np.linalg.norm(m - (X[a] + X[b] + X[c]) / 3))
-
-    def split_edge(a, b):
-        e = key(a, b)
-        um = (0.5 * (UV[a][0] + UV[b][0]), 0.5 * (UV[a][1] + UV[b][1]))
-        m = len(UV)
-        UV.append(um)
-        X.append(surf.eval(um[0], um[1]))
-        for ti in list(edge_tris.pop(e)):
-            t = tris[ti]
-            c = [v for v in t if v not in e][0]
-            # keep orientation: t is (x, y, z) cyclic; replace the edge (a, b) by (a, m), (m, b)
-            i = t.index(a)
-            j = t.index(b)
-            if (i + 1) % 3 == j:
-                t1, t2 = [a, m, c], [m, b, c]
-            else:
-                t1, t2 = [b, m, c], [m, a, c]
-            tris[ti] = t1
-            tris.append(t2)
-            nt = len(tris) - 1
-            for k in range(3):
-                ee = key(t[k], t[(k + 1) % 3])
-                if ee != e and ti in edge_tris.get(ee, []):
-                    edge_tris[ee].remove(ti)
-            for idx_t, tt in ((ti, t1), (nt, t2)):
-                for k in range(3):
-                    edge_tris.setdefault(key(tt[k], tt[(k + 1) % 3]), []).append(idx_t)
-
-    for _ in range(64):
-        todo = set()
-        for e, ts in edge_tris.items():
-            if e in bset:
-                continue
-            if mid_err(*e) > tol:
-                todo.add(e)
-        for t in tris:
-            if centre_err(t) > tol:
-                inner = [key(t[k], t[(k + 1) % 3]) for k in range(3)
-                         if key(t[k], t[(k + 1) % 3]) not in bset]
-                if inner:
-                    todo.add(max(inner, key=lambda e: (UV[e[0]][0] - UV[e[1]][0]) ** 2
-                                 + (UV[e[0]][1] - UV[e[1]][1]) ** 2))
-        if not todo:
-            break
-        if len(UV) + len(todo) > max_points:
-            raise StepError("STEP: a face needs more than %d points at this chord tolerance" % max_points)
-        for e in sorted(todo, key=lambda e: -((UV[e[0]][0] - UV[e[1]][0]) ** 2 + (UV[e[0]][1] - UV[e[1]][1]) ** 2)):
-            if e in edge_tris:
-                split_edge(*e)
-    return np.array(UV), np.array(X), np.array(tris)
+# ---------------------------------------------------------------- Face meshing / 面の分割
+def _slop(points):
+    span = float(np.ptp(points, axis=0).max())
+    magnitude = float(np.abs(points).max())
+    return 2e-10 * span + 64 * np.finfo(float).eps * max(1., magnitude)
 
 
-# ---------------------------------------------------------------- reading a solid
-def _edge_points(model, cache, curves, eref, tol, mm):
-    """Points along edge #eref from its first vertex to its second (cached)."""
-    e = int(eref)
-    if e in cache:
-        return cache[e]
-    model.enter(e)
-    try:
-        _, a = model.get(e, "EDGE_CURVE")
-        v1 = _point(model, model.get(a[1], "VERTEX_POINT")[1][1]) * mm
-        v2 = _point(model, model.get(a[2], "VERTEX_POINT")[1][1]) * mm
-        cref = int(a[3])
-        if cref not in curves:
-            name = model.type_of(cref)
-            if name in ("SURFACE_CURVE", "SEAM_CURVE"):
-                cref2 = int(model.get(cref)[1][1])
-            else:
-                cref2 = cref
-            curves[cref] = _curve(model, cref2, mm)
-        c = curves[cref]
-        if isinstance(c, str):
-            raise StepError("STEP: edge #%d lies on a %s curve, which this reader does not take" % (e, c))
-        same = a[4] in (Enum("T"), "T", True)
-        ta, tb = c.param(v1), c.param(v2)
+def _flag(arg):
+    if not isinstance(arg, Enum) or arg not in ("T", "F"):
+        raise StepError("STEP: expected a .T. or .F. orientation")
+    return arg == "T"
+
+
+def _id_list(ids):
+    return ", ".join("#%d" % eid for eid in sorted(ids))
+
+
+def _counts(counts):
+    return ", ".join("%s x %d" % item for item in sorted(counts.items()))
+
+
+@dataclass
+class _Edge:
+    start: Ref
+    end: Ref
+    curve: _Curve
+    ts: np.ndarray
+    endpoints: np.ndarray
+
+    def points(self):
+        points = self.curve.eval(self.ts)
+        points[[0, -1]] = self.endpoints
+        return points
+
+
+def _vertex(model, ref, mm):
+    return _point(model, model.get(ref, "VERTEX_POINT")[1][1]) * mm
+
+
+def _read_edge(model, edge, curves, tol, mm, limit):
+    _, a = model.get(edge, "EDGE_CURVE")
+    start, end, curve_ref, same_sense = a[1:]
+    if not isinstance(start, Ref) or not isinstance(end, Ref):
+        raise StepError("STEP: edge #%d is missing a vertex endpoint" % edge)
+    same = _flag(same_sense)
+    vertices = np.array([_vertex(model, start, mm), _vertex(model, end, mm)])
+    name, args = model.get(curve_ref)
+    if name in ("SURFACE_CURVE", "SEAM_CURVE"):
+        curve_ref = args[1]
+    if curve_ref not in curves:
+        curves[curve_ref] = _curve(model, curve_ref, mm)
+    c = curves[curve_ref]
+    if isinstance(c, str):
+        raise StepError("STEP: edge #%d uses unsupported curve %s" % (edge, c))
+    if start == end and c.kind == "B_SPLINE_CURVE_WITH_KNOTS":
+        ta, tb = (c.t0, c.t1) if same else (c.t1, c.t0)
+    else:
+        ta, tb = map(c.param, vertices)
         if c.closed:
-            period = 2 * math.pi
-            if same:
-                while tb <= ta + 1e-12:
-                    tb += period
-            else:
-                while tb >= ta - 1e-12:
-                    tb -= period
-        elif c.kind == "B_SPLINE_CURVE_WITH_KNOTS" and np.linalg.norm(v1 - v2) < 1e-9 * max(1.0, np.abs(v1).max()):
-            ta, tb = (c.t0, c.t1) if same else (c.t1, c.t0)
-        ts = _sample_curve(c, ta, tb, tol)
-        P = c.eval(ts)
-        P[0], P[-1] = v1, v2
-        cache[e] = P
-        return P
-    finally:
-        model.leave(e)
+            span = (tb - ta if same else ta - tb) % _PERIOD
+            if start == end:
+                span = _PERIOD
+            tb = ta + (span if same else -span)
+    if (tb - ta if same else ta - tb) <= 0:
+        raise StepError("STEP: edge #%d has a zero or reversed parameter span" % edge)
+    curve_ends = c.eval(np.array([ta, tb]))
+    if not np.isfinite(vertices).all() or np.max(np.linalg.norm(curve_ends - vertices, axis=1)) > _slop(
+        np.vstack((curve_ends, vertices))
+    ):
+        raise StepError("STEP: edge #%d vertex endpoints do not lie on its curve" % edge)
+    return _Edge(start, end, c, _sample_curve(c, ta, tb, tol, limit), vertices)
 
 
-def _loop_points(model, cache, curves, loop_ref, tol, mm):
-    name, a = model.get(loop_ref)
-    if name == "VERTEX_LOOP":
-        return np.array([_point(model, model.get(a[1], "VERTEX_POINT")[1][1]) * mm]), []
-    if name != "EDGE_LOOP":
-        raise StepError("STEP: loop #%d is %s" % (int(loop_ref), name))
-    pts, edges = [], []
-    for oref in a[1]:
-        _, oa = model.get(oref, "ORIENTED_EDGE")
-        P = _edge_points(model, cache, curves, oa[3], tol, mm)
-        fwd = oa[4] in (Enum("T"), "T", True)
-        Q = P if fwd else P[::-1]
-        pts.append(Q[:-1])
-        edges.append((int(oa[3]), fwd, len(Q) - 1))
-    return np.vstack(pts), edges
+@dataclass
+class _Loop:
+    ref: Ref
+    outer: bool
+    forward: bool
+    vertex: np.ndarray | None
+    edges: list
 
 
-def _unwrap(vals, period):
-    out = np.array(vals, float)
-    for i in range(1, len(out)):
-        d = out[i] - out[i - 1]
-        out[i] -= period * round(d / period)
-    return out
+@dataclass
+class _Face:
+    ref: Ref
+    surface: _Surface
+    forward: bool
+    loops: list[_Loop]
 
 
-def _face_mesh(model, surf, same_sense, loops3d, orients, tol, max_points):
-    """Triangles in 3D (points list, triangles list, face sign) for one face."""
-    two_pi = 2 * math.pi
-    rings2d = []
-    for L, ori in zip(loops3d, orients):
-        if len(L) < 3:
+def _read_loop(model, ref, edge_cache, curves, mm, tol, limit):
+    name, a = model.get(ref)
+    if name not in ("FACE_BOUND", "FACE_OUTER_BOUND"):
+        raise StepError("STEP: bound #%d has type %s" % (ref, name))
+    loop_ref, ori = a[1], _flag(a[2])
+    kind, args = model.get(loop_ref)
+    if kind == "VERTEX_LOOP":
+        return _Loop(loop_ref, name == "FACE_OUTER_BOUND", ori, _vertex(model, args[1], mm), [])
+    if kind != "EDGE_LOOP" or not args[1]:
+        raise StepError("STEP: loop #%d is empty or has unsupported type %s" % (loop_ref, kind))
+    uses, starts, ends = [], [], []
+    for use in args[1]:
+        _, oa = model.get(use, "ORIENTED_EDGE")
+        eref, forward = oa[3], _flag(oa[4])
+        if eref not in edge_cache:
+            edge_cache[eref] = _read_edge(model, eref, curves, tol, mm, limit)
+        e = edge_cache[eref]
+        uses.append((eref, forward))
+        starts.append(e.start if forward else e.end)
+        ends.append(e.end if forward else e.start)
+    for i, (end, start) in enumerate(zip(ends, starts[1:] + starts[:1])):
+        if end != start:
+            raise StepError("STEP: loop #%d is disconnected between edges #%d and #%d (vertices #%d and #%d)"
+                            % (loop_ref, uses[i][0], uses[(i + 1) % len(uses)][0], end, start))
+    return _Loop(loop_ref, name == "FACE_OUTER_BOUND", ori, None, uses)
+
+
+def _rim_phase(surf, edge):
+    uv, _ = surf.params(edge.curve.eval(np.linspace(edge.ts[0], edge.ts[-1], 5)))
+    for axis in range(2 if surf.periodic_v else 1):
+        angles = np.unwrap(uv[:, axis])
+        turns = (angles[-1] - angles[0]) / _PERIOD
+        sign = round(turns)
+        if abs(sign) == 1 and np.allclose(np.diff(angles), sign * math.pi / 2, rtol=0., atol=2e-9):
+            return axis, angles[0] / _PERIOD, sign
+    return None
+
+
+def _align_band_edges(faces, edges):
+    """Share angular stations across full conic rims. 帯を構成する円錐曲線の両縁で同じ角度を標本化する。"""
+    neighbours = {e: {} for e in edges}
+    for face in faces:
+        loops = [loop for loop in face.loops if loop.edges]
+        if not face.surface.periodic_u or len(loops) != 2 or any(len(loop.edges) != 1 for loop in loops):
             continue
-        uv, pole = surf.params(L)
-        u = uv[:, 0].copy()
-        v = uv[:, 1].copy()
-        n = len(L)
-        if surf.periodic_u and pole.all():
+        a, b = (loop.edges[0][0] for loop in loops)
+        if not all(edges[k].curve.closed and edges[k].start == edges[k].end for k in (a, b)):
             continue
-        newu, newv = [], []
-        for k in range(n):
-            if pole[k]:                                     # on the axis: two points at the neighbours' turn
-                ip, inx = (k - 1) % n, (k + 1) % n
-                while pole[ip]:
-                    ip = (ip - 1) % n
-                while pole[inx]:
-                    inx = (inx + 1) % n
-                newu += [u[ip], u[inx]]
-                newv += [v[k], v[k]]
+        pa, pb = (_rim_phase(face.surface, edges[e]) for e in (a, b))
+        if pa is None or pb is None or pa[0] != pb[0]:
+            continue
+        # A local rim fraction maps to the other as offset + sign*f. / 周回比率の原点と向きを対応づける。
+        _, origin_a, sign_a = pa
+        _, origin_b, sign_b = pb
+        sign = sign_a * sign_b
+        offset = (origin_a - origin_b) * sign_b
+        neighbours[a][b] = (offset, sign)
+        neighbours[b][a] = (-offset * sign, sign)
+    seen = set()
+    for start, links in neighbours.items():
+        if not links or start in seen:
+            continue
+        phases, pending = {start: (0., 1)}, [start]
+        while pending:
+            edge = pending.pop()
+            origin, sign = phases[edge]
+            for other, (offset, senses) in neighbours[edge].items():
+                other_sign = sign * senses
+                new_origin = origin - other_sign * offset
+                if other in phases:
+                    stored, stored_sign = phases[other]
+                    if stored_sign != other_sign or abs(math.remainder(new_origin - stored, 1.)) > 1e-10:
+                        raise StepError("STEP: inconsistent periodic phases between edges #%d and #%d" % (edge, other))
+                else:
+                    phases[other] = (new_origin, other_sign)
+                    pending.append(other)
+        seen.update(phases)
+        count = max(len(edges[e].ts) - 1 for e in phases)
+        stations = np.r_[np.arange(count) / count, [origin % 1. for origin, _ in phases.values()]]
+        for edge, (origin, sign) in phases.items():
+            e = edges[edge]
+            fractions = np.sort(((stations - origin) * sign) % 1.)
+            fractions = fractions[(fractions > 1e-10) & (fractions < 1. - 1e-10)]
+            fractions = fractions[np.r_[True, np.diff(fractions) > 1e-10]] if len(fractions) else fractions
+            e.ts = e.ts[0] + np.r_[0., fractions, 1.] * (e.ts[-1] - e.ts[0])
+
+
+def _sample_face_loop(surf, loop, points):
+    if loop.vertex is not None:
+        xyz = loop.vertex[None]
+    else:
+        pieces = [points[edge][:-1] if fwd else points[edge][:0:-1] for edge, fwd in loop.edges]
+        xyz = np.concatenate(pieces)
+    uv, poles = surf.params(xyz)
+    model_points = surf.eval(*uv.T)
+    if not np.isfinite(model_points).all() or np.linalg.norm(model_points - xyz, axis=1).max() > _slop(
+        np.vstack((xyz, model_points))
+    ):
+        raise StepError("STEP: loop #%d leaves its face surface" % loop.ref)
+    if loop.vertex is not None:
+        return uv, (0, 0)
+    if len(uv) < 3 or poles.all():
+        raise StepError("STEP: loop #%d has no area or period" % loop.ref)
+    if poles.any():
+        # A pole needs the longitudes of both incident sides. / 極には両側の経度を与える。
+        expanded = []
+        valid = np.flatnonzero(~poles)
+        for i, (u, v) in enumerate(uv):
+            if poles[i]:
+                k = np.searchsorted(valid, i)
+                expanded.extend(((uv[valid[k - 1], 0], v), (uv[valid[k % len(valid)], 0], v)))
             else:
-                newu.append(u[k])
-                newv.append(v[k])
-        u, v = np.array(newu), np.array(newv)
-        wu = wv = 0
-        if surf.periodic_u:
-            u = _unwrap(u, two_pi)
-            gap = u[0] - u[-1]
-            wu = int(round((u[-1] - u[0] + (gap - two_pi * round(gap / two_pi))) / two_pi))
-        if surf.periodic_v:
-            v = _unwrap(v, two_pi)
-            gap = v[0] - v[-1]
-            wv = int(round((v[-1] - v[0] + (gap - two_pi * round(gap / two_pi))) / two_pi))
-        rings2d.append({"u": u, "v": v, "wu": wu, "wv": wv, "orient": 1 if ori else -1})
-    sign = 1.0 if same_sense else -1.0
-    polys = _close_param_polygon(surf, rings2d, sign, tol)
-    pts_all, tris_all = [], []
-    for outer, holes in polys:
-        P, ring = _bridge_holes(outer, holes) if holes else (outer, list(range(len(outer))))
-        tris = _ear_clip(P, ring, _metric(surf, P))
-        bnd = [(ring[k], ring[(k + 1) % len(ring)]) for k in range(len(ring))]
-        UV, X, T = _refine(surf, P, tris, bnd, tol, max_points)
-        pts_all.append(X)
-        tris_all.append(T)
-    return pts_all, tris_all, sign
+                expanded.append((u, v))
+        uv = np.asarray(expanded)
+    uv = np.vstack((uv, uv[0]))
+    for dim, periodic in enumerate((surf.periodic_u, surf.periodic_v)):
+        if periodic:
+            uv[:, dim] = np.unwrap(uv[:, dim])
+    winds = tuple(np.rint((uv[-1] - uv[0]) / _PERIOD).astype(int))
+    return uv, winds
 
 
-def _param_segment(surf, p0, p1, tol):
-    """Interior points of the straight parameter segment p0 -> p1 so that its 3D image has chord error <= tol."""
-    if surf.kind == "PLANE":
-        return np.zeros((0, 2))
-    ts = [0.0, 1.0]
-    p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
-    for _ in range(40):
-        out = [ts[0]]
-        changed = False
-        for a, b in zip(ts[:-1], ts[1:]):
-            A = surf.eval(*(p0 + a * (p1 - p0)))
-            B = surf.eval(*(p0 + b * (p1 - p0)))
-            M = surf.eval(*(p0 + 0.5 * (a + b) * (p1 - p0)))
-            if np.linalg.norm(M - 0.5 * (A + B)) > tol and (b - a) > 1e-6:
-                out.append(0.5 * (a + b))
-                changed = True
-            out.append(b)
-        ts = out
-        if not changed:
-            break
-    t = np.array(ts[1:-1])
-    return p0 + t[:, None] * (p1 - p0)
+def _grid(surf, low, high, rows, axis, low_pole, high_pole):
+    """Triangulate a parameter strip, collapsing singular rows. 特異な行を一点にまとめながら帯を分割する。"""
+    ratio = np.linspace(0., 1., rows + 1)[:, None, None]
+    uv = (low[None] + ratio * (high - low)[None]).reshape(-1, 2)
+    width = len(low)
+    ids = np.arange(len(uv)).reshape(-1, width)
+    a, b, c, d = ids[:-1, :-1], ids[:-1, 1:], ids[1:, 1:], ids[1:, :-1]
+    lower = np.stack((a, b, c), axis=-1)[int(low_pole):]
+    upper = np.stack((a, c, d), axis=-1)[:rows - int(high_pole)]
+    tri = np.vstack((lower.reshape(-1, 3), upper.reshape(-1, 3)))
+    if axis == 1:
+        uv, tri = uv[:, ::-1], tri[:, ::-1]
+    return uv, surf.eval(*uv.T), tri
 
 
-def _close_param_polygon(surf, rings, sign, tol):
-    """[(outer CCW (k,2), [holes CW])] in the surface parameters, seams and poles closed."""
-    two_pi = 2 * math.pi
-    closed = [r for r in rings if r["wu"] == 0 and r["wv"] == 0]
-    wrapping = [r for r in rings if r["wu"] != 0 or r["wv"] != 0]
-    polys = []
-    if wrapping:
-        if any(r["wu"] and r["wv"] for r in wrapping):
-            raise StepError("STEP: a torus face bounded by a loop that winds both ways is not taken")
-        axis = 0 if wrapping[0]["wu"] != 0 else 1
-        if any((r["wu"] != 0) != (axis == 0) for r in wrapping):
-            raise StepError("STEP: a face whose loops wind round different directions is not taken")
-        # each wrapping loop as a curve running once round in +a (a = the winding parameter, b = the other)
-        curves = []
-        for r in wrapping:
-            a = (r["u"] if axis == 0 else r["v"]).copy()
-            b = (r["v"] if axis == 0 else r["u"]).copy()
-            w = r["wu"] if axis == 0 else r["wv"]
-            if abs(w) != 1:
-                raise StepError("STEP: a loop that winds round a face more than once is not taken")
-            weff = w * r["orient"]
-            if w < 0:
-                a, b = a[::-1], b[::-1]
-            k = int(np.argmin(a))
-            a = np.roll(a, -k)
-            b = np.roll(b, -k)
-            a = _unwrap(a, two_pi)
-            a = a - two_pi * math.floor(a[0] / two_pi)          # start in [0, 2 pi)
-            a = np.append(a, a[0] + two_pi)
-            b = np.append(b, b[0])
-            curves.append({"a": a, "b": b, "weff": weff})
-        curves.sort(key=lambda cv: float(np.mean(cv["b"])))
-        # with the face normal along d/du x d/dv the region is on the left of a loop: left of +u is +v, left of +v
-        # is -u; the face sign flips it
-        bands = []
-        if len(curves) == 2:
-            bands.append((curves[0], curves[1]))
-        elif len(curves) == 1 and surf.kind == "SPHERICAL_SURFACE" and axis == 0:
-            cv = curves[0]
-            north = (cv["weff"] * sign) > 0
-            pole_b = math.pi / 2 if north else -math.pi / 2
-            bands.append((cv, {"a": cv["a"].copy(), "b": np.full_like(cv["a"], pole_b), "pole": True}) if north
-                         else ({"a": cv["a"].copy(), "b": np.full_like(cv["a"], pole_b), "pole": True}, cv))
-        elif len(curves) == 1 and surf.kind == "CONICAL_SURFACE" and axis == 0 and abs(math.tan(surf.b)) > 0:
-            cv = curves[0]
-            v_apex = -surf.a / math.tan(surf.b)
-            plus = (cv["weff"] * sign) > 0
-            if plus != (v_apex > float(np.mean(cv["b"]))):
-                raise StepError("STEP: a cone face bounded by one loop has its apex on the wrong side")
-            cap = {"a": cv["a"].copy(), "b": np.full_like(cv["a"], v_apex), "pole": True}
-            bands.append((cv, cap) if plus else (cap, cv))
-        else:
-            raise StepError("STEP: a face with %d loops round its %s is not taken" % (len(curves), surf.kind))
-        for lo, hi in bands:
-            # align hi to start near lo's start
-            if not hi.get("pole"):
-                shift = two_pi * round((lo["a"][0] - hi["a"][0]) / two_pi)
-                ha, hb = hi["a"] + shift, hi["b"]
-            else:
-                ha, hb = lo["a"].copy(), hi["b"]
-            la, lb = lo["a"], lo["b"]
-            p_lo0 = np.array([la[0], lb[0]])
-            p_hi0 = np.array([ha[0], hb[0]])
-            seam = _param_segment(surf, p_lo0, p_hi0, tol) if not hi.get("pole") and not lo.get("pole") else \
-                _param_segment(surf, p_lo0, np.array([la[0], hb[0]]), tol)
-            if hi.get("pole"):
-                p_hi0 = np.array([la[0], hb[0]])
-            if lo.get("pole"):
-                p_lo0 = np.array([ha[0], lb[0]])
-                seam = _param_segment(surf, p_lo0, p_hi0, tol)
-            seam2 = seam + np.array([two_pi, 0.0])
-            low = np.stack([la, lb], 1)                    # from (a0, .) to (a0 + 2 pi, .)
-            high = np.stack([ha, hb], 1)
-            if lo.get("pole"):
-                low = np.stack([ha, lb], 1)
-                low[0], low[-1] = p_lo0, p_lo0 + [two_pi, 0]
-            if hi.get("pole"):
-                high = np.stack([la, hb], 1)
-                high[0], high[-1] = p_hi0, p_hi0 + [two_pi, 0]
-            ring = np.vstack([low[:-1], low[-1:], seam2, high[::-1][:-1], high[:1], seam[::-1]])
-            if axis == 1:
-                ring = ring[:, ::-1]
-            ring = _dedupe(ring)
-            if _area2(ring) < 0:
-                ring = ring[::-1]
-            polys.append((ring, []))
-        for r in closed:                                    # holes in a band
-            Q = _dedupe(np.stack([r["u"], r["v"]], 1))
-            placed = False
-            for Pb, H in polys:
-                for sh in (0.0, two_pi, -two_pi, 2 * two_pi):
-                    Qs = Q + (np.array([sh, 0.0]) if axis == 0 else np.array([0.0, sh]))
-                    if _point_in_poly(Qs[len(Qs) // 2], Pb):
-                        H.append(Qs[::-1] if _area2(Qs) > 0 else Qs)
-                        placed = True
-                        break
-                if placed:
-                    break
-            if not placed:
-                raise StepError("STEP: a hole of a face is outside its band")
-        return polys
-    if not closed:
+def _whole_surface(surf, tol, limit):
+    sphere = surf.kind == "SPHERICAL_SURFACE"
+    v0, v1 = (-math.pi / 2, math.pi / 2) if sphere else (-math.pi, math.pi)
+    step_tol = tol / (2.5 if sphere else 4)
+    nu = max(4, _segments(_PERIOD, _angle_step(surf.a + surf.b, step_tol), limit))
+    nv = max(3, _segments(v1 - v0, _angle_step(surf.a if sphere else surf.b, step_tol), limit))
+    # Keep an auditable coarse candidate when the budget binds. / 予算に達した場合も粗い候補を測定する。
+    if (nu + 1) * (nv + 1) > limit:
+        shrink = math.sqrt(limit / ((nu + 1) * (nv + 1)))
+        nu, nv = max(4, int(nu * shrink)), max(3, int(nv * shrink))
+        nu = max(4, min(nu, limit // (nv + 1) - 1))
+    u = np.linspace(0., _PERIOD, nu + 1)
+    return _grid(surf, np.column_stack((u, np.full_like(u, v0))), np.column_stack((u, np.full_like(u, v1))),
+                 nv, 0, sphere, sphere)
+
+
+def _band(surf, face, wrapping, tol, limit):
+    axis = int(wrapping[0][2][0] == 0)
+    curves, direction = [], []
+    for loop, uv, winds in wrapping:
+        w = winds[axis]
+        if abs(w) != 1 or winds[1 - axis]:
+            raise StepError("STEP: periodic loops must wind once and in the same parameter direction")
+        P = uv if axis == 0 else uv[:, ::-1]
+        P = P if w > 0 else P[::-1]
+        if np.any(np.diff(P[:, 0]) <= 0):
+            raise StepError("STEP: a band rim must be monotone in its winding parameter")
+        curves.append(P)
+        direction.append(w * (1 if loop.forward == face.forward else -1) * (1 if axis == 0 else -1))
+    singular_lo = singular_hi = False
+    if len(curves) == 1 and surf.kind in ("SPHERICAL_SURFACE", "CONICAL_SURFACE") and axis == 0:
+        P = curves[0]
         if surf.kind == "SPHERICAL_SURFACE":
-            return [(_full_rect(surf, 0.0, two_pi, -math.pi / 2, math.pi / 2, tol), [])]
-        if surf.kind == "TOROIDAL_SURFACE":
-            return [(_full_rect(surf, 0.0, two_pi, -math.pi, math.pi, tol), [])]
-        raise StepError("STEP: a face with no bounds on a %s is not closed" % surf.kind)
-    Qs = [_dedupe(np.stack([r["u"], r["v"]], 1)) for r in closed]
-    areas = [abs(_area2(Q)) for Q in Qs]
-    oi = int(np.argmax(areas))
-    outer = Qs[oi] if _area2(Qs[oi]) > 0 else Qs[oi][::-1]
+            singular_hi = direction[0] > 0
+            apex = math.pi / 2 if singular_hi else -math.pi / 2
+        else:
+            apex = -surf.a / math.tan(surf.b)
+            singular_hi = apex > np.mean(P[:, 1])
+        singular_lo = not singular_hi
+        pole = np.column_stack((P[:, 0], np.full(len(P), apex)))
+        low, high = (P, pole) if singular_hi else (pole, P)
+    elif len(curves) == 2:
+        if surf.periodic_v:
+            if direction[0] == direction[1]:
+                raise StepError("STEP: torus band bounds must run in opposite directions")
+            low, high = curves if direction[0] > 0 else curves[::-1]
+        else:
+            low, high = sorted(curves, key=lambda p: np.mean(p[:, 1]))
+    else:
+        raise StepError("STEP: unsupported number of wrapped bounds on %s" % surf.kind)
+    phase = high[:-1, 0] - low[0, 0]
+    index = int(np.argmin(np.abs(phase - _PERIOD * np.rint(phase / _PERIOD))))
+    if index:
+        high = np.roll(high[:-1], -index, axis=0)
+        high = np.vstack((high, high[0]))
+        high[:, 0] = np.unwrap(high[:, 0])
+        if surf.periodic_v:
+            high[:, 1] = np.unwrap(high[:, 1])
+    else:
+        high = high.copy()
+    high[:, 0] += _PERIOD * round((low[0, 0] - high[0, 0]) / _PERIOD)
+    if len(low) != len(high) or not np.allclose(low[:, 0], high[:, 0], rtol=0., atol=2e-9):
+        raise StepError("STEP: periodic band has incompatible sampling or phases on its rims")
+    high[:, 0] = low[:, 0]
+    if surf.periodic_v:
+        gap = np.mean(high[:, 1]) - np.mean(low[:, 1])
+        high[:, 1] -= math.floor(gap / _PERIOD) * _PERIOD
+    if np.any(high[:, 1] <= low[:, 1]) or surf.periodic_v and np.any(high[:, 1] - low[:, 1] >= _PERIOD):
+        raise StepError("STEP: band rims intersect or enclose a full transverse period")
+    rows = 1
+    if surf.kind == "SPHERICAL_SURFACE" or surf.periodic_v:
+        r = surf.a if surf.kind == "SPHERICAL_SURFACE" else surf.b if axis == 0 else surf.a + surf.b
+        rows = _segments(float(np.max(high[:, 1] - low[:, 1])), _angle_step(r, tol / 4),
+                         max(1, limit // len(low) - 1))
+        if singular_lo or singular_hi:
+            rows = max(2, rows)
+    caps = None
+    if surf.kind == "CYLINDRICAL_SURFACE":
+        caps = []
+        for rim in (low, high):
+            terms = _cylinder_terms(rim[:, 0])
+            coefs = np.linalg.lstsq(terms, rim[:, 1], rcond=None)[0]
+            if np.max(np.abs(terms @ coefs - rim[:, 1])) > _slop(surf.eval(*rim.T)):
+                raise StepError("STEP: a full cylinder rim must lie in a plane")
+            caps.append(coefs)
+        gap = caps[1] - caps[0]
+        if gap[0] <= math.hypot(*gap[1:]):
+            raise StepError("STEP: the two cylinder rim planes cross inside the band")
+        caps = np.column_stack(caps)
+    return (*_grid(surf, low, high, rows, axis, singular_lo, singular_hi), caps)
+
+
+_TRI_SPLITS = (
+    ((0, 1, 2),), ((0, 3, 2), (3, 1, 2)), ((1, 4, 0), (4, 2, 0)),
+    ((1, 4, 3), (0, 3, 2), (3, 4, 2)), ((2, 5, 1), (5, 0, 1)),
+    ((0, 3, 5), (2, 5, 1), (5, 3, 1)), ((2, 5, 4), (1, 4, 0), (4, 5, 0)),
+    ((0, 3, 5), (1, 4, 3), (2, 5, 4), (3, 4, 5)),
+)
+
+
+def _refine(surf, uv, faces, ring, tol, limit):
+    """Split shared interior edges conformingly. 共有する内側の辺を両側で同じ点に分割する。"""
+    xyz = surf.eval(*uv.T)
+    if surf.kind == "PLANE":
+        return uv, xyz, faces
+    boundary = np.sort(np.column_stack((ring, np.roll(ring, -1))), axis=1)
+    metric = _metric(surf, uv)
+    while len(uv) < limit:
+        edge_uses = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        edges, inverse = np.unique(np.sort(edge_uses, axis=1), axis=0, return_inverse=True)
+        eid = inverse.reshape(-1, 3)
+        stride = len(uv)
+        fixed = np.isin(edges @ [stride, 1], boundary @ [stride, 1])
+        mids = uv[edges].mean(axis=1)
+        midpoint_error = np.linalg.norm(surf.eval(*mids.T) - xyz[edges].mean(axis=1), axis=1)
+        centre_error = np.linalg.norm(surf.eval(*uv[faces].mean(axis=1).T) - xyz[faces].mean(axis=1), axis=1)
+        split = (midpoint_error > tol) & ~fixed
+        longest = np.linalg.norm((uv[edges[:, 1]] - uv[edges[:, 0]]) * metric, axis=1)
+        longest[fixed] = -1
+        too_coarse = (centre_error > tol) & np.any(~fixed[eid], axis=1)
+        candidates = eid[too_coarse]
+        split[candidates[np.arange(len(candidates)), longest[candidates].argmax(axis=1)]] = True
+        selected = np.flatnonzero(split)
+        if not len(selected):
+            break
+        if len(selected) > limit - len(uv):
+            selected = selected[np.argsort(-midpoint_error[selected], kind="stable")[:limit - len(uv)]]
+        midpoint = np.full(len(edges), -1, dtype=np.int64)
+        midpoint[selected] = np.arange(len(uv), len(uv) + len(selected))
+        corners = np.column_stack((faces, midpoint[eid]))
+        mask = (corners[:, 3:] >= 0) @ [1, 2, 4]
+        faces = np.vstack([corners[mask == k][:, pattern].reshape(-1, 3) for k, pattern in enumerate(_TRI_SPLITS)])
+        uv = np.vstack((uv, mids[selected]))
+        xyz = np.vstack((xyz, surf.eval(*mids[selected].T)))
+    return uv, xyz, faces
+
+
+def _polygon(surf, rings, tol, limit):
+    labelled = [i for i, (loop, _, _) in enumerate(rings) if loop.outer]
+    if len(labelled) > 1:
+        raise StepError("STEP: a face has more than one outer loop")
+    polys = [uv[:-1] for _, uv, _ in rings]
+    oi = labelled[0] if labelled else max(range(len(polys)), key=lambda i: abs(_area2(polys[i])))
+    outer = polys.pop(oi)
+    if _area2(outer) < 0:
+        outer = outer[::-1]
     holes = []
-    for k, Q in enumerate(Qs):
-        if k == oi:
+    for hole in polys:
+        shifts_u = (0., _PERIOD, -_PERIOD) if surf.periodic_u else (0.,)
+        shifts_v = (0., _PERIOD, -_PERIOD) if surf.periodic_v else (0.,)
+        placements = (hole + [du, dv] for du in shifts_u for dv in shifts_v)
+        placed = next((p for p in placements if all(_point_in_poly(q, outer) for q in p)), None)
+        if placed is None:
+            raise StepError("STEP: a face hole lies outside its outer loop")
+        holes.append(placed if _area2(placed) < 0 else placed[::-1])
+    uv, ring = _bridge_holes(outer, holes) if holes else (outer, np.arange(len(outer)))
+    return _refine(surf, uv, _ear_clip(uv, ring, _metric(surf, uv)), ring, tol / 2, limit)
+
+
+_FACET_SAMPLES = np.array([[i / 4, j / 4, (4 - i - j) / 4] for i in range(5) for j in range(5 - i)]
+                          + [[1 / 3, 1 / 3, 1 / 3]])
+
+
+def _cylinder_terms(u):
+    return np.stack((np.ones_like(u), np.cos(u), np.sin(u)), axis=-1)
+
+
+def _face_chord_error(surf, uv, triangles, radial, caps):
+    """Measure paired analytic and mesh probes. 解析曲面とメッシュの対応点で誤差を測る。"""
+    error = 0.
+    if surf.kind == "PLANE":
+        return error
+    for start in range(0, len(triangles), 1024):
+        tri = triangles[start:start + 1024]
+        param = uv[start:start + 1024]
+        probes = np.einsum("bi,tij->tbj", _FACET_SAMPLES, tri)
+        if radial:
+            puv, _ = surf.params(probes)
+            if caps is not None:
+                # Preserve height fraction between the two trims while moving the chord
+                # point to the corresponding polar angle on the cylinder.
+                # 円柱の同じ偏角へ移す際、上下のトリム間での高さの比率を保つ。
+                u = param[..., 0]
+                left, right = u.min(axis=1), u.max(axis=1)
+                across = (u == right[:, None]) @ _FACET_SAMPLES.T
+                start_z, end_z = _cylinder_terms(left) @ caps, _cylinder_terms(right) @ caps
+                chord_z = start_z[:, None] + across[..., None] * (end_z - start_z)[:, None]
+                fraction = np.clip((puv[..., 1] - chord_z[..., 0]) / (chord_z[..., 1] - chord_z[..., 0]), 0., 1.)
+                rim_z = _cylinder_terms(puv[..., 0]) @ caps
+                puv[..., 1] = rim_z[..., 0] + fraction * (rim_z[..., 1] - rim_z[..., 0])
+        else:
+            puv = np.einsum("bi,tij->tbj", _FACET_SAMPLES, param)
+        exact = surf.eval(puv[..., 0], puv[..., 1])
+        deviation = float(np.linalg.norm(exact - probes, axis=2).max())
+        if not math.isfinite(deviation):
+            return math.inf
+        error = max(error, deviation)
+    return error
+
+
+def _face_mesh(face, points, tol, limit):
+    surf = face.surface
+    rings = [(loop, *_sample_face_loop(surf, loop, points)) for loop in face.loops]
+    wires = [ring for ring in rings if ring[0].edges]
+    wraps = [ring for ring in wires if any(ring[2])]
+    vertices = [uv[0] for loop, uv, _ in rings if loop.vertex is not None]
+    radial, caps = False, None
+    if wraps:
+        if len(wraps) != len(wires):
+            raise StepError("STEP: holes inside a wrapped band are unsupported")
+        if vertices:
+            k = surf.kind
+            if k == "CONICAL_SURFACE":
+                position = -surf.a / math.tan(surf.b)
+                valid = len(vertices) == 1 and abs(vertices[0][1] - position) <= _slop(surf.o[None])
+            elif k == "SPHERICAL_SURFACE":
+                position = math.copysign(math.pi / 2, wraps[0][2][0] * (1 if wraps[0][0].forward == face.forward else -1))
+                valid = len(vertices) == 1 and abs(vertices[0][1] - position) < 1e-10
+            else:
+                valid = False
+            if not valid or len(wraps) != 1:
+                raise StepError("STEP: unexpected isolated vertex bound on a periodic band")
+        uv, xyz, tri, caps = _band(surf, face, wraps, tol, limit)
+        radial = surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE")
+    elif not wires:
+        sphere = surf.kind == "SPHERICAL_SURFACE"
+        if sphere:
+            distinct_poles = {round(v[1], 10) for v in vertices}
+            valid = (len(distinct_poles) == len(vertices) and 1 <= len(vertices) <= 2
+                     and all(abs(abs(v[1]) - math.pi / 2) < 1e-10 for v in vertices))
+        else:
+            valid = surf.periodic_v and len(vertices) == 1
+        if not valid:
+            raise StepError("STEP: vertex-only bounds must identify a sphere pole or a whole ring torus")
+        uv, xyz, tri = _whole_surface(surf, tol, limit)
+        radial = sphere
+    elif vertices:
+        raise StepError("STEP: isolated vertex bound on a trimmed face")
+    else:
+        P = wires[0][1]
+        uses = Counter(e for e, _ in wires[0][0].edges)
+        if (surf.periodic_v and len(wires) == 1 and all(n == 2 for n in uses.values())
+                and np.allclose(np.ptp(P, axis=0), _PERIOD)
+                and np.all(np.min(np.abs(np.diff(P, axis=0)), axis=1) < 1e-9)
+                and math.isclose(abs(_area2(P)) / 2, _PERIOD ** 2)):
+            uv, xyz, tri = _whole_surface(surf, tol, limit)
+        else:
+            uv, xyz, tri = _polygon(surf, wires, tol, limit)
+    if not len(tri):
+        raise StepError("STEP: no triangles for a face")
+    if len(xyz) > limit:
+        error = _face_chord_error(surf, uv[tri], xyz[tri], radial, caps)
+        raise StepError("STEP: face exceeds max_points_per_face %d (sampled patch deviation %.9g mm)" % (limit, error))
+    if not face.forward:
+        tri = tri[:, ::-1]
+    return xyz, tri, uv[tri], radial, caps
+
+
+# ---------------------------------------------------------------- Mesh validation / メッシュの検査
+def _join_meshes(parts):
+    vertices, faces = [], []
+    offset = 0
+    for v, f in parts:
+        vertices.append(v)
+        faces.append(f + offset)
+        offset += len(v)
+    return np.vstack(vertices), np.vstack(faces)
+
+
+def _weld(vertices, faces):
+    """Weld only within one shell. 一つのシェル内でだけ頂点を結合する。"""
+    if not np.isfinite(vertices).all():
+        raise StepError("STEP: a mesh has non-finite coordinates")
+    vertices, inv = np.unique(vertices, axis=0, return_inverse=True)
+    faces = inv.reshape(-1)[faces]
+    pairs = cKDTree(vertices).query_pairs(_slop(vertices), output_type="ndarray")
+    if len(pairs):
+        _, group = _components(pairs, len(vertices))
+        _, first, inv = np.unique(group, return_index=True, return_inverse=True)
+        vertices, faces = vertices[first], inv.reshape(-1)[faces]
+    used, index = np.unique(faces, return_inverse=True)
+    return vertices[used], index.reshape(faces.shape)
+
+
+def _components(links, size):
+    return connected_components(coo_matrix((np.ones(len(links), dtype=bool), links.T), shape=(size, size)),
+                                directed=False)
+
+
+def _check_shell_edges(vertices, faces, owners, partial):
+    triangles = vertices[faces]
+    sides = np.roll(triangles, -1, axis=1) - triangles
+    area2 = np.linalg.norm(np.cross(sides[:, 0], sides[:, 1]), axis=1)
+    bad = ~np.isfinite(area2) | (area2 <= _slop(vertices) * np.linalg.norm(sides, axis=2).max(axis=1))
+    if bad.any():
+        raise StepError("STEP: degenerate or non-finite triangles on face(s) " + _id_list(set(owners[bad])))
+    directed = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+    keys = directed.min(axis=1) * len(vertices) + directed.max(axis=1)
+    _, inv, counts = np.unique(keys, return_inverse=True, return_counts=True)
+    balance = np.bincount(inv, weights=np.where(directed[:, 0] < directed[:, 1], 1., -1.))
+    winding = (counts == 2) & (balance != 0)
+    wrong = (counts > 2) | winding | ((counts < 2) & (not partial))
+    if wrong.any():
+        ids = set(owners[np.flatnonzero(wrong[inv]) // 3])
+        raise StepError("STEP: %d edges with invalid incidence and %d inconsistently wound edges on face(s) %s"
+                        % (np.count_nonzero(counts != 2), winding.sum(), _id_list(ids)))
+    if not partial:
+        uses = np.argsort(keys).reshape(-1, 2)
+        if _components(uses // 3, len(faces))[0] != 1:
+            raise StepError("STEP: a CLOSED_SHELL must have one edge-connected boundary")
+        following = uses // 3 * 3 + (uses + 1) % 3
+        links = np.vstack((np.column_stack((uses[:, 0], following[:, 1])),
+                           np.column_stack((uses[:, 1], following[:, 0]))))
+        if _components(links, 3 * len(faces))[0] != len(vertices):
+            raise StepError("STEP: a vertex has more than one triangle fan")
+    return int(np.count_nonzero(counts != 2))
+
+
+def _box_pairs(triangles, eps, block=65536):
+    """Yield overlapping AABB pairs in bounded blocks. AABB が重なる組を一定量ずつ列挙する。"""
+    low, high = triangles.min(axis=1), triangles.max(axis=1)
+    axis = int(np.argmax(np.ptp(low, axis=0) / np.maximum((high - low).mean(axis=0), eps)))
+    order = np.argsort(low[:, axis], kind="stable")
+    low, high = low[order], high[order]
+    first = np.arange(1, len(low) + 1)
+    stops = np.searchsorted(low[:, axis], high[:, axis] + eps, side="right")
+    offsets = np.r_[0, np.cumsum(stops - first)]
+    for start in range(0, offsets[-1], block):
+        pair = np.arange(start, min(start + block, offsets[-1]))
+        i = np.searchsorted(offsets, pair, side="right") - 1
+        j = first[i] + pair - offsets[i]
+        meet = np.all((low[i] <= high[j] + eps) & (low[j] <= high[i] + eps), axis=1)
+        if meet.any():
+            yield order[i[meet]], order[j[meet]]
+
+
+def _coplanar_hits(a, b, normal, eps, touching):
+    """Apply the in-plane separating axes of both triangles. 両三角形の面内分離軸を検査する。"""
+    side = np.concatenate((np.roll(a, -1, axis=1) - a, np.roll(b, -1, axis=1) - b), axis=1)
+    axes = np.cross(normal[:, None], side)
+    axes /= np.linalg.norm(axes, axis=2)[..., None]
+    pa = np.einsum("nai,nvi->nav", axes, a - a[:, :1])
+    pb = np.einsum("nai,nvi->nav", axes, b - a[:, :1])
+    gap = np.minimum(pa.max(axis=2), pb.max(axis=2)) - np.maximum(pa.min(axis=2), pb.min(axis=2))
+    return np.all(gap > np.where(touching, -eps, eps)[:, None], axis=1)
+
+
+def _pierces(a, b, normal, signed, shared, eps):
+    """Test triangle edges against the other plane and its triangle. 辺と相手三角形の交差を調べる。"""
+    denom = signed - np.roll(signed, -1, axis=1)
+    t = np.divide(signed, denom, out=np.full_like(signed, np.inf), where=np.abs(denom) > eps)
+    ends = (t >= -1e-9) & (t <= 1. + 1e-9)
+    if not ends.any():
+        return np.zeros(len(a), dtype=bool)
+    ab = np.roll(a, -1, axis=1) - a
+    q = a + np.where(ends, np.clip(t, 0., 1.), 0.)[..., None] * ab
+    side = np.cross(normal[:, None], np.roll(b, -1, axis=1) - b)
+    side /= np.linalg.norm(side, axis=2)[..., None]
+    within = np.all(np.einsum("nqei,nei->nqe", q[:, :, None] - b[:, None], side) >= -eps, axis=2)
+    at_shared = np.linalg.norm(q[:, :, None] - a[:, None], axis=3) <= 4 * eps
+    return np.any(ends & within & ~np.any(at_shared & shared[:, None], axis=2), axis=1)
+
+
+def _check_crossings(vertices, faces, owners):
+    triangles = vertices[faces]
+    normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    normals /= np.linalg.norm(normals, axis=1)[:, None]
+    eps = _slop(vertices)
+    for i, j in _box_pairs(triangles, eps):
+        a, b, na, nb = triangles[i], triangles[j], normals[i], normals[j]
+        da = np.einsum("nvi,ni->nv", a - b[:, :1], nb)
+        db = np.einsum("nvi,ni->nv", b - a[:, :1], na)
+        touching = (da.min(axis=1) <= eps) & (da.max(axis=1) >= -eps)
+        touching &= (db.min(axis=1) <= eps) & (db.max(axis=1) >= -eps)
+        coplanar = (np.abs(da).max(axis=1) <= eps) & (np.abs(db).max(axis=1) <= eps)
+        shared = faces[i, :, None] == faces[j, None, :]
+        shared_count = shared.sum(axis=(1, 2))
+        plane = np.flatnonzero(touching & coplanar)
+        cross = np.flatnonzero(touching & ~coplanar & (shared_count < 2))
+        hit = np.zeros(len(i), dtype=bool)
+        hit[plane] = _coplanar_hits(a[plane], b[plane], na[plane], eps, shared_count[plane] == 0)
+        hit[cross] = (_pierces(a[cross], b[cross], nb[cross], da[cross], shared[cross].any(axis=2), eps)
+                      | _pierces(b[cross], a[cross], na[cross], db[cross], shared[cross].any(axis=1), eps))
+        if hit.any():
+            k = np.flatnonzero(hit)[0]
+            raise StepError("STEP: crossing or overlap between faces #%d and #%d (triangles %d and %d)"
+                            % (owners[i[k]], owners[j[k]], i[k], j[k]))
+
+
+def _inside(point, mesh):
+    """Classify a point away from the boundary by solid angle. 境界から離れた点を立体角で内外判定する。"""
+    V, F = mesh
+    a, b, c = (V[F] - point).transpose(1, 0, 2)
+    lengths = np.linalg.norm(np.stack((a, b, c)), axis=-1)
+    x, y, z = lengths
+    dot = np.einsum
+    denom = x * y * z + dot("ij,ij->i", a, b) * z + dot("ij,ij->i", b, c) * x + dot("ij,ij->i", c, a) * y
+    numer = dot("ij,ij->i", a, np.cross(b, c))
+    return abs(np.arctan2(numer, denom).sum()) > math.pi
+
+
+# ---------------------------------------------------------------- Solid inventory and public API / ソリッドの照合と公開 API
+def _inventory(model):
+    solids, placements = {}, Counter()
+    for ref, e in model.ent.items():
+        names = {name for name, _ in e} if isinstance(e, list) else {e[0]}
+        placements.update(names.intersection(ASSEMBLY_TYPES))
+        extra = sorted(name for name in names if name.endswith("_SOLID") and name not in SOLID_TYPES)
+        types = names.intersection(SOLID_TYPES)
+        if extra:
+            solids[ref] = "+".join(extra)
+        elif types:
+            # Prefer the most specific supported or unsupported subtype. / 最も具体的な型を優先する。
+            solids[ref] = next(name for name in reversed(SOLID_TYPES) if name in types)
+    if placements:
+        raise StepError("STEP: reader does not apply placements (%s); found %d solid model(s)"
+                        % (_counts(placements), len(solids)))
+    if not solids:
+        raise StepError("STEP: no supported solid representation in the file")
+    return solids
+
+
+def _shells(model, ref, kind):
+    name, args = model.get(ref)
+    if name != "COMPLEX":
+        outer = args[1]
+        voids = args[2] if kind == "BREP_WITH_VOIDS" else []
+    else:
+        parts = dict(args)
+        outer = parts["MANIFOLD_SOLID_BREP"][-1]
+        voids = parts["BREP_WITH_VOIDS"][-1] if kind == "BREP_WITH_VOIDS" else []
+    shells = [outer]
+    for void in voids:
+        _, oriented = model.get(void, "ORIENTED_CLOSED_SHELL")
+        if _flag(oriented[-1]):
+            raise StepError("STEP: void shell #%d must reverse its closed shell orientation" % void)
+        shells.append(oriented[-2])
+    if len(shells) != len(set(shells)):
+        raise StepError("STEP: outer or void shell is repeated in solid #%d" % ref)
+    return shells
+
+
+def _face_type(model, fref):
+    name, args = model.get(fref)
+    if name != "ADVANCED_FACE":
+        return "+".join(n for n, _ in args) if name == "COMPLEX" else name
+    kind, surface = model.get(args[2])
+    if kind == "COMPLEX":
+        return next((n for n, _ in surface if n == "B_SPLINE_SURFACE_WITH_KNOTS"),
+                    "+".join(n for n, _ in surface))
+    return None if kind in SUPPORTED_SURFACES else kind
+
+
+@dataclass
+class _Shell:
+    ref: Ref
+    faces: list
+    omitted: dict
+
+
+def _solid_plan(model, solid, kind):
+    shells, seen = [], set()
+    for ref in _shells(model, solid, kind):
+        _, args = model.get(ref, "CLOSED_SHELL")
+        frefs = args[1]
+        if not frefs or len(set(frefs)) != len(frefs) or seen.intersection(frefs):
+            raise StepError("STEP: shell #%d has no faces or repeats a face" % ref)
+        seen.update(frefs)
+        supported, omitted = [], {}
+        for fref in frefs:
+            label = _face_type(model, fref)
+            if label is None:
+                supported.append(fref)
+            else:
+                omitted[fref] = label
+        shells.append(_Shell(ref, supported, omitted))
+    return shells
+
+
+def _mesh_shell(model, shell, mm, rad, tol, limit):
+    faces, edges, curves = [], {}, {}
+    use = Counter()
+    for fref in shell.faces:
+        try:
+            _, args = model.get(fref, "ADVANCED_FACE")
+            surf = _surface(model, args[2], mm, rad)
+            loops = [_read_loop(model, b, edges, curves, mm, tol / 4, limit) for b in args[1]]
+            if not loops or len(set(args[1])) != len(loops):
+                raise StepError("STEP: advanced face has no bounds or a repeated bound")
+            use.update(eref for loop in loops for eref, _ in loop.edges)
+            faces.append(_Face(fref, surf, _flag(args[3]), loops))
+        except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
+            raise StepError("STEP: face #%d: %s" % (fref, err)) from err
+    for eref, n in use.items():
+        if n > 2 or n != 2 and not shell.omitted:
+            incident = {f.ref for f in faces if any(e == eref for loop in f.loops for e, _ in loop.edges)}
+            raise StepError("STEP: edge #%d is used %d times in shell #%d at face(s) %s"
+                            % (eref, n, shell.ref, _id_list(incident)))
+    _align_band_edges(faces, edges)
+    points = {e: edge.points() for e, edge in edges.items()}
+    errors = {e: float(_curve_errors(edge.curve, edge.ts, points[e]).max()) for e, edge in edges.items()}
+    parts, ids, samples = [], [], []
+    for face in faces:
+        try:
+            V, F, uv, radial, caps = _face_mesh(face, points, tol, limit)
+        except StepError as err:
+            raise StepError("STEP: face #%d: %s" % (face.ref, err)) from err
+        parts.append((V, F))
+        ids.append(np.full(len(F), face.ref, dtype=np.int64))
+        samples.append((uv, radial, caps))
+    V, F = _weld(*_join_meshes(parts))
+    owners = np.concatenate(ids)
+    open_edges = _check_shell_edges(V, F, owners, bool(shell.omitted))
+    worst, offset = 0., 0
+    for face, (_, part), (uv, radial, caps) in zip(faces, parts, samples):
+        tri = V[F[offset:offset + len(part)]]
+        offset += len(part)
+        centre, _ = face.surface.params(tri.mean(axis=1))
+        norm = face.surface.normal(*centre.T)
+        if not face.forward:
+            norm = -norm
+        signed = np.einsum("ij,ij->i", norm, np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]))
+        if np.any(signed <= 0) or not np.isfinite(signed).all():
+            raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref)
+        trim = max((errors[e] for loop in face.loops for e, _ in loop.edges), default=0.)
+        error = _face_chord_error(face.surface, uv, tri, radial, caps)
+        if not math.isfinite(error) or max(error, trim) > tol:
+            raise StepError("STEP: face #%d cannot meet %.9g mm (sampled patch deviation %.9g mm, "
+                            "trim deviation %.9g mm)" % (face.ref, tol, error, trim))
+        worst = max(worst, error, trim)
+    volume = None
+    if not shell.omitted:
+        volume = mesh_volume((V - V.mean(axis=0), F))
+        if not (math.isfinite(volume) and volume > 0):
+            raise StepError("STEP: shell #%d has invalid outward signed volume %.9g mm^3" % (shell.ref, volume))
+    return (V, F), owners, open_edges, volume, worst
+
+
+def _mesh_solid(model, shells, mm, rad, tol, limit):
+    parts, owners, volumes = [], [], []
+    open_edges, error = 0, 0.
+    for i, shell in enumerate(shells):
+        if not shell.faces:
             continue
-        Qh = Q
-        for sh in ((0, 0), (two_pi, 0), (-two_pi, 0), (0, two_pi), (0, -two_pi)):
-            Qh = Q + np.array(sh, float)
-            if _point_in_poly(Qh[len(Qh) // 2], outer):
-                break
-        holes.append(Qh[::-1] if _area2(Qh) > 0 else Qh)
-    return [(outer, holes)]
+        try:
+            (V, F), ids, opened, volume, deviation = _mesh_shell(model, shell, mm, rad, tol, limit)
+        except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
+            raise StepError("STEP: shell #%d: %s" % (shell.ref, err)) from err
+        parts.append((V, F if i == 0 else F[:, ::-1]))
+        owners.append(ids)
+        volumes.append(volume if i == 0 or volume is None else -volume)
+        open_edges += opened
+        error = max(error, deviation)
+    if not parts:
+        return None, 0, None, 0.
+    V, F = _join_meshes(parts)
+    _check_crossings(V, F, np.concatenate(owners))
+    volume = None
+    if not any(shell.omitted for shell in shells):
+        for i, cavity in enumerate(parts[1:], start=1):
+            if not _inside(cavity[0][0], parts[0]):
+                raise StepError("STEP: void shell #%d is outside the outer shell #%d" % (shells[i].ref, shells[0].ref))
+            if any(_inside(cavity[0][0], other) or _inside(other[0][0], cavity) for other in parts[1:i]):
+                raise StepError("STEP: void shell #%d nests with another void shell" % shells[i].ref)
+        volume = math.fsum(volumes)
+        if volume <= 0:
+            raise StepError("STEP: cavities leave non-positive signed mesh volume %.9g mm^3" % volume)
+    return (V, F), open_edges, volume, error
 
 
-def _full_rect(surf, u0, u1, v0, v1, tol):
-    r = surf.a + (surf.b if surf.kind == "TOROIDAL_SURFACE" else 0)
-    dth = 2 * math.acos(max(-1.0, 1 - tol / r)) if tol < r else math.pi / 2
-    nu = max(3, int(math.ceil((u1 - u0) / dth)))
-    rv = surf.a if surf.kind == "SPHERICAL_SURFACE" else surf.b
-    dv = 2 * math.acos(max(-1.0, 1 - tol / rv)) if tol < rv else math.pi / 2
-    nv = max(2, int(math.ceil((v1 - v0) / dv)))
-    us = np.linspace(u0, u1, nu + 1)
-    vs = np.linspace(v0, v1, nv + 1)
-    ring = [(u, v0) for u in us[:-1]] + [(u1, v) for v in vs[:-1]] + [(u, v1) for u in us[::-1][:-1]] + \
-           [(u0, v) for v in vs[::-1][:-1]]
-    return np.array(ring)
+def _read_solid_meshes(model, tol, limit, skip_unsupported):
+    solids = _inventory(model)
+    plans, unsupported, omitted = {}, Counter(), {}
+    omitted_solids = {}
+    for sid, kind in solids.items():
+        if kind not in ("MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS"):
+            unsupported[kind] += 1
+            omitted_solids[sid] = kind
+            continue
+        try:
+            plans[sid] = _solid_plan(model, sid, kind)
+        except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
+            raise StepError("STEP: solid #%d: %s" % (sid, err)) from err
+        missing_faces = {f: label for shell in plans[sid] for f, label in shell.omitted.items()}
+        if missing_faces:
+            unsupported.update(missing_faces.values())
+            omitted.update(missing_faces)
+            omitted_solids[sid] = "unsupported faces " + _id_list(missing_faces)
+    if unsupported and not skip_unsupported:
+        missing = "; ".join("#%d (%s)" % (sid, why) for sid, why in sorted(omitted_solids.items()))
+        raise StepError("STEP: unsupported %s; incomplete solids %d/%d: %s"
+                        % (_counts(unsupported), len(omitted_solids), len(solids), missing))
+    mm, rad = _units(model, set(solids))
+    parts, volumes, open_edges, error, faces_meshed = [], [], 0, 0., 0
+    for sid, shells in plans.items():
+        try:
+            mesh, opened, volume, deviation = _mesh_solid(model, shells, mm, rad, tol, limit)
+        except StepError as err:
+            raise StepError("STEP: solid #%d: %s" % (sid, err)) from err
+        if mesh is not None:
+            parts.append(mesh)
+            faces_meshed += sum(len(s.faces) for s in shells)
+        if volume is not None:
+            volumes.append(volume)
+        open_edges += opened
+        error = max(error, deviation)
+    if not parts:
+        raise StepError("STEP: 0 of %d solids produced triangles; unsupported %s" % (len(solids), _counts(unsupported)))
+    result = _join_meshes(parts)
+    closed = len(volumes) == len(solids) and open_edges == 0
+    faces_in_file = sum(len(s.faces) + len(s.omitted) for shells in plans.values() for s in shells)
+    return result, {
+        "closed": closed, "open_edges": open_edges, "winding_errors": 0, "crossings": 0,
+        "solids": len(volumes), "solids_in_file": len(solids), "faces_meshed": faces_meshed,
+        "faces_in_file": faces_in_file if len(plans) == len(solids) else None,
+        "omitted_solids": sorted(omitted_solids), "omitted_faces": sorted(omitted),
+        "unsupported": dict(unsupported), "length_unit_mm": mm, "angle_unit_rad": rad,
+        "volume_mm3": math.fsum(volumes) if closed else None, "area_mm2": mesh_area(result),
+        "chord_tol_mm": tol, "sampled_chord_error_mm": error,
+    }
 
 
-def _dedupe(P):
-    keep = [0]
-    for i in range(1, len(P)):
-        if np.abs(P[i] - P[keep[-1]]).max() > 1e-12:
-            keep.append(i)
-    if len(keep) > 1 and np.abs(P[keep[-1]] - P[keep[0]]).max() <= 1e-12:
-        keep.pop()
-    return P[keep]
-
-
-# ---------------------------------------------------------------- the op
-def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, skip_unsupported=False, max_bytes=MAX_BYTES,
+def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_unsupported=False, max_bytes=MAX_BYTES,
                    max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH, max_points_per_face=2_000_000):
-    """Read the closed solids of a STEP file as one triangle mesh in millimetres.
+    """Return a STEP mesh ``(V, F)`` in millimetres from a path or exchange text.
+    ファイル名または交換形式の文字列から三角形メッシュ ``(V, F)`` を mm 単位で返す。
 
-    Returns {vertices_mm (N, 3), faces (M, 3) outward, solids, faces_meshed, length_unit_mm, angle_unit_rad,
-    unsupported {type: count}, closed (every edge shared by exactly two triangles), open_edges, chord_tol_mm}."""
-    op = "read_step_mesh"
+    ``V`` contains float64 positions and ``F`` contains int64 triangle indices.
+    ``return_info=True`` gives ``((V, F), info)`` with file and complete solid
+    counts, omitted IDs, unit scales (radians by default), mesh area and signed
+    volume, and sampled chord deviation on patches and trims. See the module
+    help for supported geometry and sampling limits.
+    診断を指定すると、ソリッドの件数、省略 ID、単位、面積と符号付き体積、弦誤差の実測値も返す。
+
+    Raises StepError for invalid, incomplete, or unsupported geometry and for
+    a sampled deviation over the tolerance. With both ``return_info=True`` and
+    ``skip_unsupported=True``, unsupported face or surface types and solid types
+    may be omitted.
+    A partial result has ``closed=False`` and ``volume_mm3=None``; its area covers
+    the returned triangles. Assembly placements and invalid topology raise
+    even when skipping is enabled.
+    未対応・不正な形状や許容誤差超過では例外を返す。省略を明示した場合の部分結果は体積を持たない。
+    """
     tol = float(chord_tol_mm)
     if not (math.isfinite(tol) and tol > 0):
-        raise ValueError("%s: chord_tol_mm must be > 0" % op)
-    if isinstance(path_or_text, (str, os.PathLike)) and not str(path_or_text).lstrip().startswith("ISO-10303-21;"):
-        size = os.path.getsize(path_or_text)
-        if size > max_bytes:
-            raise StepError("%s: the file has %d bytes, more than max_bytes %d" % (op, size, max_bytes))
-        with open(path_or_text, "rb") as f:
-            raw = f.read(max_bytes + 1)
-        text = raw.decode("latin-1")
+        raise StepError("read_step_mesh: chord_tol_mm must be finite and positive")
+    if not isinstance(max_points_per_face, int) or max_points_per_face < 4:
+        raise StepError("read_step_mesh: max_points_per_face must be an integer of at least 4")
+    if any(not isinstance(value, int) or value <= 0 for value in (max_bytes, max_entities, max_depth)):
+        raise StepError("read_step_mesh: max_bytes, max_entities and max_depth must be positive integers")
+    if skip_unsupported and not return_info:
+        raise StepError("read_step_mesh: skip_unsupported requires return_info to identify omissions")
+    if isinstance(path_or_text, str) and path_or_text.lstrip().startswith("ISO-10303-21;"):
+        text = path_or_text
+        if len(text) > max_bytes or not text.isascii() and len(text.encode("utf-8")) > max_bytes:
+            raise StepError("read_step_mesh: the text exceeds max_bytes %d" % max_bytes)
     else:
-        text = str(path_or_text)
-        if len(text) > max_bytes:
-            raise StepError("%s: the text is longer than max_bytes %d" % (op, max_bytes))
-    ent = parse_step_text(text, max_entities=max_entities, max_depth=max_depth)
-    model = _Model(ent)
-    mm, rad = _units(model)
-    if mm is None:
-        raise StepError("%s: the file names no length unit; this reader does not guess one" % op)
-    placed = sorted({e[0] for e in ent.values() if not isinstance(e, list) and e[0] in ASSEMBLY_TYPES} |
-                    {n for e in ent.values() if isinstance(e, list) for n, _ in e if n in ASSEMBLY_TYPES})
-    if placed:
-        raise StepError("%s: the file places parts with %s; this reader does not apply placements, so it refuses "
-                        "rather than put parts in the wrong place" % (op, ", ".join(placed)))
-    breps = [eid for eid, e in ent.items() if not isinstance(e, list) and e[0] == "MANIFOLD_SOLID_BREP"]
-    if not breps:
-        raise StepError("%s: no MANIFOLD_SOLID_BREP in the file" % op)
-    unsupported = {}
-    faces = []
-    for b in breps:
-        model.enter(b)
-        _, ba = model.get(b)
-        shell_name, sa = model.get(ba[1])
-        if shell_name != "CLOSED_SHELL":
-            raise StepError("%s: solid #%d has a %s, not a CLOSED_SHELL" % (op, b, shell_name))
-        for fref in sa[1]:
-            fname, fa = model.get(fref)
-            if fname != "ADVANCED_FACE":
-                unsupported[fname] = unsupported.get(fname, 0) + 1
-                continue
-            sname = model.type_of(fa[2])
-            if sname not in SUPPORTED_SURFACES:
-                unsupported[sname] = unsupported.get(sname, 0) + 1
-                continue
-            faces.append((int(fref), fa))
-        model.leave(b)
-    if unsupported and not skip_unsupported:
-        raise StepError("%s: faces this reader does not take: %s" % (
-            op, ", ".join("%s x %d" % (k, v) for k, v in sorted(unsupported.items()))))
-    cache, curves = {}, {}
-    V, T = [], []
-    nv = 0
-    for fref, fa in faces:
-        surf = _surface(model, fa[2], mm, rad)
-        same = fa[3] in (Enum("T"), "T", True)
-        loops3d, orients = [], []
-        for bref in fa[1]:
-            bname, bb = model.get(bref)
-            if bname not in ("FACE_OUTER_BOUND", "FACE_BOUND"):
-                raise StepError("%s: face #%d has a bound #%d that is %s" % (op, fref, int(bref), bname))
-            L, _ = _loop_points(model, cache, curves, bb[1], tol, mm)
-            loops3d.append(L)
-            orients.append(bb[2] in (Enum("T"), "T", True))
-        pts_list, tri_list, sign = _face_mesh(model, surf, same, loops3d, orients, tol, max_points_per_face)
-        for X, tri in zip(pts_list, tri_list):
-            if len(tri) == 0:
-                continue
-            # outward: compare each triangle's normal with the face normal at its centre
-            c = (X[tri[:, 0]] + X[tri[:, 1]] + X[tri[:, 2]]) / 3
-            uvc, _ = surf.params(c)
-            nrm = surf.normal(uvc[:, 0], uvc[:, 1]) * sign
-            tn = np.cross(X[tri[:, 1]] - X[tri[:, 0]], X[tri[:, 2]] - X[tri[:, 0]])
-            flip = np.einsum("ij,ij->i", tn, nrm) < 0
-            tri = tri.copy()
-            tri[flip] = tri[flip][:, [0, 2, 1]]
-            V.append(X)
-            T.append(tri + nv)
-            nv += len(X)
-    if not V:
-        raise StepError("%s: nothing to mesh" % op)
-    V = np.vstack(V)
-    T = np.vstack(T)
-    V, T = _weld(V, T, max(1e-9, 1e-6 * tol))
-    closed, open_edges = _closed(T)
-    return {"vertices_mm": V, "faces": T, "solids": len(breps), "faces_meshed": len(faces), "length_unit_mm": mm,
-            "angle_unit_rad": rad, "unsupported": unsupported, "closed": closed, "open_edges": open_edges,
-            "chord_tol_mm": tol}
-
-
-def _weld(V, T, eps):
-    q = np.round(V / eps).astype(np.int64)
-    _, first, inv = np.unique(q, axis=0, return_index=True, return_inverse=True)
-    # neighbours across a rounding boundary: merge points within eps by a second pass on shifted grid
-    inv = inv.reshape(-1)
-    V2 = V[first]
-    q2 = np.round(V2 / eps + 0.5).astype(np.int64)
-    _, first2, inv2 = np.unique(q2, axis=0, return_index=True, return_inverse=True)
-    inv2 = inv2.reshape(-1)
-    V3 = V2[first2]
-    T = inv2[inv[T]]
-    ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])
-    T = T[ok]
-    return V3, T
-
-
-def _closed(T):
-    e = np.sort(np.vstack([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1)
-    _, cnt = np.unique(e, axis=0, return_counts=True)
-    bad = int(np.sum(cnt != 2))
-    return bad == 0, bad
+        with open(path_or_text, "rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            if size > max_bytes:
+                raise StepError("read_step_mesh: the file has %d bytes, above max_bytes %d" % (size, max_bytes))
+            raw = stream.read(size + 1)
+        if len(raw) != size:
+            raise StepError("read_step_mesh: file size changed during the read")
+        text = raw.decode("latin-1")
+    try:
+        model = _Model(parse_step_text(text, max_entities=max_entities, max_depth=max_depth))
+        mesh, info = _read_solid_meshes(model, tol, max_points_per_face, skip_unsupported)
+    except StepError:
+        raise
+    except (ValueError, IndexError, KeyError, TypeError, OverflowError, RecursionError) as err:
+        raise StepError("STEP: invalid entity data: %s" % err) from err
+    return (mesh, info) if return_info else mesh
 
 
 def mesh_volume_area(vertices, faces):
-    """Signed volume (positive for outward triangles) and area of a triangle mesh."""
-    V = np.asarray(vertices, float)
-    F = np.asarray(faces)
-    a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    vol = float(np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6)
-    area = float(np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2)
-    return vol, area
+    """Return signed mesh volume and area via mesh_props. mesh_props で符号付き体積と面積を返す。"""
+    return mesh_volume((vertices, faces)), mesh_area((vertices, faces))
