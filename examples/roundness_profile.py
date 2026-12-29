@@ -20,7 +20,7 @@ def main():
         center[0] + (radius + form + wave) * np.sin(theta),
         center[1] + (radius + form + wave) * np.cos(theta),
     ))
-    result = fs.ledger.roundness_profile(points)
+    result = fs.ledger.roundness_profile(points, source_max_order=5)
     measured_angle = np.deg2rad(result["angle_deg"])
     np.testing.assert_allclose(result["center_rc"], center, atol=0.02)
     np.testing.assert_allclose(result["radius_px"], radius, atol=0.02)
@@ -28,10 +28,12 @@ def main():
     np.testing.assert_allclose(result["waviness_px"], -1.1 * np.cos(5. * measured_angle), atol=0.03)
     assert result["lobe_count"] == 2 and result["waviness_resolved"]
 
-    gap = fs.roundness_profile(points[(angles >= 25.) & (angles <= 330.)])
+    gap = fs.roundness_profile(points[(angles >= 25.) & (angles <= 330.)], source_max_order=5)
+    assert gap["status"] == "partial_outline"
     np.testing.assert_allclose(gap["missing_arcs_deg"], [[330., 385.]], atol=1.0)
     assert gap["highest_resolved_order"] == 3
     assert gap["lobe_count_candidate"] == 2 and gap["lobe_count"] is None
+    assert gap["waviness_resolved"] is None
     print(f"Reference {result['reference_circle']}, radius {result['radius_px']:.3f} px")
     print(f"Peak to valley {result['peak_to_valley_px']:.3f} px, RMS {result['rms_px']:.3f} px")
     print(f"Dominant lobes {result['lobe_count']}, missing arc {gap['missing_arcs_deg'][0]}, "

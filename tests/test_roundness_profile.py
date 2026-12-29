@@ -15,7 +15,8 @@ def test_roundness_profile_signed_truth(lobes):
     theta = np.arange(360) * (np.pi / 180)
     truth = 2.5 * np.cos(lobes * theta)
     points = _outline(theta, truth)
-    r = fs.ledger.roundness_profile(np.vstack([points[::-1], points[0]]))
+    r = fs.ledger.roundness_profile(np.vstack([points[::-1], points[0]]), source_max_order=lobes)
+    assert r["status"] == "ok"
     assert r["reference_circle"] == "geometric_least_squares"
     np.testing.assert_allclose(r["center_rc"], [31.5, 72.25], atol=1e-7)
     assert r["radius_px"] == pytest.approx(40.0, abs=1e-7)
@@ -38,24 +39,27 @@ def test_roundness_profile_uneven_samples_and_noise_resolve_only_measured_wavine
     theta = np.deg2rad(angles)
     truth = 1.8 * np.sin(3 * theta) - 0.26 * np.cos(5 * theta)
     noise = np.random.default_rng(142).normal(0., 0.08, theta.size)
-    r = fs.roundness_profile(_outline(theta, truth + noise))
+    r = fs.roundness_profile(_outline(theta, truth + noise), source_max_order=5)
     np.testing.assert_allclose(r["center_rc"], [31.5, 72.25], atol=0.06)
     actual = np.deg2rad(r["angle_deg"])
     np.testing.assert_allclose(r["form_px"], 1.8 * np.sin(3 * actual), atol=0.1)
     np.testing.assert_allclose(r["waviness_px"], -0.26 * np.cos(5 * actual), atol=0.08)
-    assert r["lobe_count"] == 3 and r["waviness_resolved"] is False
+    assert r["lobe_count_candidate"] == 3
+    assert r["lobe_count"] is None and r["waviness_resolved"] is None
     assert np.std(r["residual_px"]) == pytest.approx(0.08, abs=0.02)
 
 
 def test_roundness_profile_reports_gap_across_seam_without_filling_it():
     angles = np.arange(25., 331.)
     theta = np.deg2rad(angles)
-    r = fs.roundness_profile(_outline(theta, 2.0 * np.cos(5 * theta)), max_order=6)
+    r = fs.roundness_profile(_outline(theta, 2.0 * np.cos(5 * theta)), max_order=6,
+                             source_max_order=5)
+    assert r["status"] == "partial_outline"
     assert len(r["angle_deg"]) == angles.size
     assert r["angle_deg"].min() > 24. and r["angle_deg"].max() < 331.
     np.testing.assert_allclose(r["missing_arcs_deg"], [[330., 385.]], atol=0.5)
     assert r["highest_resolved_order"] == 3
-    assert r["lobe_count"] is None
+    assert r["lobe_count"] is None and r["waviness_resolved"] is None
     assert r["lobe_count_candidate"] == 5
     assert r["harmonic_amplitude_px"][5] == pytest.approx(2.0, abs=0.03)
 
@@ -68,11 +72,11 @@ def test_roundness_profile_drops_rows_with_any_masked_coordinate():
     outlier[73] += 720.0 * unit[73]
     masked = np.ma.array(outlier, mask=np.zeros_like(outlier, dtype=bool))
     masked.mask[73, 0] = True
-    result = fs.roundness_profile(masked)
-    expected = fs.roundness_profile(np.delete(circle, 73, axis=0))
+    result = fs.roundness_profile(masked, source_max_order=0)
+    expected = fs.roundness_profile(np.delete(circle, 73, axis=0), source_max_order=0)
     assert result["deviation_px"].tobytes() == expected["deviation_px"].tobytes()
     assert result["rms_px"] < 1e-12
-    assert result["lobe_count"] == 0
+    assert result["lobe_count_candidate"] == 0 and result["lobe_count"] is None
     masked.data[73, 1] = np.inf
     assert fs.roundness_profile(masked)["rms_px"] == result["rms_px"]
 
@@ -83,23 +87,52 @@ def test_roundness_profile_refuses_too_few_usable_points_after_masking():
         fs.roundness_profile(points)
 
 
-def test_roundness_profile_reports_sparse_alias_even_without_missing_arcs():
-    theta = (np.arange(20) + .289) * (2 * np.pi / 20)
-    profile = fs.roundness_profile(_outline(theta, 3.1 * np.cos(12 * theta + .54)))
-    assert profile["highest_resolved_order"] == 9
+@pytest.mark.parametrize(("bearings", "physical_order", "candidate"), [(20, 12, 8), (18, 15, 3)])
+def test_roundness_profile_reports_sparse_alias_even_without_missing_arcs(bearings, physical_order, candidate):
+    theta = (np.arange(bearings) + .289) * (2 * np.pi / bearings)
+    points = _outline(theta, 3.1 * np.cos(physical_order * theta + .54))
+    profile = fs.roundness_profile(points, source_max_order=physical_order)
+    assert profile["highest_resolved_order"] == (bearings - 1) // 2
     assert profile["missing_arcs_deg"].size == 0
-    assert profile["harmonic_amplitude_px"][8] == pytest.approx(3.1, rel=1e-7)
-    assert profile["lobe_count_candidate"] == 8
-    assert profile["lobe_count"] is None
+    assert profile["harmonic_amplitude_px"][candidate] == pytest.approx(3.1, rel=1e-7)
+    assert profile["lobe_count_candidate"] == candidate
+    assert profile["lobe_count"] is None and profile["waviness_resolved"] is None
 
 
-def test_roundness_profile_rms_at_tiny_scale():
+def test_roundness_profile_needs_an_independent_band_limit_even_for_dense_bearings():
+    theta = np.arange(120) * (2 * np.pi / 120)
+    low = _outline(theta, 2.4 * np.cos(3 * theta - .7))
+    high = _outline(theta, 2.4 * np.cos(117 * theta + .7))
+    np.testing.assert_allclose(low, high, atol=2e-12, rtol=0)
+    for points in (low, high):
+        result = fs.roundness_profile(points)
+        assert result["lobe_count_candidate"] == 3
+        assert result["lobe_count"] is None and result["waviness_resolved"] is None
+    assert fs.roundness_profile(low, source_max_order=3)["lobe_count"] == 3
+    assert fs.roundness_profile(high, source_max_order=117)["lobe_count"] is None
+
+
+def test_roundness_profile_flags_provisional_geometry_on_a_noisy_short_arc():
+    theta = np.deg2rad(np.linspace(17., 17.9, 193))
+    noise = np.random.default_rng(71452).normal(0., .06, len(theta))
+    points = np.array([85.0625, -273.375]) + (67.0 + noise)[:, None] * np.c_[np.sin(theta), np.cos(theta)]
+    result = fs.roundness_profile(points, source_max_order=0)
+    assert result["status"] == "insufficient_coverage"
+    assert result["lobe_count"] is None and result["waviness_resolved"] is None
+    assert result["missing_arcs_deg"][0, 1] - result["missing_arcs_deg"][0, 0] > 180.0
+
+
+@pytest.mark.parametrize("radius", [1e-170, 1e-160, 1e155])
+def test_roundness_profile_scales_before_fitting(radius):
     theta = (np.arange(541) + .273) * (2 * np.pi / 541)
-    amplitude = 1e-164
-    points = (1e-160 + amplitude * np.cos(5 * theta + .54))[:, None] * np.c_[np.sin(theta), np.cos(theta)]
+    amplitude = radius * 1e-4
+    points = (radius + amplitude * np.cos(5 * theta + .54))[:, None] * np.c_[np.sin(theta), np.cos(theta)]
     profile = fs.roundness_profile(points)
+    assert profile["radius_px"] == pytest.approx(radius, rel=1e-12, abs=0)
     assert profile["peak_to_valley_px"] == pytest.approx(2 * amplitude, rel=1e-4, abs=0)
     assert profile["rms_px"] == pytest.approx(amplitude / np.sqrt(2), rel=1e-10, abs=0)
+    expected = amplitude * np.cos(5 * np.deg2rad(profile["angle_deg"]) + .54)
+    np.testing.assert_allclose(profile["deviation_px"] / amplitude, expected / amplitude, atol=1e-9, rtol=0)
 
 
 def test_roundness_profile_reports_unavailable_harmonics_for_weak_coverage():
@@ -110,7 +143,7 @@ def test_roundness_profile_reports_unavailable_harmonics_for_weak_coverage():
         np.testing.assert_allclose(r["deviation_px"], 0., atol=1e-7)
         assert r["missing_arcs_deg"].size > 0
     theta = np.deg2rad(np.arange(360.))
-    r = fs.roundness_profile(_outline(theta, np.zeros(theta.size)))
+    r = fs.roundness_profile(_outline(theta, np.zeros(theta.size)), source_max_order=0)
     assert r["lobe_count"] == 0 and r["waviness_resolved"] is False
 
 
@@ -129,6 +162,9 @@ def test_roundness_profile_reports_unavailable_harmonics_for_weak_coverage():
     (None, {"max_gap_deg": 0}, "max_gap_deg"),
     (None, {"max_gap_deg": np.nan}, "max_gap_deg"),
     (None, {"max_gap_deg": None}, "max_gap_deg"),
+    (None, {"source_max_order": False}, "source_max_order"),
+    (None, {"source_max_order": 8.5}, "source_max_order"),
+    (None, {"source_max_order": -1}, "source_max_order"),
 ])
 def test_roundness_profile_rejects_invalid_inputs(invalid, options, message):
     theta = np.deg2rad(np.arange(360.))

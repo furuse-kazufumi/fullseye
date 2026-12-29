@@ -419,6 +419,23 @@ def test_poly_fit_rms_at_huge_scale():
     assert result["rms_residual"] == pytest.approx(1e200 * np.sqrt(2 / 3))
 
 
+@pytest.mark.parametrize("x", [np.arange(4), np.zeros(4)])
+def test_poly_fit_rms_when_an_individual_residual_exceeds_float64(x):
+    scale = 1.4e308
+    with np.errstate(over="raise", invalid="raise"):
+        result = mathops.poly_fit(x, [-scale, scale, scale, scale], 0)
+    np.testing.assert_allclose(result["coeffs"], [scale / 2.0], rtol=1e-15)
+    assert result["rms_residual"] == pytest.approx(scale * (np.sqrt(3.0) / 2.0), rel=1e-15)
+    assert result["cond"] == 1.0
+
+
+def test_poly_fit_keeps_an_exact_constant_at_the_float64_limit():
+    value = 1.7e308
+    result = mathops.poly_fit(np.arange(4), np.full(4, value), 0)
+    assert result["coeffs"][0] == value
+    assert result["rms_residual"] == 0.0
+
+
 def test_poly_fit_fail_closed():
     x, y = [1., 0., 1., 0.], [-1., 2., -1., 2.]
     for degree in (-1, 1.5, True):
