@@ -81,7 +81,7 @@ SEED = 20261015
 PM_MODEL, PM_TRUTH, OUTER = 1.0, (0.7 if REDUCED else 0.5), 3.0
 MESH_STUDY = (1.5, 1.0) if REDUCED else (1.5, 1.0, 0.7)
 #: 所要の門(手元の実測。基準の計算の何回分か)。full は縮小版の 1.75 倍まで(前の上限 240 秒 / 420 秒の比)。
-WORK = figs.WorkLimit(typical=1240 if REDUCED else 1.75 * 1240)
+WORK = figs.WorkLimit(typical=940 if REDUCED else 1.75 * 940, like="small")
 
 #: Bulczak, Lambers, Kolb 2018, Sensors 18(1):13, 表 2 の MAE(CC BY 4.0、数値は改変なし)。
 #: 列 = (形状, 材料)。材料 #1 は光沢のある白いアクリル板、#5 は拡散的な白い PVC 発泡板(論文の表 1)。

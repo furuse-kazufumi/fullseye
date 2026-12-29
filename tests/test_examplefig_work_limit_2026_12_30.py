@@ -6,6 +6,7 @@ reference calculation measured in the same run.
 """
 from __future__ import annotations
 
+import threading
 import time
 from pathlib import Path
 
@@ -39,7 +40,7 @@ def test_with_real_clocks_twice_the_work_is_red():
         for _ in range(4):                                       # in turns, so that a busy moment meets both
             _work(rounds)
             limit._measure()
-        cpu = time.process_time() - limit.begun - limit.spent
+        cpu = time.thread_time() - limit.begun - limit.spent
         return cpu / (sum(limit.references) / len(limit.references))
     once, twice = units(40), units(80)
     limit = figs.WorkLimit(typical=once)
@@ -51,8 +52,38 @@ def test_the_time_of_the_reference_is_not_counted():
     limit.start()
     for _ in range(5):
         limit._measure()
-    cpu = time.process_time() - limit.begun - limit.spent
+    cpu = time.thread_time() - limit.begun - limit.spent
     assert cpu < 0.5 * sum(limit.references)
+
+
+@pytest.mark.parametrize("like", ["images", "small", "spectra", "random"])
+def test_each_reference_is_long_enough_for_the_clock(like):
+    limit = figs.WorkLimit(typical=1, like=like)
+    assert np.mean([limit.reference() for _ in range(5)]) > 0.015  # the clock of Windows moves in steps of 1/64 s
+
+
+def test_threads_that_only_wait_are_not_counted():
+    """OpenBLAS keeps its threads spinning after a matrix product; on Linux that made the reference three times as long."""
+    stop = threading.Event()
+
+    def spin():
+        while not stop.is_set():
+            sum(range(1000))
+    limit = figs.WorkLimit(typical=1)
+    limit.start()
+    others = [threading.Thread(target=spin) for _ in range(2)]
+    for one in others:
+        one.start()
+    begun = time.process_time()
+    try:
+        time.sleep(0.6)
+        everything = time.process_time() - begun
+        cpu = time.thread_time() - limit.begun
+    finally:
+        stop.set()
+        for one in others:
+            one.join()
+    assert everything > 0.3 and cpu < 0.2 * everything
 
 
 def test_nothing_is_measured_before_the_start():

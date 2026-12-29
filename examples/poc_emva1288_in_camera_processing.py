@@ -68,7 +68,7 @@ def check(cond, label, detail=""):
 
 # ─────────────────────────────── 所要の門: 秒でなく、同じ実行で測る基準の何倍か ─────────────────────────────
 REF_FRAMES = 12                                    # 基準 1 組の枚数(1 組 0.13 秒ほど。CPU 時間の刻み 1/64 秒より十分長く)
-TYPICAL_FRAMES = 2470.0                            # この PoC の計算は基準の画像の何枚分か(2026-12-30、手元の 3 回: 2443〜2498)
+TYPICAL_FRAMES = 2300.0                            # この PoC の計算は基準の画像の何枚分か(2026-12-30、Windows 2433・Linux 2176)
 MOST_FRAMES = 1.5 * TYPICAL_FRAMES                 # 2 倍重くなれば超える。機械が遅いだけなら基準も同じだけ延びる
 
 
@@ -79,13 +79,13 @@ def reference_seconds():
     """
     rng = np.random.default_rng(0)
     level = np.full((512, 640), 9000.0)
-    c = time.process_time()
+    c = time.thread_time()
     for _ in range(REF_FRAMES):
         x = rng.normal(0.0, 6.0, level.shape)
         x += rng.poisson(level)
         x *= 0.25
         np.rint(x, out=x)
-    return (time.process_time() - c) / REF_FRAMES
+    return (time.thread_time() - c) / REF_FRAMES
 
 
 def light_enough(cpu, reference):
@@ -317,7 +317,7 @@ def rel(a, b):
 
 def main():
     t0 = time.time()
-    c0 = time.process_time()
+    c0 = time.thread_time()
     sensor = make_sensor()
     rng = np.random.default_rng(2026)
     cams = [
@@ -502,7 +502,7 @@ def main():
     check(worst < 1e-12, "Σw²/(Σw)² = 周波数領域の値", "(最大のずれ %.1e)" % worst)
 
     elapsed = time.time() - t0
-    cpu = time.process_time() - c0 - REF_FRAMES * sum(refs)
+    cpu = time.thread_time() - c0 - REF_FRAMES * sum(refs)
     reference = sum(refs) / len(refs)
     # ★壁時計でなく CPU 時間で掛ける: スイートが PoC を 6 本並べて走らせると、単独 31 秒が壁時計 115 秒になった(2026-10-13 の全量)。
     # ★2026-12-30: 上限は秒でなく基準の何倍か。60 秒の上限は、手元で 26 秒の同じ計算が共有ランナーで 62.2 秒になって落ちた。

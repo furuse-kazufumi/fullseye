@@ -93,7 +93,7 @@ GATES: list[str] = []
 NUMBERS: dict[str, float] = {}
 
 
-WORK = figs.WorkLimit(typical=3330)      # 所要の門(手元の実測。基準の計算の何回分か)
+WORK = figs.WorkLimit(typical=2790)      # 所要の門(手元の実測。基準の計算の何回分か)
 
 
 def gate(name: str, ok: bool, detail: str = "") -> None:
