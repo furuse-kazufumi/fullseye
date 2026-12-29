@@ -146,10 +146,17 @@ def test_every_kind_of_window(app, make):  # noqa: F811
     kind, item, path = make()
     one = opened(kind, item, (500 if kind == "lens" else 260, 420))
     if kind == "features":                                       # a heading is as wide as its words until somebody makes it narrow
-        one.table.column_width = lambda _key: 60 if one.width() < 1000 else 300
+        one.table.column_width = lambda _key: 24 if one.width() < 1000 else 300
     place = eval("one." + path, {"one": one})
     watcher = place.cut_texts
-    found = [(r, w) for r, w in watcher.search(None) if place.rect().contains(middle(r))]
+    one.setMinimumSize(0, 0)
+    found = []
+    for width in range(one.width(), 60, -20):                    # where something is cut depends on the font of the system
+        one.resize(width, 420)
+        settled(app)
+        found = [(r, w) for r, w in watcher.search(None) if place.rect().contains(middle(r))]
+        if found:
+            break
     assert found, kind
     told = rest(watcher, middle(found[0][0]))
     assert told and any(tips.plain(w)[:20] in told for _r, w in found)
