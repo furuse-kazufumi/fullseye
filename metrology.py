@@ -1100,11 +1100,18 @@ def _selection_reasons(t, result, probes, short_reference, limits, threshold):
             uncertainty = result["standard_uncertainty"]
             exceeded = [(k, v, limits[k in ("phi", "angle_rad")]) for k, v in uncertainty.items()]
             exceeded = [(k, v, limit) for k, v, limit in exceeded if not v <= limit]
-            if all(np.isfinite(v) for _, v, _ in exceeded):
-                found += [_reason("uncertainty_too_large", about, name=k, measured=v, limit=float(limit))
-                          for k, v, limit in exceeded]
+            fit = result["params"]
+            if t == "ellipse" and [k for k, _, _ in exceeded] == ["phi"] and (
+                    abs(fit["ra"] - fit["rb"]) <= 2 * (uncertainty["ra"] + uncertainty["rb"])):
+                found.append(_reason("nearly_round", about, ra=float(fit["ra"]), rb=float(fit["rb"])))
+            elif all(np.isfinite(v) for _, v, _ in exceeded):
+                # 一周が見えていれば、範囲を広げても良くならない。 / A longer part cannot help once all sides are seen.
+                seen = (min(result["side_point_counts"]) > 0 if t == "rect" else
+                        result.get("angular_span_rad", 0.0) > 1.5 * np.pi)
+                found += [_reason("uncertainty_from_noise" if seen else "uncertainty_too_large", about,
+                                  name=k, measured=v, limit=float(limit)) for k, v, limit in exceeded]
             if not found:
-                found.append(_reason("unstable_fit", about))
+                found.append(_reason("fit_failed", about, have=have))
         lost = {}
         for row in result["dropped_points"]:
             if row["reason"] in _DROP_CODES:

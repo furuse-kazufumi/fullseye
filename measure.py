@@ -546,7 +546,7 @@ def _roundness_reasons(result, *, points, need, gap_deg, order, source, high, hi
     elif not len(arcs) and high > highest_order:
         found.append(("points_too_sparse", None, {"have": gap_deg, "need": 180.0 / high, "order": high}))
     elif not fitted and not len(arcs):
-        found.append(("unstable_fit", None, {}))
+        found.append(("fit_failed", None, {"have": points}))
     return found
 
 

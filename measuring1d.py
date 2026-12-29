@@ -1546,7 +1546,7 @@ _WIDTH_CODES = {
 }
 
 
-def _curved_width_reasons(confirmed, reason, center, step, smallest):
+def _curved_width_reasons(confirmed, reason, center, step, length, smallest):
     """一番細い所・太い所を言い切れない理由。 / Reasons why the narrowest or widest place is unconfirmed."""
     from reasons import reason as entry
 
@@ -1563,6 +1563,8 @@ def _curved_width_reasons(confirmed, reason, center, step, smallest):
             found.append(entry(code, about, count=int(rows.size), where=center[longest[len(longest) // 2]], **extra))
     if smallest is not None and step > smallest["length_px"]:
         found.append(entry("step_too_coarse", about, step=float(step), length=smallest["length_px"]))
+    if smallest is not None and smallest["length_px"] > length:
+        found.append(entry("path_too_short", about, length=float(length), need=smallest["length_px"]))
     return found or [entry("between_stations", about)]
 
 
@@ -1740,7 +1742,7 @@ def measure_curved_width(image, centerline, *, step=1.0, search_radius=40.0,
             "width": width, "quality": quality, "blur_sigma": sigma, "standard_error": standard_error,
             "status": status, "valid": valid, "reason": reason, **extrema,
             "extrema_confirmed": confirmed, "smallest_visible": smallest,
-            "reasons": _curved_width_reasons(confirmed, reason, center, step, smallest)}
+            "reasons": _curved_width_reasons(confirmed, reason, center, step, distance[-1], smallest)}
 
 
 def mm_per_px_from_reference(measured_px, known_mm):

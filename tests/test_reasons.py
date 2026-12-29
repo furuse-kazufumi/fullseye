@@ -234,6 +234,141 @@ def test_leak_keys_agree_with_the_reasons():
     assert {"leak_too_narrow", "leak_in_noise", "barrier_in_noise", "iteration_limit"} <= seen
 
 
+# ---- どの語も実際の入力で出る / every code is raised by a real input
+def band(top, bottom, shape=(72, 100)):
+    """水平の帯の画素面積 / Pixel area of a band with the given bounds, which may vary along the columns."""
+    rows = np.arange(shape[0])[:, None]
+    return np.broadcast_to(np.clip(np.minimum(rows + 0.5, bottom) - np.maximum(rows - 0.5, top), 0, 1), shape)
+
+
+def width_of(image, row, first=12, last=87, **kw):
+    return measuring1d.measure_curved_width(image, [[row, first], [row, last]], **kw)
+
+
+def round_as_ellipse():
+    model = metrology.create_metrology_model()
+    metrology.add_metrology_object_ellipse_measure(model, 60, 60, 0, 30, 30, n=40)
+    return metrology.apply_metrology_model_select(model, disk())[0]
+
+
+def _through_band():
+    image = band(28.7, 40.0, (72, 140))
+    x = np.arange(140) - 70
+    return width_of(np.maximum(image, band(34.3 + 0.4 * x - 10.34, 34.3 + 0.4 * x + 10.34, (72, 140))), 34.3, 12, 127,
+                    polarity="bright")
+
+
+def _streak():
+    rows, cols = np.ogrid[:67, :101]
+    streak = 0.15 * np.exp(-0.5 * ((rows - 34.2) / 0.8) ** 2) * (np.abs(cols - 36) <= 3)
+    noise = np.random.default_rng(265).normal(0, 0.02, (67, 101))
+    return width_of(0.35 + 0.96 * band(24.9, 40.3, (67, 101)) * 0.5 - streak + noise * 0.5, 32.6, 8, 92, min_contrast=0.05)
+
+
+def _uneven():
+    y = np.arange(72)[:, None] - 34.3
+    return width_of(0.12 + 0.18 * band(24.0, 44.6) + 0.8 * np.exp(-0.5 * (y / 8) ** 2), 34.3, polarity="bright")
+
+
+def _folded():
+    y, x = np.ogrid[:89, :95]
+    image = ndimage.gaussian_filter(np.clip(16.5 - np.hypot(y - 43.3, x - 46.6), 0, 1), 0.55)
+    a = np.linspace(-0.67, 0.72, 60)
+    return measuring1d.measure_curved_width(image, np.column_stack((43.3 + 3.8 * np.sin(a), 46.6 + 3.8 * np.cos(a))))
+
+
+def _hidden_between():
+    mask = np.ones((72, 100), bool)
+    mask[27:29, 46] = False
+    return width_of(ndimage.gaussian_filter(band(20.0, 35.0), 1.4), 27.5, 12, 84, step=4.0, mask=mask)
+
+
+def _bump(amplitude=0.2, spread=3, noise=0.01):
+    """90 度の所だけの出っ張り / A single bump at 90 degrees."""
+    a = np.arange(360.0)
+    r = 50 + amplitude * np.exp(-0.5 * ((a - 90) / spread) ** 2) + np.random.default_rng(0).normal(0, noise, 360)
+    b = np.radians(a)
+    return measure.roundness_profile(np.column_stack((60 + r * np.sin(b), 60 + r * np.cos(b))), source_max_order=8)
+
+
+def _two_way_ellipse():
+    y, x = np.ogrid[-18:19, -65:66]
+    plate = np.where((y / 13) ** 2 + (x / 57) ** 2 <= 1, 0.8, 0.2)
+    return shapematch.find_deformable_shape_model(shapematch.create_shape_model(plate), plate, angles=(180, 0), max_matches=2)
+
+
+REAL_INPUTS = {
+    "near_edge": lambda: width_of(np.maximum(band(30.07, 39.47), band(39.57, 47.17)), 34.77, polarity="bright"),
+    "no_direction": lambda: measuring1d.measure_curved_width(stripe(), [[55, 30], [55, 60], [55, 30]], search_radius=15),
+    "edge_jump": lambda: width_of(band(27.67, 41.87 - 3.8 * ((np.arange(100) >= 28) & (np.arange(100) <= 68))), 34.77,
+                                  polarity="bright"),
+    "crossing": _through_band, "dip_inside": _streak, "uneven_light": _uneven, "tight_bend": _folded,
+    "between_stations": _hidden_between, "deviation_local": _bump, "rival_pose": _two_way_ellipse,
+    "order_above_limit": lambda: measure.roundness_profile(outline(lobes=7), source_max_order=4),
+    "unresolved_jump": lambda: _bump(5, 3, 0.2),
+    "rival_lobes": lambda: _bump(5, 10, 0.01),
+    "no_edge": lambda: circle(disk(contrast=0.0)),
+    "masked": lambda: circle(disk(), exclude_mask=np.ones((120, 120), bool)),
+    "fit_failed": lambda: _open_square(),
+    "contact_only_at_border": lambda: _touch(np.pad([[0.0]], ((0, 3), (0, 3)), constant_values=-2e-4), 1e-6),
+    "barrier_incomplete": lambda: _touch(np.zeros((8, 12)), 0.0),
+    "too_blurred": lambda: width_of(ndimage.gaussian_filter(band(29.9, 32.6), 1.8), 31.27),
+    "no_match": lambda: _look_for(np.full((140, 160), 0.3)),
+    "taught_edge_unseen": lambda: _look_for(part()[:, :110]),
+    "taught_edge_faint": lambda: _look_for(part(faint=True)),
+    "bend_unproven": lambda: _look_for(part()[:, :110]),
+    "no_contour": lambda: step(np.full((40, 40), 0.5)),
+    "points_at_border": lambda: step(disk()[:70]),
+    "step_not_fitted": lambda: step(disk()[:70]),
+    "error_unknown": lambda: step(disk()[:70]),
+    "no_posture": lambda: posture(_far()),
+    "no_posture_found": lambda: posture(_far()[:3, 3]),
+    "leak_narrow_and_shallow": lambda: leak(1.0, height_noise_mm=1e-4)["leak"],
+}
+
+
+def _open_square():
+    """右の辺が画面に無い正方形 / A square whose right side is missing."""
+    image = np.full((120, 120), 0.2)
+    image[40:81, 40:71] = 0.8
+    model = metrology.create_metrology_model()
+    metrology.add_metrology_object_rectangle2_measure(model, 60, 60, 0, 20, 20, n=8)
+    return metrology.apply_metrology_model_select(model, image)[0]
+
+
+def _touch(height, approach):
+    return roughcontact.rough_contact(height, 0.02, E1_MPa=182, nu1=0, approach_mm=approach)["leak"]
+
+
+def _tight_tolerance(tol):
+    height = np.random.default_rng(122)
+    n = int(height.integers(2, 10))
+    return roughcontact.rough_contact(height.normal(0, 1e-4, (n, n + 3)), 0.01, E1_MPa=80, nu1=0, force_N=1e-4,
+                                      tol=tol, max_iter=5000)["leak"]
+
+
+def _far():
+    target = TARGET.copy()
+    target[:3, 3] *= 9
+    return target
+
+
+def _look_for(image):
+    return shapematch.find_deformable_shape_model(shapematch.create_shape_model(part()[40:100, 30:130]), image)
+
+
+def test_every_code_is_raised_by_a_real_input():
+    """出る場面の無い語は表に置かない。 / A code that no input raises does not belong in the table."""
+    assert set(REMEDIES) | set(REAL_INPUTS) == set(reasons.codes())
+
+
+@pytest.mark.parametrize("code", sorted(REAL_INPUTS))
+def test_a_real_input_raises_the_code(code):
+    result = REAL_INPUTS[code]()
+    assert code in found_codes(result)
+    assert reasons.explain_result(result)
+
+
 # ---- 2: 数の一致 / the numbers are those of the result
 def test_the_numbers_are_those_of_the_result():
     r = measure.roundness_profile(outline(noise=0.8, amplitude=0.2), source_max_order=8)
@@ -333,6 +468,15 @@ def _rival():
     return before, metrology.apply_metrology_model_select(model, im, measure_length=3.0)[0]
 
 
+REMEDIES.update({
+    "uncertainty_from_noise": lambda: tuple(circle(disk(noise=n), max_uncertainty_px=0.03) for n in (0.1, 0.005)),
+    "nearly_round": lambda: (round_as_ellipse(), circle(disk())),
+    "not_converged": lambda: tuple(_tight_tolerance(t) for t in (1e-19, 1e-10)),
+    "path_too_short": lambda: tuple(measuring1d.measure_curved_width(band(20.3, 34.6), [[27.4, 30], [27.4, 30 + n]])
+                                    for n in (1.5, 40)),
+})
+
+
 def test_every_remedy_has_an_example():
     assert set(REMEDIES) == {code for code in reasons.codes() if reasons._TABLE[code][1] is not None}
 
@@ -362,6 +506,11 @@ def test_the_table_is_complete_in_every_language():
 def test_an_old_result_says_that_nothing_was_recorded(old):
     assert reasons.explain_result(old) == "理由は記録されていません。"
     assert reasons.explain_result(old, "en") == "No reasons were recorded."
+
+
+def test_small_numbers_are_written_without_an_exponent():
+    assert [reasons._shown(v) for v in (3.95e-05, 2e-4, 0.0, -1.234e-6, 5.657, 12345.6, 7)] == [
+        "0.0000395", "0.0002", "0", "-0.00000123", "5.66", "12346", "7"]
 
 
 def test_explain_result():
