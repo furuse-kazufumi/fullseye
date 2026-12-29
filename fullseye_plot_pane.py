@@ -19,7 +19,7 @@ from fullseye_plot_words import word
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import Look
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import _guard_paint, _seen_at
+from fullseye_view_paint import _guard_paint, _on_axes, _seen_at
 
 _classes = {}
 
@@ -198,23 +198,35 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     paint(pane.seen.draw_over(), painter, QtGui, QtCore, self.font())
             pane.painted.emit(pane.serial)
 
-        def mousePressEvent(self, event):
+        def place(self, event):
+            """The place under the mouse. Cells, bars and regions are what is seen there; the distance to points and lines, of which the nearest is taken,
+            is measured from the place that Qt tells."""
             seen, at = self.pane.seen, event.position()
+            if seen is None or not seen.frame:
+                return at.x(), at.y()
+            x, y = _on_axes(self, at, short=1e-6)
+            if seen.region_at(x, y) is not None or seen.region_at(at.x(), at.y()) is not None:
+                return x, y
+            panel = seen.panel_at(at.x(), at.y())
+            return _on_axes(self, at, panel["box"], short=1e-6) if panel and not seen.to_points() else (at.x(), at.y())
+
+        def mousePressEvent(self, event):
+            seen, at = self.pane.seen, self.place(event)
             if seen is not None and event.button() == Qt.MouseButton.LeftButton:
                 more = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
-                if seen.press(at.x(), at.y(), bool(event.modifiers() & more)):
+                if seen.press(*at, bool(event.modifiers() & more)):
                     self.pane.changed(selection=not seen.dragging(), static=False)
             event.accept()
 
         def mouseMoveEvent(self, event):
-            seen, at = self.pane.seen, event.position()
+            seen, at = self.pane.seen, self.place(event)
             if seen is None:
                 return
             if seen.dragging():
-                seen.drag(at.x(), at.y())
+                seen.drag(*at)
                 self.update()
-            elif seen.move(at.x(), at.y()):
-                over = seen.at(at.x(), at.y()) is not None or seen.region_at(at.x(), at.y()) is not None
+            elif seen.move(*at):
+                over = seen.at(*at) is not None or seen.region_at(*at) is not None
                 self.setCursor(Qt.CursorShape.PointingHandCursor if over else Qt.CursorShape.ArrowCursor)
                 self.pane.moved()
 

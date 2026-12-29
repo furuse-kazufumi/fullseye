@@ -258,6 +258,153 @@ def result_window(tally, random):
     pane.release()
 
 
+def both_ways(tally, random):
+    """The same two places, drawn to the lower right and to the upper left (and across): the same pixels, also for a part of one pixel, at the sides of the
+    picture and with an end outside it."""
+    from PySide6 import QtCore, QtGui, QtWidgets
+    import fullseye_view_features_model as regions
+    import fullseye_view_features_pane
+    import fullseye_view_video_model as video
+    import fullseye_view_video_pane
+    import fullseye_view_widget
+    import studio
+    kit, shift = (QtWidgets, QtGui, QtCore), QtCore.Qt.KeyboardModifier.ShiftModifier
+
+    def compare(name, desk, place, read, keys=shift, least=2):
+        """*place(zoom, at)* sets the view, *read()* gives the area of the last drag; *least*: the smallest side that is taken for an area."""
+        for zoom in (0.4, 1, 1.25, 3.7, 8, 33.3):
+            for at in corners():
+                place(zoom, at)
+                x, y, there = desk.seen()
+                rows, cols = np.nonzero(there)
+                if not len(rows):
+                    continue
+                spots = [(int(cols[k]), int(rows[k])) for k in random.integers(0, len(rows), 4)]
+                spots += [(int(cols.min()), int(rows.min())), (int(cols.max()), int(rows.max()))]     # the sides of the picture or of the window
+                pairs = [(spots[0], spots[1]), (spots[2], spots[3]), (spots[4], spots[5]), (spots[4], spots[0]), (spots[5], spots[1])]
+                col, row = spots[2]
+                same = np.argwhere(there & (x == x[row, col]) & (y == y[row, col]))
+                pairs.append(((int(same[0, 1]), int(same[0, 0])), (int(same[-1, 1]), int(same[-1, 0]))))       # one pixel of the picture
+                pairs.append(((col, row), (col, row)))
+                if at == (0, 0) and spots[4][0] > (desk.corner()[0] + 12) * desk.ratio:
+                    pairs.append(((spots[4][0] - 9, spots[4][1]), spots[0]))         # an end outside
+                for one, other in pairs:
+                    told = []
+                    for a, b in ((one, other), (other, one), ((one[0], other[1]), (other[0], one[1])), ((other[0], one[1]), (one[0], other[1]))):
+                        desk.drag(a, b, keys)
+                        told.append(read())
+                    tally.add(name + ", both ways", zoom, [v for t in told for v in (t or (-1,) * 4)], list(told[0] or (-1,) * 4) * 4, one + other)
+                    ends = [(x[r, c], y[r, c]) for c, r in (one, other)]
+                    far = max(abs(one[i] - other[i]) for i in (0, 1)) > 6 * desk.ratio
+                    if zoom * desk.ratio >= 1 and far and all(there[r, c] for c, r in (one, other)):
+                        true = pixels(one + ends[0], other + ends[1])
+                        tally.add(name + ", the pixels", zoom, told[0] or (-1,) * 4, true if min(true[2:]) >= least else (-1,) * 4, one + other)
+        desk.window.close()
+
+    told = {}
+    view = studio._image_view_class(QtWidgets, QtGui, QtCore)()
+    view.set_pixmap(QtGui.QPixmap.fromImage(QtGui.QImage(CODE.tobytes(), WIDE, HIGH, 3 * WIDE, QtGui.QImage.Format.Format_RGB888)))
+    view.set_data(CODE)
+    view.roi_cb = lambda r: told.update(area=r and (r[0], r[1], r[2] - r[0], r[3] - r[1]))
+
+    def free(canvas):
+        def place(zoom, at):
+            canvas.setTransform(QtGui.QTransform.fromScale(zoom, zoom))
+            canvas.mode = "free"
+            canvas.centerOn(*at)
+        return place
+    compare("Studio", Desk(view, view.viewport()), free(view), lambda: told.pop("area", None))
+
+    pane = fullseye_view_widget.pane_class(*kit)()
+    pane.set_content({"meta": {"type": "uint8", "low": 0, "high": 255}, "arrays": [CODE]}, 1)
+    pane.canvas.hidden = ("mark", "grid")
+    compare("picture", Desk(pane, pane.canvas.viewport()), free(pane.canvas), lambda: pane.canvas.mark if len(pane.canvas.mark or ()) == 4 else None)
+    pane.release()
+
+    labels = np.zeros((HIGH, WIDE), np.int32)
+    labels[180:220, 230:270] = 1
+    pane = fullseye_view_features_pane.pane_class(*kit)()
+    pane.set_content(regions.pack(labels, image=CODE), 1)
+    canvas = pane.canvas
+    canvas.framed.connect(lambda area, _how: told.update(area=area))
+    canvas.sketched.connect(lambda kind, numbers: told.update(rect=numbers))
+    canvas.overlay = lambda: None
+    canvas._draw_marks = lambda _pen: None
+
+    def scaled(zoom, at):
+        canvas.middle = at
+        canvas.set_scale(zoom)
+        canvas._sharpen()
+    desk = Desk(pane, canvas, (1150, 560))
+    close, desk.window.close = desk.window.close, lambda: None
+    compare("regions, frame", desk, scaled, lambda: told.pop("area", None), least=1)
+    drag = desk.drag
+
+    def drawn(one, other, keys=None):
+        canvas.sketch = "rect"
+        drag(one, other, keys)
+        canvas.sketch = None
+    desk.drag = drawn
+    compare("regions, rectangle", desk, scaled, lambda: told.pop("rect", None), keys=None, least=1)
+    close()
+    pane.release()
+
+    pane = fullseye_view_video_pane.pane_class(*kit)()
+    pane.set_content(video.pack(np.stack([CODE, CODE]), kind="video"), 1)
+    desk = Desk(pane, pane.canvas)
+    pane.hidden = ("mark",)
+    for _ in range(2000):
+        if pane.model.complete():
+            break
+        desk.app.processEvents()
+        QtCore.QThread.msleep(5)
+
+    def moved(zoom, at):
+        pane.model.set_view(zoom=zoom, at=at)
+        pane.canvas.update()
+    compare("sequence", desk, moved, lambda: pane.model.point if len(pane.model.point or ()) == 4 else None)
+    pane.release()
+
+
+def charts(tally, random):
+    """The histogram of a picture without odd values: a bar stands where the value under the mouse is even. Then a line over the picture: the distance."""
+    from PySide6 import QtCore, QtGui, QtWidgets
+    import fullseye_view_chart_model as chart
+    import fullseye_view_chart_pane
+    values = (np.arange(256 * 200) % 128 * 2).astype(np.uint8).reshape(200, 256)
+    pane = fullseye_view_chart_pane.pane_class(QtWidgets, QtGui, QtCore)()
+    pane.set_content(chart._packed(values, "test"), 1)
+    desk, model = Desk(pane, pane.canvas, (823, 431)), pane.model
+    left = desk.corner()[0]
+    for wide in (128, 61.3, 20.7):
+        model._zoom_histogram(70.4, 70.4 + wide)
+        pane.changed(static=True, selection=False)
+        drawing = desk.drawing()
+        px, py, pw, ph = model.frame["plot"]
+        row = round((desk.corner()[1] + py + ph - 6) * desk.ratio)
+        line = drawing[row]
+        first, last = (math.ceil((left + px) * desk.ratio) + 3, math.floor((left + px + pw) * desk.ratio) - 3)
+        colours, often = np.unique(line[first:last], axis=0, return_counts=True)
+        inside, ground = colours[np.argsort(often)[-2:]]         # the two most frequent ones; a pixel that a side of a bar crosses has another
+        if (ground != drawing[round((desk.corner()[1] + py + 3) * desk.ratio), first]).any():
+            inside, ground = ground, inside
+        bar, none = (line == inside).all(1), (line == ground).all(1)
+        for col in random.integers(first, last, 60).tolist():
+            if not bar[col] and not none[col]:
+                continue
+            desk.send("MouseMove", col, row)
+            even = int(model.pointer[0]) % 2 == 0
+            tally.add("histogram, read", round(pw / wide, 3), [int(even)], [int(bar[col])], (col, row))
+            place = (col + 0.5 - math.floor(left * desk.ratio + 0.5)) / desk.ratio      # the sides of the bars are as wide as the error would be: the number, too
+            true = model.frame["c0"] + (place - px) / pw * (model.frame["c1"] - model.frame["c0"])
+            tally.add("histogram, the number", round(pw / wide, 3), [float(model.pointer[0])], [float(true)], (col, row))
+        for col, true in ((px, model.frame["c0"]), (px + pw, model.frame["c1"])):
+            desk.send("MouseMove", math.floor(math.floor(left * desk.ratio + 0.5) + col * desk.ratio), row)
+            tally.add("histogram, the ends", round(pw / wide, 3), [float(model.pointer[0])], [float(true)], (col, row))
+    desk.window.close()
+    pane.release()
+
+
 def space(tally, random):
     """A sloping plate: the point that is named lies under the middle of the pixel, before and after the edges are made smooth."""
     from PySide6 import QtCore, QtGui, QtWidgets
@@ -288,7 +435,7 @@ def program():
     from PySide6 import QtWidgets
     app = QtWidgets.QApplication([])
     tally, random = Tally(), np.random.default_rng(int(sys.argv[1]) if len(sys.argv) > 1 else 4)
-    for part in (studio_views, result_window, space):
+    for part in (studio_views, result_window, both_ways, charts, space):
         part(tally, random)
     print(json.dumps({"ratio": app.primaryScreen().devicePixelRatio(), "count": tally.count, "wrong": tally.wrong}))
     sys.stdout.flush()
@@ -304,13 +451,53 @@ def test_what_is_read_is_what_is_drawn_there(ratio):
     assert done.returncode == 0 and done.stdout.strip(), done.stderr[-3000:]
     found = json.loads(done.stdout.strip().splitlines()[-1])
     assert found["ratio"] == ratio
-    assert len(found["count"]) == 18 and min(found["count"].values()) >= 10, found["count"]
+    assert found["count"].pop("histogram, the ends") == 6
+    assert len(found["count"]) == 30 and min(found["count"].values()) >= 10, found["count"]
     # Qt draws an enlarged picture in steps of 1/65536 of its pixel. Over a line these add up to a hundredth of a pixel: where a border lies that near
     # to the middle of a pixel of the screen, the drawing itself is one beside. At whole zooms and simple fractions there is none.
-    fine = [w for w in found["wrong"] if w[1] > 3 and ratio % 1 and w[3] and max(abs(a - b) for a, b in zip(w[3], w[4])) == 1]
+    fine = [w for w in found["wrong"] if w[1] > 3 and not w[0].startswith("histogram") and not w[0].endswith("both ways") and ratio % 1 and w[3] and max(abs(a - b) for a, b in zip(w[3], w[4])) == 1]
     bad = [w for w in found["wrong"] if w not in fine]
     assert not bad and len(fine) <= 0.01 * sum(found["count"].values()), "%d of %d, the first: %s" % (
         len(found["wrong"]), sum(found["count"].values()), (bad or fine)[:8])
+
+
+def test_a_cell_and_a_bar_are_what_is_seen_and_the_nearest_point_stays():
+    pytest.importorskip("PySide6")
+    from PySide6 import QtCore, QtGui, QtWidgets
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    import fullseye_plot as plots
+    import fullseye_plot_pane
+
+    def shown(*args, **options):
+        pane = fullseye_plot_pane.pane_class(QtWidgets, QtGui, QtCore)()
+        pane.set_content(plots.pack(*args, **options), 1)
+        desk = Desk(pane, pane.canvas, (703, 431))
+        desk.drawing()
+        return pane, desk
+    assert app is not None
+    random = np.random.default_rng(3)
+    chess = (np.indices((31, 47)).sum(0) % 2).astype(float)
+    pane, desk = shown(chess, "heatmap")
+    view, (left, top) = pane.seen, desk.corner()
+    x, y, w, h = view.frame["panels"][0]["box"]
+    drawing, known = desk.drawing(), {}
+    for col, row in zip(random.integers(left + x + 1, left + x + w - 1, 300).tolist(), random.integers(top + y + 1, top + y + h - 1, 300).tolist()):
+        desk.send("MouseMove", col, row)
+        cell = view.at(*view.pointer)[1]
+        known.setdefault(tuple(drawing[row, col]), set()).add(int(chess.flat[cell]))
+    plain = [v for v in known.values()]
+    assert sorted(map(sorted, plain)) == [[0], [1]], known       # each colour of the drawing is one value
+    desk.window.close()
+    pane.release()
+
+    pane, desk = shown(random.random(40), "individuals")
+    view, (left, top) = pane.seen, desk.corner()
+    x, y, w, h = view.frame["panels"][0]["box"]
+    for col, row in zip(random.integers(left + x, left + x + w, 200).tolist(), random.integers(top + y, top + y + h, 200).tolist()):
+        desk.send("MouseMove", col, row)
+        assert view.at(*view.pointer) == view.at(col - left, row - top)      # measured from the same place as before
+    desk.window.close()
+    pane.release()
 
 
 def test_the_ends_of_a_profile_line_are_the_middles_of_the_pixels_at_1_to_1():

@@ -18588,8 +18588,7 @@ def build_window(model=None, start_mode="pipeline"):
             moved = QtCore.Signal(int)
 
             def mouseMoveEvent(self, e):
-                pos = e.position() if hasattr(e, "position") else e.pos()
-                self.moved.emit(eb.column_at(float(pos.x()), float(pos.y()), SIZE))
+                self.moved.emit(eb.column_at(*_middle(self, e.position()), SIZE))
 
         eye = EyeLabel(); eye.setFixedSize(SIZE, SIZE); eye.setMouseTracking(True); row.addWidget(eye)
         v3 = Viewer3D(); v3.setMinimumSize(480, 480); row.addWidget(v3, 1)

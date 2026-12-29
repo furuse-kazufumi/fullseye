@@ -24,6 +24,14 @@ def _seen_at(view, position, short=1e-6):
     return view.viewportTransform().inverted()[0].map(*_middle(view.viewport(), position, short=short))
 
 
+def _on_axes(widget, position, box=None, short=0):
+    """:func:`_middle` for a widget that draws a chart, whose axes fill *box* ``(x, y, width, height)``. The pixel of the screen that holds an end of an
+    axis gives that end, so that both ends can be read and chosen."""
+    place, ends = _middle(widget, position, laid=True, short=short), () if box is None else ((box[0], box[0] + box[2]), (box[1], box[1] + box[3]))
+    half = 0.5 / widget.devicePixelRatioF()
+    return tuple(next((end for end in both if middle - half <= end < middle + half), middle) for middle, both in zip(place, ends or ((), ())))
+
+
 def _pixels_between(place, one, other, step):
     """``(left, top, right, bottom)``, right and bottom outside: the pixels of the picture that a drag of the mouse takes in, from the pixel of the
     screen with its middle at *one* to that at *other*, both included. *place(x, y)*: the point of the picture at a place; *step*: the width of a pixel

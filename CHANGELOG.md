@@ -38,6 +38,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - In a picture shown smaller than 1:1, readings and marks lay half a pixel of the screen too far to the upper left, which is 2 pixels of the
   picture at a quarter of its size.
 - The ends of a profile line and the middle of a drawn circle had the same shift: at 1:1 a click on pixel 10 gave 9.5. It now gives 10.
+- The value read in a histogram, a profile and the other charts belongs to the middle of the pixel of the screen under the mouse. It was read half a pixel of
+  the screen to the left. The ends of the axes are read as before, and the nearest point of a chart with points is chosen as before.
 - A rectangle drawn with the mouse holds the pixels seen at both ends, in whichever direction it is drawn. Drawn to the left or upwards it was up to
   two pixels too small. Over regions and in a sequence the last row and column could be missing. At zooms between whole ones it could take in one
   row or column more than was seen.
