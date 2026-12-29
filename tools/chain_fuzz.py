@@ -4358,6 +4358,32 @@ def _b_love_kernel(pool, rng):
     return (12, 16, float(rng.uniform(0.005, 0.02)), 80.0), {}
 
 
+def _b_curved_width(pool, rng):
+    """中心線が既知の帯。 / A band along a known centre line."""
+    x = np.arange(96.0)
+    centre = 40 + 5 * np.sin(x / 20 + float(rng.uniform(0, 1)))
+    image = 0.2 + 0.6 * np.clip(6.0 - np.abs(np.arange(80.0)[:, None] - centre), 0, 1)
+    return (image, np.column_stack((centre, x))[12:84:2]), {"search_radius": 14.0}
+
+
+def _b_deformable(rectify=False):
+    """穴のある板を教え、少し曲げて探す。 / Teach a perforated plate and look for it slightly bent."""
+    def build(pool, rng):
+        import shapematch
+
+        def plate(bend):
+            y, x = np.mgrid[:120, :140].astype(float)
+            y = y - 60 - bend * ((x - 70) / 35) ** 2
+            body = np.clip(18.5 - np.abs(y), 0, 1) * np.clip(35.5 - np.abs(x - 70), 0, 1)
+            return 0.2 + 0.6 * body * np.clip(np.hypot(y, x - 85) - 6.5, 0, 1)
+        model = shapematch.create_shape_model(plate(0.0)[32:89, 25:116])
+        scene = plate(float(rng.uniform(1.0, 2.0)))
+        if not rectify:
+            return (model, scene), {}
+        return (model, scene, shapematch.find_deformable_shape_model(model, scene)), {}
+    return build
+
+
 def _b_rough_contact(pool, rng):
     # A physical amplitude and pitch for the periodic pressure probe.
     # 周期接触の探針に高さの振幅とピッチを与える。
@@ -9288,6 +9314,8 @@ OP_ARG_BUILDERS = {
     "dipole_to_torque_fit": _b_tq_fit, "torque_decompose": _b_tq_decompose, "dipole_torque_resolution": _b_tq_resolution,
     "grasp_torque_frame": _b_tq_frame,
     "love_kernel": _b_love_kernel, "rough_contact": _b_rough_contact,
+    "measure_curved_width": _b_curved_width, "find_deformable_shape_model": _b_deformable(),
+    "rectify_deformable_shape_match": _b_deformable(rectify=True),
     "puck_table": _b_pk_table, "puck_wall_bounce": _b_pk_bounce, "puck_slide_predict": _b_pk_predict, "puck_state_at": _b_pk_state,
     "puck_crossing_point": _b_pk_crossing, "puck_mirror_path": _b_pk_mirror, "puck_stop_distance": _b_pk_stop, "puck_camera": _b_pk_camera,
     "puck_pinhole_camera": _b_pk_pinhole, "puck_world_to_pixel": _b_pk_w2p, "puck_pixel_to_world": _b_pk_p2w, "puck_render_frame": _b_pk_render,

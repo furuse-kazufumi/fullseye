@@ -818,6 +818,16 @@ EXAMPLES = [
                 "★`measure_pairs` は細いほど大きい側へ偏る —— 幅 1 px で +2.25 px(σ=1.0)/ +1.67 px(σ=0.5)、"
                 "3 px で +0.78 / +0.35、5 px で +0.06 / +0.01 —— しかも失敗を返さない。積分法は全幅で 1e-4 px 以内。"
                 "mm は基準帯(40 px = 2.000 mm)を同じ op で測った校正値を通すだけ。"},
+    {"id": "gray_subpixel_step", "task": "metrology", "data": "synthetic",
+     "name": "濃淡の段差の位置 / Position of a gray step",
+     "summary": "位置が分かっている段差を画素より細かく測って真値と照合する。黒つぶれした段差では細かい推定を控える。 "
+                "Measure a step of known position below one pixel. A clipped step keeps the coarser estimate."},
+    {"id": "poc_rough_contact_scratch", "task": "workflow", "data": "synthetic",
+     "name": "シール面の細い傷と標本化 / A narrow scratch on a sealing face",
+     "summary": "三角溝の傷を粗い間隔と細かい間隔で測り、最初に触れた時のすき間を厳密な溝の形と比べる。"
+                "粗い標本化では細い流路を見失う条件を確かめる。 "
+                "Measure a triangular scratch at a coarse and a fine pitch and compare the gap at first touch with the "
+                "exact groove. The coarse map can miss a narrow leak path."},
     {"id": "example_curved_width", "task": "metrology", "data": "synthetic",
      "name": "曲線に沿った幅の計測 / Width along a curved line",
      "summary": "`measure_curved_width` で円弧の幅・極値・欠測を真値と照合。短い切欠きで幅変化の検出限界を確認。 "
