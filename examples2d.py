@@ -822,6 +822,11 @@ EXAMPLES = [
      "name": "濃淡の段差の位置 / Position of a gray step",
      "summary": "位置が分かっている段差を画素より細かく測って真値と照合する。黒つぶれした段差では細かい推定を控える。 "
                 "Measure a step of known position below one pixel. A clipped step keeps the coarser estimate."},
+    {"id": "light_plan_demo", "task": "workflow", "data": "synthetic",
+     "name": "V 溝を見せる照明の選択 / Choice of a light for a V groove",
+     "summary": "幅 0.42 mm の V 溝を見せる照明を `light_plan` で選び、溝の斜面の明るさを断面の計算と比べる。 "
+                "Choose the light that shows a V groove 0.42 mm wide and compare the flank contrast with the "
+                "cross-section calculation."},
     {"id": "poc_rough_contact_scratch", "task": "workflow", "data": "synthetic",
      "name": "平らな面の細い傷と測る間隔 / A narrow scratch and the measuring pitch",
      "summary": "三角溝の傷を粗い間隔と細かい間隔で測り、最初に触れた時のすき間を厳密な溝の形と比べる。"
