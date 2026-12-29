@@ -975,8 +975,9 @@ def _group_medians(v, g, count):
 class _Eval:
     """Answers of every node for every row (1, 0 or -1), and the words for one row."""
 
-    def __init__(self, cols, n):
+    def __init__(self, cols, n, numbers=None, each="row"):
         self.cols, self.n = cols, n
+        self.numbers, self.each = numbers, each
         self.memo = {}
         self.notes = {}
         self.samples = {}
@@ -1117,6 +1118,12 @@ class _Eval:
 
     def sample(self, node, alive):
         kind, (how, s), arg, names = node
+        said = s
+        if how == "row" and self.numbers is not None:
+            found = np.flatnonzero(self.numbers == s)
+            if not found.size:
+                raise ConditionError("condition: %s names %s %d, which is not there" % (kind, self.each, s))
+            s = int(found[0])
         if how == "row" and s >= self.n:
             raise ConditionError("condition: %s names row %d, but the table has %d rows (0 to %d)"
                                  % (kind, s, self.n, self.n - 1))
@@ -1130,7 +1137,7 @@ class _Eval:
             v = c.numbers(kind)
             if how == "row":
                 if c.miss[s] or np.isinf(v[s]):
-                    raise ConditionError("condition: the sample row %d has no finite value for %s" % (s, n))
+                    raise ConditionError("condition: the sample %s %d has no finite value for %s" % (self.each, said, n))
                 w = c.v[s] if c.v.dtype.kind == "O" else int(c.v[s]) if c.kind == "number" and c.v.dtype.kind in "iu" and _far_from_zero(c.v, 0) else float(v[s])
             else:
                 w = given[n]
@@ -1381,6 +1388,12 @@ def select_rows(table: Mapping[str, Sequence], condition: Any, *, missing: str =
         >>> r.reasons()[1]
         'circularity = 0.4 (asked: circularity > 0.8)'
     """
+    return _select(table, condition, missing, periods)
+
+
+def _select(table, condition, missing="drop", periods=None, numbers=None, each="row") -> Selection:
+    """:func:`select_rows` for rows that have numbers of their own: ``like(41, ...)`` and ``nearest(41, ...)`` then mean the row with
+    ``numbers == 41``, and every sentence says 41 and not the row.  *each*: what a row is called, for example "region"."""
     cond = _read(condition)
     if missing not in MISSING_RULES:
         raise ConditionError("select_rows: missing must be one of %s, got %r" % (", ".join(MISSING_RULES), missing))
@@ -1400,14 +1413,14 @@ def select_rows(table: Mapping[str, Sequence], condition: Any, *, missing: str =
     left = np.zeros(n, np.int16)
     done = []
     for k, node in enumerate(cond._node[1] if cond._node[0] == "then" else (cond._node,), 1):
-        ev = _Eval(cols, n)
+        ev = _Eval(cols, n, numbers, each)
         a = ev.run(node, alive)
         open_ = a < 0
         open_ &= alive
         if missing == "error" and open_.any():
             i = int(np.flatnonzero(open_)[0])
-            raise ConditionError("select_rows: %d rows have no value where the condition needs one; row %d: %s"
-                                 % (int(open_.sum()), i, "; ".join(ev.why(node, i, True))))
+            raise ConditionError("select_rows: %d %ss have no value where the condition needs one; %s %d: %s"
+                                 % (int(open_.sum()), each, each, i if numbers is None else numbers[i], "; ".join(ev.why(node, i, True))))
         unknown |= open_
         stay = a > 0
         if missing == "keep":

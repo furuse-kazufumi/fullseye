@@ -1076,8 +1076,8 @@ def cloud_select_groups(cloud: Any, condition: Any = None, *, group: str = "labe
         cond = selectcond.condition(condition)
         text = str(cond)
         if n:
-            cond = selectcond.Condition(_by_label(op, cond._node, g.labels))
-        sel = selectcond.select_rows(g.table(cond.names), cond, missing=missing)
+            _by_label(op, cond._node, g.labels)                  # only to refuse a number that is not there
+        sel = selectcond._select(g.table(cond.names), cond, missing, numbers=g.labels, each="group")
         chosen, notes, more["condition"] = sel.keep.copy(), notes + sel.notes, text
         undecided[sel.missing] = True
         for row, t in zip(sel.dropped.tolist(), sel.reasons()):

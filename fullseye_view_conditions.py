@@ -102,8 +102,9 @@ class Condition:
             if not len(row):
                 raise ValueError("there is no region %s to compare with" % number)
             return row[0]
-        read = self.read if numbers is None else self.read.with_rows(place)
-        return selectcond.select_rows({k: value_of(k) for k in read.names}, read, periods=PERIODS).keep
+        if numbers is not None:
+            self.read.with_rows(place)                           # only to refuse a number that is not there
+        return selectcond._select({k: value_of(k) for k in self.read.names}, self.read, periods=PERIODS, numbers=numbers, each="region").keep
 
     # -- the parts that belong to one column: what is dragged in its histogram -------- #
     def _steps(self):

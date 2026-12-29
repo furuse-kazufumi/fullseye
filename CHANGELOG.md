@@ -22,6 +22,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   to `envelope_spectrum`.
 - Content that a result window refuses leaves nothing behind. A text or a table without its `content` left a window in which every later
   list of the windows failed. An open window keeps what it showed, and a refusal uses up no window number.
+- When the sample of `like(41, ...)` or `nearest(41, ...)` has no value, the message names region 41 and not its row in the table. The reasons of
+  `cloud_select_groups` had the same mix-up and now name the group.
 
 ## 1.4.0 — 2026-12-30
 
