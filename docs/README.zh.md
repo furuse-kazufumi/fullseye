@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 9 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-546 个示例中,检查实际运行的有 541 个。
+547 个示例中,检查实际运行的有 542 个。
 
 ### 各版本的算子数
 
@@ -566,11 +566,11 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **4,071 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **4,073 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 949/949、类型化台账 3099/3099、单行门面 `fullseye.<名称>` 871/1776 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 949/949、类型化台账 3101/3101、单行门面 `fullseye.<名称>` 873/1778 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 4071 篇中，附有可运行示例的 **3974** 篇(97 篇没有)，用法说明 120 字以上的 **3881** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4071 篇全有。
+**内容实测**: 4073 篇中，附有可运行示例的 **3976** 篇(97 篇没有)，用法说明 120 字以上的 **3883** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4073 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -583,7 +583,7 @@ lang: zh-CN
 | `spc` | 61 | [INDEX](ops/spc/INDEX.md) |
 | `annotate` | 59 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
-| `oned` | 49 | [INDEX](ops/oned/INDEX.md) |
+| `oned` | 51 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
@@ -899,7 +899,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 文档地图 — 共 371 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,071 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,073 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 

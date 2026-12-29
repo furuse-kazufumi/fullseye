@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(537 例)
+### 2-D 画像/信号/幾何(538 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -520,6 +520,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **分布の距離・検定・行列の分解と関数を閉形式と往復で確かめる(mathestimation / mathops)** — N(0,1) と N(1,1) の KL = 1/2・Bhattacharyya = 1/8、重ならない分布の JS = log 2、歪対称の e^A = Rodrigues、log(e^X) = X の往復と負の固有値の拒否、χ² 適合度の χ² = 20 と自由度 3 の p の閉形式、KS の D = 1/(2n) と 2 標本の厳密な p = 0.1、対応のある t の t = 2√3 と自由度 2 の p の閉形式、Cholesky が L₀ に戻る、回転の固有値 e^{±iθ} と推移行列の定常分布、LU の PA = LU とピボット無しの古典的失敗(9 op)。 `py -3.11 examples/gallery_math_stats_linalg.py`
 - **特殊関数・求積・NURBS・波源の数・Tustin・Daubechies を閉形式で確かめる** — 半整数次の Bessel の閉形式と Wronskian、Gauss 求積が 2n−1 次まで厳密で 2n 次で外れる、有理 2 次 NURBS が円柱の上に厳密に乗る、MDL が 2 波源・1 波源・雑音だけを数え分ける(seed 固定)、Tustin の係数の閉形式と scipy.signal.bilinear(別実装)・前歪みで f_c の利得 1/√2、Haar と db2 の閉形式・db4 の直交性と消失モーメント(6 op)。 `py -3.11 examples/gallery_math_numerics_filters.py`
 - **音のファイルを読み、特徴量と零交差率を出し、1-D 関数を組み替える(dsp / funct1d)** — 一時ディレクトリに標準ライブラリで書いた 16 bit WAV(モノラル・ステレオ)を read_audio で読み戻して整数 / 32768 と完全一致、零交差率を解析的な交差時刻の個数と、整数周期の余弦の rms・peak・波高率・ピーク周波数・重心・帯域を閉形式と、compose / negate / transform_funct_1d を手計算と照合する(6 op)。 `py -3.11 examples/gallery_oned_audio_funct.py`
+- **ステレオ WAV を開き、波形と周波数別の振幅を見る** — メモリー内で生成した逆相のステレオ WAV を読み、左右の符号つき標本、周波数、フレーム中央時刻、振幅と dB を解析値と照合する。 `py -3.11 examples/inspect_stereo_wav.py`
 - **分割の評価・Chan–Vese のエネルギー・成分木・円の重なり・ボロノイを独立の検算で確かめる** — 分割表と claims、Hausdorff と平均表面距離を cdist の総当たりと、Chan–Vese のエネルギーを式の書き直しと(鋭い版は周長 4s)、max-tree の節と面積を各しきい値の ndimage.label と、円の重なりを閉形式と格子の数え上げと、ボロノイの面積・内部の辺を手計算と照合する(7 op)。 `py -3.11 examples/gallery_seg_measures.py`
 - **結合グラフの 10 op を教科書の閉形式で確かめる(星・道・環・完全グラフ・二つの塊)** — conngraph の 10 op: 無向の星の媒介中心性 (n−1)(n−2)/2・道の i(n−1−i)、完全グラフのクラスタ係数 1・木 0・三角形 + 1 点で 7/12、環のラプラシアン固有値 2 − 2cos(2πk/n)・成分数 = 零固有値の数、道の Fiedler 配置が単調、離れた K4 二つのモジュラリティ 1/2・1 群で 0、有向三角形・FFL・完全 K4 のモチーフ数(6/24/8)、線分の端点 = 配置、隣接画像の log1p 正規化と次数順。 `py -3.11 examples/gallery_conngraph_closed_forms.py`
 - **錯視図 7 op と終わらない絵 2 op を、目でなく数で確かめる** — illusion / perpetual の 9 op: チェッカーシャドウの 2 マスが厳密に同値、同時対比のパッチが厳密に 0.5、ヘルマン格子の交点 = 帯 = 1.0 と帯の幅・間隔、きらめき格子の 81 個の白丸がビット一致で面積 π·6²、フレーザーの環は角度によらず半径一定、カニッツァの錯覚輪郭の上は背景の定数、ポンゾの 2 本の棒が等長、ハーモノグラフは a/b = 3/2 なら周期 2π で閉じ √2 では閉じない、ラングトンの蟻を独立に書いた蟻と照合し周期 104 の高速道路。 `py -3.11 examples/gallery_illusion_invariants.py`
@@ -914,9 +915,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 51 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(966 ops / 49 categories)
 
@@ -5630,7 +5631,7 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: なし — **前の測定と厳密に同じ条件で**もう一組を測る。 · 例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: なし — 報告を ``(名前, 値)`` の表にする ―― 条件の行も**必ず一緒に**並べる。 · 例: `image_quality_metrics`
 
-### oned(49 ops / 4 categories)
+### oned(51 ops / 4 categories)
 
 プロファイル/信号の 1-D op。源流は 2-D の measure1d・3-D の probe・音声/センサー系列(dsp)— 取り出した (x, y) 列を funct1d/dsp で加工して測る。
 
@@ -5659,9 +5660,10 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `y_range_funct_1d` (halcon: `y_range_funct_1d`) `signal → pairs` GPU: なし — The value range ``(min(y), max(y))`` (HALCON ``y_range_funct_1d``). · 例: `signal_funct1d`
 - `zero_crossings_funct_1d` (halcon: `zero_crossings_funct_1d`) `signal → indices` GPU: なし — Indices where the function changes sign (HALCON ``zero_crossings_funct_1d``). · 例: `signal_funct1d`
 
-#### oned / io(3)
+#### oned / io(4)
 - `read_audio` `file → signal` GPU: なし — Read any audio format -> ``(x, rate)``. Uses ``soundfile`` if available (mp3/flac/ogg/…), else falls back to the stdlib WAV reader. · 例: `gallery_oned_audio_funct`
 - `read_wav` `file → signal` GPU: なし — Read a WAV file (stdlib) -> ``(x float64 [-1,1], rate)``. Multi-channel is averaged to mono. Handles 8/16/32-bit PCM. · 例: `genspark_external_review`
+- `read_wav_channels` `file → table` GPU: なし — Open a stereo or multichannel WAV recording and keep each signed waveform. · 例: `inspect_stereo_wav`
 - `write_wav` `signal → file` GPU: なし — Write a float ``[-1,1]`` mono signal to a 16-bit PCM WAV (stdlib). Non-finite samples raise (they would become garbage PCM). · 例: `genspark_external_review`
 
 #### oned / matched(7)
@@ -5673,7 +5675,7 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `psd_welch` `signal → pairs` GPU: あり(許可リスト) — Welch 法の片側 PSD を ``pairs``(周波数 [Hz], S [1/Hz])で返す。 · 例: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: あり(許可リスト) — 雑音の PSD で割って白色化する(``x_w = irfft(rfft(x)·√(2Δt/S(f)))``)。 · 例: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal(16)
+#### oned / signal(17)
 - `bandpass` `signal → signal` GPU: なし — Butterworth band-pass between *low* and *high* Hz. Both edges must be inside ``(0, rate/2)``; same length contract as :func:`lowpass`. · 例: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: なし — mu-law companding — the G.711 curve, used here on any 1-D signal. · 例: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: あり(許可リスト) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · 例: `coherence_scanning`, `poc_beam_modal_video`
@@ -5688,6 +5690,7 @@ _計 4071 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `rms` `signal → measurement` GPU: なし — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · 例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: なし — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · 例: `gallery_oned_audio_funct`
 - `spectrogram` `signal → image2d` GPU: なし — STFT magnitude spectrogram -> ``(freqs, times, S)`` with ``S`` shape ``(n_freqs, n_frames)``. Hann-windowed; *hop* defaults to ``win//2``. · 例: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
+- `spectrogram_calibrated` `table → table` GPU: なし — Measure how loud each frequency is over time in one WAV channel. · 例: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: あり(許可リスト) — Raw one-sided magnitude spectrum -> ``(freqs, magnitude)`` (``np.fft.rfft``). · 例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: なし — Fraction of adjacent samples that change sign — a cheap pitch/noisiness cue. · 例: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 

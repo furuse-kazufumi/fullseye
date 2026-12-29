@@ -3,7 +3,7 @@ id: vibration-and-acoustics
 title: 振動と音から異常を診断する
 title_en: Diagnose faults from vibration and sound
 category: 波と信号
-ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spectrum, spectrum]
+ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spectrum, spectrum, read_wav_channels, spectrogram_calibrated]
 examples: [poc_bearing_diagnosis, poc_rail_corrugation]
 version: 0.1.11
 inputs: [signal]
@@ -22,6 +22,50 @@ calibration: サンプル率 `rate` [Hz] を必ず渡す。軸受の特徴周波
 ## What it does
 
 Envelope spectra, cepstra, octave bands and the characteristic frequencies of a rolling-element bearing. The frequencies follow from the geometry, so which peak to look at is decided before measuring, not after.
+
+## 録音を開いて波形と周波数を見る / Open a recording and inspect it
+
+`read_wav_channels` は左右を平均せず、符号つきの標本列、標本率、符号化方式、先頭標本の時刻を表で返します。
+`spectrogram_calibrated` は選んだチャンネルの振幅 [FS]、フレーム中央時刻 [s]、周波数 [Hz] を返します。
+`db_ref=1.0` でフルスケール基準の dB 列を追加します。
+
+`read_wav_channels` keeps each signed waveform in a table with its sample rate, encoding and time origin.
+`spectrogram_calibrated` measures the peak amplitude [FS] of each frequency [Hz] over time [s].
+Set `db_ref=1.0` to also return dB relative to full scale. Each time marks the midpoint between the first and last samples of a complete Hann window.
+
+```python
+import fullseye as fs
+
+audio = fs.read_wav_channels("recording.wav")
+left = fs.ledger.table_field_signal(audio, "channel_1")
+spec = fs.spectrogram_calibrated(audio, channel=1, db_ref=1.0)
+fs.show(audio, window="Waveform")
+fs.show(spec, window="Spectrogram")
+```
+
+実ファイルなしで確かめるには [inspect_stereo_wav.py](../../examples/inspect_stereo_wav.py) を実行します。
+画面で見る場合は `--show` を付けます。PCM と float32 の RIFF/WAVE は追加依存なしで読めます。
+破損ファイル、上限を超えるファイル、完全な窓が取れない設定では例外になります。
+
+Run [inspect_stereo_wav.py](../../examples/inspect_stereo_wav.py) to try a synthetic signal offline. Add `--show` for the graphs.
+PCM and float32 RIFF/WAVE work with the built-in reader. Other supported WAVE codecs need SoundFile.
+The reader has a 16 MiB file limit and a decoded sample limit. Use an even window that fits inside the record.
+Off-bin tones can read lower than their true amplitude. The waveform viewer uses the graph's series limit and the spectrogram picture uses a fixed colour scale.
+
+MCP では `fullseye_load_image(path="sample:stereo.wav")` のハンドルを下の処理へ渡します。
+For a local recording, give the loader a `.wav` path under an open MCP root. The synthetic sample needs no file.
+
+```json
+{
+  "handle": "<file handle>",
+  "stages": [
+    {"op": "read_wav_channels"},
+    {"op": "spectrogram_calibrated", "params": {"channel": 1, "db_ref": 1.0}}
+  ]
+}
+```
+
+Pass this to `fullseye_pipeline`, then give the desired stage's `value_handle` to `fullseye_show` as `handle`.
 
 ## 向くところ / 向かないところ
 

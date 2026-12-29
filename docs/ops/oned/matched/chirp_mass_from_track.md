@@ -52,7 +52,7 @@ Notes
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
 
 ## 同カテゴリ(`matched`)
 

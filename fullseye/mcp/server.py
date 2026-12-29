@@ -396,6 +396,7 @@ TOOLS: dict[str, dict] = {
         "description": (
             "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
             ".npy の数表は kind=table、点群は kind=points。 "
+            "Load .wav (or sample:stereo.wav) as a file handle for read_wav_channels. "
             "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
             "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
             "Then call fullseye_show(handle=<result.handle>, window='Flat') and "
@@ -1720,6 +1721,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     if fullseye_view.source_window(path) is not None:
         if data_options:
             raise ArgError("The kind, unit and up-axis options are for files. Load a window without them.")
+    elif not data_options and path.lower().endswith(".wav"):
+        return _load_wav(a, store)
     elif data_options or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS:
         return _load_data(a, store)
     said = []
@@ -1756,6 +1759,32 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     if course is not None:
         course.add(view, _provenance_label(meta) if handle != a["path"] else os.path.basename(str(a["path"])), source=meta["handle"])
     return result
+
+
+def _load_wav(a: dict, store: HandleStore) -> dict:
+    """Load WAV bytes under the checked roots. / 検査済みの根の下から WAV のバイト列を読む。"""
+    import dsp
+
+    if a.get("color") or a.get("force_color") or a.get("show"):
+        raise ArgError("Load WAV without picture options, then apply read_wav_channels to the returned handle.")
+    path = a["path"]
+    if path == "sample:stereo.wav":
+        import opassist
+
+        recording = opassist.sample_input("read_wav_channels")[0][0]
+        label = path
+    else:
+        try:
+            stream, real = store.open_file(path)
+        except files.Refused as exc:
+            raise ArgError("Cannot open WAV: " + str(exc)) from None
+        with stream:
+            if not real.lower().endswith(".wav"):
+                raise ArgError("The checked WAV path must end in .wav.")
+            recording = np.frombuffer(dsp._read_wav_bytes(stream), dtype=np.uint8)
+        label = store.display_path(real)
+    meta = store.put(recording, data_kind="file", provenance=[{"load": label}])
+    return tool_result("WAV %s: pass this file handle to read_wav_channels." % meta["handle"], meta)
 
 
 def _load_template(a: dict, store: HandleStore) -> dict:
@@ -3973,7 +4002,12 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         data_args.append(call_params.pop(dname))
                     else:
                         item = next(supplied)
-                        if dsort in _SCALAR_INPUT_SORTS:
+                        if dsort == "file":
+                            # A file handle carries checked bytes, never a path to open in the worker.
+                            # ワーカーには検査済みのバイト列を渡し、パスを開かせない。
+                            if not isinstance(item, np.ndarray) or item.ndim != 1 or item.dtype != np.uint8:
+                                raise ArgError("Use a WAV file handle from fullseye_load_image.")
+                        elif dsort in _SCALAR_INPUT_SORTS:
                             item = _scalar_of(item, "%s.%s" % (edge["op"], dname))
                         elif dsort in _SEQUENCE_SORTS and isinstance(item, np.ndarray) and item.ndim == 3:
                             # MCP の handle は (T,H,W) の配列。台帳 op は 2-D の list を受ける(3-D は意味が曖昧なので断る)

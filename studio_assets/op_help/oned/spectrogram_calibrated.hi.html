@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">spectrogram_calibrated — ONED <code style="color:#22d3bf">signal</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.spectrogram_calibrated(audio, channel=1, win=256, hop: &#x27;int | None&#x27; = None, db_ref=0.0, db_floor=-120.0)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import dsp; dsp.spectrogram_calibrated(audio, channel=1, win=256, hop: &#x27;int | None&#x27; = None, db_ref=0.0, db_floor=-120.0)</code>, registry से लेना हो तो <code style="color:#22d3bf">ops1d.get(&quot;spectrogram_calibrated&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>WAV の 1 チャンネルについて、周波数別の振幅が時間とともにどう変わるかを測る。</p>
+<p>Takes the table from <code style="color:#22d3bf">read_wav_channels</code> and a one-based <code style="color:#22d3bf">channel</code>. Returns a table with <code style="color:#22d3bf">magnitude[freq, frame]</code> (one-sided peak amplitude in FS), <code style="color:#22d3bf">freqs</code> [Hz] and <code style="color:#22d3bf">times</code> [s] at the midpoint between the first and last sample of each frame. The even-length periodic Hann is corrected by its sum. Interior bins are doubled, DC and Nyquist are single-sided already. An isolated bin-centred sine reads its peak amplitude. Off-bin tones spread across bins and their peaks can read low.</p>
+<p>Positive <code style="color:#22d3bf">db_ref</code> [FS] adds <code style="color:#22d3bf">db</code> = 20 log10(magnitude / db_ref) floored at <code style="color:#22d3bf">db_floor</code> (negative dB). Zero reference disables dB. Only complete frames are used. The default hop is half the window. Raises for missing channels, non-finite values, windows below four or odd, windows longer than the record, hops above win or outputs over 4,194,304 time-frequency cells. Phase is discarded. 偶数長 Hann 窓の和で補正する。短すぎる記録や無効な窓は拒否し、位相は返さない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:inspect_stereo_wav">inspect_stereo_wav</a> — <code style="color:#22d3bf">py -3.11 examples/inspect_stereo_wav.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">signal</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:lowpass">lowpass</a> · <a style="color:#22d3bf" href="oponed:highpass">highpass</a> · <a style="color:#22d3bf" href="oponed:bandpass">bandpass</a> · <a style="color:#22d3bf" href="oponed:envelope">envelope</a> · <a style="color:#22d3bf" href="oponed:rms">rms</a> · <a style="color:#22d3bf" href="oponed:local_std">local_std</a> · <a style="color:#22d3bf" href="oponed:quantize">quantize</a> · <a style="color:#22d3bf" href="oponed:companding_mu_law">companding_mu_law</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dsp.py — ONED operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

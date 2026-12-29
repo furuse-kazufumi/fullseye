@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (537 examples)
+### 2-D image / signal / geometry (538 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -522,6 +522,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `gallery_math_stats_linalg` — ops: `hist_distance`, `mat_cholesky`, `mat_eig`, `mat_expm`, `mat_logm`, `mat_lu`, `stat_chi2_gof`, `stat_ks_test`, `stat_ttest_paired` `py -3.11 examples/gallery_math_stats_linalg.py`
 - `gallery_math_numerics_filters` — ops: `bessel`, `gauss_cubature`, `n_sources_mdl`, `nurbs_surface`, `tf_bilinear`, `wavelet_filters` `py -3.11 examples/gallery_math_numerics_filters.py`
 - `gallery_oned_audio_funct` — ops: `compose_funct_1d`, `negate_funct_1d`, `read_audio`, `signal_features`, `transform_funct_1d`, `zero_crossing_rate` `py -3.11 examples/gallery_oned_audio_funct.py`
+- `inspect_stereo_wav` — ops: `read_wav_channels`, `spectrogram_calibrated` `py -3.11 examples/inspect_stereo_wav.py`
 - `gallery_seg_measures` — ops: `chan_vese_energy`, `lens_area`, `max_tree`, `seg_confusion_table`, `seg_hausdorff`, `seg_mean_surface_distance`, `voronoi_cells` `py -3.11 examples/gallery_seg_measures.py`
 - `gallery_conngraph_closed_forms` — ops: `graph_adjacency_image`, `graph_betweenness`, `graph_binarize`, `graph_clustering_coefficient`, `graph_components`, `graph_edges_as_lines`, `graph_laplacian_spectrum`, `graph_layout_spectral`, `graph_modularity`, `graph_motif_count` `py -3.11 examples/gallery_conngraph_closed_forms.py`
 - `gallery_illusion_invariants` — ops: `illusion_checker_shadow`, `illusion_fraser_spiral`, `illusion_hermann_grid`, `illusion_kanizsa`, `illusion_ponzo`, `illusion_scintillating_grid`, `illusion_simultaneous_contrast`, `perpetual_harmonograph`, `perpetual_langtons_ant` `py -3.11 examples/gallery_illusion_invariants.py`
@@ -916,9 +917,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4071 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4073 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 51 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -5632,7 +5633,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: none — Measure another pair **under exactly the same conditions as the previous measurement**. · examples: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: none — Turn a report into a ``(name, value)`` table — the rows describing the conditions are **always listed with it**. · examples: `image_quality_metrics`
 
-### oned (49 ops / 4 categories)
+### oned (51 ops / 4 categories)
 
 1-D ops for profiles / signals. Their sources are 2-D measure1d, 3-D probe and audio / sensor series (dsp) — the extracted (x, y) sequence is processed with funct1d/dsp and measured.
 
@@ -5661,9 +5662,10 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `y_range_funct_1d` (halcon: `y_range_funct_1d`) `signal → pairs` GPU: none — The value range ``(min(y), max(y))`` (HALCON ``y_range_funct_1d``). · examples: `signal_funct1d`
 - `zero_crossings_funct_1d` (halcon: `zero_crossings_funct_1d`) `signal → indices` GPU: none — Indices where the function changes sign (HALCON ``zero_crossings_funct_1d``). · examples: `signal_funct1d`
 
-#### oned / io (3)
+#### oned / io (4)
 - `read_audio` `file → signal` GPU: none — Read any audio format -> ``(x, rate)``. Uses ``soundfile`` if available (mp3/flac/ogg/…), else falls back to the stdlib WAV reader. · examples: `gallery_oned_audio_funct`
 - `read_wav` `file → signal` GPU: none — Read a WAV file (stdlib) -> ``(x float64 [-1,1], rate)``. Multi-channel is averaged to mono. Handles 8/16/32-bit PCM. · examples: `genspark_external_review`
+- `read_wav_channels` `file → table` GPU: none — Open a stereo or multichannel WAV recording and keep each signed waveform. · examples: `inspect_stereo_wav`
 - `write_wav` `signal → file` GPU: none — Write a float ``[-1,1]`` mono signal to a 16-bit PCM WAV (stdlib). Non-finite samples raise (they would become garbage PCM). · examples: `genspark_external_review`
 
 #### oned / matched (7)
@@ -5675,7 +5677,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `psd_welch` `signal → pairs` GPU: yes (allow-list) — One-sided Welch PSD as pairs (frequency [Hz], S [1/Hz]). · examples: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: yes (allow-list) — Whiten by the noise PSD (x_w = irfft(rfft(x)·√(2Δt/S(f)))). · examples: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal (16)
+#### oned / signal (17)
 - `bandpass` `signal → signal` GPU: none — Butterworth band-pass between *low* and *high* Hz. Both edges must be inside ``(0, rate/2)``; same length contract as :func:`lowpass`. · examples: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: none — mu-law companding — the G.711 curve, used here on any 1-D signal. · examples: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: yes (allow-list) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · examples: `coherence_scanning`, `poc_beam_modal_video`
@@ -5690,6 +5692,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `rms` `signal → measurement` GPU: none — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · examples: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: none — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · examples: `gallery_oned_audio_funct`
 - `spectrogram` `signal → image2d` GPU: none — STFT magnitude spectrogram -> ``(freqs, times, S)`` with ``S`` shape ``(n_freqs, n_frames)``. Hann-windowed; *hop* defaults to ``win//2``. · examples: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
+- `spectrogram_calibrated` `table → table` GPU: none — Measure how loud each frequency is over time in one WAV channel. · examples: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: yes (allow-list) — Raw one-sided magnitude spectrum -> ``(freqs, magnitude)`` (``np.fft.rfft``). · examples: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: none — Fraction of adjacent samples that change sign — a cheap pitch/noisiness cue. · examples: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 

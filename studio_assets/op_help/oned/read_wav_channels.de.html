@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">read_wav_channels — ONED <code style="color:#22d3bf">io</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">file</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.read_wav_channels(recording)</code> (die Implementierung direkt: <code style="color:#22d3bf">import dsp; dsp.read_wav_channels(recording)</code>; aus dem Register: <code style="color:#22d3bf">ops1d.get(&quot;read_wav_channels&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Öffnet eine Stereo- oder Mehrkanal-WAV-Aufnahme und erhält den vorzeichenbehafteten Signalverlauf je Kanal.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>WAV を開いて符号つきのチャンネル列を分けて返す。各列は同じ時刻の標本を持つ。</p>
+<p>Pass a path or in-memory WAV bytes (also a 1-D uint8 buffer from MCP). Returns a table with <code style="color:#22d3bf">channel_1</code>, <code style="color:#22d3bf">channel_2</code>, … float64 columns in interleave order, <code style="color:#22d3bf">rate</code> [Hz], <code style="color:#22d3bf">encoding</code>, <code style="color:#22d3bf">channel_count</code>, <code style="color:#22d3bf">channel_mask</code> (0 if unspecified), <code style="color:#22d3bf">valid_bits</code> and <code style="color:#22d3bf">time_origin</code> (0 s at the first sample). PCM is in signed full-scale units (FS). Float values retain their numerical scale, including values beyond ±1 FS.</p>
+<p>Supports little-endian RIFF with PCM 8/16/24/32 and IEEE float32, including extensible headers. Additional RIFF/WAVE codecs require optional SoundFile and an independently declared frame count for compressed data. Raises ValueError for malformed headers, incomplete frames, non-finite samples, files beyond 16 MiB or more than 4,194,304 decoded samples. PCM と float32 は追加依存なし。未対応の容器、破損、非有限値、上限超過は拒否する。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:inspect_stereo_wav">inspect_stereo_wav</a> — <code style="color:#22d3bf">py -3.11 examples/inspect_stereo_wav.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="oponed:spectrogram_calibrated">spectrogram_calibrated</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">io</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:read_wav">read_wav</a> · <a style="color:#22d3bf" href="oponed:write_wav">write_wav</a> · <a style="color:#22d3bf" href="oponed:read_audio">read_audio</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dsp.py — ONED Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

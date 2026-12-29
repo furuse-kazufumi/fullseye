@@ -42,7 +42,7 @@ Empty input (``path`` an empty string) raises ``ValueError``.
 
 ## 同カテゴリ(`io`)
 
-[read_wav](read_wav.md) · [write_wav](write_wav.md)
+[read_wav](read_wav.md) · [write_wav](write_wav.md) · [read_wav_channels](read_wav_channels.md)
 
 ---
 *Provenance: dsp.py — ONED operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

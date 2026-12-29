@@ -212,6 +212,12 @@ def pack(value=_MISSING, /, kind=None, *, data_kind=None, labels=False, append=F
     if kind is None and not isinstance(labels, (bool, int)) and labels is not None:      # labels="3,7": these regions of the table of features
         kind = "features"
     word = str(kind).strip().casefold() if kind is not None else None
+    if word is None:
+        audio_kind = _audio_view_kind(value)
+        if audio_kind == "graph":
+            value, word = _waveform_graph(value), "graph"
+        elif audio_kind == "picture":
+            value, word = _spectrogram_picture(value), "picture"
     name = ALIASES.get(word, word)
     if word is not None and name not in KINDS:
         raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a, k in ALIASES.items() if k in ("3d", "chart", "plot") and a != "3-d")])))
@@ -248,6 +254,55 @@ def pack(value=_MISSING, /, kind=None, *, data_kind=None, labels=False, append=F
         raise ValueError("%s is an option of %s: say it with kind=, or leave it out" % (unfit, ", ".join(owners)) if owners else
                          "unknown option %r; each kind has its own: %s" % (unfit, "; ".join("%s (%s)" % (k, ", ".join(options_of(k))) for k in KINDS if options_of(k))))
     return None
+
+
+def _audio_view_kind(value):
+    """Default view for a recorded waveform or spectrum. / 波形と周波数表の既定の表示。"""
+    marker = value.get("kind") if isinstance(value, dict) else None
+    if isinstance(marker, str):
+        return {"wav_channels": "graph", "spectrogram_calibrated": "picture"}.get(marker)
+    return None
+
+
+def _waveform_graph(audio):
+    """Use the existing line graph for signed samples. / 既存の折れ線グラフで符号つき標本を表示する。"""
+    import numpy as np
+    from dsp import _wav_channel
+
+    series = {}
+    for channel in range(1, audio["channel_count"] + 1):
+        x, rate, origin = _wav_channel(audio, channel)
+        series[f"Channel {channel}"] = x
+    if not series or not x.size:
+        raise ValueError("waveform: there are no samples to show")
+    return {"x": origin + np.arange(x.size) / rate, "series": series,
+            "xlabel": "Time [s]", "ylabel": "Amplitude [FS]"}
+
+
+def _spectrogram_picture(spectrum):
+    """Make an axes-labelled figure for the existing picture viewer. / 既存の画像表示に軸つきの図を渡す。"""
+    import math
+
+    from matplotlib.figure import Figure
+
+    times, freqs = spectrum["times"], spectrum["freqs"]
+    dt, df = spectrum["time_step"], spectrum["freq_step"]
+    extent = (times[0] - dt / 2, times[-1] + dt / 2, freqs[0] - df / 2, freqs[-1] + df / 2)
+    figure = Figure(figsize=(8, 4.5), dpi=100, layout="constrained")
+    ax = figure.subplots()
+    if "db" in spectrum:
+        reference = spectrum["db_ref"]
+        data, low, high = spectrum["db"], spectrum["db_floor"], max(0.0, -20 * math.log10(reference))
+        label = f"Peak amplitude [dB re {reference:g} FS]"
+    else:
+        data, low, high = spectrum["magnitude"], 0, 1
+        label = "Peak amplitude [FS]"
+    image = ax.imshow(data, extent=extent, origin="lower", aspect="auto",
+                      interpolation="bilinear", cmap="viridis", vmin=low, vmax=high)
+    ax.set(xlabel="Frame centre time [s]", ylabel="Frequency [Hz]", title=f"Channel {spectrum['channel']}",
+           ylim=(0, freqs[-1]))
+    figure.colorbar(image, ax=ax, label=label, extend="max")
+    return figure
 
 
 def files_of(name):

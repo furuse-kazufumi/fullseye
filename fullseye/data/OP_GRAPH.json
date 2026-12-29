@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3832,
+    "executable": 3834,
     "reasons": {
-      "python_signature": 2865,
+      "python_signature": 2867,
       "registry": 966
     },
     "not_executable_reasons": {
@@ -415,7 +415,7 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4069,
+    "edges": 4071,
     "conversion_pairs": 447,
     "conversion_edge_incidence": 2787
   },
@@ -722,7 +722,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 1,
-      "consumed_by": 2,
+      "consumed_by": 3,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1451,
-      "consumed_by": 703,
+      "produced_by": 1453,
+      "consumed_by": 704,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -44916,6 +44916,124 @@
             "op": "spectrogram",
             "inputs": [
               "have:signal"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "spectrogram_calibrated",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "runtime_target": {
+        "module": "dsp",
+        "callable": "spectrogram_calibrated"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dsp",
+        "callable": "spectrogram_calibrated",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "spectrogram_calibrated",
+        "data_names": [
+          "audio"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "channel",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1
+        },
+        {
+          "name": "win",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 256
+        },
+        {
+          "name": "hop",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "db_ref",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "db_floor",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": -120.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "spectrogram_calibrated",
+            "inputs": [
+              "have:table"
             ]
           }
         ]
@@ -289105,6 +289223,78 @@
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
       "mcp_probe": "io_parameter",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00065"
+    },
+    {
+      "op": "read_wav_channels",
+      "inputs": [
+        "file"
+      ],
+      "output": "table",
+      "category": "io",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "unknown",
+        "source_ref": "S00065"
+      },
+      "implementations": [
+        {
+          "backend": "registry",
+          "status": "available",
+          "source_ref": "S00065"
+        }
+      ],
+      "runtime_target": {
+        "module": "dsp",
+        "callable": "read_wav_channels"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dsp",
+        "callable": "read_wav_channels",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "read_wav_channels",
+        "data_names": [
+          "recording"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "read_wav_channels",
+            "inputs": [
+              "have:file"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

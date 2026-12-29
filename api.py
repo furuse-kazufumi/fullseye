@@ -579,7 +579,7 @@ from pose_quat import (  # noqa: E402,F401
 # (2026-09-01 実測: api.__all__ に bandpass が無く fullseye にはあった)。
 import dsp  # noqa: E402  (1-D signal / acoustic / vibration)
 from dsp import (  # noqa: E402,F401
-    read_wav, write_wav, read_audio, spectrum, spectrogram, lowpass,
+    read_wav, write_wav, read_audio, read_wav_channels, spectrum, spectrogram, spectrogram_calibrated, lowpass,
     highpass, bandpass, envelope, rms, find_peaks, peak_subbin,
     local_std as signal_local_std, quantize as signal_quantize,
     companding_mu_law as signal_companding_mu_law,
@@ -1528,7 +1528,7 @@ __all__ = [
     "tcspc_stats", "dtof_depth", "dtof_cube_simulate", "dtof_cube_depth",
     "lifetime_fit", "lifetime_phasor",
     "dsp",
-    "read_wav", "write_wav", "read_audio", "spectrum", "spectrogram",
+    "read_wav", "write_wav", "read_audio", "read_wav_channels", "spectrum", "spectrogram", "spectrogram_calibrated",
     "lowpass", "highpass", "bandpass", "envelope", "rms", "find_peaks",
     "signal_local_std", "signal_quantize", "signal_companding_mu_law",
     "peak_subbin", "point_spectrum",

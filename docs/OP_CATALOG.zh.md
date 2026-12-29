@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(537 例)
+### 2-D 图像/信号/几何(538 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -522,6 +522,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `gallery_math_stats_linalg` — op: `hist_distance`, `mat_cholesky`, `mat_eig`, `mat_expm`, `mat_logm`, `mat_lu`, `stat_chi2_gof`, `stat_ks_test`, `stat_ttest_paired` `py -3.11 examples/gallery_math_stats_linalg.py`
 - `gallery_math_numerics_filters` — op: `bessel`, `gauss_cubature`, `n_sources_mdl`, `nurbs_surface`, `tf_bilinear`, `wavelet_filters` `py -3.11 examples/gallery_math_numerics_filters.py`
 - `gallery_oned_audio_funct` — op: `compose_funct_1d`, `negate_funct_1d`, `read_audio`, `signal_features`, `transform_funct_1d`, `zero_crossing_rate` `py -3.11 examples/gallery_oned_audio_funct.py`
+- `inspect_stereo_wav` — op: `read_wav_channels`, `spectrogram_calibrated` `py -3.11 examples/inspect_stereo_wav.py`
 - `gallery_seg_measures` — op: `chan_vese_energy`, `lens_area`, `max_tree`, `seg_confusion_table`, `seg_hausdorff`, `seg_mean_surface_distance`, `voronoi_cells` `py -3.11 examples/gallery_seg_measures.py`
 - `gallery_conngraph_closed_forms` — op: `graph_adjacency_image`, `graph_betweenness`, `graph_binarize`, `graph_clustering_coefficient`, `graph_components`, `graph_edges_as_lines`, `graph_laplacian_spectrum`, `graph_layout_spectral`, `graph_modularity`, `graph_motif_count` `py -3.11 examples/gallery_conngraph_closed_forms.py`
 - `gallery_illusion_invariants` — op: `illusion_checker_shadow`, `illusion_fraser_spiral`, `illusion_hermann_grid`, `illusion_kanizsa`, `illusion_ponzo`, `illusion_scintillating_grid`, `illusion_simultaneous_contrast`, `perpetual_harmonograph`, `perpetual_langtons_ant` `py -3.11 examples/gallery_illusion_invariants.py`
@@ -916,9 +917,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 51 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -5632,7 +5633,7 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: 无 — **在与上一次完全相同的条件下**测量另一组。 · 示例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: 无 — 把报告整理成 ``(名称, 数值)`` 的表 —— 描述测量条件的行**必定一并列出**。 · 示例: `image_quality_metrics`
 
-### oned (49 ops / 4 categories)
+### oned (51 ops / 4 categories)
 
 剖面/信号的 1-D op。来源是 2-D 的 measure1d、3-D 的 probe 以及音频/传感器序列(dsp)—— 用 funct1d/dsp 加工取出的 (x, y) 序列并进行测量。
 
@@ -5661,9 +5662,10 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `y_range_funct_1d` (halcon: `y_range_funct_1d`) `signal → pairs` GPU: 无 — 值域 ``(min(y), max(y))``(HALCON ``y_range_funct_1d``)。 · 示例: `signal_funct1d`
 - `zero_crossings_funct_1d` (halcon: `zero_crossings_funct_1d`) `signal → indices` GPU: 无 — 函数改变符号处的索引(HALCON ``zero_crossings_funct_1d``)。 · 示例: `signal_funct1d`
 
-#### oned / io (3)
+#### oned / io (4)
 - `read_audio` `file → signal` GPU: 无 — 读取任意音频格式 -> ``(x, rate)``。可用时使用 ``soundfile``(mp3/flac/ogg/…)，否则回退到标准库的 WAV 读取器。 · 示例: `gallery_oned_audio_funct`
 - `read_wav` `file → signal` GPU: 无 — 读取 WAV 文件(标准库) -> ``(x float64 [-1,1], rate)``。多声道取平均为单声道。支持 8/16/32-bit PCM。 · 示例: `genspark_external_review`
+- `read_wav_channels` `file → table` GPU: 无 — 打开立体声或多声道 WAV 录音，分别保留每个声道的有符号波形。 · 示例: `inspect_stereo_wav`
 - `write_wav` `signal → file` GPU: 无 — 把 float ``[-1,1]`` 单声道信号写成 16-bit PCM WAV(标准库)。非有限样本会抛出异常(否则会变成损坏的 PCM)。 · 示例: `genspark_external_review`
 
 #### oned / matched (7)
@@ -5675,7 +5677,7 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `psd_welch` `signal → pairs` GPU: 有(许可列表) — Welch 法单边功率谱密度，以 pairs（频率 [Hz]，S [1/Hz]）返回。 · 示例: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: 有(许可列表) — 用噪声 PSD 做白化（x_w = irfft(rfft(x)·√(2Δt/S(f)))）。 · 示例: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal (16)
+#### oned / signal (17)
 - `bandpass` `signal → signal` GPU: 无 — *low* 与 *high* Hz 之间的巴特沃斯带通。两端都必须在 ``(0, rate/2)`` 之内；长度约定与 :func:`lowpass` 相同。 · 示例: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: 无 — μ 律压扩 —— 把 G.711 的曲线用于任意一维信号。 · 示例: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: 有(许可列表) — 经解析(希尔伯特)信号求振幅包络——敲击/冲击/声发射猝发的形状。 · 示例: `coherence_scanning`, `poc_beam_modal_video`
@@ -5690,6 +5692,7 @@ _共 4071 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `rms` `signal → measurement` GPU: 无 — RMS 电平。对整个信号为标量；给定 *frame* 时为逐帧数组(随时间变化的振动/能量包络)。 · 示例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: 无 — 用于异常检测的紧凑声学/振动特征向量：``rms``、``peak``、``crest_factor``、``zcr``、``spectral_centroid``(Hz)、``peak_freq``(Hz)、``bandwidth``(Hz)。全部有限——含 NaN / Inf 的样本会抛出 ``ValueError``，而不是产生 NaN 特征(自 2026-10-12 起空信号亦然；此前返回零)。 · 示例: `gallery_oned_audio_funct`
 - `spectrogram` `signal → image2d` GPU: 无 — STFT 幅度谱图 -> ``(freqs, times, S)``，``S`` 的形状为 ``(n_freqs, n_frames)``。加汉宁窗；*hop* 默认为 ``win//2``。 · 示例: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
+- `spectrogram_calibrated` `table → table` GPU: 无 — 测量 WAV 单个声道中各个频率的振幅如何随时间变化。 · 示例: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: 有(许可列表) — 原始单边幅度谱 -> ``(freqs, magnitude)``(``np.fft.rfft``)。 · 示例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: 无 — 相邻样本中符号改变的比例——廉价的音高/噪声程度线索。 · 示例: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 

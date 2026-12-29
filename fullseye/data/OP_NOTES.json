@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4065,
- "n_notes": 4071,
+ "n_ops": 4067,
+ "n_notes": 4073,
  "notes": {
   "vol_dilate": [
    {
@@ -34532,6 +34532,16 @@
     "path": "docs/ops/oned/io/read_wav.md"
    }
   ],
+  "read_wav_channels": [
+   {
+    "op": "read_wav_channels",
+    "dim": "oned",
+    "category": "io",
+    "in": "file",
+    "out": "table",
+    "path": "docs/ops/oned/io/read_wav_channels.md"
+   }
+  ],
   "write_wav": [
    {
     "op": "write_wav",
@@ -34709,6 +34719,16 @@
     "in": "signal",
     "out": "image2d",
     "path": "docs/ops/oned/signal/spectrogram.md"
+   }
+  ],
+  "spectrogram_calibrated": [
+   {
+    "op": "spectrogram_calibrated",
+    "dim": "oned",
+    "category": "signal",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/oned/signal/spectrogram_calibrated.md"
    }
   ],
   "spectrum": [

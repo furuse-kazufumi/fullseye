@@ -35383,6 +35383,24 @@
    "ko": "카메라의 장착 위치(핸드아이 보정)를 잔차와 공분산과 함께 구합니다. 손에 단 카메라와 고정 카메라 모두 됩니다.",
    "de": "Bestimmt, wo die Kamera montiert ist (Hand-Auge-Kalibrierung), mit Residuen und Kovarianz, für eine Kamera an der Hand oder eine feste.",
    "hi": "camera कहाँ लगा है (hand-eye calibration) यह residuals और covariance के साथ निकालता है; camera हाथ पर हो या स्थिर, दोनों के लिए।"
+  },
+  "oned/read_wav_channels": {
+   "fp": "cd8aaa610970",
+   "ja": "ステレオや多チャンネルの WAV 録音を開き、符号つき波形をチャンネル別に取り出す。",
+   "zh": "打开立体声或多声道 WAV 录音，分别保留每个声道的有符号波形。",
+   "tw": "開啟立體聲或多聲道 WAV 錄音，分別保留每個聲道的帶符號波形。",
+   "ko": "스테레오 또는 다채널 WAV 녹음을 열고 각 채널의 부호 있는 파형을 따로 보존합니다.",
+   "de": "Öffnet eine Stereo- oder Mehrkanal-WAV-Aufnahme und erhält den vorzeichenbehafteten Signalverlauf je Kanal.",
+   "hi": "स्टीरियो या मल्टीचैनल WAV रिकॉर्डिंग खोलें और हर चैनल का चिह्नित तरंगरूप अलग रखें।"
+  },
+  "oned/spectrogram_calibrated": {
+   "fp": "85d006e0c240",
+   "ja": "WAV の一つのチャンネルで、周波数ごとの音の振幅が時間とともにどう変わるかを測る。",
+   "zh": "测量 WAV 单个声道中各个频率的振幅如何随时间变化。",
+   "tw": "量測 WAV 單一聲道中各個頻率的振幅如何隨時間變化。",
+   "ko": "WAV 한 채널에서 주파수별 진폭이 시간에 따라 어떻게 변하는지 측정합니다.",
+   "de": "Misst in einem WAV-Kanal, wie sich die Amplitude jeder Frequenz mit der Zeit ändert.",
+   "hi": "WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।"
   }
  }
 }

@@ -149,7 +149,7 @@ recovers a 25-sample delay exactly this way.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
 
 ## 同カテゴリ(`function`)
 

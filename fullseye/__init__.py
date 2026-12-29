@@ -734,7 +734,7 @@ with warnings.catch_warnings():
     )
     import dsp  # noqa: E402,F401  (1-D signal / acoustic / vibration)
     from dsp import (  # noqa: E402,F401  (1-D signal / acoustic / vibration — beyond images)
-        read_wav, write_wav, read_audio, spectrum, spectrogram,
+        read_wav, write_wav, read_audio, read_wav_channels, spectrum, spectrogram, spectrogram_calibrated,
         lowpass, highpass, bandpass, envelope, rms, find_peaks, peak_subbin,
         # ★1-D 版は **signal_ 接頭辞**で出す。素の名前で出すと
         #   `fs.local_std`(1-D)と `fs.ledger.local_std`(2-D)が別物を指す ——
@@ -1283,7 +1283,7 @@ __all__ = [
     "DigitalIO", "pulse", "signal_result", "signal_verdict", "wait_input",
     "open_driver", "drivers", "register_driver", "unregister_driver",
     "DeviceError",
-    "read_wav", "write_wav", "read_audio", "spectrum", "spectrogram",
+    "read_wav", "write_wav", "read_audio", "read_wav_channels", "spectrum", "spectrogram", "spectrogram_calibrated",
     "lowpass", "highpass", "bandpass", "envelope", "rms", "find_peaks",
     "signal_local_std", "signal_quantize", "signal_companding_mu_law",
     "peak_subbin", "point_spectrum", "signal_features",

@@ -18,7 +18,7 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1676,
+  "allowed": 1678,
   "refused": 1177,
   "refused_by_reason": {
    "example_chain_too_long": 16,
@@ -65050,6 +65050,32 @@
    },
    "array_params": []
   },
+  "read_wav_channels": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "read_wav_channels",
+   "data": [
+    {
+     "name": "recording",
+     "sort": "file",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "read_wav_channels",
+      "inputs": [
+       "have:file"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "reconstruct": {
    "ledger": [
     "opsshape2d",
@@ -78780,6 +78806,68 @@
       "op": "spectrogram",
       "inputs": [
        "have:signal"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "spectrogram_calibrated": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "spectrogram_calibrated",
+   "data": [
+    {
+     "name": "audio",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "channel",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "win",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 256
+    },
+    {
+     "name": "hop",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "db_ref",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "db_floor",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": -120.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "spectrogram_calibrated",
+      "inputs": [
+       "have:table"
       ]
      }
     ]

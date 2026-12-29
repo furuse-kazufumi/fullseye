@@ -20,8 +20,8 @@
 | `required` | 49 |
 | `suitable` | 2265 |
 | `partial` | 684 |
-| `none` | 1067 |
-| **合計** | **4065** |
+| `none` | 1069 |
+| **合計** | **4067** |
 
 ## GPU 対応率
 
@@ -119,6 +119,7 @@
 | noncoaxial | 0 | 1 | 0 | 12 | 13 |
 | oct | 0 | 3 | 0 | 10 | 13 |
 | polish | 0 | 10 | 0 | 3 | 13 |
+| signal | 0 | 11 | 1 | 1 | 13 |
 | synth | 0 | 9 | 4 | 0 | 13 |
 | walkterrain | 0 | 13 | 0 | 0 | 13 |
 | 3d | 0 | 12 | 0 | 0 | 12 |
@@ -135,7 +136,6 @@
 | perpetual | 0 | 11 | 0 | 1 | 12 |
 | photoelastic | 0 | 9 | 0 | 3 | 12 |
 | sdf_csg | 0 | 12 | 0 | 0 | 12 |
-| signal | 0 | 11 | 1 | 0 | 12 |
 | swarmflow | 0 | 5 | 0 | 7 | 12 |
 | symmetry | 0 | 8 | 4 | 0 | 12 |
 | tacdome | 0 | 7 | 0 | 5 | 12 |
@@ -315,6 +315,7 @@
 | humanoid | 0 | 0 | 0 | 4 | 4 |
 | hydrology | 0 | 4 | 0 | 0 | 4 |
 | interface | 0 | 2 | 2 | 0 | 4 |
+| io | 0 | 3 | 0 | 1 | 4 |
 | layout | 0 | 1 | 0 | 3 | 4 |
 | lensfile | 0 | 0 | 0 | 4 | 4 |
 | lidar | 0 | 2 | 1 | 1 | 4 |
@@ -380,7 +381,6 @@
 | gradient | 0 | 3 | 0 | 0 | 3 |
 | index | 0 | 0 | 3 | 0 | 3 |
 | inject | 0 | 0 | 3 | 0 | 3 |
-| io | 0 | 3 | 0 | 0 | 3 |
 | lensglobal | 0 | 0 | 0 | 3 | 3 |
 | lidar_projection | 0 | 3 | 0 | 0 | 3 |
 | looming | 0 | 3 | 0 | 0 | 3 |

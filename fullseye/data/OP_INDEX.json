@@ -1,8 +1,8 @@
 {
- "n_ops": 4065,
+ "n_ops": 4067,
  "tiers": {
   "color": 12,
-  "ledger": 3099,
+  "ledger": 3101,
   "nary": 17,
   "registry": 937
  },
@@ -31140,6 +31140,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "read_wav_channels",
+   "halcon": "",
+   "in_sort": "file",
+   "out_sort": "table",
+   "category": "io",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "file"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "rear_axle_path",
    "halcon": "",
    "in_sort": "any",
@@ -36423,6 +36437,20 @@
     "signal"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "spectrogram_calibrated",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "signal",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "spectrometer_bandpass",
