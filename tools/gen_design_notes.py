@@ -78,7 +78,7 @@ def T(s: str, lang: str) -> str:
     return (_table().get(s) or {}).get(lang) or s
 
 #: 走査から外す。生成物・仮想環境・出力先には正本が無い。
-_SKIP_DIRS = ("build/", "out/", ".venv/", ".git/", "studio_assets/")
+_SKIP_DIRS = ("_cx/", "build/", "out/", ".venv/", ".git/", "studio_assets/")
 
 #: 1 塊 = ★ を含む行から始まり、同じ字下げで続く `#` コメント行の連なり。
 #: Sphinx 風の `#:` コメントも拾う。`#` と空白だけを剥ぐと先頭に `:` が
