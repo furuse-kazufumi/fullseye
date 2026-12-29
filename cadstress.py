@@ -211,8 +211,8 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
     Returns:
         ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file`` (``None`` when the file
         names none; mm is then assumed), ``bodies`` (separate pieces), ``parts`` (all part names), ``warnings`` and ``source``.
-        Volume and centroid combine the individually checked parts and are both ``None`` if any part fails.
-        各部品の名前を返す。体積と重心は部品ごとの検証結果から求め、検証できない部品があればともに ``None``。
+        Volume and centroid combine the individually checked parts and are both ``None`` if any part fails; ``warnings`` then names the part.
+        Parts that overlap are counted twice: two copies in the same place give twice the volume.
         :func:`cad_solve_stress` takes the table as its shape.
 
     Raises:

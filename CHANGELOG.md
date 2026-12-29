@@ -28,6 +28,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   without a measurement, a smaller halo, colour images) runs as before, with a warning. `trusted_callable=True` turns the warning off.
 - Fullseye Studio keeps a read-only copy of the input image so cached results stay consistent when the caller
   edits the original array. Assign a new image or call `set_image` to update the pipeline input.
+- `cad_read_step` in earlier versions could return a wrong volume without a warning for a mesh that is not closed (7 of 79 real files).
+  The volume is now `None` in that case and a warning names the part. The result also has `centroid_mm` and `parts`, and `cad_solve_stress`
+  refuses a part without a volume.
 
 ### Results that say why an answer is undecided
 
