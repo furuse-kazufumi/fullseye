@@ -1,0 +1,130 @@
+{
+  "owners": [
+    {
+      "stage": 2,
+      "wave": "M1",
+      "file": "imgevolve.py"
+    },
+    {
+      "stage": 7,
+      "wave": "M3",
+      "file": "studio.py"
+    },
+    {
+      "stage": 8,
+      "wave": "X1",
+      "file": "api.py"
+    },
+    {
+      "stage": 8,
+      "wave": "X1",
+      "file": "backend_safe.py"
+    },
+    {
+      "stage": 8,
+      "wave": "X1",
+      "file": "engine.py"
+    },
+    {
+      "stage": 10,
+      "wave": "X2",
+      "file": "studio_program.py"
+    },
+    {
+      "stage": 10,
+      "wave": "X2",
+      "file": "fullseye/abi_bridge.py"
+    },
+    {
+      "stage": 10,
+      "wave": "X2",
+      "file": "fullseye/c_api_bridge.py"
+    },
+    {
+      "stage": 10,
+      "wave": "X2",
+      "file": "fullseye/mcp/catalog.py"
+    },
+    {
+      "stage": 10,
+      "wave": "X2",
+      "file": "fullseye/mcp/server.py"
+    },
+    {
+      "stage": 11,
+      "wave": "O1",
+      "file": "ops.py",
+      "function": "_effective_out_sort"
+    },
+    {
+      "stage": 11,
+      "wave": "O1",
+      "file": "ops.py",
+      "function": "_wrap_unguarded"
+    },
+    {
+      "stage": 12,
+      "wave": "A1",
+      "file": "backends_auto.py",
+      "function": "build"
+    },
+    {
+      "stage": 12,
+      "wave": "T1",
+      "file": "backends_typed.py"
+    },
+    {
+      "stage": 13,
+      "wave": "N1b",
+      "file": "fast.py"
+    },
+    {
+      "stage": 14,
+      "wave": "B2",
+      "file": "backends_r3.py"
+    },
+    {
+      "stage": 14,
+      "wave": "S1",
+      "file": "backends_bridge.py"
+    },
+    {
+      "stage": 15,
+      "wave": "S5",
+      "file": "imgops_nary.py"
+    },
+    {
+      "stage": 16,
+      "wave": "X3",
+      "file": "fscript.py"
+    },
+    {
+      "stage": 16,
+      "wave": "X3",
+      "file": "recipes.py"
+    }
+  ],
+  "exempt_tools": {
+    "tools/audit_nan_inputs.py": "Offline audit of NaN handling in the historical contracts.",
+    "tools/bench_gpu_crossover.py": "Offline timing probe with its own input eligibility filter.",
+    "tools/bench_ops.py": "Offline benchmark using the stored 1.x sort spellings.",
+    "tools/check_fallback_parity.py": "Compares existing 1.x fallback routes outside the operator runtime.",
+    "tools/evolve_loop.py": "Offline evolution probe uses legacy candidate selection.",
+    "tools/gen_mcp_data.py": "Generator reads the existing operator metadata for the MCP artifact.",
+    "tools/gen_op_facets.py": "Generator reads declared sorts for search facets.",
+    "tools/gen_op_figures.py": "Generator chooses inputs and rendering based on the existing declarations.",
+    "tools/gen_recipe_index.py": "Generator reads stored recipe sort spellings.",
+    "tools/impl_differential.py": "Offline comparison of backend implementations.",
+    "tools/impl2/blank_probe.py": "Offline implementation parity probe with fixed 1.x sort conventions.",
+    "tools/impl2/border_probe.py": "Offline boundary probe with input shapes selected by legacy sorts.",
+    "tools/impl2/connect_probe.py": "Offline connectivity probe of legacy candidates.",
+    "tools/impl2/knob_probe.py": "Offline knob probe with test values for the legacy sorts.",
+    "tools/impl2/norm_probe.py": "Offline normalization probe independent of runtime kind validation.",
+    "tools/impl2/pilot.py": "Offline implementation pilot using the historical input vocabulary.",
+    "tools/impl2/quant_probe.py": "Offline quantization probe of historical declarations.",
+    "tools/opdocs.py": "Documentation generator renders the existing declarations.",
+    "tools/probe_studio_web/verify_ops_body.py": "Offline comparison against the Studio Web probe.",
+    "tools/promote_gate.py": "Candidate promotion probe uses the current legacy eligibility checks.",
+    "tools/type_connectivity.py": "Offline inventory of legacy connectivity comparisons."
+  }
+}

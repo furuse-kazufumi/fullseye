@@ -869,3 +869,28 @@ def pytest_collection_modifyitems(config, items):
     if unmatched:
         print("[fullseye-ci] %d selection entries matched no collected test (e.g. a script that "
               "is not a parameter of its runner): %s" % (len(unmatched), unmatched[:20]))
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "conv_change(op_id, rule): expected 2.0.0 convention change")
+
+
+@pytest.hookimpl(specname="pytest_collection_modifyitems", trylast=True)
+def pytest_apply_conv_changes(items):
+    """適用済みの印だけ strict xfail にする。Mark applied convention changes as strict xfails."""
+    marked = [(item, list(item.iter_markers("conv_change"))) for item in items]
+    if not any(marks for _, marks in marked):
+        return
+    from fullseye.conventions.warn import change_key, load_applied
+
+    try:
+        applied = load_applied()
+        for item, marks in marked:
+            for mark in marks:
+                if len(mark.args) != 2 or mark.kwargs:
+                    raise ValueError(f"{item.nodeid}: conv_change requires op_id and rule")
+                if change_key(*mark.args) in applied:
+                    item.add_marker(pytest.mark.xfail(strict=True, reason=f"Applied convention {mark.args!r}"),
+                                    append=False)
+    except (OSError, ValueError) as exc:
+        raise pytest.UsageError(f"Invalid convention change marker or ledger: {exc}") from exc
