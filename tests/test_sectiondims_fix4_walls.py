@@ -81,3 +81,45 @@ def test_coarse_island_covers_the_original_circle_with_estimated_noise():
     assert result["noise_source"] == "estimated"
     assert abs(result["min_mm"]-2*radius) <= result["uncertainty"]["min_mm"]
     assert abs(result["max_mm"]-4*(2-math.sqrt(2))) <= result["uncertainty"]["max_mm"]
+
+
+@pytest.mark.parametrize("noise", [0., None])
+def test_sharp_burr_on_a_sheet_end_corner_has_zero_infimum(noise):
+    """The end-corner wedge admits arbitrarily small disks. / 端の角にあるバリに任意に小さい円が入る。"""
+    w, t = 12., 2.
+    tip = [w+.04, t+.09]
+    ring = _sample_polygon([[0, 0], [w, 0], [w, t-.025], tip, [w-.025, t], [0, t]], .57)
+    result = fs.section_wall_thickness([ring], noise_mm=noise)
+    assert result["min_mm"] == 0.
+    assert result["min_at"][0] == pytest.approx(tip)
+    assert result["min_at"][1] == pytest.approx(tip)
+    assert result["max_mm"] == pytest.approx(t)
+
+
+def test_four_point_island_covers_circle_diameter_without_declared_noise():
+    """Keep the circular interpretation of a coarse island. / 粗い島の点列が円を表す場合を含める。"""
+    outer = _sample_polygon([[0, 0], [14, 0], [14, 12], [0, 12]], .61)
+    hole = _sample_polygon([[2, 2], [12, 2], [12, 10], [2, 10]], .61)
+    a = np.array([.08, 1.45, 3.19, 4.83])
+    radius = .78
+    island = [7, 6]+radius*np.column_stack([np.cos(a), np.sin(a)])
+    result = fs.section_wall_thickness([outer, hole, island])
+    assert result["noise_source"] == "estimated"
+    assert abs(result["min_mm"]-2*radius) <= result["uncertainty"]["min_mm"]
+    assert abs(result["max_mm"]-4*(2-math.sqrt(2))) <= result["uncertainty"]["max_mm"]
+
+
+def test_round_island_does_not_widen_a_separately_resolved_frame_minimum():
+    """Propagate separate component bounds. / 成分ごとの誤差幅を伝える。"""
+    t = .65
+    outer = _sample_polygon([[0, 0], [14, 0], [14, 12], [0, 12]], .61)
+    hole = _sample_polygon([[t, t], [14-t, t], [14-t, 12-t], [t, 12-t]], .61)
+    a = np.arange(6)*np.pi/3 + np.array([.02, -.04, .08, .06, -.08, -.01])
+    radius = 1.5
+    island = [7, 6]+radius*np.column_stack([np.cos(a), np.sin(a)])
+    result = fs.section_wall_thickness([outer, hole, island])
+    frame = fs.section_wall_thickness([outer, hole])
+    half = result["uncertainty"]["min_mm"]
+    assert abs(result["min_mm"]-t) <= half
+    assert half == pytest.approx(frame["uncertainty"]["min_mm"])
+    assert abs(result["max_mm"]-2*radius) <= result["uncertainty"]["max_mm"]
