@@ -580,7 +580,11 @@ def verify_mcp() -> dict:
     from fullseye.opsearch import _graph
 
     ledger = json.loads(OUT.read_text(encoding="utf-8"))
-    isolated = {e["op"]: e for e in _graph()["edges"] if (e.get("executor") or {}).get("isolation") == "worker"}
+    # The running server adds two mesh operators by hand (fullseye/mcp/tables.py, mesh_edges; tests/test_mcp_large_tables.py runs them).
+    #   They are not in this ledger, so the names come from the graph as it is stored / 実行時に足す 2 本は台帳の外なので、名前は保存された側から取る
+    stored = json.loads((ROOT / "fullseye" / "data" / "OP_GRAPH.json").read_text(encoding="utf-8"))
+    names = {e["op"] for e in stored["edges"] if (e.get("executor") or {}).get("isolation") == "worker"}
+    isolated = {e["op"]: e for e in _graph()["edges"] if e["op"] in names}
     if set(isolated) != set(ledger["ops"]):
         raise SystemExit("OP_GRAPH does not match docs/mcp_isolated_ops.json; run tools/gen_op_facets.py first")
     cat = Catalog.load()
