@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**58,461 Regressionstests** — in 1.4.0 enthalten, Commit `fea650a75a`, am 2026-12-30 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
+**58,834 Regressionstests** — in 1.4.1 enthalten, Commit `e2bcdc373e`, am 2026-12-30 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -106,7 +106,7 @@ Nicht gemessen: plausible, aber falsche Werte (Abstand zur Grundwahrheit), Gesch
 
 ### Verifikationsstufe
 
-Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.4.0) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
+Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, von `tools/gen_maturity.py` aus dem aktuellen Stand (pyproject-Version 1.4.1) erzeugt; Stufen erklärt in [MATURITY.md](MATURITY.md)).
 
 | Stufe | Bedeutung | Fähigkeiten |
 |---|---|---|
@@ -115,7 +115,7 @@ Die 102 Fähigkeiten, aufgeteilt nach Art der Prüfung (`docs/maturity.json`, vo
 | `validated-public-real-data` | ein Beispiel mit öffentlichen Messdaten läuft in einem Gate | 9 |
 | `validated-hardware` | an Hardware validiert (nur über angenommene externe Berichte) | 0 |
 
-Von 546 Beispielen werden 541 tatsächlich von einem Gate ausgeführt.
+Von 548 Beispielen werden 543 tatsächlich von einem Gate ausgeführt.
 
 ### Operatorzahlen pro Version
 
@@ -137,9 +137,9 @@ Von 546 Beispielen werden 541 tatsächlich von einem Gate ausgeführt.
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
 | 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
+| 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,834 |
 
 - Der HALCON-Wert 323 für 0.1.0–0.1.8 ist der damals festgehaltene Wert; ab 0.1.9 beträgt er nach geänderter Zählung 979 (keine 656 neuen Implementierungen).
 - 0.2.0 ist die erste Version, deren Index das typisierte Register enthält: 918 → 1,942 ist eine Änderung der Zählweise, keine neue Implementierung (das Register gab es ab 0.1.6, aber außerhalb des Index).
@@ -566,16 +566,16 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 ## Einen Operator finden
 
-**4,071 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
+**4,076 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
 
-**Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3099/3099, Fassade `fullseye.<name>` 871/1776 — **die Fassade ist erst zur Hälfte abgedeckt**.
+**Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3104/3104, Fassade `fullseye.<name>` 872/1777 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4071 Notizen verweisen **3974** auf mindestens ein lauffähiges Beispiel (97 ohne), **3881** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4071.
+**Gemessener Inhalt**: von 4076 Notizen verweisen **3982** auf mindestens ein lauffähiges Beispiel (94 ohne), **3886** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4076.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|
 | `2d` | 966 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 793 | [INDEX](ops/drive/INDEX.md) |
+| `drive` | 797 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 519 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
@@ -628,11 +628,11 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 | `acceptance` | 8 | [INDEX](ops/acceptance/INDEX.md) · [guide](ops/acceptance/guides/optical_3d_acceptance.md) |
 | `aoi` | 8 | [INDEX](ops/aoi/INDEX.md) · [guide](ops/aoi/guides/aoi_frontend.md) |
 | `rangedoppler` | 8 | [INDEX](ops/rangedoppler/INDEX.md) · [guide](ops/rangedoppler/guides/fmcw_range_doppler.md) |
-| `solidconv` | 8 | [INDEX](ops/solidconv/INDEX.md) |
 | `planeconv` | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [guide](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
 | `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
+| `solidconv` | 6 | [INDEX](ops/solidconv/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
 | `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
@@ -866,7 +866,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## Dokumentkarte — alle 371
 
-Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 4,071 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
+Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 4,076 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
 
 **Getting started**(13)
 

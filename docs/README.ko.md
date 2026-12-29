@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 58,461건** — 1.4.0에 포함, commit `fea650a75a`, 2026-12-30에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
+**회귀 테스트 58,834건** — 1.4.1에 포함, commit `e2bcdc373e`, 2026-12-30에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.0)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.1)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: ko
 | `validated-public-real-data` | 공개 실측 데이터를 쓰는 예가 게이트에서 실제로 실행됨 | 9 |
 | `validated-hardware` | 실기로 검증(외부 보고를 수리한 경우에만) | 0 |
 
-예 546건 중 게이트가 실제로 실행하는 것은 541건.
+예 548건 중 게이트가 실제로 실행하는 것은 543건.
 
 ### 버전별 연산자 수
 
@@ -137,9 +137,9 @@ lang: ko
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
 | 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
+| 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,834 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -566,16 +566,16 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 ## 연산자 찾기
 
-**4,071개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
+**4,076개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
 
-**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3099/3099, 한 줄 파사드 `fullseye.<이름>` 871/1776 — **파사드는 아직 절반**.
+**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3104/3104, 한 줄 파사드 `fullseye.<이름>` 872/1777 — **파사드는 아직 절반**.
 
-**내용 실측**: 4071건 중 실행 가능한 예제가 붙은 것은 **3974**건(97건은 없음), 사용법이 120자 이상인 것은 **3881**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4071건 모두.
+**내용 실측**: 4076건 중 실행 가능한 예제가 붙은 것은 **3982**건(94건은 없음), 사용법이 120자 이상인 것은 **3886**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4076건 모두.
 
 | 차원 | 연산자 수 | 입구 |
 |---|---:|---|
 | `2d` | 966 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 793 | [INDEX](ops/drive/INDEX.md) |
+| `drive` | 797 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 519 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
@@ -628,11 +628,11 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `acceptance` | 8 | [INDEX](ops/acceptance/INDEX.md) · [guide](ops/acceptance/guides/optical_3d_acceptance.md) |
 | `aoi` | 8 | [INDEX](ops/aoi/INDEX.md) · [guide](ops/aoi/guides/aoi_frontend.md) |
 | `rangedoppler` | 8 | [INDEX](ops/rangedoppler/INDEX.md) · [guide](ops/rangedoppler/guides/fmcw_range_doppler.md) |
-| `solidconv` | 8 | [INDEX](ops/solidconv/INDEX.md) |
 | `planeconv` | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [guide](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
 | `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
+| `solidconv` | 6 | [INDEX](ops/solidconv/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
 | `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
@@ -861,7 +861,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 문서 지도 — 전 371건
 
-**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,071건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
+**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,076건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
 
 **Getting started**(13)
 

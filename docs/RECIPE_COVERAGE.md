@@ -13,7 +13,7 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 | 2-D の category の網羅 | 25 / 49 |
 | 使った op(重複なし) | 431 |
 | 真値の門つき | 257 |
-| runner | mcp 133, python 148 |
+| runner | mcp 134, python 147 |
 | 型の切れ目 | 合計 0(切れ目のあるレシピ 0) |
 | GPU 経路の切り替わり | 合計 96(測ったレシピ 247、GPU 段を含む 127、未計測 34、snapshot `a3f91eae72`) |
 
@@ -46,7 +46,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | converge | 6 | 2 | 2 |
 | dem | 25 | 2 | 3 |
 | display | 1 | 1 | 1 |
-| drive | 793 | 10 | 15 |
+| drive | 797 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
 | fit | 5 | 2 | 2 |
@@ -85,7 +85,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | shape2d | 38 | 2 | 5 |
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
-| solidconv | 5 | 1 | 2 |
+| solidconv | 6 | 1 | 2 |
 | spc | 61 | 4 | 6 |
 | specular | 20 | 6 | 6 |
 | symbol | 33 | 1 | 1 |
@@ -333,7 +333,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | Analyze — count polynomial roots inside a circle (argument principle) | math | analysis | python | 3 | 0 | 1 | 2 | あり |
 | Measure — condition number of a measured covariance (anisotropy / ill-conditioning) | math | analysis | mcp | 2 | 0 | 0 | 0 | あり |
 | Measure — principal axes of a scatter (covariance eigen-decomposition) | math | measurement | python | 2 | 0 | 0 | 0 | あり |
-| Sense — dominant vibration frequency after band-pass filtering | oned | sensing | python | 2 | 0 | 0 | 0 | あり |
+| Sense — dominant vibration frequency after band-pass filtering | oned | sensing | mcp | 2 | 0 | 0 | 0 | あり |
 | Measure — count zero crossings of a smoothed profile (1-D function) | oned | measurement | mcp | 2 | 0 | 1 | 1 | あり |
 | Measure — amplitude of a vibration via its Hilbert envelope | oned | measurement | mcp | 2 | 0 | 1 | 1 | あり |
 | Inspect — process capability Cp / Cpk against spec limits | spc | inspection | python | 1 | 0 | 0 | 0 | あり |

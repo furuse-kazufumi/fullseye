@@ -96,7 +96,7 @@ Operator index by name: https://furuse.work/ops/INDEX.en.html · example scripts
 - Reconstruct slices from projections (CT): radon_transform → ring_artifact_remove → beam_hardening_correct → fbp_volume → vol_rle_components → vol_rle_volume / examples: poc_ct_fidelity, poc_ct_void_morphology
 - Write typed op results as JSON and read them back bit-for-bit: ops: to_json, from_json, to_jsonable, from_jsonable, save_json, load_json, to_json_lines, from_json_lines, as_value, apply_json, is_envelope / examples: typed_results_json
 - Render typed op results as Markdown, with an exact JSON block to read back: ops: to_markdown, json_block, extract_json, report / examples: typed_results_markdown
-- Diagnose faults from vibration and sound: bandpass → envelope → envelope_spectrum → find_peaks → bearing_defect_frequencies / examples: poc_bearing_diagnosis, poc_rail_corrugation
+- Diagnose faults from vibration and sound: spectral_kurtosis → envelope_spectrum → bearing_defect_frequencies / examples: poc_bearing_diagnosis, poc_rail_corrugation
 - A virtual SEM — solve the electron-solid interaction by Monte Carlo and see, scored against measured data, how voltage, detector and charging change the image and the measured line width: material_electron_properties → sem_electron_mc → sem_line_profile → sem_cd_measure → sem_image / examples: poc_virtual_sem_kv_cd_bse
 - Carve a solid out of silhouettes (visual hull): synthesize_silhouette → visual_hull → vol_rle_components → vol_rle_volume / examples: space_carving, poc_livestock_body_volume
 - Turn a 3-D scan into a volume: vol_rle_components → vol_rle_volume → mesh_volume / examples: poc_stockpile_volume, poc_lidar_terrain_change

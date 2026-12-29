@@ -2,7 +2,7 @@
   "method": "minimal tools schema plus only LLM-visible content[].text from find_ops(limit=7, typed), plan(k=7), and cards; UTF-8 JSON bytes/4; structuredContent excluded",
   "scope": "Counts discovery through planning/cards only; execution and answer-correctness evaluation are excluded.",
   "tool_profiles": {
-    "full_tokens": 8121,
+    "full_tokens": 8191,
     "minimal_tokens": 1499,
     "full_tools": 28,
     "minimal_tools": 13
@@ -11,9 +11,9 @@
   "tasks": [
     {
       "task": "surface dent from reflected fringes",
-      "tool_schema_tokens": 1494,
+      "tool_schema_tokens": 1499,
       "response_tokens": 649,
-      "total_tokens": 2143,
+      "total_tokens": 2148,
       "planned": true,
       "expected": "deflectometry_phase_to_slope",
       "expected_rank": 1,
@@ -47,9 +47,9 @@
     },
     {
       "task": "locate a part for handling",
-      "tool_schema_tokens": 1494,
+      "tool_schema_tokens": 1499,
       "response_tokens": 410,
-      "total_tokens": 1904,
+      "total_tokens": 1909,
       "planned": true,
       "expected": "shape_locate",
       "expected_rank": 1,
@@ -71,9 +71,9 @@
     },
     {
       "task": "switch product and detect corners",
-      "tool_schema_tokens": 1494,
+      "tool_schema_tokens": 1499,
       "response_tokens": 459,
-      "total_tokens": 1953,
+      "total_tokens": 1958,
       "planned": true,
       "expected": "cv_good_features",
       "expected_rank": 1,
@@ -83,5 +83,5 @@
     }
   ],
   "recall_at_7": 1.0,
-  "max_tokens": 2143
+  "max_tokens": 2148
 }

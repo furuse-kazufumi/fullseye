@@ -4,7 +4,7 @@
 手で編集しない。
 
 ```
-型 102 / 変換ペア 447 / 変換を行う op のべ 2787
+型 102 / 変換ペア 447 / 変換を行う op のべ 2793
 生成器のある型 75 / 出力型に述語のある型 102
 
 ■ 袋小路 (0) ― 産めるのに、そこから他の型へ出られない
@@ -13,7 +13,7 @@
 
 ■ 構造的に到達不能 (0) ― 不動点で閉じても届かない
 
-■ 専用ビルダで到達している op (482) ― 型プールだけでは届かない
+■ 専用ビルダで到達している op (483) ― 型プールだけでは届かない
    acceptance_error_budget
    acceptance_verdict
    acoustic_interface_coefficients
@@ -385,6 +385,7 @@
    scale_bar
    scene_pair_table
    scherrer_size
+   section_holes
    seg_synapse_nri
    seg_synapse_partners
    seg_wiring_exposure
@@ -506,7 +507,7 @@
 ■ 片道の変換 (225) ― A→B はあるが B→A が無い(戻せないのが正しい場合も多い)
    any              → pairs             good_shape_outline
    any              → pose              register_cross, register_cross
-   any              → rgb               cutting_edge_render
+   any              → rgb               cutting_edge_render, separation_picture
    any              → voxel             fuse_to_voxel
    axes             → image2d           axes_frame, grid_lines, ticks
    axes             → pairs             data_to_pixel
@@ -734,7 +735,7 @@
 | from \ to | angle | any | attnmap | axes | beatcube | bspline_curve | bspline_surface | calresult | camera | cimage | cloud | conn_graph | contour | coordgrid | countrate | counts | cpoints | cscalar | ctgeometry | curvature | deformation | depth | descriptor | design | efdmodel | entries | fingerprint | flow2d | flow_dense | flow_scattered | frame | gaussians | gradient | graph | hessian | histcube | image2d | images | indices | jones | keypoints | lab | labels | labels2d | lightfield | lut | mask | match | matrix | measurehandle | measurement | mesh | metrics | metrologymodel | normalmap | normals | pairs | phash | pointmap | points | polsweep | poly_surface | pose | position | positions | primitive | projstack | qimage | rgb | rgba | rgba_premul | rgbimage | rgbvideo | rgbvolume | rle_region | roots | rot_scale | scalar | score | sdf | shapemodel | shapeset | shapetable | shift | signal | simmodel | sinogram | sinostack | sprites | stokes | sweep | synapse_table | table | text | tokens | transport_plan | vector | video | volseq | volume | voxel | zscan |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | **angle** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| **any** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  | 4 |  |  |  |  |  |  |  | 1 |  |  | 1 |  |  | 2 |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  | 9 |  |  |  |  |  |  | 5 |  |  |  |  |  |  |  | 118 |  |  |  |  |  |  |  | 1 |  |
+| **any** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  |  | 4 |  |  |  |  |  |  |  | 1 |  |  | 1 |  |  | 2 |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  | 9 |  |  |  |  |  |  | 5 |  |  |  |  |  |  |  | 121 |  |  |  |  |  |  |  | 1 |  |
 | **attnmap** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |
 | **axes** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 4 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | **beatcube** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |
@@ -825,7 +826,7 @@
 | **stokes** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |
 | **sweep** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | **synapse_table** |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| **table** |  | 34 |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  | 2 |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  | 33 | 1 |  |  | 1 |  |  |  | 1 |  | 1 |  | 14 |  | 6 | 3 |  |  | 3 |  | 11 |  |  | 8 |  |  |  |  |  |  |  |  | 6 | 2 |  | 10 |  |  |  |  |  | 23 |  |  |  |  |  |  | 14 |  |  |  |  |  |  | 1 |  | 5 |  |  |  |  |  |  | 1 |  |
+| **table** |  | 34 |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  | 2 |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  | 33 | 1 |  |  | 1 |  |  |  | 1 |  | 1 |  | 14 |  | 6 | 3 |  |  | 3 |  | 11 |  |  | 8 |  |  |  |  |  |  |  |  | 7 | 2 |  | 10 |  |  |  |  |  | 23 |  |  |  |  |  |  | 14 |  |  |  |  |  |  | 1 |  | 5 |  |  |  |  |  |  | 1 |  |
 | **text** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 7 |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 18 |  |  |  |  |  |  |  |  |  |
 | **tokens** |  |  | 2 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | **transport_plan** |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  |  |  |  |  | 1 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |

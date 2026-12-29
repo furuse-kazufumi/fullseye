@@ -44,8 +44,8 @@
    "XLD": 10
   },
   "runner": {
-   "mcp": 133,
-   "python": 148
+   "mcp": 134,
+   "python": 147
   },
   "truth_gated": 257,
   "type_cuts_total": 0,
@@ -198,7 +198,7 @@
   },
   {
    "family": "drive",
-   "ops": 793,
+   "ops": 797,
    "recipes": 10,
    "ops_used": 15
   },
@@ -432,7 +432,7 @@
   },
   {
    "family": "solidconv",
-   "ops": 5,
+   "ops": 6,
    "recipes": 1,
    "ops_used": 2
   },
@@ -4804,7 +4804,7 @@
    "family": "oned",
    "task_class": "sensing",
    "halcon": null,
-   "runner": "python",
+   "runner": "mcp",
    "stages": 2,
    "ops": [
     "bandpass",
