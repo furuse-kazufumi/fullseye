@@ -1,8 +1,8 @@
 {
- "n_ops": 4055,
+ "n_ops": 4054,
  "tiers": {
   "color": 12,
-  "ledger": 3091,
+  "ledger": 3090,
   "nary": 17,
   "registry": 935
  },
@@ -33702,20 +33702,6 @@
   },
   {
    "name": "section_holes",
-   "halcon": "",
-   "in_sort": "table",
-   "out_sort": "table",
-   "category": "section",
-   "tier": "ledger",
-   "ledger": "opssolidconv",
-   "dim": "solidconv",
-   "in_sorts": [
-    "table"
-   ],
-   "gpu_tier": "none"
-  },
-  {
-   "name": "section_wall_thickness",
    "halcon": "",
    "in_sort": "table",
    "out_sort": "table",

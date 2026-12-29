@@ -13215,15 +13215,6 @@
    "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
    "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
   },
-  "solidconv/section_wall_thickness": {
-   "fp": "5eff56c51f37",
-   "en": "Measures the smallest and largest diameters of disks inscribed between opposing faces of a section.",
-   "zh": "测量截面相对边界之间内切圆的最小和最大直径。",
-   "tw": "量測截面相對邊界之間內切圓的最小和最大直徑。",
-   "ko": "단면에서 마주 보는 경계에 접하는 내접원의 최소 및 최대 지름을 측정합니다.",
-   "de": "Misst den kleinsten und größten Durchmesser von Kreisen, die an gegenüberliegenden Rändern eines Querschnitts anliegen.",
-   "hi": "अनुप्रस्थ काट की आमने-सामने की सीमाओं को छूने वाले अंतःवृत्तों के न्यूनतम और अधिकतम व्यास मापता है।"
-  },
   "solidconv/section_holes": {
    "fp": "90108970bf25",
    "en": "Measures round bores and rounded-end slots in a planar section.",

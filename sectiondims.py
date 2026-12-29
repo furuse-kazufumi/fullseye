@@ -12,12 +12,12 @@ from itertools import islice
 
 import numpy as np
 
-from _sectionwall import _EPS, _bounded_section, _check_budget, _cross, _extrema as _wall_extrema, _left, _norm
+from _sectiongeom import _EPS, _bounded_section, _check_budget, _cross, _left, _norm
 from geompred import _ring_distance, _sides, points_in_polygon
 from measure import fit_circle, fit_circle_geometric
 from planeconv import _area, _rings
 
-__all__ = ["section_wall_thickness", "section_holes", "bent_sheet"]
+__all__ = ["section_holes", "bent_sheet"]
 
 _PAIR_BATCH = 1 << 13
 _MAX_POINTS = 200_000
@@ -156,14 +156,41 @@ def _nesting(rings, op):
         depth[i] = len(containers)
         if containers:
             parent[i] = min(containers, key=lambda j: abs(areas[j]))
-    return parent, depth % 2 == 1, areas > 0
+    return parent, depth % 2 == 1
 
 
-def _estimated_noise(rings):
+def _facet_samples(r):
+    """Measure jitter on repeated triangle cuts. / 三角形の繰り返し切断から雑音を測る。"""
+    if len(r) < 8 or len(r) % 2:
+        return None
+    v = r-np.roll(r, 1, axis=0)
+    chord = v+np.roll(v, -1, axis=0)
+    length = _norm(chord)
+    safe = np.maximum(length, _EPS)
+    f = np.sum(v*chord, axis=1)/safe**2
+    dev = np.abs(_cross(v, chord))/(safe*np.sqrt(1+f**2+(1-f)**2))
+    phase = int(np.median(dev[1::2]) < np.median(dev[::2]))
+    middle = dev[phase::2]
+    ratio = np.abs(f[phase::2]-.5)
+    # 表裏で対角線が逆でも同じ分割比になる / Reversed triangle diagonals give complementary fractions.
+    jitter = np.median(middle)
+    fraction_jitter = jitter/np.median(safe[phase::2])
+    if (jitter <= .4*np.median(dev[1-phase::2]) and np.min(length[phase::2]) > _EPS
+            and np.median(ratio) < .4 and np.median(np.abs(ratio-np.median(ratio))) < .025+2*fraction_jitter):
+        return r[1-phase::2], middle
+    return None
+
+
+def _estimated_noise(rings, *, facets=False):
     """MAD of local cubic prediction residuals. / 局所三次補間残差の MAD から点の雑音を測る。"""
     residuals = []
     for r in rings:
         _check_budget()
+        if facets:
+            facet = _facet_samples(r)
+            if facet is not None:
+                residuals.extend(facet[1])
+                continue
         if len(r) < 7:
             continue
         edge = np.roll(r, -1, axis=0) - r
@@ -180,7 +207,11 @@ def _estimated_noise(rings):
         good = (variance < 9) & (_norm(tangent) > _EPS)
         delta = np.stack([np.roll(r, k, axis=0) - r for k in (2, 1, -1, -2)], axis=1)[good]
         error = np.einsum("ni,nij->nj", w[good], delta)
-        residuals.extend(np.abs(_cross(tangent[good], error)) / (_norm(tangent[good]) * np.sqrt(variance[good])))
+        normal_error = _cross(tangent[good], error) / (_norm(tangent[good]) * np.sqrt(variance[good]))
+        if facets and len(normal_error):
+            # 一様な円弧の補間偏りは雑音と区別する / Remove the interpolation bias of a regularly sampled arc.
+            normal_error -= np.median(normal_error)
+        residuals.extend(np.abs(normal_error))
     if len(residuals) < 12:
         return None
     sigma = float(np.median(residuals)) / 0.6744897501960817
@@ -206,7 +237,6 @@ class _Section:
     rings: list[np.ndarray]
     parent: np.ndarray
     hole: np.ndarray
-    ccw: np.ndarray
     origin: np.ndarray
     scale: float
     sigma: float
@@ -215,6 +245,7 @@ class _Section:
     rounding: float
     chord: float
     quantization: float
+    observed_sigma: float | None
 
     def mm(self, value):
         result = float(value) * self.scale
@@ -283,23 +314,29 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
         start = int(leftmost[np.argmin(r[leftmost, 1])])
         forward = tuple(r[(start+1) % len(r)]) < tuple(r[start-1])
         out.append(r[(start+np.arange(len(r))*(1 if forward else -1)) % len(r)])
+    holes = op == "section_holes"
+    measured = _estimated_noise(out, facets=holes) if noise_mm is None or holes else None
     if noise_mm is None:
-        measured = _estimated_noise(out)
         sigma, source = (0., "unavailable") if measured is None else (measured, "estimated")
     else:
         sigma, source = _number(noise_mm, op, "noise_mm", 0) / scale, "declared"
+        if measured is not None and measured > sigma:
+            # 同じ点から推定した幅を、宣言値で狭めない / A declaration cannot shrink the inferred point band.
+            sigma, source = measured, "estimated"
     chord = _number(chord_error_mm, op, "chord_error_mm", 0) / scale
     rounding = max(_EPS, np.finfo(float).eps * float(np.max(np.abs([lo, hi]))) / scale)
     quantization = 0.
-    if source == "declared" and sigma == 0. and op in {"bent_sheet", "section_wall_thickness"}:
+    if source == "declared" and sigma == 0. and op == "bent_sheet":
         quantization = _decimal_rounding(rings)/scale
     # 点ごとの基準幅。寸法ごとの伝播は測定モデルで行う / Reference point band. Each fit propagates its own errors.
-    point_u = (3.2 if noise_mm is None else 2.8)*sigma + 8*rounding + quantization
+    point_u = (3.2 if holes or source == "estimated" else 2.8)*sigma + 8*rounding + quantization
     if not math.isfinite(point_u+chord) or point_u+chord >= 1:
         raise ValueError(f"{op}: point uncertainty is as large as the section. Supply a better resolved outline")
-    out = _repair_boundaries(out, sigma, op)
-    parent, hole, ccw = _nesting(out, op)
-    return _Section(out, parent, hole, ccw, lo, scale, sigma, source, point_u, rounding, chord, quantization)
+    # 折返しの両端に雑音がある / Both samples at a small reversal can carry jitter.
+    repair_sigma = 2*measured if holes and measured is not None else sigma
+    out = _repair_boundaries(out, repair_sigma, op)
+    parent, hole = _nesting(out, op)
+    return _Section(out, parent, hole, lo, scale, sigma, source, point_u, rounding, chord, quantization, measured)
 
 
 def _collinear(r, *, closed=True):
@@ -343,147 +380,7 @@ def _cycle_simplify(r, tol):
     return r, idx
 
 
-def _wall_model(section, op):
-    compact = [_collinear(r) for r in section.rings]
-    if not section.sigma:
-        return compact
-    smooth = []
-    for r in section.rings:
-        ordered, ids = _cycle_simplify(r, 3.3*section.sigma)
-        if len(ids) < 3:
-            return compact
-        closed = np.vstack([ordered, ordered[0]])
-        spans = [closed[i:j+1] for i, j in zip(ids, np.r_[ids[1:], len(ordered)])]
-        starts = []
-        for p in spans:
-            # 弦の向きは残し、直線らしい標本で法線方向の雑音を平均する。
-            # Preserve chord direction and average out normal jitter on supported straight spans.
-            u = (p[-1]-p[0])/_norm(p[-1]-p[0])
-            d = (p-p[0]) @ _left(u)
-            shift = np.median(d[1:-1]) if len(p) > 3 else 0.
-            if abs(shift) > section.sigma or np.std(d) > 1.4*section.sigma:
-                shift = 0.
-            starts.append((p[0]+shift*_left(u), u, len(p)))
-        model = ordered[ids].copy()
-        for k, (a, u, na) in enumerate(starts):
-            b, v, nb = starts[k-1]
-            det = _cross(v, u)
-            if abs(det) >= .2 and min(na, nb) >= 4:
-                p = a + u*(_cross(b-a, v)/_cross(u, v))
-                if _norm(p-model[k]) <= section.sigma:
-                    model[k] = p
-        smooth.append(model)
-    try:
-        _repair_boundaries(smooth, 0., op)
-        parent, _, ccw = _nesting(smooth, op)
-    except ValueError:
-        return compact
-    return smooth if np.array_equal(parent, section.parent) and np.array_equal(ccw, section.ccw) else compact
-
-
-def _wall_corners(outline, section, material_left):
-    """Build material envelopes between observed chords and fitted sharps. / 観測した弦と推定角から材料の上下輪郭を作る。"""
-    tol = max(3.3*section.sigma, 32*section.rounding, 2*section.quantization)
-    ordered, ids = _cycle_simplify(outline, tol)
-    p = ordered[ids]
-    if len(p) < 4:
-        return None
-    edge = np.roll(p, -1, axis=0)-p
-    lengths = _norm(edge)
-    u = edge/lengths[:, None]
-    end = np.r_[ids[1:], len(ordered)]
-    count = end-ids
-    prev = np.roll(u, 1, axis=0)
-    bend = np.arctan2(_cross(prev, u), np.sum(prev*u, axis=1))
-    nxt = np.roll(bend, -1)
-    total = np.abs(bend+nxt)
-    flank = np.minimum(np.roll(lengths, 1), np.roll(lengths, -1))
-    supported = np.maximum(np.roll(count, 1), np.roll(count, -1)) >= 3
-    possible = ((count == 1) & (bend*nxt > 0) & (np.minimum(np.abs(bend), np.abs(nxt)) > .08)
-                & (total > .35) & (total < math.pi-.15) & (lengths < 2.5*flank)
-                & (lengths > 2*section.point_u) & (flank > 3*section.point_u))
-    weak = possible & ~supported & (np.count_nonzero(count >= 3) >= 2)
-    unresolved = [(p[j], edge[j]) for j in np.flatnonzero(weak)]
-    closed = np.vstack([ordered, ordered[0]])
-    corners = {}
-    position_u = 0.
-    for j in np.flatnonzero(possible & supported):
-        _check_budget()
-        l, r = (j-1) % len(p), (j+1) % len(p)
-        a, b = (_line_fit(closed, ids[k], end[k], section) for k in (l, r))
-        det = abs(_cross(a.u, b.u))
-        direction_u = a.angle_u+b.angle_u
-        if det <= direction_u+32*_EPS:
-            raise ValueError("section_wall_thickness: cannot bound a missed corner. Sample both adjoining flats")
-        point = _intersection(a.p, a.u, b.p, b.u)
-        join = p[r]
-        reach = np.array([(point-p[j]) @ a.u, (join-point) @ b.u])
-        if min(reach) < -section.point_u:
-            continue
-        ea = section.point_u + _norm(point-a.p)*a.angle_u
-        eb = section.point_u + _norm(point-b.p)*b.angle_u
-        half = (ea+eb)/(det-direction_u)
-        if max(reach)+half > 4*flank[j]:
-            raise ValueError("section_wall_thickness: cannot bound corner extrapolation. Sample closer to the corner")
-        if min(_norm(point-p[j]), _norm(point-join)) > _EPS:
-            corners[j] = point, (bend[j] > 0) == material_left
-            position_u = max(position_u, half)
-    if not corners:
-        return None, 0., unresolved
-
-    def profile(which):
-        output = []
-        for j, point in enumerate(p):
-            output.append(point)
-            if j in corners and (which is None or corners[j][1] == which):
-                output.append(corners[j][0])
-        ring = _collinear(np.asarray(output))
-        return ring if material_left else ring[::-1]
-
-    return [profile(None), profile(False), profile(True)], position_u, unresolved
-
-
-def _corner_limits(section, part, ids, angle, op, limits, bounds):
-    """Measure the chords, reconstructed corners and both envelopes. / 弦・復元した角・上下輪郭を測る。"""
-    options = []
-    weak = []
-    movement = 0.
-    for i, ring in zip(ids, part):
-        option = _wall_corners(section.rings[i], section, section.ccw[i] != section.hole[i])
-        profiles, half, unresolved = (None, 0., []) if option is None else option
-        options.append([ring]*3 if profiles is None else profiles)
-        weak.extend(unresolved)
-        movement = max(movement, half)
-    values = [limits]
-    numeric = [bounds]
-    for profile in zip(*options) if movement else ():
-        try:
-            _repair_boundaries(list(profile), 0., op)
-            parent, _, ccw = _nesting(profile, op)
-        except ValueError as exc:
-            raise ValueError(f"{op}: plausible corners change boundary topology. Sample the missing corners") from exc
-        if parent[0] != -1 or not ccw[0] or np.any(parent[1:] != 0) or np.any(ccw[1:]):
-            raise ValueError(f"{op}: plausible corners change boundary topology. Sample the missing corners")
-        alt, alt_u, _, ok = _wall_extrema(profile, angle)
-        if not ok:
-            raise ValueError(f"{op}: cannot bound opposed contacts at a missing corner. Sample the corner")
-        values.append(alt)
-        numeric.append(alt_u)
-    chosen = values[1] if movement else limits
-    for a, edge in weak:
-        # 支えのない弦で対向が成立する最小値は確定できない。
-        # A possible corner without two supported flats cannot certify an active minimum.
-        for contact in chosen[0][1][1:]:
-            d = contact-a
-            f = np.clip(d @ edge/(edge @ edge), 0., 1.)
-            if _norm(d-f*edge) <= 2*section.point_u:
-                raise ValueError(f"{op}: cannot bound a minimum on an unsupported corner. Sample both adjoining flats")
-    spread = np.max(np.abs([[v[0]-q[0] for v, q in zip(pair, chosen)] for pair in values]), axis=0)
-    angular = max(math.sin(angle/2)**2, _EPS)
-    return chosen, np.max(numeric, axis=0), spread+2*movement/angular
-
-
-def _chord_sag(ring, *, paired=False, continuous=False):
+def _chord_sag(ring):
     """Estimate sag from nearby arc chords. / 近傍の円弧の弦から矢高を推定する。"""
     edge = np.roll(ring, -1, axis=0)-ring
     prev = np.roll(edge, 1, axis=0)
@@ -495,189 +392,11 @@ def _chord_sag(ring, *, paired=False, continuous=False):
     curvature = np.where(smooth & comparable, 2*np.abs(bend)/(prior*length*_norm(prev+edge)), 0.)
     other = np.roll(curvature, -1)
     k = np.maximum(curvature, other)
-    if continuous:
-        k = np.where((curvature > 0) & (other > 0) & (bend*np.roll(bend, -1) > 0), k, 0.)
     sag = k*length**2/(4*(1+np.sqrt(np.maximum(0, 1-(k*length/2)**2))))
-    if paired:
-        # 一本の短い弦で切られた直角の丸み / A quarter fillet cut by a single short chord.
-        following = np.roll(length, -1)
-        orthogonal = np.abs(np.sum(prev*np.roll(edge, -1, axis=0), axis=1)) <= .04*prior*following
-        trans = (length < .65*np.minimum(prior, following)) & orthogonal
-        sag = np.maximum(sag, np.where(trans, .5*length*math.tan(math.pi/8), 0.))
     return float(sag.max())
 
 
-def _wall_burrs(ring, section, angle):
-    """Find local protrusions between two supported portions of one flat. / 同一直線上の両側の面に挟まれたバリを探す。"""
-    n = len(ring)
-    if n < 6 or n > 1024:
-        return ring, []
-    edge = np.roll(ring, -1, axis=0)-ring
-    length = _norm(edge)
-    axis = edge/length[:, None]
-    ids = np.arange(n)
-    keep = np.ones(n, dtype=bool)
-    found = []
-    position_u = 2*section.point_u
-    for span in range(2, min(6, n-2)):
-        j = (ids+span+1) % n
-        flank = np.minimum(length, length[j])
-        gap = ring[j]-np.roll(ring, -1, axis=0)
-        width = np.sum(gap*axis, axis=1)
-        aligned = ((np.sum(axis*axis[j], axis=1) > 0) & (np.abs(_cross(axis, gap)) <= position_u)
-                   & (np.abs(_cross(axis, edge[j])) <= position_u))
-        possible = aligned & (width > position_u) & (width < flank/2)
-        for i in np.flatnonzero(possible):
-            region = np.arange(i, i+span+3) % n
-            if not keep[region].all():
-                continue
-            inside = region[2:-2]
-            rise = -_cross(axis[i], ring[inside]-ring[region[1]])
-            peak = int(np.argmax(rise))
-            height = rise[peak]
-            if height <= position_u or height > flank[i]/4 or rise.min() < -position_u:
-                continue
-            before, after = axis[(inside-1) % n], axis[inside]
-            sharp = (_cross(before, after) > 0) & (np.sum(before*after, axis=1) <= math.cos(angle))
-            keep[inside] = False
-            found.append((ring[inside[peak]], height, ring[inside[sharp]]))
-    return ring[keep], found
-
-
-@_bounded_section
-def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float | None = None,
-                           noise_mm: float | None = None, chord_error_mm: float = 0.) -> dict:
-    """断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm.
-
-    Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. The two
-    contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
-    are disk diameters. ``min_at`` and ``max_at`` give the two contacts and
-    ``min_centre_mm`` and ``max_centre_mm`` give the disk centres. For annotation
-    pass ``min_label`` or ``max_label`` as ``label_fmt`` with ``unit=""``.
-    ``dimension`` distinguishes wall thickness around a void or along a resolved
-    sheet from the width of a solid shape. A resolved bend measures thickness
-    from paired tangent faces, including when the samples miss part of an arc.
-    ``burrs`` locates small outward projections between flat
-    spans. When detected, ``min_with_burr_mm`` and ``min_without_burr_mm`` give
-    the measured minimum and the minimum after continuing the adjoining flat.
-    A sharp burr with opposed flanks can have a zero infimum at its tip.
-
-    The segment calculation bounds entire contact intervals. Very finely faceted
-    circular outlines can use concentric bounds on all eligible disks. The legacy
-    positive ``step_mm`` argument is accepted for compatibility. ``samples`` and
-    ``accepted`` now count candidate disks tested and accepted.
-
-    ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
-    noise or set it to zero for exact points. A cut with insufficient data to
-    estimate noise requires a declaration. ``chord_error_mm`` is a maximum sag
-    per boundary for mesh cuts. At a missed corner the adjacent flats bound the
-    location of the sharp and the result covers the chord and material envelopes.
-    It presumes the same opposing features and topology on the underlying
-    surfaces. Unbounded corners, invalid cuts and walls within uncertainty raise
-    ``ValueError``. Large searches can refuse within the 5 s work limit. A cut
-    cannot reveal features entirely between samples.
-
-    閉じた輪の対向する接点で内接円の最小・最大直径を測る。接点、円の中心、直径のラベルを返す。
-    ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
-    ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
-    雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
-    解像できる曲げ板の肉厚は、円弧の点が欠けても対向する接線連続面から求める。
-    平坦部のバリは位置と高さを返し、除去前後の最小値を示す。鋭いバリでは先端の最小値の下限がゼロになる。
-    対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
-    """
-    op = "section_wall_thickness"
-    angle = math.radians(_number(opposite_deg, op, "opposite_deg", 0, 180, positive=True))
-    step = None if step_mm is None else _number(step_mm, op, "step_mm", 0, positive=True)
-    section = _section(rings, noise_mm, op, chord_error_mm)
-    if section.source == "unavailable":
-        raise ValueError(f"{op}: point noise cannot be estimated. Supply noise_mm or more samples along the faces")
-    model = _wall_model(section, op)
-    model = [r if ccw != hole else r[::-1] for r, ccw, hole in zip(model, section.ccw, section.hole)]
-    low, high = (math.inf, None), (-math.inf, None)
-    numerical = np.zeros(2)
-    tested = accepted = 0
-    sag = 0.
-    corner_allowance = np.zeros(2)
-    all_walls = True
-    burrs = []
-    sharp_tip = None
-    clean_min, clean_numeric = math.inf, 0.
-    for i in np.flatnonzero(~section.hole):
-        ids = [i, *np.flatnonzero(section.parent == i)]
-        part = [model[j] for j in ids]
-        clean_part = []
-        has_burr = False
-        for j, outline in zip(ids, part):
-            cleaned, defects = _wall_burrs(outline, section, angle)
-            clean_part.append(cleaned)
-            for where, height, sharp in defects:
-                has_burr = True
-                burrs.append({"ring": int(j), "at_mm": section.xy(where), "height_mm": section.mm(height),
-                              "height_uncertainty_mm": section.mm(2*section.point_u)})
-                if len(sharp):
-                    sharp_tip = sharp[0]
-        sheet = _bend_wall(section, section.rings[i], part[0]) if len(part) == 1 and not has_burr else None
-        all_walls &= len(part) > 1 or sheet is not None
-        if sheet is None:
-            limits, bounds, count, valid = _wall_extrema(part, angle)
-            if not valid:
-                raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
-            if not section.sigma:
-                sag = max(sag, *(_chord_sag(r, paired=len(part) > 1, continuous=len(part) == 1) for r in part))
-            if sum(map(len, part)) < 1024:
-                limits, bounds, corners_u = _corner_limits(section, part, ids, angle, op, limits, bounds)
-                corner_allowance = np.maximum(corner_allowance, corners_u)
-        else:
-            limits, bounds, count, valid = sheet
-        numerical = np.maximum(numerical, bounds)
-        if has_burr:
-            try:
-                _repair_boundaries(clean_part, 0., op)
-                parent, _, _ = _nesting(clean_part, op)
-            except ValueError as exc:
-                raise ValueError(f"{op}: cannot resolve the outline under the burr. Sample the adjoining faces") from exc
-            if parent[0] != -1 or np.any(parent[1:] != 0):
-                raise ValueError(f"{op}: removing the burr changes boundary topology. Sample the adjoining faces")
-            clean_limits, clean_u, _, ok = _wall_extrema(clean_part, angle)
-            if not ok:
-                raise ValueError(f"{op}: cannot resolve opposite contacts without the burr. Sample both faces")
-            clean_min = min(clean_min, clean_limits[0][0])
-            clean_numeric = max(clean_numeric, clean_u[0])
-        else:
-            clean_min = min(clean_min, limits[0][0])
-        tested += count
-        accepted += valid
-        if limits[0][0] < low[0]:
-            low = limits[0]
-        if limits[1][0] > high[0]:
-            high = limits[1]
-    angular = max(math.sin(angle/2)**2, _EPS)
-    boundary = (2*(max(sag, section.chord)+section.quantization) + 128*section.rounding)/angular
-    noise = (section.sigma/angular)*np.array([7.4, 4.8] if section.source == "declared" else [8., 5.4])
-    errors = boundary+noise+numerical+corner_allowance
-    if sharp_tip is not None:
-        low = 0., (sharp_tip, sharp_tip, sharp_tip)
-    elif low[0] <= errors[0]:
-        raise ValueError(f"{op}: the thinnest wall is within uncertainty. Improve point accuracy or use a finer CAD mesh")
-    result = {"dimension": "wall_thickness" if all_walls else "shape_width", "samples": tested,
-              "accepted": accepted, "step_mm": step, "uncertainty": {}, **section.noise()}
-    for label, (value, (centre, a, b)), error in zip(("min", "max"), (low, high), errors):
-        diameter, half = section.mm(value), section.mm(error)
-        result[label+"_mm"] = diameter
-        result[label+"_at"] = (section.xy(a), section.xy(b))
-        result[label+"_centre_mm"] = section.xy(centre)
-        result[label+"_label"] = f"{diameter:.6g} ± {half:.2g} mm"
-        result["uncertainty"][label+"_mm"] = half
-    result["burrs"] = burrs
-    if burrs:
-        result["min_with_burr_mm"] = result["min_mm"]
-        result["min_without_burr_mm"] = section.mm(clean_min)
-        result["uncertainty"]["min_with_burr_mm"] = result["uncertainty"]["min_mm"]
-        result["uncertainty"]["min_without_burr_mm"] = section.mm(errors[0]+clean_numeric+4*section.point_u/angular)
-    return result
-
-
-def _fit_error(jac, gradients, section, *, model_error=0.):
+def _fit_error(jac, gradients, section, *, model_error=0., chord=None):
     """Propagate fit residuals into the requested dimensions. / 当てはめの残差を各寸法の誤差に伝える。"""
     try:
         u, singular, v = np.linalg.svd(jac, full_matrices=False)
@@ -686,8 +405,8 @@ def _fit_error(jac, gradients, section, *, model_error=0.):
     if len(singular) < jac.shape[1] or singular[-1] <= 64*_EPS*singular[0]:
         raise ValueError("Dimension fit needs more independent points on the feature")
     influence = ((gradients @ v.T)/singular) @ u.T
-    factor = 4. if section.source == "estimated" else 3.6
-    bias = section.chord + 32*section.rounding + section.quantization + model_error
+    factor = 4. if chord is not None or section.source == "estimated" else 3.6
+    bias = (section.chord if chord is None else chord) + 32*section.rounding + section.quantization + model_error
     return factor*section.sigma*np.linalg.norm(influence, axis=1) + bias*np.sum(np.abs(influence), axis=1)
 
 
@@ -790,7 +509,7 @@ def _faceted_bore(points, section, circle_rms):
     return best
 
 
-def _slot(points, section):
+def _slot(points, section, circle_rms, shape_sigma):
     """Fit parallel sides and two tangent semicircles. / 二つの平行辺と接する半円を当てはめる。"""
     from scipy.optimize import least_squares
 
@@ -803,7 +522,7 @@ def _slot(points, section):
     lo, hi = local.min(axis=0), local.max(axis=0)
     c0 = c0 + (lo[0]+hi[0])*u/2 + (lo[1]+hi[1])*_left(u)/2
     half, r0 = (hi-lo)/2
-    if half-r0 <= section.sigma:
+    if half-r0 <= shape_sigma:
         return None
 
     def evaluate(v, *, jac=False):
@@ -827,27 +546,33 @@ def _slot(points, section):
         return None
     c, phi, run, r = fit.x[:2], *fit.x[2:]
     rms = float(np.sqrt(np.mean(fit.fun**2)))
-    if rms > 1.5*section.sigma + section.chord + 128*section.rounding:
-        return None
-    gradients = np.vstack([np.eye(5), [0, 0, 0, 2, 2]])
-    try:
-        # 弦の偏りは標本数で小さくならない / A cap's chord bias does not average away with more samples.
-        bias = max(0., rms-section.sigma) if section.chord else rms
-        ucx, ucy, ua, uh, ur, ul = _fit_error(fit.jac, gradients, section, model_error=bias+section.sigma**2/r)
-    except ValueError:
-        return None
-    if run <= uh or r <= ur or ua >= math.pi/4:
+    if rms >= .7*circle_rms:
         return None
     u = np.array([math.cos(phi), math.sin(phi)])
     x, y = (points-c) @ u, (points-c) @ _left(u)
     # 両端の丸みと向かい合う直線上に十分な観測が必要 / Require evidence on both caps and both sides.
+    cap_sag = 0.
     for s in (-1, 1):
         if np.count_nonzero(s*x > run + .2*r) < 2:
             return None
-        side = x[(s*y > .8*r) & (np.abs(x) <= run + section.point_u + .1*r)]
-        if len(side) < 2 or np.ptp(side) < .5*run:
+        side = (s*y > .8*r) & (np.abs(x) <= run + 3.2*shape_sigma + .1*r)
+        if np.count_nonzero(side) < 2 or np.ptp(x[side]) < .5*run:
             return None
-    return (c, phi, run, r), (ucx, ucy, ua, uh, 2*ur, ul)
+        cap = np.sort(np.arctan2(y[s*x > run], s*x[s*x > run]-run))
+        gap = np.diff(np.r_[-math.pi/2, cap, math.pi/2]).max()
+        cap_sag = max(cap_sag, 2*r*math.sin(gap/2)**2)
+    if rms > 1.5*shape_sigma + cap_sag + 128*section.rounding:
+        return None
+    # 弦の偏りは標本数で小さくならない / A cap's chord bias does not average away with more samples.
+    observed = max(0., r-_ring_distance(np.array([c-run*u, c+run*u]), points).min())
+    sag = max(section.chord, observed)
+    gradients = np.vstack([np.eye(5), [0, 0, 0, 2, 2]])
+    try:
+        bias = max(0., rms-shape_sigma) + section.sigma**2/r
+        ucx, ucy, ua, uh, ur, ul = _fit_error(fit.jac, gradients, section, model_error=bias, chord=sag)
+    except ValueError:
+        return None
+    return (c, phi, run, r, observed), (ucx, ucy, ua, uh, ur, ul)
 
 
 def _edge_clearance(c, axis, run, radius, outline):
@@ -867,9 +592,27 @@ def _edge_clearance(c, axis, run, radius, outline):
 
 
 def _edge_allowance(section, parent, sags):
-    if not section.sigma and parent not in sags:
-        sags[parent] = _chord_sag(_collinear(section.rings[parent]))
-    return 1.25*section.point_u + max(section.chord, sags.get(parent, 0.))
+    if parent not in sags:
+        outline = section.rings[parent]
+        points = _collinear(outline)
+        sag = _chord_sag(points) if not section.sigma else 0.
+        if len(points) >= 6:
+            try:
+                c, rad, residual, _ = _circle(points, section)
+                if residual.std() <= math.hypot(1.45*section.sigma, .02*rad):
+                    # 円形の親輪郭では雑音があっても弦の内側への偏りを含める。
+                    # Include the inward chord loss on a circular carrier, even with jitter.
+                    sag = max(sag, rad+residual.max()-_ring_distance(c[None], outline)[0])
+            except ValueError:
+                pass
+        sags[parent] = sag
+    return 1.25*section.point_u + max(section.chord, sags[parent])
+
+
+def _sag_refusal(section, feature, observed):
+    """Explain a size lost to the chord allowance. / 弦の許容幅で寸法が確定できない理由を示す。"""
+    return (f"{feature} is within uncertainty: supplied sag {section.mm(section.chord):.6g} mm, "
+            f"point-based sag {section.mm(observed):.6g} mm. Use a finer cut")
 
 
 @_bounded_section
@@ -887,12 +630,13 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     axis segment to the containing outline minus the fitted cap radius.
 
     Use ``uncertainty`` for absolute half-widths in the same units as the outputs.
-    ``noise_mm`` is per-coordinate point standard deviation. Its default estimates
-    noise. For a mesh, give the maximum boundary sag as ``chord_error_mm``. With
-    the default, noisy circles allow for straight facets consistent with the
-    samples. This assumes the cut sampled the facet joins. Each fitted hole
-    reports the sag allowance used. If the chord span cannot be bounded, supply
-    the measured sag or use a finer cut. Signed edge distance and ligament use
+    ``noise_mm`` is per-coordinate point standard deviation. For a mesh, supply
+    the measured maximum boundary sag as ``chord_error_mm``. The uncertainty
+    includes the larger of the declared and observed allowances. Bore and slot
+    fits must have geometric support in the samples. This assumes the cut sampled
+    the facet joins. Each fitted hole reports the sag allowance used. If the
+    chord span cannot be bounded from the samples, supply the measured sag or
+    use a finer cut. Signed edge distance and ligament use
     fitted circles, with ``None`` for ligaments between parts or on the diagonal.
     ``other_inner_rings`` counts non-circular outlines, including slots. Invalid
     cuts, the absence of a usable hole, or a search that exceeds the 5 s work
@@ -902,12 +646,14 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
     全長、幅、軸角、直近の親輪郭までの符号付き距離を返す。長穴の縁距離は軸線分から縁までの最短距離から半径を引く。
     丸穴の縁距離とリガメントは当てはめた円に対する符号付きの寸法。
     ``uncertainty`` は各寸法の絶対誤差幅。``noise_mm`` は座標ごとの点雑音、
-    ``chord_error_mm`` はメッシュの弦の最大矢高。既定では弦の継ぎ目を観測した輪郭から矢高を囲み、
-    上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。探索時間は最大 5 秒。
+    ``chord_error_mm`` はメッシュの弦の最大矢高。誤差幅には、点列と指定値の大きい方を使う。
+    丸穴と長穴の形状は点列で判定する。弦の継ぎ目の観測が前提で、上界が得られない穴には
+    実測した矢高が必要。中心間距離は異なる部品間でも測る。探索時間は最大 5 秒。
     """
     op = "section_holes"
     tolerance = _number(round_tol, op, "round_tol", 0, 1)
     section = _section(rings, noise_mm, op, chord_error_mm)
+    shape_sigma = section.sigma if section.observed_sigma is None else section.observed_sigma
     holes, slots, uncertain, measurements, bounds, slot_u = [], [], [], [], [], []
     edge_sags = {}
     other = 0
@@ -915,17 +661,22 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
         _check_budget()
         outline = section.rings[i]
         vertices = _collinear(outline)
-        if len(vertices) < 6:
+        facet = _facet_samples(vertices)
+        corners = vertices if facet is None else facet[0]
+        # 三角形の対角交点は独立な角ではない / Intersections on triangle diagonals add no corners.
+        if len(corners) < 6:
             other += 1
             continue
         circle = None
         sag_reason = None
+        rms = math.inf
+        slot, tried_slot = None, False
         try:
-            c, rad, residual, jac = _circle(vertices, section)
+            c, rad, residual, jac = _circle(corners, section)
             rms = float(np.sqrt(np.mean(residual**2)))
-            fit_tol = math.hypot(1.45*section.sigma, .55*tolerance*rad)+section.chord+32*section.rounding
+            fit_tol = math.hypot(1.45*shape_sigma, .55*tolerance*rad)+32*section.rounding
             inferred = 0.
-            if not section.chord and section.sigma and 32*section.rounding < rms:
+            if facet is None and not section.chord and section.sigma and 32*section.rounding < rms:
                 faceted = _faceted_bore(vertices, section, rms)
                 if faceted is not None:
                     c, rad, jac, rms, inferred = faceted
@@ -935,43 +686,56 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
             order = np.argsort(angle)
             angle = angle[order]
             arc_gap = np.diff(np.r_[angle, angle[0]+2*math.pi])
-            if rms <= fit_tol and arc_gap.max() < math.pi/2+_EPS and points_in_polygon(c, outline) == 1:
-                if not (inferred or section.chord) and section.sigma and rms > 32*section.rounding:
-                    noise = section.point_u
-                    if section.source == "estimated":
-                        noise = min(noise, 4*rms+32*section.rounding)
+            gap = arc_gap.max()
+            # 矢高の宣言値では形状を選ばない / Select the profile without the supplied sag.
+            if rms > fit_tol:
+                tried_slot = True
+                slot = _slot(vertices, section, rms, shape_sigma)
+            if (slot is None and rms <= fit_tol+2*rad*math.sin(gap/2)**2
+                    and gap < math.pi/2+_EPS and points_in_polygon(c, outline) == 1):
+                if not (inferred or section.chord or facet is not None) and shape_sigma and rms > 32*section.rounding:
+                    noise = 2.8*min(shape_sigma, rms)+32*section.rounding
                     inferred = _bore_sag(angle, (rad+residual)[order], noise)
                 if inferred is not None:
-                    error = inferred + max(0., rms-section.sigma) + section.sigma**2/rad
-                    cx, cy, ur = _fit_error(jac, np.eye(3), section, model_error=error)
+                    radial = _norm(vertices-c)
+                    dist = _ring_distance(c[None], outline)[0]
+                    observed = max(rad, radial.max())-dist
+                    sag = max(section.chord, inferred, observed)
+                    error = max(0., rms-shape_sigma) + section.sigma**2/rad
+                    cx, cy, ur = _fit_error(jac, np.eye(3), section, model_error=error, chord=sag)
                     if rad > max(ur, 2*section.point_u):
-                        circle = cx, cy, ur, inferred
-                if circle is None and (inferred is None or inferred > 0):
+                        circle = cx, cy, ur, sag, max(np.abs(radial-rad).max(), rad-dist)
+                    else:
+                        sag_reason = _sag_refusal(section, "Bore", max(inferred, observed))
+                else:
                     sag_reason = "Noise and sampling leave the bore facet span unresolved. Supply the mesh sag as chord_error_mm or use a finer cut"
         except ValueError:
             pass
         if circle is None:
-            slot = _slot(vertices, section)
+            if not tried_slot:
+                slot = _slot(vertices, section, rms, shape_sigma)
             other += 1
             if slot is not None:
-                (c, phi, run, rad), (cx, cy, ua, uh, uw, ul) = slot
+                (c, phi, run, rad, observed), (cx, cy, ua, uh, ur, ul) = slot
+                if run <= uh or rad <= ur or ua >= math.pi/4:
+                    uncertain.append({"ring": int(i), "reason": _sag_refusal(section, "Slot", observed)})
+                    continue
                 axis = np.array([math.cos(phi), math.sin(phi)])
                 parent = section.parent[i]
                 clearance = _edge_clearance(c, axis, run, rad, section.rings[parent])
-                clearance_u = math.hypot(cx, cy) + uh + 2*run*math.sin(ua/2) + uw/2
+                clearance_u = math.hypot(cx, cy) + uh + 2*run*math.sin(ua/2) + ur
                 clearance_u += _edge_allowance(section, parent, edge_sags)
                 slots.append({"ring": int(i), "centre_mm": section.xy(c), "width_mm": section.mm(2*rad),
                               "length_mm": section.mm(2*(run+rad)), "angle_deg": math.degrees(phi) % 180.,
                               "edge_distance_mm": section.mm(clearance)})
-                slot_u.append({"centre_mm": [section.mm(cx), section.mm(cy)], "width_mm": section.mm(uw),
+                slot_u.append({"centre_mm": [section.mm(cx), section.mm(cy)], "width_mm": section.mm(2*ur),
                                "length_mm": section.mm(ul), "angle_deg": math.degrees(ua),
                                "edge_distance_mm": section.mm(clearance_u)})
             elif sag_reason is not None:
                 uncertain.append({"ring": int(i), "reason": sag_reason})
             continue
-        cx, cy, ur, inferred = circle
-        dev = max(float(np.max(np.abs(residual))), rad-_ring_distance(c[None], outline)[0])
-        u_round = section.point_u + section.chord + inferred + math.hypot(cx, cy) + ur
+        cx, cy, ur, sag, dev = circle
+        u_round = section.point_u + sag + math.hypot(cx, cy) + ur
         round_enough = bool(dev+u_round <= tolerance*(rad-ur))
         if not round_enough:
             why = ("Use a finer cut through the bore" if dev > tolerance*rad and
@@ -980,7 +744,7 @@ def section_holes(rings, *, round_tol: float = 0.02, noise_mm: float | None = No
             uncertain.append({"ring": int(i), "reason": why})
         holes.append({"ring": int(i), "centre_mm": section.xy(c), "diameter_mm": section.mm(2*rad),
                       "roundness_mm": section.mm(2*dev), "roundness_resolved": round_enough,
-                      "chord_error_mm": section.mm(inferred) if inferred else float(chord_error_mm)})
+                      "chord_error_mm": section.mm(sag)})
         measurements.append((c, rad, int(section.parent[i])))
         bounds.append((cx, cy, ur, u_round))
     if not holes and not slots:
@@ -1328,50 +1092,6 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol):
     if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
         raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
     return fit, x, count, ends, points, rms
-
-
-def _bend_wall(section, ring, polygon):
-    """Use the resolved sheet surfaces for disk extrema. / 解像した曲げ板の実面で円の極値を求める。"""
-    if not 6 <= len(polygon) <= 512:
-        return None
-    edge = np.roll(polygon, -1, axis=0)-polygon
-    if not np.any(_cross(np.roll(edge, 1, axis=0), edge) < -32*_EPS):
-        return None
-    try:
-        fit, seed, count, _, points, rms = _fit_sheet(ring, section, .05, math.radians(.05))
-        grad = np.zeros((1, len(fit.x)))
-        grad[0, 3] = 1.
-        uncertainty = _fit_error(fit.jac, grad, section, model_error=3*max(0., rms-section.sigma))[0]
-    except ValueError:
-        return None
-    thickness = float(fit.x[3])
-    residual, labels = _sheet_samples(fit.x, count, points, identify=True)
-    if np.max(np.abs(residual)) > 2*section.point_u + section.chord + 128*section.rounding:
-        return None
-    observed = (labels[labels > 0]-1) % count
-    if len(np.unique(observed)) != count:
-        return None
-    uncertainty += abs(thickness-seed[3])/2 + 2*rms
-    if uncertainty >= thickness:
-        return None
-    faces, _ = _sheet_faces(fit.x, count)
-    sides = [faces[1:-1:2], faces[2:-1:2]]
-    paths = []
-    for side in sides:
-        samples = [f.at(np.linspace(0., 1., max(1, math.ceil(16*abs(f.turn))), endpoint=False)) for f in side]
-        paths.append(np.vstack([*samples, side[-1].at(np.array([1.]))]))
-    profile = np.vstack([paths[0], paths[1][::-1]])
-    try:
-        _repair_boundaries([profile], 0., "section_wall_thickness")
-    except ValueError:
-        return None
-    for i, (a, b) in enumerate(zip(*sides), start=1):
-        p, q = (f.at(np.array([.5]))[0] for f in (a, b))
-        c = (p+q)/2
-        if all(abs(f.closest(c[None])[0][0]) >= thickness/2-128*_EPS for f in faces):
-            disk = thickness, (c, p, q)
-            return [disk, disk], (uncertainty, uncertainty), i, 1
-    return None
 
 
 @_bounded_section

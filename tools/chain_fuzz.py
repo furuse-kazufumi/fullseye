@@ -8739,8 +8739,6 @@ def _section_example(name):
     """Use the worked mesh cuts as typed probe inputs. / メッシュ切断の作業例を台帳探針に使う。"""
     from examples import section_dimensions as example
 
-    if name == "section_wall_thickness":
-        return (example._bar_cut(),), {"noise_mm": .0005, "step_mm": .07}
     if name == "section_holes":
         return (example._plate_cut(other_samples=16),), {"noise_mm": .0005}
     return (example._sheet_cut(),), {"noise_mm": .0005, "k_factor": .4}
@@ -8752,7 +8750,6 @@ _SOLIDCONV_ENTRIES = {
     "mesh_from_shape": lambda pool, rng: (({"box": {"center": rng.normal(size=3), "size": (4, 3, 2)}},), {}),
     "mesh_cut_by_plane": lambda pool, rng: ((_solid_ball(), _plane_f(rng)), {}),
     "mesh_shadow_region": lambda pool, rng: ((_solid_ball(), _plane_f(rng), 0.5), {}),
-    "section_wall_thickness": lambda pool, rng: _section_example("section_wall_thickness"),
     "section_holes": lambda pool, rng: _section_example("section_holes"),
     "bent_sheet": lambda pool, rng: _section_example("bent_sheet"),
 }

@@ -31,12 +31,13 @@ end-to-end length, width, axial angle in degrees modulo 180, and signed
 axis segment to the containing outline minus the fitted cap radius.
 
 Use ``uncertainty`` for absolute half-widths in the same units as the outputs.
-``noise_mm`` is per-coordinate point standard deviation. Its default estimates
-noise. For a mesh, give the maximum boundary sag as ``chord_error_mm``. With
-the default, noisy circles allow for straight facets consistent with the
-samples. This assumes the cut sampled the facet joins. Each fitted hole
-reports the sag allowance used. If the chord span cannot be bounded, supply
-the measured sag or use a finer cut. Signed edge distance and ligament use
+``noise_mm`` is per-coordinate point standard deviation. For a mesh, supply
+the measured maximum boundary sag as ``chord_error_mm``. The uncertainty
+includes the larger of the declared and observed allowances. Bore and slot
+fits must have geometric support in the samples. This assumes the cut sampled
+the facet joins. Each fitted hole reports the sag allowance used. If the
+chord span cannot be bounded from the samples, supply the measured sag or
+use a finer cut. Signed edge distance and ligament use
 fitted circles, with ``None`` for ligaments between parts or on the diagonal.
 ``other_inner_rings`` counts non-circular outlines, including slots. Invalid
 cuts, the absence of a usable hole, or a search that exceeds the 5 s work
@@ -46,8 +47,9 @@ limit raise ``ValueError``.
 全長、幅、軸角、直近の親輪郭までの符号付き距離を返す。長穴の縁距離は軸線分から縁までの最短距離から半径を引く。
 丸穴の縁距離とリガメントは当てはめた円に対する符号付きの寸法。
 ``uncertainty`` は各寸法の絶対誤差幅。``noise_mm`` は座標ごとの点雑音、
-``chord_error_mm`` はメッシュの弦の最大矢高。既定では弦の継ぎ目を観測した輪郭から矢高を囲み、
-上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。探索時間は最大 5 秒。
+``chord_error_mm`` はメッシュの弦の最大矢高。誤差幅には、点列と指定値の大きい方を使う。
+丸穴と長穴の形状は点列で判定する。弦の継ぎ目の観測が前提で、上界が得られない穴には
+実測した矢高が必要。中心間距離は異なる部品間でも測る。探索時間は最大 5 秒。
 
 ## 参考(サンプルデータ・文献)
 
@@ -62,11 +64,11 @@ limit raise ``ValueError``.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mesh_extrude_polygon](../solid/mesh_extrude_polygon.md) · [mesh_revolve_polygon](../solid/mesh_revolve_polygon.md) · [mesh_from_shape](../solid/mesh_from_shape.md) · [mesh_cut_by_plane](mesh_cut_by_plane.md) · [mesh_shadow_region](mesh_shadow_region.md) · [section_wall_thickness](section_wall_thickness.md) · [bent_sheet](bent_sheet.md)
+[mesh_extrude_polygon](../solid/mesh_extrude_polygon.md) · [mesh_revolve_polygon](../solid/mesh_revolve_polygon.md) · [mesh_from_shape](../solid/mesh_from_shape.md) · [mesh_cut_by_plane](mesh_cut_by_plane.md) · [mesh_shadow_region](mesh_shadow_region.md) · [bent_sheet](bent_sheet.md)
 
 ## 同カテゴリ(`section`)
 
-[mesh_cut_by_plane](mesh_cut_by_plane.md) · [mesh_shadow_region](mesh_shadow_region.md) · [section_wall_thickness](section_wall_thickness.md) · [bent_sheet](bent_sheet.md)
+[mesh_cut_by_plane](mesh_cut_by_plane.md) · [mesh_shadow_region](mesh_shadow_region.md) · [bent_sheet](bent_sheet.md)
 
 ---
 *Provenance: sectiondims.py — SOLIDCONV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
