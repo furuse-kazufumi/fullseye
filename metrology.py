@@ -24,7 +24,7 @@ import native_kernels
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
 from measuring1d import _real_scalar
-from reasons import reason as _reason
+from reasons import _reason
 
 gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")

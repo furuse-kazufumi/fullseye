@@ -9364,7 +9364,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_feedback.setToolTip("Suggestion box: write what is troublesome, what you wish for or what you like. Nothing is sent by itself")
     act_feedback.triggered.connect(lambda _=False: win._open_suggest())
     import fullseye_suggest_icon
-    act_feedback.setIcon(fullseye_suggest_icon.icon())       # the one picture with a colour: a box with a sheet of paper
+    act_feedback.setIcon(fullseye_suggest_icon._icon())       # the one picture with a colour: a box with a sheet of paper
     win._act_feedback = act_feedback
     m.addAction(act_ask); m.addAction(act_feedback); m.addSeparator()
     m.addAction(act_selected_help)
@@ -17171,7 +17171,7 @@ def build_window(model=None, start_mode="pipeline"):
             tag_dialog(dlg, "reference")
             _apply_density(dlg)
             studio_theme.release_layout_item_wrappers()
-        return fullseye_suggest_qt.open_dialog(win, _suggest_about, lambda: _UI_LANG.get("code", "en"), prepare=prepare)
+        return fullseye_suggest_qt._open_dialog(win, _suggest_about, lambda: _UI_LANG.get("code", "en"), prepare=prepare)
     win._open_suggest = open_suggest
 
     def _show_suggest_button():

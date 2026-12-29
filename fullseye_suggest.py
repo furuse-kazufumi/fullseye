@@ -40,11 +40,11 @@ TITLE_MAX = 70
 #: So much of an error goes in; the text says when it was cut.
 MESSAGE_MAX = 4000
 
-Draft = namedtuple("Draft", "kind title body")
-Links = namedtuple("Links", "url whole")
+_Draft = namedtuple("Draft", "kind title body")
+_Links = namedtuple("Links", "url whole")
 
 
-class SuggestError(ValueError):
+class _SuggestError(ValueError):
     """There is nothing to write yet, or the kind is unknown."""
 
 
@@ -85,7 +85,7 @@ def _secret_values():
     return {v.strip() for k, v in os.environ.items() if len(v.strip()) >= 6 and re.search(_SECRET_NAME, k, re.I)}
 
 
-def redact(text, private=(), strict=False):
+def _redact(text, private=(), strict=False):
     """*text* without what must not go out. *private*: more names to take out (of a window, a file). *strict* is for the text of an error and for settings:
     there also ``one/two/three`` is taken for folders; in the words of a person it may be a list. Doing it twice changes nothing."""
     text = studio_ask._clean(text)
@@ -118,7 +118,7 @@ def redact(text, private=(), strict=False):
 
 
 # -- the draft ---------------------------------------------------------------------------- #
-def versions():
+def _versions():
     """``[(name, value)]``: Fullseye, the system and Python. Numbers only, because a kernel may carry the name of a computer."""
     own = "unknown"
     try:                                                         # a folder with the sources knows it better than what is installed besides
@@ -146,7 +146,7 @@ def _setting(value, private):
     if isinstance(value, float):
         return "%.6g" % value
     if isinstance(value, str) and len(value) <= 80 and "\n" not in value:
-        return redact(value, private, strict=True)
+        return _redact(value, private, strict=True)
     if isinstance(value, (list, tuple)) and len(value) <= 8:
         parts = [_setting(v, private) for v in value]
         return None if None in parts else "(%s)" % ", ".join(parts)
@@ -160,16 +160,16 @@ def _fenced(text):
     return "%s\n%s\n%s" % (fence, text, fence)
 
 
-def draft(kind, comment="", *, operator=None, settings=None, message=None, context=True, private=()):
+def _draft(kind, comment="", *, operator=None, settings=None, message=None, context=True, private=()):
     """The title and the text, as a :class:`Draft`. *context* False: only the words of the person. Nothing to say at all is a :class:`SuggestError`."""
     if kind not in KINDS:
-        raise SuggestError("unknown kind: %r (one of %s)" % (kind, ", ".join(KINDS)))
-    said = redact(comment or "", private).strip()
+        raise _SuggestError("unknown kind: %r (one of %s)" % (kind, ", ".join(KINDS)))
+    said = _redact(comment or "", private).strip()
     operator = str(operator or "")
     operator = operator if context and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,63}", operator) else ""
-    message = redact(message or "", private, strict=True).strip() if context else ""
+    message = _redact(message or "", private, strict=True).strip() if context else ""
     if not said and not message:
-        raise SuggestError("write a word first")
+        raise _SuggestError("write a word first")
     first = next((ln.strip() for ln in (said or message).split("\n") if ln.strip()), "")
     title = re.sub(r"\s+", " ", first)
     if len(title) > TITLE_MAX:
@@ -180,20 +180,20 @@ def draft(kind, comment="", *, operator=None, settings=None, message=None, conte
             message = message[:MESSAGE_MAX].rstrip() + "\n(cut here: the first %d characters / ここで切りました)" % MESSAGE_MAX
         parts += ["", "## Message / 出た言葉", "", _fenced(message)]
     if context:
-        lines = ["%s: %s" % row for row in versions()]
+        lines = ["%s: %s" % row for row in _versions()]
         lines += ["operator: " + operator] if operator else []
         for key, value in (settings or {}).items():
             told = _setting(value, private)
             if told is not None and re.fullmatch(r"[A-Za-z_]\w{0,40}", str(key)) and not re.search(_SECRET_NAME + "|path|file|dir|folder|user|host", str(key), re.I):
                 lines.append("%s = %s" % (key, told))
         parts += ["", "## " + ENVIRONMENT, "", _fenced("\n".join(lines))]
-    return Draft(kind, TITLES[kind] + title, "\n".join(parts) + "\n")
+    return _Draft(kind, TITLES[kind] + title, "\n".join(parts) + "\n")
 
 
-def checked(made, private=()):
+def _checked(made, private=()):
     """The draft as a person has changed it, once more without what must not go out."""
-    title = re.sub(r"\s+", " ", redact(made.title, private)).strip()
-    return Draft(made.kind, title, redact(made.body, private).strip() + "\n")
+    title = re.sub(r"\s+", " ", _redact(made.title, private)).strip()
+    return _Draft(made.kind, title, _redact(made.body, private).strip() + "\n")
 
 
 # -- the links ---------------------------------------------------------------------------- #
@@ -201,35 +201,35 @@ def _quoted(text):
     return quote(studio_ask._clean(text), safe="")
 
 
-def github_link(made, platform=None):
+def _github_link(made, platform=None):
     """:class:`Links`: the form on GitHub, filled in. When it would be too long for a link, the empty form and ``whole`` False."""
     form = "%s/new?template=%s" % (ISSUES, FORMS[made.kind])
     url = "%s&title=%s&body=%s" % (form, _quoted(made.title), _quoted(made.body))
-    return Links(url, True) if len(url) < studio_ask.url_max(platform) else Links(form, False)
+    return _Links(url, True) if len(url) < studio_ask.url_max(platform) else _Links(form, False)
 
 
-def author_address():
+def _author_address():
     """The address of the author, or "" while there is none."""
     return "%s@%s" % (AUTHOR_PARTS[0], ".".join(AUTHOR_PARTS[1:])) if len(AUTHOR_PARTS) >= 3 else ""
 
 
-def mail_link(made, platform=None):
+def _mail_link(made, platform=None):
     """:class:`Links`: a mail to the author, filled in; too long: a mail without text and ``whole`` False. None while there is no address."""
-    address = author_address()
+    address = _author_address()
     if not address:
         return None
     to = "mailto:%s" % quote(address, safe="@")
     url = "%s?subject=%s&body=%s" % (to, _quoted(made.title), _quoted(made.body.rstrip("\n")).replace("%0A", "%0D%0A"))
-    return Links(url, True) if len(url) < studio_ask.url_max(platform) else Links(to, False)
+    return _Links(url, True) if len(url) < studio_ask.url_max(platform) else _Links(to, False)
 
 
-def as_text(made):
+def _as_text(made):
     """What "copy" copies."""
     return "%s\n\n%s" % (made.title, made.body)
 
 
 # -- the command -------------------------------------------------------------------------- #
-def main(argv=None):
+def _main(argv=None):
     """``fullseye suggest``: the window; with ``--print`` the draft as text. Nothing is sent."""
     parser = argparse.ArgumentParser(prog="fullseye suggest", description="The suggestion box: write what is troublesome, what you wish for or what you like. "
                                      "It makes a draft; nothing is sent until you send it yourself.")
@@ -245,14 +245,14 @@ def main(argv=None):
         except ImportError:
             print("The window needs PySide6 (pip install PySide6). The draft as text: fullseye suggest --print \"your words\"", file=sys.stderr)
             return 1
-        return fullseye_suggest_qt.run(args.kind, words, operator=args.op)
+        return fullseye_suggest_qt._run(args.kind, words, operator=args.op)
     try:
-        made = draft(args.kind, words, operator=args.op)
-    except SuggestError as exc:
+        made = _draft(args.kind, words, operator=args.op)
+    except _SuggestError as exc:
         print("fullseye suggest: %s" % exc, file=sys.stderr)
         return 2
-    link = github_link(made)
-    print(as_text(made))
+    link = _github_link(made)
+    print(_as_text(made))
     print("Everybody can read what is written on GitHub. Nothing has been sent. / GitHub に書くと誰でも読めます。まだ何も送っていません。")
     print(link.url if link.whole else "Too long for a link: copy the text above into %s" % link.url)
     return 0

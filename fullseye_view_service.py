@@ -818,7 +818,7 @@ def serve(endpoint):
             self.ask_action = QtGui.QAction(tr("Ask an AI…"), self)
             self.ask_action.triggered.connect(lambda _checked=False: self.ask_ai())
             self.suggest_action = QtGui.QAction(tr("Suggestion box…"), self)
-            self.suggest_action.setIcon(fullseye_suggest_icon.icon())
+            self.suggest_action.setIcon(fullseye_suggest_icon._icon())
             self.suggest_action.setObjectName("suggest")
             self.suggest_action.triggered.connect(lambda _checked=False: self.open_suggest())
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
@@ -926,7 +926,7 @@ def serve(endpoint):
             self.suggest = QtWidgets.QPushButton(tr("Suggestion box…"), foot)      # beside the line, only after something could not be done
             self.suggest.setObjectName("suggest")
             self.suggest.setFlat(True)
-            self.suggest.setIcon(fullseye_suggest_icon.icon())
+            self.suggest.setIcon(fullseye_suggest_icon._icon())
             self.suggest.setAccessibleName(tr("Suggestion box…"))
             self.suggest.setMinimumWidth(1)                      # it never keeps the window from being made small: then the words go, see place_suggest
             self.suggest.setStyleSheet(studio_theme.fill("QPushButton {{ color: {accent_hi}; background: transparent; border: 1px solid {line}; border-radius: 4px; padding: 1px 8px; min-width: 0; }}"
@@ -1828,7 +1828,7 @@ def serve(endpoint):
             """The suggestion box. Opening it sends nothing."""
             import fullseye_suggest_qt
             from fullseye_view_widget import language
-            fullseye_suggest_qt.open_dialog(self, self._suggest_about, language)
+            fullseye_suggest_qt._open_dialog(self, self._suggest_about, language)
 
         def _suggest_about(self):
             """What the draft gets of this window: the operator and the last thing that could not be done. No name, no value, no picture."""

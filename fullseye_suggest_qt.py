@@ -9,8 +9,8 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import fullseye_suggest as core
 import studio_ask_qt
-from fullseye_suggest_icon import icon
-from fullseye_suggest_words import word
+from fullseye_suggest_icon import _icon
+from fullseye_suggest_words import _word
 
 #: The tests put something here that only notes. ``None``: the browser or the mail program, and the clipboard of the system.
 OPEN_HOOK = None
@@ -34,13 +34,13 @@ def _copy(text):
         QtWidgets.QApplication.clipboard().setText(text)
 
 
-class SuggestDialog(QtWidgets.QDialog):
+class _SuggestDialog(QtWidgets.QDialog):
     """*about*: a function that gives ``operator``, ``settings``, ``message`` and ``private`` of the moment. *lang*: a function that gives the language."""
 
     def __init__(self, parent=None, about=None, lang=None):
         super().__init__(parent)
         self.setObjectName("suggestion_box")
-        self.setWindowIcon(icon())
+        self.setWindowIcon(_icon())
         self._about, self._lang = about or (lambda: {}), lang or (lambda: "en")
         self._context, self._edited, self._gone, self._asked, self._filling = {}, False, None, False, False
         plain = QtCore.Qt.TextFormat.PlainText
@@ -96,15 +96,15 @@ class SuggestDialog(QtWidgets.QDialog):
         self.title.textEdited.connect(self._by_hand)
         self.body.textChanged.connect(self._by_hand)
         self.again.clicked.connect(self._start_again)
-        self.mail.clicked.connect(lambda: self._hand_over(core.mail_link))
-        self.github.clicked.connect(lambda: self._hand_over(core.github_link))
+        self.mail.clicked.connect(lambda: self._hand_over(core._mail_link))
+        self.github.clicked.connect(lambda: self._hand_over(core._github_link))
         self.copy.clicked.connect(self._copy_text)
         self.cancel.clicked.connect(self.reject)
         self.resize(34 * self.fontMetrics().averageCharWidth() * 2, 40 * line)
 
     # -- opening and words ------------------------------------------------------------- #
     def _word(self, text):
-        return word(text, self._lang())
+        return _word(text, self._lang())
 
     def open_for(self, kind="trouble", words=""):
         """Show it. A text that somebody is writing stays."""
@@ -159,7 +159,7 @@ class SuggestDialog(QtWidgets.QDialog):
 
     def draft(self):
         """What the window shows now."""
-        return core.Draft(self.kind(), self.title.text(), self.body.toPlainText())
+        return core._Draft(self.kind(), self.title.text(), self.body.toPlainText())
 
     def _has_text(self):
         return bool(self.comment.toPlainText().strip() or self._edited)
@@ -169,10 +169,10 @@ class SuggestDialog(QtWidgets.QDialog):
             return
         about = self._context
         try:
-            made = core.draft(self.kind(), self.comment.toPlainText(), operator=about.get("operator"), settings=about.get("settings"),
+            made = core._draft(self.kind(), self.comment.toPlainText(), operator=about.get("operator"), settings=about.get("settings"),
                               message=about.get("message") if self.kind() != "praise" else None, context=self.with_context.isChecked(), private=about.get("private", ()))
-        except core.SuggestError:
-            made = core.Draft(self.kind(), "", "")
+        except core._SuggestError:
+            made = core._Draft(self.kind(), "", "")
         self._show(made)
 
     def _show(self, made):
@@ -200,7 +200,7 @@ class SuggestDialog(QtWidgets.QDialog):
             thing.setEnabled(not self._edited)
         made = self.draft()
         ready = bool(made.body.strip())
-        mail, github = core.mail_link(made), core.github_link(made)
+        mail, github = core._mail_link(made), core._github_link(made)
         self.mail.setVisible(mail is not None)
         self.public.setText(self._word("GitHub can be read by everybody." if mail is None else "Mail is read by the author only, GitHub by everybody."))
         for button in (self.mail, self.github, self.copy):
@@ -208,14 +208,14 @@ class SuggestDialog(QtWidgets.QDialog):
         lines = [self._word("Nothing is sent by itself. A button only opens a draft in your browser or mail program; you send it there.")]
         lines += [self._word("The text is too long for a link: %s copies it and opens an empty page, where you paste it.") % button.text()
                   for button, link in ((self.mail, mail), (self.github, github)) if ready and link is not None and not link.whole]
-        lines += [self._word("Mail goes to: %s") % core.author_address()] if mail is not None else []
+        lines += [self._word("Mail goes to: %s") % core._author_address()] if mail is not None else []
         self.note.setText("\n".join(lines))
 
     # -- the buttons ------------------------------------------------------------------- #
     def _checked(self):
         """The text as it may go out, or None: something was taken out just now, and the person looks at it first."""
         made = self.draft()
-        done = core.checked(made, self._context.get("private", ()))
+        done = core._checked(made, self._context.get("private", ()))
         if (done.title, done.body.strip()) == (made.title.strip(), made.body.strip()):
             return done
         self._show(done)
@@ -230,7 +230,7 @@ class SuggestDialog(QtWidgets.QDialog):
         if link is None:
             return
         if not link.whole:
-            _copy(core.as_text(made))
+            _copy(core._as_text(made))
         if _open(link.url):
             self._gone = self.draft()
             self.said.setText(self._word("The draft is open. You send it there." if link.whole else "The text is copied and the page is open. Paste the text there."))
@@ -240,7 +240,7 @@ class SuggestDialog(QtWidgets.QDialog):
     def _copy_text(self):
         made = self._checked()
         if made is not None:
-            _copy(core.as_text(made))
+            _copy(core._as_text(made))
             self._gone = self.draft()
             self.said.setText(self._word("Copied. Nothing has been sent."))
 
@@ -252,7 +252,7 @@ class SuggestDialog(QtWidgets.QDialog):
             return False
         self._edited, self._context, self._gone = False, {}, None
         self.comment.clear()
-        self._show(core.Draft(self.kind(), "", ""))
+        self._show(core._Draft(self.kind(), "", ""))
         self.said.setText("")
         return True
 
@@ -267,21 +267,21 @@ class SuggestDialog(QtWidgets.QDialog):
             event.accept()
 
 
-def open_dialog(window, about=None, lang=None, kind="trouble", prepare=None):
+def _open_dialog(window, about=None, lang=None, kind="trouble", prepare=None):
     """The suggestion box of *window*: one, made when it is asked for the first time."""
     box = getattr(window, "_suggestion_box", None)
     if box is None:
-        box = window._suggestion_box = SuggestDialog(window, about, lang)
+        box = window._suggestion_box = _SuggestDialog(window, about, lang)
         if prepare is not None:
             prepare(box)
     box.open_for(kind)
     return box
 
 
-def run(kind="trouble", words="", operator=None):
+def _run(kind="trouble", words="", operator=None):
     """The window alone, for ``fullseye suggest``."""
     from fullseye_view_widget import language
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(["fullseye suggest"])
-    box = SuggestDialog(None, lambda: {"operator": operator}, language)
+    box = _SuggestDialog(None, lambda: {"operator": operator}, language)
     box.open_for(kind, words)
     return app.exec()

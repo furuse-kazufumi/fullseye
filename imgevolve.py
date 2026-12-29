@@ -1390,7 +1390,7 @@ def _main() -> int:
     if argv[0] == "suggest":
         import fullseye_suggest
 
-        return fullseye_suggest.main(argv[1:])
+        return fullseye_suggest._main(argv[1:])
     if argv[0] == "doctor":
         from fullseye import doctor
 

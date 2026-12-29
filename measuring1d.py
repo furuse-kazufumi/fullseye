@@ -1552,7 +1552,7 @@ _WIDTH_CODES = {
 
 def _curved_width_reasons(confirmed, reason, center, step, length, smallest):
     """一番細い所・太い所を言い切れない理由。 / Reasons why the narrowest or widest place is unconfirmed."""
-    from reasons import reason as entry
+    from reasons import _reason as entry
 
     if all(confirmed.values()):
         return []

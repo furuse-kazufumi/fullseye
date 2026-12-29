@@ -149,7 +149,7 @@ def test_curved_width_keys_agree_with_the_reasons():
 def test_every_curved_width_reason_has_a_code():
     kinds = set(measuring1d._WidthReason) - {measuring1d._WidthReason.VALID}
     assert set(measuring1d._WIDTH_CODES) == kinds
-    assert set(measuring1d._WIDTH_CODES.values()) <= set(reasons.codes())
+    assert set(measuring1d._WIDTH_CODES.values()) <= set(reasons._codes())
 
 
 def part(extra=False, cut=False, faint=False):
@@ -312,7 +312,7 @@ def _look_for(image):
 
 def test_every_code_is_raised_by_a_real_input():
     """出る場面の無い語は表に置かない。 / A code that no input raises does not belong in the table."""
-    assert set(REMEDIES) | set(REAL_INPUTS) == set(reasons.codes())
+    assert set(REMEDIES) | set(REAL_INPUTS) == set(reasons._codes())
 
 
 @pytest.mark.parametrize("code", sorted(REAL_INPUTS))
@@ -426,7 +426,7 @@ REMEDIES.update({
 
 
 def test_every_remedy_has_an_example():
-    assert set(REMEDIES) == {code for code in reasons.codes() if reasons._TABLE[code][1] is not None}
+    assert set(REMEDIES) == {code for code in reasons._codes() if reasons._TABLE[code][1] is not None}
 
 
 @pytest.mark.parametrize("code", sorted(REMEDIES))
@@ -476,6 +476,6 @@ def test_explain_result():
     with pytest.raises(ValueError, match="lang"):
         fullseye.explain_result(settled, "xx")
     with pytest.raises(KeyError):
-        reasons.reason("no_such_code", "found")
+        reasons._reason("no_such_code", "found")
     with pytest.raises(KeyError):
-        reasons.reason("no_match", "no_such_key", score=0.0)
+        reasons._reason("no_match", "no_such_key", score=0.0)

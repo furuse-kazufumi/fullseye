@@ -6,7 +6,7 @@ import numpy as np
 from geometry2d import _coordinate_delta
 from geompred import angle_wrap
 from backend_safe import require_int_param, require_positive_finite
-from reasons import reason
+from reasons import _reason
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
            "region_perimeter_estimate",
@@ -754,7 +754,7 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
                   highest_order=highest_order, suspect=suspect)
 
     def undecided(found, about):
-        result["reasons"] += [reason(code, about, where=where, **values) for code, where, values in found]
+        result["reasons"] += [_reason(code, about, where=where, **values) for code, where, values in found]
 
     if fit is None:
         found = _roundness_reasons(result, order=None, fitted=False, **shared)

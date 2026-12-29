@@ -2201,27 +2201,27 @@ def _closed_contour_departures(hit, scoring_field, geometry, count, evidence, sc
 
 def _deformable_match_reasons(hit):
     """確認できない縁・曲がり・向きの理由。 / Reasons for unconfirmed edges, bend or direction."""
-    from reasons import reason
+    from reasons import _reason
 
     found = []
     if not hit["trained_edges_confirmed"]:
         for code, faint in (("taught_edge_unseen", False), ("taught_edge_faint", True)):
             parts = [p for p in hit["unconfirmed_parts"] if (p.get("reason") == "low_contrast") == faint]
             if parts:
-                found.append(reason(code, "trained_edges_confirmed", count=len(parts),
+                found.append(_reason(code, "trained_edges_confirmed", count=len(parts),
                                     where=max(parts, key=lambda p: p["length"])["center"]))
     if not hit["field_confirmed"]:
-        found.append(reason("bend_unproven", "field_confirmed"))
+        found.append(_reason("bend_unproven", "field_confirmed"))
     if hit["ambiguous"]:
-        found.append(reason("rival_pose", "ambiguous"))
+        found.append(_reason("rival_pose", "ambiguous"))
     return found
 
 
 def _deformable_miss(result):
     """見つからなかった結果に理由を付ける。 / Add the reason to a miss."""
-    from reasons import reason
+    from reasons import _reason
 
-    result["reasons"] = [reason("no_match", "found", score=float(result["score"]))]
+    result["reasons"] = [_reason("no_match", "found", score=float(result["score"]))]
     return result
 
 

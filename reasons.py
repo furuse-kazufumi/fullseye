@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-__all__ = ["LANGUAGES", "codes", "reason", "explain_result"]
+__all__ = ["LANGUAGES", "explain_result"]
 
 LANGUAGES = ("ja", "en", "de", "hi", "ko", "zh", "tw")
 
@@ -407,7 +407,7 @@ _COLON = (":", ":", ":", ":", ":", "：", "：")
 _COMMA = ("、", ", ", ", ", ", ", ", ", "、", "、")
 
 
-def codes() -> tuple[str, ...]:
+def _codes() -> tuple[str, ...]:
     """登録済みの語 / the registered codes."""
     return tuple(_TABLE)
 
@@ -431,7 +431,7 @@ def _sentences(code, values, language):
     return text[language].format(**shown), None if remedy is None else remedy[language].format(**shown)
 
 
-def reason(code, about, *, where=None, **values) -> dict:
+def _reason(code, about, *, where=None, **values) -> dict:
     """1 つの理由。 / One reason: ``code``, ``about``, ``text``, ``remedy``, ``values`` and ``where``.
 
     ``about`` は決まらなかった結果の鍵の名。``values`` は判定に使った数、``where`` は場所。

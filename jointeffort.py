@@ -9,7 +9,7 @@ import numpy as np
 
 import armfamilies as _fam
 import armkin as _ak
-from reasons import reason
+from reasons import _reason
 
 __all__ = ["gravity_torque", "potential_energy", "effort_cost", "least_effort_pose"]
 PROVISIONAL = tuple(__all__)
@@ -504,10 +504,10 @@ def least_effort_pose(arm, tip_pose, masses_kg, com_m, *, payload_kg=0.0, payloa
         reasons = []
         for j in np.flatnonzero(~free & ((near < arm["limits"][:, 0]) | (near > arm["limits"][:, 1]))):
             lower, upper = arm["limits"][j]
-            reasons.append(reason("lock_outside_range", "reached", joint=int(j), value=float(near[j]),
+            reasons.append(_reason("lock_outside_range", "reached", joint=int(j), value=float(near[j]),
                                   lower=float(lower), upper=float(upper)))
         if not reasons:
-            reasons.append(reason("no_posture_found" if sampled else "no_posture", "reached"))
+            reasons.append(_reason("no_posture_found" if sampled else "no_posture", "reached"))
         if sampled:
             note = "Search was not exhaustive. " + note
         return {"reached": False, "q_rad": np.full(n, np.nan), "cost": math.nan, "gravity_part": math.nan,

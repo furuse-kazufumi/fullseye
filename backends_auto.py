@@ -2219,21 +2219,21 @@ def _step_reasons(out, mag, noise, seeds):
     Reasons for points that fell back to the parabola or have no error estimate. The tests are those of
     ``_local_step_refinement``: distance to the frame, then strength against the noise.
     """
-    from reasons import reason
+    from reasons import _reason
 
     if not out["cs"]:
-        return [reason("no_contour", "cs")]
+        return [_reason("no_contour", "cs")]
     refined, pixels = np.concatenate(out["refined"]), np.concatenate(seeds)
     total, coarse = len(refined), ~refined
     border = coarse & (np.minimum(pixels, np.asarray(mag.shape) - 1 - pixels).min(axis=1) < _STEP_FRAME_MARGIN)
     weak = coarse & ~border & (mag[tuple(pixels.T)] <= 10 * noise)
     groups = (("points_at_border", border), ("points_in_noise", weak), ("step_not_fitted", coarse & ~border & ~weak))
     points = np.concatenate(out["cs"])
-    found = [reason(code, "refined", count=int(chosen.sum()), total=total, where=points[np.argmax(chosen)])
+    found = [_reason(code, "refined", count=int(chosen.sum()), total=total, where=points[np.argmax(chosen)])
              for code, chosen in groups if chosen.any()]
     unknown = np.isnan(np.concatenate(out["standard_error"]))
     if unknown.any():
-        found.append(reason("error_unknown", "standard_error", count=int(unknown.sum()), total=total,
+        found.append(_reason("error_unknown", "standard_error", count=int(unknown.sum()), total=total,
                             where=points[np.argmax(unknown)]))
     return found
 

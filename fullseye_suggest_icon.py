@@ -22,7 +22,7 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
 _made = {}
 
 
-def icon(box=BOX, lid=LID, line=LINE):
+def _icon(box=BOX, lid=LID, line=LINE):
     """The picture as a ``QIcon``, drawn for each of :data:`SIZES`."""
     from PySide6 import QtCore, QtGui, QtSvg
     key = box, lid, line

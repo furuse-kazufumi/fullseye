@@ -269,8 +269,6 @@ _INTERNAL = {
     "fullseye_view_tips": 14, "fullseye_view_guide": 12,
     # 2026-12-29 1.3.12 窓の案内(順に指して見せる)と「AI に聞く」の内部の部品。入口は窓の道具で、op ではない。
     "fullseye_view_ask": 3, "fullseye_view_tour": 7,
-    # 2026-12-29 目安箱の内部の部品(芯・言葉・窓)。入口は画面のボタンと fullseye suggest で、op ではない。
-    "fullseye_suggest": 12, "fullseye_suggest_icon": 1, "fullseye_suggest_words": 1, "fullseye_suggest_qt": 3,
     "fullseye_plot_draw": 5, "fullseye_plot_groups": 10, "fullseye_plot_more": 8, "fullseye_plot_office": 1, "fullseye_plot_pane": 2, "fullseye_plot_words": 1,
 }
 
@@ -677,9 +675,7 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-28 feat/charts-more: 2427 → 2435(+8)。fullseye_plot_more の入口で、窓と描画のモジュールが呼ぶ(build・again・possible・draw・at・rows_in・draw_selection・tell)。
 # 2026-12-29 1.3.12 を合わせた木で数え直した値: 2428 → 2450(+22)。窓の部品だけで、fullseye_plot_more 8・fullseye_view_tour 7・
 #   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
-# 2026-12-29 目安箱: 2450 → 2467(+17。上の _INTERNAL の fullseye_suggest 12・_icon 1・_words 1・_qt 3)。
-# 2026-12-29 決められない理由: 2467 → 2469(+2。reasons の reason・codes。測る側が中で呼ぶ部品で、入口は fullseye.explain_result)。
-_HIDDEN_FUNCTIONS_TODAY = 2469
+_HIDDEN_FUNCTIONS_TODAY = 2450
 
 
 def _hidden_total():

@@ -10,7 +10,7 @@ import pytest
 
 import fullseye_suggest as core
 import studio_ask
-from fullseye_suggest_words import LANGUAGES, WORDS, word
+from fullseye_suggest_words import LANGUAGES, WORDS, _word
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLE = ("author", "example", "com")
@@ -41,23 +41,23 @@ def named(monkeypatch):
     ("mail hanako.s@firma.example or https://intern.firma.example/x?y=1 at 10.1.2.3:80", ("firma", "intern", "10.1.2")),
 ])
 def test_what_must_not_go_out_is_taken_out(named, text, gone):
-    done = core.redact(text, strict=True)
+    done = core._redact(text, strict=True)
     assert not [g for g in gone if g in done], done
-    assert core.MARK in done and core.redact(done, strict=True) == done
+    assert core.MARK in done and core._redact(done, strict=True) == done
 
 
 def test_ordinary_words_stay(named):
     for text in ("円の直径を測りたい。幅/高さ/奥行きの順", "1/2 of 3.5 px at (10, 20) 😀 `x` #3 & 50 %", "version 3.11.9, 10.0.26300",
                  "see https://github.com/furuse-kazufumi/fullseye/issues", "a\nb\n\nc"):
-        assert core.redact(text) == text
+        assert core._redact(text) == text
 
 
 def test_names_given_by_the_caller_are_taken_out():
-    assert core.redact("window Meier 7 is empty", ("Meier 7",)) == "window […] is empty"
+    assert core._redact("window Meier 7 is empty", ("Meier 7",)) == "window […] is empty"
 
 
 def test_the_draft_has_the_headings_of_the_form_and_only_plain_settings(named):
-    made = core.draft("trouble", "穴が測れない\n二行目", operator="otsu", message="@everyone failed on %s ``` x" % WIN,
+    made = core._draft("trouble", "穴が測れない\n二行目", operator="otsu", message="@everyone failed on %s ``` x" % WIN,
                       settings={"a": 0.25, "on": True, "mode": "fast", "picture": object(), "table": [[1] * 20] * 20, "file_path": "x", "token": "t", "note": WIN})
     assert made.title == "[Trouble / 困った] 穴が測れない" and "二行目" in made.body
     for text in ("operator: otsu", "a = 0.25", "on = True", "mode = fast", "Python: "):
@@ -66,7 +66,7 @@ def test_the_draft_has_the_headings_of_the_form_and_only_plain_settings(named):
     assert "\n````\n@everyone" in made.body                       # in a longer fence than the one inside: nobody is called
     form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", core.FORMS["trouble"]), encoding="utf-8").read()
     assert "## " + core.HEADINGS["trouble"] in form and "## " + core.ENVIRONMENT in form
-    assert "operator" not in core.draft("trouble", "x", operator="otsu", message="m", context=False).body
+    assert "operator" not in core._draft("trouble", "x", operator="otsu", message="m", context=False).body
 
 
 def test_every_kind_has_its_form():
@@ -81,23 +81,23 @@ def test_every_kind_has_its_form():
 def test_a_draft_that_nobody_changed_is_not_changed_when_it_goes(named, monkeypatch, system, release, version, told):
     for name, value in (("system", system), ("release", release), ("version", version), ("node", "")):
         monkeypatch.setattr(core.platform, name, lambda value=value: value)
-    made = core.draft("trouble", "x", operator="otsu", message="failed on %s" % WIN)
-    assert told + "\n" in made.body and core.checked(made) == made
+    made = core._draft("trouble", "x", operator="otsu", message="failed on %s" % WIN)
+    assert told + "\n" in made.body and core._checked(made) == made
 
 
 def test_nothing_to_say():
     for words in ("", "  \n ", None):
-        with pytest.raises(core.SuggestError):
-            core.draft("wish", words, operator="otsu")
-    assert "(no words" in core.draft("trouble", "", message="it failed").body
-    with pytest.raises(core.SuggestError):
-        core.draft("other", "x")
+        with pytest.raises(core._SuggestError):
+            core._draft("wish", words, operator="otsu")
+    assert "(no words" in core._draft("trouble", "", message="it failed").body
+    with pytest.raises(core._SuggestError):
+        core._draft("other", "x")
 
 
 @pytest.mark.parametrize("words", ["plain", "改行\r\nあり\tタブ", "& # + % ? = \" ' < > {q} %s", "絵文字 😀 と 日本語", "half \ud83d end"])
 def test_the_link_gives_back_the_text(words):
-    made = core.draft("wish", words, context=False)
-    link = core.github_link(made, "linux")
+    made = core._draft("wish", words, context=False)
+    link = core._github_link(made, "linux")
     asked = parse_qs(urlsplit(link.url).query, strict_parsing=True)
     clean = studio_ask._clean(words).strip()
     assert link.whole and link.url.isascii() and not re.search(r"\s", link.url) and clean in asked["body"][0] and asked["title"] == [made.title]
@@ -109,28 +109,28 @@ def test_a_long_text_is_not_cut_but_copied(system, monkeypatch):
     monkeypatch.setattr(core, "AUTHOR_PARTS", EXAMPLE)
     seen = set()
     for n in range(1, 900, 7):
-        made = core.draft("wish", "あ" * n, context=False)
-        for link in (core.github_link(made, system), core.mail_link(made, system)):
+        made = core._draft("wish", "あ" * n, context=False)
+        for link in (core._github_link(made, system), core._mail_link(made, system)):
             assert len(link.url) < studio_ask.url_max(system)
             assert ("あ" * n in unquote(link.url)) == link.whole and (link.whole or "body=" not in link.url)
             seen.add(link.whole)
-        assert "あ" * n in core.as_text(made)
+        assert "あ" * n in core._as_text(made)
     assert seen == {True, False}
 
 
 def test_the_mail(monkeypatch):
     monkeypatch.setattr(core, "AUTHOR_PARTS", ())
-    made = core.draft("praise", "よい & 速い\n二行目", context=False)
-    assert core.author_address() == "" and core.mail_link(made) is None
+    made = core._draft("praise", "よい & 速い\n二行目", context=False)
+    assert core._author_address() == "" and core._mail_link(made) is None
     monkeypatch.setattr(core, "AUTHOR_PARTS", EXAMPLE)
-    link = core.mail_link(made, "linux")
+    link = core._mail_link(made, "linux")
     head, _, rest = link.url.partition("?")
     assert head == "mailto:author@example.com" and "%0D%0A" in rest and "+" not in rest and parse_qs(rest)["body"][0].replace("\r\n", "\n") == made.body.rstrip("\n")
 
 
 def test_the_box_is_only_in_the_program():
     """No page tells of the box or its address: README, documents, the page of the package. The changelog may name the feature, not the address."""
-    names, address = ("suggestion box", "fullseye suggest", "目安箱"), core.author_address()
+    names, address = ("suggestion box", "fullseye suggest", "目安箱"), core._author_address()
     pages = [p for p in glob.glob(os.path.join(ROOT, "docs", "**", "*"), recursive=True) if p.endswith((".md", ".html", ".json", ".txt", ".xml"))]
     pages += glob.glob(os.path.join(ROOT, "*.md")) + glob.glob(os.path.join(ROOT, "skills", "**", "*.md"), recursive=True) + glob.glob(os.path.join(ROOT, "fullseye", "data", "*.json"))
     assert len(pages) > 50
@@ -149,10 +149,10 @@ def test_the_words_exist_in_every_language():
 
 def test_the_command(capsys, monkeypatch):
     monkeypatch.setattr(core, "AUTHOR_PARTS", EXAMPLE)
-    assert core.main(["--print", "--kind", "wish", "--op", "otsu", "more", "colours"]) == 0
+    assert core._main(["--print", "--kind", "wish", "--op", "otsu", "more", "colours"]) == 0
     out = capsys.readouterr().out
     assert "more colours" in out and "operator: otsu" in out and core.ISSUES + "/new?" in out and "example.com" not in out
-    assert core.main(["--print"]) == 2
+    assert core._main(["--print"]) == 2
 
 
 # -- the window ---------------------------------------------------------------------------- #
@@ -175,7 +175,7 @@ def box(monkeypatch):
     monkeypatch.setattr(window, "COPY_HOOK", copied.append)
     monkeypatch.setattr(core, "AUTHOR_PARTS", ())
     monkeypatch.setattr(core.platform, "node", lambda: "")
-    dialog = window.SuggestDialog(None, lambda: {"operator": "otsu", "message": "cannot open '%s'" % WIN, "private": ["Meier"]}, lambda: "en")
+    dialog = window._SuggestDialog(None, lambda: {"operator": "otsu", "message": "cannot open '%s'" % WIN, "private": ["Meier"]}, lambda: "en")
     dialog.went, dialog.copied, dialog.app = went, copied, app
     yield dialog
     dialog.hide()
@@ -306,7 +306,7 @@ def test_the_picture_is_sharp_and_apart_from_the_colours_that_mean_something(box
         for size in (16, 20, 24, 32):
             pixels = round(size * scale)
             assert pixels in drawn.SIZES
-            image = drawn.icon().pixmap(pixels, pixels).toImage()
+            image = drawn._icon().pixmap(pixels, pixels).toImage()
 
             def at(x, y):
                 return image.pixelColor(int(x * pixels / 16), int(y * pixels / 16))
@@ -342,7 +342,7 @@ def test_the_entries_of_studio(box, monkeypatch):
     for code in ("ja", "de", "en"):
         win._apply_language(code)
         box.app.processEvents()
-        assert tool.text() == word("Suggestion box", code)
+        assert tool.text() == _word("Suggestion box", code)
     win._apply_language(before)
     win.resize(win.minimumSizeHint().width(), 700)
     box.app.processEvents()

@@ -66,6 +66,6 @@ WORDS = {
 }
 
 
-def word(text, code="en"):
+def _word(text, code="en"):
     """*text* in the language *code*; English for a language without words."""
     return WORDS[text][LANGUAGES.index(code)] if code in LANGUAGES else text
