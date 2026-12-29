@@ -180,6 +180,41 @@ def test_developed_length_covers_noise_in_shared_end_samples():
     assert abs(result["flat_length_mm"]-flat(k)) <= result["uncertainty"]["flat_length_mm"]
 
 
+@pytest.mark.parametrize("sigma", [0., .008])
+def test_two_sharp_corners_resolve_each_sheet_end_with_wider_intervals(sigma):
+    straight = [8., 11.]
+    ring, outside, inside, flat = bent_sheet_ring(straight, [75.], 1.6, 2.4, step=.48)
+    cap_midpoints = [len(ring)//2-1, len(ring)-1]
+    ring += np.random.default_rng(214).normal(0., sigma, ring.shape)
+    full = fs.bent_sheet([ring], noise_mm=sigma, k_factor=.39)
+    sparse = fs.bent_sheet([np.delete(ring, cap_midpoints, axis=0)], noise_mm=sigma, k_factor=.39)
+    ref = sorted(zip(straight, inside, outside))
+    keys = ("straight_length_mm", "inside_length_mm", "outside_length_mm")
+    for out in (full, sparse):
+        legs = sorted(zip(out["legs"], out["uncertainty"]["legs"]), key=lambda pair: pair[0][keys[0]])
+        for (leg, half), values in zip(legs, ref):
+            assert all(abs(leg[key]-truth) <= half[key] for key, truth in zip(keys, values))
+        assert abs(out["flat_length_mm"]-flat(.39)) <= out["uncertainty"]["flat_length_mm"]
+    assert sparse["uncertainty"]["flat_length_mm"] > full["uncertainty"]["flat_length_mm"]
+
+
+@pytest.mark.parametrize("rounded", [False, True])
+def test_supported_terminal_flats_do_not_certify_a_skew_or_rounded_closure(rounded):
+    ring, *_ = bent_sheet_ring([8., 11.], [75.], 1.6, 2.4, step=.48)
+    if rounded:
+        theta = np.linspace(0., np.pi, 7)[1:-1]
+        ring = np.vstack([ring[:-1], .8*np.column_stack([-np.sin(theta), np.cos(theta)])])
+        with pytest.raises(ValueError, match="does not fit paired tangent bends and square ends"):
+            fs.bent_sheet([ring], noise_mm=0., k_factor=.39)
+        return
+    ring[0, 0] -= .45
+    ring = ring[:-1]
+    result = fs.bent_sheet([ring], noise_mm=0., k_factor=.39)
+    assert result["thickness_mm"] == pytest.approx(1.6)
+    assert result["flat_length_mm"] is None
+    assert sum(leg["straight_length_mm"] is None for leg in result["legs"]) == 1
+
+
 def test_facade_ledger_help_and_mesh_example():
     import typed_catalog
 

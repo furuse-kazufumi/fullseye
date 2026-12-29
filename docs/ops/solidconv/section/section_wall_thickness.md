@@ -23,7 +23,9 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. The two
 contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
-are disk diameters. ``min_at`` and ``max_at`` give the two contacts and
+give the diameter of an inscribed circle between facing walls, which can
+differ from the distance measured perpendicular to a centre line on tapered
+walls and at frame corners. ``min_at`` and ``max_at`` give the two contacts and
 ``min_centre_mm`` and ``max_centre_mm`` give the disk centres. For annotation
 pass ``min_label`` or ``max_label`` as ``label_fmt`` with ``unit=""``.
 ``dimension`` distinguishes wall thickness around a void or along a resolved
@@ -44,6 +46,8 @@ noise or set it to zero for exact points. A cut with insufficient data to
 estimate noise requires a declaration. ``chord_error_mm`` is a maximum sag
 per boundary for mesh cuts. At a missed corner the adjacent flats bound the
 location of the sharp and the result covers the chord and material envelopes.
+The interval includes the inferred chord sag on round islands and can extend
+to zero when the flanks of a possible burr are unresolved.
 Wide clipped corners require samples on both adjoining flats. An uncertain
 corner that supports a minimum or maximum contact raises ``ValueError``.
 It presumes the same opposing features and topology on the underlying
@@ -56,7 +60,9 @@ cannot reveal features entirely between samples.
 ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
 雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
 解像できる曲げ板の肉厚は、円弧の点が欠けても対向する接線連続面から求める。
+厚さは対向する壁に接する内接円の直径で、テーパー壁や枠の角では中心線に垂直な距離と異なる。
 平坦部のバリは位置と高さを返し、除去前後の最小値を示す。鋭いバリでは先端の最小値の下限がゼロになる。
+円形の島では弦の矢高も誤差幅に含める。バリの側面が解像しない場合は最小値の下限にゼロを含める。
 長く欠けた角の推定には隣接する両方の平面の標本が必要。最小・最大の接点を支える角が未確定なら
 ``ValueError``。対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
 

@@ -13,6 +13,7 @@ from itertools import islice
 import numpy as np
 
 from _sectiongeom import _EPS, _bounded_section, _check_budget, _cross, _left, _norm
+from _sectionwall import _circle_centre
 from _sectionwall import _extrema as _wall_extrema
 from geompred import _ring_distance, _sides, points_in_polygon
 from measure import fit_circle, fit_circle_geometric
@@ -248,6 +249,7 @@ class _Section:
     chord: float
     quantization: float
     observed_sigma: float | None
+    repaired: bool
 
     def mm(self, value):
         result = float(value) * self.scale
@@ -336,9 +338,12 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
         raise ValueError(f"{op}: point uncertainty is as large as the section. Supply a better resolved outline")
     # 折返しの両端に雑音がある / Both samples at a small reversal can carry jitter.
     repair_sigma = 2*measured if holes and measured is not None else sigma
+    original = tuple(out)
     out = _repair_boundaries(out, repair_sigma, op)
+    repaired = any(a is not b for a, b in zip(original, out))
     parent, hole, ccw = _nesting(out, op)
-    return _Section(out, parent, hole, ccw, lo, scale, sigma, source, point_u, rounding, chord, quantization, measured)
+    return _Section(out, parent, hole, ccw, lo, scale, sigma, source, point_u, rounding, chord, quantization,
+                    measured, repaired)
 
 
 def _collinear(r, *, closed=True):
@@ -557,6 +562,21 @@ def _chord_sag(ring, *, paired=False, continuous=False):
     return float(sag.max())
 
 
+def _round_wall_sag(ring, section):
+    """Use a common radius to bound the largest angular gap. / 共通の半径から最大の角度間隔の矢高を求める。"""
+    if len(ring) < 5:
+        return 0.
+    offset = ring-_circle_centre(ring)
+    radius = _norm(offset)
+    following = np.roll(offset, -1, axis=0)
+    if radius.min() <= section.point_u or np.ptp(radius) > 2*section.point_u:
+        return 0.
+    if np.any(_cross(offset, following) <= 0.):
+        return 0.
+    angle = np.arctan2(_cross(offset, following), np.sum(offset*following, axis=1)).max()
+    return float(2*radius.max()*math.sin(angle/4)**2)
+
+
 def _wall_burrs(ring, section, angle):
     """Find local protrusions between two supported portions of one flat. / 同一直線上の両側の面に挟まれたバリを探す。"""
     n = len(ring)
@@ -594,6 +614,43 @@ def _wall_burrs(ring, section, angle):
     return ring[keep], found
 
 
+def _wall_tip_can_change_minimum(ring, angle, section):
+    """Check for a narrow protrusion with unresolved flank directions. / 側面の向きが不確かな細い突起を調べる。"""
+    edge = np.roll(ring, -1, axis=0)-ring
+    length = _norm(edge)
+    axis = edge/length[:, None]
+    prev = np.roll(axis, 1, axis=0)
+    turn = np.arctan2(_cross(prev, axis), np.sum(prev*axis, axis=1))
+    # 近接する二点の誤差は短い側面の向きを大きく変える。
+    # The uncertainty of two points can rotate a short flank substantially.
+    shift = 2*section.point_u
+    swing = np.arcsin(np.minimum(1., shift/length))
+    if section.sigma:
+        # 局所的に密な標本では、雑音で狭いバリの両側を入れ替えられる。
+        # A localized cluster of near-coincident samples can hide both sides of a narrow burr.
+        gap = np.minimum(np.roll(length, 2), np.roll(length, -2))
+        if np.any((length <= shift) & (length < gap/3) & (turn > 0)
+                  & (turn+swing+np.roll(swing, 1) >= angle)):
+            return True
+    for span in range(2, min(5, len(ring)-2)):
+        _check_budget()
+        bridge = np.roll(ring, -span, axis=0)-ring
+        width = _norm(bridge)
+        height = np.zeros(len(ring))
+        sharp = np.zeros(len(ring), dtype=bool)
+        for k in range(1, span):
+            rise = -_cross(bridge, np.roll(ring, -k, axis=0)-ring)/np.maximum(width, _EPS)
+            height = np.maximum(height, rise)
+            sharp |= np.roll((turn > 0) & (turn+swing+np.roll(swing, 1) >= angle), -k)
+        ends = np.roll(turn, -span)
+        flanks = prev*np.roll(axis, -span, axis=0)
+        if np.any(sharp & (turn < 0) & (ends < 0) & (flanks.sum(axis=1) > .5)
+                  & (height > 2*section.sigma+section.quantization) & (width < .15*length.sum())
+                  & (height < .1*length.sum())):
+            return True
+    return False
+
+
 @_bounded_section
 def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float | None = None,
                            noise_mm: float | None = None, chord_error_mm: float = 0.) -> dict:
@@ -601,7 +658,9 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
 
     Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. The two
     contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
-    are disk diameters. ``min_at`` and ``max_at`` give the two contacts and
+    give the diameter of an inscribed circle between facing walls, which can
+    differ from the distance measured perpendicular to a centre line on tapered
+    walls and at frame corners. ``min_at`` and ``max_at`` give the two contacts and
     ``min_centre_mm`` and ``max_centre_mm`` give the disk centres. For annotation
     pass ``min_label`` or ``max_label`` as ``label_fmt`` with ``unit=""``.
     ``dimension`` distinguishes wall thickness around a void or along a resolved
@@ -622,6 +681,8 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     estimate noise requires a declaration. ``chord_error_mm`` is a maximum sag
     per boundary for mesh cuts. At a missed corner the adjacent flats bound the
     location of the sharp and the result covers the chord and material envelopes.
+    The interval includes the inferred chord sag on round islands and can extend
+    to zero when the flanks of a possible burr are unresolved.
     Wide clipped corners require samples on both adjoining flats. An uncertain
     corner that supports a minimum or maximum contact raises ``ValueError``.
     It presumes the same opposing features and topology on the underlying
@@ -634,7 +695,9 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
     雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
     解像できる曲げ板の肉厚は、円弧の点が欠けても対向する接線連続面から求める。
+    厚さは対向する壁に接する内接円の直径で、テーパー壁や枠の角では中心線に垂直な距離と異なる。
     平坦部のバリは位置と高さを返し、除去前後の最小値を示す。鋭いバリでは先端の最小値の下限がゼロになる。
+    円形の島では弦の矢高も誤差幅に含める。バリの側面が解像しない場合は最小値の下限にゼロを含める。
     長く欠けた角の推定には隣接する両方の平面の標本が必要。最小・最大の接点を支える角が未確定なら
     ``ValueError``。対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
     """
@@ -650,10 +713,14 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     numerical = np.zeros(2)
     tested = accepted = 0
     sag = 0.
+    island_sag = 0.
     corner_allowance = np.zeros(2)
     all_walls = True
     burrs = []
     sharp_tip = None
+    # 雑音で交差した短いループを除いた箇所も、バリの先端を確定できない。
+    # A noise-sized loop removed during repair can conceal a pointed burr.
+    possible_tip = section.repaired
     clean_min, clean_numeric = math.inf, 0.
     for i in np.flatnonzero(~section.hole):
         ids = [i, *np.flatnonzero(section.parent == i)]
@@ -669,12 +736,22 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
                               "height_uncertainty_mm": section.mm(2*section.point_u)})
                 if len(sharp):
                     sharp_tip = sharp[0]
+            possible_tip |= bool(defects) and bool(section.sigma)
+            if not defects and (len(part) > 1 or section.sigma):
+                raw = section.rings[j]
+                raw = raw if section.ccw[j] != section.hole[j] else raw[::-1]
+                possible_tip |= (_wall_tip_can_change_minimum(outline, angle, section)
+                                 or (section.sigma > 0 and _wall_tip_can_change_minimum(raw, angle, section)))
         sheet = _bend_wall(section, section.rings[i], part[0]) if len(part) == 1 and not has_burr else None
         all_walls &= len(part) > 1 or sheet is not None
         if sheet is None:
             limits, bounds, count, valid = _wall_extrema(part, angle)
             if not valid:
                 raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
+            if len(part) == 1:
+                island_sag = max(island_sag, _round_wall_sag(part[0], section))
+                if section.parent[i] >= 0:
+                    island_sag = max(island_sag, _chord_sag(part[0], continuous=True))
             if not section.sigma:
                 sag = max(sag, *(_chord_sag(r, paired=len(part) > 1, continuous=len(part) == 1) for r in part))
             if sum(map(len, part)) < 1024:
@@ -705,13 +782,25 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
         if limits[1][0] > high[0]:
             high = limits[1]
     angular = max(math.sin(angle/2)**2, _EPS)
-    boundary = (2*(max(sag, section.chord)+section.quantization) + 128*section.rounding)/angular
+    # 円形島の同じ輪上の二接点には、対向二壁より大きな弦誤差が伝わる。
+    # Two contacts on one round island amplify the sag more than opposite walls do.
+    sag_u = max(sag, section.chord)/angular
+    island_u = 2*max(0., island_sag/max(2*math.sin(angle/4)**2, _EPS)-sag_u)
+    boundary = 2*sag_u + (2*section.quantization+128*section.rounding)/angular
     noise = (section.sigma/angular)*np.array([7.4, 4.8] if section.source == "declared" else [8., 5.4])
     errors = boundary+noise+numerical+corner_allowance
     if sharp_tip is not None:
         low = 0., (sharp_tip, sharp_tip, sharp_tip)
-    elif low[0] <= errors[0]:
+    unresolved_tip = possible_tip and (section.sigma > 0 or sharp_tip is None)
+    if not unresolved_tip and sharp_tip is None and low[0] <= errors[0]:
         raise ValueError(f"{op}: the thinnest wall is within uncertainty. Improve point accuracy or use a finer CAD mesh")
+    # 円弧は内接多角形の外へ延びる。矢高を加える前に点雑音と弦で壁が解像するか確認する。
+    # The circle extends out from its chords. Check wall resolution before adding this allowance.
+    errors += island_u
+    if unresolved_tip:
+        # 細い突起の先端と、その形が解像しない場合の壁の両方を含める。
+        # Include both a vanishing tip disk and the wall if that tip is unresolved.
+        errors[0] = max(errors[0], low[0], high[0]+errors[1]-low[0])
     result = {"dimension": "wall_thickness" if all_walls else "shape_width", "samples": tested,
               "accepted": accepted, "step_mm": step, "uncertainty": {}, **section.noise()}
     for label, (value, (centre, a, b)), error in zip(("min", "max"), (low, high), errors):
@@ -1238,7 +1327,35 @@ def _seed_radius(p, a, b, turn, section):
     return max(0., float(np.median(r)))
 
 
-def _sheet_seed(r, section, thickness_tol, straight_tol):
+def _two_corner_end(cap, flanks, direction, thickness, section):
+    """Bound a square end from two corner samples. / 二つの角の標本から直角の端面を囲む。"""
+    if len(cap) != 2:
+        return None
+    # 角を除いても両側の面が解像していなければ、閉鎖辺か端面か判断できない。
+    # Require independent support on both flats before treating their sharp turns as corners.
+    if any(len(points) < 3 for points, _ in flanks):
+        return None
+    band = 2*section.point_u
+    gaps = []
+    for points, line in flanks:
+        departure = points[1]-points[0]
+        length = _norm(departure)
+        if (abs(_cross(direction, departure))+band >= length/2
+                or abs(_cross(line.u, points[0]-line.p)) > band+_norm(points[0]-line.p)*line.angle_u):
+            return None
+        if _norm(points[-1]-points[1]) <= band:
+            return None
+        gaps.append(length)
+    axial = abs((cap[1]-cap[0]) @ direction)
+    direction_u = sum(line.angle_u for _, line in flanks)
+    if band >= thickness/4 or axial > band+thickness*direction_u:
+        return None
+    # 端面の内点がないので角から最寄り標本までの範囲も加える。
+    # With no interior cap samples, include the local gap to the nearest flank sample.
+    return axial+band+thickness*direction_u+max(gaps)+section.chord
+
+
+def _sheet_seed(r, section, thickness_tol, straight_tol, *, resolve_ends=False):
     tol = max(4.2*section.sigma, 32*section.rounding, 2*section.quantization)
     a, b, cap1, cap2, t1, t2 = _sheet_ends(r, section, tol)
     t0 = (t1+t2)/2
@@ -1286,18 +1403,42 @@ def _sheet_seed(r, section, thickness_tol, straight_tol):
     stop = centres[-1] + u1*float(np.max((cap2-centres[-1]) @ u1))
     lengths = [max(float((q-p) @ u), _EPS) for p, q, u in zip([start, *first], [*last, stop], directions)]
     ends = []
-    for cap, c, u in ((cap1, start, -u0), (cap2, stop, u1)):
+    for i, (cap, c, u) in enumerate(((cap1, start, -u0), (cap2, stop, u1))):
         relative = cap-c
+        axial = relative @ u
         mid = np.abs(relative @ _left(u)) < .4*t
-        at_end = np.abs(relative @ u) <= 1.5*section.point_u + section.chord
+        at_end = np.abs(axial) <= 1.5*section.point_u + section.chord
         usable = mid & at_end
         # 直線の端面は矢高に頼らず、板厚を横切る内点で裏付ける。
         # A straight end needs interior evidence across the thickness within point error.
-        on_face = np.abs(relative @ u) <= 1.5*section.point_u
+        on_face = np.abs(axial) <= 1.5*section.point_u
         across = relative[on_face] @ _left(u)
         measured = bool((mid & on_face)[1:-1].any() and np.ptp(across) > t/2)
+        sparse_u = None
+        if resolve_ends:
+            terminal = 0 if i == 0 else -1
+            flank_a, flank_b = la[terminal], lb[terminal]
+            # 端面の候補点は、角までの空白があっても同じ平面上にある必要がある。
+            # Check coplanarity of the cap samples, allowing gaps to the corners.
+            if measured:
+                quant = 2*section.quantization+128*section.rounding
+                band = quant+t*(flank_a.angle_u+flank_b.angle_u)
+                sigma = section.sigma
+                measured = np.ptp(axial[on_face]) <= band+3*sigma
+                setback = np.min(np.abs(axial[[0, -1]]))
+                if measured and setback > band+4*sigma:
+                    # 矢高は端面の向きの誤差に依存しない。
+                    # Sag across the cap separates bow from a tilt in the estimated end plane.
+                    cap_samples = cap[on_face]
+                    across_cap = cap_samples[-1]-cap_samples[0]
+                    bow = np.max(np.abs(_cross(across_cap, cap_samples-cap_samples[0])))
+                    measured = bow <= _norm(across_cap)*(quant+2.5*sigma)
+            if len(cap) == 2:
+                flanks = [(p[:line.end+1], line) if i == 0 else (p[line.start:][::-1], line)
+                          for p, line in ((a, flank_a), (b, flank_b))]
+                sparse_u = _two_corner_end(cap, flanks, u, t, section)
         # 観測の打ち切り位置は当てはめの範囲にのみ使う / A clipped end only bounds the fitted outline.
-        ends.append((cap[usable] if usable.any() else cap[at_end], measured))
+        ends.append((cap[usable] if usable.any() else cap[at_end], measured or sparse_u is not None, sparse_u))
     return np.r_[start, math.atan2(u0[1], u0[0]), t, lengths, turns, radii], len(turns), ends
 
 
@@ -1470,7 +1611,7 @@ def _unsupported_sheet_flat(x, count, ring, point_u):
 
 def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=False):
     """Fit the shared flat and arc model. / 平面と円弧の共通モデルを当てはめる。"""
-    seed, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
+    seed, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol, resolve_ends=resolve_bends)
     points = ring if section.sigma else _collinear(ring)
     if count > 24 or len(points)*(count+1) > 250_000:
         _check_budget("too many samples and bends for the sheet fit")
@@ -1563,9 +1704,12 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     contribute a separate coordinate allowance, reported as ``rounding_mm``.
     Set ``chord_error_mm`` to the maximum boundary sag for a coarse mesh.
     ``uncertainty`` gives absolute half-widths. Separate bends in the same
-    direction need a sampled flat between them. An end face requires observed
-    samples between the opposing flats. Leave artificial closures unsampled.
-    An unobserved end gives ``None`` for its leg lengths and developed length.
+    direction need a sampled flat between them. A square end can be resolved
+    from face samples or two sharp corners with independently sampled adjoining
+    flats. Corner-only ends have a wider uncertainty. Rounded or ambiguous
+    closures give ``None`` for their leg lengths and developed length. Supply the
+    untrimmed outline or leave crop closures open. A square crop with the same
+    samples as a cut end is geometrically indistinguishable from it.
     Thickness remains available for a resolved outline. Invalid or ambiguous
     geometry, including a 180-degree return, raises ``ValueError``.
     Large searches can refuse within the 5 s work limit.
@@ -1574,8 +1718,9 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
     ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
     ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
-    同方向の二つの曲げの間には観測した直線部が必要。端面には対向する面の間の実測点が必要で、人工の閉鎖辺は点を補間しない。
-    片端が未観測なら、その脚長と展開長は ``None`` とし、解像した板厚を返す。
+    同方向の二つの曲げの間には観測した直線部が必要。端面は面上の実測点、または両側の直線と二つの鋭い角から求める。
+    角だけから求めた端面は誤差幅を広げる。丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
+    同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
     雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
     """
     op = "bent_sheet"
@@ -1601,14 +1746,15 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     bends, bend_u, legs, leg_u = [], [], [], []
     _, labels, fractions, normals = _sheet_samples(fit.x, count, points, identify=True)
     steps = []
-    end_measured = all(measured for _, measured in ends)
+    end_measured = all(measured for _, measured, _ in ends)
     if not end_measured:
         steps.append("Sample both end faces to resolve terminal leg lengths and developed length")
     flat_length = flat_error = None
     if k is not None and end_measured:
         flat_length = section.mm(values[-1])
         _, pose = _sheet_faces(fit.x, count)
-        flat_error = section.mm(_developed_length_error(influence[-1], points, normals, ends, pose, section, model_error))
+        flat_error = section.mm(_developed_length_error(influence[-1], points, normals, ends, pose, section, model_error)
+                                + sum(end[2] or 0. for end in ends))
     for i in range(count):
         ai, ri, ro = (1+i, 1+count+i, 1+2*count+i)
         theta, u_theta = float(values[ai]), float(half[ai])
@@ -1639,9 +1785,10 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
         ids = [j, j+count+1, j+2*(count+1), j+3*(count+1)]
         keys = ("straight_length_mm", "inside_length_mm", "outside_length_mm", "direction_deg")
         measured = (i != 0 or ends[0][1]) and (i != count or ends[1][1])
+        cap_u = (ends[0][2] or 0.) if i == 0 else (ends[1][2] or 0.) if i == count else 0.
         legs.append(dict(zip(keys, [*(section.mm(values[k]) if measured else None for k in ids[:3]),
                                     math.degrees(values[ids[3]]) % 180.])))
-        leg_u.append(dict(zip(keys, [*(section.mm(half[k]) if measured else None for k in ids[:3]),
+        leg_u.append(dict(zip(keys, [*(section.mm(half[k]+cap_u) if measured else None for k in ids[:3]),
                                      math.degrees(half[ids[3]])])))
     return {"thickness_mm": section.mm(t), "rounding_mm": section.mm(section.quantization),
             "legs": legs, "bends": bends, "k_factor": k, "next_steps": steps,

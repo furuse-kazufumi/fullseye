@@ -34,9 +34,12 @@ noise or set it to zero when there is no point noise. Decimal file grids
 contribute a separate coordinate allowance, reported as ``rounding_mm``.
 Set ``chord_error_mm`` to the maximum boundary sag for a coarse mesh.
 ``uncertainty`` gives absolute half-widths. Separate bends in the same
-direction need a sampled flat between them. An end face requires observed
-samples between the opposing flats. Leave artificial closures unsampled.
-An unobserved end gives ``None`` for its leg lengths and developed length.
+direction need a sampled flat between them. A square end can be resolved
+from face samples or two sharp corners with independently sampled adjoining
+flats. Corner-only ends have a wider uncertainty. Rounded or ambiguous
+closures give ``None`` for their leg lengths and developed length. Supply the
+untrimmed outline or leave crop closures open. A square crop with the same
+samples as a cut end is geometrically indistinguishable from it.
 Thickness remains available for a resolved outline. Invalid or ambiguous
 geometry, including a 180-degree return, raises ``ValueError``.
 Large searches can refuse within the 5 s work limit.
@@ -45,8 +48,9 @@ Large searches can refuse within the 5 s work limit.
 曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
 ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
 ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
-同方向の二つの曲げの間には観測した直線部が必要。端面には対向する面の間の実測点が必要で、人工の閉鎖辺は点を補間しない。
-片端が未観測なら、その脚長と展開長は ``None`` とし、解像した板厚を返す。
+同方向の二つの曲げの間には観測した直線部が必要。端面は面上の実測点、または両側の直線と二つの鋭い角から求める。
+角だけから求めた端面は誤差幅を広げる。丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
+同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
 雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
 
 ## 参考(サンプルデータ・文献)
