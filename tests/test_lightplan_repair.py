@@ -213,3 +213,94 @@ def test_extreme_direction_lengths_are_normalized():
     for factor in (1e-300, 1e-170, 1e170, 1e300):
         light = illumdesign.light_source("custom", emitters=[[0, 0, 8]], directions=base * factor)
         np.testing.assert_allclose(illumdesign.irradiance_map(light), expected, rtol=1e-14)
+
+
+def dent(shape, pitch, radius, depth):
+    x, y = lightplan._grid(shape, pitch)
+    q = np.clip(1 - (x**2 + y**2) / radius**2, 0, None)
+    return {"mask": q > 0, "height_mm": -depth * q**2}
+
+
+def test_moving_the_points_of_a_dome_unsettles_a_lead_that_depends_on_them():
+    # 半球の点を回すだけで首位が入れ替わる(32 対 29 が 28 対 29 になる)。
+    # Turning the points of the domes alone swaps first place (32 to 29 becomes 28 to 29).
+    shape, p = (14, 14), 0.05
+    cut = dent(shape, p, 0.15, 0.012)
+    domes = {name: illumdesign.light_source("dome", n=16, radius_mm=r) for name, r in (("near", 33), ("far", 45))}
+    options = dict(surface=dict(albedo=0.7, roughness=0.3, f0=0.3), noise=0.002, pairs=False)
+    firsts = set()
+    for a in (0, 60, 120):
+        for b in (0, 60, 120):
+            turned = {"near": fs.turn_light(domes["near"], a), "far": fs.turn_light(domes["far"], b)}
+            plan = fs.light_plan(np.zeros(shape), p, cut, turned, **options)
+            firsts.add(plan["best"])
+            assert not plan["settled"]
+    assert firsts == {"near", "far"}
+
+
+@pytest.mark.parametrize("kind", ["ring", "bar", "dome", "coaxial"])
+def test_rearranged_points_keep_the_shape_and_the_power(kind):
+    source = fs.turn_light(illumdesign.light_source(kind, n=20, radius_mm=30, height_mm=40), 25)
+    light = illumdesign._check_light(source)
+    limit = illumdesign.irradiance_map(illumdesign.light_source(kind, n=2000, radius_mm=30, height_mm=40,
+                                                                intensity=20 / 2000), size_mm=(1, 1), shape=(2, 2))
+    for factor, turn in ((1, 0), (1, 1), (1, 2), (8, 0)):
+        e, d, intensity, exponent = lightplan._rearranged(light, source, factor, turn)
+        assert intensity * len(e) == pytest.approx(20)
+        assert np.linalg.norm(d, axis=1) == pytest.approx(np.ones(len(d)))
+        same = dict(emitters=e, directions=d, intensity=intensity, cos_exponent=exponent)
+        got = illumdesign.irradiance_map(same, size_mm=(1, 1), shape=(2, 2))
+        assert got.mean() == pytest.approx(limit.mean(), rel=0.02 if factor == 8 else 0.06)
+
+
+def test_separate_lamps_are_taken_as_given():
+    pair = illumdesign.light_source("custom", emitters=[[30, 0, 20], [-30, 0, 20]], directions=[[-3, 0, -2], [3, 0, -2]])
+    assert not lightplan._spread_out(illumdesign._check_light(pair), pair)
+    row = illumdesign.light_source("custom", emitters=[[k, 30, 20] for k in range(4)], directions=[[0, -3, -2]] * 4)
+    assert lightplan._spread_out(illumdesign._check_light(row), row)
+
+
+def test_map_reading_matches_a_smooth_surface():
+    p, shape = 0.05, (40, 44)
+    spot = dent(shape, p, 0.6, 0.05)
+    defect = lightplan._map_defect(spot, shape, p)
+    x, y = lightplan._grid((160, 176), p / 4)
+    q = np.clip(1 - (x**2 + y**2) / 0.36, 0, None)
+    z, zx, zy = defect.sample(x, y, 0)
+    np.testing.assert_allclose(z, -0.05 * q**2, atol=2e-4)
+    np.testing.assert_allclose(zx, 0.2 * q * x / 0.36, atol=1e-2)
+    np.testing.assert_allclose(zy, 0.2 * q * y / 0.36, atol=1e-2)
+
+
+def test_a_dent_a_bump_and_a_stain_are_ranked():
+    shape, p = (24, 24), 0.05
+    lights = {"low": illumdesign.light_source("point", position=(0, 40, 9)),
+              "top": illumdesign.light_source("point", position=(0, 0, 60))}
+    spot = dent(shape, p, 0.3, 0.02)
+    options = dict(surface=SURFACE, pairs=False)
+    down = fs.light_plan(np.zeros(shape), p, spot, lights, **options)
+    up = fs.light_plan(np.zeros(shape), p, dict(spot, height_mm=-spot["height_mm"]), lights, **options)
+    for plan in (down, up):
+        assert plan["best"] == "low" and plan["settled"]
+        assert "straight reading of the height map" in {trial["case"] for trial in plan["size_check"]}
+    # 真上の光は素地を一様に照らすので、色だけの違いの得点は明るさの比で決まる。低い光は素地の明暗の分だけ下がる。
+    # Light from the top is even, so a stain scores the albedo ratio. The low light loses to its own gradient.
+    stain = fs.light_plan(np.zeros(shape), p, {"mask": spot["mask"], "albedo": 0.34}, lights, **options)
+    expected = 0.25 / (0.01 / math.sqrt(12))
+    assert stain["best"] == "top" and stain["settled"]
+    assert stain["table"][0]["score"] == pytest.approx(expected, rel=0.02)
+    # 細かい地図も同じ場所に置かれる。 / A finer map lands in the same place.
+    fine = fs.light_plan(np.zeros(shape), p, dent((72, 72), p / 3, 0.3, 0.02), lights, **options)
+    assert fine["table"][0]["score"] == pytest.approx(down["table"][0]["score"], rel=0.05)
+
+
+def test_unusable_defect_maps_are_refused():
+    shape, p = (24, 24), 0.05
+    lights = side_lights()
+    spot = dent(shape, p, 0.3, 0.02)
+    for change, message in ((dict(mask=np.zeros(shape, bool)), "empty"), (dict(mask=np.ones((23, 24), bool)), "shape"),
+                            (dict(height_mm=np.full(shape, np.nan)), "finite"), (dict(albedo=1.2), "0..1"),
+                            (dict(height_mm=None), "not all zero"), (dict(width_mm=1), "takes height_mm and albedo"),
+                            (dict(mask=np.full(shape, 0.5)), "True and False")):
+        with pytest.raises(ValueError, match=message):
+            fs.light_plan(np.zeros(shape), p, dict(spot, **change), lights)

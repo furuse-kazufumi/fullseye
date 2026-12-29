@@ -41,6 +41,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
+- `light_plan` takes any defect as maps: a mask with a height change (a round dent or bump), an albedo (a stain), or both.
+- `light_plan` counts the number and places of the points that stand for a dome, ring, bar or disc as an error. First place is
+  `settled` only if it holds when the points are moved and multiplied. `stability["light_points"]` lists the moves.
 
 ### Fixed
 

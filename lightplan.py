@@ -26,6 +26,9 @@ _RENDER_TILE = 16384
 _MAX_SUBPIXELS = 96          # 1 画素の一辺の分割の上限 / finest grid across one detector pixel
 _MAX_REFINED_WORK = 1.5e8    # 細分の標本数 x 光源点数の上限 / samples times emitters spent on narrow highlights
 _BRIGHT_STEP = 0.05          # 標本 1 点が動かす画素値の許容 / full-scale change one subpixel may cause
+_MAX_EMITTERS = 1024         # 並べ直した光源の点の上限 / most points of a rearranged light
+_SPARSE_TURNS = 48           # その光源を回して見積もる数 / turns surveyed for such a light
+_SPARSE_SPREAD = 2           # 点が粗い光源の動きの割増し / widening of the moves of a light with sparse points
 _MIN_HITS = 8                # 反射の山に要る標本数 / samples a highlight needs before it counts as seen
 
 
@@ -137,17 +140,18 @@ def _from_slopes(x, y, z, zx, zy, cz):
     return _geometry(x, y, z, -zx * inv, -zy * inv, inv, cz)
 
 
-def _raster(geometry, light, surface, shadow_pitch=None):
+def _raster(geometry, light, surface, shadow_pitch=None, albedo=None):
     """画素の小ブロック内で光源を合成する。 / Fuse the emitter sum over cache-sized blocks."""
     shape = geometry[0].shape
     emitters, directions, intensity, exponent = light
-    diffuse = surface["albedo"] / math.pi
+    diffuse = surface["albedo"] / math.pi if albedo is None else albedo.ravel() / math.pi
     a2, f0 = surface["roughness"] ** 4, surface["f0"]
     arrays = tuple(g.ravel() for g in geometry)
     out = np.zeros(arrays[0].size)
     for start in range(0, out.size, _RENDER_TILE):
         tile = slice(start, start + _RENDER_TILE)
         x, y, z, nx, ny, nz, vx, vy, vz, ndv = (g[tile] for g in arrays)
+        body = diffuse if albedo is None else diffuse[tile]
         front = ndv > 0
         view_smith = _illum._ggx_smith(ndv, a2)
         accum = out[tile]
@@ -168,7 +172,7 @@ def _raster(geometry, light, surface, shadow_pitch=None):
             # 単位ベクトル同士なら v・h = |l+v|/2。
             # For unit l and v, the normalized half vector has v·h = |l+v|/2.
             specular = _illum._ggx_lobe(ndl, ndh, 0.5 * half_length, a2, f0, view_smith)
-            value = (diffuse + specular) * np.where(front, np.maximum(ndl, 0), 0) / d2
+            value = (body + specular) * np.where(front, np.maximum(ndl, 0), 0) / d2
             if exponent != 0:
                 cone = np.maximum(-(dx * lx + dy * ly + dz * lz), 0)
                 value *= cone if exponent == 1 else cone**exponent
@@ -269,10 +273,193 @@ class _Groove:
         rate = self.depth / radius / np.maximum(distance, radius / 4)
         return np.where((du != 0) & (distance < radius) & (distance >= radius / 4), rate, 0.0)
 
+    @property
+    def bend_max(self):
+        return 8 * self.depth / (self.width / 2) ** 2
+
+    def albedo(self, x, y, angle, plain):
+        return None
+
+    def region(self, x, y, dz, angle):
+        return dz < -0.1 * self.depth
+
+    def extent(self, pitch):
+        """画素での面積と長さ。 / Area and averaging length in pixels."""
+        radius_px, length_px = 0.45 * self.width / pitch, self.length / pitch
+        return radius_px * (2 * length_px + math.pi * radius_px), max(1, round(length_px))
+
+    def trials(self):
+        for label, dimensions in (("depth", (0, 1, 0)), ("width", (1, 0, 0)), ("length", (0, 0, 1)),
+                                  ("all", (1, 1, 1))):
+            for factor in (0.9, 1.1):
+                dw, dd, dl = (factor if change else 1.0 for change in dimensions)
+                yield f"{label} x{factor}", _Groove(self.width * dw, self.depth * dd, self.length * dl, self.centre)
+
+    def check(self, shape, pitch, angles):
+        _check_footprint(self, shape, pitch, angles)
+
     def half_span(self, angle):
         a = math.radians(angle % 180)
         return (self.width + self.length * abs(math.cos(a))) / 2, (
             self.width + self.length * abs(math.sin(a))) / 2
+
+
+def _cubic(t):
+    """Catmull-Rom の重みと 1 階・2 階の微分。 / Catmull-Rom weights with first and second derivatives."""
+    w = np.stack([((2 - t) * t - 1) * t, (3 * t - 5) * t * t + 2, ((4 - 3 * t) * t + 1) * t, (t - 1) * t * t]) / 2
+    d = np.stack([(4 - 3 * t) * t - 1, (9 * t - 10) * t, (8 - 9 * t) * t + 1, (3 * t - 2) * t]) / 2
+    return w, d, np.stack([2 - 3 * t, 9 * t - 5, 4 - 9 * t, 3 * t - 1])
+
+
+def _linear(t):
+    zero, one = np.zeros_like(t), np.ones_like(t)
+    return np.stack([zero, 1 - t, t, zero]), np.stack([zero, -one, one, zero]), np.zeros((4,) + t.shape)
+
+
+class _MapDefect:
+    """高さの差・色の差の地図で与えた欠陥。
+
+    A defect given as maps over the field: the region, the change of height and
+    the albedo inside. The maps may be an integer multiple finer than the
+    detector. Heights are read with a smooth cubic, or linearly for the trial
+    that shows how much the reading matters.
+    """
+
+    def __init__(self, mask, height, albedo, pitch, size=1.0, depth=1.0, smooth=True):
+        self.mask, self.height, self.value, self.pitch = mask, height, albedo, pitch
+        self.size, self.depth, self.smooth = size, depth, smooth
+        rows, cols = mask.shape
+        x, y = _grid(mask.shape, pitch)
+        px, py = x[mask], y[mask]
+        self.origin = (float(px.min() + px.max()) / 2, float(py.min() + py.max()) / 2)
+        spread = np.linalg.eigh(np.cov(np.stack([px, py])) if len(px) > 1 else np.eye(2))[1]
+        self.angle = float(np.degrees(np.arctan2(spread[1, 1], spread[0, 1])) % 180)
+        self.spans = [float(np.ptp(px * a + py * b)) + pitch for b, a in (spread[::-1, 0], spread[::-1, 1])]
+        self.area = float(len(px)) * pitch**2
+        # 変化の及ぶ範囲。三次の補間は 2 標本先まで届く。 / Reach of the change: the cubic extends two samples.
+        used = mask if height is None else mask | (height != 0)
+        r, c = np.nonzero(used)
+        reach = 0 if height is None else 2
+        self.box = ((c.min() - reach - cols / 2) * pitch, (c.max() + 1 + reach - cols / 2) * pitch,
+                    (rows / 2 - r.max() - 1 - reach) * pitch, (rows / 2 - r.min() + reach) * pitch)
+        self.box = tuple(o + (b - o) * size for b, o in zip(self.box, (self.origin[0],) * 2 + (self.origin[1],) * 2))
+        self.centre = (self.box[0] + self.box[1]) / 2, (self.box[2] + self.box[3]) / 2
+        self.bend_max = 0.0
+        if height is not None:
+            self.padded = np.pad(height, 2, mode="edge")
+            second = [np.abs(np.diff(self.padded, 2, axis=k)).max() for k in (0, 1)]
+            cross = np.abs(np.diff(np.diff(self.padded, axis=0), axis=1)).max()
+            # Catmull-Rom の 2 階微分は 2 階差分の 2.5 倍以内。 / Its second derivative stays within 2.5 differences.
+            self.bend_max = 2.5 * depth / size**2 * math.hypot(*second, 2 * cross) / pitch**2
+
+    def _index(self, x, y):
+        x = self.origin[0] + (x - self.origin[0]) / self.size
+        y = self.origin[1] + (y - self.origin[1]) / self.size
+        rows, cols = self.mask.shape
+        return (rows - 1) / 2 - y / self.pitch, (cols - 1) / 2 + x / self.pitch
+
+    def _read(self, x, y):
+        r, c = self._index(x, y)
+        rows, cols = self.mask.shape
+        r, c = np.clip(r, -0.5, rows - 0.5), np.clip(c, -0.5, cols - 0.5)
+        i, j = np.floor(r).astype(int), np.floor(c).astype(int)
+        weights = _cubic if self.smooth else _linear
+        (wr, dr, ddr), (wc, dc, ddc) = weights(r - i), weights(c - j)
+        out = [np.zeros(r.shape) for _ in range(6)]
+        for a in range(4):
+            line = [np.zeros(r.shape) for _ in range(3)]
+            row = np.clip(i + a + 1, 0, rows + 3)
+            for b in range(4):
+                z = self.padded[row, np.clip(j + b + 1, 0, cols + 3)]
+                for total, w in zip(line, (wc[b], dc[b], ddc[b])):
+                    total += w * z
+            for total, w, part in zip(out, (wr[a], dr[a], wr[a], ddr[a], dr[a], wr[a]), (0, 0, 1, 0, 1, 2)):
+                total += w * line[part]
+        return out
+
+    def sample(self, x, y, angle):
+        if self.height is None:
+            return np.zeros(np.shape(x)), np.zeros(np.shape(x)), np.zeros(np.shape(x))
+        z, dr, dc = self._read(x, y)[:3]
+        slope = self.depth / (self.pitch * self.size)
+        return self.depth * z, slope * dc, -slope * dr
+
+    def bend(self, x, y, angle):
+        if self.height is None:
+            return 0.0
+        rr, rc, cc = self._read(x, y)[3:]
+        return self.depth / (self.pitch * self.size) ** 2 * np.sqrt(rr * rr + 2 * rc * rc + cc * cc)
+
+    def region(self, x, y, dz, angle):
+        r, c = self._index(x, y)
+        rows, cols = self.mask.shape
+        i, j = np.floor(r + 0.5).astype(int), np.floor(c + 0.5).astype(int)
+        inside = (i >= 0) & (i < rows) & (j >= 0) & (j < cols)
+        return inside & self.mask[np.clip(i, 0, rows - 1), np.clip(j, 0, cols - 1)]
+
+    def albedo(self, x, y, angle, plain):
+        if self.value is None:
+            return None
+        inside = self.region(x, y, None, angle)
+        return np.where(inside, np.clip(plain + self.depth * (self.value - plain), 0, 1), plain)
+
+    def extent(self, pitch):
+        return self.area * self.size**2 / pitch**2, max(1, round(self.spans[1] * self.size / pitch))
+
+    def trials(self):
+        for label, size, depth in (("depth", 0, 1), ("size", 1, 0), ("all", 1, 1)):
+            for factor in (0.9, 1.1):
+                yield f"{label} x{factor}", _MapDefect(self.mask, self.height, self.value, self.pitch,
+                                                       factor if size else 1.0, factor if depth else 1.0)
+        if self.height is not None:
+            yield "straight reading of the height map", _MapDefect(self.mask, self.height, self.value, self.pitch,
+                                                                  smooth=False)
+
+    def check(self, shape, pitch, angles):
+        if min(self.spans) * self.size < 2 * pitch * (1 - 8 * _FLOAT_EPS):
+            raise ValueError("light_plan: at least 2 pixels must span the defect region")
+        for k, count in ((0, shape[1]), (1, shape[0])):
+            r, c = np.nonzero(self.mask)
+            index = (c, r)[k]
+            half = (index.max() - index.min() + 1) * self.pitch * self.size / 2
+            if abs(self.origin[k]) + half > count * pitch / 2 * (1 + 8 * _FLOAT_EPS):
+                raise ValueError("light_plan: the defect region does not fit the picture")
+
+    def half_span(self, angle):
+        return (self.box[1] - self.box[0]) / 2, (self.box[3] - self.box[2]) / 2
+
+
+def _map_defect(defect, shape, pitch):
+    """地図で与えた欠陥を検査して読む。 / Validate a defect given as maps."""
+    extra = set(defect) - {"mask", "height_mm", "albedo"}
+    if extra:
+        raise ValueError(f"light_plan: a defect with a mask takes height_mm and albedo, not {sorted(map(str, extra))}")
+    mask = np.asarray(defect["mask"])
+    if mask.ndim != 2 or (mask.dtype != bool and not np.all((mask == 0) | (mask == 1))):
+        raise ValueError("light_plan: defect mask must be a 2-D map of True and False")
+    mask = mask.astype(bool)
+    fine = mask.shape[0] // shape[0]
+    if fine < 1 or mask.shape != (shape[0] * fine, shape[1] * fine):
+        raise ValueError(f"light_plan: defect mask {mask.shape} must have the shape of the background {shape} "
+                         "or a whole multiple of it")
+    if mask.size > _illum.MAX_HEIGHT_ELEMENTS:
+        raise ValueError("light_plan: defect mask is too large")
+    if not mask.any():
+        raise ValueError("light_plan: defect mask is empty")
+    height, albedo = defect.get("height_mm"), defect.get("albedo")
+    if height is not None:
+        height = np.asarray(height, dtype=np.float64)
+        if height.shape != mask.shape or not np.all(np.isfinite(height)):
+            raise ValueError("light_plan: defect height_mm must be a finite map of the shape of the mask")
+        if not height.any():
+            height = None
+    if albedo is not None:
+        albedo = _illum._finite(albedo, "defect albedo", nonneg=True)
+        if albedo > 1:
+            raise ValueError("light_plan: defect albedo must be 0..1")
+    if height is None and albedo is None:
+        raise ValueError("light_plan: a defect with a mask needs a height_mm that is not all zero, or an albedo")
+    return _MapDefect(mask, height, albedo, pitch / fine)
 
 
 def groove(shape, pixel_mm, width_mm, depth_mm, length_mm, angle_deg, center_mm=(0.0, 0.0)):
@@ -466,6 +653,13 @@ class _Patch:
     fill: np.ndarray
     area: float
     n: int
+    albedo: object = None
+
+    def touched(self):
+        """欠陥が少しでもかかる画素。 / Detector pixels that the defect touches."""
+        rows, cols = self.fill.shape
+        ss = self.active.shape[0] // rows
+        return self.active.reshape(rows, ss, cols, ss).any(axis=(1, 3))
 
 
 class _PlanGrid:
@@ -507,23 +701,28 @@ class _PlanGrid:
         fine = tuple(slice(s.start * ss, s.stop * ss) for s in coarse)
         xf, yf, zf = x[fine], y[fine], z[fine]
         dz, zx, zy = defect.sample(xf, yf, angle)
-        fill = _downsample((dz < -0.1 * defect.depth).astype(float), ss)
-        active = dz < 0
+        fill = _downsample(defect.region(xf, yf, dz, angle).astype(float), ss)
+        active = dz < 0 if isinstance(defect, _Groove) else np.ones(dz.shape, dtype=bool)
         select = active if self.shadow_pitch is None else np.s_[:]
         geom = _from_slopes(xf[select], yf[select], (zf + dz)[select], (self.zx[fine] + zx)[select],
                             (self.zy[fine] + zy)[select], self.cz)
-        radius_px = 0.45 * defect.width / p
-        length_px = defect.length / p
-        area = radius_px * (2 * length_px + math.pi * radius_px)
+        area, n = defect.extent(p)
+        albedo = defect.albedo(xf[select], yf[select], angle, self.sp["albedo"])
         if not fill.any():
             raise ValueError("light_plan: the defect footprint has no detector samples")
-        return _Patch(geom, fine, coarse, active, fill, area, max(1, round(length_px)))
+        return _Patch(geom, fine, coarse, active, fill, area, n, albedo)
 
     def samples(self, name, patch):
         self.exposure(name)
-        values = _raster(patch.geometry, self.lights[name], self.sp, self.shadow_pitch)
+        values = _raster(patch.geometry, self.lights[name], self.sp, self.shadow_pitch, patch.albedo)
         if self.shadow_pitch is None:
-            fine = self.plain_fine[name][patch.fine].copy()
+            if name in self.plain_fine:
+                fine = self.plain_fine[name][patch.fine].copy()
+            else:
+                # 触れない画素は素地の画素値のまま。 / Untouched pixels keep the value of the plain picture.
+                fine = np.repeat(np.repeat(self.plain[name].raw[patch.coarse], self.ss, 0), self.ss, 1)
+                rest = np.repeat(np.repeat(patch.touched(), self.ss, 0), self.ss, 1) & ~patch.active
+                fine[rest] = _raster(tuple(g[patch.fine][rest] for g in self.geometry), self.lights[name], self.sp)
             # 溝の解析微分を使うので、差分のハローは不要。
             # Analytic groove slopes confine changes to the groove's support.
             fine[patch.active] = values
@@ -580,20 +779,15 @@ def _variant(grid, defect, angles, by_angle, noise):
 
 def _size_trials(grid, defect, angles, fit_angles, by_angle, noise, best, shape):
     trials = []
-    for label, dimensions in (("depth", (0, 1, 0)), ("width", (1, 0, 0)), ("length", (0, 0, 1)),
-                              ("all", (1, 1, 1))):
-        for factor in (0.9, 1.1):
-            dw, dd, dl = (factor if change else 1.0 for change in dimensions)
-            changed = _Groove(defect.width * dw, defect.depth * dd, defect.length * dl, defect.centre)
-            case = f"{label} x{factor}"
-            try:
-                _check_footprint(changed, shape, grid.p, fit_angles)
-            except ValueError as exc:
-                trials.append({"case": case, "best": None, "holds": False, "reason": str(exc)})
-                continue
-            winner, score, tied = _variant(grid, changed, angles, by_angle, noise)
-            trials.append({"case": case, "best": winner, "score": score, "holds": winner == best and not tied,
-                           "tie": tied})
+    for case, changed in defect.trials():
+        try:
+            changed.check(shape, grid.p, fit_angles)
+        except ValueError as exc:
+            trials.append({"case": case, "best": None, "holds": False, "reason": str(exc)})
+            continue
+        winner, score, tied = _variant(grid, changed, angles, by_angle, noise)
+        trials.append({"case": case, "best": winner, "score": score, "holds": winner == best and not tied,
+                       "tie": tied})
     return trials
 
 
@@ -634,9 +828,11 @@ class _Highlights:
         self.p, self.sp, self.cz = fine.p, fine.sp, fine.cz
         self.width = fine.sp["roughness"] ** 2
         self.twist = float(np.max(np.abs(h[1:, 1:] - h[1:, :-1] - h[:-1, 1:] + h[:-1, :-1]))) / fine.p**2
+        # 双一次の地表が標本の境で折れる角度。 / Slope jumps of the bilinear surface at the samples.
+        self.kink = max(float(np.max(np.abs(np.diff(h, 2, axis=k)))) for k in (0, 1)) / fine.p
         self.work = 0.0
         self.finest = fine.ss
-        self.plain_pixels = {}
+        self.smooth = set()
 
     def _blocks(self, rows, cols, ss, defect, angle):
         """画素の一覧の標本点。 / Sample points and curvature for a list of detector pixels."""
@@ -659,7 +855,8 @@ class _Highlights:
                 dz, dx, dy = defect.sample(x, y, angle)
                 z, zx, zy = z + dz, zx + dx, zy + dy
                 bend = bend + defect.bend(x, y, angle)
-            yield part, _from_slopes(x, y, z, zx, zy, self.cz), bend
+            albedo = None if defect is None else defect.albedo(x, y, angle, self.sp["albedo"])
+            yield part, _from_slopes(x, y, z, zx, zy, self.cz), bend, albedo
 
     def _offsets(self, geometry, bend, emitter):
         """半角と法線のずれ(正接)と、その 1 mm あたりの変化。 / Tangent offset from the lobe centre and its rate."""
@@ -675,7 +872,7 @@ class _Highlights:
         front = (ndl > 0) & (ndv > 0)
         return np.where(front, np.sqrt(np.maximum(1 - ndh * ndh, 0)) / ndh, np.inf), rate
 
-    def select(self, name, window, defect=None, angle=0.0, samples=None):
+    def select(self, name, window, defect=None, angle=0.0, samples=None, touched=None):
         """細分の要る画素とその隣。
 
         Return the detector pixels in the window that need a finer grid: those a
@@ -684,30 +881,40 @@ class _Highlights:
         """
         from scipy.ndimage import binary_dilation
 
-        rows, cols = (g.ravel() for g in np.mgrid[window])
-        out = np.zeros(len(rows), dtype=bool)
+        shape = tuple(w.stop - w.start for w in window)
+        # 欠陥が触れない画素は、素地の側で調べてある。 / The plain picture covers the pixels the defect does not touch.
+        inside = np.ones(shape, dtype=bool) if touched is None else touched
+        rows, cols = (g[inside] for g in np.mgrid[window])
+        found = np.zeros(len(rows), dtype=bool)
         ss = self.fine.ss
         limit = self.width / 1.5
         # 中心の標本と曲がりの最大値で、反射が明らかに太い光源を省く。
         # Skip the emitters whose lobe is clearly wide, from the pixel centres and the largest curvature.
-        bend_max = self.twist + (8 * defect.depth / (defect.width / 2) ** 2 if defect is not None else 0)
+        bend_max = self.twist + (defect.bend_max if defect is not None else 0)
         emitters = set()
-        for _, geometry, _ in self._blocks(rows, cols, 1, None, 0.0):
+        for _, geometry, _, _ in self._blocks(rows, cols, 1, None, 0.0):
             for k, emitter in enumerate(self.fine.lights[name][0]):
                 if k not in emitters:
                     _, rate = self._offsets(geometry, bend_max, emitter)
                     if 1.5 * np.max(rate) * self.p / ss > limit:
                         emitters.add(k)
-        for part, geometry, bend in self._blocks(rows, cols, 4, defect, angle) if emitters else ():
+        for part, geometry, bend, _ in self._blocks(rows, cols, 4, defect, angle) if emitters else ():
             for emitter in self.fine.lights[name][0][sorted(emitters)]:
                 offset, rate = self._offsets(geometry, bend, emitter)
                 narrow = rate * self.p / ss > limit
-                out[part] |= np.any(narrow & (offset <= rate * self.p / 4 + 3 * self.width), axis=(1, 2))
-        out = out.reshape(window[0].stop - window[0].start, window[1].stop - window[1].start)
+                found[part] |= np.any(narrow & (offset <= rate * self.p / 4 + 3 * self.width), axis=(1, 2))
+        out = np.zeros(shape, dtype=bool)
+        out[inside] = found
         if samples is not None:
             bright = samples > _BRIGHT_STEP * 2 * self.fine.exposure(name).reference * ss**2
             out |= bright.reshape(out.shape[0], ss, out.shape[1], ss).any(axis=(1, 3))
         return binary_dilation(out, np.ones((3, 3), dtype=bool)) if out.any() else out
+
+    def reaches(self, name, defect, angles):
+        """細い反射が溝のどこかにかかるか。 / Whether a narrow highlight can reach the defect in any direction."""
+        patches = ((self.coarse.patch(defect, angle), angle) for angle in angles)
+        return any(self.select(name, patch.coarse, defect, angle, None, patch.touched()).any()
+                   for patch, angle in patches)
 
     def render(self, name, rows, cols, ss, defect=None, angle=0.0):
         """選んだ画素の値と、山を捉えたか。 / Pixel values, and whether every highlight in reach was sampled."""
@@ -717,8 +924,8 @@ class _Highlights:
         hits = np.zeros(len(light[0]))
         self.work += len(rows) * ss**2 * len(light[0])
         step = self.p / ss
-        for part, geometry, bend in self._blocks(rows, cols, ss, defect, angle):
-            values[part] = _raster(geometry, light, self.sp).mean(axis=(1, 2))
+        for part, geometry, bend, albedo in self._blocks(rows, cols, ss, defect, angle):
+            values[part] = _raster(geometry, light, self.sp, albedo=albedo).mean(axis=(1, 2))
             for k, emitter in enumerate(light[0]):
                 offset, rate = self._offsets(geometry, bend, emitter)
                 reached[k] |= bool(np.any((rate * step > self.width / 1.5) & (offset <= rate * step)))
@@ -739,13 +946,19 @@ class _Highlights:
         shadows = self.fine.shadow_pitch is not None
         whole = slice(0, shape[0]), slice(0, shape[1])
         plain_mask = self.select(name, whole)
+        coarse = self.coarse.exposure(name)
+        if not shadows and self.kink <= 0.05 * self.width and not plain_mask.any() and name not in self.fine.plain and (
+                np.max(self.coarse.plain_fine[name]) <= _BRIGHT_STEP * 2 * coarse.reference * self.fine.ss**2):
+            # 滑らかに照らされた素地は粗い格子の画像で足りる。
+            # The plain grid is good enough for a background without narrow or very bright highlights.
+            self.fine.plain[name] = coarse
         cases = []
         for angle in angles:
             patches = self.fine.patch(defect, angle), self.coarse.patch(defect, angle)
             window = patches[0].coarse
             samples = self.fine.samples(name, patches[0])
             raws = _downsample(samples, self.fine.ss), self.coarse.image(name, patches[1])
-            mask = self.select(name, window, defect, angle, samples) | plain_mask[window]
+            mask = self.select(name, window, defect, angle, samples, patches[0].touched()) | plain_mask[window]
             cases.append((angle, patches[0], raws, mask))
         exposures = self.fine.exposure(name), self.coarse.exposure(name)
 
@@ -757,6 +970,7 @@ class _Highlights:
         count = np.count_nonzero(plain_mask) + sum(np.count_nonzero(case[3]) for case in cases)
         if not count:
             other = measure([exposures[1]] * len(cases), [case[2][1] for case in cases])
+            self.smooth.add(name)
             return current, abs(current - other), current, True
 
         settled, change, other = False, np.zeros(len(cases)), current
@@ -800,7 +1014,7 @@ class _Highlights:
         return current, error, bound, settled
 
 
-def _finer_lead(bg, grid, defect, angles, noise, ranks):
+def _finer_lead(bg, grid, defect, angles, mids, mid_scores, noise, ranks):
     """全候補を細かく計算し直して首位を確かめる。 / Recompute every candidate finely and test first place.
 
     Return the evidence, the refined scores by direction and the reasons.
@@ -809,12 +1023,21 @@ def _finer_lead(bg, grid, defect, angles, noise, ranks):
     fine_ss = max(4, 2 * grid.ss)
     fine_ss += fine_ss % 2
     if bg.size * fine_ss**2 > _illum.MAX_HEIGHT_ELEMENTS:
-        return None, None, ["the finer picture would exceed the supersampled height map limit"]
+        return None, None, None, ["the finer picture would exceed the supersampled height map limit"]
     fine = _PlanGrid(bg, grid.p, fine_ss, grid.lights, grid.sp, grid.cz, grid.shadow_pitch is not None)
     highlights = _Highlights(bg, grid, fine)
     refined, low, high, narrow = {}, {}, {}, []
     for name in ranks:
         scores, error, bound, settled = highlights.scores(name, defect, angles, noise)
+        if mids:
+            if name in highlights.smooth and not highlights.reaches(name, defect, mids):
+                # 太い反射だけなら、中間の向きは粗い格子の得点と同じ誤差で足りる。
+                # Without narrow highlights the plain grid is good enough between the directions.
+                extra = np.asarray(mid_scores[name]), np.full(len(mids), np.max(error)), mid_scores[name], True
+            else:
+                extra = highlights.scores(name, defect, mids, noise)
+            scores, error, bound = (np.concatenate(pair) for pair in zip((scores, error, bound), extra))
+            settled &= extra[3]
         refined[name] = scores
         low[name] = float(np.min(scores - error))
         # 上限の無い見落としは首位に届くと見なす。 / An unbounded miss may reach first place.
@@ -834,10 +1057,258 @@ def _finer_lead(bg, grid, defect, angles, noise, ranks):
         reasons.append("the reflection is too narrow to decide for " + ", ".join(map(str, undecided)))
     elif rivals and holds:
         reasons.append("the finer lead does not exceed its estimated error over " + ", ".join(map(str, rivals)))
-    return evidence, refined, reasons
+    return evidence, refined, (highlights, low, high, refined), reasons
 
 
-def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise, ranks, check_size):
+def _spacing(emitters):
+    """各点から隣までの距離。 / Distance from every emitter to its nearest neighbour."""
+    from scipy.spatial import cKDTree
+
+    return cKDTree(emitters).query(emitters, k=2)[0][:, 1]
+
+
+def _spread_out(light, source):
+    """広がった照明の点か、離れた別々の灯か。 / Whether the points sample one extended light."""
+    e = light[0]
+    if len(e) < 2:
+        return False
+    if source.get("kind") in ("ring", "bar", "dome", "coaxial", "solid_angle"):
+        return True
+    return len(e) > 2 and _ring(light) is not None or bool(
+        np.median(_spacing(e) / np.maximum(np.linalg.norm(e, axis=1), 1e-150)) < 0.5)
+
+
+def _ring(light):
+    """等間隔の輪なら (半径, 高さ, 位相, 局所の向き)。 / Radius, height, phase and local direction of an even ring."""
+    e, d = light[:2]
+    radius, azimuth = np.hypot(e[:, 0], e[:, 1]), np.arctan2(e[:, 1], e[:, 0])
+    size = float(np.max(np.abs(e)))
+    if len(e) < 3 or np.min(radius) <= 1e-9 * size or np.ptp(radius) > 1e-6 * size or np.ptp(e[:, 2]) > 1e-6 * size:
+        return None
+    steps = np.diff(np.sort(azimuth), append=np.min(azimuth) + 2 * math.pi)
+    c, s = np.cos(azimuth), np.sin(azimuth)
+    local = np.stack([d[:, 0] * c + d[:, 1] * s, d[:, 1] * c - d[:, 0] * s, d[:, 2]], axis=1)
+    if np.ptp(steps) > 1e-6 or np.max(np.ptp(local, axis=0)) > 1e-6:
+        return None
+    return radius[0], e[0, 2], azimuth[0], local[0]
+
+
+def _turned(points, angle):
+    c, s = math.cos(angle), math.sin(angle)
+    return points @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]])
+
+
+def _rearranged(light, source, factor, turn=0):
+    """同じ形の照明を、点の位置と数を変えて表す。
+
+    Represent the same extended light by factor times as many points at other
+    places, chosen by turn (0, 1, 2 and so on). Rings, bars and the dome and disc of light_source keep their shape.
+    Any other set of points is spread over the cells around its points.
+    """
+    e, d, intensity, exponent = light
+    n = len(e)
+    count = n * factor
+    weight = intensity * n
+    shift = (0.5, 0.25, 0.75)[turn] if turn < 3 else 0.618034 * turn % 1
+    ring = _ring(light)
+    if ring is not None:
+        radius, height, phase, local = ring
+        a = phase + (np.arange(count) + shift) * 2 * math.pi / count
+        c, s = np.cos(a), np.sin(a)
+        points = np.stack([radius * c, radius * s, np.full(count, height)], axis=1)
+        aims = np.stack([local[0] * c - local[1] * s, local[0] * s + local[1] * c, np.full(count, local[2])], axis=1)
+        return points, aims, weight / count, exponent
+    step = np.diff(e, axis=0)
+    if np.max(np.abs(step - step.mean(axis=0))) <= 1e-6 * float(np.max(np.abs(e))):
+        # 棒。端を含む並びと、区間の中点の並びを使い分ける。 / A bar: midpoints first, then ends included.
+        u = (np.arange(n) + shift) / n if factor == 1 else np.linspace(0, 1, (n - 1) * factor + 1)
+        points = e[0] + u[:, None] * (e[-1] - e[0])
+        aims = np.stack([np.interp(u, np.linspace(0, 1, n), d[:, k]) for k in range(3)], axis=1)
+        length = np.linalg.norm(aims, axis=1, keepdims=True)
+        if np.all(length > 1e-9):
+            return points, aims / length, weight / len(u), exponent
+    kind = source.get("kind")
+    if kind in ("dome", "coaxial"):
+        radius = float(np.linalg.norm(e[0])) if kind == "dome" else math.hypot(*e[0, :2]) / math.sqrt(0.5 / n)
+        shape = dict(kind=kind, radius_mm=radius, height_mm=float(e[0, 2]) if e[0, 2] > 0 else 1.0)
+        same = _illum.light_source(n=n, **shape)["emitters"]
+        angle = math.atan2(e[0, 1], e[0, 0]) - math.atan2(same[0, 1], same[0, 0])
+        if np.max(np.abs(_turned(same, angle) - e)) <= 1e-6 * radius:
+            other = _illum.light_source(n=count, **shape)
+            angle += 1.6 + 2.4 * turn + 0.7 * (factor - 1)
+            return _turned(other["emitters"], angle), _turned(other["directions"], angle), weight / count, exponent
+    from scipy.spatial import cKDTree
+
+    spacing, near = cKDTree(e).query(e, k=min(n, 7))
+    offsets = np.zeros((n, factor, 3))
+    k = np.arange(factor)
+    for i in range(n):
+        _, size, axes = np.linalg.svd(e[near[i, 1:]] - e[i], full_matrices=True)
+        cell = spacing[i, 1]
+        if len(size) < 2 or size[1] < 0.2 * size[0]:
+            offsets[i] = ((k + 0.5) / factor - 0.5 + (shift if factor == 1 else 0))[:, None] * cell * axes[0]
+        else:
+            r = 0.525 * cell * np.sqrt((k + 0.5) / factor)
+            a = 2.4 * k + i + 2.4 * turn
+            offsets[i] = (r * np.cos(a))[:, None] * axes[0] + (r * np.sin(a))[:, None] * axes[1]
+    return (e[:, None] + offsets).reshape(-1, 3), np.repeat(d, factor, axis=0), weight / count, exponent
+
+
+class _Arrangements:
+    """光源の点の置き方が得点に及ぼす誤差。 / Score error from the way points represent an extended light."""
+
+    def __init__(self, grid, highlights, defect, angles, noise, sources):
+        self.grid, self.highlights, self.defect = grid, highlights, defect
+        self.angles, self.noise, self.sources = angles, noise, sources
+        self.patches = [grid.patch(defect, angle) for angle in angles]
+        # 細分の計算量の上限は元の照明とは別に数える。 / Count the work of the rearranged lights separately.
+        self.local = _Highlights(highlights.h, grid, highlights.fine)
+        rows, cols = highlights.h.shape
+        stride = max(1, math.ceil(math.sqrt(rows * cols / 1024)))
+        self.probes = [(np.mgrid[:rows:stride, :cols:stride], stride, None, 0.0)]
+        for patch, angle in list(zip(self.patches, angles))[::max(1, len(angles) // 6)]:
+            size = patch.fill.size
+            stride = max(1, math.ceil(math.sqrt(size / 256)))
+            window = tuple(slice(w.start, w.stop, stride) for w in patch.coarse)
+            self.probes.append((np.mgrid[window], stride, defect, angle))
+
+    def resolved(self, light):
+        """反射の山の幅より点の間隔が細かいか。
+
+        The lobe covers twice its half-vector width as seen from the part. Away
+        from the mirror direction the lobe is as smooth as its offset is large.
+        """
+        e = light[0]
+        gap = _spacing(e) / np.maximum(np.linalg.norm(e, axis=1), 1e-150) / 2
+        if np.all(gap <= self.highlights.width):
+            return True
+        offsets = np.full(len(e), np.inf)
+        for (rows, cols), stride, defect, angle in self.probes:
+            for _, geometry, bend, _ in self.highlights._blocks(rows.ravel(), cols.ravel(), 2, defect, angle):
+                for k in np.flatnonzero(gap > self.highlights.width):
+                    offset, rate = self.highlights._offsets(geometry, bend, e[k])
+                    offsets[k] = min(offsets[k], float(np.min(offset - rate * self.grid.p * stride / 4)))
+        return bool(np.all(gap <= np.hypot(self.highlights.width, np.maximum(offsets, 0))))
+
+    def _scores(self, name, light, smooth):
+        """並べ直した光源の得点と誤差。 / Scores and errors of a rearranged light, or None beyond the work limit."""
+        key = ("rearranged", name)
+        grids = self.grid, self.highlights.fine
+        for grid in grids:
+            grid.lights[key] = light
+        try:
+            if smooth:
+                signals = [self.grid.measure(key, patch, angle)[0] for patch, angle in zip(self.patches, self.angles)]
+                return np.array([signal.score(self.noise) for signal in signals]), 0.0
+            scores, error, _, settled = self.local.scores(key, self.defect, self.angles, self.noise)
+            return (scores, error) if settled else None
+        finally:
+            for grid in grids:
+                for cache in (grid.lights, grid.plain, grid.plain_fine):
+                    cache.pop(key, None)
+
+    def _turns(self, name, light, leads):
+        """点が反射より粗い光源を何通りも回して、得点の振れを測る。
+
+        With points sparser than the highlight, the score depends on where they
+        happen to fall. Survey many turns on a few samples of the defect, and
+        score on the plain grid those that matter: the weakest picture of the
+        leader, the two strongest of any other light.
+        """
+        turned = [_rearranged(light, self.sources[name], 1, turn) for turn in range(_SPARSE_TURNS)]
+        scale = 2 * self.grid.exposure(name).reference
+        chosen = set()
+        for (rows, cols), _, defect, angle in self.probes[1::2]:
+            pick = slice(None, None, max(1, rows.size // 100))
+            strength = np.zeros(len(turned))
+            for _, geometry, _, albedo in self.highlights._blocks(rows.ravel()[pick], cols.ravel()[pick], 2, defect,
+                                                                  angle):
+                strength += [np.sum((np.minimum(_raster(geometry, other, self.grid.sp, albedo=albedo) / scale, 1)
+                                     - 0.5) ** 2) for other in turned]
+            order = np.argsort(strength)
+            chosen.update(map(int, order[:1] if leads else order[-2:]))
+        start = min(self.grid.measure(name, patch, angle)[0].score(self.noise)
+                    for patch, angle in zip(self.patches, self.angles))
+        scores = [np.min(self._scores(name, turned[turn], True)[0]) for turn in sorted(chosen)]
+        return max(0.0, float(start - min(scores))), max(0.0, float(max(scores) - start))
+
+    def check(self, name, light, given, reach, leads):
+        """得点の下と上への最大の動きと、落ち着いたか。
+
+        Return the largest moves of the score down and up, the number of points
+        and whether it settled. The score need not settle to the last percent
+        while its moves stay below a quarter of reach, the gap to the leader or, for
+        the leader itself, to the next light.
+        """
+        smooth = name in self.highlights.smooth
+        previous, down, up = given, 0.0, 0.0
+        count = 0
+        sparse = not self.resolved(light)
+        turns, spread = self._turns(name, light, leads) if sparse else (0.0, 0.0), _SPARSE_SPREAD if sparse else 1
+        down, up = max(down, turns[0]), max(up, turns[1])
+        order = ([] if sparse and _ring(light) is None else [(1, 0)]) + [(2, 0), (1, 1), (1, 2)] + [(2**k, 0) for k in range(2, 12)]
+        for factor, turn in order:
+            other = _rearranged(light, self.sources[name], factor, turn)
+            if len(other[0]) > _MAX_EMITTERS:
+                return down, up, count, False
+            result = self._scores(name, other, smooth)
+            if result is None:
+                return down, up, count, False
+            scores, error = result
+            count = len(other[0])
+            last = np.abs(scores - previous)
+            down = max(down, float(np.min(given) - np.min(scores - error - last)))
+            up = max(up, float(np.min(scores + error + last) - np.min(given)))
+            # 首位との差に遠く届かなければ、そこで終える。 / Stop early when the moves stay far below the gap.
+            # 同じ点数の並べ替えは偶然動かないことがある。輪は余裕を大きく取り、ほかは必ず点を増やす。
+            # The same number of points may agree by chance. Ask for a wider gap from a ring,
+            # and multiply the points of any other light in any case.
+            if factor > 1:
+                enough = 4 * (down if leads else up) < reach
+            else:
+                enough = _ring(light) is not None and 20 * max(down, up) < reach
+            steady = factor > 2 and np.all(last <= 0.03 * np.maximum(scores, previous))
+            if (enough or steady) and self.resolved(other):
+                return spread * down, spread * up, count, True
+            if factor > 1:
+                previous = scores
+        return down, up, count, False
+
+
+def _light_points(grid, defect, angles, noise, ranks, state, given, sources):
+    """点の並べ方を変えても首位が動かないか。 / Test first place against other arrangements of the light points."""
+    highlights, low, high = state[:3]
+    lights = {name: grid.lights[name] for name in ranks if _spread_out(grid.lights[name], sources[name])}
+    moves, reasons, loose = dict.fromkeys(ranks, 0.0), [], []
+    evidence = {"holds": True, "points": {}, "moves": moves, "too_few": loose}
+    if not lights:
+        return evidence, moves, reasons
+    trial = _Arrangements(grid, highlights, defect, angles, noise, sources)
+    best = ranks[0]
+    low, high = dict(low), dict(high)
+    runner = max(high[name] for name in ranks[1:])
+    for name, light in lights.items():
+        scores = given[name] if name in highlights.smooth else state[3][name][:len(angles)]
+        down, up, count, settled = trial.check(name, light, np.asarray(scores),
+                                               low[best] - (runner if name == best else high[name]), name == best)
+        moves[name], evidence["points"][name] = max(down, up), count
+        low[name] -= down
+        high[name] = high[name] + up if settled else math.inf
+        if not settled:
+            loose.append(name)
+    if loose:
+        reasons.append("the light points are too few to decide for " + ", ".join(map(str, loose)))
+    else:
+        rivals = [name for name in ranks[1:] if high[name] >= low[best]]
+        if rivals:
+            reasons.append("the lead does not survive another arrangement of the light points over "
+                           + ", ".join(map(str, rivals)))
+    evidence["holds"] = not reasons
+    return evidence, moves, reasons
+
+
+def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise, ranks, check_size,
+            sources):
     best = ranks[0]
     if len(ranks) < 2:
         return None, None, [], {}, ["only one candidate light"]
@@ -858,19 +1329,21 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
         reasons.append("first place changes or ties with twice the camera noise")
 
     angular = nominal.copy()
+    mid_scores = {name: [] for name in ranks}
     if mids:
         for a in mids:
             patch = grid.patch(defect, a)
             for name in ranks:
                 signal, _ = grid.measure(name, patch, a)
-                angular[name] = min(angular[name], signal.score(noise))
+                mid_scores[name].append(signal.score(noise))
+                angular[name] = min(angular[name], mid_scores[name][-1])
         winner, holds = _winner(angular, best)
         evidence["interleaved_angles"] = {"best": winner, "holds": holds, "angles_deg": mids}
         if not holds:
             reasons.append("first place changes or ties with the interleaved groove directions")
 
     error = None
-    finer, refined, finer_reasons = _finer_lead(bg, grid, defect, angles + mids, noise, ranks)
+    finer, refined, state, finer_reasons = _finer_lead(bg, grid, defect, angles, mids, mid_scores, noise, ranks)
     reasons.extend(finer_reasons)
     if finer is not None:
         evidence["finer_picture"] = finer
@@ -887,6 +1360,15 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
         reasons.append("first place changes, ties, or cannot be checked after a dimension changes by 10%")
     if any(not grid.exposure(name).half_scale for name in ranks):
         reasons.append("a plain picture has zero median radiance, so half-scale exposure cannot be set")
+    if not reasons:
+        # 他の検査を全部通った時だけ確かめる(点を増やす計算は重い)。
+        # Only a lead that passed every other test needs this costly one.
+        trial, moves, point_reasons = _light_points(grid, defect, angles, noise, ranks, state, by_angle, sources)
+        evidence["light_points"] = trial
+        reasons.extend(point_reasons)
+        error += moves[best] + moves[runner]
+        if not reasons and margin <= error:
+            reasons.append("the lead does not exceed the estimated score error")
     return margin, error, sizes, evidence, reasons
 
 
@@ -899,7 +1381,7 @@ def _positive_integer(value, name):
 
 def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", camera_z_mm=300.0, noise=0.01,
                shadows=False, n_angles=12, pairs=True, check_size=True, supersample=3):
-    """有限 V 溝のコントラストで照明を順位付けし、首位の安定性を確認する。
+    """欠陥のコントラストで照明を順位付けし、首位の安定性を確認する。
 
     Rank sampled lights (name -> illumdesign light) on a square-pixel height
     map. The groove needs width_mm, depth_mm, length_mm and angle_deg, with
@@ -909,8 +1391,17 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", 
     shared datum, with bilinear background interpolation and subpixel
     integration on a supersample by supersample grid.
 
+    Any other defect is given as maps: mask (True inside), with height_mm (the
+    change of height, + is up) and/or albedo (0..1 inside the mask). The maps
+    have the shape of the background or a whole multiple of it. A round dent or
+    bump is a height_mm, a stain is an albedo alone. The mask must hold the
+    whole defect, its longest axis sets the averaging length, and its position
+    and direction are fixed (n_angles is not used). The size trials scale the
+    region and the height or albedo step by +/-10%, and one more trial reads
+    the height map with straight instead of smooth interpolation.
+
     The score is the clipped detector image's defect-minus-plain RMS per
-    groove area (the core deeper than a tenth of the maximum depth), divided
+    groove area (the core deeper than a tenth of the maximum depth) or mask area, divided
     by line-averaged background variation and camera noise in quadrature.
     Noise is a fraction of full scale. Exposure puts the plain median at half
     scale, or uses its peak if the median is zero. Scores describe the supplied
@@ -927,11 +1418,19 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", 
     twice as fine. On shiny surfaces the pixels that a narrow or very bright highlight
     can reach are divided further, up to 96 x 96, until the score stays within
     about 1%. A highlight that stays too narrow leaves the result unsettled.
+    A ring, bar, dome or disc stands for an extended light, and the number and
+    places of its points are arbitrary. The lead must also hold when the points
+    are moved and multiplied (up to 1024) until the score is steady and the
+    points are closer than the highlight is wide. stability["light_points"]
+    lists the points used and the largest move of each score, twice the
+    observed one if the given points are sparser than the highlight. This test runs
+    only if all others pass. Custom points are treated as one light if their
+    spacing is below half their distance, otherwise as separate lamps.
     Settled is a numerical check of this model, not a proof. The table keeps
     the scores at the requested supersample, and
     stability["finer_picture"] holds the refined ones. The lead (margin) and
     estimated error (score_error) are in score units. The error combines
-    observed subpixel and angular changes for the two leaders. None marks an
+    observed subpixel, angular and light point changes for the two leaders. None marks an
     unavailable value. With check_size=False the call ranks lights without
     declaring a settled lead.
 
@@ -946,9 +1445,13 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", 
     p = _pitch(pixel_mm, op)
     if not isinstance(defect, dict):
         raise ValueError("light_plan: defect must be a dict with width_mm, depth_mm, length_mm and angle_deg")
-    cut = _Groove(*(_illum._finite(defect.get(key), f"defect {key}", positive=True)
-                    for key in ("width_mm", "depth_mm", "length_mm")), _centre(defect.get("center_mm", (0, 0))))
-    ang = defect.get("angle_deg")
+    if "mask" in defect:
+        cut = _map_defect(defect, bg.shape, p)
+        ang = cut.angle
+    else:
+        cut = _Groove(*(_illum._finite(defect.get(key), f"defect {key}", positive=True)
+                        for key in ("width_mm", "depth_mm", "length_mm")), _centre(defect.get("center_mm", (0, 0))))
+        ang = defect.get("angle_deg")
     if ang is None:
         n_angles = _positive_integer(n_angles, "n_angles")
         angles = [180.0 * k / n_angles for k in range(n_angles)]
@@ -958,7 +1461,7 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", 
     else:
         angles, mids = [_illum._finite(ang, "defect angle_deg")], []
         fit_angles = angles
-    _check_footprint(cut, bg.shape, p, fit_angles)
+    cut.check(bg.shape, p, fit_angles)
     if not isinstance(candidates, dict) or not candidates:
         raise ValueError("light_plan: candidates must be a dict of light names to lights")
     lights = {name: _light(light, op) for name, light in candidates.items()}
@@ -989,7 +1492,7 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", 
                      "saturated": max(s.saturated for s in values), "black": max(s.black for s in values)})
     out_pairs = _pairs(grid, rows, data, angles, nz) if data else []
     margin, error, sizes, evidence, reasons = _settle(bg, grid, cut, angles, mids, fit_angles, signals, by_angle, nz,
-                                                      ranks, check_size)
+                                                      ranks, check_size, candidates)
     notes = list(_NOT_MODELLED)
     notes.append("shadows cast by the surface on itself are %s" % ("computed" if shadows else "not computed"))
     if mids and rows[0]["score"] < 0.5 * max(max(scores) for scores in by_angle.values()):
