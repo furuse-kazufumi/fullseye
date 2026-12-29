@@ -4027,7 +4027,7 @@ def _cpu_core(op, v, a, b, source):
     if (op.name == "median" and type(source) is np.ndarray and source.dtype == np.uint8
             and source.ndim == 2 and source.size):
         # 入力契約と警告の後で元のバイト値を使う。 / Use the original bytes after input checks and warnings.
-        out = _ops._median(v, a, b, byte_source=source)
+        out = _ops._median(v, a, b, byte_samples=source)
         _bs._note_nonfinite(out, v, op.out_kind, op.name)
         return _bs.sanitize(out, v, op.out_kind)
     return _ops.RT[op.name](v, a, b)
