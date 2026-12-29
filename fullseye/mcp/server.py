@@ -5068,6 +5068,10 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     from .handles import IMAGE_EXT, SAMPLE_DIR, drive_hint
     if not path or not path.strip():
         raise ArgError('save needs a file name, for example path="result.png"')
+    # Linux and macOS: backslashes are letters of a plain name there. Reading refuses such a name, so saving does, too.
+    # Windows: locate() below decides, it also knows an open folder that is written \\?\C:\... or lies on a server.
+    if os.name != "nt" and path[:1] == "\\" and files.is_network(path):
+        raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there")
     roots = [r for r in store.roots if os.path.normcase(r) != os.path.normcase(os.path.realpath(SAMPLE_DIR))]
     if not roots:
         raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "

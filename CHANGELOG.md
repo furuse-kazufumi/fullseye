@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.4.0 — Unreleased
+## 1.4.0 — 未リリース
 
 ### Planned for 2.0.0
 
@@ -28,6 +28,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   without a measurement, a smaller halo, colour images) runs as before, with a warning. `trusted_callable=True` turns the warning off.
 - Fullseye Studio keeps a read-only copy of the input image so cached results stay consistent when the caller
   edits the original array. Assign a new image or call `set_image` to update the pipeline input.
+- `cad_read_step` in earlier versions could return a wrong volume without a warning for a mesh that is not closed (7 of 79 real files).
+  The volume is now `None` in that case and a warning names the part. The result also has `centroid_mm` and `parts`, and `cad_solve_stress`
+  refuses a part without a volume.
 
 ### Results that say why an answer is undecided
 
@@ -109,6 +112,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
   describes the limits.
 - The names inside of a saved `.insets.json` are checked by the MCP server, too.
+- On Linux and macOS, saving a window through MCP refuses a name written like a network path, as reading does. Such a name made a plain file in the open folder.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.

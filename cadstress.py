@@ -23,26 +23,29 @@ _NOT_CHECKED = ("yielding", "buckling", "fatigue", "contact and bolts", "heat an
 # STEP
 # --------------------------------------------------------------------------- #
 def _step_units(path):
-    """Length units that the text of a STEP file declares."""
+    """Length units assigned to STEP geometry / STEP の形状に割り当てられた長さの単位。"""
     with open(path, encoding="latin1") as f:
-        t = re.sub(r"\s+", "", f.read().upper())
+        t = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+    t = re.sub(r"\s+", "", t.upper())
     if not t.startswith("ISO-10303-21"):
         raise ValueError("this is not a STEP file (it does not start with ISO-10303-21)")
-    found = []
-    for m in re.finditer(r"=\(([^;]*LENGTH_UNIT\(\)[^;]*)\);", t):
-        named = re.search(r"CONVERSION_BASED_UNIT\('([^']*)'", m[1])
-        si = re.search(r"SI_UNIT\((\.[A-Z]+\.|\$),\.METRE\.\)", m[1])
+    found = {}
+    for m in re.finditer(r"(#\d+)=\(([^;]*LENGTH_UNIT\(\)[^;]*)\);", t):
+        named = re.search(r"CONVERSION_BASED_UNIT\('([^']*)'", m[2])
+        si = re.search(r"SI_UNIT\((\.[A-Z]+\.|\$),\.METRE\.\)", m[2])
         if named:
-            found.append((named[1].lower(), True))
+            found[m[1]] = (named[1].lower(), True)
         elif si:
-            found.append(({"$": "m", ".MILLI.": "mm", ".CENTI.": "cm", ".MICRO.": "um"}.get(si[1], si[1].strip(".").lower() + "metre"), False))
-    names = {n for n, conv in found if conv}
-    # a file in inches also names the metric unit from which the inch is made; that one is not the unit of the numbers
-    return sorted(names) if names else sorted({n for n, _ in found})
+            found[m[1]] = ({"$": "m", ".MILLI.": "mm", ".CENTI.": "cm", ".MICRO.": "um"}.get(si[1], si[1].strip(".").lower() + "metre"), False)
+    contexts = re.findall(r"GLOBAL_UNIT_ASSIGNED_CONTEXT\(\(([^()]*)\)\)", t)
+    if contexts:
+        return sorted({found[ref][0] for context in contexts for ref in context.split(",") if ref in found})
+    # Without a context, prefer a named unit to its SI basis / 文脈がなければ換算元の SI 単位より名前付き単位を優先。
+    return sorted({n for n, conv in found.values() if conv} or {n for n, _ in found.values()})
 
 
 def _glb_triangles(data):
-    """Vertices (as written, metres) and triangles of a binary glTF file."""
+    """GLB vertices (metres), triangles and part ranges / GLB の頂点 (m)、三角形、部品別の範囲。"""
     try:
         if data[:4] != b"glTF":
             raise ValueError("no glTF header")
@@ -58,10 +61,10 @@ def _glb_triangles(data):
             if step and step != w * kind.itemsize:
                 return np.ndarray((a["count"], w), kind, blob, at, (step, kind.itemsize)).copy()
             return np.frombuffer(blob, kind, a["count"] * w, at).reshape(-1, w)
-        V, F, count = [], [], 0
+        V, F, parts, count, n_faces = [], [], [], 0, 0
 
         def walk(i, M, depth):
-            nonlocal count
+            nonlocal count, n_faces
             node = doc["nodes"][i]
             if depth > 64:
                 raise ValueError("nodes are nested too deeply")
@@ -75,7 +78,9 @@ def _glb_triangles(data):
                 A[:3, 3] = node.get("translation", (0, 0, 0))
             M = M @ A
             if "mesh" in node:
-                for pr in doc["meshes"][node["mesh"]]["primitives"]:
+                mesh = doc["meshes"][node["mesh"]]
+                v_start, f_start = count, n_faces
+                for pr in mesh["primitives"]:
                     if pr.get("mode", 4) != 4:
                         continue
                     v = table(pr["attributes"]["POSITION"]).astype(float)
@@ -85,15 +90,109 @@ def _glb_triangles(data):
                     V.append(v @ M[:3, :3].T + M[:3, 3])
                     F.append((f if np.linalg.det(M[:3, :3]) > 0 else f[:, ::-1]) + count)
                     count += len(v)
+                    n_faces += len(f)
+                if n_faces > f_start:
+                    name = node.get("name") or mesh.get("name") or f"node {i}"
+                    parts.append((name, slice(v_start, count), slice(f_start, n_faces)))
             for c in node.get("children", ()):
                 walk(c, M, depth + 1)
         for i in doc["scenes"][doc.get("scene", 0)]["nodes"]:
             walk(i, np.eye(4), 0)
     except (KeyError, IndexError, TypeError, ValueError) as e:
         raise ValueError(f"the converted file could not be read: {e}") from None
-    if not V:
+    if not parts:
         raise ValueError("the STEP file holds no surface")
-    return np.concatenate(V), np.concatenate(F)
+    return np.concatenate(V), np.concatenate(F), parts
+
+
+def _step_face_components(V, F):
+    """Label faces connected by shared vertices / 頂点を共有する面に連結成分の番号を付ける。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    edges = np.concatenate([F[:, :2], F[:, 1:]])
+    graph = coo_matrix((np.ones(len(edges), dtype=bool), edges.T), shape=(len(V), len(V)))
+    return connected_components(graph, directed=False)[1][F[:, 0]]
+
+
+def _step_shell_orientation_issue(V, F, six):
+    """Check nesting of separate shells / 独立した殻の入れ子と向きを確認する。"""
+    labels = _step_face_components(V, F)
+    _, groups, count = np.unique(labels, return_inverse=True, return_counts=True)
+    if len(count) == 1:
+        return None
+
+    from softmesh import _winding_number
+
+    shells = np.split(F[np.argsort(groups)], np.cumsum(count)[:-1])
+    lower, upper = np.empty((len(shells), 3)), np.empty((len(shells), 3))
+    for i, faces in enumerate(shells):
+        points = V[faces.ravel()]
+        lower[i], upper[i] = points.min(axis=0), points.max(axis=0)
+    for i, signed in enumerate(np.bincount(groups, weights=six)):
+        # The bounding box only filters candidates. Cavities must face inward.
+        # 外接箱は候補の絞り込み用。空洞の面は内向きでなければならない。
+        candidates = np.flatnonzero(((lower < lower[i]) & (upper > upper[i])).all(axis=1))
+        point = V[shells[i][0, :1]]
+        depth = sum(abs(_winding_number(point, V, shells[j])[0]) > 0.5 for j in candidates)
+        if depth % 2 and signed >= 0:
+            return "has an inner shell whose triangles face away from the cavity"
+        if depth % 2 == 0 and signed <= 0:
+            return "has a shell with no positive volume. Its triangles may face inward"
+    return None
+
+
+def _step_mass_properties(V, F, name):
+    """Mass properties from balanced edges and signed shells / 両方向が釣り合う辺と殻の符号から体積と重心を求める。"""
+    def unavailable(reason):
+        return None, None, f"part {name!r} {reason}. Volume and centroid unavailable"
+
+    if not len(F):
+        return unavailable("has no usable triangles")
+    a, b = F.ravel(), F[:, [1, 2, 0]].ravel()
+    _, inverse, counts = np.unique(np.minimum(a, b) * len(V) + np.maximum(a, b), return_inverse=True, return_counts=True)
+    forward = np.bincount(inverse.ravel(), weights=a < b)
+    open_edges = int(np.count_nonzero(counts == 1))
+    bad_edges = int(np.count_nonzero((counts > 1) & (2 * forward != counts)))
+    if open_edges or bad_edges:
+        issues = []
+        if open_edges:
+            issues.append(f"{open_edges} open edge" + ("s" if open_edges != 1 else ""))
+        if bad_edges:
+            issues.append(f"triangles running unevenly in the two directions along {bad_edges} "
+                          + ("edge" if bad_edges == 1 else "edges"))
+        return unavailable("has " + " and ".join(issues))
+    origin = V[F[0, 0]]
+    a, b, c = (V[F[:, i]] - origin for i in range(3))
+    six = np.einsum("ij,ij->i", a, np.cross(b - a, c - a))
+    total = float(six.sum())
+    volume = total / 6
+    if not np.isfinite(volume) or volume <= 0:
+        return unavailable("is turned inside out (negative signed volume)" if volume < 0 else
+                           "has no positive, finite volume")
+    issue = _step_shell_orientation_issue(V, F, six)
+    if issue:
+        return unavailable(issue)
+    centroid = origin + np.einsum("i,ij->j", six, a + b + c) / total / 4
+    if not np.isfinite(centroid).all():
+        return unavailable("has a centroid that could not be calculated")
+    return volume, centroid, None
+
+
+def _step_file_mass_properties(properties):
+    """Combine checked parts by their volumes / 検証済み部品を体積で重み付けして合算する。"""
+    warnings = [warning for _, _, warning in properties if warning is not None]
+    if len(warnings) > 5:
+        warnings = warnings[:5] + [f"and {len(warnings) - 5} more parts with volume and centroid unavailable"]
+    if not properties or warnings:
+        return None, None, warnings
+    volumes, centers, _ = zip(*properties)
+    volume = sum(volumes)
+    if np.isfinite(volume):
+        centroid = (np.asarray(volumes) / volume) @ np.asarray(centers)
+        if np.isfinite(centroid).all():
+            return volume, centroid, []
+    return None, None, ["the combined volume or centroid could not be calculated"]
 
 
 def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
@@ -110,8 +209,11 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         tolerance_mm: largest distance between a curved face and its triangles.
 
     Returns:
-        ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``unit_in_file`` (``None`` when the file names none; mm is
-        then assumed), ``bodies`` (separate closed pieces), ``warnings`` and ``source``.  :func:`cad_solve_stress` takes the table as its shape.
+        ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file`` (``None`` when the file
+        names none; mm is then assumed), ``bodies`` (separate pieces), ``parts`` (all part names), ``warnings`` and ``source``.
+        Volume and centroid combine the individually checked parts and are both ``None`` if any part fails; ``warnings`` then names the part.
+        Parts that overlap are counted twice: two copies in the same place give twice the volume.
+        :func:`cad_solve_stress` takes the table as its shape.
 
     Raises:
         ImportError: ``cascadio`` is not installed; the message says how to install it.
@@ -139,17 +241,20 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         if code or not os.path.isfile(out):
             raise ValueError(f"the STEP file could not be converted (cascadio returned {code})")
         with open(out, "rb") as f:
-            V, F = _glb_triangles(f.read())
+            V, F, parts = _glb_triangles(f.read())
     V = V * 1000.0                                         # the converter writes metres
     size = np.ptp(V, axis=0)
-    V, F = weld_vertices(V, F, tol=2e-6 * float(size.max()))
-    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 2] != F[:, 0])]
-    vol = float(np.einsum("ij,ij->i", V[F[:, 0]], np.cross(V[F[:, 1]], V[F[:, 2]])).sum() / 6)
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    e = np.concatenate([F[:, :2], F[:, 1:]])
-    lab = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(V),) * 2), directed=False)[1]
-    bodies = len(np.unique(lab[F[:, 0]]))
+    weld_tol = 2e-6 * float(size.max())
+    welded = weld_vertices(V, F, tol=weld_tol)
+    properties = []
+    for name, vrange, frange in parts:
+        local_v = V[vrange]
+        local_tol = 2e-6 * float(np.ptp(local_v, axis=0).max())
+        local = welded if len(parts) == 1 else weld_vertices(local_v, F[frange] - vrange.start, tol=local_tol)
+        properties.append(_step_mass_properties(*local, name))
+    vol, centroid, mass_warnings = _step_file_mass_properties(properties)
+    V, F = welded
+    bodies = len(np.unique(_step_face_components(V, F)))
     warn = []
     if not units:
         warn.append("the file names no length unit; mm is assumed")
@@ -159,7 +264,9 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         warn.append(f"the part is {size.max():.4g} mm long; is the unit in the file ({', '.join(units) or 'none'}) right?")
     if bodies > 1:
         warn.append(f"the file holds {bodies} separate bodies; a stress calculation needs one")
-    return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": vol, "unit_in_file": ", ".join(units) or None, "bodies": bodies,
+    warn.extend(mass_warnings)
+    return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": vol, "centroid_mm": centroid,
+            "unit_in_file": ", ".join(units) or None, "bodies": bodies, "parts": [{"name": name} for name, _, _ in parts],
             "warnings": warn, "source": os.path.basename(path)}
 
 
@@ -184,6 +291,8 @@ def _read_shape(shape, thickness_mm, mm_per_px):
         t = _positive(shape.get("thickness_mm", thickness_mm), "thickness_mm")
         return dict(loops=(shape["outline_mm"], shape.get("holes_mm") or []), t=t, z0=0.0, axes=(0, 1, 2), why="an outline with a thickness was given")
     if isinstance(shape, dict) and "vertices_mm" in shape and "faces" in shape:
+        if shape.get("volume_mm3", 1) is None:
+            raise ValueError("the STEP result has no valid solid volume; a stress calculation needs a closed solid")
         V, F = shape["vertices_mm"], shape["faces"]
     elif isinstance(shape, (tuple, list)) and len(shape) == 2:
         V, F = shape
