@@ -11,8 +11,8 @@ from separation import depth_image
 
 
 def separation_check(cameras, robot, **args):
-    """Call with every error allowance the scene does not state written out as unknown."""
-    return separation.separation_check(cameras, robot, **dict(ERRORS, **args))
+    """Call with unstated error allowances written out as unknown and the facts about the pictures given."""
+    return separation.separation_check(cameras, robot, **{**ERRORS, **FACTS, **args})
 
 
 def look_at(eye, target, up=(0.0, 0.0, 1.0)):
@@ -39,6 +39,7 @@ BOUNDS = [[-2000, -2000, 0], [2000, 2000, 2200]]
 TIMING = {"human_speed_mm_s": 1600.0, "robot_speed_mm_s": 250.0, "reaction_s": 0.1, "stop_time_s": 0.2,
           "stop_distance_mm": 25.0, "intrusion_mm": 0.0, "max_range_mm": None}
 ERRORS = {"depth_sd_mm": None, "robot_pose_error_mm": None, "calibration_error_mm": None}
+FACTS = {"picture_age_s": 0, "camera_time_spread_s": 0, "holes_filled": False, "dark_objects_read_zero": False}
 CHECK = dict(TIMING, smallest_object_mm=180.0)
 
 
@@ -650,18 +651,33 @@ def test_search_stops_at_its_limit_with_unknown_and_says_so(monkeypatch):
     assert r["status"] == "unknown" and any("stopped at its limit" in a for a in r["advice"])
 
 
-def test_age_and_spread_enlarge_what_is_needed_and_are_stated_when_missing():
+def test_age_and_spread_enlarge_what_is_needed():
     shots, robot, args = _noisy_cell()
     plain = separation_check(shots, robot, **args)
-    assert plain["status"] == "nothing_found_nearer"
-    assert sum("assumed, not checked" in n for n in plain["notes"]) == 3 and "Assumed, not checked" in plain["summary"]
-    told = separation_check(shots, robot, picture_age_s=.1, camera_time_spread_s=0, holes_filled=False, **args)
+    assert plain["status"] == "nothing_found_nearer" and plain["missing_facts"] == []
+    told = separation_check(shots, robot, picture_age_s=.1, **args)
     assert told["required_mm"] - plain["required_mm"] == pytest.approx(.1 * args["human_speed_mm_s"])
-    assert not any("assumed" in n for n in told["notes"])
     late = separation_check(shots, robot, picture_age_s=.4, camera_time_spread_s=.4, **args)
     assert late["status"] == "unknown" and any("time spread" in a for a in late["advice"])
     with pytest.raises(ValueError, match="oldest picture"):
         separation_check(shots, robot, picture_age_s=.1, camera_time_spread_s=.2, **args)
+
+
+@pytest.mark.parametrize("name", ["picture_age_s", "camera_time_spread_s", "holes_filled", "dark_objects_read_zero"])
+def test_a_missing_fact_gives_unknown_and_names_itself(name):
+    shots, robot, args = _noisy_cell()
+    if name == "dark_objects_read_zero":
+        args = {**args, "zero_depth": "nothing_in_range", "max_range_mm": 9000.}
+    assert separation_check(shots, robot, **args)["status"] == "nothing_found_nearer"
+    r = separation_check(shots, robot, **{**args, name: None})
+    assert r["status"] == "unknown" and r["missing_facts"] == [name]
+    assert len(r["advice"]) == 1 and name in r["advice"][0] and name in r["summary"]
+
+
+def test_too_close_needs_no_facts():
+    person = ((600., 0., 300.), (600., 0., 1500.), 150.)
+    r = separation_check(shoot(RING, extra=[person]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100., **CHECK, **dict.fromkeys(FACTS))
+    assert r["status"] == "too_close"
 
 
 @pytest.mark.parametrize("name, value, words", [
@@ -697,17 +713,15 @@ def test_copied_pixels_are_holes_and_plain_noise_is_not():
     assert not separation._filled_holes(slope, sigma, 1.).any()
 
 
-def test_zero_warning_and_advice_against_filling():
+def test_advice_against_filling():
     shots, robot, args = _noisy_cell()
-    r = separation_check(shots, robot, **{**args, "zero_depth": "nothing_in_range", "max_range_mm": 9000.})
-    assert any("dark or shiny" in n for n in r["notes"])
     holes = [dict(c, depth_mm=np.where(np.arange(np.shape(c["depth_mm"])[1]) % 160 > 70, np.nan, c["depth_mm"])) for c in shots]
     r = separation_check(holes, robot, **args)
     assert r["status"] == "unknown" and any("Do not fill" in a for a in r["advice"])
 
 
 def test_example_in_the_help_runs_and_draws(capsys):
-    text = separation.separation_check.__doc__.split("Example / 最初の例:")[1].split("For planning and for")[0]
+    text = separation.separation_check.__doc__.split("Example / 最初の例:")[1].split("    Pass raw depth.")[0]
     space = {}
     exec(textwrap.dedent(text.strip("\n")), space)
     assert space["result"]["status"] == "nothing_found_nearer" and "nearer than S" in capsys.readouterr().out
