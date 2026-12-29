@@ -407,78 +407,6 @@ def _finite_positive(x, name, op):
     return v
 
 
-def _trim_width_skeleton(skeleton, band):
-    """端の角への短い枝を刈る / Trim short spurs towards the corners of a band."""
-    pixels = set(zip(*np.nonzero(skeleton)))
-    graph = {p: set() for p in pixels}
-    for r, c in pixels:
-        for dr, dc in ((0, 1), (1, -1), (1, 0), (1, 1)):
-            q = (r + dr, c + dc)
-            if q not in pixels:
-                continue
-            # 角の斜め近道を除く / Omit diagonal shortcuts around an occupied corner.
-            if dr and dc and ((r, c + dc) in pixels or (r + dr, c) in pixels):
-                continue
-            graph[r, c].add(q)
-            graph[q].add((r, c))
-    if any(len(neighbours) > 3 for neighbours in graph.values()):
-        return np.zeros_like(skeleton)
-    junctions = [p for p, neighbours in graph.items() if len(neighbours) == 3]
-    if not junctions:
-        return skeleton
-    local_radius = ndimage.distance_transform_edt(np.pad(band, 1))[1:-1, 1:-1]
-    remove = set()
-    for end, neighbours in graph.items():
-        if len(neighbours) != 1:
-            continue
-        branch = [end]
-        p = next(iter(neighbours))
-        while len(graph[p]) == 2:
-            following = next(iter(graph[p] - {branch[-1]}))
-            branch.append(p)
-            p = following
-        if len(graph[p]) == 3 and len(branch) <= 1.3 * local_radius[p]:
-            remove.update(branch)
-    if any(len(graph[p] - remove) > 2 for p in junctions):
-        return np.zeros_like(skeleton)
-    for p in remove:
-        skeleton[p] = False
-    return skeleton
-
-
-def _find_width_path(im, polarity, min_contrast):
-    """単一の帯の骨格をたどる / Trace the skeleton of a single segmented band."""
-    from backends_auto import _link_chains, _skeletonize
-    from numpy_twins import threshold_otsu
-
-    empty = np.empty((0, 2))
-    readable = np.isfinite(im)
-    if not readable.any():
-        return empty
-    # マスクへのぼけを除く / Normalize smoothing by readable pixel weights.
-    weight = ndimage.gaussian_filter(readable.astype(float), 0.8)
-    sm = ndimage.gaussian_filter(np.where(readable, im, 0.0), 0.8) / np.where(weight > 0, weight, 1)
-    values = sm[readable]
-    if np.ptp(values) < min_contrast:
-        return empty
-    bright = sm > threshold_otsu(values)
-    if polarity == "dark" or (polarity == "auto" and bright[readable].mean() > 0.5):
-        bright = ~bright
-    band = bright & readable
-    _, count = ndimage.label(band, structure=np.ones((3, 3), bool))
-    if count != 1:
-        return empty
-    skeleton = _trim_width_skeleton(_skeletonize(band), band)
-    chains = _link_chains(skeleton, min_len=1)
-    if len(chains) != 1 or len(chains[0]) < 3:
-        return empty
-    path = chains[0]
-    if np.array_equal(path[0], path[-1]):
-        smoothed = ndimage.gaussian_filter1d(path[:-1], 1.5, axis=0, mode="wrap")
-        return np.vstack([smoothed, smoothed[0]])
-    return ndimage.gaussian_filter1d(path, 1.5, axis=0, mode="nearest")
-
-
 def _width_arc(path):
     """折れ線の弧長 / Arc length along the polyline."""
     dr, dc = np.diff(path, axis=0).T
@@ -496,7 +424,7 @@ def _width_distances(total, step):
     return np.r_[distance[distance < total], total]
 
 
-def _width_sections(path, arc, distance, closed, automatic):
+def _width_sections(path, arc, distance, closed):
     """折れ線上の評価点と右法線 / Polyline points and right-facing normals."""
     total = arc[-1]
 
@@ -505,28 +433,20 @@ def _width_sections(path, arc, distance, closed, automatic):
 
     # 点間隔とは独立した接線窓 / The tangent window is independent of the output step.
     span = min(1.0, total / 4)
-    if automatic:
-        # 弧長で重み付き直線を当てはめる / Fit a local line to equally spaced arc samples.
-        spread = min(8.0, total / 4)
-        locations = distance[:, None] + spread * np.linspace(-1, 1, 9)
-        sample = points_at((locations % total if closed else locations.clip(0, total)).ravel())
-        sample = sample.reshape(len(distance), -1, 2)
-        delta = np.einsum("j,ijk->ik", np.arange(-4., 5.), sample)
-    else:
-        before, after = distance - span, distance + span
-        if closed:
-            before, after = before % total, after % total
-        delta = points_at(after) - points_at(before)
+    before, after = distance - span, distance + span
+    if closed:
+        before, after = before % total, after % total
+    delta = points_at(after) - points_at(before)
     norm = np.hypot(*delta.T)
     normals = np.column_stack([delta[:, 1], -delta[:, 0]]) / np.where(norm > 0, norm, 1)[:, None]
     return points_at(distance), normals
 
 
-def _width_stations(path, step, closed, automatic):
+def _width_stations(path, step, closed):
     """折れ線の等間隔点と右法線 / Polyline stations and right-facing normals."""
     arc = _width_arc(path)
     distance = _width_distances(arc[-1], step)
-    return distance, *_width_sections(path, arc, distance, closed, automatic)
+    return distance, *_width_sections(path, arc, distance, closed)
 
 
 class _WidthReason(IntEnum):
@@ -1036,34 +956,6 @@ def _width_dips(raw, offsets, edges, signs, sigma, noise, min_contrast):
     return dip, neighbour, np.minimum(*peaks), asymmetric & (sigma > 1.15), soft
 
 
-def _edge_slopes(gradients, coords, normal, tangent):
-    """両縁の法線からの偏差 / Signed tangential-to-normal gradient ratios at both edges."""
-    gradient = np.stack([ndimage.map_coordinates(g, coords.T, order=1, mode="nearest") for g in gradients], axis=1)
-    across = gradient @ normal
-    along = gradient @ tangent
-    return np.divide(along, across, out=np.full(2, np.inf), where=across != 0)
-
-
-def _width_normal_correction(gradients, point, normal, tangent, pair):
-    """両縁の向きのずれを一度補正 / Compute one rotation to align with both edge normals."""
-    offsets = np.asarray(pair[:2])
-    coords = point + offsets[:, None] * normal
-    slopes = _edge_slopes(gradients, coords, normal, tangent)
-    if np.any(np.abs(slopes) > 1.5):
-        return 0.0
-    angles = np.arctan(slopes)
-    if np.max(np.abs(angles)) <= 0.045:
-        return 0.0
-    if abs(angles[0] - angles[1]) < 0.07:
-        return float(angles.mean())
-    # 回転すると交点が縁に沿って動く / Rotating the scan moves each intersection along its edge.
-    edge_direction = tangent - slopes[:, None] * normal
-    before = np.arctan(_edge_slopes(gradients, coords - 2 * edge_direction, normal, tangent))
-    after = np.arctan(_edge_slopes(gradients, coords + 2 * edge_direction, normal, tangent))
-    rotation = offsets * (after - before) / 4 - 1
-    return float(np.clip(-(angles @ rotation) / max(rotation @ rotation, 0.5), -0.5, 0.5))
-
-
 def _width_jump_positions(d, track, jitter):
     """各縁の急変位置 / Locate rapid motion on either edge of the fixed track."""
     edges = track.initial
@@ -1219,14 +1111,36 @@ def _width_segment_in_bounds(start, end, lower, upper):
             & (upper[:, 0] >= lo[0]) & (upper[:, 1] >= lo[1]))
 
 
-def _width_tight_bend(path, arc, d, points, normals, edges, sigma, automatic):
-    """閉路の法線が折り返す箇所 / Locate closed-band scans that fold or meet another branch."""
-    span = min(6. if automatic else 3., arc[-1] / 8)
-    where = (d[:, None] + [-span, span]) % arc[-1]
-    adjacent = np.stack([np.interp(where, arc, axis) for axis in path.T], axis=-1)
-    a, b = points - adjacent[:, 0], adjacent[:, 1] - points
+def _width_bend_terms(start, center, end):
+    """外接円半径の計算項 / Numerator and signed denominator of the circumradius."""
+    a, b = center - start, end - center
     turn = 2 * (a[:, 1] * b[:, 0] - a[:, 0] * b[:, 1])
     length = np.hypot(*a.T) * np.hypot(*b.T) * np.hypot(*(a + b).T)
+    return length, turn
+
+
+def _width_folded_bend(path, arc, distance, closed, edges):
+    """曲率半径が測定幅の半分未満か / Test whether the local bend radius is below half the measured width."""
+    total = arc[-1]
+    half_width = (edges[:, 1] - edges[:, 0]) / 2
+    # 測線の半幅を曲がりの評価尺度にする / Estimate curvature over the scale of the scan's half-width.
+    span = np.minimum(half_width, total / 8)
+    # 開路端では片側に窓を寄せる / Shift the window inwards near an open end.
+    mid = distance if closed else distance.clip(span, total - span)
+    where = mid[:, None] + span[:, None] * [-1., 0., 1.]
+    if closed:
+        where %= total
+    points = np.stack([np.interp(where, arc, axis) for axis in path.T], axis=-1)
+    length, turn = _width_bend_terms(points[:, 0], points[:, 1], points[:, 2])
+    return (length > 0) & (np.abs(turn) * half_width > length)
+
+
+def _width_tight_bend(path, arc, d, points, normals, edges, sigma):
+    """閉路の法線が折り返す箇所 / Locate closed-band scans that fold or meet another branch."""
+    span = min(3., arc[-1] / 8)
+    where = (d[:, None] + [-span, span]) % arc[-1]
+    adjacent = np.stack([np.interp(where, arc, axis) for axis in path.T], axis=-1)
+    length, turn = _width_bend_terms(adjacent[:, 0], points, adjacent[:, 1])
     inner = np.where(turn > 0, edges[:, 1], -edges[:, 0])
     clearance = np.maximum(1.35, 1.6 * sigma)
     tight = (length > 0) & (np.abs(turn) * (inner + clearance) >= length)
@@ -1309,46 +1223,11 @@ class _WidthProfiles(NamedTuple):
     noise: np.ndarray
 
 
-def _measure_width_profiles(im, points, normals, offsets, raw, missing, pooled, noise,
-                            polarity, min_contrast, gradients, *, model=True):
+def _measure_width_profiles(offsets, raw, missing, pooled, noise, polarity, min_contrast, *, model=True):
     """法線上の縁の推定 / Estimate edges along each output normal."""
     profile, uncertainty = _width_profile(raw, pooled, noise)
     edges, sigma, quality, signs, reason = _width_candidates(profile, missing, offsets, polarity,
                                                              min_contrast, uncertainty)
-    if gradients is not None:
-        # 自動の接線は骨格の量子化を含む / Correct automatically traced, pixel-quantized tangents.
-        selected = np.flatnonzero(quality)
-        tangents = np.column_stack((-normals[selected, 1], normals[selected, 0]))
-        angles = np.array([_width_normal_correction(gradients, points[i], normals[i], t, edges[i])
-                           for i, t in zip(selected, tangents)])
-        change = np.abs(angles) > 0.025
-        i, t, angle = selected[change], tangents[change], angles[change, None]
-        if len(i):
-            if pooled is None:
-                profile = profile.copy()
-            normals[i] = np.cos(angle) * normals[i] + np.sin(angle) * t
-            reread, hidden = _width_profiles(im, points[i], normals[i], offsets)
-            edges[i], sigma[i], quality[i], signs[i], reason[i] = _width_candidates(
-                reread, hidden, offsets, polarity, min_contrast, noise[i])
-            profile[i] = reread
-            uncertainty[i] = noise[i]
-        selected = np.flatnonzero(quality)
-        coords = points[selected, None, :] + edges[selected, :, None] * normals[selected, None, :]
-        tangent = np.column_stack((-normals[selected, 1], normals[selected, 0]))
-        g = np.stack([ndimage.map_coordinates(g, coords.transpose(2, 0, 1), order=1) for g in gradients], axis=-1)
-        along = np.sum(g * tangent[:, None], axis=2)
-        across = np.sum(g * normals[selected, None], axis=2)
-        limit = np.minimum(0.9, np.sqrt(2.8 / (edges[selected, 1] - edges[selected, 0])))
-        with np.errstate(divide="ignore", invalid="ignore"):
-            slopes = along / across
-        slopes[~np.isfinite(slopes)] = np.nan
-        # 幅が滑らかに変わる帯では両縁が逆方向を向く / A taper has opposing edge inclinations.
-        taper = (slopes[:, 0] * slopes[:, 1] < 0) & (np.max(np.abs(slopes), axis=1) < 1.3)
-        taper &= np.abs(np.sum(slopes, axis=1)) < 0.45
-        bad = selected[np.any(np.abs(along) > limit[:, None] * np.abs(across), axis=1) & ~taper]
-        edges[bad] = np.nan
-        quality[bad] = 0.
-        reason[bad] = _WidthReason.DIRECTION
     initial_edges = edges.copy()
     if model:
         shading, unresolved = _width_band_fit(profile, offsets, edges, sigma, signs, uncertainty)
@@ -1465,7 +1344,7 @@ class _WidthCoverage(NamedTuple):
 
 
 def _curved_width_tables(im, path, arc, distance, center, normals, closed, polarity, min_contrast,
-                         offsets, gradients, mask_clearance):
+                         offsets, mask_clearance):
     """固定ピッチのトラックから出力断面を検証 / Use a fixed-pitch track to verify the output sections."""
     n = len(center) - int(closed)
     edges = np.full((len(center), 2), np.nan)
@@ -1474,6 +1353,7 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
     axial_blur = np.full(len(center), np.nan)
     quality = np.zeros(len(center))
     reason = np.full(len(center), _WidthReason.DIRECTION, dtype=np.uint8)
+    closed_bends = np.zeros(n, dtype=bool) if closed else None
     covered, checked = True, 0
     track_low, track_high = np.inf, -np.inf
     track_blur = track_error = 0.
@@ -1494,13 +1374,12 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
             first, stop = max(0, first), min(intervals, stop)
         d = (np.arange(stop - first + 1, dtype=float) + first) * pitch
         locations = d % total if closed else np.minimum(d, total)
-        points, right = _width_sections(path, arc, locations, closed, gradients is not None)
+        points, right = _width_sections(path, arc, locations, closed)
         raw, missing = _width_profiles(im, points, right, offsets)
         raw[~_width_readable(raw, missing)[2]] = np.nan
         local_noise = _width_noise_along(raw, noise)
         pooled = _width_pooled(raw, _WIDTH_POOL_SIGMA / max(pitch, 0.5 * _WIDTH_TRACK_STEP)) if local_noise.any() else None
-        track = _measure_width_profiles(im, points, right, offsets, raw, missing, pooled, local_noise,
-                                        polarity, min_contrast, gradients)
+        track = _measure_width_profiles(offsets, raw, missing, pooled, local_noise, polarity, min_contrast)
         support, jitter = _width_track_reason(d, right, raw, offsets, track, local_noise, min_contrast)
         selected = slice(start, end)
         after = np.searchsorted(d, distance[selected], side="right").clip(1, len(d) - 1)
@@ -1515,8 +1394,8 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
             previous, following = pooled[before], pooled[after]
             context = np.where(np.isfinite(previous) & np.isfinite(following),
                                (1. - fraction[:, None]) * previous + fraction[:, None] * following, pooled[nearest])
-        result = _measure_width_profiles(im, center[selected], normals[selected], offsets, exact, hidden,
-                                         context, local_noise[nearest], polarity, min_contrast, gradients, model=False)
+        result = _measure_width_profiles(offsets, exact, hidden, context, local_noise[nearest],
+                                         polarity, min_contrast, model=False)
         e, s, q, sign, r, shade, unresolved, _, profile, uncertainty = result
         # 片断面に強い反射があっても、その両側と一致する実際の縁を優先 / Prefer visible edges supported on both sides of a local highlight.
         earlier = np.maximum(nearest - 4, 0)
@@ -1565,13 +1444,15 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
         warning[known] = inherited[known]
         jumps = _width_discontinuities(d, offsets, raw, track, jitter)
         warning[_width_intervals(distance[selected], *jumps)] = _WidthReason.EDGE_DISCONTINUITY
-        if gradients is None:
-            crossing = _width_crossing_path(path, arc, closed, distance[selected], center[selected], e)
-            warning[crossing] = _WidthReason.CROSSING
+        crossing = _width_crossing_path(path, arc, closed, distance[selected], center[selected], e)
+        warning[crossing] = _WidthReason.CROSSING
         if closed:
-            tight = _width_tight_bend(path, arc, distance[selected], center[selected], normals[selected], e, s,
-                                      gradients is not None)
+            tight = _width_tight_bend(path, arc, distance[selected], center[selected], normals[selected], e, s)
             warning[tight] = _WidthReason.TIGHT_BEND
+            closed_bends[selected] = measured & tight
+        good = np.flatnonzero(measured & (warning == _WidthReason.VALID))
+        folded = _width_folded_bend(path, arc, distance[selected][good], closed, e[good])
+        warning[good[folded]] = _WidthReason.TIGHT_BEND
         edges[selected], sigma[selected], quality[selected] = e, s, q
         reason[selected] = np.where(measured, warning, r)
 
@@ -1594,11 +1475,13 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
             clearance = ndimage.map_coordinates(mask_clearance, points[core].T, order=0, cval=0.)
             footprint = np.max(np.abs(track.edges[core]), axis=1) + 2 * optical[core] + pitch + np.sqrt(2.)
             covered = bool((clearance > footprint).all())
-        if covered and gradients is None:
+        if covered:
             covered = not _width_crossing_path(path, arc, closed, d[core], points[core], track.edges[core]).any()
         if covered and closed:
             covered = not _width_tight_bend(path, arc, d[core], points[core], right[core], track.edges[core],
-                                            track.sigma[core], gradients is not None).any()
+                                            track.sigma[core]).any()
+        if covered:
+            covered = not _width_folded_bend(path, arc, d[core], closed, track.edges[core]).any()
         if covered:
             error, slope = _width_standard_error(track.profile, offsets, track.edges, nearby_blur, track.signs, local_noise)
             low, high = _width_track_extrema(raw, offsets, track, error, slope)
@@ -1608,6 +1491,13 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
             track_blur = max(track_blur, np.max(optical[core], initial=0.))
             track_error = max(track_error, np.max(error[core], initial=0.))
         start = end
+    if closed:
+        # 閉路の折り返しと対岸の影響を光学的な近傍にも伝える / Extend closed-loop warnings to their optical neighbourhood.
+        where = distance[:n][closed_bends]
+        where = np.r_[where - total, where, where + total]
+        spread = np.tile(np.maximum(1., sigma[:n][closed_bends]), 3)
+        near_bend = _width_intervals(distance, where - spread, where + spread)
+        reason[near_bend & (quality > 0)] = _WidthReason.TIGHT_BEND
     coverage = _WidthCoverage(covered, track_low, track_high, track_blur, track_error)
     return edges, sigma, quality, reason, standard_error, axial_blur, coverage
 
@@ -1633,17 +1523,20 @@ def _width_visibility(axial_blur, standard_error, good, coverage, step):
     return {"length_px": float(length), "width_change_px": float(depth)}
 
 
-def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0,
+def measure_curved_width(image, centerline, *, step=1.0, search_radius=40.0,
                          polarity="auto", min_contrast=0.10, mask=None, include_suspect: bool = False):
-    """曲線に沿って幅を測り、良好な断面の最小・最大幅を返す。
+    """指定した中心線に沿って幅を測り、良好な断面の最小・最大幅を返す。
 
-    幅は中心線の法線方向の画素数。extrema_confirmed と smallest_visible は極値を確認できた解像限界を表す。
-    Measure width along a curve and find the narrowest and widest good stations.
-    extrema_confirmed says whether coverage supports each extremum at the stated resolution.
-    smallest_visible gives the shortest length and smallest width change the picture can show together.
+    中心線は手で順にクリックした点列か、既知の円弧なら gen_circle_contour_xld の cs の先頭要素を渡す。
+    Measure width normal to a supplied centre line. Click points in traversal order or,
+    for a known arc, pass ``fs.vision.contour.gen_circle_contour_xld(...)["cs"][0]``.
+    extrema_confirmed は、全区間の良好な計測で極値を解像限界まで確認できたかを示す。
+    extrema_confirmed says whether full good coverage supports each extremum at the stated resolution.
+    smallest_visible は、検出できる変化の長さと幅の差を一組で推定する。
+    smallest_visible estimates a pair of detectable length along the path and width change across it.
 
     image: 実数の 2×2 以上の画像。Real 2-D greyscale array, at least 2×2, finite at readable pixels.
-    centerline: (row, col) の点列または None。Finite N×2 (row, col) array with N ≥ 2 and distinct consecutive points.
+    centerline: 必須の (row, col) の点列。Required ordered finite N×2 array with N ≥ 2 and distinct consecutive points.
     step: 有限で正の標本間隔 [px]。Finite, strictly positive arc-length spacing in pixels (at most one million intervals).
     search_radius: 有限で正の探索半径 [px]。Finite, strictly positive search radius per side, including background support.
     polarity: 帯の極性。Expected polarity: auto, bright or dark.
@@ -1653,9 +1546,7 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
 
     輝度は全 dtype で入力単位。All dtypes use their original intensity units.
     For the previous normalized uint8 threshold, multiply it by 255 when passing raw bytes.
-    曲がりでは密な点列を使う。Supply a dense polyline on bends. With None,
-    trace a single thresholded band (auto polarity chooses the minority class)
-    and verify the fitted direction against both edges. 左右は進行方向基準。
+    曲がりでは密な点列を使う。Supply a dense polyline on bends. 左右は進行方向基準。
     An eastbound path has its left edge above it. Open paths include the last
     point. 閉路の始点は画像で最上・最左の頂点に固定し、末尾でも繰り返す。
     A closed path starts at its topmost, then leftmost vertex and repeats that
@@ -1675,10 +1566,10 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     width and blur, zero quality and False validity.
     理由 / Reason codes:
     0 good (良好), 1 no edge (縁なし), 2 near neighbour or hidden side (近接・片側遮蔽),
-    3 hidden (マスクで欠測), 4 border (画面端), 5 direction (方向・端面),
+    3 hidden (マスクで欠測), 4 border (画面端), 5 direction (方向),
     6 edge discontinuity (縁の不連続), 7 blur-limited (ぼけと雑音で縁が不確か),
     8 persistent interior dip (内部の谷), 9 shading (照明むら), 10 crossing (交差),
-    11 tight closed bend (閉路の急曲がり).
+    11 tight bend (急曲がり).
     ``narrowest`` and ``widest`` contain index, distance, center and width of
     the first occurrence of each extreme among good stations, or None.
     By default only good widths are eligible. 良好な断面の最小・最大幅を返す。
@@ -1704,8 +1595,6 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     Gaussian blur and image noise, with a raised-cosine width change as the
     reference shape. 標本化を含むガウスぼけと雑音を仮定し、余弦形の
     幅変化について長さと幅の差 [px] を組で返す。推定できない場合は None。
-    自動追跡に失敗すると空の表を返す。
-    Automatic tracing returns an empty table if there is no single usable path.
 
     両縁とその外側の地が必要。既知の遮蔽には mask を使い、複数の帯では
     極性と中心線を指定する。Both edges and exterior background must be visible.
@@ -1714,12 +1603,12 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     Evidence is compared to image noise across fixed-pitch neighbouring sections.
     急変の周囲には画素補間、ぼけ、雑音に応じた警戒区間を設ける。
     Edge jumps mark nearby scans as suspect over a footprint set by sampling,
-    blur and noise. A normal that folds or enters the opposite side of a
-    closed band makes the section suspect. 閉路の対岸を横切る断面は要確認とする。
+    blur and noise. A section is suspect where the local bend radius, estimated
+    at the scale of the measured half-width, is below that half-width.
+    A normal reaching the opposite branch of a closed band also makes the section suspect.
+    局所の曲率半径が測定幅の半分未満の断面と、閉路の対岸を横切る断面は要確認とする。
     A Gaussian band fit can correct widths where the profile supports the model.
     ぼけの推定には画素の標本化も含む。The effective blur estimate includes sampling.
-    自動追跡では端面付近を欠測にする。Automatic tracing
-    flags tips where end caps can mimic side edges.
 
     接触・遮蔽・照明が単独の帯に見える場合は幅に偏りが残る。
     Touching bands, occlusions and lighting can produce the same profile as
@@ -1750,62 +1639,32 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
         raise ValueError(f"{op}: polarity must be 'auto', 'bright' or 'dark'")
     if not isinstance(include_suspect, (bool, np.bool_)):
         raise ValueError(f"{op}: include_suspect must be a boolean")
-    automatic = centerline is None
-    if automatic:
-        path = _find_width_path(im, polarity, min_contrast)
-    else:
-        path = np.asarray(centerline)
-        if (path.ndim != 2 or path.shape[1] != 2 or len(path) < 2 or path.dtype.kind not in "uif"
-                or not np.isfinite(path).all()):
-            raise ValueError(f"{op}: centerline must be a finite array of at least two (row, col) points")
-        path = path.astype(float)
+    path = np.asarray(centerline)
+    if (path.ndim != 2 or path.shape[1] != 2 or len(path) < 2 or path.dtype.kind not in "uif"
+            or not np.isfinite(path).all()):
+        raise ValueError(f"{op}: centerline requires at least two finite (row, col) points. "
+                         "Click points in order or use "
+                         "fs.vision.contour.gen_circle_contour_xld(...)['cs'][0] for a known arc.")
+    path = path.astype(float)
 
     closed = len(path) > 2 and np.array_equal(path[0], path[-1])
     if closed:
         # 周回の標本位相を固定 / Anchor the sampling phase to the topmost, then leftmost vertex.
         anchor = np.lexsort((path[:-1, 1], path[:-1, 0]))[0]
         path = np.r_[path[anchor:-1], path[:anchor + 1]]
-    gradients = None
-    if len(path) and automatic:
-        # 同じ画素尺度で両縁の向きを比較 / Compare directions at the same image scale.
-        if mask is None:
-            smooth = ndimage.gaussian_filter(im, 1.15)
-        else:
-            weight = ndimage.gaussian_filter(mask.astype(float), 1.15)
-            smooth = ndimage.gaussian_filter(np.where(mask, im, 0.0), 1.15) / np.where(weight > 0, weight, 1)
-        gradients = np.gradient(smooth)
-    if len(path):
-        arc = _width_arc(path)
-        distance = _width_distances(arc[-1], step)
-        center, normals = _width_sections(path, arc, distance, closed, automatic)
-        # 画面外を外挿しない / Bound the search by the image diagonal and never extrapolate pixels.
-        intervals = int(min(reach, np.hypot(*im.shape)) / _WIDTH_SAMPLE)
-        offsets = np.arange(-intervals, intervals + 1) * _WIDTH_SAMPLE
-        clearance = ndimage.distance_transform_edt(mask) if mask is not None and not mask.all() else None
-        edges, sigma, quality, reason, standard_error, axial_blur, coverage = _curved_width_tables(
-            im, path, arc, distance, center, normals, closed, polarity, min_contrast, offsets, gradients, clearance)
-    else:
-        center = normals = edges = path
-        distance = sigma = quality = standard_error = axial_blur = np.empty(0)
-        reason = np.empty(0, dtype=np.uint8)
-        coverage = _WidthCoverage(False, np.inf, -np.inf, 0., 0.)
+    arc = _width_arc(path)
+    distance = _width_distances(arc[-1], step)
+    center, normals = _width_sections(path, arc, distance, closed)
+    # 画面外を外挿しない / Bound the search by the image diagonal and never extrapolate pixels.
+    intervals = int(min(reach, np.hypot(*im.shape)) / _WIDTH_SAMPLE)
+    offsets = np.arange(-intervals, intervals + 1) * _WIDTH_SAMPLE
+    clearance = ndimage.distance_transform_edt(mask) if mask is not None and not mask.all() else None
+    edges, sigma, quality, reason, standard_error, axial_blur, coverage = _curved_width_tables(
+        im, path, arc, distance, center, normals, closed, polarity, min_contrast, offsets, clearance)
     if closed:
-        # 急曲がりの影響を光学的な近傍にも伝える / Include the optical neighbourhood of a tight bend.
-        bend = reason == _WidthReason.TIGHT_BEND
-        where = distance[bend]
-        where = np.r_[where - distance[-1], where, where + distance[-1]]
-        spread = np.tile(np.maximum(1., sigma[bend]), 3)
-        near_bend = _width_intervals(distance, where - spread, where + spread)
-        reason[near_bend & (quality > 0)] = _WidthReason.TIGHT_BEND
         edges[-1], normals[-1], sigma[-1], quality[-1], reason[-1] = edges[0], normals[0], sigma[0], quality[0], reason[0]
         standard_error[-1], axial_blur[-1] = standard_error[0], axial_blur[0]
     width = edges[:, 1] - edges[:, 0]
-    if automatic and distance.size and not closed:
-        # 骨格の端はすでに端面から後退している / Skeleton tips already sit inboard of the physical caps.
-        tip = np.minimum(distance, distance[-1] - distance)
-        cap = tip < np.fmax(1.25, 2 * sigma)
-        reason[cap & (quality > 0)] = _WidthReason.DIRECTION
-        quality[cap] = 0.
     valid = quality > 0.
     good = valid & (reason == _WidthReason.VALID)
     status = np.where(good, "good", np.where(valid, "suspect", "missing"))

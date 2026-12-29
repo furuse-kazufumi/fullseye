@@ -90,24 +90,6 @@ def test_suspect_overlap_keeps_width_and_prevents_confirmation():
             np.testing.assert_array_equal(table[key], included[key])
 
 
-def test_automatic_path_and_blank_picture():
-    image = _stripe()
-    result = fs.ledger.measure_curved_width(image)
-    assert result["valid"].sum() > 75
-    np.testing.assert_allclose(result["width"][result["valid"]], 8.5, atol=0.25)
-    assert result["reason"][0] == result["reason"][-1] == 5
-    empty = fs.ledger.measure_curved_width(np.zeros_like(image))
-    assert empty["center"].shape == (0, 2)
-    assert empty["width"].size == 0 and empty["narrowest"] is None
-    assert empty["smallest_visible"] is None and not any(empty["extrema_confirmed"].values())
-    crossed = image.copy()
-    crossed[:, 45:55] = 0.85
-    assert fs.ledger.measure_curved_width(crossed)["width"].size == 0
-    broken = image.copy()
-    broken[:, 45:55] = 0.15
-    assert fs.ledger.measure_curved_width(broken)["width"].size == 0
-
-
 def test_extrema_select_good_stations_on_short_paths():
     image = _stripe()
     for step in (0.2, 0.85, 2.):
@@ -140,7 +122,9 @@ def test_help_and_contrast_units():
     name = "measure_curved_width"
     assist = fs.op_assist(name, measure=False)
     assert "extrema_confirmed" in assist["doc"] and "smallest_visible" in assist["doc"]
+    assert "gen_circle_contour_xld" in assist["doc"]
     params = {p["name"]: p for p in assist["params"]}
+    assert params["centerline"]["required"]
     assert params["centerline"]["container"]["shape"] == (None, 2)
     assert params["mask"]["container"]["shape"] == (None, None)
     assert params["mask"]["kind"] == "bool"
@@ -319,35 +303,6 @@ def test_noisy_thin_band_reports_a_width_standard_error():
     assert np.mean(error <= 2 * standard_error) >= .85
 
 
-def test_automatic_normals_follow_edges_of_wide_oblique_band():
-    angle = np.deg2rad(70.5)
-    normal = np.array([np.cos(angle), -np.sin(angle)])
-    rows, cols = np.ogrid[:105, :158]
-    signed = (rows - 48.2) * normal[0] + (cols - 73.65) * normal[1]
-    sub = (np.arange(16) + 0.5) / 16 - 0.5
-    image = sum((np.abs(signed + dr * normal[0] + dc * normal[1]) <= 30).astype(float)
-                for dr in sub for dc in sub) / sub.size**2
-    table = fs.ledger.measure_curved_width(image, step=1.35, polarity="bright")
-    assert table["valid"].sum() > 35
-    direction = (table["right"] - table["left"])[table["valid"]] / table["width"][table["valid"], None]
-    assert np.min(np.abs(direction @ normal)) > np.cos(np.deg2rad(6))
-    np.testing.assert_allclose(table["width"][table["valid"]], 60, atol=0.30)
-
-
-def test_automatic_wide_finite_strip_keeps_its_middle():
-    row, width = 34.62, 24.7
-    cols = np.arange(100)
-    ends = np.clip(np.minimum(cols + 0.5, 77.23) - np.maximum(cols - 0.5, 19.11), 0, 1)
-    image = 0.15 + .73 * _integrated_band(row - width / 2, row + width / 2) * ends
-    table = fs.ledger.measure_curved_width(image, step=0.95)
-    d = table["distance"]
-    assert len(d) > 25
-    middle = (d > 2.) & (d < d[-1] - 2.)
-    assert (table["reason"][middle] == 0).all()
-    assert (table["reason"][[0, -1]] == 5).all()
-    np.testing.assert_allclose(table["width"][middle] - width, 0., atol=0.16)
-
-
 def test_nominal_line_can_drift_across_a_straight_band():
     row, shape = 34.7, (72, 100)
     cols = np.arange(shape[1])
@@ -464,6 +419,39 @@ def test_closed_band_at_the_normal_fold_cannot_supply_extrema():
     assert table["narrowest"] is None and table["widest"] is None
 
 
+@pytest.mark.parametrize(("ratio", "reason"), [(0.3, 11), (0.55, 11), (0.8, 2), (0.98, 2),
+                                               (1.21, 0), (1.35, 0), (1.5, 0)])
+def test_open_path_through_a_folded_circular_band(ratio, reason):
+    """円弧に沿う幅の折り返しを検出 / Detect folded widths on an open path along a circular band."""
+    origin = np.array([43.31, 46.62])
+    half_width = 12.7
+    radius = ratio * half_width
+    rows, cols = np.ogrid[:89, :95]
+    sub = (np.arange(12) + 0.5) / 12 - 0.5
+    image = np.zeros((89, 95))
+    for dr in sub:
+        for dc in sub:
+            # 内半径が負なら帯は円板になる / A negative inner radius collapses the band to a disk.
+            image += np.abs(np.hypot(rows + dr - origin[0], cols + dc - origin[1]) - radius) < half_width
+    image = gaussian_filter(image / sub.size**2, 0.55)
+    path = fs.vision.contour.gen_circle_contour_xld(
+        *origin, radius, n=141, start=-0.67, end=0.72, shape=image.shape)["cs"][0]
+    assert np.all(np.diff(path[:, 0]) > 0)
+    table = fs.ledger.measure_curved_width(image, path, step=0.73, include_suspect=True)
+    assert table["valid"].all()
+    assert (table["reason"] == reason).all()
+    if ratio < 1:
+        assert (table["status"] == "suspect").all()
+        np.testing.assert_allclose(table["width"], 2 * (radius + half_width), atol=0.25)
+        assert table["narrowest"] is None and table["widest"] is None
+        assert not any(table["extrema_confirmed"].values())
+        assert table["smallest_visible"] is None
+        assert table["suspect_extrema"]["widest"]["width"] > 2 * half_width
+    else:
+        assert (table["status"] == "good").all()
+        np.testing.assert_allclose(table["width"], 2 * half_width, atol=0.25)
+
+
 def test_path_end_on_border_with_both_edges_visible():
     image = _stripe().T.copy()
     result = fs.ledger.measure_curved_width(image, [[0, 29.5], [99, 29.5]])
@@ -471,10 +459,22 @@ def test_path_end_on_border_with_both_edges_visible():
     np.testing.assert_allclose(result["width"], 8.5, atol=0.16)
 
 
+@pytest.mark.parametrize("path", [None, [], [[29.5, 12]]])
+def test_path_error_suggests_ordered_points(path):
+    with pytest.raises(ValueError, match=r"centerline.*Click points in order.*gen_circle_contour_xld"):
+        fs.ledger.measure_curved_width(_stripe(), path)
+    with pytest.raises(ValueError, match=r"centerline.*Click points in order.*gen_circle_contour_xld"):
+        fs.op_run("measure_curved_width", _stripe(), centerline=path)
+
+
+def test_path_cannot_be_omitted():
+    with pytest.raises(TypeError, match="centerline"):
+        fs.ledger.measure_curved_width(_stripe())
+
+
 @pytest.mark.parametrize(("image", "line", "options", "message"), [
     (np.zeros((5, 5, 3)), None, {}, "image"),
     (np.full((5, 5), np.inf), None, {}, "image"),
-    (_stripe(), [[1, 2]], {}, "centerline"),
     (_stripe(), [[1, 2], [1, 2]], {}, "centerline"),
     (_stripe(), [[1, 2], [1, 3]], {"step": 0}, "step"),
     (_stripe(), [[1, 2], [1, 3]], {"step": np.complex128(1 + 2j)}, "step"),

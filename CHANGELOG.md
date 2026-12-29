@@ -7,10 +7,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
-- `measure_curved_width` measures subpixel edge pairs along a bead, wire, groove or crack, with quality and explicit
-  missing sections. It reports the narrowest and widest widths among good stations. `extrema_confirmed` qualifies
-  each extremum at the image's `smallest_visible` length and width change. Supply a centre line or let it trace a band.
-  See `examples/example_curved_width.py`.
+- `measure_curved_width` requires an ordered centre line and measures subpixel edge pairs along it.
+  Sections where the bend radius falls below half the measured width are suspect. The narrowest and widest
+  widths come from good stations. `extrema_confirmed` says whether full good coverage supports each
+  extremum at the resolution given by `smallest_visible`, the estimated pair of detectable length along
+  the path and width change across it. See `examples/example_curved_width.py`.
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane

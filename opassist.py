@@ -403,7 +403,7 @@ _ROLE_LENGTH = {
 SCALAR_CONTAINER = {"form": "scalar", "shape": (), "elem": None, "role": "scalar",
                     "labels": None, "inner": None}
 
-#: 既定値が None の配列引数 / Array parameters whose defaults are None.
+#: 署名の既定値から形を推定できない配列引数 / Array parameters whose shape cannot be inferred from their defaults.
 _ARRAY_PARAM_CONTAINERS = {
     ("measure_curved_width", "centerline"): dict(
         SCALAR_CONTAINER, form="matrix", shape=(None, 2), elem="number", role="points"),

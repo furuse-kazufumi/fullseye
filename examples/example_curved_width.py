@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""幅の変わる円弧、欠測、短い切欠き / Measure a variable-width arc, a gap and a short notch."""
+"""指定した中心線で円弧、欠測、短い切欠きを測る / Measure an arc, a gap and a short notch on supplied paths."""
 
 import numpy as np
 from scipy.ndimage import gaussian_filter
@@ -43,7 +43,9 @@ def short_notch():
     outer = coverage(rows, row - normal_width / 2, row + normal_width / 2)
     inner = coverage(rows, row - notch_width / 2, row + notch_width / 2)
     image = 0.12 + 0.72 * gaussian_filter(outer * (1 - notch) + inner * notch, 1.8)
-    table = fs.ledger.measure_curved_width(image, [[row, 11.4], [row, 95.8]], step=0.65, polarity="bright")
+    # 手で置く場合と同じ順序の点列 / Supply the in-order points as you would click them.
+    path = [[row, 11.4], [row, 95.8]]
+    table = fs.ledger.measure_curved_width(image, path, step=0.65, polarity="bright")
     minimum = table["narrowest"]["width"]
     np.testing.assert_allclose(minimum, normal_width, atol=0.5)
     assert end - start < table["smallest_visible"]["length_px"]
@@ -56,13 +58,14 @@ def print_visibility(table):
     """確認結果と検出限界を表示 / Print confirmation and the paired detection limit."""
     flags, limit = table["extrema_confirmed"], table["smallest_visible"]
     print(f"Minimum confirmed {flags['narrowest']}. Maximum confirmed {flags['widest']}.")
-    print(f"At 95% detection probability, this picture can show a change of {limit['width_change_px']:.2f} px "
-          f"in width over at least {limit['length_px']:.2f} px along the line, where stations are good.")
+    print(f"Estimated 95% detection limit on good stations is a {limit['width_change_px']:.2f} px width change "
+          f"over {limit['length_px']:.2f} px along the supplied path. Confirmation requires full good coverage.")
 
 
 def main():
     """位置、幅、欠測を検証 / Assert absolute widths, locations and missing sections."""
     angle = np.linspace(-0.89, 0.89, 240)
+    # 既知の中心線を渡す / Supply the known centre line.
     path = np.array(CENTER) + RADIUS * np.column_stack([-np.cos(angle), np.sin(angle)])
     measured = fs.ledger.measure_curved_width(picture(), path, polarity="dark")
     r, c = (measured["center"] - CENTER).T
