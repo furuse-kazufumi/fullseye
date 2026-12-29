@@ -59,6 +59,7 @@ MAX_DEPTH = 64
 MAX_WORK = 64_000_000
 _MAX_GEOMETRY_SECONDS = 40.
 _MAX_UNCERTAINTY_MM = 0.01
+_REPAIR_FRACTION = 1 / 6
 SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE",
                       "B_SPLINE_SURFACE_WITH_KNOTS", "SURFACE_OF_REVOLUTION", "OFFSET_SURFACE")
 SUPPORTED_CURVES = ("LINE", "CIRCLE", "ELLIPSE", "HYPERBOLA", "B_SPLINE_CURVE_WITH_KNOTS")
@@ -1017,7 +1018,7 @@ def _slop(points):
 def _gap(actual, exact, allowance, message):
     distance = float(np.linalg.norm(actual - exact, axis=-1).max())
     if not math.isfinite(distance) or distance > max(allowance, _slop(np.vstack((actual, exact)))):
-        raise StepError("STEP: %s (gap %.9g mm, declared allowance up to %.9g mm)"
+        raise StepError("STEP: %s (gap %.9g mm, allowance %.9g mm)"
                         % (message, distance, allowance), reason="source_gap")
     return distance
 
@@ -1210,20 +1211,18 @@ def _align_band_edges(faces, edges):
             e.ts = e.ts[0] + np.r_[0., fractions, 1.] * (e.ts[-1] - e.ts[0])
 
 
-def _sample_face_loop(surf, loop, points, probes, allowance):
+def _sample_face_loop(surf, loop, points, chart, allowance):
     if loop.vertex is not None:
         xyz = loop.vertex[None]
+        uv, poles = surf.params(xyz)
     else:
-        pieces = [points[edge][:-1] if fwd else points[edge][:0:-1] for edge, fwd in loop.edges]
-        xyz = np.concatenate(pieces)
-    uv, poles = surf.params(xyz)
+        pieces = [(points[edge], *chart[edge], slice(None, -1) if fwd else slice(None, 0, -1))
+                  for edge, fwd in loop.edges]
+        xyz, uv, poles = (np.concatenate([piece[k][piece[-1]] for piece in pieces]) for k in range(3))
     message = "loop #%d leaves its face surface" % loop.ref
     gap = _gap(xyz, surf.eval(*uv.T), allowance, message)
     if loop.vertex is not None:
         return _Ring(loop, uv, xyz, (0, 0), gap)
-    check = np.concatenate([probes[edge] for edge, _ in loop.edges])
-    projected, _ = surf.params(check)
-    gap = max(gap, _gap(check, surf.eval(*projected.T), allowance, message))
     if len(uv) < 3 or poles.all():
         raise StepError("STEP: loop #%d has no area or period" % loop.ref)
     if poles.any():
@@ -1248,10 +1247,11 @@ def _sample_face_loop(surf, loop, points, probes, allowance):
 
 def _refine_spline_trim(surf, edge, allowance, tol, limit):
     # Split the shared edge before either incident face is built. / 隣接面を分割する前に共有辺の標本を増やす。
+    xyz = edge.points()
+    uv, _ = surf.params(xyz)
+    message = "trim edge leaves its B-spline face"
+    _gap(xyz, surf.eval(*uv.T), allowance, message)
     while True:
-        xyz = edge.points()
-        uv, _ = surf.params(xyz)
-        _gap(xyz, surf.eval(*uv.T), allowance, "trim edge leaves its B-spline face")
         segments = np.stack((uv[:-1], uv[1:]), axis=1)
         refine = surf.linear_error(segments) > tol
         if not refine.any():
@@ -1263,7 +1263,12 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
         if np.any((mids[refine] == edge.ts[:-1][refine]) | (mids[refine] == edge.ts[1:][refine])):
             raise StepError("STEP: B-spline trim cannot be refined further in its parameter plane",
                             reason="spline_trim")
-        edge.ts = np.sort(np.r_[edge.ts, mids[refine]])
+        xyz = edge.curve.eval(mids[refine])
+        middle, _ = surf.params(xyz)
+        _gap(xyz, surf.eval(*middle.T), allowance, message)
+        at = np.flatnonzero(refine) + 1
+        edge.ts = np.insert(edge.ts, at, mids[refine])
+        uv = np.insert(uv, at, middle, axis=0)
 
 
 def _grid(surf, low, high, rows, axis, low_pole, high_pole):
@@ -1529,10 +1534,39 @@ def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit):
         if len(stations) + np.count_nonzero(more) > budget:
             raise StepError("STEP: periodic cut cannot meet the chord tolerance within the point limit")
         stations = np.sort(np.r_[stations, (stations[:-1] + stations[1:])[more] / 2])
+    if len(stations) == 2 and surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE"):
+        strip = _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit)
+        if strip is not None:
+            return strip
     turn = np.array([_PERIOD, 0.]) if axis == 0 else np.array([0., _PERIOD])
     P = np.vstack((low, cut[1:-1] + turn, high[::-1], cut[-2:0:-1]))
     V = np.vstack((low_xyz, xyz[1:-1], high_xyz[::-1], xyz[-2:0:-1]))
     return _triangulate(surf, P if not axis else P[::-1], V if not axis else V[::-1], (), tol, limit)
+
+
+def _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit):
+    """Advance around both rims while keeping every shared station. 共有標本を保って両側の縁を順に分割する。"""
+    dx, dy = high[0] - low[0]
+    left = low[:, 0] - (dx / dy) * (low[:, 1] - low[0, 1])
+    right = high[:, 0] - (dx / dy) * (high[:, 1] - low[0, 1])
+    if np.any(np.diff(left) <= 0) or np.any(np.diff(right) <= 0):
+        return None
+    u = np.r_[left, right]
+    if np.any(np.interp(u, left, low[:, 1]) >= np.interp(u, right, high[:, 1])):
+        return None
+    count = len(left)
+    _spend(len(u), "joining unequal periodic rims")
+    triangles = []
+    i, j = 0, 0
+    for _ in range(len(u) - 2):
+        if j == len(right) - 1 or i + 1 < count and left[i + 1] <= right[j + 1]:
+            triangles.append((i, i + 1, count + j))
+            i += 1
+        else:
+            triangles.append((i, count + j + 1, count + j))
+            j += 1
+    ring = np.r_[np.arange(count), np.arange(len(u) - 1, count - 1, -1)]
+    return _refine(surf, np.vstack((low, high)), np.vstack((low_xyz, high_xyz)), np.array(triangles), ring, tol / 2, limit)
 
 
 _TRI_SPLITS = (
@@ -1680,9 +1714,9 @@ def _face_chord_error(surf, uv, triangles, radial, caps):
     return error
 
 
-def _face_mesh(face, points, probes, tol, limit, allowance):
+def _face_mesh(face, points, chart, tol, limit, allowance):
     surf = face.surface
-    rings = [_sample_face_loop(surf, loop, points, probes, allowance) for loop in face.loops]
+    rings = [_sample_face_loop(surf, loop, points, chart, allowance) for loop in face.loops]
     wires = [ring for ring in rings if ring.loop.edges]
     wraps = [ring for ring in wires if any(ring.winds)]
     isolated = [ring for ring in rings if ring.loop.vertex is not None]
@@ -2204,6 +2238,71 @@ def _solid_plan(model, solid, kind):
     return shells
 
 
+def _gap_budget(faces, edges):
+    # A whole edge, including a closed one, is a feature. Its sampling intervals are not features.
+    # 閉じた辺を含め、辺全体の長さを使い、標本の間隔は形状寸法に含めない。
+    lengths = [float(np.linalg.norm(np.diff(e.curve.eval(e.ts), axis=0), axis=1).sum()) for e in edges.values()]
+    lengths.extend(min(e.curve.a, e.curve.b) for e in edges.values() if e.curve.closed)
+    lengths.extend(r for f in faces if isinstance(f.surface, _Surface) for r in (f.surface.a, f.surface.b)
+                   if r > 0 and f.surface.kind != "CONICAL_SURFACE")
+    smallest = min(lengths, default=0.)
+    if not math.isfinite(smallest) or smallest < 0:
+        raise StepError("STEP: invalid edge or surface feature scale", reason="source_gap")
+    return _REPAIR_FRACTION * smallest
+
+
+def _shared_trims(faces, edges, allowance, gap_limit):
+    """Measure both face projections and keep one 3D trim. 両側の曲面の射影を比較し、境界を共有する。"""
+    points, raw, errors, projections, charts = {}, {}, {}, defaultdict(list), defaultdict(dict)
+    for ref, edge in edges.items():
+        curve = edge.curve.eval(edge.ts)
+        points[ref] = curve.copy()
+        points[ref][[0, -1]] = edge.endpoints
+        probes = _curve_probes(edge.curve, edge.ts)
+        raw[ref] = np.vstack((points[ref], probes.reshape(-1, 3)))
+        errors[ref] = float(_curve_errors(probes, curve).max())
+
+    for face in faces:
+        refs = list(dict.fromkeys(e for loop in face.loops for e, _ in loop.edges))
+        if refs:
+            sizes = [len(raw[e]) for e in refs]
+            _spend(sum(sizes), "projecting shared trims onto their faces")
+            samples = np.concatenate([raw[e] for e in refs])
+            uv, poles = face.surface.params(samples)
+            exact = face.surface.eval(*uv.T)
+            offsets = np.cumsum(sizes)[:-1]
+            for ref, projection, coords, singular in zip(refs, np.split(exact, offsets), np.split(uv, offsets),
+                                                         np.split(poles, offsets)):
+                projections[ref].append(projection)
+                charts[face.ref][ref] = coords, singular
+
+    repaired, gaps, inserted = set(), {}, set()
+    for ref, edge in edges.items():
+        candidates = projections[ref]
+        message = "edge #%d %s gap exceeds one sixth of the smallest shell feature" % (ref, edge.curve.kind)
+        gap = max(edge.gap, *(_gap(raw[ref], p, gap_limit, message) for p in candidates))
+        if len(candidates) == 2 and gap > _slop(raw[ref]):
+            gap = max(gap, _gap(*candidates, gap_limit, message + " between adjacent surfaces"))
+        gaps[ref] = gap
+        if gap <= max(allowance, _slop(raw[ref])):
+            continue
+        repaired.add(ref)
+        station = points[ref]
+        # Equal weighting avoids assigning the whole mismatch to either face. Use the authored vertices
+        # at both ends, so all edges incident to a vertex still meet there.
+        # ずれを両側の面に分け、端点はすべての入射辺で共有する元の頂点を使う。
+        if len(station) == 2 and len(candidates) == 2:
+            points[ref] = np.vstack((station[0], (candidates[0][3] + candidates[1][3]) / 2, station[1]))
+            inserted.add(ref)
+        elif len(candidates) == 2:
+            station[1:-1] = (candidates[0][1:len(station) - 1] + candidates[1][1:len(station) - 1]) / 2
+    for chart in charts.values():
+        for ref, (uv, poles) in chart.items():
+            take = [0, 3, 1] if ref in inserted else slice(len(points[ref]))
+            chart[ref] = uv[take], poles[take]
+    return points, charts, errors, repaired, gaps
+
+
 def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     faces, edges, curves = [], {}, {}
     use = Counter()
@@ -2211,7 +2310,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
         try:
             _, args = model.get(fref, "ADVANCED_FACE")
             surf = _surface(model, args[2], mm, rad)
-            loops = [_read_loop(model, b, edges, curves, mm, tol / 4, limit, allowance) for b in args[1]]
+            loops = [_read_loop(model, b, edges, curves, mm, tol / 4, limit, math.inf) for b in args[1]]
             if not loops or len(set(args[1])) != len(loops):
                 raise StepError("STEP: advanced face has no bounds or a repeated bound")
             use.update(eref for loop in loops for eref, _ in loop.edges)
@@ -2224,24 +2323,24 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             raise StepError("STEP: edge #%d is used %d times in shell #%d at face(s) %s"
                             % (eref, n, shell.ref, _id_list(incident)), reason="topology")
     _align_band_edges(faces, edges)
+    gap_limit = _gap_budget(faces, edges)
+    for ref, edge in edges.items():
+        if edge.gap > max(gap_limit, _slop(edge.endpoints)):
+            raise StepError("STEP: edge #%d vertex-to-curve gap %.9g mm exceeds one sixth of the smallest shell feature "
+                            "(allowance %.9g mm)" % (ref, edge.gap, gap_limit), reason="source_gap")
     for face in faces:
         if isinstance(face.surface, SplineSurface):
             for ref in {e for loop in face.loops for e, _ in loop.edges}:
                 try:
-                    _refine_spline_trim(face.surface, edges[ref], allowance, tol / 4, limit)
+                    _refine_spline_trim(face.surface, edges[ref], gap_limit, tol / 4, limit)
                 except (ValueError, IndexError, TypeError, OverflowError) as err:
                     raise _with_detail("STEP: face #%d trim edge #%d" % (face.ref, ref), err, "spline_trim") from err
-    points = {e: edge.points() for e, edge in edges.items()}
-    probes, errors = {}, {}
-    source_gap = max((edge.gap for edge in edges.values()), default=0.)
-    for e, edge in edges.items():
-        samples = _curve_probes(edge.curve, edge.ts)
-        probes[e] = samples.reshape(-1, 3)
-        errors[e] = max(edge.gap, float(_curve_errors(samples, points[e]).max()))
+    points, charts, errors, repaired, gaps = _shared_trims(faces, edges, allowance, gap_limit)
+    source_gap = max(gaps.values(), default=0.)
     parts, ids, samples = [], [], []
     for face in faces:
         try:
-            V, F, uv, radial, caps, gap = _face_mesh(face, points, probes, tol, limit, allowance)
+            V, F, uv, radial, caps, gap = _face_mesh(face, points, charts[face.ref], tol, limit, gap_limit)
         except (ValueError, IndexError, TypeError, OverflowError) as err:
             raise _with_detail("STEP: face #%d" % face.ref, err, "trim") from err
         parts.append((V, F))
@@ -2266,19 +2365,27 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
         if np.any(signed <= 0) or not np.isfinite(signed).all():
             raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref,
                             reason="topology")
-        trim = gap + max((errors[e] for loop in face.loops for e, _ in loop.edges), default=0.)
-        error = _face_chord_error(face.surface, uv, tri, radial, caps)
+        refs = {e for loop in face.loops for e, _ in loop.edges}
+        trim_error = max((errors[e] for e in refs), default=0.)
+        input_gap = max(gap, max((gaps[e] for e in refs), default=0.))
+        trim = input_gap + trim_error
+        repair = bool(refs & repaired) or gap > max(allowance, _slop(tri.reshape(-1, 3)))
+        patch_limit = tol + input_gap if repair else tol
         if isinstance(face.surface, SplineSurface):
             exact = face.surface.eval(uv[..., 0], uv[..., 1])
             snap = np.linalg.norm(tri - exact, axis=2).max(axis=1)
-            bound = (face.surface.linear_error(uv) + snap).max()
-            if not bound <= tol:
+            linear = face.surface.linear_error(uv)
+            # The paired bound already covers every facet probe. / 対応点の上界で面内の標本も覆われる。
+            error = (linear + snap).max()
+            if not (error <= patch_limit and linear.max() <= tol):
                 raise StepError("STEP: face #%d cannot certify %.9g mm in both directions (patch bound %.9g mm)"
-                                % (face.ref, tol, bound), reason="tolerance")
-        if not math.isfinite(error) or max(error, trim) > tol:
+                                % (face.ref, tol, error), reason="tolerance")
+        else:
+            error = _face_chord_error(face.surface, uv, tri, radial, caps)
+        if not math.isfinite(error) or max(error, trim) > patch_limit:
             raise StepError("STEP: face #%d cannot meet %.9g mm (sampled patch deviation %.9g mm, "
                             "trim deviation %.9g mm)" % (face.ref, tol, error, trim), reason="tolerance")
-        worst = max(worst, error, trim)
+        worst = max(worst, error, trim, input_gap)
     volume = None
     if not shell.omitted:
         volume = mesh_volume((V - V.mean(axis=0), F))
@@ -2442,15 +2549,19 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     ``return_info=True`` gives ``((V, F), info)`` with file and complete solid
     counts, omitted IDs, unit scales (radians by default), mesh area and signed
     volume, and sampled chord deviation on patches and trims. The reported
-    error includes measured source gaps. Assigned length uncertainty is capped
-    at 0.01 mm and one quarter of the requested chord tolerance. See the module
-    help for supported geometry and sampling limits.
+    error includes measured source gaps. The reader starts repairing above the
+    assigned length uncertainty, capped at 0.01 mm and a quarter of the chord
+    tolerance. It rejects gaps over one sixth of the smallest sampled edge
+    length or analytic radius in the shell. The reported deviation can exceed
+    the tessellation target by the measured input discrepancy.
     ``parts`` lists named occurrences, each with half-open vertex and triangle
     ranges in the joined world mesh and a homogeneous transform from local mm
     to world mm (column-vector convention). Non-solid children have empty ranges.
     Unit scales are given per part. Global scales are None if the solids differ.
     診断を指定すると、件数、省略 ID、単位、面積、符号付き体積、入力の隙間を含む弦誤差も返す。
     ファイルに記録された長さの不確かさは 0.01 mm および指定弦誤差の四分の一以下に制限する。
+    その不確かさを超える隙間は共有境界で補整し、シェルの辺長や半径の最小値の六分の一を超えれば拒否する。
+    報告する誤差は入力のずれの分だけ分割時の目標値を超えることがある。
     各配置部品の名前、結合済みメッシュの半開区間、局所 mm から全体 mm への列ベクトル用同次変換を返す。
     ソリッドのない子は空の区間を持つ。単位は部品ごとに返し、異なる場合は全体の単位を None とする。
 

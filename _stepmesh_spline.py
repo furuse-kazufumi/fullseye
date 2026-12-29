@@ -264,9 +264,11 @@ class SplineSurface:
         return uv.reshape(p.shape[:-1] + (2,)), np.zeros(p.shape[:-1], dtype=bool)
 
     def _project(self, flat, uv):
+        active = np.arange(len(uv))
         for _ in range(24):
-            exact, du, dv = self._sample(uv)
-            residual = flat - exact
+            current, target = uv[active], flat[active]
+            exact, du, dv = self._sample(current)
+            residual = target - exact
             uu, uv_dot, vv = (np.einsum("ij,ij->i", a, b) for a, b in ((du, du), (du, dv), (dv, dv)))
             ru, rv = (np.einsum("ij,ij->i", residual, axis) for axis in (du, dv))
             det = uu * vv - uv_dot ** 2
@@ -275,22 +277,23 @@ class SplineSurface:
             gradient = np.column_stack((ru, rv))
             tangent_step = np.divide(gradient, speed, out=np.zeros_like(gradient), where=speed > 0)
             delta = np.divide(delta, det[:, None], out=tangent_step.copy(), where=(det > 1e-15 * uu * vv)[:, None])
-            blocked = ((uv == 0.) & (delta < 0.)) | ((uv == 1.) & (delta > 0.))
+            blocked = ((current == 0.) & (delta < 0.)) | ((current == 1.) & (delta > 0.))
             delta = np.where(blocked[:, ::-1], tangent_step, delta)
             best = np.linalg.norm(residual, axis=1)
-            proposed = uv.copy()
-            pending = np.arange(len(uv))
+            proposed = current.copy()
+            pending = np.arange(len(current))
             for _ in range(7):
-                candidate = np.clip(uv[pending] + delta[pending], 0., 1.)
-                error = np.linalg.norm(flat[pending] - self.eval(*candidate.T), axis=1)
+                candidate = np.clip(current[pending] + delta[pending], 0., 1.)
+                error = np.linalg.norm(target[pending] - self.eval(*candidate.T), axis=1)
                 good = error <= best[pending]
                 proposed[pending[good]] = candidate[good]
                 pending = pending[~good]
                 if not len(pending):
                     break
                 delta[pending] /= 2
-            moved = np.max(np.abs(proposed - uv))
-            uv = proposed
-            if moved < 2e-14:
+            # Each point has an independent iteration. / 各点の反復は互いに独立している。
+            uv[active] = proposed
+            active = active[np.max(np.abs(proposed - current), axis=1) >= 2e-14]
+            if not len(active):
                 break
         return uv, np.linalg.norm(flat - self.eval(*uv.T), axis=1)

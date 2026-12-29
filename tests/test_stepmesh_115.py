@@ -505,18 +505,21 @@ def test_context_uncertainty_keeps_shared_edges_and_counts_gap(shift_plane):
         point = next(a[1] for k, a in records.values() if k == "LINE")
     x, y, z = records[point][1][1]
     w.lines[point - 1] = f"#{point}=CARTESIAN_POINT('',({x!r},{y!r},{z + .0002!r}));"
-    with pytest.raises(S.StepError, match="gap"):
-        _read(deepcopy(w).text())
     text = w.text(uncertainty=.001)
     mesh, info = _read(text)
     assert info["closed"] and info["volume_mm3"] == pytest.approx(25.4 ** 3)
     assert info["source_gap_mm"] == pytest.approx(.0002 * 25.4)
     assert info["sampled_chord_error_mm"] >= info["source_gap_mm"]
     _assert_wound(mesh[1])
-    with pytest.raises(S.StepError, match="gap"):
-        _read(text, chord_tol_mm=.01)
-    with pytest.raises(S.StepError, match="gap"):
-        _read(text.replace(f"{z + .0002!r}));", f"{z + .0006!r}));"), chord_tol_mm=.2)
+    mesh, info = _read(text, chord_tol_mm=.002)
+    assert info["closed"] and info["source_gap_mm"] == pytest.approx(.0002 * 25.4)
+    assert info["sampled_chord_error_mm"] >= info["source_gap_mm"] > info["chord_tol_mm"]
+    _assert_wound(mesh[1])
+    assert np.any(np.isclose(np.abs(mesh[0][:, 2]), .0001 * 25.4, atol=1e-10))
+    assert mesh_volume(mesh) == pytest.approx(25.4 ** 3, rel=.001)
+    with pytest.raises(S.StepError, match="one sixth") as refused:
+        _read(text.replace(f"{z + .0002!r}));", f"{z + .2!r}));"), chord_tol_mm=.2)
+    assert refused.value.reason == "source_gap"
 
 
 def test_periodic_cut_preserves_vertical_segments_and_both_rims():
