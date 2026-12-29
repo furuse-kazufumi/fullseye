@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Standardises an image and maps signed deviations to an intensity image in <code style="color:#22d3bf">[0,1]</code>.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p><code style="color:#22d3bf">a</code> の 3 帯が <code style="color:#22d3bf">zscore</code> / <code style="color:#22d3bf">robust</code> / <code style="color:#22d3bf">percentile</code>。<code style="color:#22d3bf">b</code> はクリップ幅を 1〜6 尺度に写し、<code style="color:#22d3bf">-幅</code> / <code style="color:#22d3bf">+幅</code> を 0 / 1、零偏差を 0.5 にする。百分位方式は 1 / 99 % を使う。生の σ 単位は <code style="color:#22d3bf">normalized_threshold.image_standardize_raw</code> を使う。image sort が <code style="color:#22d3bf">[0,1]</code> を要求するため、登録 op は生の標準化値を返さない。</p>
+<p><code style="color:#22d3bf">a</code> の 3 帯が <code style="color:#22d3bf">zscore</code> / <code style="color:#22d3bf">robust</code> / <code style="color:#22d3bf">percentile</code>。<code style="color:#22d3bf">b</code> はクリップ幅を 1〜6 尺度に写し、<code style="color:#22d3bf">-幅</code> / <code style="color:#22d3bf">+幅</code> を 0 / 1、零偏差を 0.5 にする。百分位方式は 1 / 99 % を使う。生の σ 単位は <code style="color:#22d3bf">normalized_threshold.image_standardize_raw</code> を使う。image データ種 が <code style="color:#22d3bf">[0,1]</code> を要求するため、登録 op は生の標準化値を返さない。</p>
 <p><b>空入力は尺度を推定できないため拒否する。定数入力は全 0.5 を返す（理由: 偏差 0 を符号付き強度表現の中立点へ写すため）。</b></p>
 <p><b>Knobs (measured)</b>: <code style="color:#22d3bf">a</code> acts in <b>discrete steps</b>; it switches at a ≈ 0.33、0.67 (measured on a sweep of step 0.02).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>

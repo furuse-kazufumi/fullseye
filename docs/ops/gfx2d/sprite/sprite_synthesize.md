@@ -8,7 +8,7 @@ gpu: なし
 examples: [gfx2d_scene]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # sprite_synthesize — GFX2D `sprite` op
@@ -21,7 +21,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 A deterministic anti-aliased test sprite, ``rgba`` ``(size, size, 4)``.
 
-The entry point of the sprite sort: it needs no asset on disk, and because
+The entry point of the sprite data kind: it needs no asset on disk, and because
 the silhouette comes from an implicit equation the alpha channel *is* the
 ground-truth coverage mask — which is the whole reason this family belongs
 in a vision library.

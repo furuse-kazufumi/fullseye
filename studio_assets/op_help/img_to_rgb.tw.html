@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_rgb.inputs.jpg">img_to_rgb: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>給灰階影像加上色相與飽和度，產生 (H,W,3) RGB 影像(sort <code style="color:#22d3bf">rgbimage</code>)。</p>
+<p>給灰階影像加上色相與飽和度，產生 (H,W,3) RGB 影像(資料種類 <code style="color:#22d3bf">rgbimage</code>)。</p>
 <p>依二色性反射模型(漫反射 = 著色，鏡面 = 白)的形式產生:</p>
 <p><code style="color:#22d3bf">mix = (1 - sat) + sat * chroma</code>，<code style="color:#22d3bf">chroma = HSV(hue, 1, 1)</code>，<code style="color:#22d3bf">spec = clip((gray - 0.75) / 0.25, 0, 1) ** 2</code>，<code style="color:#22d3bf">rgb = gray * (mix * (1 - spec) + spec)</code>。也就是說，暗〜中間調的像素依色相著色，<b>亮度越超過 0.75 的像素越回到白色(無彩色)</b>。彩度為 0 時是 3 個通道同值的灰色(與 <code style="color:#22d3bf">spec</code> 無關，就是輸入本身)。每個通道都不超過輸入，所以值域保持在 [0,1] 內。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 色相 <code style="color:#22d3bf">hue = a</code>(0 為紅，1/3 為綠，2/3 為藍，1 時回到紅)。</p>

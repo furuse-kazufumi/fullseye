@@ -7,6 +7,7 @@
 <p>三角網格的 V − E + F，以及若為封閉可定向曲面時的虧格 g = (2 − χ)/2。</p>
 <p>不計入未被使用的頂點(防止懸空頂點使 χ 偏移)。邊界邊(只屬於 1 個面的邊)與非流形邊(3 個以上)也一併回傳 —— 有邊界時 χ = 2 − 2g − b(b = 邊界環的數量)，虧格為 <code style="color:#22d3bf">None</code>。</p>
 <p>門檻：正二十面體 χ = 2，環面 χ = 0、虧格 1，圓盤 χ = 1。</p>
+<p><code style="color:#22d3bf">n_bodies</code> 是由邊相連的已用頂點的連通分量數。<code style="color:#22d3bf">genera</code> 按最小頂點編號的順序列出各分量的虧格，帶邊界或非流形邊的分量為 <code style="color:#22d3bf">None</code>。<code style="color:#22d3bf">genus</code> 是所有虧格都能確定時的總和。虧格的歐拉公式假定曲面是可定向流形。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>mathops 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>complex 輸入一律 <code style="color:#22d3bf">ValueError</code></b> —— 強制轉成 float64 會無聲丟掉虛部(numpy 只發一個 ComplexWarning,然後回傳一個「看似合理卻是錯的」實數)。請明確寫出 <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code>,或改用支援複數的 complexops。</p>

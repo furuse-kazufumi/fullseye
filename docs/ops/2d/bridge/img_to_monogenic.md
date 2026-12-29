@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_bridge]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # img_to_monogenic — 2D `bridge` op
@@ -37,7 +37,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 使い方
 
-画像の単一スケールのモノジェニック信号(四元数場 (H,W,4)、sort ``qimage``)を作る。
+画像の単一スケールのモノジェニック信号(四元数場 (H,W,4)、データ種 ``qimage``)を作る。
 
 台帳の ``monogenic_signal``(Felsberg & Sommer 2001)そのもの: 対数放射状の
 raised-cosine 帯域通過を掛け、その Riesz 対と組にして四元数

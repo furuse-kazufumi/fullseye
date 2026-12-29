@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:僅在鏈中(許可清單中的機械式 GPU 路徑,CuPy)。僅當相鄰階段也在許可清單中時才留在 GPU 上執行。單獨呼叫在 CPU 上執行</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>按每軸整數 *factor* 對 <code style="color:#22d3bf">(D, H, W)</code> 體做區塊池化(資料抽稀)。</p>
-<p>大型 CT / 層析(laminography)/ 模擬體資料在送入較重的 3-D 運算子之前必須先抽稀(Frangi/Sato 的上限約為 ~256**3 體素,見 <code style="color:#22d3bf">MAX_EIGEN_VOXELS</code>)。這是點雲 <code style="color:#22d3bf">voxel_grid_downsample</code> 與網格 <code style="color:#22d3bf">decimate_qem</code> 在體資料上的對應物 —— 是 Fullseye *抽稀*(decimation)家族的第三條腿,每種 3-D 資料 sort 各一個。</p>
+<p>大型 CT / 層析(laminography)/ 模擬體資料在送入較重的 3-D 運算子之前必須先抽稀(Frangi/Sato 的上限約為 ~256**3 體素,見 <code style="color:#22d3bf">MAX_EIGEN_VOXELS</code>)。這是點雲 <code style="color:#22d3bf">voxel_grid_downsample</code> 與網格 <code style="color:#22d3bf">decimate_qem</code> 在體資料上的對應物 —— 是 Fullseye *抽稀*(decimation)家族的第三條腿,每種 3-D 資料種類 各一個。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>vol : array_like, shape (D, H, W)</p>
 <p>輸入體資料(強制轉換為 float64;拒絕 NaN/Inf)。</p>

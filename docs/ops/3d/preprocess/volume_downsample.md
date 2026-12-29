@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [volume_downsampling]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # volume_downsample — 3D `preprocess` op
@@ -25,7 +25,7 @@ Large CT / laminography / simulation volumes must be thinned before the
 heavier 3-D operators (Frangi/Sato are capped at ~256**3 voxels, see
 ``MAX_EIGEN_VOXELS``). This is the volume analogue of the point-cloud
 ``voxel_grid_downsample`` and the mesh ``decimate_qem`` — the third leg of
-Fullseye's *間引き* (decimation) family, one per 3-D data sort.
+Fullseye's *間引き* (decimation) family, one per 3-D data kind.
 
 Parameters
 ----------

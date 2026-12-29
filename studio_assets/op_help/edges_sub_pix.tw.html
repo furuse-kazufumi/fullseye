@@ -17,6 +17,7 @@
 <p>每條輪廓的點<b>沿曲線排序</b>(相鄰點間距約 1 px),所以 <code style="color:#22d3bf">length_xld</code> 可量測邊緣長度,<code style="color:#22d3bf">area_center_xld</code> / <code style="color:#22d3bf">circularity_xld</code> 可量測封閉邊緣所圍的形狀(r = 18 px 的圓盤 length_xld 約 113 px = 2πr)。</p>
 <p>★直到 2026-11-03,超過閾值的 2〜3 px 寬<b>帶</b>中的像素依<b>光柵順序</b>原樣放進一條輪廓 —— 同一圓盤的 length_xld 為 2508 px(點逐列往返)。與點順序無關的量(直線擬合 <code style="color:#22d3bf">fit_line_contour_xld</code> 等)與以前的值接近。</p>
 <p><code style="color:#22d3bf">a</code> 調整邊緣強度閾值。<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>如何選擇：描繪物體形狀或處理有紋理的照片時用本運算子。需要未飽和階梯的位置以及每個點的標準誤差時，用 <code style="color:#22d3bf">edges_sub_pix_step</code>（耗時較長）。</p>
 <p>Raises:</p>
 <p>FsValueError: 含 NaN / inf 的影像。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
@@ -29,6 +30,7 @@
 <p>下面的程式已確認可以執行(與圖相同的輸入)。在 Studio 說明中，此區塊會變成按鈕，可當場載入並執行。</p>
 <pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">edges_sub_pix 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:edges_sub_pix%200.50%200.50">▸ 載入此管線</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:edges_sub_pix%200.50%200.50">載入並執行</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:colour_subpixel_edge">colour_subpixel_edge</a> — <code style="color:#22d3bf">py -3.11 examples/colour_subpixel_edge.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_contour_measure">gallery2d_contour_measure</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_contour_measure.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:quickstart">quickstart</a> — <code style="color:#22d3bf">py -3.11 examples/quickstart.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">contour</code> 作為輸入)</h3>

@@ -1,10 +1,10 @@
 {
- "n_ops": 4052,
+ "n_ops": 4065,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3099,
   "nary": 17,
-  "registry": 935
+  "registry": 937
  },
  "sorts": [
   "angle",
@@ -1869,6 +1869,21 @@
   {
    "name": "apply_metrology_model",
    "halcon": "apply_metrology_model",
+   "in_sort": "metrologymodel",
+   "out_sort": "table",
+   "category": "apply",
+   "tier": "ledger",
+   "ledger": "opsmeasure1d",
+   "dim": "measure1d",
+   "in_sorts": [
+    "metrologymodel",
+    "image"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "apply_metrology_model_select",
+   "halcon": "",
    "in_sort": "metrologymodel",
    "out_sort": "table",
    "category": "apply",
@@ -10474,6 +10489,23 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "effort_cost",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "elastic_deform",
    "halcon": "",
    "in_sort": "points",
@@ -12230,6 +12262,21 @@
     "image"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "find_deformable_shape_model",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "featmatch",
+   "tier": "ledger",
+   "ledger": "opsmatchreg",
+   "dim": "matchreg",
+   "in_sorts": [
+    "table",
+    "image"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "find_marks_and_pose",
@@ -15617,6 +15664,23 @@
    "dim": "optics",
    "in_sorts": [],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "gravity_torque",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "signal",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "gray_histo",
@@ -19452,6 +19516,23 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "least_effort_pose",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "led_spectrum",
    "halcon": "",
    "in_sort": null,
@@ -20876,6 +20957,23 @@
    "gpu_tier": "none"
   },
   {
+   "name": "love_kernel",
+   "halcon": "",
+   "in_sort": "scalar",
+   "out_sort": "matrix",
+   "category": "roughcontact",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "low_discrepancy",
    "halcon": "",
    "in_sort": null,
@@ -21936,6 +22034,20 @@
     "points"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "measure_curved_width",
+   "halcon": "",
+   "in_sort": "image",
+   "out_sort": "table",
+   "category": "caliper",
+   "tier": "ledger",
+   "ledger": "opsmeasure1d",
+   "dim": "measure1d",
+   "in_sorts": [
+    "image"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "measure_pairs",
@@ -28891,6 +29003,23 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "potential_energy",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "scalar",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "potential_flow_cylinder",
    "halcon": "",
    "in_sort": "signal",
@@ -31068,6 +31197,22 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "rectify_deformable_shape_match",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "featmatch",
+   "tier": "ledger",
+   "ledger": "opsmatchreg",
+   "dim": "matchreg",
+   "in_sorts": [
+    "table",
+    "image",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "rectify_to_world_plane",
    "halcon": "image_to_world_plane",
    "in_sort": "image",
@@ -32679,6 +32824,21 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "rough_contact",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "roughcontact",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "matrix",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "rough_transmission",
    "halcon": "",
    "in_sort": "signal",
@@ -32762,6 +32922,20 @@
     "image"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "roundness_profile",
+   "halcon": "",
+   "in_sort": "keypoints",
+   "out_sort": "table",
+   "category": "fit",
+   "tier": "ledger",
+   "ledger": "opsfit",
+   "dim": "fit",
+   "in_sorts": [
+    "keypoints"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "rs_correct",
@@ -46019,6 +46193,19 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "edges_color_sub_pix_dizenzo",
+   "halcon": "",
+   "in_sort": "color",
+   "out_sort": "contour",
+   "category": "contour",
+   "tier": "registry",
+   "module": "backends_color",
+   "requires": [
+    "cv2"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "edges_image",
    "halcon": "edges_image",
    "in_sort": "image",
@@ -46043,6 +46230,19 @@
    "requires": [
     "cv2",
     "skimage"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "edges_sub_pix_step",
+   "halcon": "",
+   "in_sort": "image",
+   "out_sort": "contour",
+   "category": "contour",
+   "tier": "registry",
+   "module": "backends_color",
+   "requires": [
+    "cv2"
    ],
    "gpu_tier": "suitable"
   },

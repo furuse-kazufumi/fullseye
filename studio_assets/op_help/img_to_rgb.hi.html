@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">img_to_rgb — 2D <code style="color:#22d3bf">bridge</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">rgbimage</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">rgbimage</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;img_to_rgb&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (allow-list का mechanical GPU path, CuPy)। पड़ोसी stage भी allow-list में हो तभी GPU पर resident रहता है। अकेली call CPU पर चलती है</p>
 <p><img src="fig/img_to_rgb.png" alt="img_to_rgb: input → output"></p>
@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_rgb.inputs.jpg">img_to_rgb: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>gray image को hue और saturation देकर (H,W,3) RGB image (sort <code style="color:#22d3bf">rgbimage</code>) बनाता है।</p>
+<p>gray image को hue और saturation देकर (H,W,3) RGB image (डेटा प्रकार <code style="color:#22d3bf">rgbimage</code>) बनाता है।</p>
 <p>dichromatic reflection model (diffuse = रंगा हुआ, specular = सफ़ेद) के रूप में बनाया जाता है:</p>
 <p><code style="color:#22d3bf">mix = (1 - sat) + sat * chroma</code>, <code style="color:#22d3bf">chroma = HSV(hue, 1, 1)</code>, <code style="color:#22d3bf">spec = clip((gray - 0.75) / 0.25, 0, 1) ** 2</code>, <code style="color:#22d3bf">rgb = gray * (mix * (1 - spec) + spec)</code>। यानी गहरे से मध्यम pixel hue से रंगे जाते हैं, और <b>brightness 0.75 से जितना ज़्यादा हो, pixel उतना सफ़ेद (achromatic) की ओर लौटता है</b>। saturation 0 हो तो 3 channel समान value वाला grey (<code style="color:#22d3bf">spec</code> से स्वतंत्र, स्वयं input)। कोई भी channel input से ज़्यादा नहीं होता, इसलिए range [0,1] में ही रहती है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → hue <code style="color:#22d3bf">hue = a</code> (0 पर लाल, 1/3 पर हरा, 2/3 पर नीला, 1 पर फिर लाल)।</p>

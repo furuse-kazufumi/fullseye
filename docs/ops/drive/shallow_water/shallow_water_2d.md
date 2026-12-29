@@ -8,7 +8,7 @@ gpu: なし
 examples: [tank_spill_bund]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # shallow_water_2d — DRIVE `shallow_water` op

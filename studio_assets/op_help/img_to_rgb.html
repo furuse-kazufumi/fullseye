@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_rgb.inputs.jpg">img_to_rgb: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>グレー画像に色相・彩度を与え、(H,W,3) の RGB 画像(sort <code style="color:#22d3bf">rgbimage</code>)にする。</p>
+<p>グレー画像に色相・彩度を与え、(H,W,3) の RGB 画像(データ種 <code style="color:#22d3bf">rgbimage</code>)にする。</p>
 <p>二色性反射モデル(拡散 = 着色、鏡面 = 白)の形で作る:</p>
 <p><code style="color:#22d3bf">mix = (1 - sat) + sat * chroma</code>、<code style="color:#22d3bf">chroma = HSV(hue, 1, 1)</code>、<code style="color:#22d3bf">spec = clip((gray - 0.75) / 0.25, 0, 1) ** 2</code>、<code style="color:#22d3bf">rgb = gray * (mix * (1 - spec) + spec)</code>。つまり暗〜中間の画素は色相で着色され、<b>明るさ 0.75 を超える画素ほど白(無彩色)に戻る</b>。彩度 0 なら 3 チャンネル同値のグレー(<code style="color:#22d3bf">spec</code> に依らず入力そのもの)。どのチャンネルも入力以下なので値域は [0,1] に留まる。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 色相 <code style="color:#22d3bf">hue = a</code>(0 で赤、1/3 で緑、2/3 で青、1 で赤に戻る)。</p>

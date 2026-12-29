@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">illuminant_estimate — COLORTRANSPORT <code style="color:#22d3bf">white_balance</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">rgbimage</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">rgbimage</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.illuminant_estimate(rgb, method=None, *, reference=None, encoding=&#x27;srgb&#x27;, p=6.0, sigma=1.0, percentile=99.0, saturation=0.98, mask=None, tiles=4, mixed_deg=3.0, full_scale=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import colorconstancy; colorconstancy.illuminant_estimate(rgb, method=None, *, reference=None, encoding=&#x27;srgb&#x27;, p=6.0, sigma=1.0, percentile=99.0, saturation=0.98, mask=None, tiles=4, mixed_deg=3.0, full_scale=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opscolortransport.get(&quot;illuminant_estimate&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>

@@ -1,4 +1,4 @@
-# MATCHREG operator help — 12 ops in 2 categories
+# MATCHREG operator help — 14 ops in 2 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/matchreg/<category>/<op>.md` を走査。
 
@@ -8,9 +8,9 @@
 
 ## カテゴリ
 
-### featmatch (6)
+### featmatch (8)
 
-[features_accuracy_table](featmatch/features_accuracy_table.md) · [features_match](featmatch/features_match.md) · [features_orb](featmatch/features_orb.md) · [features_sift](featmatch/features_sift.md) · [ransac_fundamental](featmatch/ransac_fundamental.md) · [ransac_homography](featmatch/ransac_homography.md)
+[features_accuracy_table](featmatch/features_accuracy_table.md) · [features_match](featmatch/features_match.md) · [features_orb](featmatch/features_orb.md) · [features_sift](featmatch/features_sift.md) · [find_deformable_shape_model](featmatch/find_deformable_shape_model.md) · [ransac_fundamental](featmatch/ransac_fundamental.md) · [ransac_homography](featmatch/ransac_homography.md) · [rectify_deformable_shape_match](featmatch/rectify_deformable_shape_match.md)
 
 ### intensityreg (6)
 

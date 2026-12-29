@@ -8,7 +8,7 @@
 <p><code style="color:#22d3bf">labels</code> 是 (H, W) 的整数标签图像(忽略 <code style="color:#22d3bf">background</code>,bool 掩模也可以)。对每个标签发射所有像素的视线,累计命中的面以及这些像素<b>在面上所占的实际面积</b>。面积不是像素数,而是</p>
 <p>dA = Z^2 * cosα / (fx * fy * |cosθ|)</p>
 <p>其中 <code style="color:#22d3bf">cosα</code> 是相对光轴的倾斜,<code style="color:#22d3bf">cosθ</code> 是视线与面法线的夹角。<b>越是斜着看的面,1 个像素覆盖的面积越大</b>,这正是透视投影的雅可比行列式, 若这里保持 <code style="color:#22d3bf">Z^2/(fx*fy)</code>,倾斜面上的缺陷就会显得偏小(60 度时正好减半)。</p>
-<p>返回值是每个标签一个 dict 的 list(<code style="color:#22d3bf">table</code> sort):</p>
+<p>返回值是每个标签一个 dict 的 list(<code style="color:#22d3bf">table</code> 数据种类):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">label</code>        标签值。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_pixels</code>     该标签的像素数。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_hit</code>        命中 CAD 的像素数。<code style="color:#22d3bf">hit_fraction</code> = 其比例。</p>

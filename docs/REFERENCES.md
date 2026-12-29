@@ -1,6 +1,6 @@
 # imgevolve — operator research provenance
 
-Seminal references for the 947 operators (families collapse many variants). The point: a designed pipeline is traceable to the literature, and the RAD image corpus is the mining source for *new* operators.
+Seminal references for the 949 operators (families collapse many variants). The point: a designed pipeline is traceable to the literature, and the RAD image corpus is the mining source for *new* operators.
 
 | op | category | seminal reference |
 |---|---|---|
@@ -951,8 +951,10 @@ Seminal references for the 947 operators (families collapse many variants). The 
 | `matrix_to_img` | bridge | - |
 | `contour_to_img` | bridge | - |
 | `feature_to_img` | bridge | - |
+| `edges_color_sub_pix_dizenzo` | contour | - |
+| `edges_sub_pix_step` | contour | Steger, C. (1998). An unbiased detector of curvilinear structures (subpixel edges). IEEE TPAMI. |
 
-**Provenance coverage: 177/947 operators cite a seminal paper.**
+**Provenance coverage: 178/949 operators cite a seminal paper.**
 
 ## Mining new operators from research (RAD)
 - RAD image / diffusion / deep_learning corpora (thousands of papers) = the source for operators beyond the classics: modern denoisers (BM3D, DnCNN), learned edges (HED), superpixels (SLIC), diffusion priors, foundation segmenters (SAM).

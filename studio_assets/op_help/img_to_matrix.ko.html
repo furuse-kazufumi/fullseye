@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_matrix.inputs.jpg">img_to_matrix: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>(H,W) 영상을 그대로 H×W 수치 행렬(sort <code style="color:#22d3bf">matrix</code>)로 다룬다 —— 순수한 캐스트.</p>
+<p>(H,W) 영상을 그대로 H×W 수치 행렬(데이터 종류 <code style="color:#22d3bf">matrix</code>)로 다룬다 —— 순수한 캐스트.</p>
 <p>값도 형태도 바꾸지 않는다(<code style="color:#22d3bf">float64</code>로의 복사만). 선형대수 계열(<code style="color:#22d3bf">tb_mat_cond</code> / <code style="color:#22d3bf">tb_mat_pinv</code> / <code style="color:#22d3bf">tb_stat_covariance</code> …)에 영상을 넘기기위한 형의 재해석이며, <b>a, b는 미사용</b>.</p>
 <p>주의: 영상은 일반적으로 정칙도 대칭도 아니다. 조건수는 크고(<code style="color:#22d3bf">tb_mat_cond</code>), 공분산(<code style="color:#22d3bf">tb_stat_covariance</code>)은 “행 = 표본, 열 = 변수”로 읽힌다 —— 즉 <b>각 열(x 위치)을 변수, 각 행을 관측</b>으로 간주한 통계가 된다. 전치해서 넘기고 싶다면 앞단에 <code style="color:#22d3bf">transpose</code>(대장)를 둔다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>

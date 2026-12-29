@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_matrix.inputs.jpg">img_to_matrix: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Behandelt das (H,W)-Bild als numerische H×W-Matrix (Sort <code style="color:#22d3bf">matrix</code>) — ein reiner Cast.</p>
+<p>Behandelt das (H,W)-Bild als numerische H×W-Matrix (Datenart <code style="color:#22d3bf">matrix</code>) — ein reiner Cast.</p>
 <p>Ändert weder Werte noch Form (nur eine Kopie nach <code style="color:#22d3bf">float64</code>). Eine Typ-Umdeutung, um ein Bild an die Familie der linearen Algebra (<code style="color:#22d3bf">tb_mat_cond</code> / <code style="color:#22d3bf">tb_mat_pinv</code> / <code style="color:#22d3bf">tb_stat_covariance</code> …) zu übergeben; <b>a, b sind ungenutzt</b>.</p>
 <p>Hinweis: Ein Bild ist im Allgemeinen weder regulär noch symmetrisch. Die Konditionszahl ist groß (<code style="color:#22d3bf">tb_mat_cond</code>), und die Kovarianz (<code style="color:#22d3bf">tb_stat_covariance</code>) wird als &quot;Zeile = Stichprobe, Spalte = Variable&quot; gelesen —— das heißt, es entsteht eine Statistik, die <b>jede Spalte (x-Position) als Variable und jede Zeile als Beobachtung</b> behandelt. Soll transponiert übergeben werden, <code style="color:#22d3bf">transpose</code> (Register) vorschalten.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>

@@ -9,7 +9,7 @@ gpu: なし
 examples: [poc_calipers_under_illusion, poc_dimensional_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # fuzzy_measure_pairing — MEASURE1D `caliper` op
@@ -66,7 +66,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 同カテゴリ(`caliper`)
 
-[gen_measure_rectangle2](gen_measure_rectangle2.md) · [gen_measure_arc](gen_measure_arc.md) · [translate_measure](translate_measure.md) · [measure_pos](measure_pos.md) · [measure_pairs](measure_pairs.md)
+[gen_measure_rectangle2](gen_measure_rectangle2.md) · [gen_measure_arc](gen_measure_arc.md) · [translate_measure](translate_measure.md) · [measure_pos](measure_pos.md) · [measure_pairs](measure_pairs.md) · [measure_curved_width](measure_curved_width.md)
 
 ---
 *Provenance: measuring1d.py — MEASURE1D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

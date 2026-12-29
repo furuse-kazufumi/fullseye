@@ -29,7 +29,7 @@
 <p>ValueError: bin 数小于 1 / 超过上限 / 输入不正确。</p>
 <p>ValueError: <code style="color:#22d3bf">extra_checks=&#x27;on&#x27;</code> 时，含有长度偏离 1 超过 1e-6 的</p>
 <p>向量时(捕获把位置点云当作法线传入的事故)。</p>
-<p>桥接到 2-D 进化注册表的 reprconv op <code style="color:#22d3bf">normals_to_egi</code>。实现相同，只是调用约定改为 <code style="color:#22d3bf">op(v, a, b)</code>。<code style="color:#22d3bf">a</code> 调节 <code style="color:#22d3bf">n_az</code>(默认 36)，<code style="color:#22d3bf">b</code> 调节 <code style="color:#22d3bf">n_el</code>(默认 18)。★桥接 op 返回计数除以总数得到的<b>比例</b>(落入各 bin 的法线所占比率，和为 1，值域 [0,1]) —— 为了符合声明 sort <code style="color:#22d3bf">image</code> 的 [0,1] 约定(若保持计数，会出现最大 48 之类的值，2026-10-07)。原始计数由 <code style="color:#22d3bf">reprconv.normals_to_egi</code> / <code style="color:#22d3bf">fullseye.ledger.normals_to_egi</code> 返回。</p>
+<p>桥接到 2-D 进化注册表的 reprconv op <code style="color:#22d3bf">normals_to_egi</code>。实现相同，只是调用约定改为 <code style="color:#22d3bf">op(v, a, b)</code>。<code style="color:#22d3bf">a</code> 调节 <code style="color:#22d3bf">n_az</code>(默认 36)，<code style="color:#22d3bf">b</code> 调节 <code style="color:#22d3bf">n_el</code>(默认 18)。★桥接 op 返回计数除以总数得到的<b>比例</b>(落入各 bin 的法线所占比率，和为 1，值域 [0,1]) —— 为了符合声明 数据种类 <code style="color:#22d3bf">image</code> 的 [0,1] 约定(若保持计数，会出现最大 48 之类的值，2026-10-07)。原始计数由 <code style="color:#22d3bf">reprconv.normals_to_egi</code> / <code style="color:#22d3bf">fullseye.ledger.normals_to_egi</code> 返回。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

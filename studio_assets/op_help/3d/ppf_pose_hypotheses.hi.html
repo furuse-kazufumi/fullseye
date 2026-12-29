@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">ppf_pose_hypotheses — 3D <code style="color:#22d3bf">match_pose</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × points</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">table × points</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.ppf_pose_hypotheses(model: &#x27;dict&#x27;, scene_points, scene_normals=None, top_n: &#x27;int&#x27; = 5, ref_fraction: &#x27;float&#x27; = 0.3, refine: &#x27;bool&#x27; = True, k_normals: &#x27;int&#x27; = 16, seed: &#x27;int&#x27; = 0) -&gt; &#x27;list[PoseHypothesis]&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import ppf; ppf.ppf_pose_hypotheses(model: &#x27;dict&#x27;, scene_points, scene_normals=None, top_n: &#x27;int&#x27; = 5, ref_fraction: &#x27;float&#x27; = 0.3, refine: &#x27;bool&#x27; = True, k_normals: &#x27;int&#x27; = 16, seed: &#x27;int&#x27; = 0) -&gt; &#x27;list[PoseHypothesis]&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;ppf_pose_hypotheses&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>

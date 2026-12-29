@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">wrist_deflection_from_rgbd — DRIVE <code style="color:#22d3bf">pegtactile</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">rgb × image2d × matrix × matrix × signal × signal × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">rgb × image2d × matrix × matrix × signal × signal × scalar</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.wrist_deflection_from_rgbd(rgb, depth, K, R_cam_to_world, cam_w, carriage_pos, r_peg: &#x27;float&#x27;, hinge_z: &#x27;float&#x27; = 0.0) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import pegtactile; pegtactile.wrist_deflection_from_rgbd(rgb, depth, K, R_cam_to_world, cam_w, carriage_pos, r_peg: &#x27;float&#x27;, hinge_z: &#x27;float&#x27; = 0.0) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;wrist_deflection_from_rgbd&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (allow-list का mechanical GPU path, CuPy)। पड़ोसी stage भी allow-list में हो तभी GPU पर resident रहता है। अकेली call CPU पर चलती है</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>

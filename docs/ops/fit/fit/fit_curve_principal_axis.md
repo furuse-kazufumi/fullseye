@@ -8,7 +8,7 @@ gpu: なし
 examples: [fit_ops_from_knowhow]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # fit_curve_principal_axis — FIT `fit` op
@@ -46,7 +46,7 @@ undefined.
 
 ## 同カテゴリ(`fit`)
 
-[region_perimeter_estimate](region_perimeter_estimate.md) · [fit_circle_geometric](fit_circle_geometric.md)
+[region_perimeter_estimate](region_perimeter_estimate.md) · [fit_circle_geometric](fit_circle_geometric.md) · [roundness_profile](roundness_profile.md)
 
 ---
 *Provenance: measure.py — FIT operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

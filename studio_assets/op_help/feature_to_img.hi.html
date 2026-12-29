@@ -1,6 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">feature_to_img — 2D <code style="color:#22d3bf">bridge</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">feature</code> → <code style="color:#22d3bf">image</code></p>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">feature</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;feature_to_img&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/feature_to_img.png" alt="feature_to_img: input → output"></p>
@@ -14,7 +14,7 @@
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/feature_to_img.inputs.jpg">feature_to_img: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>scalar feature को <b>tick marks वाली पट्टी</b> बनाकर वापस image में बदलता है —— वह sort जिसे 2-D ledger में <b>125 ops बनाते हैं, फिर भी image में बदल सकने वाला 1 भी op नहीं था</b>।</p>
+<p>scalar feature को <b>tick marks वाली पट्टी</b> बनाकर वापस image में बदलता है —— वह डेटा प्रकार जिसे 2-D ledger में <b>125 ops बनाते हैं, फिर भी image में बदल सकने वाला 1 भी op नहीं था</b>।</p>
 <p>★<b>संख्याएँ ख़ुद नहीं बनाई जातीं।</b> text को image में जलाने पर चित्र <b>environment में installed font</b> के अनुसार बदल जाता है, और same input पर same pixel वाला contract टूट जाता है। जो बनाया जाता है वह value की <b>स्थिति</b> है, और tick marks (0, 1/4, 1/2, 3/4, 1) पढ़ने के संकेत बनते हैं। संख्यात्मक मान चाहिए तो <code style="color:#22d3bf">annotate_table</code> / <code style="color:#22d3bf">annotate_leader</code> (paper family) को दें।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → scale की ऊपरी सीमा <code style="color:#22d3bf">hi = 10 ** (4a - 2)</code> (a=0 पर 0.01, a=0.5 पर <b>1.0</b>, a=1 पर 100)। feature के order अलग-अलग होते हैं, इसलिए जो order देखना है वह यहाँ चुनें।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → tick marks फैलाने का तरीका। <code style="color:#22d3bf">b &lt; 0.5</code> <b>एक तरफ़ा</b> <code style="color:#22d3bf">[0, hi]</code> (बायाँ सिरा 0), <code style="color:#22d3bf">b &gt;= 0.5</code> <b>दो तरफ़ा</b> <code style="color:#22d3bf">[-hi, +hi]</code> (<b>बीच 0 है</b>। correlation, skewness जैसी signed मात्राओं के लिए)।</p>

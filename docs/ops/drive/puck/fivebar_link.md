@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_air_hockey_intercept]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.0  # fullseye lib version this note was generated for
 ---
 
 # fivebar_link — DRIVE `puck` op
@@ -20,7 +20,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 ## 使い方
 
 平面 5 節リンク(2 本の 2 リンク腕の先端を 1 点で繋ぐ): 根元 A₁ = base + (0, −d/2)、A₂ = base + (0, +d/2)、
-近位 l₁・遠位 l₂、前方 = +x。数は **仮定**(IROS 2024 の実機の寸法は原文を読めていない)。返り値 dict(``table`` sort)。
+近位 l₁・遠位 l₂、前方 = +x。数は **仮定**(IROS 2024 の実機の寸法は原文を読めていない)。返り値 dict(``table`` データ種)。
 
 ## 参考(サンプルデータ・文献)
 

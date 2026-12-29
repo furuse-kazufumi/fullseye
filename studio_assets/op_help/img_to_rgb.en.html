@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_rgb.inputs.jpg">img_to_rgb: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Give a gray image a hue and saturation, producing an (H,W,3) RGB image (sort <code style="color:#22d3bf">rgbimage</code>).</p>
+<p>Give a gray image a hue and saturation, producing an (H,W,3) RGB image (data kind <code style="color:#22d3bf">rgbimage</code>).</p>
 <p>Built in the form of the dichromatic reflection model (diffuse = coloured, specular = white):</p>
 <p><code style="color:#22d3bf">mix = (1 - sat) + sat * chroma</code>, <code style="color:#22d3bf">chroma = HSV(hue, 1, 1)</code>, <code style="color:#22d3bf">spec = clip((gray - 0.75) / 0.25, 0, 1) ** 2</code>, <code style="color:#22d3bf">rgb = gray * (mix * (1 - spec) + spec)</code>. In other words, dark to mid-tone pixels are coloured by the hue, and <b>the further a pixel&#x27;s brightness exceeds 0.75, the more it returns to white (achromatic)</b>. With saturation 0 it is a grey with 3 equal channels (the input itself, regardless of <code style="color:#22d3bf">spec</code>). Every channel is at or below the input, so the range stays within [0,1].</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → hue <code style="color:#22d3bf">hue = a</code> (red at 0, green at 1/3, blue at 2/3, back to red at 1).</p>

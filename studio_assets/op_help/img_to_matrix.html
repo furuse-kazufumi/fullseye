@@ -11,7 +11,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/img_to_matrix.inputs.jpg">img_to_matrix: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>画像 (H,W) をそのまま H×W の数値行列(sort <code style="color:#22d3bf">matrix</code>)として扱う —— 純粋なキャスト。</p>
+<p>画像 (H,W) をそのまま H×W の数値行列(データ種 <code style="color:#22d3bf">matrix</code>)として扱う —— 純粋なキャスト。</p>
 <p>値も形も変えない(<code style="color:#22d3bf">float64</code> へのコピーのみ)。線形代数の族(<code style="color:#22d3bf">tb_mat_cond</code> / <code style="color:#22d3bf">tb_mat_pinv</code> / <code style="color:#22d3bf">tb_stat_covariance</code> …)に画像を渡すための型の読み替えで、<b>a, b は未使用</b>。</p>
 <p>注意: 画像は一般に正則でも対称でもない。条件数は大きく(<code style="color:#22d3bf">tb_mat_cond</code>)、共分散(<code style="color:#22d3bf">tb_stat_covariance</code>)は「行 = 標本、列 = 変数」として読まれる —— つまり <b>各列(x 位置)を変数、各行を観測</b> とみなした統計になる。転置して渡したいなら前段に <code style="color:#22d3bf">transpose</code>(台帳)を置く。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

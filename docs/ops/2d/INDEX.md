@@ -1,4 +1,4 @@
-# 2D operator help — 964 ops in 49 categories
+# 2D operator help — 966 ops in 49 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/2d/<category>/<op>.md` を走査。
 
@@ -62,9 +62,9 @@
 
 [access_channel](color/access_channel.md) · [cfa_to_rgb](color/cfa_to_rgb.md) · [linear_trans_color](color/linear_trans_color.md) · [principal_comp](color/principal_comp.md) · [rgb1_to_gray](color/rgb1_to_gray.md) · [rgb3_to_gray](color/rgb3_to_gray.md) · [trans_from_rgb](color/trans_from_rgb.md) · [trans_to_rgb](color/trans_to_rgb.md)
 
-### contour (25)
+### contour (27)
 
-[affine_trans_contour_xld](contour/affine_trans_contour_xld.md) · [affine_trans_polygon_xld](contour/affine_trans_polygon_xld.md) · [close_contours_xld](contour/close_contours_xld.md) · [contour_point_num_xld](contour/contour_point_num_xld.md) · [contours_to_region](contour/contours_to_region.md) · [edges_color_sub_pix](contour/edges_color_sub_pix.md) · [edges_sub_pix](contour/edges_sub_pix.md) · [fit_line_contours](contour/fit_line_contours.md) · [gen_contour_region_xld](contour/gen_contour_region_xld.md) · [gen_region_contour_xld](contour/gen_region_contour_xld.md) · [gen_region_polygon_xld](contour/gen_region_polygon_xld.md) · [lines_color](contour/lines_color.md) · [lines_facet](contour/lines_facet.md) · [lines_gauss](contour/lines_gauss.md) · [polar_trans_contour_xld](contour/polar_trans_contour_xld.md) · [projective_trans_contour_xld](contour/projective_trans_contour_xld.md) · [select_contours](contour/select_contours.md) · [select_contours_xld](contour/select_contours_xld.md) · [select_shape_xld](contour/select_shape_xld.md) · [shape_trans_xld](contour/shape_trans_xld.md) · [sk_find_contours](contour/sk_find_contours.md) · [smooth_contours](contour/smooth_contours.md) · [smooth_contours_xld](contour/smooth_contours_xld.md) · [threshold_sub_pix](contour/threshold_sub_pix.md) · [zero_crossing_sub_pix](contour/zero_crossing_sub_pix.md)
+[affine_trans_contour_xld](contour/affine_trans_contour_xld.md) · [affine_trans_polygon_xld](contour/affine_trans_polygon_xld.md) · [close_contours_xld](contour/close_contours_xld.md) · [contour_point_num_xld](contour/contour_point_num_xld.md) · [contours_to_region](contour/contours_to_region.md) · [edges_color_sub_pix](contour/edges_color_sub_pix.md) · [edges_color_sub_pix_dizenzo](contour/edges_color_sub_pix_dizenzo.md) · [edges_sub_pix](contour/edges_sub_pix.md) · [edges_sub_pix_step](contour/edges_sub_pix_step.md) · [fit_line_contours](contour/fit_line_contours.md) · [gen_contour_region_xld](contour/gen_contour_region_xld.md) · [gen_region_contour_xld](contour/gen_region_contour_xld.md) · [gen_region_polygon_xld](contour/gen_region_polygon_xld.md) · [lines_color](contour/lines_color.md) · [lines_facet](contour/lines_facet.md) · [lines_gauss](contour/lines_gauss.md) · [polar_trans_contour_xld](contour/polar_trans_contour_xld.md) · [projective_trans_contour_xld](contour/projective_trans_contour_xld.md) · [select_contours](contour/select_contours.md) · [select_contours_xld](contour/select_contours_xld.md) · [select_shape_xld](contour/select_shape_xld.md) · [shape_trans_xld](contour/shape_trans_xld.md) · [sk_find_contours](contour/sk_find_contours.md) · [smooth_contours](contour/smooth_contours.md) · [smooth_contours_xld](contour/smooth_contours_xld.md) · [threshold_sub_pix](contour/threshold_sub_pix.md) · [zero_crossing_sub_pix](contour/zero_crossing_sub_pix.md)
 
 ### decomposition (7)
 
