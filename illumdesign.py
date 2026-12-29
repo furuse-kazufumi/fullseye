@@ -110,10 +110,12 @@ def _check_light(light):
         raise ValueError("light: %d emitters exceed MAX_EMITTERS=%d" % (len(E), MAX_EMITTERS))
     if not (np.all(np.isfinite(E)) and np.all(np.isfinite(D))):
         raise ValueError("light: emitters/directions must be finite")
-    nrm = np.linalg.norm(D, axis=1)
-    if np.any(nrm <= 0):
+    scale = np.max(np.abs(D), axis=1)
+    if np.any(scale == 0):
         raise ValueError("light: a pointing direction has zero length")
-    D = D / nrm[:, None]
+    # 二乗での桁あふれを避ける。 / Scale before squaring to keep the norm representable.
+    D = D / scale[:, None]
+    D = D / np.linalg.norm(D, axis=1, keepdims=True)
     I0 = _finite(light.get("intensity", 1.0), "intensity", positive=True)
     m = _finite(light.get("cos_exponent", 1.0), "cos_exponent", nonneg=True)
     return E, D, I0, m
@@ -363,19 +365,28 @@ def illumination_uniformity(irradiance, region_fraction=0.8):
 # --------------------------------------------------------------------------- #
 # reflectance seen by the camera
 # --------------------------------------------------------------------------- #
-def _ggx(ndl, ndv, ndh, vdh, roughness, f0):
-    """GGX / Smith / Schlick specular BRDF (same lobe as specularity.brdf_microfacet)."""
-    a = roughness * roughness
-    a2 = a * a
+def _ggx_smith(cosine, a2):
+    """Smith 項の分母。 / Denominator of the Smith term for one direction."""
+    c = np.clip(cosine, 1e-12, 1.0)
+    return c + np.sqrt(a2 + (1.0 - a2) * c * c)
+
+
+def _ggx_lobe(ndl, ndh, vdh, a2, f0, view_smith):
+    """正面用の GGX ローブ。 / GGX lobe before hemisphere masking, with a reusable view term."""
     ch = np.clip(ndh, 0.0, 1.0)
     denom = (1.0 - ch * ch) + a2 * ch * ch
-    Dn = a2 / (np.pi * denom * denom)
-    cl = np.clip(ndl, 1e-12, 1.0)
-    cv = np.clip(ndv, 1e-12, 1.0)
-    g1l = 2.0 * cl / (cl + np.sqrt(a2 + (1.0 - a2) * cl * cl))
-    g1v = 2.0 * cv / (cv + np.sqrt(a2 + (1.0 - a2) * cv * cv))
-    F = f0 + (1.0 - f0) * (1.0 - np.clip(vdh, 0.0, 1.0)) ** 5
-    f = Dn * g1l * g1v * F / (4.0 * cl * cv)
+    g = 1.0 - np.clip(vdh, 0.0, 1.0)
+    g2 = g * g
+    fresnel = f0 + (1.0 - f0) * (g2 * g2 * g)
+    # Smith の分子は BRDF の 4 cos(l) cos(v) と約分する。
+    # Cancel the Smith numerators against the BRDF's 4 cos(l) cos(v).
+    return (a2 / np.pi) * fresnel / (denom * denom * _ggx_smith(ndl, a2) * view_smith)
+
+
+def _ggx(ndl, ndv, ndh, vdh, roughness, f0):
+    """GGX / Smith / Schlick の鏡面 BRDF。 / GGX / Smith / Schlick specular BRDF."""
+    a2 = roughness**4
+    f = _ggx_lobe(ndl, ndh, vdh, a2, f0, _ggx_smith(ndv, a2))
     return np.where((ndl > 0) & (ndv > 0), f, 0.0)
 
 

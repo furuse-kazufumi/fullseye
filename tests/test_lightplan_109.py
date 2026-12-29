@@ -37,6 +37,7 @@ def test_same_scores_in_other_units_and_far_origin():
     c = light_plan(bg + 1e6, 0.02, dfc, cands, pairs=False, check_size=False)
     # at 1e9 mm a float holds heights to about 1e-7 mm only, a third of this texture's 3e-4 mm: close, not equal
     e = light_plan(bg + 1e9, 0.02, dfc, cands, pairs=False, check_size=False)
+    assert len(a["table"]) == len(b["table"]) == len(c["table"]) == len(e["table"]) == len(cands)
     for x, y, z, f in zip(a["table"], b["table"], c["table"], e["table"]):
         assert x["light"] == y["light"] == z["light"] == f["light"]
         assert x["score"] == pytest.approx(y["score"], rel=1e-9, abs=0)
@@ -72,6 +73,7 @@ def test_shadows_are_said_and_change_a_grazing_light():
     a = height_render(g, 0.02, low)
     b = height_render(g, 0.02, low, shadows=True)
     assert not a["shadows"] and b["shadows"]
+    assert len(a["notes"]) > 0
     assert any("not computed" in t and "shadow" in t for t in a["notes"])
     assert np.sum(b["image"]) < np.sum(a["image"])
 
@@ -85,7 +87,9 @@ def test_a_slanted_defect_is_judged_like_a_straight_one():
     one = light_plan(np.zeros((96, 96)), 0.02, {"width_mm": 0.2, "depth_mm": 0.005, "length_mm": 1.2,
                                                 "angle_deg": None}, {"r": ring(45)}, noise=1e-3, n_angles=8,
                      pairs=False, check_size=False, supersample=1)["table"][0]["score_by_angle"]
-    assert max(one) / min(one) > 1.1                    # what the finer rendering removes
+    # 溝の解析法線で、中心だけを標本化しても傾きの差が小さい。
+    # Analytic groove normals keep angular variation small even at detector centres.
+    assert max(one) / min(one) < 1.03
 
 
 def test_gates_and_refusals():
