@@ -5,6 +5,7 @@ form as the chord tolerance shrinks (error under area x tolerance); every vertex
 centres are within the chord tolerance of it; units (mm, m, inch; radian, degree) are read; untrusted input
 (missing references, cycles, deep nesting, too many entities or bytes) and unsupported faces are refused by name.
 """
+from contextlib import contextmanager
 from copy import deepcopy
 import math
 from pathlib import Path
@@ -13,6 +14,7 @@ import re
 import numpy as np
 import pytest
 
+import fsi18n
 import stepmesh as S
 from mesh import read_mesh
 from mesh_props import mesh_area, mesh_volume
@@ -23,6 +25,13 @@ FIXTURES = Path(__file__).with_name("fixtures") / "stepmesh"
 
 def _read(text, **kwargs):
     return S.read_step_mesh(text, return_info=True, **kwargs)
+
+
+@contextmanager
+def _refuses(pattern):
+    with pytest.raises(S.StepError) as raised:
+        yield raised
+    assert re.search(pattern, raised.value.detail), raised.value.detail
 
 
 class W:
@@ -403,33 +412,33 @@ def test_units():
 
 def test_refuses_untrusted_and_unsupported():
     good = cylinder()
-    with pytest.raises(S.StepError, match="points to no entity"):
+    with _refuses("points to no entity"):
         S.read_step_mesh(good.replace("MANIFOLD_SOLID_BREP('',#", "MANIFOLD_SOLID_BREP('',#9999"))
-    with pytest.raises(S.StepError, match="nested deeper"):
+    with _refuses("nested deeper"):
         S.read_step_mesh(good, max_depth=1)
-    with pytest.raises(S.StepError, match="more than 5 entities"):
+    with _refuses("more than 5 entities"):
         S.read_step_mesh(good, max_entities=5)
-    with pytest.raises(S.StepError, match="max_bytes"):
+    with _refuses("max_bytes"):
         S.read_step_mesh(good, max_bytes=100)
-    with pytest.raises(S.StepError, match="not an ISO-10303-21"):
+    with _refuses("not an ISO-10303-21"):
         S.read_step_mesh("ISO-10303-21;\nHEADER;ENDSEC;\n")
-    with pytest.raises(S.StepError, match="no length unit"):
+    with _refuses("no length unit"):
         S.read_step_mesh(good.replace("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))",
                                       "(NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))"))
     # A cycle in an active conversion chain. / 使用中の換算単位が循環参照する。
     cyc = re.sub(r"#(\d+)=\(LENGTH_UNIT\(\) NAMED_UNIT\(\*\) SI_UNIT\(\.MILLI\.,\.METRE\.\)\);",
                  r"#\1=(CONVERSION_BASED_UNIT('X',#9900) LENGTH_UNIT() NAMED_UNIT(*));\n"
                  r"#9900=LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(2.),#\1);", good)
-    with pytest.raises(S.StepError, match="cycle"):
+    with _refuses("cycle"):
         S.read_step_mesh(cyc)
     # Two unsupported faces, identified by name, count and ID. / 非対応の二面を名前・件数・ID で通知する。
     bad = good.replace("CYLINDRICAL_SURFACE(", "RECTANGULAR_TRIMMED_SURFACE(")
     bad = bad.replace("PLANE('',#", "B_SPLINE_SURFACE('',#", 1)
-    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, RECTANGULAR_TRIMMED_SURFACE x 1") as refused:
+    with _refuses(r"B_SPLINE_SURFACE x 1, RECTANGULAR_TRIMMED_SURFACE x 1") as refused:
         S.read_step_mesh(bad)
     assert refused.value.reason == "unsupported" and str(refused.value).startswith(
-        "This STEP file uses unsupported solid or surface geometry. Export a solid B-rep, STL or 3MF.")
-    with pytest.raises(S.StepError, match="requires return_info"):
+        "This reader could not handle some of the shapes in this STEP file")
+    with _refuses("requires return_info"):
         S.read_step_mesh(bad, skip_unsupported=True)
     _, r = _read(bad, skip_unsupported=True)
     assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "RECTANGULAR_TRIMMED_SURFACE": 1}
@@ -439,7 +448,7 @@ def test_refuses_untrusted_and_unsupported():
     with pytest.raises(ValueError):
         S.read_step_mesh(good, chord_tol_mm=0.0)
     asm = good.replace("ENDSEC;\nEND-ISO", "#9000=ITEM_DEFINED_TRANSFORMATION('','',$,$);\nENDSEC;\nEND-ISO")
-    with pytest.raises(S.StepError, match="does not apply placements"):
+    with _refuses("does not apply placements"):
         S.read_step_mesh(asm)
 
 
@@ -474,7 +483,7 @@ def test_only_assigned_units_count():
     stray = good.replace("\nENDSEC;\nEND-ISO", "\n#9999=(LENGTH_UNIT()SI_UNIT($,.METRE.));\nENDSEC;\nEND-ISO")
     assert _read(stray)[1]["length_unit_mm"] == 1.0
     missing = re.sub(r"(GLOBAL_UNIT_ASSIGNED_CONTEXT\(\()#\d+,", r"\1", stray)
-    with pytest.raises(S.StepError, match="no length unit for solid"):
+    with _refuses("no length unit for solid"):
         S.read_step_mesh(missing)
 
 
@@ -522,7 +531,7 @@ def test_context_uncertainty_keeps_shared_edges_and_counts_gap(shift_plane):
     _assert_wound(mesh[1])
     assert np.any(np.isclose(np.abs(mesh[0][:, 2]), .0001 * 25.4, atol=1e-10))
     assert mesh_volume(mesh) == pytest.approx(25.4 ** 3, rel=.001)
-    with pytest.raises(S.StepError, match="one sixth") as refused:
+    with _refuses("one sixth") as refused:
         _read(text.replace(f"{z + .0002!r}));", f"{z + .2!r}));"), chord_tol_mm=.2)
     assert refused.value.reason == "source_gap"
 
@@ -669,7 +678,7 @@ def test_hyperbola_trim_between_vertices_and_wrong_branch():
     ref = model.ent[edge][1][1]
     point = model.ent[ref][1][1]
     model.ent[point][1][1][0] *= -1
-    with pytest.raises(S.StepError, match="endpoints"):
+    with _refuses("endpoints"):
         S._read_edge(model, edge, {}, tol, 1., 200, 0.)
 
 
@@ -701,11 +710,10 @@ def test_single_mapped_solid_is_rigidly_placed(operator):
     np.testing.assert_allclose(vertices.max(0), [6, -2, 12])
     assert info["volume_mm3"] == pytest.approx(8)
     w.lines[-1] = f"#{target_rep}=SHAPE_REPRESENTATION('',(#{use},#{use}),#{context});"
-    with pytest.raises(S.StepError, match="multiple mapped parts") as refused:
+    with _refuses("multiple mapped parts") as refused:
         _read(placed())
-    advice, detail = str(refused.value).split(" (", 1)
-    assert "Export one part at a time" in advice and "#" not in advice
-    assert f"#{use}" in detail and refused.value.reason == "assembly"
+    assert "Export STL or 3MF from the CAD program." in str(refused.value) and "#" not in str(refused.value)
+    assert f"#{use}" in refused.value.detail and refused.value.reason == "assembly"
     w.lines[-1] = f"#{target_rep}=DRAUGHTING_MODEL('',(#{use}),#{context});"
     (vertices, _), _ = _read(placed())
     np.testing.assert_allclose(vertices.min(0), [1, 2, 3])
@@ -781,7 +789,7 @@ def test_nested_repeated_assembly_with_per_part_units():
     np.testing.assert_allclose(np.array(info["parts"][0]["transform"])[:3, :3], [[0, -1, 0], [1, 0, 0], [0, 0, 1]])
 
     w.lines[link - 1] = ""
-    with pytest.raises(S.StepError, match="no product occurrence") as refused:
+    with _refuses("no product occurrence") as refused:
         _read(w.text(represent=False))
     assert refused.value.reason == "assembly"
 
@@ -844,7 +852,7 @@ def test_refuse_invalid_cavity_placement(x, message):
     w = W()
     inner = w.shell(_cube_faces(w, 2, (x, 1, 1)))
     w.solid(_cube_faces(w, 4, (0, 0, 0)), void=inner)
-    with pytest.raises(S.StepError, match=message):
+    with _refuses(message):
         S.read_step_mesh(w.text())
 
 
@@ -853,7 +861,7 @@ def test_unsupported_solid_cannot_disappear_from_a_mixed_file():
     w.solid(_cube_faces(w, 2, (0, 0, 0)))
     missed = w.solid(_cube_faces(w, 2, (3, 0, 0)))
     text = w.text().replace(f"#{missed}=MANIFOLD_SOLID_BREP", f"#{missed}=FACETED_BREP")
-    with pytest.raises(S.StepError, match=rf"FACETED_BREP x 1; incomplete solids 1/2: #{missed}"):
+    with _refuses(rf"FACETED_BREP x 1; incomplete solids 1/2: #{missed}"):
         S.read_step_mesh(text)
     (V, F), info = _read(text, skip_unsupported=True)
     assert info["omitted_solids"] == [missed] and info["solids"] == 1 and info["solids_in_file"] == 2
@@ -863,13 +871,13 @@ def test_unsupported_solid_cannot_disappear_from_a_mixed_file():
 
 def test_identify_missing_face_and_seam_vertex():
     text = cylinder().replace("CLOSED_SHELL('',(#", "CLOSED_SHELL('',(#999")
-    with pytest.raises(S.StepError, match=r"solid #\d+.*reference #999\d+ points to no entity"):
+    with _refuses(r"solid #\d+.*reference #999\d+ points to no entity"):
         S.read_step_mesh(text)
     text = cylinder().replace("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#",
                               "ADVANCED_BREP_SHAPE_REPRESENTATION('',(#99999,#")
-    with pytest.raises(S.StepError, match=r"shape representation #\d+ has missing or invalid item #99999"):
+    with _refuses(r"shape representation #\d+ has missing or invalid item #99999"):
         S.read_step_mesh(text)
-    with pytest.raises(S.StepError, match=r"solid #\d+.*face #\d+.*edge #\d+ is missing a vertex endpoint"):
+    with _refuses(r"solid #\d+.*face #\d+.*edge #\d+ is missing a vertex endpoint"):
         S.read_step_mesh(FIXTURES / "topology-vertexless-seam.step")
 
 
@@ -1000,7 +1008,7 @@ def test_closed_spline_seams_and_pole(seam, swapped, pole):
 
 
 def test_closed_spline_requires_matching_sides():
-    with pytest.raises(S.StepError, match="closed B-spline sides do not meet"):
+    with _refuses("closed B-spline sides do not meet"):
         _read(_closed_spline_tube(3., 4., mismatch=True))
 
 
@@ -1011,7 +1019,7 @@ def test_grazing_faces_distinguish_separation_from_intersection():
     owners = np.array([5, 6])
     S._check_crossings(np.vstack((a, b)), f, owners)
     b[0, 2] = -b[0, 2]
-    with pytest.raises(S.StepError, match="crossing or overlap between faces #5 and #6"):
+    with _refuses("crossing or overlap between faces #5 and #6"):
         S._check_crossings(np.vstack((a, b)), f, owners)
 
 
@@ -1032,10 +1040,23 @@ def test_step_memory_budget_refuses_before_parsed_entities_grow(monkeypatch):
     text = cylinder()
     with monkeypatch.context() as m:
         m.setattr(S, "_MAX_ALLOC_BYTES", 4 * len(text))
-        with pytest.raises(S.StepError, match="storing entit") as exc:
+        with _refuses("storing entit") as exc:
             _read(text)
         assert exc.value.reason == "memory_limit"
     assert _read(text)[1]["closed"]
+
+
+@pytest.mark.parametrize("lang, advice", [
+    ("en", "that does not mean the file is wrong. Export STL or 3MF from the CAD program."),
+    ("ja", "この表示だけでファイルが間違っているとは限りません。CAD ソフトから STL または 3MF をエクスポートしてください。"),
+])
+def test_step_refusal_is_localized_and_keeps_technical_details(monkeypatch, lang, advice):
+    monkeypatch.setattr(fsi18n, "_lang", lang)
+    text = cylinder().replace("MANIFOLD_SOLID_BREP(", "TESSELLATED_SOLID(")
+    with _refuses("TESSELLATED_SOLID") as exc:
+        _read(text)
+    assert exc.value.reason == "unsupported" and advice in str(exc.value)
+    assert not any(word in str(exc.value).lower() for word in ("repair", "heal", "trim layout", "tessellate"))
 
 
 @pytest.mark.parametrize("support", ["extrusion", "spline extrusion"])
@@ -1048,7 +1069,7 @@ def test_linear_extrusion_signed_cylinder(support):
     assert mesh_volume((v, f)) == pytest.approx(math.pi * r * r * h, rel=.01)
     assert info["area_mm2"] == pytest.approx(2 * math.pi * r * (r + h), rel=.01)
     np.testing.assert_allclose(v.max(axis=0), [r, r, h], atol=.05)
-    with pytest.raises(S.StepError, match="positive finite magnitude"):
+    with _refuses("positive finite magnitude"):
         _read(text.replace(",3.);", ",0.);"))
 
 
@@ -1079,7 +1100,7 @@ def test_trimmed_spline_sector_has_correct_signed_properties(rational):
     ratio = np.clip(np.sum(delta * side, axis=2) / np.sum(side * side, axis=1), 0., 1.)
     curved_distance = np.min(np.linalg.norm(delta - ratio[..., None] * side, axis=2), axis=1)
     assert np.minimum.reduce([q[:, 0], q[:, 1], q[:, 2], h - q[:, 2], curved_distance]).max() <= tol
-    with pytest.raises(S.StepError, match="point limit"):
+    with _refuses("point limit"):
         _read(text, chord_tol_mm=tol, max_points_per_face=4)
 
 
@@ -1110,7 +1131,7 @@ def test_analytic_revolution_and_signed_offset(support):
     assert mesh_volume(mesh) == pytest.approx(math.pi * r * r * h, rel=.01)
     assert mesh_area(mesh) == pytest.approx(2 * math.pi * r * (r + h), rel=.01)
     if support == "offset":
-        with pytest.raises(S.StepError, match="collapses or reverses"):
+        with _refuses("collapses or reverses"):
             _read(text.replace(",1.,.F.);", ",-4.,.F.);"))
 
 
@@ -1162,9 +1183,9 @@ def test_singular_faces_keep_consistent_winding(filename, volume):
 
 
 def test_report_sampled_deviation_when_point_budget_binds():
-    with pytest.raises(S.StepError, match=r"cannot meet 0.01 mm .*sampled patch deviation ([0-9.e+-]+) mm") as exc:
+    with _refuses(r"cannot meet 0.01 mm .*sampled patch deviation ([0-9.e+-]+) mm") as exc:
         _read(FIXTURES / "repro-sphere-poles.step", chord_tol_mm=.01, max_points_per_face=100)
-    quoted = re.search(r"sampled patch deviation ([0-9.e+-]+) mm", str(exc.value))[1]
+    quoted = re.search(r"sampled patch deviation ([0-9.e+-]+) mm", exc.value.detail)[1]
     assert float(quoted) > .01
 
 
@@ -1173,10 +1194,10 @@ def test_work_budget_covers_geometry_and_refuses_even_when_skipping(skip):
     text = cylinder(r=3., h=6.)
     _, initial = _read(text, skip_unsupported=skip)
     budget = initial["work_units"] // 2
-    with pytest.raises(S.StepError, match="work limit of %d units exceeded" % budget) as refused:
+    with _refuses("work limit of %d units exceeded" % budget) as refused:
         _read(text, max_work=budget, skip_unsupported=skip)
     assert refused.value.reason == "work_limit"
-    assert "Export a smaller part" in str(refused.value)
+    assert "within its processing limit" in str(refused.value)
     mesh, info = _read(text, max_work=initial["work_units"], skip_unsupported=skip)
     assert info["closed"] and info["work_units"] == initial["work_units"]
     assert mesh_volume(mesh) == pytest.approx(math.pi * 3 ** 2 * 6, rel=.01)

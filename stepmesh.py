@@ -55,6 +55,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 from _stepmesh_spline import SplineSurface, curve_stations, curve_values, homogeneous, knot_vector
+from fsi18n import msg
 from mesh_props import mesh_area, mesh_volume
 
 MAX_BYTES = 256 * 1024 * 1024
@@ -86,30 +87,38 @@ _CURVED_CHARTS = ("CAP_CHART", "TOROIDAL_SURFACE")
 class StepError(ValueError):
     """A STEP refusal with a reason usable by callers. 呼び出し側で利用できる理由付きの STEP 読み込みエラー。"""
 
-    def __init__(self, message, *, reason=None):
+    def __init__(self, message, *, reason=None, detail=None):
         super().__init__(message)
         self.reason = reason
+        self.detail = message if detail is None else detail
 
 
 class _MeshInterference(StepError):
     """A verified triangle intersection. 実際に交差する三角形を検出した。"""
 
 
-_REFUSAL = {
-    "assembly": "This STEP file contains assembly placements. Export one part at a time, or export STL or 3MF.",
-    "placement": "The part's placement cannot be applied safely. Export the part at its final position, or export STL or 3MF.",
-    "unsupported": "This STEP file uses unsupported solid or surface geometry. Export a solid B-rep, STL or 3MF.",
-    "no_solid": "This STEP file contains no readable closed solid. Export a solid part, or export STL or 3MF.",
-    "unsupported_trim": "The reader cannot tessellate this trim layout. Re-export with repaired trims, or export STL or 3MF.",
-    "trim": "The face boundaries could not form a valid surface mesh. Heal the face boundaries, or export STL or 3MF.",
-    "spline_trim": "A spline trim could not be fitted reliably to its face. Heal the spline trims, or export STL or 3MF.",
-    "source_gap": "The part has gaps beyond the accepted tolerance. Heal the part before re-exporting STEP, or export STL or 3MF.",
-    "tolerance": "The mesh cannot meet the requested chord tolerance. Try a larger tolerance, or export STL or 3MF.",
-    "topology": "The solid boundary could not be verified. Repair the closed shell before exporting it again.",
-    "work_limit": "This STEP file needs too much work to verify here. Export a smaller part, or export STL or 3MF.",
-    "memory_limit": "This reader could not handle this part within its memory limit.",
-    "invalid_file": "This STEP file could not be read as exported. Export it again as a STEP solid, STL or 3MF.",
+_REFUSAL_SUBJECTS = {
+    "assembly": "the assembly in this STEP file",
+    "placement": "the position of a part in this STEP file",
+    "unsupported": "some of the shapes in this STEP file",
+    "no_solid": "this STEP file as a closed solid",
+    "unsupported_trim": "the way some faces are bounded",
+    "trim": "the boundaries of a face",
+    "spline_trim": "the boundaries of a curved face",
+    "source_gap": "the gaps between surfaces at this tolerance",
+    "tolerance": "this shape at the requested tolerance",
+    "topology": "the solid's boundary safely",
+    "work_limit": "this STEP file within its processing limit",
+    "memory_limit": "this STEP file within its memory limit",
+    "invalid_file": "this STEP file as exported",
 }
+
+
+def _refusal(reason, detail):
+    subject = msg(_REFUSAL_SUBJECTS[reason])
+    message = msg("This reader could not handle {subject}; that does not mean the file is wrong. "
+                  "Export STL or 3MF from the CAD program.", subject=subject)
+    return StepError(message, reason=reason, detail=detail)
 
 
 def _with_detail(context, error, fallback=None):
@@ -3204,12 +3213,11 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
         mesh, info = _read_solid_meshes(model, tol, max_points_per_face, skip_unsupported)
         _spend(0, "finishing mesh validation")
     except MemoryError as err:
-        raise StepError(_REFUSAL["memory_limit"], reason="memory_limit") from err
+        raise _refusal("memory_limit", str(err)) from None
     except StepError as err:
-        reason = err.reason or "invalid_file"
-        raise StepError(f"{_REFUSAL[reason]} ({err})", reason=reason) from err
+        raise _refusal(err.reason or "invalid_file", err.detail) from None
     except (ValueError, IndexError, KeyError, TypeError, OverflowError, RecursionError) as err:
-        raise StepError(f"{_REFUSAL['invalid_file']} (Invalid entity data: {err})", reason="invalid_file") from err
+        raise _refusal("invalid_file", f"Invalid entity data: {err}") from None
     finally:
         _WORK.reset(token)
     info["work_units"] = work.used

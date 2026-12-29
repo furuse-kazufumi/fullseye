@@ -37,5 +37,19 @@
   "number": "数",
   "stages": "段",
   "items": "個",
-  "; close names: {names}": "。近い名前: {names}"
+  "; close names: {names}": "。近い名前: {names}",
+  "This reader could not handle {subject}; that does not mean the file is wrong. Export STL or 3MF from the CAD program.": "このリーダーでは{subject}を処理できませんでした。この表示だけでファイルが間違っているとは限りません。CAD ソフトから STL または 3MF をエクスポートしてください。",
+  "the assembly in this STEP file": "この STEP ファイルのアセンブリ",
+  "the position of a part in this STEP file": "この STEP ファイル内の部品の配置",
+  "some of the shapes in this STEP file": "この STEP ファイル内の一部の形状",
+  "this STEP file as a closed solid": "この STEP ファイルが表す閉じたソリッド",
+  "the way some faces are bounded": "一部の面の境界の構成",
+  "the boundaries of a face": "面の境界",
+  "the boundaries of a curved face": "曲面の境界",
+  "the gaps between surfaces at this tolerance": "この許容誤差での面間の隙間",
+  "this shape at the requested tolerance": "指定された許容誤差での形状",
+  "the solid's boundary safely": "ソリッドの境界",
+  "this STEP file within its processing limit": "処理量の上限内でのこの STEP ファイル",
+  "this STEP file within its memory limit": "メモリの上限内でのこの STEP ファイル",
+  "this STEP file as exported": "エクスポートされたこの STEP ファイル"
 }
