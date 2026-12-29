@@ -3,6 +3,7 @@
 import argparse
 import ast
 from bisect import bisect_right
+from collections import Counter
 from dataclasses import asdict, dataclass
 import json
 import math
@@ -11,18 +12,19 @@ from pathlib import Path
 import stat
 
 from json_safety import MAX_JSON_DEPTH
-from json_strict import DEFAULT_MAX_JSON_BYTES, loads_untrusted
+from json_strict import DEFAULT_MAX_JSON_BYTES, loads_untrusted, read_untrusted
 
 _TARGET = "2.0.0"
 _MAX_TOTAL_BYTES = 16 * DEFAULT_MAX_JSON_BYTES
 _MAX_ENTRIES = 8192
 _MAX_DIRECTORY_DEPTH = 16
 _MAX_AST_NODES = 100_000
+_LEDGER_PATH = Path(__file__).with_name("data") / "changes_2_0.json"
 _SUFFIXES = frozenset({".py", ".pyw", ".json"})
 _LIMITATIONS = (
-    "Checks direct Python imports and supported literal calls, plus saved linear pipelines and graphs. "
+    "Checks direct Python imports, simple aliases and supported literal calls, plus saved linear pipelines and graphs. "
     "It assumes ordinary 1.x defaults and does not resolve computed names, re-exports, wildcard imports, "
-    "rebound names, dynamic arguments or control flow.",
+    "rebound names, dynamic arguments, mutation through other calls or control flow.",
     "It does not compare results on images or signals, including clipping, borders, folding, distance corrections, "
     "or data-dependent fallbacks. Runtime routes, external files, notebooks, bundles, genomes, shell source "
     "and ledger changes outside the listed rules are also out of scope.",
@@ -54,6 +56,8 @@ _SORT_KEYWORDS = {
     "ops": {"data_kind": {"Stage"}, "in_kind": {"Op"}, "out_kind": {"Op"}},
     "algo": {"in_kind": {"AlgoOp"}, "out_kind": {"AlgoOp"}},
     "imgops_nary": {"in_kinds": {"NaryOp"}, "out_kind": {"NaryOp"}},
+    "problems.Problem": {"in_kind": {"from_pairs"}},
+    "fullseye.Problem": {"in_kind": {"from_pairs"}},
     "opassist": {"data_kind": {"producers", "consumers"}, "from_kind": {"path"}, "to_kind": {"path"}},
     "fullseye_view": {"data_kind": {"show"}},
 }
@@ -72,6 +76,10 @@ _SORT_NAMES = {
     "opassist.op_sorts": "opassist.op_data_kinds",
     "opassist.known_sorts": "opassist.known_data_kinds",
     "opassist.accepted_sorts": "opassist.accepted_data_kinds",
+    "engine.FullseyeEngine.input_sort": "engine.FullseyeEngine.input_kind",
+    "engine.FullseyeEngine.output_sort": "engine.FullseyeEngine.output_kind",
+    "fullseye.FullseyeEngine.input_sort": "fullseye.FullseyeEngine.input_kind",
+    "fullseye.FullseyeEngine.output_sort": "fullseye.FullseyeEngine.output_kind",
 }
 _ALGO_LOOKUPS = frozenset({"algo.run_algo", "algo.find_algo", "algo.py_fn", "fullseye.run_algo",
                            "fullseye.find_algo", "fullseye.algo_to_c", "fullseye.algo_to_python",
@@ -80,6 +88,32 @@ _CLI_FLAGS = {("fullseye", "ops"): {"--sort": "--data-kind"},
               ("fullseye-rag", "search"): {"--in-sort": "--in-kind", "--out-sort": "--out-kind"}}
 _MOMENTS = "moments_region_2nd_invar"
 _CONVERSION = frozenset({"convert_image_type", "it_convert_image_type"})
+_ENGINE_TYPES = frozenset({"fullseye.FullseyeEngine", "engine.FullseyeEngine"})
+_GRAPH_TYPES = frozenset({"fullseye.FullseyeGraph", "graphengine.FullseyeGraph"})
+_KINDS = {
+    "rle_region": ("d1_volume_labels_points", "volregion"),
+    "pointcloud": ("d1_volume_labels_points", "points"),
+    "video": ("d1_image_sets", "image_set"),
+    "seq<image>": ("d1_image_sets", "image_set"),
+    "images": ("d1_image_sets", "image_set"),
+    "rgbvideo": ("d1_image_sets", "colorimage_set"),
+}
+_REALRUN_NOTES = {
+    "realrun_positions_out": {"features", "convex_hull", "convex_hull3", "contours", "pixel_contour", "iso_surface",
+                              "diameter", "inner_circle", "smallest_circle", "smallest_rectangle2", "inner_rectangle1"},
+    "realrun_positions_in": {"contains", "select_point", "point_distance", "scan_fill", "mirror", "translate", "translate_each"},
+    "realrun_bbox": {"clip", "extent", "rectangle", "to_dense"},
+    "realrun_winding": {"convex_hull", "convex_hull3", "contours", "pixel_contour", "iso_surface"},
+    "realrun_positive_zero": {"moments", "pattern_spectrum"},
+    "realrun_measure_units": {"moments", "area", "diameter", "perimeter_crofton", "inner_circle", "boundary_measure",
+                              "hull_area", "hull_volume", "surface_area", "surface_area_crofton", "pattern_spectrum"},
+    "realrun_distance": {"distance_transform", "signed_distance", "hausdorff_distance", "min_distance",
+                         "nearest_element", "inner_circle", "split_touching", "medial_axis"},
+    "realrun_region_carrier": {"from_dense", "from_volrle", "from_labels", "from_region_tuples", "to_dense",
+                               "to_volrle", "to_labels", "to_region_tuples", "smallest_circle"},
+}
+_ZERO_CROSSING = frozenset({"zero_crossing", "zero_crossing_funct_1d", "zero_crossing_sub_pix",
+                           "zero_crossing_sub_pix_xld", "zero_crossings_funct_1d"})
 _OP_CHANGES = {
     _MOMENTS: ("region_moments_alias", "The named region moments alias is removed.", "moments_region_2nd"),
     "derivate_gauss": (
@@ -93,6 +127,9 @@ _OP_CHANGES = {
 }
 _RULES = frozenset({"sort_names", "algo_aliases", "strict_empty_fallback", "whole_image_tiling",
                     "realrun_centroid_empty", "realrun_positions_out", "realrun_bbox", "realrun_ellipsoid",
+                    "order_antialiasing", "unsafe_axes", "realrun_positions_in", "d4_locate_empty",
+                    "realrun_records_validation",
+                    *{rule for rule, _ in _KINDS.values()},
                     *(rule for rule, _, _ in _OP_CHANGES.values())})
 
 
@@ -105,6 +142,15 @@ class _Finding:
     use: str
     reason: str
     replacement: str
+
+
+def _ledger_rows():
+    path = _LEDGER_PATH if _LEDGER_PATH.is_file() else Path(__file__).resolve().parents[1] / "docs/changes_2_0.json"
+    ledger = read_untrusted(path, label="2.0 change ledger")
+    rows = {row["id"]: row["item"] for row in ledger["changes"]}
+    if ledger["target"] != _TARGET or len(rows) != len(ledger["changes"]) or not _RULES <= rows.keys():
+        raise ValueError("The upgrade checker rules and 2.0 change ledger disagree")
+    return rows
 
 
 def _qualified(path):
@@ -153,6 +199,33 @@ class _Bindings(ast.NodeVisitor):
         if isinstance(node.ctx, (ast.Store, ast.Del)):
             self.bind(node.id)
 
+    def visit_Attribute(self, node):
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            base = node.value
+            while isinstance(base, (ast.Subscript, ast.Attribute)):
+                base = base.value
+            if isinstance(base, ast.Name):
+                self.bind(base.id)
+        self.generic_visit(node)
+
+    visit_Subscript = visit_Attribute
+
+    def visit_Assign(self, node):
+        if node in self.direct and all(isinstance(target, ast.Name) for target in node.targets):
+            for target in node.targets:
+                self.bind(target.id, node.value)
+            self.visit(node.value)
+        else:
+            self.generic_visit(node)
+
+    def visit_AnnAssign(self, node):
+        if node in self.direct and isinstance(node.target, ast.Name) and node.value is not None:
+            self.bind(node.target.id, node.value)
+            self.visit(node.annotation)
+            self.visit(node.value)
+        else:
+            self.generic_visit(node)
+
     def visit_ExceptHandler(self, node):
         if node.name:
             self.bind(node.name)
@@ -197,6 +270,23 @@ def _value(node):
     return None
 
 
+def _numeric(value):
+    return type(value) in (int, float) and abs(value) < math.inf
+
+
+def _literal_array(node):
+    """小さなリテラル配列の形状と空値を調べる。Infer rectangular shape and all-zero state from literals."""
+    if isinstance(node, (ast.List, ast.Tuple)):
+        if not node.elts:
+            return (0,), True
+        children = [_literal_array(child) for child in node.elts]
+        if any(child is None or child[0] != children[0][0] for child in children):
+            return None
+        return (len(children), *children[0][0]), all(child[1] for child in children)
+    value = _value(node)
+    return ((), not value) if _numeric(value) or type(value) is bool else None
+
+
 def _argument(node, index, keyword):
     if any(isinstance(arg, ast.Starred) for arg in node.args) or any(kw.arg is None for kw in node.keywords):
         return None
@@ -231,24 +321,86 @@ class _PythonScan(ast.NodeVisitor):
     def __init__(self, file):
         self.file = file
         self.findings = set()
+        self.notes = set()
         self.scopes = []
 
     def _add(self, node, use, rule, reason, replacement):
         self.findings.add(_Finding(self.file, node.lineno, node.col_offset + 1, rule, use, reason, replacement))
 
-    def _name(self, node):
-        parts = []
-        while isinstance(node, ast.Attribute):
-            parts.append(node.attr)
-            node = node.value
-        if isinstance(node, ast.Name):
-            for _, names in reversed(self.scopes):
-                if "*" in names:
-                    return ""
-                if node.id in names:
-                    target = names[node.id]
-                    return _qualified(".".join((target, *reversed(parts)))) if target else ""
+    def _look(self, node, use, rule, reason):
+        self.notes.add(_Finding(self.file, node.lineno, node.col_offset + 1, rule, use, reason, ""))
+
+    def _binding(self, name, scopes):
+        for index in reversed(range(len(scopes))):
+            _, names = scopes[index]
+            if "*" in names or name in names:
+                return names.get(name), scopes[:index + 1]
+        return None, ()
+
+    def _expression(self, node, scopes=None):
+        scopes = self.scopes if scopes is None else scopes
+        while isinstance(node, ast.Name):
+            target, owner = self._binding(node.id, scopes)
+            if (not isinstance(target, ast.expr)
+                    or (target.end_lineno, target.end_col_offset) > (node.lineno, node.col_offset)):
+                return target if isinstance(target, str) else node, owner or scopes
+            node, scopes = target, owner
+        return node, scopes
+
+    def _name(self, node, scopes=None, depth=0):
+        if depth >= MAX_JSON_DEPTH:
+            return ""
+        node, scopes = self._expression(node, scopes)
+        if isinstance(node, str):
+            return _qualified(node)
+        if isinstance(node, ast.Attribute):
+            base = self._name(node.value, scopes, depth + 1)
+            return _qualified(f"{base}.{node.attr}") if base else ""
+        if isinstance(node, ast.Subscript) and self._name(node.value, scopes, depth + 1) == "fullseye.op":
+            name = _value(node.slice)
+            return f"fullseye.op.{name}" if isinstance(name, str) else ""
+        if isinstance(node, ast.Call):
+            if (isinstance(node.func, ast.Name) and node.func.id == "getattr"
+                    and not self._binding("getattr", scopes)[1] and len(node.args) in (2, 3) and not node.keywords):
+                base = self._name(node.args[0], scopes, depth + 1)
+                name = _value(self._expression(node.args[1], scopes)[0])
+                return _qualified(f"{base}.{name}") if base and isinstance(name, str) and name.isidentifier() else ""
+            cls = self._name(node.func, scopes, depth + 1)
+            if cls in _ENGINE_TYPES | _GRAPH_TYPES:
+                return cls
+            owner, _, method = cls.rpartition(".")
+            if owner in _ENGINE_TYPES | _GRAPH_TYPES and method in {"from_ops", "from_dict", "load"}:
+                return owner
         return ""
+
+    def _literal(self, node):
+        return _value(self._expression(node)[0])
+
+    def _array(self, node):
+        node, scopes = self._expression(node)
+        if not isinstance(node, ast.Call):
+            return _literal_array(node)
+        constructor = self._name(node.func, scopes)
+        if constructor in {"numpy.array", "numpy.asarray"}:
+            return _literal_array(_argument(node, 0, "object"))
+        if constructor in {"numpy.zeros_like", "numpy.ones_like"}:
+            reference = self._array(_argument(node, 0, "a"))
+            if reference and all(kw.arg not in (None, "shape") for kw in node.keywords):
+                return reference[0], constructor == "numpy.zeros_like" or 0 in reference[0]
+        if constructor in {"numpy.zeros", "numpy.ones", "numpy.empty", "numpy.full"}:
+            shape = _argument(node, 0, "shape")
+            dims = tuple(map(self._literal, shape.elts)) if isinstance(shape, (ast.List, ast.Tuple)) else (
+                self._literal(shape),)
+            if not dims or any(type(size) is not int or not 0 <= size <= 2**31-1 for size in dims):
+                return None
+            zero = constructor == "numpy.zeros" or 0 in dims
+            fill = self._literal(_argument(node, 1, "fill_value"))
+            if constructor == "numpy.full" and _numeric(fill):
+                zero = fill == 0 or 0 in dims
+            if constructor in {"numpy.zeros", "numpy.ones"} or zero:
+                return dims, zero
+            return dims, None
+        return None
 
     def _scope(self, body, args=None, *, kind):
         previous = self.scopes
@@ -296,7 +448,7 @@ class _PythonScan(ast.NodeVisitor):
     def _algorithm(self, node):
         from algo import _DEPRECATED_ALGO_NAMES
 
-        name = _value(node)
+        name = self._literal(node)
         if isinstance(name, str) and (replacement := _DEPRECATED_ALGO_NAMES.get(name)):
             self._add(node, name, "algo_aliases", "The legacy algorithm name is removed.", f"Use {replacement}.")
 
@@ -310,10 +462,12 @@ class _PythonScan(ast.NodeVisitor):
         self.generic_visit(node)
 
     def _operator(self, node, *, named=None):
-        name = named if named is not None else _value(node)
+        name = named if named is not None else self._literal(node)
         if isinstance(name, str) and (change := _op_change(name)):
             rule, reason, replacement = change
             self._add(node, name, rule, reason, f"Use {replacement}." if rule == "region_moments_alias" else replacement)
+        elif isinstance(name, str) and name in _ZERO_CROSSING:
+            self._look(node, name, "signed_xld_chain", "Compare the legacy internal LoG to the planned direct crossing.")
 
     def _sort_keywords(self, node, path):
         module, _, name = path.rpartition(".")
@@ -321,6 +475,9 @@ class _PythonScan(ast.NodeVisitor):
         for keyword in node.keywords:
             old = keyword.arg
             if old is None:
+                continue
+            if old in fields and name in fields[old]:
+                self._kind(keyword.value)
                 continue
             if old == "sort":
                 new = "data_kind"
@@ -333,23 +490,53 @@ class _PythonScan(ast.NodeVisitor):
             if new in fields and name in fields[new]:
                 self._add(keyword, f"{name}({old}=…)", "sort_names", "The legacy data-kind keyword is removed.",
                           f"Use {new}= instead of {old}=.")
+                self._kind(keyword.value)
 
         if path in {"fullseye.from_jsonable", "fullseye.jsonio.from_jsonable"}:
-            env = _argument(node, 0, "env")
+            env, _ = self._expression(_argument(node, 0, "env"))
             if isinstance(env, ast.Dict) and {"version", "payload"} <= {_value(key) for key in env.keys}:
-                for key in env.keys:
+                for key, field in zip(env.keys, env.values):
                     if _value(key) == "fullseye_sort":
                         self._add(key, "fullseye_sort", "sort_names", "The legacy envelope tag retires.",
                                   "Use the fullseye_data_kind envelope tag.")
+                    if _value(key) in {"fullseye_sort", "fullseye_data_kind"}:
+                        self._kind(field)
+
+    def _kind(self, node):
+        kind = self._literal(node)
+        if isinstance(kind, str) and kind in _KINDS:
+            rule, replacement = _KINDS[kind]
+            self._add(node, kind, rule, "This legacy data-kind spelling is scheduled to change.",
+                      f"Use the planned {replacement!r} data kind with its corresponding shape.")
+        elif isinstance(kind, str) and kind in {"scalar", "cscalar", "feature", "cfeature"}:
+            self._look(node, kind, "d1_scalar_kinds", "Check the planned scalar kind, units and scalar serialization.")
+        elif isinstance(kind, str) and kind in {"color", "rgb", "rgbimage", "colorimage", "srgbimage"}:
+            self._look(node, kind, "d1_colour_kinds", "Check the actual colour encoding and its declared kind.")
+        elif isinstance(kind, str) and kind in {"volume", "voxel", "fvolume", "label", "labels"}:
+            self._look(node, kind, "d1_volume_labels_points", "Check the rank and dtype used to choose the new kind.")
+
+    def _stages(self, node, *, names_only=False):
+        stages, _ = self._expression(node)
+        if isinstance(value := _value(stages), str):
+            for name in (part.strip() for part in value.split(",")):
+                self._operator(node, named=name)
+        elif names_only and isinstance(stages, (ast.List, ast.Tuple)):
+            for name in stages.elts:
+                self._operator(name)
+        else:
+            for name in _stage_nodes(stages):
+                self._operator(name)
+            if node is not None and not isinstance(stages, (ast.List, ast.Tuple)):
+                self._look(node, "stages", "d6_names_and_ids", "Check the runtime stage names in the migration ledger.")
 
     def _cli_flags(self, node):
-        command = _argument(node, 0, "args")
+        command, _ = self._expression(_argument(node, 0, "args"))
         if not isinstance(command, (ast.List, ast.Tuple)) or len(command.elts) < 2:
             return
-        executable, subcommand = map(_value, command.elts[:2])
+        executable, subcommand = map(self._literal, command.elts[:2])
         flags = _CLI_FLAGS.get((executable, subcommand), {})
         for arg in command.elts[2:]:
-            value = _value(arg)
+            value = self._literal(arg)
             if value == "--" or isinstance(arg, ast.Starred):
                 break
             if isinstance(value, str):
@@ -359,20 +546,26 @@ class _PythonScan(ast.NodeVisitor):
                               f"Use {replacement} in the {executable} {subcommand} command.")
 
     def _apply(self, call, path):
-        if path.startswith("fullseye.op."):
+        namespace = path.startswith("fullseye.op.")
+        if namespace:
             name = path.removeprefix("fullseye.op.")
-            self._operator(call.func, named=name)
+            if not isinstance(call.func, ast.Subscript):
+                self._operator(call.func, named=name)
             first_knob = 1
         else:
             op = _argument(call, 1, "name")
-            name = _value(op)
+            name = self._literal(op)
             self._operator(op)
             first_knob = 2
+            if not isinstance(name, str) and op is not None:
+                self._look(op, "apply", "d6_names_and_ids", "Check the runtime operator name in the migration ledger.")
         if not isinstance(name, str) or any(
             kw.arg in (None, "audit_sink", "execution_context") or (
                 kw.arg == "on_error" and not (isinstance(kw.value, ast.Constant) and kw.value.value is None)
             ) for kw in call.keywords
-        ) or first_knob == 2 and len(call.args) > 6:
+        ) or not namespace and len(call.args) > 6:
+            if isinstance(name, str):
+                self._application_notes(call, name, namespace)
             return
         for index, key in enumerate(("a", "b"), first_knob):
             arg = _argument(call, index, key)
@@ -385,6 +578,77 @@ class _PythonScan(ast.NodeVisitor):
                               "An out-of-range legacy knob is clamped by the implicit 1.x fallback. "
                               "The new default refuses it.",
                               f"Pass {key}={int(value > 1)} to preserve the clamped knob, or choose on_error='fallback'.")
+        self._application_notes(call, name, namespace)
+
+    def _application_notes(self, call, name, namespace):
+        from api import (_CHANNEL_REFUSED_BY_RAISE, _CHANNEL_UNSAFE_OPS, _IMAGE_LAST_AXIS_OK,
+                         _REAL_RASTER_SORTS, _STACK_POINTWISE_2D_OPS, find_op)
+
+        op = find_op(name)
+        if op is None:
+            return
+        keywords = {kw.arg: kw.value for kw in call.keywords}
+        data = _argument(call, 0, "image")
+        if op.name in {"ncc_locate", "shape_locate"} and None not in keywords and (
+                "template" not in keywords or isinstance(keywords["template"], ast.Constant)
+                and keywords["template"].value is None):
+            self._add(call, name, "d4_locate_empty", "The planned locate call requires an explicit template.",
+                      "Pass template= and review the no-match result and score threshold.")
+        if {"a", "b"} & keywords.keys() or len(call.args) > (1 if namespace else 2):
+            self._look(call, name, "d5_parameters", "Check the effective legacy knob mapping and units for this operator.")
+        if {"fast", "device"} & keywords.keys():
+            self._look(call, name, "reference_routes", "Check whether the selected route or fallback changes.")
+        if "seed" in keywords:
+            self._look(call, name, "seeds_and_determinism", "Check the selected seed and random stream.")
+        literal, scope = self._expression(data)
+        if isinstance(literal, ast.Call) and self._name(literal.func, scope).startswith("numpy."):
+            dtype = next((kw.value for kw in literal.keywords if kw.arg == "dtype"), None)
+            name_dtype = self._name(dtype, scope).removeprefix("numpy.") or self._literal(dtype)
+            if isinstance(name_dtype, str) and name_dtype.startswith(("uint", "int", "bool")):
+                self._look(call, name, "d8_integer_results", "Check the planned integer input and output policy.")
+            if isinstance(name_dtype, str) and name_dtype in {"float32", "float64"}:
+                self._look(call, name, "d2_fimage_domain", "Check the planned fimage precision and Domain contract.")
+        if shape := self._array(data):
+            dims, _ = shape
+            if (0 in dims and op.in_kind in _REAL_RASTER_SORTS and None not in keywords
+                    and "execution_context" not in keywords and "audit_sink" not in keywords
+                    and ("on_error" not in keywords or isinstance(keywords["on_error"], ast.Constant)
+                         and keywords["on_error"].value is None)):
+                self._add(call, name, "strict_empty_fallback", "An empty raster reaches the implicit 1.x fallback.",
+                          "Guard empty input or request an explicit fallback if supported.")
+            if len(dims) != 3 or not all(dims):
+                return
+            if dims[-1] in (3, 4):
+                self._look(call, name, "d3_colour_policy", "Check the planned colour and channel result contract.")
+            channel = self._literal(keywords.get("channel_mode"))
+            policy = self._literal(keywords.get("on_error"))
+            volume = (op.in_kind in {"image", "region"} and op.name not in _STACK_POINTWISE_2D_OPS
+                      and dims[-1] not in _IMAGE_LAST_AXIS_OK)
+            rgb = dims[-1] in (3, 4) and op.name in _CHANNEL_UNSAFE_OPS
+            implicit = "channel_mode" not in keywords or isinstance(keywords["channel_mode"], ast.Constant)
+            known_policy = "on_error" not in keywords or isinstance(keywords["on_error"], ast.Constant)
+            if (None not in keywords and implicit and known_policy and channel in (None, "legacy")
+                    and "execution_context" not in keywords
+                    and (volume and policy != "raise" or rgb and (policy != "raise" or op.name not in _CHANNEL_REFUSED_BY_RAISE))):
+                self._add(call, name, "unsafe_axes", "The legacy implicit axis interpretation is scheduled for refusal.",
+                          "Select a volume operator, convert to grey, or use a supported channel_mode='split' call.")
+        elif op.name in _CHANNEL_UNSAFE_OPS:
+            self._look(call, name, "unsafe_axes", "Check the runtime shape and channel routing.")
+
+    def _order(self, node, name):
+        keywords = {kw.arg for kw in node.keywords}
+        if "antialias" in keywords:
+            return
+        rate = self._literal(_argument(node, 1, "rate"))
+        rpm = self._literal(_argument(node, 2, "rpm"))
+        samples = _argument(node, 3, "samples_per_rev")
+        bins = 64 if samples is None and None not in keywords else self._literal(samples)
+        if _numeric(rate) and _numeric(rpm) and type(bins) is int and 2 <= bins <= 65536:
+            if 0 < rpm / 60 * bins < rate:
+                self._add(node, name, "order_antialiasing", "This call leaves the angular downsampling policy implicit.",
+                          "Select antialias explicitly when available and check spectra or thresholds for folding.")
+        else:
+            self._look(node, name, "order_antialiasing", "Check whether angular downsampling can fold signal content.")
 
     def _tiling(self, node):
         fn = _argument(node, 0, "fn")
@@ -406,40 +670,122 @@ class _PythonScan(ast.NodeVisitor):
                           "Use fullseye.run_tiled for a supported plan, or fullseye.run_pipeline on the whole image.")
 
     def _realrun(self, node, name):
-        region = _argument(node, 0, "X")
-        if not isinstance(region, ast.Call) or len(node.args) > 1:
+        region, scope = self._expression(_argument(node, 0, "X"))
+        if name == "select":
+            index = _argument(node, 1, "index")
+            value, _ = self._expression(index)
+            values = [self._literal(item) for item in value.elts] if isinstance(value, (ast.List, ast.Tuple)) else [
+                _value(value)]
+            if any(type(item) is int and item < 0 for item in values):
+                self._add(index, name, "realrun_records_validation", "The planned selector refuses negative indices.",
+                          "Resolve the intended element to a nonnegative index.")
+        if name in {"select_shape", "select_runs"}:
+            first = 2 if name == "select_shape" else 1
+            for j, key in enumerate(("lo", "hi"), first):
+                arg, owner = self._expression(_argument(node, j, key))
+                if ((isinstance(arg, ast.Call) and (
+                        self._name(arg.func, owner) == "builtins.float" or isinstance(arg.func, ast.Name)
+                        and arg.func.id == "float" and not self._binding("float", owner)[1])
+                     and len(arg.args) == 1 and not arg.keywords and str(_value(arg.args[0])).lower() == "nan")
+                        or self._name(arg, owner) in {"numpy.nan", "math.nan"}):
+                    self._add(node, name, "realrun_records_validation", "The planned selector refuses NaN bounds.",
+                              "Use an explicit finite or unbounded range.")
+                    break
+        for rule, names in _REALRUN_NOTES.items():
+            if name in names:
+                self._look(node, name, rule, "Check this call with its actual frame, region and result consumer.")
+        if not isinstance(region, ast.Call):
+            if name in {"bbox", "centroid", "moments"}:
+                rule = "realrun_bbox" if name == "bbox" else "realrun_positions_out"
+                self._look(node, name, rule, "Check the actual frame and whether this call receives an empty region.")
+                if name == "centroid":
+                    self._look(node, name, "realrun_centroid_empty", "Check any consumer of the empty scalar result.")
             return
-        ctor = self._name(region.func).replace("realrun.runset.", "realrun.", 1)
-        if name == "centroid" and ctor == "realrun.RunSet.empty" and len(region.args) + len(region.keywords) == 1:
-            dims = _value(_argument(region, 0, "ndim"))
-            if type(dims) is int and 1 <= dims <= 3:
-                self._add(node, name, "realrun_centroid_empty", "The empty scalar centroid becomes NaN coordinates.",
-                          "Use np.isnan(center).all() after migration.")
-        if ctor != "realrun.RunSet.full" or len(region.args) + len(region.keywords) != 1:
+        if name != "contains" and len(node.args) > 1:
             return
-        value = _argument(region, 0, "extent")
-        if not isinstance(value, (ast.List, ast.Tuple)) or not 1 <= len(value.elts) <= 3:
+        ctor = self._name(region.func, scope).replace("realrun.runset.", "realrun.", 1)
+        extent, shape, empty = self._runset(region, ctor)
+        if name == "centroid" and empty and self._literal(_argument(node, 1, "family")) is None:
+            self._add(node, name, "realrun_centroid_empty", "The empty scalar centroid becomes NaN coordinates.",
+                      "Use np.isnan(center).all() after migration.")
+        if name == "contains" and extent:
+            point, _ = self._expression(_argument(node, 1, "point"))
+            if isinstance(point, (ast.List, ast.Tuple)) and len(point.elts) == len(extent):
+                values = tuple(map(self._literal, point.elts))
+                if all(_numeric(value) for value in values):
+                    old = all(lo <= value < hi for (lo, hi), value in zip(extent, values))
+                    new = all(lo <= value + 0.5 < hi for (lo, hi), value in zip(extent, values))
+                    if old != new:
+                        self._add(node, name, "realrun_positions_in", "The default-frame point selects a different pixel.",
+                                  "Convert the old point with X.frame.to_physical(point) before passing it.")
+        if not shape or empty is not False or name not in {"bbox", "centroid", "moments"}:
             return
-        for edge in value.elts:
-            if not isinstance(edge, (ast.List, ast.Tuple)) or len(edge.elts) != 2:
-                return
-            lo, hi = map(_value, edge.elts)
-            if type(lo) is not int or type(hi) is not int or lo >= hi:
-                return
+        if (ctor == "realrun.RunSet.from_dense" and any(kw.arg in {None, "frame", "quantum"} for kw in region.keywords)
+                or ctor != "realrun.RunSet.from_dense" and len(region.args) + len(region.keywords) != 1):
+            rule = "realrun_bbox" if name == "bbox" else "realrun_positions_out"
+            self._look(node, name, rule, "Check the returned coordinates under this frame.")
+            return
         if name == "bbox":
             self._add(node, name, "realrun_bbox", "The nonempty default-frame box edges move to frame coordinates.",
                       "Use the planned realrun.bbox_index for integer pixel bounds.")
         else:
             self._add(node, name, "realrun_positions_out", "The default-frame result moves from run to frame coordinates.",
                       "Read the frame coordinates directly, or use X.frame.to_run(position) to keep run coordinates.")
-        if name == "moments" and len(value.elts) == 3:
+        if name == "moments" and len(shape) == 3:
             self._add(node, name, "realrun_ellipsoid", "The 3-D radii use the corrected covariance formula.",
                       "Use the corrected radii and refit limits derived from the legacy radii.")
+
+    def _runset(self, node, ctor):
+        if ctor == "realrun.RunSet.empty":
+            dims = self._literal(_argument(node, 0, "ndim"))
+            if type(dims) is int and 1 <= dims <= 3:
+                return (), (0,) * dims, True
+        if ctor == "realrun.RunSet.from_dense":
+            info = self._array(_argument(node, 0, "mask"))
+            if info is not None and 1 <= len(info[0]) <= 3:
+                return (), *info
+        if ctor == "realrun.RunSet.full":
+            value, _ = self._expression(_argument(node, 0, "extent"))
+            if isinstance(value, (ast.List, ast.Tuple)) and 1 <= len(value.elts) <= 3:
+                extent = []
+                for edge in value.elts:
+                    if not isinstance(edge, (ast.List, ast.Tuple)) or len(edge.elts) != 2:
+                        break
+                    lo, hi = map(self._literal, edge.elts)
+                    if type(lo) is not int or type(hi) is not int or not -2**31 <= lo < hi < 2**31:
+                        break
+                    extent.append((lo, hi))
+                else:
+                    shape = tuple(hi - lo for lo, hi in extent)
+                    return extent if len(node.args) + len(node.keywords) == 1 else (), shape, False
+        return (), (), None
+
+    def _call_notes(self, node, path):
+        module, _, name = path.rpartition(".")
+        if path in {"fullseye.show", "fullseye_view.show", "imgevolve.show"}:
+            self._look(node, name, "viewer_default", "Check the visible behavior of the planned default viewer.")
+        if path in {"fullseye.search_ops", "fullseye.op_find", "fullseye.list_ops", "api.list_ops",
+                    "fullseye.opsearch.search_ops", "opassist.search"}:
+            self._look(node, name, "hide_typed_bridges", "Check whether discovery relies on typed bridge entries.")
+        if module in _ENGINE_TYPES | _GRAPH_TYPES and name in {
+                "load", "save", "from_dict", "to_dict", "save_bundle", "load_bundle"}:
+            self._look(node, name, "saved_v2", "Check the file version and the readers of this saved program.")
+        if path in {"fullseye.run_pipeline", "api.run_pipeline"}:
+            self._look(node, name, "d1_chain_declarations", "Check runtime kinds and connections between stages.")
+            self._look(node, name, "output_range", "Check observable clipping, normalization and result dtypes.")
+        if module == "acoustics" or module in {"fullseye", "fullseye.ledger"}:
+            if name in {"order_spectrum", "angular_resample"}:
+                self._order(node, name)
+        if module.startswith("fullseye.ledger") and name in _ZERO_CROSSING:
+            self._operator(node.func, named=name)
 
     def visit_Call(self, node):
         path = self._name(node.func)
         if path:
             self._sort_keywords(node, path)
+            self._call_notes(node, path)
+        if isinstance(node.func, ast.Name) and node.func.id == "getattr":
+            self._sort_name(node, self._name(node))
         if path in _ALGO_LOOKUPS or path == "algo.ALGO_BY_NAME.get":
             self._algorithm(_argument(node, 0, "name"))
         elif path in {"subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output",
@@ -448,21 +794,34 @@ class _PythonScan(ast.NodeVisitor):
         elif path in {"fullseye.apply", "api.apply"} or path.startswith("fullseye.op."):
             self._apply(node, path)
         elif path in {"fullseye.run_pipeline", "api.run_pipeline"}:
-            stages = _argument(node, 1, "stages")
-            if isinstance(value := _value(stages), str):
-                for name in (part.strip() for part in value.split(",")):
-                    self._operator(stages, named=name)
-            else:
-                for op in _stage_nodes(stages):
-                    self._operator(op)
+            self._stages(_argument(node, 1, "stages"))
+        elif path in {f"{cls}.from_ops" for cls in _ENGINE_TYPES}:
+            self._stages(_argument(node, 0, "ops"), names_only=True)
+        elif path in _ENGINE_TYPES:
+            self._stages(_argument(node, 0, "stages"))
+        elif path in {f"{cls}.from_dict" for cls in _ENGINE_TYPES}:
+            doc, _ = self._expression(_argument(node, 0, "d"))
+            if isinstance(doc, ast.Dict):
+                for key, stages in zip(doc.keys, doc.values):
+                    if _value(key) == "stages":
+                        self._stages(stages)
+        elif path in {f"{cls}.from_dict" for cls in _GRAPH_TYPES}:
+            doc, _ = self._expression(_argument(node, 0, "d"))
+            if isinstance(doc, ast.Dict):
+                for key, nodes in zip(doc.keys, doc.values):
+                    if _value(key) == "nodes" and isinstance(nodes, (ast.List, ast.Tuple)):
+                        for saved in nodes.elts:
+                            if isinstance(saved, ast.Dict):
+                                for field, op in zip(saved.keys, saved.values):
+                                    if _value(field) == "op":
+                                        self._operator(op)
         elif path == "backends_imgtools.it_convert_image_type":
             self._operator(node.func, named=path.rsplit(".", 1)[-1])
         elif path in {"scale.process_tiled", "scale.process_tiled_mt", "scale.process_tiled_memmap"}:
             self._tiling(node)
-        elif path.rpartition(".")[0] in {"realrun", "realrun.family", "realrun.region"}:
+        elif path.startswith("realrun."):
             name = path.rpartition(".")[2]
-            if name in {"bbox", "centroid", "moments"}:
-                self._realrun(node, name)
+            self._realrun(node, name)
         self.generic_visit(node)
 
 
@@ -474,11 +833,11 @@ def _python_findings(body, file):
         node, depth = pending.pop()
         count += 1
         if depth > MAX_JSON_DEPTH or count > _MAX_AST_NODES:
-            raise ValueError(f"Python AST exceeds the scan depth ({MAX_JSON_DEPTH}) or node ({_MAX_AST_NODES}) limit")
+            raise _Skip("ast_limit", f"Python AST exceeds the scan depth ({MAX_JSON_DEPTH}) or node ({_MAX_AST_NODES}) limit")
         pending.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
     scan = _PythonScan(file)
     scan.visit(tree)
-    return scan.findings
+    return scan.findings, scan.notes
 
 
 def _json_items(text, offset):
@@ -537,70 +896,110 @@ def _saved_findings(body, file):
     else:
         return None
 
-    if not any(_op_change(name) for name in active.values()):
-        return set()
     seq = next(offset for key, _, offset in _json_items(text, len(text) - len(text.lstrip())) if key == field)
     newlines = [index for index, char in enumerate(text) if char == "\n"]
-    findings = set()
+    findings, notes = set(), set()
     for index, (_, raw, offset) in enumerate(_json_items(text, seq)):
         name = active.get(index)
-        if not name or not (change := _op_change(name)):
+        if not name:
+            continue
+        change = _op_change(name)
+        if not change and name not in _ZERO_CROSSING | {"ncc_locate", "shape_locate"}:
             continue
         if isinstance(raw, (list, dict)):
             _, _, offset = next(item for item in _json_items(text, offset)
                                 if item[0] in (None, "op", "name"))
         line = bisect_right(newlines, offset)
         column = offset - (newlines[line - 1] if line else -1)
-        rule, reason, replacement = change
-        if rule == "region_moments_alias":
-            replacement = f"In the saved program, replace {_MOMENTS} with {replacement}."
-        findings.add(_Finding(file, line + 1, column, rule, name, reason, replacement))
-    return findings
+        if change:
+            rule, reason, replacement = change
+            if rule == "region_moments_alias":
+                replacement = f"In the saved program, replace {_MOMENTS} with {replacement}."
+            findings.add(_Finding(file, line + 1, column, rule, name, reason, replacement))
+        else:
+            rule, reason = ("signed_xld_chain", "Check the legacy LoG before the planned direct crossing.") if (
+                name in _ZERO_CROSSING) else ("d4_locate_empty", "Check how this stage receives its template.")
+            notes.add(_Finding(file, line + 1, column, rule, name, reason, ""))
+    return findings, notes
 
 
 def _is_link(info):
     return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+class _Skip(ValueError):
+    """走査できない項目の理由コード。Record a reason code for a skipped entry."""
+
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
 def _read_file(path, info, remaining):
     limit = min(DEFAULT_MAX_JSON_BYTES, remaining)
     if info.st_size > limit:
-        raise ValueError(f"File exceeds the scan limit of {limit} bytes")
+        raise _Skip("file_bytes_limit", f"File exceeds the scan limit of {limit} bytes")
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     with os.fdopen(os.open(path, flags), "rb") as source:
         opened = os.fstat(source.fileno())
         if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(opened, info):
-            raise ValueError("File changed before it could be read")
+            raise _Skip("changed_during_scan", "File changed before it could be read")
         data = source.read(limit + 1)
     if len(data) > limit:
-        raise ValueError(f"File exceeds the scan limit of {limit} bytes")
+        raise _Skip("file_bytes_limit", f"File exceeds the scan limit of {limit} bytes")
     return data
 
 
 def _scan(target):
+    from engine import MAX_PROGRAM_STAGES
+
+    limits = dict(file_bytes=DEFAULT_MAX_JSON_BYTES, total_bytes=_MAX_TOTAL_BYTES, directory_entries=_MAX_ENTRIES,
+                  directory_depth=_MAX_DIRECTORY_DEPTH, ast_nodes=_MAX_AST_NODES,
+                  ast_depth=MAX_JSON_DEPTH, json_depth=MAX_JSON_DEPTH, saved_program_stages=MAX_PROGRAM_STAGES)
     report = {"target_version": _TARGET, "checked_rules": sorted(_RULES), "files_checked": 0,
-              "findings": [], "errors": [], "limitations": list(_LIMITATIONS)}
-    findings = set()
+              "findings": [], "notes": [], "errors": [], "limitations": list(_LIMITATIONS), "scan_limits": limits,
+              "unchecked_rules": [], "unchecked_rule_count": None, "unchecked_ledger_rows": [], "skipped_entries": {}}
+    findings, notes, skips = set(), set(), Counter()
     errors = report["errors"]
 
-    def problem(file, exc):
+    def problem(file, exc, reason):
+        skips[reason] += 1
         errors.append({"file": str(file), "line": getattr(exc, "lineno", None),
-                       "reason": getattr(exc, "msg", str(exc))})
+                       "reason": getattr(exc, "msg", str(exc)), "code": reason})
+
+    def finish():
+        report["findings"] = [asdict(finding) for finding in sorted(findings)]
+        reported = {(row.file, row.line, row.change) for row in findings}
+        report["notes"] = [asdict(note) for note in sorted(notes)
+                           if (note.file, note.line, note.change) not in reported]
+        report["skipped_entries"] = dict(sorted(skips.items()))
+        report["complete"] = report["unchecked_rule_count"] == 0 and not (errors or skips or report["notes"])
+        report["exit_code"] = 1 if findings else 0 if report["complete"] else 3
+        return report
+
+    try:
+        rows = _ledger_rows()
+        report["unchecked_rules"] = sorted(rows.keys() - _RULES)
+        report["unchecked_ledger_rows"] = [{"id": key, "item": rows[key]} for key in report["unchecked_rules"]]
+        report["unchecked_rule_count"] = len(report["unchecked_rules"])
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        problem("2.0 change ledger", exc, "ledger_unavailable")
+        return finish()
 
     try:
         root = Path(os.path.abspath(target))
         if root.drive.startswith("\\\\"):
-            raise ValueError("Choose a local path for upgrade-check")
+            raise _Skip("nonlocal_path", "Choose a local path for upgrade-check")
         cwd = Path.cwd()
         # 作業ディレクトリより上は既に OS が解決済み。 / The OS has already resolved the working directory.
         parents = [path for path in root.parents if not root.is_relative_to(cwd) or path.is_relative_to(cwd)]
         for path in (*reversed(parents), root):
             info = path.lstat()
             if _is_link(info):
-                raise ValueError(f"Cannot scan through a symbolic link or reparse point: {path}")
+                raise _Skip("link", f"Cannot scan through a symbolic link or reparse point: {path}")
     except (OSError, ValueError) as exc:
-        problem(target, exc)
-        return report
+        problem(target, exc, exc.code if isinstance(exc, _Skip) else "unreadable_path")
+        return finish()
 
     pending = [(root, info, 0)]
     remaining = _MAX_TOTAL_BYTES
@@ -609,51 +1008,74 @@ def _scan(target):
         path, info, depth = pending.pop()
         try:
             if _is_link(info):
-                raise ValueError("Symbolic links and reparse points are skipped")
+                raise _Skip("link", "Symbolic links and reparse points are skipped")
             if stat.S_ISDIR(info.st_mode):
                 if depth >= _MAX_DIRECTORY_DEPTH:
-                    raise ValueError(f"Directory exceeds the scan depth limit of {_MAX_DIRECTORY_DEPTH}")
+                    raise _Skip("directory_depth_limit", f"Directory exceeds the scan depth limit of {_MAX_DIRECTORY_DEPTH}")
                 children = []
                 with os.scandir(path) as directory:
                     for entry in directory:
                         entries_left -= 1
                         if entries_left < 0:
                             break
-                        if not entry.name.startswith(".") and entry.name != "__pycache__":
+                        if entry.name.startswith("."):
+                            skips["hidden"] += 1
+                        elif entry.name == "__pycache__" or Path(entry.name).suffix.lower() in {".pyc", ".pyo"}:
+                            skips["bytecode_cache"] += 1
+                        else:
                             child = Path(entry.path)
                             try:
                                 children.append((child, child.lstat(), depth + 1))
                             except OSError as exc:
-                                problem(child, exc)
+                                problem(child, exc, "unreadable_path")
                 if entries_left < 0:
-                    problem(path, ValueError(f"Directory scan exceeds the limit of {_MAX_ENTRIES} entries"))
+                    problem(path, ValueError(f"Directory scan exceeds the limit of {_MAX_ENTRIES} entries"),
+                            "directory_entries_limit")
+                    if pending or children:
+                        skips["entry_budget_pending"] += len(pending) + len(children)
                     break
                 pending.extend(sorted(children, key=lambda item: item[0].name, reverse=True))
                 continue
             suffix = path.suffix.lower()
             if suffix not in _SUFFIXES:
                 if depth == 0:
-                    raise ValueError("Expected a Python script, a saved Fullseye JSON program or a directory")
+                    raise _Skip("unsupported_suffix", "Expected a Python script, a saved Fullseye JSON program or a directory")
+                skips["unsupported_suffix"] += 1
                 continue
             if not stat.S_ISREG(info.st_mode):
-                raise ValueError("Only regular files can be inspected")
+                raise _Skip("not_regular", "Only regular files can be inspected")
             if remaining <= 0 or (info.st_size <= DEFAULT_MAX_JSON_BYTES and info.st_size > remaining):
-                problem(path, ValueError(f"Project scan exceeds the total limit of {_MAX_TOTAL_BYTES} bytes"))
+                problem(path, ValueError(f"Project scan exceeds the total limit of {_MAX_TOTAL_BYTES} bytes"),
+                        "total_bytes_limit")
+                if pending:
+                    skips["byte_budget_pending"] += len(pending)
                 break
             body = _read_file(path, info, remaining)
             remaining -= len(body)
-            result = _saved_findings(body, str(path)) if suffix == ".json" else _python_findings(body, str(path))
-            if result is None:
-                if depth == 0:
-                    raise ValueError("JSON file is not a supported Fullseye pipeline or graph")
-                continue
-            findings.update(result)
+            if suffix == ".json":
+                result = _saved_findings(body, str(path))
+                if result is None:
+                    if depth == 0:
+                        raise _Skip("unrelated_json", "JSON file is not a supported Fullseye pipeline or graph")
+                    skips["unrelated_json"] += 1
+                    continue
+                found, review = result
+                findings.update(found)
+                notes.update(review)
+            else:
+                result, review = _python_findings(body, str(path))
+                findings.update(result)
+                notes.update(review)
             report["files_checked"] += 1
         except (OSError, SyntaxError, ValueError, TypeError, KeyError, RecursionError, OverflowError) as exc:
-            problem(path, exc)
-
-    report["findings"] = [asdict(finding) for finding in sorted(findings)]
-    return report
+            if isinstance(exc, _Skip):
+                reason = exc.code
+            elif isinstance(exc, OSError):
+                reason = "unreadable_path"
+            else:
+                reason = "invalid_json" if path.suffix.lower() == ".json" else "invalid_python"
+            problem(path, exc, reason)
+    return finish()
 
 
 def _add_arguments(parser):
@@ -677,24 +1099,41 @@ def _main(args):
         for row in report["findings"]:
             print(f"{_printable(row['file'])}:{row['line']}:{row['column']} [{row['change']}] {_printable(row['use'])}")
             print(f"  {_printable(row['reason'])} {_printable(row['replacement'])}")
+        if report["notes"]:
+            print("Look here (manual review):")
+            for row in report["notes"]:
+                print(f"{_printable(row['file'])}:{row['line']}:{row['column']} [{row['change']}] {_printable(row['use'])}")
+                print(f"  {_printable(row['reason'])}")
         for row in report["errors"]:
             line = f":{row['line']}" if row["line"] is not None else ""
             print(f"{_printable(row['file'])}{line}: scan incomplete. {_printable(row['reason'])}")
         if not report["findings"]:
-            print("No migration findings in the inspected files.")
+            scope = "with complete rule coverage" if report["complete"] else "among the checks run. Coverage is incomplete"
+            print(f"No migration findings {scope}.")
         print("Rules checked include " + ", ".join(report["checked_rules"]) + ".")
+        if report["unchecked_rule_count"] is None:
+            print("Unchecked ledger rows could not be determined.")
+        else:
+            print(f"Unchecked ledger rows ({report['unchecked_rule_count']}).")
+            for row in report["unchecked_ledger_rows"]:
+                print(f"  {row['id']} ({row['item']})")
+        print("Scan limits: " + ", ".join(f"{key}={value}" for key, value in report["scan_limits"].items()) + ".")
+        print("Skipped entries: " + (", ".join(f"{key}={count}" for key, count in report["skipped_entries"].items())
+                                     or "none") + ".")
         for limitation in report["limitations"]:
             print(limitation)
-    return int(bool(report["findings"] or report["errors"]))
+    return report["exit_code"]
 
 
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
         self.print_usage()
-        self.exit(1, f"{self.prog}: {message}\n")
+        self.exit(3, f"{self.prog}: {message}\n")
 
 
 def _cli(argv):
     parser = _add_arguments(_Parser(prog="fullseye upgrade-check",
-                                    description="Inspect migration uses without running user code."))
+                                    description="Inspect migration uses without running user code.",
+                                    epilog="Exit 0 means a complete scan with no findings, 1 means findings, "
+                                           "and 3 means incomplete coverage with no findings."))
     return _main(parser.parse_args(argv))

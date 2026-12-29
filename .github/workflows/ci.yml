@@ -566,13 +566,13 @@ jobs:
           pip uninstall -y opencv-python
           pip install "opencv-contrib-python>=4.8.1.78"
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
-      - name: Compare 1.4.0 convention fingerprints
+      - name: Check 1.4.0 call contracts
         timeout-minutes: 1
         env:
           FULLSEYE_NO_SHORTCUTS: "1"
           OMP_NUM_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
-        run: python -m tools.conv_gate --check-fast
+        run: python -m tools.conv_gate --check-call-contracts
       - name: Registry and Studio timer pressure plugins
         run: |
           mapfile -t registry_pressure < tools/ci_registry_pressure_tests.txt

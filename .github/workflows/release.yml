@@ -19,7 +19,39 @@ on:
 permissions: {}
 
 jobs:
+  answers:
+    name: Compare release answers against 1.4.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the answer gate dependencies
+        run: |
+          python -m pip install -e ".[skimage,pil,wavelets,video,volume,gltf,lidar,pcd,xlsx,export-verify]"
+          python -m pip install "opencv-contrib-python>=4.8.1.78" matplotlib mahotas
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.13"
+          python -m pip install "kornia>=0.9"
+      - name: Compare answers
+        run: |
+          mkdir -p _cx
+          git worktree add --detach _cx/release-answer-base bc6ed2c888
+          nice -n 10 python -m tools.conv_answers _cx/release-answer-base . --report _cx/release-answers.json
+      - name: Upload answer coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-answer-coverage
+          path: _cx/release-answers.json
+
   build:
+    needs: answers
     runs-on: ubuntu-latest
     permissions:
       contents: read

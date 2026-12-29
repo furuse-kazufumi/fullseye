@@ -541,7 +541,7 @@ def test_workflow_wires_gate_with_the_registry_backends():
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
     commands = [step.get("run", "") for step in jobs["gates"]["steps"]]
     optional = next(i for i, command in enumerate(commands) if "import torch, kornia" in command)
-    assert optional < commands.index("python -m tools.conv_gate --check-fast")
+    assert optional < commands.index("python -m tools.conv_gate --check-call-contracts")
     assert all("--silent-diff" not in command for command in commands)
     always = (ROOT / "tools/ci_always_run.txt").read_text(encoding="utf-8").splitlines()
     assert "tests/conv/w0/test_conv_w0a.py" in always
@@ -611,3 +611,41 @@ def test_quick_fingerprints_detect_signature_defaults_and_silent_recovery(monkey
     assert recorded["fallbacks"] == [{"name": "conv2_test", "error": "ValueError: outside domain",
                                        "source": "input", "out_sort": "image"}]
     assert compare({"demo": recorded}, {"demo": silent})["differences"] == ["demo"]
+
+
+def test_release_answer_tolerance_only_applies_to_floating_values():
+    from tools.conv_answer_values import difference, snapshot
+
+    assert difference(snapshot(np.array([1.0])), snapshot(np.array([1.0 + 2e-10]))) is None
+    assert difference(snapshot(np.array([1.0])), snapshot(np.array([1.0 + 2.5e-10])))
+    assert difference(snapshot(np.array([0.0])), snapshot(np.array([-0.0])))
+    assert difference(snapshot(np.int64(10**12)), snapshot(np.int64(10**12 + 1)))
+    assert difference(snapshot({"labels": np.array([1.0])}), snapshot({"labels": np.array([1.0 + 2e-10])}))
+    assert difference(snapshot({"a": np.array([1])}), snapshot({"b": np.array([1])}))
+    assert difference(snapshot(np.array([1], dtype=np.int16)), snapshot(np.array([1], dtype=np.int32)))
+    assert difference(snapshot(np.array([[1, 2]])), snapshot(np.array([[1], [2]])))
+    assert difference({"status": "refused", "error": ("TypeError", "bad input")},
+                      {"status": "ok", "value": None})
+
+
+def test_release_answer_replays_input_files_and_empty_output_directories(tmp_path):
+    from tools.conv_answers import _CASE_ROOT, _files, _relocate, _restore
+
+    before, after = tmp_path / "before", tmp_path / "after"
+    (before / "empty").mkdir(parents=True)
+    (before / "source").write_bytes(b"sample")
+    _restore(after, _files(before))
+    args = (before / "source", {"out": str(before / "empty" / "answer")})
+    encoded = _relocate(args, str(before), _CASE_ROOT)
+    decoded = _relocate(encoded, _CASE_ROOT, str(after))
+    assert decoded[0].read_bytes() == b"sample"
+    assert Path(decoded[1]["out"]).parent.is_dir()
+
+
+def test_release_build_waits_for_answer_gate():
+    import yaml
+
+    doc = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))
+    assert doc["jobs"]["build"]["needs"] == "answers"
+    runs = [step["run"] for step in doc["jobs"]["answers"]["steps"] if "run" in step]
+    assert any("python -m tools.conv_answers" in run and "bc6ed2c888" in run for run in runs)

@@ -24,6 +24,16 @@ _PYTHON_CASES = {
     "realrun_positions_out": ("import realrun as R\nR.centroid(R.RunSet.full(((0, 2), (0, 3))))\n", "to_run"),
     "realrun_bbox": ("import realrun as R\nR.bbox(R.RunSet.full(((0, 2), (0, 3))))\n", "bbox_index"),
     "realrun_ellipsoid": ("import realrun as R\nR.moments(R.RunSet.full(((0, 2), (0, 3), (0, 4))))\n", "refit limits"),
+    "order_antialiasing": ("from acoustics import order_spectrum\norder_spectrum(x, 128, 60, samples_per_rev=32)\n",
+                          "antialias"),
+    "unsafe_axes": ("import fullseye as fs\nimport numpy as np\nfs.apply(np.zeros((7, 11, 3)), 'sobel_amp')\n",
+                    "channel_mode"),
+    "d4_locate_empty": ("import fullseye as fs\nfs.apply(im, 'ncc_locate')\n", "template="),
+    "d1_image_sets": ("import fullseye as fs\nfs.list_ops(data_kind='video')\n", "image_set"),
+    "d1_volume_labels_points": ("import fullseye as fs\nfs.list_ops(data_kind='pointcloud')\n", "points"),
+    "realrun_positions_in": ("import realrun as R\nR.contains(R.RunSet.full(((0, 2), (0, 3))), (-0.2, 0))\n",
+                             "to_physical"),
+    "realrun_records_validation": ("import realrun as R\nR.select(F, [-1, 0])\n", "nonnegative"),
 }
 
 
@@ -81,10 +91,13 @@ def test_cli_clean_folder_then_changed_source_without_running(tmp_path, monkeypa
     monkeypatch.setattr(imgevolve, "_auto_register_studio_shortcut", forbidden)
     monkeypatch.setattr("engine.FullseyeEngine.run", forbidden)
     monkeypatch.setattr(sys, "argv", ["fullseye", "upgrade-check", str(project), "--json"])
-    assert imgevolve.main() == 0
+    assert imgevolve.main() == 3
     stdout, stderr = capsys.readouterr()
     clean = json.loads(stdout)
     assert not stderr and clean["files_checked"] == 2 and clean["findings"] == clean["errors"] == []
+    assert clean["unchecked_rule_count"] == len(clean["unchecked_rules"]) and "viewer_default" in clean["unchecked_rules"]
+    assert clean["scan_limits"]["file_bytes"] == DEFAULT_MAX_JSON_BYTES
+    assert clean["skipped_entries"] == {"unrelated_json": 1} and clean["exit_code"] == 3
     assert any("does not compare results" in item for item in clean["limitations"])
 
     lines = script.read_text(encoding="utf-8").splitlines()
@@ -211,7 +224,7 @@ def test_scan_limits_and_error_exit(tmp_path, monkeypatch, capsys):
     path = tmp_path / "large.py"
     with path.open("wb") as file:
         file.truncate(DEFAULT_MAX_JSON_BYTES + 1)
-    assert upgrade_check._cli([str(path), "--format", "json"]) == 1
+    assert upgrade_check._cli([str(path), "--format", "json"]) == 3
     assert "scan limit" in json.loads(capsys.readouterr().out)["errors"][0]["reason"]
 
     folder = tmp_path / "tree"
@@ -243,3 +256,53 @@ def test_links_and_linked_parents_are_not_opened(tmp_path):
     for path in (link, link / "source.py"):
         report = upgrade_check._scan(path)
         assert "symbolic link" in report["errors"][0]["reason"] and not report["findings"]
+
+
+def test_literal_dispatch_alias_and_constructors(tmp_path):
+    path = tmp_path / "script.py"
+    path.write_text(
+        "import fullseye as fs\nimport realrun as rr\nimport numpy as np\nfrom problems import Problem as P\n"
+        "from engine import FullseyeEngine as Engine\n"
+        "getattr(fs, 'apply')(im, 'moments_region_2nd_invar')\n"
+        "run = fs.apply\n"
+        "run(im, 'threshold', b=1.25)\n"
+        "Engine.from_ops(ops='invert,derivate_gauss')\n"
+        "P.from_pairs([im], [target], in_sort='image')\n"
+        "mask = np.zeros((5, 7), dtype=bool)\n"
+        "r = rr.RunSet.from_dense(mask)\n"
+        "rr.centroid(r)\n"
+        "def shadow(getattr):\n"
+        "    return getattr(fs, 'apply')(im, 'moments_region_2nd_invar')\n"
+        "def other():\n"
+        "    run = fs.apply\n"
+        "    run = something_else\n"
+        "    return run(im, 'moments_region_2nd_invar')\n",
+        encoding="utf-8",
+    )
+    report = upgrade_check._scan(path)
+    assert not report["errors"]
+    assert [(finding["line"], finding["change"]) for finding in report["findings"]] == [
+        (6, "region_moments_alias"), (8, "strict_empty_fallback"), (9, "signed_xld_chain"),
+        (10, "sort_names"), (13, "realrun_centroid_empty"),
+    ]
+
+
+def test_uncertain_result_and_skip_counts(tmp_path, monkeypatch, capsys):
+    script = tmp_path / "orders.py"
+    script.write_text("from acoustics import order_spectrum\norder_spectrum(x, rate, rpm)\n", encoding="utf-8")
+    (tmp_path / ".hidden.py").touch()
+    (tmp_path / "__pycache__").mkdir()
+    (tmp_path / "metadata.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "readme.txt").touch()
+    report = upgrade_check._scan(tmp_path)
+    assert report["findings"] == [] and report["exit_code"] == 3
+    [note] = report["notes"]
+    assert (note["line"], note["change"]) == (2, "order_antialiasing")
+    assert report["skipped_entries"] == {"bytecode_cache": 1, "hidden": 1, "unrelated_json": 1, "unsupported_suffix": 1}
+    assert upgrade_check._cli([str(tmp_path)]) == 3
+    text = capsys.readouterr().out
+    assert "Look here" in text and "Coverage is incomplete" in text
+    assert "Unchecked ledger rows (" in text and "viewer_default" in text and "total_bytes=" in text
+    monkeypatch.setattr(upgrade_check, "_ledger_rows", lambda: dict.fromkeys(upgrade_check._RULES))
+    script.write_text("x = 1\n", encoding="utf-8")
+    assert upgrade_check._cli([str(script)]) == 0

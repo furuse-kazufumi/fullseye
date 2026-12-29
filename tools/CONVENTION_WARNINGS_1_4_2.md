@@ -2,7 +2,32 @@
 
 Use the resolved operator, bindings and effective policy. A runtime notice uses facts already available during argument binding, routing or calculation. Reuse a recorded event or an already computed scalar or result field when that proves a change. Skip a notice when the cheap check gives equality or leaves the effect unknown. Each call gets one notice per distinct change across the facade, wrapper and backend. Reuse a notice already emitted by the selected route. Publish the preserving call and its measured parity before enabling a new notice.
 
-The checker can locate certain uses without running a program. The comparison work below belongs to the checker once the replacement and reference inputs exist. The first version reports the rule IDs it checks and the parts it cannot determine. [2.0 change ledger](../docs/changes_2_0.json)
+## Call contracts and release answers
+
+`python -m tools.conv_gate --check-call-contracts` checks call contracts against the 1.4.0 pin. It reports the number and share of shipped IDs whose Python bodies execute during the small call corpus. The denominator includes registry, n-ary, typed ledger, algorithm, fslib and realrun IDs. Aliases sharing an executed body count separately. Use the release gate for answer changes.
+
+The release workflow and on-demand command use two trusted checkouts in the same Python environment. The fixtures reuse the operator samples, ledger builders and algorithm holdouts. The gate replays identical inputs and compares values, dtypes, shapes, fields, refusals and generated file contents. Integer and label values are exact. Float and complex components use a relative tolerance of `2.3e-10` with zero absolute tolerance, preserving NaN locations, infinity and signed zero. Documented wall-clock fields in `inspection_dataset` retain their field and type checks. The `select_rows` snapshot uses the public selection and its explanations.
+
+```sh
+git worktree add --detach _cx/answer-base bc6ed2c888
+python -m tools.conv_answers _cx/answer-base . --report _cx/answers.json
+```
+
+With `--report`, a matching run is quiet. The report gives elapsed time, coverage by ID, IDs with a single successful setting, uncovered IDs and their reasons, and the required minimum coverage by tier. An operator needs a successful value comparison to count toward coverage. Matching refusals count as compared calls. Run all portions with `--shard 1/4` through `--shard 4/4` and a separate report for each. Use `--id ledger:opsacoustics:order_spectrum` to diagnose an individual target.
+
+## Static upgrade check
+
+`fullseye upgrade-check PATH` inspects Python source, saved linear pipelines and saved graphs. Add `--json` for the same coverage and findings in machine-readable form. The report lists the ledger rows without a rule, recognized scope, numeric scan limits and counts of skipped entries by reason. A directory that is skipped counts as one entry. If a scan budget is exhausted, the report gives the known pending entry count. The contents of untraversed directories are unknown.
+
+Findings identify migration uses resolved from source or saved stage definitions. Look-here notes identify call sites that need manual review with their real data or runtime settings. For example, omitted antialiasing on a literal angular downsampling call exposes a changed default, while folding depends on the signal's content.
+
+- **0** means complete coverage and zero findings.
+- **1** means one or more findings, regardless of coverage.
+- **3** means zero findings with unchecked ledger rows, manual review notes, skipped entries or another incomplete scan.
+
+[2.0 change ledger](../docs/changes_2_0.json)
+
+## Criteria for individual notices
 
 | Priority and change | Runtime notice using existing facts | Upgrade checker only |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 """1.4 系の互換性を軽い固定入力で確認する。Fingerprint a small, fixed v1 compatibility corpus."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 import dataclasses
 import hashlib
 import inspect
@@ -245,7 +245,53 @@ def _calls() -> dict:
         }
 
 
-def capture() -> dict:
+def _measured_calls(rows, execution):
+    """同じ実体を共有する ID も数える。Count IDs whose Python bodies execute, including aliases."""
+    import algo
+    import sys
+
+    by_code = defaultdict(list)
+    for row in rows:
+        if row.tier == "algo":
+            continue
+        fn = row.function
+        if inspect.isclass(fn):
+            fn = fn.__init__
+        while fn is not None:
+            if code := getattr(fn, "__code__", None):
+                cells = tuple(id(cell.cell_contents) for cell in (fn.__closure__ or ()))
+                by_code[code].append((row.op_id, cells))
+            fn = getattr(fn, "__wrapped__", None)
+
+    ids = {row.op_id for row in rows}
+    seen = set()
+
+    def trace(frame, event, _arg):
+        if event != "call":
+            return
+        code = frame.f_code
+        if code is algo.run_algo.__code__:
+            name = frame.f_locals.get("name")
+            if isinstance(name, str):
+                op_id = "algo:" + algo._DEPRECATED_ALGO_NAMES.get(name, name)
+                if op_id in ids:
+                    seen.add(op_id)
+        if matches := by_code.get(code):
+            cells = tuple(id(frame.f_locals[name]) for name in code.co_freevars)
+            seen.update(op_id for op_id, bound in matches if bound == cells)
+
+    previous = sys.getprofile()
+    sys.setprofile(trace)
+    try:
+        return _calls()
+    finally:
+        sys.setprofile(previous)
+        execution.update(shipped_ids=len(ids), executed_ids=len(seen),
+                         executed_share=f"{len(seen) / len(ids):.2%}",
+                         by_tier=dict(sorted(Counter(name.split(":", 1)[0] for name in seen).items())))
+
+
+def capture(*, execution=None) -> dict:
     """出荷名・候補順・シグネチャ・実行結果。Capture shipped names, candidate order, signatures and call results."""
     import fullseye
     import ops
@@ -276,7 +322,7 @@ def capture() -> dict:
         for kind in kinds:
             names = [(op.name, op.out_kind) for op in ops._candidates(kind)]
             snapshot[f"genome:{kind}"] = {"count": len(names), "digest": _digest(names)}
-    snapshot.update(_calls())
+    snapshot.update(_calls() if execution is None else _measured_calls(rows, execution))
     return snapshot
 
 

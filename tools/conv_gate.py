@@ -1,8 +1,8 @@
 """出荷演算子の網羅と結果の指紋を検査する。Check shipped operator coverage and results.
 
---check-fast は 6f824880cf で採った 1.4.0 の指紋と照合する。--capture-fast は別プロセスで実行する。
-The quick check uses the 1.4.0 calls and signatures captured at 6f824880cf. To capture again, use --capture-fast
-in a fresh process with PYTHONPATH pointing at the checkout being measured.
+--check-call-contracts は 1.4.0 の呼び出し契約を調べる。全演算の答えは別の門で照合する。
+The fast call-contract gate checks the 1.4.0 signatures and a small set of calls.
+Use tools.conv_answers for the release answer comparison.
 
 全件の計測は別途実行して照合する。Compare full capture pairs separately with
 --silent-diff. Each JSONL row has an id and a variants mapping with a status per variant,
@@ -253,29 +253,34 @@ def main(argv=None) -> int:
     """出荷表・規約台帳または指紋比較を検査する。Validate shipped tables or fingerprint pairs."""
     parser = argparse.ArgumentParser(description="Check shipped operator coverage and fingerprints.")
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--check-fast", action="store_true", help="compare the quick corpus with the 1.4.0 pin")
-    modes.add_argument("--capture-fast", type=Path, metavar="OUTPUT", help="capture the quick corpus from this checkout")
+    modes.add_argument("--check-call-contracts", "--check-fast", dest="check_contracts", action="store_true",
+                       help="check 1.4.0 call contracts only (answer gate: tools.conv_answers)")
+    modes.add_argument("--capture-call-contracts", "--capture-fast", dest="capture_contracts", type=Path,
+                       metavar="OUTPUT", help="capture the small call-contract corpus from this checkout")
     modes.add_argument("--silent-diff", type=Path, nargs=2, metavar=("BASE", "HEAD"), help="compare full JSONL captures")
-    parser.add_argument("--fast-baseline", type=Path, help="use this capture with --check-fast")
+    parser.add_argument("--fast-baseline", type=Path, help="use this capture with --check-call-contracts")
     parser.add_argument("--exemptions", type=Path, help="variant exemptions for the full capture pair")
     parser.add_argument("--unbuildable", type=Path, help="input-construction failures for the full capture pair")
     args = parser.parse_args(argv)
     if (args.exemptions or args.unbuildable) and not args.silent_diff:
         parser.error("--exemptions and --unbuildable require --silent-diff")
-    if args.fast_baseline and not args.check_fast:
-        parser.error("--fast-baseline requires --check-fast")
+    if args.fast_baseline and not args.check_contracts:
+        parser.error("--fast-baseline requires --check-call-contracts")
     try:
-        if args.check_fast or args.capture_fast:
+        if args.check_contracts or args.capture_contracts:
             from json_strict import read_untrusted
             from tools.conv_fingerprints import capture, compare
 
-            actual = capture()
-            if args.capture_fast:
-                with args.capture_fast.open("x", encoding="utf-8", newline="\n") as target:
+            execution = {}
+            actual = capture(execution=execution if args.check_contracts else None)
+            if args.capture_contracts:
+                with args.capture_contracts.open("x", encoding="utf-8", newline="\n") as target:
                     json.dump(actual, target, indent=2, sort_keys=True)
                     target.write("\n")
                 return 0
             report = compare(read_untrusted(args.fast_baseline or FAST_PIN), actual)
+            report.update(gate="Fast call contracts only. Release answers are checked by tools.conv_answers.",
+                          execution=execution)
             print(json.dumps(report, indent=2))
             return int(bool(report["differences"]))
         if args.silent_diff:
