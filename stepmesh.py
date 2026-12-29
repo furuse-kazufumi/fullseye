@@ -71,7 +71,30 @@ _SURFACE_MODELS = ("SHELL_BASED_SURFACE_MODEL", "FACE_BASED_SURFACE_MODEL")
 
 
 class StepError(ValueError):
-    pass
+    """A STEP refusal with a reason usable by callers. 呼び出し側で利用できる理由付きの STEP 読み込みエラー。"""
+
+    def __init__(self, message, *, reason=None):
+        super().__init__(message)
+        self.reason = reason
+
+
+_REFUSAL = {
+    "assembly": "This STEP file contains assembly placements. Export one part at a time, or export STL or 3MF.",
+    "placement": "The part's placement cannot be applied safely. Export the part at its final position, or export STL or 3MF.",
+    "unsupported": "This STEP file uses unsupported solid or surface geometry. Export a solid B-rep, STL or 3MF.",
+    "no_solid": "This STEP file contains no readable closed solid. Export a solid part, or export STL or 3MF.",
+    "unsupported_trim": "The reader cannot tessellate this trim layout. Re-export with repaired trims, or export STL or 3MF.",
+    "trim": "The face boundaries could not form a valid surface mesh. Heal the face boundaries, or export STL or 3MF.",
+    "spline_trim": "A spline trim could not be fitted reliably to its face. Heal the spline trims, or export STL or 3MF.",
+    "source_gap": "The part has gaps beyond the accepted tolerance. Heal the part before re-exporting STEP, or export STL or 3MF.",
+    "tolerance": "The mesh cannot meet the requested chord tolerance. Try a larger tolerance, or export STL or 3MF.",
+    "topology": "The solid boundary could not be verified. Repair the closed shell before exporting it again.",
+    "invalid_file": "This STEP file could not be read as exported. Export it again as a STEP solid, STL or 3MF.",
+}
+
+
+def _with_detail(context, error, fallback=None):
+    return StepError(f"{context}: {error}", reason=getattr(error, "reason", None) or fallback)
 
 
 # ---------------------------------------------------------------- Part 21 syntax / 交換ファイル構文
@@ -483,7 +506,7 @@ class _Surface:
 def _surface(model, ref, mm, rad, depth=0):
     name, a = model.get(ref)
     if name not in SUPPORTED_SURFACES and name != "COMPLEX":
-        raise StepError("STEP: unsupported basis surface %s (entity #%d)" % (name, ref))
+        raise StepError("STEP: unsupported basis surface %s (entity #%d)" % (name, ref), reason="unsupported")
     if name in ("B_SPLINE_SURFACE_WITH_KNOTS", "COMPLEX"):
         return _spline_surface(model, ref, mm)
     if name == "SURFACE_OF_REVOLUTION":
@@ -528,7 +551,8 @@ def _spline_surface(model, ref, mm):
     else:
         _, p, q, control, _, u_closed, v_closed, self_crossing, mu, mv, ku, kv, _ = span
     if any(flag not in ("F", "U") for flag in (u_closed, v_closed, self_crossing)):
-        raise StepError("STEP: a closed or self-intersecting B-spline surface has no supported open trim chart")
+        raise StepError("STEP: a closed or self-intersecting B-spline surface has no supported open trim chart",
+                        reason="unsupported_trim")
     points = np.asarray([[_point(model, r) * mm for r in row] for row in control])
     if points.ndim != 3 or points.shape[-1] != 3:
         raise StepError("STEP: a B-spline surface must have a rectangular control net")
@@ -621,7 +645,8 @@ def _bspline(degree, ctrl, mults, knots, weights):
 def _offset(surf, distance):
     """Apply the signed offset to an analytic support. 解析曲面に符号付きオフセットを適用する。"""
     if not math.isfinite(distance) or not isinstance(surf, _Surface):
-        raise StepError("STEP: only finite offsets of analytic planes, cylinders, cones, spheres and ring tori are supported")
+        raise StepError("STEP: only finite offsets of analytic planes, cylinders, cones, spheres and ring tori are supported",
+                        reason="unsupported")
     k, o, a, b = surf.kind, surf.o, surf.a, surf.b
     if k == "PLANE":
         o = o + distance * surf.z
@@ -714,7 +739,7 @@ def _revolution(model, args, mm):
     z = _direction(model, axis_args[2]) if axis_args[2] is not None else np.array([0., 0., 1.])
     curve = _curve(model, profile, mm)
     if isinstance(curve, str):
-        raise StepError("STEP: unsupported revolution profile %s (entity #%d)" % (curve, profile))
+        raise StepError("STEP: unsupported revolution profile %s (entity #%d)" % (curve, profile), reason="unsupported")
     return _Revolution(o, z, curve)
 
 
@@ -923,7 +948,7 @@ def _gap(actual, exact, allowance, message):
     distance = float(np.linalg.norm(actual - exact, axis=-1).max())
     if not math.isfinite(distance) or distance > max(allowance, _slop(np.vstack((actual, exact)))):
         raise StepError("STEP: %s (gap %.9g mm, declared allowance up to %.9g mm)"
-                        % (message, distance, allowance))
+                        % (message, distance, allowance), reason="source_gap")
     return distance
 
 
@@ -974,7 +999,7 @@ def _read_edge(model, edge, curves, tol, mm, limit, allowance):
         curves[curve_ref] = _curve(model, curve_ref, mm)
     c = curves[curve_ref]
     if isinstance(c, str):
-        raise StepError("STEP: edge #%d uses unsupported curve %s" % (edge, c))
+        raise StepError("STEP: edge #%d uses unsupported curve %s" % (edge, c), reason="unsupported")
     if start == end and c.kind == "B_SPLINE_CURVE_WITH_KNOTS":
         ta, tb = (c.t0, c.t1) if same else (c.t1, c.t0)
     else:
@@ -1151,10 +1176,12 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
         if not refine.any():
             return
         if len(edge.ts) + np.count_nonzero(refine) > limit:
-            raise StepError("STEP: B-spline trim cannot meet its chord tolerance within the point limit")
+            raise StepError("STEP: B-spline trim cannot meet its chord tolerance within the point limit",
+                            reason="tolerance")
         mids = edge.ts[:-1] + np.diff(edge.ts) / 2
         if np.any((mids[refine] == edge.ts[:-1][refine]) | (mids[refine] == edge.ts[1:][refine])):
-            raise StepError("STEP: B-spline trim cannot be refined further in its parameter plane")
+            raise StepError("STEP: B-spline trim cannot be refined further in its parameter plane",
+                            reason="spline_trim")
         edge.ts = np.sort(np.r_[edge.ts, mids[refine]])
 
 
@@ -1195,7 +1222,8 @@ def _band(surf, face, wrapping, tol, limit):
     for rim in wrapping:
         w = rim.winds[axis]
         if abs(w) != 1 or rim.winds[1 - axis]:
-            raise StepError("STEP: periodic loops must wind once and in the same parameter direction")
+            raise StepError("STEP: periodic loops must wind once and in the same parameter direction",
+                            reason="unsupported_trim")
         P = rim.uv if axis == 0 else rim.uv[:, ::-1]
         P = P if w > 0 else P[::-1]
         curves.append(P)
@@ -1224,13 +1252,13 @@ def _band(surf, face, wrapping, tol, limit):
         low, high = (curves[i] for i in order)
         low_xyz, high_xyz = (boundary[i] for i in order)
     else:
-        raise StepError("STEP: unsupported number of wrapped bounds on %s" % surf.kind)
+        raise StepError("STEP: unsupported number of wrapped bounds on %s" % surf.kind, reason="unsupported_trim")
     if isinstance(surf, _Revolution) and surf.curve.kind != "LINE":
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     monotone = np.all(np.diff(low[:, 0]) > 0) and np.all(np.diff(high[:, 0]) > 0)
     if not monotone:
         if singular_lo or singular_hi:
-            raise StepError("STEP: a band with a pole needs a monotone winding trim")
+            raise StepError("STEP: a band with a pole needs a monotone winding trim", reason="unsupported_trim")
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     phase = high[:-1, 0] - low[0, 0]
     index = int(np.argmin(np.abs(phase - _PERIOD * np.rint(phase / _PERIOD))))
@@ -1479,7 +1507,7 @@ def _face_mesh(face, points, probes, tol, limit, allowance):
     radial, caps = False, None
     if wraps:
         if len(wraps) != len(wires):
-            raise StepError("STEP: holes inside a wrapped band are unsupported")
+            raise StepError("STEP: holes inside a wrapped band are unsupported", reason="unsupported_trim")
         if vertices:
             k = surf.kind
             if k == "CONICAL_SURFACE":
@@ -1525,7 +1553,8 @@ def _face_mesh(face, points, probes, tol, limit, allowance):
         raise StepError("STEP: no triangles for a face")
     if len(xyz) > limit:
         error = _face_chord_error(surf, uv[tri], xyz[tri], radial, caps)
-        raise StepError("STEP: face exceeds max_points_per_face %d (sampled patch deviation %.9g mm)" % (limit, error))
+        raise StepError("STEP: face exceeds max_points_per_face %d (sampled patch deviation %.9g mm)" % (limit, error),
+                        reason="tolerance")
     if not face.forward:
         tri = tri[:, ::-1]
     return xyz, tri, uv[tri], radial, caps, max(ring.gap for ring in rings)
@@ -1568,7 +1597,8 @@ def _check_shell_edges(vertices, faces, owners, partial):
     area2 = np.linalg.norm(np.cross(sides[:, 0], sides[:, 1]), axis=1)
     bad = ~np.isfinite(area2) | (area2 <= _slop(vertices) * np.linalg.norm(sides, axis=2).max(axis=1))
     if bad.any():
-        raise StepError("STEP: degenerate or non-finite triangles on face(s) " + _id_list(set(owners[bad])))
+        raise StepError("STEP: degenerate or non-finite triangles on face(s) " + _id_list(set(owners[bad])),
+                        reason="topology")
     directed = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
     keys = directed.min(axis=1) * len(vertices) + directed.max(axis=1)
     _, inv, counts = np.unique(keys, return_inverse=True, return_counts=True)
@@ -1578,16 +1608,16 @@ def _check_shell_edges(vertices, faces, owners, partial):
     if wrong.any():
         ids = set(owners[np.flatnonzero(wrong[inv]) // 3])
         raise StepError("STEP: %d edges with invalid incidence and %d inconsistently wound edges on face(s) %s"
-                        % (np.count_nonzero(counts != 2), winding.sum(), _id_list(ids)))
+                        % (np.count_nonzero(counts != 2), winding.sum(), _id_list(ids)), reason="topology")
     if not partial:
         uses = np.argsort(keys).reshape(-1, 2)
         if _components(uses // 3, len(faces))[0] != 1:
-            raise StepError("STEP: a CLOSED_SHELL must have one edge-connected boundary")
+            raise StepError("STEP: a CLOSED_SHELL must have one edge-connected boundary", reason="topology")
         following = uses // 3 * 3 + (uses + 1) % 3
         links = np.vstack((np.column_stack((uses[:, 0], following[:, 1])),
                            np.column_stack((uses[:, 1], following[:, 0]))))
         if _components(links, 3 * len(faces))[0] != len(vertices):
-            raise StepError("STEP: a vertex has more than one triangle fan")
+            raise StepError("STEP: a vertex has more than one triangle fan", reason="topology")
     return int(np.count_nonzero(counts != 2))
 
 
@@ -1664,7 +1694,7 @@ def _check_crossings(vertices, faces, owners):
         if hit.any():
             k = np.flatnonzero(hit)[0]
             raise StepError("STEP: crossing or overlap between faces #%d and #%d (triangles %d and %d)"
-                            % (owners[i[k]], owners[j[k]], i[k], j[k]))
+                            % (owners[i[k]], owners[j[k]], i[k], j[k]), reason="topology")
 
 
 def _inside(point, mesh):
@@ -1700,9 +1730,9 @@ def _inventory(model):
             solids[ref] = next(name for name in reversed(SOLID_TYPES) if name in types)
     if placements:
         raise StepError("STEP: reader does not apply placements (%s); found %d solid model(s)"
-                        % (_counts(placements), len(solids)))
+                        % (_counts(placements), len(solids)), reason="assembly")
     if not solids:
-        raise StepError("STEP: no supported solid representation in the file")
+        raise StepError("STEP: no supported solid representation in the file", reason="no_solid")
     return solids, surfaces, maps
 
 
@@ -1712,12 +1742,13 @@ def _mapping_frame(model, ref):
         point, *axes = _placement(model, ref)
         return point, np.stack(axes)
     if kind != "CARTESIAN_TRANSFORMATION_OPERATOR_3D":
-        raise StepError("STEP: a mapped part uses an unsupported placement frame (entity #%d)" % ref)
+        raise StepError("STEP: a mapped part uses an unsupported placement frame (entity #%d)" % ref, reason="placement")
     _, x, y, origin, scale, z = args
     axes = np.stack([axis if ref is None else _direction(model, ref) for axis, ref in zip(np.eye(3), (x, y, z))])
     if (scale is not None and scale != 1
             or not np.allclose(axes @ axes.T, np.eye(3), rtol=0., atol=1e-12) or np.linalg.det(axes) <= 0):
-        raise StepError("STEP: mapped placement must be a rigid rotation and translation (entity #%d)" % ref)
+        raise StepError("STEP: mapped placement must be a rigid rotation and translation (entity #%d)" % ref,
+                        reason="placement")
     return _point(model, origin), axes
 
 
@@ -1730,28 +1761,31 @@ def _mapped_placement(model, solids, maps, representations, mm, rad):
         return None
     if len(uses) != 1 or len(solids) != 1:
         raise StepError("STEP: reader does not apply placements for multiple mapped parts (entities %s)"
-                        % _id_list({item for _, item in uses}))
+                        % _id_list({item for _, item in uses}), reason="assembly")
     destination, item = uses[0]
     _, (_, mapping, target) = model.get(item, "MAPPED_ITEM")
     _, (origin, source) = model.get(mapping, "REPRESENTATION_MAP")
     solid = next(iter(solids))
     direct = [rep for rep, (items, _) in shapes.items() if solid in items]
     if direct != [source] or any(ref in maps for ref in shapes[source][0]):
-        raise StepError("STEP: a mapped part must refer to its own single solid representation (entity #%d)" % item)
+        raise StepError("STEP: a mapped part must refer to its own single solid representation (entity #%d)" % item,
+                        reason="placement")
     # A separate product root can also instantiate the source. / 別の製品ルートからも配置される場合は拒否する。
     for record in model.ent.values():
         if isinstance(record, tuple) and record[0] in ("SHAPE_DEFINITION_REPRESENTATION",
                                                         "SHAPE_REPRESENTATION_RELATIONSHIP") and source in record[1]:
-            raise StepError("STEP: the mapped source can also appear as a separate part (entity #%d)" % item)
+            raise StepError("STEP: the mapped source can also appear as a separate part (entity #%d)" % item,
+                            reason="assembly")
     if _context_units(model, shapes[destination][1], solids) != ({mm}, {rad}):
-        raise StepError("STEP: a mapped part uses different units in its two representations (entity #%d)" % item)
+        raise StepError("STEP: a mapped part uses different units in its two representations (entity #%d)" % item,
+                        reason="placement")
     point, *source_axes = _placement(model, origin)
     axes = np.stack(source_axes)
     target_point, target_axes = _mapping_frame(model, target)
     rotation = axes.T @ target_axes
     translation = mm * (target_point - point @ rotation)
     if not np.isfinite(translation).all():
-        raise StepError("STEP: the mapped part has a non-finite translation (entity #%d)" % item)
+        raise StepError("STEP: the mapped part has a non-finite translation (entity #%d)" % item, reason="placement")
     return rotation, translation
 
 
@@ -1827,12 +1861,12 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             use.update(eref for loop in loops for eref, _ in loop.edges)
             faces.append(_Face(fref, surf, _flag(args[3]), loops))
         except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
-            raise StepError("STEP: face #%d: %s" % (fref, err)) from err
+            raise _with_detail("STEP: face #%d" % fref, err) from err
     for eref, n in use.items():
         if n > 2 or n != 2 and not shell.omitted:
             incident = {f.ref for f in faces if any(e == eref for loop in f.loops for e, _ in loop.edges)}
             raise StepError("STEP: edge #%d is used %d times in shell #%d at face(s) %s"
-                            % (eref, n, shell.ref, _id_list(incident)))
+                            % (eref, n, shell.ref, _id_list(incident)), reason="topology")
     _align_band_edges(faces, edges)
     for face in faces:
         if isinstance(face.surface, SplineSurface):
@@ -1840,7 +1874,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
                 try:
                     _refine_spline_trim(face.surface, edges[ref], allowance, tol / 4, limit)
                 except (ValueError, IndexError, TypeError, OverflowError) as err:
-                    raise StepError("STEP: face #%d trim edge #%d: %s" % (face.ref, ref, err)) from err
+                    raise _with_detail("STEP: face #%d trim edge #%d" % (face.ref, ref), err, "spline_trim") from err
     points = {e: edge.points() for e, edge in edges.items()}
     probes, errors = {}, {}
     source_gap = max((edge.gap for edge in edges.values()), default=0.)
@@ -1853,7 +1887,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
         try:
             V, F, uv, radial, caps, gap = _face_mesh(face, points, probes, tol, limit, allowance)
         except (ValueError, IndexError, TypeError, OverflowError) as err:
-            raise StepError("STEP: face #%d: %s" % (face.ref, err)) from err
+            raise _with_detail("STEP: face #%d" % face.ref, err, "trim") from err
         parts.append((V, F))
         ids.append(np.full(len(F), face.ref, dtype=np.int64))
         samples.append((uv, radial, caps, gap))
@@ -1874,7 +1908,8 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             norm = -norm
         signed = np.einsum("ij,ij->i", norm, np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]))
         if np.any(signed <= 0) or not np.isfinite(signed).all():
-            raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref)
+            raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref,
+                            reason="topology")
         trim = gap + max((errors[e] for loop in face.loops for e, _ in loop.edges), default=0.)
         error = _face_chord_error(face.surface, uv, tri, radial, caps)
         if isinstance(face.surface, SplineSurface):
@@ -1883,16 +1918,17 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             bound = (face.surface.linear_error(uv) + snap).max()
             if not bound <= tol:
                 raise StepError("STEP: face #%d cannot certify %.9g mm in both directions (patch bound %.9g mm)"
-                                % (face.ref, tol, bound))
+                                % (face.ref, tol, bound), reason="tolerance")
         if not math.isfinite(error) or max(error, trim) > tol:
             raise StepError("STEP: face #%d cannot meet %.9g mm (sampled patch deviation %.9g mm, "
-                            "trim deviation %.9g mm)" % (face.ref, tol, error, trim))
+                            "trim deviation %.9g mm)" % (face.ref, tol, error, trim), reason="tolerance")
         worst = max(worst, error, trim)
     volume = None
     if not shell.omitted:
         volume = mesh_volume((V - V.mean(axis=0), F))
         if not (math.isfinite(volume) and volume > 0):
-            raise StepError("STEP: shell #%d has invalid outward signed volume %.9g mm^3" % (shell.ref, volume))
+            raise StepError("STEP: shell #%d has invalid outward signed volume %.9g mm^3" % (shell.ref, volume),
+                            reason="topology")
     return (V, F), owners, open_edges, volume, worst, source_gap
 
 
@@ -1905,7 +1941,7 @@ def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
         try:
             (V, F), ids, opened, volume, deviation, gap = _mesh_shell(model, shell, mm, rad, tol, limit, allowance)
         except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
-            raise StepError("STEP: shell #%d: %s" % (shell.ref, err)) from err
+            raise _with_detail("STEP: shell #%d" % shell.ref, err) from err
         parts.append((V, F if i == 0 else F[:, ::-1]))
         owners.append(ids)
         volumes.append(volume if i == 0 or volume is None else -volume)
@@ -1920,12 +1956,13 @@ def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
     if not any(shell.omitted for shell in shells):
         for i, cavity in enumerate(parts[1:], start=1):
             if not _inside(cavity[0][0], parts[0]):
-                raise StepError("STEP: void shell #%d is outside the outer shell #%d" % (shells[i].ref, shells[0].ref))
+                raise StepError("STEP: void shell #%d is outside the outer shell #%d" % (shells[i].ref, shells[0].ref),
+                                reason="topology")
             if any(_inside(cavity[0][0], other) or _inside(other[0][0], cavity) for other in parts[1:i]):
-                raise StepError("STEP: void shell #%d nests with another void shell" % shells[i].ref)
+                raise StepError("STEP: void shell #%d nests with another void shell" % shells[i].ref, reason="topology")
         volume = math.fsum(volumes)
         if volume <= 0:
-            raise StepError("STEP: cavities leave non-positive signed mesh volume %.9g mm^3" % volume)
+            raise StepError("STEP: cavities leave non-positive signed mesh volume %.9g mm^3" % volume, reason="topology")
     return (V, F), open_edges, volume, error, source_gap
 
 
@@ -1941,7 +1978,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         try:
             plans[sid] = _solid_plan(model, sid, kind)
         except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
-            raise StepError("STEP: solid #%d: %s" % (sid, err)) from err
+            raise _with_detail("STEP: solid #%d" % sid, err) from err
         missing_faces = {f: label for shell in plans[sid] for f, label in shell.omitted.items()}
         if missing_faces:
             unsupported.update(missing_faces.values())
@@ -1950,7 +1987,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
     if unsupported and not skip_unsupported:
         missing = "; ".join("#%d (%s)" % (sid, why) for sid, why in sorted(omitted_solids.items()))
         raise StepError("STEP: unsupported %s; incomplete solids %d/%d: %s"
-                        % (_counts(unsupported), len(omitted_solids), len(solids), missing))
+                        % (_counts(unsupported), len(omitted_solids), len(solids), missing), reason="unsupported")
     representations = list(_representations(model))
     mm, rad, uncertainty = _units(model, set(solids), representations)
     placement = _mapped_placement(model, solids, maps, representations, mm, rad) if maps else None
@@ -1961,16 +1998,16 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         try:
             mesh, opened, volume, deviation, gap = _mesh_solid(model, shells, mm, rad, tol, limit, allowance)
         except StepError as err:
-            raise StepError("STEP: solid #%d: %s" % (sid, err)) from err
+            raise _with_detail("STEP: solid #%d" % sid, err) from err
         if mesh is not None:
             if placement is not None:
                 rotation, translation = placement
                 vertices = mesh[0] @ rotation + translation
                 if not np.isfinite(vertices).all():
-                    raise StepError("STEP: a mapped part has non-finite mesh coordinates")
+                    raise StepError("STEP: a mapped part has non-finite mesh coordinates", reason="placement")
                 moved = np.linalg.norm((vertices - translation) @ rotation.T - mesh[0], axis=1).max()
                 if moved > min(tol / 4, _slop(mesh[0])):
-                    raise StepError("STEP: placing this part would lose too much coordinate precision")
+                    raise StepError("STEP: placing this part would lose too much coordinate precision", reason="placement")
                 mesh = (vertices, mesh[1])
             parts.append(mesh)
             faces_meshed += sum(len(s.faces) for s in shells)
@@ -1980,7 +2017,8 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         error = max(error, deviation)
         source_gap = max(source_gap, gap)
     if not parts:
-        raise StepError("STEP: 0 of %d solids produced triangles; unsupported %s" % (len(solids), _counts(unsupported)))
+        raise StepError("STEP: 0 of %d solids produced triangles; unsupported %s" % (len(solids), _counts(unsupported)),
+                        reason="no_solid")
     result = _join_meshes(parts)
     closed = len(volumes) == len(solids) and open_edges == 0
     faces_in_file = sum(len(s.faces) + len(s.omitted) for shells in plans.values() for s in shells)
@@ -2048,10 +2086,11 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     try:
         model = _Model(parse_step_text(text, max_entities=max_entities, max_depth=max_depth))
         mesh, info = _read_solid_meshes(model, tol, max_points_per_face, skip_unsupported)
-    except StepError:
-        raise
+    except StepError as err:
+        reason = err.reason or "invalid_file"
+        raise StepError(f"{_REFUSAL[reason]} ({err})", reason=reason) from err
     except (ValueError, IndexError, KeyError, TypeError, OverflowError, RecursionError) as err:
-        raise StepError("STEP: invalid entity data: %s" % err) from err
+        raise StepError(f"{_REFUSAL['invalid_file']} (Invalid entity data: {err})", reason="invalid_file") from err
     if info["omitted_surface_models"] and not return_info:
         names = [f"{item['name']!r} ({item['type']}, entity #{item['id']})" if item["name"]
                  else f"{item['type']} (entity #{item['id']})" for item in info["omitted_surface_models"]]

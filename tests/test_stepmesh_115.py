@@ -417,8 +417,10 @@ def test_refuses_untrusted_and_unsupported():
     # Two unsupported faces, identified by name, count and ID. / 非対応の二面を名前・件数・ID で通知する。
     bad = good.replace("CYLINDRICAL_SURFACE(", "SURFACE_OF_LINEAR_EXTRUSION(")
     bad = bad.replace("PLANE('',#", "B_SPLINE_SURFACE('',#", 1)
-    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, SURFACE_OF_LINEAR_EXTRUSION x 1"):
+    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, SURFACE_OF_LINEAR_EXTRUSION x 1") as refused:
         S.read_step_mesh(bad)
+    assert refused.value.reason == "unsupported" and str(refused.value).startswith(
+        "This STEP file uses unsupported solid or surface geometry. Export a solid B-rep, STL or 3MF.")
     with pytest.raises(S.StepError, match="requires return_info"):
         S.read_step_mesh(bad, skip_unsupported=True)
     _, r = _read(bad, skip_unsupported=True)
@@ -602,8 +604,11 @@ def test_single_mapped_solid_is_rigidly_placed(operator):
     np.testing.assert_allclose(vertices.max(0), [6, -2, 12])
     assert info["volume_mm3"] == pytest.approx(8)
     w.lines[-1] = f"#{target_rep}=SHAPE_REPRESENTATION('',(#{use},#{use}),#{context});"
-    with pytest.raises(S.StepError, match="multiple mapped parts"):
+    with pytest.raises(S.StepError, match="multiple mapped parts") as refused:
         _read(placed())
+    advice, detail = str(refused.value).split(" (", 1)
+    assert "Export one part at a time" in advice and "#" not in advice
+    assert f"#{use}" in detail and refused.value.reason == "assembly"
     w.lines[-1] = f"#{target_rep}=DRAUGHTING_MODEL('',(#{use}),#{context});"
     (vertices, _), _ = _read(placed())
     np.testing.assert_allclose(vertices.min(0), [1, 2, 3])
