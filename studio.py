@@ -966,7 +966,11 @@ class PipelineModel:
 
     Each stage's result is cached, keyed by the stage prefix (op, a, b of every stage up to
     and including it) and the base-image version; a knob drag on stage *i* recomputes only
-    stages *i..* (see :meth:`result_upto`)."""
+    stages *i..* (see :meth:`result_upto`). The base image is a read-only snapshot.
+    Assign ``image`` or call :meth:`set_image` to replace it.
+
+    入力画像は読み取り専用のスナップショットとして保持する。画像の差し替えは
+    ``image`` への代入か :meth:`set_image` を使う。"""
 
     def __init__(self, image=None):
         self._change_callback = None
@@ -980,7 +984,7 @@ class PipelineModel:
         self._last = (0, -1)                  # (stages served from cache, last index reached) of the last call
         self._fail = None                     # (stage index, stage key, image version, exception) of the last failed run
         self._thumbs: dict = {}               # stage index -> (image version, stage key, small uint8 thumb or None, kind)
-        self._image = None if image is None else np.asarray(image, np.float64)
+        self._image = self._snapshot_image(image)
         self._stages: list[list] = []         # [ [name, a, b], ... ]
         #: display / config directive lines (dev_* / set_system / disp_*) that belong
         #: to the program but are not stages; persisted in to_dict() when non-empty
@@ -1020,13 +1024,22 @@ class PipelineModel:
             self._cache_evict(protect=stage_index)
         return True
 
+    @staticmethod
+    def _snapshot_image(value):
+        """Own a read-only snapshot / 読み取り専用の画像の複製を保持する。"""
+        if value is None:
+            return None
+        owned = np.array(value, dtype=np.float64, copy=True, order="K")
+        owned.setflags(write=False)
+        return owned.view()
+
     @property
     def image(self):
         return self._image
 
     @image.setter
     def image(self, value):
-        self._image = None if value is None else np.asarray(value, np.float64)
+        self._image = self._snapshot_image(value)
         self._img_ver += 1                    # any new base image drops every cached stage
         self._cache_clear()
         self._notify_changed()

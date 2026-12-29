@@ -7,6 +7,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.0 — Unreleased
 
+### Fixed
+
+- Large-image halo tiling uses the measured operator table and checks the requested halo and border. Pointwise
+  `threshold` runs with no halo. Use `fullseye.run_tiled` for `mean_box`, which carries running sums across strips
+  to preserve threshold decisions. Custom tile functions require `trusted_callable=True`.
+- Fullseye Studio keeps a read-only copy of the input image so cached results stay consistent when the caller
+  edits the original array. Assign a new image or call `set_image` to update the pipeline input.
+
 ### Results that say why an answer is undecided
 
 - Seven new operators return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` and `least_effort_pose`. Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
