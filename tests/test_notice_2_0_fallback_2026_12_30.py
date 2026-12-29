@@ -58,3 +58,33 @@ def test_two_operators_in_one_call_give_one_warning():
 def test_a_policy_from_the_environment_counts_as_chosen(monkeypatch):
     monkeypatch.setenv("FULLSEYE_ON_ERROR", "fallback")
     assert ANNOUNCED not in str(warned(lambda: fs.apply(GRAY, NEEDS_COLOUR))[1][0].message)
+
+
+def test_a_template_left_by_set_match_template_is_announced_once_and_the_new_call_gives_the_same():
+    template = GRAY[6:14, 8:16]
+    fs.clear_fallbacks(reset_warnings=True)
+    fs.set_match_template(template)
+    try:
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            old = [fs.apply(GRAY, "ncc_locate") for _ in range(2)][0]
+    finally:
+        fs.set_match_template(None)
+    seen = [w for w in seen if w.category is FutureWarning]
+    assert len(seen) == 1 and "template=" in str(seen[0].message) and seen[0].filename == __file__
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FutureWarning)
+        np.testing.assert_array_equal(fs.apply(GRAY, "ncc_locate", template=template), old)
+
+
+def test_the_old_moments_name_is_announced_on_the_gpu_route_too(monkeypatch):
+    import accel
+    import api
+    monkeypatch.setattr(accel, "run_batch", lambda name, batch, a, b, device: [0.5])
+    monkeypatch.setattr(accel, "_HAS_TORCH", False, raising=False)
+    mask = (GRAY > 0.5).astype(float)
+    for name, expected in (("moments_region_2nd_invar", 1), ("moments_region_2nd", 0)):
+        with warnings.catch_warnings(record=True) as seen:
+            warnings.simplefilter("always")
+            assert api._try_accel(fs.find_op(name), mask, 0.5, 0.5, "cuda") == 0.5
+        assert len([w for w in seen if w.category is DeprecationWarning]) == expected

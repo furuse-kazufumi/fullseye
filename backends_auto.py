@@ -3201,15 +3201,21 @@ def _safe(fn, out_sort=None):
     return guard(fn, out_sort)
 
 
+_ALIAS_OF: dict = {}                                     # 廃止予定の別名 -> 正式名 / deprecated name -> its operator
+
+
+def _warn_deprecated_alias(alias, *, stacklevel):
+    """廃止予定の別名の予告。GPU の経路は別名の関数を通らないので、そこからも呼ぶ。 / Also called where a GPU route skips the alias."""
+    warnings.warn("%s is deprecated and will be removed in 2.0; use %s instead" % (alias, _ALIAS_OF[alias]),
+                  DeprecationWarning, stacklevel=stacklevel + 1)
+
+
 def _deprecated_alias(target, alias, canonical):
     """Wrap *target* as a still-registered compatibility alias / 互換別名にする。"""
+    _ALIAS_OF[alias] = canonical
+
     def fn(v, a, b):
-        warnings.warn(
-            "%s is deprecated and will be removed in 2.0; use %s instead"
-            % (alias, canonical),
-            DeprecationWarning,
-            stacklevel=3,
-        )
+        _warn_deprecated_alias(alias, stacklevel=3)
         return target(v, a, b)
     fn.__name__ = alias
     return fn

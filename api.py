@@ -3410,7 +3410,11 @@ def _try_accel(op, v, a, b, device):
             # torch を持たない差し替えの accel 表(故障注入の門)は従来どおり kernel を呼ぶ。
             raise RuntimeError("torch.cuda.is_available() is False")
         if backend is accel:
-            return backend.run_batch(accel_name, [v], a, b, device)[0]
+            out = backend.run_batch(accel_name, [v], a, b, device)[0]
+            from backends_auto import _ALIAS_OF, _warn_deprecated_alias
+            if op.name in _ALIAS_OF:
+                _warn_deprecated_alias(op.name, stacklevel=2)
+            return out
         if op.in_kind == "volume":
             return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
         template = _ops._MATCH_CTX.get("template")
@@ -3832,7 +3836,9 @@ def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
         device = "cpu"
     shadow = decision.get("path") == "allow_single" and decision["device"] == "cuda"
     if template is None:
-        return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        out = _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        _notice_hidden_template(name)
+        return out
     template = _check_template(template, name, policy, allow_nonfinite)
     prev = _ops._MATCH_CTX.get("template")
     _ops.set_match_template(template)
@@ -3840,6 +3846,23 @@ def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
         return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
     finally:
         _ops.set_match_template(prev)
+
+
+def _notice_hidden_template(name):
+    """``set_match_template`` で先に置いたテンプレートを使った呼び出しに、2.0.0 での書き方を op ごとに 1 回知らせる。
+
+    Say once per operator that 2.0.0 does not read a template left by :func:`set_match_template`.
+    """
+    op = find_op(name)
+    if op is None or op.name not in ("ncc_locate", "shape_locate") or _ops._MATCH_CTX.get("template") is None:
+        return
+    with _bs._LEDGER_LOCK:
+        first = (op.name, "template") not in _bs._WARNED
+        _bs._WARNED.add((op.name, "template"))
+    if first and _bs._WARN_ONCE:
+        warnings.warn("fullseye 2.0.0 will not read the template left by set_match_template in this call of apply(image, %r). "
+                      "Pass it with the call: apply(image, %r, template=...). The result is the same."
+                      % (op.name, op.name), FutureWarning, stacklevel=6)
 
 
 def _check_template(template, name, policy, allow_nonfinite=False):
