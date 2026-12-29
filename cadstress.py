@@ -105,29 +105,94 @@ def _glb_triangles(data):
     return np.concatenate(V), np.concatenate(F), parts
 
 
+def _step_face_components(V, F):
+    """Label faces connected by shared vertices / 頂点を共有する面に連結成分の番号を付ける。"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    edges = np.concatenate([F[:, :2], F[:, 1:]])
+    graph = coo_matrix((np.ones(len(edges), dtype=bool), edges.T), shape=(len(V), len(V)))
+    return connected_components(graph, directed=False)[1][F[:, 0]]
+
+
+def _step_shell_orientation_issue(V, F, six):
+    """Check nesting of separate shells / 独立した殻の入れ子と向きを確認する。"""
+    labels = _step_face_components(V, F)
+    _, groups, count = np.unique(labels, return_inverse=True, return_counts=True)
+    if len(count) == 1:
+        return None
+
+    from softmesh import _winding_number
+
+    shells = np.split(F[np.argsort(groups)], np.cumsum(count)[:-1])
+    lower, upper = np.empty((len(shells), 3)), np.empty((len(shells), 3))
+    for i, faces in enumerate(shells):
+        points = V[faces.ravel()]
+        lower[i], upper[i] = points.min(axis=0), points.max(axis=0)
+    for i, signed in enumerate(np.bincount(groups, weights=six)):
+        # The bounding box only filters candidates. Cavities must face inward.
+        # 外接箱は候補の絞り込み用。空洞の面は内向きでなければならない。
+        candidates = np.flatnonzero(((lower < lower[i]) & (upper > upper[i])).all(axis=1))
+        point = V[shells[i][0, :1]]
+        depth = sum(abs(_winding_number(point, V, shells[j])[0]) > 0.5 for j in candidates)
+        if depth % 2 and signed >= 0:
+            return "has an inner shell whose triangles face away from the cavity"
+        if depth % 2 == 0 and signed <= 0:
+            return "has a shell with no positive volume. Its triangles may face inward"
+    return None
+
+
 def _step_mass_properties(V, F, name):
-    """Mass properties of a closed, outward-wound part / 閉じた外向き部品の体積と重心。"""
+    """Mass properties from balanced edges and signed shells / 両方向が釣り合う辺と殻の符号から体積と重心を求める。"""
+    def unavailable(reason):
+        return None, None, f"part {name!r} {reason}. Volume and centroid unavailable"
+
     if not len(F):
-        return None, None, f"part {name!r} has no usable triangles (0 open edges); volume and centroid unavailable"
+        return unavailable("has no usable triangles")
     a, b = F.ravel(), F[:, [1, 2, 0]].ravel()
     _, inverse, counts = np.unique(np.minimum(a, b) * len(V) + np.maximum(a, b), return_inverse=True, return_counts=True)
     forward = np.bincount(inverse.ravel(), weights=a < b)
     open_edges = int(np.count_nonzero(counts == 1))
-    bad_edges = int(np.count_nonzero((counts > 2) | ((counts == 2) & (forward != 1))))
-    where = f"part {name!r} ({open_edges} open edges)"
+    bad_edges = int(np.count_nonzero((counts > 1) & (2 * forward != counts)))
     if open_edges or bad_edges:
-        detail = f"; {bad_edges} non-manifold or inconsistently wound edges" if bad_edges else ""
-        return None, None, f"{where} is not closed{detail}; volume and centroid unavailable"
+        issues = []
+        if open_edges:
+            issues.append(f"{open_edges} open edge" + ("s" if open_edges != 1 else ""))
+        if bad_edges:
+            issues.append(f"triangles running unevenly in the two directions along {bad_edges} "
+                          + ("edge" if bad_edges == 1 else "edges"))
+        return unavailable("has " + " and ".join(issues))
     origin = V[F[0, 0]]
     a, b, c = (V[F[:, i]] - origin for i in range(3))
     six = np.einsum("ij,ij->i", a, np.cross(b - a, c - a))
     total = float(six.sum())
-    if not np.isfinite(total) or total <= 0:
-        return None, None, f"{where} has non-positive or non-finite signed volume; volume and centroid unavailable"
+    volume = total / 6
+    if not np.isfinite(volume) or volume <= 0:
+        return unavailable("is turned inside out (negative signed volume)" if volume < 0 else
+                           "has no positive, finite volume")
+    issue = _step_shell_orientation_issue(V, F, six)
+    if issue:
+        return unavailable(issue)
     centroid = origin + np.einsum("i,ij->j", six, a + b + c) / total / 4
     if not np.isfinite(centroid).all():
-        return None, None, f"{where} has a non-finite centroid; volume and centroid unavailable"
-    return total / 6, centroid, None
+        return unavailable("has a centroid that could not be calculated")
+    return volume, centroid, None
+
+
+def _step_file_mass_properties(properties):
+    """Combine checked parts by their volumes / 検証済み部品を体積で重み付けして合算する。"""
+    warnings = [warning for _, _, warning in properties if warning is not None]
+    if len(warnings) > 5:
+        warnings = warnings[:5] + [f"and {len(warnings) - 5} more parts with volume and centroid unavailable"]
+    if not properties or warnings:
+        return None, None, warnings
+    volumes, centers, _ = zip(*properties)
+    volume = sum(volumes)
+    if np.isfinite(volume):
+        centroid = (np.asarray(volumes) / volume) @ np.asarray(centers)
+        if np.isfinite(centroid).all():
+            return volume, centroid, []
+    return None, None, ["the combined volume or centroid could not be calculated"]
 
 
 def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
@@ -145,8 +210,9 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
 
     Returns:
         ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file`` (``None`` when the file
-        names none; mm is then assumed), ``bodies`` (separate pieces), ``warnings`` and ``source``. Volume and centroid are both ``None`` if any
-        part is open or has non-positive signed volume (開いた部品や正でない符号付き体積の部品を含む場合、体積と重心は ``None``)。
+        names none; mm is then assumed), ``bodies`` (separate pieces), ``parts`` (all part names), ``warnings`` and ``source``.
+        Volume and centroid combine the individually checked parts and are both ``None`` if any part fails.
+        各部品の名前を返す。体積と重心は部品ごとの検証結果から求め、検証できない部品があればともに ``None``。
         :func:`cad_solve_stress` takes the table as its shape.
 
     Raises:
@@ -182,20 +248,13 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
     welded = weld_vertices(V, F, tol=weld_tol)
     properties = []
     for name, vrange, frange in parts:
-        local = welded if len(parts) == 1 else weld_vertices(V[vrange], F[frange] - vrange.start, tol=weld_tol)
+        local_v = V[vrange]
+        local_tol = 2e-6 * float(np.ptp(local_v, axis=0).max())
+        local = welded if len(parts) == 1 else weld_vertices(local_v, F[frange] - vrange.start, tol=local_tol)
         properties.append(_step_mass_properties(*local, name))
+    vol, centroid, mass_warnings = _step_file_mass_properties(properties)
     V, F = welded
-    vol = centroid = None
-    mass_warnings = [warning for _, _, warning in properties if warning is not None]
-    if not mass_warnings:
-        vol, centroid, warning = properties[0] if len(parts) == 1 else _step_mass_properties(V, F, ", ".join(name for name, _, _ in parts))
-        if warning is not None:
-            mass_warnings.append(warning)
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    e = np.concatenate([F[:, :2], F[:, 1:]])
-    lab = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(len(V),) * 2), directed=False)[1]
-    bodies = len(np.unique(lab[F[:, 0]]))
+    bodies = len(np.unique(_step_face_components(V, F)))
     warn = []
     if not units:
         warn.append("the file names no length unit; mm is assumed")
@@ -207,7 +266,8 @@ def cad_read_step(path, *, tolerance_mm=0.01) -> dict:
         warn.append(f"the file holds {bodies} separate bodies; a stress calculation needs one")
     warn.extend(mass_warnings)
     return {"vertices_mm": V, "faces": F, "size_mm": size, "volume_mm3": vol, "centroid_mm": centroid,
-            "unit_in_file": ", ".join(units) or None, "bodies": bodies, "warnings": warn, "source": os.path.basename(path)}
+            "unit_in_file": ", ".join(units) or None, "bodies": bodies, "parts": [{"name": name} for name, _, _ in parts],
+            "warnings": warn, "source": os.path.basename(path)}
 
 
 # --------------------------------------------------------------------------- #
