@@ -116,8 +116,8 @@ def test_unresolvable_bend_and_noise_parameters():
         fs.section_wall_thickness([_box(0, 0, 10, 2)], opposite_deg=181)
     with pytest.raises(ValueError, match="round_tol"):
         fs.section_holes([_box(0, 0, 10, 5)], round_tol=float("nan"))
-    wall = fs.section_wall_thickness([_box(0, 0, 12, 2)])
-    assert wall["noise_source"] == "unavailable" and wall["min_mm"] == pytest.approx(2)
+    with pytest.raises(ValueError, match="point noise cannot be estimated.*noise_mm"):
+        fs.section_wall_thickness([_box(0, 0, 12, 2)])
 
 
 def test_sheet_tolerances_change_acceptance():

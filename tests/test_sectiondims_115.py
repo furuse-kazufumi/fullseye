@@ -91,7 +91,7 @@ def test_wall_thickness_tube_and_taper():
     # stay inside the end faces have diameters cos(a) / (1 - cos(a) / 40) at the thin end and
     # 3 cos(a) / (1 + cos(a) / 40) at the thick end (a: the wall's slope angle)
     strip = np.array([[0, -0.5], [40, -1.5], [40, 1.5], [0, 0.5]], float)
-    r = S.section_wall_thickness([strip], step_mm=0.05)
+    r = S.section_wall_thickness([strip], step_mm=0.05, noise_mm=0.)
     ca = math.cos(math.atan(1 / 40))
     assert r["min_mm"] == pytest.approx(ca / (1 - ca / 40), abs=0.01)
     assert r["max_mm"] == pytest.approx(3 * ca / (1 + ca / 40), abs=0.01)

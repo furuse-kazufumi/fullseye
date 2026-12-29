@@ -20,7 +20,7 @@ def test_wall_interval_and_diameter_witness():
     assert result["min_mm"] == pytest.approx(diameter)
     assert fs.annotate_dimension_layout(*result["min_at"])["length_px"] < diameter
     assert result["min_label"].startswith(f"{diameter:.6g} ± ")
-    assert fs.section_wall_thickness([[[0, 0], [10, 0], [10, 10], [0, 10]]])["dimension"] == "shape_width"
+    assert fs.section_wall_thickness([[[0, 0], [10, 0], [10, 10], [0, 10]]], noise_mm=0.)["dimension"] == "shape_width"
 
 
 def test_slot_dimensions_and_mesh_chord_allowance():
