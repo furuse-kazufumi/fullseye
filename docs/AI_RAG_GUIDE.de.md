@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: d97feb43833e -->
+<!-- i18n-source-sha: b7bb9e49b23a -->
 # Fullseye als RAG eines KI-Assistenten nutzen (für Claude Code)
 
 <!-- i18n-switcher -->
@@ -18,7 +18,7 @@ Nur mit den Dokumenten ausgestattet, fanden Codex und Copilot beide **beim erste
 1. **Nach Aufgabe** → [`docs/CAPABILITIES.en.md`](CAPABILITIES.en.md). Eine Datei pro Aufgabe (`docs/capabilities/`) mit **empfohlener Pipeline (geordnete Ops) / Alternativen / Grenzen / Kalibrierung auf reale Maße**; `tests/test_capabilities.py` prüft, dass jeder Op existiert und die **Typen (in → out) von Schritt zu Schritt verketten**.
 2. **Mit eigenen Worten, was man tun will** → `fullseye-rag search` / `fullseye.search_ops` (nächster Abschnitt).
 3. **Nach Op-Name oder Begriff** → [`docs/ops/INDEX.md`](ops/INDEX.de.md) → Familienindex → Op-Notiz.
-4. **Programmatisch** → `fs.op_find(query)` (Freitext, Wortstämme) / `fs.op_assist(op)` (Spezifikation, Presets, mögliche Folge-Ops) / `fs.op_path(from_sort, to_sort)` (Op-Kette von Typ A nach Typ B) / `fs.op_producers(sort)` (Ops, die einen Typ erzeugen) / `fs.op_accepts(op)` (gemessen akzeptierte Typen); auf der Kommandozeile `fullseye has <op>` (auch mit HALCON-Namen).
+4. **Programmatisch** → `fs.op_find(query)` (Freitext, Wortstämme) / `fs.op_assist(op)` (Spezifikation, Presets, mögliche Folge-Ops) / `fs.op_path(from_kind, to_kind)` (Op-Kette von Typ A nach Typ B) / `fs.op_producers(data_kind)` (Ops, die einen Typ erzeugen) / `fs.op_accepts(op)` (gemessen akzeptierte Typen); auf der Kommandozeile `fullseye has <op>` (auch mit HALCON-Namen).
 5. **Indexdateien** → [`docs/OP_INDEX.json`](OP_INDEX.json) (Typverträge aller Ops) und das im Wheel mitgelieferte `OP_CATALOG.md`.
 
 **In Windows-Shells die Notizen ausdrücklich als UTF-8 lesen** — sie sind UTF-8 ohne BOM; mit der Standard-Codepage geöffnet wird der japanische Text zu Zeichensalat, und eine KI schließt „nicht vorhanden“, obwohl sie ihn nur nicht lesen konnte (bei Codex so passiert). PowerShell: `Get-Content -Encoding utf8`; Python: `PYTHONUTF8=1`.
@@ -31,6 +31,8 @@ Nur mit den Dokumenten ausgestattet, fanden Codex und Copilot beide **beim erste
 fullseye-rag search "Rauschen entfernen"     # Befehl (läuft schon mit pip install fullseye)
 fullseye-rag search "edge detection" -k 5 --lang de
 ```
+
+Mit `--in-kind` und `--out-kind` filtern Sie nach der Ein- und Ausgabe-Datenart.
 ```python
 import fullseye
 fullseye.search_ops("Kantenerkennung", k=5)  # Python; über MCP: fullseye_find_ops
@@ -89,7 +91,7 @@ py -3.11 tools/setup_claude_rag.py --uninstall  # Deinstallation
 
 Das mitgelieferte Skill `skills/fullseye-ops` wird nach `~/.claude/skills/fullseye-ops` kopiert, und die Zeile `FULLSEYE_REPO =` in SKILL.md wird **automatisch auf den absoluten Pfad dieses Checkouts fixiert** (damit die KI unabhängig davon, in welchem Projekt sie arbeitet, weiß, wo sich der Korpus befindet). Bei einem Checkout, in dem der Korpus (`docs/ops`) nicht gefunden wird, wird die Installation verweigert (fail-closed).
 
-Von da an ruft Claude Code bei Themen aus Bildverarbeitung und geometrischem Sehen dieses Skill automatisch auf und arbeitet nach dem Ablauf: `docs/ops` durchsuchen (retrieve) → Ops auswählen, deren Typen (sort) zusammenpassen, und implementieren → mit dem mitgelieferten Worked Example verifizieren. Der Skill-Text selbst ist die "Bedienungsanleitung für die KI". Wer es manuell installieren möchte, kann `skills/fullseye-ops` einfach nach `~/.claude/skills/` kopieren — das funktioniert ebenfalls (nur ohne die Pfadfixierung sucht die KI den Repository-Ort jedes Mal neu).
+Von da an ruft Claude Code bei Themen aus Bildverarbeitung und geometrischem Sehen dieses Skill automatisch auf und arbeitet nach dem Ablauf: `docs/ops` durchsuchen (retrieve) → Ops auswählen, deren Datenarten zusammenpassen, und implementieren → mit dem mitgelieferten Worked Example verifizieren. Der Skill-Text selbst ist die "Bedienungsanleitung für die KI". Wer es manuell installieren möchte, kann `skills/fullseye-ops` einfach nach `~/.claude/skills/` kopieren — das funktioniert ebenfalls (nur ohne die Pfadfixierung sucht die KI den Repository-Ort jedes Mal neu).
 
 ## Tier 2 (optional): geclusterter Korpus — eine erweiterte Form mit externen Werkzeugen
 
@@ -128,7 +130,7 @@ Optische Messtechnik und Zuverlässigkeit der Sichtprüfung (POD, Laser-Speckle,
 ## Warum das funktioniert (die Designbegründung)
 
 1. **md = einzige Quelle der Wahrheit**: Die Notizen werden deterministisch automatisch aus der Registry erzeugt, und ein CI-Drift-Test erzwingt, dass die committete Notiz gleich der aus dem aktuellen Code erzeugten Notiz ist. **Das Dokument, das die KI liest, und der tatsächliche Code sind immer dieselbe Version** (Frontmatter `version` + Fingerprint).
-2. **Typ-(Sort-)Vertrag**: Jede Notiz trägt `in:`/`out:` sowie "verwandte Ops, deren Typen zusammenpassen", sodass die KI eine Pipeline **unter gleichzeitiger Typprüfung** zusammensetzen kann.
+2. **Vertrag über Datenarten**: Jede Notiz trägt `in:`/`out:` sowie "verwandte Ops, deren Typen zusammenpassen", sodass die KI eine Pipeline **unter gleichzeitiger Typprüfung** zusammensetzen kann.
 3. **Verifizierbar**: Jeder Op verfügt über ein Worked Example mit Ground Truth (`examples/` / `examples_3d/`), sodass die KI ihren eigenen Vorschlag selbst ausführen und überprüfen kann.
 4. **Durchgängig bis zur Anzeige**: Öffnet man Studio (`fullseye-studio`, oder `python -m studio`, wenn die Shell den Befehl nicht findet; in einem nicht installierten Checkout `py -3.11 studio.py` aus dem Wurzelverzeichnis), kann ein Mensch das von der KI zusammengestellte Ergebnis als Bildfenster bzw. 3D-Ansicht auf demselben Bildschirm prüfen (über `dev_open_window` u. Ä. lassen sich auch mehrere Fenster aus einem Skript heraus anordnen).
 

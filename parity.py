@@ -90,7 +90,7 @@ def _diff(a, b, out_sort):
 
 
 def analyze():
-    # group comparable registry ops (same halcon name, same in/out sort, image or region in)
+    # group comparable registry ops (same halcon name, same in/out data kind, image or region in)
     groups = {}
     for op in ops.REGISTRY:
         h = (op.halcon or "").strip()

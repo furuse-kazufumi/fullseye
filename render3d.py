@@ -59,8 +59,8 @@ Frame / array conventions (matching the rest of the library):
                    triangle covers the pixel. A pinhole camera looks down its
                    local ``-Z`` (OpenGL convention), so a visible point has
                    camera-space ``z < 0`` and ``depth = -z_camera > 0``. This is
-                   the ``image`` sort's grid with a metric (not [0,1]) range.
-  * ``silhouette`` float64 (H, W) binary — the ``region`` sort. 1 where a triangle
+                   the ``image`` data kind's grid with a metric (not [0,1]) range.
+  * ``silhouette`` float64 (H, W) binary — the ``region`` data kind. 1 where a triangle
                    covers the pixel, 0 elsewhere.
   * ``normals``    float64 (H, W, 3) — per-face (flat) camera-space unit surface
                    normal oriented toward the camera; the zero vector where empty.

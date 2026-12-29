@@ -410,3 +410,68 @@ def test_3d_and_c_discovery_projections():
     newer = json.loads(c_find_ops('{"query":"otsu","limit":1,"data_kind_keys":true}'))
     assert "in_kind" not in legacy["ops"][0]
     assert newer["ops"][0]["out_kind"] == legacy["ops"][0]["out_sort"] == "region"
+
+
+def test_a_note_is_shown_as_it_is_written(monkeypatch, tmp_path):
+    """Studio・MCP・生成物は説明の文を書き換えない: 並べ替えの sort・例のコード・リンク先はそのまま。"""
+    from fullseye.mcp import catalog
+    body = '# x\n\ntable sort by age\n\n```python\nprint("table sort")\n```\n\n[file](table sort.csv)\n'
+    assert not hasattr(_data_kind, "_data_kind_prose")
+    note = tmp_path / "gaussian.md"
+    note.write_text(body, encoding="utf-8")
+    monkeypatch.setattr(catalog, "ROOT", str(tmp_path))
+    found = catalog.Catalog.load(with_facade=False)
+    entry = next(e for e in found.entries.values() if len(e.variants) == 1)
+    entry.note_paths = entry.variants[0].note_paths = [str(note)]
+    assert found.help(entry.name)["body"] == body
+
+
+def test_the_descriptions_of_the_operators_say_data_kind():
+    """7 言語の説明に、データ種の意味の「sort」が残っていない(並べ替えの sort と引数名は別)。"""
+    import os
+    import re
+    import sys
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(root, "tools"))
+    try:
+        import opdocs
+    finally:
+        sys.path.pop(0)
+    records = opdocs._records()[0]
+    kinds = "|".join(sorted({re.escape(str(r[k])) for r in records for k in ("in", "out") if r.get(k) and str(r[k]).isidentifier()} | {
+        "image", "region", "feature", "match", "table", "points", "mesh", "qimage", "rgbimage", "matrix", "keypoints", "measurement"},
+        key=len, reverse=True))
+    old = re.compile(r"(?:``(?:%s)``|\b(?:image|feature|region|data|declared|input|output))[ -][Ss]orts?(?![A-Za-z_])|"
+                     r"[Ss]ort ``(?:%s)``" % (kinds, kinds))
+    texts = [(r["name"], "source", r.get("doc") or "") for r in records]
+    for table in (opdocs.summary_i18n(), opdocs.rest_i18n()):
+        texts += [(key, lang, text) for key, entry in table.items() for lang, text in entry.items() if isinstance(text, str)]
+    assert len(texts) > 10000
+    left = [(name, lang, old.search(text)[0]) for name, lang, text in texts if old.search(text)]
+    assert not left, left[:10]
+
+
+def test_a_method_set_on_one_engine_is_used():
+    """1 つのエンジンに直接置いた ``input_sort`` / ``output_sort`` も尊重する。"""
+    from engine import FullseyeEngine, pipeline_interface
+    e = FullseyeEngine.from_ops("abs_image")
+    assert pipeline_interface(e)["inputs"][0]["sort"] == "image"
+    e.input_sort = lambda: "region"
+    e.output_sort = lambda: "feature"
+    found = pipeline_interface(e)
+    assert (found["inputs"][0]["sort"], found["outputs"][0]["sort"]) == ("region", "feature")
+
+
+def test_a_callback_of_the_viewer_is_inspected_once(monkeypatch):
+    """値を見せるたびに関数を調べない。古い ``sort=`` の拡張にも渡る。"""
+    import fullseye_view_kinds as kinds
+    seen = []
+    real = kinds.signature
+    monkeypatch.setattr(kinds, "signature", lambda fn: seen.append(fn) or real(fn))
+    kinds._data_kind_word.cache_clear()
+    value = np.zeros((3, 3))
+    for _ in range(4):
+        kinds.pack(value)
+    assert seen and len(seen) == len(set(seen))
+    assert kinds._data_kind_word(lambda value, kind=None, sort=None: None) == "sort"
+    assert kinds._data_kind_word(lambda value, kind=None, data_kind=None: None) == "data_kind"

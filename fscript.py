@@ -1412,7 +1412,7 @@ def _unwrap_iconic(v):
 
 
 def _wrap_registry_out(out, out_sort, inp):
-    """Re-wrap a registry op's raw output into the typed model by declared sort."""
+    """Re-wrap a registry op's raw output into the typed model by declared data kind."""
     if out_sort == "region":
         return out if isinstance(out, Region) else Region(np.asarray(out) > 0)
     if out_sort == "image":

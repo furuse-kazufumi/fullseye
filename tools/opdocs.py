@@ -48,7 +48,6 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 
-from _data_kind import data_kind_prose
 
 DOCS = os.path.join(_ROOT, "docs", "ops")
 HELP_ROOT = os.path.join(_ROOT, "studio_assets", "op_help")
@@ -1568,22 +1567,22 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
         _src_summary, rest = summary_and_rest(rec["doc"])
         summ, translated = op_summary(rec, lang)
         if verbatim_doc:
-            lines.append(data_kind_prose(rec["doc"]))
+            lines.append(rec["doc"])
         # 断り書きを出すかは「読み手の言語で書かれているか」で決める —— 表を引けたかでは
         # ない。原文が英語の op を英語の読者に出すとき「未訳です」と断るのは嘘になる。
         elif translated:
-            lines.append(data_kind_prose(summ))
+            lines.append(summ)
             if rest:
                 lines.append("")
                 rest_out, rest_ok = op_rest(rec, lang)
                 if not rest_ok:
                     lines.append(T("> 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。", lang))
                     lines.append("")
-                lines.append(data_kind_prose(rest_out))
+                lines.append(rest_out)
         else:
             lines.append(T("> この op の説明はまだ訳がありません。原文をそのまま載せます。", lang))
             lines.append("")
-            lines.append(data_kind_prose(rec["doc"]))
+            lines.append(rec["doc"])
         import formula_ops
         if name in formula_ops.OP_FORMULAS:                    # 式の表を持つ op: 組んだ式と、記号がどの引数か
             found = formula_ops.op_formula(name)

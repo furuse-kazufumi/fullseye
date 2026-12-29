@@ -38,7 +38,7 @@ from typing import Any
 import numpy as np
 
 from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
-from _data_kind import AliasConflict, kind_keywords
+from _data_kind import _AliasConflict, _kind_keywords
 import fullseye_time
 import fullseye_view_kinds
 from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_message
@@ -2761,7 +2761,7 @@ def _unused_knob_cautions_for_stages(stages: list[dict]) -> list[str]:
     return cautions
 
 
-@kind_keywords(start_sort="start_kind")
+@_kind_keywords(start_sort="start_kind")
 def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, *,
                       max_stages: int | None = None, bindings: dict | None = None,
                       store: HandleStore | None = None, outputs: list[str] | None = None,
@@ -3186,7 +3186,7 @@ def _python_stage_inputs(args, in_sorts, name):
     を通る(敵対的検証 C2)のに、``python`` の段(``phase_correlation_shift`` / ``polarization_render`` /
     ``deflectometry_phase_to_slope`` の 2 入力と ``fringe_ftp_phase`` など)は値をそのまま関数に渡していた ——
     ``.npy`` から読んだ uint8 のハンドルが、同じパイプラインの ``gauss_filter`` では拒否されるのに、
-    こちらでは 0..255 の値のまま黙って計算された。入力ごとに、宣言 sort が dtype 契約の対象
+    こちらでは 0..255 の値のまま黙って計算された。入力ごとに、宣言データ種 が dtype 契約の対象
     (``image`` / ``color`` / ``volume``)なら :func:`api._contract_dtype` を strict で当て(整数・bool は拒否、
     float16/32 は float64 へ無損失に昇格)、非有限値は ``fullseye.apply`` と同じ文で拒否する。
     それ以外の sort(``points`` / ``seq<image>`` / ``polsweep`` ...)は型つきの値の表現が別なので触らない。
@@ -5915,7 +5915,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
     try:
         try:
             normalized, preferred = normalize_arguments(schema, args, notices)
-        except AliasConflict as exc:
+        except _AliasConflict as exc:
             raise ArgError(str(exc), data={"field": exc.new, "legacy_field": exc.old}) from None
         with fullseye_view_kinds._checked_files(check):
             a = _validate(schema, _plain_view_args(name, normalized) if normalized is not None else {})

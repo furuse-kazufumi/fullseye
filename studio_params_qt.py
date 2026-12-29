@@ -30,7 +30,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_params_model as M
 import studio_settings
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 __all__ = ["ParamsPanel", "ParamsWindow", "show_params_window", "main", "ROW_EXTRA_PX", "BUTTON_PX", "GAP_PX",
            "MARK_DIFFER", "MARK_PARTIAL", "MARK_NOTATION", "MARK_USED"]
@@ -392,7 +392,7 @@ class _ToolStrip(QtWidgets.QWidget):
         n = len(self._buttons)
         return n * px + (n - 1 - len(self._heads)) * gap + len(self._heads) * group_gap if n else 0
 
-    @guard_paint
+    @_guard_paint
     def paintEvent(self, ev: QtGui.QPaintEvent) -> None:
         """群の間に細い線を 1 本(設計書 P04-2)。色は theme の役割 line、無ければパレットの Mid。"""
         if not self._heads:

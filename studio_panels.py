@@ -26,7 +26,7 @@ import re
 import studio_layout
 import studio_settings
 import studio_theme
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 #: Saved dock states are reused only from the same layout version ("3" = before the panel bar).
 LAYOUT_VERSION = "4"
@@ -1318,7 +1318,7 @@ def flow_classes():
                 b.setIcon(ic)
                 b.setIconSize(QtCore.QSize(side, side))
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _ev):
             if not self._seps and not self.overlay and self.kind != "tabs":
                 return
@@ -1365,7 +1365,7 @@ def flow_classes():
         def minimumSizeHint(self):
             return self.sizeHint()
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _ev):
             p = studio_theme.PALETTES[studio_theme.current_name()]
             with QtGui.QPainter(self) as painter:
@@ -2429,7 +2429,7 @@ def make_brand_status(parent, name="Fullseye Studio", icon=None, log=None, tr=No
             dpr = max(1, int(round(self.devicePixelRatioF() + 0.49)))
             return icon_frames(self.icon, 22, self.motion, BRAND_FRAMES, dpr)[k % BRAND_FRAMES]
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _ev):
             p = studio_theme.PALETTES[studio_theme.current_name()]
             cur = self.current()

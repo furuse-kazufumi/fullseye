@@ -34,7 +34,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import api
 import imgio
 import recipes
-from _data_kind import data_kind_prose
 import engine        # pipeline validation (Problems panel) — diagnose_stages
 import param_specs   # per-op knob presentation (label / range / unit / int / choice / bool)
 import flow          # v14 perception panel
@@ -51,7 +50,7 @@ import studio_layout
 import studio_project
 import studio_settings
 from defs_io import atomic_write
-from fullseye_view_paint import grab_picture, guard_paint
+from fullseye_view_paint import _grab_picture, _guard_paint
 from json_safety import _loads_limited
 
 
@@ -5042,14 +5041,14 @@ def _op_row(name):
 def _upstream_sort(stages, insert_at):
     """The sort that flows into insertion position *insert_at* (the "previous stage's output").
 
-    Threads the declared sorts of the ACTIVE stages before *insert_at* with the very rule the
+    Threads the declared data kinds of the ACTIVE stages before *insert_at* with the very rule the
     runtime uses to refuse a chain (``api._check_chain_sorts`` -> ``engine._thread_sort`` /
     ``engine._compatible``), so "hidden in the operator list" means exactly "would be refused
     before any stage runs". Returns ``(sort, (index, op_name))``.
 
     * no active stage before *insert_at* -> ``(None, None)``: the first stage meets the input
       image, which ``api._coerce_input`` matches at the entry (a grey image into a region op is
-      binarised, a mask into an image op is accepted), so the declared sort says nothing there
+      binarised, a mask into an image op is accepted), so the declared data kind says nothing there
       and the list is not narrowed;
     * a bypassed stage is not part of the chain (same as the Problems panel);
     * an unknown op threads ``"any"`` (same as ``engine.diagnose_stages``: do not narrow past it).
@@ -5367,7 +5366,7 @@ def _looks_binary(x) -> bool:
 def holdout_metric(out, gt):
     """An honest comparison metric for one holdout pair: IoU for equal-shape binary
     masks, PSNR (dB) for equal-shape intensity images, or None when the pair cannot be
-    compared (different shapes / non-image sorts) — so nothing is over-claimed."""
+    compared (different shapes / non-image data kinds) — so nothing is over-claimed."""
     out = np.asarray(out); gt = np.asarray(gt)
     if out.ndim not in (2, 3) or out.shape != gt.shape:
         return None
@@ -5981,7 +5980,7 @@ def _sync_view_class(QtWidgets, QtGui, QtCore):
             super().mouseMoveEvent(e)
             self._sync_hover(e)
 
-        @guard_paint
+        @_guard_paint
         def drawForeground(self, painter, rect):
             if self._pm is None and self._msg:
                 painter.save()
@@ -6499,7 +6498,7 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             if not path:
                 return
             try:
-                pixmap = grab_picture(self)
+                pixmap = _grab_picture(self)
                 def write(temporary):
                     if not pixmap.save(temporary):
                         raise OSError("could not write %s" % path)
@@ -6655,7 +6654,7 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             self._frame = None
             self.update()
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, ev):
             if self._frame is None:
                 self._frame = self.frame_rgb()
@@ -7475,7 +7474,7 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
         if os.path.exists(p):
             try:
                 with open(p, encoding="utf-8") as f:
-                    return help_plain_markup(_abs_fig_src(data_kind_prose(f.read()), _help_fig_root()))
+                    return help_plain_markup(_abs_fig_src(f.read(), _help_fig_root()))
             except Exception:
                 break
     m = meta or {}
@@ -7486,7 +7485,7 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
         def _esc(s):
             return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         sig = _esc(op_signature_detail(m)).replace("\n", "<br>")
-        desc = _esc(data_kind_prose(m.get("desc") or ""))
+        desc = _esc(m.get("desc") or "")
         return ("<h2 style='color:#f5a524;margin:0 0 4px 0'>%s "
                 "<span style='color:#8b91a0;font-size:11px'>· general-algorithm tier</span></h2>"
                 "<p style='color:#8b91a0'><b>%s</b></p>"
@@ -7579,7 +7578,7 @@ def op_help_html_3d(name, meta=None, lang="en", subdir="3d"):
         if os.path.exists(p):
             try:
                 with open(p, encoding="utf-8") as f:
-                    return data_kind_prose(f.read()) + opassist_html(name)
+                    return f.read() + opassist_html(name)
             except Exception:
                 pass
 
@@ -7594,7 +7593,7 @@ def op_help_html_3d(name, meta=None, lang="en", subdir="3d"):
             "<p>%s</p>"
             "<p style='color:#8b91a0;font-size:11px'>%s</p>"
             % (_e(name), _e(m.get("category", "operator")), _e(ins),
-               _e(m.get("out", "?")), _e(data_kind_prose(m.get("doc") or "")),
+               _e(m.get("out", "?")), _e(m.get("doc") or ""),
                _e(tr(_NO_HELP_PAGE_NOTE)))) + opassist_html(name)
 
 
@@ -7734,7 +7733,7 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
         def sizeHint(self):
             return QtCore.QSize(self._editor.gutter_width(), 0)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, ev):
             self._editor.paint_gutter(ev)
 
@@ -8022,7 +8021,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
         def sizeHint(self):
             return QtCore.QSize(self._editor.gutter_width(), 0)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, ev):
             self._editor.paint_gutter(ev)
 
@@ -8704,7 +8703,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._inline_moved = False
             self._set_runtime({}, None)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, ev):
             super().paintEvent(ev)
             lay = self.inline_layout()
@@ -9759,7 +9758,7 @@ def build_window(model=None, start_mode="pipeline"):
     def _search_row_takes_upstream(name):
         """Would op *name*, put in at the insertion point, be accepted by the stage before it?
 
-        The rule the runtime refuses a chain by (declared sorts, ``engine._compatible`` — the one the type filter
+        The rule the runtime refuses a chain by (declared data kinds, ``engine._compatible`` — the one the type filter
         of the browse list uses). The first stage is matched at the entry and an open ('any') upstream takes
         everything, so neither narrows; an op the registry does not know is not judged here.
 
@@ -10234,7 +10233,7 @@ def build_window(model=None, start_mode="pipeline"):
         def minimumSizeHint(self):
             return QtCore.QSize(self.fontMetrics().horizontalAdvance("1. …"), super().minimumSizeHint().height())
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, ev):
             with QtGui.QPainter(self) as p:
                 self.style().drawItemText(p, self.contentsRect(), int(self.alignment()) | int(QtCore.Qt.TextSingleLine),
@@ -16888,7 +16887,7 @@ def build_window(model=None, start_mode="pipeline"):
             except Exception:
                 break
             _help_cur.update(kind="guide", name=stem, dim="2d")
-            help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + data_kind_prose(body)))
+            help_browser.setHtml(_themed_html(help_lang_bar(stem, "2d", lang, "guide") + body))
             flash(tr("opened guide: %s") % stem)
             return
         flash(tr("guide not built: run `py -3.11 tools/opdocs.py html`"))

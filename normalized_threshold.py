@@ -113,7 +113,7 @@ def image_standardize_raw(image, method: str = "zscore", p_lo: float = 1.0,
     ``(x - median) / (1.4826 * MAD)`` で、正規分布の標準偏差と尺度を合わせる。
     ``percentile`` は *p_lo* / *p_hi* 分位点の中点を 0、両者を -1 / +1 に写す。
     出力は常に ``float64`` の生の尺度単位であり、入力のクリップはしない。この関数は
-    σ単位を必要とする数値処理向けで、``image`` sort の ``[0,1]`` 契約には登録しない。
+    σ単位を必要とする数値処理向けで、``image`` データ種 の ``[0,1]`` 契約には登録しない。
 
     Parameters
     ----------
@@ -196,7 +196,7 @@ def image_standardize(image, method: str = "zscore", p_lo: float = 1.0,
 
     :func:`image_standardize_raw` の零中心の結果を ``[-clip_sigma,
     +clip_sigma]`` でクリップし、0 を 0.5 とする強度画像へ線形変換する。標準化は本来
-    σ単位の実数を返すが、Fullseye の ``image`` sort は ``[0,1]`` が契約なので既定の
+    σ単位の実数を返すが、Fullseye の ``image`` データ種 は ``[0,1]`` が契約なので既定の
     公開 op はこの符号付き強度表現を使う。生の σ 単位が必要なら、非 image-sort の
     :func:`image_standardize_raw` を使う。
 

@@ -12,7 +12,7 @@ its pixels are ``table[codes]``: chart and picture cannot disagree, and a drag n
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import csv
 import io

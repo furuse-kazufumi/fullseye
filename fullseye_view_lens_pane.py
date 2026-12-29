@@ -20,7 +20,7 @@ import fullseye_view_lens_model as models
 from fullseye_view_lens_data import LensError, show
 from fullseye_view_lens_words import language, tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 GAP = 1
 
@@ -270,7 +270,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     done.append((QtCore.QRectF(x - wide * {"l": 0, "c": .5, "r": 1}[anchor[0]], y - high * {"t": 0, "m": .5}.get(anchor[1], 1), wide, high), text.whole))
             return done
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 try:

@@ -1,6 +1,6 @@
 """Retrieve existing human-authored pipelines; never synthesize recipe stages."""
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 import json, math
 from collections import Counter
 from importlib.resources import files

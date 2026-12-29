@@ -40,7 +40,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from _data_kind import data_kind_prose, kind_fields, kind_keywords, warn_legacy
+from _data_kind import _kind_fields, _kind_keywords, _warn_legacy
 
 # fullseye/mcp/catalog.py -> fullseye/ -> repo root
 _PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -195,7 +195,7 @@ def _frontmatter(text: str) -> dict[str, str]:
     return out
 
 
-@kind_fields(in_sort="in_kind", out_sort="out_kind")
+@_kind_fields(in_sort="in_kind", out_sort="out_kind")
 @dataclass
 class Variant:
     """One typed declaration belonging to a public operator name."""
@@ -224,7 +224,7 @@ class Variant:
         }
 
 
-@kind_fields(in_sort="in_kind", out_sort="out_kind")
+@_kind_fields(in_sort="in_kind", out_sort="out_kind")
 @dataclass
 class Entry:
     name: str
@@ -242,14 +242,14 @@ class Entry:
     #: 同じ公開名に複数の入出力型があるときの型付き宣言。
     variants: list[Variant] = field(default_factory=list)
 
-    @kind_keywords(in_sort="in_kind", out_sort="out_kind")
+    @_kind_keywords(in_sort="in_kind", out_sort="out_kind")
     def variant(self, in_kind: str | None = None, out_kind: str | None = None) -> Variant | None:
         matches = [v for v in self.variants
                    if (in_kind is None or v.in_kind == in_kind)
                    and (out_kind is None or v.out_kind == out_kind)]
         return matches[0] if len(matches) == 1 else None
 
-    @kind_keywords(in_sort="in_kind", out_sort="out_kind")
+    @_kind_keywords(in_sort="in_kind", out_sort="out_kind")
     def add_variant(self, *, source: str, in_kind: str | None = None,
                     out_kind: str | None = None, category: str | None = None,
                     tier: str | None = None, halcon: str | None = None,
@@ -320,7 +320,7 @@ class Entry:
 class Catalog:
     """5 層を合わせた op の一覧。``load()`` で組む。"""
 
-    @kind_keywords(sorts="data_kinds")
+    @_kind_keywords(sorts="data_kinds")
     def __init__(self, entries: dict[str, Entry], data_kinds: list[str], *,
                  index_source: str = "", notes_source: str = ""):
         self.entries = entries
@@ -341,12 +341,12 @@ class Catalog:
 
     @property
     def sorts(self):
-        warn_legacy("sorts", "data_kinds")
+        _warn_legacy("sorts", "data_kinds")
         return self.data_kinds
 
     @sorts.setter
     def sorts(self, values):
-        warn_legacy("sorts", "data_kinds")
+        _warn_legacy("sorts", "data_kinds")
         self.data_kinds = values
 
     # ------------------------------------------------------------------ build
@@ -402,7 +402,7 @@ class Catalog:
                 e = entries[name] = Entry(name=name)
             return e
 
-        # 1. 索引(機械可読。in/out sort と tier の正本)
+        # 1. 索引(機械可読。in/out データ種 と tier の正本)
         for o in idx["ops"]:
             e = ent(o["name"])
             e.sources.add("index")
@@ -499,7 +499,7 @@ class Catalog:
         return cls(entries, sorts, index_source=index_source, notes_source=notes_source)
 
     # ----------------------------------------------------------------- search
-    @kind_keywords(in_sort="in_kind", out_sort="out_kind")
+    @_kind_keywords(in_sort="in_kind", out_sort="out_kind")
     def search(self, query: str = "", *, in_kind: str | None = None,
                out_kind: str | None = None, source: str | None = None,
                limit: int = 20) -> dict:
@@ -568,7 +568,7 @@ class Catalog:
         return near_names(name, pool, n)
 
     # ------------------------------------------------------------------- help
-    @kind_keywords(in_sort="in_kind", out_sort="out_kind")
+    @_kind_keywords(in_sort="in_kind", out_sort="out_kind")
     def help(self, name: str, *, in_kind: str | None = None,
              out_kind: str | None = None) -> dict:
         """知識層のノートと図を引く。曖昧な型は版一覧を返す。"""
@@ -641,7 +641,6 @@ class Catalog:
                 body = inspect.getdoc(op.fn) or op.doc
                 if body:
                     fmt, src = "text", "registry:" + op.name
-        body = data_kind_prose(body) if body else body
         out["body"] = body
         out["body_format"] = fmt
         out["body_source"] = src

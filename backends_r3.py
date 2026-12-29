@@ -452,7 +452,7 @@ RECIPES = {
 
 
 def _gate(fn, in_sort, out_sort, raw=None):
-    """Fail-closed: only ops that run and return the declared sort enter the registry.
+    """Fail-closed: only ops that run and return the declared data kind enter the registry.
 
     *raw* を渡すと、**sanitize を通す前のレシピ**を先に実行する。これが要点で、
     ``fn`` だけを見るゲートは何も落とせない —— ``_make`` の fail-soft が例外を

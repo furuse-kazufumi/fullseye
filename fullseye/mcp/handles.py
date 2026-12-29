@@ -27,7 +27,7 @@ from collections import OrderedDict
 
 import numpy as np
 
-from _data_kind import kind_keywords
+from _data_kind import _kind_keywords
 
 from . import files
 from .catalog import ROOT
@@ -592,7 +592,7 @@ class HandleStore:
         """この値を足すと増えるバイト(置き場がもう持っている配列は数えない)。"""
         return other + sum(int(a.nbytes) for aid, a in arrays.items() if aid not in self._array_refs)
 
-    @kind_keywords(sort="data_kind")
+    @_kind_keywords(sort="data_kind")
     def put(self, arr, *, data_kind: str, provenance: list, coordinates: dict | None = None) -> dict:
         if isinstance(arr, (list, tuple)) and data_kind in {"image","images","seq<image>","points","volume"}:
             arr = np.asarray(arr)

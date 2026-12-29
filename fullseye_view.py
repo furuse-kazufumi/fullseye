@@ -11,7 +11,7 @@ This module is light on purpose (standard library; NumPy and Pillow only when a 
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import json
 import math

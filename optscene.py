@@ -528,7 +528,7 @@ _PRIMITIVE_KINDS = ("plane", "sphere", "box", "cylinder", "difference")
 
 
 def _check_camera(camera, op):
-    """``optical_camera()`` の結果か。sort ``table`` は dict も list-of-rows も通すので、
+    """``optical_camera()`` の結果か。データ種 ``table`` は dict も list-of-rows も通すので、
     ``vol_edge_probe`` の行リストが camera に流れ込むと ``camera["K"]`` が
     ``TypeError: list indices must be integers`` で落ちていた(chain_fuzz 2026-09-20、
     8 op)。op 名入りの ValueError で止める。"""
@@ -3108,7 +3108,7 @@ def light_wavelengths(light: dict, samples: int = 5):
     重みはエネルギーの割合で、光子数への換算(λ/hc)と QE は ``layout_capture(mode="spectral")`` が掛ける。
 
     - ``light``: ``light_spec`` の結果(dict)。キーが無ければ既定値で進む(dict でなければ
-      ``ValueError``。sort ``table`` の行リストが流れ込むのを止める)。
+      ``ValueError``。データ種 ``table`` の行リストが流れ込むのを止める)。
     - ``samples``: 本数。既定 5。1 未満は 1 に丸める。
     - 返り値: ``(wavelengths (k,), weights (k,))`` の 2 本の float64 配列(台帳の型 pairs へは
       ``opsoptics.call`` の adapter が (k, 2) に揃える)。

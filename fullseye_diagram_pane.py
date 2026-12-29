@@ -19,7 +19,7 @@ import studio_theme
 from fullseye_diagram_format import Line, Shape, Text
 from fullseye_diagram_model import KIND, LANGUAGES, LARGE, DiagramModel, level_word, tr as word, unpack, write
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import grab_picture, guard_paint
+from fullseye_view_paint import _grab_picture, _guard_paint
 
 GLIDE = 0.2                                                      # seconds in which an element goes to its new place
 QUICK = 0.022                                                    # a full drawing that takes longer is not repeated while the wheel turns
@@ -615,7 +615,7 @@ def _canvas_class(QtWidgets, QtGui, QtCore, Scene, measure):
             self._turned = 0.0
             self.update()
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 if self.scene is None or not self.model.elements:
@@ -986,7 +986,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             f = min((self.width() - 12) / w, (self.height() - 12) / h)
             return QRectF((self.width() - w * f) / 2, 6, w * f, h * f), f
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             canvas, ground = self.canvas, QtGui.QColor(studio_theme.colour("chrome"))
             with QtGui.QPainter(self) as p:
@@ -1043,7 +1043,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             value = max((metrics.horizontalAdvance(level_word(v)) for s in signals for v in set(s.levels[:500])), default=0)
             return int(max(90, min(room, min(name, 130) + 2 * (min(value, 90) + 10) + 22)))
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             model, colours = self.canvas.model, fmt.LOOKS[theme_name()]
             with QtGui.QPainter(self) as p:
@@ -1358,7 +1358,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
             if what == "visible":
                 self.canvas.cursor = None                        # the outline that follows the mouse is no part of it
-            image = grab_picture(self.canvas).toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
+            image = _grab_picture(self.canvas).toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
             png = self._png(image)
             _to_clipboard(QtGui, lambda: self._mime(image=image, png=png))
             return tr("copied")

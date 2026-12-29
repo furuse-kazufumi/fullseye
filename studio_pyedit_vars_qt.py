@@ -32,7 +32,7 @@ import studio_pyedit_values as V
 import studio_settings
 from studio_pyedit_i18n import identity_tr
 from studio_pyedit_qt import ROW_EXTRA_PX, compact_rows, row_height  # noqa: F401  (ROW_EXTRA_PX は再公開)
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 _THUMB = 16          # 行の中のサムネイル(行の高さ = 文字 + 4 に収まる大きさ)
 _PREVIEW = 144       # 選んだ画像のプレビュー
@@ -460,7 +460,7 @@ def histogram_view_class():
             self.counts, self.edges, self._tr = counts, edges, tr
             self.setMinimumSize(320, 180)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, ev):
             with QtGui.QPainter(self) as p:
                 pal = self.palette()

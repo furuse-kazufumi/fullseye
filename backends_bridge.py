@@ -40,7 +40,7 @@ image の候補リストが伸び、既存の champion が黙って別の op に
 * **fail-soft は backend 共通の ``backend_safe.guard``** に任せる(台帳に記録され、
   ``on_error="raise"`` で伝播する)。この層で握り潰さない。
 
-**正直な限界**: ``points`` sort には列の規約が 2 つ混在している —— カメラ系の
+**正直な限界**: ``points`` データ種 には列の規約が 2 つ混在している —— カメラ系の
 ``(x, y, z)``(``camera.depth_to_points``)と ``reprconv`` の ``(z, y, x)``。
 本モジュールは **``(x, y, z)`` = (列, 行, 高さ)** を採り、docstring にそう書く。
 規約の統一は別件(``docs/KNOWN_ISSUES.md``)。
@@ -251,7 +251,7 @@ def img_to_counts(v, a, b):
 
 
 def img_to_matrix(v, a, b):
-    """画像 (H,W) をそのまま H×W の数値行列(sort ``matrix``)として扱う —— 純粋なキャスト。
+    """画像 (H,W) をそのまま H×W の数値行列(データ種 ``matrix``)として扱う —— 純粋なキャスト。
 
     値も形も変えない(``float64`` へのコピーのみ)。線形代数の族
     (``tb_mat_cond`` / ``tb_mat_pinv`` / ``tb_stat_covariance`` …)に画像を渡す
@@ -370,7 +370,7 @@ SPECULAR_KNEE = 0.75
 
 
 def img_to_rgb(v, a, b):
-    """グレー画像に色相・彩度を与え、(H,W,3) の RGB 画像(sort ``rgbimage``)にする。
+    """グレー画像に色相・彩度を与え、(H,W,3) の RGB 画像(データ種 ``rgbimage``)にする。
 
     二色性反射モデル(拡散 = 着色、鏡面 = 白)の形で作る:
     ``mix = (1 - sat) + sat * chroma``、``chroma = HSV(hue, 1, 1)``、
@@ -465,7 +465,7 @@ def img_to_beatcube(v, a, b):
 
 
 def img_to_monogenic(v, a, b):
-    """画像の単一スケールのモノジェニック信号(四元数場 (H,W,4)、sort ``qimage``)を作る。
+    """画像の単一スケールのモノジェニック信号(四元数場 (H,W,4)、データ種 ``qimage``)を作る。
 
     台帳の ``monogenic_signal``(Felsberg & Sommer 2001)そのもの: 対数放射状の
     raised-cosine 帯域通過を掛け、その Riesz 対と組にして四元数
@@ -646,7 +646,7 @@ def contour_to_img(v, a, b):
 
 def feature_to_img(v, a, b):
     """スカラの feature を**目盛りつきの帯**にして画像へ戻す —— 2-D 台帳で
-    **125 本の op が作るのに、画像に落とせる op が 1 本も無かった** sort。
+    **125 本の op が作るのに、画像に落とせる op が 1 本も無かった** データ種。
 
     ★**数字そのものは描かない。** 文字を焼くと絵が**環境に入っている書体**で
     変わり、同じ入力で同じ画素という契約が壊れる。描くのは値の**位置**で、

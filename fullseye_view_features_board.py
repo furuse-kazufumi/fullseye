@@ -17,7 +17,7 @@ import fullseye_view_mt as mt
 import studio_theme
 from fullseye_view_conditions import HIGH, LOW, MIDDLE, NEW, Grip
 from fullseye_view_features_words import word
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 HOW_WORDS = {">=": "at least", "<=": "at most", "in": "between", "==": "equal to", ">": "more than", "<": "less than", "!=": "not equal to", "near": "about",
              "top": "the largest", "bottom": "the smallest"}
@@ -152,7 +152,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
         def box(self):
             return QtCore.QRect(8, 5, max(10, self.width() - 16), self.height() - 9)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, event):
             model = self.model_of()
             if model is None or not self.key:

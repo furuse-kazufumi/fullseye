@@ -32,7 +32,7 @@ Ops
 ``doe_box_behnken``           Box-Behnken design (Box & Behnken 1960) for 3-5 factors.
 ``doe_encode`` / ``doe_decode`` natural <-> coded, linear or log scale per factor.
 
-The ``design`` sort (a ``dict``)
+The ``design`` data kind (a ``dict``)
 -------------------------------
 ``sort`` = ``"design"`` · ``kind`` · ``factors`` (names) · ``units`` · ``lo`` / ``hi``
 (the natural values that map to coded −1 / +1) · ``scale`` (``"linear"`` or ``"log"``

@@ -22,7 +22,7 @@ Three numbers mean the same thing everywhere (Python, command line, MCP, the lin
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import math
 import os
@@ -33,7 +33,7 @@ from typing import NamedTuple
 import numpy as np
 
 from fullseye_view_kinds import _name_to_read
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 KIND = "3d"
 #: words for ``show(x, kind=...)`` -> what the value is ("" = find out from its shape)
@@ -2224,7 +2224,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._frame is None:
                 self._frame = image(self.frame_rgb(), self._shown)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:                      # "with": a painter that an error leaves open would end the viewer
                 p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))

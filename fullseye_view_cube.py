@@ -9,7 +9,7 @@ import itertools
 import math
 
 import numpy as np
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 EDGE = 0.26                                              #: width of the slanted edges, half a side of the cube is 1
 STEP = 45.0                                              #: degrees for one click on an arrow
@@ -61,7 +61,7 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             self.cube = cube
             self.setFixedSize(26, 26)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 R = self.cube._camera()
@@ -154,7 +154,7 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             return tip(sorted(names, key=("front", "back", "left", "right", "top", "bottom").index))
 
         # -- drawing -------------------------------------------------------------------- #
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)

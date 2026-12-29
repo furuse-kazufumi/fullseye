@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: d97feb43833e -->
+<!-- i18n-source-sha: b7bb9e49b23a -->
 # Using Fullseye as an AI assistant's RAG (for Claude Code)
 
 <!-- i18n-switcher -->
@@ -27,7 +27,7 @@ Given only the documents, Codex and Copilot both **failed to find the task-to-op
 1. **By task** → [`docs/CAPABILITIES.en.md`](CAPABILITIES.en.md). One file per task (`docs/capabilities/`) with the **recommended pipeline (ordered ops) / alternatives / limits / real-world calibration**; `tests/test_capabilities.py` checks that every op exists and that the **types (in → out) connect from one step to the next**.
 2. **By what you want to do, in your own words** → `fullseye-rag search` / `fullseye.search_ops` (next section).
 3. **By op name or concept** → [`docs/ops/INDEX.md`](ops/INDEX.en.md) → family index → op note.
-4. **Programmatically** → `fs.op_find(query)` (free text, stems) / `fs.op_assist(op)` (spec, presets, what to chain next) / `fs.op_path(from_sort, to_sort)` (op chain from type A to type B) / `fs.op_producers(sort)` (ops that produce a type) / `fs.op_accepts(op)` (measured accepted types); on the command line `fullseye has <op>` (HALCON names work too).
+4. **Programmatically** → `fs.op_find(query)` (free text, stems) / `fs.op_assist(op)` (spec, presets, what to chain next) / `fs.op_path(from_kind, to_kind)` (op chain from type A to type B) / `fs.op_producers(data_kind)` (ops that produce a type) / `fs.op_accepts(op)` (measured accepted types); on the command line `fullseye has <op>` (HALCON names work too).
 5. **Index files** → [`docs/OP_INDEX.json`](OP_INDEX.json) (type contracts of every op) and the `OP_CATALOG.md` shipped in the wheel.
 
 **On Windows shells, read the notes as UTF-8 explicitly** — they are UTF-8 without BOM; opened with the default code page the Japanese text turns to mojibake and an AI concludes "not there" when it simply could not read it (this happened with Codex). PowerShell: `Get-Content -Encoding utf8`; Python: `PYTHONUTF8=1`.
@@ -40,6 +40,8 @@ Given only the documents, Codex and Copilot both **failed to find the task-to-op
 fullseye-rag search "remove noise"          # command (works with just pip install fullseye)
 fullseye-rag search "Rauschen entfernen" -k 5 --lang en
 ```
+
+Use `--in-kind` and `--out-kind` to filter by input and output data kind.
 ```python
 import fullseye
 fullseye.search_ops("edge detection", k=5)   # Python; over MCP use fullseye_find_ops
@@ -106,7 +108,7 @@ the AI knows where the corpus is no matter which project it is working in). It r
 a checkout where the corpus (`docs/ops`) cannot be found (fail-closed).
 
 From then on, on image-processing / geometric-vision topics Claude Code automatically invokes this
-skill and runs the flow: search (retrieve) `docs/ops` → pick ops whose types (sorts) connect and
+skill and runs the flow: search (retrieve) `docs/ops` → pick ops whose data kinds connect and
 implement → verify with the bundled worked example. The skill body itself is the "how-to-use
 instructions for the AI". To install it by hand, just copy `skills/fullseye-ops` into
 `~/.claude/skills/` (without the path pin, the AI looks up the repo location each time).
@@ -156,7 +158,7 @@ Optical metrology and inspection reliability (POD, laser speckle, shape from pol
    and a CI drift test enforces "committed note == note generated from current code". **The document
    the AI reads and the actual code are always the same version** (frontmatter `version` +
    fingerprint).
-2. **Type (sort) contract**: each note carries `in:`/`out:` and "related ops whose types connect", so
+2. **Data-kind contract**: each note carries `in:`/`out:` and "related ops whose types connect", so
    the AI can assemble a pipeline **while type-checking** it.
 3. **Verifiable**: every op has a ground-truth worked example (`examples/` / `examples_3d/`), so the
    AI can run its own proposal and check it.

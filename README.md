@@ -85,7 +85,7 @@ citation: Hodaň et al., T-LESS, WACV 2017,
 pipeline designer.** Every operator is reimplemented from published algorithms and
 open-source libraries (OpenCV, scikit-image, SciPy, Pillow, PyWavelets, SimpleITK,
 mahotas, kornia/torch), given a single typed interface, and contract-tested
-(finite, deterministic, sort-typed). On top of the operators sits an evolutionary
+(finite, deterministic, with declared data kinds). On top of the operators sits an evolutionary
 search that *designs* pipelines and gates them honestly on a held-out set.
 
 Two ways to use it: **apply known operators** (most of the time), or **evolve a new
@@ -415,10 +415,10 @@ seg   = fullseye.apply(frame, "otsu")               # image → region (binary {
 n     = fullseye.apply(seg,   "count_obj")          # region → feature → a float
 out   = fullseye.run_pipeline(frame, ["gaussian", "sobel_amp", "otsu"])          # shared knobs
 out   = fullseye.run_pipeline(frame, [("gaussian",0.3,0.5), ("otsu",0.4,0.5)])   # per-stage knobs
-fullseye.list_ops(sort="region"); fullseye.op_names()   # discover
+fullseye.list_ops(data_kind="region"); fullseye.op_names()  # discover
 fullseye.apply([a, b], "add_image")                      # n-ary ops take a LIST of inputs
 fullseye.apply(img, "ncc_locate", template=patch)        # match ops take the template here
-fullseye.apply(frame, "otsu", on_error="raise")          # fail-closed (default: sort-valid fallback,
+fullseye.apply(frame, "otsu", on_error="raise")          # fail-closed (default: fallback for the data kind,
 fullseye.fallbacks()                                     #   recorded + one warning per op)
 ```
 
@@ -427,6 +427,11 @@ fullseye.fallbacks()                                     #   recorded + one warn
 
 `apply(image, name, a=0.5, b=0.5)` and `run_pipeline` take an operator name and two
 knobs in `[0, 1]`. Feature operators return a Python float; contour operators a dict.
+
+A **data kind** tells you what a value is, such as an image, a region or a table, and an operator's
+data kinds tell you what it takes and gives back. Use `data_kind=` in Python,
+`--data-kind` with `fullseye ops`, and `--in-kind` or `--out-kind` with `fullseye-rag search`.
+Existing type keywords and flags still work and issue a deprecation warning. Saved pipelines and graphs open as before.
 
 Parameter bundles (a file of named values, handed to an operator as keyword arguments — guide: `docs/PARAM_BUNDLE.md`):
 
@@ -442,14 +447,14 @@ cmp = fullseye.params_compare([p, p.with_(**{"camera.fx": 820})])   # bundles si
 the 3-D ledger among them), covering denoising, smoothing, sharpening,
 thresholding/segmentation, morphology, edge/corner/blob detection, distance
 transforms, color-space conversion, texture/shape features, contours, and the 3-D
-modality (point clouds / meshes / volumes / SDF / 6-DoF pose). Sorts: `image` (gray
+modality (point clouds / meshes / volumes / SDF / 6-DoF pose). Data kinds include `image` (gray
 `[0,1]`), `color` (RGB), `region` (binary), `feature` (scalar), `contour`, `volume`.
 
 Every operator carries a machine-readable Markdown note under `docs/ops/`
 (call form, type contract, HALCON counterpart, references, author/license/version
 fingerprint) — a single source of truth that generates the Studio help pages and
 doubles as a **retrieval (RAG) corpus for AI coding assistants**: an agent such as
-Claude Code can look up operators by contract, chain them by sort, and inspect every
+Claude Code can look up operators by contract, chain them by data kind, and inspect every
 intermediate result. One installed-module command sets up the bundled Claude Code skill
 (`python -m fullseye.rag_setup` — see `docs/AI_RAG_GUIDE.en.md`).
 Coverage against HALCON's 2313 operators is measured, not asserted

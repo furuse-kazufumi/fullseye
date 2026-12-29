@@ -31,7 +31,7 @@ Ops (C4 of the design: model, simulation, observation, screening, fit)
                      passes ``allow_undetermined=True``, in which case those knobs get no value
                      and the determined combinations are reported instead.
 
-The ``simmodel`` sort (a ``dict``)
+The ``simmodel`` data kind (a ``dict``)
 ---------------------------------
 ``sort="simmodel"`` · ``name`` · ``scene`` (the first step's input, or ``None``) · ``chain``
 (list of ``{"op", "args"}``; ``op`` is a registered fullseye op name or a built-in
@@ -40,7 +40,7 @@ The ``simmodel`` sort (a ``dict``)
 fixed``) · ``nuisance`` · ``noise`` · ``stochastic`` · ``observed`` (``None`` until
 :func:`simcal_observe`) · ``output_shapes``.
 
-The ``calresult`` sort (a ``dict``)
+The ``calresult`` data kind (a ``dict``)
 ----------------------------------
 ``sort="calresult"`` · ``status`` (``accepted`` / ``partial`` / ``refused``) · ``theta_hat``
 (only the knobs the data determined, natural units) · ``units`` · ``scale`` · ``fixed`` ·

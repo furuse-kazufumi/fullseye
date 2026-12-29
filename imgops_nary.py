@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
-from _data_kind import kind_fields as _kind_fields
+from _data_kind import _kind_fields
 from lazy_scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -224,7 +224,7 @@ def coverage() -> dict:
 
 
 def verify() -> dict:
-    """Run every op on canonical inputs; count those returning the declared sort.
+    """Run every op on canonical inputs; count those returning the declared data kind.
 
     Fail-closed on both counts a "region" claim can be faked with: the output must
     be BINARY ({0,1}), not merely inside [0,1] (any grayscale image satisfies the

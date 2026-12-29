@@ -12,7 +12,7 @@ _reporter = ContextVar("paint_error_reporter", default=None)
 
 
 @contextmanager
-def paint_error_reporter(report):
+def _paint_error_reporter(report):
     """すべての描画エラーとログの要否を通知する。 / Observe every uncaught paint error and whether to log it."""
     token = _reporter.set(report)
     try:
@@ -21,7 +21,7 @@ def paint_error_reporter(report):
         _reporter.reset(token)
 
 
-def grab_picture(widget, *args):
+def _grab_picture(widget, *args):
     """Qt の描画終了後に失敗を送出する。 / Raise paint failures after Qt finishes drawing."""
     errors = []
     token = _capture_errors.set(errors)
@@ -34,20 +34,20 @@ def grab_picture(widget, *args):
     return picture
 
 
-def guard_paint(paint):
+def _guard_paint(paint):
     """成功まで同じ描画失敗のログを抑える。 / Log each paint failure once until a successful paint."""
-    return _guard_paint(paint)
+    return _wrap_paint(paint)
 
 
-def guard_item_paint(paint):
+def _guard_item_paint(paint):
     """行の成功で記録を消さない。 / Log each item paint failure once per view, across rows and repaints."""
     def view(delegate, painter, option, index):
         return option.widget or delegate
 
-    return _guard_paint(paint, item_view=view)
+    return _wrap_paint(paint, item_view=view)
 
 
-def _guard_paint(paint, item_view=None):
+def _wrap_paint(paint, item_view=None):
     failed = "_paint_failed_" + paint.__qualname__
 
     @functools.wraps(paint)

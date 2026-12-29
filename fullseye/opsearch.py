@@ -26,10 +26,10 @@
 """
 from __future__ import annotations
 
-from _data_kind import (add_kind_flag as _add_kind_flag, data_kind_prose as _data_kind_prose,
-                        deprecated_name as _deprecated_name,
-                        kind_keywords as _kind_keywords, resolve_kind_flag as _resolve_kind_flag,
-                        warn_legacy as _warn_legacy, with_kind_keys as _with_kind_keys)
+from _data_kind import (_add_kind_flag,
+                        _deprecated_name,
+                        _kind_keywords, _resolve_kind_flag,
+                        _warn_legacy, _with_kind_keys)
 
 import functools
 import json
@@ -1048,7 +1048,7 @@ def _variant_key(row: dict) -> tuple[str, str | None, str | None]:
 
     The generated tables contain several rows for one public name.  The input
     sort is the discriminant exposed by search and by the pipeline boundary;
-    output sort is retained as a defensive check when a table has two exits.
+    output data kind is retained as a defensive check when a table has two exits.
     """
     name = row.get("name", row.get("n", row.get("op")))
     in_sort = row.get("in_sort", row.get("i"))
@@ -2344,7 +2344,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         seen_identity.add(ident)
         summ = r.get("s") or {}
         summary = summ.get(show) or summ.get("en") or summ.get("ja") or ""
-        summary = _data_kind_prose(summary).replace("\n", " ")
+        summary = summary.replace("\n", " ")
         if len(summary) > 160:
             summary = summary[:157] + "..."
         row = {"name": r["n"], "dim": r.get("d"), "category": r.get("c"),
@@ -2540,8 +2540,6 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
-            if card.get("summary"):
-                card["summary"] = _data_kind_prose(card["summary"])
             edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
             # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
             #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、

@@ -19,7 +19,7 @@ from fullseye_plot_words import word
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import Look
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 _classes = {}
 
@@ -187,7 +187,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.still_for = key
             return self.still
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             pane = self.pane
             with QtGui.QPainter(self) as painter:
@@ -290,7 +290,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def boundingRect(self):
             return self.link.canvas.sceneRect()
 
-        @guard_paint
+        @_guard_paint
         def paint(self, painter, _option, _widget=None):
             if not self.there() or self.overlay in self.link.other.hidden:
                 return

@@ -267,7 +267,7 @@ def _close_edges(v, a, b):
     画像の縁: 平面は画像の外へ続き、外は背景とみなす(余白を付けて閉じてから切り戻す)。closing は拡大的なので
     縁に接するエッジも削らない(全面 1 の 20×20 は 20×20 のまま)。2026-11-05(敵対的検証 第 2 巡 P3)までは画像の
     外を 0 として収縮し、画像端から ``it`` 画素の帯が必ず 0 になっていた。入力は image(エッジ振幅)で出力も
-    image sort だが中身は二値。``hx_nonmax_dir`` や ``sobel_amp`` の
+    image データ種 だが中身は二値。``hx_nonmax_dir`` や ``sobel_amp`` の
     後に置き、つながったエッジは ``hx_region_to_label`` や ``hx_detect_edge_segments`` へ渡す。
     """
     from scipy.ndimage import generate_binary_structure, iterate_structure

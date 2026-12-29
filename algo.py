@@ -59,9 +59,9 @@ import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from _data_kind import kind_fields as _kind_fields
+from _data_kind import _kind_fields
 
-# --- value sorts for the general tier (distinct from the image sorts) -------- #
+# --- value sorts for the general tier (distinct from the image data kinds) -------- #
 SEQ = "seq"        # a 1-D sequence of real numbers (Python: list[float]; C: double*)
 SCALAR = "scalar"  # a single real number (Python: float; C: double)
 

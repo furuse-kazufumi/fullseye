@@ -38,7 +38,6 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fullseye.mcp.catalog import NOTE_KEYS, OP_INDEX, OP_KNOB, OPS_DOCS, PKG_INDEX, PKG_KNOBS, PKG_NOTES, scan_notes  # noqa: E402
-from _data_kind import data_kind_prose  # noqa: E402
 from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, normalize_data_kind  # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "fullseye", "data")
@@ -252,23 +251,23 @@ def build_search() -> dict:
     rows, n_tr = [], {lang: 0 for lang in LANGS}
     for r in recs:
         src = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
-        ja_summary = data_kind_prose(OD.op_summary(r, "ja")[0].strip())
-        ja_rest = data_kind_prose(OD.op_rest(r, "ja")[0].strip())
+        ja_summary = OD.op_summary(r, "ja")[0].strip()
+        ja_rest = OD.op_rest(r, "ja")[0].strip()
         # ``ja_summary`` is the current Japanese summary, including the source
         # text when that source is already Japanese.  Keep the detail separate
         # so long bodies cannot dilute the summary field at retrieval time.
         # ``ja_index`` retains RG5's non-duplicating compatibility payload so
         # the normal BM25 layer keeps its established document statistics.
-        ja_summary_extra = ja_summary if ja_summary != data_kind_prose(src) else ""
+        ja_summary_extra = ja_summary if ja_summary != src else ""
         ja_index = "\n\n".join(x for x in (ja_summary_extra, ja_rest) if x)
         summ = {}
         if src:
-            summ["ja"] = data_kind_prose(src)
+            summ["ja"] = src
             e = si.get("%s/%s" % (r["dim"], r["name"])) or {}
             if e.get("fp") == OD.fingerprint(src):
                 for lang in LANGS[1:]:
                     if e.get(lang):
-                        summ[lang] = data_kind_prose(e[lang])
+                        summ[lang] = e[lang]
         for lang in summ:
             n_tr[lang] += 1
         path = None

@@ -44,7 +44,7 @@ _MOD = {"cadmap": cadmap}
 # 追加の基準は既存台帳と同じ「既存語彙で宣言すると型レベルの嘘になるか」だが、
 # ここでは 4 op すべてが既存 sort にそのまま収まった:
 #
-#   * mesh   — 入力はすべて ``(V, F)`` タプル = 本 repo の ``mesh`` sort そのもの
+#   * mesh   — 入力はすべて ``(V, F)`` タプル = 本 repo の ``mesh`` データ種そのもの
 #     (``meshrepair.convex_hull`` の返りと同じ形)。**mesh は 1 引数で受ける**
 #     ようにしてある。これは意図的で、既存の 3d 族には ``mesh_to_voxel(vertices,
 #     faces, ...)`` のように **(V, F) を 2 つの位置引数に割る** op があり、連鎖

@@ -12,7 +12,7 @@ HALCON's Python binding types color ops with three separate R/G/B HObjects; the
 multichannel-sort representation (one H x W x 3 array) is the faithful analog of
 the same operation. Every op is a real cv2/numpy/skimage implementation; the
 color functional gate (`verify()`) counts only those that run and return the
-declared sort. Fake names are dropped fail-closed.
+declared data kind. Fake names are dropped fail-closed.
 
 The typed color boundary also accepts grayscale `(H, W, 1)` and RGBA
 `(H, W, 4)` arrays.  A one-channel input is read as R=G=B and the fourth
@@ -157,7 +157,7 @@ def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demos
     # OpenCV's Bayer conversion aliases name the colour at the second row/column
     # convention used internally, which makes the superficially matching ``2RGB``
     # constants return BGR for the BGGR/GBRG/RGGB/GRBG mosaics documented above.
-    # The Fullseye ``color`` sort is RGB, so select the constants by measured
+    # The Fullseye ``color`` data kind is RGB, so select the constants by measured
     # output channel order (checked against ``raw_demosaic_bilinear``), not by the
     # misleading suffix. / Fullseye の color sort は RGB なので、定数名の末尾で
     # なく実測した出力順に合わせる。
@@ -622,7 +622,7 @@ def coverage() -> dict:
 
 
 def verify() -> dict:
-    """Color functional gate: run each op, check it returns the declared sort."""
+    """Color functional gate: run each op, check it returns the declared data kind."""
     n = 48
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float64)
     gray = np.clip(xx / n + 0.1 * np.random.default_rng(0).random((n, n)), 0, 1)

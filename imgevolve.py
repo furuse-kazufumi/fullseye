@@ -888,9 +888,9 @@ def _build_op_index(*, data_kind_keys=False):
         "ops": sorted(rows, key=lambda r: (r["tier"], r["name"])),
     }
     if data_kind_keys:
-        from _data_kind import with_kind_keys
+        from _data_kind import _with_kind_keys
         index["data_kinds"] = index["sorts"]
-        index["ops"] = [with_kind_keys(row) for row in index["ops"]]
+        index["ops"] = [_with_kind_keys(row) for row in index["ops"]]
     return index
 
 
@@ -1209,7 +1209,7 @@ class _CliArgumentParser(argparse.ArgumentParser):
 def _argument_parser(command="") -> argparse.ArgumentParser:
     """通常の CLI 引数を定義する / Define the main CLI arguments."""
     from fullseye import first_run
-    from _data_kind import add_kind_flag
+    from _data_kind import _add_kind_flag
 
     # ★help の実行例(2026-09-19、GenSpark 第 6 報 N9 / K2): 配布物では console_script `fullseye` が入口で、
     # `py -3.11 imgevolve.py` は checkout 専用の綴り。呼ばれ方に合わせて例文を書き換える。
@@ -1242,7 +1242,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--search", default="",
                    help="part of an op name, HALCON name or category (case and accents ignored); looks in every tier"
                         " / 名前・HALCON 名・分類の部分一致(全層を探す)")
-    add_kind_flag(p, "--sort", "--data-kind", value_type=_data_kind_filter("data_kind"),
+    _add_kind_flag(p, "--sort", "--data-kind", value_type=_data_kind_filter("data_kind"),
                   legacy_type=_data_kind_filter("sort"), help_text="input data kind (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
                    help="list the typed-ledger ops too (--search and --data-kind already look in every tier)"
@@ -1417,8 +1417,8 @@ def _main() -> int:
     parser = _argument_parser(argv[0])
     a = parser.parse_args(argv)
     if a.cmd == "ops":
-        from _data_kind import resolve_kind_flag
-        resolve_kind_flag(parser, a, "--sort", "--data-kind", default="")
+        from _data_kind import _resolve_kind_flag
+        _resolve_kind_flag(parser, a, "--sort", "--data-kind", default="")
     if getattr(a, "channel_mode", None) is None:
         return _with_times(a)
     from api import ChannelModeError

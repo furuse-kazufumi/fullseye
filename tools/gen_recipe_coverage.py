@@ -1,7 +1,7 @@
 """Generate docs/RECIPE_COVERAGE.md + docs/recipe_coverage.json — how far the recipes cover Fullseye.
 
 Static (nothing is executed here; tests/test_recipebook.py runs every recipe). Per recipe: family, task
-class, runner (mcp / python), stages, **type cuts** (declared sorts that do not connect, target 0) and
+class, runner (mcp / python), stages, **type cuts** (declared data kinds that do not connect, target 0) and
 **GPU route switches** (adjacent stages where one has a pipeline GPU route and the other does not — each one
 is a host<->device hand-over), read from the snapshot docs/recipe_gpu_routes.json
 (tools/snapshot_recipe_gpu_routes.py). Ops absent from the snapshot are 未計測 and the recipe's switch count

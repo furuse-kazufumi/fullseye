@@ -26,7 +26,7 @@ Discover ops with :func:`list_ops` / :func:`op_names`, or the CLI
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords, with_kind_keys as _with_kind_keys
+from _data_kind import _kind_keywords, _with_kind_keys
 
 import os
 import warnings
@@ -2231,7 +2231,7 @@ def _needs_binarise(a) -> bool:
 
 
 def _coerce_input(v, op):
-    """Gently match the array to the op's declared input sort (opt-in).
+    """Gently match the array to the op's declared input data kind (opt-in).
 
     Only a ``region`` input is touched. It is re-typed to a float64 {0,1} mask —
     never re-valued — when it is not already one:
@@ -4393,7 +4393,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     tuning (the CLI cannot do this in a single call).
 
     ``coerce`` applies to the entry array only: every later value is an op output
-    that already carries its declared sort, and region ops binarise at 0.5
+    that already carries its declared data kind, and region ops binarise at 0.5
     themselves, so re-coercing mid-chain would only strip gray levels a stage may
     still want (see :func:`_coerce_input`).
 
@@ -4419,7 +4419,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
     is the same with and without it.
 
     **Checked before any stage runs, whatever ``on_error`` is**: every op name resolves,
-    adjacent stages agree on their sort (a ``ValueError`` names the stage and both sorts;
+    adjacent stages agree on their data kind (a ``ValueError`` names the stage and both data kinds;
     ``identity``-style ``"any"`` ops keep the incoming sort) and every stage's knobs pass
     the same check as :func:`apply` (non-finite refused; outside 0..1 clamped and
     recorded, or refused under ``on_error="raise"``). See :func:`_check_chain_sorts`.

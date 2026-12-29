@@ -13,7 +13,7 @@ import os
 import studio_theme
 import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 GLOW = 1500                                                      # ms that a changed value stays marked
 SIZE = 30.0                                                      # pixels of the letters at zoom 1
@@ -91,7 +91,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def offset(self):
             return self.horizontalScrollBar().value(), self.verticalScrollBar().value()
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self.viewport()) as painter:
                 painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)

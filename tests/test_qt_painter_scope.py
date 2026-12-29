@@ -167,7 +167,7 @@ def _case(name, QtWidgets, QtGui, QtCore):
 def _child(name):
     import ctypes
     from PySide6 import QtCore, QtGui, QtWidgets
-    from fullseye_view_paint import grab_picture
+    from fullseye_view_paint import _grab_picture
 
     if os.name == "nt":
         ctypes.windll.kernel32.SetErrorMode(0x0002)
@@ -201,7 +201,7 @@ def _child(name):
         assert len(calls) >= 2, calls
         assert reports == [(RuntimeError, "injected paint failure", [False])], reports
         with pytest.raises(RuntimeError, match="injected paint failure") as failure:
-            grab_picture(surface)
+            _grab_picture(surface)
         tb = failure.value.__traceback__
         active = []
         while tb is not None:

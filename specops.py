@@ -27,7 +27,7 @@ because DStretch on colour photographs is that method's own canonical use.
 
 These are **plain module functions** surfaced through the ``fullseye`` facade
 (like :mod:`stereo` / :mod:`pointcloud`); they are deliberately **not** registered
-as evolution ops — a cube is not one of the evolvable image sorts.
+as evolution ops — a cube is not one of the evolvable image data kinds.
 
 References (public):
   * ENVI header — the ENVI Image File Format (ASCII ``.hdr`` + a raw binary cube),

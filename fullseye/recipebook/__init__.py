@@ -3,7 +3,7 @@
 Fullseye ships ~3,600 operators in 56 documentation families (``docs/ops/<family>/``). ``recipes.py``
 holds the 25 Studio sample pipelines (2-D registry ops only, ``(op, a, b)``). This package adds
 **coverage recipes**: at least one per family, each one a typed chain whose every stage feeds the
-next by the op graph's declared sorts, and each one executed by the test suite on a structured,
+next by the op graph's declared data kinds, and each one executed by the test suite on a structured,
 synthetic input with a known answer (``tests/test_recipebook.py``).
 
 A recipe is plain data::
@@ -28,7 +28,7 @@ Stage forms
   ``["$prev"]`` (the previous stage's output; the recipe input for stage 1; nothing for a generator).
 
 A ledger stage is called through ``fs.ledger.<op>`` (the call line of every op note; it returns the
-declared sort). ``"call": "raw"`` (with a ``"call_reason"``) calls the OP_GRAPH executor instead — only
+declared data kind). ``"call": "raw"`` (with a ``"call_reason"``) calls the OP_GRAPH executor instead — only
 for stages whose ledger entry is broken; the reason is the finding.
 
 References inside ``args`` / ``kw`` (strings starting with ``$``): ``$prev``, ``$in`` (recipe input),
@@ -48,7 +48,7 @@ Honest scope: the inputs are synthetic; a passing recipe proves the chain runs, 
 """
 from __future__ import annotations
 
-from _data_kind import deprecated_name as _deprecated_name
+from _data_kind import _deprecated_name
 
 import importlib
 import math

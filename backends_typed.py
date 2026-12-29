@@ -107,7 +107,7 @@ TYPE_TO_SORT = {
 #: **2026-09-01 に一度判断を誤り、実測で訂正した**ので経緯を残す。当初は
 #: lightfield / counts / histcube を除外していた。理由は「その族の入口 op
 #: (``lf_from_mla``: image2d → lightfield、``dtof_cube_simulate``: depth →
-#: histcube)が既存の image sort を入力に取るので、既定に入れると image の
+#: histcube)が既存の image データ種 を入力に取るので、既定に入れると image の
 #: 候補リストが動いてゲノム → op の写像が変わる」というものだった。
 #:
 #: 前半は正しいが**結論が過剰だった**。``_candidates`` は **in_sort でしか
@@ -702,12 +702,12 @@ BRIDGE_KNOB_DOC = {
     "temporal_bandpass": (_TEMPORAL_KNOB_JA, _TEMPORAL_KNOB_EN),
     "normals_to_egi": (
         "``a`` が ``n_az``(既定 36)、``b`` が ``n_el``(既定 18)を振る。★橋の op は計数を"
-        "総数で割った**割合**(各 bin に入った法線の比率、和 1、値域 [0,1])を返す —— 宣言 sort "
+        "総数で割った**割合**(各 bin に入った法線の比率、和 1、値域 [0,1])を返す —— 宣言データ種 "
         "``image`` の [0,1] 契約に合わせるため(計数のままだと最大 48 などが出ていた、2026-10-07)。"
         "生の計数は ``reprconv.normals_to_egi`` / ``fullseye.ledger.normals_to_egi`` が返す。",
         "``a`` drives ``n_az`` (default 36) and ``b`` drives ``n_el`` (default 18). The bridged "
         "op returns the **fraction** of normals per bin (counts divided by the total; sums to 1, "
-        "range [0, 1]) to honour the ``image`` sort's unit range. The raw counts are returned by "
+        "range [0, 1]) to honour the ``image`` data kind's unit range. The raw counts are returned by "
         "``reprconv.normals_to_egi`` / ``fullseye.ledger.normals_to_egi``."),
 }
 
@@ -752,7 +752,7 @@ def _point_labels_to_volume(points, labels, res=16):
 
 
 def _egi_counts_to_fraction(normals, counts):
-    """拡張ガウス像の**計数**を**割合**(和 1、[0,1])にする —— 宣言 sort ``image`` の値域契約。
+    """拡張ガウス像の**計数**を**割合**(和 1、[0,1])にする —— 宣言データ種 ``image`` の値域契約。
 
     ``reprconv.normals_to_egi`` は bin ごとの計数を返す(公開関数の仕様。総和 = 法線の本数で、
     ``tests/test_type_alias_ledger.py`` がそれを使う)ので、公開関数は変えずに橋の出口でだけ

@@ -682,7 +682,7 @@ def mesh_write_obj(mesh):
 def mesh_read_obj(data):
     """Wavefront OBJ の ``v`` / ``f``(``v//vn`` を含む)を読み、三角形 ``mesh`` を返す。
 
-    ``vn`` は構文として許すが mesh sort は幾何だけなので返さない。``mtllib`` / ``usemtl`` と material は
+    ``vn`` は構文として許すが mesh データ種 は幾何だけなので返さない。``mtllib`` / ``usemtl`` と material は
     読まず、形状に影響させない。呼び出し例: ``mesh = mesh_read_obj(obj_text)``。
     """
     op = "mesh_read_obj"
@@ -726,7 +726,7 @@ def points_write_xyz(points):
 def points_read_xyz(data):
     """空白区切りの XYZ テキストを読み、`(N,3)` の ``points`` を返す。
 
-    色列は受け付けるが points sort では返さない。列数不一致・非有限値は拒否する。呼び出し例:
+    色列は受け付けるが points データ種 では返さない。列数不一致・非有限値は拒否する。呼び出し例:
     ``points = points_read_xyz(xyz_text)``。
     """
     points, _colors = _mesh._read_xyz(_file_bytes(data, "points_read_xyz"), "points_read_xyz")

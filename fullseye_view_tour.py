@@ -8,7 +8,7 @@ import os
 from functools import partial
 
 import fullseye_view_guide as guide
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 ORANGE, WHITE = "#ff7a00", "#ffffff"
 CYCLE = 2600                                                     # ms for one slow pull of the arrow, with a rest at its end
@@ -361,7 +361,7 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             tour = self.tour
             if not tour.lay(redraw=False):

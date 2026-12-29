@@ -39,7 +39,7 @@ def call(name, *args, **kwargs):
 def info(name):
     """op のメタ情報(category / module / in / out / func / doc)。
 
-    Metadata of one op: category, module, declared input/output sorts, callable and doc line.
+    Metadata of one op: category, module, declared input/output data kinds, callable and doc line.
     """
     return OPSPHARMA[name]
 

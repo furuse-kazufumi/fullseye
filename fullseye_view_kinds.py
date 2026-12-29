@@ -6,12 +6,13 @@
 kind, and the options that were given. The window itself (place, pin, always in front, list, title, save, close) is the same for every
 kind and lives in ``fullseye_view_service``.
 """
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import contextlib
 import contextvars
 import difflib
 import threading
+from functools import lru_cache
 from inspect import signature
 from typing import NamedTuple
 
@@ -187,6 +188,16 @@ def _own(name, options):
     return any(o in options_of(name) and o not in others for o in options)
 
 
+@lru_cache(maxsize=64)
+def _data_kind_word(pack_kind):
+    """The keyword under which *pack_kind* takes the data kind; looked up once for each function.
+    Viewer extensions can still declare the old keyword / 拡張ビューアの旧キーワードにも渡す。"""
+    try:
+        return "data_kind" if "data_kind" in signature(pack_kind).parameters else "sort"
+    except (TypeError, ValueError):
+        return "sort"
+
+
 @_kind_keywords(sort="data_kind")
 def pack(value=_MISSING, /, kind=None, *, data_kind=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
@@ -227,12 +238,7 @@ def pack(value=_MISSING, /, kind=None, *, data_kind=None, labels=False, append=F
         if word is None and hasattr(module, "guess"):
             said = name
         pack_kind = module.pack
-        # Viewer extensions can still declare the old keyword / 拡張ビューアの旧キーワードにも渡す。
-        try:
-            takes_data_kind = "data_kind" in signature(pack_kind).parameters
-        except (TypeError, ValueError):
-            takes_data_kind = False
-        kind_key = "data_kind" if takes_data_kind else "sort"
+        kind_key = _data_kind_word(pack_kind)
         item = pack_kind(value, kind=said, labels=labels, append=append, title=title,
                          **{kind_key: data_kind}, **options)
         if item is not None:

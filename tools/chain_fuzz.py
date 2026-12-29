@@ -10146,7 +10146,7 @@ TYPE_CHECKS = {
     # (face_normals / vertex_normals / mesh_area / vertex_curvature)は
     # 3-tuple に対して "mesh must be a 2-element tuple (vertices, faces)" を
     # 送出し、cadmap の `_mesh` と render3d._mesh_arrays も 2 要素しか受けない。
-    # つまり **この repo の mesh sort の正典は 2-tuple** で、余分な要素は
+    # つまり **この repo の mesh データ種 の正典は 2-tuple** で、余分な要素は
     # 「情報が多い」のではなく下流が全滅する型の嘘になる。唯一の例外だった
     # `voxel_to_mesh`((v, f, n) を返す)は ops3d.RESULT_ADAPTERS で正典の
     # 並びを取り出すようにした(gicp / vol_label と同じ扱い)。

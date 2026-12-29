@@ -10,7 +10,7 @@ AI model. Lengths in mm, angles in degrees, wavelengths in um.
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import copy
 import csv as csv_module

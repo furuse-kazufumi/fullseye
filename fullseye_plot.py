@@ -14,7 +14,7 @@ window, the table and the Office file cannot differ. Rows count from 0 as in Pyt
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import copy
 import math

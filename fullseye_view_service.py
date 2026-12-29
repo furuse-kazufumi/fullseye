@@ -26,7 +26,7 @@ import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
 import fullseye_view_kinds
 import fullseye_view_owner as owners
-from fullseye_view_paint import grab_picture, paint_error_reporter
+from fullseye_view_paint import _grab_picture, _paint_error_reporter
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
 import fullseye_view_tools as rows
@@ -3009,7 +3009,7 @@ def serve(endpoint):
                 part = QtCore.QRect(canvas.mapTo(window, QtCore.QPoint(0, 0)), canvas.size())
             space = QtCore.QBuffer()
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
-            grab_picture(window, part).toImage().save(space, "PNG")
+            _grab_picture(window, part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
                     "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
 
@@ -3030,7 +3030,7 @@ def serve(endpoint):
                             "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
                 window.resize(640, 640)
                 window.winId()
-                grab_picture(window)
+                _grab_picture(window)
             finally:
                 window.by_call = True
                 if window.pane is not None:
@@ -3149,7 +3149,7 @@ def serve(endpoint):
         import signal
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
-    with paint_error_reporter(trouble):
+    with _paint_error_reporter(trouble):
         code = app.exec()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop

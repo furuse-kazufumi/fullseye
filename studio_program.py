@@ -4299,7 +4299,7 @@ def _static_stage_sort_problem(stages, lines, where):
     通常の互換判定と sort の伝播は API と同じ engine の規則を使う。Program の各 op
     呼び出しが明記する追加の入力 sort だけを認め、実装を試しに実行して判定はしない。
     Regular compatibility and sort threading use the same engine rules as the API.
-    Only explicitly documented extra Program input sorts are accepted; operator
+    Only explicitly documented extra Program input data kinds are accepted; operator
     implementations are never probed or executed here.
     """
     active = [(stage_number, stage, line)

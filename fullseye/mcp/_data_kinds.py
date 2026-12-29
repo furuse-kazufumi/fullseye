@@ -2,7 +2,7 @@
 
 import json
 
-from _data_kind import MISSING, PORT_NAMES, deprecation_notice, resolve_alias, with_kind_keys
+from _data_kind import MISSING, PORT_NAMES, _deprecation_notice, _resolve_alias, _with_kind_keys
 
 
 DATA_KIND_KEYS_META = "fullseye/dataKindKeys"
@@ -32,7 +32,7 @@ def _describes_data_kind(schema):
 
 def note_legacy(notices, old, new):
     """Collect a structured notice / 旧名の通知をメタデータ用に集める。"""
-    notice = deprecation_notice("mcp", old, new)
+    notice = _deprecation_notice("mcp", old, new)
     if notice is not None:
         notices.append(notice)
 
@@ -48,7 +48,7 @@ def normalize_arguments(schema, args, notices):
             note_legacy(notices, old, new)
     for old, new in pairs:
         if old in args:
-            normalized[new] = resolve_alias(old, new, normalized.pop(old), args.get(new, MISSING))
+            normalized[new] = _resolve_alias(old, new, normalized.pop(old), args.get(new, MISSING))
     describes_kind = _describes_data_kind(schema)
     if describes_kind and args.get("kind") == "sort":
         note_legacy(notices, "sort", "data_kind")
@@ -93,13 +93,13 @@ def _kind_metadata(value):
         return [_kind_metadata(item) for item in value]
     if isinstance(value, dict):
         fields = {key: _kind_metadata(item) if key in _METADATA_CHILDREN else item for key, item in value.items()}
-        return with_kind_keys(fields, _RESPONSE_NAMES)
+        return _with_kind_keys(fields, _RESPONSE_NAMES)
     return value
 
 
 def _envelope_view(value):
     if isinstance(value, dict):
-        return with_kind_keys(value, {"fullseye_sort": "fullseye_data_kind"})
+        return _with_kind_keys(value, {"fullseye_sort": "fullseye_data_kind"})
     return value
 
 

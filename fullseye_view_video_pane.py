@@ -26,7 +26,7 @@ from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import grab_picture, guard_paint
+from fullseye_view_paint import _grab_picture, _guard_paint
 
 FULL_SECONDS = 60.0                                              # a frame that is to be saved may take this long to compute
 
@@ -175,7 +175,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.pane.say_status()
 
         # -- drawing -------------------------------------------------------------------- #
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             model, frame = self.model, self.model.frame
             self.measure()
@@ -396,7 +396,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self.model.at_time(self.seconds_at(x))
 
         # -- drawing -------------------------------------------------------------------- #
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             model, ratio, now = self.model, self.devicePixelRatioF(), time.perf_counter()
             key = (self.width(), self.height(), ratio, model.window, model.curve, model.count, model.duration, studio_theme.colour("bg0"), len(model.thumbs), model.version)
@@ -654,7 +654,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     ("%s   %d / %d" % (now, model.n, model.count), dropped), ("%s   %d" % (now, model.n), dropped), (now, dropped),
                     (now, "−%d" % count if dropped else ""), (now, "")]
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 metrics, room, left, right = p.fontMetrics(), Rect(self.rect()).adjusted(6, 0, -4, 0), "", ""
@@ -1032,7 +1032,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 if what == "visible":
                     self.canvas.cursor = None                    # the cross that follows the mouse is no part of it
-                    image = grab_picture(self.canvas).toImage()
+                    image = _grab_picture(self.canvas).toImage()
                 else:
                     image = level_image(model.frame, model._what(), 1e9) or level_image(model.frame, "original", 1e9)
                     if image is None:

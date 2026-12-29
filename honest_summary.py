@@ -6,7 +6,7 @@ Ties the three grounded measurements together — no memory, no inflation:
                       (halcon_coverage.analyze; core ops are hand-verified, auto
                       ops are functionally gated below)
   functional gate     of the auto-generated ops, how many actually run + return
-                      the declared sort on canonical inputs (verify_auto)
+                      the declared data kind on canonical inputs (verify_auto)
   n-ary tier          real HALCON multi-input ops implemented outside the single
                       -image thread (imgops_nary), disjoint from the registry
 
@@ -108,7 +108,7 @@ def main() -> int:
         % (n_real, data["version"]),
         "below are real numpy/scipy/skimage/cv2 implementations that run: core ops",
         "are regression-tested; auto ops must pass the functional gate (which rejects",
-        "anything not returning the declared sort — %d gate-failing auto op(s) are"
+        "anything not returning the declared data kind — %d gate-failing auto op(s) are"
         % len(reg_auto_failing),
         "excluded here, not counted).",
         "",

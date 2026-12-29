@@ -9,7 +9,7 @@ formula with its numbers, and the answer. Text is taken as a formula only when `
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import os
 import re

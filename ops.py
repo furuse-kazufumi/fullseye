@@ -35,7 +35,7 @@ import tilestat as _tilestat
 from native_filters import _try_native_filter
 import splinecoef
 
-from _data_kind import kind_fields as _kind_fields
+from _data_kind import _kind_fields
 from fslib import FsValueError
 from backend_safe import PLAIN_RANGE
 
@@ -208,7 +208,7 @@ def _bin(v):
 def _identity(v, a, b):
     """恒等写像。HALCON の ``copy_image``（Copy an image and allocate new memory for it.）に対応付けられているが、実装は新しいメモリを確保して複製する ``copy_image`` とは異なり、入力の配列をそのまま返すだけ（複製しない）。
 
-``a``, ``b`` は未使用。sort が ``ANY``（image/region/feature いずれの入力にも一致）なのはこの op だけの特別扱いで、パイプラインの型を変えずに「何もしない」スロットを置くために使う（進化がスロット数を埋めたいだけのとき等）。値を作り直さず入力をそのまま返すため、呼び出し側で戻り値を書き換えると入力の配列も一緒に変わる点に注意。"""
+``a``, ``b`` は未使用。データ種が ``ANY``（image/region/feature いずれの入力にも一致）なのはこの op だけの特別扱いで、パイプラインの型を変えずに「何もしない」スロットを置くために使う（進化がスロット数を埋めたいだけのとき等）。値を作り直さず入力をそのまま返すため、呼び出し側で戻り値を書き換えると入力の配列も一緒に変わる点に注意。"""
     return v
 def _gaussian(v, a, b):
     """等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。
@@ -1599,7 +1599,7 @@ def _image_standardize(v, a, b):
 ``a`` の 3 帯が ``zscore`` / ``robust`` / ``percentile``。``b`` はクリップ幅を
 1〜6 尺度に写し、``-幅`` / ``+幅`` を 0 / 1、零偏差を 0.5 にする。百分位方式は
 1 / 99 % を使う。生の σ 単位は ``normalized_threshold.image_standardize_raw`` を使う。
-image sort が ``[0,1]`` を要求するため、登録 op は生の標準化値を返さない。
+image データ種 が ``[0,1]`` を要求するため、登録 op は生の標準化値を返さない。
 
 **空入力は尺度を推定できないため拒否する。定数入力は全 0.5 を返す（理由: 偏差 0
 を符号付き強度表現の中立点へ写すため）。**
@@ -1614,7 +1614,7 @@ image sort が ``[0,1]`` を要求するため、登録 op は生の標準化値
 def _sigma_threshold(v, a, b):
     """画像を頑健標準化し、``k = 2 + 3*a`` σで二値化する。
 
-``b`` の 3 帯が明側 ``x>k`` / 暗側 ``x<-k`` / 両側 ``|x|>k``。``image`` sort
+``b`` の 3 帯が明側 ``x>k`` / 暗側 ``x<-k`` / 両側 ``|x|>k``。``image`` データ種
 の入力は ``[0,1]`` 強度なので、この 2-D レジストリ版は中央値と 1.4826×MAD で
 内部標準化してから比較する。名前付き API は既に σ 単位の入力も直接扱える。
 
@@ -2008,7 +2008,7 @@ def _count_contours(cv, a, b):
 ``a``, ``b`` は未使用。輪郭リストの長さをそのまま返すだけ。
 
 - 入力は XLD 輪郭 dict ``{"shape": (H, W), "cs": [(N_i, 2), ...]}``。数えるのは ``cs`` の要素数で、各輪郭の点数・長さ・閉じているかは見ない(点が 1 つの輪郭も 1 本)。
-- 返り値は ``np.float64``(sort ``feature``)。0 本なら 0.0。
+- 返り値は ``np.float64``(データ種 ``feature``)。0 本なら 0.0。
 - 前段の輪郭抽出(``sk_find_contours`` / ``edges_sub_pix`` / ``hx_gen_contours_skeleton``)がどう分割するかで値が決まる —— 同じ形でも 1 画素の切れ目で本数が増える。本数を安定させたいなら ``select_contours``(長さでの選別)や ``hx_union_adjacent_contours`` を間に置く。
 - 「物体の数」として使うなら ``connection``(region の連結成分)+ ``count_regions`` 相当のほうが切れ目に強い。"""
     return np.float64(len(cv["cs"]))
@@ -3148,7 +3148,7 @@ UNIT_RANGE_IS_NOT_THE_CONTRACT = {
 _COMPLEX_OUT_SORTS = frozenset({"cimage", "beatcube"})
 
 
-#: ★2026-11-09 独立レビュー: ``match`` sort の既定の fallback は 3 要素 ``[0, 0, 0]``
+#: ★2026-11-09 独立レビュー: ``match`` データ種 の既定の fallback は 3 要素 ``[0, 0, 0]``
 #: (``backend_safe.fallback``)。4 要素 ``[得点, 行, 列, 角度]`` を返す op が例外で
 #: fallback に落ちると、返りの長さが 3 に変わっていた(``shape_locate`` が NaN 1 画素で
 #: ``[0,0,0]``)。長さが既定と違う op はここで fallback の形を揃える。

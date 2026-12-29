@@ -26,7 +26,7 @@ in the window is a method here, and ``run`` takes the same as one line of text::
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import copy
 import csv

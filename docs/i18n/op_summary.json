@@ -131,14 +131,14 @@
   "drive/footstep_plan": {"fp":"50332730b249","ja":"足場の mask の上の、左右交互の着地点の列(厳密な最短経路)。","en":"Alternating left/right footstep sequence over a foothold mask (exact shortest path).","zh":"在落脚点掩码上的左右交替脚步序列(精确最短路径)。","tw":"在落腳點遮罩上的左右交替腳步序列(精確最短路徑)。","ko":"발 디딤 마스크 위의 좌우 교대 발걸음 순서(정확한 최단 경로).","de":"Abwechselnde Links/Rechts-Schrittfolge über einer Trittmaske (exakter kürzester Pfad).","hi":"Foothold mask पर बाएँ/दाएँ बारी-बारी कदमों का क्रम (सटीक shortest path)।"},
   "drive/static_contact_force_lp": {"fp":"475f082ee67b","ja":"線形化した摩擦錐のもとでの静的な接触力の配分(``scipy.optimize.linprog``)。","en":"Static contact-force distribution under linearised friction cones (``scipy.optimize.linprog``).","zh":"线性化摩擦锥下的静态接触力分配(``scipy.optimize.linprog``)。","tw":"線性化摩擦錐下的靜態接觸力分配(``scipy.optimize.linprog``)。","ko":"선형화한 마찰 원뿔 아래의 정적 접촉력 분배(``scipy.optimize.linprog``).","de":"Statische Kontaktkraftverteilung unter linearisierten Reibkegeln (``scipy.optimize.linprog``).","hi":"Linearised friction cones के अंतर्गत static contact-force वितरण (``scipy.optimize.linprog``)।"},
   "reprconv/voxel_to_hessian": {"fp":"d168771d1b83","en":"Volume ``voxel`` → the six components (zz, yy, xx, zy, zx, yx) of the 3-D Hessian ``hessian``. The entry into ``hessian`` built with numpy and scipy only.","zh":"体 ``voxel`` → 3-D Hessian ``hessian`` 的 6 个分量 (zz, yy, xx, zy, zx, yx)。仅用 numpy 与 scipy 构建的 ``hessian`` 类型的入口。","tw":"體 ``voxel`` → 3-D Hessian ``hessian`` 的 6 個分量 (zz, yy, xx, zy, zx, yx)。僅用 numpy 與 scipy 建構的 ``hessian`` 型別的入口。","ko":"볼륨 ``voxel`` → 3-D Hessian ``hessian`` 의 6 성분 (zz, yy, xx, zy, zx, yx). numpy 와 scipy 만으로 만드는 ``hessian`` 형의 입구.","de":"Volumen ``voxel`` → die sechs Komponenten (zz, yy, xx, zy, zx, yx) der 3-D-Hesse-Matrix ``hessian``. Der Eingang zu ``hessian``, nur mit numpy und scipy gebaut.","hi":"volume ``voxel`` → 3-D Hessian ``hessian`` के 6 components (zz, yy, xx, zy, zx, yx)। केवल numpy और scipy से बना ``hessian`` प्रकार का प्रवेश।"},
-  "2d/tb_keypoints_rowcol_to_uv": {"fp":"b61a1b5b9113","en":"Image points ``(row, col)`` → ``(u, v) = (col, row)``. The bridge between the two conventions of the ``keypoints`` sort.","zh":"像面点 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 类型两种约定之间的连接。","tw":"像面點 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 型別兩種慣例之間的連接。","ko":"상면의 점 ``(row, col)`` → ``(u, v) = (col, row)``. ``keypoints`` 형의 두 관례 사이의 연결.","de":"Bildpunkte ``(row, col)`` → ``(u, v) = (col, row)``. Die Brücke zwischen den zwei Konventionen der Sorte ``keypoints``.","hi":"image points ``(row, col)`` → ``(u, v) = (col, row)``। ``keypoints`` sort की दो conventions के बीच का पुल।"},
+  "2d/tb_keypoints_rowcol_to_uv": {"fp":"b61a1b5b9113","en":"Image points ``(row, col)`` → ``(u, v) = (col, row)``. The bridge between the two conventions of the ``keypoints`` data kind.","zh":"像面点 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 类型两种约定之间的连接。","tw":"像面點 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 型別兩種慣例之間的連接。","ko":"상면의 점 ``(row, col)`` → ``(u, v) = (col, row)``. ``keypoints`` 형의 두 관례 사이의 연결.","de":"Bildpunkte ``(row, col)`` → ``(u, v) = (col, row)``. Die Brücke zwischen den zwei Konventionen der Sorte ``keypoints``.","hi":"image points ``(row, col)`` → ``(u, v) = (col, row)``। ``keypoints`` डेटा प्रकार की दो conventions के बीच का पुल।"},
   "2d/tb_keypoints_uv_to_rowcol": {"fp":"ed7eb218bbe6","en":"Image points ``(u, v) = (col, row)`` → ``(row, col)``. The reverse of :func:`keypoints_rowcol_to_uv`.","zh":"像面点 ``(u, v) = (col, row)`` → ``(row, col)``。:func:`keypoints_rowcol_to_uv` 的反向。","tw":"像面點 ``(u, v) = (col, row)`` → ``(row, col)``。:func:`keypoints_rowcol_to_uv` 的反向。","ko":"상면의 점 ``(u, v) = (col, row)`` → ``(row, col)``. :func:`keypoints_rowcol_to_uv` 의 역방향.","de":"Bildpunkte ``(u, v) = (col, row)`` → ``(row, col)``. Die Umkehrung von :func:`keypoints_rowcol_to_uv`.","hi":"image points ``(u, v) = (col, row)`` → ``(row, col)``। :func:`keypoints_rowcol_to_uv` का उल्टा।"},
   "reprconv/table_field_image2d": {"fp":"240d184f546f","en":"One field of a table ``table`` → a 2-D image ``image2d``. The bridge from ops that return a ``table`` to ops that take images.","zh":"表 ``table`` 的一栏 → 2-D 图像 ``image2d``。从返回 ``table`` 的 op 到接收图像的 op 的连接。","tw":"表 ``table`` 的一欄 → 2-D 影像 ``image2d``。從回傳 ``table`` 的 op 到接收影像的 op 的連接。","ko":"표 ``table`` 의 한 칸 → 2-D 이미지 ``image2d``. ``table`` 을 반환하는 op 에서 이미지를 받는 op 로의 연결.","de":"Ein Feld einer Tabelle ``table`` → ein 2-D-Bild ``image2d``. Die Brücke von Ops, die eine ``table`` liefern, zu Ops, die Bilder nehmen.","hi":"table ``table`` का एक field → 2-D image ``image2d``। ``table`` लौटाने वाले ops से image लेने वाले ops तक का पुल।"},
   "reprconv/table_field_signal": {"fp":"f9d8288d474b","en":"One field of a table ``table`` → a 1-D array ``signal``. Hands a CSV column or a dict series to signal ops.","zh":"表 ``table`` 的一栏 → 1-D 数组 ``signal``。把 CSV 的一列或 dict 的序列交给信号 op。","tw":"表 ``table`` 的一欄 → 1-D 陣列 ``signal``。把 CSV 的一欄或 dict 的序列交給訊號 op。","ko":"표 ``table`` 의 한 칸 → 1-D 배열 ``signal``. CSV 의 한 열이나 dict 의 계열을 신호 op 에 넘긴다.","de":"Ein Feld einer Tabelle ``table`` → ein 1-D-Array ``signal``. Reicht eine CSV-Spalte oder eine dict-Reihe an Signal-Ops weiter.","hi":"table ``table`` का एक field → 1-D array ``signal``। CSV column या dict series को signal ops तक पहुँचाता है।"},
   "reprconv/table_field_matrix": {"fp":"402d1b4acafb","en":"One field of a table ``table`` → a general matrix ``matrix``. Example: the ``swt`` field of ``swt_map`` → ``text_candidates``.","zh":"表 ``table`` 的一栏 → 一般矩阵 ``matrix``。例: ``swt_map`` 的 ``swt`` 栏 → ``text_candidates``。","tw":"表 ``table`` 的一欄 → 一般矩陣 ``matrix``。例: ``swt_map`` 的 ``swt`` 欄 → ``text_candidates``。","ko":"표 ``table`` 의 한 칸 → 일반 행렬 ``matrix``. 예: ``swt_map`` 의 ``swt`` 칸 → ``text_candidates``.","de":"Ein Feld einer Tabelle ``table`` → eine allgemeine Matrix ``matrix``. Beispiel: das Feld ``swt`` von ``swt_map`` → ``text_candidates``.","hi":"table ``table`` का एक field → सामान्य matrix ``matrix``। उदाहरण: ``swt_map`` का ``swt`` field → ``text_candidates``।"},
   "reprconv/table_field_measurement": {"fp":"e55b6ba48884","en":"One field of a table ``table`` → a single number ``measurement``. Example: ``width`` of ``label_extent``.","zh":"表 ``table`` 的一栏 → 一个数 ``measurement``。例: ``label_extent`` 的 ``width``。","tw":"表 ``table`` 的一欄 → 一個數 ``measurement``。例: ``label_extent`` 的 ``width``。","ko":"표 ``table`` 의 한 칸 → 수 하나 ``measurement``. 예: ``label_extent`` 의 ``width``.","de":"Ein Feld einer Tabelle ``table`` → eine einzelne Zahl ``measurement``. Beispiel: ``width`` von ``label_extent``.","hi":"table ``table`` का एक field → एक संख्या ``measurement``। उदाहरण: ``label_extent`` का ``width``।"},
   "reprconv/pairs_peak_x": {"fp":"70dc9a8b579a","en":"Pairs ``pairs (x, y)`` → the x where y peaks (parabolic interpolation between samples) ``measurement``.","zh":"对 ``pairs (x, y)`` → y 最大处的 x(用抛物线插值到采样之间)``measurement``。","tw":"對 ``pairs (x, y)`` → y 最大處的 x(用拋物線內插到取樣之間)``measurement``。","ko":"쌍 ``pairs (x, y)`` → y 가 최대가 되는 x (포물선으로 표본 사이까지 보간) ``measurement``.","de":"Paare ``pairs (x, y)`` → das x, bei dem y maximal ist (parabolische Interpolation zwischen den Abtastwerten) ``measurement``.","hi":"pairs ``pairs (x, y)`` → वह x जहाँ y अधिकतम है (samples के बीच parabolic interpolation) ``measurement``।"},
-  "reprconv/keypoints_rowcol_to_uv": {"fp":"b61a1b5b9113","en":"Image points ``(row, col)`` → ``(u, v) = (col, row)``. The bridge between the two conventions of the ``keypoints`` sort.","zh":"像面点 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 类型两种约定之间的连接。","tw":"像面點 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 型別兩種慣例之間的連接。","ko":"상면의 점 ``(row, col)`` → ``(u, v) = (col, row)``. ``keypoints`` 형의 두 관례 사이의 연결.","de":"Bildpunkte ``(row, col)`` → ``(u, v) = (col, row)``. Die Brücke zwischen den zwei Konventionen der Sorte ``keypoints``.","hi":"image points ``(row, col)`` → ``(u, v) = (col, row)``। ``keypoints`` sort की दो conventions के बीच का पुल।"},
+  "reprconv/keypoints_rowcol_to_uv": {"fp":"b61a1b5b9113","en":"Image points ``(row, col)`` → ``(u, v) = (col, row)``. The bridge between the two conventions of the ``keypoints`` data kind.","zh":"像面点 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 类型两种约定之间的连接。","tw":"像面點 ``(row, col)`` → ``(u, v) = (col, row)``。``keypoints`` 型別兩種慣例之間的連接。","ko":"상면의 점 ``(row, col)`` → ``(u, v) = (col, row)``. ``keypoints`` 형의 두 관례 사이의 연결.","de":"Bildpunkte ``(row, col)`` → ``(u, v) = (col, row)``. Die Brücke zwischen den zwei Konventionen der Sorte ``keypoints``.","hi":"image points ``(row, col)`` → ``(u, v) = (col, row)``। ``keypoints`` डेटा प्रकार की दो conventions के बीच का पुल।"},
   "reprconv/keypoints_uv_to_rowcol": {"fp":"ed7eb218bbe6","en":"Image points ``(u, v) = (col, row)`` → ``(row, col)``. The reverse of :func:`keypoints_rowcol_to_uv`.","zh":"像面点 ``(u, v) = (col, row)`` → ``(row, col)``。:func:`keypoints_rowcol_to_uv` 的反向。","tw":"像面點 ``(u, v) = (col, row)`` → ``(row, col)``。:func:`keypoints_rowcol_to_uv` 的反向。","ko":"상면의 점 ``(u, v) = (col, row)`` → ``(row, col)``. :func:`keypoints_rowcol_to_uv` 의 역방향.","de":"Bildpunkte ``(u, v) = (col, row)`` → ``(row, col)``. Die Umkehrung von :func:`keypoints_rowcol_to_uv`.","hi":"image points ``(u, v) = (col, row)`` → ``(row, col)``। :func:`keypoints_rowcol_to_uv` का उल्टा।"},
   "reprconv/pose_to_matrix": {"fp":"a27e5c7aa084","en":"A rigid pose ``pose (R, t)`` → a 4×4 homogeneous transform ``matrix``.","zh":"刚体位姿 ``pose (R, t)`` → 4×4 齐次变换 ``matrix``。","tw":"剛體位姿 ``pose (R, t)`` → 4×4 齊次變換 ``matrix``。","ko":"강체 자세 ``pose (R, t)`` → 4×4 동차 변환 ``matrix``.","de":"Eine starre Pose ``pose (R, t)`` → eine homogene 4×4-Transformation ``matrix``.","hi":"rigid pose ``pose (R, t)`` → 4×4 homogeneous transform ``matrix``।"},
   "reprconv/jones_state": {"fp":"c5ff866796cd","en":"Polarisation azimuth and ellipticity → a Jones vector ``jones`` (Ex, Ey). The entry into ``jones``.","zh":"偏振方位与椭圆率 → Jones 向量 ``jones``(Ex, Ey)。``jones`` 类型的入口。","tw":"偏振方位與橢圓率 → Jones 向量 ``jones``(Ex, Ey)。``jones`` 型別的入口。","ko":"편광 방위와 타원율 → Jones 벡터 ``jones`` (Ex, Ey). ``jones`` 형의 입구.","de":"Polarisationsazimut und Elliptizität → ein Jones-Vektor ``jones`` (Ex, Ey). Der Eingang zu ``jones``.","hi":"polarisation azimuth और ellipticity → Jones vector ``jones`` (Ex, Ey)। ``jones`` प्रकार का प्रवेश।"},
@@ -150,7 +150,7 @@
   "reprconv/frame_axis": {"fp":"6b529182ce0f","en":"Frenet frame ``frame`` → the unit vectors of one axis ``normals (N,3)``. The exit from ``frame``.","zh":"Frenet 标架 ``frame`` → 一根轴的单位向量列 ``normals (N,3)``。``frame`` 类型的出口。","tw":"Frenet 標架 ``frame`` → 一根軸的單位向量列 ``normals (N,3)``。``frame`` 型別的出口。","ko":"Frenet 표구 ``frame`` → 한 축의 단위 벡터 열 ``normals (N,3)``. ``frame`` 형의 출구.","de":"Frenet-Rahmen ``frame`` → die Einheitsvektoren einer Achse ``normals (N,3)``. Der Ausgang aus ``frame``.","hi":"Frenet frame ``frame`` → एक axis के unit vectors ``normals (N,3)``। ``frame`` प्रकार से निकास।"},
   "reprconv/knn_graph_to_conn_graph": {"fp":"4f6ca0fc3cef","en":"k-nearest-neighbour graph ``graph`` → a weighted adjacency matrix ``conn_graph (n, n)``. The exit from ``graph``.","zh":"k 近邻图 ``graph`` → 加权邻接矩阵 ``conn_graph (n, n)``。``graph`` 类型的出口。","tw":"k 近鄰圖 ``graph`` → 加權鄰接矩陣 ``conn_graph (n, n)``。``graph`` 型別的出口。","ko":"k 근접 그래프 ``graph`` → 가중 인접 행렬 ``conn_graph (n, n)``. ``graph`` 형의 출구.","de":"k-Nächste-Nachbarn-Graph ``graph`` → eine gewichtete Adjazenzmatrix ``conn_graph (n, n)``. Der Ausgang aus ``graph``.","hi":"k-nearest-neighbour graph ``graph`` → weighted adjacency matrix ``conn_graph (n, n)``। ``graph`` प्रकार से निकास।"},
   "reprconv/pointmap_to_points": {"fp":"a691e1c715ad","en":"Grid-organised 3-D points ``pointmap (H,W,3)`` → a point cloud ``points (N,3)``. The exit from ``pointmap``.","zh":"网格排列的 3-D 点 ``pointmap (H,W,3)`` → 点云 ``points (N,3)``。``pointmap`` 类型的出口。","tw":"網格排列的 3-D 點 ``pointmap (H,W,3)`` → 點雲 ``points (N,3)``。``pointmap`` 型別的出口。","ko":"격자 정렬 3-D 점 ``pointmap (H,W,3)`` → 점군 ``points (N,3)``. ``pointmap`` 형의 출구.","de":"Gitterorganisierte 3-D-Punkte ``pointmap (H,W,3)`` → eine Punktwolke ``points (N,3)``. Der Ausgang aus ``pointmap``.","hi":"grid-organised 3-D points ``pointmap (H,W,3)`` → point cloud ``points (N,3)``। ``pointmap`` प्रकार से निकास।"},
-  "reprconv/match_component": {"fp":"0159c1d32eea","en":"The ``match`` sort (a 1-D result vector) → one of its components as a ``measurement``. The exit from ``match``.","zh":"``match`` 类型(1-D 结果向量)→ 其中一个分量的 ``measurement``。``match`` 类型的出口。","tw":"``match`` 型別(1-D 結果向量)→ 其中一個分量的 ``measurement``。``match`` 型別的出口。","ko":"``match`` 형(1-D 결과 벡터) → 그 한 성분의 ``measurement``. ``match`` 형의 출구.","de":"Die Sorte ``match`` (ein 1-D-Ergebnisvektor) → eine ihrer Komponenten als ``measurement``. Der Ausgang aus ``match``.","hi":"``match`` sort (1-D result vector) → उसका एक component ``measurement`` के रूप में। ``match`` प्रकार से निकास।"},
+  "reprconv/match_component": {"fp":"0159c1d32eea","en":"The ``match`` data kind (a 1-D result vector) → one of its components as a ``measurement``. The exit from ``match``.","zh":"``match`` 类型(1-D 结果向量)→ 其中一个分量的 ``measurement``。``match`` 类型的出口。","tw":"``match`` 型別(1-D 結果向量)→ 其中一個分量的 ``measurement``。``match`` 型別的出口。","ko":"``match`` 형(1-D 결과 벡터) → 그 한 성분의 ``measurement``. ``match`` 형의 출구.","de":"Die Sorte ``match`` (ein 1-D-Ergebnisvektor) → eine ihrer Komponenten als ``measurement``. Der Ausgang aus ``match``.","hi":"``match`` डेटा प्रकार (1-D result vector) → उसका एक component ``measurement`` के रूप में। ``match`` प्रकार से निकास।"},
   "reprconv/indices_to_positions": {"fp":"7dee90543252","en":"Indices ``indices`` → event positions ``positions`` (physical units). The entry into ``positions``.","zh":"下标 ``indices`` → 事件位置 ``positions``(物理单位)。``positions`` 类型的入口。","tw":"下標 ``indices`` → 事件位置 ``positions``(物理單位)。``positions`` 型別的入口。","ko":"첨자 ``indices`` → 사건 위치 ``positions`` (물리 단위). ``positions`` 형의 입구.","de":"Indizes ``indices`` → Ereignispositionen ``positions`` (physikalische Einheiten). Der Eingang zu ``positions``.","hi":"indices ``indices`` → event positions ``positions`` (physical units)। ``positions`` प्रकार का प्रवेश।"},
   "reprconv/synapse_table_from_table": {"fp":"a183072b95ae","en":"A table ``table`` (column name → array) → a synapse table ``synapse_table (m, 3)``. The entry into ``synapse_table``.","zh":"表 ``table``(列名 → 数组)→ 突触表 ``synapse_table (m, 3)``。``synapse_table`` 类型的入口。","tw":"表 ``table``(欄名 → 陣列)→ 突觸表 ``synapse_table (m, 3)``。``synapse_table`` 型別的入口。","ko":"표 ``table`` (열 이름 → 배열) → 시냅스 표 ``synapse_table (m, 3)``. ``synapse_table`` 형의 입구.","de":"Eine Tabelle ``table`` (Spaltenname → Array) → eine Synapsentabelle ``synapse_table (m, 3)``. Der Eingang zu ``synapse_table``.","hi":"table ``table`` (column name → array) → synapse table ``synapse_table (m, 3)``। ``synapse_table`` प्रकार का प्रवेश।"},
   "fileio/e57_write": {"fp":"de1c8763d782","en":"Write a point-cloud `table` with coordinates, intensity, color, and pose as ASTM E57 `bytes`.","zh":"将带坐标、强度、颜色和位姿的点云 `table` 写成 ASTM E57 `bytes`。","tw":"將帶座標、強度、顏色與姿態的點雲 `table` 寫成 ASTM E57 `bytes`。","ko":"좌표, 강도, 색상 및 포즈가 있는 포인트 클라우드 `table`을 ASTM E57 `bytes`로 씁니다.","de":"Schreibt eine Punktwolken-`table` mit Koordinaten, Intensität, Farbe und Pose als ASTM-E57-`bytes`.","hi":"coordinates, intensity, रंग और pose वाली point-cloud `table` को ASTM E57 `bytes` में लिखता है।"},
@@ -2121,21 +2121,21 @@
   },
   "2d/eccentricity": {
    "fp": "d63842dfd200",
-   "en": "Returns the three ellipse-derived shape features ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` sort (a single scalar cannot carry three values — the same shape as ``area_center``).",
+   "en": "Returns the three ellipse-derived shape features ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` data kind (a single scalar cannot carry three values — the same shape as ``area_center``).",
    "zh": "以 ``match`` 排序的 3 分量向量返回三个由椭圆参数导出的形状特征 ``(Anisometry, Bulkiness, StructureFactor)``(单个标量无法表示三个值,与 ``area_center`` 形式相同)。",
    "tw": "以 ``match`` 排序的 3 分量向量回傳三個由橢圓參數導出的形狀特徵 ``(Anisometry, Bulkiness, StructureFactor)``(單一純量無法表示三個值,與 ``area_center`` 形式相同)。",
    "ko": "타원 파라미터에서 유도한 세 가지 형상 특징 ``(Anisometry, Bulkiness, StructureFactor)``를 ``match`` 정렬의 3성분 벡터로 반환한다(스칼라 하나로는 세 값을 표현할 수 없어 ``area_center``와 같은 형태).",
    "de": "Liefert die drei aus den Ellipsenparametern abgeleiteten Formmerkmale ``(Anisometry, Bulkiness, StructureFactor)`` als dreikomponentigen Vektor der Sortierung ``match`` (ein einzelner Skalar kann drei Werte nicht tragen — dieselbe Form wie ``area_center``).",
-   "hi": "Ellipse parameters से निकले 3 shape संकेतक ``(Anisometry, Bulkiness, StructureFactor)`` को ``match`` sort के 3-component vector के रूप में लौटाता है (1 scalar से 3 मान नहीं दर्शाए जा सकते, इसलिए ``area_center`` जैसा ही रूप)।"
+   "hi": "Ellipse parameters से निकले 3 shape संकेतक ``(Anisometry, Bulkiness, StructureFactor)`` को ``match`` डेटा प्रकार के 3-component vector के रूप में लौटाता है (1 scalar से 3 मान नहीं दर्शाए जा सकते, इसलिए ``area_center`` जैसा ही रूप)।"
   },
   "2d/eccentricity_xld": {
    "fp": "2f8de805b24b",
-   "en": "Contour counterpart of ``eccentricity``. For the largest contour it returns ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` sort. **The same three values and the same formulas as** HALCON's ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.).",
+   "en": "Contour counterpart of ``eccentricity``. For the largest contour it returns ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` data kind. **The same three values and the same formulas as** HALCON's ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.).",
    "zh": "``eccentricity`` 的轮廓版。对最大的轮廓以 ``match`` 排序的 3 分量向量返回 ``(Anisometry, Bulkiness, StructureFactor)``。与 HALCON 的 ``eccentricity_xld``(Shape features derived from the ellipse parameters of contours or polygons.)**是同样的三个值、同样的公式**。",
    "tw": "``eccentricity`` 的輪廓版。對最大的輪廓以 ``match`` 排序的 3 分量向量回傳 ``(Anisometry, Bulkiness, StructureFactor)``。與 HALCON 的 ``eccentricity_xld``(Shape features derived from the ellipse parameters of contours or polygons.)**是同樣的三個值、同樣的公式**。",
    "ko": "``eccentricity``의 윤곽판. 가장 큰 윤곽에 대해 ``(Anisometry, Bulkiness, StructureFactor)``를 ``match`` 정렬의 3성분 벡터로 반환한다. HALCON의 ``eccentricity_xld``(Shape features derived from the ellipse parameters of contours or polygons.)와 **같은 세 값·같은 식**이다.",
    "de": "Kontur-Gegenstück zu ``eccentricity``. Für die größte Kontur werden ``(Anisometry, Bulkiness, StructureFactor)`` als dreikomponentiger Vektor der Sortierung ``match`` geliefert. **Dieselben drei Werte und dieselben Formeln wie** HALCONs ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.).",
-   "hi": "``eccentricity`` का contour संस्करण। सबसे बड़े contour के लिए ``(Anisometry, Bulkiness, StructureFactor)`` को ``match`` sort के 3-component vector के रूप में लौटाता है। HALCON के ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.) **वाले ही 3 मान और वही सूत्र**।"
+   "hi": "``eccentricity`` का contour संस्करण। सबसे बड़े contour के लिए ``(Anisometry, Bulkiness, StructureFactor)`` को ``match`` डेटा प्रकार के 3-component vector के रूप में लौटाता है। HALCON के ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.) **वाले ही 3 मान और वही सूत्र**।"
   },
   "2d/edges_color": {
    "fp": "b276881d4dcd",
@@ -2211,16 +2211,16 @@
   },
   "2d/elliptic_axis": {
    "fp": "1388c36c91a7",
-   "en": "Returns ``(Ra, Rb, Phi)`` of the equivalent ellipse of the region (the ellipse with the same moments of inertia) as a 3-component vector of ``match`` sort — ``Ra``/``Rb`` are the major and minor semi-axes in **pixels**, ``Phi`` is the angle of the major axis (radians, counter-clockwise from the column axis). The same three values as HALCON's ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.).",
+   "en": "Returns ``(Ra, Rb, Phi)`` of the equivalent ellipse of the region (the ellipse with the same moments of inertia) as a 3-component vector of ``match`` data kind — ``Ra``/``Rb`` are the major and minor semi-axes in **pixels**, ``Phi`` is the angle of the major axis (radians, counter-clockwise from the column axis). The same three values as HALCON's ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.).",
    "zh": "以 ``match`` 排序的 3 分量向量返回区域等价椭圆(惯性矩相同的椭圆)的 ``(Ra, Rb, Phi)``—— ``Ra``/``Rb`` 是长半轴与短半轴(**像素**),``Phi`` 是主轴的角度(弧度,从列轴逆时针)。与 HALCON 的 ``elliptic_axis``(Calculate the parameters of the equivalent ellipse.)是同样的三个值。",
    "tw": "以 ``match`` 排序的 3 分量向量回傳區域等價橢圓(慣性矩相同的橢圓)的 ``(Ra, Rb, Phi)``—— ``Ra``/``Rb`` 是長半軸與短半軸(**像素**),``Phi`` 是主軸的角度(弧度,從列軸逆時針)。與 HALCON 的 ``elliptic_axis``(Calculate the parameters of the equivalent ellipse.)是同樣的三個值。",
    "ko": "영역의 등가 타원(관성 모멘트가 같은 타원)의 ``(Ra, Rb, Phi)``를 ``match`` 정렬의 3성분 벡터로 반환한다 —— ``Ra``/``Rb``는 장반축과 단반축(**화소**), ``Phi``는 주축의 각(라디안, 열 축에서 반시계 방향). HALCON의 ``elliptic_axis``(Calculate the parameters of the equivalent ellipse.)와 같은 세 값이다.",
    "de": "Liefert ``(Ra, Rb, Phi)`` der äquivalenten Ellipse der Region (die Ellipse mit denselben Trägheitsmomenten) als dreikomponentigen Vektor der Sortierung ``match`` — ``Ra``/``Rb`` sind große und kleine Halbachse in **Pixeln**, ``Phi`` ist der Winkel der Hauptachse (Bogenmaß, gegen den Uhrzeigersinn von der Spaltenachse). Dieselben drei Werte wie HALCONs ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.).",
-   "hi": "Region के equivalent ellipse (जिसका moment of inertia मेल खाता है) के ``(Ra, Rb, Phi)`` को ``match`` sort के 3-component vector के रूप में लौटाता है —— ``Ra``/``Rb`` major radius और minor radius (**pixels** में) हैं, ``Phi`` principal axis का कोण है (radians, column axis से anticlockwise)। HALCON के ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.) वाले ही 3 मान।"
+   "hi": "Region के equivalent ellipse (जिसका moment of inertia मेल खाता है) के ``(Ra, Rb, Phi)`` को ``match`` डेटा प्रकार के 3-component vector के रूप में लौटाता है —— ``Ra``/``Rb`` major radius और minor radius (**pixels** में) हैं, ``Phi`` principal axis का कोण है (radians, column axis से anticlockwise)। HALCON के ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.) वाले ही 3 मान।"
   },
   "2d/elliptic_axis_xld": {
    "fp": "3bd51672c1af",
-   "en": "Fits an ellipse to the contour with the most points (``cv2.fitEllipse``) and returns ``(Ra, Rb, Phi)`` as a 3-component ``match`` sort vector — ``Ra``/``Rb`` are the semi-major and semi-minor axes [px], ``Phi`` the main-axis angle (radians, from the column axis **counter-clockwise on screen** with rows pointing down, greater than -π/2 and at most π/2). The same three values as HALCON's ``elliptic_axis_xld`` (Parameters of the equivalent ellipse of contours or polygons.).",
+   "en": "Fits an ellipse to the contour with the most points (``cv2.fitEllipse``) and returns ``(Ra, Rb, Phi)`` as a 3-component ``match`` data kind vector — ``Ra``/``Rb`` are the semi-major and semi-minor axes [px], ``Phi`` the main-axis angle (radians, from the column axis **counter-clockwise on screen** with rows pointing down, greater than -π/2 and at most π/2). The same three values as HALCON's ``elliptic_axis_xld`` (Parameters of the equivalent ellipse of contours or polygons.).",
    "zh": "对点数最多的那条轮廓拟合椭圆(``cv2.fitEllipse``),以 ``match`` 类型的 3 分量向量返回 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 为长半轴、短半轴 [px],``Phi`` 为主轴角(弧度,从列轴起**在屏幕上逆时针**,行向下,大于 -π/2 且不超过 π/2)。与 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)为相同的 3 个值。",
    "tw": "對點數最多的那條輪廓擬合橢圓(``cv2.fitEllipse``),以 ``match`` 型別的 3 分量向量回傳 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 為長半軸、短半軸 [px],``Phi`` 為主軸角(弧度,從欄軸起**在螢幕上逆時針**,列向下,大於 -π/2 且不超過 π/2)。與 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)為相同的 3 個值。",
    "ko": "점이 가장 많은 윤곽에 타원을 피팅(``cv2.fitEllipse``)하여 ``(Ra, Rb, Phi)``를 ``match`` 정렬의 3성분 벡터로 반환 —— ``Ra``/``Rb``는 장반경·단반경 [px], ``Phi``는 주축 각(라디안, 열 축에서 **화면상 반시계 방향**, 행은 아래 방향, -π/2보다 크고 π/2 이하). HALCON의 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)와 같은 3개 값.",
@@ -2780,12 +2780,12 @@
   },
   "2d/gray_histo_abs": {
    "fp": "a8baa0edbb1d",
-   "en": "Returns the standard deviation of the image's gray levels (``x.std()``). HALCON's ``gray_histo_abs`` (Calculate the gray value distribution.) is originally an operator that returns the entire histogram (bin counts for each gray level), but this stand-in summarizes it not as the histogram itself but as a single scalar -- the standard deviation representing the spread of the distribution (an approximation, due to the contractual constraint that this pipeline's ``feature`` sort must be a single scalar).",
+   "en": "Returns the standard deviation of the image's gray levels (``x.std()``). HALCON's ``gray_histo_abs`` (Calculate the gray value distribution.) is originally an operator that returns the entire histogram (bin counts for each gray level), but this stand-in summarizes it not as the histogram itself but as a single scalar -- the standard deviation representing the spread of the distribution (an approximation, due to the contractual constraint that this pipeline's ``feature`` data kind must be a single scalar).",
    "zh": "返回图像灰度的标准差(``x.std()``)。HALCON 的 ``gray_histo_abs``(Calculate the gray value distribution.)本来是返回整个直方图(各灰度级的柱状计数)的算子,但这个代替实现并非直方图本身,而是概括为表示分布离散程度的标准差这一个标量(近似——这是因为该流水线中 ``feature`` 排序必须是单一标量这一契约上的限制)。",
    "tw": "回傳影像灰階的標準差(``x.std()``)。HALCON 的 ``gray_histo_abs``(Calculate the gray value distribution.)原本是回傳整個直方圖(各灰階的柱狀計數)的運算子,但此替代實作並非直方圖本身,而是概括為代表分佈離散程度的標準差這一個純量(近似——這是因為此流水線的 ``feature`` 排序必須是單一純量的契約限制)。",
    "ko": "이미지 계조의 표준편차(``x.std()``)를 반환한다. HALCON의 ``gray_histo_abs``(Calculate the gray value distribution.)는 본래 히스토그램 전체(각 계조의 빈도수)를 반환하는 연산자지만, 이 대역에서는 히스토그램 자체가 아니라 분포의 퍼짐을 나타내는 표준편차 하나의 스칼라로 요약하고 있다(근사 -- 이 파이프라인의 ``feature`` 정렬이 스칼라 하나여야 한다는 계약상의 제약 때문).",
    "de": "Gibt die Standardabweichung der Grauwerte des Bildes zurück (``x.std()``). HALCONs ``gray_histo_abs`` (Calculate the gray value distribution.) ist eigentlich ein Operator, der das gesamte Histogramm zurückgibt (Bin-Häufigkeiten für jeden Grauwert), aber dieser Ersatz fasst es nicht als Histogramm selbst zusammen, sondern als einen einzelnen Skalar -- die Standardabweichung, die die Streuung der Verteilung repräsentiert (eine Approximation aufgrund der vertraglichen Einschränkung, dass die ``feature``-Sortierung dieser Pipeline ein einzelner Skalar sein muss).",
-   "hi": "Image के tones का standard deviation (``x.std()``) लौटाता है। HALCON का ``gray_histo_abs`` (Calculate the gray value distribution.) मूल रूप से पूरा histogram (हर tone की bin गिनती) लौटाने वाला operator है, लेकिन यह विकल्प histogram के बजाय distribution का फैलाव दर्शाने वाले standard deviation के 1 scalar में सार देता है (सन्निकटन ―― इस pipeline का ``feature`` sort 1 scalar है, इस contract की सीमा)।"
+   "hi": "Image के tones का standard deviation (``x.std()``) लौटाता है। HALCON का ``gray_histo_abs`` (Calculate the gray value distribution.) मूल रूप से पूरा histogram (हर tone की bin गिनती) लौटाने वाला operator है, लेकिन यह विकल्प histogram के बजाय distribution का फैलाव दर्शाने वाले standard deviation के 1 scalar में सार देता है (सन्निकटन ―― इस pipeline का ``feature`` डेटा प्रकार 1 scalar है, इस contract की सीमा)।"
   },
   "2d/gray_opening": {
    "fp": "cc72e3405a9b",
@@ -3697,22 +3697,22 @@
    "hi": "image को foreground/background की 2 layers में बाँटकर parallax वाला 4-D light field (V,U,H,W) बनाता है।"
   },
   "2d/img_to_matrix": {
-   "fp": "e0d3f3d9c7ea",
-   "en": "Treat the (H,W) image as an H×W numeric matrix (sort ``matrix``) — a pure cast.",
-   "zh": "把 (H,W) 图像直接当作 H×W 数值矩阵(sort ``matrix``)—— 纯粹的类型转换。",
-   "tw": "把 (H,W) 影像直接當作 H×W 數值矩陣(sort ``matrix``)—— 純粹的型別轉換。",
-   "ko": "(H,W) 영상을 그대로 H×W 수치 행렬(sort ``matrix``)로 다룬다 —— 순수한 캐스트.",
-   "de": "Behandelt das (H,W)-Bild als numerische H×W-Matrix (Sort ``matrix``) — ein reiner Cast.",
-   "hi": "image (H,W) को सीधे H×W numeric matrix (sort ``matrix``) के रूप में लेता है —— शुद्ध cast।"
+   "fp": "8b4757cb2d1a",
+   "en": "Treat the (H,W) image as an H×W numeric matrix (data kind ``matrix``) — a pure cast.",
+   "zh": "把 (H,W) 图像直接当作 H×W 数值矩阵(数据种类 ``matrix``)—— 纯粹的类型转换。",
+   "tw": "把 (H,W) 影像直接當作 H×W 數值矩陣(資料種類 ``matrix``)—— 純粹的型別轉換。",
+   "ko": "(H,W) 영상을 그대로 H×W 수치 행렬(데이터 종류 ``matrix``)로 다룬다 —— 순수한 캐스트.",
+   "de": "Behandelt das (H,W)-Bild als numerische H×W-Matrix (Datenart ``matrix``) — ein reiner Cast.",
+   "hi": "image (H,W) को सीधे H×W numeric matrix (डेटा प्रकार ``matrix``) के रूप में लेता है —— शुद्ध cast।"
   },
   "2d/img_to_monogenic": {
-   "fp": "00229518c394",
-   "en": "Build the single-scale monogenic signal of the image (a quaternion field (H,W,4), sort ``qimage``).",
-   "zh": "生成图像的单尺度单演信号(四元数场 (H,W,4)，sort ``qimage``)。",
-   "tw": "產生影像的單尺度單演訊號(四元數場 (H,W,4)，sort ``qimage``)。",
-   "ko": "영상의 단일 스케일 모노제닉 신호(사원수장 (H,W,4), sort ``qimage``)를 만든다.",
-   "de": "Baut das monogene Signal des Bildes auf einer Skala (Quaternionenfeld (H,W,4), Sort ``qimage``).",
-   "hi": "image का single-scale monogenic signal (quaternion field (H,W,4), sort ``qimage``) बनाता है।"
+   "fp": "c53ecf5b24b3",
+   "en": "Build the single-scale monogenic signal of the image (a quaternion field (H,W,4), data kind ``qimage``).",
+   "zh": "生成图像的单尺度单演信号(四元数场 (H,W,4)，数据种类 ``qimage``)。",
+   "tw": "產生影像的單尺度單演訊號(四元數場 (H,W,4)，資料種類 ``qimage``)。",
+   "ko": "영상의 단일 스케일 모노제닉 신호(사원수장 (H,W,4), 데이터 종류 ``qimage``)를 만든다.",
+   "de": "Baut das monogene Signal des Bildes auf einer Skala (Quaternionenfeld (H,W,4), Datenart ``qimage``).",
+   "hi": "image का single-scale monogenic signal (quaternion field (H,W,4), डेटा प्रकार ``qimage``) बनाता है।"
   },
   "2d/img_to_points": {
    "fp": "453016176b5d",
@@ -3724,13 +3724,13 @@
    "hi": "image को height field के रूप में पढ़कर (x, y, z) point cloud (N,3) बनाता है।"
   },
   "2d/img_to_rgb": {
-   "fp": "eea91bc74a51",
-   "en": "Give a gray image a hue and saturation, producing an (H,W,3) RGB image (sort ``rgbimage``).",
-   "zh": "给灰度图像加上色相和饱和度，生成 (H,W,3) RGB 图像(sort ``rgbimage``)。",
-   "tw": "給灰階影像加上色相與飽和度，產生 (H,W,3) RGB 影像(sort ``rgbimage``)。",
-   "ko": "회색 영상에 색상과 채도를 주어 (H,W,3) RGB 영상(sort ``rgbimage``)으로 만든다.",
-   "de": "Gibt einem Graubild Farbton und Sättigung und erzeugt ein (H,W,3)-RGB-Bild (Sort ``rgbimage``).",
-   "hi": "gray image को hue और saturation देकर (H,W,3) RGB image (sort ``rgbimage``) बनाता है।"
+   "fp": "0c1478dd44a6",
+   "en": "Give a gray image a hue and saturation, producing an (H,W,3) RGB image (data kind ``rgbimage``).",
+   "zh": "给灰度图像加上色相和饱和度，生成 (H,W,3) RGB 图像(数据种类 ``rgbimage``)。",
+   "tw": "給灰階影像加上色相與飽和度，產生 (H,W,3) RGB 影像(資料種類 ``rgbimage``)。",
+   "ko": "회색 영상에 색상과 채도를 주어 (H,W,3) RGB 영상(데이터 종류 ``rgbimage``)으로 만든다.",
+   "de": "Gibt einem Graubild Farbton und Sättigung und erzeugt ein (H,W,3)-RGB-Bild (Datenart ``rgbimage``).",
+   "hi": "gray image को hue और saturation देकर (H,W,3) RGB image (डेटा प्रकार ``rgbimage``) बनाता है।"
   },
   "2d/img_to_signal": {
    "fp": "00515dc85917",
@@ -12977,13 +12977,13 @@
    "hi": "3-D point (N,3) → pixel + **visibility** (occluded, पीछे की ओर वाले face और frame से बाहर को अलग-अलग लौटाता है)।"
   },
   "cadmap/cad_visible_faces": {
-   "fp": "0817bda44f73",
-   "en": "IDs of the faces **actually visible** from this camera (ascending, ``indices`` sort).",
-   "zh": "从该相机**实际可见**的面 ID(升序,``indices`` sort)。",
-   "tw": "從該相機**實際可見**的面 ID(升冪,``indices`` sort)。",
-   "ko": "이 카메라에서 **실제로 보이는** 면의 ID(오름차순, ``indices`` sort).",
-   "de": "IDs der von dieser Kamera **tatsächlich sichtbaren** Flächen (aufsteigend, ``indices``-Sort).",
-   "hi": "इस camera से **वास्तव में दिखने वाले** face के ID (आरोही क्रम, ``indices`` sort)।"
+   "fp": "c8269418cb99",
+   "en": "IDs of the faces **actually visible** from this camera (ascending, ``indices`` data kind).",
+   "zh": "从该相机**实际可见**的面 ID(升序,``indices`` 数据种类)。",
+   "tw": "從該相機**實際可見**的面 ID(升冪,``indices`` 資料種類)。",
+   "ko": "이 카메라에서 **실제로 보이는** 면의 ID(오름차순, ``indices`` 데이터 종류).",
+   "de": "IDs der von dieser Kamera **tatsächlich sichtbaren** Flächen (aufsteigend, Datenart ``indices``).",
+   "hi": "इस camera से **वास्तव में दिखने वाले** face के ID (आरोही क्रम, ``indices`` डेटा प्रकार)।"
   },
   "camview/camera_model": {
    "fp": "2cf8c80637f6",
@@ -16853,13 +16853,13 @@
    "hi": "polarisation-sensor mosaic को चार analyser images में बाँटता है।"
   },
   "optics/polarization_demosaic_color": {
-   "fp": "a93c73e58b83",
+   "fp": "dc494403bd82",
    "ja": "カラー偏光センサ(IMX250MYR 系、4x4 ブロック)のモザイクを 4 枚の RGB 画像 (4, H, W, 3) に分ける。",
    "zh": "将彩色偏振传感器(IMX250MYR 系,4x4 块)的马赛克拆成四张 RGB 图像 (4, H, W, 3)。",
    "tw": "將彩色偏振感測器(IMX250MYR 系,4x4 區塊)的馬賽克拆成四張 RGB 影像 (4, H, W, 3)。",
    "ko": "컬러 편광 센서(IMX250MYR 계열, 4x4 블록)의 모자이크를 네 장의 RGB 영상 (4, H, W, 3)으로 나눕니다.",
    "de": "Zerlegt das Mosaik eines Farb-Polarisationssensors (IMX250MYR-Familie, 4x4-Block) in vier RGB-Bilder (4, H, W, 3).",
-   "hi": "**color** polarisation-sensor mosaic (Sony IMX250MYR family, 4x4 block = 2x2 Bayer block जिसकी हर colour site खुद polarisers का 2x2 block है) को चार RGB images में बाँटता है: :data:`POLARIZATION_SWEEP_ANGLES` क्रम में ``(4, H, W, 3)``, हर channel को full resolution तक interpolate किया गया। इसे ``rgbvolume`` sort ले जाता है (RGB की चार \"slices\")।"
+   "hi": "**color** polarisation-sensor mosaic (Sony IMX250MYR family, 4x4 block = 2x2 Bayer block जिसकी हर colour site खुद polarisers का 2x2 block है) को चार RGB images में बाँटता है: :data:`POLARIZATION_SWEEP_ANGLES` क्रम में ``(4, H, W, 3)``, हर channel को full resolution तक interpolate किया गया। इसे ``rgbvolume`` डेटा प्रकार ले जाता है (RGB की चार \"slices\")।"
   },
   "optics/prism_min_deviation_deg": {
    "fp": "7fb17432f34c",
@@ -24116,13 +24116,13 @@
    "hi": "दीवार से उछली trajectory से e (normal) और kₜ (tangential): जिस frame पर दिशा सबसे अधिक बदलती है वहाँ पहले और बाद में बाँटता है, और दोनों ओर को :func:`puck_velocity_estimate` से टक्कर के समय तक extrapolate करता है। दीवार = टक्कर बिंदु के सबसे पास वाली दीवार। ``{\"e\", \"kt\", \"t_hit\", \"wall\", \"n_before\", \"n_after\", \"v_in\", \"v_out\"}``। किसी ओर 3 से कम बिंदु हों तो ValueError।"
   },
   "drive/fivebar_link": {
-   "fp": "d9bbcc14ae16",
-   "en": "Planar 5-bar linkage (the tips of 2 arms of 2 links each joined at 1 point): bases A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), proximal l₁, distal l₂, forward = +x. The numbers are **assumed** (the dimensions of the IROS 2024 hardware have not been read in the original). Return value: dict (``table`` sort).",
-   "zh": "平面五连杆机构(5 个连杆；2 根 2 连杆臂的末端在 1 点相连)：根部 A₁ = base + (0, −d/2)，A₂ = base + (0, +d/2)，近端 l₁、远端 l₂，前方 = +x。数值为**假定**(尚未读到 IROS 2024 实机尺寸的原文)。返回值为 dict(``table`` sort)。",
-   "tw": "平面五連桿機構(5 個連桿；2 根 2 連桿臂的末端在 1 點相連)：根部 A₁ = base + (0, −d/2)，A₂ = base + (0, +d/2)，近端 l₁、遠端 l₂，前方 = +x。數值為**假定**(尚未讀到 IROS 2024 實機尺寸的原文)。回傳值為 dict(``table`` sort)。",
-   "ko": "평면 5절 링크(2개의 2링크 팔 끝을 1점에서 연결): 뿌리 A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), 근위 l₁·원위 l₂, 전방 = +x. 수치는 **가정**입니다(IROS 2024 실기의 치수는 원문을 읽지 못함). 반환값 dict(``table`` sort).",
-   "de": "Ebenes Fünfgelenk (5 Glieder; die Spitzen von 2 Armen mit je 2 Gliedern in 1 Punkt verbunden): Basen A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), proximal l₁, distal l₂, vorn = +x. Die Zahlenwerte sind **angenommen** (die Abmessungen der IROS 2024-Hardware wurden im Original nicht gelesen). Rückgabewert dict (``table`` sort).",
-   "hi": "planar 5-bar linkage (2-2 links वाली 2 arms के सिरे 1 बिंदु पर जुड़े): आधार A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), proximal l₁, distal l₂, आगे = +x। संख्याएँ **मान्यता** हैं (IROS 2024 के असली hardware के माप मूल स्रोत में पढ़े नहीं गए)। return value dict (``table`` sort)।"
+   "fp": "9c3298d92238",
+   "en": "Planar 5-bar linkage (the tips of 2 arms of 2 links each joined at 1 point): bases A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), proximal l₁, distal l₂, forward = +x. The numbers are **assumed** (the dimensions of the IROS 2024 hardware have not been read in the original). Return value: dict (``table`` data kind).",
+   "zh": "平面五连杆机构(5 个连杆；2 根 2 连杆臂的末端在 1 点相连)：根部 A₁ = base + (0, −d/2)，A₂ = base + (0, +d/2)，近端 l₁、远端 l₂，前方 = +x。数值为**假定**(尚未读到 IROS 2024 实机尺寸的原文)。返回值为 dict(``table`` 数据种类)。",
+   "tw": "平面五連桿機構(5 個連桿；2 根 2 連桿臂的末端在 1 點相連)：根部 A₁ = base + (0, −d/2)，A₂ = base + (0, +d/2)，近端 l₁、遠端 l₂，前方 = +x。數值為**假定**(尚未讀到 IROS 2024 實機尺寸的原文)。回傳值為 dict(``table`` 資料種類)。",
+   "ko": "평면 5절 링크(2개의 2링크 팔 끝을 1점에서 연결): 뿌리 A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), 근위 l₁·원위 l₂, 전방 = +x. 수치는 **가정**입니다(IROS 2024 실기의 치수는 원문을 읽지 못함). 반환값 dict(``table`` 데이터 종류).",
+   "de": "Ebenes Fünfgelenk (5 Glieder; die Spitzen von 2 Armen mit je 2 Gliedern in 1 Punkt verbunden): Basen A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), proximal l₁, distal l₂, vorn = +x. Die Zahlenwerte sind **angenommen** (die Abmessungen der IROS 2024-Hardware wurden im Original nicht gelesen). Rückgabewert dict (Datenart ``table``).",
+   "hi": "planar 5-bar linkage (2-2 links वाली 2 arms के सिरे 1 बिंदु पर जुड़े): आधार A₁ = base + (0, −d/2), A₂ = base + (0, +d/2), proximal l₁, distal l₂, आगे = +x। संख्याएँ **मान्यता** हैं (IROS 2024 के असली hardware के माप मूल स्रोत में पढ़े नहीं गए)। return value dict (``table`` डेटा प्रकार)।"
   },
   "drive/fivebar_fk": {
    "fp": "b87d2a2ae887",
@@ -26669,13 +26669,13 @@
    "hi": "XLD contour को **उसी contour के अपने coordinate system में वापस draw करता है** —— 43 ops contour बनाते हैं, फिर भी image में बदल सकने वाला 1 भी op नहीं था।"
   },
   "2d/feature_to_img": {
-   "fp": "c740f28035b6",
-   "en": "Turns a scalar feature into a **band with tick marks** and back into an image — the sort for which, in the 2-D ledger, **125 ops produce it, yet not even 1 op could turn it into an image**.",
-   "zh": "把标量 feature 画成**带刻度的条带**并转回图像 —— 在 2-D 台账中，这是**有 125 个 op 会生成、却没有 1 个 op 能落到图像上**的 sort。",
-   "tw": "把純量 feature 畫成**帶刻度的條帶**並轉回影像 —— 在 2-D 台帳中，這是**有 125 個 op 會產生、卻沒有 1 個 op 能落到影像上**的 sort。",
-   "ko": "스칼라 feature를 **눈금이 있는 띠**로 만들어 영상으로 되돌린다 — 2-D 대장에서 **125개의 op가 만드는데도 영상으로 떨어뜨릴 수 있는 op가 1개도 없었던** sort.",
-   "de": "Macht aus einem skalaren feature ein **Band mit Skalenstrichen** und wandelt es zurück in ein Bild — die sort, für die im 2-D-Register **125 Ops sie erzeugen, aber nicht 1 einzige Op sie in ein Bild überführen konnte**.",
-   "hi": "scalar feature को **tick marks वाली पट्टी** बनाकर वापस image में बदलता है —— वह sort जिसे 2-D ledger में **125 ops बनाते हैं, फिर भी image में बदल सकने वाला 1 भी op नहीं था**।"
+   "fp": "af3b3f223654",
+   "en": "Turns a scalar feature into a **band with tick marks** and back into an image — the data kind for which, in the 2-D ledger, **125 ops produce it, yet not even 1 op could turn it into an image**.",
+   "zh": "把标量 feature 画成**带刻度的条带**并转回图像 —— 在 2-D 台账中，这是**有 125 个 op 会生成、却没有 1 个 op 能落到图像上**的 数据种类。",
+   "tw": "把純量 feature 畫成**帶刻度的條帶**並轉回影像 —— 在 2-D 台帳中，這是**有 125 個 op 會產生、卻沒有 1 個 op 能落到影像上**的 資料種類。",
+   "ko": "스칼라 feature를 **눈금이 있는 띠**로 만들어 영상으로 되돌린다 — 2-D 대장에서 **125개의 op가 만드는데도 영상으로 떨어뜨릴 수 있는 op가 1개도 없었던** 데이터 종류.",
+   "de": "Macht aus einem skalaren feature ein **Band mit Skalenstrichen** und wandelt es zurück in ein Bild — die Datenart, für die im 2-D-Register **125 Ops sie erzeugen, aber nicht 1 einzige Op sie in ein Bild überführen konnte**.",
+   "hi": "scalar feature को **tick marks वाली पट्टी** बनाकर वापस image में बदलता है —— वह डेटा प्रकार जिसे 2-D ledger में **125 ops बनाते हैं, फिर भी image में बदल सकने वाला 1 भी op नहीं था**।"
   },
   "2d/add_image": {
    "fp": "d960e0c45379",

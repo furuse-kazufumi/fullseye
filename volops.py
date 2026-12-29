@@ -1,6 +1,6 @@
 """3-D volume image-analysis operators (numpy + scipy.ndimage; skimage optional).
 
-The *analysis* side of the ``volume`` sort. :mod:`volio` widened Fullseye's ingest
+The *analysis* side of the ``volume`` data kind. :mod:`volio` widened Fullseye's ingest
 to the volumetric world (DICOM / NIfTI / NRRD / MetaImage), turning each study into
 the plain ``(D, H, W)`` float64 array the ``vol_*`` ops in :mod:`ops` already speak.
 Those built-in ops cover *filtering* (gaussian / median / erode / dilate),
@@ -838,7 +838,7 @@ def volume_downsample(vol, factor, mode="mean"):
     heavier 3-D operators (Frangi/Sato are capped at ~256**3 voxels, see
     ``MAX_EIGEN_VOXELS``). This is the volume analogue of the point-cloud
     ``voxel_grid_downsample`` and the mesh ``decimate_qem`` — the third leg of
-    Fullseye's *間引き* (decimation) family, one per 3-D data sort.
+    Fullseye's *間引き* (decimation) family, one per 3-D data kind.
 
     Parameters
     ----------

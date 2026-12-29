@@ -31,7 +31,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import studio_editops as eo
 import studio_settings
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 _K = QtCore.Qt
 _MODS = _K.ShiftModifier | _K.ControlModifier | _K.AltModifier | _K.MetaModifier
@@ -203,7 +203,7 @@ class _Overlay(QtWidgets.QWidget):
         self.setAttribute(_K.WA_NoSystemBackground, True)
         self.setFocusPolicy(_K.NoFocus)
 
-    @guard_paint
+    @_guard_paint
     def paintEvent(self, ev):                                   # noqa: N802 (Qt の名前)
         ops = self._ops()
         if ops is not None:

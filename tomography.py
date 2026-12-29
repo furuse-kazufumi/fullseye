@@ -162,7 +162,7 @@ Honest disclosure — what this cannot do, measured rather than assumed:
     the transpose is a valid sinogram of a different scan. Measured, FBP on a
     square sinogram and on its transpose both return finite, plausible pictures
     that differ by 0.175 nRMS, and neither raises. That is why ``sinogram`` is
-    its own sort in :mod:`opstomography` rather than riding on ``image2d``.
+    its own data kind in :mod:`opstomography` rather than riding on ``image2d``.
 
 Provenance — textbook and cited public literature only (see
 ``docs/PROVENANCE.md``):
@@ -434,7 +434,7 @@ def _as_sinogram(a, op: str, name: str = "sinogram") -> np.ndarray:
 
     The axis order is checked structurally (2-D, both axes >= 2) and *cannot* be
     checked semantically — a transposed sinogram is a perfectly valid sinogram of
-    a different scan. That is the whole reason ``sinogram`` is its own sort in the
+    a different scan. That is the whole reason ``sinogram`` is its own data kind in the
     ledger rather than riding on ``image2d``; see ``opstomography``.
     """
     arr = _as_float_array(a, name, MAX_SINOGRAM_ELEMENTS, op)
@@ -1085,7 +1085,7 @@ def radon_transform(image, angles_deg=None, n_detectors=None, oversample=1, devi
     convention is fixed here and never negotiated again; every other operator in
     this module reads it the same way, and a transposed sinogram is structurally
     indistinguishable from a valid one (see :mod:`opstomography` for the measured
-    consequences of not giving it its own sort).
+    consequences of not giving it its own data kind).
 
     The ray at detector bin ``j`` and angle ``theta`` is the line
     ``x cos(theta) + y sin(theta) = j - (n_det-1)/2``, with ``x`` the column
@@ -2266,7 +2266,7 @@ def fbp_volume(stack, angles_deg=None, size=None, filter_name="ramp",
             "%s: stack must be 3-D (slice, angle, detector), got ndim=%d shape %r. "
             "Note this is *not* the (Z, H, W) layout of a reconstructed volume — "
             "the two are both 3-D float arrays and no structural check can tell "
-            "them apart, which is why the ledger gives the stack its own sort"
+            "them apart, which is why the ledger gives the stack its own data kind"
             % (op, st.ndim, st.shape))
     z, n_a, n_d = st.shape
     if n_a < 2 or n_d < 4:

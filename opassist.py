@@ -23,7 +23,7 @@
 """
 from __future__ import annotations
 
-from _data_kind import deprecated_name as _deprecated_name, kind_keywords as _kind_keywords
+from _data_kind import _deprecated_name, _kind_keywords
 
 import ast
 import importlib
@@ -593,11 +593,11 @@ def _choices_for(op_name: str, param: str):
         return None
 
 
-#: パス名を取る引数の名前。宣言 sort が "file" のとき(読む側)だけデータ入力として扱う。
+#: パス名を取る引数の名前。宣言データ種 が "file" のとき(読む側)だけデータ入力として扱う。
 _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outpath"})
 
 
-#: パス名を取る引数の名前。宣言 sort が "file" のとき(読む側)だけデータ入力として扱う。
+#: パス名を取る引数の名前。宣言データ種 が "file" のとき(読む側)だけデータ入力として扱う。
 _PATH_PARAMS = frozenset({"path", "filename", "fname", "file", "out_path", "outpath"})
 
 
@@ -709,7 +709,7 @@ def param_spec(op_name: str) -> list[dict]:
 
     未知の op には ``ValueError``(黙って空を返すと「引数が無い op」と区別できない)。
 
-    Parameter kinds follow the ledger input sorts, explicit choices, defaults and signature documentation.
+    Parameter kinds follow the ledger input data kinds, explicit choices, defaults and signature documentation.
     """
     mod_name, entry = _ledger_entry(op_name)
     if entry is None:
@@ -729,7 +729,7 @@ def param_spec(op_name: str) -> list[dict]:
         spec = {"name": p.name, "doc": _doc_line(doc, p.name), "unit": _unit_for(p.name)}
         # ★2026-09-20(GenSpark 第 15 報 N71): ``write_wav(path, x, rate)`` は in=["signal"] なので、
         # 第 1 引数の ``path`` に signal が割り当てられ、``op_run("write_wav")`` が配列をファイル名として
-        # 開こうとしていた。パス名の引数は、宣言 sort が "file" のときだけデータ(読む側)で、
+        # 開こうとしていた。パス名の引数は、宣言データ種 が "file" のときだけデータ(読む側)で、
         # それ以外は書き先のパラメータ —— データ型は次の引数へ送る。
         is_path = (p.name in _PATH_PARAMS and entry.get("out") == "file"
                    and not (di < len(ins) and ins[di] == "file"))
@@ -964,7 +964,7 @@ def _sample_value(spec: dict):
 def sample_input(op_name: str):
     """その op を**今すぐ動かせる**引数を 1 組作って返す ``(args, kwargs)``。
 
-    データ引数は宣言 sort に応じた最小の種を作る。作れない sort は ``None`` を入れて
+    データ引数は宣言データ種 に応じた最小の種を作る。作れない sort は ``None`` を入れて
     返す(黙って別の型を渡すより、埋められなかったことが見える方がよい)。
 
     有効な値の分からない必須引数は省く。
@@ -1939,7 +1939,7 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
         # 呼ばずに、どの入力を渡せばよいかを言う。
         missing = [sp["sort"] for sp, a in zip([x for x in param_spec(op_name) if x["kind"] == "data"], args) if a is None]
         if missing:
-            raise ValueError("opassist.run(%r): no built-in sample for input sort(s) %s — pass the input(s) "
+            raise ValueError("opassist.run(%r): no built-in sample for input data kind(s) %s — pass the input(s) "
                              "explicitly: op_run(%r, <%s>)" % (op_name, ", ".join(repr(m) for m in missing), op_name,
                                                               ">, <".join(sp["sort"] for sp in param_spec(op_name) if sp["kind"] == "data")))
         for k, v in auto_kw.items():
@@ -2094,5 +2094,12 @@ op_consumers = consumers
 op_accepts = accepted_data_kinds
 op_data_kinds = known_data_kinds
 op_sorts = _deprecated_name(op_data_kinds, "op_sorts", "op_data_kinds")
-known_sorts = _deprecated_name(known_data_kinds, "known_sorts")
-accepted_sorts = _deprecated_name(accepted_data_kinds, "accepted_sorts")
+_OLD_NAMES = {"known_sorts": _deprecated_name(known_data_kinds, "known_sorts"),
+              "accepted_sorts": _deprecated_name(accepted_data_kinds, "accepted_sorts")}
+
+
+def __getattr__(name):
+    """1.3 の名前も使える。 / The names of 1.3 still work."""
+    if name in _OLD_NAMES:
+        return _OLD_NAMES[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

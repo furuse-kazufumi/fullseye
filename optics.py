@@ -2804,7 +2804,7 @@ def polarization_demosaic(raw, layout=POLARIZATION_MOSAIC_LAYOUT):
     A polarisation camera puts four micro-polarisers on each 2x2 block of
     pixels; the raw frame is one (H, W) array in which neighbouring pixels saw
     the scene through different analysers. This returns a ``(4, H, W)`` array
-    of images ``[I_0, I_45, I_90, I_135]`` (the ``polsweep`` sort, in
+    of images ``[I_0, I_45, I_90, I_135]`` (the ``polsweep`` data kind, in
     :data:`POLARIZATION_SWEEP_ANGLES` order, so the result feeds
     :func:`specularity.polarization_stokes` and ``polarization_dolp_map``
     directly), each interpolated to full resolution.
@@ -3006,7 +3006,7 @@ def polarization_demosaic_color(raw, layout=POLARIZATION_MOSAIC_LAYOUT, bayer="R
     4x4 block = a 2x2 Bayer block whose every colour site is itself a 2x2 block
     of polarisers) into four RGB images: ``(4, H, W, 3)`` in
     :data:`POLARIZATION_SWEEP_ANGLES` order, each channel interpolated to full
-    resolution. The ``rgbvolume`` sort carries it (four "slices" of RGB).
+    resolution. The ``rgbvolume`` data kind carries it (four "slices" of RGB).
 
     Two closed forms composed, no new estimate: (1) the pixels at each of the
     four polariser positions form a plain Bayer mosaic at half resolution, so

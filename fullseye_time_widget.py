@@ -13,7 +13,7 @@ import fullseye_view_tips as tips
 
 from fullseye_time import number, text_limit, text_ms, wire
 from fullseye_time_words import LANGUAGES, tr as _tr
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 #: "on request": megapixels per second in the status line (menu, ``--mps`` or ``FULLSEYE_TIME=mps``)
 state = {"rate": os.environ.get("FULLSEYE_TIME", "").strip().lower() == "mps", "language": None}
@@ -187,7 +187,7 @@ def row_class(QtWidgets, QtGui, QtCore):
                 result.append((index, QtCore.QRect(bar.left() + left, bar.top(), max(1, round(at * bar.width()) - left), bar.height())))
             return result
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))

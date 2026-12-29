@@ -79,7 +79,7 @@ def _entries() -> list[dict]:
         unsupported = sorted({row["in_sort"], row["out_sort"]} - ABI_SORTS)
         row["callable"] = not unsupported
         row["reason"] = "" if not unsupported else (
-            "C ABI cannot represent declared sort(s): " + ", ".join(unsupported))
+            "C ABI cannot represent declared data kind(s): " + ", ".join(unsupported))
     return rows
 
 
@@ -91,9 +91,9 @@ def catalog(*, data_kind_keys=False) -> dict:
               "n_ops": len(rows), "n_callable": len(callable_rows),
               "n_rejected": len(rows) - len(callable_rows), "ops": rows}
     if data_kind_keys:
-        from _data_kind import with_kind_keys
+        from _data_kind import _with_kind_keys
         result["abi_data_kinds"] = result["abi_sorts"]
-        result["ops"] = [with_kind_keys(row) for row in rows]
+        result["ops"] = [_with_kind_keys(row) for row in rows]
     return result
 
 
@@ -344,8 +344,8 @@ def find_ops(query_json: str | None) -> str:
         raise ValueError("limit must be an integer in [1, 1000]")
     selected = rows[:limit]
     if data_kind_keys:
-        from _data_kind import with_kind_keys
-        selected = [with_kind_keys(row) for row in selected]
+        from _data_kind import _with_kind_keys
+        selected = [_with_kind_keys(row) for row in selected]
     return json.dumps({"schema_version": 3, "n_callable": len(rows), "ops": selected},
                       ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -396,7 +396,7 @@ def _pipeline_input_value(value: dict, expected_sort: str):
         return np.asarray(raw, dtype=np.float64)
     if expected_sort == "feature":
         return float(raw)
-    raise _Refuse(FS_E_UNSUPPORTED, "pipeline declares unsupported input sort %r" % expected_sort)
+    raise _Refuse(FS_E_UNSUPPORTED, "pipeline declares unsupported input data kind %r" % expected_sort)
 
 
 def pipeline_run_json(text: str, inputs: list[dict]) -> dict:

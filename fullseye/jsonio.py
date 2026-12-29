@@ -60,8 +60,8 @@ import math
 
 import numpy as np
 
-from _data_kind import (MISSING as _MISSING, kind_keywords as _kind_keywords,
-                        resolve_alias as _resolve_alias, warn_legacy as _warn_legacy)
+from _data_kind import (MISSING as _MISSING, _kind_keywords,
+                        _resolve_alias as _resolve_alias, _warn_legacy as _warn_legacy)
 from arrayform import FPFH_CONVENTION_KEY
 from json_safety import reject_duplicate_keys
 

@@ -18,7 +18,7 @@ margin は仕様の単位で返し、``tol`` / (max−min) があれば正規化
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import math
 from fractions import Fraction

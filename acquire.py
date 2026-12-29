@@ -28,7 +28,7 @@ module has an opener for it (``implemented``) — two different questions, see b
 by default or RGB ``(H, W, 3)`` with ``gray=False`` — the same convention as
 :mod:`video` / the operator library, so ``engine.run(cam.grab())`` just works.
 **Depth backends return float64 metres** and are NEVER rescaled to ``[0, 1]``: a
-distance is a measurement, and 35 ledger operators take the ``depth`` sort expecting a
+distance is a measurement, and 35 ledger operators take the ``depth`` data kind expecting a
 physical unit. ``capabilities()[i]["unit"]`` says which you get, and ``DEPTH_BACKENDS``
 lists the metric ones.
 

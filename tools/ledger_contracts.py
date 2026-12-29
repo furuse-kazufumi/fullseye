@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Contract probe for EVERY typed-ledger op (the index's ``ledger`` tier).
 
-Each ledger op is called on representative inputs built from its declared input sorts
+Each ledger op is called on representative inputs built from its declared input data kinds
 and judged on four contracts:
 
 1. ``raises``           -- it runs without raising.  A ``ValueError`` is a typed refusal
@@ -2051,7 +2051,7 @@ def probe_one(name, ins, out, fn, pool, cf=None, extra=None, hooks=None):
     elif res is None:
         failures.append(("sort", "declared %r but returned None" % out))
     elif pred is None:
-        failures.append(("sort", "declared sort %r has no predicate in TYPE_CHECKS" % out))
+        failures.append(("sort", "declared data kind %r has no predicate in TYPE_CHECKS" % out))
     else:
         try:
             ok = bool(pred(res))
@@ -2135,7 +2135,7 @@ def why_nondeterministic(fn, args, kwargs, adapter):
 def run(ops=None, verbose=False, hooks=None):
     """Probe every op → ``{name: verdict}`` (verdicts keep no results, to stay small).
 
-    Ops run in index order, in rounds: an op whose input sort has no generator waits
+    Ops run in index order, in rounds: an op whose input data kind has no generator waits
     until the sort's **declared** producer has run and returned a value of that sort.
     """
     cf = _cf()

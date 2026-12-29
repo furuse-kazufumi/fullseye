@@ -14,7 +14,7 @@ import fullseye_view_tips as tips
 from fullseye_view_chart_draw import Scene, paint, qt_width
 from fullseye_view_insets_model import BUTTONS, Look, View, panel
 from fullseye_view_insets_words import tr
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 LARGER = 1.25                                                    # the letters of the notes in a large window
 _classes = {}
@@ -408,7 +408,7 @@ def parts(QtWidgets, QtGui, QtCore):
             if found and event.button() == Qt.MouseButton.LeftButton:
                 insets.choose(found[0], found[1], "turn" if event.modifiers() & MORE else "set")
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg1")))

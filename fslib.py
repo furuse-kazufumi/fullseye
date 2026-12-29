@@ -27,18 +27,18 @@ from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import numpy as np
-from _data_kind import deprecated_name as _deprecated_name, warn_legacy as _warn_legacy
+from _data_kind import _deprecated_name, _warn_legacy
 from lazy_scipy import ndimage as ndi
 
 __all__ = [
-    "FImage", "Region", "ObjectSet", "Seq", "Scalar", "DATA_KINDS", "data_kind_of", "sort_of",
+    "FImage", "Region", "ObjectSet", "Seq", "Scalar", "DATA_KINDS", "data_kind_of",
     "FsValueError", "FsTypeError", "FsBackendError",
     "check_count", "check_nonnegative_count",
     "profile", "current_profile", "backends_for", "op",
     "unmet_ops", "readiness_report", "require_ready",
     "gauss", "threshold", "connection", "connection_opts", "region_features", "select_shape", "measure_all",
 ]
-__all__.append("SORTS")  # Provided by __getattr__ / 旧定数は属性フックから返す。
+__all__.extend(("SORTS", "sort_of"))  # Provided by __getattr__ / 旧定数は属性フックから返す。
 
 
 class FsValueError(ValueError):
@@ -302,7 +302,7 @@ class ObjectSet:
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True, eq=False)
 class Seq:
-    """A 1-D sequence of IEEE-754 float64 values (the ``seq`` sort).
+    """A 1-D sequence of IEEE-754 float64 values (the ``seq`` data kind).
 
     Storage is a private, **copied and write-protected** float64 array — building a
     Seq from a numpy array does not alias it, so the value is genuinely immutable
@@ -385,7 +385,7 @@ class Seq:
 
 @dataclass(frozen=True)
 class Scalar:
-    """A single float64 value (the ``scalar`` sort).
+    """A single float64 value (the ``scalar`` data kind).
 
     ``float(scalar)`` converts explicitly and unambiguously and ``==``/``hash`` are
     by value; there is deliberately NO boolean value (write ``s.value() > 0``), so
@@ -468,7 +468,7 @@ PROFILES = {
 _state = threading.local()
 
 
-sort_of = _deprecated_name(data_kind_of, "sort_of")
+_SORT_OF = _deprecated_name(data_kind_of, "sort_of")
 
 
 def __dir__():
@@ -479,6 +479,8 @@ def __getattr__(name):
     if name == "SORTS":
         _warn_legacy(name, "DATA_KINDS")
         return DATA_KINDS
+    if name == "sort_of":
+        return _SORT_OF
     raise AttributeError(name)
 
 
@@ -547,7 +549,7 @@ def _dispatch(name: str, *args, **kw):
 # Load-time self-check — the answer to the registry's fail-open hazard.
 #
 # The 650-op evolution registry (``backends._safe``) swallows an op failure and
-# returns a benign value of the declared sort, so on a line a missing dependency
+# returns a benign value of the declared data kind, so on a line a missing dependency
 # would silently report "no defects" (docs/FSCRIPT_DECISION.md 1.6b).  fslib's
 # dispatch already fails *closed at run time*; this adds the stronger guarantee
 # the decision doc requires (R-1 / R-4): a runtime must verify, *before it

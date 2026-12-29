@@ -18,7 +18,7 @@ Nothing here loads anything: text is taken as text. Scripts, pictures and links 
 """
 from __future__ import annotations
 
-from _data_kind import kind_keywords as _kind_keywords
+from _data_kind import _kind_keywords
 
 import ast
 import csv
@@ -39,7 +39,7 @@ import studio_theme
 import fullseye_view_kinds as kinds
 import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 KINDS = ("text", "table", "number", "graph")
 #: The words that belong to each kind, besides ``title`` and ``append``.
@@ -4250,7 +4250,7 @@ def _base(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.counts = []
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
@@ -5128,7 +5128,7 @@ def table_pane(QtWidgets, QtGui, QtCore):
             else:
                 super().wheelEvent(event)
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, event):
             super().paintEvent(event)
             if self.pane.table is not None and self.pane.table.rows == 0:
@@ -5533,7 +5533,7 @@ def _drawn(QtWidgets, QtGui, QtCore):
         def viewport(self):
             return self
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             ratio = self.devicePixelRatioF()
             size = QtCore.QSize(round(self.width() * ratio), round(self.height() * ratio))

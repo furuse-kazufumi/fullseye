@@ -1,7 +1,7 @@
 """XLD contour geometry tier — point-set / polyline operators (registry shape).
 
 Adds a batch of genuine HALCON *XLD* geometry operators that consume the typed
-``contour`` sort and produce either a scalar ``feature`` (moments, area,
+``contour`` data kind and produce either a scalar ``feature`` (moments, area,
 eccentricity, orientation, axis ratio, bbox ratio, regression residual) or a
 transformed ``contour`` (length clipping, Douglas-Peucker polygon simplification,
 central-window cropping).
@@ -26,7 +26,7 @@ a coverage claim (feedback_no_false_reporting). The other seven (`gen_polygons_x
 `orientation_points_xld`, `elliptic_axis_points_xld`, `height_width_ratio_xld`) are
 faithful genuine analogs and keep their names. (`moments_points_xld` /
 `area_center_points_xld` reduce their multi-value HALCON output to the single scalar
-the feature sort allows — the same convention as the existing `moments_xld` /
+the feature data kind allows — the same convention as the existing `moments_xld` /
 `area_center_xld` core ops.)
 
     py -3.11 backends_xldgeom.py    # self-report: ops + functional gate

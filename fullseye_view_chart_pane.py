@@ -20,7 +20,7 @@ from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
 from fullseye_view_overlays import Overlays
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 COUNT_AFTER = 90                                                 # milliseconds without a movement until everything is counted exactly
 
@@ -157,7 +157,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             own = max(step, 1)
             return image, QtCore.QRectF(area[0], area[1], samples.shape[1] * own, samples.shape[0] * own)
 
-        @guard_paint
+        @_guard_paint
         def paint(self, painter, _option, _widget=None):
             link = self.link
             model = link.pane.model
@@ -422,7 +422,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.still, self.still_for = pixmap, key
             return self.still
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             pane, painter = self.pane, QtGui.QPainter(self)
             try:

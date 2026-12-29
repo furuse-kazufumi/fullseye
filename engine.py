@@ -27,7 +27,7 @@ from typing import Iterable
 import numpy as np
 
 import api
-from _data_kind import deprecated_name as _deprecated_name, with_kind_keys as _with_kind_keys
+from _data_kind import _deprecated_name, _with_kind_keys
 from fssystem import MAX_PROGRAM_STAGES, pipeline_stage_limit_message
 from json_safety import _loads_limited
 from json_strict import read_untrusted
@@ -486,7 +486,7 @@ class FullseyeEngine:
 
     def input_kind(self):
         """The first known operator’s input data kind / 最初の既知の op の入力データ種。"""
-        if type(self).input_sort is not FullseyeEngine.input_sort:
+        if "input_sort" in vars(self) or type(self).input_sort is not FullseyeEngine.input_sort:
             return self.input_sort()
         return self._infer_input_kind()
 
@@ -503,7 +503,7 @@ class FullseyeEngine:
         A pass-through op such as ``identity`` keeps its input data kind.
         そのまま通す op は入力データ種を引き継ぎ、先頭では ``"any"`` になる。
         """
-        if type(self).output_sort is not FullseyeEngine.output_sort:
+        if "output_sort" in vars(self) or type(self).output_sort is not FullseyeEngine.output_sort:
             return self.output_sort()
         return self._infer_output_kind()
 

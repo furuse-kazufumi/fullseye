@@ -15,7 +15,7 @@ import re
 import numpy as np
 
 import fullseye_view_levels
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 COUNT = 256
 #: name -> (group, what the group is for). ``even``: equal steps of the value look equally large, and the brightness only rises, so it can be read without
@@ -422,7 +422,7 @@ def strip_class(QtWidgets, QtGui, QtCore):
                 self.value = value
                 self.update()
 
-        @guard_paint
+        @_guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
                 if not self.how or self.height() < 80:

@@ -17,7 +17,7 @@ import os
 import sys
 import warnings
 
-from _data_kind import warn_legacy as _warn_legacy
+from _data_kind import _warn_legacy
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

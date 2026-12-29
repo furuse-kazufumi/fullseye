@@ -59,7 +59,7 @@ def run(problem, workdir="out/worklog/imgevolve", gens=50, pop=24, seed=0, out=N
     two individuals of the initial population with the trivial (all-identity) and
     hand pipelines. It exists because on a **narrow** start sort the chance that
     random initialisation even *finds* the trivial pipeline is
-    ``(1/candidates)**N_SLOTS`` — measured 2026-09-01 on the new ``points`` sort:
+    ``(1/candidates)**N_SLOTS`` — measured 2026-09-01 on the new ``points`` data kind:
     25 candidates, 6 slots, 4e-9. A 3200-evaluation search there returned a locked
     score of 0.436 against 0.675 for doing nothing, i.e. evolution could not reach
     the baseline it is supposed to be judged against, which makes the comparison

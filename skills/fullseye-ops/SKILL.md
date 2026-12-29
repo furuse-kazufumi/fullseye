@@ -9,7 +9,7 @@ description: >-
   radar, acoustics, DEM / terrain, colour transport, quaternion-monogenic colour,
   motion magnification, astro stacking, image forensics, surface roughness, annotation
   and 2-D graphics. Look operators up in the machine-readable corpus (docs/ops), chain
-  them by type (sort), and verify with the shipped worked examples instead of writing
+  them by data kind, and verify with the shipped worked examples instead of writing
   ad-hoc cv2/skimage code.
 ---
 
@@ -34,7 +34,7 @@ checkout from the compact pip-wheel index.
 
 For a 14B–32B local model, keep context short and use this order:
 
-1. `fullseye_find_ops` for one stage, or `fullseye_plan` when the input and goal sorts are known.
+1. `fullseye_find_ops` for one stage, or `fullseye_plan` when the input and goal data kinds are known.
 2. `fullseye_op_cards` only for shortlisted names, with a token budget.
 3. `fullseye_validate_pipeline`; repair every machine-readable error.
 4. `fullseye_pipeline` only after validation succeeds.
@@ -106,7 +106,7 @@ python -c "import fullseye; print(fullseye.search_ops('边缘检测', k=8))"
 ```
 
 MCP clients use the `fullseye_find_ops` tool. The Python `fullseye.search_ops()` above is this
-same search, not the MCP name search `fullseye_search_ops`. Each row gives the op, its family, in/out sorts,
+same search, not the MCP name search `fullseye_search_ops`. Each row gives the op, its family, input and output data kinds,
 the summary in the query's language and the note path — open that note next. The note bodies are
 Japanese, so grepping them for an English/German/Chinese/Korean word often finds nothing; this
 search does. It does not know synonyms: if the hits are thin, rephrase or use English, or raise
@@ -125,7 +125,7 @@ phrases.
 - Find an op by concept: `Grep docs/ops -i "<keyword>"` — grep the **whole** of
   `docs/ops`, never a single family directory.
 - Find by HALCON name: notes carry a `halcon:` frontmatter field — grep it.
-- Chain by type: each note lists `in:`/`out:` sorts and **related ops whose types
+- Chain by data kind. Each note lists `in:` and `out:` and **related ops whose data kinds
   connect** — follow those links instead of guessing.
 - Before implementing anything from scratch, check the index: with 4058 notes the
   thing you need usually exists.
@@ -136,7 +136,7 @@ phrases.
 import fullseye, numpy as np
 out = fullseye.apply(img, "gaussian", 0.5, 0.5)        # 2 knobs in [0,1]
 out = fullseye.run_pipeline(img, ["gaussian", "sobel_amp", "otsu"])
-fullseye.list_ops(sort="region", include_ledger=True); fullseye.op_names()  # include_ledger=True also lists the typed-ledger tier
+fullseye.list_ops(data_kind="region", include_ledger=True); fullseye.op_names()  # include_ledger=True also lists the typed-ledger tier
 ```
 
 3-D and family ops are plain functions re-exported through the facade (see each
@@ -192,7 +192,7 @@ and place its graphics windows (`dev_open_window` etc. — see `docs/HDEVELOP_DE
 # Typed op selection
 
 Before execution, follow the numbered order above: `fullseye_find_ops` (the task in words) or `fullseye_plan`
-(when the input and goal sorts are known; it replaces the search, it is not a step after it), then
+(when the input and goal data kinds are known), then
 `fullseye_op_cards` (or `fullseye_describe` for one op), `fullseye_validate_pipeline` and `fullseye_pipeline`.
 Treat unmeasured timing or undocumented guidance as unknown; do not infer it.
 

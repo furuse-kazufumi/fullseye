@@ -1,7 +1,7 @@
 """Operator knowledge graph — the substrate for scaling HALCON coverage.
 
 STATUS.md's plan step 1: build a graph whose nodes are the ~2313 real HALCON
-operators (chapter, in/out sort, typed signature, backend-analog candidate) so
+operators (chapter, in/out data kind, typed signature, backend-analog candidate) so
 that (a) evolution has a typed search space and (b) backend-wrapped registry
 entries can be generated from the analog edges.
 

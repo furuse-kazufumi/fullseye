@@ -47,7 +47,7 @@
   * ``table``   — コース(drivecourse の dict: polygon / centerline / entry / exit / params …)、世界(driveworld の dict:
                   V / F / face_label / face_color / objects)、LiDAR の一掃(lidarsim の dict: points / ranges / labels …)、
                   カメラの像(color / label / depth)。**dict のまま運ぶ**のは、面のラベルと色を落とすと真値が消えるから
-                  (mesh sort の (V, F) には載らない)。
+                  (mesh データ種 の (V, F) には載らない)。
   * ``image2d`` — 占有格子(bool、row = y、col = x)。
   * ``matrix``  — 4×4 の姿勢(world ← sensor)や 3×3 の内部パラメータ。
   * ``mesh``    — (V, F)。`lidar_scan` は世界 dict でなく (V, F) + 面ラベルを受ける(世界以外のメッシュにも撃てるように)。

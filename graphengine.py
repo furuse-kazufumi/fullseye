@@ -103,7 +103,7 @@ class FullseyeGraph:
         Sorts are threaded through the graph in topological order the same way
         ``FullseyeEngine`` threads a chain (``engine._thread_sort``: an op whose
         ``out_sort`` is ``"any"`` keeps the incoming sort). External inputs carry no
-        declared sort, so one concrete first consumer defines its requirement. When
+        declared data kind, so one concrete first consumer defines its requirement. When
         several nodes read the same external input, their concrete requirements must
         be mutually compatible; ``any`` remains compatible with every sort. Every
         edge between two nodes is checked too. 2026-10-11: there was no sort check at all, so

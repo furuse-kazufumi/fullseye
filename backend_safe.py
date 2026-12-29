@@ -235,7 +235,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
     raised), ``"gpu"`` (an accelerated path failed and the CPU op ran instead),
     ``"import"`` (a whole backend module failed to import at registry build),
     ``"input"`` (the facade was handed an array that does not match the op's
-    declared input sort).  *slot* gives a kind of event its own once-per-name warning,
+    declared input data kind).  *slot* gives a kind of event its own once-per-name warning,
     so that it neither hides nor is hidden by the warning of another kind.
     """
     global _SEQ
@@ -758,7 +758,7 @@ def sanitize(out, v, out_sort=None):
 
 
 def _finite(out, v, out_sort=None):
-    """Return a finite result of the declared sort.
+    """Return a finite result of the declared data kind.
 
     * out is None (op raised)                 -> sort fallback
     * out is a float/complex array w/ NaN/Inf -> keep finite pixels, patch the

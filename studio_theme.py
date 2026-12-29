@@ -20,7 +20,7 @@ Pure Python on purpose: the contrast and table tests run without a display.
 from __future__ import annotations
 
 from typing import NamedTuple
-from fullseye_view_paint import guard_paint
+from fullseye_view_paint import _guard_paint
 
 #: Role -> what it colours (the vocabulary the rest of Studio uses).
 ROLES = {
@@ -648,7 +648,7 @@ def mark_code(editor, trailing=True):
                 self.busy = False
             return True
 
-        @guard_paint
+        @_guard_paint
         def paint(self, viewport):
             p = PALETTES[_STATE["theme"]]
             with QtGui.QPainter(viewport) as painter:

@@ -1,12 +1,12 @@
 """Functional gate — proves generated ops actually DO what HALCON does.
 
 The user's bar is capability, not naming: an operator counts only if it genuinely
-runs and returns the declared sort. This module executes every spec's RAW factory
+runs and returns the declared data kind. This module executes every spec's RAW factory
 function (unwrapped, so exceptions surface instead of being swallowed by `_safe`)
 on canonical inputs and checks:
 
   1. runs without exception on several (a, b) samples
-  2. returns the declared output sort (image / region / feature / contour / match), with
+  2. returns the declared output data kind (image / region / feature / contour / match), with
      the right ndim / dtype / value domain — a "region" must be BINARY ({0,1}),
      since a mere [0,1] range test passes any grayscale image unchanged
   3. changed the input — a pure pass-through is an identity, not an implementation,

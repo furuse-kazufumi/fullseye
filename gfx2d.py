@@ -703,7 +703,7 @@ def sprite_synthesize(kind="disc", size=32, color="emphasis", thickness=0.25,
                       scheme=DEFAULT_PALETTE):
     """A deterministic anti-aliased test sprite, ``rgba`` ``(size, size, 4)``.
 
-    The entry point of the sprite sort: it needs no asset on disk, and because
+    The entry point of the sprite data kind: it needs no asset on disk, and because
     the silhouette comes from an implicit equation the alpha channel *is* the
     ground-truth coverage mask — which is the whole reason this family belongs
     in a vision library.
@@ -1387,7 +1387,7 @@ def normal_map_decode(rgb):
     """Tangent-space normal map ``rgb`` in ``[0, 1]`` to unit vectors ``(H, W, 3)``.
 
     The usual encoding ``n = 2c - 1`` followed by normalisation. The result is
-    the ``normalmap`` sort the rest of the library already speaks, so a decoded
+    the ``normalmap`` data kind the rest of the library already speaks, so a decoded
     map can go straight into the 3-D normals family.
 
     Raises ValueError: a pixel whose decoded vector has zero length (the encoded
