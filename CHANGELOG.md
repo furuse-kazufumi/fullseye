@@ -54,6 +54,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `least_effort_pose` picks, among the postures that reach a target, the one that needs the least gravity torque and joint travel. `gravity_torque`, `potential_energy` and `effort_cost` give the numbers behind the choice. The answers of `arm_ik`, `arm_ik_pen` and `arm_ik_numeric` are unchanged. See `examples/arm_effort.py`.
 
+### Suggestion box
+
+- Suggestion box in Fullseye Studio, in the windows with results and as `fullseye suggest`: write what is troublesome, wished for or liked, read and
+  change the draft, and send it yourself. Nothing is sent by itself; paths, names and secrets are taken out.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

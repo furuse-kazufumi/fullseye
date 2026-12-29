@@ -862,9 +862,17 @@
    "ja": "環境設定…", "zh": "系统设置…", "tw": "系統設定…",
    "ko": "환경 설정…", "de": "Systemeinstellungen…", "hi": "सिस्टम सेटिंग्स…"
   },
-  "Feedback / Report an issue…": {
-   "ja": "フィードバック / 問題を報告…", "zh": "反馈 / 报告问题…", "tw": "意見回饋 / 回報問題…",
-   "ko": "피드백 / 문제 신고…", "de": "Feedback / Problem melden…", "hi": "फ़ीडबैक / समस्या रिपोर्ट करें…"
+  "Suggestion box": {
+   "ja": "目安箱", "zh": "意见箱", "tw": "意見箱",
+   "ko": "의견함", "de": "Kummerkasten", "hi": "सुझाव पेटी"
+  },
+  "Suggestion box…": {
+   "ja": "目安箱…", "zh": "意见箱…", "tw": "意見箱…",
+   "ko": "의견함…", "de": "Kummerkasten…", "hi": "सुझाव पेटी…"
+  },
+  "Suggestion box: write what is troublesome, what you wish for or what you like. Nothing is sent by itself": {
+   "ja": "目安箱: 困った事・ほしい物・よかった事を書けます。自動では何も送りません", "zh": "意见箱: 可以写下遇到的困难、希望或喜欢之处。不会自动发送任何内容", "tw": "意見箱: 可以寫下遇到的困難、希望或喜歡之處。不會自動傳送任何內容",
+   "ko": "의견함: 곤란한 점, 바라는 점, 좋았던 점을 쓸 수 있습니다. 자동으로 보내는 것은 없습니다", "de": "Kummerkasten: Schreiben Sie, was stört, was Sie sich wünschen oder was gut war. Nichts wird von selbst gesendet", "hi": "सुझाव पेटी: परेशानी, इच्छा या पसंद लिखें। अपने आप कुछ नहीं भेजा जाता"
   },
   "dev_* visualization demo": {
    "ja": "dev_* 可視化デモ", "zh": "dev_* 可视化演示", "tw": "dev_* 視覺化示範",
@@ -5306,9 +5314,6 @@
     },
     "Open images (or drop images / a folder) to look at them: zoom, pixel values, histogram": {
      "ja": "画像を開いて(画像やフォルダを落としても)見る: 拡大・画素の値・ヒストグラム"
-    },
-    "Open the GitHub issue tracker — bug reports, operator requests and accuracy/honesty reports all have templates": {
-     "ja": "GitHub の問題の受付を開く(不具合・op の要望・精度と正直さの報告に雛形があります)"
     },
     "Open the interactive 3-D viewer (point cloud / mesh file, orbit / zoom / pan)": {
      "ja": "対話の 3-D ビューアを開く(点群・メッシュのファイル、回転・拡大・移動)"

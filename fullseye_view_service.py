@@ -20,6 +20,7 @@ import sys
 import time
 import types
 
+import fullseye_suggest_icon
 import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
@@ -816,6 +817,10 @@ def serve(endpoint):
             self.addAction(self.help_action)
             self.ask_action = QtGui.QAction(tr("Ask an AI…"), self)
             self.ask_action.triggered.connect(lambda _checked=False: self.ask_ai())
+            self.suggest_action = QtGui.QAction(tr("Suggestion box…"), self)
+            self.suggest_action.setIcon(fullseye_suggest_icon.icon())
+            self.suggest_action.setObjectName("suggest")
+            self.suggest_action.triggered.connect(lambda _checked=False: self.open_suggest())
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
             self.help.setDefaultAction(self.help_action)
             self.help.setObjectName("help")
@@ -918,6 +923,18 @@ def serve(endpoint):
             row.setSpacing(0)
             row.addWidget(self.badge)
             row.addWidget(self.line, 1)
+            self.suggest = QtWidgets.QPushButton(tr("Suggestion box…"), foot)      # beside the line, only after something could not be done
+            self.suggest.setObjectName("suggest")
+            self.suggest.setFlat(True)
+            self.suggest.setIcon(fullseye_suggest_icon.icon())
+            self.suggest.setAccessibleName(tr("Suggestion box…"))
+            self.suggest.setMinimumWidth(1)                      # it never keeps the window from being made small: then the words go, see place_suggest
+            self.suggest.setStyleSheet(studio_theme.fill("QPushButton {{ color: {accent_hi}; background: transparent; border: 1px solid {line}; border-radius: 4px; padding: 1px 8px; min-width: 0; }}"
+                                                         " QPushButton:hover {{ background: {hover}; }} QPushButton:focus {{ border: 1px solid {accent_hi}; }}"))
+            self.suggest.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            self.suggest.clicked.connect(lambda _checked=False: self.open_suggest())
+            self.suggest.hide()
+            row.addWidget(self.suggest)
             self.times = fullseye_time_widget.row_class(QtWidgets, QtGui, QtCore)(body)
             self.times.chosen.connect(self.turn_to_step)
             self.stack.addWidget(self.times)
@@ -1796,7 +1813,38 @@ def serve(endpoint):
             text = "W%d: %s" % (self.number, self.words())
             return text if self.index == len(self.results) - 1 else "%s, result %d of %d" % (text, self.index + 1, len(self.results))
 
+        trouble = None
+
+        def place_suggest(self):
+            """Beside the line when something could not be done. Without its words, which are its tooltip then, when the line would keep too little room."""
+            self.suggest.setText(tr("Suggestion box…"))
+            long = self.width() >= 2 * self.suggest.sizeHint().width() + self.badge.sizeHint().width()
+            self.suggest.setToolTip("" if long else self.suggest.text())
+            self.suggest.setText(self.suggest.text() if long else "")
+            self.suggest.setMinimumWidth(1 if long else self.suggest.sizeHint().width())
+            self.suggest.setVisible(self.trouble is not None)
+
+        def open_suggest(self):
+            """The suggestion box. Opening it sends nothing."""
+            import fullseye_suggest_qt
+            from fullseye_view_widget import language
+            fullseye_suggest_qt.open_dialog(self, self._suggest_about, language)
+
+        def _suggest_about(self):
+            """What the draft gets of this window: the operator and the last thing that could not be done. No name, no value, no picture."""
+            import fullseye_view_ask
+            result = self.results[self.index] if self.results else None
+            meta = result["item"]["meta"] if result else {}
+            names = [str(v) for v in (self.name, *((result["title"], result["item"]["label"], meta.get("path"), meta.get("file"), meta.get("source")) if result else ())) if v]
+            operator = fullseye_view_ask._operator(meta.get("source"))
+            names += [os.path.basename(n.replace("\\", "/")) for n in names]
+            names += [os.path.splitext(n)[0] for n in names]
+            return {"operator": operator.partition(":")[0], "message": self.trouble, "private": [n for n in names if n != operator]}
+
         def say(self, text):
+            # A pane says an error from where it caught it, or marks it when it comes from another thread.
+            self.trouble = text if sys.exc_info()[1] is not None or getattr(self.pane, "failing", False) else None
+            self.place_suggest()
             self.note.setText(text)
             self.note.adjustSize()
             self.note.move((self.centralWidget().width() - self.note.width()) // 2, 14)
@@ -1910,6 +1958,7 @@ def serve(endpoint):
             self.window_menu(menu.addMenu(tr("Window")))
             menu.addAction(self.help_action.icon(), self.help_action.text(), self.show_keys)
             menu.addAction(self.ask_action)
+            menu.addAction(self.suggest_action)
             self.row.come()
             size = menu.sizeHint()
             menu.popup(self.main.mapToGlobal(QtCore.QPoint(*{"top": (0, self.main.height() + 2), "bottom": (0, -size.height() - 2),
@@ -1992,7 +2041,7 @@ def serve(endpoint):
                     elif action is not None and not action.isSeparator() and action.isVisible() and action.isEnabled() and not (
                             action.shortcut().isEmpty() and any(action is row[3] for row in done)):           # the mouse has said it already
                         (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), key_of(action), action))
-            for action, key in ((self.ask_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
+            for action, key in ((self.ask_action, ""), (self.suggest_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
                 done.append((guide.word("window"), tr("Go to the buttons") if action is None else action.text(), key, action))
             if self.guide_menu is not None:
                 self.guide_menu.deleteLater()
@@ -2068,6 +2117,7 @@ def serve(endpoint):
         def resizeEvent(self, event):
             super().resizeEvent(event)
             self.fit_strip()
+            self.place_suggest()
 
         def closeEvent(self, event):
             event.accept()
