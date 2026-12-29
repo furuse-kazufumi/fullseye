@@ -120,7 +120,7 @@ class W:
         self.solids.append(solid)
         return solid
 
-    def text(self, angle="radian", uncertainty=None):
+    def context(self, angle="radian", uncertainty=None):
         if self.unit == "mm":
             lu = self.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
         elif self.unit == "m":
@@ -141,10 +141,13 @@ class W:
         if uncertainty is not None:
             u = self.add("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(%r),#%d,'','')" % (uncertainty, lu))
             bound = "GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((#%d)) " % u
-        context = self.add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) %sGLOBAL_UNIT_ASSIGNED_CONTEXT((#%d,#%d)) "
-                           "REPRESENTATION_CONTEXT('',''))" % (bound, lu, au))
-        self.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(%s),#%d)"
-                 % (",".join("#%d" % s for s in self.solids), context))
+        return self.add("(GEOMETRIC_REPRESENTATION_CONTEXT(3) %sGLOBAL_UNIT_ASSIGNED_CONTEXT((#%d,#%d)) "
+                        "REPRESENTATION_CONTEXT('',''))" % (bound, lu, au))
+
+    def text(self, angle="radian", uncertainty=None, *, represent=True):
+        if represent:
+            self.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(%s),#%d)"
+                     % (",".join("#%d" % s for s in self.solids), self.context(angle, uncertainty)))
         return ("ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('test solid'),'2;1');\nFILE_NAME('t.stp','2026-12-29',(''),"
                 "(''),'','','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN'));\nENDSEC;\nDATA;\n" + "\n".join(self.lines)
                 + "\nENDSEC;\nEND-ISO-10303-21;\n")
@@ -612,6 +615,81 @@ def test_single_mapped_solid_is_rigidly_placed(operator):
     w.lines[-1] = f"#{target_rep}=DRAUGHTING_MODEL('',(#{use}),#{context});"
     (vertices, _), _ = _read(placed())
     np.testing.assert_allclose(vertices.min(0), [1, 2, 3])
+
+
+def test_nested_repeated_assembly_with_per_part_units():
+    w = W("inch")
+    bolt = w.solid(_cube_faces(w, .25, (0, 0, 0)))
+    inch = w.context()
+    w.unit = "m"
+    metres = w.context()
+    w.unit = "mm"
+    mm = w.context()
+    plate = w.solid(_cube_faces(w, 2, (0, 0, 0)))
+    origin = w.ax((0, 0, 0))
+    bolt_origin = w.ax((.125, 0, 0))
+    middle_origin, bolt_target = w.ax((.01, 0, 0)), w.ax((.02, 0, 0))
+    left = w.ax((100, 0, 0), x=(0, 1, 0))
+    right, plate_target = w.ax((0, 100, 0)), w.ax((0, 0, 40))
+
+    def product(name, context, *items):
+        p = w.add(f"PRODUCT('{name}','{name}','',())")
+        formation = w.add(f"PRODUCT_DEFINITION_FORMATION('','',#{p})")
+        definition = w.add(f"PRODUCT_DEFINITION('','',#{formation},$)")
+        shape = w.add(f"PRODUCT_DEFINITION_SHAPE('','',#{definition})")
+        refs = ",".join(f"#{i}" for i in items)
+        rep = w.add(f"SHAPE_REPRESENTATION('',({refs}),#{context})")
+        w.add(f"SHAPE_DEFINITION_REPRESENTATION(#{shape},#{rep})")
+        return definition, rep
+
+    def occurrence(parent, child, a, b, reverse=False):
+        pd, pr = parent
+        cd, cr = child
+        first, second, source, dest = (pr, cr, b, a) if reverse else (cr, pr, a, b)
+        transform = w.add(f"ITEM_DEFINED_TRANSFORMATION('','',#{source},#{dest})")
+        rel = w.add(f"(REPRESENTATION_RELATIONSHIP('','',#{first},#{second}) "
+                    f"REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#{transform}) SHAPE_REPRESENTATION_RELATIONSHIP())")
+        use = w.add(f"NEXT_ASSEMBLY_USAGE_OCCURRENCE('','', '',#{pd},#{cd},$)")
+        placement = w.add(f"PRODUCT_DEFINITION_SHAPE('','',#{use})")
+        link = w.add(f"CONTEXT_DEPENDENT_SHAPE_REPRESENTATION(#{rel},#{placement})")
+        return use, link
+
+    root = product("Root", mm, left, right, plate_target)
+    middle = product("Clamp", metres, middle_origin, bolt_target)
+    pin = product("Pin", inch, bolt_origin, bolt)
+    base = product("Plate", mm, origin, plate)
+    nested, _ = occurrence(middle, pin, bolt_origin, bolt_target, reverse=True)
+    first, _ = occurrence(root, middle, middle_origin, left)
+    second, _ = occurrence(root, middle, middle_origin, right)
+    separate, link = occurrence(root, base, origin, plate_target)
+
+    v_f, info = _read(w.text(represent=False))
+    vertices, faces = v_f
+    assert info["closed"] and info["solids"] == 3 and info["faces_meshed"] == 18
+    assert info["length_unit_mm"] is None
+    assert info["volume_mm3"] == pytest.approx(2 * 6.35**3 + 8)
+    assert mesh_volume(v_f) == pytest.approx(info["volume_mm3"])
+    _assert_wound(faces)
+    expected = [
+        ("Pin", (first, nested), 25.4, (93.65, 6.825, 0), (100, 13.175, 6.35), (100, 6.825, 0)),
+        ("Pin", (second, nested), 25.4, (6.825, 100, 0), (13.175, 106.35, 6.35), (6.825, 100, 0)),
+        ("Plate", (separate,), 1, (0, 0, 40), (2, 2, 42), (0, 0, 40)),
+    ]
+    for part, (name, path, scale, lo, hi, translation) in zip(info["parts"], expected, strict=True):
+        assert (part["name"], part["occurrence_path"], part["length_unit_mm"]) == (name, path, scale)
+        a, b = part["vertices"]
+        i, j = part["triangles"]
+        np.testing.assert_allclose(vertices[a:b].min(0), lo, atol=1e-12)
+        np.testing.assert_allclose(vertices[a:b].max(0), hi, atol=1e-12)
+        matrix = np.array(part["transform"])
+        np.testing.assert_allclose(matrix[:3, 3], translation, atol=1e-12)
+        assert mesh_volume((vertices[a:b], faces[i:j] - a)) == pytest.approx(6.35**3 if name == "Pin" else 8)
+    np.testing.assert_allclose(np.array(info["parts"][0]["transform"])[:3, :3], [[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+
+    w.lines[link - 1] = ""
+    with pytest.raises(S.StepError, match="no product occurrence") as refused:
+        _read(w.text(represent=False))
+    assert refused.value.reason == "assembly"
 
 
 def test_solid_and_named_standalone_surface_have_separate_inventory():

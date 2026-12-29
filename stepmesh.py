@@ -10,18 +10,18 @@ of the analytic primitives are supported.
 平面、円柱、円錐、球、リングトーラス、空洞付きソリッド、スプライン辺を扱う。
 有理を含む開いた B スプライン曲面は辺でトリムする。子午線半平面内の回転曲面と解析曲面のオフセットに対応する。
 
-One rigid placement of a single part is supported. Drafting views do not place
-solids. Stand-alone surface models are listed as omissions.
-単一部品の剛体配置に対応し、製図ビューは配置に使わない。独立した曲面モデルは省略として報告する。
+Rigid product assemblies and a single mapped part are supported. Drafting views
+do not place solids. Stand-alone surface models are listed as omissions.
+製品アセンブリの剛体配置と単一のマッピング配置に対応する。製図ビューは配置に使わず、独立した曲面モデルは省略として報告する。
 
-Unsupported inputs include assemblies, faceted or
+Unsupported inputs include faceted or
 tessellated B-reps, CSG solids, closed spline charts, general sweeps and pcurve-only
 edges, horn/spindle tori, and loops winding in both parameters or wrapping
 repeatedly. Periodic bands can use a common cut between their trims.
-Apertures within a wrapped band are unsupported. The reader takes one unnamed DATA section and one scale each for
-length and angle across the solid representation contexts.
-アセンブリ配置、ファセット・分割済み形状、CSG、自由曲面、パラメータ曲線のみの辺、
-両方向に巻く境界、複数の単位スケールは非対応。周期曲面の両縁の間に切断線を置くことができる。
+Apertures within a wrapped band are unsupported. The reader takes one unnamed DATA section.
+Each assembly part can have its own length and angle units.
+ファセット・分割済み形状、CSG、自由曲面、パラメータ曲線のみの辺、両方向に巻く境界は非対応。
+周期曲面の両縁の間に切断線を置くことができ、アセンブリの単位は部品ごとに解決する。
 
 The reader checks chord deviation on the triangulated patches and trim curves.
 Spline interpolation bounds use paired points on the tessellated UV region and
@@ -36,7 +36,7 @@ geometry and provides no continuous Hausdorff bound or EXPRESS conformance check
 """
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from contextvars import ContextVar
 from dataclasses import dataclass
 import math
@@ -391,7 +391,7 @@ def _context_units(model, ref, members):
     return units["LENGTH"], units["PLANE_ANGLE"] or {1.}
 
 
-def _units(model, solid_ids, representations):
+def _units(model, solid_ids, representations, placed):
     """Resolve output scales from the contexts referring to the solids. ソリッドを参照する文脈から単位を解決する。"""
     contexts = {}
     for eid, name, items, ctx, drafting in representations:
@@ -407,19 +407,23 @@ def _units(model, solid_ids, representations):
     if missing:
         raise StepError("STEP: no length unit context for solid(s) " + _id_list(missing))
 
-    lengths, angles, uncertainty = set(), set(), {}
+    units = {}
     for ref, members in contexts.items():
         length, angle = _context_units(model, ref, members)
-        lengths.update(length)
-        angles.update(angle)
+        if len(length) != 1 or len(angle) != 1:
+            raise StepError("STEP: more than one length or plane angle unit in context #%d" % ref)
+        mm, rad = next(iter(length)), next(iter(angle))
         declared = _length_uncertainty(model, ref)
         for member in members:
-            uncertainty[member] = min(uncertainty.get(member, declared), declared)
-    if len(lengths) != 1:
+            old_mm, old_rad, old_bound = units.get(member, (mm, rad, declared))
+            if (old_mm, old_rad) != (mm, rad):
+                raise StepError("STEP: solid #%d has conflicting length or plane angle units" % member)
+            units[member] = (mm, rad, min(old_bound, declared))
+    if not placed and len({mm for mm, _, _ in units.values()}) != 1:
         raise StepError("STEP: more than one length unit scale across solid representation contexts")
-    if len(angles) != 1:
+    if not placed and len({rad for _, rad, _ in units.values()}) != 1:
         raise StepError("STEP: more than one plane angle unit scale across solid representation contexts")
-    return next(iter(lengths)), next(iter(angles)), uncertainty
+    return units
 
 
 def _length_uncertainty(model, context):
@@ -1015,6 +1019,10 @@ class _Edge:
         points[[0, -1]] = self.endpoints
         return points
 
+    @property
+    def full_period(self):
+        return self.curve.closed and math.isclose(abs(self.ts[-1] - self.ts[0]), _PERIOD, rel_tol=0., abs_tol=1e-12)
+
 
 def _vertex(model, ref, mm):
     return _point(model, model.get(ref, "VERTEX_POINT")[1][1]) * mm
@@ -1041,7 +1049,10 @@ def _read_edge(model, edge, curves, tol, mm, limit, allowance):
         ta, tb = map(c.param, vertices)
         if c.closed:
             span = (tb - ta if same else ta - tb) % _PERIOD
-            if start == end:
+            # A surface edge can export its full turn with two copies of the seam vertex.
+            # 曲面上の閉じた辺では、継ぎ目の頂点が別々に書き出される場合がある。
+            if start == end or (name in ("SURFACE_CURVE", "SEAM_CURVE") and span == 0
+                                and np.array_equal(vertices[0], vertices[1])):
                 span = _PERIOD
             tb = ta + (span if same else -span)
     if (tb - ta if same else ta - tb) <= 0:
@@ -1099,8 +1110,12 @@ def _read_loop(model, ref, edge_cache, curves, mm, tol, limit, allowance):
         ends.append(e.end if forward else e.start)
     for i, (end, start) in enumerate(zip(ends, starts[1:] + starts[:1])):
         if end != start:
+            before, after = uses[i][0], uses[(i + 1) % len(uses)][0]
+            if any(e.full_period and {e.start, e.end} == {start, end}
+                   for e in (edge_cache[before], edge_cache[after])):
+                continue
             raise StepError("STEP: loop #%d is disconnected between edges #%d and #%d (vertices #%d and #%d)"
-                            % (loop_ref, uses[i][0], uses[(i + 1) % len(uses)][0], end, start))
+                            % (loop_ref, before, after, end, start))
     return _Loop(loop_ref, name == "FACE_OUTER_BOUND", ori, None, uses)
 
 
@@ -1123,7 +1138,7 @@ def _align_band_edges(faces, edges):
         if not face.surface.periodic_u or len(loops) != 2 or any(len(loop.edges) != 1 for loop in loops):
             continue
         a, b = (loop.edges[0][0] for loop in loops)
-        if not all(edges[k].curve.closed and edges[k].start == edges[k].end for k in (a, b)):
+        if not all(edges[k].full_period for k in (a, b)):
             continue
         pa, pb = (_rim_phase(face.surface, edges[e]) for e in (a, b))
         if pa is None or pb is None or pa[0] != pb[0]:
@@ -1765,11 +1780,12 @@ def _inside(point, mesh):
 
 # ---------------------------------------------------------------- Solid inventory and public API / ソリッドの照合と公開 API
 def _inventory(model):
-    solids, surfaces, maps, placements = {}, [], set(), Counter()
+    solids, surfaces, maps, placements = {}, [], set(), defaultdict(set)
     for ref, e in model.ent.items():
         parts = dict(e) if isinstance(e, list) else {e[0]: e[1]}
         names = set(parts)
-        placements.update(names.intersection(ASSEMBLY_TYPES))
+        for name in names.intersection(ASSEMBLY_TYPES):
+            placements[name].add(ref)
         if "MAPPED_ITEM" in names:
             maps.add(ref)
         for name in sorted(names.intersection(_SURFACE_MODELS)):
@@ -1782,12 +1798,9 @@ def _inventory(model):
         elif types:
             # Prefer the most specific supported or unsupported subtype. / 最も具体的な型を優先する。
             solids[ref] = next(name for name in reversed(SOLID_TYPES) if name in types)
-    if placements:
-        raise StepError("STEP: reader does not apply placements (%s); found %d solid model(s)"
-                        % (_counts(placements), len(solids)), reason="assembly")
     if not solids:
         raise StepError("STEP: no supported solid representation in the file", reason="no_solid")
-    return solids, surfaces, maps
+    return solids, surfaces, maps, placements
 
 
 def _mapping_frame(model, ref):
@@ -1841,6 +1854,152 @@ def _mapped_placement(model, solids, maps, representations, mm, rad):
     if not np.isfinite(translation).all():
         raise StepError("STEP: the mapped part has a non-finite translation (entity #%d)" % item, reason="placement")
     return rotation, translation
+
+
+@dataclass
+class _Part:
+    name: str
+    path: tuple[int, ...]
+    solids: list[int]
+    rotation: np.ndarray
+    translation: np.ndarray
+    units: tuple[float, float]
+    items: list[int]
+
+
+def _rigid_transform(source, source_mm, target, target_mm):
+    point, *axes = source
+    origin, *target_axes = target
+    rotation = np.stack(axes).T @ np.stack(target_axes)
+    translation = target_mm * origin - (source_mm * point) @ rotation
+    if not np.isfinite(translation).all():
+        raise StepError("STEP: a part has a non-finite placement translation", reason="placement")
+    return rotation, translation
+
+
+def _product_representations(model, shapes):
+    products, related = {}, defaultdict(list)
+    for ref in model.ent:
+        parts = model.parts(ref)
+        definition = parts.get("SHAPE_DEFINITION_REPRESENTATION")
+        if definition and definition[1] in shapes:
+            _, args = model.get(definition[0], "PRODUCT_DEFINITION_SHAPE")
+            product = args[2]
+            if product in products:
+                raise StepError("STEP: multiple shape definitions for product #%d" % product, reason="assembly")
+            products[product] = definition[1]
+        if "SHAPE_REPRESENTATION_RELATIONSHIP" in parts and "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION" not in parts:
+            args = parts["SHAPE_REPRESENTATION_RELATIONSHIP"] or parts["REPRESENTATION_RELATIONSHIP"]
+            a, b = args[2:]
+            if a in shapes and b in shapes:
+                related[a].append(b)
+                related[b].append(a)
+    # An untransformed B-rep representation can supply the items of a product shape.
+    # 変換のない B-rep 表現から製品形状の幾何を取得できる。
+    owners, siblings = {}, defaultdict(list)
+    for product, rep in products.items():
+        pending = [rep]
+        while pending:
+            other = pending.pop()
+            if other in owners:
+                if owners[other] != product:
+                    raise StepError("STEP: shape #%d belongs to two assembly products" % other, reason="assembly")
+                continue
+            owners[other] = product
+            siblings[product].append(other)
+            pending.extend(related[other])
+    return products, owners, siblings
+
+
+def _product_name(model, definition):
+    _, args = model.get(definition, "PRODUCT_DEFINITION")
+    formed = model.parts(args[2])
+    formation = (formed.get("PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE")
+                 or formed["PRODUCT_DEFINITION_FORMATION"])
+    _, product = model.get(formation[2], "PRODUCT")
+    return str(product[1]).strip() or str(product[0]).strip() or "Product #%d" % definition
+
+
+def _assembly_parts(model, solids, representations, placements, maps):
+    contexts, transforms, relations, occurrences = (placements[kind] for kind in ASSEMBLY_TYPES)
+    if not contexts or not occurrences:
+        raise StepError("STEP: reader does not apply placements without a complete product occurrence graph",
+                        reason="assembly")
+    shapes = {rep: (items, ctx) for rep, _, items, ctx, drafting in representations if not drafting}
+    products, owners, siblings = _product_representations(model, shapes)
+    used_contexts, scales = set(), {}
+
+    def scale(rep):
+        context = shapes[rep][1]
+        if context not in scales:
+            mm, rad = _context_units(model, context, ())
+            if len(mm) != 1 or len(rad) != 1:
+                raise StepError("STEP: ambiguous units in assembly shape #%d" % rep, reason="assembly")
+            scales[context] = next(iter(mm)), next(iter(rad))
+        return scales[context]
+
+    children, used_transforms, used_relations, placed_children = defaultdict(list), set(), set(), set()
+    for ref in sorted(contexts):
+        _, (relation, placement) = model.get(ref, ASSEMBLY_TYPES[0])
+        _, (_, _, use) = model.get(placement, "PRODUCT_DEFINITION_SHAPE")
+        _, (_, _, _, parent, child, _) = model.get(use, ASSEMBLY_TYPES[3])
+        rel = model.parts(relation)
+        _, _, first, second = rel["REPRESENTATION_RELATIONSHIP"]
+        transform, = rel[ASSEMBLY_TYPES[2]]
+        valid = (use not in used_contexts and relation not in used_relations and parent != child
+                 and parent in products and child in products
+                 and {owners.get(first), owners.get(second)} == {parent, child})
+        if not valid:
+            raise StepError("STEP: inconsistent assembly occurrence #%d" % use, reason="assembly")
+        _, (_, _, a, b) = model.get(transform, ASSEMBLY_TYPES[1])
+        if owners[first] == parent:
+            first, second, a, b = second, first, b, a
+        if a not in shapes[first][0] or b not in shapes[second][0]:
+            raise StepError("STEP: assembly frames do not belong to the related shapes (occurrence #%d)" % use,
+                            reason="placement")
+        rotation, translation = _rigid_transform(_placement(model, a), scale(first)[0],
+                                                 _placement(model, b), scale(second)[0])
+        children[parent].append((use, child, rotation, translation))
+        used_contexts.add(use)
+        used_relations.add(relation)
+        used_transforms.add(transform)
+        placed_children.add(child)
+    if (used_contexts, used_relations, used_transforms) != (occurrences, relations, transforms):
+        raise StepError("STEP: some assembly placement records have no product occurrence", reason="assembly")
+
+    definitions = {}
+    owned_solids = set()
+    for product, reps in siblings.items():
+        items = list(dict.fromkeys(item for rep in reps for item in shapes[rep][0]))
+        members = [item for item in items if item in solids]
+        units = scale(products[product])
+        if (any(scale(rep) != units for rep in reps) or owned_solids.intersection(members)
+                or maps.intersection(items)):
+            raise StepError("STEP: ambiguous assembly geometry for product #%d" % product, reason="assembly")
+        owned_solids.update(members)
+        definitions[product] = (_product_name(model, product), members, units, items)
+    if owned_solids != solids.keys():
+        raise StepError("STEP: assembly contains solid definitions without a product", reason="assembly")
+
+    parts, visited = [], set()
+
+    def visit(product, path, rotation, translation, active):
+        _spend(1, "expanding assembly occurrences")
+        if product in active or len(active) >= MAX_DEPTH:
+            raise StepError("STEP: cyclic or too deeply nested assembly at product #%d" % product, reason="assembly")
+        visited.add(product)
+        name, members, units, items = definitions[product]
+        if members or product not in children:
+            parts.append(_Part(name, path, members, rotation, translation, units, items))
+        for use, child, local_rotation, local_translation in children.get(product, ()):
+            visit(child, (*path, use), local_rotation @ rotation,
+                  local_translation @ rotation + translation, active | {product})
+
+    for product in sorted(products.keys() - placed_children):
+        visit(product, (), np.eye(3), np.zeros(3), set())
+    if visited != products.keys():
+        raise StepError("STEP: assembly contains a product cycle without a root", reason="assembly")
+    return parts
 
 
 def _shells(model, ref, kind):
@@ -2021,7 +2180,7 @@ def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
 
 
 def _read_solid_meshes(model, tol, limit, skip_unsupported):
-    solids, surface_models, maps = _inventory(model)
+    solids, surface_models, maps, placements = _inventory(model)
     plans, unsupported, omitted = {}, Counter(), {}
     omitted_solids = {}
     for sid, kind in solids.items():
@@ -2043,46 +2202,89 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         raise StepError("STEP: unsupported %s; incomplete solids %d/%d: %s"
                         % (_counts(unsupported), len(omitted_solids), len(solids), missing), reason="unsupported")
     representations = list(_representations(model))
-    mm, rad, uncertainty = _units(model, set(solids), representations)
-    placement = _mapped_placement(model, solids, maps, representations, mm, rad) if maps else None
-    parts, volumes, open_edges, error, faces_meshed, source_gap = [], [], 0, 0., 0, 0.
+    units = _units(model, set(solids), representations, bool(placements))
+    if placements:
+        instances = _assembly_parts(model, solids, representations, placements, maps)
+    else:
+        mm, rad, _ = next(iter(units.values()))
+        mapping = _mapped_placement(model, solids, maps, representations, mm, rad) if maps else None
+        rotation, translation = mapping if mapping is not None else (np.eye(3), np.zeros(3))
+        instances = []
+        for sid, kind in solids.items():
+            args = model.parts(sid).get("REPRESENTATION_ITEM") or model.parts(sid).get(kind, ())
+            name = str(args[0]).strip() if args and isinstance(args[0], str) else ""
+            instances.append(_Part(name or "Solid #%d" % sid, (), [sid], rotation, translation, (mm, rad), [sid]))
+
+    prototypes = {}
     for sid, shells in plans.items():
+        mm, rad, uncertainty = units[sid]
         # File uncertainty uses at most a quarter of the chord budget. / ファイルの不確かさは弦誤差予算の四分の一まで。
-        allowance = min(uncertainty[sid], _MAX_UNCERTAINTY_MM, tol / 4)
+        allowance = min(uncertainty, _MAX_UNCERTAINTY_MM, tol / 4)
         try:
-            mesh, opened, volume, deviation, gap = _mesh_solid(model, shells, mm, rad, tol, limit, allowance)
+            prototypes[sid] = _mesh_solid(model, shells, mm, rad, tol, limit, allowance)
         except StepError as err:
             raise _with_detail("STEP: solid #%d" % sid, err) from err
-        if mesh is not None:
-            if placement is not None:
-                rotation, translation = placement
+
+    meshes, parts, volumes = [], [], []
+    open_edges, error, faces_meshed, faces_in_file, source_gap = 0, 0., 0, 0, 0.
+    solids_in_file, vertex_count, triangle_count = 0, 0, 0
+    surface_ids = {s["id"] for s in surface_models}
+    for instance in instances:
+        rotation, translation = instance.rotation, instance.translation
+        if not np.isfinite(translation).all():
+            raise StepError("STEP: a part has a non-finite composed placement", reason="placement")
+        moved_part = not (np.array_equal(rotation, np.eye(3)) and not translation.any())
+        first_vertex, first_triangle = vertex_count, triangle_count
+        solid_ranges = []
+        solids_in_file += len(instance.solids)
+        for sid in instance.solids:
+            if sid not in plans:
+                continue
+            mesh, opened, volume, deviation, gap = prototypes[sid]
+            faces_in_file += sum(len(s.faces) + len(s.omitted) for s in plans[sid])
+            if mesh is None:
+                continue
+            _spend(len(mesh[0]) + len(mesh[1]), "placing solid triangles")
+            if moved_part:
                 vertices = mesh[0] @ rotation + translation
                 if not np.isfinite(vertices).all():
-                    raise StepError("STEP: a mapped part has non-finite mesh coordinates", reason="placement")
+                    raise StepError("STEP: a placed part has non-finite mesh coordinates", reason="placement")
                 moved = np.linalg.norm((vertices - translation) @ rotation.T - mesh[0], axis=1).max()
                 if moved > min(tol / 4, _slop(mesh[0])):
                     raise StepError("STEP: placing this part would lose too much coordinate precision", reason="placement")
                 mesh = (vertices, mesh[1])
-            parts.append(mesh)
-            faces_meshed += sum(len(s.faces) for s in shells)
-        if volume is not None:
-            volumes.append(volume)
-        open_edges += opened
-        error = max(error, deviation)
-        source_gap = max(source_gap, gap)
-    if not parts:
+            face_count = sum(len(s.faces) for s in plans[sid])
+            solid_ranges.append({"id": sid, "vertices": (vertex_count, vertex_count + len(mesh[0])),
+                                 "triangles": (triangle_count, triangle_count + len(mesh[1])), "faces": face_count})
+            vertex_count += len(mesh[0])
+            triangle_count += len(mesh[1])
+            meshes.append(mesh)
+            faces_meshed += face_count
+            if volume is not None:
+                volumes.append(volume)
+            open_edges += opened
+            error = max(error, deviation)
+            source_gap = max(source_gap, gap)
+        matrix = np.eye(4)
+        matrix[:3, :3], matrix[:3, 3] = rotation.T, translation
+        parts.append({"name": instance.name, "occurrence_path": instance.path, "transform": matrix.tolist(),
+                      "vertices": (first_vertex, vertex_count), "triangles": (first_triangle, triangle_count),
+                      "solids": solid_ranges, "length_unit_mm": instance.units[0], "angle_unit_rad": instance.units[1],
+                      "omitted_surface_models": sorted(surface_ids.intersection(instance.items))})
+    if not meshes:
         raise StepError("STEP: 0 of %d solids produced triangles; unsupported %s" % (len(solids), _counts(unsupported)),
                         reason="no_solid")
-    result = _join_meshes(parts)
-    closed = len(volumes) == len(solids) and open_edges == 0
-    faces_in_file = sum(len(s.faces) + len(s.omitted) for shells in plans.values() for s in shells)
+    result = _join_meshes(meshes)
+    closed = len(volumes) == solids_in_file and open_edges == 0
+    lengths, angles = ({scale[i] for scale in units.values()} for i in (0, 1))
     return result, {
         "closed": closed, "open_edges": open_edges, "winding_errors": 0, "crossings": 0,
-        "solids": len(volumes), "solids_in_file": len(solids), "faces_meshed": faces_meshed,
+        "solids": len(volumes), "solids_in_file": solids_in_file, "faces_meshed": faces_meshed, "parts": parts,
         "faces_in_file": faces_in_file if len(plans) == len(solids) else None,
         "omitted_solids": sorted(omitted_solids), "omitted_faces": sorted(omitted),
         "omitted_surface_models": surface_models,
-        "unsupported": dict(unsupported), "length_unit_mm": mm, "angle_unit_rad": rad,
+        "unsupported": dict(unsupported), "length_unit_mm": next(iter(lengths)) if len(lengths) == 1 else None,
+        "angle_unit_rad": next(iter(angles)) if len(angles) == 1 else None,
         "volume_mm3": math.fsum(volumes) if closed else None, "area_mm2": mesh_area(result),
         "chord_tol_mm": tol, "sampled_chord_error_mm": error, "source_gap_mm": source_gap,
     }
@@ -2100,8 +2302,14 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     error includes measured source gaps. Assigned length uncertainty is capped
     at 0.01 mm and one quarter of the requested chord tolerance. See the module
     help for supported geometry and sampling limits.
+    ``parts`` lists named occurrences, each with half-open vertex and triangle
+    ranges in the joined world mesh and a homogeneous transform from local mm
+    to world mm (column-vector convention). Non-solid children have empty ranges.
+    Unit scales are given per part. Global scales are None if the solids differ.
     診断を指定すると、件数、省略 ID、単位、面積、符号付き体積、入力の隙間を含む弦誤差も返す。
     ファイルに記録された長さの不確かさは 0.01 mm および指定弦誤差の四分の一以下に制限する。
+    各配置部品の名前、結合済みメッシュの半開区間、局所 mm から全体 mm への列ベクトル用同次変換を返す。
+    ソリッドのない子は空の区間を持つ。単位は部品ごとに返し、異なる場合は全体の単位を None とする。
 
     Raises StepError for invalid, incomplete, or unsupported geometry and for
     a sampled deviation over the tolerance. With both ``return_info=True`` and
@@ -2110,8 +2318,7 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     A partial result has ``closed=False`` and ``volume_mm3=None``; its area covers
     the returned triangles. Independent surface models are named in
     ``omitted_surface_models`` or in a warning when diagnostics are not requested.
-    Assembly placements and invalid topology raise
-    even when skipping is enabled.
+    Invalid placements and topology raise even when skipping is enabled.
     未対応・不正な形状や許容誤差超過では例外を返す。省略を明示した場合の部分結果は体積を持たない。
     独立した曲面モデルの名前は診断または警告に出す。
 
