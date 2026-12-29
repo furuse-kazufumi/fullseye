@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 548 本のうち、門が実際に走らせるもの 543 本。
+例 549 本のうち、門が実際に走らせるもの 544 本。
 
 ### 版ごとの op の数
 
@@ -569,11 +569,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,075 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,080 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 949/949、型つき台帳 3103/3103、1 行ファサード `fullseye.<名前>` 875/1780。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 949/949、型つき台帳 3108/3108、1 行ファサード `fullseye.<名前>` 880/1785。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4075 本のうち、実行できる例が付いているのは **3978 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3885 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4075 本すべてにある。
+**ノートの中身の実測**: 4080 本のうち、実行できる例が付いているのは **3983 本**(97 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3890 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4080 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -586,7 +586,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `spc` | 61 | [INDEX](ops/spc/INDEX.md) |
 | `annotate` — 図注(軸・凡例・注記) | 59 | [INDEX](ops/annotate/INDEX.md) · [ガイド](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [ガイド](ops/segmentation/guides/halcon_segmentation.md) |
-| `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
+| `oned` | 57 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [ガイド](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` — 描画 | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` — 断層 | 44 | [INDEX](ops/tomography/INDEX.md) |
@@ -886,9 +886,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 371 本
+## ドキュメント地図 — 全 372 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,075 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,080 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 
@@ -1031,7 +1031,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(285)
+**そのほか**(286)
 
 | 文書 | 内容 |
 |---|---|
@@ -1046,6 +1046,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`AI_RAG_GUIDE.ko.md`](AI_RAG_GUIDE.ko.md) | Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용) |
 | [`AI_RAG_GUIDE.tw.md`](AI_RAG_GUIDE.tw.md) | 將 Fullseye 用作 AI 助理 RAG 的方法（針對 Claude Code） |
 | [`AI_RAG_GUIDE.zh.md`](AI_RAG_GUIDE.zh.md) | 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code） |
+| [`ANALOG_WAVEFORMS.md`](ANALOG_WAVEFORMS.md) | アナログ波形の測定 / Analog waveform measurements |
 | [`BENCH_VS_OPENCV.en.md`](BENCH_VS_OPENCV.en.md) | imgevolve GPU op vs OpenCV (CPU) throughput benchmark |
 | [`BOP_STAGE1_VALIDATION.md`](BOP_STAGE1_VALIDATION.md) | BOP 第1段の公式評価検証 |
 | [`CAPABILITIES.en.md`](CAPABILITIES.en.md) | What Fullseye can do |

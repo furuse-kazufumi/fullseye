@@ -269,13 +269,21 @@ def _io_builders():
         p = "ledger_contract_probe.wav"
         dsp.write_wav(p, 0.5 * np.sin(np.linspace(0, 40 * np.pi, 800)), 8000)
         return [p], {}
+    def sample(name):
+        return lambda pool, rng: __import__("opassist").sample_input(name)
+
     return {
         "read_wav": wav,
         "read_audio": wav,
         "read_wav_channels": wav,
-        "spectrogram_calibrated": lambda pool, rng: __import__("opassist").sample_input("spectrogram_calibrated"),
-        "signal_level_intervals": lambda pool, rng: __import__("opassist").sample_input("signal_level_intervals"),
-        "calibrate_sound_pressure": lambda pool, rng: __import__("opassist").sample_input("calibrate_sound_pressure"),
+        "spectrogram_calibrated": sample("spectrogram_calibrated"),
+        "signal_level_intervals": sample("signal_level_intervals"),
+        "calibrate_sound_pressure": sample("calibrate_sound_pressure"),
+        "waveform_edges": sample("waveform_edges"),
+        "waveform_harmonics": sample("waveform_harmonics"),
+        "waveform_envelope_check": sample("waveform_envelope_check"),
+        "scale_sensor_signal": sample("scale_sensor_signal"),
+        "align_signals": sample("align_signals"),
         "write_wav": lambda pool, rng: (
             ["ledger_contract_probe_out.wav", 0.5 * np.sin(np.linspace(0, 20 * np.pi, 400))], {}),
     }

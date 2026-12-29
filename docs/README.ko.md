@@ -115,7 +115,7 @@ lang: ko
 | `validated-public-real-data` | 공개 실측 데이터를 쓰는 예가 게이트에서 실제로 실행됨 | 9 |
 | `validated-hardware` | 실기로 검증(외부 보고를 수리한 경우에만) | 0 |
 
-예 548건 중 게이트가 실제로 실행하는 것은 543건.
+예 549건 중 게이트가 실제로 실행하는 것은 544건.
 
 ### 버전별 연산자 수
 
@@ -566,11 +566,11 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 ## 연산자 찾기
 
-**4,075개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
+**4,080개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
 
-**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3103/3103, 한 줄 파사드 `fullseye.<이름>` 875/1780 — **파사드는 아직 절반**.
+**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3108/3108, 한 줄 파사드 `fullseye.<이름>` 880/1785 — **파사드는 아직 절반**.
 
-**내용 실측**: 4075건 중 실행 가능한 예제가 붙은 것은 **3978**건(97건은 없음), 사용법이 120자 이상인 것은 **3885**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4075건 모두.
+**내용 실측**: 4080건 중 실행 가능한 예제가 붙은 것은 **3983**건(97건은 없음), 사용법이 120자 이상인 것은 **3890**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4080건 모두.
 
 | 차원 | 연산자 수 | 입구 |
 |---|---:|---|
@@ -583,7 +583,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `spc` | 61 | [INDEX](ops/spc/INDEX.md) |
 | `annotate` | 59 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
-| `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
+| `oned` | 57 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
@@ -859,9 +859,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 문서 지도 — 전 371건
+## 문서 지도 — 전 372건
 
-**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,075건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
+**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,080건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
 
 **Getting started**(13)
 
@@ -1004,7 +1004,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(285)
+**Other**(286)
 
 | 문서 | 내용 |
 |---|---|
@@ -1019,6 +1019,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`AI_RAG_GUIDE.ko.md`](AI_RAG_GUIDE.ko.md) | Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용) |
 | [`AI_RAG_GUIDE.tw.md`](AI_RAG_GUIDE.tw.md) | 將 Fullseye 用作 AI 助理 RAG 的方法（針對 Claude Code） _(tw)_ |
 | [`AI_RAG_GUIDE.zh.md`](AI_RAG_GUIDE.zh.md) | 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code） _(zh)_ |
+| [`ANALOG_WAVEFORMS.md`](ANALOG_WAVEFORMS.md) | アナログ波形の測定 / Analog waveform measurements _(ja)_ |
 | [`BENCH_VS_OPENCV.en.md`](BENCH_VS_OPENCV.en.md) | imgevolve GPU op vs OpenCV (CPU) throughput benchmark |
 | [`BOP_STAGE1_VALIDATION.md`](BOP_STAGE1_VALIDATION.md) | BOP 第1段の公式評価検証 _(ja)_ |
 | [`CAPABILITIES.en.md`](CAPABILITIES.en.md) | What Fullseye can do |

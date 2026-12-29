@@ -1,0 +1,69 @@
+---
+op: waveform_envelope_check
+dim: oned
+category: analog
+in: table × pairs
+out: table
+gpu: なし
+examples: [analog_waveform_inspection]
+author: Kazufumi Furuse
+license: Apache-2.0
+version: 1.4.2  # fullseye lib version this note was generated for
+---
+
+# waveform_envelope_check — ONED `analog` op
+
+- **データ種**: `table × pairs` → `table`
+- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None)` (実装を直接呼ぶなら `import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None)`、台帳から引くなら `ops1d.get("waveform_envelope_check")`)
+- **GPU**: なし(CPU 参照実装のみ)
+
+## 使い方
+
+Compare an industrial trace to a band learned from accepted records. / 良品の波形から許容帯を作る。
+
+Pass a table with an increasing axis column and one numeric column per
+good trace, in independent acquisition order. CSV tables with a columns
+mapping are accepted. Candidate is (axis, value) pairs; the axis can be
+time or stroke. Positive shift means the candidate feature arrives later.
+The first fit_count traces (default half) form a pointwise median template.
+Align this subset once and recompute the median. On a fixed interior grid,
+align each remaining trace by bounded mean absolute error and calibrate
+the band half-width using the split-conformal rank ceil((m+1)*(1-alpha))
+of their maximum absolute residuals. Alignment and comparison use the
+same sample positions for every record. The last sample closes each hold
+interval. Returns pass, fail, or cannot_tell, with signed sides and positive
+peak excess for sampled intervals outside the band.
+
+The target is a marginal record-level false alarm bound for exchangeable
+good records. Verify on independent parts from the same process. It is
+neither a measured rate nor a per-coordinate error rate. Too few reference
+traces, too little interior support, or insufficient candidate coverage
+gives cannot_tell. No extrapolation, local warping or gap filling is
+supported: inputs must be gap-free over the inspected axis.
+同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
+一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
+仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
+参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
+
+## 参考(サンプルデータ・文献)
+
+- [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
+- [演算子の来歴・参考文献](../../../REFERENCES.md) — この op 族の元になった研究/手法の出典。
+- アルゴリズムの正典(著者・年)と用途は上記**ファミリ使い方ガイド**に記載。
+
+## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
+
+- [analog_waveform_inspection](../../../../examples/analog_waveform_inspection.py) — `py -3.11 examples/analog_waveform_inspection.py`
+
+## 型が繋がる次の op(`table` を入力に取れる)
+
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
+
+## 同カテゴリ(`analog`)
+
+[waveform_edges](waveform_edges.md) · [waveform_harmonics](waveform_harmonics.md) · [scale_sensor_signal](scale_sensor_signal.md) · [align_signals](align_signals.md)
+
+---
+*Provenance: analog_records.py — ONED operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
+
+© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.

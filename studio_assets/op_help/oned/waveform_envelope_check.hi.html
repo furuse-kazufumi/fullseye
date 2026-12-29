@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">waveform_envelope_check — ONED <code style="color:#22d3bf">analog</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">table × pairs</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: &#x27;str&#x27; = &#x27;time&#x27;, max_shift: &#x27;float&#x27; = 0.0, false_alarm_target: &#x27;float&#x27; = 0.1, fit_count: &#x27;int | None&#x27; = None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: &#x27;str&#x27; = &#x27;time&#x27;, max_shift: &#x27;float&#x27; = 0.0, false_alarm_target: &#x27;float&#x27; = 0.1, fit_count: &#x27;int | None&#x27; = None)</code>, registry से लेना हो तो <code style="color:#22d3bf">ops1d.get(&quot;waveform_envelope_check&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>औद्योगिक तरंगरूप की तुलना स्वीकृत रिकॉर्ड से निकली सहनशीलता पट्टी से करें।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Pass a table with an increasing axis column and one numeric column per good trace, in independent acquisition order. CSV tables with a columns mapping are accepted. Candidate is (axis, value) pairs; the axis can be time or stroke. Positive shift means the candidate feature arrives later. The first fit_count traces (default half) form a pointwise median template. Align this subset once and recompute the median. On a fixed interior grid, align each remaining trace by bounded mean absolute error and calibrate the band half-width using the split-conformal rank ceil((m+1)*(1-alpha)) of their maximum absolute residuals. Alignment and comparison use the same sample positions for every record. The last sample closes each hold interval. Returns pass, fail, or cannot_tell, with signed sides and positive peak excess for sampled intervals outside the band.</p>
+<p>The target is a marginal record-level false alarm bound for exchangeable good records. Verify on independent parts from the same process. It is neither a measured rate nor a per-coordinate error rate. Too few reference traces, too little interior support, or insufficient candidate coverage gives cannot_tell. No extrapolation, local warping or gap filling is</p>
+<p>supported: inputs must be gap-free over the inspected axis. 同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:analog_waveform_inspection">analog_waveform_inspection</a> — <code style="color:#22d3bf">py -3.11 examples/analog_waveform_inspection.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="oponed:spectrogram_calibrated">spectrogram_calibrated</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">analog</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:waveform_edges">waveform_edges</a> · <a style="color:#22d3bf" href="oponed:waveform_harmonics">waveform_harmonics</a> · <a style="color:#22d3bf" href="oponed:scale_sensor_signal">scale_sensor_signal</a> · <a style="color:#22d3bf" href="oponed:align_signals">align_signals</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: analog_records.py — ONED operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

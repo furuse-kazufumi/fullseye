@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4069,
- "n_notes": 4075,
+ "n_ops": 4074,
+ "n_notes": 4080,
  "notes": {
   "vol_dilate": [
    {
@@ -34267,6 +34267,56 @@
     "out": "table",
     "halcon": "update_bg_esti",
     "path": "docs/ops/mv/tracking/update_bg_esti.md"
+   }
+  ],
+  "align_signals": [
+   {
+    "op": "align_signals",
+    "dim": "oned",
+    "category": "analog",
+    "in": "pairs × pairs",
+    "out": "table",
+    "path": "docs/ops/oned/analog/align_signals.md"
+   }
+  ],
+  "scale_sensor_signal": [
+   {
+    "op": "scale_sensor_signal",
+    "dim": "oned",
+    "category": "analog",
+    "in": "pairs",
+    "out": "table",
+    "path": "docs/ops/oned/analog/scale_sensor_signal.md"
+   }
+  ],
+  "waveform_edges": [
+   {
+    "op": "waveform_edges",
+    "dim": "oned",
+    "category": "analog",
+    "in": "pairs",
+    "out": "table",
+    "path": "docs/ops/oned/analog/waveform_edges.md"
+   }
+  ],
+  "waveform_envelope_check": [
+   {
+    "op": "waveform_envelope_check",
+    "dim": "oned",
+    "category": "analog",
+    "in": "table × pairs",
+    "out": "table",
+    "path": "docs/ops/oned/analog/waveform_envelope_check.md"
+   }
+  ],
+  "waveform_harmonics": [
+   {
+    "op": "waveform_harmonics",
+    "dim": "oned",
+    "category": "analog",
+    "in": "signal",
+    "out": "table",
+    "path": "docs/ops/oned/analog/waveform_harmonics.md"
    }
   ],
   "abs_funct_1d": [

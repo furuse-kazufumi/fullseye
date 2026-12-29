@@ -154,6 +154,24 @@ def read_table(store, path: str, name: str, *, kind=None, shape=None) -> tuple[n
         raise HandleError(f"{name} could not be read as an NPY table.") from None
 
 
+def read_csv_text(store, path: str) -> tuple[str, str]:
+    """Read a bounded local CSV as UTF-8. / 上限を守ってローカル CSV を UTF-8 で読む。"""
+    with _opened(store, path) as (stream, real, label):
+        if not real.lower().endswith(".csv"):
+            raise HandleError("A CSV text handle requires a .csv file.")
+        limit = store.max_bytes
+        try:
+            size = os.fstat(stream.fileno()).st_size
+            if size > limit:
+                raise HandleError(f"The CSV exceeds the byte limit of {limit}.")
+            raw = stream.read(size + 1)
+            if len(raw) != size:
+                raise HandleError("The CSV changed size while it was being read.")
+            return raw.decode("utf-8-sig"), label
+        except (OSError, UnicodeError):
+            raise HandleError("The CSV could not be read as UTF-8 text.") from None
+
+
 def read_geometry(store, path: str) -> tuple[dict, str]:
     """Send only a bounded file body to the geometry reader / 上限内のファイル本体だけを形状の読み手に渡す。"""
     from .opworker import OpWorkerError, run_isolated

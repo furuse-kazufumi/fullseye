@@ -396,6 +396,7 @@ TOOLS: dict[str, dict] = {
         "description": (
             "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
             ".npy の数表は kind=table、点群は kind=points。 "
+            "Load a local .csv with kind=text, then apply table_read_csv to the returned text handle. "
             "Load .wav, .rf64 or .w64 (or sample:stereo.wav) as a file handle for read_wav_channels. "
             "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
             "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
@@ -406,7 +407,7 @@ TOOLS: dict[str, dict] = {
             "type": "object",
             "properties": {
                 "path": {"type": "string", "maxLength": 1024},
-                "kind": {"type": "string", "enum": ["table", "points"]},
+                "kind": {"type": "string", "enum": ["table", "points", "text"]},
                 "unit": {"type": "string", "enum": list(tables.MESH_UNITS),
                          "description": "Declare the source mesh unit. GLB uses m. Other mesh units are unknown by default."},
                 "up": {"type": "string", "enum": list(tables.MESH_UP_AXES),
@@ -1664,12 +1665,16 @@ _GREY_NOTE = ("the file is in colour; this handle is its grey version, with whic
 def _load_data(a: dict, store: HandleStore) -> dict:
     """Register numeric file contents together / 数値ファイルの中身をまとめて登録する。"""
     if a.get("color") or a.get("force_color") or a.get("show"):
-        raise ArgError("Color and show options are for pictures. Load a table or geometry file without them.")
+        raise ArgError("Color and show options are for pictures. Load data files without them.")
     path, kind = a["path"], a.get("kind")
     ext = os.path.splitext(path)[1].lower()
     coordinates = {key: a[key] for key in ("unit", "up", "target_unit", "target_up") if key in a}
-    if coordinates and (kind == "table" or ext not in tables._MESH_FORMATS):
+    if coordinates and (kind in ("table", "text") or ext not in tables._MESH_FORMATS):
         raise ArgError("Unit and up-axis options require a mesh file.")
+    if kind == "text":
+        body, label = tables.read_csv_text(store, path)
+        meta = store.put(body, data_kind="text", provenance=[{"load": label}])
+        return tool_result(f"CSV {meta['handle']}: pass this text handle to table_read_csv.", meta)
     geometry = {}
     coordinate_system = None
     if kind == "table":

@@ -35419,6 +35419,51 @@
    "ko": "WAV 한 채널에서 주파수별 진폭이 시간에 따라 어떻게 변하는지 측정합니다.",
    "de": "Misst in einem WAV-Kanal, wie sich die Amplitude jeder Frequenz mit der Zeit ändert.",
    "hi": "WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।"
+  },
+  "oned/waveform_envelope_check": {
+   "fp": "539322a3a755",
+   "en": "Compare an industrial trace to a band learned from accepted records.",
+   "zh": "将工业波形与从合格记录中得到的容差带进行比较。",
+   "tw": "將工業波形與從合格記錄得到的容許帶比較。",
+   "ko": "산업용 파형을 정상 기록에서 구한 허용 범위와 비교합니다.",
+   "de": "Vergleicht eine industrielle Messkurve mit einem aus Gutteilen ermittelten Toleranzband.",
+   "hi": "औद्योगिक तरंगरूप की तुलना स्वीकृत रिकॉर्ड से निकली सहनशीलता पट्टी से करें।"
+  },
+  "oned/scale_sensor_signal": {
+   "fp": "4148847055c6",
+   "en": "Convert readings to engineering units and label faults.",
+   "zh": "将读数换算为工程单位，并标记故障。",
+   "tw": "將讀值換算為工程單位，並標記故障。",
+   "ko": "측정값을 공학 단위로 변환하고 이상 상태를 표시합니다.",
+   "de": "Rechnet Messwerte in technische Einheiten um und kennzeichnet Fehler.",
+   "hi": "रीडिंग को इंजीनियरिंग इकाइयों में बदलें और दोष चिह्नित करें।"
+  },
+  "oned/align_signals": {
+   "fp": "1badf108ee0d",
+   "en": "Place two sampled records on a shared seconds grid.",
+   "zh": "将两组采样记录放到同一个以秒为单位的时间网格上。",
+   "tw": "將兩組取樣記錄放到同一個以秒為單位的時間格點上。",
+   "ko": "두 샘플링 기록을 초 단위의 공통 시간 격자에 놓습니다.",
+   "de": "Bringt zwei abgetastete Aufzeichnungen auf ein gemeinsames Zeitraster in Sekunden.",
+   "hi": "दो नमूनाकृत रिकॉर्ड को सेकंड वाले साझा समय ग्रिड पर रखें।"
+  },
+  "oned/waveform_edges": {
+   "fp": "2bdad00622cf",
+   "en": "Measure two-state pulse timing and levels.",
+   "zh": "测量双状态脉冲的时间参数和电平。",
+   "tw": "量測雙狀態脈衝的時間參數和位準。",
+   "ko": "두 상태 펄스의 시간 특성과 레벨을 측정합니다.",
+   "de": "Misst Zeitmerkmale und Pegel eines Impulses mit zwei Zuständen.",
+   "hi": "दो अवस्थाओं वाली पल्स का समय और स्तर मापें।"
+  },
+  "oned/waveform_harmonics": {
+   "fp": "659a514c0334",
+   "en": "Fit sampled harmonics and distortion for fractional periods.",
+   "zh": "对非整数周期的采样波形拟合谐波并测量失真。",
+   "tw": "對非整數週期的取樣波形擬合諧波並量測失真。",
+   "ko": "주기가 정수 개가 아닌 파형에서도 고조파를 적합하고 왜곡을 측정합니다.",
+   "de": "Passt Harmonische an und misst Verzerrungen auch bei nicht ganzzahligen Perioden.",
+   "hi": "गैर-पूर्णांक आवर्त वाले नमूनों में हार्मोनिक फ़िट करें और विरूपण मापें।"
   }
  }
 }

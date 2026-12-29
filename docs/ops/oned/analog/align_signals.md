@@ -1,0 +1,59 @@
+---
+op: align_signals
+dim: oned
+category: analog
+in: pairs × pairs
+out: table
+gpu: なし
+examples: [analog_waveform_inspection]
+author: Kazufumi Furuse
+license: Apache-2.0
+version: 1.4.2  # fullseye lib version this note was generated for
+---
+
+# align_signals — ONED `analog` op
+
+- **データ種**: `pairs × pairs` → `table`
+- **呼び出し**: `import fullseye as fs; fs.ledger.align_signals(a, b, *, rate_a: 'float', rate_b: 'float', target_rate_hz: 'float | None' = None, bandwidth_a: 'float | None' = None, bandwidth_b: 'float | None' = None)` (実装を直接呼ぶなら `import analog_records; analog_records.align_signals(a, b, *, rate_a: 'float', rate_b: 'float', target_rate_hz: 'float | None' = None, bandwidth_a: 'float | None' = None, bandwidth_b: 'float | None' = None)`、台帳から引くなら `ops1d.get("align_signals")`)
+- **GPU**: なし(CPU 参照実装のみ)
+
+## 使い方
+
+Place two sampled records on a shared seconds grid. / 二つの記録を共通の時刻格子に置く。
+
+Each input is (seconds, value) pairs on its declared clock. Omit missing
+samples so gaps appear as integer steps on that clock. The grid covers
+both records, starts at the earlier first sample and uses target_rate_hz
+(default the faster input rate). Interpolate linearly only between
+adjacent input samples; outside support and inside gaps return null plus
+a false validity flag. This interpolation approximates intersample
+values and performs no anti-alias filtering. For each lowered rate,
+Nyquist risk is reported as alias_risk, band_within_nyquist or unknown
+depending on the caller's declared highest occupied frequency. Apply
+anti-alias filtering before relying on a downsampled trace.
+欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
+低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
+補間はアンチエイリアス処理を行わず、標本間の値は近似である。
+
+## 参考(サンプルデータ・文献)
+
+- [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
+- [演算子の来歴・参考文献](../../../REFERENCES.md) — この op 族の元になった研究/手法の出典。
+- アルゴリズムの正典(著者・年)と用途は上記**ファミリ使い方ガイド**に記載。
+
+## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
+
+- [analog_waveform_inspection](../../../../examples/analog_waveform_inspection.py) — `py -3.11 examples/analog_waveform_inspection.py`
+
+## 型が繋がる次の op(`table` を入力に取れる)
+
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md) · [waveform_envelope_check](waveform_envelope_check.md)
+
+## 同カテゴリ(`analog`)
+
+[waveform_edges](waveform_edges.md) · [waveform_harmonics](waveform_harmonics.md) · [waveform_envelope_check](waveform_envelope_check.md) · [scale_sensor_signal](scale_sensor_signal.md)
+
+---
+*Provenance: analog_records.py — ONED operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
+
+© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.

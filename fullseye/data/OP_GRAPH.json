@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3836,
+    "executable": 3841,
     "reasons": {
-      "python_signature": 2869,
+      "python_signature": 2874,
       "registry": 966
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4073,
+    "edges": 4078,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2790
+    "conversion_edge_incidence": 2796
   },
   "nodes": [
     {
@@ -1041,7 +1041,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 86,
-      "consumed_by": 74,
+      "consumed_by": 79,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1393,7 +1393,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 167,
-      "consumed_by": 450,
+      "consumed_by": 451,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1455,
-      "consumed_by": 704,
+      "produced_by": 1460,
+      "consumed_by": 705,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -45648,6 +45648,600 @@
             "inputs": [
               "have:signal"
             ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "waveform_edges",
+      "inputs": [
+        "pairs"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": "edge_detection",
+      "family_candidate_source": "heuristic_regex",
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "runtime_target": {
+        "module": "analog_waveforms",
+        "callable": "waveform_edges"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "analog_waveforms",
+        "callable": "waveform_edges",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "waveform_edges",
+        "data_names": [
+          "pairs"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "settling_fraction",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "waveform_edges",
+            "inputs": [
+              "have:pairs"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "waveform_harmonics",
+      "inputs": [
+        "signal"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "runtime_target": {
+        "module": "analog_waveforms",
+        "callable": "waveform_harmonics"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "analog_waveforms",
+        "callable": "waveform_harmonics",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "waveform_harmonics",
+        "data_names": [
+          "signal"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "rate",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "harmonic_count",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 5
+        },
+        {
+          "name": "fundamental_hz",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "Hz",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "waveform_harmonics",
+            "inputs": [
+              "have:signal"
+            ],
+            "params": {
+              "rate": 512.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "waveform_envelope_check",
+      "inputs": [
+        "table",
+        "pairs"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "runtime_target": {
+        "module": "analog_records",
+        "callable": "waveform_envelope_check"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "analog_records",
+        "callable": "waveform_envelope_check",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "waveform_envelope_check",
+        "data_names": [
+          "good",
+          "candidate"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "axis_key",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "time"
+        },
+        {
+          "name": "max_shift",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "false_alarm_target",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1
+        },
+        {
+          "name": "fit_count",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "waveform_envelope_check",
+            "inputs": [
+              "have:table",
+              "have:pairs"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "scale_sensor_signal",
+      "inputs": [
+        "pairs"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "runtime_target": {
+        "module": "analog_records",
+        "callable": "scale_sensor_signal"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "analog_records",
+        "callable": "scale_sensor_signal",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "scale_sensor_signal",
+        "data_names": [
+          "pairs"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "unit",
+          "type": "text",
+          "kind": "text",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "output_low",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "output_high",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "4-20ma"
+        },
+        {
+          "name": "input_low",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "input_high",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "broken_below",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "stuck_duration",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "stuck_tolerance",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "input_uncertainty",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "scale_sensor_signal",
+            "inputs": [
+              "have:pairs"
+            ],
+            "params": {
+              "unit": "N",
+              "output_low": -20.0,
+              "output_high": 80.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "align_signals",
+      "inputs": [
+        "pairs",
+        "pairs"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "input_roles": [
+        "a",
+        "b"
+      ],
+      "runtime_target": {
+        "module": "analog_records",
+        "callable": "align_signals"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "analog_records",
+        "callable": "align_signals",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "align_signals",
+        "data_names": [
+          "a",
+          "b"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "rate_a",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "rate_b",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "target_rate_hz",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "Hz",
+          "default": null
+        },
+        {
+          "name": "bandwidth_a",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "bandwidth_b",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "align_signals",
+            "inputs": [
+              "have:pairs",
+              "have:pairs"
+            ],
+            "params": {
+              "rate_a": 10.0,
+              "rate_b": 5.0
+            }
           }
         ]
       },
@@ -230898,20 +231492,57 @@
       "executor": {
         "kind": "python",
         "module": "reprconv",
-        "callable": "table_field_signal"
+        "callable": "table_field_signal",
+        "isolation": "worker",
+        "ledger_module": "opsreprconv",
+        "ledger_table": "OPSREPRCONV",
+        "key": "table_field_signal",
+        "data_names": [
+          "table"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "key",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null,
+          "doc": "欄の名前。"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "table_field_signal",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "key": "current"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00037"
     },
@@ -289657,12 +290288,43 @@
       "executor": {
         "kind": "python",
         "module": "fileio",
-        "callable": "table_read_csv"
+        "callable": "table_read_csv",
+        "isolation": "worker",
+        "ledger_module": "opsfileio",
+        "ledger_table": "OPSFILEIO",
+        "key": "table_read_csv",
+        "data_names": [
+          "text"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "table_read_csv",
+            "inputs": [
+              "have:text"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

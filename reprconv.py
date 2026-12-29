@@ -2243,7 +2243,7 @@ def table_field_image2d(table, key):
     return a.copy()
 
 
-def table_field_signal(table, key):
+def table_field_signal(table, key: str):
     """表 ``table`` の 1 欄 → 1-D 配列 ``signal``。CSV の 1 列や dict の系列を信号の op へ渡す。
 
     1-D の有限な数値列であることを確かめる((n,1) / (1,n) は 1-D に直す。それ以外の 2-D は拒否)。

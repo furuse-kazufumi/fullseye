@@ -917,9 +917,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4075 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4080 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 57 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -5634,9 +5634,16 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: none — Measure another pair **under exactly the same conditions as the previous measurement**. · examples: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: none — Turn a report into a ``(name, value)`` table — the rows describing the conditions are **always listed with it**. · examples: `image_quality_metrics`
 
-### oned (52 ops / 4 categories)
+### oned (57 ops / 5 categories)
 
 1-D ops for profiles / signals. Their sources are 2-D measure1d, 3-D probe and audio / sensor series (dsp) — the extracted (x, y) sequence is processed with funct1d/dsp and measured.
+
+#### oned / analog (5)
+- `align_signals` `pairs × pairs → table` GPU: none — Place two sampled records on a shared seconds grid. · examples: `analog_waveform_inspection`
+- `scale_sensor_signal` `pairs → table` GPU: none — Convert readings to engineering units and label faults. · examples: `analog_waveform_inspection`
+- `waveform_edges` `pairs → table` GPU: none — Measure two-state pulse timing and levels. · examples: `analog_waveform_inspection`
+- `waveform_envelope_check` `table × pairs → table` GPU: none — Compare an industrial trace to a band learned from accepted records. · examples: `analog_waveform_inspection`
+- `waveform_harmonics` `signal → table` GPU: none — Fit sampled harmonics and distortion for fractional periods. · examples: `analog_waveform_inspection`
 
 #### oned / function (23)
 - `abs_funct_1d` (halcon: `abs_funct_1d`) `signal → signal` GPU: inside a chain only (allow-list) — Absolute value of the y-values (HALCON ``abs_funct_1d``). · examples: `signal_funct1d`

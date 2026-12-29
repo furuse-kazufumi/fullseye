@@ -1,0 +1,307 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Waveform timing and sine-fit measurements. / 波形の時間計測と正弦波当てはめ。"""
+
+from __future__ import annotations
+
+import math
+from statistics import NormalDist
+
+import numpy as np
+
+from analog_records import _bounded_minimum, _pairs, _positive
+from backend_safe import require_int_param
+
+__all__ = ["waveform_edges", "waveform_harmonics"]
+
+
+def _estimate(value, error):
+    if not all(math.isfinite(v) for v in (value, value - error, value + error)):
+        raise ValueError("waveform measurement exceeds the supported numeric range")
+    return dict(value=float(value), lower=float(value - error), upper=float(value + error))
+
+
+def _summarize(items):
+    if not items:
+        return None
+    return dict(zip(("value", "lower", "upper"), np.median(items, axis=0).tolist(), strict=True))
+
+
+def _distance(later, earlier):
+    return (later[0] - earlier[0], later[1] - earlier[2], later[2] - earlier[1])
+
+
+def _cross(t, y, i, threshold, noise):
+    """Interpolate a crossing and expand its sample bracket for noise. / 交点の標本区間を雑音分だけ広げる。"""
+    dt = t[i + 1] - t[i]
+    dy = y[i + 1] - y[i]
+    when = t[i] + dt * ((threshold - y[i]) / dy)
+    delta = dt * noise / abs(dy)
+    return when, t[i] - delta, t[i + 1] + delta
+
+
+def _levels(y):
+    """Require two narrow, repeatedly sampled plateaus. / 二つの狭い安定領域を要求する。"""
+    low, high = np.quantile(y, [0.1, 0.9])
+    span = high - low
+    if not np.isfinite(span) or span <= 0:
+        raise ValueError("waveform_edges: no two clear states")
+    states, noise = [], []
+    for seed in (low, high):
+        mask = np.abs(y - seed) <= 0.12 * span
+        if mask.sum() < max(3, 0.08 * y.size) or not np.any(mask[:-2] & mask[1:-1] & mask[2:]):
+            raise ValueError("waveform_edges: no well-sampled plateaus")
+        values = y[mask]
+        centre = np.median(values)
+        spread = 1.4826 * np.median(np.abs(values - centre))
+        if spread > 0.018 * span:
+            raise ValueError("waveform_edges: no two clear states above the plateau noise")
+        states.append(centre)
+        noise.append(spread)
+    return (*states, *noise)
+
+
+def waveform_edges(pairs, *, settling_fraction: float = 0.05):
+    """Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
+
+    Use increasing (seconds, level) pairs and sampled, quiet low/high
+    plateaus. Level estimates are medians near the outer deciles. Rise and
+    fall are the 10–90% and 90–10% transition durations. High width is
+    rising-to-falling 50%, period is rising-to-rising 50%, and duty is width
+    divided by the enclosing period. Positive overshoot and undershoot are
+    peak excess fractions of the state swing. Settling is from 50% to final
+    entry into the destination level ± settling_fraction of the swing.
+    Peak and settling searches stop halfway to the following 50% edge or
+    at the record end. Settling requires at least three in-band samples
+    after entry and a tolerance above the estimated noise.
+
+    Returns medians of observed events, with value/lower/upper per quantity.
+    Null means the record does not support that quantity. Bounds use local
+    sample brackets, slopes and three robust plateau noise deviations;
+    peak bounds allow a half-sample at the adjacent slope. These are
+    approximate uncertainty bounds for resolved, locally smooth edges,
+    not confidence intervals or a standards-conformity measurement.
+    Ambiguous or absent states raise ValueError. Narrow or clipped peaks,
+    ringing outside the observation window, and gaps can defeat measurement.
+    入力は時刻とレベル。立上りと立下りは振幅の10–90%間、幅と周期は50%交点間。
+    デューティは同一周期の幅の比。行き過ぎは振幅に対する比。整定は50%交点から
+    許容帯への最終進入までで、次の遷移との中点までを見る。標本間隔と台地の雑音から
+    近似範囲を求め、測れない量は null、明瞭な二状態がなければ例外とする。
+    """
+    t, y = _pairs(pairs, "waveform_edges")
+    band = _positive(settling_fraction, "settling_fraction", "waveform_edges")
+    if band >= 0.5:
+        raise ValueError("waveform_edges: settling_fraction must be less than one half")
+    low, high, low_noise, high_noise = _levels(y)
+    swing = high - low
+    with np.errstate(over="ignore"):
+        normalized = (y - low) / swing
+    if not np.isfinite(normalized).all():
+        raise ValueError("waveform_edges: levels exceed the supported numeric range")
+    sigma = 3 * max(low_noise, high_noise) / swing
+    outer = np.flatnonzero((normalized <= 0.1) | (normalized >= 0.9))
+    state = normalized[outer] >= 0.9
+    indices = np.flatnonzero(state[1:] != state[:-1])
+    edges = []
+    for j in indices:
+        start, end = outer[j], outer[j + 1]
+        rise = bool(state[j + 1])
+        direction = 1 if rise else -1
+        z = normalized if rise else 1 - normalized
+        crossings = []
+        for q in (0.1, 0.5, 0.9):
+            section = z[start:end + 1]
+            k = start + np.flatnonzero((section[:-1] <= q) & (section[1:] >= q) & (np.diff(section) > 0))[0]
+            crossings.append(_cross(t, z, k, q, sigma))
+        edges.append((direction, crossings))
+    if not edges:
+        raise ValueError("waveform_edges: no complete transition between two clear states")
+
+    names = ("rise_time", "fall_time", "width", "period", "duty", "overshoot", "undershoot",
+             "rise_settling_time", "fall_settling_time")
+    metrics = {name: [] for name in names}
+    for i, (direction, (entry, mid, exit_)) in enumerate(edges):
+        rise = direction > 0
+        metrics["rise_time" if rise else "fall_time"].append(_distance(exit_, entry))
+        next_mid = edges[i + 1][1][1] if i + 1 < len(edges) else None
+        if rise and next_mid is not None:
+            width = _distance(next_mid, mid)
+            metrics["width"].append(width)
+            if i + 2 < len(edges):
+                period = _distance(edges[i + 2][1][1], mid)
+                metrics["period"].append(period)
+                if period[1] > 0:
+                    metrics["duty"].append((width[0] / period[0], max(0.0, width[1] / period[2]),
+                                            min(1.0, width[2] / period[1])))
+        z = normalized if rise else 1 - normalized
+        stop_time = t[-1] if next_mid is None else mid[0] + (next_mid[0] - mid[0]) / 2
+        stop = np.searchsorted(t, stop_time, side="right")
+        start = np.searchsorted(t, exit_[0], side="left")
+        if start >= stop:
+            continue
+        peak = start + np.argmax(z[start:stop])
+        excess = max(0.0, z[peak] - 1)
+        increments = np.abs(np.diff(z[max(0, peak - 1):peak + 2]))
+        error = 2 * sigma + np.max(increments, initial=0) / 2
+        metrics["overshoot" if rise else "undershoot"].append((excess, max(0.0, excess - error), excess + error))
+        if band <= sigma:
+            continue
+        start = max(0, np.searchsorted(t, mid[0], side="right") - 1)
+        departures = np.flatnonzero(np.abs(z[start:stop] - 1) > band)
+        if departures.size and departures[-1] + start + 3 < stop:
+            j = departures[-1] + start
+            threshold = 1 + math.copysign(band, z[j] - 1)
+            settling = _cross(t, z, j, threshold, sigma)
+            key = "rise_settling_time" if rise else "fall_settling_time"
+            metrics[key].append(_distance(settling, mid))
+    return dict(low=_estimate(low, 3 * low_noise), high=_estimate(high, 3 * high_noise),
+                transitions=len(edges), **{name: _summarize(items) for name, items in metrics.items()})
+
+
+def _sinusoid_design(order, f, t):
+    phase = (2 * np.pi * f) * t[:, None] * order
+    sin, cos = np.sin(phase), np.cos(phase)
+    return np.column_stack((np.ones(t.size), cos, sin)), sin, cos
+
+
+def _fit_orders(f, rate, orders):
+    """Group orders indistinguishable on the sampling clock. / 標本化で同一になる次数をまとめる。"""
+    from drivedecide import aliased_frequency
+
+    folded = aliased_frequency(orders * f, rate)
+    tol = 32 * np.finfo(float).eps * rate
+    keys, counts, groups = [], [], []
+    for hz in folded:
+        match = next((i for i, key in enumerate(keys) if abs(key - hz) <= tol), None)
+        if match is None:
+            match = len(keys)
+            keys.append(hz)
+            counts.append(1)
+        else:
+            counts[match] += 1
+        groups.append(match)
+    # Return group membership in order, including aliases to DC and Nyquist. / DC とナイキストも群として返す。
+    groups = np.asarray(groups)
+    unique = np.asarray(counts)[groups] == 1
+    regular = (folded > tol) & (folded < rate / 2 - tol)
+    leaders = np.unique(groups, return_index=True)[1]
+    return folded, unique & regular, (folded[leaders] > tol) & ~regular[leaders], leaders[regular[leaders]]
+
+
+def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamental_hz: float | None = None):
+    """Fit sampled harmonics and distortion for fractional periods. / 非整数周期の高調波とひずみを測る。
+
+    Pass a finite uniformly sampled signal and its rate in Hz. By default
+    a Hann-windowed FFT locates the strongest tone, refined by a continuous
+    frequency fit to DC and sinusoids on the unwindowed samples. Supply
+    fundamental_hz when the strongest tone is not the fundamental or the
+    record is shorter than one period. A short record still needs a
+    well-conditioned fit. Returns peak amplitudes and each order's nominal
+    and folded frequency. Aliased orders above Nyquist are flagged. Only
+    sampled components are identifiable. Frequencies colliding at a folded
+    frequency, DC or Nyquist have null amplitudes. Attribution-dependent
+    metrics are null where the fitted orders cannot be separated.
+
+    THD is resolved harmonic RMS over fundamental RMS, including modeled
+    folded harmonics. SNR uses the residual RMS after removing DC and all
+    fitted sinusoids. SINAD uses harmonic power plus residual power.
+    ENOB is sine-referred (SINAD_dB - 1.7609) / 6.0206. DC is excluded.
+    Infinite ratios are returned as null. Frequency and amplitude intervals
+    are approximate 95% bounds under independent, constant-variance
+    Gaussian residual noise. Trends, transients, unknown interferers,
+    and aliases of unmodeled orders can bias the result.
+    最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
+    最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
+    全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
+    折り返し先が衝突する成分は識別できない。区間は独立な等分散ガウス雑音での近似。
+    """
+    from dsp import _require_finite
+
+    op = "waveform_harmonics"
+    rate = _positive(rate, "rate", op)
+    count = require_int_param(harmonic_count, "harmonic_count", op, minimum=1)
+    if np.ma.is_masked(signal):
+        raise ValueError(f"{op}: signal must be unmasked")
+    y = _require_finite(signal, op)
+    if count > 64 or y.size < max(8, 2 * count + 4):
+        raise ValueError(f"{op}: too few samples for the requested orders, or more than 64 orders")
+    if rate <= np.finfo(float).tiny or rate > np.finfo(float).max / (2 * np.pi * count):
+        raise ValueError(f"{op}: rate exceeds the supported numeric range")
+    scale = float(np.max(np.abs(y)))
+    if scale == 0 or np.ptp(y / scale) <= 16 * np.finfo(float).eps:
+        raise ValueError(f"{op}: no measurable tone")
+    samples = np.arange(y.size)
+    y = y / scale
+    estimate_frequency = fundamental_hz is None
+    orders = np.arange(1, count + 1)
+
+    def fit_error(f):
+        design, _, _ = _sinusoid_design(orders, f / rate, samples)
+        weights = np.linalg.lstsq(design, y, rcond=None)[0]
+        residual = y - design @ weights
+        return float(residual @ residual)
+
+    if estimate_frequency:
+        nfft = 4 * (1 << (y.size - 1).bit_length())
+        mag = np.abs(np.fft.rfft((y - y.mean()) * np.hanning(y.size), n=nfft))
+        step = rate / nfft
+        peak = np.argmax(mag[1:]) + 1
+        seed = peak * step
+        if seed < rate / y.size:
+            raise ValueError(f"{op}: specify fundamental_hz for a record shorter than a period")
+        left, right = max(rate / y.size, seed - step), min(rate / 2, seed + step)
+        f = float(_bounded_minimum(fit_error, left, right, step * 1e-12))
+    else:
+        f = _positive(fundamental_hz, "fundamental_hz", op)
+    if f >= rate / 2:
+        raise ValueError(f"{op}: fundamental_hz must be below Nyquist")
+    folded, identifiable, nyquist, leaders = _fit_orders(f, rate, orders)
+    if leaders.size == 0 or leaders[0] != 0:
+        raise ValueError(f"{op}: no resolved fundamental")
+    design, sin, cos = _sinusoid_design(orders[leaders], f / rate, samples)
+    if np.any(nyquist):
+        design = np.column_stack((design, (-1.0) ** np.arange(y.size)))
+    weights, _, _, singular = np.linalg.lstsq(design, y, rcond=None)
+    if singular[-1] <= 1e-5 * singular[0]:
+        raise ValueError(f"{op}: unresolved tones or insufficient observation length")
+    k = leaders.size
+    c, s = weights[1:k + 1], weights[k + 1:2 * k + 1]
+    amp = np.hypot(c, s)
+    residual = y - design @ weights
+    jacobian = design
+    if estimate_frequency:
+        derivative = (2 * np.pi * samples) * ((-sin * c + cos * s) @ orders[leaders])
+        jacobian = np.column_stack((design, derivative))
+    _, singular, vectors = np.linalg.svd(jacobian, full_matrices=False)
+    if singular[-1] <= 1e-10 * singular[0]:
+        raise ValueError(f"{op}: fundamental frequency is not identifiable")
+    freedom = y.size - jacobian.shape[1]
+    noise_power = float((residual @ residual) / freedom)
+    if amp[0] ** 2 * y.size <= 32 * noise_power:
+        raise ValueError(f"{op}: no measurable fundamental")
+    covariance = (vectors.T * (noise_power / singular ** 2)) @ vectors
+    df = (NormalDist().inv_cdf(0.975) * np.sqrt(covariance[-1, -1]) * rate if estimate_frequency else 0.0)
+    # Use the coefficient ellipse to bound a norm, including zero amplitude. / ゼロ振幅も含め係数楕円でノルムを囲む。
+    amps = {}
+    for i, index in enumerate(leaders):
+        if identifiable[index]:
+            cols = [i + 1, i + 1 + k]
+            var = np.linalg.eigvalsh(covariance[np.ix_(cols, cols)])[-1]
+            error = np.sqrt(-2 * math.log(0.05) * var) * scale
+            amps[index] = _estimate(amp[i] * scale, error)
+            amps[index]["lower"] = max(0.0, amps[index]["lower"])
+    fundamental_power = amp[0] ** 2 / 2
+    harmonic_power = float(amp[1:] @ amp[1:] / 2)
+    resolved = bool(np.all(identifiable))
+
+    def db_ratio(power):
+        return 10 * math.log10(fundamental_power / power) if resolved and power > 0 else None
+
+    sinad = db_ratio(noise_power + harmonic_power)
+    return dict(fundamental=_estimate(f, df),
+                harmonics=[dict(order=int(i + 1), frequency_hz=float((i + 1) * f), folded_hz=float(hz),
+                                above_nyquist=bool((i + 1) * f > rate / 2), amplitude=amps.get(i))
+                           for i, hz in enumerate(folded)],
+                dc=float(weights[0] * scale), noise_rms=math.sqrt(noise_power) * scale,
+                thd=math.sqrt(harmonic_power / fundamental_power) if resolved else None,
+                snr_db=db_ratio(noise_power), sinad_db=sinad,
+                enob=(sinad - 1.7609) / 6.0206 if sinad is not None else None)

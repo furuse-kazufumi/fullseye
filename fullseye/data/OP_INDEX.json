@@ -1,8 +1,8 @@
 {
- "n_ops": 4069,
+ "n_ops": 4074,
  "tiers": {
   "color": 12,
-  "ledger": 3103,
+  "ledger": 3108,
   "nary": 17,
   "registry": 937
  },
@@ -891,6 +891,21 @@
     "metrologymodel"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "align_signals",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "analog",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "pairs",
+    "pairs"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "alpha_composite",
@@ -33397,6 +33412,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "scale_sensor_signal",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "analog",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "pairs"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "scale_y_funct_1d",
    "halcon": "scale_y_funct_1d",
    "in_sort": "signal",
@@ -43359,6 +43388,49 @@
    "ledger": "opsmath",
    "dim": "math",
    "in_sorts": [],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "waveform_edges",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "analog",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "pairs"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "waveform_envelope_check",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "analog",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "table",
+    "pairs"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "waveform_harmonics",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "table",
+   "category": "analog",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "signal"
+   ],
    "gpu_tier": "suitable"
   },
   {

@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 9 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-548 个示例中,检查实际运行的有 543 个。
+549 个示例中,检查实际运行的有 544 个。
 
 ### 各版本的算子数
 
@@ -566,11 +566,11 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **4,075 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **4,080 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 949/949、类型化台账 3103/3103、单行门面 `fullseye.<名称>` 875/1780 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 949/949、类型化台账 3108/3108、单行门面 `fullseye.<名称>` 880/1785 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 4075 篇中，附有可运行示例的 **3978** 篇(97 篇没有)，用法说明 120 字以上的 **3885** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4075 篇全有。
+**内容实测**: 4080 篇中，附有可运行示例的 **3983** 篇(97 篇没有)，用法说明 120 字以上的 **3890** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4080 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -583,7 +583,7 @@ lang: zh-CN
 | `spc` | 61 | [INDEX](ops/spc/INDEX.md) |
 | `annotate` | 59 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
-| `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
+| `oned` | 57 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
@@ -897,9 +897,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文档地图 — 共 371 篇
+## 文档地图 — 共 372 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,075 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,080 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 
@@ -1042,7 +1042,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(285)
+**Other**(286)
 
 | 文档 | 内容 |
 |---|---|
@@ -1057,6 +1057,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`AI_RAG_GUIDE.ko.md`](AI_RAG_GUIDE.ko.md) | Fullseye를 AI 어시스턴트의 RAG로 사용하는 방법(Claude Code용) |
 | [`AI_RAG_GUIDE.tw.md`](AI_RAG_GUIDE.tw.md) | 將 Fullseye 用作 AI 助理 RAG 的方法（針對 Claude Code） _(tw)_ |
 | [`AI_RAG_GUIDE.zh.md`](AI_RAG_GUIDE.zh.md) | 将 Fullseye 用作 AI 助手 RAG 的方法（面向 Claude Code） |
+| [`ANALOG_WAVEFORMS.md`](ANALOG_WAVEFORMS.md) | アナログ波形の測定 / Analog waveform measurements _(ja)_ |
 | [`BENCH_VS_OPENCV.en.md`](BENCH_VS_OPENCV.en.md) | imgevolve GPU op vs OpenCV (CPU) throughput benchmark |
 | [`BOP_STAGE1_VALIDATION.md`](BOP_STAGE1_VALIDATION.md) | BOP 第1段の公式評価検証 _(ja)_ |
 | [`CAPABILITIES.en.md`](CAPABILITIES.en.md) | What Fullseye can do |

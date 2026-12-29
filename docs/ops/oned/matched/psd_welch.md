@@ -59,7 +59,7 @@ Notes
 
 ## 型が繋がる次の op(`pairs` を入力に取れる)
 
-[signal_level_intervals](../signal/signal_level_intervals.md) · [whiten_by_psd](whiten_by_psd.md) · [chirp_mass_from_track](chirp_mass_from_track.md) · [matched_filter_snr](matched_filter_snr.md) · [optimal_snr](optimal_snr.md)
+[signal_level_intervals](../signal/signal_level_intervals.md) · [waveform_edges](../analog/waveform_edges.md) · [waveform_envelope_check](../analog/waveform_envelope_check.md) · [scale_sensor_signal](../analog/scale_sensor_signal.md) · [align_signals](../analog/align_signals.md) · [whiten_by_psd](whiten_by_psd.md) · [chirp_mass_from_track](chirp_mass_from_track.md) · [matched_filter_snr](matched_filter_snr.md)
 
 ## 同カテゴリ(`matched`)
 

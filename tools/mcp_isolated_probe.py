@@ -299,13 +299,16 @@ def _finite(value, depth=0) -> bool:
     return True
 
 
-def _candidates():
+def _candidates(only=None):
     """(op, edge, ledger module, table, entry) —— 台帳にあり、実行先が Python の関数で、まだ MCP で走らない物。"""
     import importlib
     import opassist
     from fullseye.opsearch import _graph
     tables = dict(opassist._LEDGERS)
+    seen = set()
     for edge in _graph()["edges"]:
+        if only and edge["op"] not in only:
+            continue
         if (edge.get("executor") or {}).get("kind") != "python":
             continue
         if edge.get("verified_executable") and not (edge.get("executor") or {}).get("isolation"):
@@ -315,7 +318,13 @@ def _candidates():
             yield edge["op"], edge, None, None, None
             continue
         importlib.import_module(mod_name)
+        seen.add(edge["op"])
         yield edge["op"], edge, mod_name, tables[mod_name], entry
+    # An explicit new name can be probed before regenerating the graph. / グラフ生成前も新規の台帳名を検査できる。
+    for name in sorted((only or set()) - seen):
+        mod_name, entry = opassist._ledger_entry(name)
+        if entry is not None:
+            yield name, {"inputs": entry["in"]}, mod_name, tables[mod_name], entry
 
 
 def _unsafe_params(entry, *, op: str) -> list[str]:
@@ -498,9 +507,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
         return True
 
     try:
-        for name, edge, mod_name, table, entry in _candidates():
-            if only and name not in only:
-                continue
+        for name, edge, mod_name, table, entry in _candidates(only):
             if not consider(name, edge, mod_name, table, entry, final=False):
                 pending.append((name, edge, mod_name, table, entry))
         for round_no in range(3):                       # 既に通った op の出力を入力に使う(最大 3 巡)
@@ -641,9 +648,13 @@ def main(argv=None) -> int:
     os.environ.setdefault("FULLSEYE_SHOW", "off")      # show_image is measured too: no windows on the screen of the person
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--only", nargs="*", help="この op だけ測って表示する(書かない)")
+    ap.add_argument("--update", action="store_true",
+                    help="Replace only the evidence for operators listed in --only.")
     ap.add_argument("--verify-mcp", action="store_true",
                     help="OP_GRAPH の見本を道具の経路で走らせ、落ちた op を台帳から外す(gen_op_facets の後)")
     args = ap.parse_args(argv)
+    if args.update and (not args.only or args.verify_mcp):
+        ap.error("--update requires --only and cannot be combined with --verify-mcp")
     if args.verify_mcp:
         dropped = verify_mcp()
         for name, why in sorted(dropped.items()):
@@ -652,6 +663,23 @@ def main(argv=None) -> int:
                                                           len(json.loads(OUT.read_text(encoding="utf-8"))["ops"])))
         return 0
     result = probe(set(args.only) if args.only else None, verbose=bool(args.only))
+    if args.update:
+        # Keep existing measurements while rerunning the affected rows. / 対象行だけを測り直し、既存の実測を保つ。
+        previous = json.loads(OUT.read_text(encoding="utf-8"))
+        measured = set(result["ops"]) | set(result["refused"])
+        if measured != set(args.only):
+            ap.error("No probe candidate for: " + ", ".join(sorted(set(args.only) - measured)))
+        for key in ("ops", "refused"):
+            rows = {name: row for name, row in previous[key].items() if name not in measured}
+            rows.update(result[key])
+            previous[key] = dict(sorted(rows.items()))
+        previous["counts"] = {
+            "allowed": len(previous["ops"]), "refused": len(previous["refused"]),
+            "refused_by_reason": dict(sorted(collections.Counter(previous["refused"].values()).items())),
+        }
+        OUT.write_text(json.dumps(previous, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+        print("Updated %d verified and %d refused rows." % (len(result["ops"]), len(result["refused"])))
+        return bool(result["refused"])
     if args.only:
         print(json.dumps({k: result[k] for k in ("counts", "ops", "refused")}, ensure_ascii=False, indent=1)[:6000])
         return 0

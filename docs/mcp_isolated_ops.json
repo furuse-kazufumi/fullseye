@@ -18,8 +18,8 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1680,
-  "refused": 1177,
+  "allowed": 1687,
+  "refused": 1175,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
@@ -29,7 +29,7 @@
    "no_sample_input": 33,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 919,
+   "sample_run_failed": 917,
    "time_limit": 9,
    "unsupported_value": 21
   }
@@ -1040,6 +1040,78 @@
       "inputs": [
        "stage:1"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "align_signals": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "align_signals",
+   "data": [
+    {
+     "name": "a",
+     "sort": "pairs",
+     "literal": false
+    },
+    {
+     "name": "b",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "rate_a",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "rate_b",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "target_rate_hz",
+     "kind": "number",
+     "required": false,
+     "unit": "Hz",
+     "default": null
+    },
+    {
+     "name": "bandwidth_a",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "bandwidth_b",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "align_signals",
+      "inputs": [
+       "have:pairs",
+       "have:pairs"
+      ],
+      "params": {
+       "rate_a": 10.0,
+       "rate_b": 5.0
+      }
      }
     ]
    },
@@ -70343,6 +70415,108 @@
    },
    "array_params": []
   },
+  "scale_sensor_signal": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "scale_sensor_signal",
+   "data": [
+    {
+     "name": "pairs",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "unit",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "output_low",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "output_high",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "mode",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "4-20ma"
+    },
+    {
+     "name": "input_low",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "input_high",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "broken_below",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "stuck_duration",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "stuck_tolerance",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "input_uncertainty",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "scale_sensor_signal",
+      "inputs": [
+       "have:pairs"
+      ],
+      "params": {
+       "unit": "N",
+       "output_low": -20.0,
+       "output_high": 80.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "scale_y_funct_1d": {
    "ledger": [
     "ops1d",
@@ -84491,6 +84665,44 @@
    },
    "array_params": []
   },
+  "table_field_signal": {
+   "ledger": [
+    "opsreprconv",
+    "OPSREPRCONV"
+   ],
+   "key": "table_field_signal",
+   "data": [
+    {
+     "name": "table",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "key",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "欄の名前。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "table_field_signal",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "key": "current"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "table_params": {
    "ledger": [
     "opsdrive",
@@ -84609,6 +84821,32 @@
       "params": {
        "mm_per_px": 1.0
       }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "table_read_csv": {
+   "ledger": [
+    "opsfileio",
+    "OPSFILEIO"
+   ],
+   "key": "table_read_csv",
+   "data": [
+    {
+     "name": "text",
+     "sort": "text",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "table_read_csv",
+      "inputs": [
+       "have:text"
+      ]
      }
     ]
    },
@@ -94243,6 +94481,152 @@
    },
    "array_params": []
   },
+  "waveform_edges": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "waveform_edges",
+   "data": [
+    {
+     "name": "pairs",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "settling_fraction",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.05
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "waveform_edges",
+      "inputs": [
+       "have:pairs"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "waveform_envelope_check": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "waveform_envelope_check",
+   "data": [
+    {
+     "name": "good",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "candidate",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "axis_key",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "time"
+    },
+    {
+     "name": "max_shift",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "false_alarm_target",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.1
+    },
+    {
+     "name": "fit_count",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "waveform_envelope_check",
+      "inputs": [
+       "have:table",
+       "have:pairs"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "waveform_harmonics": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "waveform_harmonics",
+   "data": [
+    {
+     "name": "signal",
+     "sort": "signal",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "rate",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "harmonic_count",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 5
+    },
+    {
+     "name": "fundamental_hz",
+     "kind": "number",
+     "required": false,
+     "unit": "Hz",
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "waveform_harmonics",
+      "inputs": [
+       "have:signal"
+      ],
+      "params": {
+       "rate": 512.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "wavelet_filters": {
    "ledger": [
     "opsmath",
@@ -96729,8 +97113,6 @@
   "table_field_image2d": "sample_run_failed",
   "table_field_matrix": "sample_run_failed",
   "table_field_measurement": "sample_run_failed",
-  "table_field_signal": "sample_run_failed",
-  "table_read_csv": "sample_run_failed",
   "table_write_csv": "sample_run_failed",
   "tactile_dipole_moment": "sample_run_failed",
   "tcspc_coates_correct": "sample_run_failed",

@@ -917,9 +917,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4075 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4080 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 57 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -5634,9 +5634,16 @@ _共 4075 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: 无 — **在与上一次完全相同的条件下**测量另一组。 · 示例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: 无 — 把报告整理成 ``(名称, 数值)`` 的表 —— 描述测量条件的行**必定一并列出**。 · 示例: `image_quality_metrics`
 
-### oned (52 ops / 4 categories)
+### oned (57 ops / 5 categories)
 
 剖面/信号的 1-D op。来源是 2-D 的 measure1d、3-D 的 probe 以及音频/传感器序列(dsp)—— 用 funct1d/dsp 加工取出的 (x, y) 序列并进行测量。
+
+#### oned / analog (5)
+- `align_signals` `pairs × pairs → table` GPU: 无 — 将两组采样记录放到同一个以秒为单位的时间网格上。 · 示例: `analog_waveform_inspection`
+- `scale_sensor_signal` `pairs → table` GPU: 无 — 将读数换算为工程单位，并标记故障。 · 示例: `analog_waveform_inspection`
+- `waveform_edges` `pairs → table` GPU: 无 — 测量双状态脉冲的时间参数和电平。 · 示例: `analog_waveform_inspection`
+- `waveform_envelope_check` `table × pairs → table` GPU: 无 — 将工业波形与从合格记录中得到的容差带进行比较。 · 示例: `analog_waveform_inspection`
+- `waveform_harmonics` `signal → table` GPU: 无 — 对非整数周期的采样波形拟合谐波并测量失真。 · 示例: `analog_waveform_inspection`
 
 #### oned / function (23)
 - `abs_funct_1d` (halcon: `abs_funct_1d`) `signal → signal` GPU: 仅在链中(许可列表) — y 值的绝对值(HALCON ``abs_funct_1d``)。 · 示例: `signal_funct1d`

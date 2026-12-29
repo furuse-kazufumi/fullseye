@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # table_field_signal — REPRCONV `field` op
 
 - **データ種**: `table` → `signal`
-- **呼び出し**: `import fullseye as fs; fs.ledger.table_field_signal(table, key)` (実装を直接呼ぶなら `import reprconv; reprconv.table_field_signal(table, key)`、台帳から引くなら `opsreprconv.get("table_field_signal")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.table_field_signal(table, key: 'str')` (実装を直接呼ぶなら `import reprconv; reprconv.table_field_signal(table, key: 'str')`、台帳から引くなら `opsreprconv.get("table_field_signal")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方

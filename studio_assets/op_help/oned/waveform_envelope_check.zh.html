@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">waveform_envelope_check — ONED <code style="color:#22d3bf">analog</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">table × pairs</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: &#x27;str&#x27; = &#x27;time&#x27;, max_shift: &#x27;float&#x27; = 0.0, false_alarm_target: &#x27;float&#x27; = 0.1, fit_count: &#x27;int | None&#x27; = None)</code>(要直接调用实现,<code style="color:#22d3bf">import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: &#x27;str&#x27; = &#x27;time&#x27;, max_shift: &#x27;float&#x27; = 0.0, false_alarm_target: &#x27;float&#x27; = 0.1, fit_count: &#x27;int | None&#x27; = None)</code>;从台账取用则 <code style="color:#22d3bf">ops1d.get(&quot;waveform_envelope_check&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>将工业波形与从合格记录中得到的容差带进行比较。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>Pass a table with an increasing axis column and one numeric column per good trace, in independent acquisition order. CSV tables with a columns mapping are accepted. Candidate is (axis, value) pairs; the axis can be time or stroke. Positive shift means the candidate feature arrives later. The first fit_count traces (default half) form a pointwise median template. Align this subset once and recompute the median. On a fixed interior grid, align each remaining trace by bounded mean absolute error and calibrate the band half-width using the split-conformal rank ceil((m+1)*(1-alpha)) of their maximum absolute residuals. Alignment and comparison use the same sample positions for every record. The last sample closes each hold interval. Returns pass, fail, or cannot_tell, with signed sides and positive peak excess for sampled intervals outside the band.</p>
+<p>The target is a marginal record-level false alarm bound for exchangeable good records. Verify on independent parts from the same process. It is neither a measured rate nor a per-coordinate error rate. Too few reference traces, too little interior support, or insufficient candidate coverage gives cannot_tell. No extrapolation, local warping or gap filling is</p>
+<p>supported: inputs must be gap-free over the inspected axis. 同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:analog_waveform_inspection">analog_waveform_inspection</a> — <code style="color:#22d3bf">py -3.11 examples/analog_waveform_inspection.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="oponed:spectrogram_calibrated">spectrogram_calibrated</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">analog</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:waveform_edges">waveform_edges</a> · <a style="color:#22d3bf" href="oponed:waveform_harmonics">waveform_harmonics</a> · <a style="color:#22d3bf" href="oponed:scale_sensor_signal">scale_sensor_signal</a> · <a style="color:#22d3bf" href="oponed:align_signals">align_signals</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: analog_records.py — ONED 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

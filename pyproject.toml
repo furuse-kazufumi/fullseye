@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fullseye"
 version = "1.4.2"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,069 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,074 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -205,7 +205,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "arrayguard",
   # lazy_optional / lazy_scipy: SPD8 の遅延 import の共通部品。backend 群が直接 import
   # するため、root module として wheel に必ず同梱する。
-  "lazy_optional", "lazy_scipy",
+  "lazy_optional", "lazy_scipy", "analog_records", "analog_waveforms",
   # gausskern: ガウスの重みをどの CPU でも同じビットに(canny・local_threshold が import する)。
   "gausskern",
   # device_policy: device="auto" の規則(表は fullseye/data/DEVICE_RULES.json)。api が import する。

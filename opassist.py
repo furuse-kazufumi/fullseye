@@ -1074,6 +1074,36 @@ def sample_input(op_name: str):
     if key == "signal_level_intervals":
         args = [np.array([[0, -42], [1, -20], [2, -18], [3, -42], [4, -42]], dtype=float)]
         kwargs = dict(upper=-30.0, min_duration=1.0)
+    if key == "waveform_edges":
+        # Two complete pulses with signed state levels. / 符号付き二状態のパルス二つ。
+        t = np.arange(101) / 1000
+        y = np.interp(t, [0.01, 0.015, 0.025, 0.030, 0.05, 0.055, 0.065, 0.070], [-2, 4, 4, -2, -2, 4, 4, -2])
+        args = [np.column_stack((t, y))]
+    if key == "waveform_harmonics":
+        phase = 2 * np.pi * 37.25 * np.arange(192) / 512
+        args = [2 * np.sin(phase) - 0.25 * np.sin(3 * phase)]
+        kwargs = dict(rate=512.0)
+    if key == "waveform_envelope_check":
+        t = np.linspace(0, 1, 33)
+        curve = 120 * t ** 2
+        good = {"time": t, **{f"part_{i}": curve + i / 20 for i in range(20)}}
+        args = [good, np.column_stack((t, curve + 20 * (t > 0.5)))]
+    if key == "scale_sensor_signal":
+        args = [np.column_stack((np.arange(6), [0.0, 3.8, 4.0, 12.0, 20.0, 21.0]))]
+        kwargs = dict(unit="N", output_low=-20.0, output_high=80.0)
+    if key == "align_signals":
+        a = np.array([[0, -1], [0.1, -0.9], [0.3, -0.7]])
+        b = np.array([[0.05, 2], [0.25, 2.2], [0.45, 2.4]])
+        args, kwargs = [a, b], dict(rate_a=10.0, rate_b=5.0)
+    if key == "table_read_csv":
+        from fileio import table_write_csv
+
+        args = [table_write_csv({"time": [0, 1], "current": [-1, 2]},
+                                units={"time": "s", "current": "A"},
+                                meta=dict(source="synthetic example", generated_at="2000-01-01",
+                                          coordinate_meaning="elapsed seconds"))]
+    if key == "table_field_signal":
+        args, kwargs = [{"current": np.array([-1.0, 2.0])}], {"key": "current"}
     if key in {"vx_remap", "vx_warp_affine", "vx_warp_perspective"}:
         # 単位逆写像 / Identity inverse map.
         image = np.arange(64, dtype=np.uint8).reshape(8, 8)

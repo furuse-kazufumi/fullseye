@@ -733,6 +733,8 @@ with warnings.catch_warnings():
         open_driver, drivers, register_driver, unregister_driver, DeviceError,
     )
     import dsp  # noqa: E402,F401  (1-D signal / acoustic / vibration)
+    from analog_records import align_signals, scale_sensor_signal, waveform_envelope_check
+    from analog_waveforms import waveform_edges, waveform_harmonics
     from dsp import (  # noqa: E402,F401  (1-D signal / acoustic / vibration — beyond images)
         read_wav, write_wav, read_audio, read_wav_channels, spectrum, spectrogram, spectrogram_calibrated,
         signal_level_intervals,
@@ -1286,6 +1288,7 @@ __all__ = [
     "DeviceError",
     "read_wav", "write_wav", "read_audio", "read_wav_channels", "spectrum", "spectrogram", "spectrogram_calibrated",
     "signal_level_intervals",
+    "waveform_edges", "waveform_harmonics", "waveform_envelope_check", "scale_sensor_signal", "align_signals",
     "lowpass", "highpass", "bandpass", "envelope", "rms", "find_peaks",
     "signal_local_std", "signal_quantize", "signal_companding_mu_law",
     "peak_subbin", "point_spectrum", "signal_features",

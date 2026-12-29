@@ -53,7 +53,7 @@ odd, windows longer than the record, hops above win or outputs over
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[waveform_envelope_check](../analog/waveform_envelope_check.md)
 
 ## 同カテゴリ(`signal`)
 

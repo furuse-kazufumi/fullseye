@@ -1,8 +1,12 @@
-# ONED operator help — 52 ops in 4 categories
+# ONED operator help — 57 ops in 5 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/oned/<category>/<op>.md` を走査。
 
 ## カテゴリ
+
+### analog (5)
+
+[align_signals](analog/align_signals.md) · [scale_sensor_signal](analog/scale_sensor_signal.md) · [waveform_edges](analog/waveform_edges.md) · [waveform_envelope_check](analog/waveform_envelope_check.md) · [waveform_harmonics](analog/waveform_harmonics.md)
 
 ### function (23)
 

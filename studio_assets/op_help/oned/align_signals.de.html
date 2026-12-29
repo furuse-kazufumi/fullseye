@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">align_signals — ONED <code style="color:#22d3bf">analog</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">pairs × pairs</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.align_signals(a, b, *, rate_a: &#x27;float&#x27;, rate_b: &#x27;float&#x27;, target_rate_hz: &#x27;float | None&#x27; = None, bandwidth_a: &#x27;float | None&#x27; = None, bandwidth_b: &#x27;float | None&#x27; = None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import analog_records; analog_records.align_signals(a, b, *, rate_a: &#x27;float&#x27;, rate_b: &#x27;float&#x27;, target_rate_hz: &#x27;float | None&#x27; = None, bandwidth_a: &#x27;float | None&#x27; = None, bandwidth_b: &#x27;float | None&#x27; = None)</code>; aus dem Register: <code style="color:#22d3bf">ops1d.get(&quot;align_signals&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Bringt zwei abgetastete Aufzeichnungen auf ein gemeinsames Zeitraster in Sekunden.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Each input is (seconds, value) pairs on its declared clock. Omit missing samples so gaps appear as integer steps on that clock. The grid covers both records, starts at the earlier first sample and uses target_rate_hz (default the faster input rate). Interpolate linearly only between adjacent input samples; outside support and inside gaps return null plus a false validity flag. This interpolation approximates intersample values and performs no anti-alias filtering. For each lowered rate, Nyquist risk is reported as alias_risk, band_within_nyquist or unknown depending on the caller&#x27;s declared highest occupied frequency. Apply anti-alias filtering before relying on a downsampled trace. 欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。補間はアンチエイリアス処理を行わず、標本間の値は近似である。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:analog_waveform_inspection">analog_waveform_inspection</a> — <code style="color:#22d3bf">py -3.11 examples/analog_waveform_inspection.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="oponed:spectrogram_calibrated">spectrogram_calibrated</a> · <a style="color:#22d3bf" href="oponed:waveform_envelope_check">waveform_envelope_check</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">analog</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:waveform_edges">waveform_edges</a> · <a style="color:#22d3bf" href="oponed:waveform_harmonics">waveform_harmonics</a> · <a style="color:#22d3bf" href="oponed:waveform_envelope_check">waveform_envelope_check</a> · <a style="color:#22d3bf" href="oponed:scale_sensor_signal">scale_sensor_signal</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: analog_records.py — ONED Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

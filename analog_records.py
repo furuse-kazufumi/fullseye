@@ -1,0 +1,313 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Calibration and comparison of industrial records. / 工業波形の校正と比較。"""
+
+from __future__ import annotations
+
+import math
+from collections import deque
+from typing import Literal
+
+import numpy as np
+
+from backend_safe import require_int_param, require_positive_finite
+from reprconv import _n2
+
+__all__ = ["waveform_envelope_check", "scale_sensor_signal", "align_signals"]
+
+
+def _pairs(value, name):
+    """Validate the shared pairs representation. / 共通の pairs 形式を検査する。"""
+    columns = value if isinstance(value, tuple) and len(value) == 2 else (value,)
+    if any(np.ma.is_masked(column) or np.iscomplexobj(column) for column in columns):
+        raise ValueError(f"{name}: expected unmasked real pairs")
+    x, y = _n2(value, name).T
+    if x.size < 2 or not x[0] < x[-1] or not np.isfinite(x[-1] - x[0]) or np.any(np.diff(x) <= 0):
+        raise ValueError(f"{name}: need at least two strictly increasing coordinates over a finite span")
+    return x, y
+
+
+def _scalar(value, name, op):
+    """Read a finite signed scalar. / 有限な符号付きスカラーを得る。"""
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{op}: {name} must be a finite scalar") from None
+    if not math.isfinite(value):
+        raise ValueError(f"{op}: {name} must be a finite scalar")
+    return value
+
+
+def _positive(value, name, op, *, zero=False):
+    return require_positive_finite(value, name, op, allow_zero=zero)
+
+
+def _bounded_minimum(cost, left, right, tolerance):
+    """Golden-section search in a local bracket. / 局所区間で黄金分割探索する。"""
+    ratio = (math.sqrt(5) - 1) / 2
+    a, b = right - ratio * (right - left), left + ratio * (right - left)
+    fa, fb = cost(a), cost(b)
+    while right - left > tolerance and left < a < b < right:
+        if fa <= fb:
+            right, b, fb = b, a, fa
+            a = right - ratio * (right - left)
+            fa = cost(a)
+        else:
+            left, a, fa = a, b, fb
+            b = left + ratio * (right - left)
+            fb = cost(b)
+    return a if fa <= fb else b
+
+
+def _shifted_trace(x, y, grid, template, limit):
+    """Fit a constant axis offset by mean absolute error. / 平均絶対誤差で一定の軸ずれを求める。"""
+    def cost(shift):
+        return float(np.mean(np.abs(np.interp(grid + shift, x, y) - template)))
+
+    if limit == 0:
+        return 0.0, np.interp(grid, x, y)
+    trials = np.linspace(-limit, limit, 65)
+    best = min(range(trials.size), key=lambda i: (cost(trials[i]), abs(trials[i])))
+    left, right = trials[max(0, best - 1)], trials[min(trials.size - 1, best + 1)]
+    fit = _bounded_minimum(cost, left, right, limit * 1e-8)
+    shift = float(min((trials[best], fit), key=lambda s: (cost(s), abs(s))))
+    return shift, np.interp(grid + shift, x, y)
+
+
+def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shift: float = 0.0,
+                            false_alarm_target: float = 0.1, fit_count: int | None = None):
+    """Compare an industrial trace to a band learned from accepted records. / 良品の波形から許容帯を作る。
+
+    Pass a table with an increasing axis column and one numeric column per
+    good trace, in independent acquisition order. CSV tables with a columns
+    mapping are accepted. Candidate is (axis, value) pairs; the axis can be
+    time or stroke. Positive shift means the candidate feature arrives later.
+    The first fit_count traces (default half) form a pointwise median template.
+    Align this subset once and recompute the median. On a fixed interior grid,
+    align each remaining trace by bounded mean absolute error and calibrate
+    the band half-width using the split-conformal rank ceil((m+1)*(1-alpha))
+    of their maximum absolute residuals. Alignment and comparison use the
+    same sample positions for every record. The last sample closes each hold
+    interval. Returns pass, fail, or cannot_tell, with signed sides and positive
+    peak excess for sampled intervals outside the band.
+
+    The target is a marginal record-level false alarm bound for exchangeable
+    good records. Verify on independent parts from the same process. It is
+    neither a measured rate nor a per-coordinate error rate. Too few reference
+    traces, too little interior support, or insufficient candidate coverage
+    gives cannot_tell. No extrapolation, local warping or gap filling is
+    supported: inputs must be gap-free over the inspected axis.
+    同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
+    一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
+    仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
+    参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
+    """
+    from dsp import signal_level_intervals
+
+    op = "waveform_envelope_check"
+    limit = _positive(max_shift, "max_shift", op, zero=True)
+    alpha = _positive(false_alarm_target, "false_alarm_target", op)
+    if alpha >= 1:
+        raise ValueError(f"{op}: false_alarm_target must be less than one")
+    if not isinstance(good, dict) or not isinstance(good.get("columns", good), dict):
+        raise ValueError(f"{op}: good must be a table with one column per trace")
+    columns = good.get("columns", good)
+    if not isinstance(axis_key, str) or axis_key not in columns:
+        raise ValueError(f"{op}: axis_key must name the reference axis column")
+    x, _ = _pairs((columns[axis_key], columns[axis_key]), op)
+    traces = [_pairs((x, y), op)[1] for key, y in columns.items() if key != axis_key]
+    cx, cy = _pairs(candidate, op)
+    n = len(traces)
+    fit_n = max(1, n // 2) if fit_count is None else require_int_param(fit_count, "fit_count", op, minimum=1)
+    m = n - fit_n
+    rank = math.ceil((m + 1) * (1 - alpha))
+    if m < 1 or rank > m:
+        return dict(status="cannot_tell", reason="Too few independent good traces for the requested rank",
+                    good_count=n, false_alarm_target=alpha)
+    keep = (x >= x[0] + limit) & (x <= x[-1] - limit)
+    grid = x[keep]
+    if limit > (x[-1] - x[0]) / 4 or grid.size < 3:
+        return dict(status="cannot_tell", reason="Insufficient interior axis for the allowed shift")
+    if cx[0] > grid[0] - limit or cx[-1] < grid[-1] + limit:
+        return dict(status="cannot_tell", reason="Candidate does not cover the full shift search on the inspection axis")
+    initial = np.median(np.asarray(traces[:fit_n])[:, keep], axis=0)
+    template = np.median([_shifted_trace(x, row, grid, initial, limit)[1]
+                          for row in traces[:fit_n]], axis=0)
+    scores = [np.max(np.abs(_shifted_trace(x, row, grid, template, limit)[1][:-1] - template[:-1]))
+              for row in traces[fit_n:]]
+    radius = float(np.partition(scores, rank - 1)[rank - 1])
+    shift, measured = _shifted_trace(cx, cy, grid, template, limit)
+    lower, upper = template - radius, template + radius
+    if not np.isfinite([lower, upper, measured - upper, measured - lower]).all():
+        raise ValueError(f"{op}: values exceed the supported numeric range")
+    intervals = []
+    for sign, boundary in ((1, upper), (-1, lower)):
+        excess = (measured - boundary) * sign
+        runs = signal_level_intervals((grid, excess), upper=0)
+        intervals.extend(dict(start=float(start), end=float(end), side=sign, peak_excess=float(peak))
+                         for start, end, peak in zip(runs["start"], runs["end"], runs["peak"], strict=True))
+    return dict(status="fail" if intervals else "pass", intervals=sorted(intervals, key=lambda row: row["start"]),
+                axis=grid, aligned=measured, template=template, lower=lower, upper=upper, shift=shift,
+                half_width=radius, fit_count=fit_n, calibration_count=m, false_alarm_target=alpha,
+                false_alarm_bound=(m + 1 - rank) / (m + 1))
+
+
+def _stuck_mask(t, x, in_range, duration, tolerance):
+    """Flag all samples in any qualifying flat window. / 平坦な窓に含まれる標本を全て示す。"""
+    low, high = deque(), deque()
+    changes = np.zeros(x.size + 1, dtype=int)
+    left = 0
+    for right, value in enumerate(x):
+        if not in_range[right]:
+            low.clear()
+            high.clear()
+            left = right + 1
+            continue
+        while low and x[low[-1]] >= value:
+            low.pop()
+        while high and x[high[-1]] <= value:
+            high.pop()
+        low.append(right)
+        high.append(right)
+        while x[high[0]] - x[low[0]] > tolerance:
+            left = min(low[0], high[0]) + 1
+            if low[0] < left:
+                low.popleft()
+            if high[0] < left:
+                high.popleft()
+        if t[right] - t[left] >= duration:
+            changes[left] += 1
+            changes[right + 1] -= 1
+    return np.cumsum(changes[:-1]) > 0
+
+
+def scale_sensor_signal(pairs, *, unit: str, output_low: float, output_high: float,
+                        mode: Literal["4-20ma", "0-10v", "two-point"] = "4-20ma",
+                        input_low: float | None = None, input_high: float | None = None,
+                        broken_below: float | None = None, stuck_duration: float | None = None,
+                        stuck_tolerance: float = 0.0, input_uncertainty: float = 0.0):
+    """Convert readings to engineering units and label faults. / 入力を工学単位に換算し異常を示す。
+
+    Use (seconds, reading) pairs. Presets take numeric mA or V; two-point
+    mode requires increasing input endpoints. A reversed output span is
+    allowed. A reading below broken_below is broken_wire (default below
+    3.6 mA in the current preset). The voltage and custom modes require an
+    explicit threshold to diagnose a break. Equality is below_range at that
+    threshold, and in range at calibration endpoints. A stuck window is
+    in range throughout, spans at least stuck_duration seconds and has
+    peak-to-peak input <= stuck_tolerance. It requires an operating condition
+    in which a flat trace is abnormal. Disable it with duration=None.
+    Returns values (out-of-range extrapolations, broken wires null), status
+    per row, and lower/upper limits propagating a symmetric input error
+    bound with an exact affine calibration. Use a continuous, gap-free trace
+    when detecting stuck intervals. This is threshold-based fault indication.
+    断線しきい値、範囲外、指定時間以上の平坦な区間を区別する。電圧と任意の二点
+    校正では断線しきい値が必要。断線の換算値は null、範囲外は外挿する。
+    平坦が異常な工程でのみ固着判定を有効にする。誤差幅は入力の誤差を線形に伝播する。
+    """
+    op = "scale_sensor_signal"
+    t, x = _pairs(pairs, op)
+    if not isinstance(unit, str) or not unit.strip():
+        raise ValueError(f"{op}: supply a nonempty engineering unit")
+    out_low, out_high = (_scalar(output_low, "output_low", op), _scalar(output_high, "output_high", op))
+    if mode == "two-point":
+        lo, hi = (_scalar(input_low, "input_low", op), _scalar(input_high, "input_high", op))
+    elif mode in ("4-20ma", "0-10v") and input_low is None and input_high is None:
+        lo, hi = (4.0, 20.0) if mode == "4-20ma" else (0.0, 10.0)
+        if mode == "4-20ma" and broken_below is None:
+            broken_below = 3.6
+    else:
+        raise ValueError(f"{op}: use a preset without input endpoints, or use two-point")
+    if not lo < hi or not math.isfinite(hi - lo) or out_low == out_high:
+        raise ValueError(f"{op}: calibration needs increasing input endpoints and distinct outputs")
+    broken = np.zeros(x.size, dtype=bool)
+    if broken_below is not None:
+        cut = _scalar(broken_below, "broken_below", op)
+        if cut >= lo:
+            raise ValueError(f"{op}: broken_below must be lower than input_low")
+        broken = x < cut
+    tolerance = _positive(stuck_tolerance, "stuck_tolerance", op, zero=True)
+    uncertainty = _positive(input_uncertainty, "input_uncertainty", op, zero=True)
+    gain = (out_high - out_low) / (hi - lo)
+    with np.errstate(over="ignore", invalid="ignore"):
+        y = out_low + gain * (x - lo)
+        radius = abs(gain) * uncertainty
+        lower, upper = y - radius, y + radius
+    if gain == 0 or not np.isfinite([lower[~broken], upper[~broken]]).all() or not math.isfinite(gain + radius):
+        raise ValueError(f"{op}: calibration exceeds the supported numeric range")
+    below, above = x < lo, x > hi
+    stuck = np.zeros(x.size, dtype=bool)
+    if stuck_duration is not None:
+        duration = _positive(stuck_duration, "stuck_duration", op)
+        stuck = _stuck_mask(t, x, ~(below | above), duration, tolerance)
+    status = np.select([broken, below, above, stuck], ["broken_wire", "below_range", "above_range", "stuck"],
+                       default="ok")
+    return dict(time=t, unit=unit, gain=gain, uncertainty=radius, status=status.tolist(),
+                value=[None if flag else float(v) for flag, v in zip(broken, y, strict=True)],
+                lower=[None if flag else float(v) for flag, v in zip(broken, lower, strict=True)],
+                upper=[None if flag else float(v) for flag, v in zip(broken, upper, strict=True)])
+
+
+def _align_channel(x, y, grid, rate):
+    """Interpolate only on adjacent input samples. / 隣接した入力標本間だけを補間する。"""
+    steps = np.diff(x) * rate
+    if not np.isfinite(steps).all() or np.any(steps < 0.99) or np.any(np.abs(steps - np.rint(steps)) > 0.01):
+        raise ValueError("align_signals: coordinates must lie on the declared sample clock")
+    right = np.searchsorted(x, grid)
+    hi, lo = np.minimum(right, x.size - 1), np.maximum(right - 1, 0)
+    # Floating-point clock representations can differ at a valid sample. / 標本時刻の丸め差を吸収する。
+    atol = min(0.01 / rate, max(np.spacing(np.max(np.abs(x))) * 4, 1e-9 / rate))
+    valid = ((np.abs(x[lo] - grid) <= atol) | (np.abs(x[hi] - grid) <= atol)
+             | ((right > 0) & (right < x.size) & (x[hi] - x[lo] < 1.5 / rate)))
+    measured = np.interp(grid, x, y)
+    rounding = (np.abs(x[hi] - grid) <= atol) | (np.abs(x[lo] - grid) <= atol)
+    nearest = np.where(np.abs(x[hi] - grid) < np.abs(x[lo] - grid), hi, lo)
+    measured[rounding] = y[nearest[rounding]]
+    return [float(v) if keep else None for v, keep in zip(measured, valid, strict=True)], valid
+
+
+def align_signals(a, b, *, rate_a: float, rate_b: float, target_rate_hz: float | None = None,
+                  bandwidth_a: float | None = None, bandwidth_b: float | None = None):
+    """Place two sampled records on a shared seconds grid. / 二つの記録を共通の時刻格子に置く。
+
+    Each input is (seconds, value) pairs on its declared clock. Omit missing
+    samples so gaps appear as integer steps on that clock. The grid covers
+    both records, starts at the earlier first sample and uses target_rate_hz
+    (default the faster input rate). Interpolate linearly only between
+    adjacent input samples; outside support and inside gaps return null plus
+    a false validity flag. This interpolation approximates intersample
+    values and performs no anti-alias filtering. For each lowered rate,
+    Nyquist risk is reported as alias_risk, band_within_nyquist or unknown
+    depending on the caller's declared highest occupied frequency. Apply
+    anti-alias filtering before relying on a downsampled trace.
+    欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
+    低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
+    補間はアンチエイリアス処理を行わず、標本間の値は近似である。
+    """
+    op = "align_signals"
+    xa, ya = _pairs(a, op)
+    xb, yb = _pairs(b, op)
+    ra = _positive(rate_a, "rate_a", op)
+    rb = _positive(rate_b, "rate_b", op)
+    rate = max(ra, rb) if target_rate_hz is None else _positive(target_rate_hz, "target_rate_hz", op)
+    start, end = min(xa[0], xb[0]), max(xa[-1], xb[-1])
+    size = (end - start) * rate
+    if not math.isfinite(size) or size >= 1_000_000:
+        raise ValueError(f"{op}: shared grid must contain at most one million samples")
+    grid = start + np.arange(math.floor(size + 1e-9) + 1) / rate
+    if np.any(np.diff(grid) <= 0):
+        raise ValueError(f"{op}: clock origin cannot represent the target spacing")
+    av, am = _align_channel(xa, ya, grid, ra)
+    bv, bm = _align_channel(xb, yb, grid, rb)
+    states = []
+    for key, original, band in (("a", ra, bandwidth_a), ("b", rb, bandwidth_b)):
+        if band is not None:
+            band = _positive(band, f"bandwidth_{key}", op, zero=True)
+        if rate >= original:
+            state = "not_downsampled"
+        elif band is None:
+            state = "unknown"
+        else:
+            state = "alias_risk" if band >= rate / 2 else "band_within_nyquist"
+        states.append(state)
+    return dict(time=grid, a=av, b=bv, valid_a=am, valid_b=bm, rate=rate,
+                alias_a=states[0], alias_b=states[1])

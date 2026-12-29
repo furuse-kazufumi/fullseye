@@ -17,11 +17,14 @@ OP_CATALOG から不可視だった(2026-08-31 監査)。1D は「op が足り�
 """
 import numpy as np
 
+import analog_records
+import analog_waveforms
 import dsp
 import funct1d
 import gwsearch
 
-_MOD = {"funct1d": funct1d, "dsp": dsp, "gwsearch": gwsearch}
+_MOD = {"funct1d": funct1d, "dsp": dsp, "gwsearch": gwsearch,
+        "analog_records": analog_records, "analog_waveforms": analog_waveforms}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 #   種別語彙: signal(1-D array)/ pairs((x,y))/ indices / measurement / file
@@ -80,6 +83,13 @@ _CATALOG = {
         ("peak_subbin", "dsp", ["signal", "indices"], "signal"),   # indices (k,) → 位置 (k,) float(scalar in scalar out だが台帳は配列経路。fuzz TYPEMISS 2026-09-20)
         ("point_spectrum", "dsp", ["positions"], "table"),
         ("signal_features", "dsp", ["signal"], "table"),
+    ],
+    "analog": [
+        ("waveform_edges", "analog_waveforms", ["pairs"], "table"),
+        ("waveform_harmonics", "analog_waveforms", ["signal"], "table"),
+        ("waveform_envelope_check", "analog_records", ["table", "pairs"], "table"),
+        ("scale_sensor_signal", "analog_records", ["pairs"], "table"),
+        ("align_signals", "analog_records", ["pairs", "pairs"], "table"),
     ],
     "matched": [  # 色つき雑音の中の既知波形(重力波の整合フィルタ = 振動・AE・超音波にも)
         ("psd_welch", "gwsearch", ["signal"], "pairs"),

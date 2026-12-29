@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4075, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4080, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -70,6 +70,7 @@
 {"name":"alife_wolfram1d","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"align_frames","status":"not_in_registry","in_sort":"seq<image>","out_sort":"seq<image>","reason":"not executable by fullseye.apply"},
 {"name":"align_metrology_model","status":"not_in_registry","in_sort":"metrologymodel","out_sort":"metrologymodel","reason":"not executable by fullseye.apply"},
+{"name":"align_signals","status":"not_in_registry","in_sort":"pairs × pairs","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"alpha_composite","status":"not_in_registry","in_sort":"rgba × rgba","out_sort":"rgba","reason":"not executable by fullseye.apply"},
 {"name":"alpha_composite_premul","status":"not_in_registry","in_sort":"rgba_premul × rgba_premul","out_sort":"rgba_premul","reason":"not executable by fullseye.apply"},
 {"name":"alpha_expansion","status":"not_in_registry","in_sort":"image","out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -2870,6 +2871,7 @@
 {"name":"scale_image","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"scale_image_max","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"scale_select_std","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
+{"name":"scale_sensor_signal","status":"not_in_registry","in_sort":"pairs","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"scale_y_funct_1d","status":"not_in_registry","in_sort":"signal","out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"scatter_offroad","status":"not_in_registry","in_sort":"table","out_sort":"points","reason":"not executable by fullseye.apply"},
 {"name":"scattering_phase_petzold","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -3875,6 +3877,9 @@
 {"name":"wave_mode_frequencies","status":"not_in_registry","in_sort":null,"out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"wave_nodal_lines","status":"not_in_registry","in_sort":"matrix","out_sort":"region","reason":"not executable by fullseye.apply"},
 {"name":"wave_two_slit","status":"not_in_registry","in_sort":null,"out_sort":"image","reason":"not executable by fullseye.apply"},
+{"name":"waveform_edges","status":"not_in_registry","in_sort":"pairs","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"waveform_envelope_check","status":"not_in_registry","in_sort":"table × pairs","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"waveform_harmonics","status":"not_in_registry","in_sort":"signal","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"wavefront_from_opd","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"wavefront_stats","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"wavelet_filters","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},

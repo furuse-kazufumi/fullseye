@@ -45,7 +45,7 @@ Empty input (``x`` with 0 elements) raises ``ValueError``.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[spectrogram_calibrated](spectrogram_calibrated.md)
+[spectrogram_calibrated](spectrogram_calibrated.md) · [waveform_envelope_check](../analog/waveform_envelope_check.md)
 
 ## 同カテゴリ(`signal`)
 

@@ -915,9 +915,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4075 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4080 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 57 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(966 ops / 49 categories)
 
@@ -5632,9 +5632,16 @@ _計 4075 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: なし — **前の測定と厳密に同じ条件で**もう一組を測る。 · 例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: なし — 報告を ``(名前, 値)`` の表にする ―― 条件の行も**必ず一緒に**並べる。 · 例: `image_quality_metrics`
 
-### oned(52 ops / 4 categories)
+### oned(57 ops / 5 categories)
 
 プロファイル/信号の 1-D op。源流は 2-D の measure1d・3-D の probe・音声/センサー系列(dsp)— 取り出した (x, y) 列を funct1d/dsp で加工して測る。
+
+#### oned / analog(5)
+- `align_signals` `pairs × pairs → table` GPU: なし — Place two sampled records on a shared seconds grid. / 二つの記録を共通の時刻格子に置く。 · 例: `analog_waveform_inspection`
+- `scale_sensor_signal` `pairs → table` GPU: なし — Convert readings to engineering units and label faults. / 入力を工学単位に換算し異常を示す。 · 例: `analog_waveform_inspection`
+- `waveform_edges` `pairs → table` GPU: なし — Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。 · 例: `analog_waveform_inspection`
+- `waveform_envelope_check` `table × pairs → table` GPU: なし — Compare an industrial trace to a band learned from accepted records. / 良品の波形から許容帯を作る。 · 例: `analog_waveform_inspection`
+- `waveform_harmonics` `signal → table` GPU: なし — Fit sampled harmonics and distortion for fractional periods. / 非整数周期の高調波とひずみを測る。 · 例: `analog_waveform_inspection`
 
 #### oned / function(23)
 - `abs_funct_1d` (halcon: `abs_funct_1d`) `signal → signal` GPU: 鎖の中だけ(許可リスト) — Absolute value of the y-values (HALCON ``abs_funct_1d``). · 例: `signal_funct1d`

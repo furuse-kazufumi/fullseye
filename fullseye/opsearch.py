@@ -1207,11 +1207,16 @@ def _graph_edge_for_variant(name: str, in_sort: str | None = None,
     except (FileNotFoundError, ValueError):
         return None
     in_sort, out_sort = normalize_data_kind(in_sort), normalize_data_kind(out_sort)
+    # A ledger card can name the whole ordered input tuple. / 台帳カードは入力型を順序付きで列挙できる。
+    parts = (in_sort or "").split("×")
+    input_tuple = [normalize_data_kind(value.strip()) for value in parts] if len(parts) > 1 else None
     matches = []
     for edge in edges:
         inputs = [normalize_data_kind(value) for value in edge.get("inputs", ())]
         output = normalize_data_kind(edge.get("output"))
-        if in_sort is not None and in_sort not in inputs:
+        if input_tuple is not None and input_tuple != inputs:
+            continue
+        if input_tuple is None and in_sort is not None and in_sort not in inputs:
             continue
         if out_sort is not None and output != out_sort:
             continue

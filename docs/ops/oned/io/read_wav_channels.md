@@ -56,7 +56,7 @@ or 4,194,304 decoded samples.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md) · [waveform_envelope_check](../analog/waveform_envelope_check.md)
 
 ## 同カテゴリ(`io`)
 
