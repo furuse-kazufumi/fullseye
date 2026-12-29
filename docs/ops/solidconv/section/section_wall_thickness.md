@@ -26,7 +26,13 @@ contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
 are disk diameters. ``min_at`` and ``max_at`` give the two contacts and
 ``min_centre_mm`` and ``max_centre_mm`` give the disk centres. For annotation
 pass ``min_label`` or ``max_label`` as ``label_fmt`` with ``unit=""``.
-``dimension`` distinguishes wall thickness from the width of a solid shape.
+``dimension`` distinguishes wall thickness around a void or along a resolved
+sheet from the width of a solid shape. A resolved bend measures thickness
+from paired tangent faces, including when the samples miss part of an arc.
+``burrs`` locates small outward projections between flat
+spans. When detected, ``min_with_burr_mm`` and ``min_without_burr_mm`` give
+the measured minimum and the minimum after continuing the adjoining flat.
+A sharp burr with opposed flanks can have a zero infimum at its tip.
 
 The segment calculation bounds entire contact intervals. Very finely faceted
 circular outlines can use concentric bounds on all eligible disks. The legacy
@@ -34,18 +40,22 @@ positive ``step_mm`` argument is accepted for compatibility. ``samples`` and
 ``accepted`` now count candidate disks tested and accepted.
 
 ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
-noise or set it to zero for exact points. ``chord_error_mm`` is a maximum sag
-per boundary for mesh cuts. The absolute uncertainty also allows for detected
-arc chords, possible intersections of observed flats at missed corners, and
-numeric error. It presumes the same opposing features on the underlying
-surfaces. Invalid cuts and walls within the uncertainty raise
+noise or set it to zero for exact points. A cut with insufficient data to
+estimate noise requires a declaration. ``chord_error_mm`` is a maximum sag
+per boundary for mesh cuts. At a missed corner the adjacent flats bound the
+location of the sharp and the result covers the chord and material envelopes.
+It presumes the same opposing features and topology on the underlying
+surfaces. Unbounded corners, invalid cuts and walls within uncertainty raise
 ``ValueError``. Large searches can refuse within the 5 s work limit. A cut
 cannot reveal features entirely between samples.
 
 閉じた輪の対向する接点で内接円の最小・最大直径を測る。接点、円の中心、直径のラベルを返す。
 ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
 ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
-誤差幅は同じ対向面が存在する前提で、弦の矢高と数値誤差も含む。探索時間は最大 5 秒。未観測の形状は測れない。
+雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
+解像できる曲げ板の肉厚は、円弧の点が欠けても対向する接線連続面から求める。
+平坦部のバリは位置と高さを返し、除去前後の最小値を示す。鋭いバリでは先端の最小値の下限がゼロになる。
+対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
 
 ## 参考(サンプルデータ・文献)
 

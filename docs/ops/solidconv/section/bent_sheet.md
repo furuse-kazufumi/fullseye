@@ -30,7 +30,9 @@ assumption of tangency to both flats. With ``k_factor`` in [0, 1], developed
 length includes the allowance at ``inner_radius_mm + k_factor*thickness_mm``.
 
 ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
-noise or set it to zero for exact points. For a coarse mesh set
+noise or set it to zero when there is no point noise. Decimal file grids
+contribute a separate coordinate allowance, reported as ``rounding_mm``.
+For a coarse mesh set
 ``chord_error_mm`` to the maximum boundary sag. ``uncertainty`` gives individual
 absolute half-widths. The developed length needs observable end faces. Invalid
 or ambiguous geometry, including a 180-degree return, raises ``ValueError``.
@@ -39,7 +41,8 @@ Large searches can refuse within the 5 s work limit.
 一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
 曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
 ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
-``k_factor`` を指定すると展開長も求める。雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
+``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
+雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
 
 ## 参考(サンプルデータ・文献)
 
