@@ -559,6 +559,41 @@ def test_periodic_cut_preserves_vertical_segments_and_both_rims():
     assert np.max(vertices[:, 2]) == high
 
 
+@pytest.mark.parametrize("kind", ["cone", "sphere"])
+def test_meridian_trims_share_the_apex_or_poles(kind):
+    w = W()
+    r, h = 8., 12.
+    if kind == "cone":
+        p, q, tip = (r, 0, 0), (-r, 0, 0), (0, 0, h)
+        a, b, c = (w.vtx(point) for point in (p, q, tip))
+        arc = w.edge(a, b, w.circle((0, 0, 0), (0, 0, 1), (1, 0, 0), r))
+        chord = w.edge(b, a, w.line(q, (1, 0, 0)))
+        up = w.edge(b, c, w.line(q, (r, 0, h)))
+        down = w.edge(c, a, w.line(tip, (r, 0, -h)))
+        cone = w.cone(tip, (0, 0, -1), (1, 0, 0), 0, math.atan(r / h))
+        cut = w.plane(p, (0, -1, 0), (1, 0, 0))
+        floor = w.plane(p, (0, 0, -1), (1, 0, 0))
+        w.solid([w.face([w.bound(w.loop([w.oe(arc), w.oe(up), w.oe(down)]))], cone),
+                 w.face([w.bound(w.loop([w.oe(chord), w.oe(down, False), w.oe(up, False)]))], cut),
+                 w.face([w.bound(w.loop([w.oe(chord, False), w.oe(arc, False)]))], floor)])
+        volume = math.pi * r**2 * h / 6
+        area = math.pi * r * (r + math.hypot(r, h)) / 2 + r * h
+    else:
+        a, b = w.vtx((0, 0, r)), w.vtx((0, 0, -r))
+        circle = w.circle((0, 0, 0), (0, 1, 0), (0, 0, 1), r)
+        e, f = w.edge(a, b, circle), w.edge(b, a, circle)
+        w.solid([w.face([w.bound(w.loop([w.oe(e), w.oe(f)]))], w.sphere((0, 0, 0), r)),
+                 w.face([w.bound(w.loop([w.oe(f, False), w.oe(e, False)]))],
+                        w.plane((0, 0, 0), (0, -1, 0), (0, 0, 1)))])
+        volume, area = 2 * math.pi * r**3 / 3, 3 * math.pi * r**2
+    mesh, info = _read(w.text())
+    assert info["closed"] and info["source_gap_mm"] < 1e-9
+    _assert_wound(mesh[1])
+    assert mesh_volume(mesh) == pytest.approx(volume, rel=.01)
+    assert mesh_area(mesh) == pytest.approx(area, rel=.01)
+    assert mesh[0][:, 1].min() == pytest.approx(0., abs=1e-12)
+
+
 def test_hyperbola_trim_between_vertices_and_wrong_branch():
     w = W()
     a, b, t = 2., 3., .6

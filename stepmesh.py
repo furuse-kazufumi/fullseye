@@ -919,43 +919,74 @@ def _check_rings(rings):
             raise StepError("STEP: trim boundaries cross or touch in their parameter plane")
 
 
-def _ear_clip(P, ring, metric=(1.0, 1.0)):
+def _ear_clip(P, ring, metric=(1.0, 1.0), curved=None):
     """Clip the best-shaped valid ear from a CCW polygon. 反時計回りの多角形から形状のよい耳を順次切る。"""
     idx = np.array(ring)
     tris = []
-    M = P * np.asarray(metric, float)
+    uv = P
+    P = (P - P[0]) * np.asarray(metric, float)
     scale = max(np.ptp(P[:, 0]), np.ptp(P[:, 1]), 1e-300)
     eps = 1e-14 * scale * scale
+    height = 2e-10 * scale
+    _spend(len(P) * max(1, len(P).bit_length()), "indexing a trim polygon")
+    order = np.argsort(P, axis=0, kind="stable").T
+    sorted_coords = np.sort(P, axis=0).T
+    active = np.bincount(idx, minlength=len(P))
+    area = _area2(P[idx])
+
+    def winds(indices):
+        if curved is None:
+            return True
+        surf, xyz = curved
+        centres, tri = uv[indices].mean(axis=-2), xyz[indices]
+        cross = np.cross(tri[..., 1, :] - tri[..., 0, :], tri[..., 2, :] - tri[..., 0, :])
+        return np.all((surf.normal(*np.moveaxis(centres, -1, 0)) * cross).sum(axis=-1) > 0)
+
     while len(idx) > 3:
         n = len(idx)
         _spend(n, "triangulating trim boundaries")
         A, B, C = np.roll(idx, 1), idx, np.roll(idx, -1)
         pa, pb, pc = P[A], P[B], P[C]
-        cr = (pb[:, 0] - pa[:, 0]) * (pc[:, 1] - pa[:, 1]) - (pb[:, 1] - pa[:, 1]) * (pc[:, 0] - pa[:, 0])
-        ma, mb, mc = M[A], M[B], M[C]
-        crm = (mb[:, 0] - ma[:, 0]) * (mc[:, 1] - ma[:, 1]) - (mb[:, 1] - ma[:, 1]) * (mc[:, 0] - ma[:, 0])
-        l2 = np.maximum.reduce([((mb - ma) ** 2).sum(1), ((mc - mb) ** 2).sum(1), ((ma - mc) ** 2).sum(1)])
-        q = np.where(cr > eps, crm / np.maximum(l2, 1e-300), -np.inf)
+        cr = _orient(pa, pb, pc)
+        l2 = np.maximum.reduce([((pb - pa) ** 2).sum(1), ((pc - pb) ** 2).sum(1), ((pa - pc) ** 2).sum(1)])
+        guard = np.maximum(eps, height * np.sqrt(l2))
+        q = np.where(cr > guard, cr / np.maximum(l2, 1e-300), -np.inf)
         Q = P[idx]
         chosen = None
         for i in np.argsort(-q, kind="stable"):
             if not np.isfinite(q[i]):
                 break
-            _spend(n, "testing a trim triangle")
             a, b, c = pa[i], pb[i], pc[i]
-
-            if n == 4 and _orient(a, c, Q[(i + 2) % n]) <= eps:
+            if n == 4 and _orient(a, c, Q[(i + 2) % n]) <= guard[i]:
                 continue
-            inside = (_orient(a, b, Q) >= -eps) & (_orient(b, c, Q) >= -eps) & (_orient(c, a, Q) >= -eps)
-            same = (np.abs(Q - a).max(1) == 0) | (np.abs(Q - b).max(1) == 0) | (np.abs(Q - c).max(1) == 0)
-            if not np.any(inside & ~same):
+            if n > 4 and area - cr[i] <= 4 * eps * (n - 3):
+                continue
+            # Bound the triangle enlarged by the barycentric roundoff guard.
+            # 重心座標の丸め誤差分だけ広げた三角形の範囲に探索を限定する。
+            lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
+            margin = guard[i] / cr[i] * (2 * (hi - lo) + scale)
+            ranges = [np.searchsorted(sorted_coords[axis], [lo[axis] - margin[axis], hi[axis] + margin[axis]])
+                      for axis in range(2)]
+            axis = int(ranges[1][1] - ranges[1][0] < ranges[0][1] - ranges[0][0])
+            start, end = ranges[axis]
+            candidates = order[axis, start:end]
+            _spend(end - start + 1, "testing a trim triangle")
+            near = P[candidates[active[candidates] > 0]]
+            inside = ((_orient(a, b, near) >= -guard[i]) & (_orient(b, c, near) >= -guard[i])
+                      & (_orient(c, a, near) >= -guard[i]))
+            same = ((near == a).all(1) | (near == b).all(1) | (near == c).all(1))
+            if not np.any(inside & ~same) and winds([A[i], B[i], C[i]]):
+                if n == 4 and not winds([A[i], C[i], idx[(i + 2) % n]]):
+                    continue
                 chosen = int(i)
                 break
         if chosen is None:
             raise StepError("STEP: a face polygon could not be triangulated without a fold or degenerate ear")
         tris.append((int(A[chosen]), int(B[chosen]), int(C[chosen])))
+        active[B[chosen]] -= 1
+        area -= cr[chosen]
         idx = np.delete(idx, chosen)
-    if len(idx) != 3 or _orient(*P[idx]) <= eps:
+    if len(idx) != 3 or _orient(*P[idx]) <= eps or not winds(idx):
         raise StepError("STEP: a face polygon ends in a degenerate ear")
     tris.append(tuple(int(x) for x in idx))
     return np.asarray(tris, dtype=np.int64)
@@ -965,7 +996,7 @@ def _metric(surf, P):
     if isinstance(surf, (SplineSurface, _Revolution)):
         return surf.metric(P)
     k = surf.kind
-    if k == "PLANE":
+    if k in ("PLANE", "CAP_CHART"):
         return (1.0, 1.0)
     if k == "CYLINDRICAL_SURFACE":
         return (surf.a, 1.0)
@@ -1267,6 +1298,86 @@ def _whole_surface(surf, tol, limit):
                  nv, 0, sphere, sphere)
 
 
+class _CapChart:
+    """Charts regular at a sphere pole or cone tip. 球の極や円錐の頂点で経度に依存しない座標系。"""
+
+    kind = "CAP_CHART"
+
+    def __init__(self, surface, basis=None, central=False):
+        self.surf = surface
+        self.basis = basis
+        self.central = central
+
+    def params(self, xyz):
+        d = xyz - self.surf.o
+        if self.basis is None:
+            return np.stack((d @ self.surf.x, d @ -self.surf.y), axis=-1), None
+        local = (d @ self.basis.T) / np.linalg.norm(d, axis=-1, keepdims=True)
+        if self.central:
+            return self.surf.a * local[..., :2] / local[..., 2:], None
+        return 2 * self.surf.a * local[..., :2] / (1. + local[..., 2:]), None
+
+    def eval(self, x, y):
+        if self.basis is None:
+            radius = np.hypot(x, y)
+            v = (radius - self.surf.a) / math.tan(self.surf.b)
+            return self.surf.o + x[..., None] * self.surf.x - y[..., None] * self.surf.y + v[..., None] * self.surf.z
+        if self.central:
+            local = np.stack((x, y, np.full_like(x, self.surf.a)), axis=-1)
+            return self.surf.o + self.surf.a * (local / np.linalg.norm(local, axis=-1, keepdims=True)) @ self.basis
+        u, v = x / (2 * self.surf.a), y / (2 * self.surf.a)
+        r2 = u * u + v * v
+        return self.surf.o + self.surf.a * (np.stack((2 * u, 2 * v, 1 - r2), -1) / (1 + r2)[..., None]) @ self.basis
+
+    def normal(self, x, y):
+        if self.basis is None:
+            return self.surf.normal(np.arctan2(-y, x), np.zeros_like(x))
+        return (self.eval(x, y) - self.surf.o) / self.surf.a
+
+
+def _cap_mesh(surf, face, rim, tol, limit):
+    # Keep the original shared 3D rim, dropping only copies inserted at singular stations.
+    # 元の共有境界を保ち、特異点で挿入された同一点の複製だけを除く。
+    points = rim.xyz[:-1]
+    xyz = points[np.any(points != np.roll(points, 1, axis=0), axis=1)]
+    if len(xyz) < 3:
+        raise StepError("STEP: a singular trim has fewer than three distinct stations", reason="unsupported_trim")
+    if surf.kind == "CONICAL_SURFACE":
+        chart = _CapChart(surf)
+        uv, _ = chart.params(xyz)
+        if np.min(np.linalg.norm(uv, axis=1)) > _slop(xyz) and _point_in_poly((0., 0.), uv):
+            raise StepError("STEP: this cone chart requires a shared trim station at the apex", reason="unsupported_trim")
+    else:
+        directions = xyz - surf.o
+        directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+        mean = directions.mean(axis=0)
+        axes = np.vstack((np.eye(3), -np.eye(3), mean))
+        axes = axes[np.linalg.norm(axes, axis=1) > 1e-12]
+        axes /= np.linalg.norm(axes, axis=1, keepdims=True)
+        safety = 1 + (directions @ axes.T).min(axis=0)
+        sense = 1 if rim.loop.forward == face.forward else -1
+        for i in np.argsort(-safety, kind="stable"):
+            if safety[i] <= 1e-3:
+                continue
+            z = axes[i]
+            x = np.cross(np.eye(3)[np.argmin(np.abs(z))], z)
+            x /= np.linalg.norm(x)
+            # Central projection keeps great-circle trims straight in one hemisphere.
+            # 一つの半球内では中心射影により大円の境界が直線になる。
+            chart = _CapChart(surf, np.stack((x, np.cross(z, x), z)), central=safety[i] > 1.15)
+            uv, _ = chart.params(xyz)
+            if sense * _area2(uv) > 0:
+                break
+        else:
+            raise StepError("STEP: could not chart the oriented spherical trim away from its opposite pole",
+                            reason="unsupported_trim")
+    if _area2(uv) < 0:
+        uv, xyz = uv[::-1], xyz[::-1]
+    mesh = _triangulate(chart, uv, xyz, (), tol, limit)
+    face.surface = chart
+    return (*mesh, False, None)
+
+
 def _band(surf, face, wrapping, tol, limit):
     axis = int(wrapping[0].winds[0] == 0)
     curves, boundary, direction = [], [], []
@@ -1309,7 +1420,7 @@ def _band(surf, face, wrapping, tol, limit):
     monotone = np.all(np.diff(low[:, 0]) > 0) and np.all(np.diff(high[:, 0]) > 0)
     if not monotone:
         if singular_lo or singular_hi:
-            raise StepError("STEP: a band with a pole needs a monotone winding trim", reason="unsupported_trim")
+            return _cap_mesh(surf, face, wrapping[0], tol, limit)
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     phase = high[:-1, 0] - low[0, 0]
     index = int(np.argmin(np.abs(phase - _PERIOD * np.rint(phase / _PERIOD))))
@@ -1447,7 +1558,9 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         fixed = np.isin(edges @ [stride, 1], boundary @ [stride, 1])
         mids = uv[edges].mean(axis=1)
         midpoint_error = np.linalg.norm(surf.eval(*mids.T) - xyz[edges].mean(axis=1), axis=1)
-        centre_error = np.linalg.norm(surf.eval(*uv[faces].mean(axis=1).T) - xyz[faces].mean(axis=1), axis=1)
+        mid_uv = uv[faces].mean(axis=1)
+        triangles = xyz[faces]
+        centre_error = np.linalg.norm(surf.eval(*mid_uv.T) - triangles.mean(axis=1), axis=1)
         if isinstance(surf, SplineSurface):
             midpoint_error = np.maximum(midpoint_error, surf.linear_error(uv[edges]))
             centre_error = np.maximum(centre_error, surf.linear_error(uv[faces]))
@@ -1460,6 +1573,11 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         flat = np.max(scores[candidates], axis=1) == 0
         choices = np.where(flat[:, None], longest[candidates], scores[candidates])
         split[candidates[np.arange(len(candidates)), choices.argmax(axis=1)]] = True
+        if surf.kind in ("CAP_CHART", "TOROIDAL_SURFACE"):
+            cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+            folded = np.einsum("ij,ij->i", surf.normal(*mid_uv.T), cross) <= 0
+            bad = eid[folded & np.any(~fixed[eid], axis=1)]
+            split[bad[np.arange(len(bad)), longest[bad].argmax(axis=1)]] = True
         selected = np.flatnonzero(split)
         if not len(selected):
             break
@@ -1506,7 +1624,18 @@ def _triangulate(surf, outer, xyz, holes, tol, limit):
         raise StepError("STEP: one trim hole encloses another hole")
     uv, ring = _bridge_holes(outer, boundaries) if holes else (outer, np.arange(len(outer)))
     vertices = np.vstack([xyz, *(p for _, p in holes)])
-    return _refine(surf, uv, vertices, _ear_clip(uv, ring, _metric(surf, uv)), ring, tol / 2, limit)
+    curved = (surf, vertices) if surf.kind in ("CAP_CHART", "TOROIDAL_SURFACE") else None
+    # A star-shaped stereographic rim can use its chart centre as a mesh station.
+    # 星形の平射図法の境界では座標系の中心をメッシュの頂点にできる。
+    centre = np.zeros(2)
+    if (isinstance(surf, _CapChart) and surf.basis is not None and not surf.central and not holes
+            and np.all(_orient(uv, np.roll(uv, -1, axis=0), centre) > 0)):
+        triangles = np.column_stack((ring, np.roll(ring, -1), np.full(len(ring), len(uv))))
+        uv = np.vstack((uv, centre))
+        vertices = np.vstack((vertices, surf.eval(*centre)))
+    else:
+        triangles = _ear_clip(uv, ring, _metric(surf, uv), curved)
+    return _refine(surf, uv, vertices, triangles, ring, tol / 2, limit)
 
 
 _FACET_SAMPLES = np.array([[i / 4, j / 4, (4 - i - j) / 4] for i in range(5) for j in range(5 - i)]
@@ -1578,7 +1707,12 @@ def _face_mesh(face, points, probes, tol, limit, allowance):
                                              "isolated trim vertex does not lie at the band pole"))
         uv, xyz, tri, radial, caps = _band(surf, face, wraps, tol, limit)
         if isolated:
-            xyz[np.abs(uv[:, 1] - position) <= _slop(surf.o[None])] = isolated[0].xyz[0]
+            pole = surf.eval(np.array([0.]), np.array([position]))[0]
+            at_pole = np.linalg.norm(xyz - pole, axis=1) <= _slop(xyz) + isolated[0].gap
+            if not at_pole.any():
+                raise StepError("STEP: the periodic trim mesh does not reach its declared pole")
+            xyz[at_pole] = isolated[0].xyz[0]
+        surf = face.surface
     elif not wires:
         sphere = surf.kind == "SPHERICAL_SURFACE"
         if sphere:
@@ -1593,6 +1727,10 @@ def _face_mesh(face, points, probes, tol, limit, allowance):
         radial = sphere
     elif vertices:
         raise StepError("STEP: isolated vertex bound on a trimmed face")
+    elif (len(wires) == 1 and surf.kind in ("CONICAL_SURFACE", "SPHERICAL_SURFACE")
+          and surf.params(wires[0].xyz)[1].any()):
+        uv, xyz, tri, radial, caps = _cap_mesh(surf, face, wires[0], tol, limit)
+        surf = face.surface
     else:
         P = wires[0].uv
         uses = Counter(e for e, _ in wires[0].loop.edges)
@@ -1748,17 +1886,22 @@ def _check_crossings(vertices, faces, owners):
         a, b, na, nb = triangles[i], triangles[j], normals[i], normals[j]
         da = np.einsum("nvi,ni->nv", a - b[:, :1], nb)
         db = np.einsum("nvi,ni->nv", b - a[:, :1], na)
+        shared = faces[i, :, None] == faces[j, None, :]
+        on_a, on_b = shared.any(axis=2), shared.any(axis=1)
+        # Shared indices lie on both planes exactly, including at grazing angles.
+        # 同じ頂点は、交差角が浅い場合も双方の面上に正確にある。
+        da[on_a] = 0.
+        db[on_b] = 0.
         touching = (da.min(axis=1) <= eps) & (da.max(axis=1) >= -eps)
         touching &= (db.min(axis=1) <= eps) & (db.max(axis=1) >= -eps)
         coplanar = (np.abs(da).max(axis=1) <= eps) & (np.abs(db).max(axis=1) <= eps)
-        shared = faces[i, :, None] == faces[j, None, :]
-        shared_count = shared.sum(axis=(1, 2))
+        shared_count = on_a.sum(axis=1)
         plane = np.flatnonzero(touching & coplanar)
         cross = np.flatnonzero(touching & ~coplanar & (shared_count < 2))
         hit = np.zeros(len(i), dtype=bool)
         hit[plane] = _coplanar_hits(a[plane], b[plane], na[plane], eps, shared_count[plane] == 0)
-        hit[cross] = (_pierces(a[cross], b[cross], nb[cross], da[cross], shared[cross].any(axis=2), eps)
-                      | _pierces(b[cross], a[cross], na[cross], db[cross], shared[cross].any(axis=1), eps))
+        hit[cross] = (_pierces(a[cross], b[cross], nb[cross], da[cross], on_a[cross], eps)
+                      | _pierces(b[cross], a[cross], na[cross], db[cross], on_b[cross], eps))
         if hit.any():
             k = np.flatnonzero(hit)[0]
             raise StepError("STEP: crossing or overlap between faces #%d and #%d (triangles %d and %d)"
