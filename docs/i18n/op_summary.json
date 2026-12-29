@@ -2164,6 +2164,15 @@
    "de": "Erkennt mit dem RGB-Gradiententensor Subpixelkonturen an Farbkanten, auch zwischen Anstrichen gleicher Helligkeit.",
    "hi": "RGB ग्रेडिएंट टेन्सर से रंगों की सीमाओं की सबपिक्सेल रूपरेखा निकालता है, जिसमें समान चमक वाले रंगों की सीमाएँ भी शामिल हैं।"
   },
+  "2d/edges_sub_pix_step": {
+   "fp": "9a469fb74521",
+   "en": "Measures steps in a grey image along the local normal with subpixel precision.",
+   "zh": "沿局部法线方向以亚像素精度测量灰度图像中的阶跃边缘。",
+   "tw": "沿局部法線方向以次像素精度測量灰階影像中的階躍邊緣。",
+   "ko": "회색조 영상의 단차를 국소 법선 방향으로 서브픽셀 정밀도로 측정한다.",
+   "de": "Misst Stufen in einem Graubild entlang der lokalen Normalen mit Subpixelgenauigkeit.",
+   "hi": "ग्रे तस्वीर की सीढ़ीनुमा सीमाओं को स्थानीय लंब दिशा में सबपिक्सेल सटीकता से मापता है।"
+  },
   "2d/edges_image": {
    "fp": "802aff675800",
    "en": "Region extraction via Canny edge detection (``skimage.feature.canny``, sigma ``0.5+2*a``). A widely used edge detection method that combines multiple stages: Gaussian smoothing -> gradient -> non-maximum suppression -> hysteresis thresholding. Corresponds to HALCON's ``edges_image`` (Detect edges using Deriche, Lanser, Shen, or Canny filters) -- HALCON allows choosing among Deriche/Lanser/Shen/Canny, but here Canny is fixed.",
