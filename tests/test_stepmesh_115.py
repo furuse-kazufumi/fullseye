@@ -1098,7 +1098,9 @@ def test_trimmed_spline_sector_has_correct_signed_properties(rational):
     x, y = (r * np.cos(t * math.pi / 2), r * np.sin(t * math.pi / 2)) if rational else (
         r * (1 - t * t), r * (2 * t - t * t))
     for level in (0., h / 2, h):
-        for p in np.column_stack((x, y, np.full_like(t, level))):
+        points = np.column_stack((x, y, np.full_like(t, level)))
+        assert len(points) == 33
+        for p in points:
             assert _distance_to_mesh(p, vertices[faces]) <= tol
     curve = np.column_stack((x, y))
     q = vertices[faces].mean(axis=1)

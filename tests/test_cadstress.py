@@ -418,6 +418,7 @@ def test_cascadio_keeps_touching_occurrences_and_a_construction_surface(tmp_path
     nodes[-1]["name"] = "=>[0:1:1:3]"
     unknown = C.cad_read_step(path, tolerance_mm=0.05)
     assert unknown["volume_mm3"] is None and unknown["centroid_mm"] is None
+    assert len(unknown["warnings"]) > 0
     assert any("could not match construction surfaces 'Datum sheet'" in w for w in unknown["warnings"])
 
 

@@ -496,7 +496,9 @@ def test_a_cell_and_a_bar_are_what_is_seen_and_the_nearest_point_stays():
     pane, desk = shown(random.random(40), "individuals")
     view, (left, top) = pane.seen, desk.corner()
     x, y, w, h = view.frame["panels"][0]["box"]
-    for col, row in zip(random.integers(left + x, left + x + w, 200).tolist(), random.integers(top + y, top + y + h, 200).tolist()):
+    places = np.column_stack((random.integers(left + x, left + x + w, 200), random.integers(top + y, top + y + h, 200))).tolist()
+    assert len(places) == 200
+    for col, row in places:
         desk.send("MouseMove", col, row)
         assert view.at(*view.pointer) == view.at(col - left, row - top)      # measured from the same place as before
     desk.window.close()
