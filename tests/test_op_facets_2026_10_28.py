@@ -166,6 +166,17 @@ def test_business_plan_mutation_is_caught(monkeypatch):
     matching_plans=[p for p in r.get("plans",[]) if "decode_fringe" in p["ops"]]
     assert matching_plans == []
 
+def test_a_replaced_graph_is_seen_also_after_a_first_plan(monkeypatch):
+    """The graph with the mesh operators is kept beside the stored one. It must follow it, whoever asked first / 順番に依らない。"""
+    ask=lambda: [p for p in opsearch.plan("images","depth",constraints={"query":"fringe projection height","k":5,"executable_only":False}).get("plans",[]) if "decode_fringe" in p["ops"]]
+    before=ask(); first=opsearch._graph()
+    assert before and opsearch._graph() is first
+    g=load("OP_GRAPH.json"); g["edges"]=[e for e in g["edges"] if e["op"]!="decode_fringe"]
+    with monkeypatch.context() as m:
+        m.setitem(opsearch._CACHE,"json:OP_GRAPH.json",g)
+        assert "decode_fringe" not in {e["op"] for e in opsearch._graph()["edges"]} and ask() == []
+    assert "decode_fringe" in {e["op"] for e in opsearch._graph()["edges"]} and ask() == before
+
 def test_three_multi_input_business_dags_execute_through_mcp():
     import numpy as np
     from fullseye.mcp.catalog import Catalog
