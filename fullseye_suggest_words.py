@@ -6,10 +6,14 @@ LANGUAGES = ("ja", "zh", "tw", "ko", "de", "hi")
 WORDS = {
     "Suggestion box": ("目安箱", "意见箱", "意見箱", "의견함", "Kummerkasten", "सुझाव पेटी"),
     "Suggestion box…": ("目安箱…", "意见箱…", "意見箱…", "의견함…", "Kummerkasten…", "सुझाव पेटी…"),
-    "What you write on GitHub can be read by everybody.": (
-        "GitHub に書くと誰でも読めます。", "写在 GitHub 上的内容所有人都能看到。", "寫在 GitHub 上的內容所有人都能看到。", "GitHub에 쓴 글은 누구나 읽을 수 있습니다.",
-        "Was Sie auf GitHub schreiben, können alle lesen.", "GitHub पर लिखी बात सब पढ़ सकते हैं।"),
-    "Any language is fine.": ("日本語のままで構いません。", "用中文写即可。", "用中文寫即可。", "한국어로 쓰셔도 됩니다.", "Gern auf Deutsch.", "हिन्दी में लिख सकते हैं।"),
+    "Tell in a few words what is troublesome, what you wish for or what you liked. Any language is fine.": (
+        "困った事・ほしい物・よかった事を、ひとことどうぞ。日本語のままで構いません。", "遇到的困难、希望有的功能、觉得好的地方，请写一句。用中文写即可。", "遇到的困難、希望有的功能、覺得好的地方，請寫一句。用中文寫即可。",
+        "곤란했던 점, 있으면 좋겠다는 것, 좋았던 점을 한마디 적어 주세요. 한국어로 쓰셔도 됩니다.", "Was stört, was wünschen Sie sich, was war gut? Ein paar Worte genügen, gern auf Deutsch.",
+        "परेशानी, इच्छा या अच्छी लगी बात, कुछ शब्दों में लिखें। हिन्दी में लिख सकते हैं।"),
+    "Mail is read by the author only, GitHub by everybody.": (
+        "メールは作者だけ、GitHub は誰でも読めます。", "邮件只有作者能看到，GitHub 所有人都能看到。", "郵件只有作者能看到，GitHub 所有人都能看到。", "메일은 만든 사람만, GitHub는 누구나 읽을 수 있습니다.",
+        "E-Mail liest nur der Autor, GitHub können alle lesen.", "मेल केवल लेखक पढ़ता है, GitHub सब पढ़ सकते हैं।"),
+    "GitHub can be read by everybody.": ("GitHub は誰でも読めます。", "GitHub 所有人都能看到。", "GitHub 所有人都能看到。", "GitHub는 누구나 읽을 수 있습니다.", "GitHub können alle lesen.", "GitHub सब पढ़ सकते हैं।"),
     "Something is troublesome": ("困った", "遇到困难", "遇到困難", "곤란했다", "Etwas stört", "परेशानी हुई"),
     "I wish for something": ("ほしい", "希望有", "希望有", "있으면 좋겠다", "Ich wünsche mir etwas", "कुछ चाहिए"),
     "I liked something": ("よかった", "觉得很好", "覺得很好", "좋았다", "Etwas war gut", "अच्छा लगा"),

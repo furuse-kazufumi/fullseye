@@ -9348,8 +9348,10 @@ def build_window(model=None, start_mode="pipeline"):
     m.addSeparator()
     # 目安箱(旧 "Feedback / Report an issue…"。入口は 1 つ): 押すと下書きの窓。開くだけでは何も外へ出ない
     act_feedback = QtGui.QAction("Suggestion box…", win)
-    act_feedback.setToolTip("Write what is troublesome, what you wish for or what you like. Nothing is sent by itself")
+    act_feedback.setToolTip("Suggestion box: write what is troublesome, what you wish for or what you like. Nothing is sent by itself")
     act_feedback.triggered.connect(lambda _=False: win._open_suggest())
+    import fullseye_suggest_icon
+    act_feedback.setIcon(fullseye_suggest_icon.icon())       # the one picture with a colour: a box with a sheet of paper
     win._act_feedback = act_feedback
     m.addAction(act_ask); m.addAction(act_feedback); m.addSeparator()
     m.addAction(act_selected_help)
@@ -10054,7 +10056,8 @@ def build_window(model=None, start_mode="pipeline"):
     play.addLayout(problems_header); play.addWidget(input_confirm_bar); play.addWidget(problems_list)
     # 目安箱への言葉のボタン: エラーの行が在る間だけ、一覧の下の自分の行に出る(ほかのボタンの幅を取らない)
     suggest_button = QtWidgets.QPushButton(tr("Suggestion box…")); suggest_button.setObjectName("suggest_button")
-    suggest_button.setToolTip(tr("Write what is troublesome, what you wish for or what you like. Nothing is sent by itself"))
+    suggest_button.setIcon(act_feedback.icon())
+    suggest_button.setToolTip(tr("Suggestion box: write what is troublesome, what you wish for or what you like. Nothing is sent by itself"))
     suggest_button.clicked.connect(lambda _=False: win._open_suggest())
     suggest_button.hide(); play.addWidget(suggest_button); win._suggest_button = suggest_button
     mv.addWidget(_group(QtWidgets, "PIPELINE", play), 1)
@@ -10759,6 +10762,28 @@ def build_window(model=None, start_mode="pipeline"):
     b_ask.setObjectName("ask_ai_button")
     b_ask.clicked.connect(lambda _=False: act_ask.trigger())
     tb.addWidget(b_ask); win._ask_button = b_ask
+    # 目安箱: 色つきの絵 + 字。帯に全部が入らない幅では絵だけにして、名前は吹き出しで読める(ほかのボタンを隠さない)。
+    b_suggest = QtWidgets.QToolButton(); b_suggest.setObjectName("suggest_tool")
+    b_suggest.setDefaultAction(act_feedback); b_suggest.setCursor(QtCore.Qt.PointingHandCursor)
+    b_suggest.setIconSize(QtCore.QSize(18, 18))
+    tb.addWidget(b_suggest); win._suggest_tool = b_suggest
+
+    class _SuggestRoom(QtCore.QObject):
+        """帯の幅が変わった時に、字を出すかを決める。"""
+        def fit(self):
+            row = [bar for bar in win.findChildren(QtWidgets.QToolBar, options=QtCore.Qt.FindDirectChildrenOnly)
+                   if bar is tb or (bar.isVisible() and win.toolBarArea(bar) == win.toolBarArea(tb) and bar.y() == tb.y())]
+            need = sum(bar.sizeHint().width() for bar in row) - b_suggest.sizeHint().width()
+            b_suggest.setToolButtonStyle(QtCore.Qt.ToolButtonTextBesideIcon)
+            if need + b_suggest.sizeHint().width() > win.width():
+                b_suggest.setToolButtonStyle(QtCore.Qt.ToolButtonIconOnly)
+
+        def eventFilter(self, thing, ev):
+            if ev.type() in (QtCore.QEvent.Resize, QtCore.QEvent.Show):
+                self.fit()
+            return False
+    win._suggest_room = _SuggestRoom(win); tb.installEventFilter(win._suggest_room); win.installEventFilter(win._suggest_room)
+    act_feedback.changed.connect(win._suggest_room.fit)      # 言葉を切り替えると字の長さが変わる
     b_more = _tbtn("more", "More — panels, command palette, help", menu=_more_menu)
     tb.addWidget(b_more)
 

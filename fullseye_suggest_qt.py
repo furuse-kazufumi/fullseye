@@ -9,6 +9,7 @@ from PySide6 import QtCore, QtGui, QtWidgets
 
 import fullseye_suggest as core
 import studio_ask_qt
+from fullseye_suggest_icon import icon
 from fullseye_suggest_words import word
 
 #: The tests put something here that only notes. ``None``: the browser or the mail program, and the clipboard of the system.
@@ -39,6 +40,7 @@ class SuggestDialog(QtWidgets.QDialog):
     def __init__(self, parent=None, about=None, lang=None):
         super().__init__(parent)
         self.setObjectName("suggestion_box")
+        self.setWindowIcon(icon())
         self._about, self._lang = about or (lambda: {}), lang or (lambda: "en")
         self._context, self._edited, self._gone, self._asked, self._filling = {}, False, None, False, False
         plain = QtCore.Qt.TextFormat.PlainText
@@ -49,12 +51,15 @@ class SuggestDialog(QtWidgets.QDialog):
             made.setTextFormat(plain)
             made.setWordWrap(True)
             return made
-        self.public, self.language, self.shown, self.left_out, self.note, self.said = map(label, ("public", "language", "shown", "left_out", "note", "said"))
-        font = self.public.font()
-        font.setBold(True)
-        self.public.setFont(font)
-        self.kind_box = QtWidgets.QComboBox(self)
-        self.kind_box.addItems([w for _k, w in KIND_WORDS])
+        self.public, self.lead, self.shown, self.left_out, self.note, self.said = map(label, ("public", "lead", "shown", "left_out", "note", "said"))
+        self.kinds = QtWidgets.QWidget(self)                     # all three are always seen: side by side, in a narrow window one below the other
+        self.kind_row = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.Direction.LeftToRight, self.kinds)
+        self.kind_row.setContentsMargins(0, 0, 0, 0)
+        self.choices = {kind: QtWidgets.QRadioButton(self.kinds) for kind, _text in KIND_WORDS}
+        for choice in self.choices.values():
+            self.kind_row.addWidget(choice, 1)
+        self.kinds.setSizePolicy(QtWidgets.QSizePolicy.Policy.Preferred, QtWidgets.QSizePolicy.Policy.Maximum)
+        self.choices["trouble"].setChecked(True)
         self.comment = QtWidgets.QPlainTextEdit(self)
         self.comment.setTabChangesFocus(True)
         self.with_context = QtWidgets.QCheckBox(self)
@@ -68,12 +73,12 @@ class SuggestDialog(QtWidgets.QDialog):
         inner = QtWidgets.QWidget(self)
         box = QtWidgets.QVBoxLayout(inner)
         box.setContentsMargins(0, 0, 0, 0)
-        for thing in (self.kind_box, self.public, self.language, self.comment, self.with_context, self.shown, self.title, self.body, self.again, self.left_out, self.note):
+        for thing in (self.lead, self.kinds, self.comment, self.with_context, self.shown, self.title, self.body, self.again, self.left_out, self.note):
             box.addWidget(thing, 2 if thing is self.body else 1 if thing is self.comment else 0)
         line = self.fontMetrics().lineSpacing()
         self.comment.setMinimumHeight(3 * line)
         self.body.setMinimumHeight(6 * line)
-        area = QtWidgets.QScrollArea(self)
+        area = self.area = QtWidgets.QScrollArea(self)
         area.setWidgetResizable(True)
         area.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -81,9 +86,11 @@ class SuggestDialog(QtWidgets.QDialog):
         outer = QtWidgets.QVBoxLayout(self)
         outer.addWidget(area, 1)
         outer.addWidget(self.said)
+        outer.addWidget(self.public)                             # who can read it: where one decides where it goes
         for button in (self.mail, self.github, self.copy, self.cancel):      # one below the other: long words have room in a narrow window
             outer.addWidget(button)
-        self.kind_box.currentIndexChanged.connect(self._make)
+        for choice in self.choices.values():
+            choice.toggled.connect(lambda on: self._make() if on else None)
         self.comment.textChanged.connect(self._make)
         self.with_context.toggled.connect(self._make)
         self.title.textEdited.connect(self._by_hand)
@@ -104,12 +111,12 @@ class SuggestDialog(QtWidgets.QDialog):
         if not self.isVisible() or not self._has_text():
             self._context = dict(self._about() or {})
             self._edited, self._gone, self._asked = False, None, False
-            for thing in (self.kind_box, self.comment, self.with_context):
+            for thing in (*self.choices.values(), self.comment, self.with_context):
                 thing.blockSignals(True)
-            self.kind_box.setCurrentIndex(core.KINDS.index(kind))
+            self.choices[kind].setChecked(True)
             self.comment.setPlainText(words)
             self.with_context.setChecked(True)
-            for thing in (self.kind_box, self.comment, self.with_context):
+            for thing in (*self.choices.values(), self.comment, self.with_context):
                 thing.blockSignals(False)
             self.said.setText("")
         self.retranslate()
@@ -122,22 +129,33 @@ class SuggestDialog(QtWidgets.QDialog):
     def retranslate(self):
         w = self._word
         self.setWindowTitle(w("Suggestion box"))
-        for i, (_kind, text) in enumerate(KIND_WORDS):
-            self.kind_box.setItemText(i, w(text))
-        for thing, text in ((self.public, "What you write on GitHub can be read by everybody."), (self.language, "Any language is fine."),
+        for kind, text in KIND_WORDS:
+            self.choices[kind].setText(w(text))
+        for thing, text in ((self.lead, "Tell in a few words what is troublesome, what you wish for or what you liked. Any language is fine."),
                             (self.with_context, "Add the versions, the operator and the message"), (self.shown, "This text will be handed over. You can change it"),
                             (self.left_out, "Pictures, names of files and folders, your name and the name of the computer are left out, written as […]."),
                             (self.again, "Make it again from the fields above"), (self.mail, "Send to the author only (mail)"),
                             (self.github, "Write where everybody can read it (GitHub)"), (self.copy, "Copy the text"), (self.cancel, "Cancel")):
             thing.setText(w(text))
         self.comment.setPlaceholderText(w("In a few words"))
-        for thing, text in ((self.comment, "In a few words"), (self.kind_box, "Suggestion box"), (self.title, "Title"),
+        for thing, text in ((self.comment, "In a few words"), (self.title, "Title"),
                             (self.body, "This text will be handed over. You can change it")):
             thing.setAccessibleName(w(text))
+        self._lay_kinds()
+
+    def _lay_kinds(self):
+        """Side by side when the three have room with all their words."""
+        room = self.kind_row.spacing() * len(self.choices) + sum(choice.sizeHint().width() for choice in self.choices.values())
+        way = QtWidgets.QBoxLayout.Direction
+        self.kind_row.setDirection(way.LeftToRight if room <= self.area.viewport().width() else way.TopToBottom)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._lay_kinds()
 
     # -- the text ---------------------------------------------------------------------- #
     def kind(self):
-        return core.KINDS[self.kind_box.currentIndex()]
+        return next(kind for kind, choice in self.choices.items() if choice.isChecked())
 
     def draft(self):
         """What the window shows now."""
@@ -178,12 +196,13 @@ class SuggestDialog(QtWidgets.QDialog):
     def _look(self):
         self._asked = False
         self.again.setVisible(self._edited)
-        for thing in (self.kind_box, self.comment, self.with_context):
+        for thing in (self.kinds, self.comment, self.with_context):
             thing.setEnabled(not self._edited)
         made = self.draft()
         ready = bool(made.body.strip())
         mail, github = core.mail_link(made), core.github_link(made)
         self.mail.setVisible(mail is not None)
+        self.public.setText(self._word("GitHub can be read by everybody." if mail is None else "Mail is read by the author only, GitHub by everybody."))
         for button in (self.mail, self.github, self.copy):
             button.setEnabled(ready)
         lines = [self._word("Nothing is sent by itself. A button only opens a draft in your browser or mail program; you send it there.")]

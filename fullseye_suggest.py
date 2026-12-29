@@ -133,8 +133,9 @@ def versions():
     except Exception:                                            # noqa: BLE001 - not installed
         pass
     # Windows 11 calls itself release 10: there the build tells it
-    release = re.match(r"[0-9][0-9.]*", platform.version() if platform.system() == "Windows" else platform.release())
-    system = " ".join(v for v in (platform.system() or "unknown", release.group(0).rstrip(".") if release else "") if v)
+    # Three numbers: the four of some kernels (6.6.87.2) look like a network address and would be taken out.
+    release = re.match(r"[0-9]+(?:\.[0-9]+){0,2}", platform.version() if platform.system() == "Windows" else platform.release())
+    system = " ".join(v for v in (platform.system() or "unknown", release.group(0) if release else "") if v)
     return [("fullseye", own), ("OS", system), ("Python", platform.python_version())]
 
 

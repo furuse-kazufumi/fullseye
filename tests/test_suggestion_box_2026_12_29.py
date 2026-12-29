@@ -10,7 +10,7 @@ import pytest
 
 import fullseye_suggest as core
 import studio_ask
-from fullseye_suggest_words import LANGUAGES, WORDS
+from fullseye_suggest_words import LANGUAGES, WORDS, word
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLE = ("author", "example", "com")
@@ -73,6 +73,16 @@ def test_every_kind_has_its_form():
     for kind in core.KINDS:
         form = open(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", core.FORMS[kind]), encoding="utf-8").read()
         assert "## " + core.HEADINGS[kind] in form and "## " + core.ENVIRONMENT in form
+
+
+@pytest.mark.parametrize("system, release, version, told", [
+    ("Linux", "6.6.87.2-microsoft-standard-WSL2", "#1 SMP", "OS: Linux 6.6.87"), ("Linux", "6.8.0-45-line3", "#45", "OS: Linux 6.8.0"),
+    ("Darwin", "24.1.0", "Darwin Kernel", "OS: Darwin 24.1.0"), ("Windows", "10", "10.0.26300", "OS: Windows 10.0.26300")])
+def test_a_draft_that_nobody_changed_is_not_changed_when_it_goes(named, monkeypatch, system, release, version, told):
+    for name, value in (("system", system), ("release", release), ("version", version), ("node", "")):
+        monkeypatch.setattr(core.platform, name, lambda value=value: value)
+    made = core.draft("trouble", "x", operator="otsu", message="failed on %s" % WIN)
+    assert told + "\n" in made.body and core.checked(made) == made
 
 
 def test_nothing_to_say():
@@ -151,6 +161,7 @@ def box(monkeypatch):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     qt = pytest.importorskip("PySide6.QtWidgets")
     import fullseye_suggest_qt as window
+    import studio  # noqa: F401 - before the network and new processes are refused: some backends look for their programs when they are loaded
     app = qt.QApplication.instance() or qt.QApplication([])
 
     def no_network(*_a, **_k):
@@ -175,11 +186,12 @@ def box(monkeypatch):
 def test_opening_and_writing_sends_nothing(box):
     box.open_for()
     box.comment.setPlainText("the hole is not found")
-    box.kind_box.setCurrentIndex(1)
+    box.choices["wish"].click()
     box.app.processEvents()
     assert box.went == box.copied == [] and "the hole is not found" in box.body.toPlainText()
     assert "otsu" in box.body.toPlainText() and "Meier" not in box.body.toPlainText()
-    assert box.public.isVisible() and "everybody" in box.public.text()
+    assert box.kind() == "wish" and box.title.text().startswith("[Wish")
+    assert box.public.isVisible() and box.public.text() == "GitHub can be read by everybody." and box.public.y() < box.github.y()
 
 
 def test_the_link_is_the_text_that_is_shown(box):
@@ -222,6 +234,7 @@ def test_the_mail_comes_first_and_only_with_an_address(box, monkeypatch):
     monkeypatch.setattr(core, "AUTHOR_PARTS", EXAMPLE)
     box.with_context.setChecked(False)
     box.app.processEvents()
+    assert box.public.text().startswith("Mail is read by the author only") and box.public.y() < box.mail.y()
     assert box.mail.isVisible() and box.mail.y() < box.github.y() and "author@example.com" in box.note.text()
     box.mail.click()
     assert box.went[0].startswith("mailto:author@example.com?subject=")
@@ -258,6 +271,23 @@ def test_a_narrow_window_shows_every_button_with_its_words(box, code, monkeypatc
         assert button.text() and not button.visibleRegion().isEmpty()
 
 
+@pytest.mark.parametrize("code", ("en",) + LANGUAGES)
+def test_the_three_kinds_are_always_seen(box, code):
+    box._lang = lambda: code
+    box.open_for("wish", "x")
+    choices = list(box.choices.values())
+    together = sum(c.sizeHint().width() for c in choices)
+    for wide in (True, False):
+        box.resize(2 * together + 100 if wide else box.minimumSizeHint().width(), box.height())
+        box.app.processEvents()
+        assert [c.isChecked() for c in choices] == [False, True, False] and all(c.isVisible() and c.text() for c in choices)
+        assert all(c.width() >= c.sizeHint().width() for c in choices)
+        if wide:
+            assert max(c.y() for c in choices) < min(c.geometry().bottom() for c in choices) and choices[0].x() < choices[1].x() < choices[2].x()
+        elif box.area.viewport().width() < together:
+            assert len({c.x() for c in choices}) == 1 and choices[0].y() < choices[1].y() < choices[2].y()
+
+
 def test_without_a_screen_no_browser(box, monkeypatch):
     import fullseye_suggest_qt as window
     from PySide6 import QtGui
@@ -266,6 +296,29 @@ def test_without_a_screen_no_browser(box, monkeypatch):
     box.open_for("wish", "x")
     box.github.click()
     assert "could not be opened" in box.said.text()
+
+
+# -- the picture --------------------------------------------------------------------------- #
+def test_the_picture_is_sharp_and_apart_from_the_colours_that_mean_something(box):
+    import fullseye_suggest_icon as drawn
+    import studio_theme as theme
+    for scale in (1, 1.5, 2):
+        for size in (16, 20, 24, 32):
+            pixels = round(size * scale)
+            assert pixels in drawn.SIZES
+            image = drawn.icon().pixmap(pixels, pixels).toImage()
+
+            def at(x, y):
+                return image.pixelColor(int(x * pixels / 16), int(y * pixels / 16))
+            paper, slot, front, outside = at(10.2, 3.5), at(12.5, 7.5), at(8, 12.5), at(1, 1)
+            assert min(paper.getRgb()[:3]) > 200 and outside.alpha() == 0 and max(slot.getRgb()[:3]) < 170, pixels
+            assert front.name() == drawn.BOX and paper.lightness() - slot.lightness() > 80
+    for name, colours in theme.PALETTES.items():
+        assert max(theme.contrast(c, colours["chrome"]) for c in (drawn.BOX, drawn.LINE)) >= 4.5, name       # the box or its outline is seen on every ground
+        for role in ("err", "warn", "ok"):
+            assert theme.delta_e(drawn.BOX, colours[role]) > 25
+            for kind in ("protan", "deutan"):
+                assert theme.delta_e(theme.simulate_cvd(drawn.BOX, kind), theme.simulate_cvd(colours[role], kind)) > 20, (name, role, kind)
 
 
 # -- the entries ---------------------------------------------------------------------------- #
@@ -279,6 +332,23 @@ def test_the_entries_of_studio(box, monkeypatch):
     for _ in range(5):
         box.app.processEvents()
     assert not win._suggest_button.isHidden() and win._suggest_button.text() == studio.tr("Suggestion box…")
+    tool = win._suggest_tool
+    assert not (tool.icon().isNull() or win._suggest_button.icon().isNull() or win._act_feedback.icon().isNull())
+    bar = tool.parentWidget()
+    win.resize(3 * bar.sizeHint().width(), 700)
+    box.app.processEvents()
+    assert tool.toolButtonStyle().name == "ToolButtonTextBesideIcon" and tool.text() == studio.tr("Suggestion box")
+    before = studio._UI_LANG.get("code", "en")
+    for code in ("ja", "de", "en"):
+        win._apply_language(code)
+        box.app.processEvents()
+        assert tool.text() == word("Suggestion box", code)
+    win._apply_language(before)
+    win.resize(win.minimumSizeHint().width(), 700)
+    box.app.processEvents()
+    assert tool.toolTip().startswith(studio.tr("Suggestion box…").rstrip("…"))
+    if bar.sizeHint().width() + tool.fontMetrics().horizontalAdvance(tool.text()) > win.width():
+        assert tool.toolButtonStyle().name == "ToolButtonIconOnly"
     win._suggest_button.click()
     assert win._suggestion_box.isVisible() and "no picture" in win._suggestion_box.body.toPlainText() and box.went == []
     win._suggestion_box.hide()
@@ -301,7 +371,7 @@ def test_the_entries_of_a_window_with_a_result(monkeypatch):
         assert one.does("windows[1].suggest.isHidden()")
         one.does("setattr(windows[1].pane, 'failing', True)")
         one.does("windows[1].say('Meier cannot be measured')")
-        one.does("windows[1].resize(3 * windows[1].suggest.sizeHint().width() + windows[1].badge.sizeHint().width(), 480)")      # as wide as this font needs
+        one.does("windows[1].resize(3 * windows[1].fontMetrics().horizontalAdvance(windows[1].suggest_action.text()) + 200 + windows[1].badge.sizeHint().width(), 480)")      # as wide as this font needs
         assert not one.does("windows[1].suggest.isHidden()") and one.does("windows[1].suggest.text()")
         one.does("windows[1].suggest.click()")
         text = one.does("windows[1]._suggestion_box.body.toPlainText()")
@@ -309,7 +379,8 @@ def test_the_entries_of_a_window_with_a_result(monkeypatch):
         assert one.does("service.__dict__.get('went')") is None
         one.does("windows[1]._suggestion_box.hide()")
         one.does("windows[1].resize(150, 200)")
-        assert one.does("windows[1].suggest.isHidden()") == one.does("windows[1].width() < 2 * windows[1].suggest.sizeHint().width() + windows[1].badge.sizeHint().width()")
+        assert not one.does("windows[1].suggest.isHidden()") and one.does("windows[1].suggest.text() or windows[1].suggest.toolTip()")
+        assert one.does("windows[1].suggest.text() == '' and windows[1].suggest.width() >= 16")           # the picture alone, with its name as the tooltip
         assert one.does("windows[1].help.isVisible()")
         one.does("windows[1].close()")
     finally:

@@ -20,6 +20,7 @@ import sys
 import time
 import types
 
+import fullseye_suggest_icon
 import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
@@ -817,6 +818,8 @@ def serve(endpoint):
             self.ask_action = QtGui.QAction(tr("Ask an AI…"), self)
             self.ask_action.triggered.connect(lambda _checked=False: self.ask_ai())
             self.suggest_action = QtGui.QAction(tr("Suggestion box…"), self)
+            self.suggest_action.setIcon(fullseye_suggest_icon.icon())
+            self.suggest_action.setObjectName("suggest")
             self.suggest_action.triggered.connect(lambda _checked=False: self.open_suggest())
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
             self.help.setDefaultAction(self.help_action)
@@ -923,7 +926,9 @@ def serve(endpoint):
             self.suggest = QtWidgets.QPushButton(tr("Suggestion box…"), foot)      # beside the line, only after something could not be done
             self.suggest.setObjectName("suggest")
             self.suggest.setFlat(True)
-            self.suggest.setMinimumWidth(1)                      # it never keeps the window from being made small: then it goes, see place_suggest
+            self.suggest.setIcon(fullseye_suggest_icon.icon())
+            self.suggest.setAccessibleName(tr("Suggestion box…"))
+            self.suggest.setMinimumWidth(1)                      # it never keeps the window from being made small: then the words go, see place_suggest
             self.suggest.setStyleSheet(studio_theme.fill("QPushButton {{ color: {accent_hi}; background: transparent; border: 1px solid {line}; border-radius: 4px; padding: 1px 8px; min-width: 0; }}"
                                                          " QPushButton:hover {{ background: {hover}; }} QPushButton:focus {{ border: 1px solid {accent_hi}; }}"))
             self.suggest.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -1811,8 +1816,13 @@ def serve(endpoint):
         trouble = None
 
         def place_suggest(self):
-            """Beside the line when something could not be done and the line keeps half of the room; in a smaller window it is in the menu."""
-            self.suggest.setVisible(self.trouble is not None and self.width() >= 2 * self.suggest.sizeHint().width() + self.badge.sizeHint().width())
+            """Beside the line when something could not be done. Without its words, which are its tooltip then, when the line would keep too little room."""
+            self.suggest.setText(tr("Suggestion box…"))
+            long = self.width() >= 2 * self.suggest.sizeHint().width() + self.badge.sizeHint().width()
+            self.suggest.setToolTip("" if long else self.suggest.text())
+            self.suggest.setText(self.suggest.text() if long else "")
+            self.suggest.setMinimumWidth(1 if long else self.suggest.sizeHint().width())
+            self.suggest.setVisible(self.trouble is not None)
 
         def open_suggest(self):
             """The suggestion box. Opening it sends nothing."""

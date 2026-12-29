@@ -390,7 +390,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # Studio の「?」(AI に聞く、2026-11-30): 相談文と URL を作る論理(Qt なし)と、その窓。studio.py が import する
   "studio_ask", "studio_ask_qt",
   # The suggestion box: the text and the links (no Qt), its words, its window. / 目安箱
-  "fullseye_suggest", "fullseye_suggest_words", "fullseye_suggest_qt",
+  "fullseye_suggest", "fullseye_suggest_icon", "fullseye_suggest_words", "fullseye_suggest_qt",
   "studio_result", "sample_images", "sample_data", "accuracy_bench",
   "evolve", "problems", "baseline", "robust",
   "verify_auto", "honest_summary", "dispositions", "catalog", "report",
