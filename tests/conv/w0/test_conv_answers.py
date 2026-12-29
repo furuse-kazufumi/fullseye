@@ -38,16 +38,19 @@ def pair(tmp_path, monkeypatch):
     ledger.write_text("[]", encoding="utf-8")
     (head / "pyproject.toml").write_text('[project]\nversion = "2.0.0"\n', encoding="utf-8")
 
-    def comparison(old, new, *, void=False, image=None):
+    def comparison(old, new, *, void=False, image=None, late=None, attempts=None):
         image = np.ones((2, 3)) if image is None else image
+        active = set()
 
         class CaseWorker:
             def __init__(self, tree, scratch):
                 self.head = tree == head
+                active.add(self)
 
-            def get(self, label):
+            def get(self, label, timeout=None):
                 if label == _ID:
                     assert self.request == ("capture", _ID)
+                    self.delay("capture", timeout)
                     return [(0, b"packet", self.answer(old), ({check: {} for check in (
                         "matrix", "operands", "connectivity", "graph_directions", "contrast_signs",
                     )}, has_input((image, 0.5), {}), True))]
@@ -59,12 +62,22 @@ def pair(tmp_path, monkeypatch):
             def send(self, command, *args):
                 self.request = (command, *args)
 
-            def ask(self, command, *args):
+            def ask(self, command, *args, timeout=None):
+                if command == "capture":
+                    self.send(command, *args)
+                    return self.get(args[0], timeout)
                 assert command == "replay" and args[-1] == [(0, b"packet")]
+                self.delay("replay", timeout)
                 return [self.answer(new)]
 
+            def delay(self, command, timeout):
+                if late == command:
+                    attempts.append((timeout, len(active)))
+                    if timeout is None or old == new:
+                        raise conv_answers.WorkerTimeout(command)
+
             def close(self):
-                pass
+                active.remove(self)
 
             @staticmethod
             def answer(value):
@@ -118,7 +131,7 @@ def test_shards_apply_full_floors_when_merged(tmp_path, pair):
     base, head, _ = pair(np.array([1., 2.]), np.array([1., 2.]))
     paths = []
     for shard in range(2):
-        data = conv_answers._compare(base, head, tmp_path, (shard, 2), [], 0) | {"base_tag": "v1.3.4"}
+        data = conv_answers._compare(base, head, tmp_path, (shard, 2), [], 0) | _tree_identity()
         assert data["coverage_floor"] == {}
         path = tmp_path / f"shard-{shard}.json"
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -140,6 +153,185 @@ def test_early_failure_still_writes_json(tmp_path):
         conv_answers.main([str(tmp_path / "missing"), str(tmp_path), "--work", str(tmp_path), "--report", str(path)])
     assert error.value.code == 1
     assert "Expected a Fullseye source tree" in json.loads(path.read_text(encoding="utf-8"))["error"]
+
+
+def _tree_identity():
+    return {"base_tag": "v1.3.4", "base_commit": "a" * 40, "head_commit": "b" * 40, "head_clean": True,
+            "self_check": False}
+
+
+def test_same_resolved_tree_requires_self_check_and_cannot_be_merged(tmp_path, pair, capsys):
+    base, head, _ = pair(2, 2)
+    path = tmp_path / "answer.json"
+    args = [str(head), str(base / ".." / head.name), "--work", str(tmp_path), "--report", str(path)]
+    with pytest.raises(SystemExit) as error:
+        conv_answers.main(args)
+    assert error.value.code == 1
+    assert "resolve to the same tree" in json.loads(path.read_text(encoding="utf-8"))["error"]
+    assert conv_answers.main(args + ["--self-check", "--id", _ID]) == 0
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["self_check"] and report["release_evidence"] is False
+    assert "Ineligible as release evidence" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="Self-check report cannot be merged"):
+        conv_answers._merge([path])
+
+
+@pytest.fixture
+def git_pair(tmp_path, monkeypatch):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "empty-git-config"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    base, head = tmp_path / "base", tmp_path / "head"
+    base.mkdir()
+    conv_answers._git_output(base, "init", "--template=")
+    (base / "api.py").write_text("value = 1\n", encoding="utf-8")
+    conv_answers._git_output(base, "add", "api.py")
+    conv_answers._git_output(base, "-c", "user.name=Answer Test", "-c", "user.email=answer@example.invalid",
+                             "commit", "-m", "Initial fixture")
+    commit = conv_answers._revision(base)
+    conv_answers._git_output(base, "worktree", "add", "--detach", str(head), commit)
+    return base, head, commit
+
+
+def test_same_commit_is_rejected_only_when_content_matches(git_pair):
+    base, head, commit = git_pair
+    with pytest.raises(ValueError, match="same commit and content"):
+        conv_answers._identify_trees(base, head, None, False)
+    (head / "api.py").write_text("value = -2\n", encoding="utf-8")
+    report = conv_answers._identify_trees(base, head, None, False)
+    assert report["base_commit"] == report["head_commit"] == commit
+    assert report["head_clean"] is False
+    (base / "api.py").write_text("value = -2\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="same commit and content"):
+        conv_answers._identify_trees(base, head, None, False)
+    (head / "extra.py").write_text("extra = True\n", encoding="utf-8")
+    assert conv_answers._identify_trees(base, head, None, False)["self_check"] is False
+
+
+def test_base_tag_must_exist_and_its_checkout_must_match(git_pair, monkeypatch):
+    base, head, commit = git_pair
+    (head / "api.py").write_text("value = -2\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="does not exist in the base checkout"):
+        conv_answers._identify_trees(base, head, "missing", False)
+    revision = conv_answers._revision
+
+    def with_tag(tree, ref="HEAD"):
+        if ref == "refs/tags/v1.3.4":
+            assert tree == base
+            return commit
+        return revision(tree, ref)
+
+    monkeypatch.setattr(conv_answers, "_revision", with_tag)
+    assert conv_answers._identify_trees(base, head, "v1.3.4", False)["base_commit"] == commit
+    (base / "api.py").write_text("value = -3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="content does not match tag"):
+        conv_answers._identify_trees(base, head, "v1.3.4", False)
+    (base / "api.py").write_text("value = 1\n", encoding="utf-8")
+    (base / "extra.py").touch()
+    with pytest.raises(ValueError, match="content does not match tag"):
+        conv_answers._identify_trees(base, head, "v1.3.4", False)
+
+
+@pytest.mark.parametrize("late", ["capture", "replay"])
+def test_late_worker_is_retried_alone_and_can_still_find_differences(tmp_path, pair, late):
+    attempts = []
+    base, head, _ = pair(3, -3, late=late, attempts=attempts)
+    data = conv_answers._compare(base, head, tmp_path, (0, 1), [_ID], 0)
+    assert attempts == [(None, 2), (conv_answers._RETRY_TIMEOUT, 1)]
+    assert conv_answers._RETRY_TIMEOUT > conv_answers._CALL_TIMEOUT
+    assert data["differences"] == {_ID: ["Case 1 $.value"]}
+    assert data["not_compared"] == {}
+
+
+def test_repeat_timeout_has_a_distinct_status_and_fails_for_floors_or_previous_coverage(
+        tmp_path, pair, monkeypatch, capsys):
+    attempts = []
+    base, head, _ = pair(3, 3, late="replay", attempts=attempts)
+    identity = _tree_identity()
+    monkeypatch.setattr(conv_answers, "_identify_trees", lambda *args: identity)
+    path = tmp_path / "answer.json"
+    args = [str(base), str(head), "--work", str(tmp_path), "--report", str(path)]
+    assert conv_answers.main(args + ["--id", _ID]) == 0
+    assert attempts == [(None, 2), (conv_answers._RETRY_TIMEOUT, 1)]
+    assert f"{_ID}: not compared: too slow" in capsys.readouterr().err
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["not_compared"] == {_ID: "too slow"}
+    assert report["uncovered"] == {_ID: ["not compared: too slow"]}
+    assert report["differences"] == report["covered"] == {}
+    assert report["compared_targets"] == 0
+    assert conv_answers.main(args) == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["shortfalls"] == {"registry": 1}
+
+    prior = tmp_path / "prior.json"
+    previous = {"head_commit": identity["base_commit"], "shard": [1, 1], "release_evidence": True, "covered": {_ID: 1}}
+    prior.write_text(json.dumps(previous), encoding="utf-8")
+    assert conv_answers.main(args + ["--id", _ID, "--previous-report", str(prior)]) == 1
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["previously_covered_timeouts"] == [_ID]
+    assert report["shortfalls"] == report["differences"] == {}
+
+    previous["covered"] = {_NEW: 1}
+    prior.write_text(json.dumps(previous), encoding="utf-8")
+    assert conv_answers.main(args + ["--id", _ID, "--previous-report", str(prior)]) == 0
+    previous["self_check"] = True
+    prior.write_text(json.dumps(previous), encoding="utf-8")
+    with pytest.raises(ValueError, match="complete release evidence report"):
+        conv_answers._previous_coverage(prior, identity)
+
+
+def test_merge_checks_previous_coverage_for_timeouts_from_all_shards(tmp_path, pair, monkeypatch):
+    base, head, _ = pair(3, 3, late="capture", attempts=[])
+    identity = _tree_identity()
+    paths = []
+    for shard in range(2):
+        report = conv_answers._compare(base, head, tmp_path, (shard, 2), [], 0) | identity
+        path = tmp_path / f"shard-{shard}.json"
+        path.write_text(json.dumps(report), encoding="utf-8")
+        paths.append(str(path))
+
+    prior = tmp_path / "prior.json"
+    prior.write_text(json.dumps({"head_commit": identity["base_commit"], "shard": [1, 1], "release_evidence": True,
+                                 "covered": {_ID: 1}}), encoding="utf-8")
+    merged = tmp_path / "merged.json"
+    args = ["--merge", *paths, "--report", str(merged)]
+    monkeypatch.setattr(conv_answers, "_floors", lambda _: {"registry": 0})
+    assert conv_answers.main(args) == 0
+    assert conv_answers.main(args + ["--previous-report", str(prior)]) == 1
+    report = json.loads(merged.read_text(encoding="utf-8"))
+    assert report["not_compared"] == {_ID: "too slow"}
+    assert report["previously_covered_timeouts"] == [_ID]
+    assert report["differences"] == report["shortfalls"] == {}
+    assert report["release_evidence"] is False
+
+
+def test_only_documented_release_values_are_compared_by_shape():
+    from api import version
+    from tools.conv_answer_values import difference
+
+    old, new = "1.3.4", "1.4.0rc1"
+    expected = conv_answers._sample_value(version, old)
+    assert expected == ("release version", "builtins.str")
+    assert difference(expected, conv_answers._sample_value(version, new)) is None
+    for invalid in (b"1.4.0", 1, "", "1.4.0oops"):
+        assert difference(expected, conv_answers._sample_value(version, invalid)) is not None
+
+    def other_version():
+        return new
+
+    assert conv_answers._sample_value(other_version, new) == new
+
+
+def test_text_and_json_report_the_tracked_grading(tmp_path, pair, capsys):
+    base, head, _ = pair(2, 2)
+    path = tmp_path / "answer.json"
+    assert conv_answers.main([str(base), str(head), "--work", str(tmp_path), "--report", str(path)]) == 0
+    report = json.loads(path.read_text(encoding="utf-8"))
+    measured = conv_answers._measurement()
+    assert report["measured_strength"] == measured
+    assert measured["detected_percent"] == round(100 * measured["caught"] / measured["drawn"])
+    assert measured["recorded_on"] and len(measured["baseline_commit"]) == 40
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert conv_answers._strength_text(measured) in output.err
 
 
 def test_fixture_audit_requires_actual_asymmetry_and_success():

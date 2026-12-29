@@ -13,7 +13,15 @@ git worktree add --detach _cx/answer-base "refs/tags/$base_tag"
 python -m tools.conv_answers _cx/answer-base . --base-tag "$base_tag" --report _cx/answers.json
 ```
 
-Set `base_tag` to the previous release tag for an on-demand run. With `--report`, a matching run is quiet. The JSON includes coverage, fixture measurements for failed checks and notices for IDs first shipped in the head. Pairs of empty arrays or `None` on nonempty input have their own coverage reason. Procedures declared to return nothing can earn coverage through a successful call. Use `--id ledger:opsacoustics:order_spectrum` to diagnose an individual target. A diagnostic without coverage fails. Use `--merge` with the reports from all shards to check the tier floors.
+Set `base_tag` to the previous release tag for an on-demand run. The gate verifies that the supplied Git checkout matches the tag's tracked content and has no untracked, unignored files. The gate rejects the same resolved path or the same commit with identical content. Use `--self-check` to diagnose the gate against itself. Self-check reports are ineligible for release evidence or shard merging.
+
+The JSON includes coverage, fixture measurements for failed checks and notices for IDs first shipped in the head. Pairs of empty arrays or `None` on nonempty input have their own coverage reason. Procedures declared to return nothing can earn coverage through a successful call. Use `--id ledger:opsacoustics:order_spectrum` to diagnose an individual target. Use `--merge` with the reports from all shards to check the tier floors.
+
+A late worker request gets one retry with a longer deadline in an isolated worker. A second timeout is reported as `not compared: too slow`. It reduces coverage and fails the gate if a tier falls below its floor or an affected ID was covered in the previous release. CI checks the previous tag's merged report when its artifact is available. For an offline comparison or merge, pass the previous release's saved full JSON with `--previous-report`. `previous_coverage_checked` records whether the gate had that evidence.
+
+The [release-dependent shape list](conv_answers.py) currently covers `api.version()` and its `fullseye.version()` alias. The package version changes on purpose. Both calls must retain the shape of a version string.
+
+The tool prints the [independent single-slip grading and its detection interval](CONV_ANSWER_MEASUREMENT.md) and includes the same record in the JSON. A silent run does not prove equal answers.
 
 An intentional answer change needs a row in [the answer approval ledger](conv_answer_approvals.json). Copy the ID and both observed fingerprints from the report, add the head package version and explain the change in `reason`. The gate requires every row to match an observed change and records each applied approval in the report.
 

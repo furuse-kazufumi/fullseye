@@ -28,13 +28,28 @@ _ROOT = Path(__file__).resolve().parents[1]
 _REFERENCE_COVERAGE = {"registry": (949, 949), "ledger": (3010, 3105), "realrun": (283, 365),
                        "algo": (39, 39), "nary": (17, 17), "fslib": (12, 12), "public": (7138, 8966)}
 _CALL_TIMEOUT = 120
+_RETRY_TIMEOUT = 2 * _CALL_TIMEOUT
 _THREAD_LIMITS = ("OMP", "OPENBLAS", "MKL", "BLIS", "VECLIB_MAXIMUM", "NUMEXPR")
 _APPROVALS = "tools/conv_answer_approvals.json"
 _FINGERPRINT = re.compile(r"[0-9a-f]{64}")
+_MEASUREMENT = _ROOT / "tools" / "CONV_ANSWER_MEASUREMENT.md"
+_TOO_SLOW = "not compared: too slow"
+_VERSION_SHAPE = re.compile(
+    r"[0-9]+\.[0-9]+\.[0-9]+(?:(?:a|b|rc)[0-9]+)?(?:\.post[0-9]+)?(?:\.dev[0-9]+)?"
+    r"(?:\+[a-z0-9]+(?:[.-][a-z0-9]+)*)?"
+)
+_RELEASE_SHAPES = {
+    # 公開されるパッケージ版はリリースごとに変わる。The reported package version changes by design.
+    ("api", "version"): _VERSION_SHAPE,
+}
 
 
 class OfflineBoundary(PermissionError):
     """比較用の作業領域外の入出力を拒む。Refuse IO outside the comparison workspace."""
+
+
+class WorkerTimeout(TimeoutError):
+    """ワーカーが期限内に応答しなかった。A worker missed its response deadline."""
 
 
 def _guard(root, scratch):
@@ -129,13 +144,17 @@ def _relocate(value, source, target):
 
 
 def _sample_value(fn, result):
-    from ledger_contracts import VOLATILE_FIELDS
     from tools.conv_answer_values import type_name
 
+    name = getattr(fn, "__name__", "")
+    shape = _RELEASE_SHAPES.get((getattr(fn, "__module__", ""), name))
+    if shape and type(result) is str and shape.fullmatch(result):
+        return ("release version", type_name(result))
     # 実測時間には決定値がない。値の型とフィールドの存在は比較する。
     # Keep the fields and their types for documented per-run wall-clock measurements.
-    name = getattr(fn, "__name__", "")
     if name == "inspection_dataset" and isinstance(result, list):
+        from ledger_contracts import VOLATILE_FIELDS
+
         return [dict(row, meta={key: ("wall time", type_name(value)) if key in VOLATILE_FIELDS[name] else value
                                 for key, value in row["meta"].items()}) if isinstance(row.get("meta"), dict) else row
                 for row in result]
@@ -314,33 +333,41 @@ class Worker:
                                | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)),
             )
         self.queue = Queue()
+        self.sent_at = time.monotonic()
         self.reader = Thread(target=self._read, daemon=True)
         self.reader.start()
 
     def _read(self):
         try:
             while True:
-                self.queue.put((pickle.load(self.proc.stdout), None))
+                value = pickle.load(self.proc.stdout)
+                self.queue.put((time.monotonic(), value, None))
         except (EOFError, OSError, ValueError, pickle.UnpicklingError) as exc:
-            self.queue.put((None, exc))
+            self.queue.put((time.monotonic(), None, exc))
 
-    def get(self, label):
+    def get(self, label, timeout=None):
+        deadline = self.sent_at + (_CALL_TIMEOUT if timeout is None else timeout)
         try:
-            value, exc = self.queue.get(timeout=_CALL_TIMEOUT)
+            received_at, value, exc = self.queue.get(timeout=max(0, deadline - time.monotonic()))
         except Empty as exc:
-            raise RuntimeError(f"Worker timed out on {label}. See {self.log}") from exc
+            self.proc.kill()
+            raise WorkerTimeout(f"Worker timed out on {label}. See {self.log}") from exc
+        if received_at > deadline:
+            self.proc.kill()
+            raise WorkerTimeout(f"Worker timed out on {label}. See {self.log}")
         if exc:
             tail = self.log.read_text(encoding="utf-8", errors="replace")[-3200:]
             raise RuntimeError(f"Worker stopped on {label}. See {self.log}\n{tail}") from exc
         return value
 
     def send(self, command, *args):
+        self.sent_at = time.monotonic()
         pickle.dump((command, *args), self.proc.stdin, protocol=5)
         self.proc.stdin.flush()
 
-    def ask(self, command, *args):
+    def ask(self, command, *args, timeout=None):
         self.send(command, *args)
-        return self.get(args[0])
+        return self.get(args[0], timeout)
 
     def close(self):
         try:
@@ -431,6 +458,83 @@ def _finish_coverage(report, *, enforce_floors):
                   shortfalls={key: floor for key, floor in floors.items() if by_tier[key] < floor})
 
 
+def _open_worker(slot, tree, scratch, label):
+    for suffix, timeout in (("", None), ("-inventory-retry", _RETRY_TIMEOUT)):
+        worker = Worker(tree, scratch.with_name(scratch.name + suffix))
+        try:
+            inventory = worker.get(label, timeout)
+        except BaseException as exc:
+            worker.close()
+            if not isinstance(exc, WorkerTimeout) or timeout is not None:
+                raise
+        else:
+            slot.callback(worker.close)
+            return worker, inventory
+
+
+def _packets(cases):
+    return [(i, packet) for i, packet, _, _ in cases if packet is not None]
+
+
+def _solo_request(tree, scratch, timeout, *request):
+    with ExitStack() as slot:
+        worker, _ = _open_worker(slot, tree, scratch, f"{request[0]} retry inventory")
+        return worker.ask(*request, timeout=timeout)
+
+
+def _answer_pairs(base, head, work, base_slot, head_slot, old, new, worklist):
+    delayed = []
+    if worklist:
+        old.send("capture", worklist[0][0][0])
+    for index, ((left, right), ids) in enumerate(worklist, 1):
+        if old is None:
+            old, _ = _open_worker(base_slot, base, work / f"base-{index}", "base inventory")
+            old.send("capture", left)
+        try:
+            cases = old.get(left)
+        except WorkerTimeout:
+            base_slot.close()
+            old = None
+            delayed.append((index, left, right, ids, None))
+            continue
+        packets = _packets(cases)
+        if new is None and packets:
+            new, _ = _open_worker(head_slot, head, work / f"head-{index}", "head inventory")
+        # 片側の再生中に次の入力を作る。Overlap one base capture with the current head replay.
+        if index < len(worklist):
+            old.send("capture", worklist[index][0][0])
+        try:
+            answers = new.ask("replay", right, left, packets) if packets else []
+        except WorkerTimeout:
+            head_slot.close()
+            new = None
+            delayed.append((index, left, right, ids, cases))
+        else:
+            yield left, right, ids, cases, answers
+
+    # 再試行時はワーカーを一つだけ動かす。Run deadline retries with one worker at a time.
+    base_slot.close()
+    head_slot.close()
+    for index, left, right, ids, cases in delayed:
+        try:
+            replay_timeout = _RETRY_TIMEOUT
+            if cases is None:
+                cases = _solo_request(base, work / f"base-retry-{index}", _RETRY_TIMEOUT, "capture", left)
+                replay_timeout = None
+            answers = []
+            if packets := _packets(cases):
+                request = ("replay", right, left, packets)
+                try:
+                    answers = _solo_request(head, work / f"head-solo-{index}", replay_timeout, *request)
+                except WorkerTimeout:
+                    if replay_timeout is not None:
+                        raise
+                    answers = _solo_request(head, work / f"head-retry-{index}", _RETRY_TIMEOUT, *request)
+        except WorkerTimeout:
+            cases, answers = None, None
+        yield left, right, ids, cases, answers
+
+
 def _compare(base, head, work, shard, only, progress):
     from tools.conv_answer_values import difference
     from tools.conv_fixture_audit import assess
@@ -440,18 +544,15 @@ def _compare(base, head, work, shard, only, progress):
             raise ValueError(f"Expected a Fullseye source tree at {tree}")
     version = tomllib.loads((head / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     ledger = _read_approvals(head / _APPROVALS)
-    with ExitStack() as stack:
-        old = Worker(base, work / "base")
-        stack.callback(old.close)
-        before = old.get("base inventory")
-        new = Worker(head, work / "head")
-        stack.callback(new.close)
-        after = new.get("head inventory")
+    with ExitStack() as base_slot, ExitStack() as head_slot:
+        old, before = _open_worker(base_slot, base, work / "base", "base inventory")
+        new, after = _open_worker(head_slot, head, work / "head", "head inventory")
         selected = set(only) if only else before.keys() | after.keys()
         if missing := selected - (before.keys() | after.keys()):
             raise ValueError(f"Unknown IDs: {', '.join(sorted(missing))}")
         group_rows = defaultdict(list)
         changes, uncovered, covered, one_case, notices = {}, {}, {}, {}, {}
+        not_compared = {}
         audits = defaultdict(lambda: {"checked": 0, "failed": {}})
         counts, outcomes = Counter(), Counter()
         covered_targets = two_case_targets = 0
@@ -468,16 +569,14 @@ def _compare(base, head, work, shard, only, progress):
             else:
                 group_rows[before[op_id][0], after[op_id][0]].append(op_id)
 
-        worklist = sorted(group_rows.items())
-        if worklist:
-            old.send("capture", worklist[0][0][0])
-        for j, ((left, right), ids) in enumerate(worklist, 1):
-            cases = old.get(left)
-            # 片側の再生中に次の入力を作る。Overlap one base capture with the current head replay.
-            if j < len(worklist):
-                old.send("capture", worklist[j][0][0])
-            packets = [(i, packet) for i, packet, _, _ in cases if packet is not None]
-            answers = new.ask("replay", right, left, packets) if packets else []
+        pairs = _answer_pairs(base, head, work, base_slot, head_slot, old, new, sorted(group_rows.items()))
+        for j, (left, right, ids, cases, answers) in enumerate(pairs, 1):
+            if cases is None:
+                not_compared.update(dict.fromkeys(ids, "too slow"))
+                uncovered.update({op_id: [_TOO_SLOW] for op_id in ids})
+                outcomes["timed_out_targets"] += 1
+                continue
+            packets = _packets(cases)
             replayed = iter(answers)
             matches, changed, reasons = 0, [], []
             measurements = []
@@ -540,16 +639,17 @@ def _compare(base, head, work, shard, only, progress):
 
     population = Counter(op_id.split(":", 1)[0] for op_id in before)
     relevant = {op_id: row for op_id, row in ledger.items()
-                if (not only or op_id in selected) and _belongs(op_id, before, shard)}
+                if op_id not in not_compared and (not only or op_id in selected) and _belongs(op_id, before, shard)}
     differences, approved, unmatched = _approve(changes, relevant, version)
-    diagnostics = set(only) & uncovered.keys() if only else set()
+    diagnostics = (set(only) & uncovered.keys()) - not_compared.keys()
     if only and not covered:
-        diagnostics.update(only)
-    report = {"shipped": dict(counts), "compared_targets": len(group_rows), "covered_targets": covered_targets,
+        diagnostics.update(set(only) - not_compared.keys())
+    report = {"shipped": dict(counts), "compared_targets": len(group_rows) - outcomes.get("timed_out_targets", 0),
+              "covered_targets": covered_targets,
               "two_case_targets": two_case_targets, "base_population": dict(population),
               "inventory_size": len(before.keys() | after.keys()), "outcomes": dict(outcomes),
               "covered": covered, "uncovered": uncovered, "one_successful_case": one_case,
-              "notices": notices, "fixture_audit": dict(audits), "version": version,
+              "notices": notices, "not_compared": not_compared, "fixture_audit": dict(audits), "version": version,
               "changes": changes, "differences": differences, "approvals": approved, "unmatched_approvals": unmatched,
               "shard": [shard[0]+1, shard[1]], "requested_without_coverage": sorted(diagnostics),
               "requested_ids": sorted(only)}
@@ -559,8 +659,10 @@ def _compare(base, head, work, shard, only, progress):
 
 def _merge(paths):
     reports = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
-    identity = ("base_tag", "version", "inventory_size", "base_population")
+    identity = ("base_tag", "base_commit", "head_commit", "head_clean", "version", "inventory_size", "base_population")
     for path, report in zip(paths, reports):
+        if report.get("self_check"):
+            raise ValueError(f"Self-check report cannot be merged as release evidence: {path}")
         if report.get("error") or report.get("requested_ids") or not all(key in report for key in identity):
             raise ValueError(f"Incomplete answer shard {path}: {report.get('error', 'missing full-run metadata')}")
     expected = {key: reports[0][key] for key in identity}
@@ -568,7 +670,7 @@ def _merge(paths):
     if shards != [[i, len(reports)] for i in range(1, len(reports) + 1)] or any(
             any(report[k] != v for k, v in expected.items()) for report in reports):
         raise ValueError("Expected every shard exactly once for one release comparison")
-    result = expected | {"shard": [1, 1], "requested_without_coverage": [], "requested_ids": []}
+    result = expected | {"shard": [1, 1], "requested_without_coverage": [], "requested_ids": [], "self_check": False}
     for key in ("shipped", "outcomes"):
         counts = Counter()
         for report in reports:
@@ -577,8 +679,11 @@ def _merge(paths):
     for key in ("compared_targets", "covered_targets", "two_case_targets"):
         result[key] = sum(report[key] for report in reports)
     for key in ("covered", "uncovered", "one_successful_case", "notices", "changes", "differences", "approvals",
-                "unmatched_approvals"):
+                 "unmatched_approvals", "not_compared"):
         result[key] = {op_id: row for report in reports for op_id, row in report[key].items()}
+    result["previously_covered_timeouts"] = sorted({op_id for report in reports
+                                                   for op_id in report.get("previously_covered_timeouts", [])})
+    result["previous_coverage_checked"] = all(report.get("previous_coverage_checked", False) for report in reports)
     if (result["covered"].keys() & result["uncovered"].keys()
             or len(result["covered"]) + len(result["uncovered"]) != result["inventory_size"]
             or sum(result["shipped"].values()) != result["inventory_size"]):
@@ -593,8 +698,102 @@ def _merge(paths):
     return result
 
 
-def _write_report(path, report):
-    body = json.dumps(report, indent=2, sort_keys=True) + "\n"
+def _git(tree, *args):
+    env = os.environ.copy()
+    for name in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                 "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
+        env.pop(name, None)
+    env.update(GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0")
+    return subprocess.run(
+        ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "protocol.allow=never", "-C", str(tree), *args],
+        env=env,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), capture_output=True, check=False,
+    )
+
+
+def _revision(tree, ref="HEAD"):
+    if not (tree / ".git").exists():
+        return None
+    result = _git(tree, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    return result.stdout.decode("ascii").strip() if result.returncode == 0 else None
+
+
+def _git_output(tree, *args):
+    result = _git(tree, *args)
+    if result.returncode:
+        raise ValueError(f"Cannot inspect Git tree {tree}: {result.stderr.decode(errors='replace').strip()}")
+    return result.stdout
+
+
+def _untracked(tree):
+    return tuple(name for name in _git_output(tree, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0")
+                 if name)
+
+
+def _delta(tree, commit, *options):
+    return _git_output(tree, "diff", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", *options, commit, "--")
+
+
+def _same_content(base, head, commit):
+    if _delta(base, commit, "--binary") != _delta(head, commit, "--binary"):
+        return False
+    names = _untracked(base)
+    if names != _untracked(head):
+        return False
+    for name in names:
+        left, right = base / os.fsdecode(name), head / os.fsdecode(name)
+        if left.is_symlink() or right.is_symlink():
+            if not (left.is_symlink() and right.is_symlink() and left.readlink() == right.readlink()):
+                return False
+        elif left.read_bytes() != right.read_bytes():
+            return False
+    return True
+
+
+def _identify_trees(base, head, base_tag, self_check):
+    if base == head and not self_check:
+        raise ValueError("Base and head resolve to the same tree. Use --self-check for diagnostics.")
+    base_commit, head_commit = _revision(base), _revision(head)
+    if not self_check and base_commit and base_commit == head_commit and _same_content(base, head, base_commit):
+        raise ValueError("Base and head have the same commit and content. Use --self-check for diagnostics.")
+    if base_tag is not None:
+        if not (tag_commit := _revision(base, f"refs/tags/{base_tag}")):
+            raise ValueError(f"Base tag {base_tag!r} does not exist in the base checkout")
+        # 省略された追跡ファイルも検出する。Detect tracked files hidden from Git's worktree comparison.
+        flagged = any(row[:1] == b"S" or row[:1].islower()
+                      for row in _git_output(base, "ls-files", "-v", "-z").split(b"\0"))
+        if flagged or _delta(base, tag_commit, "--name-only") or _untracked(base):
+            raise ValueError(f"Base tree content does not match tag {base_tag!r}")
+        base_commit = tag_commit
+    head_clean = bool(head_commit and not _git_output(head, "status", "--porcelain", "--untracked-files=all"))
+    return {"base_tag": base_tag, "base_commit": base_commit, "head_commit": head_commit,
+            "head_clean": head_clean, "self_check": self_check}
+
+
+def _previous_coverage(path, report):
+    previous = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(previous, dict) or previous.get("self_check") or previous.get("release_evidence") is not True
+            or previous.get("shard") != [1, 1] or not report["base_tag"] or not report["base_commit"]
+            or previous.get("head_commit") != report["base_commit"] or not isinstance(previous.get("covered"), dict)):
+        raise ValueError(f"Expected a complete release evidence report for base tag {report['base_tag']!r}: {path}")
+    return previous["covered"].keys()
+
+
+def _measurement():
+    document = _MEASUREMENT.read_text(encoding="utf-8")
+    return json.loads(document.split("```json\n", 1)[1].split("\n```", 1)[0])
+
+
+def _strength_text(measurement):
+    low, high = measurement["interval_percent"]
+    return (f"Independent grading caught {measurement['caught']} of {measurement['drawn']} newly drawn single slips "
+            f"({measurement['detected_percent']}%, {measurement['confidence_percent']}% interval {low} to {high}%). "
+            f"{measurement['limitation']}")
+
+
+def _write_report(path, report, measurement):
+    body = json.dumps({"measured_strength": measurement, "release_evidence": False} | report,
+                      indent=2, sort_keys=True) + "\n"
     if path is None:
         print(body, end="")
     else:
@@ -614,10 +813,15 @@ def main(argv=None):
     if args[:1] == ["--worker"]:
         _worker(*(Path(value) for value in args[1:]))
         return 0
-    parser = argparse.ArgumentParser(description="Compare answers on identical synthetic inputs in two trusted trees.")
+    measurement = _measurement()
+    strength = _strength_text(measurement)
+    parser = argparse.ArgumentParser(description="Compare answers on identical synthetic inputs in two trusted trees.",
+                                     epilog=strength)
     parser.add_argument("paths", type=Path, nargs="+", metavar="PATH", help="base and head trees, or reports with --merge")
-    parser.add_argument("--report", type=Path, help="write the full report as JSON and remain quiet on a match")
-    parser.add_argument("--base-tag", help="record the release tag used for the base tree")
+    parser.add_argument("--report", type=Path, help="write the full JSON report to a file")
+    parser.add_argument("--base-tag", help="verify the base tree against this Git tag")
+    parser.add_argument("--self-check", action="store_true", help="allow a same-tree diagnostic without release evidence")
+    parser.add_argument("--previous-report", type=Path, help="complete answer report for the previous release")
     parser.add_argument("--merge", action="store_true", help="merge all shard reports and enforce the coverage floors")
     parser.add_argument("--work", type=Path, default=_ROOT / "_cx", help="parent for scratch output")
     parser.add_argument("--keep-work", action="store_true", help="keep scratch logs for diagnosis")
@@ -633,28 +837,46 @@ def main(argv=None):
             output = argparse.ArgumentParser(add_help=False)
             output.add_argument("--report", type=Path)
             if path := output.parse_known_args(args)[0].report:
-                _write_report(path, {"error": "Invalid answer gate arguments"})
+                _write_report(path, {"error": "Invalid answer gate arguments"}, measurement)
         raise
     try:
         if opt.merge:
+            if opt.self_check or opt.base_tag is not None:
+                raise ValueError("--self-check and --base-tag apply only when comparing source trees")
             report = _merge(opt.paths)
         else:
             if len(opt.paths) != 2:
                 raise ValueError("Specify a base tree and a head tree")
             base, head = (path.resolve() for path in opt.paths)
+            identity = _identify_trees(base, head, opt.base_tag, opt.self_check)
             opt.work.mkdir(parents=True, exist_ok=True)
             with ExitStack() as stack:
                 work = Path(tempfile.mkdtemp(dir=opt.work.resolve(), prefix="conv-answers-")) if opt.keep_work else Path(
                     stack.enter_context(tempfile.TemporaryDirectory(dir=opt.work.resolve(), prefix="conv-answers-")))
                 report = _compare(base, head, work, opt.shard, opt.id, opt.progress)
-            report["base_tag"] = opt.base_tag
+            report.update(identity)
+        prior_timeouts = set(report.get("previously_covered_timeouts", []))
+        if opt.previous_report:
+            prior_timeouts.update(report["not_compared"].keys() & _previous_coverage(opt.previous_report, report))
+        report["previously_covered_timeouts"] = sorted(prior_timeouts)
+        report["previous_coverage_checked"] = bool(opt.previous_report or report.get("previous_coverage_checked"))
     except Exception as exc:
-        _write_report(opt.report, {"error": str(exc), "base_tag": opt.base_tag, "shard": [opt.shard[0]+1, opt.shard[1]]})
-        parser.exit(1, f"Answer gate failed: {exc}\n")
+        _write_report(opt.report, {"error": str(exc), "base_tag": opt.base_tag, "self_check": opt.self_check,
+                                   "shard": [opt.shard[0]+1, opt.shard[1]]}, measurement)
+        parser.exit(1, f"Answer gate failed: {exc}\n{strength}\n")
     report["elapsed_seconds"] = round(time.perf_counter() - start, 3)
-    _write_report(opt.report, report)
     failed = (report["differences"] or report["shortfalls"] or report["unmatched_approvals"]
-              or report["requested_without_coverage"])
+              or report["requested_without_coverage"] or report["previously_covered_timeouts"])
+    report["release_evidence"] = bool(not failed and not report["self_check"] and report["base_tag"]
+                                      and report["head_clean"] and report["head_commit"]
+                                      and report["shard"] == [1, 1] and not report["requested_ids"])
+    _write_report(opt.report, report, measurement)
+    print(strength, file=sys.stderr)
+    if report["self_check"]:
+        print("Self-check only. Ineligible as release evidence.", file=sys.stderr)
+    for name in report["not_compared"]:
+        prior = " (covered in the previous release)" if name in prior_timeouts else ""
+        print(f"{name}: {_TOO_SLOW}{prior}", file=sys.stderr)
     if failed:
         print(f"Answer gate differences: {len(report['differences'])}. Coverage shortfalls: {report['shortfalls']}.",
               file=sys.stderr)
