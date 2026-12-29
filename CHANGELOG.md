@@ -22,8 +22,6 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
   describes the limits.
 - The names inside of a saved `.insets.json` are checked by the MCP server, too.
-- When windows of an older version are still open, the MCP server sends them no command that may name a file; the answer asks for them to be closed. Showing,
-  listing, placing and closing work with them as before.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
@@ -80,8 +78,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.11 — 2026-12-29
 
+1.3.10 was not published on PyPI; its changes are in this version.
+
 ### Fixed
 
+- Fullseye Studio: with NumPy 2.6.0 the completion no longer showed the arguments and the help of most NumPy functions (`np.linspace`, `np.sum` …).
 - `spc_ewma`: for a tiny `lam` the limits were 0 (cancellation), and a value exactly on a limit could be an alarm (last bit; `lam` below 1). `ucl` and `lcl`
   may differ from before in the last bits.
 - A CSV file from `fullseye.table_write_csv` with two columns was read with its line `# units:` as the names; a row whose first cell begins
@@ -220,6 +221,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are refused.
 - A command that an AI sends to a window (`fullseye_windows` with `action="do"`), such as `inset add {...}`, opens only files in the open folders.
   The process with the windows keeps the same rule, and the answers show `<root>` in place of whole paths. `fullseye.windows("do", ...)` and the command line work as before.
+- When windows of an older version are still open, the MCP server sends them no command that may name a file; the answer asks for them to be closed. Showing,
+  listing, placing and closing work with them as before.
 - A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
 - Without OpenCV, a jump in a video could show another frame than its number says (`.ts`, `.avi`, some `.mp4`) or fail (short `.mpg`, `.ts`, `.mjpeg`); the frame is right now, and
   outside of MP4, MOV, MKV and WebM a jump reads from the beginning, which takes longer.

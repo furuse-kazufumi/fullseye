@@ -22,7 +22,7 @@ import time
 import unicodedata
 
 PROTOCOL = 1
-#: What the process with the windows can do beyond version 1.3.11, told in every answer. "files": it opens only the files of the table that comes with a command.
+#: What the process with the windows can do beyond version 1.3.10, told in every answer. "files": it opens only the files of the table that comes with a command.
 CAN = ("files",)
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
