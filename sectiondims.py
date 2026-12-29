@@ -730,18 +730,26 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     return result
 
 
-def _fit_error(jac, gradients, section, *, model_error=0., chord=None):
-    """Propagate fit residuals into the requested dimensions. / 当てはめの残差を各寸法の誤差に伝える。"""
+def _fit_influence(jac, gradients):
+    """Sensitivity to each residual row. / 各残差行に対する感度。"""
     try:
         u, singular, v = np.linalg.svd(jac, full_matrices=False)
     except np.linalg.LinAlgError as exc:
         raise ValueError("Dimension fit failed to resolve the geometry") from exc
     if len(singular) < jac.shape[1] or singular[-1] <= 64*_EPS*singular[0]:
         raise ValueError("Dimension fit needs more independent points on the feature")
-    influence = ((gradients @ v.T)/singular) @ u.T
+    return ((gradients @ v.T)/singular) @ u.T
+
+
+def _residual_error(influence, section, model_error, chord):
     factor = 4. if chord is not None or section.source == "estimated" else 3.6
     bias = (section.chord if chord is None else chord) + 32*section.rounding + section.quantization + model_error
     return factor*section.sigma*np.linalg.norm(influence, axis=1) + bias*np.sum(np.abs(influence), axis=1)
+
+
+def _fit_error(jac, gradients, section, *, model_error=0., chord=None):
+    """Propagate fit residuals into the requested dimensions. / 当てはめの残差を各寸法の誤差に伝える。"""
+    return _residual_error(_fit_influence(jac, gradients), section, model_error, chord)
 
 
 def _circle(points, section):
@@ -1283,9 +1291,12 @@ def _sheet_seed(r, section, thickness_tol, straight_tol):
         mid = np.abs(relative @ _left(u)) < .4*t
         at_end = np.abs(relative @ u) <= 1.5*section.point_u + section.chord
         usable = mid & at_end
-        # 端の内点がない場合は段差のない一対の角で端面を拘束する。
-        # Without interior cap points, use aligned corner samples when present.
-        measured = bool(usable.any() or at_end[[0, -1]].all())
+        # 直線の端面は矢高に頼らず、板厚を横切る内点で裏付ける。
+        # A straight end needs interior evidence across the thickness within point error.
+        on_face = np.abs(relative @ u) <= 1.5*section.point_u
+        across = relative[on_face] @ _left(u)
+        measured = bool((mid & on_face)[1:-1].any() and np.ptp(across) > t/2)
+        # 観測の打ち切り位置は当てはめの範囲にのみ使う / A clipped end only bounds the fitted outline.
         ends.append((cap[usable] if usable.any() else cap[at_end], measured))
     return np.r_[start, math.atan2(u0[1], u0[0]), t, lengths, turns, radii], len(turns), ends
 
@@ -1368,9 +1379,11 @@ def _sheet_samples(x, count, points, ends=(), *, identify=False, derivative=Fals
     distances, parameters, normals = zip(*(face.closest(points) for face in faces))
     ds = np.asarray(distances)
     label = np.argmin(np.abs(ds), axis=0)
-    residual = ds[label, np.arange(len(points))]
+    ids = np.arange(len(points))
+    residual = ds[label, ids]
     if identify:
-        return residual, np.array([face.label for face in faces])[label]
+        return (residual, np.array([face.label for face in faces])[label],
+                np.asarray(parameters)[label, ids], np.asarray(normals)[label, ids])
     if not derivative:
         return np.r_[residual, _cap_residual(ends, pose)]
     # 最近点の位置は接線方向に動く。微分は法線方向への形の変化で求める。
@@ -1391,6 +1404,22 @@ def _sheet_samples(x, count, points, ends=(), *, identify=False, derivative=Fals
     return np.column_stack(columns)
 
 
+def _developed_length_error(influence, points, normals, ends, pose, section, model_error):
+    """Propagate the joint point error of contour and cap residuals. / 輪郭と端面で共有する点の誤差を伝える。"""
+    cap_a, cap_b = (end[0] for end in ends)
+    _, _, u, v = pose
+    samples = np.vstack([points, cap_a, cap_b])
+    axes = np.vstack([normals, np.broadcast_to(u, cap_a.shape), np.broadcast_to(v, cap_b.shape)])
+    unique, owners = np.unique(samples, axis=0, return_inverse=True)
+    # 同じ点の二つの射影を足してから独立な点の誤差を合成する。
+    # Sum coordinate sensitivities at each reused sample before combining independent points.
+    joint = np.zeros_like(unique)
+    np.add.at(joint, owners.ravel(), influence[:, None]*axes)
+    bias = section.chord + 32*section.rounding + section.quantization + model_error
+    factor = 4. if section.source == "estimated" else 3.6
+    return factor*section.sigma*np.linalg.norm(joint) + bias*np.sum(np.abs(influence))
+
+
 def _drawing_dimensions(x, count, k):
     lengths, turns, inner, _, _ = _sheet_path(x, count)
     t = x[3]
@@ -1403,14 +1432,9 @@ def _drawing_dimensions(x, count, k):
                  x[2]+np.r_[0., np.cumsum(turns)], lengths.sum()+theta @ (inner+k*t)]
 
 
-def _fit_sheet(ring, section, thickness_tol, straight_tol):
-    """Fit the shared flat and arc model. / 平面と円弧の共通モデルを当てはめる。"""
+def _solve_sheet(x, count, points, ends, section, thickness_tol, straight_tol):
     from scipy.optimize import least_squares
 
-    x, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
-    points = ring if section.sigma else _collinear(ring)
-    if count > 24 or len(points)*(count+1) > 250_000:
-        _check_budget("too many samples and bends for the sheet fit")
     turn = x[5+count:5+2*count]
     lower = np.r_[[-np.inf]*3, np.full(count+2, _EPS), np.where(turn > 0, _EPS, -math.pi+_EPS), np.zeros(count)]
     upper = np.r_[[np.inf]*(count+5), np.where(turn > 0, math.pi-_EPS, -_EPS), np.full(count, np.inf)]
@@ -1425,7 +1449,55 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol):
     allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
     if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
         raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
-    return fit, x, count, ends, points, rms
+    return fit, rms
+
+
+def _unsupported_sheet_flat(x, count, ring, point_u):
+    """Find an unsupported flat between same-sign turns. / 同方向の曲げの間の未観測直線部を探す。"""
+    length, turns, _, directions, normals = _sheet_path(x, count)
+    faces, _ = _sheet_faces(x, count)
+    for i in 1+np.flatnonzero(turns[:-1]*turns[1:] > 0.):
+        _check_budget()
+        for face in faces[1+4*i:3+4*i]:
+            delta = ring-face.a
+            along = delta @ directions[i]
+            inside = (along > point_u) & (along < length[i]-point_u)
+            samples = along[inside & (np.abs(delta @ normals[i]) <= point_u)]
+            if len(samples) < 2 or np.ptp(samples) <= 2*point_u:
+                return i
+    return None
+
+
+def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=False):
+    """Fit the shared flat and arc model. / 平面と円弧の共通モデルを当てはめる。"""
+    seed, count, ends = _sheet_seed(ring, section, thickness_tol, straight_tol)
+    points = ring if section.sigma else _collinear(ring)
+    if count > 24 or len(points)*(count+1) > 250_000:
+        _check_budget("too many samples and bends for the sheet fit")
+    fit, rms = _solve_sheet(seed, count, points, ends, section, thickness_tol, straight_tol)
+    while resolve_bends and count > 1:
+        support_u = section.point_u + 3*max(0., rms-section.sigma)
+        i = _unsupported_sheet_flat(fit.x, count, ring, support_u)
+        if i is None:
+            break
+        lengths, turns, radii, _, _ = _sheet_path(fit.x, count)
+        angle = turns[i-1]+turns[i]
+        message = "bent_sheet: adjacent bends lack a resolved intervening flat. Sample both faces of the flat"
+        if abs(angle) >= math.pi-_EPS:
+            raise ValueError(message)
+        # 弦を中間直線と誤認した場合、一つの円弧で同じ観測を説明できるか確認する。
+        # Test a single arc when a chord creates an unsupported straight segment.
+        radius = (np.abs(turns[i-1:i+1]) @ radii[i-1:i+1] + lengths[i])/abs(angle)
+        reduced = np.r_[fit.x[:4], np.delete(lengths, i), turns[:i-1], angle, turns[i+1:],
+                        radii[:i-1], radius, radii[i+1:]]
+        try:
+            trial, error = _solve_sheet(reduced, count-1, points, ends, section, thickness_tol, straight_tol)
+        except ValueError as exc:
+            raise ValueError(message) from exc
+        if error > rms+section.sigma+section.quantization+128*section.rounding:
+            raise ValueError(message)
+        fit, rms, count = trial, error, count-1
+    return fit, seed, count, ends, points, rms
 
 
 def _bend_wall(section, ring, polygon):
@@ -1443,7 +1515,7 @@ def _bend_wall(section, ring, polygon):
     except ValueError:
         return None
     thickness = float(fit.x[3])
-    residual, labels = _sheet_samples(fit.x, count, points, identify=True)
+    residual, labels, _, _ = _sheet_samples(fit.x, count, points, identify=True)
     if np.max(np.abs(residual)) > 2*section.point_u + section.chord + 128*section.rounding:
         return None
     observed = (labels[labels > 0]-1) % count
@@ -1489,16 +1561,21 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
     noise or set it to zero when there is no point noise. Decimal file grids
     contribute a separate coordinate allowance, reported as ``rounding_mm``.
-    For a coarse mesh set
-    ``chord_error_mm`` to the maximum boundary sag. ``uncertainty`` gives individual
-    absolute half-widths. The developed length needs observable end faces. Invalid
-    or ambiguous geometry, including a 180-degree return, raises ``ValueError``.
+    Set ``chord_error_mm`` to the maximum boundary sag for a coarse mesh.
+    ``uncertainty`` gives absolute half-widths. Separate bends in the same
+    direction need a sampled flat between them. An end face requires observed
+    samples between the opposing flats. Leave artificial closures unsampled.
+    An unobserved end gives ``None`` for its leg lengths and developed length.
+    Thickness remains available for a resolved outline. Invalid or ambiguous
+    geometry, including a 180-degree return, raises ``ValueError``.
     Large searches can refuse within the 5 s work limit.
 
     一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
     曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
     ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
     ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
+    同方向の二つの曲げの間には観測した直線部が必要。端面には対向する面の間の実測点が必要で、人工の閉鎖辺は点を補間しない。
+    片端が未観測なら、その脚長と展開長は ``None`` とし、解像した板厚を返す。
     雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
     """
     op = "bent_sheet"
@@ -1508,27 +1585,42 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     section = _section(rings, noise_mm, op, chord_error_mm)
     if len(section.rings) != 1:
         raise ValueError(f"{op}: a bent sheet section is one ring. Isolate one sheet without holes")
-    fit, x, count, ends, points, rms = _fit_sheet(section.rings[0], section, thickness_tol, straight_tol)
+    fit, x, count, ends, points, rms = _fit_sheet(section.rings[0], section, thickness_tol, straight_tol,
+                                                 resolve_bends=True)
 
     values = _drawing_dimensions(fit.x, count, k or 0.)
     # 展開長・仮想交点にも相関を含める / Include covariance in developed length and virtual sharps.
     d = np.eye(len(fit.x))*1e-6
     gradients = np.column_stack([(_drawing_dimensions(fit.x+h, count, k or 0.) -
                                   _drawing_dimensions(fit.x-h, count, k or 0.))/(2e-6) for h in d])
-    half = _fit_error(fit.jac, gradients, section, model_error=3*max(0., rms-section.sigma))
+    model_error = 3*max(0., rms-section.sigma)
+    influence = _fit_influence(fit.jac, gradients)
+    half = _residual_error(influence[:-1], section, model_error, None)
     half[0] = math.hypot(half[0], abs(fit.x[3]-x[3])/2)
     t = float(values[0])
     bends, bend_u, legs, leg_u = [], [], [], []
-    _, labels = _sheet_samples(fit.x, count, points, identify=True)
+    _, labels, fractions, normals = _sheet_samples(fit.x, count, points, identify=True)
     steps = []
     end_measured = all(measured for _, measured in ends)
     if not end_measured:
-        steps.append("Sample both end faces to resolve developed length")
+        steps.append("Sample both end faces to resolve terminal leg lengths and developed length")
+    flat_length = flat_error = None
+    if k is not None and end_measured:
+        flat_length = section.mm(values[-1])
+        _, pose = _sheet_faces(fit.x, count)
+        flat_error = section.mm(_developed_length_error(influence[-1], points, normals, ends, pose, section, model_error))
     for i in range(count):
         ai, ri, ro = (1+i, 1+count+i, 1+2*count+i)
         theta, u_theta = float(values[ai]), float(half[ai])
         if theta <= u_theta or math.pi-theta <= u_theta or values[ro] <= half[ro]:
             raise ValueError(f"{op}: a bend is within fit uncertainty. Sample longer flats and both curved faces")
+        # 弧が両接線から離れた位置で観測されることを確認する / Require arc evidence away from both tangents.
+        on_arc = (labels == i+1) | (labels == count+i+1)
+        radius = np.where(labels[on_arc] == i+1, values[ri], values[ro])
+        f = fractions[on_arc]
+        clearance = 2*radius*np.sin(theta*np.minimum(f, 1-f)/2)**2
+        if not np.any(clearance > section.point_u):
+            raise ValueError(f"{op}: a bend lacks resolved curved samples between the flats")
         source = "tangent-to-both-flats"
         inner = points[labels == i+1]
         if len(inner) >= 3 and values[ri] > section.point_u:
@@ -1553,6 +1645,6 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
                                      math.degrees(half[ids[3]])])))
     return {"thickness_mm": section.mm(t), "rounding_mm": section.mm(section.quantization),
             "legs": legs, "bends": bends, "k_factor": k, "next_steps": steps,
-            "flat_length_mm": section.mm(values[-1]) if k is not None and end_measured else None, **section.noise(),
+            "flat_length_mm": flat_length, **section.noise(),
             "uncertainty": {"thickness_mm": section.mm(half[0]), "legs": leg_u, "bends": bend_u,
-                            "flat_length_mm": section.mm(half[-1]) if k is not None and end_measured else None}}
+                            "flat_length_mm": flat_error}}

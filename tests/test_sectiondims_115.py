@@ -62,7 +62,7 @@ def bent_sheet_ring(straights, bends_deg, t, r_in, step=0.1, phi0=0.0):
     pts.append(p)
     nrm.append(np.array([-d[1], d[0]]))
     M, N = np.array(pts), np.array(nrm)
-    ring = np.vstack([M - N * t / 2, (M + N * t / 2)[::-1]])
+    ring = np.vstack([M - N * t / 2, M[-1], (M + N * t / 2)[::-1], M[0]])
     out, inn = [], []
     for i, s in enumerate(straights):
         o = ii = s

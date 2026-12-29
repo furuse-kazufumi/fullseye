@@ -131,6 +131,55 @@ def test_sheet_tolerances_change_acceptance():
         fs.bent_sheet([ring], thickness_tol=.05, straight_tol_deg=.05, noise_mm=.001)
 
 
+@pytest.mark.parametrize("clip_last", [False, True])
+@pytest.mark.parametrize("chord", [0., 5*(1-math.cos(math.pi/128))])
+def test_cutoff_between_flanks_does_not_measure_the_missing_end(clip_last, chord):
+    ring = _right_angle_sheet(3., 2., 12., 8.)
+    far_corners = len(ring)//2
+    ring[[0, -1], 1] += 1.5
+    if clip_last:
+        ring[[far_corners-1, far_corners], 0] += 1.
+    else:
+        ring = np.insert(ring, far_corners, [-8., 4.], axis=0)
+    out = fs.bent_sheet([ring], noise_mm=0., chord_error_mm=chord, k_factor=.4)
+    err = out["uncertainty"]
+    assert out["thickness_mm"] == pytest.approx(2.)
+    assert out["bends"][0]["inner_radius_mm"] == pytest.approx(3.)
+    assert out["flat_length_mm"] is None and err["flat_length_mm"] is None
+    legs = sorted(zip(out["legs"], err["legs"]), key=lambda pair: -abs(pair[0]["direction_deg"]-90.))
+    for key, truth in (("straight_length_mm", 8.), ("inside_length_mm", 11.), ("outside_length_mm", 13.)):
+        assert legs[1][0][key] is None and legs[1][1][key] is None
+        if clip_last:
+            assert legs[0][0][key] is None and legs[0][1][key] is None
+        else:
+            assert abs(legs[0][0][key]-truth) <= legs[0][1][key]
+
+
+def test_gapped_arc_chord_does_not_become_an_extra_bend():
+    radius, thickness, a, b = 2., 1.5, 16., 15.
+    theta = (np.pi/2)*np.r_[np.linspace(0., .31, 10), np.linspace(.69, 1., 8)]
+    arc = np.column_stack([np.cos(theta), np.sin(theta)])
+    faces = [np.vstack([np.c_[np.full(6, rad), np.linspace(-a, -1., 6)],
+                        rad*arc, np.c_[np.linspace(-1., -b, 6), np.full(6, rad)]])
+             for rad in (radius+thickness, radius)]
+    middle = radius+thickness/2
+    outline = np.vstack([faces[0], [-b, middle], faces[1][::-1], [middle, -a]])
+    result = fs.bent_sheet([outline], noise_mm=0., k_factor=.4)
+    bend, = result["bends"]
+    assert bend["angle_deg"] == pytest.approx(90.)
+    assert bend["inner_radius_mm"] == pytest.approx(radius)
+    assert result["thickness_mm"] == pytest.approx(thickness)
+    assert result["flat_length_mm"] == pytest.approx(a+b+np.pi/2*(radius+.4*thickness))
+
+
+def test_developed_length_covers_noise_in_shared_end_samples():
+    ring, _, _, flat = bent_sheet_ring([8., 10.], [75.], 1.6, 2.4, step=.62)
+    sigma, k = .011, .38
+    ring += np.random.default_rng(214).normal(0., sigma, ring.shape)
+    result = fs.bent_sheet([ring], noise_mm=sigma, k_factor=k)
+    assert abs(result["flat_length_mm"]-flat(k)) <= result["uncertainty"]["flat_length_mm"]
+
+
 def test_facade_ledger_help_and_mesh_example():
     import typed_catalog
 
