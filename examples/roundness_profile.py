@@ -1,4 +1,4 @@
-"""真円度を角度別に測る / Measure signed roundness and flag a missing arc.
+"""真円度と欠測・外れ点を示す / Measure roundness and flag missing and stray samples.
 
 Run with ``py -3.11 examples/roundness_profile.py``.
 """
@@ -34,10 +34,25 @@ def main():
     assert gap["highest_resolved_order"] == 3
     assert gap["lobe_count_candidate"] == 2 and gap["lobe_count"] is None
     assert gap["waviness_resolved"] is None
+
+    burr = points.copy()
+    burr[73] += 12. * np.array([np.sin(theta[73]), np.cos(theta[73])])
+    screened = fs.roundness_profile(burr, source_max_order=5)
+    np.testing.assert_array_equal(screened["stray_indices"], [73])
+    raw = form + wave
+    expected = raw.copy()
+    expected[73] += 12.
+    assert screened["status"] == "stray_points" and screened["roundness_confirmed"] is False
+    np.testing.assert_allclose(screened["peak_to_valley_px"], np.ptp(expected), atol=.03)
+    np.testing.assert_allclose(screened["inlier_peak_to_valley_px"], np.ptp(raw), atol=.03)
+
     print(f"Reference {result['reference_circle']}, radius {result['radius_px']:.3f} px")
     print(f"Peak to valley {result['peak_to_valley_px']:.3f} px, RMS {result['rms_px']:.3f} px")
     print(f"Dominant lobes {result['lobe_count']}, missing arc {gap['missing_arcs_deg'][0]}, "
           f"gapped sampling resolves through order {gap['highest_resolved_order']}")
+    print(f"Burr at input row {screened['stray_indices'][0]}, "
+          f"all-point span {screened['peak_to_valley_px']:.3f} px, "
+          f"retained span {screened['inlier_peak_to_valley_px']:.3f} px")
 
 
 if __name__ == "__main__":

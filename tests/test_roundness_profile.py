@@ -49,6 +49,111 @@ def test_roundness_profile_uneven_samples_and_noise_resolve_only_measured_wavine
     assert np.std(r["residual_px"]) == pytest.approx(0.08, abs=0.02)
 
 
+@pytest.mark.parametrize("scale", [1e-110, 1., 1e110])
+def test_roundness_profile_reports_stray_input_rows_and_preserves_raw_span(scale):
+    theta = (np.arange(360) + 0.3) * (2 * np.pi / 360)
+    truth = -1.7 * np.sin(5 * theta)
+    contaminated = truth.copy()
+    contaminated[[47, 248]] += [12., -9.]
+    points = _outline(theta, contaminated)
+    permutation = np.random.default_rng(713).permutation(len(theta))
+    supplied = np.ma.array(np.vstack([points[permutation], points[248], [np.inf, 1.]]) * scale)
+    supplied[-1, 1] = np.ma.masked
+    result = fs.roundness_profile(supplied, source_max_order=5)
+    expected_rows = np.r_[np.flatnonzero(np.isin(permutation, [47, 248])), 360]
+    np.testing.assert_array_equal(result["stray_indices"], expected_rows)
+    assert result["status"] == "stray_points" and result["coverage_status"] == "ok"
+    assert result["roundness_confirmed"] is False
+    np.testing.assert_allclose(result["center_rc"] / scale, [31.5, 72.25], atol=1e-7)
+    assert result["radius_px"] / scale == pytest.approx(40., abs=1e-7)
+    raw_radial = np.linalg.norm(points - result["center_rc"] / scale, axis=1)
+    assert result["peak_to_valley_px"] / scale == pytest.approx(np.ptp(raw_radial), abs=1e-10)
+    assert result["peak_to_valley_px"] / scale == pytest.approx(np.ptp(contaminated), abs=3e-6)
+    assert result["inlier_peak_to_valley_px"] / scale == pytest.approx(3.4, abs=.002)
+    actual = np.deg2rad(result["angle_deg"])
+    assert len(actual) == 358
+    np.testing.assert_allclose(result["waviness_px"] / scale, -1.7 * np.sin(5 * actual), atol=3e-6)
+    assert result["fitted_peak_to_valley_px"] / scale == pytest.approx(3.4, abs=.002)
+
+
+def test_roundness_profile_corrects_circle_after_a_cluster_crosses_the_seam():
+    theta = np.deg2rad(np.arange(360.))
+    contaminated = (np.arange(360) < 18) | (np.arange(360) >= 342)
+    noise = np.random.default_rng(142).normal(0., .04, len(theta))
+    radial = 1.2 * np.sin(11 * theta + .3) + noise - 14.0 * contaminated
+    result = fs.roundness_profile(_outline(theta, radial), max_order=12, source_max_order=11)
+    np.testing.assert_array_equal(result["stray_indices"], np.flatnonzero(contaminated))
+    assert result["status"] == "stray_points"
+    assert result["coverage_status"] == "partial_outline"
+    np.testing.assert_allclose(result["missing_arcs_deg"], [[341., 378.]], atol=.1)
+    np.testing.assert_allclose(result["center_rc"], [31.5, 72.25], atol=.06)
+    assert result["radius_px"] == pytest.approx(40., abs=.05)
+    assert result["roundness_confirmed"] is False and result["lobe_count"] is None
+
+
+@pytest.mark.parametrize(("sigma", "confirmed"), [(.08, True), (2.3, False)])
+def test_roundness_profile_separates_fitted_span_from_noise(sigma, confirmed):
+    theta = np.deg2rad(np.arange(540.) * 2 / 3)
+    noise = np.random.default_rng(5819).normal(0., sigma, len(theta))
+    truth = 1.1 * np.sin(7 * theta)
+    result = fs.roundness_profile(_outline(theta, truth + noise), source_max_order=7)
+    assert result["status"] == "ok" and result["stray_indices"].size == 0
+    assert result["noise_px"] == pytest.approx(sigma, rel=.14)
+    assert result["peak_to_valley_px"] == result["inlier_peak_to_valley_px"]
+    fitted = result["fitted_peak_to_valley_px"]
+    uncertainty = result["peak_to_valley_uncertainty_px"]
+    assert abs(fitted - 2.2) <= uncertainty
+    assert result["roundness_confirmed"] is confirmed
+    assert bool(fitted > uncertainty) is confirmed
+    if not confirmed:
+        assert result["peak_to_valley_px"] > 3 * fitted
+
+
+@pytest.mark.parametrize("count", [49, 73])
+def test_roundness_profile_withholds_roundness_for_localized_sparse_departures(count):
+    theta = np.arange(count) * (2 * np.pi / count)
+    noise = np.random.default_rng(104).normal(0., .85, count)
+    contamination = (np.arange(count) >= 10) & (np.arange(count) < 10 + count // 10)
+    result = fs.roundness_profile(_outline(theta, noise + 12. * contamination), source_max_order=5,
+                                 max_gap_deg=45.)
+    assert result["coverage_status"] == "ok"
+    assert result["peak_to_valley_px"] > 10.
+    assert result["roundness_confirmed"] is False
+
+
+def test_roundness_profile_keeps_both_noise_indistinguishable_lobe_candidates():
+    theta = np.deg2rad(np.arange(360.))
+    noise = np.random.default_rng(2851).normal(0., .15, len(theta))
+    result = fs.roundness_profile(_outline(theta, 2.2 * np.sin(3 * theta) - 2.13 * np.cos(7 * theta) + noise),
+                                  source_max_order=7)
+    assert result["status"] == "ok" and result["roundness_confirmed"] is True
+    assert result["lobe_count"] is None and result["waviness_resolved"] is None
+    assert set(result["lobe_count_candidates"]) == {3, 7}
+    assert result["lobe_count_candidates"][0] == result["lobe_count_candidate"]
+
+
+@pytest.mark.parametrize("max_order", [8, 15])
+def test_roundness_profile_never_clips_a_smooth_high_order_lobe(max_order):
+    theta = np.deg2rad(np.arange(180.) * 2.)
+    truth = -2.2 * np.cos(15 * theta)
+    result = fs.roundness_profile(_outline(theta, truth), max_order=max_order, source_max_order=15)
+    assert result["status"] == "ok" and result["stray_indices"].size == 0
+    assert result["deviation_px"].min() == pytest.approx(-2.2, abs=1e-7)
+    assert result["deviation_px"].max() == pytest.approx(2.2, abs=1e-7)
+    assert result["roundness_confirmed"] is (max_order == 15)
+
+
+def test_roundness_profile_preserves_a_smooth_lobe_with_clustered_bearings():
+    rng = np.random.default_rng(9)
+    theta = np.r_[2 * np.pi * (np.arange(69) + rng.uniform(-.42, .42, 69)) / 69,
+                  rng.uniform(0., .4, 34)]
+    truth = 3. * np.cos(6 * theta + .3) + .93 * np.sin(2 * theta)
+    result = fs.roundness_profile(_outline(theta, truth), source_max_order=6)
+    assert result["status"] == "ok" and result["stray_indices"].size == 0
+    assert len(result["angle_deg"]) == len(theta)
+    assert result["harmonic_amplitude_px"][6] == pytest.approx(3., abs=.001)
+
+
 def test_roundness_profile_reports_gap_across_seam_without_filling_it():
     angles = np.arange(25., 331.)
     theta = np.deg2rad(angles)
@@ -62,6 +167,7 @@ def test_roundness_profile_reports_gap_across_seam_without_filling_it():
     assert r["lobe_count"] is None and r["waviness_resolved"] is None
     assert r["lobe_count_candidate"] == 5
     assert r["harmonic_amplitude_px"][5] == pytest.approx(2.0, abs=0.03)
+    assert r["roundness_confirmed"] is False
 
 
 def test_roundness_profile_drops_rows_with_any_masked_coordinate():
@@ -140,6 +246,8 @@ def test_roundness_profile_reports_unavailable_harmonics_for_weak_coverage():
         theta = np.deg2rad(degrees)
         r = fs.roundness_profile(_outline(theta, np.zeros(theta.size)))
         assert r["waviness_px"] is None and r["lobe_count"] is None
+        assert r["noise_px"] is None and r["peak_to_valley_uncertainty_px"] is None
+        assert r["roundness_confirmed"] is False
         np.testing.assert_allclose(r["deviation_px"], 0., atol=1e-7)
         assert r["missing_arcs_deg"].size > 0
     theta = np.deg2rad(np.arange(360.))
