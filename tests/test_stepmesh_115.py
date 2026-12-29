@@ -1015,6 +1015,29 @@ def test_grazing_faces_distinguish_separation_from_intersection():
         S._check_crossings(np.vstack((a, b)), f, owners)
 
 
+def test_derivative_jump_bound_for_a_trim_ending_near_a_knot():
+    p = np.array([[[0., 0., 0.], [0., 1., 0.]], [[.5, 0., 0.], [.5, 1., 0.]],
+                  [[1., 0., 1.], [1., 1., 1.]]])
+    knots = np.array([0., 0., .5, 1., 1.]), np.array([0., 0., 1., 1.])
+    surface = S.SplineSurface(p, (1, 1), knots, None, S._spend)
+    start, stop = np.array([.4, 0.]), np.array([.5 + 1e-10, .9])
+    fraction = (.5 - start[0]) / (stop[0] - start[0])
+    at_knot = start + fraction * (stop - start)
+    chord = surface.eval(*start) + fraction * (surface.eval(*stop) - surface.eval(*start))
+    actual = np.linalg.norm(surface.eval(*at_knot) - chord)
+    assert 0 < actual <= surface.linear_error(np.array([[start, stop]]))[0] < 1e-8
+
+
+def test_step_memory_budget_refuses_before_parsed_entities_grow(monkeypatch):
+    text = cylinder()
+    with monkeypatch.context() as m:
+        m.setattr(S, "_MAX_ALLOC_BYTES", 4 * len(text))
+        with pytest.raises(S.StepError, match="storing entit") as exc:
+            _read(text)
+        assert exc.value.reason == "memory_limit"
+    assert _read(text)[1]["closed"]
+
+
 @pytest.mark.parametrize("support", ["extrusion", "spline extrusion"])
 def test_linear_extrusion_signed_cylinder(support):
     r, h = 4., 5.

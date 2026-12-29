@@ -37,6 +37,7 @@ geometry and provides no continuous Hausdorff bound or EXPRESS conformance check
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from fractions import Fraction
@@ -44,6 +45,7 @@ from heapq import heappop, heappush
 import math
 import os
 import re
+from sys import getsizeof
 from time import monotonic
 import warnings
 
@@ -59,6 +61,8 @@ MAX_BYTES = 256 * 1024 * 1024
 MAX_ENTITIES = 5_000_000
 MAX_DEPTH = 64
 MAX_WORK = 64_000_000
+_MAX_ALLOC_BYTES = 300_000_000
+_ARRAY_BLOCK = 8192
 _MAX_GEOMETRY_SECONDS = 40.
 _MAX_UNCERTAINTY_MM = 0.01
 _REPAIR_FRACTION = 1 / 6
@@ -103,6 +107,7 @@ _REFUSAL = {
     "tolerance": "The mesh cannot meet the requested chord tolerance. Try a larger tolerance, or export STL or 3MF.",
     "topology": "The solid boundary could not be verified. Repair the closed shell before exporting it again.",
     "work_limit": "This STEP file needs too much work to verify here. Export a smaller part, or export STL or 3MF.",
+    "memory_limit": "This reader could not handle this part within its memory limit.",
     "invalid_file": "This STEP file could not be read as exported. Export it again as a STEP solid, STL or 3MF.",
 }
 
@@ -115,6 +120,7 @@ class _Work:
     def __init__(self, limit):
         self.limit = limit
         self.used = 0
+        self.retained = 0
         self.deadline = monotonic() + _MAX_GEOMETRY_SECONDS
 
 
@@ -131,6 +137,29 @@ def _spend(amount, operation):
     if monotonic() > work.deadline:
         raise StepError("STEP: geometry time limit of %g seconds exceeded while %s"
                         % (_MAX_GEOMETRY_SECONDS, operation), reason="work_limit")
+
+
+def _memory(size, operation, *, retain=False):
+    # Budget for buffers owned by this read, including temporary array copies.
+    # 一時配列のコピーを含め、この読み込みが保持する領域を予算に入れる。
+    work = _WORK.get()
+    if work is None:
+        return
+    if work.retained + int(size) > _MAX_ALLOC_BYTES:
+        raise StepError("STEP: memory budget exceeded while " + operation, reason="memory_limit")
+    if retain:
+        work.retained += int(size)
+
+
+@contextmanager
+def _memory_scope():
+    work = _WORK.get()
+    retained = work.retained if work is not None else 0
+    try:
+        yield
+    finally:
+        if work is not None:
+            work.retained = retained
 
 
 # ---------------------------------------------------------------- Part 21 syntax / 交換ファイル構文
@@ -207,6 +236,7 @@ def _parse_params(s, pos, max_depth, depth=1):
     start = _TOKEN.match(s, pos)
     if start is None or start["p"] != "(":
         raise StepError("STEP: expected '(' before parameters")
+    _memory(64, "storing entity parameters", retain=True)
     i, values = start.end(), []
     while True:
         m = _TOKEN.match(s, i)
@@ -235,6 +265,8 @@ def _parse_params(s, pos, max_depth, depth=1):
             val = None if tok == "$" else "*"
         else:
             val = tok
+        _memory(24 + getsizeof(val) + (getsizeof(tok) if kind == "kw" else 0),
+                "storing entity parameters", retain=True)
         values.append(val)
         separator = _TOKEN.match(s, i)
         if separator is None or separator["p"] not in (",", ")"):
@@ -265,6 +297,7 @@ def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
         if len(ent) >= max_entities:
             raise StepError("STEP: more than %d entities" % max_entities)
         _spend(1, "reading entities")
+        _memory(144, "storing entities", retain=True)
         if i < n and s[i] == "(":                           # Complex entity / 複合要素
             i += 1
             parts = []
@@ -597,6 +630,7 @@ def _spline_surface(model, ref, mm):
     if any(flag not in ("T", "F", "U") for flag in (u_closed, v_closed)) or self_crossing not in ("F", "U"):
         raise StepError("STEP: invalid closure or a self-intersecting B-spline surface",
                         reason="unsupported_trim")
+    _memory(768 * sum(map(len, control)), "loading spline surface control points", retain=True)
     points = np.asarray([[_point(model, r) * mm for r in row] for row in control])
     if points.ndim != 3 or points.shape[-1] != 3:
         raise StepError("STEP: a B-spline surface must have a rectangular control net")
@@ -680,6 +714,7 @@ def _curve(model, ref, mm):
 
 
 def _bspline(degree, ctrl, mults, knots, weights):
+    _memory(192 * len(ctrl), "loading spline curve control points", retain=True)
     points = np.asarray(ctrl)
     U = knot_vector(degree, len(points), mults, knots)
     net = homogeneous(points - points[0], weights)
@@ -811,6 +846,8 @@ class _Extrusion:
         c = self.curve
         axis = self.direction
         origin = c.ctrl[0]
+        _memory(1536 * len(c.ctrl) + 128 * sum(len(e.ts) for e in edges),
+                "building the spline chart of an extrusion", retain=True)
         heights = np.concatenate([(edge.points() - origin) @ axis for edge in edges])
         profile = (c.ctrl - origin) @ axis
         lo, hi = heights.min() - profile.max() - tol, heights.max() - profile.min() + tol
@@ -909,9 +946,12 @@ def _sample_curve(c, ta, tb, tol, limit):
             bound = math.hypot(c.a * math.cosh(t), c.b * math.sinh(t))
         step = min(math.pi / 2, math.sqrt(8 * (tol / bound)))
         count = max(2, _segments(abs(tb - ta), step, limit - 1))
+        _memory(8 * (count + 1), "storing conic edge stations", retain=True)
         _spend(count, "sampling conic edges")
         return np.linspace(ta, tb, count + 1)
-    return curve_stations(c.net, c.knots, c.degree, ta, tb, tol, limit, _spend)
+    ts = curve_stations(c.net, c.knots, c.degree, ta, tb, tol, limit, _spend, _memory)
+    _memory(ts.nbytes, "storing spline edge stations", retain=True)
+    return ts
 
 
 # ---------------------------------------------------------------- Polygon triangulation / 多角形の三角形分割
@@ -1042,6 +1082,7 @@ def _check_rings(rings, contacts=()):
 
 def _ear_clip(P, ring, metric=(1.0, 1.0), curved=None):
     """Clip the best-shaped valid ear from a CCW polygon. 反時計回りの多角形から形状のよい耳を順次切る。"""
+    _memory(640 * len(ring), "triangulating face boundaries")
     idx = np.array(ring)
     tris = []
     uv = P
@@ -1339,6 +1380,7 @@ def _align_band_edges(faces, edges):
                     pending.append(other)
         seen.update(phases)
         count = max(len(edges[e].ts) - 1 for e in phases)
+        _memory(8 * len(phases) * (count + len(phases) + 1), "aligning periodic edge stations", retain=True)
         stations = np.r_[np.arange(count) / count, [origin % 1. for origin, _ in phases.values()]]
         for edge, (origin, sign) in phases.items():
             e = edges[edge]
@@ -1393,6 +1435,7 @@ def _sample_face_loop(surf, loop, points, chart, allowance):
 
 def _refine_spline_trim(surf, edge, allowance, tol, limit):
     # Split the shared edge before either incident face is built. / 隣接面を分割する前に共有辺の標本を増やす。
+    _memory(544 * len(edge.ts), "projecting a spline trim")
     xyz = edge.points()
     uv, _ = surf.params(xyz)
     uv = surf.trim_parameters(xyz, uv)
@@ -1402,10 +1445,13 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
         segments = np.stack((uv[:-1], uv[1:]), axis=1)
         refine = surf.linear_error(segments) > tol
         if not refine.any():
+            _memory(24 * len(edge.ts), "storing a spline trim chart", retain=True)
             return edge.ts, uv
-        if len(edge.ts) + np.count_nonzero(refine) > limit:
+        count = len(edge.ts) + np.count_nonzero(refine)
+        if count > limit:
             raise StepError("STEP: B-spline trim cannot meet its chord tolerance within the point limit",
                             reason="tolerance")
+        _memory(544 * count, "refining a spline trim")
         mids = edge.ts[:-1] + np.diff(edge.ts) / 2
         if np.any((mids[refine] == edge.ts[:-1][refine]) | (mids[refine] == edge.ts[1:][refine])):
             raise StepError("STEP: B-spline trim cannot be refined further in its parameter plane",
@@ -1425,7 +1471,9 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
 
 def _grid(surf, low, high, rows, axis, low_pole, high_pole):
     """Triangulate a parameter strip, collapsing singular rows. 特異な行を一点にまとめながら帯を分割する。"""
-    _spend((rows + 1) * len(low), "sampling a periodic surface")
+    count = (rows + 1) * len(low)
+    _spend(count, "sampling a periodic surface")
+    _memory(256 * count, "sampling a periodic surface")
     ratio = np.linspace(0., 1., rows + 1)[:, None, None]
     uv = (low[None] + ratio * (high - low)[None]).reshape(-1, 2)
     width = len(low)
@@ -1821,12 +1869,19 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
     metric = _metric(surf, uv)
     while len(uv) < limit:
         _spend(4 * len(faces), "refining surface triangles")
-        edge_uses = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
-        edges, inverse = np.unique(np.sort(edge_uses, axis=1), axis=0, return_inverse=True)
-        eid = inverse.reshape(-1, 3)
+        _memory(1024 * len(faces) + 96 * len(uv), "refining surface triangles")
         stride = len(uv)
+        left, right = faces.ravel(), faces[:, [1, 2, 0]].ravel()
+        keys = np.minimum(left, right) * stride + np.maximum(left, right)
+        unique, inverse = np.unique(keys, return_inverse=True)
+        edges = np.column_stack(np.divmod(unique, stride))
+        del keys, unique, left, right
+        eid = inverse.reshape(-1, 3)
         fixed = np.isin(edges @ [stride, 1], boundary @ [stride, 1])
         mids = uv[edges].mean(axis=1)
+        # A midpoint that rounds to an endpoint cannot improve the mesh.
+        # 端点へ丸められる中点では、分割を進めても改善しない。
+        fixed |= np.any(np.all(mids[:, None] == uv[edges], axis=2), axis=1)
         midpoint_error = np.linalg.norm(surf.eval(*mids.T) - xyz[edges].mean(axis=1), axis=1)
         mid_uv = uv[faces].mean(axis=1)
         triangles = xyz[faces]
@@ -1868,6 +1923,8 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         midpoint[selected] = np.arange(len(uv), len(uv) + len(selected))
         corners = np.column_stack((faces, midpoint[eid]))
         mask = (corners[:, 3:] >= 0) @ [1, 2, 4]
+        added_faces = np.count_nonzero(corners[:, 3:] >= 0)
+        _memory(1024 * (len(faces) + added_faces) + 96 * (len(uv) + len(selected)), "splitting surface triangles")
         faces = np.vstack([corners[mask == k][:, pattern].reshape(-1, 3) for k, pattern in enumerate(_TRI_SPLITS)])
         uv = np.vstack((uv, mids[selected]))
         xyz = np.vstack((xyz, surf.eval(*mids[selected].T)))
@@ -1951,6 +2008,7 @@ def _split_planar_lobes(surf, uv, xyz, pinch, tol, limit):
 
 def _triangulate(surf, outer, xyz, holes, tol, limit, contacts=()):
     boundaries = [hole for hole, _ in holes]
+    _memory(640 * (len(outer) + sum(map(len, boundaries))), "assembling a face polygon")
     _check_rings([outer, *boundaries], contacts)
     if isinstance(surf, _BOUNDED_PATCHES) and (surf.periodic_u or surf.periodic_v) and not holes:
         strip = _seamed_strip(surf, outer, xyz, tol, limit)
@@ -2089,6 +2147,7 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
             tri, start, end, coincident = tri[keep], start[keep], end[keep], coincident[keep]
     if not len(tri):
         raise StepError("STEP: no triangles for a face")
+    _memory(96 * len(tri), "recording face triangle parameters")
     if len(xyz) > limit:
         error = _face_chord_error(surf, uv[tri], xyz[tri], radial, caps)
         raise StepError("STEP: face exceeds max_points_per_face %d (sampled patch deviation %.9g mm)" % (limit, error),
@@ -2100,6 +2159,7 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
 
 # ---------------------------------------------------------------- Mesh validation / メッシュの検査
 def _join_meshes(parts):
+    _memory(2 * sum(v.nbytes + f.nbytes for v, f in parts), "joining mesh arrays")
     vertices, faces = [], []
     offset = 0
     for v, f in parts:
@@ -2112,6 +2172,7 @@ def _join_meshes(parts):
 def _weld(vertices, faces):
     """Weld only within one shell. 一つのシェル内でだけ頂点を結合する。"""
     _spend(len(vertices) + len(faces), "joining shell vertices")
+    _memory(144 * len(vertices) + 96 * len(faces), "joining shell vertices")
     if not np.isfinite(vertices).all():
         raise StepError("STEP: a mesh has non-finite coordinates")
     vertices, inv = np.unique(vertices, axis=0, return_inverse=True)
@@ -2119,12 +2180,19 @@ def _weld(vertices, faces):
     tree = cKDTree(vertices)
     eps = _slop(vertices)
     # Count near pairs before allocating them. / 近接する組は配列を確保する前に数える。
-    _spend((tree.count_neighbors(tree, eps) - len(vertices)) // 2, "checking vertices for welding")
+    count = (tree.count_neighbors(tree, eps) - len(vertices)) // 2
+    _spend(count, "checking vertices for welding")
+    _memory(144 * len(vertices) + 96 * len(faces) + 80 * count, "welding nearby vertices")
     pairs = tree.query_pairs(eps, output_type="ndarray")
     if len(pairs):
         _, group = _components(pairs, len(vertices))
         _, first, inv = np.unique(group, return_index=True, return_inverse=True)
-        vertices, faces = vertices[first], inv.reshape(-1)[faces]
+        joined = vertices[first]
+        for start in range(0, len(vertices), _ARRAY_BLOCK):
+            sl = slice(start, start + _ARRAY_BLOCK)
+            if np.any(np.linalg.norm(vertices[sl] - joined[inv[sl]], axis=1) > eps):
+                raise StepError("STEP: a chain of nearby vertices would move a boundary too far", reason="topology")
+        vertices, faces = joined, inv.reshape(-1)[faces]
     used, index = np.unique(faces, return_inverse=True)
     return vertices[used], index.reshape(faces.shape)
 
@@ -2158,12 +2226,18 @@ def _components(links, size):
 
 def _check_shell_edges(vertices, faces, owners, partial):
     _spend(3 * len(faces), "checking the shell's triangle edges")
-    triangles = vertices[faces]
-    sides = np.roll(triangles, -1, axis=1) - triangles
-    area2 = np.linalg.norm(np.cross(sides[:, 0], sides[:, 1]), axis=1)
-    bad = ~np.isfinite(area2) | (area2 <= _slop(vertices) * np.linalg.norm(sides, axis=2).max(axis=1))
-    if bad.any():
-        raise StepError("STEP: degenerate or non-finite triangles on face(s) " + _id_list(set(owners[bad])),
+    _memory(488 * len(faces) + 32 * len(vertices), "checking the shell's triangle edges")
+    eps = _slop(vertices)
+    degenerate = set()
+    for start in range(0, len(faces), _ARRAY_BLOCK):
+        sl = slice(start, start + _ARRAY_BLOCK)
+        tri = vertices[faces[sl]]
+        sides = np.roll(tri, -1, axis=1) - tri
+        area2 = np.linalg.norm(np.cross(sides[:, 0], sides[:, 1]), axis=1)
+        bad = ~np.isfinite(area2) | (area2 <= eps * np.linalg.norm(sides, axis=2).max(axis=1))
+        degenerate.update(owners[sl][bad])
+    if degenerate:
+        raise StepError("STEP: degenerate or non-finite triangles on face(s) " + _id_list(degenerate),
                         reason="topology")
     directed = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
     keys = directed.min(axis=1) * len(vertices) + directed.max(axis=1)
@@ -2364,11 +2438,12 @@ def _exact_triangle_contact(a, b, shared):
 
 
 def _check_crossings(vertices, faces, owners):
+    _memory(320 * len(faces) + 1024 * min(_ARRAY_BLOCK, len(faces)**2), "checking shell triangle crossings")
     triangles = vertices[faces]
     normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
     normals /= np.linalg.norm(normals, axis=1)[:, None]
     eps = _slop(vertices)
-    for i, j in _box_pairs(triangles, eps):
+    for i, j in _box_pairs(triangles, eps, _ARRAY_BLOCK):
         _spend(3 * len(i), "checking triangle crossings")
         a, b, na, nb = triangles[i], triangles[j], normals[i], normals[j]
         da = np.einsum("nvi,ni->nv", a - b[:, :1], nb)
@@ -2615,6 +2690,7 @@ def _assembly_parts(model, solids, representations, placements, maps):
     parts, visited = [], set()
 
     def visit(product, path, rotation, translation, active):
+        _memory(640 + 32 * len(path), "storing assembly occurrences", retain=True)
         _spend(1, "expanding assembly occurrences")
         if product in active or len(active) >= MAX_DEPTH:
             raise StepError("STEP: cyclic or too deeply nested assembly at product #%d" % product, reason="assembly")
@@ -2707,6 +2783,7 @@ def _gap_budget(faces, edges):
 
 def _shared_trims(faces, edges, allowance, gap_limit, spline_charts):
     """Measure both face projections and keep one 3D trim. 両側の曲面の射影を比較し、境界を共有する。"""
+    _memory(736 * sum(len(e.ts) for e in edges.values()), "measuring shared trims", retain=True)
     points, raw, errors, projections, charts = {}, {}, {}, defaultdict(list), defaultdict(dict)
     for ref, edge in edges.items():
         curve = edge.curve.eval(edge.ts)
@@ -2775,6 +2852,7 @@ def _shared_trims(faces, edges, allowance, gap_limit, spline_charts):
     return points, charts, errors, repaired, gaps
 
 
+@_memory_scope()
 def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     faces, edges, curves = [], {}, {}
     use = Counter()
@@ -2821,11 +2899,13 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             V, F, uv, radial, caps, gap = _face_mesh(face, points, charts[face.ref], tol, limit, gap_limit)
         except (ValueError, IndexError, TypeError, OverflowError) as err:
             raise _with_detail("STEP: face #%d" % face.ref, err, "trim") from err
+        _memory(V.nbytes + F.nbytes + uv.nbytes + 8 * len(F), "storing face triangles", retain=True)
         parts.append((V, F))
         ids.append(np.full(len(F), face.ref, dtype=np.int64))
         samples.append((uv, radial, caps, gap))
         source_gap = max(source_gap, gap)
     V, F = _weld(*_join_meshes(parts))
+    _memory(V.nbytes + F.nbytes + 16 * len(F), "storing welded shell triangles", retain=True)
     owners = np.concatenate(ids)
     keep = _welded_triangles(F, owners, len(V))
     open_edges = _check_shell_edges(V, F[keep], owners[keep], bool(shell.omitted))
@@ -2877,6 +2957,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     return (V, F), owners, open_edges, volume, worst, source_gap
 
 
+@_memory_scope()
 def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
     parts, owners, volumes = [], [], []
     open_edges, error, source_gap = 0, 0., 0.
@@ -2887,6 +2968,7 @@ def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
             (V, F), ids, opened, volume, deviation, gap = _mesh_shell(model, shell, mm, rad, tol, limit, allowance)
         except (ValueError, IndexError, KeyError, TypeError, OverflowError) as err:
             raise _with_detail("STEP: shell #%d" % shell.ref, err) from err
+        _memory(V.nbytes + F.nbytes + ids.nbytes, "storing solid shells", retain=True)
         parts.append((V, F if i == 0 else F[:, ::-1]))
         owners.append(ids)
         volumes.append(volume if i == 0 or volume is None else -volume)
@@ -2961,6 +3043,9 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
                 # Retry a verified intersection using a finer mesh under the same read budget.
                 # 交差を確認した場合は、同じ読み込み予算でより細かく分割して再検証する。
                 prototypes[sid] = _mesh_solid(model, shells, mm, rad, tol / 2, limit, min(allowance, tol / 8))
+            mesh = prototypes[sid][0]
+            if mesh is not None:
+                _memory(sum(a.nbytes for a in mesh), "storing solid prototypes", retain=True)
         except StepError as err:
             raise _with_detail("STEP: solid #%d" % sid, err) from err
 
@@ -2985,12 +3070,14 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
                 continue
             _spend(len(mesh[0]) + len(mesh[1]), "placing solid triangles")
             if moved_part:
+                _memory(4 * mesh[0].nbytes, "applying a part placement")
                 vertices = mesh[0] @ rotation + translation
                 if not np.isfinite(vertices).all():
                     raise StepError("STEP: a placed part has non-finite mesh coordinates", reason="placement")
                 moved = np.linalg.norm((vertices - translation) @ rotation.T - mesh[0], axis=1).max()
                 if moved > min(tol / 4, _slop(mesh[0])):
                     raise StepError("STEP: placing this part would lose too much coordinate precision", reason="placement")
+                _memory(vertices.nbytes, "storing placed solid vertices", retain=True)
                 mesh = (vertices, mesh[1])
             face_count = sum(len(s.faces) for s in plans[sid])
             solid_ranges.append({"id": sid, "vertices": (vertex_count, vertex_count + len(mesh[0])),
@@ -3014,6 +3101,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         raise StepError("STEP: 0 of %d solids produced triangles; unsupported %s" % (len(solids), _counts(unsupported)),
                         reason="no_solid")
     result = _join_meshes(meshes)
+    _memory(result[0].nbytes + 128 * len(result[1]), "evaluating joined mesh area")
     closed = len(volumes) == solids_in_file and open_edges == 0
     lengths, angles = ({scale[i] for scale in units.values()} for i in (0, 1))
     return result, {
@@ -3027,6 +3115,29 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         "volume_mm3": math.fsum(volumes) if closed else None, "area_mm2": mesh_area(result),
         "chord_tol_mm": tol, "sampled_chord_error_mm": error, "source_gap_mm": source_gap,
     }
+
+
+def _read_text(path_or_text, max_bytes):
+    if isinstance(path_or_text, str):
+        _memory(2 * getsizeof(path_or_text), "checking the exchange input")
+    if isinstance(path_or_text, str) and path_or_text.lstrip().startswith("ISO-10303-21;"):
+        text = path_or_text
+        if len(text) > max_bytes:
+            raise StepError("read_step_mesh: the text exceeds max_bytes %d" % max_bytes)
+        if not text.isascii():
+            _memory(4 * len(text), "checking the exchange text size")
+            if len(text.encode("utf-8")) > max_bytes:
+                raise StepError("read_step_mesh: the text exceeds max_bytes %d" % max_bytes)
+        return text
+    with open(path_or_text, "rb") as stream:
+        size = os.fstat(stream.fileno()).st_size
+        if size > max_bytes:
+            raise StepError("read_step_mesh: the file has %d bytes, above max_bytes %d" % (size, max_bytes))
+        _memory(2 * size, "reading the exchange file")
+        raw = stream.read(size + 1)
+    if len(raw) != size:
+        raise StepError("read_step_mesh: file size changed during the read")
+    return raw.decode("latin-1")
 
 
 def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_unsupported=False, max_bytes=MAX_BYTES,
@@ -3081,25 +3192,19 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
         raise StepError("read_step_mesh: max_work must be a positive integer")
     if skip_unsupported and not return_info:
         raise StepError("read_step_mesh: skip_unsupported requires return_info to identify omissions")
-    if isinstance(path_or_text, str) and path_or_text.lstrip().startswith("ISO-10303-21;"):
-        text = path_or_text
-        if len(text) > max_bytes or not text.isascii() and len(text.encode("utf-8")) > max_bytes:
-            raise StepError("read_step_mesh: the text exceeds max_bytes %d" % max_bytes)
-    else:
-        with open(path_or_text, "rb") as stream:
-            size = os.fstat(stream.fileno()).st_size
-            if size > max_bytes:
-                raise StepError("read_step_mesh: the file has %d bytes, above max_bytes %d" % (size, max_bytes))
-            raw = stream.read(size + 1)
-        if len(raw) != size:
-            raise StepError("read_step_mesh: file size changed during the read")
-        text = raw.decode("latin-1")
     work = _Work(max_work)
     token = _WORK.set(work)
     try:
+        text = _read_text(path_or_text, max_bytes)
+        text_buffers = 3 * getsizeof(text)
+        _memory(text_buffers, "scanning the exchange file", retain=True)
         model = _Model(parse_step_text(text, max_entities=max_entities, max_depth=max_depth))
+        del text
+        work.retained -= text_buffers
         mesh, info = _read_solid_meshes(model, tol, max_points_per_face, skip_unsupported)
         _spend(0, "finishing mesh validation")
+    except MemoryError as err:
+        raise StepError(_REFUSAL["memory_limit"], reason="memory_limit") from err
     except StepError as err:
         reason = err.reason or "invalid_file"
         raise StepError(f"{_REFUSAL[reason]} ({err})", reason=reason) from err

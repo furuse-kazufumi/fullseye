@@ -110,9 +110,10 @@ def _chord_bound(net):
     return np.linalg.norm(error, axis=1).max() / w.min()
 
 
-def curve_stations(net, knots, degree, start, end, tol, limit, spend):
+def curve_stations(net, knots, degree, start, end, tol, limit, spend, memory):
     """Use a bound on paired curve/chord points in both directions. 曲線と弦の対応点は双方向の上界を与える。"""
     lo, hi = sorted((start, end))
+    memory(384 * (degree + 1) * len(knots), "subdividing a spline edge")
     pending = _bezier_segments(net, knots, degree, lo, hi, spend)[::-1]
     result = [lo]
     while pending:
@@ -120,6 +121,7 @@ def curve_stations(net, knots, degree, start, end, tol, limit, spend):
         spend(len(control), "bounding spline trim deviation")
         error = _chord_bound(control)
         if error <= tol:
+            memory(64 * (len(result) + len(pending)), "storing spline edge stations")
             result.append(b)
             continue
         mid = a + (b - a) / 2
@@ -209,9 +211,10 @@ class SplineSurface:
         second = (_derivative(first[0], 0), _derivative(first[0], 1), _derivative(first[1], 1))
         self._jets = base, *first, *second
         self.breaks = []
-        for k, p, extent in zip(self.knots, degree, self.extent):
+        for k, p, extent, wraps in zip(self.knots, degree, self.extent, periodic):
             values, counts = np.unique(k[(0 < k) & (k < extent)], return_counts=True)
-            self.breaks.append(values[counts >= p])
+            breaks = values[counts >= p]
+            self.breaks.append(np.r_[breaks, extent, breaks + extent] if wraps else breaks)
         wmin = self.net[..., 3].min()
         radius = np.linalg.norm(residual[..., :3] / residual[..., 3:], axis=-1).max()
         scales = [_bounds(d) for d in first]
@@ -324,7 +327,7 @@ class SplineSurface:
         if self._cells is None:
             self._cells = self._cell_bounds()
         axes, table = self._cells
-        interval, crosses_knot = [], []
+        interval, jumps = [], []
         local = np.ones(len(uv), dtype=bool)
         for i, (breaks, periodic, keys) in enumerate(zip(self.breaks, (self.periodic_u, self.periodic_v), axes)):
             a, b = lo[:, i], hi[:, i]
@@ -340,18 +343,28 @@ class SplineSurface:
             # Use the left-side derivative hull if the upper endpoint is on a knot.
             # 上端がちょうどノットなら左側の微分の凸包を用いる。
             interval.append(first)
-            intersects = np.searchsorted(breaks, b, side="left") > np.searchsorted(breaks, a, side="right")
-            crosses_knot.append(intersects | (periodic & (b > _PERIOD)))
+            start = np.searchsorted(breaks, a, side="right")
+            count = np.searchsorted(breaks, b, side="left") - start
+            # A derivative jump contributes a hinge error, bounded by its distance to
+            # the nearer end of the interval. At a seam the same bound applies.
+            # 微分の跳びによる折れ線の補間誤差は、近い方の端点までの距離で抑えられる。
+            penalty = np.maximum(count, 0) * (b - a) / 2
+            one = count == 1
+            knot = breaks[start[one]]
+            penalty[one] = np.minimum(knot - a[one], b[one] - knot)
+            if periodic:
+                penalty[(b - a) > _PERIOD] = np.inf
+            jumps.append(penalty)
         accel = np.broadcast_to(self.accel, (len(uv), 3)).copy()
         accel[local] = table[interval[0][local], interval[1][local]]
         duu, duv, dvv = accel.T
         # Weighted Taylor remainders use variance <= span**2 / 4.
         # 重み付き Taylor 剰余に分散の範囲による上界を使う。
         error = (duu * du ** 2 + 2 * duv * du * dv + dvv * dv ** 2) / 8
-        for i, crosses in enumerate(crosses_knot):
-            # At a C0 knot, use the Lipschitz bound for that coordinate. / C0 ノットをまたぐ軸は Lipschitz 上界で抑える。
-            error[crosses] += self.speed[i] * (hi[crosses, i] - lo[crosses, i])
-        return error + self._roundoff
+        for speed, penalty in zip(self.speed, jumps):
+            if speed > 0.:
+                error += 2 * speed * penalty
+        return error + 3 * self._roundoff
 
     def params(self, points, start=None):
         p = np.asarray(points)
