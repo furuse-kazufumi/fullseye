@@ -75,7 +75,7 @@ NOISE = 0.004             # 4 枚それぞれに足す雑音(露光を合わせ�
 EXPOSURE = 8.0            # 黒光沢は反射率 4〜10 % しかないので露光を伸ばす
 
 
-WORK = figs.WorkLimit(typical=357)      # 所要の門(手元の実測。基準の計算の何回分か)
+WORK = figs.WorkLimit(typical=308)      # 所要の門(手元の実測。基準の計算の何回分か)
 
 
 def check(ok, label, detail=""):
@@ -795,7 +795,7 @@ def main():
     light, spent = WORK.result()
     # ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える
     #   (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間
-    #   (time.process_time)で測り、壁時計は併記する。
+    #   (time.thread_time)で測り、壁時計は併記する。
     # ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
     check(light, "所要(計算の重さ)", "%s(壁時計 %.1f 秒)" % (spent, elapsed))
 

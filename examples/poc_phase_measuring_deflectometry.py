@@ -88,7 +88,7 @@ WAVE = (0.8e-3, 12.0)                      # うねり: 振幅 0.8 µm、波長 
 POLISH = (6.0, -11.0, 0.12e-3, 0.9)        # 研磨ムラ: 中心、振幅 0.12 µm、波長 0.9 mm(楕円の斑)
 
 
-WORK = figs.WorkLimit(typical=470)      # 所要の門(手元の実測。基準の計算の何回分か)
+WORK = figs.WorkLimit(typical=410)      # 所要の門(手元の実測。基準の計算の何回分か)
 
 
 def check(ok, label, detail=""):
@@ -1125,9 +1125,9 @@ def real_chapter():
     data_dir = os.environ.get(REAL_ENV, "")
     if data_dir:
         print("  %s = %s があるので、原本の 280 枚から全部を解析し直す(数分)" % (REAL_ENV, data_dir))
-        c_re = time.process_time()
+        c_re = time.thread_time()
         res = analyze_hammer_dataset(data_dir)
-        reanalysis_cpu = time.process_time() - c_re
+        reanalysis_cpu = time.thread_time() - c_re
         live = {"rec_t": res["t"], "rec_F": res["F"], "rec_hammer_smooth": res["hammer_smooth"],
                 "rec_floor": res["floor"], "rec_half": res["half"], "rec_m": res["m"]}
         drift = float(np.max(np.abs(live["rec_F"] - rec["rec_F"])))
