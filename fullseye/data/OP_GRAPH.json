@@ -34341,7 +34341,7 @@
           "range": "undocumented",
           "unit": "s",
           "default": 10.0,
-          "doc": "about how long that repair may take. It is counted in work, not by the clock, so the same call gives the same mesh. 0 = no"
+          "doc": "about how long that repair may take. It is counted in work, not by the clock, so on one computer the same call"
         },
         {
           "name": "seed",
@@ -35550,19 +35550,33 @@
       "executor": {
         "kind": "python",
         "module": "meshunfold",
-        "callable": "mesh_cut_open"
+        "callable": "mesh_cut_open",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "mesh_cut_open",
+        "data_names": [
+          "vertices"
+        ],
+        "literal_inputs": [],
+        "array_params": [
+          "faces"
+        ]
       },
       "parameter_schema": [
         {
           "name": "faces",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "near",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -35570,16 +35584,523 @@
         },
         {
           "name": "holes",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": false
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mesh_cut_open",
+            "inputs": [
+              "have:mesh"
+            ],
+            "params": {
+              "faces": [
+                [
+                  0,
+                  5,
+                  6
+                ],
+                [
+                  1,
+                  6,
+                  7
+                ],
+                [
+                  2,
+                  7,
+                  8
+                ],
+                [
+                  3,
+                  8,
+                  9
+                ],
+                [
+                  5,
+                  10,
+                  11
+                ],
+                [
+                  6,
+                  11,
+                  12
+                ],
+                [
+                  7,
+                  12,
+                  13
+                ],
+                [
+                  8,
+                  13,
+                  14
+                ],
+                [
+                  10,
+                  15,
+                  16
+                ],
+                [
+                  11,
+                  16,
+                  17
+                ],
+                [
+                  12,
+                  17,
+                  18
+                ],
+                [
+                  13,
+                  18,
+                  19
+                ],
+                [
+                  15,
+                  20,
+                  21
+                ],
+                [
+                  16,
+                  21,
+                  22
+                ],
+                [
+                  17,
+                  22,
+                  23
+                ],
+                [
+                  18,
+                  23,
+                  24
+                ],
+                [
+                  20,
+                  25,
+                  26
+                ],
+                [
+                  21,
+                  26,
+                  27
+                ],
+                [
+                  22,
+                  27,
+                  28
+                ],
+                [
+                  23,
+                  28,
+                  29
+                ],
+                [
+                  25,
+                  30,
+                  31
+                ],
+                [
+                  26,
+                  31,
+                  32
+                ],
+                [
+                  27,
+                  32,
+                  33
+                ],
+                [
+                  28,
+                  33,
+                  34
+                ],
+                [
+                  30,
+                  35,
+                  36
+                ],
+                [
+                  31,
+                  36,
+                  37
+                ],
+                [
+                  32,
+                  37,
+                  38
+                ],
+                [
+                  33,
+                  38,
+                  39
+                ],
+                [
+                  35,
+                  40,
+                  41
+                ],
+                [
+                  36,
+                  41,
+                  42
+                ],
+                [
+                  37,
+                  42,
+                  43
+                ],
+                [
+                  38,
+                  43,
+                  44
+                ],
+                [
+                  40,
+                  45,
+                  46
+                ],
+                [
+                  41,
+                  46,
+                  47
+                ],
+                [
+                  42,
+                  47,
+                  48
+                ],
+                [
+                  43,
+                  48,
+                  49
+                ],
+                [
+                  45,
+                  50,
+                  51
+                ],
+                [
+                  46,
+                  51,
+                  52
+                ],
+                [
+                  47,
+                  52,
+                  53
+                ],
+                [
+                  48,
+                  53,
+                  54
+                ],
+                [
+                  50,
+                  55,
+                  56
+                ],
+                [
+                  51,
+                  56,
+                  57
+                ],
+                [
+                  52,
+                  57,
+                  58
+                ],
+                [
+                  53,
+                  58,
+                  59
+                ],
+                [
+                  55,
+                  0,
+                  1
+                ],
+                [
+                  56,
+                  1,
+                  2
+                ],
+                [
+                  57,
+                  2,
+                  3
+                ],
+                [
+                  58,
+                  3,
+                  4
+                ],
+                [
+                  0,
+                  6,
+                  1
+                ],
+                [
+                  1,
+                  7,
+                  2
+                ],
+                [
+                  2,
+                  8,
+                  3
+                ],
+                [
+                  3,
+                  9,
+                  4
+                ],
+                [
+                  5,
+                  11,
+                  6
+                ],
+                [
+                  6,
+                  12,
+                  7
+                ],
+                [
+                  7,
+                  13,
+                  8
+                ],
+                [
+                  8,
+                  14,
+                  9
+                ],
+                [
+                  10,
+                  16,
+                  11
+                ],
+                [
+                  11,
+                  17,
+                  12
+                ],
+                [
+                  12,
+                  18,
+                  13
+                ],
+                [
+                  13,
+                  19,
+                  14
+                ],
+                [
+                  15,
+                  21,
+                  16
+                ],
+                [
+                  16,
+                  22,
+                  17
+                ],
+                [
+                  17,
+                  23,
+                  18
+                ],
+                [
+                  18,
+                  24,
+                  19
+                ],
+                [
+                  20,
+                  26,
+                  21
+                ],
+                [
+                  21,
+                  27,
+                  22
+                ],
+                [
+                  22,
+                  28,
+                  23
+                ],
+                [
+                  23,
+                  29,
+                  24
+                ],
+                [
+                  25,
+                  31,
+                  26
+                ],
+                [
+                  26,
+                  32,
+                  27
+                ],
+                [
+                  27,
+                  33,
+                  28
+                ],
+                [
+                  28,
+                  34,
+                  29
+                ],
+                [
+                  30,
+                  36,
+                  31
+                ],
+                [
+                  31,
+                  37,
+                  32
+                ],
+                [
+                  32,
+                  38,
+                  33
+                ],
+                [
+                  33,
+                  39,
+                  34
+                ],
+                [
+                  35,
+                  41,
+                  36
+                ],
+                [
+                  36,
+                  42,
+                  37
+                ],
+                [
+                  37,
+                  43,
+                  38
+                ],
+                [
+                  38,
+                  44,
+                  39
+                ],
+                [
+                  40,
+                  46,
+                  41
+                ],
+                [
+                  41,
+                  47,
+                  42
+                ],
+                [
+                  42,
+                  48,
+                  43
+                ],
+                [
+                  43,
+                  49,
+                  44
+                ],
+                [
+                  45,
+                  51,
+                  46
+                ],
+                [
+                  46,
+                  52,
+                  47
+                ],
+                [
+                  47,
+                  53,
+                  48
+                ],
+                [
+                  48,
+                  54,
+                  49
+                ],
+                [
+                  50,
+                  56,
+                  51
+                ],
+                [
+                  51,
+                  57,
+                  52
+                ],
+                [
+                  52,
+                  58,
+                  53
+                ],
+                [
+                  53,
+                  59,
+                  54
+                ],
+                [
+                  55,
+                  1,
+                  56
+                ],
+                [
+                  56,
+                  2,
+                  57
+                ],
+                [
+                  57,
+                  3,
+                  58
+                ],
+                [
+                  58,
+                  4,
+                  59
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -35615,19 +36136,33 @@
       "executor": {
         "kind": "python",
         "module": "meshunfold",
-        "callable": "mesh_unfold"
+        "callable": "mesh_unfold",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "mesh_unfold",
+        "data_names": [
+          "vertices"
+        ],
+        "literal_inputs": [],
+        "array_params": [
+          "faces"
+        ]
       },
       "parameter_schema": [
         {
           "name": "faces",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "up",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -35635,15 +36170,17 @@
         },
         {
           "name": "noise_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": null
         },
         {
           "name": "iters",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -35651,16 +36188,483 @@
         },
         {
           "name": "tol",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1e-07
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mesh_unfold",
+            "inputs": [
+              "have:mesh"
+            ],
+            "params": {
+              "faces": [
+                [
+                  0,
+                  5,
+                  6
+                ],
+                [
+                  1,
+                  6,
+                  7
+                ],
+                [
+                  2,
+                  7,
+                  8
+                ],
+                [
+                  3,
+                  8,
+                  9
+                ],
+                [
+                  5,
+                  10,
+                  11
+                ],
+                [
+                  6,
+                  11,
+                  12
+                ],
+                [
+                  7,
+                  12,
+                  13
+                ],
+                [
+                  8,
+                  13,
+                  14
+                ],
+                [
+                  10,
+                  15,
+                  16
+                ],
+                [
+                  11,
+                  16,
+                  17
+                ],
+                [
+                  12,
+                  17,
+                  18
+                ],
+                [
+                  13,
+                  18,
+                  19
+                ],
+                [
+                  15,
+                  20,
+                  21
+                ],
+                [
+                  16,
+                  21,
+                  22
+                ],
+                [
+                  17,
+                  22,
+                  23
+                ],
+                [
+                  18,
+                  23,
+                  24
+                ],
+                [
+                  20,
+                  25,
+                  26
+                ],
+                [
+                  21,
+                  26,
+                  27
+                ],
+                [
+                  22,
+                  27,
+                  28
+                ],
+                [
+                  23,
+                  28,
+                  29
+                ],
+                [
+                  25,
+                  30,
+                  31
+                ],
+                [
+                  26,
+                  31,
+                  32
+                ],
+                [
+                  27,
+                  32,
+                  33
+                ],
+                [
+                  28,
+                  33,
+                  34
+                ],
+                [
+                  30,
+                  35,
+                  36
+                ],
+                [
+                  31,
+                  36,
+                  37
+                ],
+                [
+                  32,
+                  37,
+                  38
+                ],
+                [
+                  33,
+                  38,
+                  39
+                ],
+                [
+                  35,
+                  40,
+                  41
+                ],
+                [
+                  36,
+                  41,
+                  42
+                ],
+                [
+                  37,
+                  42,
+                  43
+                ],
+                [
+                  38,
+                  43,
+                  44
+                ],
+                [
+                  40,
+                  45,
+                  46
+                ],
+                [
+                  41,
+                  46,
+                  47
+                ],
+                [
+                  42,
+                  47,
+                  48
+                ],
+                [
+                  43,
+                  48,
+                  49
+                ],
+                [
+                  45,
+                  50,
+                  51
+                ],
+                [
+                  46,
+                  51,
+                  52
+                ],
+                [
+                  47,
+                  52,
+                  53
+                ],
+                [
+                  48,
+                  53,
+                  54
+                ],
+                [
+                  50,
+                  55,
+                  56
+                ],
+                [
+                  51,
+                  56,
+                  57
+                ],
+                [
+                  52,
+                  57,
+                  58
+                ],
+                [
+                  53,
+                  58,
+                  59
+                ],
+                [
+                  0,
+                  6,
+                  1
+                ],
+                [
+                  1,
+                  7,
+                  2
+                ],
+                [
+                  2,
+                  8,
+                  3
+                ],
+                [
+                  3,
+                  9,
+                  4
+                ],
+                [
+                  5,
+                  11,
+                  6
+                ],
+                [
+                  6,
+                  12,
+                  7
+                ],
+                [
+                  7,
+                  13,
+                  8
+                ],
+                [
+                  8,
+                  14,
+                  9
+                ],
+                [
+                  10,
+                  16,
+                  11
+                ],
+                [
+                  11,
+                  17,
+                  12
+                ],
+                [
+                  12,
+                  18,
+                  13
+                ],
+                [
+                  13,
+                  19,
+                  14
+                ],
+                [
+                  15,
+                  21,
+                  16
+                ],
+                [
+                  16,
+                  22,
+                  17
+                ],
+                [
+                  17,
+                  23,
+                  18
+                ],
+                [
+                  18,
+                  24,
+                  19
+                ],
+                [
+                  20,
+                  26,
+                  21
+                ],
+                [
+                  21,
+                  27,
+                  22
+                ],
+                [
+                  22,
+                  28,
+                  23
+                ],
+                [
+                  23,
+                  29,
+                  24
+                ],
+                [
+                  25,
+                  31,
+                  26
+                ],
+                [
+                  26,
+                  32,
+                  27
+                ],
+                [
+                  27,
+                  33,
+                  28
+                ],
+                [
+                  28,
+                  34,
+                  29
+                ],
+                [
+                  30,
+                  36,
+                  31
+                ],
+                [
+                  31,
+                  37,
+                  32
+                ],
+                [
+                  32,
+                  38,
+                  33
+                ],
+                [
+                  33,
+                  39,
+                  34
+                ],
+                [
+                  35,
+                  41,
+                  36
+                ],
+                [
+                  36,
+                  42,
+                  37
+                ],
+                [
+                  37,
+                  43,
+                  38
+                ],
+                [
+                  38,
+                  44,
+                  39
+                ],
+                [
+                  40,
+                  46,
+                  41
+                ],
+                [
+                  41,
+                  47,
+                  42
+                ],
+                [
+                  42,
+                  48,
+                  43
+                ],
+                [
+                  43,
+                  49,
+                  44
+                ],
+                [
+                  45,
+                  51,
+                  46
+                ],
+                [
+                  46,
+                  52,
+                  47
+                ],
+                [
+                  47,
+                  53,
+                  48
+                ],
+                [
+                  48,
+                  54,
+                  49
+                ],
+                [
+                  50,
+                  56,
+                  51
+                ],
+                [
+                  51,
+                  57,
+                  52
+                ],
+                [
+                  52,
+                  58,
+                  53
+                ],
+                [
+                  53,
+                  59,
+                  54
+                ]
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -208550,7 +209554,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "unsupported_value",
+      "mcp_probe": "time_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00031"
     },

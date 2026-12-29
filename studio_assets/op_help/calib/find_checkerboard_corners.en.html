@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Detects the inner corners of a checkerboard image to sub-pixel accuracy and returns them in the board&#x27;s row-major order (<code style="color:#22d3bf">keypoints</code>).</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p>Detect the inner corners of a checkerboard with <code style="color:#22d3bf">pattern_size = (cols, rows)</code> inner corners, refine them to sub-pixel accuracy and return them as (row, col) in the board&#x27;s row-major order (pairs with <code style="color:#22d3bf">checkerboard_points</code>).</p>
+<p>Detect the inner corners of a checkerboard with <code style="color:#22d3bf">pattern_size = (cols, rows)</code> inner corners, refine them to sub-pixel accuracy and return them as (row, col) in the board&#x27;s row-major order (pairs with <code style="color:#22d3bf">checkerboard_points</code>). 鞍点検出では一定の輝度オフセットを除く。 / Saddle detection removes a constant intensity offset.</p>
 <p>手順: (1) ガウスの 2 階微分(尺度 <code style="color:#22d3bf">sigma</code>)で鞍点の強さ <code style="color:#22d3bf">−det(Hessian)</code> を出し、局所最大を候補に</p>
 <p style="margin:2px 0 2px 12px">(2) 各候補を Förstner の勾配直交の式(OpenCV の <code style="color:#22d3bf">cornerSubPix</code> と同じ原理: 窓の中の勾配 g が角へ向かう</p>
 <p>ベクトルと直交 → <code style="color:#22d3bf">Σ g gᵀ (p − q) = 0</code>)で反復して詰める(Förstner &amp; Gülch 1987)</p>

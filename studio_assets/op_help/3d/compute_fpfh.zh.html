@@ -9,7 +9,7 @@
 <p style="margin:2px 0 2px 12px">2) FPFH(p) = SPFH(p) + (1/k)Σ_j (1/d_pj) SPFH(j): 以距离权重合成邻域 SPFH。</p>
 <p>3 个子直方图各自 L1 归一化后连接(默认 33 维)。角度特征具有刚体不变性。</p>
 <p>参数: points (N,3), normals (N,3), k(FPFH 邻域数), n_bins(每 1 个特征的 bin 数)。</p>
-<p>返回值: (N, 3*n_bins) 的描述子矩阵。Raises ValueError: points/normals 不是 (N,3)、行数不一致、非有限、N&lt;4 (因为 k-NN 要求 k&gt;=3)。</p>
+<p>返回值: (N, 3*n_bins) 的描述子矩阵。Raises ValueError: points/normals 不是 (N,3)、行数不一致、非有限、N&lt;4 (因为 k-NN 要求 k&gt;=3)。θ 的 ±π 归入最后一个 bin；零是边界时，舍入误差内的零归入边界上侧的 bin。保存为 JSON 的 matrix 可保留该约定。没有该约定的已保存特征，匹配前请重新计算。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 矩阵分解为何慢 —— BLAS 线程、缓存、内存布局</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

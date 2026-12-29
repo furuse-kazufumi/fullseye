@@ -52,6 +52,8 @@ def _is_number(v) -> bool:
 
 def _num(v):
     """整数は整数のまま、ほかは float。float にすると 2**53 より上の 1 違いが同じ数になる(番号の照合が誤って ok になる)。"""
+    if type(v) in (int, float):
+        return v
     return int(v) if isinstance(v, (numbers.Integral, np.integer)) else float(v)
 
 

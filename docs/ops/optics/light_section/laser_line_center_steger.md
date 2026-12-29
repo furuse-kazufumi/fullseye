@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_light_section_step_weld_floor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # laser_line_center_steger — OPTICS `light_section` op
@@ -49,6 +49,18 @@ points were valid with errors of up to 1.43 px (σ_line 2, sigma 3, true row 2.2
 first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
 border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
 last ``3·sigma`` columns too; render or crop a margin when every column is needed.
+暗列がある場合は列内だけで平滑化し、同じピーク下限で暗帯を判定する。暗帯に接する明列すべてで、
+2 次元平滑化のピーク行が上下端から ``ceil(2·sigma)`` 以内にあり、列内平滑化のピークが
+明側の隣列の 90% 以下まで下がり、暗側の隣列に正のピークがあれば、光条の退出とみなす。
+退出先の暗列は微分核に含められるが、中心を返すのは明列だけ。他の暗帯をまたぐ中心は無効。
+When raw peaks flag a dark column, smooth along rows within each column and apply the same
+peak threshold to find dark runs. At each lit edge of a run, an exit requires the 2-D smoothed
+peak row to be within ``ceil(2·sigma)`` of the top or bottom, the column-smoothed peak to have
+fallen to at most 90% of its inward neighbour's peak, and a positive raw peak in the adjacent
+dark column. Dark columns beyond such exits may support the derivative kernel. Only lit columns
+can yield centres, and centres whose kernel overlaps any other dark run are invalid.
+限界: 強い雑音の中の急な線では、線から外れた点が有効のまま残ることがある。
+Limit: with strong noise, centres away from a steep line can remain valid.
 
 ## ファミリ共通の入力契約(fail-closed)
 

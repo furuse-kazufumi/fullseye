@@ -721,13 +721,18 @@ def _signed_distance_to_polyline(points, normals, poly):
 
 def _outward_normals(c):
     """閉輪郭の外向き単位法線。巻き方向を面積の符号で判定して揃える。"""
-    nxt = np.roll(c, -1, axis=0)
-    prv = np.roll(c, 1, axis=0)
-    tan = nxt - prv
+    from contours_xld import _signed_area
+
+    tan = np.empty_like(c)
+    np.subtract(c[2:], c[:-2], out=tan[1:-1])
+    tan[0] = c[1] - c[-1]
+    tan[-1] = c[0] - c[-2]
     ln = np.hypot(tan[:, 0], tan[:, 1])
     ln = np.where(ln < _EPS, 1.0, ln)
     nrm = np.column_stack([tan[:, 1], -tan[:, 0]]) / ln[:, None]
-    area = 0.5 * np.sum(c[:, 0] * nxt[:, 1] - nxt[:, 0] * c[:, 1])
+    # XLD は (y, x) 順。遠い原点での相殺を避ける面積を共有する。
+    # XLD takes (y, x) and avoids cancellation at a distant origin.
+    area = _signed_area(c[:, ::-1])
     return nrm if area > 0 else -nrm
 
 

@@ -20,6 +20,8 @@ import time
 
 import numpy as np
 
+from fullseye_view_kinds import _name_to_read
+
 VIDEO = (".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mpg", ".mpeg", ".ts", ".mts", ".m2ts", ".wmv", ".flv", ".ogv", ".mjpeg", ".mjpg")
 BOXED = (".mp4", ".mov", ".m4v", ".3gp")                         # ISO base media: the table of the frames can be read directly
 MOVING = (".gif", ".webp", ".tif", ".tiff", ".png", ".apng")     # may hold several pictures
@@ -642,7 +644,7 @@ def _natural(name):
 def files_of(value):
     """The picture files meant by a folder, a pattern (``shots/*.png``, ``shot_%04d.png``) or a list, in the order of their numbers."""
     if isinstance(value, (list, tuple)):
-        paths = [os.path.abspath(os.path.expanduser(os.fspath(v))) for v in value]
+        paths = [_name_to_read(os.path.abspath(os.path.expanduser(os.fspath(v)))) for v in value]
         gone = [p for p in paths if not os.path.isfile(p)]
         if gone:
             raise FileNotFoundError("no file %s (%d of %d files are missing)" % (gone[0], len(gone), len(paths)))

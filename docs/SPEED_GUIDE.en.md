@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: caf71dffa82e -->
+<!-- i18n-source-sha: 650655807fe9 -->
 # Speed-condition guide
 
 [日本語](SPEED_GUIDE.md) · **English**
@@ -22,7 +22,7 @@ This does not mean “1024² is always fast.” Use `ratios.by_bucket` and `usab
 
 ## Routes in 1.3.0
 
-The 1.3.0 to 1.3.9 PyPI wheels do not ship the Rust/C core and use the Python routes. The Rust/C core is planned to become a standard dependency in a later release (moved from 1.3.1 and then 1.3.2), so the ledger's native ratios do not apply to 1.3.0 through 1.3.9.
+The 1.3.0 to 1.3.10 PyPI wheels do not ship the Rust/C core and use the Python routes. The Rust/C core is planned to become a standard dependency in a later release (moved from 1.3.1 and then 1.3.2), so the ledger's native ratios do not apply to 1.3.0 through 1.3.10.
 
 ## Explicit and rejected routes
 

@@ -12,6 +12,26 @@ import native_kernels
 import numpy as np
 
 
+FPFH_BIN_CONVENTION = "theta-pi-last_zero-upper"
+FPFH_CONVENTION_KEY = "fpfh_convention"
+
+
+def mark_fpfh(descriptors, implementation):
+    """実装とビン規約を配列に付ける。 / Attach the implementation and bin convention to the array."""
+    convention = f"{implementation}:{FPFH_BIN_CONVENTION}"
+    return descriptors.view(np.dtype(descriptors.dtype, metadata={FPFH_CONVENTION_KEY: convention}))
+
+
+def check_fpfh_conventions(left, right, *, required=False):
+    """FPFH の規約を照合する。 / Require matching, current FPFH conventions."""
+    a = (getattr(getattr(left, "dtype", None), "metadata", None) or {}).get(FPFH_CONVENTION_KEY)
+    b = (getattr(getattr(right, "dtype", None), "metadata", None) or {}).get(FPFH_CONVENTION_KEY)
+    if required or a is not None or b is not None:
+        if a not in (f"compute_fpfh:{FPFH_BIN_CONVENTION}", f"fpfh:{FPFH_BIN_CONVENTION}") or a != b:
+            raise ValueError("FPFH descriptors have a missing or incompatible convention. "
+                             "Recompute both descriptors using the same FPFH function and save them as JSON matrices.")
+
+
 def refuse_masked(a, name: str) -> None:
     """Raise if *a* (or an entry of a list) has masked values: ``np.asarray`` would use what lies under the mask."""
     for x in a if isinstance(a, (list, tuple)) else (a,):
@@ -173,6 +193,18 @@ def distant_origin(points):
     if span > 0 and np.max(np.abs(points[0])) > 32 * span:
         return lo + 0.5 * width, span
     return None, span
+
+
+def canonical_theta(theta):
+    """角度の ±π を +π へそろえる。 / Map roundoff at the negative π endpoint to positive π."""
+    theta[theta <= -np.pi + 4 * np.spacing(np.pi)] = np.pi
+    return theta
+
+
+def fpfh_zero_bin(columns, angles, bins):
+    """丸め幅内のゼロは右側のビンへ。 / Put roundoff-sized zero angles in the upper bin."""
+    if bins % 2 == 0:
+        columns[np.abs(angles) <= 64 * np.finfo(float).eps] = bins // 2
 
 
 def quat_mul_wxyz(a, b):

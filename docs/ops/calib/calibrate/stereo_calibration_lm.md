@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # stereo_calibration_lm — CALIB `calibrate` op
@@ -26,7 +26,8 @@ and the right camera's pose relative to the left (X_right = R·X_left + T) are r
 Levenberg-Marquardt on the reprojection error in both images. Each camera starts from
 :func:`camera_calibration_lm` (or ``calib_left`` / ``calib_right`` if given) and (R, T) from the
 per-view relative poses (rotation by the chordal mean, translation by the mean).
-``fix_intrinsics`` keeps both cameras' intrinsics and distortion fixed (OpenCV's CALIB_FIX_INTRINSIC).
+``fix_intrinsics`` keeps both cameras' intrinsics (including supplied skew) and distortion fixed.
+内部を固定するときは、指定されたスキューも投影と結果の行列に保つ。
 遠い板原点も、初期姿勢と ``poses_left`` は指定の板座標系。 / Supplied and returned
 board poses use the coordinates of ``object_points``, including for a distant datum.
 The same pose representability check as for monocular calibration applies to both cameras.

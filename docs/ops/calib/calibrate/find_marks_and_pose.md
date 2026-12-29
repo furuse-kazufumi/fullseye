@@ -9,7 +9,7 @@ gpu: なし
 examples: [poc_caltab_chain_truth]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # find_marks_and_pose — CALIB `calibrate` op
@@ -25,9 +25,9 @@ version: 1.3.9  # fullseye lib version this note was generated for
 
 対応づけは行優先ソートではなく **ホモグラフィ誘導**: 検出マークと理想格子の 4 隅
 (row±col の極値)から初期 H を作り、理想点を投影して最近傍マークを 1 対 1 に
-割り当て、全対応で H を再推定(2 反復)。板の面内回転が ±45° 未満なら傾き
-(rx, ry)の大きさに関係なく正しく対応する(2026-09-02 以前は少しの傾きで
-行が交錯し、深度が数百 mm ずれても無警告だった)。
+割り当て、全対応で H を再推定。極値で格子が埋まらなければ、凸包の隅を巡回して調べる。
+If image extrema do not seed the full grid, check distinct convex-hull corners against the grid.
+Symmetric grids are oriented by their sides in the image.
 
 fail-closed: マークが 4 個未満/対応が 4 組未満/再投影 RMS が
 ``max_reproj_rms`` [px] を超えるときは ``ValueError``(``None`` で無効化可)。
@@ -38,6 +38,10 @@ otherwise undetermined homography correspondences.
 ``reproj_margin``(``max_reproj_rms - reproj_rms`` [px]。拒否の線までの余裕で、小さいほど
 「かろうじて通った」。``max_reproj_rms=None`` なら ``None``)。
 world は ``caltab["points"]`` の (y, x) をそのまま (x, y, 0) とする。
+遠い板原点では局所座標で解き、姿勢と H を板座標へ戻す。
+Poses and homographies use the supplied board coordinates. The residuals and gate
+measure the returned pose, including the rounding of its translation at a distant datum.
+再投影誤差には遠い板原点へ戻す際の丸めも含む。
 
 ## 詳しい使い方ガイド
 

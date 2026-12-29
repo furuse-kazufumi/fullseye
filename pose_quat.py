@@ -471,6 +471,9 @@ def convert_point_3d_cart_to_spher(x, y, z):
     で、極付近は単位スケールでも 1.4e-6 rad ずれ(asin の傾きが 1 で発散)、r = 1e-12 の点は
     緯度 90° が 30° になった。``atan2(z, hypot(x, y))``(同じ量、尺度に依らず正確)で計算する。
     """
+    x, y, z = (np.asarray(v) for v in (x, y, z))
+    # 二乗前に昇格して整数の桁あふれを防ぐ。 / Promote before squaring to avoid integer overflow.
+    x, y, z = (v.astype(np.result_type(v.dtype, np.float64), copy=False) for v in (x, y, z))
     r = np.sqrt(x * x + y * y + z * z)
     lon = np.arctan2(y, x)
     lat = np.arctan2(z, np.hypot(x, y))

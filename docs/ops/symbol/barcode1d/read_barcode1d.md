@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_symbol_package_1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # read_barcode1d — SYMBOL `barcode1d` op
@@ -34,6 +34,7 @@ or None per line), ``angle_deg``, ``x_dim_px``.
 偶然の一致(ぼけた断片が検査数字を通る)を返さない。
 Two or more lines decoding to different strings sets ``conflict = True``; fewer than
 ``min_agree`` lines agreeing on the majority text is a no-read.
+``n_lines < min_agree`` の場合も読み取り不能。The minimum also applies when fewer lines were requested.
 
 向きを与えないときは 2 回読む: 構造テンソルの向きで 1 回、多数の文字列を読んだ走査線の
 最初のバーの縁(バーに平行な直線に乗る)から当て直した向きでもう 1 回(多数の票が減らない

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from arrayform import canonical_theta, fpfh_zero_bin, mark_fpfh
 from backend_safe import require_positive_finite
 
 __all__ = ["estimate_normals", "voxel_downsample",
@@ -184,13 +185,14 @@ def _spfh(P, N, idx, bins):
         features = (
             np.sum(v * nq, axis=2),
             np.sum(d * u, axis=2),
-            np.arctan2(np.sum(w * nq, axis=2), np.sum(u * nq, axis=2)),
+            canonical_theta(np.arctan2(np.sum(w * nq, axis=2), np.sum(u * nq, axis=2))),
         )
         rows = np.broadcast_to(np.arange(start, stop)[:, None], neigh.shape)[valid]
         for segment, (values, edges) in enumerate(zip(features, (ea, ea, et))):
             selected = values[valid]
             columns = np.searchsorted(edges, selected, side="right") - 1
             columns[selected == edges[-1]] = bins - 1
+            fpfh_zero_bin(columns, selected, bins)
             inside = (columns >= 0) & (columns < bins)
             np.add.at(out, (rows[inside], segment * bins + columns[inside]), 1.0)
     shaped = out.reshape(M, 3, bins)
@@ -208,6 +210,11 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
     correspondences for :func:`registration.feature_register`, which registers
     shapes whose *global* axes are ambiguous (so :func:`registration.pca_align`
     fails) but whose *local* geometry is distinctive. Returns (N, 3*bins).
+    θ の ±π は末尾、丸め幅内のゼロは境界の右側。規約は JSON の matrix 保存で保持される。
+    規約のない保存済み特徴は再計算する。
+    Both theta endpoints use the last bin, and rounded zeros go in the upper bin
+    when zero is a boundary. Save as a JSON matrix to preserve the convention.
+    Recompute cached descriptors that lack the convention before matching.
 
     ★ **The invariance depends on the normals being consistently oriented, and
     until 2026-09-06 the default path did not give that.** The Darboux frame is
@@ -237,7 +244,7 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
     if P.shape[0] < 2:
-        return np.zeros((P.shape[0], 3 * bins))
+        return mark_fpfh(np.zeros((P.shape[0], 3 * bins)), "fpfh")
     if normals is not None:
         N = np.asarray(normals, np.float64)
     else:
@@ -261,4 +268,4 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
             raise ValueError("fpfh: point %d has no distinct neighbours" % i)
         wgt = 1.0 / dd
         out[i] = spfh[i] + (wgt[:, None] * spfh[neigh]).sum(0) / neigh.size
-    return out
+    return mark_fpfh(out, "fpfh")

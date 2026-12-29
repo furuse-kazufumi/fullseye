@@ -232,12 +232,18 @@ def try_run_shapes(region, row, start, end, shape):
     return table if used else None
 
 
-def try_line_edges(image, centres, normals, half, sigma):
-    """``metrology._edge_on_profile`` for many lines: (n, 3) with row, column and grey difference, nan where there is no edge,
-    inf where two edges are equally strong within rounding: ask ``_edge_on_profile`` there."""
+def try_line_edges(image, centres, normals, half, sigma, *, window=False):
+    """Interior metrology edges: (n, 3) with row, column and grey difference, nan where there is no edge,
+    inf where two edges are equally strong within rounding.
+    従来の窓内計算。境界と丸めの判定は Python 側で行う。 / Python handles window boundaries and ties."""
     function, mode = _kernel("line_edges", len(centres))
     if function is None or not (math.isfinite(half) and math.isfinite(sigma)):
         return None
+    if window:
+        core, _ = native_gate._load_native()
+        function = getattr(core, "line_edges_window", None)
+        if function is None:
+            return None
     weights = np.zeros(0)
     if sigma > 0:                                                # as scipy.ndimage.gaussian_filter1d
         x = np.arange(-int(4.0 * sigma + 0.5), int(4.0 * sigma + 0.5) + 1)
@@ -246,7 +252,8 @@ def try_line_edges(image, centres, normals, half, sigma):
     lines = np.column_stack([np.asarray(centres, np.float64), np.asarray(normals, np.float64)])
     out = np.empty((len(lines), 3))
     used, _ = _run("line_edges", function, mode, np.ascontiguousarray(image),
-                   np.ascontiguousarray(lines), max(0, math.ceil(half)), weights, out, bits=False)
+                   np.ascontiguousarray(lines), float(half) if window else max(0, math.ceil(half)),
+                   weights, out, bits=False)
     return out if used else None
 
 

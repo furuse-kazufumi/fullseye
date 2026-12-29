@@ -213,13 +213,17 @@ def _centers(c, op):
 # --------------------------------------------------------------------------- #
 # 1. 線の中心(列ごと)
 # --------------------------------------------------------------------------- #
+class _NoPositiveIntensity(ValueError):
+    """正の光が無いフレーム。 / A validated frame with no positive intensity."""
+
+
 def _peak_rows(img, min_peak_rel):
     peak_row = np.argmax(img, axis=0)
     cols = np.arange(img.shape[1])
     peak = img[peak_row, cols]
     gmax = float(img.max())
     if gmax <= 0:
-        raise ValueError("laser_line_center: the image has no positive intensity — no line to find")
+        raise _NoPositiveIntensity("laser_line_center: the image has no positive intensity — no line to find")
     valid = peak > min_peak_rel * gmax
     return peak_row, peak, valid
 
@@ -448,12 +452,27 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
     border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
     last ``3·sigma`` columns too; render or crop a margin when every column is needed.
+    暗列がある場合は列内だけで平滑化し、同じピーク下限で暗帯を判定する。暗帯に接する明列すべてで、
+    2 次元平滑化のピーク行が上下端から ``ceil(2·sigma)`` 以内にあり、列内平滑化のピークが
+    明側の隣列の 90% 以下まで下がり、暗側の隣列に正のピークがあれば、光条の退出とみなす。
+    退出先の暗列は微分核に含められるが、中心を返すのは明列だけ。他の暗帯をまたぐ中心は無効。
+    When raw peaks flag a dark column, smooth along rows within each column and apply the same
+    peak threshold to find dark runs. At each lit edge of a run, an exit requires the 2-D smoothed
+    peak row to be within ``ceil(2·sigma)`` of the top or bottom, the column-smoothed peak to have
+    fallen to at most 90% of its inward neighbour's peak, and a positive raw peak in the adjacent
+    dark column. Dark columns beyond such exits may support the derivative kernel. Only lit columns
+    can yield centres, and centres whose kernel overlaps any other dark run are invalid.
+    限界: 強い雑音の中の急な線では、線から外れた点が有効のまま残ることがある。
+    Limit: with strong noise, centres away from a steep line can remain valid.
     """
     op = "laser_line_center_steger"
     img = _image(image, op)
     s = _num(sigma, "sigma", op, lo=0.3, hi=64.0, lo_open=False)
     mp = _num(min_peak_rel, "min_peak_rel", op, lo=0.0, hi=1.0, lo_open=False, hi_open=True)
     it = _int(max_iter, "max_iter", op, 1, 16)
+    gmax = float(img.max())
+    if gmax <= 0:
+        raise _NoPositiveIntensity("%s: the image has no positive intensity — no line to find" % op)
     ny, nx = img.shape
     g = ndimage.gaussian_filter(img, s, mode="nearest")
     ry = ndimage.gaussian_filter(img, s, order=(1, 0), mode="nearest")
@@ -463,11 +482,38 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     rxy = ndimage.gaussian_filter(img, s, order=(1, 1), mode="nearest")
     cols = np.arange(nx)
     r = np.argmax(g, axis=0)
-    peak = img[np.argmax(img, axis=0), cols]
-    gmax = float(img.max())
-    if gmax <= 0:
-        raise ValueError("%s: the image has no positive intensity — no line to find" % op)
-    valid = peak > mp * gmax
+    peak = img.max(axis=0)
+    threshold = mp * gmax
+    valid = peak > threshold
+    supported = valid.copy()
+    missing = ~valid
+    if missing.any() and valid.any():
+        # ★列内平滑化で暗帯を分断する雑音点を抑え、上下端へのピークの減衰で途切れと退出を区別する。
+        # Suppress noise spikes within columns and use taper toward the border to distinguish exits from cutoffs.
+        smooth_peak = ndimage.gaussian_filter1d(img, s, axis=0, mode="nearest").max(axis=0)
+        lit = smooth_peak > threshold
+        missing = ~lit
+        supported &= lit
+        # 上下端へ向かって光が弱まる場合だけ、暗帯を光条の退出先とする。
+        # A dark run can support derivatives only where its lit edges taper toward a row border.
+        exit_margin = int(np.ceil(2 * s))
+        at_border = (r <= exit_margin) | (r >= ny - 1 - exit_margin)
+        exits_right = at_border & np.r_[False, smooth_peak[1:] <= 0.9 * smooth_peak[:-1]]
+        exits_left = at_border & np.r_[smooth_peak[:-1] <= 0.9 * smooth_peak[1:], False]
+        boundaries = np.flatnonzero(np.diff(np.r_[True, lit, True]))
+        for start, stop in boundaries.reshape(-1, 2):
+            left_exit = start == 0 or (exits_right[start - 1] and peak[start] > 0)
+            right_exit = stop == nx or (exits_left[stop] and peak[stop - 1] > 0)
+            if left_exit and right_exit:
+                missing[start:stop] = False
+    dark = cols[missing]
+    if dark.size:
+        # 微分核が暗帯にかからない列を選ぶ。 / Mark columns with complete derivative support.
+        radius = int(4 * s + 0.5)
+        bounds = np.r_[-np.inf, dark, np.inf]
+        right = np.searchsorted(bounds, cols)
+        supported &= np.minimum(cols - bounds[right - 1], bounds[right] - cols) > radius
+    best_supported = supported.copy()
     c = cols.copy()
     best = np.full(nx, np.inf)                       # これまでで最小の |t n|∞(負の固有値のときだけ)
     py = np.full(nx, np.nan)
@@ -499,6 +545,7 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
         px[newly] = c[newly] + dx[newly]
         lam_out[newly] = lam[newly]
         nxo[newly], nyo[newly] = vx[newly], vy[newly]
+        best_supported[newly] = supported[c[newly]]
         done = best <= 0.5
         if done.all():
             break
@@ -517,7 +564,7 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
         near_all = (py < m3) | (py > ny - 1 - m3) | (px < m3) | (px > nx - 1 - m3)
         outside = (py < -0.5) | (py > ny - 0.5) | (px < -0.5) | (px > nx - 0.5)
     near = ok & (near_all | outside)
-    ok = ok & ~near
+    ok &= ~near & supported & best_supported
     return _pack(op, px, py, ok, peak,
                  {"strength": np.where(ok, -lam_out, np.nan), "nx": nxo, "ny": nyo, "sigma": s,
                   "near_border": near})
@@ -807,6 +854,14 @@ def _scan_frames(images, op):
     return images
 
 
+def _scan_centers(estimator, image, kw):
+    """暗い露光のみ欠測とする。 / Treat a dark exposure as missing."""
+    try:
+        return estimator(image, **kw)
+    except _NoPositiveIntensity:
+        return None
+
+
 def light_section_scan(images, rig, step_mm=(0.0, 0.1, 0.0), method="gauss", center_kw=None):
     """Scan: frame ``k`` sees the part moved by ``k · step_mm`` → one point cloud in the part's frame (``points``).
 
@@ -815,6 +870,8 @@ def light_section_scan(images, rig, step_mm=(0.0, 0.1, 0.0), method="gauss", cen
     Each frame: centres (``method``) → triangulation → back to the part's frame
     (``X − k · step_mm``). ``step_mm`` is in world coordinates when the rig has a pose, else in
     camera coordinates. ``center_kw`` is passed to the centre op.
+    暗いフレームは点を生まず、移動の添字は保つ。 / Dark frames contribute no points and
+    retain their motion index. Raises ``ValueError`` when no frame yields a valid centre.
     """
     op = "light_section_scan"
     frames = _scan_frames(images, op)
@@ -823,10 +880,11 @@ def light_section_scan(images, rig, step_mm=(0.0, 0.1, 0.0), method="gauss", cen
     if method not in _METHODS:
         raise ValueError("%s: method must be one of %s" % (op, sorted(_METHODS)))
     kw = dict(center_kw or {})
+    estimator = _METHODS[method]
     out = []
     for k, im in enumerate(frames):
-        c = _METHODS[method](im, **kw)
-        if not np.any(c["valid"]):
+        c = _scan_centers(estimator, im, kw)
+        if c is None or not np.any(c["valid"]):
             continue
         out.append(light_section_profile(c, rig) - k * st)
     if not out:
@@ -844,6 +902,7 @@ def light_section_height_map(images, rig, reference_plane=None, method="gauss", 
 
     Heights are the signed distance to ``reference_plane`` = ``(normal, d)`` in the rig's frame
     (``None`` = world ``Z = 0`` for a posed rig). Columns without a valid centre are NaN.
+    暗いフレームは行全体が NaN。 / Dark frames leave an entire row of NaNs.
     ★The grid is (frame, image column), not uniform in world X; resample the points of
     :func:`light_section_scan` when a metric grid is needed.
     """
@@ -867,12 +926,15 @@ def light_section_height_map(images, rig, reference_plane=None, method="gauss", 
             raise ValueError("%s: reference_plane normal is zero" % op)
         rn, rd = rn_raw / nn, _num(rd, "reference_plane d", op) / nn
     kw = dict(center_kw or {})
+    estimator = _METHODS[method]
     nx = np.asarray(frames[0]).shape[1]
     H = np.full((len(frames), nx), np.nan)
     for k, im in enumerate(frames):
         if np.asarray(im).shape[1] != nx:
             raise ValueError("%s: frame %d has %d columns, frame 0 has %d" % (op, k, np.asarray(im).shape[1], nx))
-        c = _METHODS[method](im, **kw)
+        c = _scan_centers(estimator, im, kw)
+        if c is None:
+            continue
         col, row, val = _centers(c, op)
         if not np.any(val):
             continue

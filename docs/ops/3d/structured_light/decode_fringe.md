@@ -8,7 +8,7 @@ gpu: なし
 examples: [structured_light]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # decode_fringe — 3D `structured_light` op
@@ -24,7 +24,9 @@ version: 1.3.9  # fullseye lib version this note was generated for
 phase_shift_images: N-step 位相シフト縞画像列((N,H,W) または長さ N のシーケンス)。
 ref_phase:          参照平面(高さ 0)のアンラップ済み位相。None なら高さ = k·(unwrapped)。
 k:                  位相→高さ較正定数。
-mask:               省略可。True=有効画素。無効画素は NaN。
+mask:               省略可。True=有効画素。単一の行・列は位相全体へ拡張する。無効画素は NaN。
+                    Optional. Shape (H, W), (W,), (1, W) or (H, 1). Singleton rows and columns
+                    broadcast over the phase map. Invalid pixels are NaN.
 min_modulation:     省略可。指定すると modulation < この値の画素を低信頼として無効化。
 
 返り値: 高さマップ(2D float)。ref_phase=None のときは k を掛けた連続位相を返す。
@@ -48,7 +50,7 @@ min_modulation:     省略可。指定すると modulation < この値の画素�
   両者で違うと高さが ``k·2πm`` ずれた(60 条件中 24)。
 - ``k``: 位相→高さの較正定数(単位/rad)。``synthesize_fringes`` の
   ``phase_gain`` の逆数に対応。
-- ``mask``: ``(H, W)`` の bool、True = 有効。``min_modulation``: 変調度の下限
+- ``mask``: ``(H, W)``、``(W,)``、``(1, W)``、``(H, 1)`` の bool、True = 有効。``min_modulation``: 変調度の下限
   (``[0, 1]`` 程度。影・飽和の画素を落とす)。
 
 検証(``ValueError``): 画像列が 3-D でない・``N < 3``・非有限 / ``mask`` の形が

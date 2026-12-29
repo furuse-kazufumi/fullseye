@@ -8,7 +8,7 @@ gpu: なし
 examples: [good_shape_drift]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # good_shape_drift — SPC `good_shape` op

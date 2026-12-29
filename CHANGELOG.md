@@ -5,6 +5,69 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.10 — 2026-12-29
+
+### Changed defaults: edges at the end of the window and at the border (`apply_metrology_model`)
+
+- An edge at the very end of the search window is measured; 1.3.9 gave no point there. It is refused when another edge in the window has at least 40 % of its
+  strength, so that the points do not mix the two sides of a line.
+- Where the window reaches beyond the image, only real pixels count. An edge nearer to the border than about 2 px can be refused there (1.3.9 measured it with
+  repeated border pixels), and at 2.5 px its position was up to 0.08 px off in a test with a blurred step. With a window that stays inside the image such an
+  edge is measured as before.
+- Unchanged, and to be known: the strongest edge in the window wins, whatever its direction. A neighbour of the opposite direction that is stronger is
+  taken; choose `measure_length` so that only one edge lies in the window.
+
+### Security: files outside the open folders (MCP)
+
+- In 1.3.5 to 1.3.9 `fullseye_show` could read a table, chart or text file outside the open folders. The names of these files are now checked,
+  and one outside the open folders is refused. The answer tells neither the whole path of such a file nor whether it exists.
+- A network or device name outside the open folders is refused before Windows looks it up. 1.3.9 and earlier refused it, too, but only after Windows
+  could have contacted that server. Open folders on a network share stay usable.
+- Changed: `C:p.png`, a name without a folder after the drive, is refused when it is read; 1.3.9 took it as `p.png` in the open folder. The answer says what
+  to write instead.
+- `fullseye_show` shows a text that ends with a web address, such as "see https://example.com/readme.md", as text. It was refused as a file name.
+
+### MCP: tables of whole numbers
+
+- A table of row numbers, such as the faces of a mesh, reaches the operator as whole numbers. It was handed on as decimals, and
+  `mesh_unfold` and `mesh_cut_open` refused it. The kind of the parameter decides, not how the numbers look: a camera matrix that is
+  written with whole numbers only is still a decimal matrix. A fraction, true/false or a text in such a table is refused.
+  So `mesh_unfold` and `mesh_cut_open`, which 1.3.9 refuses over MCP, work there from 1.3.10 on.
+- A whole number that a decimal cannot hold exactly (from 2**53 + 1 on) is refused where one decimal number is expected
+  (inputs of one number, `from_jsonable` of a number); it was changed by a few units without a word. A parameter with hundreds of
+  digits is refused with a sentence instead of an internal error. Labels above 2**53 are printed exactly.
+
+### Measuring, fitting and matching
+
+- Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
+- `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
+- `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
+- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error points to `end_effect="mirror"` for a symmetric extension.
+- Robust Gaussian and spline profile filters return an exact constant background for constant input. The robust filters can recover an affine background across isolated defects when their weighted fits have enough support.
+- Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
+- `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
+- Point-cloud volume above a plane bounds signed-height rounding from both the points and the supplied plane coefficients, and retains resolved lid offsets.
+- `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
+- `decode_fringe` accepts a full-size mask, a width-length vector, or a single matching row or column. Row and column masks broadcast across the phase map before applying the modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Save descriptors as Fullseye JSON matrices to preserve their convention and implementation. Matching against newly generated descriptors requires a compatible mark. Recompute older unmarked descriptors.
+- `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
+- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
+- `apply_metrology_model` picks the strongest edge from the samples inside the search window, as before. Samples beyond it only resolve an edge at the end of
+  the window and complete the signed contrast, up to half a window from the edge. The fitted position is tested against the requested width.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
+- `laser_line_center_steger`: a centre is invalid where a dark gap or the end of the line lies inside the derivative kernel. In 1.3.9 such centres were
+  up to 1.7 px off. The dark columns beside a steep line that leaves the picture at the top or bottom do not count as a gap. With strong noise a steep line
+  keeps slightly fewer usable centres: with noise of 8 grey levels on a line of 200, lines at 75, 80 and 85 degrees kept 340, 212 and 91 centres within
+  0.25 px (1.3.9: 352, 235 and 116), and the centres that are further off fell from 1085, 1183 and 1281 to 451, 408 and 528.
+- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
+- Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
+- `obb` returns a segment with zero transverse half-widths for two points.
+
+### Whole-number input
+
+- Preserve signed coordinate differences in distance, angle and line-profile measurement, and promote real inputs before computing spherical coordinates or array covariance. OCR keeps wider integer samples in the same units as float samples and retains the byte-image convention for uint8.
+
 ## 1.3.9 — 2026-12-29
 
 ### Security: files opened through MCP

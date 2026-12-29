@@ -384,7 +384,10 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
     resolution. If *normals* is None they are estimated. Points, supplied normals,
     and scalar parameters must be finite; invalid inputs raise ``ValueError``.
     The model diameter must be finite and positive, and every supplied normal
-    must have positive length; degenerate inputs raise ``ValueError``."""
+    must have positive length; degenerate inputs raise ``ValueError``.
+    JSON の ``table`` として保存・再利用できる。古いタプルキーの保存表は元の幾何から再構築する。
+    Save and reload the model as a JSON ``table``. For legacy tuple-key archives, rebuild
+    with the saved points, normals, dist_step and angle_bins and save the resulting model."""
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
@@ -621,7 +624,8 @@ def _surface_match(model, scene_points, scene_normals=None, ref_fraction=0.3, to
     unseen = {} if viewpoint is None else {
         "rmse_visible": float("inf"), "inlier_fraction_visible": 0.0, "fitted_on": "all",
         "viewpoint_note": "too few model points are visible from viewpoint near the scene; this is the answer without viewpoint"}
-    model_points, _model_normals, diameter = _validated_ppf_model(model)
+    model, diameter = _validated_ppf_model(model)
+    model_points, model_normals = model["points"], model["normals"]
     S = np.asarray(scene_points, np.float64)
     if S.ndim != 2 or S.shape[1] != 3:
         raise ValueError("scene_points must be (N, 3)")
@@ -683,12 +687,12 @@ def _surface_match(model, scene_points, scene_normals=None, ref_fraction=0.3, to
         if best is None or score > best[0]:
             best = (score, R, t, rmse, votes, inlier)
         if viewpoint is not None:
-            R, t, off, share = _polish_visible(model_points, _model_normals, S, tree, R, t, viewpoint, tol)
+            R, t, off, share = _polish_visible(model_points, model_normals, S, tree, R, t, viewpoint, tol)
             if np.isfinite(off) and (seen_best is None or off < seen_best[0]):
                 seen_best = (off, R, t, off, votes, share)
     _, R, t, rmse, votes, inlier = best
     if seen_best is not None:
-        here, other = _better_view(model_points, _model_normals, S, tree, R, t, viewpoint, tol)
+        here, other = _better_view(model_points, model_normals, S, tree, R, t, viewpoint, tol)
         _, R, t, off, votes, share = seen_best
         dist = tree.query(apply_transform(model["points"], R, t), k=1)[0]      # 全部のモデル点。icp(trim=0.2) と同じ測り方
         inlier = float((dist <= tol).mean())
@@ -1242,6 +1246,50 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     return surface_match(model, scene_points, scene_normals, k_normals=k_normals, **kw)
 
 
+def _restore_ppf_table(table, size):
+    """保存された投票表を検査して配列に戻す。 / Validate and restore a saved voting index."""
+    error = "model PPF table has invalid keys, offsets, indices or vote angles"
+    if isinstance(table, dict) and table:
+        key = next(iter(table))
+        if isinstance(key, tuple) or (isinstance(key, str) and key.startswith("(")):
+            raise ValueError("legacy tuple-key PPF table; rebuild with "
+                             "ppf_model(model['points'], model['normals'], "
+                             "dist_step=model['dist_step'], angle_bins=model['angle_bins']) "
+                             "and save the returned model")
+    if not isinstance(table, dict) or not {"keys", "offsets", "model_indices", "alphas"} <= table.keys():
+        raise ValueError(error)
+
+    def numbers(name):
+        source = table[name]
+        if isinstance(source, (list, tuple)) and any(isinstance(v, (bool, np.bool_)) for v in source):
+            raise ValueError(error)
+        return np.asarray(source)
+
+    def integers(name, upper):
+        values = numbers(name)
+        if (values.ndim != 1 or (values.size and values.dtype.kind not in "iu")
+                or np.any(values < 0) or np.any(values > upper)):
+            raise ValueError(error)
+        return values.astype(np.int64, copy=False)
+
+    try:
+        keys = integers("keys", np.iinfo(np.int64).max)
+        offsets = integers("offsets", size * (size - 1))
+        indices = integers("model_indices", size - 1)
+        alphas = numbers("alphas")
+        if alphas.dtype.kind not in "iuf":
+            raise ValueError(error)
+        alphas = alphas.astype(np.float64, copy=False)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(error) from None
+    if (len(offsets) != len(keys) + 1 or offsets[0] != 0 or offsets[-1] != len(indices)
+            or np.any(keys[1:] <= keys[:-1]) or np.any(offsets[1:] <= offsets[:-1])
+            or alphas.shape != indices.shape or not np.isfinite(alphas).all()
+            or np.any(np.abs(alphas) > np.pi)):
+        raise ValueError(error)
+    return _PPFTable(keys, offsets, indices.astype(np.int32, copy=False), alphas)
+
+
 def _validated_ppf_model(model):
     """Validate a reusable PPF descriptor before any consumer uses it."""
     required = {"points", "normals", "table", "dist_step", "angle_bins"}
@@ -1256,15 +1304,19 @@ def _validated_ppf_model(model):
     if not np.isfinite(points).all() or not np.isfinite(normals).all():
         raise ValueError("model points and normals must be finite")
     _normalise_ppf_normals(normals, points.shape, "model normals")
-    diameter = float(model.get("diameter", _invariant_diameter(points)))
+    diameter = float(model["diameter"]) if "diameter" in model else _invariant_diameter(points)
     if not np.isfinite(diameter) or diameter <= 0.0:
         raise ValueError("model diameter must be finite and positive")
-    return points, normals, diameter
+    table = model["table"]
+    if not isinstance(table, _PPFTable):
+        table = _restore_ppf_table(table, len(points))
+    if points is not model["points"] or normals is not model["normals"] or table is not model["table"]:
+        model = {**model, "points": points, "normals": normals, "table": table}
+    return model, diameter
 
 
-def _validated_ppf_inputs(model, scene_points, scene_normals, k_normals):
-    """Validate a reusable PPF model and scene. / 再利用 PPF モデルと場面を検査。"""
-    points, _normals, _diameter = _validated_ppf_model(model)
+def _validated_ppf_scene(scene_points, scene_normals, k_normals):
+    """Validate the scene for PPF voting. / PPF 投票用の場面を検査。"""
     scene = np.asarray(scene_points, np.float64)
     if scene.ndim != 2 or scene.shape[1:] != (3,) or scene.shape[0] == 0:
         raise ValueError("scene_points must be a non-empty (N, 3) array")
@@ -1332,17 +1384,14 @@ def ppf_pose_hypotheses(model: dict, scene_points, scene_normals=None,
     fraction = float(ref_fraction)
     if not math.isfinite(fraction) or not 0.0 < fraction <= 1.0:
         raise ValueError("ref_fraction must be finite and in (0, 1]")
-    scene, normals, sign_choices = _validated_ppf_inputs(
-        model, scene_points, scene_normals, int(k_normals))
-    model_points = np.asarray(model["points"], np.float64)
+    model, diameter = _validated_ppf_model(model)
+    scene, normals, sign_choices = _validated_ppf_scene(scene_points, scene_normals, int(k_normals))
+    model_points = model["points"]
     model_size = model_points.shape[0]
     dist_step = float(model["dist_step"])
     angle_bins = int(model["angle_bins"])
     if not math.isfinite(dist_step) or dist_step <= 0.0 or angle_bins < 2:
         raise ValueError("model has invalid dist_step or angle_bins")
-    diameter = float(model.get("diameter", _invariant_diameter(model_points)))
-    if not math.isfinite(diameter) or diameter <= 0.0:
-        raise ValueError("model diameter must be finite and positive")
     tree = cKDTree(scene)
     rng = np.random.default_rng(seed)
     reference_count = max(1, int(round(fraction * len(scene))))

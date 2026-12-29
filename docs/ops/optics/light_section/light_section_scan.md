@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_light_section_step_weld_floor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # light_section_scan — OPTICS `light_section` op
@@ -26,6 +26,8 @@ Scan: frame ``k`` sees the part moved by ``k · step_mm`` → one point cloud in
 Each frame: centres (``method``) → triangulation → back to the part's frame
 (``X − k · step_mm``). ``step_mm`` is in world coordinates when the rig has a pose, else in
 camera coordinates. ``center_kw`` is passed to the centre op.
+暗いフレームは点を生まず、移動の添字は保つ。 / Dark frames contribute no points and
+retain their motion index. Raises ``ValueError`` when no frame yields a valid centre.
 
 ## ファミリ共通の入力契約(fail-closed)
 

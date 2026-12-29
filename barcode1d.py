@@ -815,6 +815,7 @@ def read_barcode1d(image, symbologies=None, *, angle_deg=None, n_lines=10, itf_m
     偶然の一致(ぼけた断片が検査数字を通る)を返さない。
     Two or more lines decoding to different strings sets ``conflict = True``; fewer than
     ``min_agree`` lines agreeing on the majority text is a no-read.
+    ``n_lines < min_agree`` の場合も読み取り不能。The minimum also applies when fewer lines were requested.
 
     向きを与えないときは 2 回読む: 構造テンソルの向きで 1 回、多数の文字列を読んだ走査線の
     最初のバーの縁(バーに平行な直線に乗る)から当て直した向きでもう 1 回(多数の票が減らない
@@ -871,7 +872,7 @@ def read_barcode1d(image, symbologies=None, *, angle_deg=None, n_lines=10, itf_m
     if not votes:
         raise Barcode1DError("%s: none of the %d scan lines decoded" % (op, len(results)))
     (sym, text), n_agree = max(votes.items(), key=lambda kv: kv[1])
-    if n_agree < min(int(min_agree), len(results)):
+    if n_agree < int(min_agree):
         raise Barcode1DError("%s: only %d of %d scan lines agree on %r (need %d) — refused as a "
                              "possible misread" % (op, n_agree, len(results), text, min_agree))
     xs = [r["x_dim"] for r in results if r is not None and r["text"] == text]

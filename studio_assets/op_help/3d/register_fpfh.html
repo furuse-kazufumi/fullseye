@@ -30,8 +30,11 @@
 <p>返り値:</p>
 <p>R (3,3) torch.Tensor(device 上), t (3,) torch.Tensor,</p>
 <p>info dict: {&quot;n_corr&quot;(対応数), &quot;inliers&quot;(インライア数), &quot;inlier_ratio&quot;,</p>
-<p>&quot;fitness&quot;(全点フィットネス=restart 選択の指標), &quot;rmse&quot;(インライア RMSE),</p>
-<p>&quot;inlier_thr&quot;, &quot;src_corr&quot;,&quot;dst_corr&quot;(対応 index)}。</p>
+<p>&quot;fitness&quot;(最終姿勢での検証標本の適合率), &quot;rmse&quot;(インライア RMSE),</p>
+<p>&quot;inlier_thr&quot;, &quot;src_corr&quot;,&quot;dst_corr&quot;(対応 index), &quot;fpfh_bin_convention&quot;}。</p>
+<p>Fitness is measured at the returned fit on the same source sample used for RANSAC scoring.</p>
+<p>The convention identifies the theta endpoint and rounded-zero bin rules.</p>
+<p>ビン規約は θ の端点と丸め幅内のゼロの扱いを示す。</p>
 <p>注意(honest): FPFH は coarse registration であり、独立サンプリング+ノイズ+部分重なりの難条件では回転誤差が数度残る(実測: 62°回転・重なり~64%・ノイズ0.5×解像度で RANSAC 後 中央値 ~4.4°、~90% が &lt;8°、残り ~10% は 8-9° の境界。ICP で締めると 100% が &lt;8°・中央値 ~0.5°)。ノイズが点間隔(解像度)並み以上になると法線・角特徴が崩れ記述子が識別力を失う(実測: ノイズ≥1.0×解像度で成功率が低下)。RANSAC は乱択なので実運用では数回 restart し info[&quot;fitness&quot;] 最大の結果を採るとよい。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 行列分解が遅い理由の知識 — BLAS スレッド・キャッシュ・メモリ配置</p>

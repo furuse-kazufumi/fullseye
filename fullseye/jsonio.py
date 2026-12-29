@@ -60,6 +60,7 @@ import math
 
 import numpy as np
 
+from arrayform import FPFH_CONVENTION_KEY
 from json_safety import reject_duplicate_keys
 
 __all__ = ["JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
@@ -339,6 +340,11 @@ def _jsonable_scalar_tree(v, found, *, escape=False):
         return {_NONFINITE_KEY: "nan" if math.isnan(v) else ("inf" if v > 0 else "-inf")}
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
+    # PPF の圧縮表を通常の配列の表に変換する。 / Encode the compact PPF index as a table of arrays.
+    from ppf import _PPFTable
+    if isinstance(v, _PPFTable):
+        return _jsonable_scalar_tree({"keys": v.keys, "offsets": v.offsets,
+                                      "model_indices": v.model_indices, "alphas": v.alphas}, found)
     raise ValueError("table: cannot serialise a %s" % type(v).__name__)
 
 
@@ -382,6 +388,8 @@ def to_jsonable(value, sort, readable=False):
         if np.issubdtype(a.dtype, np.floating) and not np.isfinite(a).all():
             env["nonfinite"] = True                 # said, not hidden: JSON has no NaN/inf
         env["payload"] = _encode_array(a, readable)
+        if (convention := (a.dtype.metadata or {}).get(FPFH_CONVENTION_KEY)) is not None:
+            env[FPFH_CONVENTION_KEY] = convention
         return env
     if sort in ("region", "mask"):
         a = np.asarray(value)
@@ -457,6 +465,11 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
         _, ndim, last = _ARRAY_SORTS[sort]
         if a.ndim != ndim or (last is not None and a.shape[-1] != last):
             raise ValueError("from_jsonable: %s payload has shape %r" % (sort, a.shape))
+        if FPFH_CONVENTION_KEY in env:
+            convention = env[FPFH_CONVENTION_KEY]
+            if not isinstance(convention, str) or a.dtype.kind != "f":
+                raise ValueError("from_jsonable: invalid FPFH convention. Recompute the descriptors.")
+            a = a.view(np.dtype(a.dtype, metadata={FPFH_CONVENTION_KEY: convention}))
         return a, sort
     if sort in ("region", "mask"):
         if not isinstance(p, dict) or p.get("encoding") != "rle":
@@ -483,6 +496,9 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
                 raise ValueError("from_jsonable: %s value %r is not a number" % (sort, v)) from None
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise ValueError("from_jsonable: %s payload must be a number" % sort)
+        if isinstance(v, int) and (v.bit_length() > 1023 or int(float(v)) != v):
+            raise ValueError("from_jsonable: %s value has %d bits and does not fit a decimal number exactly (whole numbers are exact up "
+                             "to 2**53)" % (sort, v.bit_length()))
         return float(v), sort
     if sort == "contour":
         if not isinstance(p, dict) or "cs" not in p or "shape" not in p:

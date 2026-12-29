@@ -18,8 +18,6 @@
 """
 from __future__ import annotations
 
-import math
-
 import native_kernels
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
@@ -252,32 +250,160 @@ _SAMPLERS = {"line": _samples_line, "circle": _samples_circle,
 
 
 # ── 法線方向の 1D エッジ測定(サブピクセル) ─────────────────────────────────── #
-def _edge_on_profile(img, r0, c0, dr, dc, half=6.0, sigma=1.0):
-    """(r0,c0) を中心に法線 (dr,dc) 方向へ ±half [px] のプロファイルを取り、
-    最強の勾配極大をパラボラ補間したサブピクセル位置と、エッジ両側のグレー差
-    (符号つき、法線方向に増加なら正)を返す。エッジが無ければ None。"""
+#: 窓の端のエッジを採る時に、窓内のほかのピークに許す強さの比。
+#: Largest relative strength of another peak in the window when the edge at its end is accepted.
+RIVAL_EDGE = 0.4
+
+
+def _peak_offset(before, top, after):
+    """勾配極大の放物線補間。 / Interpolate gradient peaks with a parabola."""
+    den = before - 2.0 * top + after
+    delta = np.zeros_like(den)
+    np.divide(0.5 * (before - after), den, out=delta, where=np.abs(den) > 1e-12)
+    return np.clip(delta, -1.0, 1.0)
+
+
+def _edge_amplitudes(smooth, grad, mag, rows, peaks, limits=None):
+    """勾配ローブの灰色差。 / Signed grey-level differences across the gradient lobes."""
+    top = grad[rows, peaks]
+    floor = 0.01 * np.abs(top[:, None])
+    tolerance = 8 * np.finfo(float).eps * np.maximum(np.abs(smooth[rows, peaks]), np.abs(top))
+    flat_top = np.abs(grad[rows] - top[:, None]) <= tolerance[:, None]
+    tied = flat_top[:, :-1] & flat_top[:, 1:]
+    strength = mag[rows]
+    left, right = strength[:, :-1], strength[:, 1:]
+    before = tied | ((left < right) & (left > floor))
+    after = tied | ((right < left) & (right > floor))
+    link = np.arange(1, smooth.shape[1])
+    # 各方向で最初にローブが途切れる箇所を探す。 / Find the first break in the lobe on each side.
+    lo = np.where((link <= peaks[:, None]) & ~before, link, 0).max(axis=1)
+    hi = np.where((link > peaks[:, None]) & ~after, link - 1, smooth.shape[1] - 1).min(axis=1)
+    if limits is not None:
+        lo = np.maximum(lo, limits[0][rows])
+        hi = np.minimum(hi, limits[1][rows])
+    return np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], top)
+
+
+def _border_profiles(start, end, shape):
+    """画素の範囲を出るプロファイル。 / Profiles whose support crosses the sensor border."""
+    last = np.asarray(shape)[:, None] - 1
+    return ((np.minimum(start, end) < 0) | (np.maximum(start, end) > last)).any(axis=0)
+
+
+def _edges_on_profiles(img, refs, normals, half, sigma):
+    """探索幅と微分の支持幅を分ける。 / Search positions inside the window using full derivative support."""
+    batch = 256
+    if len(refs) > batch:
+        return np.concatenate([_edges_on_profiles(img, refs[i:i + batch], normals[i:i + batch], half, sigma)
+                               for i in range(0, len(refs), batch)])
     k = int(np.ceil(half))
-    ts = np.arange(-k, k + 1, dtype=float)
-    prof = ndimage.map_coordinates(img, [r0 + ts * dr, c0 + ts * dc], order=1, mode="nearest")
-    sm = ndimage.gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
-    g = np.gradient(sm)
-    ag = np.abs(g)
-    i = int(np.argmax(ag))
-    if i == 0 or i == len(ag) - 1 or ag[i] < 1e-12:
-        return None
-    den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
-    delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
-    delta = float(np.clip(delta, -1.0, 1.0))
-    t = ts[i] + delta
-    # 振幅 = 勾配ローブの両端でのグレー差(スムージング済プロファイル)
-    lo = i
-    while lo > 0 and ag[lo - 1] < ag[lo] and ag[lo - 1] > 0.01 * ag[i]:
-        lo -= 1
-    hi = i
-    while hi < len(ag) - 1 and ag[hi + 1] < ag[hi] and ag[hi + 1] > 0.01 * ag[i]:
-        hi += 1
-    amp = float(sm[hi] - sm[lo]) if hi > lo else float(g[i])
-    return r0 + t * dr, c0 + t * dc, amp
+    if k <= 0:
+        return np.full((len(refs), 3), np.nan)
+    radius = int(4.0 * sigma + 0.5) if sigma > 0 else 0
+    pad = radius + 2
+    ts = np.arange(-k - pad, k + pad + 1, dtype=float)
+    rc = (refs[:, :, None] + ts * normals[:, :, None]).transpose(1, 0, 2)
+    profiles = ndimage.map_coordinates(img, rc, order=1, mode="nearest")
+    clipped = _border_profiles(rc[:, :, 0], rc[:, :, -1], img.shape)
+    limits = None
+    if clipped.any():
+        real = ((rc[:, clipped] >= 0) & (rc[:, clipped] <= (np.asarray(img.shape) - 1)[:, None, None])).all(axis=0)
+        first = real.argmax(axis=1)
+        last = real.shape[1] - 1 - real[:, ::-1].argmax(axis=1)
+        last = np.where(real.any(axis=1), last, 0)
+        border = profiles[clipped]
+        r = np.arange(len(border))
+        lo, hi = border[r, first], border[r, last]
+        # 端の勾配を連続に保ち、端での固定値延長から生じる偽の極大を防ぐ。
+        # Continue the first and last real slopes so a sensor-clipped ramp cannot create a peak.
+        slope_lo = border[r, np.minimum(first + 1, last)] - lo
+        slope_hi = hi - border[r, np.maximum(last - 1, first)]
+        sample = np.arange(len(ts))
+        left_distance = np.minimum(sample - first[:, None], 0)
+        right_distance = np.maximum(sample - last[:, None], 0)
+        profiles[clipped] = border + left_distance * slope_lo[:, None] + right_distance * slope_hi[:, None]
+        first_real = np.zeros(len(refs), dtype=int)
+        last_real = np.full(len(refs), len(ts) - 1)
+        first_real[clipped], last_real[clipped] = first, last
+        limits = first_real, last_real
+    legacy = profiles[:, pad:-pad]
+    if sigma > 0:
+        smooth = gaussian_filter1d(profiles, sigma, axis=1, mode="nearest")
+        legacy = gaussian_filter1d(legacy, sigma, axis=1, mode="nearest")
+    else:
+        smooth = profiles
+    grad = np.gradient(smooth, axis=1)
+    mag = np.abs(grad)
+    before, top, after = mag[:, pad - 1:-pad - 1], mag[:, pad:-pad], mag[:, pad + 1:1 - pad]
+    positions = ts[pad:-pad] + _peak_offset(before, top, after)
+    valid = ((top >= before) & (top >= after) & ((top > before) | (top > after))
+             & (top >= 1e-12) & (np.abs(positions) <= half))
+    if limits is not None:
+        # 両側で勾配が下がることを確認する。2 標本で同じ高さの頂点も許す。
+        # Require falling shoulders on both sides, allowing a peak shared by two samples.
+        level = top[clipped]
+        left_drop, right_drop = level - before[clipped], level - after[clipped]
+        tol = 8 * np.finfo(float).eps * np.abs(profiles[clipped]).max(axis=1, keepdims=True)
+        stop = len(ts) - pad
+        left_bend = (left_drop > tol) | ((np.abs(left_drop) <= tol) & (right_drop > tol)
+                                        & (level - mag[clipped, pad - 2:stop - 2] > tol))
+        right_bend = (right_drop > tol) | ((np.abs(right_drop) <= tol) & (left_drop > tol)
+                                          & (level - mag[clipped, pad + 2:stop + 2] > tol))
+        index = np.arange(pad, stop)
+        valid[clipped] &= left_bend & right_bend & (index > first[:, None]) & (index < last[:, None])
+    # 候補は窓の中の標本だけで選ぶ。窓外の標本で選ぶと、すぐ外の強いエッジが窓内のエッジを隠す。
+    # Choose from samples in the window only: a stronger edge just outside must not hide the edge inside.
+    lg = np.gradient(legacy, axis=1)
+    lm = np.abs(lg)
+    old = lm.argmax(axis=1)
+    rows = np.arange(len(refs))
+    old_t = ts[pad + old] + _peak_offset(lm[rows, np.maximum(0, old - 1)], lm[rows, old],
+                                         lm[rows, np.minimum(2 * k, old + 1)])
+    inside = (old > 0) & (old < 2 * k)
+    use_old = inside & (lm[rows, old] >= 1e-12) & (np.abs(old_t) <= half)
+    # 窓の端が最大なら、窓外の標本で端のピークを確かめる。同程度の別のピークがあれば採らない。
+    # When the window end is strongest, resolve that peak with outside samples. Refuse a comparable rival.
+    strength = np.where(valid, top, 0.0)
+    peak = strength.argmax(axis=1)
+    index = np.arange(2 * k + 1)
+    rival = np.where(np.abs(index - peak[:, None]) > 1, strength, 0.0).max(axis=1)
+    near = valid[rows, peak] & (np.abs(peak - old) <= 1)
+    if limits is not None:
+        # 窓が画素の範囲を出る所では、実際の標本で確かめたピークだけを使う。
+        # Where the window itself leaves the sensor, real samples must confirm the peak.
+        use_old &= ((limits[0] <= pad) & (limits[1] >= pad + 2 * k)) | valid[rows, old] | near
+    near &= ~inside & (rival < RIVAL_EDGE * strength[rows, peak])
+    pick = np.where(use_old, old, peak)
+    offsets = np.where(use_old, old_t, positions[rows, peak])
+    out = np.column_stack([refs + offsets[:, None] * normals, np.full(len(refs), np.nan)])
+    # 窓外まで続くローブは全体の灰色差、窓外のエッジに埋もれるローブは窓内の灰色差。
+    # Full contrast when the outside samples confirm the peak, otherwise the contrast inside the window.
+    # 窓外へは、エッジから半幅ぶんまで。長い勾配を足し込んで段差と取り違えない。
+    # Outside the window it reaches half a window from the edge, so a long ramp does not add up to a step.
+    whole = (use_old | near) & valid[rows, pick] & (near | (grad[rows, pad + pick] * lg[rows, pick] > 0))
+    found = rows[whole]
+    lo, hi = np.minimum(pad, pad + pick - k), np.maximum(pad + 2 * k, pad + pick + k)
+    if limits is not None:
+        lo, hi = np.maximum(lo, limits[0]), np.minimum(hi, limits[1])
+    out[found, 2] = _edge_amplitudes(smooth, grad, mag, found, pad + pick[found], (lo, hi))
+    found = rows[use_old & ~whole]
+    out[found, 2] = _edge_amplitudes(legacy, lg, lm, found, old[found])
+    return out
+
+
+def _measure_edges(img, refs, normals, half, sigma, threshold):
+    """窓端と同点は Python で評価する。 / Evaluate boundary cases and ties in Python."""
+    found = native_kernels.try_line_edges(img, refs, normals, half, sigma, window=True) if half > 0 else None
+    if found is None:
+        return _edges_on_profiles(img, refs, normals, half, sigma)
+    amplitude = found[:, 2]
+    recompute = np.isinf(amplitude) | (np.abs(np.abs(amplitude) - threshold) <= 2.3e-10 * abs(threshold))
+    reach = np.ceil(half) + 2 + (int(4.0 * sigma + 0.5) if sigma > 0 else 0)
+    span = reach * normals.T
+    recompute |= _border_profiles(refs.T - span, refs.T + span, img.shape)
+    if np.any(recompute):
+        found[recompute] = _edges_on_profiles(img, refs[recompute], normals[recompute], half, sigma)
+    return found
 
 
 def _fit(t, pts, ref, side):
@@ -343,6 +469,12 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
 
     ``measure_length`` = 法線方向の探索半幅 [px]、``sigma`` = プロファイル平滑化、
     ``threshold`` = 採用するエッジの最小グレー差(画像のグレー単位)。
+    探索幅は補間した位置に適用し、微分には窓外の画素も使う。
+    The search half-width limits fitted positions. The derivative can use samples beyond it.
+    画像端では、勾配のピークの両側に実際の画素の標本が必要。
+    At the sensor border, a resolved gradient peak needs real samples on both sides.
+    窓の端のエッジは、窓の中に強さがその 4 割以上の別のエッジがあれば採らない。
+    An edge at the end of the window is refused when another edge inside has at least 40 % of its strength.
     各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
     ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
     row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /
@@ -364,19 +496,11 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
         if t not in _SAMPLERS:
             raise ValueError(f"unknown metrology object type {t!r}")
         ref, nrm = _SAMPLERS[t](p, n)
-        found = native_kernels.try_line_edges(img, ref, nrm, measure_length, sigma)
-        pts, amps, side = [], [], []
-        for k, ((r0, c0), (dr, dc)) in enumerate(zip(ref, nrm)):
-            if found is None or math.isinf(found[k, 2]) or abs(abs(found[k, 2]) - threshold) <= 2.3e-10 * abs(threshold):
-                e = _edge_on_profile(img, r0, c0, dr, dc, half=measure_length, sigma=sigma)
-            else:
-                e = None if found[k, 2] != found[k, 2] else tuple(found[k].tolist())
-            if e is None or abs(e[2]) < threshold:
-                continue
-            pts.append((e[0], e[1])); amps.append(e[2])
-            side.append(4 * k // len(ref))                   # 矩形の標本は辺ごとに同数ずつ並ぶ
-        pts = np.asarray(pts, float).reshape(-1, 2)
-        amps = np.asarray(amps, float)
+        found = _measure_edges(img, ref, nrm, measure_length, sigma, threshold)
+        keep = np.isfinite(found[:, 2]) & (np.abs(found[:, 2]) >= threshold)
+        pts, amps = found[keep, :2], found[keep, 2]
+        # 矩形の標本は辺ごとに並ぶ。 / Rectangle samples are grouped by side.
+        side = 4 * np.flatnonzero(keep) // len(ref)
         res = {"type": t, "edge_points": pts, "amplitudes": amps,
                "score": float(np.mean(np.abs(amps))) if len(amps) else 0.0,
                "centroid": pts.mean(0) if len(pts) else np.zeros(2),

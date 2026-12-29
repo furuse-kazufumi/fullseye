@@ -8,7 +8,7 @@ gpu: なし
 examples: [air_density_and_vessels, poc_thermal_drift_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # bos_density_from_temperature — OPTICS `schlieren` op

@@ -9,7 +9,7 @@
 <p style="margin:2px 0 2px 12px">2) FPFH(p) = SPFH(p) + (1/k)Σ_j (1/d_pj) SPFH(j): combines the neighbour SPFHs with distance weights.</p>
 <p>The 3 sub-histograms are each L1-normalised and concatenated (default 33 dimensions). The angular features are rigid-body invariant.</p>
 <p>Arguments: points (N,3), normals (N,3), k (number of FPFH neighbours), n_bins (number of bins per 1 feature).</p>
-<p>Returns: descriptor matrix of shape (N, 3*n_bins). Raises ValueError: if points/normals are not (N,3), row counts differ, values are non-finite, or N&lt;4 (because k-NN requires k&gt;=3).</p>
+<p>Returns: descriptor matrix of shape (N, 3*n_bins). Raises ValueError: if points/normals are not (N,3), row counts differ, values are non-finite, or N&lt;4 (because k-NN requires k&gt;=3). Both theta endpoints use the last bin, and rounded zeros go in the upper bin when zero is a boundary. Save as a JSON matrix to preserve the convention. Recompute cached descriptors that lack the convention before matching.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — Why matrix decompositions are slow — BLAS threads, caches, memory layout</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

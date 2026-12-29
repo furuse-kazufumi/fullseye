@@ -10,6 +10,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">points</code>: (N,3) के अलावा हो तो <code style="color:#22d3bf">ValueError</code>, 2 से कम points पर भी <code style="color:#22d3bf">ValueError</code>।</p>
 <p style="margin:2px 0 2px 12px">• PCA के principal axes &quot;न्यूनतम volume वाले box&quot; की गारंटी नहीं देते (वे केवल points के वितरण का अनुसरण करते हैं)। principal axes के sign SVD की मनमानी से तय होते हैं, और points का वितरण लगभग isotropic हो (singular values degenerate हों) तो axes की दिशा अस्थिर हो जाती है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">extents</code> half-widths हैं, इसलिए किनारों की लंबाई <code style="color:#22d3bf">2 * extents</code> है। unit coordinates की unit है।</p>
+<p style="margin:2px 0 2px 12px">• दो बिंदुओं का box एक रेखाखंड है, जिसकी आड़ी आधी चौड़ाइयाँ शून्य हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Blender के साथ उपयोग — shape बनाएँ, fullseye से मापें (सावधानियाँ: axes, units, ground truth)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

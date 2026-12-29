@@ -80,6 +80,7 @@ from lazy_scipy import ndimage
 import features as _features
 import native_gate
 import twoview as _twoview
+from arrayform import check_fpfh_conventions
 
 _NATIVE_ROUTES = []
 _MATCH_NO_CORE_ROUTE = {
@@ -108,9 +109,9 @@ def _backend_env():
     return os.environ.get(_FEATURES_BACKEND_ENV, "auto")
 
 _PYTHON_RELEASE_ROUTE = (
-    "\n\n経路 / Route: 1.3.0 から 1.3.9 の PyPI 版ではコアを配布せず、Python で実行します。"
+    "\n\n経路 / Route: 1.3.0 から 1.3.10 の PyPI 版ではコアを配布せず、Python で実行します。"
     " native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python."
-    " So do 1.3.1 to 1.3.9. Native routing is planned for a later release."
+    " So do 1.3.1 to 1.3.10. Native routing is planned for a later release."
 )
 # SPD6d default-speed gate: default Rayon versus Python, seven alternating
 # calls in one process.  These ratios are the measured 256²/1024² medians;
@@ -1028,6 +1029,7 @@ def _descriptor_arrays(f1, f2, op):
     if kind != f2["descriptor_kind"]:
         raise ValueError(f"{op}: descriptor kinds differ ({kind} vs {f2['descriptor_kind']})")
     A, B = np.asarray(f1["descriptors"]), np.asarray(f2["descriptors"])
+    check_fpfh_conventions(A, B)
     if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
         raise ValueError(f"{op}: descriptor dimensions differ ({A.shape!r} vs {B.shape!r})")
     return A, B, kind
