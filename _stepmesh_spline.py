@@ -174,6 +174,15 @@ class SplineSurface:
         self.degree = degree
         self._spend = spend
         self.knots = tuple((k - k[p]) / (k[n] - k[p]) for n, p, k in zip(points.shape, degree, knots))
+        # A clamped side of coincident controls maps to a single point at every free coordinate.
+        # 同一座標の制御点で固定された境界は、自由な座標に関わらず一つの点へ写る。
+        self.collapsed = []
+        for axis, (keys, p) in enumerate(zip(self.knots, degree)):
+            rows = np.moveaxis(points, axis, 0)
+            for value, index in ((0., 0), (1., -1)):
+                bound = keys[:p + 1] if index == 0 else keys[-p - 1:]
+                if np.all(bound == value) and np.all(rows[index] == rows[index, 0]):
+                    self.collapsed.append((axis, value, rows[index, 0]))
         self.data = self.net, self.knots, self.degree
         self.first = tuple(_derivative(self.data, i) for i in range(2))
         self.second = (_derivative(self.first[0], 0), _derivative(self.first[0], 1), _derivative(self.first[1], 1))
@@ -262,6 +271,22 @@ class SplineSurface:
             replace = closest < error[poor]
             uv[poor[replace]] = options.reshape(neighbours.shape + (2,))[np.arange(len(poor)), best][replace]
         return uv.reshape(p.shape[:-1] + (2,)), np.zeros(p.shape[:-1], dtype=bool)
+
+    def trim_parameters(self, points, uv):
+        """Continue the trim's free coordinate to a collapsed endpoint. 退化端点まで境界上の自由座標を連続にする。"""
+        for axis, value, vertex in self.collapsed:
+            eps = 64 * np.finfo(float).eps * max(1., np.abs(vertex).max())
+            at_tip = np.linalg.norm(points - vertex, axis=-1) <= eps
+            if not at_tip.any() or at_tip.all():
+                continue
+            interior = np.flatnonzero(~at_tip)
+            indices = np.flatnonzero(at_tip)
+            before = np.clip(np.searchsorted(interior, indices) - 1, 0, len(interior) - 1)
+            after = np.minimum(before + 1, len(interior) - 1)
+            nearest = np.where(indices - interior[before] < interior[after] - indices, before, after)
+            uv[indices, axis] = value
+            uv[indices, 1 - axis] = uv[interior[nearest], 1 - axis]
+        return uv
 
     def _project(self, flat, uv):
         active = np.arange(len(uv))

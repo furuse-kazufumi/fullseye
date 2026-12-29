@@ -18,7 +18,7 @@ Unsupported inputs include faceted or
 tessellated B-reps, CSG solids, closed spline charts, general sweeps and pcurve-only
 edges, horn/spindle tori, and loops winding in both parameters or wrapping
 repeatedly. Periodic bands can use a common cut between their trims.
-Apertures within a wrapped band are unsupported. The reader takes one unnamed DATA section.
+Wrapped bands with apertures require a cut disjoint from the apertures. The reader takes one unnamed DATA section.
 Each assembly part can have its own length and angle units.
 ファセット・分割済み形状、CSG、自由曲面、パラメータ曲線のみの辺、両方向に巻く境界は非対応。
 周期曲面の両縁の間に切断線を置くことができ、アセンブリの単位は部品ごとに解決する。
@@ -73,6 +73,7 @@ SOLID_TYPES = (
     "SWEPT_DISK_SOLID", "SOLID_REPLICA", "SECTIONED_SOLID_HORIZONTAL",
 )
 _SURFACE_MODELS = ("SHELL_BASED_SURFACE_MODEL", "FACE_BASED_SURFACE_MODEL")
+_CURVED_CHARTS = ("CAP_CHART", "TOROIDAL_SURFACE")
 
 
 class StepError(ValueError):
@@ -834,7 +835,7 @@ def _point_in_poly(pt, P):
     return np.count_nonzero(x < crossings) % 2 == 1
 
 
-def _bridge_holes(outer, holes):
+def _bridge_holes(outer, holes, contacts=()):
     """Join a CCW outer ring and CW holes. 反時計回りの外周と時計回りの内周を橋でつなぐ。"""
     pts = np.vstack([outer, *holes])
     bases = np.cumsum([len(outer), *(len(hole) for hole in holes)])
@@ -844,6 +845,12 @@ def _bridge_holes(outer, holes):
     for h in order:
         H = holes[h]
         base = bases[h]
+        if contacts and contacts[h] is not None:
+            outside, inside = contacts[h]
+            k = ring.index(outside)
+            chain = [base + (inside + j) % len(H) for j in range(1, len(H))]
+            ring = ring[:k + 1] + chain + [outside] + ring[k + 1:]
+            continue
         hi = int(np.argmax(H[:, 0]))
         M = H[hi]
         # Nearest visible vertex, preferring the right. / 右側を優先し、見通せる最寄りの頂点を選ぶ。
@@ -902,7 +909,7 @@ def _bridge_clear(a, b, ring, eps):
     return not np.any(_segment_hits(a, b, ring, end, eps) & (~(at_start | at_end) | (collinear & (forward > 0))))
 
 
-def _check_rings(rings):
+def _check_rings(rings, contacts=()):
     """Check the boundaries in UV before inserting bridges. 橋を作る前に UV 上で境界を検証する。"""
     if any(len(P) < 3 for P in rings):
         raise StepError("STEP: a trim loop has fewer than three points in its parameter plane")
@@ -913,10 +920,28 @@ def _check_rings(rings):
     eps = 1e-14 * float(np.ptp(starts, axis=0).max())
     if np.any(np.linalg.norm(ends - starts, axis=1) <= eps):
         raise StepError("STEP: a trim loop has coincident consecutive points in its parameter plane")
+    allowed = np.arange(len(starts))
+    base = len(rings[0])
+    for hole, contact in zip(rings[1:], contacts):
+        if contact is not None:
+            outside, inside = contact
+            allowed[base + inside] = outside
+        base += len(hole)
     for i, j in _aabb_pairs(np.minimum(starts, ends), np.maximum(starts, ends), eps):
         separate = (following[i] != j) & (following[j] != i)
         i, j = i[separate], j[separate]
-        if np.any(_segment_hits(starts[i], ends[i], starts[j], ends[j], eps)):
+        hits = np.flatnonzero(_segment_hits(starts[i], ends[i], starts[j], ends[j], eps))
+        for k in hits:
+            a, b = i[k], j[k]
+            a0, a1, b0, b1 = a, following[a], b, following[b]
+            aa, bb = (a0, a1), (b0, b1)
+            shared = [(x, y) for x in aa for y in bb if x != y and allowed[x] == allowed[y]]
+            if len(shared) == 1:
+                x, y = shared[0]
+                va, vb = starts[a0 + a1 - x] - starts[x], starts[b0 + b1 - y] - starts[y]
+                collinear = abs(_orient(np.zeros(2), va, vb)) <= eps * max(np.linalg.norm(va), np.linalg.norm(vb))
+                if not collinear or va @ vb <= 0:
+                    continue
             raise StepError("STEP: trim boundaries cross or touch in their parameter plane")
 
 
@@ -1101,6 +1126,7 @@ class _Loop:
     forward: bool
     vertex: np.ndarray | None
     edges: list
+    pinch: np.ndarray | None = None
 
 
 @dataclass
@@ -1148,7 +1174,9 @@ def _read_loop(model, ref, edge_cache, curves, mm, tol, limit, allowance):
                 continue
             raise StepError("STEP: loop #%d is disconnected between edges #%d and #%d (vertices #%d and #%d)"
                             % (loop_ref, before, after, end, start))
-    return _Loop(loop_ref, name == "FACE_OUTER_BOUND", ori, None, uses)
+    repeated = [v for v, n in Counter(starts).items() if n == 2]
+    pinch = _vertex(model, repeated[0], mm) if len(repeated) == 1 and len(set(starts)) == len(starts) - 1 else None
+    return _Loop(loop_ref, name == "FACE_OUTER_BOUND", ori, None, uses, pinch)
 
 
 def _rim_phase(surf, edge):
@@ -1218,6 +1246,15 @@ def _sample_face_loop(surf, loop, points, chart, allowance):
     else:
         pieces = [(points[edge], *chart[edge], slice(None, -1) if fwd else slice(None, 0, -1))
                   for edge, fwd in loop.edges]
+        if isinstance(surf, SplineSurface) and surf.collapsed:
+            for i, (p, uv, singular, trim) in enumerate(pieces):
+                step = trim.step or 1
+                end = -1 if step == 1 else 0
+                next_p, next_uv, _, next_trim = pieces[(i + 1) % len(pieces)]
+                start = 0 if next_trim.step != -1 else -1
+                if (np.array_equal(p[end], next_p[start]) and not np.array_equal(uv[end], next_uv[start])
+                        and any(uv[end, a] == next_uv[start, a] == v for a, v, _ in surf.collapsed)):
+                    pieces[i] = (p, uv, singular, slice(None, None, step))
         xyz, uv, poles = (np.concatenate([piece[k][piece[-1]] for piece in pieces]) for k in range(3))
     message = "loop #%d leaves its face surface" % loop.ref
     gap = _gap(xyz, surf.eval(*uv.T), allowance, message)
@@ -1249,6 +1286,7 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
     # Split the shared edge before either incident face is built. / 隣接面を分割する前に共有辺の標本を増やす。
     xyz = edge.points()
     uv, _ = surf.params(xyz)
+    uv = surf.trim_parameters(xyz, uv)
     message = "trim edge leaves its B-spline face"
     _gap(xyz, surf.eval(*uv.T), allowance, message)
     while True:
@@ -1263,12 +1301,17 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
         if np.any((mids[refine] == edge.ts[:-1][refine]) | (mids[refine] == edge.ts[1:][refine])):
             raise StepError("STEP: B-spline trim cannot be refined further in its parameter plane",
                             reason="spline_trim")
-        xyz = edge.curve.eval(mids[refine])
-        middle, _ = surf.params(xyz)
-        _gap(xyz, surf.eval(*middle.T), allowance, message)
         at = np.flatnonzero(refine) + 1
+        added = edge.curve.eval(mids[refine])
+        middle, _ = surf.params(added)
         edge.ts = np.insert(edge.ts, at, mids[refine])
         uv = np.insert(uv, at, middle, axis=0)
+        if surf.collapsed:
+            xyz = np.insert(xyz, at, added, axis=0)
+            uv = surf.trim_parameters(xyz, uv)
+            _gap(xyz, surf.eval(*uv.T), allowance, message)
+        else:
+            _gap(added, surf.eval(*middle.T), allowance, message)
 
 
 def _grid(surf, low, high, rows, axis, low_pole, high_pole):
@@ -1383,7 +1426,7 @@ def _cap_mesh(surf, face, rim, tol, limit):
     return (*mesh, False, None)
 
 
-def _band(surf, face, wrapping, tol, limit):
+def _band(surf, face, wrapping, tol, limit, holes=()):
     axis = int(wrapping[0].winds[0] == 0)
     curves, boundary, direction = [], [], []
     for rim in wrapping:
@@ -1420,6 +1463,10 @@ def _band(surf, face, wrapping, tol, limit):
         low_xyz, high_xyz = (boundary[i] for i in order)
     else:
         raise StepError("STEP: unsupported number of wrapped bounds on %s" % surf.kind, reason="unsupported_trim")
+    if holes:
+        if singular_lo or singular_hi:
+            raise StepError("STEP: a wrapped cap with a hole needs a regular trim chart", reason="unsupported_trim")
+        return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes), False, None)
     if isinstance(surf, _Revolution) and surf.curve.kind != "LINE":
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     monotone = np.all(np.diff(low[:, 0]) > 0) and np.all(np.diff(high[:, 0]) > 0)
@@ -1482,7 +1529,7 @@ def _rotate_rim(uv, xyz, index):
             np.vstack((xyz[index:-1], xyz[:index + 1])))
 
 
-def _cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit):
+def _cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
     """Lift two rims into a strip bounded by periodic copies of one cut.
     両縁を持ち上げ、同じ切断線を周期分だけ離した帯に収める。
     """
@@ -1511,11 +1558,33 @@ def _cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit):
             side = np.vstack((L[1:-1], H[1:-1])) - L[0]
             across = side[:, 0] - dx / dy * side[:, 1]
             if np.all((across > 1e-12) & (across < _PERIOD - 1e-12)):
-                return _mesh_cut(surf, L, H, X, Y, axis, tol, limit)
+                inner = _place_band_holes(surf, L, H, axis, holes) if holes else ()
+                if inner is not None:
+                    return _mesh_cut(surf, L, H, X, Y, axis, tol, limit, inner)
     raise StepError("STEP: could not place a clear cut between the two periodic trim loops")
 
 
-def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit):
+def _place_band_holes(surf, low, high, axis, holes):
+    envelope = np.vstack((low, high[::-1]))
+    lo, hi = envelope.min(axis=0), envelope.max(axis=0)
+    centre = (lo + hi) / 2
+    inner = []
+    for ring in holes:
+        uv, xyz = ring.uv[:-1, ::1 - 2 * axis], ring.xyz[:-1]
+        turns = np.rint((centre - uv.mean(axis=0)) / _PERIOD)
+        transverse = (turns[1], turns[1] - 1, turns[1] + 1) if surf.periodic_v else (0.,)
+        for du, dv in ((m, n) for m in (turns[0], turns[0] - 1, turns[0] + 1) for n in transverse):
+            shifted = uv + _PERIOD * np.array([du, dv])
+            if np.all((shifted >= lo) & (shifted <= hi)) and all(_point_in_poly(q, envelope) for q in shifted):
+                lifted = shifted[:, ::1 - 2 * axis]
+                inner.append((lifted, xyz) if _area2(lifted) < 0 else (lifted[::-1], xyz[::-1]))
+                break
+        else:
+            return None
+    return inner
+
+
+def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
     start, stop = low[0], high[0]
     if axis:
         start, stop = start[::-1], stop[::-1]
@@ -1534,14 +1603,14 @@ def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit):
         if len(stations) + np.count_nonzero(more) > budget:
             raise StepError("STEP: periodic cut cannot meet the chord tolerance within the point limit")
         stations = np.sort(np.r_[stations, (stations[:-1] + stations[1:])[more] / 2])
-    if len(stations) == 2 and surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE"):
+    if not holes and len(stations) == 2 and surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE"):
         strip = _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit)
         if strip is not None:
             return strip
     turn = np.array([_PERIOD, 0.]) if axis == 0 else np.array([0., _PERIOD])
     P = np.vstack((low, cut[1:-1] + turn, high[::-1], cut[-2:0:-1]))
     V = np.vstack((low_xyz, xyz[1:-1], high_xyz[::-1], xyz[-2:0:-1]))
-    return _triangulate(surf, P if not axis else P[::-1], V if not axis else V[::-1], (), tol, limit)
+    return _triangulate(surf, P if not axis else P[::-1], V if not axis else V[::-1], holes, tol, limit)
 
 
 def _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit):
@@ -1607,10 +1676,17 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         flat = np.max(scores[candidates], axis=1) == 0
         choices = np.where(flat[:, None], longest[candidates], scores[candidates])
         split[candidates[np.arange(len(candidates)), choices.argmax(axis=1)]] = True
-        if surf.kind in ("CAP_CHART", "TOROIDAL_SURFACE"):
+        if surf.kind in _CURVED_CHARTS:
             cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
             folded = np.einsum("ij,ij->i", surf.normal(*mid_uv.T), cross) <= 0
             bad = eid[folded & np.any(~fixed[eid], axis=1)]
+            split[bad[np.arange(len(bad)), longest[bad].argmax(axis=1)]] = True
+        elif isinstance(surf, SplineSurface) and surf.collapsed:
+            sides = np.roll(triangles, -1, axis=1) - triangles
+            size = np.linalg.norm(sides, axis=2)
+            cross = np.cross(sides[:, 0], sides[:, 1])
+            narrow = (size.min(axis=1) > 0) & (np.linalg.norm(cross, axis=1) <= _slop(xyz) * size.max(axis=1))
+            bad = eid[narrow & np.any(~fixed[eid], axis=1)]
             split[bad[np.arange(len(bad)), longest[bad].argmax(axis=1)]] = True
         selected = np.flatnonzero(split)
         if not len(selected):
@@ -1632,33 +1708,85 @@ def _polygon(surf, rings, tol, limit):
     if len(labelled) > 1:
         raise StepError("STEP: a face has more than one outer loop")
     polys = [(ring.uv[:-1], ring.xyz[:-1]) for ring in rings]
-    oi = labelled[0] if labelled else max(range(len(polys)), key=lambda i: abs(_area2(polys[i][0])))
+    if surf.kind == "PLANE" and len(rings) == 1 and rings[0].loop.pinch is not None:
+        return _split_planar_lobes(surf, *polys[0], rings[0].loop.pinch, tol, limit)
+    area = [_area2(poly) for poly, _ in polys]
+    largest = max(range(len(polys)), key=lambda i: abs(area[i]))
+    oi = labelled[0] if labelled else largest
+    if surf.kind == "PLANE" and oi != largest:
+        # Some exporters exchange outer and inner flags. Require oriented, strict containment to recover.
+        # 外周と内周の指定が逆の場合、向きと厳密な包含が一致するときだけ修復する。
+        sign = [a if ring.loop.forward else -a for a, ring in zip(area, rings)]
+        envelope = polys[largest][0]
+        if all(sign[i] * sign[largest] < 0 and all(_point_in_poly(q, envelope) for q in poly)
+               for i, (poly, _) in enumerate(polys) if i != largest):
+            oi = largest
     outer, xyz = polys.pop(oi)
     if _area2(outer) < 0:
         outer, xyz = outer[::-1], xyz[::-1]
     outer_xyz = xyz
-    holes = []
+    holes, contacts, used_contacts = [], [], set()
+    outer_index = {tuple(q): i for i, q in enumerate(outer)}
     for hole, xyz in polys:
         shifts_u = (0., _PERIOD, -_PERIOD) if surf.periodic_u else (0.,)
         shifts_v = (0., _PERIOD, -_PERIOD) if surf.periodic_v else (0.,)
-        placements = (hole + [du, dv] for du in shifts_u for dv in shifts_v)
-        placed = next((p for p in placements if all(_point_in_poly(q, outer) for q in p)), None)
-        if placed is None:
+        for du, dv in ((du, dv) for du in shifts_u for dv in shifts_v):
+            placed = hole + [du, dv]
+            touching = [(outer_index[tuple(q)], j) for j, q in enumerate(placed) if tuple(q) in outer_index]
+            if len(touching) > 1:
+                continue
+            contact = touching[0] if touching else None
+            if contact is not None and (contact[0] in used_contacts or not np.array_equal(outer_xyz[contact[0]], xyz[contact[1]])):
+                continue
+            if all((contact is not None and i == contact[1]) or _point_in_poly(q, outer) for i, q in enumerate(placed)):
+                break
+        else:
             raise StepError("STEP: a face hole lies outside its outer loop")
         clockwise = _area2(placed) < 0
         holes.append((placed, xyz) if clockwise else (placed[::-1], xyz[::-1]))
-    return _triangulate(surf, outer, outer_xyz, holes, tol, limit)
+        if contact is not None:
+            used_contacts.add(contact[0])
+            contact = contact if clockwise else (contact[0], len(placed) - 1 - contact[1])
+        contacts.append(contact)
+    return _triangulate(surf, outer, outer_xyz, holes, tol, limit, contacts)
 
 
-def _triangulate(surf, outer, xyz, holes, tol, limit):
+def _split_planar_lobes(surf, uv, xyz, pinch, tol, limit):
+    """Resolve two planar rings meeting at one authored vertex. STEP の同じ頂点で接する平面の境界を処理する。"""
+    cuts = np.flatnonzero((xyz == pinch).all(axis=1))
+    if len(cuts) != 2:
+        raise StepError("STEP: a repeated planar trim vertex has ambiguous stations")
+    start, end = cuts
+    a, b = np.arange(start, end), np.r_[np.arange(end, len(uv)), np.arange(start)]
+    P, Q = uv[a], uv[b]
+    _check_rings([P, Q], [(0, 0)])
+    pa, qa = _area2(P), _area2(Q)
+    if pa * qa < 0:
+        if abs(pa) < abs(qa):
+            a, b, pa = b, a, qa
+        if all(_point_in_poly(q, uv[a]) for q in uv[b[1:]]):
+            if pa < 0:
+                a, b = a[::-1], b[::-1]
+            contact = (0, 0) if pa > 0 else (len(a) - 1, len(b) - 1)
+            return _triangulate(surf, uv[a], xyz[a], [(uv[b], xyz[b])], tol, limit, [contact])
+    if pa * qa <= 0 or any(_point_in_poly(q, P) for q in Q[1:]) or any(_point_in_poly(p, Q) for p in P[1:]):
+        raise StepError("STEP: planar trim lobes overlap or have inconsistent winding")
+    if pa < 0:
+        a, b = a[::-1], b[::-1]
+    x, X, f = _triangulate(surf, uv[a], xyz[a], (), tol, limit)
+    y, Y, g = _triangulate(surf, uv[b], xyz[b], (), tol, limit)
+    return np.vstack((x, y)), np.vstack((X, Y)), np.vstack((f, g + len(x)))
+
+
+def _triangulate(surf, outer, xyz, holes, tol, limit, contacts=()):
     boundaries = [hole for hole, _ in holes]
-    _check_rings([outer, *boundaries])
+    _check_rings([outer, *boundaries], contacts)
     if any(_point_in_poly(h[0], k) or _point_in_poly(k[0], h)
            for i, h in enumerate(boundaries) for k in boundaries[i + 1:]):
         raise StepError("STEP: one trim hole encloses another hole")
-    uv, ring = _bridge_holes(outer, boundaries) if holes else (outer, np.arange(len(outer)))
+    uv, ring = _bridge_holes(outer, boundaries, contacts) if holes else (outer, np.arange(len(outer)))
     vertices = np.vstack([xyz, *(p for _, p in holes)])
-    curved = (surf, vertices) if surf.kind in ("CAP_CHART", "TOROIDAL_SURFACE") else None
+    curved = (surf, vertices) if surf.kind in _CURVED_CHARTS else None
     # A star-shaped stereographic rim can use its chart centre as a mesh station.
     # 星形の平射図法の境界では座標系の中心をメッシュの頂点にできる。
     centre = np.zeros(2)
@@ -1723,8 +1851,7 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
     vertices = [ring.uv[0] for ring in isolated]
     radial, caps = False, None
     if wraps:
-        if len(wraps) != len(wires):
-            raise StepError("STEP: holes inside a wrapped band are unsupported", reason="unsupported_trim")
+        holes = [ring for ring in wires if not any(ring.winds)]
         if vertices:
             k = surf.kind
             if k == "CONICAL_SURFACE":
@@ -1739,7 +1866,7 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
             vertex = isolated[0]
             vertex.gap = max(vertex.gap, _gap(vertex.xyz, surf.eval(np.array([0.]), np.array([position])), allowance,
                                              "isolated trim vertex does not lie at the band pole"))
-        uv, xyz, tri, radial, caps = _band(surf, face, wraps, tol, limit)
+        uv, xyz, tri, radial, caps = _band(surf, face, wraps, tol, limit, holes)
         if isolated:
             pole = surf.eval(np.array([0.]), np.array([position]))[0]
             at_pole = np.linalg.norm(xyz - pole, axis=1) <= _slop(xyz) + isolated[0].gap
@@ -1775,6 +1902,15 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
             uv, xyz, tri = _whole_surface(surf, tol, limit)
         else:
             uv, xyz, tri = _polygon(surf, wires, tol, limit)
+    if isinstance(surf, SplineSurface) and surf.collapsed:
+        # The two parameter endpoints of a collapsed side become one 3D vertex.
+        # 退化した境界の両端は三次元では同じ頂点になる。
+        start, end = tri, np.roll(tri, -1, axis=1)
+        coincident = (xyz[start] == xyz[end]).all(axis=2)
+        for axis, value, _ in surf.collapsed:
+            on_side = (uv[start, axis] == value) & (uv[end, axis] == value)
+            keep = ~(coincident & on_side).any(axis=1)
+            tri, start, end, coincident = tri[keep], start[keep], end[keep], coincident[keep]
     if not len(tri):
         raise StepError("STEP: no triangles for a face")
     if len(xyz) > limit:
@@ -1855,7 +1991,63 @@ def _check_shell_edges(vertices, faces, owners, partial):
 
 def _box_pairs(triangles, eps, block=65536):
     """Yield overlapping AABB pairs in bounded blocks. AABB が重なる組を一定量ずつ列挙する。"""
-    yield from _aabb_pairs(triangles.min(axis=1), triangles.max(axis=1), eps, block)
+    low, high = triangles.min(axis=1), triangles.max(axis=1)
+    if len(triangles) < 4096:
+        yield from _aabb_pairs(low, high, eps, block)
+    else:
+        yield from _tree_box_pairs(low, high, eps, block)
+
+
+def _tree_box_pairs(low, high, eps, block):
+    """Prune groups of triangles along all three axes. 三軸で離れた三角形群を探索から除く。"""
+    width = 16
+    centres = low + (high - low) / 2
+    lower, upper, children, sizes, leaves = [], [], [], [], []
+
+    def build(ids):
+        _spend(len(ids), "partitioning triangle bounds")
+        node = len(sizes)
+        sizes.append(len(ids))
+        children.append((-1, -1))
+        leaves.append(None)
+        lower.append(low[ids].min(axis=0))
+        upper.append(high[ids].max(axis=0))
+        if len(ids) <= width:
+            leaves[node] = np.pad(ids, (0, width - len(ids)), constant_values=-1)
+        else:
+            axis = int(np.argmax(np.ptp(centres[ids], axis=0)))
+            mid = len(ids) // 2
+            order = ids[np.argpartition(centres[ids, axis], mid)]
+            children[node] = build(order[:mid]), build(order[mid:])
+        return node
+
+    build(np.arange(len(low)))
+    lower, upper, children, sizes = map(np.asarray, (lower, upper, children, sizes))
+    leaf_index = np.array([leaf if leaf is not None else np.full(width, -1) for leaf in leaves])
+    batch = max(1, block // width**2)
+    pending = [(np.zeros(1, dtype=int), np.zeros(1, dtype=int))]
+    while pending:
+        i, j = pending.pop()
+        _spend(len(i), "checking triangle bounds groups")
+        meet = np.all((lower[i] <= upper[j] + eps) & (lower[j] <= upper[i] + eps), axis=1)
+        i, j = i[meet], j[meet]
+        il, jl = sizes[i] <= width, sizes[j] <= width
+        ready = il & jl
+        left, right = leaf_index[i[ready], :, None], leaf_index[j[ready], None, :]
+        valid = (left >= 0) & (right >= 0) & ((i[ready] != j[ready])[:, None, None] | (left < right))
+        _spend(valid.sum(), "checking overlapping triangle bounds")
+        a = np.broadcast_to(left, valid.shape)[valid]
+        b = np.broadcast_to(right, valid.shape)[valid]
+        overlap = np.all((low[a] <= high[b] + eps) & (low[b] <= high[a] + eps), axis=1)
+        if overlap.any():
+            yield a[overlap], b[overlap]
+        same = (i == j) & ~ready
+        left, right = children[i[same]].T
+        split_i = ~ready & ~same & ~il & (jl | (sizes[i] >= sizes[j]))
+        split_j = ~ready & ~same & ~split_i
+        next_i = np.r_[left, left, right, children[i[split_i]].ravel(), np.repeat(i[split_j], 2)]
+        next_j = np.r_[left, right, right, np.repeat(j[split_i], 2), children[j[split_j]].ravel()]
+        pending.extend((next_i[k:k + batch], next_j[k:k + batch]) for k in range(0, len(next_i), batch))
 
 
 def _aabb_pairs(low, high, eps, block=65536):
@@ -2269,6 +2461,12 @@ def _shared_trims(faces, edges, allowance, gap_limit):
             _spend(sum(sizes), "projecting shared trims onto their faces")
             samples = np.concatenate([raw[e] for e in refs])
             uv, poles = face.surface.params(samples)
+            if isinstance(face.surface, SplineSurface) and face.surface.collapsed:
+                a = 0
+                for ref, size in zip(refs, sizes):
+                    n = len(points[ref])
+                    face.surface.trim_parameters(samples[a:a+n], uv[a:a+n])
+                    a += size
             exact = face.surface.eval(*uv.T)
             offsets = np.cumsum(sizes)[:-1]
             for ref, projection, coords, singular in zip(refs, np.split(exact, offsets), np.split(uv, offsets),

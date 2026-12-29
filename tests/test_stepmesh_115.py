@@ -597,6 +597,57 @@ def test_meridian_trims_share_the_apex_or_poles(kind):
     assert mesh[0][:, 1].min() == pytest.approx(0., abs=1e-12)
 
 
+def test_planar_hole_with_reversed_bound_labels():
+    text = box_with_hole()
+    a, b = next(re.finditer(r"ADVANCED_FACE\('',\(#(\d+),#(\d+)\)", text)).groups()
+    text = text.replace(f"#{a}=FACE_OUTER_BOUND", f"#{a}=FACE_BOUND")
+    text = text.replace(f"#{b}=FACE_BOUND", f"#{b}=FACE_OUTER_BOUND")
+    mesh, info = _read(text)
+    assert info["closed"] and info["faces_meshed"] == 7
+    assert mesh_volume(mesh) == pytest.approx((40 * 30 - math.pi * 6**2) * 20, rel=.002)
+    _assert_wound(mesh[1])
+
+
+def test_bounds_tree_keeps_all_overlaps_and_exact_contacts():
+    rng = np.random.default_rng(9)
+    lo = rng.uniform(-1, 1, (256, 3))
+    hi = lo + rng.uniform(0, .5, lo.shape)
+    lo[1, 0], lo[1, 1:] = hi[0, 0], lo[0, 1:]
+    hi[1] = lo[1] + .3
+    eps = 1e-8
+    a, b = np.triu_indices(len(lo), 1)
+    touches = np.all((lo[a] <= hi[b] + eps) & (lo[b] <= hi[a] + eps), axis=1)
+    expected = set(zip(a[touches], b[touches]))
+    observed = [(min(i, j), max(i, j)) for x, y in S._tree_box_pairs(lo, hi, eps, 2048) for i, j in zip(x, y)]
+    assert (0, 1) in expected
+    assert len(observed) == len(expected) and set(observed) == expected
+
+
+def test_wrapped_cylinder_with_a_shared_insert():
+    w = W()
+    r, h = 4., 9.
+    va, vb = w.vtx((r, 0, 0)), w.vtx((r, 0, h))
+    a = w.edge(va, va, w.circle((0, 0, 0), (0, 0, 1), (1, 0, 0), r))
+    b = w.edge(vb, vb, w.circle((0, 0, h), (0, 0, 1), (1, 0, 0), r))
+    p = [(r * math.cos(t), r * math.sin(t), z) for t, z in ((.5, 2), (1.4, 2), (1.4, 5), (.5, 5))]
+    v = [w.vtx(q) for q in p]
+    bottom = w.edge(v[0], v[1], w.circle((0, 0, 2), (0, 0, 1), (1, 0, 0), r))
+    right = w.edge(v[1], v[2], w.line(p[1], (0, 0, 1)))
+    top = w.edge(v[3], v[2], w.circle((0, 0, 5), (0, 0, 1), (1, 0, 0), r))
+    left = w.edge(v[0], v[3], w.line(p[0], (0, 0, 1)))
+    wall = w.cyl((0, 0, 0), (0, 0, 1), (1, 0, 0), r)
+    insert = w.bound(w.loop([w.oe(bottom), w.oe(right), w.oe(top, False), w.oe(left, False)]))
+    hole = w.bound(w.loop([w.oe(left), w.oe(top), w.oe(right, False), w.oe(bottom, False)]), outer=False)
+    low = w.face([w.bound(w.loop([w.oe(a, False)]))], w.plane((0, 0, 0), (0, 0, -1), (1, 0, 0)))
+    high = w.face([w.bound(w.loop([w.oe(b)]))], w.plane((0, 0, h), (0, 0, 1), (1, 0, 0)))
+    band = w.face([w.bound(w.loop([w.oe(a)])), w.bound(w.loop([w.oe(b, False)]), outer=False), hole], wall)
+    w.solid([low, high, band, w.face([insert], wall)])
+    mesh, info = _read(w.text())
+    assert info["closed"] and info["faces_meshed"] == 4
+    assert mesh_volume(mesh) == pytest.approx(math.pi * r**2 * h, rel=.01)
+    _assert_wound(mesh[1])
+
+
 def test_hyperbola_trim_between_vertices_and_wrong_branch():
     w = W()
     a, b, t = 2., 3., .6
@@ -866,6 +917,28 @@ def _spline_sector(r, h, rational):
     w.solid([face([-i for i in bottom[::-1]], w.plane((0, 0, 0), (0, 0, -1), x)),
              face(top, w.plane((0, 0, h), z, x)), *sides])
     return w.text()
+
+
+def test_spline_patch_with_one_collapsed_side():
+    w = W()
+    p = np.array([[0., 0., 0.], [3., 0., 0.], [0., 4., 0.], [0., 0., 5.]])
+    v = [w.vtx(q) for q in p]
+    edges = {(i, j): w.edge(v[i], v[j], w.line(p[i], p[j] - p[i])) for i in range(4) for j in range(i + 1, 4)}
+    tip, left, right = (w.pt(p[i]) for i in (0, 2, 1))
+    spline = w.add(f"B_SPLINE_SURFACE_WITH_KNOTS('',1,1,((#{tip},#{tip}),(#{left},#{right})),.UNSPECIFIED.,"
+                   ".F.,.F.,.F.,(2,2),(2,2),(0.,1.),(0.,1.),.UNSPECIFIED.)")
+    faces = []
+    for i, j, k in [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)]:
+        ordered = [(i, j), (j, k), (k, i)]
+        loop = w.loop([w.oe(edges[min(a, b), max(a, b)], a < b) for a, b in ordered])
+        x, y = p[j] - p[i], p[k] - p[i]
+        surface = spline if k == 1 else w.plane(p[i], np.cross(x, y), x)
+        faces.append(w.face([w.bound(loop)], surface))
+    w.solid(faces)
+    mesh, info = _read(w.text())
+    assert info["closed"]
+    assert mesh_volume(mesh) == pytest.approx(3 * 4 * 5 / 6)
+    _assert_wound(mesh[1])
 
 
 @pytest.mark.parametrize("rational", [False, True])
