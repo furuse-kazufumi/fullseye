@@ -6,22 +6,23 @@ from __future__ import annotations
 import io
 import math
 import os
+import re
 from contextlib import contextmanager
 from functools import lru_cache
 
 import numpy as np
 
 from fssystem import get_system
+from mesh import STEP_FORMATS, STEP_MESH_TOLERANCE_MM
 
 from . import files
 from .handles import HandleError, drive_hint
 
-_MESH_FORMATS = (".stl", ".ply", ".obj", ".off", ".glb")
+_MESH_FORMATS = (".stl", ".ply", ".obj", ".off", ".glb") + STEP_FORMATS
 MESH_UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
 MESH_UP_AXES = ("x", "y", "z")
 _POINT_FORMATS = (".xyz", ".pts", ".asc", ".pcd")
-_CAD_FORMATS = (".step", ".stp")
-GEOMETRY_FORMATS = _MESH_FORMATS + _POINT_FORMATS + _CAD_FORMATS
+GEOMETRY_FORMATS = _MESH_FORMATS + _POINT_FORMATS
 _TABLE_SORTS = frozenset({"any", "matrix", "table"})
 _FACE_OPERATORS = frozenset({"angle_defect", "geodesic_heat", "mesh_euler_characteristic", "mesh_cut_open", "mesh_unfold"})
 # Optional tables sampled as None in the frozen probe / 凍結台帳の見本で None だった表。
@@ -64,6 +65,14 @@ def _opened(store, path: str):
         raise HandleError(_REFUSALS[exc.reason] + drive_hint(path)) from None
     with stream:
         yield stream, real, store.label(real)
+
+
+# The native reader can follow external references / ネイティブリーダーは外部参照をたどることがある。
+_STEP_REFERENCE = re.compile(
+    rb"/\*.*?\*/|'(?:[^']|'')*'|\b(REFERENCE\s*;|EXTERNAL_SOURCE\s*\(|DOCUMENT_FILE\s*\(|"
+    rb"EXTERNALLY_DEFINED_[A-Z_]+\s*\(|APPLIED_EXTERNAL_IDENTIFICATION_ASSIGNMENT\s*\(|"
+    rb"PRODUCT_DEFINITION_WITH_ASSOCIATED_DOCUMENTS\s*\()", re.I | re.S,
+)
 
 
 def _check_size(count: int, nbytes: int, max_bytes: int) -> None:
@@ -161,8 +170,6 @@ def read_geometry(store, path: str) -> tuple[dict, str]:
     try:
         with _opened(store, path) as (stream, real, label):
             ext = os.path.splitext(real)[1].lower()
-            if ext in _CAD_FORMATS:
-                raise HandleError("For a STEP conversion result, load a self-contained GLB mesh.")
             if ext not in GEOMETRY_FORMATS:
                 raise HandleError("The geometry file has an unsupported extension.")
             size = os.fstat(stream.fileno()).st_size
@@ -192,7 +199,19 @@ def decode_geometry(ext: str, body: np.ndarray, scratch: str) -> dict:
 
     raw = body.tobytes()
     omitted = []
-    if ext == ".glb":
+    step = None
+    if ext in STEP_FORMATS:
+        from cadstress import cad_read_step
+
+        if any(part[1] for part in _STEP_REFERENCE.finditer(raw)):
+            raise ValueError("The STEP file must be self-contained. Export the assembly with all parts embedded.")
+        path = os.path.join(scratch, "part" + ext)
+        with open(path, "wb") as stream:
+            stream.write(raw)
+        part = cad_read_step(path, tolerance_mm=STEP_MESH_TOLERANCE_MM)
+        vertices, faces = part["vertices_mm"], part["faces"]
+        step = {key: part[key] for key in ("backend", "bodies", "warnings", "parts", "surfaces", "tolerance_mm", "sampled_chord_error_mm")}
+    elif ext == ".glb":
         from meshio_opt import _gltf_raw_document, read_gltf_merged
 
         if not raw.startswith(b"glTF"):
@@ -225,6 +244,8 @@ def decode_geometry(ext: str, body: np.ndarray, scratch: str) -> dict:
     result = {"vertices": vertices, "faces": faces, "boundary_edges": len(_boundary_edge_keys(faces, len(vertices)))}
     if omitted:
         result["omitted_attributes"] = omitted
+    if step is not None:
+        result["step"] = step
     return result
 
 
@@ -234,6 +255,10 @@ def mesh_coordinates(vertices, ext, *, unit=None, up=None, target_unit=None, tar
         if unit not in (None, "m") or up not in (None, "y"):
             raise HandleError("GLB uses metres and Y-up. Use target_unit or target_up to convert.")
         unit, up = "m", "y"
+    if ext in STEP_FORMATS:
+        if unit not in (None, "mm"):
+            raise HandleError("STEP geometry is read in millimetres. Use target_unit to convert.")
+        unit = "mm"
     if target_unit is not None:
         if unit is None:
             raise HandleError("The mesh unit is unknown. Declare unit before converting to target_unit.")

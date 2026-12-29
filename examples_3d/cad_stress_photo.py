@@ -120,7 +120,7 @@ def read_step(path) -> None:
     part = cad_read_step(path)
     volume = part["volume_mm3"]
     volume_text = "unavailable" if volume is None else f"{volume:.1f} mm³"
-    print(f"Unit {part['unit_in_file']}, size {part['size_mm']} mm, volume {volume_text}, bodies {part['bodies']}")
+    print(f"STEP read by {part['backend']}. Unit {part['unit_in_file']}, size {part['size_mm']} mm, volume {volume_text}, bodies {part['bodies']}")
     for line in part["warnings"]:
         print("Warning:", line)
 

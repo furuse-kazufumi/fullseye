@@ -98,7 +98,7 @@ opencv = ["opencv-python>=4.10.0.84"]
 # These backends are now portable standard dependencies.  Keep the extra names as
 # empty compatibility aliases so existing requirements files continue to resolve.
 skimage = []
-# STEP(CAD の形)を読む ``cad_read_step`` だけが使う(2026-12-27)。無ければ入れ方を言って断る。
+# Optional preferred STEP reader / STEP 取り込み時に優先する追加リーダー。
 step = ["cascadio>=0.1.1"]
 # Pillow は標準依存。既存の ``fullseye[pil]`` を壊さない空の互換別名。
 pil = []

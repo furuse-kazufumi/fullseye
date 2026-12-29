@@ -816,7 +816,10 @@ def test_solid_and_named_standalone_surface_have_separate_inventory():
     assert mesh_volume(mesh) == pytest.approx(8)
 
 
-def test_touching_solids_stay_separate_in_read_mesh(tmp_path):
+def test_touching_solids_stay_separate_in_read_mesh(tmp_path, monkeypatch):
+    import sys
+
+    monkeypatch.setitem(sys.modules, "cascadio", None)
     w = W()
     for lower in ((0, 0, 0), (2, 0, 0)):
         w.solid(_cube_faces(w, 2, lower))
@@ -827,8 +830,10 @@ def test_touching_solids_stay_separate_in_read_mesh(tmp_path):
     assert V.dtype == np.float64 and F.dtype == np.int64 and len(V) == 16
     assert len(np.unique(V, axis=0)) == 12
     _assert_wound(F)
-    np.testing.assert_array_equal(read_mesh(path)[1], F)
-    assert mesh_volume(read_mesh(path)) == pytest.approx(2 * 2 ** 3)
+    with pytest.warns(UserWarning, match="read by stepmesh"):
+        from_file = read_mesh(path)
+    np.testing.assert_array_equal(from_file[1], F)
+    assert mesh_volume(from_file) == pytest.approx(2 * 2 ** 3)
     bad_faces = F - int(F.min()) - 1
     with pytest.raises(ValueError, match="out-of-range vertex indices"):
         S.mesh_volume_area(V, bad_faces)

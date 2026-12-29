@@ -31,6 +31,7 @@ from typing import NamedTuple
 import numpy as np
 
 from fullseye_view_kinds import _name_to_read
+from mesh import STEP_FORMATS, STEP_MESH_TOLERANCE_MM
 
 KIND = "3d"
 #: words for ``show(x, kind=...)`` -> what the value is ("" = find out from its shape)
@@ -43,7 +44,7 @@ SORTS = {"points": "points", "pointmap": "points", "gaussians": "points", "mesh"
          "voxel": "volume", "sdf": "volume"}
 #: files that hold 3-D data and nothing else: shown in 3-D without a word
 FILES = (".ply", ".obj", ".stl", ".off", ".xyz", ".pcd", ".pts", ".asc", ".glb", ".gltf", ".las", ".laz", ".splat",
-         ".nii", ".nii.gz", ".nrrd", ".nhdr", ".mha", ".mhd")
+         ".nii", ".nii.gz", ".nrrd", ".nhdr", ".mha", ".mhd") + STEP_FORMATS
 #: files that may hold 3-D data among other things: only when it is said
 FILES_ASKED = (".npy", ".npz", ".txt", ".csv", ".png", ".tif", ".tiff", ".pfm", ".pgm", ".bmp", ".jpg", ".jpeg")
 
@@ -347,6 +348,13 @@ def _read(path, what, options):
     """Read a file with Fullseye's own readers -> ``(what, value)``; may add to *options* what the file says."""
     low = path.lower()
     ext = ".nii.gz" if low.endswith(".nii.gz") else os.path.splitext(low)[1]
+    if ext in STEP_FORMATS:
+        from cadstress import cad_read_step
+
+        part = cad_read_step(path, tolerance_mm=STEP_MESH_TOLERANCE_MM)
+        options.setdefault("unit", "mm")
+        options["step_note"] = " ".join([f"STEP read by {part['backend']}.", *part["warnings"]])
+        return "mesh", (part["vertices_mm"], part["faces"])
     if ext in (".glb", ".gltf"):
         import meshio_opt
         options.setdefault("up", "y")                                      # the format says so
@@ -546,6 +554,8 @@ def pack(value, *, kind=None, sort=None, append=False, title="", **options):
     arrays = make(what, parts, options, meta)
     if options.get("broken"):
         meta["broken"] = options["broken"][:200]
+    if options.get("step_note"):
+        meta["step_note"] = options["step_note"][:200]
     if y is not None or p is not None:
         meta["view"] = {k: v for k, v in (("yaw", y), ("pitch", p), ("roll", roll)) if v is not None}
     meta["data"], meta["note"] = _told(meta)
@@ -578,6 +588,8 @@ def _told(m):
         note.append("%s without a number are left out" % _count(m["left_out"]))
     if m.get("broken"):
         note.append("only the points are shown, the triangles in the file cannot be read: %s" % m["broken"])
+    if m.get("step_note"):
+        note.append(m["step_note"])
     return text, "; ".join(note)
 
 

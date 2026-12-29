@@ -39,6 +39,7 @@
   "items": "個",
   "; close names: {names}": "。近い名前: {names}",
   "This reader could not handle {subject}; that does not mean the file is wrong. Export STL or 3MF from the CAD program.": "このリーダーでは{subject}を処理できませんでした。この表示だけでファイルが間違っているとは限りません。CAD ソフトから STL または 3MF をエクスポートしてください。",
+  "For the optional STEP reader, run pip install \"fullseye[step]\".": "追加の STEP リーダーは pip install \"fullseye[step]\" で導入できます。",
   "the assembly in this STEP file": "この STEP ファイルのアセンブリ",
   "the position of a part in this STEP file": "この STEP ファイル内の部品の配置",
   "some of the shapes in this STEP file": "この STEP ファイル内の一部の形状",

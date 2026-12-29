@@ -393,7 +393,9 @@ TOOLS: dict[str, dict] = {
         "description": (
             "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
             ".npy の数表は kind=table、点群は kind=points。 "
-            "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
+            "Load STL, OBJ, OFF, PLY, self-contained GLB or STEP (.step/.stp). STEP reports its reader and a tessellation target "
+            "that the real surface deviation can exceed. STEP part transforms use mm in the source coordinate frame. "
+            "To open and flatten a tube, load it with this tool, then call "
             "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
             "Then call fullseye_show(handle=<result.handle>, window='Flat') and "
             "fullseye_windows(action='save', window='Flat', path='flat.png'). "
@@ -404,7 +406,7 @@ TOOLS: dict[str, dict] = {
                 "path": {"type": "string", "maxLength": 1024},
                 "kind": {"type": "string", "enum": ["table", "points"]},
                 "unit": {"type": "string", "enum": list(tables.MESH_UNITS),
-                         "description": "Declare the source mesh unit. GLB uses m. Other mesh units are unknown by default."},
+                         "description": "Declare the source mesh unit. GLB uses m and STEP is read in mm."},
                 "up": {"type": "string", "enum": list(tables.MESH_UP_AXES),
                        "description": "Declare the source mesh up axis. GLB is Y-up."},
                 "target_unit": {"type": "string", "enum": list(tables.MESH_UNITS),
@@ -1674,8 +1676,13 @@ def _load_data(a: dict, store: HandleStore) -> dict:
     else:
         values, label = tables.read_geometry(store, path)
         if "vertices" in values:
+            step = values.pop("step", None)
+            if step is not None:
+                ext = tables.STEP_FORMATS[0]
             values["vertices"], coordinate_system = tables.mesh_coordinates(values["vertices"], ext, **coordinates)
             geometry = {**coordinate_system, "boundary_edges": values.pop("boundary_edges")}
+            if step is not None:
+                geometry["step"] = step
             if "omitted_attributes" in values:
                 geometry["omitted_attributes"] = values.pop("omitted_attributes")
         if kind == "points" and "vertices" in values:
@@ -1703,6 +1710,9 @@ def _load_data(a: dict, store: HandleStore) -> dict:
                  f"Boundary edges: {geometry['boundary_edges']}.")
     if geometry.get("omitted_attributes"):
         text += "\nOmitted PLY attributes: " + json.dumps(geometry["omitted_attributes"], ensure_ascii=False)
+    if "step" in geometry:
+        step = geometry["step"]
+        text += "\n" + "\n".join([f"STEP read by {step['backend']}.", *step["warnings"]])
     return tool_result(text, {**structured, **geometry})
 
 
@@ -4796,7 +4806,17 @@ def _load_3d(path: str, store: HandleStore, more: dict):
     """3-D のファイル(読める場所は絵と同じ)を窓に出す物と、続きの処理に使えるハンドルにする。3 つ目は言い添える文。"""
     import fullseye_view
     import fullseye_view3d
-    real = store._check_path(path, fullseye_view3d.FILES)
+    real = path if path.lower().endswith(tables.STEP_FORMATS) else store._check_path(path, fullseye_view3d.FILES)
+    if real.lower().endswith(tables.STEP_FORMATS):
+        loaded, label = tables.read_geometry(store, path)
+        step = loaded.get("step")
+        if step is None:
+            raise ArgError("The opened file is not a STEP file.")
+        value = loaded["vertices"], loaded["faces"]
+        options = {"unit": "mm", **more}
+        item = fullseye_view.pack(value, **options)
+        meta = store.put(value, sort="mesh", provenance=[{"load": label}], coordinates={"unit": "mm", "up": "unknown"})
+        return item, meta, " ".join([f"STEP read by {step['backend']}.", *step["warnings"]])
     if real.lower().endswith((".glb", ".gltf")):
         store.check_gltf_buffers(real)
     try:
@@ -4947,6 +4967,8 @@ def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_stru
     import fullseye_view
     path = next((r["path"] for r in store.samples() if r["name"] == path), path)
     real = store._check_path(path, tuple(e for k in fullseye_view.KINDS for e in fullseye_view_kinds.files_of(k)) + IMAGE_EXT)
+    if real.lower().endswith(tables.STEP_FORMATS):
+        return _show({**a, "handle": None, "path": real}, store, max_structured_bytes)
     try:
         answer = fullseye_view.show(real, title=a.get("title") or None, server=_myself(),
                                     **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at", "area")}, **more)

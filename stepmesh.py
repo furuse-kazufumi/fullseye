@@ -85,6 +85,7 @@ SOLID_TYPES = (
     "SWEPT_DISK_SOLID", "SOLID_REPLICA", "SECTIONED_SOLID_HORIZONTAL",
 )
 _SURFACE_MODELS = ("SHELL_BASED_SURFACE_MODEL", "FACE_BASED_SURFACE_MODEL")
+_SURFACE_ITEMS = ("OPEN_SHELL", "CLOSED_SHELL", "ADVANCED_FACE", "FACE_SURFACE", "TESSELLATED_SHELL")
 _CURVED_CHARTS = ("CAP_CHART", "TOROIDAL_SURFACE")
 
 
@@ -122,6 +123,7 @@ def _refusal(reason, detail):
     subject = msg(_REFUSAL_SUBJECTS[reason])
     message = msg("This reader could not handle {subject}; that does not mean the file is wrong. "
                   "Export STL or 3MF from the CAD program.", subject=subject)
+    message += " " + msg('For the optional STEP reader, run pip install "fullseye[step]".')
     return StepError(message, reason=reason, detail=detail)
 
 
@@ -2498,7 +2500,7 @@ def _inside(point, mesh):
 
 
 # ---------------------------------------------------------------- Solid inventory and public API / ソリッドの照合と公開 API
-def _inventory(model):
+def _inventory(model, representations):
     solids, surfaces, maps, placements = {}, [], set(), defaultdict(set)
     for ref, e in model.ent.items():
         parts = dict(e) if isinstance(e, list) else {e[0]: e[1]}
@@ -2517,8 +2519,20 @@ def _inventory(model):
         elif types:
             # Prefer the most specific supported or unsupported subtype. / 最も具体的な型を優先する。
             solids[ref] = next(name for name in reversed(SOLID_TYPES) if name in types)
-    if not solids:
-        raise StepError("STEP: no supported solid representation in the file", reason="no_solid")
+    # Directly represented shells or faces have their own surface occurrence / 表現から直接参照されるシェルや面も独立した曲面。
+    seen = {s["id"] for s in surfaces}
+    for _, _, items, _, drafting in representations:
+        if drafting:
+            continue
+        for item in items:
+            if not isinstance(item, Ref) or item in seen:
+                continue
+            record = model.ent.get(item)
+            if isinstance(record, tuple) and record[0] in _SURFACE_ITEMS:
+                kind, args = record
+                if args and isinstance(args[0], str):
+                    surfaces.append({"id": item, "type": kind, "name": args[0]})
+                    seen.add(item)
     return solids, surfaces, maps, placements
 
 
@@ -2637,6 +2651,36 @@ def _product_name(model, definition):
                  or formed["PRODUCT_DEFINITION_FORMATION"])
     _, product = model.get(formation[2], "PRODUCT")
     return str(product[1]).strip() or str(product[0]).strip() or "Product #%d" % definition
+
+
+def _construction_inventory(text):
+    """Resolve names of standalone surface models / 独立した曲面モデルの名前を照合する。"""
+    token = _WORK.set(_Work(MAX_WORK))
+    try:
+        model = _Model(parse_step_text(text))
+        representations = list(_representations(model))
+        solids, surfaces, maps, _ = _inventory(model, representations)
+        shapes = {rep: (items, ctx) for rep, _, items, ctx, drawing in representations if not drawing}
+        groups = []
+        for rep, (items, _) in shapes.items():
+            kind, args = model.get(rep)
+            if kind == "MANIFOLD_SURFACE_SHAPE_REPRESENTATION":
+                groups.append((str(args[0]).strip(), set(items)))
+        _, _, siblings = _product_representations(model, shapes)
+        for product, reps in siblings.items():
+            groups.append((_product_name(model, product), {item for rep in reps for item in shapes[rep][0]}))
+        solid_names = {str(args[0]).strip() for sid, kind in solids.items()
+                       if (args := (model.parts(sid).get("REPRESENTATION_ITEM") or model.parts(sid).get(kind)))}
+        solid_names.update(name for name, members in groups if members.intersection(solids) or members.intersection(maps))
+        for surface in surfaces:
+            aliases = {surface["name"].strip()}
+            aliases.update(name for name, members in groups if surface["id"] in members)
+            surface["aliases"] = aliases - solid_names - {""}
+            if not surface["name"].strip():
+                surface["name"] = f"{surface['type']} #{surface['id']}"
+        return bool(solids), surfaces
+    finally:
+        _WORK.reset(token)
 
 
 def _assembly_parts(model, solids, representations, placements, maps):
@@ -3007,7 +3051,10 @@ def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
 
 
 def _read_solid_meshes(model, tol, limit, skip_unsupported):
-    solids, surface_models, maps, placements = _inventory(model)
+    representations = list(_representations(model))
+    solids, surface_models, maps, placements = _inventory(model, representations)
+    if not solids:
+        raise StepError("STEP: no supported solid representation in the file", reason="no_solid")
     plans, unsupported, omitted = {}, Counter(), {}
     omitted_solids = {}
     for sid, kind in solids.items():
@@ -3028,7 +3075,6 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         missing = "; ".join("#%d (%s)" % (sid, why) for sid, why in sorted(omitted_solids.items()))
         raise StepError("STEP: unsupported %s; incomplete solids %d/%d: %s"
                         % (_counts(unsupported), len(omitted_solids), len(solids), missing), reason="unsupported")
-    representations = list(_representations(model))
     units = _units(model, set(solids), representations, bool(placements))
     if placements:
         instances = _assembly_parts(model, solids, representations, placements, maps)

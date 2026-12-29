@@ -52,6 +52,7 @@ import studio_project
 import studio_settings
 from defs_io import atomic_write
 from json_safety import _loads_limited
+from mesh import STEP_FORMATS
 
 
 # --------------------------------------------------------------------------- #
@@ -2330,7 +2331,7 @@ IMAGE_FILE_EXTS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".
 #: 3-D ビューアで開く拡張子: 点群・メッシュ・3DGS(.ply/.splat)・医用ボリューム。``.tif`` は画像側(2-D が普通)。
 MODEL3D_FILE_EXTS = (".ply", ".splat", ".pcd", ".xyz", ".pts", ".asc", ".obj", ".stl", ".off", ".npz",
                      ".nii", ".gz", ".nrrd", ".nhdr", ".mha", ".mhd", ".dcm",
-                     ".glb", ".gltf", ".las", ".laz", ".urdf", ".mjcf", ".bvh", ".swc")
+                     ".glb", ".gltf", ".las", ".laz", ".urdf", ".mjcf", ".bvh", ".swc") + STEP_FORMATS
 #: 文書ビューアで開く拡張子(Qt の標準の描画器: Markdown = QTextBrowser、SVG = QSvgRenderer)
 DOCUMENT_FILE_EXTS = (".md", ".markdown", ".svg")
 #: 音声の窓で開く拡張子(dsp.read_audio: WAV は stdlib、他は soundfile が要る)
@@ -2483,7 +2484,7 @@ _VOLUME_EXTS = (".nii", ".gz", ".nrrd", ".nhdr", ".mha", ".mhd", ".dcm")
 _SCENE_EXTS = (".glb", ".gltf", ".las", ".laz")
 _MOTION_EXTS = (".bvh", ".swc")
 _MESH_EXTS = tuple(e for e in MODEL3D_FILE_EXTS
-                   if e not in _VOLUME_EXTS + _SCENE_EXTS + _MOTION_EXTS + _ROBOT_MODEL_EXTS + (".splat",))
+                   if e not in _VOLUME_EXTS + _SCENE_EXTS + _MOTION_EXTS + _ROBOT_MODEL_EXTS + STEP_FORMATS + (".splat",))
 
 
 def _drop_format_rows():
@@ -2497,6 +2498,8 @@ def _drop_format_rows():
         ("models3d", "3-D viewer: point clouds and meshes", _MESH_EXTS,
          "ASCII and binary both: PLY (ASCII / binary little- and big-endian), STL (ASCII / binary), "
          "PCD (ASCII / binary / binary_compressed)."),
+        ("models3d", "3-D viewer: STEP CAD", STEP_FORMATS,
+         "Uses cascadio when installed, otherwise the built-in STEP reader. Surface deviation can exceed the tessellation target."),
         ("models3d", "3-D viewer: 3-D Gaussian splats", _SPLAT_EXTS,
          "A PLY with f_dc / opacity / scale / rot is recognised from its header. Colour = SH DC term; "
          "splats with opacity < 0.05 are hidden."),
@@ -17280,7 +17283,7 @@ def build_window(model=None, start_mode="pipeline"):
     b_3d.clicked.connect(open_3d); act_3d.triggered.connect(open_3d)
 
     # ---- interactive 3-D viewer (View ▸ 3D viewer, Ctrl+4, disp_* directives) --- #
-    _POINT_FILE_FILTER = ("3-D data (*.ply *.splat *.pcd *.xyz *.txt *.pts *.asc *.obj *.stl "
+    _POINT_FILE_FILTER = ("3-D data (*.ply *.splat *.pcd *.xyz *.txt *.pts *.asc *.obj *.stl *.step *.stp "
                           "*.off *.npy *.npz *.glb *.gltf *.las *.laz *.xml *.urdf *.mjcf "
                           "*.nii *.nii.gz *.nrrd *.nhdr *.mha *.mhd *.tif *.tiff *.dcm)"
                           ";;All files (*)")
@@ -17357,7 +17360,7 @@ def build_window(model=None, start_mode="pipeline"):
         return dlg
     win._show_robot_player = show_robot_player
 
-    def _load_3d_file(path):
+    def _load_3d_file(path, *, step_details=None):
         """Load a 3-D file -> ``('mesh', V, F, None)`` or ``('points', P, None, C)``.
         A mesh format with real faces opens as a mesh; a **volume** format
         (DICOM/NIfTI/NRRD/MetaImage/TIFF stack via volio) opens as its
@@ -17367,6 +17370,17 @@ def build_window(model=None, start_mode="pipeline"):
         points. Raises on an unreadable file."""
         import mesh as meshmod
         ext = os.path.splitext(str(path))[1].lower()
+        if ext in STEP_FORMATS:
+            from cadstress import cad_read_step
+
+            part = cad_read_step(str(path), tolerance_mm=meshmod.STEP_MESH_TOLERANCE_MM)
+            V, F = validate_mesh_faces(part["vertices_mm"], part["faces"])
+            note = " ".join([tr("STEP read by %s.") % part["backend"], *part["warnings"]])
+            if step_details is None:
+                flash(note)
+            else:
+                step_details.update(backend=part["backend"], note=note)
+            return "mesh", V, F, None
         # ★2026-10-03: 3DGS の学習結果(.ply に f_dc/opacity、または .splat)は、以前は普通の点群として
         #   **色無し**で開いていた。ガウスの中心を 0 次の球面調和の色で出す(不透明度 5% 未満は落とす)。
         #   楕円体の描画ではなく中心の点 —— 形を見る用(splat の見た目そのものは gs_render)。
@@ -17468,15 +17482,19 @@ def build_window(model=None, start_mode="pipeline"):
                 win, tr("Open 3-D data (Cancel = demo cloud)"), "", _POINT_FILE_FILTER)
         if not path:
             return open_viewer3d_window(None)
+        step_details = {}
         try:
-            data = _load_3d_file(path)
+            data = _load_3d_file(path, step_details=step_details)
         except Exception as e:
             report_error("Could not open 3-D data", e, open_path=path, file_kind="model")
             return None
-        sub = open_viewer3d_window(data, title="3D viewer — %s" % os.path.basename(str(path)))
+        title = "3D viewer — %s" % os.path.basename(str(path))
+        if step_details:
+            title += f" ({step_details['backend']})"
+        sub = open_viewer3d_window(data, title=title)
         if sub is not None:
-            flash(tr("3D viewer: %s (%s, %d pts)") % (os.path.basename(str(path)),
-                                                       data[0], data[1].shape[0]))
+            flash(step_details["note"] if step_details else
+                  tr("3D viewer: %s (%s, %d pts)") % (os.path.basename(str(path)), data[0], data[1].shape[0]))
         return sub
 
     act_viewer3d.triggered.connect(lambda _=False: open_viewer3d())

@@ -344,8 +344,8 @@ def _result_limit_error(value, job: dict) -> str | None:
 # --------------------------------------------------------------------------- #
 # 子プロセスの側                                                                #
 # --------------------------------------------------------------------------- #
-def _memory_bytes() -> int:
-    """このプロセスが今使っているメモリ(Windows は working set と commit の大きい方、他は RSS)。"""
+def _memory_bytes(pid: int | None = None) -> int:
+    """Process memory (Windows working set or commit, otherwise RSS) / プロセスの使用メモリ。"""
     if os.name == "nt":
         import ctypes
         from ctypes import wintypes
@@ -363,13 +363,27 @@ def _memory_bytes() -> int:
         info.restype = ctypes.c_int
         counters = _Counters()
         counters.cb = ctypes.sizeof(_Counters)
-        if not info(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
-            return 0
-        return int(max(counters.WorkingSetSize, counters.PagefileUsage))
+        if pid is None:
+            handle = kernel32.GetCurrentProcess()
+        else:
+            open_process = kernel32.OpenProcess
+            open_process.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            open_process.restype = wintypes.HANDLE
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = open_process(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION / 照会専用。
+        try:
+            if not handle or not info(handle, ctypes.byref(counters), counters.cb):
+                return 0
+            return int(max(counters.WorkingSetSize, counters.PagefileUsage))
+        finally:
+            if pid is not None and handle:
+                kernel32.CloseHandle(handle)
     try:
-        with open("/proc/self/statm", encoding="ascii") as fh:
+        with open("/proc/self/statm" if pid is None else f"/proc/{pid}/statm", encoding="ascii") as fh:
             return int(fh.read().split()[1]) * os.sysconf("SC_PAGE_SIZE")
     except (OSError, ValueError, IndexError):
+        if pid is not None:
+            return 0
         import resource
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         return int(peak if sys.platform == "darwin" else peak * 1024)
@@ -530,7 +544,9 @@ def _call_ledger_op(job: dict, args: list, kwargs: dict):
 
 def _child_main(tmp: str) -> int:
     proto_out = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8", newline="\n")
-    sys.stdout = sys.stderr                               # op の print がプロトコルを壊さない
+    # Keep native diagnostics off the protocol pipe as well / C++ 側の診断も通信に混ぜない。
+    os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    sys.stdout = sys.stderr
     sys.dont_write_bytecode = True
     sandbox = _Sandbox(tmp)
     error_roots = _read_roots(tmp)
@@ -591,8 +607,9 @@ def _child_main(tmp: str) -> int:
                                                                include_type=False, max_chars=400),
                              "stage": "prepare"}})
             continue
-        send({"id": jid, "phase": "ready"})
-        state["limit"] = (_memory_bytes() + int(job["max_rss"])) if job.get("max_rss") else 0
+        baseline = _memory_bytes() if job.get("max_rss") else 0
+        state["limit"] = baseline + int(job["max_rss"]) if job.get("max_rss") else 0
+        send({"id": jid, "phase": "ready", "memory_baseline": baseline})
         started = time.monotonic()
         np_state = np.random.get_state()
         sandbox.armed = True
@@ -789,9 +806,17 @@ class OpWorker:
                     raise OpWorkerError("worker_died", "the op worker is not accepting jobs (%s)" % exc) from None
                 deadline = time.monotonic() + STARTUP_LIMIT_S
                 running = False
+                parent_limit = 0
                 while True:
-                    reply = self._next(deadline - time.monotonic())
+                    remaining = deadline - time.monotonic()
+                    if parent_limit and _memory_bytes(self._proc.pid) > parent_limit:
+                        self._stop()
+                        raise OpWorkerError("memory_limit", "the STEP reader grew the worker's memory by more than "
+                                            "the %d MiB limit and was stopped" % (int(max_rss) >> 20))
+                    reply = self._next(min(remaining, 0.05) if parent_limit else remaining)
                     if reply == "timeout":
+                        if time.monotonic() < deadline:
+                            continue
                         self._stop()
                         if running:
                             raise OpWorkerError("time_limit", "the op ran longer than the %.0f s limit and was stopped"
@@ -818,6 +843,9 @@ class OpWorker:
                     if reply.get("phase") == "ready":
                         running = True
                         deadline = time.monotonic() + float(time_limit_s)
+                        # Native STEP conversion can hold the GIL / ネイティブ STEP 変換は GIL を保持することがある。
+                        if job.get("geometry_reader") in (".step", ".stp") and max_rss and reply.get("memory_baseline"):
+                            parent_limit = reply["memory_baseline"] + int(max_rss)
                         continue
                     if reply.get("phase") != "done":
                         continue

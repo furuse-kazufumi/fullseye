@@ -338,6 +338,57 @@ def test_glb_refuses_sidecar_buffers(cat, store, uri):
     _refused(cat, store, "load_image", "must contain its buffers in the binary chunk", path="sidecar.glb")
 
 
+def test_step_load_has_mesh_handles_and_reports_the_reader(cat, store):
+    from spikes.cad_stress.step_write import plate_step
+
+    path = _path(store, "part.STP")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    loaded = _call(cat, store, "load_image", path=path.name, target_unit="cm")
+    assert loaded["sort"] == "mesh" and loaded["unit"] == "cm" and loaded["boundary_edges"] == 0
+    assert loaded["step"]["backend"] in {"cascadio", "stepmesh"} and loaded["step"]["bodies"] == 1
+    assert loaded["step"]["tolerance_mm"] == 0.05
+    assert loaded["handle"] == loaded["mesh"]["handle"]
+    V, F = store.get(loaded["handle"])[1]
+    assert np.ptp(V, axis=0) == pytest.approx([2, 1, 0.2])
+    np.testing.assert_array_equal(store.get(loaded["vertices"]["handle"])[1], V)
+    np.testing.assert_array_equal(store.get(loaded["faces"]["handle"])[1], F)
+    _refused(cat, store, "load_image", "STEP geometry is read in millimetres", path=path.name, unit="in")
+
+
+def test_step_checks_open_folders_bytes_and_self_contained_input(cat, store, tmp_path):
+    from spikes.cad_stress.step_write import plate_step
+
+    outside = tmp_path / "outside.step"
+    plate_step(outside, size=(20., 10., 2.), radius=2.)
+    _refused(cat, store, "load_image", "outside the open roots", path=str(outside))
+    path = _path(store, "part.step")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    with path.open("a", encoding="ascii") as f:
+        f.write("\nREFERENCE;\nENDSEC;\n")
+    _refused(cat, store, "load_image", "STEP file must be self-contained", path=path.name)
+    store.max_bytes = path.stat().st_size - 1
+    _refused(cat, store, "load_image", "exceeds the byte limit", path=path.name)
+    assert not store._meta
+
+
+@pytest.mark.parametrize(("limit", "value", "message"), [
+    ("mcp_op_time_limit_s", 0.0001, "ran longer"),
+    ("mcp_op_memory_limit_bytes", 1, "memory by more than"),
+])
+def test_step_worker_uses_time_and_memory_limits(cat, store, monkeypatch, limit, value, message):
+    from fullseye.mcp import tables
+    from fullseye.mcp.opworker import close_worker
+    from spikes.cad_stress.step_write import plate_step
+
+    path = _path(store, "limited.step")
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    get_setting = tables.get_system
+    monkeypatch.setattr(tables, "get_system", lambda key: value if key == limit else get_setting(key))
+    close_worker()
+    _refused(cat, store, "load_image", message, path=path.name)
+    assert not store._meta
+
+
 @pytest.mark.parametrize("suffix", ["xyz", "pts"])
 def test_xyz_point_files_produce_a_typed_handle(cat, store, suffix):
     import fileio

@@ -147,6 +147,21 @@ def _drop_and_get_viewer(win, path):
     return new[0]._fs_viewer3d
 
 
+def test_drop_step_displays_the_reader(tmp_path, monkeypatch):
+    import sys
+
+    from spikes.cad_stress.step_write import plate_step
+
+    monkeypatch.setitem(sys.modules, "cascadio", None)
+    path = tmp_path / "plate.STEP"
+    plate_step(path, size=(20., 10., 2.), radius=2.)
+    _app()
+    win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
+    _drop_and_get_viewer(win, str(path))
+    assert "stepmesh" in win._graphics_windows[-1].windowTitle()
+    assert not _ERRORS
+
+
 def test_drop_3d_files_in_ascii_and_binary(tmp_path):
     """PLY / STL / PCD を ASCII とバイナリで書き、Studio に落とすと 3-D ビューアが同じ形で開く。3DGS は色つき。"""
     _app()

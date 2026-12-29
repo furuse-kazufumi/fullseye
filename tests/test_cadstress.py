@@ -172,14 +172,31 @@ def test_picture_region():
 # --------------------------------------------------------------------------- #
 # STEP
 # --------------------------------------------------------------------------- #
-def test_step_needs_the_optional_package_and_says_how(tmp_path, monkeypatch):
+def test_step_without_cascadio_and_refusal(tmp_path, monkeypatch):
     f = tmp_path / "a.step"
-    f.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n")
     import sys
+
+    from mesh import read_mesh
+    from spikes.cad_stress.step_write import plate_step
+    from fullseye_view3d import pack
+
     monkeypatch.setitem(sys.modules, "cascadio", None)
-    with pytest.raises(ImportError, match="pip install cascadio"):
+    plate_step(f, size=(20., 10., 2.), radius=2.)
+    part = C.cad_read_step(f, tolerance_mm=0.05)
+    assert part["backend"] == "stepmesh" and part["bodies"] == 1 and part["unit_in_file"] == "mm"
+    assert part["size_mm"] == pytest.approx([20, 10, 2])
+    assert part["volume_mm3"] == pytest.approx((200 - np.pi * 4) * 2, rel=1e-3)
+    assert part["centroid_mm"] == pytest.approx([0, 0, 1], abs=0.002)
+    assert 0 < part["sampled_chord_error_mm"] <= 0.05
+    with pytest.warns(UserWarning, match="STEP read by stepmesh"):
+        V, F = read_mesh(f)
+    np.testing.assert_array_equal(V, part["vertices_mm"])
+    np.testing.assert_array_equal(F, part["faces"])
+    item = pack(f)
+    assert item["meta"]["unit"] == "mm" and "STEP read by stepmesh" in item["meta"]["note"]
+    f.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+    with pytest.raises(ValueError, match=r'^stepmesh:.*pip install "fullseye\[step\]"'):
         C.cad_read_step(f)
-    assert C._step_units(f) == ["mm"]
     f.write_text("solid x")
     with pytest.raises(ValueError, match="not a STEP file"):
         C.cad_read_step(f)
@@ -195,9 +212,9 @@ def test_step_units_use_context(tmp_path):
 #3=(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNIT_ASSIGNED_CONTEXT((#2))REPRESENTATION_CONTEXT('','3D'));
 """
     path.write_text(text, encoding="ascii")
-    assert C._step_units(path) == ["mm"]
+    assert C._step_units(path.read_text(encoding="ascii")) == ["mm"]
     path.write_text(text + text.splitlines()[-1].replace("#3", "#4").replace("#2", "#1"), encoding="ascii")
-    assert C._step_units(path) == ["m", "mm"]
+    assert C._step_units(path.read_text(encoding="ascii")) == ["m", "mm"]
 
 
 def _test_glb(nodes, *meshes, roots=None):
@@ -224,7 +241,9 @@ def test_glb_reader():
     data = _test_glb([{"translation": [0, 0, 5], "scale": [2, 2, 2], "mesh": 0}], ([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]))
     V, F, parts = C._glb_triangles(data)
     assert V.tolist() == [[0, 0, 5], [2, 0, 5], [0, 2, 5]] and F.tolist() == [[0, 1, 2]]
-    assert parts == [("node 0", slice(0, 3), slice(0, 1))]
+    assert len(parts) == 1 and parts[0]["name"] == "node 0"
+    assert parts[0]["vertices"] == (0, 3) and parts[0]["triangles"] == (0, 1)
+    assert parts[0]["transform"][2] == [0, 0, 2, 5000]
     with pytest.raises(ValueError, match="could not be read"):
         C._glb_triangles(data[:60])
 
@@ -245,6 +264,7 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
 
     monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
     part = C.cad_read_step(path)
+    assert part["backend"] == "cascadio"
     assert part["volume_mm3"] == pytest.approx(8)
     assert part["centroid_mm"] == pytest.approx([2, 1, 0])
 
@@ -254,6 +274,54 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
     part = C.cad_read_step(path)
     assert part["volume_mm3"] is None and part["centroid_mm"] is None
     assert any("defective casting" in w and diagnostic in w and (defect != "reversed" or "signed volume" in w) for w in part["warnings"])
+    with pytest.raises(ValueError, match="no valid solid volume"):
+        C._read_shape(part, None, None)
+
+
+def test_cascadio_keeps_touching_occurrences_and_a_construction_surface(tmp_path, monkeypatch):
+    import sys
+
+    from test_stepmesh_115 import W, _cube_faces
+
+    path = tmp_path / "assembly.step"
+    w = W()
+    w.solid(_cube_faces(w, 2, (0, 0, -1)))
+    w.solid(_cube_faces(w, 2, (2, 0, -1)))
+    sheet = _cube_faces(w, 2, (0, 0, 4))[0]
+    shell = w.add(f"OPEN_SHELL('',(#{sheet}))")
+    surface = w.add(f"SHELL_BASED_SURFACE_MODEL('Datum sheet',(#{shell}))")
+    w.add(f"MANIFOLD_SURFACE_SHAPE_REPRESENTATION('Datum fixture',(#{surface}),#{w.context()})")
+    path.write_text(w.text(), encoding="ascii")
+    v, f = block(l=2, w=2, t=2)
+    rotation = np.sqrt(0.5)
+    nodes = [{"name": "Fixture", "translation": [0.01, -0.02, 0.025], "rotation": [0, 0, rotation, rotation], "children": [1, 2, 3]},
+             {"name": "Left", "mesh": 0}, {"name": "Right", "mesh": 0, "translation": [0.002, 0, 0]},
+             {"name": "Datum fixture", "mesh": 1}]
+    v_datum = np.array([[0, 0, 4], [2, 0, 4], [0, 2, 4]])
+
+    def convert(_path, output, *, tol_linear, tol_angular):
+        assert tol_linear == 0.05 and tol_angular > 0
+        Path(output).write_bytes(_test_glb(nodes, (v / 1000, f), (v_datum / 1000, [[0, 1, 2]]), roots=[0]))
+        return 0
+
+    monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
+    part = C.cad_read_step(path, tolerance_mm=0.05)
+    assert part["backend"] == "cascadio" and part["sampled_chord_error_mm"] is None
+    assert part["bodies"] == 2 and [p["name"] for p in part["parts"]] == ["Left", "Right"]
+    assert part["volume_mm3"] == pytest.approx(16)
+    assert part["centroid_mm"] == pytest.approx([9, -18, 25])
+    right = part["parts"][1]
+    assert right["node_names"] == ("Fixture", "Right") and right["occurrence_path"] == (0, 2)
+    assert np.asarray(right["transform"])[:3, 3] == pytest.approx([10, -18, 25])
+    datum, = part["surfaces"]
+    assert datum["source_surfaces"] == ["Datum sheet"] and datum["triangles"] == (24, 25)
+    assert len(part["vertices_mm"]) == 19
+    assert np.all(part["faces"][12:24] >= 8) and np.all(part["faces"][24:] >= 16)
+
+    nodes[-1]["name"] = "=>[0:1:1:3]"
+    unknown = C.cad_read_step(path, tolerance_mm=0.05)
+    assert unknown["volume_mm3"] is None and unknown["centroid_mm"] is None
+    assert any("could not match construction surfaces 'Datum sheet'" in w for w in unknown["warnings"])
 
 
 @pytest.mark.skipif(importlib.util.find_spec("cascadio") is None, reason="the optional package cascadio is not installed")
@@ -262,6 +330,7 @@ def test_step_units_and_size(tmp_path):
     for unit in ("mm", "inch", "m"):
         write(str(tmp_path / "p.step"), unit=unit)
         p = C.cad_read_step(tmp_path / "p.step")
+        assert p["backend"] == "cascadio"
         assert p["unit_in_file"] == unit and p["size_mm"] == pytest.approx([100, 40, 4], rel=1e-5) and not p["warnings"] and p["bodies"] == 1
         assert p["volume_mm3"] == pytest.approx((4000 - np.pi * 25) * 4, rel=1e-3)
     r = C.cad_solve_stress(p, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
