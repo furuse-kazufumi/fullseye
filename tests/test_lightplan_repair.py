@@ -245,7 +245,8 @@ def test_rearranged_points_keep_the_shape_and_the_power(kind):
     limit = illumdesign.irradiance_map(illumdesign.light_source(kind, n=2000, radius_mm=30, height_mm=40,
                                                                 intensity=20 / 2000), size_mm=(1, 1), shape=(2, 2))
     for factor, turn in ((1, 0), (1, 1), (1, 2), (8, 0)):
-        e, d, intensity, exponent = lightplan._rearranged(light, source, factor, turn)
+        e, d, intensity, exponent = lightplan._rearranged(light, source, factor * len(light[0]), turn)
+        assert len(e) == factor * len(light[0])
         assert intensity * len(e) == pytest.approx(20)
         assert np.linalg.norm(d, axis=1) == pytest.approx(np.ones(len(d)))
         same = dict(emitters=e, directions=d, intensity=intensity, cos_exponent=exponent)
@@ -341,6 +342,103 @@ def test_an_invisible_defect_is_reported():
     loose = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 1e-5), lights, surface=SURFACE, pairs=False,
                           min_score=0)
     assert loose["visible"] is True
+
+
+def test_an_invisible_extended_light_is_checked_at_doubled_counts():
+    shape, pitch = (18, 18), 0.05
+    spot = dent(shape, pitch, 0.25, 1e-5)
+    lights = {"area": fs.light_source("coaxial", radius_mm=20, height_mm=55, n=8), **side_lights()}
+    plan = fs.light_plan(np.zeros(shape), pitch, spot, lights, surface=SURFACE, pairs=False)
+    assert plan["visible"] is False and not plan["settled"]
+    trials = plan["stability"]["light_points"]["trials"]["area"]
+    assert [trial["points"] for trial in trials] == [16, 32, 64, 128, 256]
+    assert 0 < max(trial["upper"] for trial in trials) < 3
+
+
+def test_doubling_a_sparse_area_light_can_overturn_an_invisible_score():
+    shape, pitch = (18, 20), 0.075
+    x, y = lightplan._grid(shape, pitch)
+    s, c = math.sin(math.radians(1.55)), math.cos(math.radians(1.55))
+    u = ((x + 0.033) * c + (y + 0.007) * s) / 0.298
+    v = (-(x + 0.033) * s + (y + 0.007) * c) / 0.212
+    q = np.maximum(1 - (u*u + v*v) * (1 + 0.31 * np.tanh(u) * np.cos(0.3 * v)), 0)
+    spot = {"mask": q > 0, "height_mm": 0.0061 * q**2}
+
+    def measure(count):
+        area = fs.turn_light(fs.light_source("coaxial", radius_mm=56, height_mm=41, n=count), 258)
+        return fs.light_plan(np.zeros(shape), pitch, spot, {"area": area}, surface="glossy", noise=0.015)
+
+    sparse, doubled = measure(16), measure(32)
+    assert sparse["table"][0]["score"] < 3 < doubled["table"][0]["score"]
+    assert sparse["visible"] is None and doubled["visible"] is None
+    observed = sparse["stability"]["light_points"]["trials"]["area"][0]
+    assert observed["points"] == 32 and observed["lower"] == pytest.approx(doubled["table"][0]["score"])
+    assert any("visibility limit when the points are doubled" in reason for reason in sparse["settled_reasons"])
+
+
+def test_array_albedo_is_read_cell_by_cell_with_signed_contrast():
+    shape, pitch = (20, 20), 0.05
+    mask = np.zeros(shape, dtype=bool)
+    mask[6:14, 6:14] = True
+    dye = np.full(shape, SURFACE["albedo"])
+    dye[6:14, 6:12] -= 0.20
+    dye[6:14, 12:14] += 0.10
+    top = {"top": fs.light_source("point", position=(0, 0, 80))}
+
+    def measure(albedo):
+        return fs.light_plan(np.zeros(shape), pitch, {"mask": mask, "albedo": albedo},
+                             top, surface=SURFACE, pairs=False)["table"][0]
+
+    dark, light = measure(dye), measure(2 * SURFACE["albedo"] - dye)
+    assert dark["mean_contrast"] < 0 < light["mean_contrast"]
+    assert light["mean_contrast"] == pytest.approx(-dark["mean_contrast"])
+    assert light["score"] == pytest.approx(dark["score"])
+    assert measure(np.where(mask, dye, 0.0)) == dark
+    with pytest.raises(ValueError, match="map of the mask shape"):
+        measure(dye[:-1])
+
+
+@pytest.mark.parametrize("where", ["background", "height map", "groove"])
+def test_inconsistent_height_and_pixel_units_are_refused(where):
+    shape, pitch = (24, 24), 0.05
+    background = np.zeros(shape)
+    spot = dent(shape, pitch, 0.30, 0.020)
+    if where == "background":
+        background = 1000 * spot["height_mm"]
+    elif where == "height map":
+        spot["height_mm"] *= 1000
+    else:
+        spot = dict(width_mm=0.30, depth_mm=20.0, length_mm=0.6, angle_deg=0)
+    with pytest.raises(ValueError, match="convert heights from micrometres to millimetres"):
+        fs.light_plan(background, pitch, spot, side_lights(), surface=SURFACE)
+
+
+@pytest.mark.parametrize("noise, settled", [(0.006, True), (0.15, False)])
+@pytest.mark.parametrize("n", [24, 48])
+def test_irregular_spot_decision_survives_turn_mirror_and_detector_size(noise, settled, n):
+    pitch = 1.2 / n
+    x, y = lightplan._grid((n, n), pitch)
+    given = {"low": fs.light_source("point", position=(0, 40, 9)),
+             "top": fs.light_source("point", position=(0, 0, 60))}
+    for angle, mirror in [(0, False), (37, False), (90, False), (37, True)]:
+        s, c = math.sin(math.radians(angle)), math.cos(math.radians(angle))
+        ym = -y if mirror else y
+        xf, yf = x * c + ym * s, -x * s + ym * c
+        s, c = math.sin(math.radians(21)), math.cos(math.radians(21))
+        u = ((xf - 0.04) * c + (yf + 0.018) * s) / 0.23
+        v = (-(xf - 0.04) * s + (yf + 0.018) * c) / 0.20
+        q = np.maximum(1 - (u*u + v*v) * (1 + 0.31 * np.tanh(u) * np.cos(0.3 * v)), 0)
+        spot = {"mask": q > 0, "height_mm": -0.020 * q**2}
+        background = 0.0003 * np.sin(15 * xf - 6 * yf + 0.8)
+        lights = {name: fs.turn_light(light, angle) for name, light in given.items()}
+        if mirror:
+            for light in lights.values():
+                light["emitters"][:, 1] *= -1
+                light["directions"][:, 1] *= -1
+        plan = fs.light_plan(background, pitch, spot, lights, surface=SURFACE, pairs=False, noise=noise)
+        assert plan["best"] == "low" and plan["settled"] is settled
+        assert plan["table"][0]["score"] > 3
+        assert plan["visible"] is (True if settled else None)
 
 
 def test_nearly_equal_lights_come_back_as_a_group():
