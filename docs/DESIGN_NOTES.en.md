@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 665 of 2127. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 665 of 2133. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -357,15 +357,15 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examplefig.py`
 
-- **L260** _(ja)_ — 書いた図の sha256 -> 名前。★同じ中身の図が 2 枚出たら台帳に積む
-- **L332** — ★`colorize_depth` returns **float [0,1]**. Receiving it with `np.asarray(..., np.uint8)` truncates every 0.x to 0 and turns it pitch black (hit on 2026-09-06).
-- **L496** — ★Do not drop the body of the example. It is a pity that the figure does not appear, but the numbers must be shown.
-- **L535** — ★Do not just hand off to :func:`_to_rgb8` here. That passes (H,W) to `colorize_depth`, but **inside it each frame is normalized individually**, so a frame that is all 0 and a frame that is all 1 come out the same colour (caught by a test on 2026-09-09). Only by passing the value range explicitly does the scale become a single one.
-- **L602** — ★Pillow **folds a frame identical to the previous one into a single frame** (that time is added to the previous frame's display time, so the speed of motion does not change). We count after writing and, if it differs from the number passed, record **both** in the ledger —— so as not to silently pass off "a 72-frame GIF" whose content is 40 frames.
-- **L770** _(ja)_ — ★2026-09-08: パネルが小さいと題が入らず、``annotate_figure_grid`` が (正しく)拒否して**図が 1 枚黙って消えていた**。29×19 の core 格子や 24×24 の縮小マップは PoC で普通に出るのに、エラーは 「題を短くしろ」と言う —— 実際の直し方は「パネルを大きくしろ」。 2 人の担当が独立に同じ穴に落ちた(看板の scene 図が 1 枚消えた例あり)ので、 呼び手ごとに拡大を書かせず、ここで 1 度だけ補間する。入力が十分大きければ 1 倍のままなので実データの解像度を保つ。拡大が必要な小画像だけは、発表図で 画素の四角を増やす最近傍を避け、双三次補間する。
-- **L1014** _(ja)_ — ★2026-10-03: 下の余白を 16 px 広げた。軸名の帯(左下)が x 軸の目盛りの数字に重なって 「0.5」や「20」を隠していた(transforms_tour の図で踏んだ。全部の save_plot に効く)。
-- **L1026** _(ja)_ — ★2026-10-21: 棒を 1 本ずつ別の系列にした図(色を棒ごとに変えるため)は、系列の中に x が 1 つしか なく plot_series が間隔を知れないので、棒が描画域の 70 % の幅になり隣と重なった(製造公差 PoC の 歩留まりの対比図で目視)。棒の x を**全系列**から集め、その最小間隔(棒が 1 本しかなければ目盛りの 間隔)を画素に直して、1 点の系列にだけ bar_width として渡す。複数点の系列は従来どおり自分の間隔。
-- **L1075** _(ja)_ — ★2026-10-03: 凡例は**データを最も隠さない隅**に置く(MATLAB の legend('best'))。右上固定だと 減衰の遅い応答の山が凡例の下に隠れた。点の数で象限を選ぶ最初の版も、Runge の端の山を 半分隠した —— 隠れるのは「点」でなく「線の画素」なので、各隅に凡例を試しに描き、 その矩形の下にあるデータの画素(背景でも格子でもない画素)を数えて最少の隅を選ぶ。
+- **L320** _(ja)_ — 書いた図の sha256 -> 名前。★同じ中身の図が 2 枚出たら台帳に積む
+- **L392** — ★`colorize_depth` returns **float [0,1]**. Receiving it with `np.asarray(..., np.uint8)` truncates every 0.x to 0 and turns it pitch black (hit on 2026-09-06).
+- **L556** — ★Do not drop the body of the example. It is a pity that the figure does not appear, but the numbers must be shown.
+- **L595** — ★Do not just hand off to :func:`_to_rgb8` here. That passes (H,W) to `colorize_depth`, but **inside it each frame is normalized individually**, so a frame that is all 0 and a frame that is all 1 come out the same colour (caught by a test on 2026-09-09). Only by passing the value range explicitly does the scale become a single one.
+- **L662** — ★Pillow **folds a frame identical to the previous one into a single frame** (that time is added to the previous frame's display time, so the speed of motion does not change). We count after writing and, if it differs from the number passed, record **both** in the ledger —— so as not to silently pass off "a 72-frame GIF" whose content is 40 frames.
+- **L830** _(ja)_ — ★2026-09-08: パネルが小さいと題が入らず、``annotate_figure_grid`` が (正しく)拒否して**図が 1 枚黙って消えていた**。29×19 の core 格子や 24×24 の縮小マップは PoC で普通に出るのに、エラーは 「題を短くしろ」と言う —— 実際の直し方は「パネルを大きくしろ」。 2 人の担当が独立に同じ穴に落ちた(看板の scene 図が 1 枚消えた例あり)ので、 呼び手ごとに拡大を書かせず、ここで 1 度だけ補間する。入力が十分大きければ 1 倍のままなので実データの解像度を保つ。拡大が必要な小画像だけは、発表図で 画素の四角を増やす最近傍を避け、双三次補間する。
+- **L1074** _(ja)_ — ★2026-10-03: 下の余白を 16 px 広げた。軸名の帯(左下)が x 軸の目盛りの数字に重なって 「0.5」や「20」を隠していた(transforms_tour の図で踏んだ。全部の save_plot に効く)。
+- **L1086** _(ja)_ — ★2026-10-21: 棒を 1 本ずつ別の系列にした図(色を棒ごとに変えるため)は、系列の中に x が 1 つしか なく plot_series が間隔を知れないので、棒が描画域の 70 % の幅になり隣と重なった(製造公差 PoC の 歩留まりの対比図で目視)。棒の x を**全系列**から集め、その最小間隔(棒が 1 本しかなければ目盛りの 間隔)を画素に直して、1 点の系列にだけ bar_width として渡す。複数点の系列は従来どおり自分の間隔。
+- **L1135** _(ja)_ — ★2026-10-03: 凡例は**データを最も隠さない隅**に置く(MATLAB の legend('best'))。右上固定だと 減衰の遅い応答の山が凡例の下に隠れた。点の数で象限を選ぶ最初の版も、Runge の端の山を 半分隠した —— 隠れるのは「点」でなく「線の画素」なので、各隅に凡例を試しに描き、 その矩形の下にあるデータの画素(背景でも格子でもない画素)を数えて最少の隅を選ぶ。
 
 ## `examples/acoustic_condition_monitoring.py`
 
@@ -754,7 +754,8 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_emva1288_in_camera_processing.py`
 
-- **L477** _(ja)_ — ★壁時計でなく CPU 時間で掛ける: スイートが PoC を 6 本並べて走らせると、単独 31 秒が壁時計 115 秒になった(2026-10-13 の全量)。 この PoC が自分で使う計算量を見るのが目的なので、他のプロセスの混み具合で揺れない量にする。
+- **L507** _(ja)_ — ★壁時計でなく CPU 時間で掛ける: スイートが PoC を 6 本並べて走らせると、単独 31 秒が壁時計 115 秒になった(2026-10-13 の全量)。
+- **L508** _(ja)_ — ★2026-12-30: 上限は秒でなく基準の何倍か。60 秒の上限は、手元で 26 秒の同じ計算が共有ランナーで 62.2 秒になって落ちた。
 
 ## `examples/poc_endless_zoom_and_turning_solids.py`
 
@@ -767,13 +768,13 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_equipment_selection_map.py`
 
-- **L112** _(ja)_ — ★同軸落射の拡散面の半径 / 視野の幅は、地図では現場で選べる大きさ(視野の 2 倍)にする。1 倍だと通常レンズでは視野の端で 地が暗くなり、「明視野にはテレセンが要る」はこの大きさで決まる(再レビューの指摘)。1 倍と 1.5 倍は章 5 の掃引の表に残す。
-- **L646** _(ja)_ — ★この PoC は露光の上限(視野 1 枚 10 ms)をそろえただけで、光子の数はそろえていない(地が早く満ちるマスは上限を使い 切らず、同じ時間に何コマも足して雑音を下げることはしていない)。露光の上限は視野 1 枚あたりで、面のカメラは 1 コマの露光をこの値 まで、縞照明は 16 コマで分け、ラインスキャンの分光は視野を 1 ラインずつ送るので 1 ラインの上限は これ / ライン数。10 ms で視野を送るラインスキャンの分光は数十 kHz のライン速度になり、実機(数百 Hz)では届かない —— 章 5 で上限を 100 ms・1 s に変えた表も出す。
-- **L1593** _(ja)_ — ★線傷の低角 30° リングは full の予算でだけ門にする: 部位の少ない縮小版では、種の組によって × と入れ替わる (どの組でも見つかるマスの数を予算と並べて印字する)。
-- **L2031** _(ja)_ — ★地は白: 目玉の動くサムネイル(story GIF)は、この図を 1 コマ目に全面に敷き、その上に進みの点(白地に濃い輪)を 描いて 1 コマずつ 256 色に減色する。暗い地だと白が色の表に残らず、まだの点が灰色に潰れた(目玉に足したときの検査)。
-- **L2050** _(ja)_ — ★凹みは広げてならした絵なので、陰影の実際の大きさを札に必ず添える(8 回目の確認)
-- **L2157** _(ja)_ — ★上限の出し方の注記(2026-11-09、POD の op の点検): 被覆率 0.89 / 0.92 と尤度比との差は、この PoC の外の測定 (真の a90 が分かる合成データで 2000 回、op の点検の試験)と、この PoC を点検版の pod で回した記録から。
-- **L2322** _(ja)_ — ★CPU の門は PoC 自身の計算量を見るためのもの: 行列積のスレッドが他の負荷と取り合うと CPU 時間が膨らむ(並行実行で 694 秒、3 回目の確認)。threadpoolctl があれば BLAS を 1 スレッドに絞って測る(poc_reproducible_icp と同じ道具)。
+- **L116** _(ja)_ — ★同軸落射の拡散面の半径 / 視野の幅は、地図では現場で選べる大きさ(視野の 2 倍)にする。1 倍だと通常レンズでは視野の端で 地が暗くなり、「明視野にはテレセンが要る」はこの大きさで決まる(再レビューの指摘)。1 倍と 1.5 倍は章 5 の掃引の表に残す。
+- **L650** _(ja)_ — ★この PoC は露光の上限(視野 1 枚 10 ms)をそろえただけで、光子の数はそろえていない(地が早く満ちるマスは上限を使い 切らず、同じ時間に何コマも足して雑音を下げることはしていない)。露光の上限は視野 1 枚あたりで、面のカメラは 1 コマの露光をこの値 まで、縞照明は 16 コマで分け、ラインスキャンの分光は視野を 1 ラインずつ送るので 1 ラインの上限は これ / ライン数。10 ms で視野を送るラインスキャンの分光は数十 kHz のライン速度になり、実機(数百 Hz)では届かない —— 章 5 で上限を 100 ms・1 s に変えた表も出す。
+- **L1597** _(ja)_ — ★線傷の低角 30° リングは full の予算でだけ門にする: 部位の少ない縮小版では、種の組によって × と入れ替わる (どの組でも見つかるマスの数を予算と並べて印字する)。
+- **L2035** _(ja)_ — ★地は白: 目玉の動くサムネイル(story GIF)は、この図を 1 コマ目に全面に敷き、その上に進みの点(白地に濃い輪)を 描いて 1 コマずつ 256 色に減色する。暗い地だと白が色の表に残らず、まだの点が灰色に潰れた(目玉に足したときの検査)。
+- **L2054** _(ja)_ — ★凹みは広げてならした絵なので、陰影の実際の大きさを札に必ず添える(8 回目の確認)
+- **L2161** _(ja)_ — ★上限の出し方の注記(2026-11-09、POD の op の点検): 被覆率 0.89 / 0.92 と尤度比との差は、この PoC の外の測定 (真の a90 が分かる合成データで 2000 回、op の点検の試験)と、この PoC を点検版の pod で回した記録から。
+- **L2326** _(ja)_ — ★CPU の門は PoC 自身の計算量を見るためのもの: 行列積のスレッドが他の負荷と取り合うと CPU 時間が膨らむ(並行実行で 694 秒、3 回目の確認)。threadpoolctl があれば BLAS を 1 スレッドに絞って測る(poc_reproducible_icp と同じ道具)。
 
 ## `examples/poc_eye_to_brain.py`
 
@@ -953,7 +954,8 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_laser_line_speckle_floor.py`
 
-- **L349** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L353** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L356** _(ja)_ — ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
 
 ## `examples/poc_leak_localization.py`
 
@@ -1115,7 +1117,8 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_phase_measuring_deflectometry.py`
 
-- **L500** _(ja)_ — ★2026-10-15: 手元 23 秒の計算が、CI の並列のシャード(py3.12 3/4)では壁時計 120.6 秒になり、この門だけが赤に なった。壁時計は同じ機械で走る他のテストの負荷を数えてしまう。この門が抑えたいのは「この PoC 自身の計算量」 なので、プロセスの CPU 時間で測る(壁時計は併記する。テスト側の 600 秒の打ち切りは別にある)。
+- **L503** _(ja)_ — ★2026-10-15: 手元 23 秒の計算が、CI の並列のシャード(py3.12 3/4)では壁時計 120.6 秒になり、この門だけが赤に なった。壁時計は同じ機械で走る他のテストの負荷を数えてしまう。この門が抑えたいのは「この PoC 自身の計算量」 なので、プロセスの CPU 時間で測る(壁時計は併記する。テスト側の 600 秒の打ち切りは別にある)。
+- **L506** _(ja)_ — ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
 
 ## `examples/poc_photoelasticity.py`
 
@@ -1154,7 +1157,8 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_pod_lighting.py`
 
-- **L406** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L410** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L413** _(ja)_ — ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
 
 ## `examples/poc_polarization_specular.py`
 
@@ -1273,8 +1277,9 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_sam_hybrid_bonding_voids.py`
 
-- **L346** _(ja)_ — ★優劣は、両方の a90/95 が試した大きさの内側にある周波数だけで比べる(2026-11-15、外部レビューの指摘)。 外挿(a90_95_beyond_data)どうしの比は、1823A が「データの外で POD を語るな」という領域の数の比で、合格の材料にしない。
-- **L380** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L350** _(ja)_ — ★優劣は、両方の a90/95 が試した大きさの内側にある周波数だけで比べる(2026-11-15、外部レビューの指摘)。 外挿(a90_95_beyond_data)どうしの比は、1823A が「データの外で POD を語るな」という領域の数の比で、合格の材料にしない。
+- **L384** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L387** _(ja)_ — ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
 
 ## `examples/poc_scan_to_bim_asbuilt.py`
 
@@ -1312,7 +1317,8 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_shape_from_polarization.py`
 
-- **L792** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L796** _(ja)_ — ★2026-10-15: 壁時計は CI の並列のシャードで同じ機械の他のテストの負荷まで数える (poc_phase_measuring_deflectometry がこれで赤になった)。この門が抑えたいのはこの PoC 自身の計算量なので、プロセスの CPU 時間 (time.process_time)で測り、壁時計は併記する。
+- **L799** _(ja)_ — ★2026-12-30: 上限は秒でなく、同じ実行で測る基準の計算の何回分か(examplefig.WorkLimit)。
 
 ## `examples/poc_solar_el_inspection.py`
 
