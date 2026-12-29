@@ -151,7 +151,7 @@ class W:
 
 
 # ---------------------------------------------------------------- solids
-def cylinder(r=10.0, h=30.0, unit="mm", seam=False, rational=False, s=1.0):
+def cylinder(r=10.0, h=30.0, unit="mm", seam=False, rational=False, s=1.0, support="cylinder"):
     """Cylinder of radius r, height h, axis z from 0 to h (values in file units)."""
     w = W(unit)
     va, vb = w.vtx((r, 0, 0)), w.vtx((r, 0, h))
@@ -163,7 +163,15 @@ def cylinder(r=10.0, h=30.0, unit="mm", seam=False, rational=False, s=1.0):
     ea, eb = w.edge(va, va, ca), w.edge(vb, vb, cb)
     bottom = w.face([w.bound(w.loop([w.oe(ea, True)]))], w.plane((0, 0, 0), (0, 0, 1), (1, 0, 0)), False)
     top = w.face([w.bound(w.loop([w.oe(eb, True)]))], w.plane((0, 0, h), (0, 0, 1), (1, 0, 0)), True)
-    cs = w.cyl((0, 0, 0), (0, 0, 1), (1, 0, 0), r)
+    if support == "revolution":
+        profile = w.line((r, 0, 0), (0, 0, 1))
+        axis = w.add(f"AXIS1_PLACEMENT('',#{w.pt((0, 0, 0))},#{w.dir((0, 0, 1))})")
+        cs = w.add(f"SURFACE_OF_REVOLUTION('',#{profile},#{axis})")
+    else:
+        base_radius = r - 1 if support == "offset" else r
+        cs = w.cyl((0, 0, 0), (0, 0, 1), (1, 0, 0), base_radius)
+        if support == "offset":
+            cs = w.add(f"OFFSET_SURFACE('',#{cs},1.,.F.)")
     if seam:
         es = w.edge(va, vb, w.line((r, 0, 0), (0, 0, 1)))
         side = w.face([w.bound(w.loop([w.oe(ea, True), w.oe(es, True), w.oe(eb, False), w.oe(es, False)]))], cs, True)
@@ -407,14 +415,14 @@ def test_refuses_untrusted_and_unsupported():
     with pytest.raises(S.StepError, match="cycle"):
         S.read_step_mesh(cyc)
     # Two unsupported faces, identified by name, count and ID. / 非対応の二面を名前・件数・ID で通知する。
-    bad = good.replace("CYLINDRICAL_SURFACE(", "SURFACE_OF_REVOLUTION(")
+    bad = good.replace("CYLINDRICAL_SURFACE(", "SURFACE_OF_LINEAR_EXTRUSION(")
     bad = bad.replace("PLANE('',#", "B_SPLINE_SURFACE('',#", 1)
-    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, SURFACE_OF_REVOLUTION x 1"):
+    with pytest.raises(S.StepError, match=r"B_SPLINE_SURFACE x 1, SURFACE_OF_LINEAR_EXTRUSION x 1"):
         S.read_step_mesh(bad)
     with pytest.raises(S.StepError, match="requires return_info"):
         S.read_step_mesh(bad, skip_unsupported=True)
     _, r = _read(bad, skip_unsupported=True)
-    assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "SURFACE_OF_REVOLUTION": 1}
+    assert r["unsupported"] == {"B_SPLINE_SURFACE": 1, "SURFACE_OF_LINEAR_EXTRUSION": 1}
     assert not r["closed"] and r["volume_mm3"] is None
     assert (r["solids"], r["solids_in_file"], r["faces_meshed"], r["faces_in_file"]) == (0, 1, 1, 3)
     assert len(r["omitted_solids"]) == 1 and len(r["omitted_faces"]) == 2 and r["open_edges"] > 0
@@ -700,6 +708,85 @@ def _distance_to_mesh(point, triangles):
         t = np.einsum("ij,ij->i", point - start, edge) / np.einsum("ij,ij->i", edge, edge)
         distance = np.minimum(distance, np.linalg.norm(point - start - t.clip(0, 1)[:, None] * edge, axis=1))
     return distance.min()
+
+
+def _spline_sector(r, h, rational):
+    w = W()
+    z = (0, 0, 1)
+    x = (1, 0, 0)
+    profile = [(r, 0), (r, r), (0, r)]
+    weights = [1., math.sqrt(.5), 1.] if rational else None
+    corners = np.array([[[0., 0., level], [r, 0., level], [0., r, level]] for level in (0, h)])
+    verts = [[w.vtx(p) for p in layer] for layer in corners]
+    ring_edges = []
+    for level, (o, a, b), (vo, va, vb) in zip((0, h), corners, verts):
+        arc = w.bspline([(i, j, level) for i, j in profile], 2, [3, 3], [0, 1], weights)
+        ring_edges.append([w.edge(vo, va, w.line(o, a - o)), w.edge(va, vb, arc), w.edge(vb, vo, w.line(b, o - b))])
+    vertical = [w.edge(a, b, w.line(p, z)) for a, b, p in zip(*verts, corners[0])]
+    net = ",".join(f"(#{w.pt((i, j, -.7))},#{w.pt((i, j, h + .3))})" for i, j in profile)
+    if rational:
+        rows = ",".join(f"({q},{q})" for q in weights)
+        curved = w.add(f"(BOUNDED_SURFACE() B_SPLINE_SURFACE(2,1,({net}),.UNSPECIFIED.,.F.,.F.,.F.) "
+                       "B_SPLINE_SURFACE_WITH_KNOTS((3,3),(2,2),(0.,1.),(0.,1.),.UNSPECIFIED.) "
+                       f"GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE(({rows})) "
+                       "REPRESENTATION_ITEM('') SURFACE())")
+    else:
+        curved = w.add(f"B_SPLINE_SURFACE_WITH_KNOTS('',2,1,({net}),.UNSPECIFIED.,.F.,.F.,.F.,"
+                       "(3,3),(2,2),(0.,1.),(0.,1.),.UNSPECIFIED.)")
+
+    def face(uses, support):
+        return w.face([w.bound(w.loop([w.oe(abs(i), i > 0) for i in uses]))], support)
+
+    bottom, top = ring_edges
+    walls = (w.plane((0, 0, 0), (0, -1, 0), x), curved, w.plane((0, 0, 0), (-1, 0, 0), z))
+    sides = [face((bottom[i], vertical[(i + 1) % 3], -top[i], -vertical[i]), wall) for i, wall in enumerate(walls)]
+    w.solid([face([-i for i in bottom[::-1]], w.plane((0, 0, 0), (0, 0, -1), x)),
+             face(top, w.plane((0, 0, h), z, x)), *sides])
+    return w.text()
+
+
+@pytest.mark.parametrize("rational", [False, True])
+def test_trimmed_spline_sector_has_correct_signed_properties(rational):
+    r, h, tol = 3., 2., .025
+    text = _spline_sector(r, h, rational)
+    (vertices, faces), info = _read(text, chord_tol_mm=tol)
+    assert info["closed"] and info["solids"] == 1
+    _assert_wound(faces)
+    base = math.pi * r ** 2 / 4 if rational else 5 * r ** 2 / 6
+    arc = math.pi * r / 2 if rational else r * (1 + math.asinh(1) / math.sqrt(2))
+    assert info["volume_mm3"] == pytest.approx(base * h, rel=.01)
+    assert info["area_mm2"] == pytest.approx(2 * base + (2 * r + arc) * h, rel=.01)
+    np.testing.assert_allclose(vertices.min(axis=0), [0, 0, 0], atol=1e-10)
+    np.testing.assert_allclose(vertices.max(axis=0), [r, r, h], atol=1e-10)
+    t = np.linspace(0, 1, 33)
+    x, y = (r * np.cos(t * math.pi / 2), r * np.sin(t * math.pi / 2)) if rational else (
+        r * (1 - t * t), r * (2 * t - t * t))
+    for level in (0., h / 2, h):
+        for p in np.column_stack((x, y, np.full_like(t, level))):
+            assert _distance_to_mesh(p, vertices[faces]) <= tol
+    curve = np.column_stack((x, y))
+    q = vertices[faces].mean(axis=1)
+    # Distance to the sampled curve's line segments in the XY plane. / XY 平面の曲線標本を結ぶ線分への距離。
+    start, side = curve[:-1], np.diff(curve, axis=0)
+    delta = q[:, None, :2] - start
+    ratio = np.clip(np.sum(delta * side, axis=2) / np.sum(side * side, axis=1), 0., 1.)
+    curved_distance = np.min(np.linalg.norm(delta - ratio[..., None] * side, axis=2), axis=1)
+    assert np.minimum.reduce([q[:, 0], q[:, 1], q[:, 2], h - q[:, 2], curved_distance]).max() <= tol
+    with pytest.raises(S.StepError, match="point limit"):
+        _read(text, chord_tol_mm=tol, max_points_per_face=4)
+
+
+@pytest.mark.parametrize("support", ["revolution", "offset"])
+def test_analytic_revolution_and_signed_offset(support):
+    r, h = 4., 5.
+    text = cylinder(r, h, support=support)
+    mesh, info = _read(text, chord_tol_mm=.025)
+    assert info["closed"] and info["solids"] == 1
+    assert mesh_volume(mesh) == pytest.approx(math.pi * r * r * h, rel=.01)
+    assert mesh_area(mesh) == pytest.approx(2 * math.pi * r * (r + h), rel=.01)
+    if support == "offset":
+        with pytest.raises(S.StepError, match="collapses or reverses"):
+            _read(text.replace(",1.,.F.);", ",-4.,.F.);"))
 
 
 def test_split_torus_winding_and_two_directions():

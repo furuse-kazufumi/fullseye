@@ -1,17 +1,21 @@
-"""Read analytic STEP B-rep solids as triangle meshes in millimetres.
-解析曲面による STEP の B-rep ソリッドをミリメートル単位の三角形メッシュとして読む。
+"""Read STEP B-rep solids as triangle meshes in millimetres.
+STEP の B-rep ソリッドをミリメートル単位の三角形メッシュとして読む。
 
 Supported geometry comprises CLOSED_SHELLs of ADVANCED_FACEs on planes,
 cylinders, cones, spheres and ring tori, including BREP_WITH_VOIDS. Edge geometry
 uses lines, circles, ellipses, hyperbolas and splines with knots (including rational ones).
-平面、円柱、円錐、球、リングトーラスを扱う。空洞付きソリッドと有理スプライン辺にも対応する。
+Open B-spline patches, including rational patches, are trimmed by their
+edges. Revolution profiles lie in a meridian half-plane. Signed offsets
+of the analytic primitives are supported.
+平面、円柱、円錐、球、リングトーラス、空洞付きソリッド、スプライン辺を扱う。
+有理を含む開いた B スプライン曲面は辺でトリムする。子午線半平面内の回転曲面と解析曲面のオフセットに対応する。
 
 One rigid placement of a single part is supported. Drafting views do not place
 solids. Stand-alone surface models are listed as omissions.
 単一部品の剛体配置に対応し、製図ビューは配置に使わない。独立した曲面モデルは省略として報告する。
 
 Unsupported inputs include assemblies, faceted or
-tessellated B-reps, CSG solids, spline, swept and offset surfaces, pcurve-only
+tessellated B-reps, CSG solids, closed spline charts, general sweeps and pcurve-only
 edges, horn/spindle tori, and loops winding in both parameters or wrapping
 repeatedly. Periodic bands can use a common cut between their trims.
 Apertures within a wrapped band are unsupported. The reader takes one unnamed DATA section and one scale each for
@@ -19,12 +23,15 @@ length and angle across the solid representation contexts.
 アセンブリ配置、ファセット・分割済み形状、CSG、自由曲面、パラメータ曲線のみの辺、
 両方向に巻く境界、複数の単位スケールは非対応。周期曲面の両縁の間に切断線を置くことができる。
 
-The reader samples chord deviation on the triangulated patches and trim curves.
+The reader checks chord deviation on the triangulated patches and trim curves.
+Spline interpolation bounds use paired points on the tessellated UV region and
+its triangles, so the bound applies in both directions on that region.
 Its tolerance is a tessellation target checked at those samples. Solid and
 cavity boundaries are checked individually; distinct solids retain separate
 indices, and their volumes are summed. This reader covers a subset of Part 21
 geometry and provides no continuous Hausdorff bound or EXPRESS conformance check.
-弦誤差の判定は曲面と境界の標本に基づく。ソリッドや空洞の境界を検査し、
+弦誤差は曲面と境界で検査する。スプラインの上界は UV 領域の対応点により双方向に成り立つ。
+ソリッドや空洞の境界を検査し、
 別々のソリッドは頂点を共有せず体積を合算する。連続誤差の上界や全規格適合は対象外。
 """
 from __future__ import annotations
@@ -41,13 +48,15 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
+from _stepmesh_spline import SplineSurface, curve_stations, curve_values, homogeneous, knot_vector
 from mesh_props import mesh_area, mesh_volume
 
 MAX_BYTES = 256 * 1024 * 1024
 MAX_ENTITIES = 5_000_000
 MAX_DEPTH = 64
 _MAX_UNCERTAINTY_MM = 0.01
-SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE")
+SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE",
+                      "B_SPLINE_SURFACE_WITH_KNOTS", "SURFACE_OF_REVOLUTION", "OFFSET_SURFACE")
 SUPPORTED_CURVES = ("LINE", "CIRCLE", "ELLIPSE", "HYPERBOLA", "B_SPLINE_CURVE_WITH_KNOTS")
 ASSEMBLY_TYPES = (
     "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "ITEM_DEFINED_TRANSFORMATION",
@@ -471,8 +480,25 @@ class _Surface:
         return np.stack([th, np.arctan2(lz, rho - self.a)], -1), np.zeros(lx.shape, bool)
 
 
-def _surface(model, ref, mm, rad):
+def _surface(model, ref, mm, rad, depth=0):
     name, a = model.get(ref)
+    if name not in SUPPORTED_SURFACES and name != "COMPLEX":
+        raise StepError("STEP: unsupported basis surface %s (entity #%d)" % (name, ref))
+    if name in ("B_SPLINE_SURFACE_WITH_KNOTS", "COMPLEX"):
+        return _spline_surface(model, ref, mm)
+    if name == "SURFACE_OF_REVOLUTION":
+        return _revolution(model, a, mm)
+    if name == "OFFSET_SURFACE":
+        if depth >= MAX_DEPTH:
+            raise StepError("STEP: offset surfaces are nested too deeply")
+        model.enter(ref)
+        try:
+            basis = _surface(model, a[1], mm, rad, depth + 1)
+            if a[3] != "F":
+                raise StepError("STEP: offset surface may intersect itself")
+            return _offset(basis, float(a[2]) * mm)
+        finally:
+            model.leave(ref)
     o, x, y, z = _placement(model, a[1])
     o = o * mm
     if name == "PLANE":
@@ -493,6 +519,25 @@ def _surface(model, ref, mm, rad):
     return _Surface(name, o, x, y, z, radius)
 
 
+def _spline_surface(model, ref, mm):
+    parts = model.parts(ref)
+    span = parts["B_SPLINE_SURFACE_WITH_KNOTS"]
+    if "B_SPLINE_SURFACE" in parts:
+        p, q, control, _, u_closed, v_closed, self_crossing = parts["B_SPLINE_SURFACE"]
+        mu, mv, ku, kv, _ = span
+    else:
+        _, p, q, control, _, u_closed, v_closed, self_crossing, mu, mv, ku, kv, _ = span
+    if any(flag not in ("F", "U") for flag in (u_closed, v_closed, self_crossing)):
+        raise StepError("STEP: a closed or self-intersecting B-spline surface has no supported open trim chart")
+    points = np.asarray([[_point(model, r) * mm for r in row] for row in control])
+    if points.ndim != 3 or points.shape[-1] != 3:
+        raise StepError("STEP: a B-spline surface must have a rectangular control net")
+    U = knot_vector(p, points.shape[0], mu, ku)
+    V = knot_vector(q, points.shape[1], mv, kv)
+    weights = parts.get("RATIONAL_B_SPLINE_SURFACE", [None])[0]
+    return SplineSurface(points, (p, q), (U, V), weights)
+
+
 class _Curve:
     def __init__(self, kind, **kw):
         self.kind = kind
@@ -507,19 +552,25 @@ class _Curve:
             return self.o + self.a * np.cos(t)[..., None] * self.x + self.b * np.sin(t)[..., None] * self.y
         if self.kind == "HYPERBOLA":
             return self.o + self.a * np.cosh(t)[..., None] * self.x + self.b * np.sinh(t)[..., None] * self.y
-        return _bspline_eval(self, t)
+        return self.anchor + curve_values(self.net, self.knots, self.degree, t)
 
     def param(self, p):
         p = np.asarray(p, float)
         if self.kind == "LINE":
-            return float((p - self.p) @ self.d)
+            return (p - self.p) @ self.d
         if self.kind in ("CIRCLE", "ELLIPSE"):
             d = p - self.o
-            return math.atan2((d @ self.y) / self.b, (d @ self.x) / self.a)
+            return np.arctan2((d @ self.y) / self.b, (d @ self.x) / self.a)
         if self.kind == "HYPERBOLA":
-            return math.asinh(((p - self.o) @ self.y) / self.b)
-        ts = np.linspace(self.t0, self.t1, 4001)
-        P = self.eval(ts)
+            return np.arcsinh(((p - self.o) @ self.y) / self.b)
+        if p.ndim != 1:
+            return np.array([self.param(point) for point in p.reshape(-1, 3)]).reshape(p.shape[:-1])
+        if self.search is None:
+            keys = np.unique(self.knots[(self.t0 <= self.knots) & (self.knots <= self.t1)])
+            intervals = keys[:-1, None] + np.diff(keys)[:, None] * np.arange(8) / 8
+            ts = np.r_[intervals.ravel(), keys[-1]]
+            self.search = ts, self.eval(ts)
+        ts, P = self.search
         i = int(np.argmin(np.linalg.norm(P - p, axis=1)))
         lo, hi = ts[max(i - 1, 0)], ts[min(i + 1, len(ts) - 1)]
         for _ in range(60):                                 # Golden-section search / 黄金分割探索
@@ -528,23 +579,8 @@ class _Curve:
                 hi = m2
             else:
                 lo = m1
-        return 0.5 * (lo + hi)
-
-
-def _bspline_eval(c, t):
-    t = np.clip(np.atleast_1d(np.asarray(t, float)), c.t0, c.t1)
-    U, P, w, k = c.knots, c.ctrl, c.w, c.degree
-    n = len(P)
-    s = np.clip(np.searchsorted(U, t, side="right") - 1, k, n - 1)
-    Pw = np.concatenate([P * w[:, None], w[:, None]], 1)
-    d = np.stack([Pw[s - k + i] for i in range(k + 1)], 1)
-    for r in range(1, k + 1):
-        for i in range(k, r - 1, -1):
-            ii = s - k + i
-            den = U[ii + k - r + 1] - U[ii]
-            al = np.where(den == 0, 0.0, (t - U[ii]) / np.where(den == 0, 1.0, den))
-            d[:, i] = (1 - al)[:, None] * d[:, i - 1] + al[:, None] * d[:, i]
-    return d[:, k, :3] / d[:, k, 3:4]
+        options = np.array([0.5 * (lo + hi), ts[i], self.t0, self.t1])
+        return float(options[np.argmin(np.linalg.norm(self.eval(options) - p, axis=1))])
 
 
 def _curve(model, ref, mm):
@@ -555,7 +591,7 @@ def _curve(model, ref, mm):
             bc = parts["B_SPLINE_CURVE"]
             kn = parts["B_SPLINE_CURVE_WITH_KNOTS"]
             wts = parts.get("RATIONAL_B_SPLINE_CURVE", [None])[0]
-            return _bspline(int(bc[0]), [_point(model, r) * mm for r in bc[1]], kn[0], kn[1],
+            return _bspline(bc[0], [_point(model, r) * mm for r in bc[1]], kn[0], kn[1],
                             None if wts is None else [float(x) for x in wts])
         return "+".join(n for n, _ in model.ent[int(ref)])
     if name == "LINE":
@@ -570,23 +606,116 @@ def _curve(model, ref, mm):
             raise StepError("STEP: %s #%d has invalid radii" % (name, ref))
         return _Curve(name, o=o * mm, x=x, y=y, a=radius, b=minor)
     if name == "B_SPLINE_CURVE_WITH_KNOTS":
-        return _bspline(int(a[1]), [_point(model, r) * mm for r in a[2]], a[6], a[7], None)
+        return _bspline(a[1], [_point(model, r) * mm for r in a[2]], a[6], a[7], None)
     return name
 
 
 def _bspline(degree, ctrl, mults, knots, weights):
-    P = np.array(ctrl)
-    n = len(P)
-    if not (0 < degree < n and len(mults) == len(knots)
-            and all(type(m) is int and m > 0 for m in mults) and sum(mults) == n + degree + 1):
-        raise StepError("STEP: a B-spline curve has inconsistent degree, control points and knots")
-    U = np.repeat(np.asarray(knots, dtype=float), mults)
-    if not np.isfinite(U).all() or np.any(np.diff(U) < 0) or U[n] <= U[degree]:
-        raise StepError("STEP: a B-spline curve has inconsistent degree, control points and knots")
-    w = np.ones(n) if weights is None else np.array(weights)
-    if len(w) != n or not np.isfinite(w).all() or np.any(w <= 0):
-        raise StepError("STEP: a rational B-spline curve has bad weights")
-    return _Curve("B_SPLINE_CURVE_WITH_KNOTS", ctrl=P, knots=U, degree=degree, w=w, t0=U[degree], t1=U[n])
+    points = np.asarray(ctrl)
+    U = knot_vector(degree, len(points), mults, knots)
+    net = homogeneous(points - points[0], weights)
+    return _Curve("B_SPLINE_CURVE_WITH_KNOTS", ctrl=points, anchor=points[0], knots=U, degree=degree,
+                  net=net, t0=U[degree], t1=U[len(points)], search=None)
+
+
+def _offset(surf, distance):
+    """Apply the signed offset to an analytic support. 解析曲面に符号付きオフセットを適用する。"""
+    if not math.isfinite(distance) or not isinstance(surf, _Surface):
+        raise StepError("STEP: only finite offsets of analytic planes, cylinders, cones, spheres and ring tori are supported")
+    k, o, a, b = surf.kind, surf.o, surf.a, surf.b
+    if k == "PLANE":
+        o = o + distance * surf.z
+    elif k == "CONICAL_SURFACE":
+        o = o - distance * math.sin(b) * surf.z
+        a += distance * math.cos(b)
+    elif k == "TOROIDAL_SURFACE":
+        b += distance
+    else:
+        a += distance
+    if ((k in ("CYLINDRICAL_SURFACE", "SPHERICAL_SURFACE") and a <= 0)
+            or k == "CONICAL_SURFACE" and a < 0 or k == "TOROIDAL_SURFACE" and not 0 < b < a
+            or not np.isfinite(o).all() or not math.isfinite(a)):
+        raise StepError("STEP: offset collapses or reverses its analytic surface")
+    return _Surface(k, o, surf.x, surf.y, surf.z, a, b)
+
+
+class _Revolution:
+    """Revolve a curve in a meridian half-plane. 子午線の半平面内の曲線を回転する。"""
+
+    kind = "SURFACE_OF_REVOLUTION"
+    periodic_u, periodic_v = True, False
+
+    def __init__(self, o, z, curve):
+        self.o, self.z, self.curve = o, z, curve
+        if curve.kind == "LINE":
+            vectors = np.array([curve.p - o, curve.d])
+        elif curve.kind == "B_SPLINE_CURVE_WITH_KNOTS":
+            vectors = curve.ctrl - o
+        else:
+            vectors = np.array([curve.o - o, curve.x, curve.y])
+        radial = vectors - (vectors @ z)[:, None] * z
+        sizes = np.linalg.norm(radial, axis=1)
+        valid = np.flatnonzero(sizes > 1e-12 * np.linalg.norm(vectors, axis=1))
+        if not len(valid):
+            raise StepError("STEP: the revolution profile lies on its rotation axis")
+        self.x = radial[valid[0]] / sizes[valid[0]]
+        self.y = np.cross(z, self.x)
+        if np.any(np.abs(vectors @ self.y) > 1e-10 * np.linalg.norm(vectors, axis=1)):
+            raise StepError("STEP: the revolution profile does not lie in a meridian plane")
+
+    def _profile(self, v):
+        delta = self.curve.eval(v) - self.o
+        r = delta @ self.x
+        if np.any(r < -1e-10 * np.linalg.norm(delta, axis=-1)):
+            raise StepError("STEP: the revolution trim crosses its rotation axis")
+        return r, delta @ self.z
+
+    def eval(self, u, v):
+        r, z = self._profile(v)
+        radial = np.cos(u)[..., None] * self.x + np.sin(u)[..., None] * self.y
+        return self.o + r[..., None] * radial + z[..., None] * self.z
+
+    def params(self, points):
+        delta = np.asarray(points) - self.o
+        x, y, z = delta @ self.x, delta @ self.y, delta @ self.z
+        r = np.hypot(x, y)
+        v = self.curve.param(self.o + r[..., None] * self.x + z[..., None] * self.z)
+        return np.stack([np.arctan2(y, x), v], axis=-1), r <= 1e-12 * np.linalg.norm(delta, axis=-1)
+
+    def _tangent(self, v):
+        if self.curve.kind == "LINE":
+            return np.broadcast_to(self.curve.d, np.shape(v) + (3,))
+        c = self.curve
+        scale = c.t1 - c.t0 if c.kind == "B_SPLINE_CURVE_WITH_KNOTS" else 1.
+        lo, hi = v - scale * 1e-6, v + scale * 1e-6
+        if c.kind == "B_SPLINE_CURVE_WITH_KNOTS":
+            lo, hi = np.maximum(lo, c.t0), np.minimum(hi, c.t1)
+        return (c.eval(hi) - c.eval(lo)) / (hi - lo)[..., None]
+
+    def normal(self, u, v):
+        tangent = self._tangent(v)
+        radial = np.cos(u)[..., None] * self.x + np.sin(u)[..., None] * self.y
+        normal = (tangent @ self.z)[..., None] * radial - (tangent @ self.x)[..., None] * self.z
+        norm = np.linalg.norm(normal, axis=-1)
+        if np.any(norm == 0.):
+            raise StepError("STEP: the revolution profile has a singular tangent")
+        return normal / norm[..., None]
+
+    def metric(self, uv):
+        v = uv[:, 1].mean()
+        r, _ = self._profile(v)
+        return (max(r, 1e-12), max(np.linalg.norm(self._tangent(v)), 1e-12))
+
+
+def _revolution(model, args, mm):
+    _, profile, axis = args
+    _, axis_args = model.get(axis, "AXIS1_PLACEMENT")
+    o = _point(model, axis_args[1]) * mm
+    z = _direction(model, axis_args[2]) if axis_args[2] is not None else np.array([0., 0., 1.])
+    curve = _curve(model, profile, mm)
+    if isinstance(curve, str):
+        raise StepError("STEP: unsupported revolution profile %s (entity #%d)" % (curve, profile))
+    return _Revolution(o, z, curve)
 
 
 # ---------------------------------------------------------------- Chord samples / 弦誤差の標本
@@ -625,23 +754,7 @@ def _sample_curve(c, ta, tb, tol, limit):
         step = min(math.pi / 2, math.sqrt(8 * (tol / bound)))
         count = max(2, _segments(abs(tb - ta), step, limit - 1))
         return np.linspace(ta, tb, count + 1)
-    low, high = sorted((ta, tb))
-    knots = np.unique(c.knots[(c.knots > low) & (c.knots < high)])
-    ts = np.unique(np.r_[low, knots, high, np.linspace(low, high, min(limit, max(4, 2 * len(c.ctrl))))])
-    if len(ts) > limit:
-        ts = np.linspace(low, high, limit)
-    while len(ts) < limit:
-        errors = _curve_errors(_curve_probes(c, ts), c.eval(ts))
-        indices = np.flatnonzero(errors > tol)
-        if not len(indices):
-            break
-        if len(indices) > limit - len(ts):
-            indices = indices[np.argsort(-errors[indices], kind="stable")[:limit - len(ts)]]
-        refined = np.unique(np.r_[ts, (ts[indices] + ts[indices + 1]) / 2])
-        if len(refined) == len(ts):
-            break
-        ts = refined
-    return ts if ta <= tb else ts[::-1]
+    return curve_stations(c.net, c.knots, c.degree, ta, tb, tol, limit)
 
 
 # ---------------------------------------------------------------- Polygon triangulation / 多角形の三角形分割
@@ -785,6 +898,8 @@ def _ear_clip(P, ring, metric=(1.0, 1.0)):
 
 
 def _metric(surf, P):
+    if isinstance(surf, (SplineSurface, _Revolution)):
+        return surf.metric(P)
     k = surf.kind
     if k == "PLANE":
         return (1.0, 1.0)
@@ -1025,6 +1140,24 @@ def _sample_face_loop(surf, loop, points, probes, allowance):
     return _Ring(loop, uv, np.vstack((xyz, xyz[0])), winds, gap)
 
 
+def _refine_spline_trim(surf, edge, allowance, tol, limit):
+    # Split the shared edge before either incident face is built. / 隣接面を分割する前に共有辺の標本を増やす。
+    while True:
+        xyz = edge.points()
+        uv, _ = surf.params(xyz)
+        _gap(xyz, surf.eval(*uv.T), allowance, "trim edge leaves its B-spline face")
+        segments = np.stack((uv[:-1], uv[1:]), axis=1)
+        refine = surf.linear_error(segments) > tol
+        if not refine.any():
+            return
+        if len(edge.ts) + np.count_nonzero(refine) > limit:
+            raise StepError("STEP: B-spline trim cannot meet its chord tolerance within the point limit")
+        mids = edge.ts[:-1] + np.diff(edge.ts) / 2
+        if np.any((mids[refine] == edge.ts[:-1][refine]) | (mids[refine] == edge.ts[1:][refine])):
+            raise StepError("STEP: B-spline trim cannot be refined further in its parameter plane")
+        edge.ts = np.sort(np.r_[edge.ts, mids[refine]])
+
+
 def _grid(surf, low, high, rows, axis, low_pole, high_pole):
     """Triangulate a parameter strip, collapsing singular rows. 特異な行を一点にまとめながら帯を分割する。"""
     ratio = np.linspace(0., 1., rows + 1)[:, None, None]
@@ -1092,6 +1225,8 @@ def _band(surf, face, wrapping, tol, limit):
         low_xyz, high_xyz = (boundary[i] for i in order)
     else:
         raise StepError("STEP: unsupported number of wrapped bounds on %s" % surf.kind)
+    if isinstance(surf, _Revolution) and surf.curve.kind != "LINE":
+        return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     monotone = np.all(np.diff(low[:, 0]) > 0) and np.all(np.diff(high[:, 0]) > 0)
     if not monotone:
         if singular_lo or singular_hi:
@@ -1232,6 +1367,9 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         mids = uv[edges].mean(axis=1)
         midpoint_error = np.linalg.norm(surf.eval(*mids.T) - xyz[edges].mean(axis=1), axis=1)
         centre_error = np.linalg.norm(surf.eval(*uv[faces].mean(axis=1).T) - xyz[faces].mean(axis=1), axis=1)
+        if isinstance(surf, SplineSurface):
+            midpoint_error = np.maximum(midpoint_error, surf.linear_error(uv[edges]))
+            centre_error = np.maximum(centre_error, surf.linear_error(uv[faces]))
         split = (midpoint_error > tol) & ~fixed
         longest = np.linalg.norm((uv[edges[:, 1]] - uv[edges[:, 0]]) * metric, axis=1)
         longest[fixed] = -1
@@ -1643,8 +1781,10 @@ def _face_type(model, fref):
         return "+".join(n for n, _ in args) if name == "COMPLEX" else name
     kind, surface = model.get(args[2])
     if kind == "COMPLEX":
-        return next((n for n, _ in surface if n == "B_SPLINE_SURFACE_WITH_KNOTS"),
-                    "+".join(n for n, _ in surface))
+        names = {n for n, _ in surface}
+        if {"B_SPLINE_SURFACE", "B_SPLINE_SURFACE_WITH_KNOTS"} <= names:
+            return None
+        return "+".join(n for n, _ in surface)
     return None if kind in SUPPORTED_SURFACES else kind
 
 
@@ -1694,6 +1834,13 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             raise StepError("STEP: edge #%d is used %d times in shell #%d at face(s) %s"
                             % (eref, n, shell.ref, _id_list(incident)))
     _align_band_edges(faces, edges)
+    for face in faces:
+        if isinstance(face.surface, SplineSurface):
+            for ref in {e for loop in face.loops for e, _ in loop.edges}:
+                try:
+                    _refine_spline_trim(face.surface, edges[ref], allowance, tol / 4, limit)
+                except (ValueError, IndexError, TypeError, OverflowError) as err:
+                    raise StepError("STEP: face #%d trim edge #%d: %s" % (face.ref, ref, err)) from err
     points = {e: edge.points() for e, edge in edges.items()}
     probes, errors = {}, {}
     source_gap = max((edge.gap for edge in edges.values()), default=0.)
@@ -1705,7 +1852,7 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     for face in faces:
         try:
             V, F, uv, radial, caps, gap = _face_mesh(face, points, probes, tol, limit, allowance)
-        except StepError as err:
+        except (ValueError, IndexError, TypeError, OverflowError) as err:
             raise StepError("STEP: face #%d: %s" % (face.ref, err)) from err
         parts.append((V, F))
         ids.append(np.full(len(F), face.ref, dtype=np.int64))
@@ -1718,7 +1865,10 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
     for face, (_, part), (uv, radial, caps, gap) in zip(faces, parts, samples):
         tri = V[F[offset:offset + len(part)]]
         offset += len(part)
-        centre, _ = face.surface.params(tri.mean(axis=1))
+        if isinstance(face.surface, (SplineSurface, _Revolution)):
+            centre = uv.mean(axis=1)
+        else:
+            centre, _ = face.surface.params(tri.mean(axis=1))
         norm = face.surface.normal(*centre.T)
         if not face.forward:
             norm = -norm
@@ -1727,6 +1877,13 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
             raise StepError("STEP: face #%d triangle winding disagrees with the oriented surface" % face.ref)
         trim = gap + max((errors[e] for loop in face.loops for e, _ in loop.edges), default=0.)
         error = _face_chord_error(face.surface, uv, tri, radial, caps)
+        if isinstance(face.surface, SplineSurface):
+            exact = face.surface.eval(uv[..., 0], uv[..., 1])
+            snap = np.linalg.norm(tri - exact, axis=2).max(axis=1)
+            bound = (face.surface.linear_error(uv) + snap).max()
+            if not bound <= tol:
+                raise StepError("STEP: face #%d cannot certify %.9g mm in both directions (patch bound %.9g mm)"
+                                % (face.ref, tol, bound))
         if not math.isfinite(error) or max(error, trim) > tol:
             raise StepError("STEP: face #%d cannot meet %.9g mm (sampled patch deviation %.9g mm, "
                             "trim deviation %.9g mm)" % (face.ref, tol, error, trim))
