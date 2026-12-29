@@ -19,6 +19,7 @@ import measure
 import measuring1d
 import metrology
 import reasons
+import roughcontact
 import shapematch
 
 
@@ -201,6 +202,38 @@ def test_posture_keys_agree_with_the_reasons():
     assert found_codes(posture(far[:3, 3])) == {"no_posture_found"}
 
 
+def leak(width=3.0, depth=4e-5, pitch=0.01, pressed=1e-5, **kw):
+    """傷のある面。幅は 0.01 mm 単位。 / A scratched face, width in units of 0.01 mm."""
+    scale = 0.01 / pitch
+    y = (np.arange(round(15 * scale)) + 0.5) / scale
+    x = np.arange(round(20 * scale))
+    # 面に 1 nm のうねり、荷重は N で力の釣り合いから。 / A 1 nm ripple, loaded by a force in N.
+    height = np.where(np.abs(y - 7.3) < width / 2, -depth, 0.0)[:, None] + 1e-6 * np.cos(2 * np.pi * x / x.size)
+    return roughcontact.rough_contact(height, pitch, E1_MPa=80, nu1=0, periodic=True, force_N=pressed, **kw)
+
+
+def test_leak_keys_agree_with_the_reasons():
+    seen, statuses = set(), set()
+    for width in (0.0, 0.5, 1.0, 3.0):
+        for depth in (1e-6, 4e-5):
+            for pressed in (1e-5, 1e-3, 1e-2, 1.0):
+                for noise in (0.0, 1e-6, 1e-4):
+                    for most in (1, 2000):
+                        r = leak(width, depth, pressed=pressed, height_noise_mm=noise, max_iter=most)["leak"]
+                        check(r, {"status": r["status"] != "not resolved"})
+                        statuses.add(r["status"])
+                        seen |= found_codes(r)
+                        for e in r["reasons"]:
+                            assert e["where"] == list(r["weakest_spot"]["rc_mm"])
+                            if e["code"] == "leak_too_narrow":
+                                assert e["values"] == {"limit_mm": r["resolution_limit_mm"],
+                                                       "target_mm": r["weakest_spot"]["required_pixel_mm"]}
+                            if e["code"] == "leak_in_noise":
+                                assert e["values"]["throat_mm"] == r["throat_mm"]
+    assert statuses == {"path found", "no path wider than limit", "not resolved"}
+    assert {"leak_too_narrow", "leak_in_noise", "barrier_in_noise", "iteration_limit"} <= seen
+
+
 # ---- 2: 数の一致 / the numbers are those of the result
 def test_the_numbers_are_those_of_the_result():
     r = measure.roundness_profile(outline(noise=0.8, amplitude=0.2), source_max_order=8)
@@ -255,6 +288,10 @@ REMEDIES = {
                                   for s in (-20, 30)),
     "step_too_coarse": lambda: tuple(measuring1d.measure_curved_width(stripe(), stripe_path(), search_radius=15, step=s)
                                      for s in (9.0, 1.0)),
+    "iteration_limit": lambda: tuple(leak(3.0, pressed=1e-3, max_iter=m)["leak"] for m in (1, 2000)),
+    "leak_in_noise": lambda: tuple(leak(3.0, height_noise_mm=n)["leak"] for n in (1e-4, 1e-6)),
+    "barrier_in_noise": lambda: tuple(leak(0.0, pressed=1e-2, height_noise_mm=n)["leak"] for n in (1e-4, 1e-9)),
+    "leak_too_narrow": lambda: tuple(leak(1.0, pitch=p)["leak"] for p in (0.01, 0.005)),
     "points_in_noise": lambda: (step(edge_image(0.1)), step(edge_image(0.002))),
     "lock_outside_range": lambda: (posture(fixed_joints=[0], start_rad=[9, 0, 0, 0, 0, 0]),
                                    posture(fixed_joints=[0], start_rad=[0.3, 0, 0, 0, 0, 0])),

@@ -27,6 +27,11 @@ _LESS_NOISE = (
     "请降低点的噪声，例如使用更清晰、更明亮的图像。",
     "請降低點的雜訊，例如使用更清晰、更明亮的影像。",
 )
+_LESS_HEIGHT_NOISE = (
+    "高さの雑音がもっと小さい測り方で測り直してください。", "Measure the heights again with lower noise.",
+    "Messen Sie die Höhen erneut mit weniger Rauschen.", "ऊँचाइयों को कम शोर के साथ फिर मापें।",
+    "높이 잡음이 더 작은 방법으로 다시 측정하세요.", "请用高度噪声更小的方法重新测量。", "請用高度雜訊更小的方法重新測量。",
+)
 _LONGER = (
     "形のもっと長い範囲を測ってください。", "Measure a longer part of the shape.",
     "Messen Sie einen längeren Teil der Form.", "आकृति का अधिक लंबा हिस्सा मापें।",
@@ -332,6 +337,65 @@ _TABLE = {
         "Der Lagefehler von {count} von {total} Punkten lässt sich nicht abschätzen.", "{total} में से {count} बिंदुओं की स्थिति की त्रुटि का अनुमान नहीं लगता।",
         "점 {total}개 중 {count}개는 위치 오차를 추정할 수 없습니다.", "{total} 个点中有 {count} 个无法估计位置误差。",
         "{total} 個點中有 {count} 個無法估計位置誤差。"), None),
+    # ---- 面の接触と漏れ / contact and leaks
+    "iteration_limit": ((
+        "計算が上限の {iterations} 回で止まり、まだ収束していません。", "The calculation stopped at its limit of {iterations} steps before converging.",
+        "Die Rechnung endete an der Grenze von {iterations} Schritten, ohne zu konvergieren.",
+        "गणना {iterations} चरणों की सीमा पर रुक गई और अभी अभिसरित नहीं हुई।", "계산이 상한 {iterations}회에서 멈춰 아직 수렴하지 않았습니다.",
+        "计算在 {iterations} 次的上限处停止，尚未收敛。", "計算在 {iterations} 次的上限處停止，尚未收斂。"), (
+        "max_iter を大きくしてください。", "Raise max_iter.", "Erhöhen Sie max_iter.", "max_iter बढ़ाएँ।",
+        "max_iter를 늘리세요.", "请增大 max_iter。", "請增大 max_iter。")),
+    "not_converged": ((
+        "計算が {iterations} 回で止まり、収束しませんでした。", "The calculation stopped after {iterations} steps without converging.",
+        "Die Rechnung endete nach {iterations} Schritten ohne Konvergenz.", "गणना {iterations} चरणों के बाद बिना अभिसरण रुक गई।",
+        "계산이 {iterations}회에서 멈췄고 수렴하지 않았습니다.", "计算在 {iterations} 次后停止，没有收敛。",
+        "計算在 {iterations} 次後停止，沒有收斂。"), None),
+    "contact_only_at_border": ((
+        "触れている所が絵の端だけで、切り出し方によってすき間が変わります。", "The faces touch only at the border of the map, so the gap depends on the crop.",
+        "Die Flächen berühren sich nur am Rand der Karte, daher hängt der Spalt vom Ausschnitt ab.",
+        "सतहें केवल नक्शे के किनारे पर छूती हैं, इसलिए अंतर काटने के ढंग पर निर्भर है।", "맞닿은 곳이 지도의 가장자리뿐이라 틈이 잘라낸 범위에 따라 달라집니다.",
+        "两面只在图的边缘接触，间隙取决于裁剪范围。", "兩面只在圖的邊緣接觸，間隙取決於裁切範圍。"), None),
+    "leak_in_noise": ((
+        "通り道の一番狭いすき間 {throat_mm} mm が、高さの雑音から決まる限界 {limit_mm} mm を超えていません。",
+        "The tightest gap of the path, {throat_mm} mm, is not above the limit of {limit_mm} mm set by the height noise.",
+        "Der engste Spalt des Weges, {throat_mm} mm, liegt nicht über der Grenze von {limit_mm} mm aus dem Höhenrauschen.",
+        "रास्ते का सबसे संकरा अंतर {throat_mm} mm ऊँचाई के शोर से तय {limit_mm} mm की सीमा से ऊपर नहीं है।",
+        "통로의 가장 좁은 틈 {throat_mm} mm가 높이 잡음으로 정해지는 한계 {limit_mm} mm를 넘지 않습니다.",
+        "通道最窄间隙 {throat_mm} mm 未超过由高度噪声决定的界限 {limit_mm} mm。",
+        "通道最窄間隙 {throat_mm} mm 未超過由高度雜訊決定的界限 {limit_mm} mm。"), _LESS_HEIGHT_NOISE),
+    "leak_too_narrow": ((
+        "通り道らしい所はありますが、端から端まで {limit_mm} mm(測った点 2 つぶん)の幅があると確かめられません。",
+        "There is a possible path, but it is not at least {limit_mm} mm wide (two measured points) all the way through.",
+        "Es gibt einen möglichen Weg, aber er ist nicht durchgehend mindestens {limit_mm} mm breit (zwei Messpunkte).",
+        "एक संभावित रास्ता है, पर वह पूरी लंबाई में कम से कम {limit_mm} mm (दो मापे गए बिंदु) चौड़ा नहीं है।",
+        "통로로 보이는 곳이 있지만 끝에서 끝까지 {limit_mm} mm(측정점 2개)의 폭이 있는지 확인되지 않습니다.",
+        "存在疑似通道，但无法确认其全程宽度达到 {limit_mm} mm（两个测量点）。",
+        "存在疑似通道，但無法確認其全程寬度達到 {limit_mm} mm（兩個測量點）。"), (
+        "{target_mm} mm 以下の間隔で測り直してください。それでも決まらない場合があります。",
+        "Measure again at a pitch of {target_mm} mm or finer. The answer may still stay open.",
+        "Messen Sie erneut mit einem Abstand von höchstens {target_mm} mm. Die Antwort kann trotzdem offen bleiben.",
+        "{target_mm} mm या उससे महीन दूरी पर फिर मापें। फिर भी उत्तर अनिर्णीत रह सकता है।",
+        "{target_mm} mm 이하의 간격으로 다시 측정하세요. 그래도 정해지지 않을 수 있습니다.",
+        "请以 {target_mm} mm 或更小的间距重新测量，结果仍可能无法确定。", "請以 {target_mm} mm 或更小的間距重新測量，結果仍可能無法確定。")),
+    "leak_narrow_and_shallow": ((
+        "通り道らしい所の幅が {width_limit_mm} mm に足りず、すき間 {throat_mm} mm も雑音の限界 {limit_mm} mm を超えていません。",
+        "The possible path is narrower than {width_limit_mm} mm, and its gap of {throat_mm} mm is not above the noise limit of {limit_mm} mm.",
+        "Der mögliche Weg ist schmaler als {width_limit_mm} mm, und sein Spalt von {throat_mm} mm liegt nicht über der Rauschgrenze von {limit_mm} mm.",
+        "संभावित रास्ता {width_limit_mm} mm से संकरा है, और उसका {throat_mm} mm का अंतर शोर की सीमा {limit_mm} mm से ऊपर नहीं है।",
+        "통로로 보이는 곳의 폭이 {width_limit_mm} mm에 못 미치고 틈 {throat_mm} mm도 잡음 한계 {limit_mm} mm를 넘지 않습니다.",
+        "疑似通道宽度不足 {width_limit_mm} mm，间隙 {throat_mm} mm 也未超过噪声界限 {limit_mm} mm。",
+        "疑似通道寬度不足 {width_limit_mm} mm，間隙 {throat_mm} mm 也未超過雜訊界限 {limit_mm} mm。"), None),
+    "barrier_in_noise": ((
+        "ふさいでいる所の押し付けが弱く、高さの雑音 {noise_mm} mm で開くかもしれません。",
+        "The closed line is pressed too lightly. A height noise of {noise_mm} mm could open it.",
+        "Die geschlossene Linie ist zu schwach gepresst. Ein Höhenrauschen von {noise_mm} mm könnte sie öffnen.",
+        "बंद रेखा पर दबाव कम है। {noise_mm} mm का ऊँचाई शोर उसे खोल सकता है।", "막고 있는 곳의 누름이 약해 높이 잡음 {noise_mm} mm로 열릴 수 있습니다.",
+        "封闭处压得不够紧，{noise_mm} mm 的高度噪声就可能使其打开。", "封閉處壓得不夠緊，{noise_mm} mm 的高度雜訊就可能使其打開。"), _LESS_HEIGHT_NOISE),
+    "barrier_incomplete": ((
+        "通り道は見つからず、ふさがっているとも確かめられません。", "No path was found, and a complete closed line could not be confirmed either.",
+        "Kein Weg wurde gefunden, eine durchgehend geschlossene Linie ließ sich aber auch nicht bestätigen.",
+        "कोई रास्ता नहीं मिला, और पूरी तरह बंद होने की पुष्टि भी नहीं हुई।", "통로를 찾지 못했지만 완전히 막혔는지도 확인할 수 없습니다.",
+        "没有找到通道，也无法确认完全封闭。", "沒有找到通道，也無法確認完全封閉。"), None),
     # ---- 腕の姿勢 / arm postures
     "lock_outside_range": ((
         "固定した関節 {joint} の角度 {value} rad が、動く範囲 {lower}〜{upper} rad の外です。",
@@ -375,6 +439,7 @@ _ABOUT = {
     "cs": ("縁", "Edges", "Kanten", "किनारे", "에지", "边缘", "邊緣"),
     "refined": ("細かい位置", "Fine position", "Genaue Lage", "सूक्ष्म स्थिति", "정밀 위치", "精细位置", "精細位置"),
     "standard_error": ("位置の誤差", "Position error", "Lagefehler", "स्थिति की त्रुटि", "위치 오차", "位置误差", "位置誤差"),
+    "status": ("漏れの道", "Leak path", "Leckweg", "रिसाव का रास्ता", "누설 통로", "泄漏通道", "洩漏通道"),
     "reached": ("腕の姿勢", "Arm posture", "Armhaltung", "भुजा की मुद्रा", "팔 자세", "手臂姿态", "手臂姿態"),
 }
 

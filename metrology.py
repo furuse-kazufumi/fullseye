@@ -1092,7 +1092,7 @@ def _selection_reasons(t, result, probes, short_reference, limits, threshold):
             need = _LEAST_POINTS[t]
             if 0 < have < need:
                 found.append(_reason("too_few_points", about, have=have, need=need))
-            else:
+            elif have or not any(row["reason"] in _DROP_CODES for row in result["dropped_points"]):
                 found.append(_reason("fit_failed", about, have=have))
         elif short_reference:
             found.append(_reason("short_arc", about))

@@ -13,6 +13,8 @@ from sys import float_info
 import numpy as np
 from scipy import fft, ndimage
 
+from reasons import reason as _reason
+
 
 def _heights(h, name):
     a = np.asanyarray(h)
@@ -421,6 +423,12 @@ def _weakest(grid, measured_pitch, wrap, vertical, *, blocks=None):
             "clearance_mm": level, "required_pixel_mm": None}
 
 
+def _stopped(solution, max_iter):
+    """収束しなかった計算の理由。 / Why a solve ended early."""
+    code = "iteration_limit" if solution.iterations == max_iter else "not_converged"
+    return code, {"iterations": int(solution.iterations)}
+
+
 def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
                  force, separation, tol, max_iter, noise, inlet):
     vertical = inlet in ("top", "bottom")
@@ -435,12 +443,14 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
     blocks = None
     status = "not resolved"
     advice = None
+    cause = None
     needs_finer_pitch = False
     limit = _LIMIT_PX * pixel
     margin = None
     throat = sampled.open_throat
     if not coarse.converged:
         reason = "Sampled contact solver did not converge."
+        cause = _stopped(coarse, max_iter)
         if coarse.iterations == max_iter:
             advice = "Increase max_iter and rerun the contact solve."
     elif throat > 0:
@@ -453,6 +463,7 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
             throat = wide_throat
             if not periodic and coarse.pressure.any() and not coarse.pressure[1:-1, 1:-1].any():
                 reason = "All sampled contact is on the padded edge, where the computed gap depends on the crop."
+                cause = "contact_only_at_border", {}
             else:
                 status = "path found"
                 reason = ("A sampled four-neighbour crossing stays at least two samples wide "
@@ -460,6 +471,7 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
         elif wide_throat > 0:
             throat = wide_throat
             reason = "The two-sample crossing's throat is within the height-noise threshold."
+            cause = "leak_in_noise", {"throat_mm": wide_throat, "limit_mm": threshold}
             advice = "Measure with lower height noise and reassess the throat."
         else:
             needs_finer_pitch = throat > threshold
@@ -470,6 +482,7 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
             else:
                 reason = ("The sampled crossing lacks two-sample width and its throat is within "
                           "the height-noise threshold.")
+                cause = "leak_narrow_and_shallow", {"throat_mm": throat, "limit_mm": threshold, "width_limit_mm": limit}
     else:
         fine, lower = _solve_grid(_refine(z, periodic), pixel / 2, modulus, periodic,
                                   force=force, separation=separation, tol=tol, max_iter=max_iter,
@@ -479,6 +492,7 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
         throat = refined.open_throat
         if not fine.converged:
             reason = "Bilinearly refined contact solver did not converge."
+            cause = _stopped(fine, max_iter)
             if fine.iterations == max_iter:
                 advice = "Increase max_iter and rerun the contact solve."
         elif sampled.closed and refined.closed:
@@ -491,19 +505,27 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
             needs_finer_pitch = True
         elif throat > 0:
             reason = "The interpolated crossing lacks two-sample measured width and is within the height-noise threshold."
+            cause = "leak_narrow_and_shallow", {"throat_mm": throat, "limit_mm": fine.gap_error + opening_noise,
+                                               "width_limit_mm": limit}
         elif noise > 0 and all(grid.closed or not _crossing(grid.clearance >= -error, periodic, diagonals=True)
                                for grid, error in ((sampled, coarse.gap_error), (refined, fine.gap_error))):
             reason = "The contact barrier has insufficient pressure reserve for the declared height noise."
+            cause = "barrier_in_noise", {"noise_mm": noise}
             advice = "Measure with lower height noise and reassess the contact barrier."
         else:
             reason = "A contact barrier above the gap error and height noise is missing on one or both grids."
+            cause = "barrier_incomplete", {}
     weakest = None
     if status == "not resolved":
         weakest = _weakest(candidate, pixel, periodic, vertical, blocks=blocks)
         if needs_finer_pitch:
             target = min(pixel / 2, weakest["width_mm"] / _LIMIT_PX)
             weakest["required_pixel_mm"] = target
+            cause = "leak_too_narrow", {"limit_mm": limit, "target_mm": target}
             advice = f"Try a measurement pitch of {target:.6g} mm or finer, and the result may still be unresolved."
+    reasons = []
+    if cause is not None:
+        reasons.append(_reason(cause[0], "status", where=weakest["rc_mm"], **cause[1]))
     return {
         "from": inlet, "status": status, "connected": status == "path found", "throat_mm": max(0.0, throat),
         "resolution_limit_px": _LIMIT_PX, "resolution_limit_mm": limit,
@@ -512,6 +534,7 @@ def _leak_result(z, coarse, lower_compliance, pixel, modulus, periodic, *,
         "sampled_margin_required_mm": sampled.error,
         "refined_margin_required_mm": refined.error if refined is not None else None,
         "seal_margin_mm": margin, "weakest_spot": weakest, "reason": reason, "advice": advice,
+        "reasons": reasons,
     }
 
 
@@ -581,6 +604,10 @@ def rough_contact(height1_mm, pixel_mm, *, height2_mm=None, E1_MPa, nu1, E2_MPa=
     継ぎ目も探索する。判定不能のときは理由、絞り位置と横断幅 [px, mm] を返す。
     原因に応じて助言を返し、幅が原因の場合に限り測定ピッチの目安を示す。
     より細かく測り直しても判定不能のままの場合がある。
+
+    ``leak["reasons"]`` は漏れを決められない理由の並びで、決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``leak["reasons"]`` lists why the leak is undecided and is empty when it is settled.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
     """
     h1 = _heights(height1_mm, "height1_mm")
     pixel = _pixel_pitch(pixel_mm)
