@@ -1077,9 +1077,18 @@ def _iter_candidates(img, min_score=0.8):
     nd = int(dark.sum())
     if nd < 16 or nd > dark.size - 16:
         return
+    H_, W_ = img.shape
+    y0 = x0 = 0
+    if dark.size > 4096:
+        # 最も広い膨張でも全前景を含む範囲に絞る。 / Keep the support of even the widest dilation.
+        rows = np.flatnonzero(dark.any(axis=1))
+        cols = np.flatnonzero(dark.any(axis=0))
+        margin = int(np.ceil(max(_RADII)))
+        y0, y1 = max(0, rows[0] - margin), min(H_, rows[-1] + margin + 1)
+        x0, x1 = max(0, cols[0] - margin), min(W_, cols[-1] + margin + 1)
+        dark = dark[y0:y1, x0:x1]
     dist = ndimage.distance_transform_edt(~dark)
     seen = []
-    H_, W_ = img.shape
     for rad in _RADII:
         grown = dist <= rad
         lab, n = ndimage.label(grown, structure=np.ones((3, 3), bool))
@@ -1091,6 +1100,10 @@ def _iter_candidates(img, min_score=0.8):
             if counts[l] < 16:
                 break
             rr, cc = np.nonzero(dark & (lab == l))
+            if y0:
+                rr += y0
+            if x0:
+                cc += x0
             if rr.min() <= 0 or cc.min() <= 0 or rr.max() >= H_ - 1 or cc.max() >= W_ - 1:
                 continue                                 # 枠に触れる = 背景 / touches the border
             key = (rr.min(), rr.max(), cc.min(), cc.max(), len(rr))

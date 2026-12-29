@@ -5,6 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.0 — Unreleased
+
+### CPU performance: the same answers in less time
+
+- `find_ncc_model` keeps raster-ordered ties while sorting only the sparse set of eligible scores. When requesting up to six matches, single-thread CPU time fell from 63 to 55 ms at 640×480 and from 1,422 to 797 ms at 2448×2048 on seeded textured images. On a large half-flat scene it fell from 23,859 to 1,141 ms by skipping recomputation of exactly constant windows.
+- `measure_pos` checks the full image with a reusable Boolean buffer. On the 2448×2048 rectangle grid, single-thread CPU time fell from 13,078 to 8,469 ms. The 640×480 grid took 19 ms in both runs.
+- `sg_kmeans_intensity` assigns pixels at verified binary64 boundaries while retaining the original centroid reductions. Single-thread CPU time fell from 156 to 29 ms at 640×480 and from 3,234 to 969 ms at 2448×2048 on seeded intensity bands.
+- `edges_sub_pix` links points using raster indices and retains contour order. Single-thread CPU time fell from 70 to 43 ms at 640×480 and from 2,031 to 922 ms at 2448×2048 on seeded arrays of small high-contrast targets.
+- `region_features` accumulates sparse areas and centroids from foreground coordinates in the NumPy backend. Single-thread CPU time fell from 18.2 to 0.69 ms at 640×480 and from 266 to 23.4 ms at 2448×2048 for many small regions.
+- `dm_read` limits its distance transform and dilation to the dark-pixel extent with a margin. Single-thread CPU time fell from 28 to 16 ms at 640×480 and from 320 to 117 ms at 2448×2048 for a small Data Matrix symbol on a bright field.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
