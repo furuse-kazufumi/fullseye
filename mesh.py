@@ -1337,7 +1337,13 @@ def read_mesh(path: str):
 
     The format comes from the extension (``.obj``, ``.stl``, ``.ply``, ``.off``, ``.step``, ``.stp``).
     STEP delegates to :func:`stepmesh.read_step_mesh` and returns vertices in
-    millimetres. STEP は専用リーダーで読み、座標を mm 単位で返す。
+    millimetres. The experimental STEP reader works best on parts made mostly
+    of planes and cylinders. Files with free-form surfaces are often refused.
+    The tolerance measures distance from the CAD surface to the triangles.
+    A cut at a shallow angle can deviate farther in the section plane.
+    STEP の座標は mm 単位で返す。試験的なリーダーで、主に平面と円柱面でできた部品に適している。
+    自由曲面を含むファイルは読み込めないことが多い。許容誤差は CAD 曲面から三角形までの距離を表す。
+    浅い角度で切った断面では、断面内のずれがより大きくなり得る。
     STL and PLY additionally sniff **binary vs ASCII** from the header/content and
     honour the declared endianness. Polygons are triangulated in the projection
     along their Newell normal, preserving winding and retaining the original fan

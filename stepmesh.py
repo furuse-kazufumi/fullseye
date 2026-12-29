@@ -1,6 +1,10 @@
 """Read STEP B-rep solids as triangle meshes in millimetres.
 STEP の B-rep ソリッドをミリメートル単位の三角形メッシュとして読む。
 
+This reader is experimental. It works best for parts made mostly of planes
+and cylinders. Files with free-form surfaces are often refused.
+試験的なリーダー。主に平面と円柱面でできた部品に適している。自由曲面を含むファイルは読み込めないことが多い。
+
 Supported geometry comprises CLOSED_SHELLs of ADVANCED_FACEs on planes,
 cylinders, cones, spheres and ring tori, including BREP_WITH_VOIDS. Edge geometry
 uses lines, circles, ellipses, hyperbolas and splines with knots (including rational ones).
@@ -15,7 +19,7 @@ do not place solids. Stand-alone surface models are listed as omissions.
 製品アセンブリの剛体配置と単一のマッピング配置に対応する。製図ビューは配置に使わず、独立した曲面モデルは省略として報告する。
 
 Unsupported inputs include faceted or
-tessellated B-reps, CSG solids, general sweeps and pcurve-only
+triangle-only solids, CSG solids, general sweeps and pcurve-only
 edges, horn/spindle tori, and loops winding in both parameters or wrapping
 repeatedly. Periodic bands can use a common cut between their trims.
 Wrapped bands with apertures require a cut disjoint from the apertures. The reader takes one unnamed DATA section.
@@ -24,7 +28,7 @@ Each assembly part can have its own length and angle units.
 周期曲面の両縁の間に切断線を置くことができ、アセンブリの単位は部品ごとに解決する。
 
 The reader checks chord deviation on the triangulated patches and trim curves.
-Spline interpolation bounds use paired points on the tessellated UV region and
+Spline interpolation bounds use paired points on the triangulated UV region and
 its triangles, so the bound applies in both directions on that region.
 Its tolerance is a tessellation target checked at those samples. Solid and
 cavity boundaries are checked individually; distinct solids retain separate
@@ -3174,21 +3178,33 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     各配置部品の名前、結合済みメッシュの半開区間、局所 mm から全体 mm への列ベクトル用同次変換を返す。
     ソリッドのない子は空の区間を持つ。単位は部品ごとに返し、異なる場合は全体の単位を None とする。
 
+    This experimental reader works best on parts made mostly of planes and
+    cylinders. Files with free-form surfaces are often refused. The
+    ``chord_tol_mm`` target measures distance from the CAD surface to the
+    triangles. A cut at a shallow angle can deviate farther in the section plane.
+    試験的なリーダーで、主に平面と円柱面でできた部品に適している。自由曲面を含むファイルは読み込めないことが多い。
+    ``chord_tol_mm`` は CAD 曲面から三角形までの距離の目標値。浅い角度の断面では断面内のずれがより大きくなり得る。
+
     Raises StepError for invalid, incomplete, or unsupported geometry and for
-    a sampled deviation over the tolerance. With both ``return_info=True`` and
+    a sampled deviation over the tolerance. A refusal gives a plain-language
+    message, its category in ``reason``, and technical diagnostics in ``detail``.
+    With both ``return_info=True`` and
     ``skip_unsupported=True``, unsupported face or surface types and solid types
     may be omitted.
     A partial result has ``closed=False`` and ``volume_mm3=None``; its area covers
     the returned triangles. Independent surface models are named in
     ``omitted_surface_models`` or in a warning when diagnostics are not requested.
     Invalid placements and topology raise even when skipping is enabled.
-    未対応・不正な形状や許容誤差超過では例外を返す。省略を明示した場合の部分結果は体積を持たない。
+    未対応・不正な形状や許容誤差超過では例外を返す。例外の ``reason`` は理由の種別、``detail`` は技術的な詳細。
+    省略を明示した場合の部分結果は体積を持たない。
     独立した曲面モデルの名前は診断または警告に出す。
 
     ``max_work`` caps charged work across parsing, sampling and validation. The
-    reader also checks a geometry deadline at work checkpoints. Both apply
-    when skipping unsupported geometry. Diagnostics report ``work_units``.
-    構文解析、標本化、検証の作業量と所要時間を制限する。省略する場合にも適用し、診断に作業量を返す。
+    reader also checks a geometry deadline and a memory budget for parsing
+    and mesh construction. These limits apply when skipping unsupported
+    geometry. Diagnostics report ``work_units``.
+    構文解析、標本化、検証の作業量と所要時間を制限し、読み込みとメッシュ作成のメモリ使用量を制限する。
+    省略する場合にも適用し、診断に作業量を返す。
     """
     tol = float(chord_tol_mm)
     if not (math.isfinite(tol) and tol > 0):
