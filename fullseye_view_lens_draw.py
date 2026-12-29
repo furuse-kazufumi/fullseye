@@ -956,10 +956,14 @@ def png(ops, width, height, scale=2):
             done = 0.0
             while done < length:
                 step = min(left, length - done)
+                next_done = done + step
+                # 全位相の停滞を拒否する / A zero remainder can still switch to an advancing phase.
+                if next_done == done and done + max(pattern) == done:
+                    raise ValueError("dash pattern cannot advance along the path")
                 if on:
-                    a, b = done / length, (done + step) / length
+                    a, b = done / length, next_done / length
                     d.line([(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a), (x0 + (x1 - x0) * b, y0 + (y1 - y0) * b)], fill=colour, width=wide)
-                done, left = done + step, left - step
+                done, left = next_done, left - step
                 if left <= 1e-9:
                     at = (at + 1) % len(pattern)
                     left, on = pattern[at], at % 2 == 0

@@ -1012,7 +1012,8 @@ def _dotted(draw, pts, color, width, scale, dash=7.0, gap=6.0):
         seg = float(np.hypot(*(p1 - p0)))
         t = 0.0
         while t < seg:
-            at = (phase + t) % (dash + gap)
+            distance = phase + t
+            at = distance % (dash + gap)
             if at < dash:
                 run = min(dash - at, seg - t)
                 q0 = p0 + (p1 - p0) * (t / seg)
@@ -1020,7 +1021,11 @@ def _dotted(draw, pts, color, width, scale, dash=7.0, gap=6.0):
                 draw.line([tuple(q0), tuple(q1)], fill=color, width=width)
             else:
                 run = min(dash + gap - at, seg - t)
-            t += run
+            next_t = t + run
+            if next_t == t:
+                # 位相を進める / Advance the absolute arclength when the step rounds to zero.
+                next_t = min(seg, max(math.nextafter(t, seg), math.nextafter(distance, math.inf) - phase))
+            t = next_t
         phase = (phase + seg) % (dash + gap)
 
 
