@@ -5,49 +5,51 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.4.1 — unreleased
+## 1.4.1 — 2026-12-30
 
-- New `separation_check` tells from the depth pictures of one or more cameras whether anything is nearer to a robot than the
-  distance required by speeds, stopping and errors, or whether a place that size is unseen. It is for planning a cell. It is not a
-  safety device. It answers `nothing_found_nearer` only when the age of the pictures, the time between the cameras and
-  `raw_depth` are declared, and it repeats these values in the summary. `separation_picture` draws the answer from above,
-  `depth_noise` measures the size of a camera's noise and the width over which it moves together (`noise_correlation_px`), and `depth_image` renders depth for a planned cell.
-- `cad_read_step` keeps the placed parts of an assembly apart. Each entry of `parts` still has its `name`, and now also its place, its ranges of
-  points and triangles and its solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result.
+### New
+
+- `separation_check` tells from depth pictures whether anything is nearer to a robot than the distance required by speeds, stopping and errors, or
+  whether a place that size is unseen. It is for planning a cell; it is not a safety device. It answers `nothing_found_nearer` only when the age of
+  the pictures, the time between the cameras and `raw_depth` are declared. `separation_picture` draws the answer from above, `depth_noise` measures
+  the noise of a camera, and `depth_image` renders depth for a planned cell.
+- `cad_read_step` keeps the placed parts of an assembly apart. Each entry of `parts` now has its place, its ranges of points and triangles and its
+  solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result.
 - `angular_resample` and `order_spectrum` warn when content above order `samples_per_rev / 2` would appear at a wrong lower order, and name the
-  `samples_per_rev` to use: a 2000 Hz tone at 3000 rpm is order 40 and reads as order 24 with 64 samples per revolution. The new argument
-  `antialias=True` takes that content out first. Values without it are as before; it becomes the default in 2.0.0.
-- Through MCP, `apply_metrology_model_select`, `bandpass`, `envelope_spectrum`, `measure_curved_width` and `order_spectrum` can now be run.
-- The guide to vibration took the envelope of a bearing signal twice, which showed a wrong frequency. It now gives the raw signal and the band
-  to `envelope_spectrum`.
-- Content that a result window refuses leaves nothing behind. A text or a table without its `content` left a window in which every later
-  list of the windows failed. An open window keeps what it showed, and a refusal uses up no window number.
+  `samples_per_rev` to use. `antialias=True` takes that content out first. Values without it are as before; it becomes the default in 2.0.0.
+- `apply_metrology_model_select`, `bandpass`, `envelope_spectrum`, `measure_curved_width` and `order_spectrum` can be run through MCP.
+- `apply_metrology_model_select` and `love_kernel` are found with more everyday words, such as "measure a circle but ignore part of its edge" and
+  "how deep does a surface dent under load".
+
+### Corrected: places read with the mouse
+
+The mouse now names what is seen under it, in the result windows and in Studio. Before, it could name the pixel to the left or above. Clicks at whole
+zooms (1, 2, 3 ...) on a screen at 100 % were right and are unchanged. These numbers can differ from those of earlier versions:
+
+- Clicks and readings near the border of a pixel, at zooms between whole ones and on screens at 125 % or 150 %. Over regions and in sequences also at
+  whole zooms, where a click could select the region next to the one that was clicked.
+- Pictures shown smaller than 1:1: readings and marks lay half a pixel of the screen too far to the upper left.
+- The ends of a profile line and the middle of a drawn circle: at 1:1 a click on pixel 10 gave 9.5 and now gives 10.
+- Rectangles: they hold the pixels seen at both ends, in whichever direction they are drawn. Drawn to the left or upwards they were up to two pixels too
+  small. Over regions and in a sequence the last row and column could be missing.
+- Values read in histograms, profiles and other charts were half a pixel of the screen too low. The ends of the axes and the choice of the nearest
+  point are as before.
+- The 3-D window: the place was 0.25 pixels beside what is seen once the edges had been drawn smooth.
+
+### Corrected
+
+- The guide to vibration took the envelope of a bearing signal twice, which showed a wrong frequency. It now gives the raw signal and the band to
+  `envelope_spectrum`.
+- Content that a result window refuses leaves nothing behind. A text or a table without its `content` left a window in which every later list of the
+  windows failed.
 - When the sample of `like(41, ...)` or `nearest(41, ...)` has no value, the message names region 41 and not its row in the table. The reasons of
-  `cloud_select_groups` had the same mix-up and now name the group.
-- `python -m fullseye ...`, `python -m fullseye.sdk` and `python -m fullseye.rag_setup` always load Fullseye's own modules from where Fullseye is
-  installed. A file in the working folder with the same name is no longer read by these commands. The working folder is searched last.
-- In the 3-D window a flat face that is seen exactly from its side is a line in the colour of the thing. It was black with colours at the corners,
-  and dark otherwise.
-- The mouse names the pixel that is seen under it, in the result windows and in the image views of Studio. The position was taken from the upper
-  left corner of the pixel of the screen, the drawing from its middle. Clicks and readings were right at whole zooms (1, 2, 3 ...) on a screen at
-  100 %. They could name the pixel to the left or above in these cases:
-  - at zooms between whole ones, for about 1 of 3 places next to a border between two pixels at 3.7 times (never in the middle of a large one);
-  - on a screen set to 125 % or 150 %, also at whole zooms;
-  - in the pictures with regions and in sequences, also at whole zooms when the picture begins at half a pixel of the window. A click there could
-    select the region next to the one that was clicked.
-- In a picture shown smaller than 1:1, readings and marks lay half a pixel of the screen too far to the upper left, which is 2 pixels of the
-  picture at a quarter of its size.
-- The ends of a profile line and the middle of a drawn circle had the same shift: at 1:1 a click on pixel 10 gave 9.5. It now gives 10.
-- The value read in a histogram, a profile and the other charts belongs to the middle of the pixel of the screen under the mouse. It was read half a pixel of
-  the screen to the left. The ends of the axes are read as before, and the nearest point of a chart with points is chosen as before.
-- A rectangle drawn with the mouse holds the pixels seen at both ends, in whichever direction it is drawn. Drawn to the left or upwards it was up to
-  two pixels too small. Over regions and in a sequence the last row and column could be missing. At zooms between whole ones it could take in one
-  row or column more than was seen.
-- In the 3-D window the position under the mouse was 0.25 pixels of the window beside the place that is seen once the edges had been drawn smooth,
-  so that the answer differed from the one just before. On a screen at 100 % the answer before the edges are smooth is unchanged.
-- An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved to whole pixels of the screen, up to half a pixel.
-- The suggestion box takes private names, paths and secrets out of a long text without spaces in milliseconds. The time grew with the square of the
-  length: 16,000 characters took about 10 seconds. What is taken out is the same.
+  `cloud_select_groups` name the group.
+- `python -m fullseye ...`, `python -m fullseye.sdk` and `python -m fullseye.rag_setup` load Fullseye's own modules from where Fullseye is installed.
+  A file in the working folder with the same name is no longer read.
+- In the 3-D window a flat face seen exactly from its side is a line in the colour of the thing. It was black or dark.
+- An enlarged picture in Studio is drawn where its zoom puts it. Its sides were moved by up to half a pixel of the screen.
+- The suggestion box takes private names, paths and secrets out of a long text without spaces in milliseconds; 16,000 characters took about 10
+  seconds. What is taken out is the same.
 - The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30

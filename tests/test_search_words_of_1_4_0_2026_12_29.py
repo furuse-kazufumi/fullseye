@@ -16,10 +16,15 @@ ASKED = {
                             "measure width along a curved bead centreline"],
     "apply_metrology_model_select": ["測定線の上で最初の縁だけを選んで測る",
                                     "計測モデルでマスクした所の点を無視する",
-                                    "pick the first edge on metrology probes with a mask"],
+                                    "pick the first edge on metrology probes with a mask",
+                                    "円の計測で反射の縁を避けて測りたい", "測る円の一部だけを使って半径を求める", "明から暗に変わる縁だけで円を測りたい",
+                                    "計測で捨てた点の理由も知りたい、測定点ごとに", "measure a circle but ignore part of its edge",
+                                    "fit a circle using only dark to light edges", "report which measured points were rejected"],
     "love_kernel": ["弾性の面を1点を押した時にどれだけ沈むか",
                    "弾性接触の影響係数を計算する",
-                   "elastic compliance kernel for a loaded surface cell"],
+                   "elastic compliance kernel for a loaded surface cell",
+                   "表面を押した時のへこみを計算したい", "四角い範囲に圧力をかけた時の表面の変位", "半空間の弾性変形", "影響係数",
+                   "elastic half-space displacement", "how deep does a surface dent under load", "Love's integral"],
     "rough_contact": ["粗い面どうしを押し付けた時の接触面積と圧力",
                      "ざらざらした面が触れた時のすき間を計算する",
                      "contact pressure and gap between two rough surfaces"],
@@ -64,6 +69,8 @@ def test_the_words_name_the_feature_first(name, q):
 
 @pytest.mark.parametrize("q", ["画像をぼかす", "detect edges", "エッジを検出する", "丸い物を探す", "measure the width of a line", "線の幅を測る",
                                "count touching coins", "色で領域を分ける", "robot camera calibration", "傷を見つける", "円を当てはめる",
-                               "unwrap the label of a can", "展開したラベルを見る", "find circles", "remove noise"])
+                               "unwrap the label of a can", "展開したラベルを見る", "find circles", "remove noise", "表面のへこみの傷を検査する", "球を押し付けた時の変形",
+                               "find dents on a car body", "fit a circle to points with outliers", "穴の直径だけを測る", "円の数だけを数える", "半径を測る",
+                               "bend a plate under load", "表面の凹凸を測る", "deform a mesh"])
 def test_other_requests_do_not_name_a_feature_of_1_4_0(q):
     assert not set(ASKED) & set(taskwords.ops_for(q))

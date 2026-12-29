@@ -109,9 +109,9 @@ def _backend_env():
     return os.environ.get(_FEATURES_BACKEND_ENV, "auto")
 
 _PYTHON_RELEASE_ROUTE = (
-    "\n\n経路 / Route: 1.3.0 から 1.4.0 の PyPI 版ではコアを配布せず、Python で実行します。"
+    "\n\n経路 / Route: 1.3.0 から 1.4.1 の PyPI 版ではコアを配布せず、Python で実行します。"
     " native 経路は後の版の予定です。 The 1.3.0 PyPI distribution uses Python."
-    " So do 1.3.1 to 1.4.0. Native routing is planned for a later release."
+    " So do 1.3.1 to 1.4.1. Native routing is planned for a later release."
 )
 # SPD6d default-speed gate: default Rayon versus Python, seven alternating
 # calls in one process.  These ratios are the measured 256²/1024² medians;
