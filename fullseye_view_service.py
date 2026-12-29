@@ -3149,6 +3149,8 @@ def serve(endpoint):
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
     code = app.exec()
+    if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
+        QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)
     return code
 

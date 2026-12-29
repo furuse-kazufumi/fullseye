@@ -672,7 +672,25 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.view_changed.emit()
 
         # -- drawing -------------------------------------------------------------------- #
+        # An error must not leave these two. When Qt asks for drawForeground for the first time while an error is pending, PySide (6.11, 6.12) never
+        # calls it again in this window and gives back a reference that it does not own: the method is freed while the class still has it.
+        unpainted = None                                         # the error of this painting, for viewportEvent
+
         def drawBackground(self, painter, area):
+            try:
+                self._draw_background(painter, area)
+            except Exception as exc:                             # noqa: BLE001 - raised again in viewportEvent
+                self.unpainted = self.unpainted or exc
+
+        def drawForeground(self, painter, area):
+            if self.unpainted is not None:
+                return
+            try:
+                self._draw_foreground(painter, area)
+            except Exception as exc:                             # noqa: BLE001 - raised again in viewportEvent
+                self.unpainted = exc
+
+        def _draw_background(self, painter, area):
             super().drawBackground(painter, area)
             picture = self.picture
             if picture is None:
@@ -694,7 +712,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 painter.drawImage(target, image, QtCore.QRectF(left * fx, top * fy, target.width() * fx, target.height() * fy))
             self.drawn.emit()
 
-        def drawForeground(self, painter, area):
+        def _draw_foreground(self, painter, area):
             self._marks(painter, area)
             if self.layer is not None:                           # over all: nothing is drawn through a small window
                 painter.save()
@@ -876,7 +894,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.zoom(math.exp(event.value()))
                 event.accept()
                 return True
-            return super().viewportEvent(event)
+            done = super().viewportEvent(event)
+            if self.unpainted is not None:
+                error, self.unpainted = self.unpainted, None
+                try:
+                    raise error
+                finally:
+                    del error                                    # else the error holds this frame and the frame holds the error
+            return done
 
         def keyPressEvent(self, event):
             if event.key() in (Qt.Key.Key_Shift, Qt.Key.Key_Control):

@@ -132,6 +132,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
   this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
 
+### Fixed: the window process ends without a crash
+
+- The process of the result windows no longer crashes at its end (signal 11, on Windows 0xC0000005) after a copy without a screen
+  (`offscreen`) or after an error while a picture was drawn. Saved files were not affected.
+
 ### Fixed: a dashed line always ends
 
 - Drawing a dashed or dotted line did not end for some spacings of the dashes. Annotations, diagrams, charts, lens
