@@ -491,8 +491,10 @@ def _raster_all(Ff, su, sv, depth_v, fnorm, w, h, zbuf, sil, normals,
     seed = 0
     # 大きく重なる面で、先頭の面が明確に手前にあるときだけ先に描画する。
     # Draw a seed only when broad, overlapping faces have nearer faces at the head.
-    if (ids.size >= 12 and min(w, h) >= _DEPTH_TILE and total_pairs >= 6 * w * h
-            and cum[1] >= w * h and d[ids[:2]].max() < d[ids[4:8]].min()
+    if (ids.size >= 12 and min(w, h) >= 2 * _DEPTH_TILE and total_pairs >= 6 * w * h
+            and cum[1] >= w * h and np.abs(denom[ids[:2]] * 0.5).sum() >= w * h
+            and d[ids[:2]].max() < d[ids[4:8]].min()
+            and npx[2:].max() >= _DEPTH_TILE ** 2
             and all(mode in ("warn", "ignore") for mode in np.geterr().values())):
         seed = int(cum[1])
     while base < total_pairs:
