@@ -3,7 +3,7 @@
 Source: `https://www.mvtec.com/doc/halcon/2605/en/` (version 2605).
 Ground truth: **2313 operators across 30 top-level chapters** (218 TOC pages), mined by `halcon_scrape.py`.
 
-**imgevolve maps to 1017 / 2313 HALCON operators (44.0%)**: 388 through `Op.halcon` on the evolvable registry ops, 595 through perception facades (`fullseye/data/halcon_facade_map.json`, not registry ops) and 34 through typed-ledger ops (`opassist.ledger_halcon_map()`, not registry ops) (each name counted once, in that order; the registry has 947 ops).
+**imgevolve maps to 1017 / 2313 HALCON operators (44.0%)**: 388 through `Op.halcon` on the evolvable registry ops, 595 through perception facades (`fullseye/data/halcon_facade_map.json`, not registry ops) and 34 through typed-ledger ops (`opassist.ledger_halcon_map()`, not registry ops) (each name counted once, in that order; the registry has 949 ops).
 
 One imgevolve op claims one nearest HALCON operator, so coverage counts
 distinct real operators with an analogue. This number is grounded in the

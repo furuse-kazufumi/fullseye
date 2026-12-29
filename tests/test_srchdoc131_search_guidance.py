@@ -66,7 +66,7 @@ def catalog():
 
 def test_search_step_says_name_search_wants_one_english_word(first_run):
     en, ja = first_run.SEARCH.expected.en, first_run.SEARCH.expected.ja
-    assert "one English word" in en and "exact name" in en, en
+    assert "one English word" in en and "exact operator name" in en, en
     assert "英語の 1 語" in ja and "正確な名前" in ja, ja
     recovery_en, recovery_ja = first_run.SEARCH.recovery.en, first_run.SEARCH.recovery.ja
     assert "Zero matches does not mean the operator is absent" in recovery_en, recovery_en
@@ -158,7 +158,7 @@ def test_agent_workflow_claims_hold_for_the_server(server):
     assert all("executable" in row for row in rows), rows[0]
 
 
-def test_execute_step_validates_first_and_says_validate_takes_start_sort_not_handle(first_run, server, catalog,
+def test_execute_step_validates_first_and_says_validate_takes_start_kind_not_handle(first_run, server, catalog,
                                                                                     tmp_path):
     # R1-handson-5: the step told the reader to run ``fullseye_pipeline`` and only then said "check the
     # stages with fullseye_validate_pipeline before running them"; read in order, the reader passed the
@@ -171,14 +171,16 @@ def test_execute_step_validates_first_and_says_validate_takes_start_sort_not_han
     for text, head in ((en, "**Execute and inspect.**"), (ja, "**実行して点検する。**")):
         step = text[text.index(head):]
         assert step.index("`fullseye_validate_pipeline`") < step.index("`fullseye_pipeline`"), step
-        assert "`start_sort`" in step and "`\"image\"`" in step, step
-    assert "takes no `handle`" in en, en
-    assert "`handle` を受け取らない" in ja, ja
+        assert "`start_kind`" in step and "`\"image\"`" in step, step
+        # the handle is passed after the check, not to it
+        check, run = step.split("`fullseye_validate_pipeline`", 1)[1].split("`fullseye_pipeline`", 1)[0], "`handle`"
+        assert re.split(r"Then|次に", check)[0].count(run) == 0 and run in re.split(r"Then|次に", check)[1] + step.split(
+            "`fullseye_pipeline`", 1)[1][:60], step
 
-    # the claims hold: validate_pipeline has no ``handle`` argument, ``start_sort`` = the loaded sort passes,
+    # the claims hold: validate_pipeline has no ``handle`` argument, ``start_kind`` = the loaded data kind passes,
     # and the pipeline then runs the same stages from the handle
     schema = server.TOOLS["fullseye_validate_pipeline"]["inputSchema"]
-    assert "start_sort" in schema["properties"] and "handle" not in schema["properties"]
+    assert "start_kind" in schema["properties"] and "handle" not in schema["properties"]
     assert schema["additionalProperties"] is False
     store = HandleStore(roots=[SAMPLE_DIR], thumb_dir=str(tmp_path / "thumbs"))
     loaded = server.call_tool("fullseye_load_image", {"path": "coins"}, catalog, store)["structuredContent"]
@@ -187,9 +189,9 @@ def test_execute_step_validates_first_and_says_validate_takes_start_sort_not_han
     with pytest.raises(server.ArgError, match="handle"):
         server.call_tool("fullseye_validate_pipeline", {"handle": loaded["handle"], "stages": stages},
                          catalog, store)
-    checked = server.call_tool("fullseye_validate_pipeline", {"start_sort": loaded["sort"], "stages": stages},
-                               catalog, store)
-    assert not checked.get("isError") and checked["structuredContent"]["valid"], checked
+    for name in ("start_kind", "start_sort"):                     # the name used before 1.4.0 is taken as well
+        checked = server.call_tool("fullseye_validate_pipeline", {name: loaded["sort"], "stages": stages}, catalog, store)
+        assert not checked.get("isError") and checked["structuredContent"]["valid"], checked
     ran = server.call_tool("fullseye_pipeline", {"handle": loaded["handle"], "stages": stages}, catalog, store)
     assert not ran.get("isError"), ran["content"][0]["text"][:500]
 
@@ -274,7 +276,7 @@ def test_search_ops_description_says_tier_names_match_and_how_to_narrow(server, 
     from fullseye.mcp.handles import HandleStore
 
     text = server.TOOLS["fullseye_search_ops"]["description"]
-    assert "edge は ledger に含まれ" in text and "source・in_sort で絞る" in text, text
+    assert "edge は ledger に含まれ" in text and "source・in_kind で絞る" in text, text
     store = HandleStore(roots=[])
 
     def total(args):
@@ -292,13 +294,13 @@ def test_search_ops_description_says_tier_names_match_and_how_to_narrow(server, 
 
 def test_find_ops_description_says_when_retry_runs_and_zero_is_not_absence(server):
     text = server.TOOLS["fullseye_find_ops"]["description"]
-    for cue in ("数千", "retry_queries", "retry_ops", "in_sort", "out_sort", "0 件は op が無いという意味ではない",
+    for cue in ("数千", "retry_queries", "retry_ops", "in_kind", "out_kind", "0 件は op が無いという意味ではない",
                 f"最大 {server.MAX_SEARCH_LIMIT}", "fullseye_search_ops"):
         assert cue in text, (cue, text)
 
 
 def test_find_ops_retry_runs_only_when_the_description_says_so():
-    # "直接 0 件で ... in_sort・out_sort がある時だけ ... 引き直す(retry_queries・retry_ops)"
+    # "直接 0 件で ... in_kind・out_kind がある時だけ ... 引き直す(retry_queries・retry_ops)"
     from fullseye.opsearch import search_ops
 
     typed = search_ops("zzqqxx", 3, out_sort="depth")

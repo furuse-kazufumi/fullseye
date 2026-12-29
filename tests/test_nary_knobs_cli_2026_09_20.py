@@ -125,7 +125,7 @@ def test_cli_index_prints_the_four_tiers(monkeypatch, tmp_path):
     fake = {"n_ops": 4, "tiers": {"color": 1, "ledger": 1, "nary": 1, "registry": 1},
             "ops": [{"name": "w", "tier": "registry"}, {"name": "x", "tier": "nary"},
                     {"name": "y", "tier": "ledger"}, {"name": "z", "tier": "color"}]}
-    monkeypatch.setattr(imgevolve, "_build_op_index", lambda: fake)
+    monkeypatch.setattr(imgevolve, "_build_op_index", lambda data_kind_keys=False: fake)
     out = str(tmp_path / "idx.json")
     rc, text = _run_cli(monkeypatch, ["index", "--out", out])
     assert rc == 0

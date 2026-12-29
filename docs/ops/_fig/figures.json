@@ -1,5 +1,5 @@
 {
- "generated_for": 947,
+ "generated_for": 949,
  "ops": {
   "abs_image": {
    "color_ok": true,
@@ -3426,6 +3426,32 @@
    "pseudocolor": false,
    "status": "ok"
   },
+  "edges_color_sub_pix_dizenzo": {
+   "color_ok": false,
+   "extra": {
+    "a": "edges_color_sub_pix_dizenzo.a.jpg",
+    "chain": "edges_color_sub_pix_dizenzo.chain.jpg",
+    "inputs": "edges_color_sub_pix_dizenzo.inputs.jpg"
+   },
+   "fig": "edges_color_sub_pix_dizenzo.png",
+   "inputs": [
+    "scene",
+    "photo",
+    "coins",
+    "beans",
+    "label",
+    "part",
+    "pcb",
+    "color"
+   ],
+   "knob_dead": [
+    "b"
+   ],
+   "out_kind": "dict",
+   "program": "cfa_to_rgb 0.50 0.50\nedges_color_sub_pix_dizenzo 0.50 0.50",
+   "pseudocolor": false,
+   "status": "ok"
+  },
   "edges_image": {
    "color_ok": true,
    "extra": {
@@ -3473,6 +3499,31 @@
    ],
    "out_kind": "dict",
    "program": "edges_sub_pix 0.50 0.50",
+   "pseudocolor": false,
+   "status": "ok"
+  },
+  "edges_sub_pix_step": {
+   "color_ok": true,
+   "extra": {
+    "a": "edges_sub_pix_step.a.jpg",
+    "inputs": "edges_sub_pix_step.inputs.jpg"
+   },
+   "fig": "edges_sub_pix_step.png",
+   "inputs": [
+    "scene",
+    "photo",
+    "coins",
+    "beans",
+    "label",
+    "part",
+    "pcb",
+    "color"
+   ],
+   "knob_dead": [
+    "b"
+   ],
+   "out_kind": "dict",
+   "program": "edges_sub_pix_step 0.50 0.50",
    "pseudocolor": false,
    "status": "ok"
   },
@@ -22179,10 +22230,10 @@
   "domain": 4,
   "empty": 1,
   "failed": 0,
-  "ok": 942,
+  "ok": 944,
   "unreachable": 0,
-  "with_chain": 384,
+  "with_chain": 385,
   "with_gif": 40,
-  "with_sweep": 588
+  "with_sweep": 590
  }
 }

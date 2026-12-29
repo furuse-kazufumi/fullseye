@@ -66,6 +66,33 @@ def check(cond, label, detail=""):
     print("  [%s] %s %s" % ("OK" if cond else "NG", label, detail))
 
 
+# ─────────────────────────────── 所要の門: 秒でなく、同じ実行で測る基準の何倍か ─────────────────────────────
+REF_FRAMES = 12                                    # 基準 1 組の枚数(1 組 0.13 秒ほど。CPU 時間の刻み 1/64 秒より十分長く)
+TYPICAL_FRAMES = 2470.0                            # この PoC の計算は基準の画像の何枚分か(2026-12-30、手元の 3 回: 2443〜2498)
+MOST_FRAMES = 1.5 * TYPICAL_FRAMES                 # 2 倍重くなれば超える。機械が遅いだけなら基準も同じだけ延びる
+
+
+def reference_seconds():
+    """基準の計算の CPU 時間 [秒/枚]。この PoC の時間の 7 割を占める乱数 2 つと四則を、素の NumPy だけで。
+
+    ``Camera.raw`` を呼ばずに書いてある: 呼ぶと、``raw`` が重くなった時に基準も重くなり、門が何も見なくなる。
+    """
+    rng = np.random.default_rng(0)
+    level = np.full((512, 640), 9000.0)
+    c = time.process_time()
+    for _ in range(REF_FRAMES):
+        x = rng.normal(0.0, 6.0, level.shape)
+        x += rng.poisson(level)
+        x *= 0.25
+        np.rint(x, out=x)
+    return (time.process_time() - c) / REF_FRAMES
+
+
+def light_enough(cpu, reference):
+    """計算 ``cpu`` 秒は、基準(秒/枚)の ``MOST_FRAMES`` 枚分より軽いか。"""
+    return cpu < MOST_FRAMES * reference
+
+
 # ─────────────────────────────── センサ(真値)と前処理 ─────────────────────────────
 def make_sensor():
     rng = np.random.default_rng(1288)
@@ -305,7 +332,9 @@ def main():
     print("仕込んだセンサ: η %.2f・K %.2f DN/e⁻・σ_d %.1f e⁻・%d bit・%d × %d 画素、DSNU(列 + 画素 + 熱画素 %d 個 +%.0f DN)・PRNU(列 + 画素)"
           % (ETA, K, SD, BITS, W, H, N_HOT, HOT_DN))
     R = {}
+    refs = []                                       # 基準は途中で何度も測る(混み具合が変わっても、両方が同じだけ受ける)
     for cam in cams:
+        refs.append(reference_seconds())
         t_c = time.time()
         R[cam.name] = measure(cam)
         print("  測った: %-22s (%.1f s)" % (cam.label, time.time() - t_c))
@@ -473,10 +502,12 @@ def main():
     check(worst < 1e-12, "Σw²/(Σw)² = 周波数領域の値", "(最大のずれ %.1e)" % worst)
 
     elapsed = time.time() - t0
-    cpu = time.process_time() - c0
+    cpu = time.process_time() - c0 - REF_FRAMES * sum(refs)
+    reference = sum(refs) / len(refs)
     # ★壁時計でなく CPU 時間で掛ける: スイートが PoC を 6 本並べて走らせると、単独 31 秒が壁時計 115 秒になった(2026-10-13 の全量)。
-    #   この PoC が自分で使う計算量を見るのが目的なので、他のプロセスの混み具合で揺れない量にする。
-    check(cpu < 60.0, "所要 CPU 時間(CI の上限に余裕を残す)", "%.1f 秒(壁時計 %.1f 秒)" % (cpu, elapsed))
+    # ★2026-12-30: 上限は秒でなく基準の何倍か。60 秒の上限は、手元で 26 秒の同じ計算が共有ランナーで 62.2 秒になって落ちた。
+    check(light_enough(cpu, reference), "所要 CPU 時間は基準の画像 %.0f 枚分より軽い" % MOST_FRAMES,
+          "%.0f 枚分(%.1f 秒、基準 %.1f ms/枚、壁時計 %.1f 秒)" % (cpu / reference, cpu, 1000 * reference, elapsed))
     if figs.enabled():
         t_f = time.time()
         _figures(cams, R, T, rows, keys, pred, tru, pu, g)

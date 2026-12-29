@@ -46,6 +46,7 @@ import math
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -232,6 +233,65 @@ def _figure_scale(scale=None) -> int:
 def errors() -> list[str]:
     """図を書こうとして失敗した理由(例の本文は落とさないので、ここに残す)。"""
     return list(_errors)
+
+
+class WorkLimit:
+    """例の計算が重くなった事を、秒でなく「同じ実行の中で測った基準の計算の何回分か」で見る門。
+
+    秒の上限は機械の速さで決まる。手元で 26 秒の例が、同じ計算のまま共有ランナーで 62.2 秒になり、60 秒の上限で落ちた
+    (2026-12-30)。基準の計算も同じ機械で同じだけ遅くなるので、比は機械によらずほぼ同じになる。
+
+    ``typical`` は、手元で測った「基準の何回分か」。上限はその 1.5 倍で、計算が 2 倍重くなれば超える。
+    ``start`` の後、``tick`` を途中で何度も呼ぶ(前から CPU 時間で 2 秒たつまでは何もしない)。基準を 1 回だけ測ると、
+    その時だけ混んでいた機械で比が狂う。基準に使った時間は、例の計算の時間から引く。
+    """
+
+    MOST = 1.5
+
+    def __init__(self, typical: float):
+        self.typical = float(typical)
+        self.begun = None
+        self.references: list[float] = []
+
+    @staticmethod
+    def reference() -> float:
+        """乱数・四則・並べ替え・FFT を素の NumPy で 1 回ずつ。その CPU 時間 [秒](手元で 0.1 秒ほど)。"""
+        rng = np.random.default_rng(0)
+        begun = time.process_time()
+        for _ in range(3):
+            x = rng.normal(100.0, 6.0, (512, 512))
+            x += rng.poisson(x)
+            y = np.sort(x, axis=1)
+            y[1:-1] = (x[:-2] + x[1:-1] + x[2:]) / 3.0
+            np.exp(-np.abs(np.fft.fft2(y)) / x.size)
+        return time.process_time() - begun
+
+    def start(self) -> None:
+        self.references = [self.reference()]
+        self.begun = self.last = time.process_time()
+        self.spent = 0.0
+
+    def tick(self) -> None:
+        if self.begun is None or time.process_time() - self.last < 2.0:
+            return
+        self._measure()
+
+    def _measure(self) -> None:
+        begun = time.process_time()
+        self.references.append(self.reference())
+        self.last = time.process_time()
+        self.spent += self.last - begun
+
+    def result(self, leave_out: float = 0.0) -> tuple[bool, str]:
+        """(上限より軽いか, 説明)。``leave_out`` は数えない CPU 時間 [秒]。"""
+        cpu = time.process_time() - self.begun - self.spent - leave_out
+        self._measure()
+        return self.judge(cpu, sum(self.references) / len(self.references))
+
+    def judge(self, cpu: float, reference: float) -> tuple[bool, str]:
+        most = self.MOST * self.typical
+        return cpu < most * reference, ("基準の計算 %.0f 回分(上限 %.0f 回分)。CPU %.1f 秒、基準 1 回 %.0f ms"
+                                        % (cpu / reference, most, cpu, 1000 * reference))
 
 
 def _report_errors_at_exit():

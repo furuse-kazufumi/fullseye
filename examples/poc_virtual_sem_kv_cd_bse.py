@@ -579,22 +579,31 @@ def stage7_charging():
 
 
 # --------------------------------------------------------------------------- #
+WORK = figs.WorkLimit(typical=495)      # 所要の門(手元の実測。基準の計算の何回分か)
+
+
 def main():
-    t0 = time.process_time()
+    WORK.start()
     print("仮想 SEM: 電子と固体の相互作用のモンテカルロ(%s)" % ("縮小" if REDUCED else "全量"))
     print("=" * 68)
     eta, energies = stage1_eta()
+    WORK.tick()
     rng = stage2_range()
+    WORK.tick()
     se = stage3_se_curve()
+    WORK.tick()
     cd = stage4_cd()
+    WORK.tick()
     dev = stage5_device_images()
+    WORK.tick()
     w = stage6_tungsten()
+    WORK.tick()
     ch = stage7_charging()
     if figs.errors():
         print("   図の書き出しで失敗:", "; ".join(figs.errors()))
     elif figs.enabled():
         print("   図を書き出した。")
-    cpu = time.process_time() - t0
+    light, spent = WORK.result()
     print("\n8) まとめ")
     print("   η: 7 元素 × %s keV が実測の幅に入る(Browning)。遮蔽ラザフォードは重元素で過大。" % "/".join(map(str, energies)))
     print("   到達深さ: 最大は R_KO の 0.75〜1.05 倍、p95 ∝ E^%.2f(Si)/ E^%.2f(Au)。"
@@ -616,9 +625,9 @@ def main():
     print("   ★段ごとの採点(外の値で採点した段と、模型の中だけの段を分ける。2026-11-15、外部レビューの指摘で足した):")
     for stage, how in STAGE_SCORING:
         print("     %-22s %s" % (stage, how))
-    print("   所要(CPU 時間): %.1f 秒" % cpu)
+    print("   所要: %s" % spent)
     if REDUCED:
-        assert cpu < 120.0, "縮小の走行が CPU 120 秒を超えた: %.1f" % cpu
+        assert light, "縮小の走行が重くなった: %s" % spent
     print("\nPASS: η(Z,E) は実測の幅に、到達深さは Kanaya-Okayama に、SE の形と Emax は Lin & Joy 2005 に合う(外の値で採点した段)。"
           "模型の中では、線幅は加速電圧と側壁角で「側壁のどの高さを測るか」が変わり、表面の W は低加速の SE では消えて反射電子で浮かび、"
           "帯電は低加速で自己調整・高加速で溜まり続ける(この 3 つに外の真値は無い)。")
