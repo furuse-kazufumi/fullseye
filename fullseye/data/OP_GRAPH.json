@@ -41968,10 +41968,19 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": 30.0
+        },
+        {
+          "name": "source_max_order",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
         }
       ],
       "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: source_max_order",
       "bundle_semantics": "unknown",
       "source_ref": "S00003"
     },

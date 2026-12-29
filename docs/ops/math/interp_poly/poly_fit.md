@@ -22,6 +22,7 @@ version: 1.3.10  # fullseye lib version this note was generated for
 多項式の最小二乗当てはめ。順不同や重複した x を受け付け、条件数も返す。
 
 順不同や重複した x で数値的に階数不足なら拒否する。昇順の x では従来の警告を維持する。
+極めて大きな y は正規化して残差を求め、係数と RMS を元の単位へ戻す。
 
 Fits ``y ≈ c[0] x^d + ... + c[d]`` (coefficients highest-power-first, the
 :func:`poly_eval` / ``np.polyval`` convention) by SVD least squares on the
@@ -36,7 +37,9 @@ Returns a dict — the fit and its health, inseparable:
 
 ``coeffs`` ``(degree + 1,)`` float64 · ``degree`` · ``cond`` the Vandermonde
 condition number (:func:`mat_cond` of the design matrix) · ``rms_residual``
-root-mean-square of ``y - p(x)``.
+root-mean-square of ``y - p(x)``. At extreme y magnitudes, scale before
+subtraction so a finite RMS can be returned even if a single residual
+exceeds float64 range. Unrepresentable coefficients or RMS raise ValueError.
 
 **The conditioning mechanism**: when ``cond > POLY_COND_WARN`` (1e10) a
 ``RuntimeWarning`` is emitted *and* the number is in the result — an
