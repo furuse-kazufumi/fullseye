@@ -6,7 +6,11 @@ cylinders, cones, spheres and ring tori, including BREP_WITH_VOIDS. Edge geometr
 uses lines, circles, ellipses, hyperbolas and splines with knots (including rational ones).
 平面、円柱、円錐、球、リングトーラスを扱う。空洞付きソリッドと有理スプライン辺にも対応する。
 
-Unsupported inputs include assembly placements and mapped items, faceted or
+One rigid placement of a single part is supported. Drafting views do not place
+solids. Stand-alone surface models are listed as omissions.
+単一部品の剛体配置に対応し、製図ビューは配置に使わない。独立した曲面モデルは省略として報告する。
+
+Unsupported inputs include assemblies, faceted or
 tessellated B-reps, CSG solids, spline, swept and offset surfaces, pcurve-only
 edges, horn/spindle tori, and loops winding in both parameters or wrapping
 repeatedly. Periodic bands can use a common cut between their trims.
@@ -30,6 +34,7 @@ from dataclasses import dataclass
 import math
 import os
 import re
+import warnings
 
 import numpy as np
 from scipy.sparse import coo_matrix
@@ -45,15 +50,15 @@ _MAX_UNCERTAINTY_MM = 0.01
 SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE")
 SUPPORTED_CURVES = ("LINE", "CIRCLE", "ELLIPSE", "HYPERBOLA", "B_SPLINE_CURVE_WITH_KNOTS")
 ASSEMBLY_TYPES = (
-    "MAPPED_ITEM", "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "ITEM_DEFINED_TRANSFORMATION",
+    "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "ITEM_DEFINED_TRANSFORMATION",
     "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION", "NEXT_ASSEMBLY_USAGE_OCCURRENCE",
 )
 SOLID_TYPES = (
     "SOLID_MODEL", "MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "FACETED_BREP", "FACETED_BREP_AND_BREP_WITH_VOIDS",
     "TESSELLATED_SOLID", "CSG_SOLID", "SWEPT_AREA_SOLID", "EXTRUDED_AREA_SOLID", "REVOLVED_AREA_SOLID",
-    "SWEPT_DISK_SOLID", "SOLID_REPLICA", "SECTIONED_SOLID_HORIZONTAL", "SHELL_BASED_SURFACE_MODEL",
-    "FACE_BASED_SURFACE_MODEL",
+    "SWEPT_DISK_SOLID", "SOLID_REPLICA", "SECTIONED_SOLID_HORIZONTAL",
 )
+_SURFACE_MODELS = ("SHELL_BASED_SURFACE_MODEL", "FACE_BASED_SURFACE_MODEL")
 
 
 class StepError(ValueError):
@@ -298,44 +303,54 @@ def _unit_scale(model, ref, kind, depth=0):
         model.leave(ref)
 
 
-def _units(model, solid_ids):
-    """Resolve output scales from the contexts referring to the solids. ソリッドを参照する文脈から単位を解決する。"""
-    contexts = {}
+def _representations(model):
     for eid, record in model.ent.items():
         parts = dict(record) if isinstance(record, list) else {record[0]: record[1]}
+        drafting = any("DRAUGHTING_MODEL" in name for name in parts)
         for name, args in parts.items():
-            if name != "REPRESENTATION" and not name.endswith("SHAPE_REPRESENTATION"):
-                continue
-            if len(args) == 3 and isinstance(args[1], list):
-                members = solid_ids.intersection(item for item in args[1] if isinstance(item, Ref))
-                if members or name.endswith("SHAPE_REPRESENTATION"):
-                    for item in args[1]:
-                        if not isinstance(item, Ref) or item not in model.ent:
-                            raise StepError("STEP: shape representation #%d has missing or invalid item %s"
-                                            % (eid, "#%d" % item if isinstance(item, Ref) else repr(item)))
-                if members:
-                    contexts.setdefault(args[2], set()).update(members)
+            if len(args) == 3 and (name == "REPRESENTATION" or name.endswith("SHAPE_REPRESENTATION")):
+                if isinstance(args[1], list):
+                    yield eid, name, args[1], args[2], drafting
+
+
+def _context_units(model, ref, members):
+    parts = model.parts(ref)
+    dimension = parts.get("GEOMETRIC_REPRESENTATION_CONTEXT")
+    if dimension and dimension[0] != 3:
+        raise StepError("STEP: context #%d for solid(s) %s is not 3D" % (ref, _id_list(members)))
+    unit_args = parts.get("GLOBAL_UNIT_ASSIGNED_CONTEXT")
+    units = {"LENGTH": set(), "PLANE_ANGLE": set()}
+    for unit in unit_args[0] if unit_args else ():
+        parts = model.parts(unit)
+        for kind in units:
+            if kind + "_UNIT" in parts:
+                units[kind].add(_unit_scale(model, unit, kind))
+    if not units["LENGTH"]:
+        raise StepError("STEP: context #%d has no length unit for solid(s) %s" % (ref, _id_list(members)))
+    return units["LENGTH"], units["PLANE_ANGLE"] or {1.}
+
+
+def _units(model, solid_ids, representations):
+    """Resolve output scales from the contexts referring to the solids. ソリッドを参照する文脈から単位を解決する。"""
+    contexts = {}
+    for eid, name, items, ctx, drafting in representations:
+        members = solid_ids.intersection(item for item in items if isinstance(item, Ref))
+        if members or name.endswith("SHAPE_REPRESENTATION"):
+            for item in items:
+                if not isinstance(item, Ref) or item not in model.ent:
+                    raise StepError("STEP: shape representation #%d has missing or invalid item %s"
+                                    % (eid, "#%d" % item if isinstance(item, Ref) else repr(item)))
+        if members and not drafting:
+            contexts.setdefault(ctx, set()).update(members)
     missing = solid_ids.difference(*(contexts.values()))
     if missing:
         raise StepError("STEP: no length unit context for solid(s) " + _id_list(missing))
 
     lengths, angles, uncertainty = set(), set(), {}
     for ref, members in contexts.items():
-        parts = model.parts(ref)
-        dimension = parts.get("GEOMETRIC_REPRESENTATION_CONTEXT")
-        if dimension and dimension[0] != 3:
-            raise StepError("STEP: context #%d for solid(s) %s is not 3D" % (ref, _id_list(members)))
-        unit_args = parts.get("GLOBAL_UNIT_ASSIGNED_CONTEXT")
-        units = {"LENGTH": set(), "PLANE_ANGLE": set()}
-        for unit in unit_args[0] if unit_args else ():
-            parts = model.parts(unit)
-            for kind in units:
-                if kind + "_UNIT" in parts:
-                    units[kind].add(_unit_scale(model, unit, kind))
-        if not units["LENGTH"]:
-            raise StepError("STEP: context #%d has no length unit for solid(s) %s" % (ref, _id_list(members)))
-        lengths.update(units["LENGTH"])
-        angles.update(units["PLANE_ANGLE"] or {1.})
+        length, angle = _context_units(model, ref, members)
+        lengths.update(length)
+        angles.update(angle)
         declared = _length_uncertainty(model, ref)
         for member in members:
             uncertainty[member] = min(uncertainty.get(member, declared), declared)
@@ -1528,10 +1543,16 @@ def _inside(point, mesh):
 
 # ---------------------------------------------------------------- Solid inventory and public API / ソリッドの照合と公開 API
 def _inventory(model):
-    solids, placements = {}, Counter()
+    solids, surfaces, maps, placements = {}, [], set(), Counter()
     for ref, e in model.ent.items():
-        names = {name for name, _ in e} if isinstance(e, list) else {e[0]}
+        parts = dict(e) if isinstance(e, list) else {e[0]: e[1]}
+        names = set(parts)
         placements.update(names.intersection(ASSEMBLY_TYPES))
+        if "MAPPED_ITEM" in names:
+            maps.add(ref)
+        for name in sorted(names.intersection(_SURFACE_MODELS)):
+            label = parts["REPRESENTATION_ITEM"][0] if "REPRESENTATION_ITEM" in parts else parts[name][0]
+            surfaces.append({"id": ref, "type": name, "name": str(label)})
         extra = sorted(name for name in names if name.endswith("_SOLID") and name not in SOLID_TYPES)
         types = names.intersection(SOLID_TYPES)
         if extra:
@@ -1544,7 +1565,56 @@ def _inventory(model):
                         % (_counts(placements), len(solids)))
     if not solids:
         raise StepError("STEP: no supported solid representation in the file")
-    return solids
+    return solids, surfaces, maps
+
+
+def _mapping_frame(model, ref):
+    kind, args = model.get(ref)
+    if kind == "AXIS2_PLACEMENT_3D":
+        point, *axes = _placement(model, ref)
+        return point, np.stack(axes)
+    if kind != "CARTESIAN_TRANSFORMATION_OPERATOR_3D":
+        raise StepError("STEP: a mapped part uses an unsupported placement frame (entity #%d)" % ref)
+    _, x, y, origin, scale, z = args
+    axes = np.stack([axis if ref is None else _direction(model, ref) for axis, ref in zip(np.eye(3), (x, y, z))])
+    if (scale is not None and scale != 1
+            or not np.allclose(axes @ axes.T, np.eye(3), rtol=0., atol=1e-12) or np.linalg.det(axes) <= 0):
+        raise StepError("STEP: mapped placement must be a rigid rotation and translation (entity #%d)" % ref)
+    return _point(model, origin), axes
+
+
+def _mapped_placement(model, solids, maps, representations, mm, rad):
+    """Resolve one geometric mapping. 単一の幾何配置を解決する。"""
+    shapes = {rep: (items, ctx) for rep, _, items, ctx, drafting in representations if not drafting}
+    uses = [(rep, item) for rep, (items, _) in shapes.items() for item in items if isinstance(item, Ref)
+            and item in maps]
+    if not uses:
+        return None
+    if len(uses) != 1 or len(solids) != 1:
+        raise StepError("STEP: reader does not apply placements for multiple mapped parts (entities %s)"
+                        % _id_list({item for _, item in uses}))
+    destination, item = uses[0]
+    _, (_, mapping, target) = model.get(item, "MAPPED_ITEM")
+    _, (origin, source) = model.get(mapping, "REPRESENTATION_MAP")
+    solid = next(iter(solids))
+    direct = [rep for rep, (items, _) in shapes.items() if solid in items]
+    if direct != [source] or any(ref in maps for ref in shapes[source][0]):
+        raise StepError("STEP: a mapped part must refer to its own single solid representation (entity #%d)" % item)
+    # A separate product root can also instantiate the source. / 別の製品ルートからも配置される場合は拒否する。
+    for record in model.ent.values():
+        if isinstance(record, tuple) and record[0] in ("SHAPE_DEFINITION_REPRESENTATION",
+                                                        "SHAPE_REPRESENTATION_RELATIONSHIP") and source in record[1]:
+            raise StepError("STEP: the mapped source can also appear as a separate part (entity #%d)" % item)
+    if _context_units(model, shapes[destination][1], solids) != ({mm}, {rad}):
+        raise StepError("STEP: a mapped part uses different units in its two representations (entity #%d)" % item)
+    point, *source_axes = _placement(model, origin)
+    axes = np.stack(source_axes)
+    target_point, target_axes = _mapping_frame(model, target)
+    rotation = axes.T @ target_axes
+    translation = mm * (target_point - point @ rotation)
+    if not np.isfinite(translation).all():
+        raise StepError("STEP: the mapped part has a non-finite translation (entity #%d)" % item)
+    return rotation, translation
 
 
 def _shells(model, ref, kind):
@@ -1703,7 +1773,7 @@ def _mesh_solid(model, shells, mm, rad, tol, limit, allowance):
 
 
 def _read_solid_meshes(model, tol, limit, skip_unsupported):
-    solids = _inventory(model)
+    solids, surface_models, maps = _inventory(model)
     plans, unsupported, omitted = {}, Counter(), {}
     omitted_solids = {}
     for sid, kind in solids.items():
@@ -1724,7 +1794,9 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         missing = "; ".join("#%d (%s)" % (sid, why) for sid, why in sorted(omitted_solids.items()))
         raise StepError("STEP: unsupported %s; incomplete solids %d/%d: %s"
                         % (_counts(unsupported), len(omitted_solids), len(solids), missing))
-    mm, rad, uncertainty = _units(model, set(solids))
+    representations = list(_representations(model))
+    mm, rad, uncertainty = _units(model, set(solids), representations)
+    placement = _mapped_placement(model, solids, maps, representations, mm, rad) if maps else None
     parts, volumes, open_edges, error, faces_meshed, source_gap = [], [], 0, 0., 0, 0.
     for sid, shells in plans.items():
         # File uncertainty uses at most a quarter of the chord budget. / ファイルの不確かさは弦誤差予算の四分の一まで。
@@ -1734,6 +1806,15 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         except StepError as err:
             raise StepError("STEP: solid #%d: %s" % (sid, err)) from err
         if mesh is not None:
+            if placement is not None:
+                rotation, translation = placement
+                vertices = mesh[0] @ rotation + translation
+                if not np.isfinite(vertices).all():
+                    raise StepError("STEP: a mapped part has non-finite mesh coordinates")
+                moved = np.linalg.norm((vertices - translation) @ rotation.T - mesh[0], axis=1).max()
+                if moved > min(tol / 4, _slop(mesh[0])):
+                    raise StepError("STEP: placing this part would lose too much coordinate precision")
+                mesh = (vertices, mesh[1])
             parts.append(mesh)
             faces_meshed += sum(len(s.faces) for s in shells)
         if volume is not None:
@@ -1751,6 +1832,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
         "solids": len(volumes), "solids_in_file": len(solids), "faces_meshed": faces_meshed,
         "faces_in_file": faces_in_file if len(plans) == len(solids) else None,
         "omitted_solids": sorted(omitted_solids), "omitted_faces": sorted(omitted),
+        "omitted_surface_models": surface_models,
         "unsupported": dict(unsupported), "length_unit_mm": mm, "angle_unit_rad": rad,
         "volume_mm3": math.fsum(volumes) if closed else None, "area_mm2": mesh_area(result),
         "chord_tol_mm": tol, "sampled_chord_error_mm": error, "source_gap_mm": source_gap,
@@ -1777,9 +1859,12 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     ``skip_unsupported=True``, unsupported face or surface types and solid types
     may be omitted.
     A partial result has ``closed=False`` and ``volume_mm3=None``; its area covers
-    the returned triangles. Assembly placements and invalid topology raise
+    the returned triangles. Independent surface models are named in
+    ``omitted_surface_models`` or in a warning when diagnostics are not requested.
+    Assembly placements and invalid topology raise
     even when skipping is enabled.
     未対応・不正な形状や許容誤差超過では例外を返す。省略を明示した場合の部分結果は体積を持たない。
+    独立した曲面モデルの名前は診断または警告に出す。
     """
     tol = float(chord_tol_mm)
     if not (math.isfinite(tol) and tol > 0):
@@ -1810,6 +1895,10 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
         raise
     except (ValueError, IndexError, KeyError, TypeError, OverflowError, RecursionError) as err:
         raise StepError("STEP: invalid entity data: %s" % err) from err
+    if info["omitted_surface_models"] and not return_info:
+        names = [f"{item['name']!r} ({item['type']}, entity #{item['id']})" if item["name"]
+                 else f"{item['type']} (entity #{item['id']})" for item in info["omitted_surface_models"]]
+        warnings.warn("STEP: left out stand-alone surface models " + ", ".join(names), stacklevel=2)
     return (mesh, info) if return_info else mesh
 
 

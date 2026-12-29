@@ -566,6 +566,61 @@ def test_hyperbola_trim_between_vertices_and_wrong_branch():
         S._read_edge(model, edge, {}, tol, 1., 200, 0.)
 
 
+@pytest.mark.parametrize("operator", [False, True])
+def test_single_mapped_solid_is_rigidly_placed(operator):
+    w = W()
+    w.solid(_cube_faces(w, 2, (1, 2, 3)))
+    text = w.text()
+    source = w.n
+    context = source - 1
+    origin = w.ax((1, 0, 0))
+    if operator:
+        x, y = w.dir((0, 1, 0)), w.dir((-1, 0, 0))
+        point = w.pt((8, -4, 7))
+        target = w.add(f"CARTESIAN_TRANSFORMATION_OPERATOR_3D('',#{x},#{y},#{point},1.,$)")
+    else:
+        target = w.ax((8, -4, 7), x=(0, 1, 0))
+    mapping = w.add(f"REPRESENTATION_MAP(#{origin},#{source})")
+    use = w.add(f"MAPPED_ITEM('',#{mapping},#{target})")
+    target_rep = w.add(f"SHAPE_REPRESENTATION('',(#{use}),#{context})")
+
+    def placed():
+        return text.replace("\nENDSEC;\nEND-ISO", "\n" + "\n".join(w.lines[source:]) + "\nENDSEC;\nEND-ISO")
+
+    (vertices, faces), info = _read(placed())
+    assert info["closed"] and info["solids"] == info["solids_in_file"] == 1
+    _assert_wound(faces)
+    np.testing.assert_allclose(vertices.min(0), [4, -4, 10])
+    np.testing.assert_allclose(vertices.max(0), [6, -2, 12])
+    assert info["volume_mm3"] == pytest.approx(8)
+    w.lines[-1] = f"#{target_rep}=SHAPE_REPRESENTATION('',(#{use},#{use}),#{context});"
+    with pytest.raises(S.StepError, match="multiple mapped parts"):
+        _read(placed())
+    w.lines[-1] = f"#{target_rep}=DRAUGHTING_MODEL('',(#{use}),#{context});"
+    (vertices, _), _ = _read(placed())
+    np.testing.assert_allclose(vertices.min(0), [1, 2, 3])
+
+
+def test_solid_and_named_standalone_surface_have_separate_inventory():
+    w = W()
+    w.solid(_cube_faces(w, 2, (0, 0, 0)))
+    sheet = _cube_faces(w, 2, (4, 0, 0))[0]
+    shell = w.add(f"OPEN_SHELL('',(#{sheet}))")
+    model = w.add(f"SHELL_BASED_SURFACE_MODEL('construction sheet',(#{shell}))")
+    text = w.text()
+    text = re.sub(r"(ADVANCED_BREP_SHAPE_REPRESENTATION\('',\(#\d+)", rf"\1,#{model}", text)
+    _, info = _read(text)
+    assert info["solids"] == info["solids_in_file"] == 1 and info["closed"]
+    assert info["volume_mm3"] == pytest.approx(8)
+    assert info["area_mm2"] == pytest.approx(24)
+    assert info["omitted_surface_models"] == [
+        {"id": model, "type": "SHELL_BASED_SURFACE_MODEL", "name": "construction sheet"},
+    ]
+    with pytest.warns(UserWarning, match="construction sheet"):
+        mesh = S.read_step_mesh(text)
+    assert mesh_volume(mesh) == pytest.approx(8)
+
+
 def test_touching_solids_stay_separate_in_read_mesh(tmp_path):
     w = W()
     for lower in ((0, 0, 0), (2, 0, 0)):
