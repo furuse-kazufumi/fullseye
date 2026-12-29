@@ -956,6 +956,30 @@ def _binned(a, b, bins, data_range):
     return fa.ravel(), fb.ravel(), int(bins), (lo, lo + dr)
 
 
+def _joint_byte_counts(a, b, bins, data_range):
+    """バイト組を数え、既存の境界で集計する。 / Count byte pairs, then group them by the original bin edges."""
+    lo = min(float(a.min()), float(b.min()))
+    hi = lo + data_range_of(a, b, data_range=data_range)
+    if hi == lo:
+        return np.histogram2d(a.ravel(), b.ravel(), bins=bins, range=[(lo, hi)] * 2)[0]
+    edges = np.linspace(lo, hi, bins + 1)
+
+    def code(values):
+        ids = np.searchsorted(edges, values, side="right") - 1
+        ids[values == hi] = bins - 1   # 右端だけ閉区間。 / Include the last right edge.
+        return ids
+
+    codes = byte_table(code)
+    valid = (codes >= 0) & (codes < bins)
+    pair = np.left_shift(a, 8, dtype=np.uint16)
+    np.bitwise_or(pair, b, out=pair)
+    counts = np.bincount(pair.ravel(), minlength=256 * 256).reshape(256, 256)
+    ids = codes[valid]
+    group = ids[:, None] * bins + ids[None, :]
+    weights = counts[np.ix_(valid, valid)]
+    return np.bincount(group.ravel(), weights=weights.ravel(), minlength=bins * bins).reshape(bins, bins)
+
+
 def joint_histogram(a, b, bins=64, data_range=None):
     """2 枚の同時ヒストグラム(正規化した同時確率)。
 
@@ -978,8 +1002,14 @@ def joint_histogram(a, b, bins=64, data_range=None):
 
     ``joint_entropy`` / ``mutual_information`` / ``image_entropy`` はこの表から計算する。
     """
-    x, y, nb, rng = _binned(a, b, bins, data_range)
-    h, _, _ = np.histogram2d(x, y, bins=nb, range=[rng, rng])
+    if (type(a) is np.ndarray and type(b) is np.ndarray and a.size >= 16384
+            and a.dtype == b.dtype == np.uint8 and a.shape == b.shape
+            and (data_range is None or type(data_range) in (int, float))
+            and isinstance(bins, (int, np.integer)) and 2 <= bins <= 256):
+        h = _joint_byte_counts(a, b, int(bins), data_range)
+    else:
+        x, y, nb, rng = _binned(a, b, bins, data_range)
+        h, _, _ = np.histogram2d(x, y, bins=nb, range=[rng, rng])
     total = h.sum()
     if total == 0:
         raise MetricContractError("no samples fell inside the data range; check data_range")
