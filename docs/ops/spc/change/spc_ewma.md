@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.10  # fullseye lib version this note was generated for
+version: 1.3.11  # fullseye lib version this note was generated for
 ---
 
 # spc_ewma — SPC `change` op
@@ -37,7 +37,8 @@ catches small sustained shifts that a single-point Shewhart chart misses; ``lam`
 trades memory (small = long memory, sensitive to small shifts) against speed.
 
 Returns a dict with the ``z`` / ``ucl`` / ``lcl`` arrays, the integer ``alarms``
-indices (``z_i`` outside its limits), the first alarm index (or ``-1``), the
+indices (``z_i`` outside its limits), those of them above the upper limit
+(``alarms_above``; the others are below the lower one), the first alarm index (or ``-1``), the
 asymptotic ``ucl_inf`` / ``lcl_inf``, and the echoed ``target`` / ``lam`` / ``L``
 / ``sigma`` / ``in_control``.
 

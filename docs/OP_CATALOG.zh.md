@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(528 例)
+### 2-D 图像/信号/几何(529 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -42,6 +42,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `inspection_result_to_factory` — op:(没有 op 笔记链接到此例) `py -3.11 examples/inspection_result_to_factory.py`
 - `robot_frames_error` — op: `frame_from_marks`, `frame_hand_eye`, `frame_lookup`, `frame_pose`, `frame_pose_as`, `frame_tree` `py -3.11 examples/robot_frames_error.py`
 - `arm_writes_text` — op: `arm_clearance`, `arm_fk`, `arm_path`, `arm_path_error`, `arm_preset`, `arm_with_tool`, `arm_writing_path`, `quantize`, `text_strokes` `py -3.11 examples/arm_writes_text.py`
+- `arm_effort` — op: `arm_clearance`, `arm_fk`, `arm_preset`, `arm_with_tool`, `effort_cost`, `gravity_torque`, `least_effort_pose`, `potential_energy` `py -3.11 examples/arm_effort.py`
 - `arm_picks_box` — op: `arm_fk`, `arm_free_path`, `arm_gripper_clearance`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_reach`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_picks_box.py`
 - `arm_carries_bar` — op: `arm_clearance`, `arm_fk`, `arm_free_path`, `arm_grasp`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_release`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_carries_bar.py`
 - `arm_to_moveit` — op: `arm_attach`, `arm_clearance`, `arm_fk`, `arm_from_urdf`, `arm_grasp`, `arm_preset`, `arm_scene_read`, `arm_scene_write`, `arm_srdf_read`, `arm_urdf_write`, `arm_with_rods`, `arm_with_tool` `py -3.11 examples/arm_to_moveit.py`
@@ -907,9 +908,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4062 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 791 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -3813,7 +3814,7 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: 无 — 非极大值抑制(3.39 节)。像素 (x, y) 仅当在窗口内**对前面的邻居(上方各行以及同一行左侧)≥、对后面的邻居 >** 时才保留(REQ-0337)。平坦峰顶只保留 1 个像素正是由于这种不对称。*mask* 的非零像素不参与比较，原样保留 (也不用于其他像素的比较，REQ-0336)。被抑制的像素在 U8 时为 0，S16 时为 INT16_MIN(REQ-0335)。超出窗口的邻居不比较。 · 示例: `gallery_openvx_spec_values`
 
-### drive (787 ops / 62 categories)
+### drive (791 ops / 62 categories)
 
 名字是驾驶，内容却是**物理仿真与机器人 PoC 的台账**: 除驾驶(赛道、交通、决策、CARLA / CommonRoad)外，触觉(tac*)、peg-in-hole(peg*)、抛光(polish)、磨削(grind)、切削(cutting)、粉体(granular / scoop)、粉末 X 射线衍射(pxrd)、球类(ball / puck)等作为类别共存其中。请按类别名查找。
 
@@ -3832,10 +3833,10 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `vda5050_order` `table → table` GPU: 无 — 将 1 台车的计划(格子序列)转换为 VDA 5050 的 order(dict)。去除等待，以格子中心为节点。 · 示例: `poc_agv_fleet`
 - `warehouse_grid` `无输入 → any` GPU: 无 — 由货架行与通道构成的仓库网格(True = 可行驶)。 · 示例: `poc_agv_fleet`
 
-#### drive / armkin (27)
+#### drive / armkin (31)
 - `arm_attach` `table × any × any × matrix → table` GPU: 无 — 机械臂持有的零件（长方体、点云或曲面）：随末端一起运动，并像机械臂自身一样参与比较。 · 示例: `arm_to_moveit`
-- `arm_clearance` `table × matrix → table` GPU: 无 — 把机械臂视为粗杆时，它与纸面、地面及自身之间的最小间隙；负值表示穿透。 · 示例: `arm_carries_bar`, `arm_to_moveit`, `arm_writes_text`
-- `arm_fk` `table × signal → table` GPU: 无 — 机械臂的正运动学：每个关节和工具末端的位置与姿态。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_clearance` `table × matrix → table` GPU: 无 — 把机械臂视为粗杆时，它与纸面、地面及自身之间的最小间隙；负值表示穿透。 · 示例: `arm_carries_bar`, `arm_effort`, `arm_to_moveit`, `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: 无 — 机械臂的正运动学：每个关节和工具末端的位置与姿态。 · 示例: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_free_path` `table × signal × signal → table` GPU: 无 — 寻找从当前姿态到目标、不碰到周围物体的关节值序列；找到时，整段运动都已验证。 · 示例: `arm_carries_bar`, `arm_picks_box`
 - `arm_from_dh` `matrix → table` GPU: 无 — 由 Denavit-Hartenberg 参数表建立机械臂，每个关节一行 ``(theta_offset, d, a, alpha)``。
 - `arm_from_urdf` `any → table` GPU: 无 — 从 URDF 读取机械臂：两个连杆之间依次相连的关节（``revolute``、``continuous``、``prismatic``、``fixed``）。 · 示例: `arm_to_moveit`
@@ -3849,7 +3850,7 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `arm_motion_clearance` `table × matrix → table` GPU: 无 — 机械臂整个运动过程中的最小间隙，以及在任何位置（包括各行之间）都不会低于的值。 · 示例: `arm_carries_bar`, `arm_picks_box`
 - `arm_path` `table × points × vector → table` GPU: 无 — 笔沿路径运动时各关节角随时间的变化：对整条路径一次性选择逆解分支。 · 示例: `arm_writes_text`
 - `arm_path_error` `table × matrix × points → table` GPU: 无 — 所画的线与目标线相差多少毫米：把关节角代回正运动学后测量。 · 示例: `arm_writes_text`
-- `arm_preset` `无输入 → table` GPU: 无 — 按厂家公布的数值建立实际型号的机械臂：``"ur5e"``（Universal Robots，6 个关节）。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_preset` `无输入 → table` GPU: 无 — 按厂家公布的数值建立实际型号的机械臂：``"ur5e"``（Universal Robots，6 个关节）。 · 示例: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_reach` `table × matrix → table` GPU: 无 — 众多位姿中机械臂能到达哪些、余量多大、其余为何不行：一张表、一个条件、最好的在前。 · 示例: `arm_picks_box`
 - `arm_release` `table × any × any × signal → table` GPU: 无 — 松开的瞬间：机械臂持有的零件在所到之处重新成为单元中的物体。 · 示例: `arm_carries_bar`
 - `arm_scene_read` `table → table` GPU: 无 — 读取 ``PlanningScene`` 消息（字典，例如来自 ``json.load``），得到供 ``arm_clearance`` 使用的 ``things`` 和持有的零件。 · 示例: `arm_to_moveit`
@@ -3857,8 +3858,12 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `arm_srdf_read` `any → table` GPU: 无 — 读取 SRDF 对机器人的描述：规划组、命名姿态、末端执行器以及不比较的连杆对。 · 示例: `arm_to_moveit`
 - `arm_urdf_write` `table → table` GPU: 无 — 以 URDF 文本写出机械臂，并附带写明规划组和不需比较的连杆对的 SRDF。 · 示例: `arm_to_moveit`
 - `arm_with_rods` `table × any → table` GPU: 无 — 把夹爪或搬运中的零件作为随末端移动的粗杆加到机械臂上；只用于间隙计算，不影响运动学。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`
-- `arm_with_tool` `table × scalar → table` GPU: 无 — 给同一机械臂装上笔或其他直形工具：末端移到 ``offset_m + length_m * direction``。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_with_tool` `table × scalar → table` GPU: 无 — 给同一机械臂装上笔或其他直形工具：末端移到 ``offset_m + length_m * direction``。 · 示例: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_writing_path` `any × matrix → table` GPU: 无 — 在纸面上描线的笔尖空间路径，笔画之间抬笔。 · 示例: `arm_writes_text`
+- `effort_cost` `table × signal × signal × matrix → table` GPU: 无 — 重力力矩和相对当前关节角的移动代价。 · 示例: `arm_effort`
+- `gravity_torque` `table × signal × signal × matrix → signal` GPU: 无 — 使机械臂和负载保持静止的带符号关节力矩（N m）。 · 示例: `arm_effort`
+- `least_effort_pose` `table × matrix × signal × matrix → table` GPU: 无 — 根据重力力矩和关节移动选择满足末端目标的姿态。 · 示例: `arm_effort`
+- `potential_energy` `table × signal × signal × matrix → scalar` GPU: 无 — 由世界坐标系中的高度求重力势能（J）。 · 示例: `arm_effort`
 - `text_strokes` `any × scalar → table` GPU: 无 — 供笔使用的一行文字笔画：以米为单位的折线，x 向右，y 从基线向上。 · 示例: `arm_writes_text`
 
 #### drive / ball (33)

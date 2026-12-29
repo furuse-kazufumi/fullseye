@@ -9,7 +9,7 @@ gpu: あり(gray_tophat)
 examples: [degenerate_inputs, example_scratch_width, gallery2d_morphology, mcp_task_score, poc_search_sweep_width, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.10  # fullseye lib version this note was generated for
+version: 1.3.11  # fullseye lib version this note was generated for
 ---
 
 # tophat — 2D `morphology` op

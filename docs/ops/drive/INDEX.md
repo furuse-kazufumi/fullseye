@@ -1,4 +1,4 @@
-# DRIVE operator help — 787 ops in 62 categories
+# DRIVE operator help — 791 ops in 62 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/drive/<category>/<op>.md` を走査。
 
@@ -8,9 +8,9 @@
 
 [adg_build](agv/adg_build.md) · [adg_execute](agv/adg_execute.md) · [grid_distances](agv/grid_distances.md) · [mapf_cbs](agv/mapf_cbs.md) · [mapf_ecbs](agv/mapf_ecbs.md) · [mapf_joint_astar](agv/mapf_joint_astar.md) · [mapf_prioritized](agv/mapf_prioritized.md) · [naive_execute](agv/naive_execute.md) · [plan_conflicts](agv/plan_conflicts.md) · [plan_cost](agv/plan_cost.md) · [vda5050_check](agv/vda5050_check.md) · [vda5050_order](agv/vda5050_order.md) · [warehouse_grid](agv/warehouse_grid.md)
 
-### armkin (27)
+### armkin (31)
 
-[arm_attach](armkin/arm_attach.md) · [arm_clearance](armkin/arm_clearance.md) · [arm_fk](armkin/arm_fk.md) · [arm_free_path](armkin/arm_free_path.md) · [arm_from_dh](armkin/arm_from_dh.md) · [arm_from_urdf](armkin/arm_from_urdf.md) · [arm_grasp](armkin/arm_grasp.md) · [arm_gripper_clearance](armkin/arm_gripper_clearance.md) · [arm_ik](armkin/arm_ik.md) · [arm_ik_numeric](armkin/arm_ik_numeric.md) · [arm_ik_pen](armkin/arm_ik_pen.md) · [arm_jacobian](armkin/arm_jacobian.md) · [arm_manipulability](armkin/arm_manipulability.md) · [arm_motion_clearance](armkin/arm_motion_clearance.md) · [arm_path](armkin/arm_path.md) · [arm_path_error](armkin/arm_path_error.md) · [arm_preset](armkin/arm_preset.md) · [arm_reach](armkin/arm_reach.md) · [arm_release](armkin/arm_release.md) · [arm_scene_read](armkin/arm_scene_read.md) · [arm_scene_write](armkin/arm_scene_write.md) · [arm_srdf_read](armkin/arm_srdf_read.md) · [arm_urdf_write](armkin/arm_urdf_write.md) · [arm_with_rods](armkin/arm_with_rods.md) · [arm_with_tool](armkin/arm_with_tool.md) · [arm_writing_path](armkin/arm_writing_path.md) · [text_strokes](armkin/text_strokes.md)
+[arm_attach](armkin/arm_attach.md) · [arm_clearance](armkin/arm_clearance.md) · [arm_fk](armkin/arm_fk.md) · [arm_free_path](armkin/arm_free_path.md) · [arm_from_dh](armkin/arm_from_dh.md) · [arm_from_urdf](armkin/arm_from_urdf.md) · [arm_grasp](armkin/arm_grasp.md) · [arm_gripper_clearance](armkin/arm_gripper_clearance.md) · [arm_ik](armkin/arm_ik.md) · [arm_ik_numeric](armkin/arm_ik_numeric.md) · [arm_ik_pen](armkin/arm_ik_pen.md) · [arm_jacobian](armkin/arm_jacobian.md) · [arm_manipulability](armkin/arm_manipulability.md) · [arm_motion_clearance](armkin/arm_motion_clearance.md) · [arm_path](armkin/arm_path.md) · [arm_path_error](armkin/arm_path_error.md) · [arm_preset](armkin/arm_preset.md) · [arm_reach](armkin/arm_reach.md) · [arm_release](armkin/arm_release.md) · [arm_scene_read](armkin/arm_scene_read.md) · [arm_scene_write](armkin/arm_scene_write.md) · [arm_srdf_read](armkin/arm_srdf_read.md) · [arm_urdf_write](armkin/arm_urdf_write.md) · [arm_with_rods](armkin/arm_with_rods.md) · [arm_with_tool](armkin/arm_with_tool.md) · [arm_writing_path](armkin/arm_writing_path.md) · [effort_cost](armkin/effort_cost.md) · [gravity_torque](armkin/gravity_torque.md) · [least_effort_pose](armkin/least_effort_pose.md) · [potential_energy](armkin/potential_energy.md) · [text_strokes](armkin/text_strokes.md)
 
 ### ball (33)
 

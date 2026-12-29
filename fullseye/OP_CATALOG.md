@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(528 例)
+### 2-D 画像/信号/幾何(529 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -40,6 +40,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **部品を測って判定し、結果を 1 つの形で工場のシステムへ渡す** — 良品・穴の大きすぎる物・部品の無い画像の 3 枚を測り、判定し、同じ形の結果にして MQTT で送る。受け手がいない間は手元にたまり、検査は止まらない。同じ結果を Excel 用の CSV にも書く。 `py -3.11 examples/inspection_result_to_factory.py`
 - **カメラで見つけた部品を、ロボットの台から見た姿勢にし、手先のずれを言う** — 校正板からカメラと手先の関係を出し、部品の印から部品の姿勢を出し、台 → 手先 → カメラ → 部品 を木にまとめる。部品を台から見た姿勢と誤差の合計、一番効く姿勢を答え、真値と 20,000 回のふらしで確かめる。計算だけで、実機は動かさない。 `py -3.11 examples/robot_frames_error.py`
 - **ロボットの腕(UR5e)が傾いた紙に文字を書く計算** — 文字を線にし、傾いた紙に置き、ペンを持つ 6 軸の腕の関節角を道筋全体で選ぶ。関節角から戻した線と元の線のずれ、紙からの浮き、関節の速さ、紙・床・腕自身とのすき間を測る。計算だけで、実機は動かさない。 `py -3.11 examples/arm_writes_text.py`
+- **同じ把持姿勢を支える腕の形を荷重ごとに選ぶ** — UR5e が同じ位置・向きで把持するときの重力トルクと関節の移動を比べる。選んだ姿勢の手先とトルクを独立の計算で検算する。 `py -3.11 examples/arm_effort.py`
 - **ばらばらの箱から 1 つを選び、ロボットの腕(UR5e)が壁を越えてトレーへ運ぶ計算** — つかみ方の候補ごとに、届くか・関節の余裕・すき間を 1 つの表にして条件で選ぶ。箱の上へ下り、持ち上げ、壁を越え、トレーに置くまでの動きを、道の途中も含めてぶつからない事を確かめる。計算だけで、実機は動かさない。 `py -3.11 examples/arm_picks_box.py`
 - **ロボットの腕(UR5e)が 300 mm の棒を、棒より狭い門へ向きを替えて通す計算** — つかんだ物を arm_grasp で腕の一部にし、道を探す。手が空だと思って探した道は棒が壁に入り、棒も見た道は棒を回して通る。つかみのずれ(位置と角度)の分も余裕に足す。重さは見ない。計算だけで、実機は動かさない。 `py -3.11 examples/arm_carries_bar.py`
 - **ロボットの腕(UR5e)と持ち物と周りの物を、MoveIt が読む形で書き出す** — 腕を URDF と SRDF に、つかんだ箱・机・壁を PlanningScene の形の JSON に書き、読み戻して、同じ関節角から同じ手先の位置と同じすき間になる事を確かめる。形で言えない事は注に出る。ROS は要らない。計算だけで、実機は動かさない。 `py -3.11 examples/arm_to_moveit.py`
@@ -905,9 +906,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4062 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 791 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(964 ops / 49 categories)
 
@@ -3811,7 +3812,7 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### vx / suppress(1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: なし — 非極大の抑制(3.39 節)。画素 (x, y) は、窓の中で**自分より前(上の行と、同じ行の左)の隣には ≥、後ろの隣には >** の ときだけ残る(REQ-0337)。平らな頂上が 1 画素だけ残るのはこの非対称のため。*mask* の非ゼロ画素は比べず、そのまま残す (他の画素の比較にも使わない、REQ-0336)。抑制した画素は U8 なら 0、S16 なら INT16_MIN(REQ-0335)。窓の外にはみ出す隣は比べない。 · 例: `gallery_openvx_spec_values`
 
-### drive(787 ops / 62 categories)
+### drive(791 ops / 62 categories)
 
 名前は運転だが、中身は**物理シミュレーションとロボットの PoC の台帳**: 運転(コース・交通・判断・CARLA / CommonRoad)に加え、触覚(tac*)・peg-in-hole(peg*)・研磨(polish)・研削(grind)・切削(cutting)・粉体(granular / scoop)・粉末 X 線回折(pxrd)・球技(ball / puck)などがカテゴリとして同居している。カテゴリ名で引くこと。
 
@@ -3830,10 +3831,10 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `vda5050_order` `table → table` GPU: なし — 1 台の計画(マスの列)を VDA 5050 の order(dict)にする。待ちは除き、マスの中心をノードにする。 · 例: `poc_agv_fleet`
 - `warehouse_grid` `入力なし → any` GPU: なし — 棚の列と通路でできた倉庫の格子(True = 走れる)。 · 例: `poc_agv_fleet`
 
-#### drive / armkin(27)
+#### drive / armkin(31)
 - `arm_attach` `table × any × any × matrix → table` GPU: なし — The arm holding a part: a box, a cloud of points or a surface that moves with the tip and is compared like the arm itself. · 例: `arm_to_moveit`
-- `arm_clearance` `table × matrix → table` GPU: なし — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · 例: `arm_carries_bar`, `arm_to_moveit`, `arm_writes_text`
-- `arm_fk` `table × signal → table` GPU: なし — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · 例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_clearance` `table × matrix → table` GPU: なし — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · 例: `arm_carries_bar`, `arm_effort`, `arm_to_moveit`, `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: なし — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · 例: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_free_path` `table × signal × signal → table` GPU: なし — Joint values from where the arm stands to a goal, without touching the things around: looked for, and proved if found. · 例: `arm_carries_bar`, `arm_picks_box`
 - `arm_from_dh` `matrix → table` GPU: なし — Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.
 - `arm_from_urdf` `any → table` GPU: なし — Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``). · 例: `arm_to_moveit`
@@ -3847,7 +3848,7 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `arm_motion_clearance` `table × matrix → table` GPU: なし — Smallest gap of an arm along a whole motion, with a value it cannot fall below anywhere, also between the rows. · 例: `arm_carries_bar`, `arm_picks_box`
 - `arm_path` `table × points × vector → table` GPU: なし — Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once. · 例: `arm_writes_text`
 - `arm_path_error` `table × matrix × points → table` GPU: なし — How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics. · 例: `arm_writes_text`
-- `arm_preset` `入力なし → table` GPU: なし — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · 例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_preset` `入力なし → table` GPU: なし — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · 例: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_reach` `table × matrix → table` GPU: なし — Which of many poses can the arm take up, how well, and why not the others: one table, a condition, the best first. · 例: `arm_picks_box`
 - `arm_release` `table × any × any × signal → table` GPU: なし — The moment of letting go: what the arm holds becomes a thing in the cell again, where the arm has brought it. · 例: `arm_carries_bar`
 - `arm_scene_read` `table → table` GPU: なし — What a ``PlanningScene`` message says (a dict, for example from ``json.load``), as ``things`` for ``arm_clearance`` and held parts. · 例: `arm_to_moveit`
@@ -3855,8 +3856,12 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `arm_srdf_read` `any → table` GPU: なし — What an SRDF says about a robot: groups, named positions, end effectors and the pairs of links that are not compared. · 例: `arm_to_moveit`
 - `arm_urdf_write` `table → table` GPU: なし — The arm as the text of a URDF, with an SRDF that names the group and the pairs of links not to be compared. · 例: `arm_to_moveit`
 - `arm_with_rods` `table × any → table` GPU: なし — The arm with a gripper or a carried part, as thick rods that move with the tip; for the gaps, not for the kinematics. · 例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`
-- `arm_with_tool` `table × scalar → table` GPU: なし — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · 例: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_with_tool` `table × scalar → table` GPU: なし — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · 例: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_writing_path` `any × matrix → table` GPU: なし — Path of a pen tip in space for strokes on a sheet of paper, with the pen lifted between the strokes. · 例: `arm_writes_text`
+- `effort_cost` `table × signal × signal × matrix → table` GPU: なし — 重力トルクと現在角からの移動の費用。Cost of gravity torque and travel from the present joint angles. · 例: `arm_effort`
+- `gravity_torque` `table × signal × signal × matrix → signal` GPU: なし — 重力に抗して姿勢を保つ関節トルク（N m）。Signed joint torques that hold the arm and payload still (N m). · 例: `arm_effort`
+- `least_effort_pose` `table × matrix × signal × matrix → table` GPU: なし — 手先の目標を満たす腕の姿勢を重力と移動で選ぶ。Choose a posture that reaches the target with low effort. · 例: `arm_effort`
+- `potential_energy` `table × signal × signal × matrix → scalar` GPU: なし — 世界座標の高さから重力位置エネルギー（J）を求める。Gravitational potential energy (J) from world z. · 例: `arm_effort`
 - `text_strokes` `any × scalar → table` GPU: なし — A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line. · 例: `arm_writes_text`
 
 #### drive / ball(33)

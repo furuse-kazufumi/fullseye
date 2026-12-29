@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4056,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3092,
   "nary": 17,
   "registry": 935
  },
@@ -10477,6 +10477,23 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "effort_cost",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "elastic_deform",
    "halcon": "",
    "in_sort": "points",
@@ -15622,6 +15639,23 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "gravity_torque",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "signal",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "gray_histo",
    "halcon": "gray_histo",
    "in_sort": "image2d",
@@ -19453,6 +19487,23 @@
     "matrix"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "least_effort_pose",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "led_spectrum",
@@ -28892,6 +28943,23 @@
     "position"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "potential_energy",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "scalar",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal",
+    "matrix"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "potential_flow_cylinder",

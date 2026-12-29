@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (528 examples)
+### 2-D image / signal / geometry (529 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -42,6 +42,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `inspection_result_to_factory` — ops: (not linked from any op note) `py -3.11 examples/inspection_result_to_factory.py`
 - `robot_frames_error` — ops: `frame_from_marks`, `frame_hand_eye`, `frame_lookup`, `frame_pose`, `frame_pose_as`, `frame_tree` `py -3.11 examples/robot_frames_error.py`
 - `arm_writes_text` — ops: `arm_clearance`, `arm_fk`, `arm_path`, `arm_path_error`, `arm_preset`, `arm_with_tool`, `arm_writing_path`, `quantize`, `text_strokes` `py -3.11 examples/arm_writes_text.py`
+- `arm_effort` — ops: `arm_clearance`, `arm_fk`, `arm_preset`, `arm_with_tool`, `effort_cost`, `gravity_torque`, `least_effort_pose`, `potential_energy` `py -3.11 examples/arm_effort.py`
 - `arm_picks_box` — ops: `arm_fk`, `arm_free_path`, `arm_gripper_clearance`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_reach`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_picks_box.py`
 - `arm_carries_bar` — ops: `arm_clearance`, `arm_fk`, `arm_free_path`, `arm_grasp`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_release`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_carries_bar.py`
 - `arm_to_moveit` — ops: `arm_attach`, `arm_clearance`, `arm_fk`, `arm_from_urdf`, `arm_grasp`, `arm_preset`, `arm_scene_read`, `arm_scene_write`, `arm_srdf_read`, `arm_urdf_write`, `arm_with_rods`, `arm_with_tool` `py -3.11 examples/arm_to_moveit.py`
@@ -907,9 +908,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4058 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4062 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 791 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -3813,7 +3814,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: none — Non-maximum suppression (Section 3.39). A pixel (x, y) survives only if, within the window, it is **≥ its preceding neighbors (the row above and the left in the same row) and > its following neighbors** (REQ-0337). This asymmetry is why exactly 1 pixel survives on a flat peak. Nonzero pixels of *mask* are not compared and are kept as is (nor are they used in comparisons for other pixels, REQ-0336). Suppressed pixels become 0 for U8 and INT16_MIN for S16 (REQ-0335). Neighbors that fall outside the window are not compared. · examples: `gallery_openvx_spec_values`
 
-### drive (787 ops / 62 categories)
+### drive (791 ops / 62 categories)
 
 The name says driving, but the content is a **ledger of physics-simulation and robot PoCs**: besides driving (courses, traffic, decisions, CARLA / CommonRoad), categories such as touch (tac*), peg-in-hole (peg*), polishing (polish), grinding (grind), cutting (cutting), granular media (granular / scoop), powder X-ray diffraction (pxrd) and ball games (ball / puck) live side by side. Look things up by category name.
 
@@ -3832,10 +3833,10 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `vda5050_order` `table → table` GPU: none — Turns the plan of 1 vehicle (sequence of cells) into a VDA 5050 order (dict). Waits are removed, and the cell centers become nodes. · examples: `poc_agv_fleet`
 - `warehouse_grid` `no input → any` GPU: none — Warehouse grid made of shelf rows and aisles (True = drivable). · examples: `poc_agv_fleet`
 
-#### drive / armkin (27)
+#### drive / armkin (31)
 - `arm_attach` `table × any × any × matrix → table` GPU: none — The arm holding a part: a box, a cloud of points or a surface that moves with the tip and is compared like the arm itself. · examples: `arm_to_moveit`
-- `arm_clearance` `table × matrix → table` GPU: none — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · examples: `arm_carries_bar`, `arm_to_moveit`, `arm_writes_text`
-- `arm_fk` `table × signal → table` GPU: none — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_clearance` `table × matrix → table` GPU: none — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · examples: `arm_carries_bar`, `arm_effort`, `arm_to_moveit`, `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: none — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · examples: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_free_path` `table × signal × signal → table` GPU: none — Joint values from where the arm stands to a goal, without touching the things around: looked for, and proved if found. · examples: `arm_carries_bar`, `arm_picks_box`
 - `arm_from_dh` `matrix → table` GPU: none — Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.
 - `arm_from_urdf` `any → table` GPU: none — Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``). · examples: `arm_to_moveit`
@@ -3849,7 +3850,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `arm_motion_clearance` `table × matrix → table` GPU: none — Smallest gap of an arm along a whole motion, with a value it cannot fall below anywhere, also between the rows. · examples: `arm_carries_bar`, `arm_picks_box`
 - `arm_path` `table × points × vector → table` GPU: none — Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once. · examples: `arm_writes_text`
 - `arm_path_error` `table × matrix × points → table` GPU: none — How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics. · examples: `arm_writes_text`
-- `arm_preset` `no input → table` GPU: none — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_preset` `no input → table` GPU: none — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · examples: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_reach` `table × matrix → table` GPU: none — Which of many poses can the arm take up, how well, and why not the others: one table, a condition, the best first. · examples: `arm_picks_box`
 - `arm_release` `table × any × any × signal → table` GPU: none — The moment of letting go: what the arm holds becomes a thing in the cell again, where the arm has brought it. · examples: `arm_carries_bar`
 - `arm_scene_read` `table → table` GPU: none — What a ``PlanningScene`` message says (a dict, for example from ``json.load``), as ``things`` for ``arm_clearance`` and held parts. · examples: `arm_to_moveit`
@@ -3857,8 +3858,12 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `arm_srdf_read` `any → table` GPU: none — What an SRDF says about a robot: groups, named positions, end effectors and the pairs of links that are not compared. · examples: `arm_to_moveit`
 - `arm_urdf_write` `table → table` GPU: none — The arm as the text of a URDF, with an SRDF that names the group and the pairs of links not to be compared. · examples: `arm_to_moveit`
 - `arm_with_rods` `table × any → table` GPU: none — The arm with a gripper or a carried part, as thick rods that move with the tip; for the gaps, not for the kinematics. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`
-- `arm_with_tool` `table × scalar → table` GPU: none — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_with_tool` `table × scalar → table` GPU: none — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · examples: `arm_carries_bar`, `arm_effort`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_writing_path` `any × matrix → table` GPU: none — Path of a pen tip in space for strokes on a sheet of paper, with the pen lifted between the strokes. · examples: `arm_writes_text`
+- `effort_cost` `table × signal × signal × matrix → table` GPU: none — Cost of gravity torque and travel from the present joint angles. · examples: `arm_effort`
+- `gravity_torque` `table × signal × signal × matrix → signal` GPU: none — Signed joint torques that hold the arm and payload still (N m). · examples: `arm_effort`
+- `least_effort_pose` `table × matrix × signal × matrix → table` GPU: none — Choose a posture that reaches the target with low effort. · examples: `arm_effort`
+- `potential_energy` `table × signal × signal × matrix → scalar` GPU: none — Gravitational potential energy (J) from world-frame heights. · examples: `arm_effort`
 - `text_strokes` `any × scalar → table` GPU: none — A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line. · examples: `arm_writes_text`
 
 #### drive / ball (33)
