@@ -108,6 +108,11 @@ def test_random_scale_sweep_matches_per_window_oracle():
         assert np.max(np.abs(actual - _oracle(template, image))) < 1e-9
 
 
+#: Times of the yardstick. Measured on 2026-12-30: 1.70 and 0.12 on Windows, 1.84 and 0.14 on Linux. The limits in seconds before (0.0305 and
+#: 0.005) were 2.0 and 0.33 on that Windows computer.
+NORMAL_LIMIT, CONSTANT_LIMIT = 2.6, 0.3
+
+
 @pytest.mark.skipif(bool(os.environ.get("PYTEST_XDIST_WORKER")),
                     reason="timing gate must run alone")
 def test_512_square_performance_guards():
@@ -115,17 +120,27 @@ def test_512_square_performance_guards():
     template = rng.random((32, 32))
     normal = rng.random((512, 512))
     constant = np.ones((512, 512))
-    for image in (normal, constant):
-        matching._ncc_map(template, image)
+    padded = np.zeros((576, 576))
+    padded[:512, :512] = normal
 
-    def best(image):
-        samples = []
-        for _ in range(15):
+    def reference():
+        np.fft.irfft2(np.fft.rfft2(padded) * 0.5)
+        for values in (normal, normal * normal):
+            np.cumsum(np.cumsum(values, axis=0), axis=1)
+        np.sqrt(np.maximum(normal * normal - 0.5 * normal, 0.0)) / (normal + 1.0)
+
+    # The yardstick is the kinds of work of the operator (transforms, running sums, arithmetic) in the same run, taken in turn with the operator: a busy or slow computer slows both.
+    # Processor time is no use here: on Windows it moves in steps of 16 ms.
+    work = {"normal": lambda: matching._ncc_map(template, normal), "constant": lambda: matching._ncc_map(template, constant),
+            "reference": reference}
+    best = dict.fromkeys(work, float("inf"))
+    for turn in range(16):
+        for name, run in work.items():
             start = time.perf_counter()
-            matching._ncc_map(template, image)
-            samples.append(time.perf_counter() - start)
-        return min(samples)
-
-    # This branch measured 0.0234464 s before the change on the same host.
-    assert best(normal) <= 0.0234464 * 1.3
-    assert best(constant) < 0.005
+            run()
+            if turn:                                      # the first turn only fills the caches
+                best[name] = min(best[name], time.perf_counter() - start)
+    normal_ratio, constant_ratio = (best[k] / best["reference"] for k in ("normal", "constant"))
+    print("NCC / reference: normal %.2f constant %.3f (reference %.2f ms)" % (normal_ratio, constant_ratio, 1e3 * best["reference"]))
+    assert normal_ratio <= NORMAL_LIMIT
+    assert constant_ratio <= CONSTANT_LIMIT

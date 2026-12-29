@@ -1359,10 +1359,15 @@ class Scene:
                 F = np.concatenate([F, np.arange(len(x), len(x) + len(u)).reshape(-1, 3)])
                 x, y, z, number = np.concatenate([x, u]), np.concatenate([y, v]), np.concatenate([z, d]), np.concatenate([number, which])
         index, edge_on = raster_faces(x, y, z, F, w, h, slack=slack, inverse=ok is not None)
+        line = None                                                         # the pixels that show a triangle from its side
         if ok is None and edge_on.size:
             raster_lines(x, y, z, F, edge_on, index, max(1, round(1.6 * ratio)))
+            line = np.zeros(len(F), bool)
+            line[edge_on] = True
         flat = np.flatnonzero(index >= 0)
         f = index.ravel()[flat]
+        if line is not None:
+            line = np.flatnonzero(line[f])
         if number is not None:
             f = number[f].astype(np.int32)
             index.ravel()[flat] = f
@@ -1377,6 +1382,10 @@ class Scene:
                 b, edge = _inside(x, y, tri, flat % w + 0.5, flat // w + 0.5)
             else:
                 b, edge = self._inside_walk(cam, tri, flat % w + 0.5, flat // w + 0.5, w, h, wire)
+            if line is not None and line.size:                              # such a triangle has no inside: where along it the pixel is
+                for one, along in zip(b, _along(x, y, tri[line], flat[line] % w + 0.5, flat[line] // w + 0.5)):
+                    one[line] = along
+                edge[line] = np.inf
             if by_corner:
                 colour = sum(b[i][:, None] * self.rgb[tri[:, i]] for i in range(3))
             if self.smooth is not None:
@@ -1385,6 +1394,8 @@ class Scene:
         bright = _light(normal, cam.turn())
         if wire:
             bright = bright * np.where(edge < 0.55 * ratio, 0.45, 1.0)
+        if line is not None:                                                # neither side is seen, so no light falls on it: its own colour
+            bright[line] = 1.0
         rgb.reshape(-1, 3)[flat] = np.clip(colour * bright[:, None], 0, 255)
         return index
 
@@ -1556,6 +1567,19 @@ class Scene:
         elif "values" in self.arrays and (self.F is None or self.meta.get("by_face")):
             out["value"] = self.arrays["values"][i].item()
         return out
+
+
+def _along(x, y, tri, px, py):
+    """Weights of the three corners for triangles that are seen as a line: by the place of the pixel along the longest side."""
+    X, Y = x[tri], y[tri]
+    sides = np.stack([np.hypot(X[:, (i + 1) % 3] - X[:, i], Y[:, (i + 1) % 3] - Y[:, i]) for i in range(3)], 1)
+    row, a = np.arange(len(tri)), sides.argmax(axis=1)
+    b = (a + 1) % 3
+    dx, dy = X[row, b] - X[row, a], Y[row, b] - Y[row, a]
+    t = np.clip(((px - X[row, a]) * dx + (py - Y[row, a]) * dy) / np.maximum(dx * dx + dy * dy, 1e-20), 0.0, 1.0)
+    weights = np.zeros((3, len(tri)), np.float32)
+    weights[a, row], weights[b, row] = 1.0 - t, t
+    return weights
 
 
 def _inside(x, y, tri, px, py):

@@ -26,6 +26,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `cloud_select_groups` had the same mix-up and now name the group.
 - `python -m fullseye ...`, `python -m fullseye.sdk` and `python -m fullseye.rag_setup` always load Fullseye's own modules from where Fullseye is
   installed. A file in the working folder with the same name is no longer read by these commands. The working folder is searched last.
+- In the 3-D window a flat face that is seen exactly from its side is a line in the colour of the thing. It was black with colours at the corners,
+  and dark otherwise.
 - The keyboard window of Studio measures its row height with the font that its style sheet gives.
 
 ## 1.4.0 — 2026-12-30
