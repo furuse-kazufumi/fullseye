@@ -94,9 +94,9 @@ def analyze():
     groups = {}
     for op in ops.REGISTRY:
         h = (op.halcon or "").strip()
-        if not h or op.in_sort not in ("image", "region"):
+        if not h or op.in_kind not in ("image", "region"):
             continue
-        groups.setdefault((h, op.in_sort, op.out_sort), []).append(op)
+        groups.setdefault((h, op.in_kind, op.out_kind), []).append(op)
     multi = {k: v for k, v in groups.items() if len(v) >= 2}
 
     imgs = _holdout()

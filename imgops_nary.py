@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
+from _data_kind import kind_fields as _kind_fields
 from lazy_scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,6 +40,7 @@ def _u8(x):
     return (_f(x) * 255).astype(np.uint8)
 
 
+@_kind_fields(in_sorts="in_kinds", out_sort="out_kind")
 @dataclass
 class NaryOp:
     name: str
@@ -237,12 +239,12 @@ def verify() -> dict:
     r2 = (i2 > 0.5).astype(np.float64)
     passed, failed = [], []
     for op in build_nary():
-        io = [i1 if s == IMG else r1 for s in op.in_sorts]
-        io[1] = i2 if op.in_sorts[1] == IMG else r2
+        io = [i1 if s == IMG else r1 for s in op.in_kinds]
+        io[1] = i2 if op.in_kinds[1] == IMG else r2
         try:
             out = op.fn([x.copy() for x in io], 0.5, 0.4)
             ok = isinstance(out, np.ndarray) and out.ndim == 2 and np.all(np.isfinite(out))
-            if ok and op.out_sort == REG:
+            if ok and op.out_kind == REG:
                 ok = set(np.unique(np.round(out, 6)).tolist()) <= {0.0, 1.0}
                 if not ok:
                     failed.append("%s:region not binary {0,1}" % op.halcon)

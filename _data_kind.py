@@ -48,11 +48,11 @@ def warn_legacy(old, new):
         warnings.warn(notice["message"], DeprecationWarning, stacklevel=3)
 
 
-def deprecated_name(fn, old):
+def deprecated_name(fn, old, new=None):
     """Keep a callable under an old name / 呼び出し可能な旧名を残す。"""
     @wraps(fn)
     def call(*args, **kwargs):
-        warn_legacy(old, fn.__name__)
+        warn_legacy(old, new or fn.__name__)
         return fn(*args, **kwargs)
 
     call.__name__ = old

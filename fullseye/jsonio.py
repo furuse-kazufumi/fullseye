@@ -60,12 +60,15 @@ import math
 
 import numpy as np
 
+from _data_kind import (MISSING as _MISSING, kind_keywords as _kind_keywords,
+                        resolve_alias as _resolve_alias, warn_legacy as _warn_legacy)
 from arrayform import FPFH_CONVENTION_KEY
 from json_safety import reject_duplicate_keys
 
-__all__ = ["JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
+__all__ = ["JSON_DATA_KINDS", "to_jsonable", "to_json", "from_jsonable", "from_json",
            "save_json", "load_json", "to_json_lines", "from_json_lines",
            "is_envelope", "as_value", "apply_json"]
+__all__.append("JSON_SORTS")  # Provided by __getattr__ / 旧定数は属性フックから返す。
 
 VERSION = 1
 #: a table holding NaN / inf only: a reader that does not know the tag refuses the envelope instead of
@@ -86,7 +89,21 @@ _ARRAY_SORTS = {
     "matrix": ("array", 2, None), "stokes": ("array", 1, 4),
 }
 _SPECIAL_SORTS = ("region", "mask", "feature", "scalar", "contour", "table")
-JSON_SORTS = tuple(sorted(list(_ARRAY_SORTS) + list(_SPECIAL_SORTS)))
+JSON_DATA_KINDS = tuple(sorted(list(_ARRAY_SORTS) + list(_SPECIAL_SORTS)))
+
+_LEGACY_TAG = "fullseye_sort"
+_DATA_KIND_TAG = "fullseye_data_kind"
+
+
+def __dir__():
+    return sorted(set(globals()) | {"JSON_SORTS"})
+
+
+def __getattr__(name):
+    if name == "JSON_SORTS":
+        _warn_legacy(name, "JSON_DATA_KINDS")
+        return JSON_DATA_KINDS
+    raise AttributeError(name)
 
 
 # --------------------------------------------------------------------------- #
@@ -368,43 +385,45 @@ def _restore_nonfinite(v, *, escape=False):
 # --------------------------------------------------------------------------- #
 # public                                                                       #
 # --------------------------------------------------------------------------- #
-def to_jsonable(value, sort, readable=False):
-    """The JSON-native envelope (a dict) for *value* of *sort*. See module doc."""
-    if sort not in JSON_SORTS:
-        raise ValueError("to_jsonable: sort %r has no JSON bridge (have %s)" % (sort, JSON_SORTS))
+@_kind_keywords(sort="data_kind")
+def to_jsonable(value, data_kind, readable=False):
+    """Build a JSON envelope for *value* of *data_kind* / データ種を指定して JSON の封筒を作る。"""
+    if data_kind not in JSON_DATA_KINDS:
+        raise ValueError("to_jsonable: data kind %r has no JSON bridge (have %s)" % (data_kind, JSON_DATA_KINDS))
     if not isinstance(value, np.ndarray) and type(value).__name__ == "Image" and hasattr(value, "array"):
         value = value.array          # fullseye.Image は配列の器(2026-09-20、GenSpark 第 49 報 N171)
-    env = {"fullseye_sort": sort, "version": VERSION}
-    if sort in _ARRAY_SORTS:
-        _, ndim, last = _ARRAY_SORTS[sort]
+    # Continue writing the established file tag / 保存には従来の鍵を使い続ける。
+    env = {_LEGACY_TAG: data_kind, "version": VERSION}
+    if data_kind in _ARRAY_SORTS:
+        _, ndim, last = _ARRAY_SORTS[data_kind]
         a = np.asarray(value)
         if a.ndim != ndim:
-            raise ValueError("to_jsonable: %s must be %d-D, got shape %r" % (sort, ndim, a.shape))
+            raise ValueError("to_jsonable: %s must be %d-D, got shape %r" % (data_kind, ndim, a.shape))
         if last is not None and a.shape[-1] != last:
             raise ValueError("to_jsonable: %s must have a last axis of %d, got shape %r"
-                             % (sort, last, a.shape))
+                             % (data_kind, last, a.shape))
         if a.dtype == object:
-            raise ValueError("to_jsonable: %s is an object array" % sort)
+            raise ValueError("to_jsonable: %s is an object array" % data_kind)
         if np.issubdtype(a.dtype, np.floating) and not np.isfinite(a).all():
             env["nonfinite"] = True                 # said, not hidden: JSON has no NaN/inf
         env["payload"] = _encode_array(a, readable)
         if (convention := (a.dtype.metadata or {}).get(FPFH_CONVENTION_KEY)) is not None:
             env[FPFH_CONVENTION_KEY] = convention
         return env
-    if sort in ("region", "mask"):
+    if data_kind in ("region", "mask"):
         a = np.asarray(value)
         if a.ndim != 2:
-            raise ValueError("to_jsonable: %s must be 2-D, got shape %r" % (sort, a.shape))
+            raise ValueError("to_jsonable: %s must be 2-D, got shape %r" % (data_kind, a.shape))
         env["payload"] = {"encoding": "rle", "shape": list(a.shape), "runs": _rle_encode(a)}
         return env
-    if sort in ("feature", "scalar"):
+    if data_kind in ("feature", "scalar"):
         try:
             f = float(value)
         except (TypeError, ValueError):
-            raise ValueError("to_jsonable: %s must be a number, got %r" % (sort, type(value).__name__)) from None
+            raise ValueError("to_jsonable: %s must be a number, got %r" % (data_kind, type(value).__name__)) from None
         env["payload"] = {"value": f if np.isfinite(f) else repr(f)}
         return env
-    if sort == "contour":
+    if data_kind == "contour":
         if not isinstance(value, dict) or "cs" not in value or "shape" not in value:
             raise ValueError("to_jsonable: contour must be {'shape': (H, W), 'cs': [arrays]}")
         cs = []
@@ -419,7 +438,7 @@ def to_jsonable(value, sort, readable=False):
         shape = _contour_shape(value, "to_jsonable: contour")
         env["payload"] = {"shape": list(shape), "cs": cs}
         return env
-    if sort == "table":
+    if data_kind == "table":
         found = set()
         env["payload"] = _jsonable_scalar_tree(value, found)
         if "value" in found:
@@ -429,13 +448,17 @@ def to_jsonable(value, sort, readable=False):
                 env["version"] = VERSION_ESCAPED_TABLE
             env["nonfinite"] = True
         return env
-    raise ValueError("to_jsonable: unhandled sort %r" % sort)       # pragma: no cover
+    raise ValueError("to_jsonable: unhandled sort %r" % data_kind)       # pragma: no cover
 
 
-def to_json(value, sort, readable=False, indent=None):
+@_kind_keywords(sort="data_kind")
+def to_json(value, data_kind, readable=False, indent=None):
     """``json.dumps`` of :func:`to_jsonable`. ``allow_nan=False``: a non-finite
-    array is flagged in the envelope and travels as bytes, never as a bare NaN token."""
-    return json.dumps(to_jsonable(value, sort, readable=readable), ensure_ascii=False,
+    array is flagged in the envelope and travels as bytes, never as a bare NaN token.
+
+    データ種を指定して JSON 文字列にする。非有限な配列はバイト表現になる。
+    """
+    return json.dumps(to_jsonable(value, data_kind, readable=readable), ensure_ascii=False,
                       allow_nan=False, indent=indent)
 
 
@@ -446,16 +469,18 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
     **declared** shape exceeds them, before it is decoded -- a run-length region is otherwise a
     tiny request for an H*W float64 allocation. A server reading untrusted envelopes passes its
     limits (the MCP server passes ``mcp_handle_max_bytes`` / ``mcp_stack_max_pixels``)."""
-    if not isinstance(env, dict) or "fullseye_sort" not in env:
-        raise ValueError("from_jsonable: not a fullseye envelope (no 'fullseye_sort')")
+    if not isinstance(env, dict) or not (_LEGACY_TAG in env or _DATA_KIND_TAG in env):
+        raise ValueError("from_jsonable: not a fullseye envelope (no data kind tag)")
+    data_kind = _resolve_alias(_LEGACY_TAG, _DATA_KIND_TAG, env.get(_LEGACY_TAG, _MISSING),
+                               env.get(_DATA_KIND_TAG, _MISSING))
     version = env.get("version")
     tagged = (type(version) is int and version in (VERSION_NONFINITE_TABLE, VERSION_ESCAPED_TABLE)
-              and env["fullseye_sort"] == "table")
+              and data_kind == "table")
     if not tagged and (type(env.get("version")) is not int or env.get("version") != VERSION):
         raise ValueError("from_jsonable: envelope version %r, this reader knows %d"
                          % (env.get("version"), VERSION))
-    sort = env["fullseye_sort"]
-    if sort not in JSON_SORTS:
+    sort = data_kind
+    if sort not in JSON_DATA_KINDS:
         raise ValueError("from_jsonable: unknown sort %r" % (sort,))
     p = env.get("payload")
     if sort in _ARRAY_SORTS:
@@ -545,9 +570,10 @@ def from_json(text, *, max_bytes=None, max_pixels=None, strict=False):
 # --------------------------------------------------------------------------- #
 # convenience: files and lists (JSON is used in many places)                   #
 # --------------------------------------------------------------------------- #
-def save_json(value, sort, path, *, readable=False, indent=None):
-    """Write ``to_json(value, sort)`` to *path* (UTF-8, ``\n`` newlines). Returns *path*."""
-    text = to_json(value, sort, readable=readable, indent=indent)
+@_kind_keywords(sort="data_kind")
+def save_json(value, data_kind, path, *, readable=False, indent=None):
+    """Write ``to_json(value, data_kind)`` to *path* / データ種と値を JSON ファイルに保存する。"""
+    text = to_json(value, data_kind, readable=readable, indent=indent)
     from defs_io import write_output
 
     def writer(destination):
@@ -593,20 +619,19 @@ def from_json_lines(text):
 
 def is_envelope(x):
     """True if *x* is (or parses to) a fullseye JSON envelope — a dict with a
-    ``fullseye_sort`` key, or a JSON string of one. A quick, allocation-light check
-    that never raises."""
+    data-kind tag, or its JSON string. / データ種の鍵がある辞書か、その JSON 文字列を見つける。"""
     if isinstance(x, dict):
-        return "fullseye_sort" in x
+        return _LEGACY_TAG in x or _DATA_KIND_TAG in x
     if isinstance(x, (bytes, str)):
         s = x.decode("utf-8", "ignore") if isinstance(x, bytes) else x
         head = s.lstrip()[:200]
-        if not head.startswith("{") or "fullseye_sort" not in head:
+        if not head.startswith("{") or not (_LEGACY_TAG in head or _DATA_KIND_TAG in head):
             return False                                # cheap reject before json.loads
         try:
             obj = json.loads(s)
         except ValueError:
             return False
-        return isinstance(obj, dict) and "fullseye_sort" in obj
+        return isinstance(obj, dict) and is_envelope(obj)
     return False
 
 
@@ -645,4 +670,4 @@ def apply_json(image, name, a=0.5, b=0.5, *, readable=False, indent=None, **kw):
             pass
         raise ValueError("apply_json: unknown op %r%s" % (name, hint))
     out = api.apply(as_value(image), name, a, b, **kw)
-    return to_json(out, op.out_sort, readable=readable, indent=indent)
+    return to_json(out, op.out_kind, readable=readable, indent=indent)

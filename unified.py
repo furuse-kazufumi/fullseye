@@ -328,7 +328,7 @@ def _load_evolution(reg: Registry) -> None:
         reg.register(UnifiedOp(name=op.name, func=_make_evolution_caller(op.name),
                                module=f"fs.apply({op.name!r})", chapter=op.category,
                                namespace=namespace, doc=doc, provenance="evolution",
-                               render_hint=_SORT_RENDER.get(op.out_sort, "image"), params=params))
+                               render_hint=_SORT_RENDER.get(op.out_kind, "image"), params=params))
 
 
 def _load_perception(reg: Registry) -> None:

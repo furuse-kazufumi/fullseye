@@ -198,7 +198,7 @@ def build_md() -> str:
             "|---|---|---|---|---|---|---|"]
     for op in ops.REGISTRY:
         an = _analogs(op.name)
-        sort = op.in_sort if op.in_sort == op.out_sort else f"{op.in_sort}->{op.out_sort}"
+        sort = op.in_kind if op.in_kind == op.out_kind else f"{op.in_kind}->{op.out_kind}"
         rows.append(f"| `{op.name}` | {sort} | {op.category} | {op.halcon} | "
                     f"{an.get('opencv', '-')} | {an.get('skimage', '-')} | {an.get('matlab', '-')} |")
     # coverage summary

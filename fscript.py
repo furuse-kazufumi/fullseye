@@ -1447,9 +1447,9 @@ def _call_registry_op(name, args):
             "op '%s' takes at most 3 arguments (input, a, b); got %d"
             % (name, len(args)))
     inp = args[0]
-    expected_sort = getattr(op, "in_sort", None)
+    expected_sort = getattr(op, "in_kind", None)
     try:
-        actual_sort = fslib.sort_of(inp)
+        actual_sort = fslib.data_kind_of(inp)
     except fslib.FsTypeError as exc:
         raise FScriptError("op '%s' needs a typed %s input; got %s"
                            % (name, expected_sort or "value", type(inp).__name__)) from exc
@@ -1466,12 +1466,12 @@ def _call_registry_op(name, args):
     # FsTypeError escaped run()).
     try:
         out = api.apply(_unwrap_iconic(inp), op.name, a, b, on_error="raise")
-        return _wrap_registry_out(out, getattr(op, "out_sort", None), inp)
+        return _wrap_registry_out(out, getattr(op, "out_kind", None), inp)
     except FScriptError:
         raise
     except Exception as e:                            # noqa: BLE001 - surfaced as a script error
         raise FScriptError("op '%s' (%s -> %s) failed on %s: %s: %s"
-                           % (name, op.in_sort, op.out_sort, _describe(inp),
+                           % (name, op.in_kind, op.out_kind, _describe(inp),
                               type(e).__name__, str(e)[:200])) from e
 
 

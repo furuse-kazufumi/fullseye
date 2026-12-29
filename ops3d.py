@@ -16,6 +16,8 @@ import numpy as np
 import sys
 from functools import wraps
 
+from _data_kind import with_kind_keys as _with_kind_keys
+
 import match3d
 import feat_harris
 import feat_spin
@@ -1258,8 +1260,8 @@ def get(name):
 
 
 def info(name):
-    """op のメタ情報。"""
-    return OPS3D[name]
+    """Operator metadata, including data kinds / データ種を含む op のメタ情報。"""
+    return _with_kind_keys(OPS3D[name], {"in": "in_kind", "out": "out_kind"})
 
 
 def compatible(name):

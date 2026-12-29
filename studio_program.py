@@ -4316,14 +4316,14 @@ def _static_stage_sort_problem(stages, lines, where):
     previous_name = None
     previous_stage = None
     for (stage_number, _stage, line), op in zip(active, ops):
-        compatible = current_sort is None or engine._compatible(current_sort, op.in_sort)
+        compatible = current_sort is None or engine._compatible(current_sort, op.in_kind)
         extra_inputs = _STATIC_PROGRAM_EXTRA_INPUT_SORTS.get(op.name, ())
         if not compatible and current_sort not in extra_inputs:
             message = (
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
                 "-- the chain was refused before any stage ran; %s"
-                % (where, stage_number, op.name, op.in_sort, previous_stage, previous_name,
-                   current_sort, engine._chain_remedy(current_sort, op.in_sort, op.name))
+                % (where, stage_number, op.name, op.in_kind, previous_stage, previous_name,
+                   current_sort, engine._chain_remedy(current_sort, op.in_kind, op.name))
             )
             return int(line), message
         current_sort = engine._thread_sort(current_sort, op)

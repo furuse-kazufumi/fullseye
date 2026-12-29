@@ -57,7 +57,7 @@ def op_list() -> str:
         if o.name not in _SUBSET:
             continue
         doc = (o.fn.__doc__ or o.doc or "").strip().splitlines()
-        rows.append({"name": o.name, "category": o.category, "in": o.in_sort, "out": o.out_sort,
+        rows.append({"name": o.name, "category": o.category, "in": o.in_kind, "out": o.out_kind,
                      "halcon": o.halcon, "doc": doc[0][:160] if doc else "",
                      "ms_browser": _SUBSET_ROWS[o.name].get("ms_browser"),
                      "ms_native": _SUBSET_ROWS[o.name].get("ms_native")})

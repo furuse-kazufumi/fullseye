@@ -55,7 +55,7 @@ def emit(problem: str, wd: Path) -> dict:
     champ = json.loads(champion_path.read_text(encoding="utf-8"))
     saved_problem = champ.get("problem", problem)
     known = problems.PROBLEMS.get(saved_problem)
-    start = champ.get("input_sort", known.in_sort if known is not None else ops.IMAGE)
+    start = champ.get("input_sort", known.in_kind if known is not None else ops.IMAGE)
     stages = ops.decode(champ["genome"], start=start)
 
     # --- Python backend (every op) --------------------------------------- #

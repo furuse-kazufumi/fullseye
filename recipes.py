@@ -127,8 +127,8 @@ def validate():
             if o is None:
                 problems.append(f"{r['name']}: unknown op {op!r}")
                 break
-            if o.in_sort not in (sort, "any"):
-                problems.append(f"{r['name']}: {op} expects {o.in_sort}, got {sort}")
+            if o.in_kind not in (sort, "any"):
+                problems.append(f"{r['name']}: {op} expects {o.in_kind}, got {sort}")
                 break
-            sort = o.out_sort
+            sort = o.out_kind
     return problems

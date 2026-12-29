@@ -5012,7 +5012,7 @@ def _op_row(name):
     op = api.find_op(name)
     if op is not None:
         return {"name": op.name, "halcon": op.halcon, "category": op.category,
-                "in_sort": op.in_sort, "out_sort": op.out_sort}
+                "in_sort": op.in_kind, "out_sort": op.out_kind}
     try:
         import algo
         aop = algo.find_algo(name)
@@ -5020,7 +5020,7 @@ def _op_row(name):
         aop = None
     if aop is not None:
         return {"name": aop.name, "halcon": None, "category": "algo:" + aop.category,
-                "in_sort": aop.in_sort, "out_sort": aop.out_sort,
+                "in_sort": aop.in_kind, "out_sort": aop.out_kind,
                 "backend": "general", "provenance": aop.provenance, "desc": aop.doc}
     return None
 

@@ -35,6 +35,7 @@ import tilestat as _tilestat
 from native_filters import _try_native_filter
 import splinecoef
 
+from _data_kind import kind_fields as _kind_fields
 from fslib import FsValueError
 from backend_safe import PLAIN_RANGE
 
@@ -2612,6 +2613,7 @@ def _vol_count(v, a, b):
     return np.float64(ndimage.label(np.asarray(v) > 0.5)[1])          # volume -> feature (3D blobs)
 
 
+@_kind_fields(in_sort="in_kind", out_sort="out_kind")
 @dataclass
 class Op:
     name: str
@@ -3164,22 +3166,22 @@ def _wrap_unguarded() -> int:
             continue
         if _op.name in NONFINITE_IS_MEANINGFUL:
             # 例外の記録は掛けるが、返り値は書き換えない
-            _sort = _op.out_sort
+            _sort = _op.out_kind
 
             def _keep(out, v, _s=_sort, _bs=_bs):
                 return _bs.fallback(v, _s) if out is None else out
 
             _op.fn = _bs.guard(_op.fn, _sort, name=_op.name, finish=_keep)
-        elif _op.out_sort in _COMPLEX_OUT_SORTS:
+        elif _op.out_kind in _COMPLEX_OUT_SORTS:
             # ★2026-10-07: 複素の sort は sanitize(実 sort 向けの規約で**実部だけ**を返す)を通さない。
             #   以前は tb_angular_spectrum_propagate / tb_cx_apply_transfer_function / tb_fmcw_window_apply が
             #   cimage / beatcube を名乗りながら float64 を返していた(虚部を黙って捨てる = 位相が消える)。
             #   backends_bridge の橋は同じ理由で既に素通しにしていた —— その規約をこちらにも揃える。
-            _op.fn = _bs.guard(_op.fn, _op.out_sort, name=_op.name,
-                               finish=lambda out, v, _s=_op.out_sort, _n=_op.name, _bs=_bs:
+            _op.fn = _bs.guard(_op.fn, _op.out_kind, name=_op.name,
+                               finish=lambda out, v, _s=_op.out_kind, _n=_op.name, _bs=_bs:
                                _bs._keep_complex(out, v, _s, _n))
         else:
-            _op.fn = _bs.guard(_op.fn, _op.out_sort, name=_op.name,
+            _op.fn = _bs.guard(_op.fn, _op.out_kind, name=_op.name,
                                on_fail=_ON_FAIL_BY_OP.get(_op.name))
         n += 1
     return n
@@ -3243,7 +3245,7 @@ def _wrap_native_crash_guards() -> int:
             return _inner(v, a, b)
 
         _pre.__doc__ = getattr(_op.fn, "__doc__", None)
-        _op.fn = _bs.guard(_pre, _op.out_sort, name=_op.name)
+        _op.fn = _bs.guard(_pre, _op.out_kind, name=_op.name)
         n += 1
     return n
 
@@ -3398,7 +3400,7 @@ def _probe_missing_dependencies(op, missing: set[str]) -> bool:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             with backend_safe.strict_mode():
-                op.fn(_availability_probe_input(op.in_sort), 0.5, 0.5)
+                op.fn(_availability_probe_input(op.in_kind), 0.5, 0.5)
     except backend_safe.MissingDependencyError as exc:
         return getattr(exc, "module", None) not in missing
     except Exception:
@@ -3456,12 +3458,13 @@ def op_available(op) -> bool:
 
 def _candidates(sort: str) -> list[Op]:
     return [op for op in REGISTRY
-            if (op.in_sort == sort or op.in_sort == ANY)
+            if (op.in_kind == sort or op.in_kind == ANY)
             and op.category not in _NOT_A_CANDIDATE
             and op.name not in _NAMED_ONLY_OPS
             and op_available(op)]
 
 
+@_kind_fields(sort="data_kind")
 @dataclass
 class Stage:
     op: str
@@ -3491,7 +3494,7 @@ def decode(genome, start: str = IMAGE) -> list[Stage]:
         op = cands[min(len(cands) - 1, int(t * len(cands)))]
         out.append(Stage(op.name, float(a), float(b), sort))
         if op.name != "identity":
-            sort = op.out_sort
+            sort = op.out_kind
     return out
 
 
@@ -3517,7 +3520,7 @@ def _effective_out_sort(st):
     op = _BY_NAME.get(st.op)
     if op is None:
         return None
-    return st.sort if op.out_sort == ANY else op.out_sort
+    return st.data_kind if op.out_kind == ANY else op.out_kind
 
 
 def _apply(stages, img):
@@ -3560,7 +3563,7 @@ def apply_genome(genome, img):
 
 def stage(op: str, a: float, b: float) -> Stage:
     """Build one typed stage (for hand-written baseline pipelines)."""
-    return Stage(op, a, b, _BY_NAME[op].in_sort)
+    return Stage(op, a, b, _BY_NAME[op].in_kind)
 
 
 def pipeline_str(genome, start: str = IMAGE) -> str:
@@ -3653,7 +3656,7 @@ def genome_for_names(stage_specs, start: str = IMAGE):
         g[3 * i] = (idx + 0.5) / len(cands)   # その区間の中央 = 端の丸めに強い
         g[3 * i + 1], g[3 * i + 2] = a, b
         if name != "identity":
-            sort = _BY_NAME[name].out_sort
+            sort = _BY_NAME[name].out_kind
     return g
 
 
@@ -3673,7 +3676,7 @@ def decode_by_names(stage_specs) -> list[Stage]:
             b = float(spec.get("b", 0.0))
         else:
             name, a, b = spec[0], float(spec[1]), float(spec[2])
-        out.append(Stage(name, a, b, _BY_NAME[name].in_sort))
+        out.append(Stage(name, a, b, _BY_NAME[name].in_kind))
     return out
 
 

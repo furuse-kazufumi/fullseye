@@ -22,6 +22,8 @@ Three numbers mean the same thing everywhere (Python, command line, MCP, the lin
 """
 from __future__ import annotations
 
+from _data_kind import kind_keywords as _kind_keywords
+
 import math
 import os
 import re
@@ -476,7 +478,8 @@ def _spacing(options, default_z=1.0):
     return [float(a[0]), float(a[0] if a.size == 1 else a[1]), float(a[2]) if a.size == 3 else float(default_z)]
 
 
-def wanted(value, kind=None, sort=None):
+@_kind_keywords(sort="data_kind")
+def wanted(value, kind=None, data_kind=None):
     """What *value* is for this window: "points", "mesh", "height", "depth", "volume", or "" when its shape says it; None when it
     is not 3-D content. Quick: it looks at types and shapes and reads no file.
 
@@ -486,9 +489,9 @@ def wanted(value, kind=None, sort=None):
     is_file = isinstance(value, (str, os.PathLike))
     if kind is not None:
         return WORDS.get(str(kind).strip().lower())
-    if sort in SORTS:
-        in_a_plane = SORTS[sort] == "points" and not is_file and np.ndim(value) == 2 and np.shape(value)[1] < 3
-        return None if in_a_plane or value is None else SORTS[sort]
+    if data_kind in SORTS:
+        in_a_plane = SORTS[data_kind] == "points" and not is_file and np.ndim(value) == 2 and np.shape(value)[1] < 3
+        return None if in_a_plane or value is None else SORTS[data_kind]
     if is_file:
         return "" if os.fspath(value).lower().endswith(FILES) else None
     if isinstance(value, (tuple, list)):
@@ -498,11 +501,12 @@ def wanted(value, kind=None, sort=None):
     return None if _named(value).get("xyz") is None else ""
 
 
-def pack(value, *, kind=None, sort=None, append=False, title="", **options):
+@_kind_keywords(sort="data_kind")
+def pack(value, *, kind=None, data_kind=None, append=False, title="", **options):
     """The value as an item for the viewer, or None when it is not 3-D content (see :func:`wanted`).
 
     *options* are those of :data:`OPTIONS`. ValueError with one plain sentence when the value cannot be shown."""
-    said, is_file = wanted(value, kind, sort), isinstance(value, (str, os.PathLike))
+    said, is_file = wanted(value, kind, data_kind), isinstance(value, (str, os.PathLike))
     if said is None:
         return None
     options = {k: v for k, v in options.items() if v is not None and not (k == "labels" and v is False)}
@@ -541,7 +545,7 @@ def pack(value, *, kind=None, sort=None, append=False, title="", **options):
     if "dot" in options:
         meta["dot"] = min(max(float(options["dot"]), 1.0), 24.0)
     if what == "volume":
-        what, parts = _from_volume(parts["volume"], options, "sdf" if sort == "sdf" else "", meta)
+        what, parts = _from_volume(parts["volume"], options, "sdf" if data_kind == "sdf" else "", meta)
     make = {"points": _pack_points, "mesh": _pack_mesh, "height": _pack_height, "depth": _pack_height}[what]
     arrays = make(what, parts, options, meta)
     if options.get("broken"):

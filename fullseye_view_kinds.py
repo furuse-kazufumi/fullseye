@@ -1,10 +1,13 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+
 """The kinds of content that a window can show. **This table is the one place where a kind is added** (docs/WINDOW_KINDS.md has an example).
 
 ``fullseye.show(value)``, ``fullseye show FILE`` and the MCP tool ``fullseye_show`` all come here with the value, perhaps the name of a
 kind, and the options that were given. The window itself (place, pin, always in front, list, title, save, close) is the same for every
 kind and lives in ``fullseye_view_service``.
 """
+from _data_kind import kind_keywords as _kind_keywords
+
 import contextlib
 import contextvars
 import difflib
@@ -128,7 +131,7 @@ def _only_from(table):
 class Kind(NamedTuple):
     """One kind of content.
 
-    data: module without Qt. ``pack(value, *, kind, sort, labels, append, title, **options)`` gives the item for the window
+    data: module without Qt. ``pack(value, *, kind, data_kind, labels, append, title, **options)`` gives the item for the window
         ``{"kind", "label", "meta", "arrays"}``, or ``None`` when *value* is something else; ``OPTIONS`` are the names of the options.
     pane: module with ``pane_class(QtWidgets, QtGui, QtCore)``, loaded by the program that holds the windows (see ``PANE`` there).
     asked: is this kind asked when only a value is given? If not, it must be named, or an option must be given that only it knows.
@@ -183,7 +186,8 @@ def _own(name, options):
     return any(o in options_of(name) and o not in others for o in options)
 
 
-def pack(value=_MISSING, /, kind=None, *, sort=None, labels=False, append=False, title="", **options):
+@_kind_keywords(sort="data_kind")
+def pack(value=_MISSING, /, kind=None, *, data_kind=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
 
     Without *kind* the kinds are asked in turn. A kind that does not know one of the *options* is left out: ``where="area > 200"``
@@ -221,7 +225,7 @@ def pack(value=_MISSING, /, kind=None, *, sort=None, labels=False, append=False,
         said = word if word in ALIASES or word is None else name  # "mesh" as it was said, else the kind
         if word is None and hasattr(module, "guess"):
             said = name
-        item = module.pack(value, kind=said, sort=sort, labels=labels, append=append, title=title, **options)
+        item = module.pack(value, kind=said, data_kind=data_kind, labels=labels, append=append, title=title, **options)
         if item is not None:
             return item
     if unfit:

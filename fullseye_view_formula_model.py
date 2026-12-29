@@ -9,6 +9,8 @@ formula with its numbers, and the answer. Text is taken as a formula only when `
 """
 from __future__ import annotations
 
+from _data_kind import kind_keywords as _kind_keywords
+
 import os
 import re
 import tempfile
@@ -170,7 +172,8 @@ def _line(value, shared):
     return out
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", **options):
+@_kind_keywords(sort="data_kind")
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", **options):
     """The message for the window; ``None`` when *value* is not said to be a formula."""
     if kind != "formula":
         return None

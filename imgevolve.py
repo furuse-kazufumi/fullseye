@@ -54,8 +54,8 @@ def _all_ops():
     # (外部レビュー #1)。索引が出自と optional 依存を持てば、core 環境の
     # ``api._resolve`` が同梱の複製(fullseye/data/OP_INDEX.json)から不足 extra を
     # 案内できる。requires は AST で静的に読むので、生成環境に依らず同じ値。
-    rows = [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_sort,
-             "out_sort": o.out_sort, "category": o.category, "tier": "registry",
+    rows = [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_kind,
+             "out_sort": o.out_kind, "category": o.category, "tier": "registry",
              "module": ops.OP_MODULE.get(o.name, "ops"),
              "requires": ops.module_requirements(ops.OP_MODULE.get(o.name, "ops"))}
             for o in ops.REGISTRY]
@@ -65,9 +65,9 @@ def _all_ops():
     # `except Exception: pass` で、**この関数が生成器と検査の両方を兼ねている**
     # ため、17 op が丸ごと消えた索引を CI が緑のまま公開できた。
     import imgops_nary as NA
-    rows += [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_sorts[0],
-              "out_sort": o.out_sort, "category": "nary", "tier": "nary",
-              "arity": o.arity, "in_sorts": list(o.in_sorts)}
+    rows += [{"name": o.name, "halcon": o.halcon, "in_sort": o.in_kinds[0],
+              "out_sort": o.out_kind, "category": "nary", "tier": "nary",
+              "arity": o.arity, "in_sorts": list(o.in_kinds)}
              for o in NA.build_nary()]
     assert len(rows) > len(ops.REGISTRY), "nary 層が空(build_nary が何も返さない)"
     return rows
@@ -386,11 +386,11 @@ def cmd_ops(a):
     shown = rows + (ledger if _all_tiers else [])
     def _hit(r):
         if a.sort:
-            from fullseye.opsearch import normalize_sort
+            from fullseye.opsearch import normalize_data_kind
             # Preserve an exact legacy row spelling (mask/video/seq) before
             # falling back to the graph alias. / 行に実在する語を優先する。
             exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
-            canonical = normalize_sort(a.sort) == normalize_sort(r["in_sort"])
+            canonical = normalize_data_kind(a.sort) == normalize_data_kind(r["in_sort"])
             if not (exact or canonical):
                 return False
         return not kw or kw in _api._fold(
@@ -472,7 +472,7 @@ def cmd_has(a):
         except Exception:                                # noqa: BLE001 - algo tier optional
             aop = None
         if aop is not None:
-            print("IMPLEMENTED (general-algorithm tier): name=%s  %s->%s  tier=algo" % (aop.name, aop.in_sort, aop.out_sort))
+            print("IMPLEMENTED (general-algorithm tier): name=%s  %s->%s  tier=algo" % (aop.name, aop.in_kind, aop.out_kind))
             print("  call: %s algo run %s --seq 3,1,2   (python: fullseye.list_ops(include_algo=True); not an image op)"
                   % (_prog(), aop.name))
             return 0
@@ -582,18 +582,18 @@ def _apply_nary(a, nop):
         return 0
     if not a.input2:
         raise SystemExit("%r takes %d inputs (%s): pass the second image with --input2 PATH, e.g.\n  %s apply %s %s %s --input2 <second.png>"
-                         % (nop.name, nop.arity, " + ".join(nop.in_sorts), _prog(), nop.name, a.inp, a.out))
+                         % (nop.name, nop.arity, " + ".join(nop.in_kinds), _prog(), nop.name, a.inp, a.out))
     if nop.arity != 2:
         raise SystemExit("%r takes %d inputs; the CLI carries two (--input2). Use fullseye.apply([...], %r) in Python."
                          % (nop.name, nop.arity, nop.name))
     course = _course(a)
     if course is None and not a.out:
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    xs = [_imread(a.inp, nop.in_sorts[0]), _imread(a.input2, nop.in_sorts[1])]
+    xs = [_imread(a.inp, nop.in_kinds[0]), _imread(a.input2, nop.in_kinds[1])]
     out = _in_one_line(nop.name, _api.apply, xs, nop.name, a.a, a.b, on_error="raise", show=course)
     if a.out:
         _imwrite(a.out, out)
-    print("applied %s (%s -> %s)%s" % (nop.name, " + ".join(nop.in_sorts), nop.out_sort, _where(a)))
+    print("applied %s (%s -> %s)%s" % (nop.name, " + ".join(nop.in_kinds), nop.out_kind, _where(a)))
     _tell(course, a)
     return 0
 
@@ -659,11 +659,11 @@ def cmd_apply(a):
     if a.memory_limit is not None:
         return _run_tiled(a, [(op.name, a.a, a.b)])
     course = _course(a)
-    if course is None and not a.out and op.out_sort != "feature":
+    if course is None and not a.out and op.out_kind != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
     clock = _clock(a)
     with clock.step("read", "read"):
-        v = _imread(a.inp, _input_sort(a, op.in_sort))
+        v = _imread(a.inp, _input_sort(a, op.in_kind))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 以前は生の ops.RT を呼び、apply の入口の契約(ノブの有限性・
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
@@ -676,16 +676,16 @@ def cmd_apply(a):
     else:
         out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
     if a.channel_mode is not None and isinstance(out, list):
-        print("%s %s = %s" % (op.out_sort, op.halcon or op.name, _channel_values(out)))
+        print("%s %s = %s" % (op.out_kind, op.halcon or op.name, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
         _tell(course, a)
         return 0
-    if op.out_sort == "feature":
+    if op.out_kind == "feature":
         print("feature %s = %s" % (op.halcon or op.name, float(np.asarray(out).reshape(-1)[0])))
         a.out = None                               # a number is not written to a file
         _tell(course, a)
         return 0
-    if op.out_sort == "contour":
+    if op.out_kind == "contour":
         H, W = out["shape"]
         mask = np.zeros((H, W), np.float64)
         for c in out["cs"]:
@@ -700,7 +700,7 @@ def cmd_apply(a):
     if a.out:
         with clock.step("write", "write"):
             _imwrite(a.out, out)
-    print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_sort, op.out_sort, _where(a)))
+    print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_kind, op.out_kind, _where(a)))
     _tell(course, a)
     return 0
 
@@ -723,13 +723,13 @@ def cmd_pipeline(a):
         return _run_tiled(a, [(op.name, a.a, a.b) for op in resolved])
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)
-    if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_sort != "feature":
+    if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_kind != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
     clock = _clock(a)
     if clock and len(computing) < len(resolved):
         raise SystemExit("times are measured without show_image in the chain: use --show steps")
     with clock.step("read", "read"):
-        v = _imread(a.inp, _input_sort(a, computing[0].in_sort if computing else "color"))
+        v = _imread(a.inp, _input_sort(a, computing[0].in_kind if computing else "color"))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
@@ -943,7 +943,7 @@ def _ledger_rows(taken):
     この層を 1 op も返さないまま取り残されていた(上の註の逆向きの事故)。
     """
     import api as _api
-    return [r for r in _api.ledger_rows() if r["name"] not in taken]
+    return [r for r in _api.ledger_rows(data_kind_keys=False) if r["name"] not in taken]
 
 
 def _index_default_out() -> str:
@@ -1030,7 +1030,7 @@ def cmd_algo(a):
     if a.action == "list":
         for op in algo.ALGO_REGISTRY:
             print("%-10s %-4s->%-6s [%-6s]  %s"
-                  % (op.name, op.in_sort, op.out_sort, op.category, op.provenance))
+                  % (op.name, op.in_kind, op.out_kind, op.category, op.provenance))
         print("--- %d general-algorithm ops (seq/scalar tier) ---" % len(algo.ALGO_REGISTRY))
         return 0
     if a.action == "run":
@@ -1216,8 +1216,8 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
         sort_choices = "generated operator vocabulary"
         category_choices = "mesh, volume, reference, image"
     else:
-        from fullseye.opsearch import known_categories, known_sorts
-        sort_choices = ", ".join(sorted(known_sorts() | {"any"}))
+        from fullseye.opsearch import known_categories, known_data_kinds
+        sort_choices = ", ".join(sorted(known_data_kinds() | {"any"}))
         category_choices = ", ".join(sorted(known_categories()))
     ap.add_argument("--version", action="version", version="fullseye %s" % _api.__version__)   # N19: 無かった
     sub = ap.add_subparsers(dest="cmd", required=True)

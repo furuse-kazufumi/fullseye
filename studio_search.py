@@ -188,8 +188,8 @@ def canonical_sort(sort: Optional[str]) -> Optional[str]:
         return None
     # Keep Studio on the generated graph table; the local entries cover Studio-only legacy names.
     # Studio も生成済みグラフ表を使い、ローカル表は Studio 固有の旧名だけを補う。
-    from fullseye.opsearch import normalize_sort
-    return normalize_sort(SORT_ALIASES.get(sort, sort))
+    from fullseye.opsearch import normalize_data_kind
+    return normalize_data_kind(SORT_ALIASES.get(sort, sort))
 
 
 # --------------------------------------------------------------------------- #
@@ -681,7 +681,7 @@ def _staple_hit(name: str, lang: Optional[str]) -> dict:
     summary = (summ.get(lang or "en") or summ.get("en") or summ.get("ja") or "").replace("\n", " ")
     if len(summary) > 160:
         summary = summary[:157] + "..."
-    norm = getattr(opsearch, "normalize_sort", lambda x: x)
+    norm = getattr(opsearch, "normalize_data_kind", lambda x: x)
     return {"name": name, "in_sort": norm(row.get("i")), "out_sort": norm(row.get("o")), "score": 0.0,
             "summary": summary}
 
