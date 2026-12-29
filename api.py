@@ -4022,6 +4022,7 @@ class _NaryInput(NamedTuple):
 _BYTE_CPU = {
     "median": _ops._median,
     "median_rect": _ops._median_rect_bytes,
+    "percentile": _ops._percentile_bytes,
 }
 
 

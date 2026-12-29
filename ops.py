@@ -329,6 +329,17 @@ def _percentile(v, a, b):
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に、``b`` が抽出するパーセンタイルを ``5〜95%``（``int(5+90b)``）に振る。``b`` が 0 に近いほど ``_min_filter``、1 に近いほど ``_max_filter``、中間で ``_median`` に近づく——3 op を 1 つに統合した一般形。"""
     return ndimage.percentile_filter(v, percentile=int(5 + 90 * b), size=_k(a))
+
+
+def _percentile_bytes(v, a, b, *, byte_source):
+    """SciPy と同じ順位を選ぶ。 / Select the same integer rank as SciPy."""
+    k = _k(a)
+    if k < 7:
+        return None
+    rank_index = int(k * k * int(5 + 90 * b) / 100.0)
+    return _rank_bytes(byte_source, k, k, rank_index=rank_index)
+
+
 def _erode_g(v, a, b):
     """グレースケール侵食（暗い側に広げる）。HALCON の ``gray_erosion``（Perform a gray value erosion on an image.）に相当。
 
