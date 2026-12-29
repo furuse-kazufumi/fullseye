@@ -148,7 +148,7 @@ def emit(name: str, wd: Path) -> dict:
     c_path.write_text(emit_c(op), encoding="utf-8")
     return {
         "op": name, "category": op.category, "kind": op.kind,
-        "in_sort": op.in_sort, "out_sort": op.out_sort, "c_func": op.c_func,
+        "in_sort": op.in_kind, "out_sort": op.out_kind, "c_func": op.c_func,
         "provenance": op.provenance, "c_fully_supported": True,
         "py": str(py_path), "c": str(c_path),
     }

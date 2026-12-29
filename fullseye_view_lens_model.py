@@ -10,6 +10,8 @@ AI model. Lengths in mm, angles in degrees, wavelengths in um.
 """
 from __future__ import annotations
 
+from _data_kind import kind_keywords as _kind_keywords
+
 import copy
 import csv as csv_module
 import io
@@ -40,7 +42,8 @@ OPTIONS = ("fields", "wavelengths")
 FILES = (".zmx", ".lens.json")
 
 
-def pack(value, kind=None, sort=None, labels=False, append=False, title="", fields=None, wavelengths=None):
+@_kind_keywords(sort="data_kind")
+def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", fields=None, wavelengths=None):
     """The message for the viewer (see PANE in ``fullseye_view_service``), or ``None`` when *value* is no lens."""
     if isinstance(value, LensModel):
         data = value.state()

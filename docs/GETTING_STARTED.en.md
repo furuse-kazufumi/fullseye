@@ -3,7 +3,7 @@ title: "Getting started (running in 5 minutes)"
 description: "Install Fullseye and run your first operator in five minutes."
 lang: en
 ---
-<!-- i18n-source-sha: a5c2d4da52c5 -->
+<!-- i18n-source-sha: 43cbcef0f6db -->
 # Getting started (running in 5 minutes)
 
 <!-- i18n-switcher -->
@@ -130,7 +130,7 @@ print(n)                                       # e.g. 25.0
   **operator name** (e.g. `gaussian`) or the **HALCON alias** (e.g. `gauss_filter`).
 - `a`, `b` are the **two knobs (0.0–1.0)** each operator carries. Their meaning differs per
   operator (radius / threshold / σ, etc.).
-- The output type (sort) is determined by the operator: `image` (gray) / `region` (binary) /
+- The output data kind is determined by the operator: `image` (gray) / `region` (binary) /
   `feature` (scalar float) / `color` (RGB) / `contour` (XLD) / `volume` (3D).
 - **What happens on failure** (from 2026-09-03): under the default `on_error="fallback"`, even if
   an op fails internally it returns a harmless value matching the type (a copy of the input for an
@@ -138,7 +138,7 @@ print(n)                                       # e.g. 25.0
   how often is available via `fullseye.fallbacks()` / `fullseye.fallback_counts()`. Passing
   `on_error="raise"` (or the environment variable `FULLSEYE_ON_ERROR=raise`) makes it
   **fail-closed**: the op's real exception, dtype contract violations (integer/bool images), and
-  GPU-kernel failures propagate as-is. **Sort mismatches are only partially checked** (e.g. passing
+  GPU-kernel failures propagate as-is. **Data kind mismatches are only partially checked** (e.g. passing
   an RGB `(H,W,3)` to a 2-D op is treated as a volume and does not raise even under `raise` —
   `docs/KNOWN_ISSUES.md` #32-4). `raise` is recommended for CI and validation.
 
@@ -164,9 +164,11 @@ You can discover what operators exist like this:
 ```python
 fullseye.op_names()                 # all registry operator names
 fullseye.list_ops(search="edge")    # substring search over name / HALCON name / category
-fullseye.list_ops(sort="region")    # filter by input sort
+fullseye.list_ops(data_kind="region")  # filter by input data kind
 fullseye.categories()               # list of categories
 ```
+
+Existing calls with `sort=` still work and issue a deprecation warning. Use `data_kind=` in new code.
 
 ---
 
@@ -263,7 +265,7 @@ To run from code, use `FullseyeEngine` (details in [ENGINE.md](ENGINE.en.md)).
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # intermediate result of each stage (list)
 ```

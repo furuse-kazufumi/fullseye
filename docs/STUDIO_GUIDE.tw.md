@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介紹Fullseye Studio的功能與鍵盤操作。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 20a83d7c712a -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -64,7 +64,7 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 ### 運算子瀏覽器（OPERATORS）
 - **分類篩選**: 「all categories」+ 運算子清單中的全部分類（`api.list_ops(include_algo=True)` 的 category：smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
 - **搜尋欄**: 依運算子名稱·HALCON 別名·分類做部分比對過濾（附清除按鈕）。
-- **清單**: 每行顯示 `name [in_sort → out_sort]`。**雙擊插入**。滑鼠停留會以工具提示顯示「名稱 / HALCON 別名 / 分類 / sort 轉換 / 旋鈕 a,b 的說明」。
+- **清單**: 每行顯示 `name [in_kind → out_kind]`。**雙擊插入**。滑鼠停留會以工具提示顯示「名稱 / HALCON 別名 / 分類 / 資料種類 轉換 / 旋鈕 a,b 的說明」。
 
 插入位置為「目前選取階段的下一個位置」。若未選取任何階段，則附加到末尾。
 
@@ -85,7 +85,7 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 選取某一階段後，該階段為止的中間結果會繪製在右側 IMAGE 面板，下方的 ANALYSIS（直方圖 / Inspector）也會同步更新。這相當於「逐步偵錯器」。
 
 ### SELECTED STAGE · KNOBS（旋鈕調整）
-顯示所選階段的詳細資訊（`op_detail`: 名稱·`in → out` sort·分類·HALCON 別名），並透過 **2 個滑桿 a / b（0.00～1.00）** 調整。拖動數值會立即重新計算結果。未選取任何階段時，滑桿會被停用（不讓「沒有意義的旋鈕」處於可操作狀態的設計）。
+顯示所選階段的詳細資訊（`op_detail`: 名稱·`in → out` 資料種類·分類·HALCON 別名），並透過 **2 個滑桿 a / b（0.00～1.00）** 調整。拖動數值會立即重新計算結果。未選取任何階段時，滑桿會被停用（不讓「沒有意義的旋鈕」處於可操作狀態的設計）。
 
 旋鈕的意義因運算子而異（半徑 / 閾值 / σ / 方向等）。要調整的是什麼，可透過階段詳情標籤與工具提示確認。
 
@@ -125,7 +125,7 @@ Save/Open 時請使用一般視窗，或改用 JSON/CLI/API。若 Qt 找不到�
 
 ### ANALYSIS
 - **Histogram** — 目前 2D 結果的亮度直方圖。
-- **Inspector（variable / image / region）** — 依 sort 檢查結果。image/color 顯示 shape·min/max/mean·非有限值數量，region 顯示連通元件數·面積·最大區域，feature 顯示數值，contour 顯示輪廓數。二值區域時還會附上各區域的特徵表（`detect.feature_table`）。
+- **Inspector（variable / image / region）** — 依 資料種類 檢查結果。image/color 顯示 shape·min/max/mean·非有限值數量，region 顯示連通元件數·面積·最大區域，feature 顯示數值，contour 顯示輪廓數。二值區域時還會附上各區域的特徵表（`detect.feature_table`）。
 
 ---
 

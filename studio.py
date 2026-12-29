@@ -5025,7 +5025,7 @@ def _op_row(name):
     op = api.find_op(name)
     if op is not None:
         return {"name": op.name, "halcon": op.halcon, "category": op.category,
-                "in_sort": op.in_sort, "out_sort": op.out_sort}
+                "in_sort": op.in_kind, "out_sort": op.out_kind}
     try:
         import algo
         aop = algo.find_algo(name)
@@ -5033,7 +5033,7 @@ def _op_row(name):
         aop = None
     if aop is not None:
         return {"name": aop.name, "halcon": None, "category": "algo:" + aop.category,
-                "in_sort": aop.in_sort, "out_sort": aop.out_sort,
+                "in_sort": aop.in_kind, "out_sort": aop.out_kind,
                 "backend": "general", "provenance": aop.provenance, "desc": aop.doc}
     return None
 
@@ -9196,7 +9196,7 @@ def build_window(model=None, start_mode="pipeline"):
     act_selected_help = _act("Help for the selected operator", "F1",
                              "Open the help of the operator selected in the list, or of the selected stage "
                              "(with nothing selected: all keyboard shortcuts)")
-    act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its sorts + HALCON alias")
+    act_op_help = _act("Operator reference…", "Shift+F1", "Browse every operator with its data kinds and HALCON alias")
     act_samples = _act("Samples & code…", None, "Load a sample pipeline and see its code")
     act_about = _act("About Fullseye Studio", None, "About this application")
     # 「?」(AI に聞く、2026-11-30)。中身は下の「AI に聞く」の節(open_ask)。既定のキーは付けない: 新しい既定のキーは、
@@ -9526,7 +9526,7 @@ def build_window(model=None, start_mode="pipeline"):
 
     op_param = QtWidgets.QLabel("select an operator to see its signature")
     op_param.setProperty("hint", True); op_param.setWordWrap(True)
-    op_param.setToolTip("The selected operator's input→output sorts, HALCON alias and what each knob does")
+    op_param.setToolTip("The selected operator's input and output data kinds, HALCON alias and knob roles")
     op_param.setMinimumHeight(56)      # ★2026-11-12: 92 → 56(実装の式は欄から外し、op の一覧に行を譲る。長い署名は高さが伸びる)
     op_param_fit = _AutoHeight(op_param, 56)
     # HDevelop-style operator entry: pick an op, set its two args, then Insert into
@@ -10027,7 +10027,7 @@ def build_window(model=None, start_mode="pipeline"):
     b_runall = _tbtn("playplay", "Run all — show the final result (Ctrl+Enter)", accent=True)
     problems_list = QtWidgets.QListWidget()
     problems_list.setFixedHeight(74)
-    problems_list.setToolTip("Pipeline problems (unknown op / sort mismatch / runtime error).\n"
+    problems_list.setToolTip("Pipeline problems (unknown op / data kind mismatch / runtime error).\n"
                              "Double-click to jump to the offending stage.")
     play = QtWidgets.QVBoxLayout(); play.addWidget(stage_list, 1)
     erow = QtWidgets.QHBoxLayout()                       # one compact icon strip: edit | run
@@ -13378,7 +13378,7 @@ def build_window(model=None, start_mode="pipeline"):
                 # window so the single-shot preview never clobbers the pipeline result
                 new_graphics_window(pm, title)
                 if fell:
-                    flash(tr("⚠ ran %s once but it FELL BACK (%s) — the window shows the sort fallback, not a result")
+                    flash(tr("⚠ %s used a fallback (%s). The window shows the fallback value for this data kind.")
                           % (name, fell[-1]["error"][:110]))
                 else:
                     flash(tr("ran %s once — result in a new graphics window (pipeline unchanged)") % name)

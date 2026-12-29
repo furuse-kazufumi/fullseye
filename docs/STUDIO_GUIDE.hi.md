@@ -3,7 +3,7 @@ title: "Fullseye Studio की पूरी गाइड"
 description: "Fullseye Studio की सुविधाओं और keyboard controls की मार्गदर्शिका।"
 lang: hi
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 20a83d7c712a -->
 # Fullseye Studio की पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -87,8 +87,8 @@ pipeline उस recipe से बदल जाती है। Examples: "Edge �
   segmentation / features / texture / region / contour / color / frequency / restoration / 3d …)।
 - **Search box**: operator names, HALCON aliases और categories को substring match से filter करता है (एक
   clear button के साथ)।
-- **List**: हर row में `name [in_sort → out_sort]` दिखता है। **Insert करने के लिए double-click करें।** Hover पर एक
-  tooltip "name / HALCON alias / category / sort conversion / knobs a,b का विवरण" दिखाता है।
+- **List**: हर row में `name [in_kind → out_kind]` दिखता है। **Insert करने के लिए double-click करें।** Hover पर एक
+  tooltip "name / HALCON alias / category / डेटा प्रकार conversion / knobs a,b का विवरण" दिखाता है।
 
 Insert की जगह "चुने गए stage के ठीक बाद" है। अगर कोई stage चुना नहीं गया है, तो यह
 अंत में जुड़ता है।
@@ -115,7 +115,7 @@ Insert की जगह "चुने गए stage के ठीक बाद" �
 debugger" के बराबर है।
 
 ### SELECTED STAGE · KNOBS (knob adjustment)
-चुने गए stage का विवरण दिखाता है (`op_detail`: name, `in → out` sort, category, HALCON
+चुने गए stage का विवरण दिखाता है (`op_detail`: name, `in → out` डेटा प्रकार, category, HALCON
 alias) और उसे **दो sliders a / b (0.00–1.00)** से adjust करता है। Value बदलते ही result
 तुरंत फिर से compute होता है। जब कोई stage चुना नहीं होता, तो sliders disabled रहते हैं (ऐसा design जो किसी
 बेमतलब knob को live state में नहीं छोड़ता)।
@@ -168,7 +168,7 @@ Report में absolute path या user name कभी शामिल नह
 
 ### ANALYSIS
 - **Histogram** — मौजूदा 2D result का intensity histogram।
-- **Inspector (variable / image / region)** — result को उसके sort के हिसाब से जाँचें।
+- **Inspector (variable / image / region)** — result को उसके डेटा प्रकार के हिसाब से जाँचें।
   image/color के लिए: shape, min/max/mean, non-finite counts; region के लिए: connected components की संख्या,
   area, सबसे बड़ा region; feature के लिए: value; contour के लिए: contours की संख्या। Binary
   region के लिए यह हर region की feature table (`detect.feature_table`) भी दिखाता है।

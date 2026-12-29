@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: a5c2d4da52c5 -->
+<!-- i18n-source-sha: 43cbcef0f6db -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->
@@ -102,8 +102,8 @@ print(n)                                       # 例如: 25.0
 
 - `apply(image, name, a=0.5, b=0.5)` 用來套用**單一運算子**。`name` 可以是**運算子名稱**（例如 `gaussian`），也可以是**HALCON 別名**（例如 `gauss_filter`），兩者都能被解析。
 - `a`、`b` 是每個運算子擁有的 **2 個旋鈕（0.0～1.0）**。意義因運算子而異（半徑、閾值、σ 等）。
-- 輸出的型別（sort）由運算子決定: `image`（灰階）/ `region`（二值）/ `feature`（純量 float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
-- **失敗時會怎樣**（自 2026-09-03 起）: 預設 `on_error="fallback"` 之下，即使運算子內部失敗，也會回傳與型別相符的無害值（例如影像會回傳輸入的副本），並且**每個運算子只會跳出一次** `FullseyeFallbackWarning`。什麼發生了多少次備援，可用 `fullseye.fallbacks()` / `fullseye.fallback_counts()` 確認。傳入 `on_error="raise"`（或設定環境變數 `FULLSEYE_ON_ERROR=raise`）則會變成**fail-closed**，運算子真正的例外、dtype 違規（整數/bool 影像）、GPU 核心失敗都會原封不動拋出。**sort 不一致只會被部分偵測到**（例如把 RGB `(H,W,3)` 傳給 2-D 運算子會被當作體積資料處理，即使在 `raise` 模式下也不會報錯 —— 見 `docs/KNOWN_ISSUES.md` #32-4）。在 CI 或驗證中建議使用 `raise`。
+- 輸出資料種類由運算子決定: `image`（灰階）/ `region`（二值）/ `feature`（純量 float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
+- **失敗時會怎樣**（自 2026-09-03 起）: 預設 `on_error="fallback"` 之下，即使運算子內部失敗，也會回傳與型別相符的無害值（例如影像會回傳輸入的副本），並且**每個運算子只會跳出一次** `FullseyeFallbackWarning`。什麼發生了多少次備援，可用 `fullseye.fallbacks()` / `fullseye.fallback_counts()` 確認。傳入 `on_error="raise"`（或設定環境變數 `FULLSEYE_ON_ERROR=raise`）則會變成**fail-closed**，運算子真正的例外、dtype 違規（整數/bool 影像）、GPU 核心失敗都會原封不動拋出。**資料種類不一致只會被部分偵測到**（例如把 RGB `(H,W,3)` 傳給 2-D 運算子會被當作體積資料處理，即使在 `raise` 模式下也不會報錯 —— 見 `docs/KNOWN_ISSUES.md` #32-4）。在 CI 或驗證中建議使用 `raise`。
 整數影像的處理方式如下。
 
 | 輸入 | 預設 `on_error="fallback"` | 驗證時 `on_error="raise"` |
@@ -123,9 +123,11 @@ print(n)                                       # 例如: 25.0
 ```python
 fullseye.op_names()                 # 全部已註冊的運算子名稱
 fullseye.list_ops(search="edge")    # 依名稱 / HALCON 名稱 / 分類做部分比對搜尋
-fullseye.list_ops(sort="region")    # 依輸入 sort 篩選
+fullseye.list_ops(data_kind="region")  # 依輸入資料種類篩選
 fullseye.categories()               # 分類清單
 ```
+
+既有的 `sort=` 呼叫仍可執行，並會提示淘汰。新程式碼請使用 `data_kind=`。
 
 ---
 
@@ -193,7 +195,7 @@ python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 各階段的中間結果（清單）
 ```

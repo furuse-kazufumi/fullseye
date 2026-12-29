@@ -328,14 +328,14 @@ def _run_registry(name: str, op, inputs: list, args: dict) -> tuple[list, str, l
         cur = "region"
     else:
         raise _Refuse(FS_E_TYPE, "レジストリ op の入力は image か region のハンドル(%r)" % (kind,))
-    if op.in_sort not in ("any", cur):
+    if op.in_kind not in ("any", cur):
         # MCP の `_check_sort` と同じ立場: 型の不一致は走らせない
-        if op.in_sort not in ("image", "region"):
+        if op.in_kind not in ("image", "region"):
             raise _Refuse(FS_E_UNSUPPORTED,
                           "%s の入力は %s —— ABI のハンドル(image / region)では運べない"
-                          % (name, op.in_sort))
+                          % (name, op.in_kind))
         raise _Refuse(FS_E_TYPE, "型の不一致: %s は %s を受けるが、ハンドルは %s"
-                      % (name, op.in_sort, cur))
+                      % (name, op.in_kind, cur))
     allow = bool(args.get("allow_degraded", False))
     mark = backend_safe.mark()
     try:
@@ -347,7 +347,7 @@ def _run_registry(name: str, op, inputs: list, args: dict) -> tuple[list, str, l
                 for e in backend_safe.events_since(mark)]
     inner = getattr(op.fn, "__wrapped__", op.fn)
     backend = getattr(inner, "__module__", None) or "?"
-    sort = op.out_sort
+    sort = op.out_kind
     if sort in ("image", "any"):
         if not isinstance(out, np.ndarray) or out.ndim != 2:
             raise _Refuse(FS_E_UNSUPPORTED, "%s の出力 %s は 2-D 画像ではない" % (
@@ -440,10 +440,10 @@ def catalog() -> dict:
     reg_schema = _registry_schema()
     rows = _param_rows(reg_schema)
     for op in ops.REGISTRY:
-        out_kind = {"image": "image", "any": "image", "region": "region", "feature": "tuple"}.get(op.out_sort)
+        out_kind = {"image": "image", "any": "image", "region": "region", "feature": "tuple"}.get(op.out_kind)
         entries.append({"name": op.name, "tier": "registry", "routes": ["python"],
-                        "inputs": [op.in_sort], "outputs": [out_kind] if out_kind else [],
-                        "abi_callable": op.in_sort in ("image", "region", "any") and out_kind is not None
+                        "inputs": [op.in_kind], "outputs": [out_kind] if out_kind else [],
+                        "abi_callable": op.in_kind in ("image", "region", "any") and out_kind is not None
                         and op.name not in ops.UNIT_RANGE_IS_NOT_THE_CONTRACT,
                         "params": rows, "halcon": op.halcon, "category": op.category})
     return {"abi": {"major": 0, "minor": 1}, "n_ops": len(entries),

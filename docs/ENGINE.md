@@ -8,7 +8,7 @@
 - **設計（author）**: Fullseye Studio → `Save pipeline` で JSON を書き出す（[STUDIO_GUIDE.md](STUDIO_GUIDE.md)）。
 - **実行（execute）**: `FullseyeEngine.load("pipeline.json").run(frame)` — **numpy 配列 in、numpy 配列 out**。ファイル I/O も GUI も不要。
 
-パイプラインは `(op, a, b)` の段のリストです。エンジンは Studio の JSON・`--ops` 文字列・Python のリストのいずれからも読み込め、入出力の sort を調べ、各段のつまみを調整し、numpy フレームに対して（全体・途中まで・1 段ずつ）実行できます。構造検証（未知オペレータ・sort 不整合）も行い、これは Studio の診断パネルと同じチェックです。
+パイプラインは `(op, a, b)` の段のリストです。エンジンは Studio の JSON・`--ops` 文字列・Python のリストのいずれからも読み込め、入出力の データ種 を調べ、各段のつまみを調整し、numpy フレームに対して（全体・途中まで・1 段ずつ）実行できます。構造検証（未知オペレータ・データ種 不整合）も行い、これは Studio の診断パネルと同じチェックです。
 
 ---
 
@@ -20,7 +20,7 @@ import fullseye, numpy as np
 frame = np.clip(np.random.default_rng(0).random((64, 64)), 0, 1)   # gray H×W in [0,1]
 
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 各段の途中結果（リスト）
 ```
@@ -49,10 +49,10 @@ steps = eng.run_stepwise(frame)                     # 各段の途中結果（�
 | `load(path)` *(classmethod)* | `FullseyeEngine` | Studio の JSON からロード |
 | `from_ops(ops, a=0.5, b=0.5, name=…)` *(classmethod)* | `FullseyeEngine` | カンマ区切り ops 文字列から（共通つまみ） |
 | `from_dict(d, name=…)` *(classmethod)* | `FullseyeEngine` | `{"stages": [...]}` からロード |
-| `describe()` | `list[dict]` | 段ごとの `{index, op, a, b, in_sort, out_sort, halcon, known}` |
+| `describe()` | `list[dict]` | 段ごとの `{index, op, a, b, in_kind, out_kind, halcon, known}` |
 | `op_names()` | `list[str]` | 各段のオペレータ名 |
-| `input_sort()` | `str \| None` | パイプラインが期待する入力 sort（最初の既知 op の in_sort） |
-| `output_sort()` | `str \| None` | パイプラインが返す出力 sort（最後の既知 op の out_sort） |
+| `input_kind()` | `str \| None` | パイプラインが期待する入力 データ種（最初の既知 op の in_kind） |
+| `output_kind()` | `str \| None` | パイプラインが返す出力 データ種（最後の既知 op の out_kind） |
 | `validate()` | `list[dict]` | 構造問題 `{index, op, severity, message}`。`[]` なら健全 |
 | `is_runnable()` | `bool` | すべての段が既知オペレータに解決すれば `True`（error が無い） |
 | `get_knobs(i)` | `tuple` | 段 `i` のつまみ `(a, b)` |
@@ -66,11 +66,11 @@ steps = eng.run_stepwise(frame)                     # 各段の途中結果（�
 | `save(path)` | `None` | `to_dict()` を JSON で保存 |
 | `len(eng)` | `int` | 段数 |
 
-`diagnose_stages(stages)` はエンジンを作らずに段リストを検証する関数で、`validate()` の実体です。`severity` は未知オペレータで `"error"`、隣接段の sort 不整合で `"warning"`。
+`diagnose_stages(stages)` はエンジンを作らずに段リストを検証する関数で、`validate()` の実体です。`severity` は未知オペレータで `"error"`、隣接段の データ種 不整合で `"warning"`。
 
-### sort（型）について
+### データ種について
 
-各オペレータは入力/出力の **sort** を宣言します: `image`（gray H×W float64 [0,1]）/ `region`（二値 {0,1}）/ `color`（H×W×3 RGB）/ `feature`（スカラ float）/ `contour`（XLD dict）/ `volume`（3D stack）/ `any`（何とでも接続）。`validate()` は隣接段の out→in が食い違うと warning を出します（`any` は常に整合）。
+各オペレータは入力/出力の **データ種** を宣言します: `image`（gray H×W float64 [0,1]）/ `region`（二値 {0,1}）/ `color`（H×W×3 RGB）/ `feature`（スカラ float）/ `contour`（XLD dict）/ `volume`（3D stack）/ `any`（何とでも接続）。`validate()` は隣接段の out→in が食い違うと warning を出します（`any` は常に整合）。
 
 ---
 

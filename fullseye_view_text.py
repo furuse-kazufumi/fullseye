@@ -18,6 +18,8 @@ Nothing here loads anything: text is taken as text. Scripts, pictures and links 
 """
 from __future__ import annotations
 
+from _data_kind import kind_keywords as _kind_keywords
+
 import ast
 import csv
 import difflib
@@ -233,7 +235,8 @@ def _tidy(value):
 # --------------------------------------------------------------------------- #
 # value -> message
 # --------------------------------------------------------------------------- #
-def pack(value=None, kind=None, append=False, title="", sort=None, labels=False, **options):
+@_kind_keywords(sort="data_kind")
+def pack(value=None, kind=None, append=False, title="", data_kind=None, labels=False, **options):
     """The message for the viewer, or ``None`` when *value* is none of the four kinds.
 
     *kind* is "text", "table", "number" or "graph"; without it only a value that can be nothing else is taken (see
@@ -3148,9 +3151,11 @@ def _fetched(value, source, fetch):
     return value
 
 
-def of_result(value, sort=""):
+@_kind_keywords(sort="data_kind")
+def of_result(value, data_kind=""):
     """What a result that is no picture is shown as: a text, one number, a row of numbers as a graph, all else as a table.
-    ``None`` when it fits none of them. *sort* is the kind of data that the op says it gives."""
+    ``None`` when it fits none of them. *data_kind* is the operator's output data kind.
+    表示方法を選ぶときに演算子の出力データ種を使う。"""
     if isinstance(value, str):
         return "text"
     if _number(value) is not None or isinstance(value, (bool, np.bool_)):
@@ -3161,7 +3166,7 @@ def of_result(value, sort=""):
         if value.size == 1:
             return "number"
         if value.ndim == 1:
-            return "table" if sort in ("indices", "tokens", "pairs") else "graph"
+            return "table" if data_kind in ("indices", "tokens", "pairs") else "graph"
         return "table" if value.shape[1] <= 64 else None
     if isinstance(value, bytes) or value is None:
         return None

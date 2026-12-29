@@ -27,6 +27,8 @@ from collections import OrderedDict
 
 import numpy as np
 
+from _data_kind import kind_keywords
+
 from . import files
 from .catalog import ROOT
 
@@ -590,14 +592,15 @@ class HandleStore:
         """この値を足すと増えるバイト(置き場がもう持っている配列は数えない)。"""
         return other + sum(int(a.nbytes) for aid, a in arrays.items() if aid not in self._array_refs)
 
-    def put(self, arr, *, sort: str, provenance: list, coordinates: dict | None = None) -> dict:
-        if isinstance(arr, (list, tuple)) and sort in {"image","images","seq<image>","points","volume"}:
+    @kind_keywords(sort="data_kind")
+    def put(self, arr, *, data_kind: str, provenance: list, coordinates: dict | None = None) -> dict:
+        if isinstance(arr, (list, tuple)) and data_kind in {"image","images","seq<image>","points","volume"}:
             arr = np.asarray(arr)
         arrays, other = _tree_arrays(arr)
         size = sum(int(a.nbytes) for a in arrays.values()) + other
         if size > self.max_bytes:                                     # 上限を超える値はハッシュも取らない
             raise HandleError("handle requires %d bytes, above byte limit %d" % (size,self.max_bytes))
-        digest = self._digest(arr, sort, coordinates)
+        digest = self._digest(arr, data_kind, coordinates)
         hid = PREFIX + digest[:16]
         if hid in self._meta:
             if self._digests.get(hid) != digest:
@@ -615,7 +618,7 @@ class HandleStore:
             self._lost[first] = int(self._meta[first]["bytes"])
             self._drop(first)
         self._seq += 1
-        meta = {"handle": hid, "sort": sort,
+        meta = {"handle": hid, "sort": data_kind,
                 "shape": list(arr.shape) if isinstance(arr, np.ndarray) else None,
                 "dtype": str(arr.dtype) if isinstance(arr, np.ndarray) else type(arr).__name__,
                 "array": isinstance(arr, np.ndarray),
@@ -729,7 +732,7 @@ class HandleStore:
             loaded["note"] = note
         if not _register:
             return loaded
-        meta = self.put(arr, sort=sort, provenance=loaded["provenance"])
+        meta = self.put(arr, data_kind=sort, provenance=loaded["provenance"])
         self.remember_source(meta["handle"], loaded)
         if note:
             meta["note"] = note
@@ -754,7 +757,7 @@ class HandleStore:
             return False
         if self._digest(loaded["_value"], loaded["sort"]) != digest:
             return False                                         # 別の絵に書き換わった
-        meta = self.put(loaded["_value"], sort=loaded["sort"], provenance=loaded["provenance"])
+        meta = self.put(loaded["_value"], data_kind=loaded["sort"], provenance=loaded["provenance"])
         if loaded.get("note"):
             self._meta[meta["handle"]]["note"] = loaded["note"]
         return True

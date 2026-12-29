@@ -17,6 +17,8 @@ import os
 import sys
 import warnings
 
+from _data_kind import warn_legacy as _warn_legacy
+
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -346,7 +348,7 @@ with warnings.catch_warnings():
         sheen_shade, weave_normals, wood_grain, wetness, corrosion_mask,
         subsurface_approx, rough_transmission,
         op_find, op_run, op_path, op_assist, op_presets, op_producers,
-        op_consumers, op_accepts, op_sorts,
+        op_consumers, op_accepts, op_data_kinds, op_sorts,
         region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric, roundness_profile, fit_curve_principal_axis, phase_correlation_shift, fit_ellipse, fit_rectangle2, fit_rectangle2_lsq,
         fit_line3, fit_plane3, fit_sphere3, fit_circle3, fit_surface_principal_axes,
         smallest_box3, smallest_box3_axis, fit_box3, smallest_sphere3, inner_box3,
@@ -853,7 +855,7 @@ class _OpNamespace:
         parts = [body.strip()] if body and body.strip() else []
         parts.extend(param_lines)
         parts.append("(%s: %s -> %s. Same operation as fullseye.apply(image, %r)." %
-                     (op.category, op.in_sort, op.out_sort, name))
+                     (op.category, op.in_kind, op.out_kind, name))
         _call.__doc__ = "\n".join(parts)
         return _call
 
@@ -1066,7 +1068,7 @@ wet_surface_color = wetness  # opnames
 # op の返り値(型つき)を JSON に出し、bit そのままで戻す橋(fullseye/jsonio.py)。
 # 台帳 op ではなく facade の入出力ユーティリティ(sort ごとに 1 つの JSON 形)。
 from fullseye.jsonio import (  # noqa: E402,F401
-    JSON_SORTS, to_jsonable, to_json, from_jsonable, from_json,
+    JSON_DATA_KINDS, to_jsonable, to_json, from_jsonable, from_json,
     save_json, load_json, to_json_lines, from_json_lines,
     is_envelope, as_value, apply_json,
 )
@@ -1132,7 +1134,7 @@ __all__ = [
     "subsurface_approx", "rough_transmission",
     "rough_contact", "love_kernel",
     "op_find", "op_run", "op_path", "op_assist", "op_presets", "op_producers",
-    "op_consumers", "op_accepts", "op_sorts",
+    "op_consumers", "op_accepts", "op_data_kinds", "op_sorts",
     "run_tiled", "tile_info", "TilingError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names", "categories", "knob_summary",
     "load_pipeline", "load_pipeline_text", "pipeline_interface", "PipelineFile", "pipeline_from_dict",
@@ -1562,7 +1564,7 @@ __all__ = [
     "search_ops",
     "ParamBundle", "load_params", "save_params", "params_compare", "param_grid", "param_zip", "sweep", "run_params",
     "ParamError", "MissingParam",
-    "JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
+    "JSON_DATA_KINDS", "JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
     "save_json", "load_json", "to_json_lines", "from_json_lines",
     "is_envelope", "as_value", "apply_json",
     "to_markdown", "json_block", "extract_json", "report",
@@ -1790,8 +1792,15 @@ def _op_attr_hint(name):
     return None
 
 
+def __dir__():
+    return sorted(set(globals()) | {"JSON_SORTS"})
+
+
 def __getattr__(name):
     """Module-level hook: only reached when ``name`` is NOT a real attribute."""
+    if name == "JSON_SORTS":
+        _warn_legacy(name, "JSON_DATA_KINDS")
+        return JSON_DATA_KINDS
     hint = _NAME_HINTS.get(name)
     if hint is not None:
         real, what = hint

@@ -82,9 +82,9 @@ def run_steps(frame, steps):
             near = near(name) if near else []
             raise ValueError("there is no operation %r%s" % (name, near and ": did you mean %s?" % ", ".join(near) or ""))
         first = first or op
-    if first.in_sort not in ("image", "region", "color", "any"):
-        raise ValueError("%s takes %s and not single pictures" % (first.name, first.in_sort))
-    colour = first.in_sort == "color"
+    if first.in_kind not in ("image", "region", "color", "any"):
+        raise ValueError("%s takes %s and not single pictures" % (first.name, first.in_kind))
+    colour = first.in_kind == "color"
     value = frame[..., :3] if frame.ndim == 3 else np.repeat(frame[:, :, None], 3, 2) if colour else frame
     value = value if colour else src.grey(value)
     if value.dtype.kind in "ui":

@@ -3,7 +3,7 @@ title: "Vollständiger Leitfaden zu Fullseye Studio"
 description: "Ein Leitfaden zu den Funktionen und Tastaturbefehlen von Fullseye Studio."
 lang: de
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 20a83d7c712a -->
 # Vollständiger Leitfaden zu Fullseye Studio
 
 <!-- i18n-switcher -->
@@ -85,8 +85,8 @@ den Inhalt zu studieren.
 - **Kategoriefilter**: "all categories" + alle Kategorien der Op-Liste (die `category` von `api.list_ops(include_algo=True)`: smoothing / edges / morphology / segmentation / features /
   texture / region / contour / color / frequency / restoration / 3d …).
 - **Suchfeld**: Teilstring-Filterung über Operatorname · HALCON-Alias · Kategorie (mit Lösch-Schaltfläche).
-- **Liste**: Jede Zeile zeigt `name [in_sort → out_sort]`. **Per Doppelklick einfügen**. Beim Überfahren mit der
-  Maus erscheint ein Tooltip mit "Name / HALCON-Alias / Kategorie / sort-Umwandlung / Erklärung der Regler a, b".
+- **Liste**: Jede Zeile zeigt `name [in_kind → out_kind]`. **Per Doppelklick einfügen**. Beim Überfahren mit der
+  Maus erscheint ein Tooltip mit "Name / HALCON-Alias / Kategorie / Datenart-Umwandlung / Erklärung der Regler a, b".
 
 Die Einfügeposition ist "direkt nach der ausgewählten Stufe". Ist keine Stufe ausgewählt, wird am Ende angehängt.
 
@@ -111,7 +111,7 @@ auch die ANALYSIS darunter (Histogramm / Inspector) wird synchron aktualisiert. 
 "Schritt-für-Schritt-Debugger".
 
 ### SELECTED STAGE · KNOBS (Reglereinstellung)
-Zeigt die Details der ausgewählten Stufe (`op_detail`: Name · sort von `in → out` · Kategorie · HALCON-Alias) und
+Zeigt die Details der ausgewählten Stufe (`op_detail`: Name · Datenart von `in → out` · Kategorie · HALCON-Alias) und
 erlaubt die Einstellung über **zwei Schieberegler a / b (0,00 bis 1,00)**. Bewegt man den Wert, wird das Ergebnis
 sofort neu berechnet. Ist keine Stufe ausgewählt, sind die Schieberegler deaktiviert (ein bewusstes Design, das
 einen bedeutungslosen Regler nicht in einem toten Zustand belässt).
@@ -162,7 +162,7 @@ Der Bericht enthält niemals einen absoluten Pfad oder den Benutzernamen. Hat ei
 
 ### ANALYSIS
 - **Histogram** — Helligkeitshistogramm des aktuellen 2D-Ergebnisses.
-- **Inspector (variable / image / region)** — prüft das Ergebnis je nach sort. Bei image/color: Shape ·
+- **Inspector (variable / image / region)** — prüft das Ergebnis je nach Datenart. Bei image/color: Shape ·
   min/max/mean · Anzahl nicht-endlicher Werte; bei region: Anzahl zusammenhängender Komponenten · Fläche · größte
   Region; bei feature: der Wert; bei contour: Anzahl der Konturen. Bei Binärregionen wird zusätzlich eine
   Merkmalstabelle je Region (`detect.feature_table`) angezeigt.

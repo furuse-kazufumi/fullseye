@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 8d925234d62d -->
+<!-- i18n-source-sha: 52f66035f064 -->
 # FullseyeEngine — 설계한 파이프라인을 실행하는 런타임
 
 <!-- i18n-switcher -->
@@ -10,7 +10,7 @@
 - **설계(author)**: Fullseye Studio → `Save pipeline`으로 JSON을 내보냅니다([STUDIO_GUIDE.md](STUDIO_GUIDE.md)).
 - **실행(execute)**: `FullseyeEngine.load("pipeline.json").run(frame)` — **numpy 배열 입력, numpy 배열 출력**. 파일 I/O도 GUI도 필요 없습니다.
 
-파이프라인은 `(op, a, b)`로 이루어진 단계 목록입니다. 엔진은 Studio의 JSON, `--ops` 문자열, Python 리스트 중 어느 것에서든 로드할 수 있으며, 입출력 sort를 확인하고, 각 단계의 노브를 조정하며, numpy 프레임에 대해(전체·중간까지·단계별로) 실행할 수 있습니다. 구조 검증(알 수 없는 오퍼레이터, sort 불일치)도 수행하며, 이는 Studio 진단 패널과 동일한 검사입니다.
+파이프라인은 `(op, a, b)`로 이루어진 단계 목록입니다. 엔진은 Studio의 JSON, `--ops` 문자열, Python 리스트 중 어느 것에서든 로드할 수 있으며, 입출력 데이터 종류를 확인하고, 각 단계의 노브를 조정하며, numpy 프레임에 대해(전체·중간까지·단계별로) 실행할 수 있습니다. 구조 검증(알 수 없는 오퍼레이터, 데이터 종류 불일치)도 수행하며, 이는 Studio 진단 패널과 동일한 검사입니다.
 
 ---
 
@@ -22,7 +22,7 @@ import fullseye, numpy as np
 frame = np.clip(np.random.default_rng(0).random((64, 64)), 0, 1)   # gray H×W in [0,1]
 
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 각 단계의 중간 결과(리스트)
 ```
@@ -51,10 +51,10 @@ steps = eng.run_stepwise(frame)                     # 각 단계의 중간 결�
 | `load(path)` *(classmethod)* | `FullseyeEngine` | Studio의 JSON에서 로드 |
 | `from_ops(ops, a=0.5, b=0.5, name=…)` *(classmethod)* | `FullseyeEngine` | 콤마 구분 ops 문자열에서(공통 노브) |
 | `from_dict(d, name=…)` *(classmethod)* | `FullseyeEngine` | `{"stages": [...]}`에서 로드 |
-| `describe()` | `list[dict]` | 각 단계의 `{index, op, a, b, in_sort, out_sort, halcon, known}` |
+| `describe()` | `list[dict]` | 각 단계의 `{index, op, a, b, in_kind, out_kind, halcon, known}` |
 | `op_names()` | `list[str]` | 각 단계의 오퍼레이터 이름 |
-| `input_sort()` | `str \| None` | 파이프라인이 기대하는 입력 sort(첫 번째 알려진 op의 in_sort) |
-| `output_sort()` | `str \| None` | 파이프라인이 반환하는 출력 sort(마지막 알려진 op의 out_sort) |
+| `input_kind()` | `str \| None` | 파이프라인이 기대하는 입력 데이터 종류(첫 번째 알려진 op의 in_kind) |
+| `output_kind()` | `str \| None` | 파이프라인이 반환하는 출력 데이터 종류(마지막 알려진 op의 out_kind) |
 | `validate()` | `list[dict]` | 구조적 문제 `{index, op, severity, message}`. `[]`이면 정상 |
 | `is_runnable()` | `bool` | 모든 단계가 알려진 오퍼레이터로 해석되면(error가 없으면) `True` |
 | `get_knobs(i)` | `tuple` | 단계 `i`의 노브 `(a, b)` |
@@ -68,11 +68,11 @@ steps = eng.run_stepwise(frame)                     # 각 단계의 중간 결�
 | `save(path)` | `None` | `to_dict()`를 JSON으로 저장 |
 | `len(eng)` | `int` | 단계 수 |
 
-`diagnose_stages(stages)`는 엔진을 생성하지 않고도 단계 리스트를 검증하는 함수로, `validate()`의 실체입니다. `severity`는 알 수 없는 오퍼레이터의 경우 `"error"`, 인접 단계의 sort 불일치는 `"warning"`입니다.
+`diagnose_stages(stages)`는 엔진을 생성하지 않고도 단계 리스트를 검증하는 함수로, `validate()`의 실체입니다. `severity`는 알 수 없는 오퍼레이터의 경우 `"error"`, 인접 단계의 데이터 종류 불일치는 `"warning"`입니다.
 
-### sort(타입)에 대해
+### 데이터 종류(타입)에 대해
 
-각 오퍼레이터는 입력/출력의 **sort**를 선언합니다: `image`(gray H×W float64 [0,1]) / `region`(이진 {0,1}) / `color`(H×W×3 RGB) / `feature`(스칼라 float) / `contour`(XLD dict) / `volume`(3D 스택) / `any`(무엇과도 연결 가능). `validate()`는 인접 단계의 out→in이 어긋나면 경고를 출력합니다(`any`는 항상 정합).
+각 오퍼레이터는 입력/출력의 **데이터 종류**를 선언합니다: `image`(gray H×W float64 [0,1]) / `region`(이진 {0,1}) / `color`(H×W×3 RGB) / `feature`(스칼라 float) / `contour`(XLD dict) / `volume`(3D 스택) / `any`(무엇과도 연결 가능). `validate()`는 인접 단계의 out→in이 어긋나면 경고를 출력합니다(`any`는 항상 정합).
 
 ---
 

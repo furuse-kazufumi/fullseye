@@ -14,6 +14,8 @@ window, the table and the Office file cannot differ. Rows count from 0 as in Pyt
 """
 from __future__ import annotations
 
+from _data_kind import kind_keywords as _kind_keywords
+
 import copy
 import math
 import os
@@ -1106,7 +1108,8 @@ def _pictures(images, picture, regions, rows, subgroup):
 # --------------------------------------------------------------------------- #
 # the way to the window
 # --------------------------------------------------------------------------- #
-def pack(value, /, kind=None, sort=None, labels=False, append=False, title="", unit="", **options):
+@_kind_keywords(sort="data_kind")
+def pack(value, /, kind=None, data_kind=None, labels=False, append=False, title="", unit="", **options):
     """The message for ``fullseye.show``: a :class:`Plot`, or values with the name of a kind of chart."""
     if isinstance(value, Plot):
         if options or kind not in (None, "plot", value.kind):

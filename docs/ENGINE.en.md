@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 8d925234d62d -->
+<!-- i18n-source-sha: 52f66035f064 -->
 # FullseyeEngine — the runtime that executes a pipeline you designed
 
 <!-- i18n-switcher -->
@@ -15,9 +15,9 @@ a visual tool and then call it straight from your app without rewriting it.
   out**. No file I/O and no GUI needed.
 
 A pipeline is a list of `(op, a, b)` stages. The engine can load it from Studio JSON, an `--ops`
-string, or a Python list; it inspects the input/output sorts, adjusts each stage's knobs, and can
+string, or a Python list; it inspects the input and output data kinds, adjusts each stage's knobs, and can
 run against a numpy frame (whole, partway, or one stage at a time). It also does structural
-validation (unknown operators, sort mismatches) — the same checks as Studio's diagnostics panel.
+validation (unknown operators, data kind mismatches) — the same checks as Studio's diagnostics panel.
 
 ---
 
@@ -29,7 +29,7 @@ import fullseye, numpy as np
 frame = np.clip(np.random.default_rng(0).random((64, 64)), 0, 1)   # gray H×W in [0,1]
 
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # intermediate result of each stage (a list)
 ```
@@ -59,10 +59,10 @@ steps = eng.run_stepwise(frame)                     # intermediate result of eac
 | `load(path)` *(classmethod)* | `FullseyeEngine` | Load from Studio JSON |
 | `from_ops(ops, a=0.5, b=0.5, name=…)` *(classmethod)* | `FullseyeEngine` | From a comma-separated ops string (shared knobs) |
 | `from_dict(d, name=…)` *(classmethod)* | `FullseyeEngine` | Load from `{"stages": [...]}` |
-| `describe()` | `list[dict]` | Per stage: `{index, op, a, b, in_sort, out_sort, halcon, known}` |
+| `describe()` | `list[dict]` | Per stage: `{index, op, a, b, in_kind, out_kind, halcon, known}` |
 | `op_names()` | `list[str]` | The operator name of each stage |
-| `input_sort()` | `str \| None` | The input sort the pipeline expects (the in_sort of the first known op) |
-| `output_sort()` | `str \| None` | The output sort the pipeline returns (the out_sort of the last known op) |
+| `input_kind()` | `str \| None` | The input data kind the pipeline expects (the in_kind of the first known op) |
+| `output_kind()` | `str \| None` | The output data kind the pipeline returns (the out_kind of the last known op) |
 | `validate()` | `list[dict]` | Structural problems `{index, op, severity, message}`. `[]` means healthy |
 | `is_runnable()` | `bool` | `True` if every stage resolves to a known operator (no errors) |
 | `get_knobs(i)` | `tuple` | The knobs `(a, b)` of stage `i` |
@@ -78,11 +78,11 @@ steps = eng.run_stepwise(frame)                     # intermediate result of eac
 
 `diagnose_stages(stages)` is a function that validates a stage list without building an engine;
 it is what `validate()` is built on. `severity` is `"error"` for an unknown operator and
-`"warning"` for a sort mismatch between adjacent stages.
+`"warning"` for a data kind mismatch between adjacent stages.
 
-### About sort (the type)
+### About data kinds
 
-Each operator declares an input/output **sort**: `image` (gray H×W float64 [0,1]) / `region`
+Each operator declares an input/output **data kind**: `image` (gray H×W float64 [0,1]) / `region`
 (binary {0,1}) / `color` (H×W×3 RGB) / `feature` (scalar float) / `contour` (XLD dict) / `volume`
 (3D stack) / `any` (connects to anything). `validate()` emits a warning when an adjacent stage's
 out→in disagree (`any` always matches).

@@ -474,9 +474,9 @@ if __name__ == "__main__":
     class _Op:
         def __init__(self, *a):
             self.name, self.category, self.halcon = a[0], a[1], a[2]
-            self.in_sort, self.out_sort, self.fn = a[3], a[4], a[5]
+            self.in_kind, self.out_kind, self.fn = a[3], a[4], a[5]
 
     ops = build(_Op, "image", "region", "feature", "contour", lambda x: x, lambda v: v > 0.5)
     print(f"xldgeom tier: {len(ops)} ops")
     for op in ops:
-        print(f"  {op.name:<24} -> {op.out_sort:<7}  ({op.halcon})")
+        print(f"  {op.name:<24} -> {op.out_kind:<7}  ({op.halcon})")

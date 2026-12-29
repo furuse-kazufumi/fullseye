@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 8d925234d62d -->
+<!-- i18n-source-sha: 52f66035f064 -->
 # FullseyeEngine — Laufzeitumgebung zur Ausführung entworfener Pipelines
 
 <!-- i18n-switcher -->
@@ -10,7 +10,7 @@
 - **Entwurf (author)**: Fullseye Studio → `Save pipeline` exportiert JSON ([STUDIO_GUIDE.md](STUDIO_GUIDE.md)).
 - **Ausführung (execute)**: `FullseyeEngine.load("pipeline.json").run(frame)` — **numpy-Array rein, numpy-Array raus**. Weder Datei-I/O noch GUI erforderlich.
 
-Eine Pipeline ist eine Liste von Stufen der Form `(op, a, b)`. Die Engine kann sowohl aus dem JSON von Studio als auch aus einem `--ops`-String oder einer Python-Liste geladen werden, prüft die Ein-/Ausgabe-Sorts, passt die Regler jeder Stufe an und führt sie auf numpy-Frames aus (vollständig, bis zu einer Zwischenstufe oder Stufe für Stufe). Sie führt außerdem eine Strukturprüfung durch (unbekannte Operatoren, inkonsistente Sorts) — dieselbe Prüfung wie im Diagnosepanel von Studio.
+Eine Pipeline ist eine Liste von Stufen der Form `(op, a, b)`. Die Engine kann sowohl aus dem JSON von Studio als auch aus einem `--ops`-String oder einer Python-Liste geladen werden, prüft die Ein- und Ausgabe-Datenarten, passt die Regler jeder Stufe an und führt sie auf numpy-Frames aus (vollständig, bis zu einer Zwischenstufe oder Stufe für Stufe). Sie führt außerdem eine Strukturprüfung durch (unbekannte Operatoren, inkonsistente Datenarten) — dieselbe Prüfung wie im Diagnosepanel von Studio.
 
 ---
 
@@ -22,7 +22,7 @@ import fullseye, numpy as np
 frame = np.clip(np.random.default_rng(0).random((64, 64)), 0, 1)   # gray H×W in [0,1]
 
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # Zwischenergebnis jeder Stufe (Liste)
 ```
@@ -51,10 +51,10 @@ steps = eng.run_stepwise(frame)                     # Zwischenergebnis jeder Stu
 | `load(path)` *(classmethod)* | `FullseyeEngine` | Lädt aus dem JSON von Studio |
 | `from_ops(ops, a=0.5, b=0.5, name=…)` *(classmethod)* | `FullseyeEngine` | aus kommagetrenntem ops-String (gemeinsame Regler) |
 | `from_dict(d, name=…)` *(classmethod)* | `FullseyeEngine` | lädt aus `{"stages": [...]}` |
-| `describe()` | `list[dict]` | pro Stufe `{index, op, a, b, in_sort, out_sort, halcon, known}` |
+| `describe()` | `list[dict]` | pro Stufe `{index, op, a, b, in_kind, out_kind, halcon, known}` |
 | `op_names()` | `list[str]` | Operatorname jeder Stufe |
-| `input_sort()` | `str \| None` | von der Pipeline erwarteter Eingabe-Sort (in_sort des ersten bekannten op) |
-| `output_sort()` | `str \| None` | von der Pipeline gelieferter Ausgabe-Sort (out_sort des letzten bekannten op) |
+| `input_kind()` | `str \| None` | von der Pipeline erwarteter Eingabe-Datenart (in_kind des ersten bekannten op) |
+| `output_kind()` | `str \| None` | von der Pipeline gelieferter Ausgabe-Datenart (out_kind des letzten bekannten op) |
 | `validate()` | `list[dict]` | Strukturprobleme `{index, op, severity, message}`. `[]` bedeutet fehlerfrei |
 | `is_runnable()` | `bool` | `True`, wenn sich alle Stufen zu bekannten Operatoren auflösen (kein error) |
 | `get_knobs(i)` | `tuple` | Regler `(a, b)` der Stufe `i` |
@@ -68,11 +68,11 @@ steps = eng.run_stepwise(frame)                     # Zwischenergebnis jeder Stu
 | `save(path)` | `None` | speichert `to_dict()` als JSON |
 | `len(eng)` | `int` | Anzahl der Stufen |
 
-`diagnose_stages(stages)` ist die Funktion, die eine Stufenliste ohne Erzeugung einer Engine validiert — sie ist die eigentliche Implementierung von `validate()`. `severity` ist `"error"` bei unbekannten Operatoren und `"warning"` bei inkonsistenten Sorts zwischen benachbarten Stufen.
+`diagnose_stages(stages)` ist die Funktion, die eine Stufenliste ohne Erzeugung einer Engine validiert — sie ist die eigentliche Implementierung von `validate()`. `severity` ist `"error"` bei unbekannten Operatoren und `"warning"` bei inkonsistenten Datenarten zwischen benachbarten Stufen.
 
-### Zum Thema Sort (Typ)
+### Über Datenarten
 
-Jeder Operator deklariert einen Ein-/Ausgabe-**Sort**: `image` (gray H×W float64 [0,1]) / `region` (binär {0,1}) / `color` (H×W×3 RGB) / `feature` (Skalar float) / `contour` (XLD dict) / `volume` (3D-Stapel) / `any` (verbindet sich mit allem). `validate()` gibt eine Warnung aus, wenn out→in zwischen benachbarten Stufen nicht übereinstimmt (`any` passt immer).
+Jeder Operator deklariert einen Ein- und Ausgabe-**Datenart**: `image` (gray H×W float64 [0,1]) / `region` (binär {0,1}) / `color` (H×W×3 RGB) / `feature` (Skalar float) / `contour` (XLD dict) / `volume` (3D-Stapel) / `any` (verbindet sich mit allem). `validate()` gibt eine Warnung aus, wenn out→in zwischen benachbarten Stufen nicht übereinstimmt (`any` passt immer).
 
 ---
 

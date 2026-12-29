@@ -3,7 +3,7 @@ title: "Fullseye Studio 完全指南"
 description: "本指南介绍Fullseye Studio的功能和键盘操作。"
 lang: zh-CN
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 20a83d7c712a -->
 # Fullseye Studio 完全指南
 
 <!-- i18n-switcher -->
@@ -64,7 +64,7 @@ python -m studio                       # shell 找不到 fullseye-studio 时（�
 ### 算子浏览器（OPERATORS）
 - **分类筛选**: "all categories" + 算子列表中的全部分类（`api.list_ops(include_algo=True)` 的 category：smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d ……）。
 - **搜索框**: 按算子名·HALCON 别名·分类做部分匹配过滤（带清除按钮）。
-- **列表**: 每行显示 `name [in_sort → out_sort]`。**双击插入**。悬停会以工具提示显示"名称 / HALCON 别名 / 分类 / sort 转换 / 旋钮 a,b 的说明"。
+- **列表**: 每行显示 `name [in_kind → out_kind]`。**双击插入**。悬停会以工具提示显示"名称 / HALCON 别名 / 分类 / 数据种类 转换 / 旋钮 a,b 的说明"。
 
 插入位置为"当前选中阶段的下一个位置"。如果没有选中任何阶段，则追加到末尾。
 
@@ -85,7 +85,7 @@ python -m studio                       # shell 找不到 fullseye-studio 时（�
 选中某一阶段后，该阶段为止的中间结果会绘制在右侧 IMAGE 面板，下方的 ANALYSIS（直方图 / Inspector）也会同步更新。这相当于"逐步调试器"。
 
 ### SELECTED STAGE · KNOBS（旋钮调节）
-显示所选阶段的详细信息（`op_detail`: 名称·`in → out` sort·分类·HALCON 别名），并通过 **2 个滑块 a / b（0.00～1.00）** 调节。拖动数值会立即重新计算结果。未选中任何阶段时，滑块会被禁用（不让"无意义的旋钮"处于可用状态的设计）。
+显示所选阶段的详细信息（`op_detail`: 名称·`in → out` 数据种类·分类·HALCON 别名），并通过 **2 个滑块 a / b（0.00～1.00）** 调节。拖动数值会立即重新计算结果。未选中任何阶段时，滑块会被禁用（不让"无意义的旋钮"处于可用状态的设计）。
 
 旋钮的含义因算子而异（半径 / 阈值 / σ / 方向等）。要调节的是什么，可通过阶段详情标签和工具提示确认。
 
@@ -125,7 +125,7 @@ python -m studio                       # shell 找不到 fullseye-studio 时（�
 
 ### ANALYSIS
 - **Histogram** — 当前 2D 结果的亮度直方图。
-- **Inspector（variable / image / region）** — 按 sort 检查结果。image/color 显示 shape·min/max/mean·非有限值数量，region 显示连通分量数·面积·最大区域，feature 显示数值，contour 显示轮廓数。二值区域时还会附上各区域的特征表（`detect.feature_table`）。
+- **Inspector（variable / image / region）** — 按 数据种类 检查结果。image/color 显示 shape·min/max/mean·非有限值数量，region 显示连通分量数·面积·最大区域，feature 显示数值，contour 显示轮廓数。二值区域时还会附上各区域的特征表（`detect.feature_table`）。
 
 ---
 

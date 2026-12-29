@@ -400,7 +400,7 @@
    "tw": "- **資料種類**:`{a0}` → `{a1}`",
    "ko": "- **데이터 종류**: `{a0}` → `{a1}`",
    "de": "- **Datenarten**: `{a0}` → `{a1}`",
-   "hi": "- **Data kinds**: `{a0}` → `{a1}`"
+   "hi": "- **डेटा प्रकार**: `{a0}` → `{a1}`"
   },
   "- **単位は引数名に埋め込む** — `_mm` / `_um` / `_deg` / `_mrad`。mm と µm の取り違えは crash ではなく「もっともらしく間違った答え」なので、名前で防ぐ。大きさから単位を推測する処理は一切しない。": {
    "en": "- **Units are baked into the argument name** — `_mm` / `_um` / `_deg` / `_mrad`. Confusing mm with µm does not crash; it yields a plausible-looking wrong answer, so the name prevents it. Nothing here guesses the unit from the magnitude.",
@@ -528,7 +528,7 @@
    "tw": "- **資料種類**:`{a0}` → `{a1}`(僅由參數決定的運算子 —— 不接受影像或資料輸入)",
    "ko": "- **데이터 종류**: `{a0}` → `{a1}`(인자만으로 정해지는 연산자 —— 이미지나 데이터 입력을 받지 않습니다)",
    "de": "- **Datenarten**: `{a0}` → `{a1}` (ein Operator, der allein durch seine Argumente bestimmt ist — er nimmt kein Bild und keine Daten entgegen)",
-   "hi": "- **Data kinds**: `{a0}` → `{a1}` (केवल arguments से तय होने वाला op — यह कोई image या data input नहीं लेता)"
+   "hi": "- **डेटा प्रकार**: `{a0}` → `{a1}` (केवल arguments से तय होने वाला op — यह कोई image या data input नहीं लेता)"
   },
   "なし": {
    "en": "none",
@@ -779,12 +779,12 @@
    "hi": "2. उस family की **usage guide** (`<family>/guides/`) पढ़ें।"
   },
   "3. 各 op ノートの**データ種 `in → out`** が繋がるように連鎖を組む。": {
-   "en": "3. Chain operators so that the **sorts `in → out`** in each note connect.",
+   "en": "3. Match the **input and output data kinds (`in → out`)** when chaining operators.",
    "zh": "3. 按每份说明中的**数据种类 `in → out`** 能接上的方式串联算子。",
    "tw": "3. 依每份說明中的**資料種類 `in → out`** 能銜接的方式串接運算子。",
    "ko": "3. 각 노트의 **데이터 종류 `in → out`** 이 이어지도록 연쇄를 구성합니다.",
-   "de": "4. Verketten Sie Operatoren so, dass die **Sorten `in → out`** jeder Notiz zusammenpassen.",
-   "hi": "3. हर op note के **data kinds `in → out`** जुड़ें, इस तरह chain बनाएँ।"
+   "de": "3. Verbinden Sie Operatoren mit passenden **Ein- und Ausgabe-Datenarten (`in → out`)**.",
+   "hi": "3. हर op note के **डेटा प्रकार `in → out`** जुड़ें, इस तरह chain बनाएँ।"
   },
   "4. 挙動が不確かなら、そのノートの**実行できる例**を走らせて GT 出力で確かめる。": {
    "en": "4. When the behaviour is unclear, run the note's **runnable example** and check it against the ground-truth output.",

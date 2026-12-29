@@ -3,7 +3,7 @@ title: "Fullseye Studio 완전 가이드"
 description: "Fullseye Studio 기능과 키보드 조작을 설명하는 안내서입니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 79ebe4a15bd3 -->
+<!-- i18n-source-sha: 20a83d7c712a -->
 # Fullseye Studio 완전 가이드
 
 <!-- i18n-switcher -->
@@ -64,7 +64,7 @@ font directory를 찾지 못하면 Studio는 `fullseye-studio: Qt font files are
 ### 연산자 브라우저(OPERATORS)
 - **카테고리 필터**: "all categories" + 연산자 목록에 있는 모든 카테고리(`api.list_ops(include_algo=True)`의 category: smoothing / edges / morphology / segmentation / features / texture / region / contour / color / frequency / restoration / 3d …).
 - **검색란**: 연산자 이름·HALCON 별칭·카테고리를 부분 일치로 필터링(지우기 버튼 포함).
-- **목록**: 각 행에 `name [in_sort → out_sort]`를 표시. **더블클릭으로 삽입**. 마우스를 올리면 툴팁으로 "이름 / HALCON 별칭 / 카테고리 / sort 변환 / 다이얼 a,b 설명"이 나타납니다.
+- **목록**: 각 행에 `name [in_kind → out_kind]`를 표시. **더블클릭으로 삽입**. 마우스를 올리면 툴팁으로 "이름 / HALCON 별칭 / 카테고리 / 데이터 종류 변환 / 다이얼 a,b 설명"이 나타납니다.
 
 삽입 위치는 "선택된 단계의 바로 다음"입니다. 단계를 선택하지 않았다면 맨 끝에 추가됩니다.
 
@@ -85,7 +85,7 @@ font directory를 찾지 못하면 Studio는 `fullseye-studio: Qt font files are
 단계를 선택하면 그 단계까지의 중간 결과가 오른쪽 IMAGE 패널에 그려지고, 아래의 ANALYSIS(히스토그램 / Inspector)도 함께 갱신됩니다. 이는 "단계별 디버거"에 해당합니다.
 
 ### SELECTED STAGE · KNOBS(다이얼 조정)
-선택한 단계의 상세 정보(`op_detail`: 이름·`in → out` sort·카테고리·HALCON 별칭)를 표시하고, **2개의 슬라이더 a / b(0.00~1.00)**로 조정합니다. 값을 움직이면 즉시 결과가 재계산됩니다. 단계를 선택하지 않았을 때는 슬라이더가 비활성화됩니다(의미 없는 다이얼을 죽은 상태로 두지 않는 설계).
+선택한 단계의 상세 정보(`op_detail`: 이름·`in → out` 데이터 종류·카테고리·HALCON 별칭)를 표시하고, **2개의 슬라이더 a / b(0.00~1.00)**로 조정합니다. 값을 움직이면 즉시 결과가 재계산됩니다. 단계를 선택하지 않았을 때는 슬라이더가 비활성화됩니다(의미 없는 다이얼을 죽은 상태로 두지 않는 설계).
 
 다이얼의 의미는 연산자마다 다릅니다(반경 / 임계값 / σ / 방향 등). 무엇을 조정하는지는 단계 상세 레이블과 툴팁으로 확인할 수 있습니다.
 
@@ -125,7 +125,7 @@ font directory를 찾지 못하면 Studio는 `fullseye-studio: Qt font files are
 
 ### ANALYSIS
 - **Histogram** — 현재 2D 결과의 밝기 히스토그램.
-- **Inspector(variable / image / region)** — sort에 따라 결과를 검사. image/color는 shape·min/max/mean·비유한값 개수, region은 연결 요소 수·면적·최대 영역, feature는 값, contour는 윤곽선 수를 표시. 이진 영역일 때는 각 영역의 특징 표(`detect.feature_table`)도 함께 표시됩니다.
+- **Inspector(variable / image / region)** — 데이터 종류에 따라 결과를 검사. image/color는 shape·min/max/mean·비유한값 개수, region은 연결 요소 수·면적·최대 영역, feature는 값, contour는 윤곽선 수를 표시. 이진 영역일 때는 각 영역의 특징 표(`detect.feature_table`)도 함께 표시됩니다.
 
 ---
 

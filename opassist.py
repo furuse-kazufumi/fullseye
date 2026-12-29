@@ -23,6 +23,8 @@
 """
 from __future__ import annotations
 
+from _data_kind import deprecated_name as _deprecated_name, kind_keywords as _kind_keywords
+
 import ast
 import importlib
 import inspect
@@ -732,7 +734,7 @@ def param_spec(op_name: str) -> list[dict]:
         is_path = (p.name in _PATH_PARAMS and entry.get("out") == "file"
                    and not (di < len(ins) and ins[di] == "file"))
         if di < len(ins) and not is_path:
-            spec.update(kind="data", sort=ins[di], required=True, default=None,
+            spec.update(kind="data", sort=ins[di], data_kind=ins[di], required=True, default=None,
                         container=dict(SCALAR_CONTAINER, form="data", role=ins[di]))
             out.append(spec)
             di += 1
@@ -809,8 +811,8 @@ def presets(op_name: str) -> dict:
     return {k: dict(v) for k, v in PRESETS.get(_ledger_key(op_name), {}).items()}
 
 
-def known_sorts() -> list[str]:
-    """台帳のどれかが in か out に持つ型(sort)名の一覧(:func:`producers` / :func:`consumers` の引数)。"""
+def known_data_kinds() -> list[str]:
+    """Declared input and output data kinds / 台帳に宣言された入出力データ種の一覧。"""
     sorts: set[str] = set()
     for mod_name, table in _LEDGERS:
         try:
@@ -834,7 +836,7 @@ def _require_known_sort(fn: str, sort) -> None:
     """
     if not isinstance(sort, str) or not sort:
         raise ValueError("opassist.%s: sort must be a non-empty string" % fn)
-    sorts = known_sorts()
+    sorts = known_data_kinds()
     if sort in sorts:
         return
     if _ledger_entry(sort)[1] is not None or _is_registry_op(sort):
@@ -852,14 +854,15 @@ def _is_registry_op(name: str) -> bool:
         return False
 
 
-def producers(sort: str) -> list[str]:
+@_kind_keywords(sort="data_kind")
+def producers(data_kind: str) -> list[str]:
     """その型(sort)を**産む** op の一覧。「この入力はどう作る?」への答え。
 
     型で繋ぐライブラリなので、UI で一番効く導線がこれ ―― 「normalmap が要る」と
     言われた利用者が、次にどの op を押せばよいかが分かる。引数は :func:`known_sorts` の
     型名。未知の型・op 名は ``ValueError``(黙って空を返さない)。
     """
-    _require_known_sort("producers", sort)
+    _require_known_sort("producers", data_kind)
     found = []
     for mod_name, table in _LEDGERS:
         try:
@@ -870,14 +873,15 @@ def producers(sort: str) -> list[str]:
         if not isinstance(entries, dict):
             continue
         for name, info in entries.items():
-            if info.get("out") == sort:
+            if info.get("out") == data_kind:
                 found.append(name)
     return sorted(set(found))
 
 
-def consumers(sort: str) -> list[str]:
+@_kind_keywords(sort="data_kind")
+def consumers(data_kind: str) -> list[str]:
     """その型を**受け取れる** op の一覧(産んだ後にどこへ繋げるか)。未知の型・op 名は ``ValueError``。"""
-    _require_known_sort("consumers", sort)
+    _require_known_sort("consumers", data_kind)
     found = []
     for mod_name, table in _LEDGERS:
         try:
@@ -888,7 +892,7 @@ def consumers(sort: str) -> list[str]:
         if not isinstance(entries, dict):
             continue
         for name, info in entries.items():
-            if sort in (info.get("in") or []):
+            if data_kind in (info.get("in") or []):
                 found.append(name)
     return sorted(set(found))
 
@@ -1189,7 +1193,7 @@ def _probe_seeds():
     }
 
 
-def accepted_sorts(op_name: str, extra_kwargs=None) -> dict:
+def accepted_data_kinds(op_name: str, extra_kwargs=None) -> dict:
     """その op が**実際に受け取れる型**を測って返す(宣言ではなく実測)。
 
     返り値: ``{sort: "declared" | "works" | "rejected" | "error"}``。
@@ -1848,7 +1852,7 @@ def _facade_callables():
             return ()
     out = []
     for n in getattr(fs, "__all__", ()):
-        obj = getattr(fs, n, None)
+        obj = vars(fs).get(n)
         if obj is None or isinstance(obj, types.ModuleType) or not callable(obj):
             continue
         out.append((n, obj))
@@ -1993,7 +1997,8 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
     return result, notes
 
 
-def path(from_sort: str, to_sort: str, max_len: int = 4) -> list[list[str]]:
+@_kind_keywords(from_sort="from_kind", to_sort="to_kind")
+def path(from_kind: str, to_kind: str, max_len: int = 4) -> list[list[str]]:
     """型 A から型 B へ**繋ぐ op の列**を探す(型グラフ上の最短路)。
 
     ``path("coordgrid", "mesh")`` → ``[["sphere_sdf", "marching_cubes"], ...]``
@@ -2002,9 +2007,9 @@ def path(from_sort: str, to_sort: str, max_len: int = 4) -> list[list[str]]:
 
     max_len: 段数の上限(既定 4)。同じ長さの経路は op 名の辞書順で返す。
     """
-    if not isinstance(from_sort, str) or not isinstance(to_sort, str):
+    if not isinstance(from_kind, str) or not isinstance(to_kind, str):
         raise ValueError("opassist.path: sorts must be strings")
-    if from_sort == to_sort:
+    if from_kind == to_kind:
         return [[]]
     edges: dict[str, list[tuple[str, str]]] = {}
     for mod_name, table in _LEDGERS:
@@ -2023,13 +2028,13 @@ def path(from_sort: str, to_sort: str, max_len: int = 4) -> list[list[str]]:
             for src in ins:
                 edges.setdefault(src, []).append((name, out))
     # 幅優先。同じ段数の解を全部集めてから返す(最短だけを見せる)
-    frontier = [(from_sort, [])]
-    seen = {from_sort}
+    frontier = [(from_kind, [])]
+    seen = {from_kind}
     for _ in range(max(int(max_len), 1)):
         found, nxt, reached = [], [], set()
         for sort, chain in frontier:
             for name, out in sorted(edges.get(sort, [])):
-                if out == to_sort:
+                if out == to_kind:
                     found.append(chain + [name])
                 elif out not in seen and out not in reached:
                     reached.add(out)
@@ -2070,7 +2075,7 @@ def assist(op_name: str, measure: bool = True) -> dict:
         "preflight": preflight(op_name),
         # 宣言は 1 型でも実体は多態なことが多い。UI が「この型も入る」を出せるよう
         # **実測**して返す(measure=False で省略できる — 一覧表示など数を捌く場面用)。
-        "accepts": accepted_sorts(op_name) if measure else {},
+        "accepts": accepted_data_kinds(op_name) if measure else {},
     }
 
 
@@ -2086,6 +2091,8 @@ op_assist = assist
 op_presets = presets
 op_producers = producers
 op_consumers = consumers
-op_accepts = accepted_sorts
-op_sorts = known_sorts
-op_sorts = known_sorts
+op_accepts = accepted_data_kinds
+op_data_kinds = known_data_kinds
+op_sorts = _deprecated_name(op_data_kinds, "op_sorts", "op_data_kinds")
+known_sorts = _deprecated_name(known_data_kinds, "known_sorts")
+accepted_sorts = _deprecated_name(accepted_data_kinds, "accepted_sorts")

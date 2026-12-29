@@ -116,7 +116,7 @@ def run(args, clock, picture, stages, compute, course=None, single=False):
             for index, (name, a, b) in enumerate(stages):
                 last = index == len(stages) - 1
                 if last or index < len(values):
-                    course.add(result if last else values[index], api._stage_label(name, a, b), sort=getattr(ops[index], "out_sort", None) if ops else None,
+                    course.add(result if last else values[index], api._stage_label(name, a, b), data_kind=getattr(ops[index], "out_kind", None) if ops else None,
                                timing=early.wire(None if last and not course.every else index if not single else None, args.mps))
     return result
 

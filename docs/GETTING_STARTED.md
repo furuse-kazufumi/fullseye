@@ -102,8 +102,8 @@ print(n)                                       # 例: 25.0
 
 - `apply(image, name, a=0.5, b=0.5)` は **1 個のオペレータ**を適用します。`name` は **オペレータ名**（例 `gaussian`）でも **HALCON エイリアス**（例 `gauss_filter`）でも解決されます。
 - `a`、`b` は各オペレータが持つ **2 つのつまみ（0.0〜1.0）**。意味はオペレータごとに異なります（半径・しきい値・σ など）。
-- 出力の型（sort）はオペレータで決まります: `image`（gray）/ `region`（二値）/ `feature`（スカラ float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
-- **失敗したらどうなるか**（2026-09-03〜）: 既定 `on_error="fallback"` では、op が内部で失敗しても型に合った無害な値（画像なら入力のコピー等）が返り、**同じ op につき 1 回だけ `FullseyeFallbackWarning`** が出ます。何が何回フォールバックしたかは `fullseye.fallbacks()` / `fullseye.fallback_counts()` で確認できます。`on_error="raise"` を渡す（または環境変数 `FULLSEYE_ON_ERROR=raise`）と **fail-closed** になり、op の本当の例外・dtype の契約違反（整数/bool 画像）・GPU カーネルの失敗がそのまま送出されます。**sort の不一致は部分的にしか検査されません**（例: RGB `(H,W,3)` を 2-D op に渡すと体積として処理され、`raise` でも例外になりません — `docs/KNOWN_ISSUES.md` #32-4）。CI や検証では `raise` を推奨します。
+- 出力データ種はオペレータで決まります: `image`（gray）/ `region`（二値）/ `feature`（スカラ float）/ `color`（RGB）/ `contour`（XLD）/ `volume`（3D）。
+- **失敗したらどうなるか**（2026-09-03〜）: 既定 `on_error="fallback"` では、op が内部で失敗しても型に合った無害な値（画像なら入力のコピー等）が返り、**同じ op につき 1 回だけ `FullseyeFallbackWarning`** が出ます。何が何回フォールバックしたかは `fullseye.fallbacks()` / `fullseye.fallback_counts()` で確認できます。`on_error="raise"` を渡す（または環境変数 `FULLSEYE_ON_ERROR=raise`）と **fail-closed** になり、op の本当の例外・dtype の契約違反（整数/bool 画像）・GPU カーネルの失敗がそのまま送出されます。**データ種の不一致は部分的にしか検査されません**（例: RGB `(H,W,3)` を 2-D op に渡すと体積として処理され、`raise` でも例外になりません — `docs/KNOWN_ISSUES.md` #32-4）。CI や検証では `raise` を推奨します。
 
 整数画像の扱いは次の表のとおりです。
 
@@ -123,9 +123,11 @@ print(n)                                       # 例: 25.0
 ```python
 fullseye.op_names()                 # 全レジストリ・オペレータ名
 fullseye.list_ops(search="edge")    # 名前 / HALCON 名 / カテゴリを部分一致で検索
-fullseye.list_ops(sort="region")    # 入力 sort で絞り込み
+fullseye.list_ops(data_kind="region")  # 入力データ種で絞り込み
 fullseye.categories()               # カテゴリの一覧
 ```
+
+以前の `sort=` も使えます。旧名には非推奨の警告が出ます。新しいコードでは `data_kind=` を使います。
 
 ---
 
@@ -193,7 +195,7 @@ python -m fullseye run "gaussian,sobel_amp,otsu" --to-python
 ```python
 import fullseye
 eng = fullseye.FullseyeEngine.load("edge.json")     # or .from_ops("gaussian,sobel_amp,otsu")
-print(eng.input_sort(), "->", eng.output_sort())    # image -> region
+print(eng.input_kind(), "->", eng.output_kind())    # image -> region
 out = eng.run(frame)                                # numpy in, numpy out
 steps = eng.run_stepwise(frame)                     # 各段の途中結果（リスト）
 ```

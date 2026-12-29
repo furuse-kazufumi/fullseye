@@ -48,6 +48,8 @@ Honest scope: the inputs are synthetic; a passing recipe proves the chain runs, 
 """
 from __future__ import annotations
 
+from _data_kind import deprecated_name as _deprecated_name
+
 import importlib
 import math
 import os
@@ -127,9 +129,9 @@ def edge(op: str) -> dict | None:
     return _edges().get(op)
 
 
-def norm_sort(s):
-    from fullseye.opsearch import normalize_sort
-    return normalize_sort(s)
+def normalize_data_kind(s):
+    from fullseye.opsearch import normalize_data_kind as normalize
+    return normalize(s)
 
 
 @lru_cache(maxsize=1)
@@ -224,14 +226,14 @@ def connections(recipe: dict) -> list:
     「来る型」は参照先の段の宣言した出力型(``any``/``poly`` は受けた型を通す)、段 0 はレシピの
     ``input_sort``。受ける型は OP_GRAPH の ``inputs[j]``。どちらかが ``any``/``poly`` なら繋がる。
     """
-    rows, out_sorts = [], {0: norm_sort(recipe.get("input_sort"))}
+    rows, out_sorts = [], {0: normalize_data_kind(recipe.get("input_sort"))}
     for i, st in enumerate(recipe["stages"], 1):
         e = edge(st["op"])
         if e is None:
             rows.append((i, 0, None, None, False))
             out_sorts[i] = None
             continue
-        ins = [norm_sort(x) for x in e.get("inputs", [])]
+        ins = [normalize_data_kind(x) for x in e.get("inputs", [])]
         first_actual = None
         for j, ref in enumerate(stage_args(st, i)):
             k = _ref_stage(ref, i)
@@ -243,7 +245,7 @@ def connections(recipe: dict) -> list:
                 first_actual = got
             ok = (want in ("any", "poly") or got in ("any", "poly") or (got is not None and got == want))
             rows.append((i, j, got, want, ok))
-        o = norm_sort(e.get("output"))
+        o = normalize_data_kind(e.get("output"))
         out_sorts[i] = first_actual if o in ("any", "poly") and first_actual else o
     return rows
 
@@ -253,11 +255,11 @@ def type_cuts(recipe: dict) -> int:
     return sum(1 for r in connections(recipe) if not r[4])
 
 
-def output_sort(recipe: dict):
-    rows_out = {0: norm_sort(recipe.get("input_sort"))}
+def output_kind(recipe: dict):
+    rows_out = {0: normalize_data_kind(recipe.get("input_sort"))}
     for i, st in enumerate(recipe["stages"], 1):
         e = edge(st["op"]) or {}
-        o = norm_sort(e.get("output"))
+        o = normalize_data_kind(e.get("output"))
         if o in ("any", "poly"):
             refs = [r for r in stage_args(st, i) if _ref_stage(r, i) is not None]
             o = rows_out.get(_ref_stage(refs[0], i)) if refs else o
@@ -289,7 +291,7 @@ def mcp_stages(recipe: dict):
                 k = _ref_stage(r, i)
                 if k is None:
                     return None
-                refs.append("have:%s" % norm_sort(recipe["input_sort"]) if k == 0 else "stage:%d" % k)
+                refs.append("have:%s" % normalize_data_kind(recipe["input_sort"]) if k == 0 else "stage:%d" % k)
             spec["inputs"] = refs
         if "kw" in st:
             if any(isinstance(v, str) and v.startswith("$") for v in st["kw"].values()):
@@ -493,5 +495,9 @@ def sample(recipe: dict, variant: int = 0) -> dict:
 
 
 __all__ = ["RECIPES", "SAMPLES", "MISSING_OPS", "FAILED_ATTEMPTS", "BOOK_OF", "TASK_CLASSES", "names", "get", "run", "sample",
-           "families", "op_families", "edge", "connections", "type_cuts", "output_sort", "is_mcp_runnable",
+           "families", "op_families", "edge", "connections", "type_cuts", "output_kind", "output_sort", "is_mcp_runnable",
            "check_expect", "degeneracy", "fingerprint", "get_path", "RecipeStageError"]
+
+
+norm_sort = _deprecated_name(normalize_data_kind, "norm_sort")
+output_sort = _deprecated_name(output_kind, "output_sort")
