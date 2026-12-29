@@ -299,8 +299,8 @@ def test_tables_with_the_wrong_kind_are_refused(sift_ref):
         fm.features_match({"kind": "homography"}, sift_ref)
 
 
-def test_ledger_lists_the_twelve_ops():
-    assert len(opsmatchreg.OPSMATCHREG) == 12 and not opsmatchreg.missing()
+def test_ledger_lists_its_operators():
+    assert len(opsmatchreg.OPSMATCHREG) == 14 and not opsmatchreg.missing()
     assert set(opsmatchreg.categories()) == {"featmatch", "intensityreg"}
 
 

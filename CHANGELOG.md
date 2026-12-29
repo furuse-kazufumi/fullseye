@@ -35,6 +35,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `rough_contact` computes the elastic contact of measured rough surfaces and looks for a leak path through the gap. `love_kernel` gives the compliance it uses. A closed answer carries the limits of the sampling: a groove narrower than the pixel pitch can resolve is not ruled out. See `examples/poc_rough_contact_scratch.py`.
 
+### Added: bent parts found by their outline
+
+- `find_deformable_shape_model` finds a part whose outline is bent a little and reports the pose, the displacement field and whether the trained edges were seen (`trained_edges_confirmed`, `unconfirmed_parts`, `shape_departures`). It checks the trained edges only: to see an extra hole, a plug or a small dent, straighten the picture with `rectify_deformable_shape_match` and compare it with a good part. Differences of 1 to 2 px cannot be told apart. See `examples/shape_match_deform_inspect.py`.
+- `find_shape_model` adds a `note` when no rotated template fits inside the image. The other keys are as before.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

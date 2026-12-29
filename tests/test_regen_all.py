@@ -311,6 +311,48 @@ def test_every_chain_stage_is_traced_for_real(tmp_path):
     assert any("conversion_matrix.py: OUTPUTS" in p and "触れもしない" in p for p in probs), probs
 
 
+def test_trace_with_in_tree_temp_records_durable_stage_outputs(tmp_path):
+    """削除した通常ファイルも監査する / Trace ordinary files even after removal under TEMP."""
+    import json
+    import subprocess
+
+    temp = tmp_path / "scratch"
+    temp.mkdir()
+    script = tmp_path / "stage.py"
+    script.write_text("from pathlib import Path\n"
+                      "from tempfile import NamedTemporaryFile\n"
+                      "with NamedTemporaryFile() as tmp:\n"
+                      "    tmp.write(b'ephemeral')\n"
+                      "with NamedTemporaryFile(delete=False) as tmp:\n"
+                      "    sheet = Path(tmp.name)\n"
+                      "with sheet.open('wb') as stream:\n"
+                      "    stream.write(b'worksheet')\n"
+                      "assert sheet.read_bytes() == b'worksheet'\n"
+                      "sheet.unlink()\n"
+                      "with NamedTemporaryFile(delete=False, prefix='reused-') as tmp:\n"
+                      "    reused = Path(tmp.name)\n"
+                      "reused.unlink()\n"
+                      "reused.write_bytes(b'ordinary output')\n"
+                      "reused.unlink()\n"
+                      "preview = Path('scratch/stage-preview.pgm')\n"
+                      "preview.write_bytes(b'P2 1 1 255 0')\n"
+                      "preview.unlink()\n"
+                      "Path('output.txt').write_text('output', encoding='utf-8')\n"
+                      "Path('scratch/leftover.txt').write_text('leftover', encoding='utf-8')\n",
+                      encoding="utf-8")
+    out = temp / "trace.json"
+    runner = ("import sys\nfrom tools import regen_all\nregen_all._ROOT = sys.argv[1]\n"
+              "raise SystemExit(regen_all._trace_one(sys.argv[2:]))\n")
+    env = dict(os.environ, PYTHONPATH=ROOT, TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp))
+    result = subprocess.run([sys.executable, "-c", runner, str(tmp_path), str(out), script.name],
+                            cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    trace = json.loads(out.read_text(encoding="utf-8"))
+    expected = ["output.txt", "scratch/leftover.txt", "scratch/stage-preview.pgm"]
+    assert [path for path in trace["w"] if not path.startswith("scratch/reused-")] == expected
+    assert sum(path.startswith("scratch/reused-") for path in trace["w"]) == 1
+
+
 # ---- 書くかもしれない出力(2026-10-18)----------------------------------------------------
 _THUMB = "docs/articles/assets/poc/poc_new_exhibit/01_scene_720.jpg"
 _GALLERY = "tools/gen_wingpoc_gallery.py"

@@ -2143,7 +2143,7 @@
    "hi": "Colour edges पर connected components को contour के रूप में निकालता है। इसे HALCON के ``edges_color_sub_pix`` (Deriche/Shen/Canny से sub-pixel सटीकता वाले colour edges निकालना) के समकक्ष माना जाता है, लेकिन **implementation sub-pixel सटीकता वाला नहीं है**——``_edges_color`` की gradient strength को threshold से binarise करके, 8-connectivity labeling (``scipy.ndimage.label``) से जोड़े गए pixel coordinates को सीधे contour points के रूप में लौटाता है (सभी coordinates integer grid पर)। 3 pixels से छोटे components छोड़ दिए जाते हैं।"
   },
   "2d/edges_color_sub_pix_dizenzo": {
-   "fp": "06ea0bae8fb4",
+   "fp": "ea2a49524f37",
    "en": "Detects subpixel contours at colour boundaries, including equal-luminance paints, with the RGB gradient tensor.",
    "zh": "使用 RGB 梯度张量检测色彩边界的亚像素轮廓，包括等亮度涂料之间的边界。",
    "tw": "使用 RGB 梯度張量偵測色彩邊界的次像素輪廓，包括等亮度塗料之間的邊界。",
@@ -33939,6 +33939,24 @@
    "ko": "HDR 촬영 다이내믹 레인지의 실측값 (EMVA 1288 정의)과 닫힌 형식 (``table``).",
    "de": "Gemessener Dynamikumfang einer HDR-Aufnahme (EMVA-1288-Definition) mit geschlossener Form (``table``).",
    "hi": "HDR capture की मापी गई dynamic range (EMVA 1288 परिभाषा) और उसका closed form (``table``)।"
+  },
+  "matchreg/find_deformable_shape_model": {
+   "fp": "808f84459c5b",
+   "en": "``found`` reports a pose candidate. ``trained_edges_confirmed`` means every trained edge was seen within the local checks. Other differences can still be present.",
+   "zh": "``found`` 表示候选姿态。``trained_edges_confirmed`` 表示局部检查观察到了所有示教边缘。仍可能存在其他差异。",
+   "tw": "``found`` 表示候選姿態。``trained_edges_confirmed`` 表示局部檢查觀察到所有示教邊緣。仍可能存在其他差異。",
+   "ko": "``found``는 자세 후보를 나타냅니다. ``trained_edges_confirmed``는 국소 검사에서 학습한 모든 경계가 관측되었음을 뜻합니다. 다른 차이는 남아 있을 수 있습니다.",
+   "de": "``found`` meldet eine mögliche Pose. ``trained_edges_confirmed`` heißt, dass die lokale Prüfung alle eingelernten Kanten gesehen hat. Andere Unterschiede sind weiterhin möglich.",
+   "hi": "``found`` एक संभावित मुद्रा बताता है। ``trained_edges_confirmed`` का अर्थ है कि स्थानीय जाँच में सिखाए गए सभी किनारे दिखे। दूसरे अंतर मौजूद हो सकते हैं।"
+  },
+  "matchreg/rectify_deformable_shape_match": {
+   "fp": "70204040ff90",
+   "en": "Sample a deformable match in template coordinates and return visibility and field support masks.",
+   "zh": "将变形匹配结果重采样到模板坐标，并返回可见性和位移场支持掩膜。",
+   "tw": "將變形匹配結果重取樣至模板座標，並回傳可見性與位移場支援遮罩。",
+   "ko": "변형 매칭 결과를 템플릿 좌표에서 다시 샘플링하고 가시성과 변위장 지지 마스크를 반환합니다.",
+   "de": "Eine verformte Übereinstimmung in Vorlagenkoordinaten abtasten und Masken für Sichtbarkeit und Abstützung des Feldes zurückgeben.",
+   "hi": "विकृत मिलान को टेम्पलेट निर्देशांकों में सैंपल करें और दृश्यता तथा विस्थापन फ़ील्ड के समर्थन के मास्क लौटाएँ।"
   },
   "matchreg/features_sift": {
    "fp": "c27d898dd32f",
