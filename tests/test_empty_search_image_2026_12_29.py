@@ -3,6 +3,7 @@ import numpy as np
 import pytest
 
 import filters_flow
+import fullseye
 import shapematch
 
 
@@ -26,3 +27,17 @@ def test_a_tiny_search_image_gives_one_finite_answer(shape):
 def test_flow_refuses_an_empty_image():
     with pytest.raises(ValueError, match="at least one pixel"):
         filters_flow.optical_flow_mg(np.zeros((9, 9)), np.zeros((0, 9)))
+
+
+@pytest.mark.parametrize("name", ["xcv_inpaint", "xcv3_inpaint_ns"])
+@pytest.mark.parametrize("shape", [(1, 24), (24, 1), (1, 1)])
+def test_inpainting_a_line_gives_one_answer(name, shape):
+    pytest.importorskip("cv2")
+    for seed in range(20):
+        image, answers = np.random.default_rng(seed).random(shape), set()
+        for k in range(9):
+            junk = [np.full(n, 37 * k % 256, np.uint8) for n in (9, 11, 27, 33, 64, 100, 500)]
+            junk += [np.full(n, (1e30, -1.0, 255.0)[k % 3], np.float32) for n in (26, 78, 100, 300)]
+            del junk
+            answers.add(fullseye.apply(image, name, show=False, on_error="raise").tobytes())
+        assert len(answers) == 1

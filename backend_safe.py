@@ -449,6 +449,21 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
 
 
 
+def _inpaint_u8(image, mask, method):
+    """``cv2.inpaint`` (半径 3) の入口。1 画素幅の画像は 3 本に並べて真ん中を返す。
+
+    OpenCV reads outside of an image that is one pixel wide or high, so that the answer changed from call to call.
+    """
+    import cv2
+    rows, cols = image.shape
+    pad = (int(rows == 1), int(cols == 1))
+    if not any(pad):
+        return cv2.inpaint(image, mask, 3, method)
+    width = [(pad[0],) * 2, (pad[1],) * 2]
+    out = cv2.inpaint(np.pad(image, width, mode="edge"), np.pad(mask, width, mode="edge"), 3, method)
+    return out[pad[0]:pad[0] + rows, pad[1]:pad[1] + cols]
+
+
 def _at_least_3(fn, v, closing=False):
     """Run the opening (or closing) *fn* on *v*; a side of 1 or 2 is filled up to 3 pixels and cut off again.
 

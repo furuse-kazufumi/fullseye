@@ -61,6 +61,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Fixed: the RMS of `poly_fit` was `inf` for sorted x and very large y (about 1e154 and more) although it can be represented.
 - Fixed: `find_local_deformable_model` gave a different answer at each call when the searched image was empty, and in some images with a side
   of a few pixels. An empty image now gives score 0 and a zero field. `optical_flow_mg` refuses an empty image.
+- Fixed: `xcv_inpaint` and `xcv3_inpaint_ns` could give a different answer at each call for an image one pixel wide or high.
 
 ### Added: arm postures chosen by weight
 
