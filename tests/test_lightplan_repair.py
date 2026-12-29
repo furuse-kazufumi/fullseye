@@ -261,6 +261,78 @@ def test_separate_lamps_are_taken_as_given():
     assert lightplan._spread_out(illumdesign._check_light(row), row)
 
 
+@pytest.mark.parametrize("shape", ["rectangle", "rings", "dome sector", "disc", "separate bars"])
+def test_custom_resampling_keeps_the_emitting_region(shape):
+    if shape == "rectangle":
+        u, v = np.meshgrid(np.linspace(-8, 8, 5), np.linspace(9, 15, 3))
+        emitters = np.column_stack((u.ravel(), v.ravel(), np.full(u.size, 23)))
+    elif shape == "rings":
+        angle = np.arange(8) * math.tau / 8
+        emitters = np.concatenate([np.column_stack((r * np.cos(angle), r * np.sin(angle), np.full(8, 23)))
+                                   for r in (8, 17)])
+    elif shape == "dome sector":
+        a, z = np.meshgrid(np.linspace(0.7, 1.9, 5), np.linspace(0.4, 0.8, 4))
+        u = np.sqrt(1 - z.ravel()**2)
+        emitters = 23 * np.column_stack((u * np.cos(a.ravel()), u * np.sin(a.ravel()), z.ravel()))
+    elif shape == "disc":
+        emitters = fs.light_source("coaxial", radius_mm=13, height_mm=23, n=20)["emitters"] + [2, 3, 0]
+    else:
+        u = np.linspace(-8, 8, 5)
+        emitters = np.concatenate([np.column_stack((u, np.full(len(u), y), np.full(len(u), z)))
+                                   for y, z in ((10, 21), (-18, 35))])
+
+    raw = fs.light_source("custom", emitters=emitters, directions=np.broadcast_to([0, 0, -1], emitters.shape))
+    light = illumdesign._check_light(raw)
+    e, d, intensity, _ = lightplan._rearranged(light, raw, 4 * len(emitters))
+    assert intensity * len(e) == pytest.approx(len(emitters))
+    np.testing.assert_allclose(d, np.broadcast_to([0, 0, -1], d.shape))
+    if shape == "rectangle":
+        assert np.all((e[:, 0] >= -8) & (e[:, 0] <= 8) & (e[:, 1] >= 9) & (e[:, 1] <= 15))
+    elif shape == "rings":
+        radius = np.hypot(*e[:, :2].T)
+        assert np.count_nonzero(np.isclose(radius, 8)) == np.count_nonzero(np.isclose(radius, 17)) == len(e) // 2
+    elif shape == "dome sector":
+        np.testing.assert_allclose(np.linalg.norm(e, axis=1), 23)
+        a = np.arctan2(e[:, 1], e[:, 0])
+        assert np.all((a >= 0.7) & (a <= 1.9) & (e[:, 2] >= 0.4 * 23) & (e[:, 2] <= 0.8 * 23))
+    elif shape == "disc":
+        assert np.all(np.hypot(e[:, 0] - 2, e[:, 1] - 3) < 13) and np.all(e[:, 2] == 23)
+    else:
+        np.testing.assert_allclose(e[:, 2], np.where(e[:, 1] > 0, 21, 35))
+        assert np.count_nonzero(e[:, 1] > 0) == len(e) // 2
+
+
+def test_scattered_light_and_its_pair_can_be_visible():
+    emitters = [[-3, 29, 20], [2, 27, 22], [4, 31, 23], [-5, 33, 21], [0, 30, 24], [6, 32, 20]]
+    light = fs.light_source("custom", emitters=emitters, directions=[[0, -30, -22]] * len(emitters))
+    along = side_lights()["along"]
+    found = fs.light_plan(np.zeros((24, 28)), 0.08, CUT, {"cloud": light, "along": along}, surface=SURFACE)
+    assert found["best"] == "cloud" and found["settled"] and found["best_group"] == ["cloud"]
+    assert found["stability"]["light_points"]["methods"]["cloud"] == "neighbour_halves"
+    pair = found["pairs"][0]
+    assert pair["combined_visible"] is True
+    assert 3 < pair["combined_bounds"]["lower"] < pair["combined"] < pair["combined_bounds"]["upper"]
+
+
+def test_albedo_at_a_subpixel_boundary_turns_with_the_detector():
+    shape, pitch = (14, 16), 0.08
+    x, y = lightplan._grid(shape, pitch)
+    background = 0.001 * np.sin(9 * x + 11 * y)
+    x, y = lightplan._grid((28, 32), pitch / 2)
+    mask = ((x - 0.04) / 0.22)**2 + ((y + 0.06) / 0.19)**2 < 1
+    defect = {"mask": mask, "albedo": np.where(x < 0, 0.55, 0.22)}
+    lights = side_lights()
+    upright = fs.light_plan(background, pitch, defect, lights, surface=SURFACE)
+    turned = fs.light_plan(np.rot90(background), pitch, {key: np.rot90(value) for key, value in defect.items()},
+                           {name: fs.turn_light(light, 90) for name, light in lights.items()}, surface=SURFACE)
+    for key in ("best", "settled", "visible", "best_group"):
+        assert upright[key] == turned[key]
+    for first, second in zip(upright["table"], turned["table"]):
+        assert first["mean_contrast"] < 0
+        assert first["mean_contrast"] == pytest.approx(second["mean_contrast"], abs=1e-12)
+    assert upright["pairs"][0]["combined_bounds"] == pytest.approx(turned["pairs"][0]["combined_bounds"], abs=1e-12)
+
+
 def test_map_reading_matches_a_smooth_surface():
     p, shape = 0.05, (40, 44)
     spot = dent(shape, p, 0.6, 0.05)
@@ -329,7 +401,8 @@ def test_a_round_region_does_not_depend_on_one_pixel():
         assert {row["light"]: row["score"] for row in other["table"]} == pytest.approx(old, rel=0.08)
         assert other["best"] == plan["best"] or not (other["settled"] and plan["settled"])
     trials = plan["stability"]["averaging"]["trials"]
-    assert {f"averaging along {turn} degrees" for turn in range(0, 180, 15)} == {trial["case"] for trial in trials}
+    assert {"interleaved averaging directions", *(f"averaging along {turn} degrees" for turn in range(0, 180, 15))} == {
+        trial["case"] for trial in trials}
     assert any("one pixel added" in trial["case"] for trial in plan["size_check"])
 
 
@@ -337,7 +410,7 @@ def test_an_invisible_defect_is_reported():
     shape, p = (24, 24), 0.05
     lights = side_lights()
     faint = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 1e-5), lights, surface=SURFACE, pairs=False)
-    assert faint["visible"] is False and not faint["settled"] and faint["best_group"] == []
+    assert faint["visible"] is False and not faint["settled"] and set(faint["best_group"]) == set(lights)
     assert faint["table"][0]["score"] < 3 and "no light shows this defect" in " ".join(faint["notes"])
     loose = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 1e-5), lights, surface=SURFACE, pairs=False,
                           min_score=0)
@@ -351,7 +424,8 @@ def test_an_invisible_extended_light_is_checked_at_doubled_counts():
     plan = fs.light_plan(np.zeros(shape), pitch, spot, lights, surface=SURFACE, pairs=False)
     assert plan["visible"] is False and not plan["settled"]
     trials = plan["stability"]["light_points"]["trials"]["area"]
-    assert [trial["points"] for trial in trials] == [16, 32, 64, 128, 256]
+    assert trials[0]["points"] == 16 and trials[-1]["phase_upper"] < 3
+    assert all(current["points"] == 2 * previous["points"] for previous, current in zip(trials, trials[1:]))
     assert 0 < max(trial["upper"] for trial in trials) < 3
 
 
@@ -372,7 +446,7 @@ def test_doubling_a_sparse_area_light_can_overturn_an_invisible_score():
     assert sparse["table"][0]["score"] < 3 < doubled["table"][0]["score"]
     assert sparse["visible"] is None and doubled["visible"] is None
     observed = sparse["stability"]["light_points"]["trials"]["area"][0]
-    assert observed["points"] == 32 and observed["lower"] == pytest.approx(doubled["table"][0]["score"])
+    assert observed["points"] == 32 and 3 < observed["lower"] <= doubled["table"][0]["score"] <= observed["upper"]
     assert any("visibility limit when the points are doubled" in reason for reason in sparse["settled_reasons"])
 
 
@@ -444,10 +518,13 @@ def test_irregular_spot_decision_survives_turn_mirror_and_detector_size(noise, s
 def test_nearly_equal_lights_come_back_as_a_group():
     shape, p = (24, 24), 0.05
     low, top = (illumdesign.light_source("point", position=at) for at in ((0, 40, 9), (0, 0, 60)))
-    near = dict(low, emitters=low["emitters"] * [1, 1, 1.02])
+    near = dict(low, emitters=low["emitters"] * [1, 1, 1.005])
     options = dict(surface=SURFACE, pairs=False)
     plan = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, near=near, top=top), **options)
     assert not plan["settled"] and set(plan["best_group"]) == {"low", "near"} and plan["visible"] is True
+    distant = dict(low, emitters=low["emitters"] * [1, 1, 1.02])
+    plan = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, near=distant, top=top), **options)
+    assert not plan["settled"] and plan["best_group"] == ["low"]
     alone = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, top=top), **options)
     assert alone["settled"] and alone["best_group"] == ["low"]
 

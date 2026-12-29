@@ -42,10 +42,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
 - `light_plan` takes any defect as maps: a mask with a height change (a round dent or bump), an albedo (a stain), or both.
-- `light_plan` counts the number and places of the points that stand for a dome, ring, bar or disc as an error. First place is
-  `settled` only if it holds when the points are moved and multiplied. `stability["light_points"]` lists the moves.
+- `light_plan` includes emitter sampling in its score intervals for bars, rectangular grids, concentric rings, discs,
+  partial domes, lights with separated parts, and scattered point sets. It also carries radiance uncertainty into the
+  combined-light scores. `stability["light_points"]` lists the layouts and scores tested.
 - `light_plan` needs a `surface` and no longer assumes satin. It says when no light shows the defect (`visible`, `min_score`) and
-  returns the lights that are equally good (`best_group`, `min_lead`). The exposure rule, its level and the allowed share of
+  lists the lights that can reach first place within their score intervals (`best_group`). The exposure rule, its level and the allowed share of
   saturated pixels can be set (`exposure`, `exposure_level`, `max_saturated`).
 - `light_plan` scores a round region without a direction. Earlier, the arrangement of its pixels chose the averaging direction.
 
