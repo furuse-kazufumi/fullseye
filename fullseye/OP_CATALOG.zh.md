@@ -5297,7 +5297,7 @@ _共 4059 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `features_match` `table × table → table` GPU: 无 — 用最近邻 + 比率检验(+ 互为最近邻)匹配两个特征表。→ table(``kind="feature_matches"``)。 · 示例: `poc_part_locate_features`
 - `features_orb` `image2d → table` GPU: 无 — ORB 特征点与 256 位二值描述子(Rublee et al. 2011)。→ table(``kind="features"``)。 · 示例: `poc_part_locate_features`
 - `features_sift` `image2d → table` GPU: 无 — SIFT 特征点与 128 维描述子(DoG 极值,Lowe 2004)。→ table(``kind="features"``)。 · 示例: `poc_part_locate_features`
-- `find_deformable_shape_model` `table × image2d → table` GPU: 无 — 在形状模型的刚体姿态上加入平滑且有界的法向位移进行匹配。 · 示例: `shape_match_deform`
+- `find_deformable_shape_model` `table × image2d → table` GPU: 无 — ``found`` 表示找到了候选姿态。用 ``identity_confirmed`` 确认示教形状，用 ``field_confirmed`` 确认位移场。 · 示例: `shape_match_deform`
 - `ransac_fundamental` `table → table` GPU: 无 — 从匹配对稳健地估计基础矩阵 F(``x2ᵀ F x1 = 0``)。→ table(``kind="fundamental"``)。
 - `ransac_homography` `table → table` GPU: 无 — 从匹配对稳健地估计单应矩阵(pts1 → pts2,(x, y) 的齐次坐标)。→ table(``kind="homography"``)。 · 示例: `poc_part_locate_features`
 

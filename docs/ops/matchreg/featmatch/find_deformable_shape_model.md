@@ -19,9 +19,10 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 使い方
 
-形状モデルの剛体姿勢に、滑らかで有界の法線変位を加えて照合する。
+``found`` は姿勢候補を示す。同一性は ``identity_confirmed``、変位は ``field_confirmed`` で確認する。
 
-Find a shape with bounded local edge motion after a rigid match.
+``found`` reports a pose candidate. Check ``identity_confirmed`` for the
+taught shape and ``field_confirmed`` for the displacement map.
 
 Parameters
 ----------
@@ -82,12 +83,23 @@ dict
     edges, an end is inferred hidden or fewer than 90% of model points have
     support. Unsupported points can arise from occlusion, absent features or
     weak agreement.
-    ``matches`` contains the distinct parts, best score first. The top-level
-    pose and field describe the first match. Suppression uses shared
+    ``identity_confirmed`` requires at least 88% local edge support on each
+    trained component, including hole and slot contours and sliding outline
+    stretches. The outline windows span about 10 pixels at the reference
+    resolution and grow with the verification scale. A sample must lie in
+    the image and have a nearby, similarly oriented edge with the requested
+    polarity. ``unconfirmed_parts`` reports weak components or stretches as
+    dictionaries with ``center`` (template row, column), estimated ``length``
+    in template pixels and ``support`` in [0, 1].
+    ``field_confirmed`` also requires distributed support at grid nodes with
+    taught edges. A fitted field must stay below 90% of both motion limits.
+    ``matches`` contains the distinct candidates, best score first. The top-level
+    pose, field and confirmation flags describe the first match. Suppression uses shared
     supporting scene edges. ``ambiguous`` flags a different search angle
     within 0.02 of the score on the same edges. If ``found`` is false, ``matches`` is empty
     and pose, grids, displacement, ``supported``, ``visible_ends``,
-    ``missing_edge_fraction`` and maximum are ``None``.
+    ``missing_edge_fraction`` and maximum are ``None``. Both confirmation
+    flags are false and ``unconfirmed_parts`` is empty on a miss.
     ``angle`` は探索角。中心付近の支持を重みとして剛体成分を ``row``, ``col``,
     ``pose_angle`` に移し、この姿勢に画像座標の残差変位を加える。半画素以内で平行移動が
     一致する場合は探索角と零変位を返す。剛体候補では元の剛体スコアを返す。
@@ -95,8 +107,14 @@ dict
     ``supported`` が偽の格子点は正則化による推定値。
     ``visible_ends`` はモデル長手方向の両端の可視性。画面端での切れ、端の遮蔽推定、支持率 90% 未満の
     いずれかで ``partly_seen`` が真。遮蔽、特徴の欠落、低い一致度はいずれも支持率を下げる。
-    ``matches`` は部品ごとに一つでスコア順。先頭が代表姿勢となる。
-    同じ画像の縁を説明する別角度とのスコア差が 0.02 以下なら ``ambiguous`` が真。未検出時は候補なし。
+    ``identity_confirmed`` は穴や長穴を含む教示成分と、外周の短い各区間で局所支持率が 88% 以上の場合に真。
+    外周は基準解像度で約 10 px の区間を順に検査し、検証尺度に応じて区間を広げる。
+    ``unconfirmed_parts`` は支持不足箇所の ``center`` (テンプレートの行、列)、
+    ``length`` (テンプレート px の推定長)、``support`` ([0, 1]) を返す。
+    ``field_confirmed`` には教示の縁を持つ格子点への分散した支持も必要。推定変位と勾配は各上限の 90% 未満。
+    ``matches`` は候補ごとに一つでスコア順。代表姿勢・格子・確認結果は先頭候補のもの。
+    同じ画像の縁を説明する別角度とのスコア差が 0.02 以下なら ``ambiguous`` が真。
+    未検出時は両フラグが偽、``matches`` と ``unconfirmed_parts`` は空。
 
 Raises
 ------
@@ -105,39 +123,35 @@ ValueError
 
 Notes
 -----
-Scale is fixed. Parts differing by one small mark can match the same model.
-A fit must improve the verification score by 0.03 to replace a verified
-rigid pose on the same scene edges. Rigid verification can use the original
-image gradients and the smoothed intensity pattern for fine texture.
+Scale is fixed. Identification is limited to features resolved in the taught
+image and the scene. Blur and subpixel differences can make features indistinguishable.
+On the same scene edges, routine fits compete with a verified rigid pose
+plus a 0.03 score margin. A recovered fit can also replace the rigid pose
+when the outline residual improves and the field is confirmed. Rigid verification
+can use the original image gradients and the smoothed intensity pattern for fine texture.
+A rigid pose can be reported for a clipped part or one with a hidden end.
 Fitting requires support at each visible end and major connected edges.
 A large enclosed edge component with almost no support is rejected when
 the surrounding outline remains visible. A fit at the displacement or slope
 limit is refused. The bounds apply to the fitted grid vectors. On retry, the
 combined pose and field must explain at least 94% of edge points. Edges
-constrain normal motion. Tangential motion in particular depends on regularization.
-倍率は固定。小さな印が一つ違う部品も一致しうる。同じ画像の縁では、検証スコアが 0.03 以上
-改善する変位推定だけを剛体姿勢に優先する。細かい模様の剛体照合は元の勾配と平滑化した濃淡でも
-検証する。可視端と主な連結エッジ成分に支持が必要。外縁に支持があり、囲まれた大きな成分の
+constrain normal motion. Tangential motion and gaps in edge support depend on regularization.
+倍率は固定。同一性の確認は教示・入力画像の両方で解像できる特徴が対象。ぼけや画素未満の差は識別しにくい。
+同じ画像の縁では、通常の変位推定は検証済みの剛体スコアに 0.03 を加えて比較する。
+再試行で外周残差が改善して変位が確認できた場合も優先する。細かい模様の剛体照合は元の勾配と平滑化した濃淡でも
+検証する。端の遮蔽や画面端で切れた部品も剛体姿勢を返しうる。変位推定には可視端と主な連結エッジ成分の支持が必要。
+外縁に支持があり、囲まれた大きな成分の
 支持がほぼない候補は棄却する。上限に達した格子の変位または勾配は棄却する。再試行では姿勢と
 変位を合わせた支持率が 94% 以上必要。接線方向の変位は特に正則化に依存する。
 
-Measured on fully visible synthetic parts with default motion bounds. Motion
-is the imposed peak displacement as a share of the longest model-edge span.
-The angle bank samples 11 angles in 3-degree steps about the true angle.
-A dash means that angle setting was untried. / 全体が写った合成画像での既定上限による実測。
-変位比は加えた最大変位をモデルの縁の最長幅で割った値。11 角度は真値を中心に 3 度刻み。— は未試行。
-
-| Bend and part / 変形と形状 | Motion / 変位比 | True angle / 真の角 | 11 angles / 11 角度 |
-| --- | --- | --- | --- |
-| S bend, thin / 薄板の S 字 | 4.00% | 1/1 | — |
-| S bend, thin / 薄板の S 字 | 5.79% | 1/1 | 1/1 |
-| S bend, thin / 薄板の S 字 | 6.61% | 0/1 | 1/1 |
-| S bend, compact / 幅広板の S 字 | 7.36% | 0/1 | 1/1 |
-| Dent, drilled / 穴あき板のへこみ | 7.25% | 0/1 | 1/1 |
-| Dent, textured / 模様板のへこみ | 4.49% | 0/1 | — |
-| Dent, textured / 模様板のへこみ | 7.69% | 0/1 | 0/1 |
-| Stretch, textured / 模様板の伸び | 7.69% | 1/1 | — |
-| Stretch, compact / 幅広板の伸び | 10.00% | 0/1 | — |
+In a synthetic sweep at the true search angle, all 12 parts were located
+at nominal S-bend amplitudes of 3%, 4.5% and 6% of part length, and all 12
+missed at 7.5%. In a separate two-part test at a measured 7.42–7.45% of
+model-edge span, the true angle alone missed both. Sampling 11 angles in
+3-degree steps around it recovered both. / 合成した 12 部品では、真の角度だけで
+長さの 3%、4.5%、6% の公称 S 字振幅で全数を検出し、7.5% で全数を見失った。
+別の 2 部品では、縁の最長幅の 7.42–7.45% の実測変位で真の角度だけでは両方とも未検出。
+真の角度の周囲を 3 度刻みで 11 角度探索すると両方を検出した。
 
 ## 詳しい使い方ガイド
 

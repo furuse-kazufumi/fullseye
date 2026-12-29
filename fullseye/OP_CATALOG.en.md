@@ -5297,7 +5297,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `features_match` `table × table → table` GPU: none — Matches two feature tables by nearest neighbour + ratio test (+ mutual nearest neighbour). → table (``kind="feature_matches"``). · examples: `poc_part_locate_features`
 - `features_orb` `image2d → table` GPU: none — ORB keypoints and 256-bit binary descriptors (Rublee et al. 2011). → table (``kind="features"``). · examples: `poc_part_locate_features`
 - `features_sift` `image2d → table` GPU: none — SIFT keypoints and 128-dimensional descriptors (DoG extrema, Lowe 2004). → table (``kind="features"``). · examples: `poc_part_locate_features`
-- `find_deformable_shape_model` `table × image2d → table` GPU: none — Find a shape with bounded local edge motion after a rigid match. · examples: `shape_match_deform`
+- `find_deformable_shape_model` `table × image2d → table` GPU: none — ``found`` reports a pose candidate. Check ``identity_confirmed`` for the taught shape and ``field_confirmed`` for the displacement map. · examples: `shape_match_deform`
 - `ransac_fundamental` `table → table` GPU: none — Robustly estimates the fundamental matrix F (``x2ᵀ F x1 = 0``) from matched pairs. → table (``kind="fundamental"``).
 - `ransac_homography` `table → table` GPU: none — Robustly estimates a homography (pts1 → pts2, homogeneous (x, y)) from matched pairs. → table (``kind="homography"``). · examples: `poc_part_locate_features`
 

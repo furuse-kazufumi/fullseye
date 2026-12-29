@@ -5295,7 +5295,7 @@ _計 4059 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `features_match` `table × table → table` GPU: なし — 2 つの特徴の表を最近傍 + 比の検定(+ 相互最近傍)で照合する。→ table(``kind="feature_matches"``)。 · 例: `poc_part_locate_features`
 - `features_orb` `image2d → table` GPU: なし — ORB の特徴点と 256 bit の 2 値記述子(Rublee et al. 2011)。→ table(``kind="features"``)。 · 例: `poc_part_locate_features`
 - `features_sift` `image2d → table` GPU: なし — SIFT の特徴点と 128 次元の記述子(DoG の極値、Lowe 2004)。→ table(``kind="features"``)。 · 例: `poc_part_locate_features`
-- `find_deformable_shape_model` `table × image2d → table` GPU: なし — 形状モデルの剛体姿勢に、滑らかで有界の法線変位を加えて照合する。 · 例: `shape_match_deform`
+- `find_deformable_shape_model` `table × image2d → table` GPU: なし — ``found`` は姿勢候補を示す。同一性は ``identity_confirmed``、変位は ``field_confirmed`` で確認する。 · 例: `shape_match_deform`
 - `ransac_fundamental` `table → table` GPU: なし — 照合の組から頑健に基礎行列 F(``x2ᵀ F x1 = 0``)を推定する。→ table(``kind="fundamental"``)。
 - `ransac_homography` `table → table` GPU: なし — 照合の組から頑健にホモグラフィ(pts1 → pts2、(x, y) の同次座標)を推定する。→ table(``kind="homography"``)。 · 例: `poc_part_locate_features`
 
