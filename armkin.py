@@ -807,6 +807,28 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float, *, swivel=None,
                 return out
 
             families["wrist"] = (wrist_family, base[:, 5], sign)
+            if ur:
+                def wrist_lock_phases(joint, angle):
+                    """Crossings of a locked planar joint. 固定した平面関節角を通る位相。"""
+                    axis = w[1]
+                    flat = np.eye(3) - np.outer(axis, axis)
+                    u, v = flat @ (o[2] - o[1]), flat @ (V - o[2])
+                    centre = (P[0, indices] - o[1]) @ flat
+                    offset = flat @ (V - W)
+                    # The lock gives |centre + Rot(axis, phase) offset| = radius.
+                    # 固定角を代入すると、回転する偏位を含む距離の式になる。
+                    if joint == 1:
+                        centre -= _rot(axis, angle) @ u
+                        radius = np.linalg.norm(v)
+                    elif joint == 2:
+                        radius = np.linalg.norm(u + _rot(axis, s3 * angle) @ v)
+                    else:
+                        offset -= _rot(axis, -s4 * angle) @ v
+                        radius = np.linalg.norm(u)
+                    return _phase_roots(2 * (centre @ offset), 2 * (centre @ np.cross(axis, offset)),
+                                        radius**2 - (centre**2).sum(axis=1) - offset @ offset)
+
+                families["wrist_lock_phases"] = wrist_lock_phases
     free = code == _OK
     code[free & (sw | se)] = _SINGULAR
     code[free & (uw | ue)] = _UNREACHABLE
@@ -947,6 +969,7 @@ class _ElbowCircle:
             d = inner
         if outer - d <= roundoff:
             d = outer
+        self.extended = d == outer
         # Heron's formula retains the radius near a straight or fully folded elbow.
         # ヘロンの公式は伸び切った肘や折り畳んだ肘の近くでも半径を保つ。
         radius = math.sqrt(max((outer - d) * (outer + d) * (d - inner) * (d + inner), 0.0)) / (2 * d)

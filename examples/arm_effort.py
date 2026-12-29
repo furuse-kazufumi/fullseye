@@ -24,7 +24,7 @@ PAYLOAD_CENTRE = (.02, .01, .055)
 TOOL_M = .11
 START = np.array([.31, -1.40, -.24, .98, -1.64, -.08])
 GRIP_SEED = np.array([-.14958, -2.45105, -.16635, .62709, .37522, 1.73594])
-SETTINGS = {"q_start_rad": START, "motion_weight": .004, "payload_com_m": PAYLOAD_CENTRE}
+SETTINGS = {"motion_weight": .004, "payload_com_m": PAYLOAD_CENTRE}
 LOADS = (0, 1, 5)
 
 
@@ -60,7 +60,7 @@ def measure():
     results = []
     worst = np.zeros(2)
     for load in LOADS:
-        r = fs.least_effort_pose(arm, target, MASSES, COM, payload_kg=load, **SETTINGS)
+        r = fs.least_effort_pose(arm, target, MASSES, COM, payload_kg=load, start_rad=START, **SETTINGS)
         assert r["reached"] and r["candidate_count"] > 1
         q = r["q_rad"]
         _, reference_tip = _reference(q)
@@ -77,7 +77,7 @@ def measure():
         np.testing.assert_allclose(power, _height_energy(q, load), atol=1e-11, rtol=0)
         np.testing.assert_allclose(r["torque_Nm"], signed, atol=2e-8, rtol=0)
         results.append(r)
-    keep = fs.effort_cost(arm, results[0]["q_rad"], MASSES, COM, payload_kg=LOADS[-1], **SETTINGS)
+    keep = fs.effort_cost(arm, results[0]["q_rad"], MASSES, COM, payload_kg=LOADS[-1], q_start_rad=START, **SETTINGS)
     assert keep["cost"] > results[-1]["cost"]
     assert np.linalg.norm(keep["torque_Nm"]) > np.linalg.norm(results[-1]["torque_Nm"])
     qs = np.stack([r["q_rad"] for r in results])

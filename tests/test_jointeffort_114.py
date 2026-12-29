@@ -115,7 +115,7 @@ def test_all_full_turns_compared_and_near_preference():
     arm["limits"] = np.column_stack((q - .04, q + math.tau + .04))
     m, c = np.zeros(6), np.zeros((6, 3))
     start = q + math.tau
-    r = J.least_effort_pose(arm, tip, m, c, q_start_rad=start)
+    r = J.least_effort_pose(arm, tip, m, c, start_rad=start)
     assert r["reached"] and r["candidate_count"] >= 2 ** 6
     candidates = np.stack([item["q_rad"] for item in r["candidates"]])
     turns = np.round((candidates - q) / math.tau, decimals=8)
@@ -130,8 +130,8 @@ def test_all_full_turns_compared_and_near_preference():
     branches = A.arm_ik(arm, tip)
     opposite = branches["q_rad"][branches["ok"]]
     start = opposite[np.argmax(np.linalg.norm(opposite - q, axis=1))]
-    cheap = J.least_effort_pose(arm, tip, m, c, q_start_rad=start, motion_weight=0)
-    near = J.least_effort_pose(arm, tip, m, c, q_start_rad=start, motion_weight=0, near_cost_slack=2.0)
+    cheap = J.least_effort_pose(arm, tip, m, c, start_rad=start, motion_weight=0)
+    near = J.least_effort_pose(arm, tip, m, c, start_rad=start, motion_weight=0, near_cost_slack=2.0)
     assert near["best_cost"] == cheap["best_cost"]
     assert near["motion_rad"] < cheap["motion_rad"] and near["motion_rad"] < 1e-10
     assert near["cost"] >= cheap["cost"]
@@ -144,7 +144,7 @@ def test_elbow_circle_respects_narrow_ranges_and_a_lock(pole):
     tip = A.arm_fk(arm, q)["tip"]
     arm["limits"] = np.column_stack((q - 4e-6, q + 5e-6))
     start = q + np.array([0, 4e-6, -3e-6, 2e-6, 1e-6, -3e-6, 1e-6])
-    r = J.least_effort_pose(arm, tip, MASS7, COM7, q_start_rad=start, fixed_joints=[0], payload_kg=7)
+    r = J.least_effort_pose(arm, tip, MASS7, COM7, start_rad=start, fixed_joints=[0], payload_kg=7)
     assert r["reached"] and "approximate" in r["note"]
     for item in r["candidates"]:
         assert item["q_rad"][0] == start[0]
@@ -158,10 +158,103 @@ def test_wrist_singularity_with_a_locked_turn():
     q = np.array([.4, -.62, 1.1, .78, 0, 1.2])
     tip = A.arm_fk(arm, q)["tip"]
     near = q + [0, .07, -.04, .09, .04, 0]
-    r = J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)), q_start_rad=near, fixed_joints=[0, 5])
+    r = J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)), start_rad=near, fixed_joints=[0, 5])
     assert r["reached"]
     assert np.array_equal(r["q_rad"][[0, 5]], near[[0, 5]])
     np.testing.assert_allclose(A.arm_fk(arm, r["q_rad"])["tip"], tip, atol=1e-7, rtol=0)
+
+
+def test_ik_keyword_names_without_aliases():
+    arm = A.arm_preset()
+    witness = [.45, -.76, .55, -.93, 1.23, -1.93]
+    tip = A.arm_fk(arm, witness)["tip"]
+    kwargs = dict(tip_pose=tip, start_rad=witness, pos_tol_m=1e-8, ang_tol_rad=1e-8)
+    r = J.least_effort_pose(arm, masses_kg=np.zeros(6), com_m=np.zeros((6, 3)), **kwargs)
+    assert r["reached"]
+    np.testing.assert_allclose(r["q_rad"], witness, atol=1e-12, rtol=0)
+    for name in ("target", "q_start_rad", "position_tol_m", "angle_tol_rad"):
+        with pytest.raises(TypeError, match=name):
+            J.least_effort_pose(arm, tip, np.zeros(6), np.zeros((6, 3)), **{name: tip})
+
+
+def test_float32_pose_matches_existing_ik_validation():
+    arm = A.arm_preset()
+    q = [.45, -.76, .55, -.93, 1.23, -1.93]
+    tip = A.arm_fk(arm, q)["tip"].astype(np.float32)
+    assert A.arm_ik(arm, tip)["ok"].any()
+    assert A.arm_ik_numeric(arm, tip, start_rad=q, starts=1)["ok"]
+    r = J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)))
+    assert r["reached"]
+    found = A.arm_fk(arm, r["q_rad"])["tip"]
+    np.testing.assert_allclose(found, tip, atol=1e-7, rtol=0)
+    tip[0, 0] += .001
+    with pytest.raises(ValueError, match="rigid transform"):
+        J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)))
+
+
+@pytest.mark.parametrize("locked", [1, 2, 3])
+def test_ur_wrist_singularity_with_a_locked_planar_joint(locked):
+    arm = A.arm_preset()
+    witness = np.array([.3, .3, -.8, .6, 0, .4])
+    tip = A.arm_fk(arm, witness)["tip"]
+    start = np.zeros(6)
+    start[locked] = witness[locked]
+    r = J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)), start_rad=start, fixed_joints=[locked])
+    assert r["reached"]
+    for item in r["candidates"]:
+        assert item["q_rad"][locked] == start[locked]
+        found = A.arm_fk(arm, item["q_rad"])
+        assert found["within_limits"].all()
+        np.testing.assert_allclose(found["tip"], tip, atol=1e-7, rtol=0)
+
+
+def test_sampled_wrist_miss_reports_search_limits():
+    arm = A.arm_preset()
+    tip = A.arm_fk(arm, [.3, .3, -.8, .6, 0, .4])["tip"]
+    r = J.least_effort_pose(arm, tip, np.ones(6), np.zeros((6, 3)), fixed_joints=[0, 1])
+    assert not r["reached"] and not r["candidates"]
+    assert "not exhaustive" in r["note"] and "unreachable" not in r["note"]
+
+
+@pytest.mark.parametrize("fixed", [(0, 2), (0, 4), (2, 4), (0, 2, 4)])
+def test_extended_iiwa_solves_for_unlocked_yaw_joints(fixed):
+    arm = _iiwa()
+    witness = np.array([.3, 0, .4, 0, .7, 0, .5])
+    tip = A.arm_fk(arm, witness)["tip"]
+    start = np.zeros(7)
+    start[list(fixed)] = witness[list(fixed)]
+    r = J.least_effort_pose(arm, tip, MASS7, COM7, start_rad=start, fixed_joints=fixed)
+    assert r["reached"]
+    for item in r["candidates"]:
+        np.testing.assert_array_equal(item["q_rad"][list(fixed)], start[list(fixed)])
+        found = A.arm_fk(arm, item["q_rad"])
+        assert found["within_limits"].all()
+        np.testing.assert_allclose(found["tip"], tip, atol=1e-7, rtol=0)
+
+
+@pytest.mark.parametrize("angle", [.4, .8, 1.2, 1.6, -.8])
+def test_extended_iiwa_shares_yaw_to_minimize_squared_travel(angle):
+    arm = _iiwa()
+    tip = A.arm_fk(arm, [0, 0, 0, 0, 0, 0, angle])["tip"]
+    r = J.least_effort_pose(arm, tip, np.ones(7), np.zeros((7, 3)))
+    optimum = np.array([angle / 4, 0, angle / 4, 0, angle / 4, 0, angle / 4])
+    assert r["reached"] and "approximate" in r["note"]
+    assert r["cost"] == pytest.approx(.01 * angle**2 / 4, abs=1e-14)
+    np.testing.assert_allclose(r["q_rad"], optimum, atol=1e-12, rtol=0)
+    np.testing.assert_allclose(A.arm_fk(arm, r["q_rad"])["tip"], tip, atol=1e-12, rtol=0)
+
+
+def test_extended_iiwa_shares_yaw_across_a_turn_with_an_active_limit():
+    arm = _iiwa()
+    tip = A.arm_fk(arm, [0, 0, 0, 0, 0, 0, .8])["tip"]
+    start = np.array([math.tau, 0, 0, 0, 0, 0, 0])
+    arm["limits"][0, 1] = math.tau + .05
+    r = J.least_effort_pose(arm, tip, np.ones(7), np.zeros((7, 3)), start_rad=start)
+    assert r["reached"]
+    np.testing.assert_allclose(r["q_rad"], [math.tau + .05, 0, .25, 0, .25, 0, .25], atol=1e-12, rtol=0)
+    found = A.arm_fk(arm, r["q_rad"])
+    assert found["within_limits"].all()
+    np.testing.assert_allclose(found["tip"], tip, atol=1e-12, rtol=0)
 
 
 def test_out_of_range_lock_and_unreachable_target_fail_closed():
@@ -169,9 +262,9 @@ def test_out_of_range_lock_and_unreachable_target_fail_closed():
     m, c = [3, 2], [[-.2, 0, 0], [-.15, 0, 0]]
     outside = [math.pi + .2, -.4]
     target = A.arm_fk(arm, outside)["tip"]
-    r = J.least_effort_pose(arm, target, m, c, q_start_rad=outside)
+    r = J.least_effort_pose(arm, target, m, c, start_rad=outside)
     assert r["reached"] and A.arm_fk(arm, r["q_rad"])["within_limits"].all()
-    for goal, kw in ((target, dict(fixed_joints=[0], q_start_rad=outside)), ([.700001, 0, 0], {}), ([.099999, 0, 0], {})):
+    for goal, kw in ((target, dict(fixed_joints=[0], start_rad=outside)), ([.700001, 0, 0], {}), ([.099999, 0, 0], {})):
         r = J.least_effort_pose(arm, goal, m, c, **kw)
         assert not r["reached"] and math.isnan(r["cost"]) and not r["candidates"]
         assert np.isnan(r["q_rad"]).all()
@@ -199,7 +292,7 @@ def test_masked_rotation_near_pi_is_checked_against_the_actual_log():
     assert not J.least_effort_pose(arm, target, [1], [[0, 0, 0]], fixed_joints=[0])["reached"]
 
 
-@pytest.mark.parametrize("bad", [{"position_tol_m": float("inf")}, {"angle_tol_rad": 0}, {"fixed_joints": [1.2]},
+@pytest.mark.parametrize("bad", [{"pos_tol_m": float("inf")}, {"ang_tol_rad": 0}, {"fixed_joints": [1.2]},
                                  {"task_mask": [0] * 6}, {"near_cost_slack": -1}, {"payload_kg": -1}, {"g_mps2": -1}])
 def test_invalid_inputs_raise(bad):
     arm = _iiwa()
