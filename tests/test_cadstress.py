@@ -248,7 +248,76 @@ def test_glb_reader():
         C._glb_triangles(data[:60])
 
 
-@pytest.mark.parametrize("defect, diagnostic", [("hole", "3 open edges"), ("reversed", "0 open edges")])
+@pytest.fixture
+def read_generated_step(tmp_path, monkeypatch):
+    import sys
+
+    path = tmp_path / "solids.step"
+    path.write_text("ISO-10303-21;\n#1=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.));\n", encoding="ascii")
+
+    def read(nodes, *meshes):
+        def convert(_path, output, **_kwargs):
+            Path(output).write_bytes(_test_glb(nodes, *((v / 1000, f) for v, f in meshes)))
+            return 0
+
+        monkeypatch.setitem(sys.modules, "cascadio", SimpleNamespace(step_to_glb=convert))
+        return C.cad_read_step(path)
+
+    return read
+
+
+@pytest.mark.parametrize("offset", [(4, 2, 0), (4, 0, 0)], ids=["shared-edge", "shared-face"])
+@pytest.mark.parametrize("separate", [False, True], ids=["one-part", "two-parts"])
+def test_step_touching_solids(read_generated_step, offset, separate):
+    v, f = block(l=4, w=2, t=1)
+    other, g = block(l=6, w=2, t=1)
+    other += offset
+    if separate:
+        part = read_generated_step([{"mesh": 0, "name": "Left"}, {"mesh": 1, "name": "Right"}], (v, f), (other, g))
+    else:
+        part = read_generated_step([{"mesh": 0}], (np.concatenate([v, other]), np.concatenate([f, g + len(v)])))
+    assert part["volume_mm3"] == pytest.approx(8 + 12)
+    assert part["centroid_mm"] == pytest.approx((8 * np.array([2, 1, 0]) + 12 * np.array([7, 1 + offset[1], 0])) / 20)
+
+
+def test_step_weld_tolerance_is_local_to_each_part(read_generated_step):
+    v, f = block(l=4, w=2, t=1)
+    nodes = [{"mesh": 0, "name": "Near"}, {"mesh": 0, "name": "Far", "translation": [1e4, 0, 0]}]
+    part = read_generated_step(nodes, (v, f))
+    assert part["volume_mm3"] == pytest.approx(16)
+    assert part["centroid_mm"] == pytest.approx([5e6 + 2, 1, 0])
+
+
+@pytest.mark.parametrize("inward", [True, False], ids=["cavity", "wrong-direction"])
+def test_step_inner_shell(read_generated_step, inward):
+    v, f = block(l=8, w=6, t=4)
+    inner, g = block(l=2, w=2, t=2)
+    if inward:
+        g = g[:, ::-1]
+    part = read_generated_step([{"mesh": 0, "name": "Housing"}],
+                               (np.concatenate([v, inner + [1, 1, 0]]), np.concatenate([f, g + len(v)])))
+    if inward:
+        assert part["volume_mm3"] == pytest.approx(192 - 8)
+        assert part["centroid_mm"] == pytest.approx((192 * np.array([4, 3, 0]) - 8 * np.array([2, 2, 0])) / (192 - 8))
+    else:
+        assert part["volume_mm3"] is None and part["centroid_mm"] is None
+        assert any("Housing" in w and "triangles face away from the cavity" in w for w in part["warnings"])
+
+
+def test_step_warning_limits_names(read_generated_step):
+    v, f = block(l=4, w=2, t=1)
+    names = [f"Part {i:03d}" for i in range(233)]
+    part = read_generated_step([{"mesh": 0, "name": name} for name in names], (v, f[:-1]))
+    assert part["volume_mm3"] is None and part["centroid_mm"] is None
+    assert [p["name"] for p in part["parts"]] == names
+    warnings = "\n".join(part["warnings"])
+    assert [name for name in names if name in warnings] == names[:5]
+    assert "and 228 more" in warnings
+
+
+@pytest.mark.parametrize("defect, diagnostic", [
+    ("hole", "3 open edges"), ("reversed", "turned inside out"), ("flipped-triangle", "running unevenly"),
+])
 def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, defect, diagnostic):
     import sys
 
@@ -268,14 +337,15 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
     assert part["volume_mm3"] == pytest.approx(8)
     assert part["centroid_mm"] == pytest.approx([2, 1, 0])
 
-    bad = f[:-1] if defect == "hole" else f[:, ::-1]
+    bad = {"hole": f[:-1], "reversed": f[:, ::-1], "flipped-triangle": np.vstack([f[0, ::-1], f[1:]])}[defect]
     nodes.append({"mesh": 1, "name": "defective casting", "translation": [0.01, 0, 0]})
     data = _test_glb(nodes, (v / 1000, f), (v / 1000, bad))
     part = C.cad_read_step(path)
     assert part["volume_mm3"] is None and part["centroid_mm"] is None
-    assert any("defective casting" in w and diagnostic in w and (defect != "reversed" or "signed volume" in w) for w in part["warnings"])
+    assert any("defective casting" in w and diagnostic in w for w in part["warnings"])
+    assert all("0 open edges" not in w for w in part["warnings"])
     with pytest.raises(ValueError, match="no valid solid volume"):
-        C._read_shape(part, None, None)
+        C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
 
 
 def test_cascadio_keeps_touching_occurrences_and_a_construction_surface(tmp_path, monkeypatch):
