@@ -1,9 +1,11 @@
 """Compatibility for data-kind names at public boundaries / データ種の公開名の互換層。"""
 
+import argparse
+import sys
+import warnings
 from functools import wraps
 from inspect import Parameter, signature
 from threading import Lock
-import warnings
 
 
 MISSING = object()
@@ -46,6 +48,28 @@ def warn_legacy(old, new):
     notice = deprecation_notice("python", old, new)
     if notice is not None:
         warnings.warn(notice["message"], DeprecationWarning, stacklevel=3)
+
+
+def add_kind_flag(parser, old, new, *, help_text, value_type=str, legacy_type=None, old_prefixes=()):
+    """Register separate CLI slots / 新旧の CLI 旗を別々の引数として登録する。"""
+    parser.add_argument(new, type=value_type, default=MISSING, help=help_text)
+    parser.add_argument(old, *old_prefixes, type=legacy_type or value_type, default=MISSING, help=argparse.SUPPRESS)
+
+
+def resolve_kind_flag(parser, args, old, new, *, default=None):
+    """Reconcile CLI spellings and notify on stderr / CLI の新旧を照合し、通知は標準エラーへ出す。"""
+    old_dest = old[2:].replace("-", "_")
+    new_dest = new[2:].replace("-", "_")
+    legacy = vars(args).pop(old_dest)
+    if legacy is not MISSING:
+        notice = deprecation_notice("cli", old, new)
+        if notice is not None:
+            print(notice["message"], file=sys.stderr)
+    try:
+        value = resolve_alias(old, new, legacy, getattr(args, new_dest))
+    except AliasConflict as exc:
+        parser.error(str(exc))
+    setattr(args, new_dest, default if value is MISSING else value)
 
 
 def deprecated_name(fn, old, new=None):

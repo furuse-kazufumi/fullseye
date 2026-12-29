@@ -5,7 +5,7 @@ without re-reading the source. Discover and invoke everything from here:
 
     py -3.11 imgevolve.py ops                    # list every implemented operator
     py -3.11 imgevolve.py ops --search edge      # search by name / halcon / category
-    py -3.11 imgevolve.py ops --sort region      # filter by input sort
+    py -3.11 imgevolve.py ops --data-kind region  # filter by input data kind
     py -3.11 imgevolve.py has gauss_filter       # is a HALCON op implemented? how to call it
     py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
     py -3.11 imgevolve.py apply add_image a.png out.png --input2 b.png   # n-ary op (two inputs)
@@ -360,12 +360,6 @@ def cmd_ops(a):
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
     """
     import api as _api
-    if a.sort:
-        try:
-            _vocab_type("sort")(a.sort)
-        except argparse.ArgumentTypeError as exc:
-            print("%s: error: %s" % (_prog(), exc), file=sys.stderr)
-            raise SystemExit(2) from None
     if a.include_ledger and a.image_only:
         # Opposite requests. --image-only used to win without a word. / 逆向きの 2 つの旗は黙って片方を勝たせない。
         print("%s: error: --include-ledger and --image-only cannot be used together "
@@ -381,16 +375,16 @@ def cmd_ops(a):
     # 検索語や型の絞り込みがあれば全層を探す。素の一覧だけは従来の画像の語彙で、省いた件数を示す。
     # A blank search word (`--search " "`) is not a filter: it lists the image vocabulary, as it did in 1.3.0.
     # 空白だけの検索語は絞り込みに数えない(1.3.0 と同じ一覧)。照合そのものは変えない。
-    _filtered = bool(kw.strip() or a.sort)
+    _filtered = bool(kw.strip() or a.data_kind)
     _all_tiers = bool(a.include_ledger or _filtered) and not a.image_only
     shown = rows + (ledger if _all_tiers else [])
     def _hit(r):
-        if a.sort:
+        if a.data_kind:
             from fullseye.opsearch import normalize_data_kind
             # Preserve an exact legacy row spelling (mask/video/seq) before
             # falling back to the graph alias. / 行に実在する語を優先する。
-            exact = _api._fold(a.sort) == _api._fold(r["in_sort"] or "")
-            canonical = normalize_data_kind(a.sort) == normalize_data_kind(r["in_sort"])
+            exact = _api._fold(a.data_kind) == _api._fold(r["in_sort"] or "")
+            canonical = normalize_data_kind(a.data_kind) == normalize_data_kind(r["in_sort"])
             if not (exact or canonical):
                 return False
         return not kw or kw in _api._fold(
@@ -399,7 +393,7 @@ def cmd_ops(a):
     # "ops --search 'show a png'": showing, reading and saving a picture and the windows come first, with the command.
     # 見せる・読む・保存する・窓を閉じる、と読める問いだけ、その関数と打ち方を先に出す。ほかの検索の出力は変わらない。
     everyday = []
-    if kw.strip() and not a.sort and not a.image_only:
+    if kw.strip() and not a.data_kind and not a.image_only:
         import fullseye_view_words
         from fullseye.opsearch import detect_lang
         everyday = fullseye_view_words.rows(a.search, "cli", detect_lang(a.search))
@@ -770,11 +764,11 @@ def cmd_run(a):
         if a.to_python:
             print(eng.to_python())
         else:
-            print("pipeline %r: %s -> %s" % (eng.name, eng.input_sort(), eng.output_sort()))
+            print("pipeline %r: %s -> %s" % (eng.name, eng.input_kind(), eng.output_kind()))
             for d in eng.describe():
                 mark = "" if d["known"] else "   [UNKNOWN OP]"
                 print("  %2d. %-24s a=%.2f b=%.2f   [%s -> %s]%s"
-                      % (d["index"], d["op"], d["a"], d["b"], d["in_sort"], d["out_sort"], mark))
+                      % (d["index"], d["op"], d["a"], d["b"], d["in_kind"], d["out_kind"], mark))
             described_problems = eng.validate()
             for p in described_problems:
                 print("  ! %-7s stage %d: %s" % (p["severity"], p["index"], p["message"]))
@@ -858,7 +852,7 @@ def cmd_bench(a):
     return bench.main()
 
 
-def _build_op_index():
+def _build_op_index(*, data_kind_keys=False):
     """`docs/OP_INDEX.json` の中身をそのまま返す(書き込みはしない)。
 
     ★`cmd_index` から切り出した(2026-09-06)。名前を `_` で始めるのは、これが CLI と
@@ -883,7 +877,7 @@ def _build_op_index():
             r["tier"] = "color"
     rows += _ledger_rows({r["name"] for r in rows})
     _assign_gpu_tier(rows)
-    return {
+    index = {
         "n_ops": len(rows),
         "tiers": {t: sum(1 for r in rows if r["tier"] == t) for t in
                   sorted({r["tier"] for r in rows})},
@@ -893,6 +887,11 @@ def _build_op_index():
                         | {r["out_sort"] for r in rows if r["out_sort"]}),
         "ops": sorted(rows, key=lambda r: (r["tier"], r["name"])),
     }
+    if data_kind_keys:
+        from _data_kind import with_kind_keys
+        index["data_kinds"] = index["sorts"]
+        index["ops"] = [with_kind_keys(row) for row in index["ops"]]
+    return index
 
 
 def _assign_gpu_tier(rows) -> None:
@@ -1005,7 +1004,10 @@ def _index_vs_shipped(rows) -> list:
 
 
 def cmd_index(a):
-    out = _build_op_index()
+    out = _build_op_index(data_kind_keys=a.data_kind_keys)
+    if a.data_kind_keys and not a.out:
+        print(json.dumps(out, ensure_ascii=False, indent=1))
+        return 0
     rows = out["ops"]
     p = a.out or _index_default_out()
     os.makedirs(os.path.dirname(os.path.abspath(p)), exist_ok=True)
@@ -1187,11 +1189,19 @@ def _vocab_type(field):
     return _vocab_arg(field)
 
 
+def _data_kind_filter(field):
+    """Validate without changing the declared index spelling / 検査後も台帳の綴りで照合する。"""
+    def check(value):
+        _vocab_type(field)(value)
+        return value
+    return check
+
+
 class _CliArgumentParser(argparse.ArgumentParser):
     """Keep invalid vocabulary diagnostics to one stderr line / CLIエラーを一行にする。"""
 
     def error(self, message):
-        if "unknown sort" in message or "unknown dim" in message or "unknown category" in message:
+        if any(label in message for label in ("unknown sort", "unknown data kind", "unknown dim", "unknown category")):
             self.exit(2, "%s: error: %s\n" % (self.prog, message))
         super().error(message)
 
@@ -1199,6 +1209,7 @@ class _CliArgumentParser(argparse.ArgumentParser):
 def _argument_parser(command="") -> argparse.ArgumentParser:
     """通常の CLI 引数を定義する / Define the main CLI arguments."""
     from fullseye import first_run
+    from _data_kind import add_kind_flag
 
     # ★help の実行例(2026-09-19、GenSpark 第 6 報 N9 / K2): 配布物では console_script `fullseye` が入口で、
     # `py -3.11 imgevolve.py` は checkout 専用の綴り。呼ばれ方に合わせて例文を書き換える。
@@ -1230,16 +1241,16 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--search", default="",
                    help="part of an op name, HALCON name or category (case and accents ignored); looks in every tier"
                         " / 名前・HALCON 名・分類の部分一致(全層を探す)")
-    p.add_argument("--sort", type=str, default="",
-                   help="input sort (choices: %s)" % sort_choices)
+    add_kind_flag(p, "--sort", "--data-kind", value_type=_data_kind_filter("data_kind"),
+                  legacy_type=_data_kind_filter("sort"), help_text="input data kind (choices: %s)" % sort_choices)
     p.add_argument("--include-ledger", action="store_true",
-                   help="list the typed-ledger ops too (--search and --sort already look in every tier)"
-                        " / 型付き台帳の op も並べる(--search / --sort を付けた時は既定で全層を探す)")
+                   help="list the typed-ledger ops too (--search and --data-kind already look in every tier)"
+                        " / 型付き台帳の op も並べる(--search / --data-kind を付けた時は既定で全層を探す)")
     # `--i` was an unambiguous argparse prefix of --include-ledger until --image-only arrived (1.3.1). Kept working,
     # not advertised. / 1.3.0 で通った省略形 --i を通す(--image-only が増えて曖昧になった)。
     p.add_argument("--i", dest="include_ledger", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--image-only", action="store_true",
-                   help="keep to the image vocabulary (registry and n-ary), also with --search / --sort;"
+                   help="keep to the image vocabulary (registry and n-ary), also with --search / --data-kind;"
                         " not with --include-ledger / 画像の語彙(レジストリと n-ary)だけを探す・並べる")
     p.set_defaults(fn=cmd_ops)
 
@@ -1306,6 +1317,8 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 
     p = sub.add_parser("index", help="(re)write machine-readable docs/OP_INDEX.json")
     p.add_argument("--out", default="")
+    p.add_argument("--data-kind-keys", action="store_true",
+                   help="include data-kind keys alongside legacy keys and print JSON when --out is omitted")
     p.set_defaults(fn=cmd_index)
 
     p = sub.add_parser("parity", help="cross-backend parity evidence (independent impls agree)")
@@ -1394,7 +1407,11 @@ def _main() -> int:
         return practical.run(argv[0], argv[1:])
     # `--show` alone means the result, so a file name after it stays a file name (argparse would take it as the value).
     argv = ["--show=result" if w == "--show" and argv[i + 1:i + 2] not in (["steps"], ["result"]) else w for i, w in enumerate(argv)]
-    a = _argument_parser(argv[0]).parse_args(argv)
+    parser = _argument_parser(argv[0])
+    a = parser.parse_args(argv)
+    if a.cmd == "ops":
+        from _data_kind import resolve_kind_flag
+        resolve_kind_flag(parser, a, "--sort", "--data-kind", default="")
     if getattr(a, "channel_mode", None) is None:
         return _with_times(a)
     from api import ChannelModeError

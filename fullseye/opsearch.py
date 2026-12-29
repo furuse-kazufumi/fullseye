@@ -26,7 +26,8 @@
 """
 from __future__ import annotations
 
-from _data_kind import (deprecated_name as _deprecated_name, kind_keywords as _kind_keywords,
+from _data_kind import (add_kind_flag as _add_kind_flag, deprecated_name as _deprecated_name,
+                        kind_keywords as _kind_keywords, resolve_kind_flag as _resolve_kind_flag,
                         warn_legacy as _warn_legacy, with_kind_keys as _with_kind_keys)
 
 import functools
@@ -2115,15 +2116,15 @@ def _cli_search_hint(query: str, ops: list[dict], *, in_sort: str | None,
     if alternatives and in_sort:
         target = next((row.get("in_sort") for row in alternatives if row.get("in_sort") not in (None, in_sort)), None)
         if target:
-            return "next: fullseye-rag search %s --in-sort %s" % (
+            return "next: fullseye-rag search %s --in-kind %s" % (
                 json.dumps(query, ensure_ascii=False), target)
     if not alternatives:
         return "broaden the query or remove the filter; no indexed operator matched the query"
     parts = ["fullseye-rag search", json.dumps(query, ensure_ascii=False)]
     if in_sort:
-        parts += ["--in-sort", in_sort]
+        parts += ["--in-kind", in_sort]
     if out_sort:
-        parts += ["--out-sort", out_sort]
+        parts += ["--out-kind", out_sort]
     if dim:
         parts += ["--dim", dim]
     return "next: " + " ".join(parts)
@@ -2395,9 +2396,9 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                  if ui_lang == "ja" else
                  "No query terms matched the index; try another wording, English, or part of an op name.")
                 if not known else
-                ("語は当たったが絞り込み(in_sort / out_sort / dim)で 0 件"
+                ("語は当たったが絞り込み(in_kind / out_kind / dim)で 0 件"
                  if ui_lang == "ja" else
-                 "Terms matched, but the in_sort / out_sort / dim filters left no results."))
+                 "Terms matched, but the in_kind / out_kind / dim filters left no results."))
         if known and (in_kind or out_kind or dim):
             broad = search_ops(query, 3, lang=lang, index_path=index_path)
             alternatives = [{key: row.get(key) for key in ("name", "in_sort", "out_sort")}
@@ -2450,7 +2451,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     if everyday:
         hint_value = hint
     elif _surface == "mcp":
-        hint_value = hint or "call fullseye_plan with the selected input/output sorts"
+        hint_value = hint or "call fullseye_plan with the selected input and output data kinds"
     elif _surface == "cli":
         hint_value = _cli_search_hint(query, shown_ops, in_sort=in_kind, out_sort=out_kind, dim=dim,
                                       alternatives=alternatives)
@@ -2681,7 +2682,7 @@ def main(argv=None) -> int:
     class _VocabularyArgumentParser(argparse.ArgumentParser):
         """Emit one concise validation line / 語彙エラーを一行で出力する。"""
         def error(self, message):
-            if "unknown sort" in message or "unknown dim" in message or "unknown category" in message:
+            if any(label in message for label in ("unknown sort", "unknown data kind", "unknown dim", "unknown category")):
                 self.exit(2, "%s: error: %s\n" % (self.prog, message))
             super().error(message)
 
@@ -2690,15 +2691,20 @@ def main(argv=None) -> int:
     ap.add_argument("query", nargs="+", help="what you want to do, in any supported language")
     ap.add_argument("-k", type=positive_k, default=None, help="how many diverse rows (must be at least 1)")
     ap.add_argument("--lang", choices=LANGS, default=None, help="summary language (default: from the query)")
-    ap.add_argument("--in-sort", type=_vocab_arg("in_sort"), default=None,
-                     help="input sort (choices: %s)" % ", ".join(sorted(known_data_kinds() | {"any"})))
-    ap.add_argument("--out-sort", type=_vocab_arg("out_sort"), default=None,
-                     help="output sort (choices: %s)" % ", ".join(sorted(known_data_kinds() | {"any"})))
+    choices = ", ".join(sorted(known_data_kinds() | {"any"}))
+    _add_kind_flag(ap, "--in-sort", "--in-kind", value_type=_vocab_arg("in_kind"),
+                   legacy_type=_vocab_arg("in_sort"), old_prefixes=("--i", "--in", "--in-"),
+                   help_text="input data kind (choices: %s)" % choices)
+    _add_kind_flag(ap, "--out-sort", "--out-kind", value_type=_vocab_arg("out_kind"),
+                   legacy_type=_vocab_arg("out_sort"), old_prefixes=("--o", "--out", "--out-"),
+                   help_text="output data kind (choices: %s)" % choices)
     ap.add_argument("--dim", type=_vocab_arg("dim"), default=None,
                      help="family (choices: %s)" % ", ".join(sorted(known_dims())))
     ap.add_argument("--json", action="store_true", help="print JSON instead of text")
     a = ap.parse_args(argv)
-    res = search_ops(" ".join(a.query), a.k, lang=a.lang, in_kind=a.in_sort, out_kind=a.out_sort, dim=a.dim,
+    _resolve_kind_flag(ap, a, "--in-sort", "--in-kind")
+    _resolve_kind_flag(ap, a, "--out-sort", "--out-kind")
+    res = search_ops(" ".join(a.query), a.k, lang=a.lang, in_kind=a.in_kind, out_kind=a.out_kind, dim=a.dim,
                      _surface="cli")
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
