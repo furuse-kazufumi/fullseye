@@ -1276,7 +1276,7 @@ def _trace_one(argv) -> int:
     out, script, rest = argv[0], argv[1], argv[2:]
     temp_dir = _rel_in_root(tempfile.gettempdir())
     rd, wr = set(), set()
-    temporary = set()
+    temporary, removed_temporary = set(), set()
     pending_temp = None
     _W = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 
@@ -1300,17 +1300,25 @@ def _trace_one(argv) -> int:
                     return
                 if rel == pending_temp and rel not in wr:
                     temporary.add(rel)
-                else:
-                    temporary.discard(rel)
+                # 再オープンは同じ一時ファイルの寿命内。 / Reopening a temporary keeps its provenance.
                 pending_temp = None
-            (wr if writing else rd).add(rel)
+                if rel not in temporary:
+                    wr.add(rel)
+            else:
+                rd.add(rel)
         elif ev == "tempfile.mkstemp":
             pending_temp = _rel_in_root(args[0])
+        elif ev == "os.remove":
+            rel = _rel_in_root(args[0])
+            if rel in temporary:
+                temporary.remove(rel)
+                removed_temporary.add(rel)
         elif ev == "os.rename":
             if "__pycache__" in str(args[1]):
                 return   # .pyc の原子的な置き換え(os.replace)も同じく出力ではない
             src, dst = _rel_in_root(args[0]), _rel_in_root(args[1])
             wr.discard(src)
+            temporary.discard(src)
             if dst is not None:
                 temporary.discard(dst)
                 wr.add(dst)
@@ -1318,7 +1326,7 @@ def _trace_one(argv) -> int:
     def dump(rc):
         # tempfile が作って消えたファイルだけを除く。通常の書き込みは削除後も記録する。
         # Exempt only deleted tempfile creations. Record ordinary writes even after deletion.
-        outputs = sorted(p for p in wr if p not in temporary or os.path.lexists(os.path.join(_ROOT, p)))
+        outputs = sorted(wr | {p for p in temporary | removed_temporary if os.path.lexists(os.path.join(_ROOT, p))})
         trace = {"script": script, "rc": rc, "r": sorted(rd), "w": outputs}
         with open(out, "w", encoding="utf-8") as f:
             json.dump(trace, f, ensure_ascii=False)

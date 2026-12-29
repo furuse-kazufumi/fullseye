@@ -33896,13 +33896,13 @@
    "hi": "HDR capture की मापी गई dynamic range (EMVA 1288 परिभाषा) और उसका closed form (``table``)।"
   },
   "matchreg/find_deformable_shape_model": {
-   "fp": "142cb2b91c77",
-   "en": "Find a shape with bounded local edge motion after a rigid match.",
-   "zh": "在形状模型的刚体姿态上加入平滑且有界的法向位移进行匹配。",
-   "tw": "在形狀模型的剛體姿態上加入平滑且有界的法向位移進行比對。",
-   "ko": "형상 모델의 강체 자세에 매끄럽고 범위가 제한된 법선 변위를 더해 정합합니다.",
-   "de": "Sucht eine Form anhand einer Starrkörperpose und glatter, begrenzter Verschiebungen in Normalenrichtung.",
-   "hi": "आकृति मॉडल की दृढ़ पिंड मुद्रा के साथ सुचारु, सीमित अभिलंब विस्थापन का उपयोग करके मिलान करता है।"
+   "fp": "d41f04aff8cd",
+   "en": "``found`` reports a pose candidate. Check ``identity_confirmed`` for the taught shape and ``field_confirmed`` for the displacement map.",
+   "zh": "``found`` 表示找到了候选姿态。用 ``identity_confirmed`` 确认示教形状，用 ``field_confirmed`` 确认位移场。",
+   "tw": "``found`` 表示找到候選姿態。用 ``identity_confirmed`` 確認示教形狀，用 ``field_confirmed`` 確認位移場。",
+   "ko": "``found`` 는 자세 후보를 나타냅니다. 학습한 형상은 ``identity_confirmed``, 변위장은 ``field_confirmed`` 로 확인합니다.",
+   "de": "``found`` meldet eine mögliche Pose. ``identity_confirmed`` bestätigt die eingelernte Form und ``field_confirmed`` das Verschiebungsfeld.",
+   "hi": "``found`` संभावित मुद्रा बताता है। सिखाई गई आकृति के लिए ``identity_confirmed`` और विस्थापन मानचित्र के लिए ``field_confirmed`` देखें।"
   },
   "matchreg/features_sift": {
    "fp": "c27d898dd32f",

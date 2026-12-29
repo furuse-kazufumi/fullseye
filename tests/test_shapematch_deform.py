@@ -48,6 +48,9 @@ def test_rigid_pose_and_score_preserved(model):
     assert result["max_displacement"] == 0
     assert result["pose_angle"] == result["angle"]
     np.testing.assert_array_equal(result["displacement"], 0)
+    assert result["identity_confirmed"] is result["field_confirmed"] is True
+    assert result["matches"][0]["identity_confirmed"] is result["matches"][0]["field_confirmed"] is True
+    assert result["unconfirmed_parts"] == []
 
 
 def test_rigid_fine_texture_survives_the_smoothed_edge_verifier():
@@ -120,6 +123,50 @@ def test_no_pose_or_field_without_support(model):
     assert result["displacement"] is None and result["max_displacement"] is None
     assert result["supported"] is None and result["matches"] == []
     assert result["explained_fraction"] < 0.55
+    assert result["identity_confirmed"] is result["field_confirmed"] is False
+    assert result["unconfirmed_parts"] == []
+
+
+def test_part_pose_does_not_confirm_the_identity_of_a_substituted_feature():
+    r, c = np.ogrid[-34:35, -110:111]
+    shell = (c / 98)**6 + ((r - 0.04 * c) / 22)**6 < 1
+    bore = ((r + 3) / 7)**2 + ((c - 26) / 10)**2 < 1
+    slot = (r + 3)**2 + np.maximum(np.abs(c - 26) - 9, 0)**2 < 4**2
+    pilot = (r - 7)**2 + (c + 48)**2 < 5**2
+    template = np.where(shell & ~bore & ~pilot, 0.8, 0.12)
+    model = create_shape_model(template)
+    match = fs.ledger.find_deformable_shape_model
+    correct = np.pad(template, ((22, 23), (47, 32)), constant_values=0.12)
+    substituted = np.pad(np.where(shell & ~slot & ~pilot, 0.8, 0.12), ((22, 23), (47, 32)), constant_values=0.12)
+    assert match(model, correct)["identity_confirmed"]
+    hit = match(model, substituted)
+    assert hit["found"] and (hit["row"], hit["col"]) == (56, 157)
+    assert hit["identity_confirmed"] is hit["field_confirmed"] is False
+    bore_parts = [p for p in hit["unconfirmed_parts"] if np.linalg.norm(np.subtract(p["center"], [31, 136])) < 3]
+    assert bore_parts and all(p["length"] >= 30 and p["support"] < 0.8 for p in bore_parts)
+
+
+def test_hidden_and_cut_rigid_parts_retain_the_pose(model):
+    scene = render(SCENE_SHAPE, SCENE_CENTER)
+    hidden = scene.copy()
+    hidden[:, SCENE_CENTER[1] + 77:] = 0.16
+    cut = SCENE_CENTER[1] - 61
+    clipped = scene[:, cut:]
+    for picture, expected in ((hidden, SCENE_CENTER), (clipped, (SCENE_CENTER[0], SCENE_CENTER[1] - cut))):
+        hit = fs.ledger.find_deformable_shape_model(model, picture)
+        assert hit["found"] and hit["partly_seen"]
+        assert hit["identity_confirmed"] is hit["field_confirmed"] is False and hit["unconfirmed_parts"]
+        np.testing.assert_allclose([hit["row"], hit["col"]], expected, atol=0.5)
+        np.testing.assert_array_equal(hit["displacement"], 0)
+
+
+def test_shape_model_explains_when_the_rotated_canvas_does_not_fit(model):
+    scene = model["template"][:25, :40]
+    miss = find_shape_model(model, scene, angles=(5, 15))
+    assert miss["found"] is False and (miss["row"], miss["col"], miss["score"]) == (-1, -1, 0.0)
+    assert "No rotated template" in miss["note"]
+    miss = find_shape_model(model, np.zeros(SCENE_SHAPE), angles=(5, 15))
+    assert miss["found"] is False and "note" not in miss
 
 
 def test_similar_outer_edge_without_holes_is_rejected(model):
@@ -171,7 +218,11 @@ def test_large_bend_and_saturated_field_are_refused(model):
     match = fs.ledger.find_deformable_shape_model
     legal = render(SCENE_SHAPE, SCENE_CENTER, bend=12)
     hit = match(model, legal, max_displacement=10)
-    assert hit["found"] and 8 < hit["max_displacement"] < 10
+    assert hit["found"] and 9 < hit["max_displacement"] < 10
+    assert hit["identity_confirmed"] is True and hit["field_confirmed"] is False
+    clear = match(model, legal, max_displacement=11)
+    assert clear["identity_confirmed"] is clear["field_confirmed"] is True
+    np.testing.assert_allclose(clear["displacement"], hit["displacement"], rtol=0, atol=1e-12)
     saturated = match(model, legal, max_displacement=8)
     assert not saturated["found"] and saturated["explained_fraction"] > 0.95
     slope_limited = match(model, legal, max_slope=0.12)
