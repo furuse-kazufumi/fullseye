@@ -279,12 +279,12 @@ def _verified_registry_ops() -> dict[str, dict]:
     _warm_registry_verification_dependencies(ops.REGISTRY)
     results = {}
     for registry_op in ops.REGISTRY:
-        name, out_sort = registry_op.name, registry_op.out_sort
+        name, out_sort = registry_op.name, registry_op.out_kind
         old_cwd=os.getcwd(); np_state=np.random.get_state(); py_state=random.getstate(); tmp=None
         try:
             with tempfile.TemporaryDirectory(prefix="fullseye-verify-",ignore_cleanup_errors=True) as tmp:
                 os.chdir(tmp); before={p.relative_to(tmp).as_posix() for p in Path(tmp).rglob("*")}
-                value = op_probe.sample_input(registry_op.in_sort,np.random.default_rng(20261028),structured=True)
+                value = op_probe.sample_input(registry_op.in_kind,np.random.default_rng(20261028),structured=True)
                 if value is None: raise ValueError("no_sample_input")
                 started=time.monotonic()
                 with warnings.catch_warnings():
