@@ -660,30 +660,35 @@ def em_skeleton(v, a, b):
     x = _as_mask(v).astype(bool)
     if not x.any():
         return np.zeros(x.shape, np.float64)
-    lut = _em_simple_lut()
-    cross = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
-    # 環順 (N,NE,E,SE,S,SW,W,NW) の (dy, dx)
+    h, w = x.shape
+    padded = np.zeros((h + 2, w + 2), dtype=bool)
+    padded_interior = np.zeros_like(padded)
+    interior = padded_interior[1:-1, 1:-1]
+    # 全成分で余白と近傍を共有する。 / Share the padded neighbourhood across all components.
     offs = [(-1, 0), (-1, 1), (0, 1), (1, 1),
             (1, 0), (1, -1), (0, -1), (-1, -1)]
-
-    def shifted(arr, dy, dx):
-        """value[P] = arr[P + (dy,dx)](外は背景=False)。"""
-        p = np.zeros((arr.shape[0] + 2, arr.shape[1] + 2), dtype=arr.dtype)
-        p[1:-1, 1:-1] = arr
-        return p[1 + dy:1 + dy + arr.shape[0], 1 + dx:1 + dx + arr.shape[1]]
+    neighbors = [padded[1 + dy:1 + dy + h, 1 + dx:1 + dx + w] for dy, dx in offs]
+    inner_neighbors = [padded_interior[1 + dy:1 + dy + h, 1 + dx:1 + dx + w]
+                       for dy, dx in offs[::2]]
+    code = np.empty(x.shape, dtype=np.uint8)
+    bits = np.empty_like(code)
+    lut = _em_simple_lut()
 
     while True:
-        interior = ndimage.binary_erosion(x, structure=cross, border_value=0)
-        code = np.zeros(x.shape, dtype=np.int64)
-        for k, (dy, dx) in enumerate(offs):
-            code |= shifted(x, dy, dx).astype(np.int64) << k
-        simple = lut[code]
+        padded[1:-1, 1:-1] = x
+        np.logical_and(x, neighbors[0], out=interior)
+        for neighbor in neighbors[2::2]:
+            interior &= neighbor
+        if not interior.any():
+            break
         perfect = np.zeros_like(x)
-        for k in (0, 2, 4, 6):                       # 強(4)方向のみ
-            dy, dx = offs[k]
-            oy, ox = offs[(k + 4) % 8]
-            perfect |= shifted(interior, dy, dx) & ~shifted(x, oy, ox)
-        delete = x & ~interior & simple & perfect
+        for k, inner_neighbor in enumerate(inner_neighbors):
+            perfect |= inner_neighbor & ~neighbors[(2 * k + 4) % 8]
+        code[:] = neighbors[0]
+        for k, neighbor in enumerate(neighbors[1:], 1):
+            np.left_shift(neighbor, k, out=bits, dtype=np.uint8)
+            code |= bits
+        delete = x & ~interior & lut[code] & perfect
         if not delete.any():
             break
         x = x & ~delete
