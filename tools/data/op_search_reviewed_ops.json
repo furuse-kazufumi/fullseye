@@ -1938,6 +1938,7 @@
 "mean_image",
 "mean_reprojection_error",
 "mean_sp",
+"measure_curved_width",
 "measure_pairs",
 "measure_pos",
 "measure_text",

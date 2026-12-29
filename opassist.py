@@ -177,6 +177,7 @@ _CHOICE_SOURCES = {
 
 #: **手書きの列挙**(モジュール定数が無いもの)。docstring に列挙されている値を写した。
 _CHOICE_LITERAL = {
+    ("measure_curved_width", "polarity"): ("auto", "bright", "dark"),
     ("rs_estimate_motion", "model"): ("translation", "translation+rotation"),
     **{(op, "read_from"): ("top", "bottom") for op in ("rs_correct", "rs_distort", "rs_estimate_motion", "rs_estimate_from_line")},
     ("stress_from_strain", "mode"): ("plane_stress", "plane_strain"),
@@ -401,6 +402,14 @@ _ROLE_LENGTH = {
 #: (`{"form": "scalar", "shape": ()}`)ので、UI は分岐を 1 本に書ける。
 SCALAR_CONTAINER = {"form": "scalar", "shape": (), "elem": None, "role": "scalar",
                     "labels": None, "inner": None}
+
+#: 署名の既定値から形を推定できない配列引数 / Array parameters whose shape cannot be inferred from their defaults.
+_ARRAY_PARAM_CONTAINERS = {
+    ("measure_curved_width", "centerline"): dict(
+        SCALAR_CONTAINER, form="matrix", shape=(None, 2), elem="number", role="points"),
+    ("measure_curved_width", "mask"): dict(
+        SCALAR_CONTAINER, form="matrix", shape=(None, None), elem="bool", role="image_mask"),
+}
 
 
 def _container_from_structure(st: dict) -> dict:
@@ -732,6 +741,7 @@ def param_spec(op_name: str) -> list[dict]:
         spec["default"] = default
         spec["required"] = p.default is inspect.Parameter.empty
         choices = _choices_for(op_name, p.name)
+        array = _ARRAY_PARAM_CONTAINERS.get((_ledger_key(op_name), p.name))
         annotated = _annotation_kind(p.annotation)
         declared = annotated if annotated in _TEXT_NUMERIC_KINDS else None
         if default is None:
@@ -741,6 +751,8 @@ def param_spec(op_name: str) -> list[dict]:
             spec["kind"] = "text"                      # 書き先のパス名(サンプルは発明しない)
         elif choices is not None:
             spec.update(kind="choice", choices=choices)
+        elif array is not None:
+            spec.update(kind=array["elem"], container=dict(array))
         elif declared in _TEXT_NUMERIC_KINDS:
             spec["kind"] = declared
             spec["type_known"] = True
@@ -1972,6 +1984,12 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
                              "(%s: %s) — pass them explicitly, e.g. op_run(%r, **{...})"
                              % (op_name, sorted(auto_keys), type(e).__name__, str(e)[:80], op_name)) from e
         raise
+    if op_name == "measure_curved_width" and result["smallest_visible"] is not None:
+        length = result["smallest_visible"]["length_px"]
+        step = float(kw.get("step", 1.0))
+        if step > length:
+            notes.append(f"Sampling step {step:.3g} px exceeds the shortest visible length {length:.3g} px. "
+                         "The extrema are unconfirmed.")
     return result, notes
 
 
@@ -2036,12 +2054,15 @@ def assist(op_name: str, measure: bool = True) -> dict:
         raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     specs = param_spec(op_name)
     needs = [s.get("sort") for s in specs if s["kind"] == "data"]
+    doc = entry.get("doc")
+    if op_name == "measure_curved_width":
+        doc = inspect.getdoc(entry["func"]).split("\n\n", 2)[1]
     return {
         "op": op_name,
         "ledger": mod_name,
         "module": entry.get("module"),
         "category": entry.get("category"),
-        "doc": entry.get("doc"),
+        "doc": doc,
         "params": specs,
         "presets": presets(op_name),
         "inputs": {sort: producers(sort) for sort in dict.fromkeys(needs) if sort},

@@ -22,6 +22,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   It returns a normal direction and a Sobel strength for each contour point. The contours feed the existing XLD fit and measurement operators.
 - `edges_sub_pix_step` fits a local step profile to a noisy grey edge and reports a standard error for each point where one can be estimated.
 
+### Added: measuring
+
+- `measure_curved_width` requires an ordered centre line and measures subpixel edge pairs along it.
+  Sections where the bend radius falls below half the measured width are suspect. The narrowest and widest
+  widths come from good stations. `extrema_confirmed` says whether full good coverage supports each
+  extremum at the resolution given by `smallest_visible`, the estimated pair of detectable length along
+  the path and width change across it. See `examples/example_curved_width.py`.
+- `apply_metrology_model_select` measures the same models as `apply_metrology_model` and lets one choose the edge (first, last, strongest or nearest, by transition, with a mask). It reports the uncertainty of each fit, the rejected candidates and a warning when a rival edge is close. `apply_metrology_model` is unchanged.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

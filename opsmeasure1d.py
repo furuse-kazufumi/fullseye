@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opsmeasure1d —— 測定線・測定モデルによるサブピクセル計測の統一レジストリ。
 
-実体は 2 モジュール(17 op / 4 カテゴリ。numpy と scipy のみ):
+実体 / Implementation modules:
 
 * ``measuring1d.py`` —— 測定線(矩形・円弧)に沿ってエッジをサブピクセルで取り、
   対にして幅を出す。工業検査でいうキャリパー。画素 → mm の換算と校正
@@ -79,6 +79,7 @@ _CATALOG = {
         ("measure_pos", "measuring1d", ["image2d", "measurehandle"], "table"),
         ("measure_pairs", "measuring1d", ["image2d", "measurehandle"], "table"),
         ("fuzzy_measure_pairing", "measuring1d", ["image2d", "measurehandle"], "table"),
+        ("measure_curved_width", "measuring1d", ["image2d"], "table"),
     ],
     # 計測モデル —— 図形をまとめて登録する。
     "model": [
