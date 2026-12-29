@@ -107,7 +107,7 @@ from stereo import (  # noqa: E402,F401
     speckle_filter, fill_disparity, disparity_confidence,
 )
 from measure import (line_profile, distance, angle,  # noqa: E402,F401
-                     region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric,
+                     region_perimeter_estimate, fit_line, fit_circle, fit_circle_geometric, roundness_profile,
                      fit_curve_principal_axis, fit_ellipse, fit_rectangle2,
                      fit_rectangle2_lsq)
 # 2026-11-09 op 点検: はみ出しを扱う NCC / 刻み指定の回転照合(ncc_locate / shape_locate の契約は不変)
@@ -1373,7 +1373,7 @@ __all__ = [
     "match_descriptors", "match_keypoints",
     "video", "read_frames", "iter_frames", "frame_pairs", "write_video", "probe",
     "recipes", "recipe", "measure", "line_profile", "distance", "angle",
-    "region_perimeter_estimate", "fit_line", "fit_circle", "fit_circle_geometric", "fit_curve_principal_axis", "phase_correlation_shift", "fit_ellipse", "fit_rectangle2", "fit_rectangle2_lsq",
+    "region_perimeter_estimate", "fit_line", "fit_circle", "fit_circle_geometric", "roundness_profile", "fit_curve_principal_axis", "phase_correlation_shift", "fit_ellipse", "fit_rectangle2", "fit_rectangle2_lsq",
     "fit_line3", "fit_plane3", "fit_sphere3", "fit_circle3", "fit_surface_principal_axes",
     "smallest_box3", "smallest_box3_axis", "fit_box3", "smallest_sphere3", "inner_box3",
     "measure3d", "regionprops3d", "ops3d", "pipeline3d",

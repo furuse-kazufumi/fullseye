@@ -5,11 +5,11 @@ from __future__ import annotations
 import numpy as np
 from geometry2d import _coordinate_delta
 from geompred import angle_wrap
-from backend_safe import require_int_param
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
            "region_perimeter_estimate",
-           "fit_line", "fit_circle", "fit_circle_geometric",
+           "fit_line", "fit_circle", "fit_circle_geometric", "roundness_profile",
            "fit_curve_principal_axis", "fit_ellipse", "fit_rectangle2",
            "fit_rectangle2_lsq"]
 
@@ -255,9 +255,15 @@ def fit_circle_geometric(points, *, max_iterations: int = 100,
     ``ValueError`` instead of returning a line-like, effectively infinite
     circle. Non-finite, collinear, or fewer than three points are also rejected.
     """
-    from scipy.optimize import least_squares
     p = _as_points(points, 3, "points")
     initial = fit_circle(p)  # also performs the collinearity check
+    return _refine_circle(p, initial, max_iterations, radius_limit_factor)
+
+
+def _refine_circle(p, initial, max_iterations, radius_limit_factor, weight=None):
+    """幾何距離の円フィットを共用 / Shared geometric fit with optional fixed weights."""
+    from scipy.optimize import least_squares
+
     y, x = p[:, 0], p[:, 1]
     span = float(np.hypot(np.ptp(x), np.ptp(y)))
     if not isinstance(max_iterations, (int, np.integer)) or max_iterations < 1:
@@ -267,7 +273,8 @@ def fit_circle_geometric(points, *, max_iterations: int = 100,
         raise ValueError("radius_limit_factor must be finite and > 1")
 
     def residual(q):
-        return np.hypot(x - q[0], y - q[1]) - q[2]
+        d = np.hypot(x - q[0], y - q[1]) - q[2]
+        return d if weight is None else d * weight
 
     sol = least_squares(residual, [initial["cx"], initial["cy"], initial["r"]],
                         method="lm", max_nfev=int(max_iterations),
@@ -280,6 +287,487 @@ def fit_circle_geometric(points, *, max_iterations: int = 100,
     return {"cy": cy, "cx": cx, "r": radius,
             "rms": float(np.sqrt(np.mean(res * res))),
             "iterations": int(sol.nfev), "converged": bool(sol.success)}
+
+
+def _angular_samples(points, gap_limit):
+    """角度順と角度幅を求める / Sort bearings and assign capped angular quadrature weights."""
+    angle = np.mod(np.degrees(np.arctan2(points[:, 0], points[:, 1])), 360.0) % 360.0
+    order = np.argsort(angle, kind="stable")
+    angle = angle[order]
+    distinct = np.all(angle[1:] > angle[:-1])
+    if distinct:
+        bearings = angle
+    else:
+        bearings, inverse, counts = np.unique(angle, return_inverse=True, return_counts=True)
+    ends = np.r_[bearings[1:], bearings[0] + 360.0]
+    gaps = ends - bearings
+    spans = np.minimum(gaps, gap_limit)
+    weight = (spans + np.roll(spans, 1)) / 2.0
+    missing = gaps > gap_limit
+    if not distinct:
+        weight = weight[inverse] / counts[inverse]
+    return order, angle, weight, np.column_stack((bearings[missing], ends[missing])), gaps
+
+
+def _roundness_pixels(value, unit):
+    """画素単位へ戻す / Convert to pixels and reject results outside float64 range."""
+    with np.errstate(over="ignore"):
+        pixels = value * unit
+    if not np.all(np.isfinite(pixels)):
+        raise ValueError("roundness_profile: measurement exceeds the float64 pixel range")
+    return pixels
+
+
+def _roundness_seed(p, gap_limit):
+    """幾何円と初期の方位 / Initial geometric circle and bearings."""
+    seed = fit_circle_geometric(p)
+    if not seed["converged"]:
+        raise ValueError("roundness_profile: reference circle did not converge")
+    origin = np.array([seed["cy"], seed["cx"]])
+    scale = seed["r"]
+    local = (p - origin) / scale
+    return origin, scale, local, _angular_samples(local, gap_limit)
+
+
+def _roundness_geometry(seed, gap_limit):
+    """角度加重の基準円と偏差 / Angularly weighted reference circle and its deviations."""
+    origin, scale, local, (order, _, weights, _, _) = seed
+    # 種円で固定した重みで再当てはめ / Refit using weights fixed about the seed circle.
+    fit = _refine_circle(local[order], {"cy": 0.0, "cx": 0.0, "r": 1.0},
+                         100, 1e6, np.sqrt(weights / weights.mean()))
+    if not fit["converged"]:
+        raise ValueError("roundness_profile: reference circle did not converge")
+    center = np.array([fit["cy"], fit["cx"]])
+    delta = local - center
+    radial = np.hypot(delta[:, 0], delta[:, 1])
+    if radial.min() <= np.finfo(float).eps * fit["r"]:
+        raise ValueError("roundness_profile: bearing is undefined at the fitted centre")
+    order, angle, weights, missing, gaps = _angular_samples(delta, gap_limit)
+    deviation = (radial[order] - fit["r"]) * scale
+    return origin + center * scale, fit["r"] * scale, deviation, order, angle, weights, missing, gaps
+
+
+def _roundness_harmonics(angle, weights, deviation, high, *, preliminary=False):
+    """重み付き調和回帰 / Weighted harmonic fit with a conditioning check."""
+    phase = np.deg2rad(angle[:, None]) * np.arange(1, high + 1)
+    design = np.column_stack((np.ones(len(angle)), np.cos(phase), np.sin(phase)))
+    if preliminary:
+        weighted = design.T * weights
+        gram = weighted @ design
+        spectrum = np.linalg.eigvalsh(gram)
+        if spectrum[0] <= 1e-6 * spectrum[-1]:
+            return None
+        return design, np.linalg.solve(gram, weighted @ deviation)
+    root_weight = np.sqrt(weights)
+    coeffs, _, rank, _ = np.linalg.lstsq(design * root_weight[:, None],
+                                       deviation * root_weight, rcond=0.001)
+    return (design, coeffs) if rank == design.shape[1] else None
+
+
+def _roundness_mad(values):
+    """残差の中央値と MAD による尺度 / Residual median and Gaussian-consistent MAD scale."""
+    median = np.median(values)
+    return median, np.median(np.abs(values - median)) / 0.6744897501960817
+
+
+def _roundness_centering_error(amplitude, min_radius):
+    """中心ずれで生じうる動径変化 / Radial change from the estimated shift of the centre."""
+    orders = np.arange(1, len(amplitude) + 1)
+    return amplitude[0] * (orders @ amplitude) / min_radius
+
+
+def _roundness_clip(design, deviation, weights, keep, floor, *, damp=False):
+    """保持点で残差を再評価 / Recheck every residual against the fit on retained points."""
+    n, ncoeff = design.shape
+    cutoff = 5.5 * floor
+    for iteration in range(8):
+        count = int(keep.sum())
+        if count < max(2 * ncoeff, 3 * n / 4):
+            return None
+        selected = design[keep]
+        weighted = selected.T * weights[keep]
+        normal = weighted @ selected
+        if damp and iteration == 0:
+            normal.flat[::ncoeff + 1] += 0.003 * normal[0, 0]
+        try:
+            coeffs = np.linalg.solve(normal, weighted @ deviation[keep])
+        except np.linalg.LinAlgError:
+            return None
+        residual = deviation - design @ coeffs
+        median, scale = _roundness_mad(residual)
+        corrected = scale * np.sqrt(count / (count - ncoeff))
+        retain = np.abs(residual - median) <= 5.5 * max(corrected, floor)
+        if np.array_equal(retain, keep) and (iteration or not damp):
+            # 局所の飛びを多くの次数で追わない / Penalize harmonic energy when comparing trial masks.
+            high = (ncoeff - 1) // 2
+            energy = coeffs[2:high + 1] @ coeffs[2:high + 1] + coeffs[high + 2:] @ coeffs[high + 2:]
+            score = np.square(np.minimum(np.abs(residual), cutoff)).sum() + ncoeff * energy
+            return (retain, coeffs, score, corrected) if 4 * n / 5 <= count < n else None
+        keep = retain
+    return None
+
+
+def _roundness_strays(design, coeffs, deviation, angle, weights, gaps, radius, floor):
+    """急な跳びを手掛かりに残差を再判定 / Use abrupt radial jumps to seed residual clipping."""
+    n = len(deviation)
+    residual = deviation - design @ coeffs
+    if np.max(np.abs(residual)) <= floor:
+        return None, False
+
+    # 急な跳びは角度差でも補正 / Scale adjacent jumps for uneven angular spacing.
+    opening = np.diff(angle, prepend=angle[-1] - 360.0)
+    jump = np.diff(residual, prepend=residual[-1])
+    spacing = np.maximum(1.0, opening / (3 * np.median(gaps)))
+    scaled_jump = jump / spacing
+    median, scale = _roundness_mad(scaled_jump)
+    edges = np.flatnonzero(np.abs(scaled_jump - median) > 4.5 * max(scale, floor))
+    if edges.size:
+        # 中心ずれが滑らかなローブに作る残差を許容 / Allow smooth leakage from an offset centre.
+        high = (len(coeffs) - 1) // 2
+        amplitudes = np.hypot(coeffs[1:high + 1], coeffs[high + 1:])
+        centering = _roundness_centering_error(amplitudes, max(radius + deviation.min(), floor))
+        span = np.minimum(2.0, (high + 1) * np.deg2rad(opening[edges]))
+        edges = edges[np.abs(scaled_jump[edges] - median) > centering * span / spacing[edges]]
+    if len(edges) < 2:
+        return None, bool(len(edges))
+
+    # 近い逆向きの跳びを組にする / Pair nearby opposite jumps, starting with the shortest spans.
+    ends = np.roll(edges, -1)
+    spans = (ends - edges) % n
+    paired = (jump[edges] * jump[ends] < 0.0) & (spans <= n // 5)
+    keep = np.ones(n, dtype=bool)
+    used = np.zeros(len(edges), dtype=bool)
+    pairs = np.flatnonzero(paired)
+    for idx in pairs[np.argsort(spans[pairs], kind="stable")]:
+        end = (idx + 1) % len(edges)
+        if not (used[idx] or used[end]):
+            keep[np.arange(edges[idx], edges[idx] + spans[idx]) % n] = False
+            used[idx] = used[end] = True
+
+    clip_floor = max(floor, scale / np.sqrt(2.0))
+    best = _roundness_clip(design, deviation, weights, keep, clip_floor)
+    # 集中した大きな跳びは一つの区間として試す / Also try the span of a dense group of jumps.
+    magnitude = np.abs(scaled_jump[edges] - median)
+    strong = edges[magnitude >= 0.10 * magnitude.max()]
+    extended = np.r_[strong, strong + n]
+    last = np.searchsorted(extended, strong + (n + 4) // 5, side="right") - 1
+    width = extended[last] - strong
+    number = last - np.arange(len(strong)) + 1
+    start = int(np.argmax(number * n - width))
+    if number[start] >= max(2, (len(strong) + 1) // 2) and width[start] > 1:
+        block = keep.copy()
+        block[np.arange(strong[start], extended[last[start]]) % n] = False
+        # 幅のある区間は区間外から推定 / Predict a cluster from outside its angular span.
+        trials = () if best is not None and np.array_equal(best[0], block) else (True, False)
+        for damp in trials:
+            alternative = _roundness_clip(design, deviation, weights, block, clip_floor, damp=damp)
+            if alternative is not None and (best is None or alternative[2] < best[2]):
+                best = alternative
+    if best is None:
+        return None, True
+    keep, coeffs, _, noise = best
+    return (keep, coeffs, noise), False
+
+
+def _roundness_seed_strays(seed, high, floor):
+    """大きな飛びは種円の高調波で先に確認 / Screen conspicuous jumps with a harmonic fit about the seed."""
+    _, radius, local, (order, angle, weight, missing, gaps) = seed
+    if missing.size or len(gaps) < 3 * (2 * high + 1):
+        return None
+    radial = np.hypot(local[order, 0], local[order, 1])
+    if radial.min() <= np.finfo(float).eps:
+        return None
+    deviation = (radial - 1.0) * radius
+    jump = np.diff(deviation, prepend=deviation[-1])
+    center, scale = _roundness_mad(jump)
+    if np.max(np.abs(jump - center)) <= 7.0 * max(scale, floor):
+        return None
+    fit = _roundness_harmonics(angle, weight, deviation, high, preliminary=True)
+    return None if fit is None else _roundness_strays(*fit, deviation, angle, weight, gaps, radius, floor)[0]
+
+
+def _roundness_refit(p, center, radius, coeffs, high, gap_limit, tolerance):
+    """残った点で円と周期形状を推定 / Refit the circle and periodic shape on the retained rows."""
+    # 欠測の偏りを一次成分で補正 / Use the first harmonic to correct for uneven retained bearings.
+    frequencies = np.arange(1, high + 1)
+    for _ in range(5):
+        shift = coeffs[[high + 1, 1]]
+        center = center + shift
+        radius += coeffs[0]
+        delta = p - center
+        theta = np.arctan2(delta[:, 0], delta[:, 1])
+        phase = theta[:, None] * frequencies
+        design = np.column_stack((np.ones(len(theta)), np.cos(phase), np.sin(phase)))
+        radial = np.hypot(delta[:, 0], delta[:, 1])
+        gram = design.T @ design
+        try:
+            coeffs = np.linalg.solve(gram, design.T @ (radial - radius))
+        except np.linalg.LinAlgError:
+            return None
+        if np.max(np.abs(coeffs[[high + 1, 1]])) <= tolerance:
+            break
+    else:
+        return None
+    spectrum = np.linalg.eigvalsh(gram)
+    if spectrum[0] <= 1e-6 * spectrum[-1]:
+        return None
+    radius += coeffs[0]
+    coeffs[0] = 0.0
+    if not np.isfinite(radius) or radius <= 0.0 or radial.min() <= np.finfo(float).eps * radius:
+        return None
+    order, angle, weights, missing, gaps = _angular_samples(delta, gap_limit)
+    if gaps.max() >= 180.0 or len(gaps) < design.shape[1]:
+        return None
+    geometry = center, radius, radial[order] - radius, order, angle, weights, missing, gaps
+    return geometry, (design[order], coeffs)
+
+
+def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
+                      source_max_order=None):
+    """輪郭の真円度を測り、角度別の動径偏差と高調波成分を返す。
+
+    入力は画素座標の (N,2) の (行, 列) 点列。マスクされた座標を含む行は除外し、
+    完全に同じ点は一度だけ使う。有効な異なる点が三つ未満なら拒否する。
+    ``status="ok"`` は点が一周そろい、外れ点が無いという意味だけを持つ。真円度を言い切れるのは
+    ``roundness_confirmed`` が真の時、山の数を言い切れるのは ``lobe_count`` が None でない時。
+    ``peak_to_valley_px`` は全部の点の幅で雑音を含み、``fitted_peak_to_valley_px`` は当てはめた形の幅。
+    幾何距離の最小二乗円を基準とし、点の密集を補正する角度幅で重み付けする。
+    偏差は外側が正で、角度は右が 0 度、画像上で時計回り。
+    ``form_order`` 以下をうねりより低い形状成分とし、``max_order`` までの
+    残りをうねりとする。欠測のある輪郭は ``coverage_status="partial_outline"``、点が半円内に
+    収まる場合は ``"insufficient_coverage"`` とし、円と真円度は暫定値とする。
+    欠測角度を補間せず、階数不足や極端な悪条件では高調波の結果を None とする。
+    方位が十分にある全周輪郭では、当てはめ残差の急な跳びを調べ、除外候補を外して
+    円と高調波を再推定する。``stray_indices`` は入力行の番号で、重複した除外点も列挙する。
+    除外時は ``status="stray_points"`` になり、``coverage_status`` は残った方位の被覆を示す。
+    狭いバリやへこみも除外候補になる。欠陥の評価には全点の ``peak_to_valley_px`` と
+    該当行を確認する。``inlier_peak_to_valley_px`` は残った点だけの山谷差。
+    両方とも同じ基準円を使う。
+    ``noise_px`` は残差の MAD による推定。``fitted_peak_to_valley_px`` は観測方位上の
+    当てはめ曲線の山谷差。``peak_to_valley_uncertainty_px`` はノイズと既知の次数上限を超える
+    成分の RMS の和を 6 倍し、方位間で極値を外す上限を加えた目安。
+    被覆と次数を確認でき、除外や未解決の跳びがなく、山谷差がこの不確かさを上回り、
+    当てはめの MAD 尺度がノイズと帯域外 RMS の和の 2 倍を超える場合に ``roundness_confirmed`` が真になる。
+    ローブ数には、測定と独立に分かっている次数上限 ``source_max_order`` が必要。
+    等間隔に近い全周観測で、上限と当てはめ範囲を分解できる場合だけ確定する。
+    最強の二成分の差がノイズと中心推定の影響の範囲内なら ``lobe_count`` は None、
+    ``lobe_count_candidates`` はその二次数を振幅順に返す。
+    ローブ数を確定でき、観測点上のうねりの山谷差が 1 px 以上ならうねりを分解済みとする。
+
+    ``status="ok"`` means only that the points go all the way round and none is a stray.
+    The roundness is established when ``roundness_confirmed`` is true, and the number of
+    lobes when ``lobe_count`` is not None. ``peak_to_valley_px`` is the range of all points
+    and contains the noise. ``fitted_peak_to_valley_px`` is the range of the fitted shape.
+
+    Measure a nearly circular, radially single-valued outline in pixel
+    ``(row, col)`` coordinates. The reference is a geometric least-squares
+    circle, with fixed angular weights computed about an initial geometric
+    circle. Each bearing's weight is half the sum of its adjacent gaps, each
+    capped at ``max_gap_deg`` (finite, in (0, 180]); ties share that weight.
+    The same rule about the final centre weights the profile RMS and the
+    regular harmonic fit. After rejection, the joint fit uses equal weights
+    on retained points and adjusts the centre using the first harmonic.
+    If that fit cannot establish a reference, it falls back to the angularly
+    weighted geometric circle on those points.
+
+    Returns ``center_rc``, ``radius_px``, ``reference_circle``,
+    ``angle_deg`` (sorted, clockwise from +column), ``deviation_px``
+    (positive outside), ``deviation_pct`` (of radius), ``rms_px``, and ``missing_arcs_deg``
+    (open intervals exceeding the gap limit, possibly ending above 360).
+    ``coverage_status`` is ``"ok"`` for full angular coverage at the requested gap
+    limit, ``"partial_outline"`` when there are missing arcs, and
+    ``"insufficient_coverage"`` when the bearings fit inside a semicircle.
+    The circle and roundness values are provisional under either coverage flag.
+
+    On a full outline with at least three distinct bearings per coefficient,
+    abrupt adjacent differences in the harmonic residuals seed a robust refit.
+    It clips departures above 5.5 robust scales, estimated from the data
+    with a relative roundoff floor. ``stray_indices`` lists the zero-based
+    original rows, including duplicates of rejected points. ``status`` is
+    ``"stray_points"`` when rows were rejected and otherwise matches
+    ``coverage_status``. A narrow burr or dent can be a real surface defect.
+    Check those rows and ``peak_to_valley_px``, the observed range of all
+    usable points. ``inlier_peak_to_valley_px`` gives the observed range of
+    the retained points about the same reference. The arrays, RMS and gap
+    fields describe the retained points.
+
+    A joint sine/cosine fit on the measured bearings splits into
+    ``form_px`` (DC through ``form_order``), ``waviness_px`` (higher orders
+    through ``max_order``), and ``residual_px`` (unmodelled deviation).
+    Orders must be integers with ``1 <= form_order < max_order``. The indexed
+    ``harmonic_amplitude_px`` includes the absolute DC term at index zero.
+    ``lobe_count_candidate`` is the strongest fitted order from 2 up whose
+    individual peak to valley is at least 1 px, or zero if none reaches it.
+    ``highest_resolved_order`` is the sampling limit: the largest integer
+    order with more than two distinct bearings per cycle across the largest
+    circular gap, including the seam and gaps below ``max_gap_deg``.
+    ``source_max_order`` is an independently known, nonnegative integer upper
+    bound on the outline's radial harmonic order about the reference centre.
+    Finite bearings alone cannot rule out higher-order aliases. ``max_order``
+    controls the fit. ``lobe_count`` confirms the candidate only with a known
+    source bound inside the fitted band, a candidate within that bound, an
+    entire fitted band inside the sampling limit, and full coverage with the
+    largest bearing gap at most 1.25 times the smallest. Two orders within
+    twice the larger of the residual scale and the amplitude error allowance,
+    plus twice the estimated effect of centering, leave the count unset.
+    ``lobe_count_candidates`` gives those two orders in decreasing amplitude
+    order, the single leading candidate when separated, or an empty tuple.
+    When the count is None, ``waviness_resolved`` is None. Otherwise it
+    indicates whether the fitted waviness spans at least 1 px at the measured bearings.
+    ``noise_px`` is the Gaussian-scaled median absolute deviation of the
+    residuals, adjusted for fitted degrees of freedom. It is None when
+    residual degrees of freedom are unavailable. ``fitted_peak_to_valley_px``
+    is the fitted range at retained bearings. ``peak_to_valley_uncertainty_px``
+    adds six times the noise budget to an upper bound on missed extrema
+    between bearings from the fitted curvature. The noise budget is the
+    residual noise scale plus the RMS of fitted orders above a known source
+    bound, with a roundoff floor.
+    ``roundness_confirmed`` requires full coverage, a known source bound
+    within the fit and the whole fitted band within the sampling limit.
+    It also requires at least three distinct bearings per fitted coefficient,
+    a fitted span above the allowance, and a fitted MAD scale above twice
+    the noise budget across those bearings. An outline with rejected points
+    or unresolved abrupt jumps keeps its fitted span provisional.
+    With insufficient coverage, too few independent samples, or relative
+    singular values below 0.001, harmonic fields are None. Gaps receive no
+    interpolated values.
+
+    Raises ValueError for malformed points, non-finite usable coordinates,
+    fewer than three distinct usable points, a degenerate or unconverged
+    circle, a sample at its centre, results outside float64, or invalid parameters.
+    """
+    op = "roundness_profile"
+    low = require_int_param(form_order, "form_order", op, minimum=1)
+    high = require_int_param(max_order, "max_order", op, minimum=low + 1)
+    source = (None if source_max_order is None else
+              require_int_param(source_max_order, "source_max_order", op, minimum=0))
+    gap_limit = require_positive_finite(max_gap_deg, "max_gap_deg", op)
+    if gap_limit > 180.0:
+        raise ValueError("roundness_profile: max_gap_deg must be in (0, 180]")
+    usable = None
+    if np.ma.isMaskedArray(points) and points.ndim == 2 and points.shape[1] == 2:
+        usable = ~np.ma.getmaskarray(points).any(axis=1)
+        points = points.data[usable]
+    if np.iscomplexobj(points):
+        raise ValueError("roundness_profile: points must be real")
+    supplied = _as_points(points, 0)
+    p, inverse = np.unique(supplied, axis=0, return_inverse=True)
+    if len(p) < 3:
+        raise ValueError(f"roundness_profile: needs >= 3 distinct usable points to fit; got {len(p)}")
+    # 円の初期推定より先に正規化 / Normalize before the seed circle squares any coordinates.
+    unit = float(np.ldexp(1.0, int(np.frexp(np.max(np.abs(p)))[1]) - 1))
+    p = p / unit
+    ncoeff = 2 * high + 1
+    seed = _roundness_seed(p, gap_limit)
+    center, radius, _, (order, _, _, _, _) = seed
+    floor = 64.0 * np.finfo(float).eps * max(1.0, radius)
+    stray_indices = np.empty(0, dtype=np.intp)
+    reference = "geometric_least_squares"
+    suspect = False
+    clipped = _roundness_seed_strays(seed, high, floor)
+    if clipped is None:
+        center, radius, deviation, order, angle, weights, missing, gaps = _roundness_geometry(seed, gap_limit)
+        fit = (_roundness_harmonics(angle, weights, deviation, high)
+               if gaps.max() < 180.0 and len(gaps) >= ncoeff else None)
+        if fit is not None and not missing.size and len(gaps) >= 3 * ncoeff:
+            clipped, suspect = _roundness_strays(*fit, deviation, angle, weights, gaps, radius, floor)
+    if clipped is not None:
+        retain, coeffs, noise = clipped
+        kept = np.ones(len(p), dtype=bool)
+        kept[order] = retain
+        rows = np.flatnonzero(~kept[inverse.ravel()])
+        stray_indices = rows if usable is None else np.flatnonzero(usable)[rows]
+        kept_points = p[kept]
+        tolerance = max(floor, 1e-8 * radius, 0.1 * noise / np.sqrt(len(kept_points)))
+        refit = _roundness_refit(kept_points, center, radius, coeffs, high, gap_limit, tolerance)
+        if refit is None:
+            geometry = _roundness_geometry(_roundness_seed(kept_points, gap_limit), gap_limit)
+            _, _, dev, _, angles, weight, _, spacing = geometry
+            fit = (_roundness_harmonics(angles, weight, dev, high)
+                   if spacing.max() < 180.0 and len(spacing) >= ncoeff else None)
+        else:
+            geometry, fit = refit
+            reference = "harmonic_least_squares"
+        center, radius, deviation, order, angle, weights, missing, gaps = geometry
+    largest_gap = float(gaps.max())
+    # 最大間隔でも一周期に二点超 / Require over two bearings per cycle across the largest gap.
+    highest_order = min((len(gaps) - 1) // 2, int(np.ceil(180.0 / largest_gap)) - 1)
+    status = "partial_outline" if missing.size else "ok"
+    if largest_gap >= 180.0:
+        status = "insufficient_coverage"
+    radius_px = float(_roundness_pixels(radius, unit))
+    if radius_px <= 0.0:
+        raise ValueError("roundness_profile: radius is too small to represent in float64 pixels")
+    measured_span = float(np.ptp(deviation))
+    raw_span = measured_span
+    if stray_indices.size:
+        delta = p - center
+        raw_span = float(np.ptp(np.hypot(delta[:, 0], delta[:, 1])))
+    rms = float(np.sqrt(np.average(deviation ** 2, weights=weights)))
+    result = {"status": "stray_points" if stray_indices.size else status, "coverage_status": status,
+              "reference_circle": reference, "stray_indices": stray_indices,
+              "center_rc": _roundness_pixels(center, unit), "radius_px": radius_px,
+              "angle_deg": angle, "deviation_px": _roundness_pixels(deviation, unit),
+              "deviation_pct": deviation / radius * 100.0,
+              "peak_to_valley_px": _roundness_pixels(raw_span, unit),
+              "inlier_peak_to_valley_px": _roundness_pixels(measured_span, unit),
+              "rms_px": _roundness_pixels(rms, unit),
+              "missing_arcs_deg": missing, "form_px": None, "waviness_px": None,
+              "residual_px": None, "harmonic_amplitude_px": None, "lobe_count": None,
+              "lobe_count_candidate": None, "highest_resolved_order": highest_order,
+              "waviness_resolved": None, "lobe_count_candidates": (), "noise_px": None,
+              "fitted_peak_to_valley_px": None, "peak_to_valley_uncertainty_px": None,
+              "roundness_confirmed": False}
+    if fit is None:
+        return result
+    design, coeffs = fit
+    cos_coeff, sin_coeff = coeffs[1:high + 1], coeffs[high + 1:]
+    terms = design[:, 1:high + 1] * cos_coeff + design[:, high + 1:] * sin_coeff
+    form = coeffs[0] + terms[:, :low].sum(axis=1)
+    wave = terms[:, low:].sum(axis=1)
+    amplitude_local = np.r_[abs(coeffs[0]), np.hypot(cos_coeff, sin_coeff)]
+    amplitude = _roundness_pixels(amplitude_local, unit)
+    dominant = 2 + int(np.argmax(amplitude[2:]))
+    candidate = dominant if amplitude[dominant] >= 0.5 else 0
+    residual = deviation - form - wave
+    fitted = form + wave
+    fitted_span = float(np.ptp(fitted))
+    result.update(form_px=_roundness_pixels(form, unit), waviness_px=_roundness_pixels(wave, unit),
+                  residual_px=_roundness_pixels(residual, unit), harmonic_amplitude_px=amplitude,
+                  lobe_count_candidate=candidate, lobe_count_candidates=(candidate,) if candidate else (),
+                  fitted_peak_to_valley_px=_roundness_pixels(fitted_span, unit))
+    if len(gaps) <= ncoeff:
+        return result
+    _, scale = _roundness_mad(residual)
+    noise = scale * np.sqrt(len(gaps) / (len(gaps) - ncoeff))
+    # 欠測で極値を外す上限 / Bound extrema missed between measured bearings.
+    orders = np.arange(1, high + 1, dtype=float)
+    angular_error = (np.deg2rad(largest_gap) / 2) ** 2 * (orders ** 2 @ amplitude_local[1:])
+    out_of_band_rms = (float(np.linalg.norm(amplitude_local[source + 1:])) / np.sqrt(2.0)
+                       if source is not None and source < high else 0.0)
+    noise_budget = max(noise + out_of_band_rms, floor)
+    uncertainty = 6 * noise_budget + angular_error
+    resolvable = (not suspect and not stray_indices.size and source is not None
+                  and candidate <= source <= high <= highest_order and status == "ok")
+    confirmed = (resolvable and len(gaps) >= 3 * ncoeff and fitted_span > uncertainty
+                 and _roundness_mad(fitted)[1] > 2 * noise_budget)
+    result.update(noise_px=_roundness_pixels(noise, unit),
+                  peak_to_valley_uncertainty_px=_roundness_pixels(uncertainty, unit),
+                  roundness_confirmed=bool(confirmed))
+    error = max(3 * noise * np.sqrt(2.0 / (len(gaps) - ncoeff)), floor)
+    rivals = amplitude_local[2:].copy()
+    rivals[dominant - 2] = -1.0
+    runner_up = 2 + int(np.argmax(rivals))
+    centering_error = _roundness_centering_error(amplitude_local[1:], max(radius + deviation.min(), floor))
+    separation = 2 * (max(noise, error) + centering_error)
+    tied = (candidate > 0 and high > 2
+            and amplitude_local[dominant] - amplitude_local[runner_up] <= separation)
+    if tied:
+        result["lobe_count_candidates"] = (dominant, runner_up)
+    above_noise = amplitude_local[dominant] > error if candidate else amplitude[dominant] + error * unit < 0.5
+    if resolvable and not tied and above_noise and largest_gap <= 1.25 * gaps.min():
+        result.update(lobe_count=candidate, waviness_resolved=float(np.ptp(wave)) * unit >= 1.0)
+    return result
 
 
 def fit_curve_principal_axis(points, degree: int = 2,

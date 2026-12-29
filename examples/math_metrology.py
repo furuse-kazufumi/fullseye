@@ -108,7 +108,9 @@ def main():
     # ---------------------------------------------------------------- #
     r = np.linspace(0.0, 1.2, 25)
     r_meas = r + 0.15 * r ** 3                             # 樽型歪み風の較正真値
-    pf = M.poly_fit(r, r_meas, 3)
+    # 入力順を変え、同じ x での測定を追加 / Reorder samples and include repeated observations.
+    sample = np.r_[np.arange(r.size)[::-1], [0, r.size // 2, r.size - 1]]
+    pf = M.poly_fit(r[sample], r_meas[sample], 3)
     print(f"較正フィット: coeffs={np.round(pf['coeffs'], 6)} 真値=[0.15,0,1,0] "
           f"cond={pf['cond']:.1f} rms={pf['rms_residual']:.2e}")
     assert np.allclose(pf["coeffs"], [0.15, 0.0, 1.0, 0.0], atol=1e-9)

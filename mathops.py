@@ -675,12 +675,17 @@ def stat_zscore(x):
 # --------------------------------------------------------------------------- #
 # interpolation / polynomials                                                  #
 # --------------------------------------------------------------------------- #
-def _require_nodes(x, y, op: str, min_pts: int):
+def _require_xy(x, y, op: str, min_pts: int):
     xs = _require_vector(x, "x", min_len=min_pts)
     ys = _require_vector(y, "y", min_len=min_pts)
     if xs.size != ys.size:
         raise ValueError("%s: x and y must have the same length, got %d vs %d"
                          % (op, xs.size, ys.size))
+    return xs, ys
+
+
+def _require_nodes(x, y, op: str, min_pts: int):
+    xs, ys = _require_xy(x, y, op, min_pts)
     if not (np.diff(xs) > 0.0).all():
         raise ValueError("%s: x must be strictly increasing (sorted, no "
                          "duplicates) — sort/deduplicate explicitly; a silent "
@@ -911,19 +916,27 @@ def interp_scattered(points, values, query, method="linear",
 
 
 def poly_fit(x, y, degree):
-    """Least-squares polynomial fit with its conditioning **on the record**.
+    """多項式の最小二乗当てはめ。順不同や重複した x を受け付け、条件数も返す。
+
+    順不同や重複した x で数値的に階数不足なら拒否する。昇順の x では従来の警告を維持する。
+    極めて大きな y は正規化して残差を求め、係数と RMS を元の単位へ戻す。
 
     Fits ``y ≈ c[0] x^d + ... + c[d]`` (coefficients highest-power-first, the
     :func:`poly_eval` / ``np.polyval`` convention) by SVD least squares on the
     Vandermonde matrix. *degree* must be an integer ``>= 0`` with at least
-    ``degree + 1`` samples (fail-closed: an exactly-determined fit is allowed,
-    an under-determined one is not).
+    ``degree + 1`` distinct x values. The order of x is arbitrary. Every
+    observation contributes equally, including observations at a repeated x.
+    A numerically rank-deficient Vandermonde matrix raises ValueError for
+    unordered or repeated x. Strictly increasing x retains the historical
+    minimum-norm result and conditioning warning.
 
     Returns a dict — the fit and its health, inseparable:
 
     ``coeffs`` ``(degree + 1,)`` float64 · ``degree`` · ``cond`` the Vandermonde
     condition number (:func:`mat_cond` of the design matrix) · ``rms_residual``
-    root-mean-square of ``y - p(x)``.
+    root-mean-square of ``y - p(x)``. At extreme y magnitudes, scale before
+    subtraction so a finite RMS can be returned even if a single residual
+    exceeds float64 range. Unrepresentable coefficients or RMS raise ValueError.
 
     **The conditioning mechanism**: when ``cond > POLY_COND_WARN`` (1e10) a
     ``RuntimeWarning`` is emitted *and* the number is in the result — an
@@ -939,24 +952,46 @@ def poly_fit(x, y, degree):
     if not (isinstance(degree, (int, np.integer)) and not isinstance(degree, bool)) or degree < 0:
         raise ValueError("degree must be a non-negative integer, got %r" % (degree,))
     d = int(degree)
-    xs, ys = _require_nodes(x, y, "poly_fit", 1)
-    if xs.size < d + 1:
-        raise ValueError("poly_fit: degree %d needs at least %d point(s), got %d "
-                         "— an under-determined fit is refused" % (d, d + 1, xs.size))
+    xs, ys = _require_xy(x, y, "poly_fit", 1)
+    ordered = d == 0 or (xs[1:] > xs[:-1]).all()
+    if xs.size < d + 1 or (not ordered and np.unique(xs).size < d + 1):
+        raise ValueError(f"poly_fit: degree {d} needs at least {d + 1} distinct x values")
+    y_scale = 1.0
+    y_peak = float(np.max(np.abs(ys)))
+    # 予測値と残差の範囲を確保 / Leave room for the fitted vector norm and residual subtraction.
+    if y_peak > np.finfo(float).max / (1.0 + np.sqrt(ys.size)):
+        y_scale = float(np.ldexp(1.0, int(np.frexp(y_peak)[1]) - 1))
+        ys = ys / y_scale
     V = np.vander(xs, d + 1)               # columns x^d ... x^0
-    coeffs, _, _, sv = np.linalg.lstsq(V, ys, rcond=None)
+    coeffs, _, rank, sv = np.linalg.lstsq(V, ys, rcond=None)
+    if y_scale != 1.0 and d == 0 and (ys == ys[0]).all():
+        # 定数データの厳密解 / Preserve the exact constant fit after scaling.
+        coeffs[0] = ys[0]
+    if not ordered and rank < d + 1:
+        raise ValueError(f"poly_fit: Vandermonde matrix has numerical rank {rank}, needs {d + 1}")
     cond = float("inf") if float(sv[-1]) <= 0.0 else float(sv[0] / sv[-1])
     if cond > POLY_COND_WARN:
         warnings.warn("poly_fit: Vandermonde condition number %.3g exceeds %g — "
                       "coefficients are numerically unreliable (centre/scale x, "
                       "or lower the degree)" % (cond, POLY_COND_WARN),
                       RuntimeWarning, stacklevel=2)
-    resid = ys - V @ coeffs
+    with np.errstate(over="ignore", invalid="ignore"):
+        resid = ys - V @ coeffs
+    if not np.isfinite(resid).all():
+        raise ValueError("poly_fit: residual evaluation exceeded the float64 range")
+    # 2 のべきで除して二乗の範囲を確保 / Scale by a power of two before squaring.
+    rms_scale = np.ldexp(1.0, int(np.frexp(np.max(np.abs(resid)))[1]) - 1)
+    rms = float(rms_scale * np.sqrt(np.mean((resid / rms_scale) ** 2))) * y_scale
+    if y_scale != 1.0:
+        with np.errstate(over="ignore"):
+            coeffs = coeffs * y_scale
+    if not np.isfinite(coeffs).all() or not np.isfinite(rms):
+        raise ValueError("poly_fit: coefficients or RMS exceed the float64 range")
     return {
         "coeffs": np.ascontiguousarray(coeffs, dtype=np.float64),
         "degree": d,
         "cond": cond,
-        "rms_residual": float(np.sqrt(np.mean(resid * resid))),
+        "rms_residual": rms,
     }
 
 

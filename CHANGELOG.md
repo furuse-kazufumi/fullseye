@@ -40,6 +40,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_deformable_shape_model` finds a part whose outline is bent a little and reports the pose, the displacement field and whether the trained edges were seen (`trained_edges_confirmed`, `unconfirmed_parts`, `shape_departures`). It checks the trained edges only: to see an extra hole, a plug or a small dent, straighten the picture with `rectify_deformable_shape_match` and compare it with a good part. Differences of 1 to 2 px cannot be told apart. See `examples/shape_match_deform_inspect.py`.
 - `find_shape_model` adds a `note` when no rotated template fits inside the image. The other keys are as before.
 
+### Added: roundness, and points in any order
+
+- `roundness_profile` measures the roundness of an outline: the deviation by angle, the harmonics, stray points and the number of lobes. `status="ok"` means only that the points go all the way round and none is a stray. The roundness is established when `roundness_confirmed` is true, the number of lobes when `lobe_count` is not None. `peak_to_valley_px` is the range of all points, noise included; `fitted_peak_to_valley_px` is the range of the fitted shape.
+- `poly_fit` accepts x values in any order and repeated ones, which it refused before. Sorted x values give the same answer as before.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

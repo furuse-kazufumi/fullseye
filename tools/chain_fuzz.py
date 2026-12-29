@@ -1159,7 +1159,8 @@ def _b_particles(pool, rng):
 
 
 def _b_sorted_xy(n_extra):
-    """``interp_*`` / ``poly_fit`` は **x が狭義単調増加**であることを要求する。
+    """補間検査用には狭義単調増加の x を使う。多項式当てはめにも利用できる。
+    Use strictly increasing x for interpolation probes, also valid for polynomial fitting.
     ``signal`` プールは雑音つき正弦波なので順序がなく、必ず拒否されていた。"""
     def build(pool, rng):
         src = pool.get("signal")
