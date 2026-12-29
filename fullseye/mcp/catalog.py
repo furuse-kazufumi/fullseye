@@ -602,6 +602,16 @@ class Catalog:
                 out["note_body_unavailable"] = (
                     "ノート本文(%s)はこの環境に無い(wheel には frontmatter だけ同梱)。"
                     "本文は同名の HTML か、公開 docs / リポジトリの docs/ops で読む" % variant.note_refs[0])
+        if not body and "registry" in variant.sources:
+            # 生成ノートが無い登録済み op には実行時の契約を使う。
+            # Use the registered contract when no generated note is available.
+            from api import find_op
+
+            op = find_op(name)
+            if op is not None and (op.in_sort, op.out_sort) == (variant.in_sort, variant.out_sort):
+                body = inspect.getdoc(op.fn) or op.doc
+                if body:
+                    fmt, src = "text", "registry:" + op.name
         out["body"] = body
         out["body_format"] = fmt
         out["body_source"] = src

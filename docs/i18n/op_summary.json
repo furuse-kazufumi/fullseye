@@ -2142,6 +2142,15 @@
    "de": "Extrahiert zusammenhängende Komponenten auf Farbkanten als Konturen. Soll HALCONs ``edges_color_sub_pix`` (extrahiert subpixelgenaue Farbkanten mit Deriche/Shen/Canny) entsprechen, **die Implementierung ist jedoch nicht subpixelgenau** -- sie binarisiert die Gradientenstärke aus ``_edges_color`` mit einem Schwellenwert, verbindet sie mit 8er-Nachbarschafts-Labeling (``scipy.ndimage.label``) und gibt die resultierenden Pixelkoordinaten unverändert als Konturpunkte zurück (alle Koordinaten liegen auf dem Ganzzahlgitter). Komponenten mit weniger als 3 Pixeln werden verworfen.",
    "hi": "Colour edges पर connected components को contour के रूप में निकालता है। इसे HALCON के ``edges_color_sub_pix`` (Deriche/Shen/Canny से sub-pixel सटीकता वाले colour edges निकालना) के समकक्ष माना जाता है, लेकिन **implementation sub-pixel सटीकता वाला नहीं है**——``_edges_color`` की gradient strength को threshold से binarise करके, 8-connectivity labeling (``scipy.ndimage.label``) से जोड़े गए pixel coordinates को सीधे contour points के रूप में लौटाता है (सभी coordinates integer grid पर)। 3 pixels से छोटे components छोड़ दिए जाते हैं।"
   },
+  "2d/edges_color_sub_pix_dizenzo": {
+   "fp": "06ea0bae8fb4",
+   "en": "Detects subpixel contours at colour boundaries, including equal-luminance paints, with the RGB gradient tensor.",
+   "zh": "使用 RGB 梯度张量检测色彩边界的亚像素轮廓，包括等亮度涂料之间的边界。",
+   "tw": "使用 RGB 梯度張量偵測色彩邊界的次像素輪廓，包括等亮度塗料之間的邊界。",
+   "ko": "RGB 기울기 텐서를 사용하여 밝기가 같은 도료 사이의 경계를 포함한 색 경계를 서브픽셀 윤곽으로 검출한다.",
+   "de": "Erkennt mit dem RGB-Gradiententensor Subpixelkonturen an Farbkanten, auch zwischen Anstrichen gleicher Helligkeit.",
+   "hi": "RGB ग्रेडिएंट टेन्सर से रंगों की सीमाओं की सबपिक्सेल रूपरेखा निकालता है, जिसमें समान चमक वाले रंगों की सीमाएँ भी शामिल हैं।"
+  },
   "2d/edges_image": {
    "fp": "802aff675800",
    "en": "Region extraction via Canny edge detection (``skimage.feature.canny``, sigma ``0.5+2*a``). A widely used edge detection method that combines multiple stages: Gaussian smoothing -> gradient -> non-maximum suppression -> hysteresis thresholding. Corresponds to HALCON's ``edges_image`` (Detect edges using Deriche, Lanser, Shen, or Canny filters) -- HALCON allows choosing among Deriche/Lanser/Shen/Canny, but here Canny is fixed.",

@@ -292,6 +292,19 @@ def _access_channel(v, a, b):                     # color -> image : pick one ch
     return _to_color(v)[..., min(2, int(a * 3))]
 
 
+def _color_gradient_tensor(c):
+    """Sobel のチャネル勾配テンソル。 / Sobel channel structure tensor."""
+    gxx, gyy, gxy = (np.zeros(c.shape[:2], np.float64) for _ in range(3))
+    # RGB 順に加算し、チャネルの勾配画像を一度に一組だけ持つ。
+    # Sum in RGB order and keep one channel's gradient fields at a time.
+    for channel in np.moveaxis(c, -1, 0):
+        gx, gy = ndimage.sobel(channel, 1), ndimage.sobel(channel, 0)
+        gxy += gx * gy
+        gxx += np.square(gx, out=gx)
+        gyy += np.square(gy, out=gy)
+    return gxx, gyy, gxy
+
+
 def _edges_color(v, a, b):                        # color -> image : Di Zenzo color-gradient amplitude
     """カラーエッジの強度を検出する。HALCON の ``edges_color``（Canny/Deriche/Shen
     フィルタでカラーエッジを抽出する）に相当するとされるが、**実装はフィルタ
@@ -302,12 +315,7 @@ def _edges_color(v, a, b):                        # color -> image : Di Zenzo co
     固有値を画素ごとに求め、その平方根をエッジ強度として最大値で正規化する。
     a, b は未使用（HALCON 側にあるフィルタ種別・しきい値の選択はできない）。
     """
-    c = _to_color(v)
-    gx = np.stack([ndimage.sobel(c[..., k], 1) for k in range(3)], -1)
-    gy = np.stack([ndimage.sobel(c[..., k], 0) for k in range(3)], -1)
-    gxx = np.sum(gx * gx, -1)
-    gyy = np.sum(gy * gy, -1)
-    gxy = np.sum(gx * gy, -1)
+    gxx, gyy, gxy = _color_gradient_tensor(_to_color(v))
     lam = 0.5 * (gxx + gyy + np.sqrt(np.maximum((gxx - gyy) ** 2 + 4 * gxy * gxy, 0)))
     return _norm(np.sqrt(np.maximum(lam, 0)))
 
@@ -331,6 +339,169 @@ def _edges_color_sub_pix(v, a, b):                # color -> contour
         if len(ys) >= 3:
             cs.append(np.stack([ys, xs], 1).astype(np.float64))
     return {"shape": amp.shape, "cs": cs}
+
+
+class _ColorEdgeInputError(ValueError):
+    """不正な入力は常に拒否。 / Reject malformed input under every error policy."""
+
+    _fullseye_fail_closed = True
+
+
+def _edges_color_sub_pix_dizenzo(v, a, b):
+    """等輝度の色境界も、RGB の勾配テンソルからサブピクセル輪郭として検出する。
+
+    入力は有限な非負のグレー、1 チャネル、RGB、RGBA。α は使わない。
+    一様な正のゲインに対して強度以外は不変。一定画像の輪郭は空。
+    ``a`` は最大強度に対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。
+    局所の接線に沿う複数の走査線から、ぼけた段差の法線と位置を推定する。
+    曲がりが大きい箇所では窓を短くする。近接する境界や交差、飽和が疑われる窓では
+    Sobel 強度の放物線補間に戻る。端値に触れる窓には段差の両側の裾が観測できることを求める。
+    飽和していない直線でも、急峻な段差や量子化で裾が見えない場合や、ぼけと雑音で
+    単一の段差と融合した段差を区別できない場合は放物線補間を使う。短い輪郭や画像枠で
+    切れた窓などで有効な走査線が足りない場合も同様。孤立した直線段差に直線モデルを
+    採用した場合は、走査線ごとに一つの交点を返す。
+    弱い境界はしきい値で消えうる。
+
+    両側が滑らかでコントラストが高い、単独の境界に向く。飽和していない逆光の
+    シルエットや加工品の直線端が例。模様のある普通の保留写真では、サブピクセルの
+    移動再現性は改善しなかった。
+
+    戻り値は XLD の ``shape`` と ``cs`` (行, 列) と、点ごとの ``direction``、
+    ``strength``、``snr``、``refined``、``standard_error`` を含む。
+    ``refined`` は段差モデルを採用した点で真、放物線補間の点で偽。
+    ``standard_error`` は法線方向の位置誤差の概算値 [px]。標本化、量子化、
+    モデルのずれを含む。飽和や段差の融合などで位置の誤差を推定できない点では NaN。
+    法線角は列軸から行軸へのラジアンで、符号は区別しない。
+    強度はチャネル平均テンソルの最大固有値の平方根。SNR は強度を画像の推定雑音
+    (Sobel 単位) で割った値で、雑音がゼロの場合は相対丸め誤差を分母に使う。
+
+    Detect ordered subpixel edges in finite nonnegative gray, single-channel, RGB or
+    RGBA arrays, ignoring alpha. The principal normal and strength come from
+    the Sobel channel tensor (Di Zenzo, 1986). Set ``a`` to vary the threshold
+    ``0.15 + 0.5*a`` relative to the image maximum. Responses at the level of
+    input roundoff and pixels with no unique normal are omitted. ``b`` is unused.
+    Fallback and warn policies clamp finite out-of-range knobs.
+    For resolved images, uniform gains from 1e-12 to 1e12 preserve the geometry
+    and uncertainty within floating-point roundoff. Strength uses input units.
+    Extreme gains can lose contrast to floating-point underflow or overflow.
+    Spatially constant images yield empty contours.
+
+    Estimate each edge's normal and location from a blurred step fitted across
+    nearby scans along its tangent. The tangent window shortens on bends.
+    Crowded edges, junctions, suspect saturation and large residuals relative to
+    noise keep the Sobel parabola. Windows that reach a rail need visible tapered
+    shoulders to establish the plateaus. Even an unclipped straight edge can use
+    the parabola when sharp sampling or quantisation hides a shoulder, or when
+    blur and noise make a single step indistinguishable from merged steps. A short
+    chain or a window cut by the frame can leave too few supported scans. A fitted
+    straight line yields one point per scan crossing.
+    The relative threshold can hide weak edges. High noise can yield spurious contours.
+
+    Use on isolated, high-contrast edges with smooth surroundings, such as
+    unclipped backlit silhouettes and straight machined edges. The held-out photos
+    were ordinary textured photographs and showed no improvement in fractional-shift
+    repeatability.
+
+    Returns XLD ``shape`` and ordered ``cs`` (row, column) with point-aligned lists
+    ``direction``, ``strength``, ``snr``, ``refined``, and ``standard_error``.
+    ``refined`` is true for a step-model position and false for the parabola.
+    ``standard_error`` estimates normal-direction location error in pixels with
+    allowances for sampling, quantisation and model error. It is conditional on
+    detecting the intended edge. A point with unidentifiable uncertainty has
+    ``NaN`` in this field, for example when clipping or a merged step makes the
+    edge location ambiguous. Directions are axial normals in
+    radians from +column toward +row, in [-π/2, π/2). Strength is the square
+    root of the largest eigenvalue of the mean channel tensor at the chosen
+    pixel. SNR divides this strength by the image noise estimate in Sobel
+    units (channel RMS of robust 2×2 contrast estimates, with a relative
+    roundoff floor). Textures and correlated noise can bias the estimate.
+    Chains shorter than three points are omitted.
+
+    Raises:
+        ValueError: Empty, invalid-shape, nonfinite or out-of-range input.
+            空、形状不正、非有限、範囲外の画像。
+    """
+    return _step_contours(v, a, "edges_color_sub_pix_dizenzo")
+
+
+def _step_contours(v, a, name):
+    """入力を検証して勾配場を作る。 / Validate the input and build the gradient field."""
+    from backend_safe import gradient_normals
+    from backends_auto import _trace_subpixel_steps
+
+    img = np.asarray(v)
+    if not img.size or not (img.ndim == 2 or img.ndim == 3 and img.shape[-1] in (1, 3, 4)):
+        raise _ColorEdgeInputError(f"{name}: expected a nonempty gray, RGB or RGBA image")
+    if img.dtype.kind not in "fbiu" or not (0 <= img.min() <= img.max() <= np.finfo(float).max / 8):
+        raise _ColorEdgeInputError(f"{name}: expected finite nonnegative samples with representable Sobel strength")
+
+    # グレーの入力形式を揃え、フォールバックで符号付き法線を保つ。
+    # Unify gray layouts and preserve the signed normal for fallback.
+    has_normal = True
+    if img.ndim == 2 or img.shape[-1] == 1:
+        samples = img.reshape(img.shape[:2])
+    elif np.array_equal(img[..., 0], img[..., 1]) and np.array_equal(img[..., 0], img[..., 2]):
+        samples = img[..., 0]
+    else:
+        samples = img[..., :3]
+    # 2 のべき乗で作業画像を拡大縮小し、入力単位の強度は最後に復元する。
+    # Work at a power-of-two scale and restore strength in input units at the end.
+    maximum = float(samples.max())
+    _, exponent = np.frexp(maximum)
+    samples = np.ldexp(np.asarray(samples, np.float64), -exponent)
+    if samples.ndim == 2:
+        mag, ny, nx = gradient_normals(samples)
+    else:
+        gxx, gyy, gxy = _color_gradient_tensor(samples)
+        delta, cross = gxx - gyy, 2.0 * gxy
+        gap = np.hypot(delta, cross)
+        mag = np.sqrt((gxx + gyy + gap) / 6.0)
+        angle = 0.5 * np.arctan2(cross, delta)
+        # 等方テンソルには一意な法線がない。 / Equal eigenvalues have no unique normal.
+        has_normal = gap > 0
+        nx, ny = np.cos(angle), np.sin(angle)
+
+    contours = _trace_subpixel_steps(samples, mag, ny, nx, a, has_normal)
+    contours["strength"] = [np.ldexp(strength, exponent) for strength in contours["strength"]]
+    return contours
+
+
+def _edges_sub_pix_step(v, a, b):
+    """グレー画像の段差を局所の法線方向にサブピクセル精度で測る。
+
+    有限な非負の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
+    対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を
+    まとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。
+    飽和していない直線でも、急峻な段差や量子化で裾が見えない場合、ぼけと雑音で段差の
+    融合と区別できない場合、画像枠付近などで有効な走査線が足りない場合は放物線補間を使う。
+    ``direction``、``strength``、``snr``、``refined``、``standard_error`` と
+    適する画像とゲインの条件は ``edges_color_sub_pix_dizenzo`` と同じ。
+    飽和していない逆光のシルエットや加工品の直線端に向く。模様のある普通の保留写真では
+    サブピクセルの移動再現性は改善しなかった。
+
+    Extract XLD contours from a finite nonnegative two-dimensional gray image.
+    ``a`` sets the relative Sobel threshold ``0.15 + 0.5*a`` and ``b`` is unused.
+    The shared local fit pools neighboring scans along the tangent to estimate
+    the normal and step location. Profiles with competing edges or insufficient
+    support can fall back to the Sobel parabola. An unclipped straight edge can
+    also fall back when sharp sampling or quantisation hides a shoulder, when a
+    broad noisy profile could be a merged step, or when too few scans support the
+    fit, such as near the frame. The gain range, point metadata and image suitability
+    follow ``edges_color_sub_pix_dizenzo``. The standard error is in pixels along
+    the normal. It is NaN when the data cannot support an estimate.
+
+    Suitable for unclipped backlit silhouettes and straight machined edges.
+    Held-out ordinary textured photographs showed no improvement in fractional-shift
+    repeatability.
+
+    Raises:
+        ValueError: Empty, invalid-shape, nonfinite or out-of-range input.
+            空、形状不正、非有限、範囲外の画像。
+    """
+    img = np.asarray(v)
+    if img.ndim != 2:
+        raise _ColorEdgeInputError("edges_sub_pix_step: expected a two-dimensional gray image")
+    return _step_contours(img, a, "edges_sub_pix_step")
 
 
 def _lines_color(v, a, b):                        # color -> contour : ridges on luminance
@@ -419,6 +590,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             dropped.append(n)
             continue
         out.append(Op(n, cat, n, i, o, _safe(fn, o)))
+    out.append(Op("edges_color_sub_pix_dizenzo", "contour", "", COLOR, CONTOUR,
+                  _safe(_edges_color_sub_pix_dizenzo, CONTOUR)))
+    out.append(Op("edges_sub_pix_step", "contour", "", IMAGE, CONTOUR,
+                  _safe(_edges_sub_pix_step, CONTOUR)))
     build.dropped = dropped
     return out
 

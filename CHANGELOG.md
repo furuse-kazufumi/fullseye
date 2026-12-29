@@ -16,6 +16,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `region_features` accumulates sparse areas and centroids from foreground coordinates in the NumPy backend. Single-thread CPU time fell from 18.2 to 0.69 ms at 640×480 and from 266 to 23.4 ms at 2448×2048 for many small regions.
 - `dm_read` limits its distance transform and dilation to the dark-pixel extent with a margin. Single-thread CPU time fell from 28 to 16 ms at 640×480 and from 320 to 117 ms at 2448×2048 for a small Data Matrix symbol on a bright field.
 
+### Added: positions of edges in colour pictures and in noise
+
+- `edges_color_sub_pix_dizenzo` traces subpixel contours at colour boundaries, including equal-luminance paints.
+  It returns a normal direction and a Sobel strength for each contour point. The contours feed the existing XLD fit and measurement operators.
+- `edges_sub_pix_step` fits a local step profile to a noisy grey edge and reports a standard error for each point where one can be estimated.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

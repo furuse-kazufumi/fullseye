@@ -2478,7 +2478,7 @@ def explain_pipeline(stages, shape=None, *, device: str = "auto", n: int = 1, as
             breaks.append({"index": i, "op": nm, "reason": "unknown_op", "expected": None, "got": cur})
             cur = None
         else:
-            if cur is not None and not _engine._compatible(cur, in_sort):
+            if cur is not None and not _engine._compatible(cur, in_sort, op.name):
                 breaks.append({"index": i, "op": nm, "reason": "sort_mismatch", "expected": in_sort, "got": cur})
             cur = _engine._thread_sort(cur, op)
         path = paths[i] if i < len(paths) else "cpu"
@@ -2763,7 +2763,8 @@ def _check_channel_axis(v, op):
 
 def _check_input_sort(v, op):
     """Exception describing a clearly wrong input for *op*, or None (light, ndim-level check)."""
-    ok = _NDIM_OK.get(op.in_sort)
+    # この色境界 op は 2-D グレーも扱う。 / This colour edge op also accepts 2-D gray.
+    ok = (2, 3) if op.name == "edges_color_sub_pix_dizenzo" else _NDIM_OK.get(op.in_sort)
     if ok is None:
         return None
     try:
@@ -2782,6 +2783,7 @@ def _check_input_sort(v, op):
 #: 見る sort。dtype は既に fail-closed だが、**値域は書いてあるだけで誰も検査して
 #: いなかった**(2026-09-08)。
 _RANGE_CONTRACT_SORTS = frozenset({"image", "color"})
+_SCALE_INVARIANT_EDGE_OPS = frozenset({"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"})
 
 #: [0,1] からこれだけ外れたら契約違反とみなす(丸め・フィルタのわずかな
 #: オーバーシュートを弾かないための幅)。
@@ -2805,7 +2807,7 @@ def _check_input_range(v, op, *, in_sort=None):
         return None
     in_sort = op.in_sort if in_sort is None else in_sort
     # abs_image は符号つき中間画像を受け取る。 / abs_image documents signed intermediates.
-    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image":
+    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image" or op.name in _SCALE_INVARIANT_EDGE_OPS:
         return None
     if isinstance(v, PrecisionUnion):
         if v.dtype.kind != "f" or 0 in v.shape:
@@ -2880,6 +2882,8 @@ def _check_color_channel_axis(v, op):
     arr = v if isinstance(v, np.ndarray) else None
     if arr is None or arr.ndim != 3 or arr.shape[-1] in _IMAGE_LAST_AXIS_OK:
         return None
+    if op.name == "edges_color_sub_pix_dizenzo":
+        return ValueError(f"{op.name}: expected 1, 3 or 4 channels on the last axis, got shape {arr.shape}")
     return ValueError(
         "op %r expects a color array with last-axis length 1, 3, or 4, got shape %s "
         "(last axis %d). If channels are first, use np.moveaxis(x, 0, -1); for grayscale "
@@ -2968,7 +2972,7 @@ def _guard_input(v, op, policy):
     range_error = _check_input_range(v, op) if err is None else None
     err = err or range_error or volume_axis or color_axis
     if err is None:
-        if op.in_sort in ("image", "color") and op.name != "abs_image":
+        if op.in_sort in ("image", "color") and op.name != "abs_image" and op.name not in _SCALE_INVARIANT_EDGE_OPS:
             _bs._warn_if_0_255(op.name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
@@ -2976,7 +2980,7 @@ def _guard_input(v, op, policy):
     warn_only = err is channel_axis and op.name not in _CHANNEL_REFUSED_BY_RAISE
     # 厳格な入口検査はフォールバック方針に優先する。
     # Opt-in range and axis checks take precedence over the fallback policy.
-    if ((policy == "raise" and not warn_only) or range_error is not None
+    if (op.name == "edges_color_sub_pix_dizenzo" or (policy == "raise" and not warn_only) or range_error is not None
             or (_fssys().get_system("extra_checks") == "on"
                 and (channel_axis is not None or volume_axis is not None or color_axis is not None))):
         raise err
@@ -3949,6 +3953,14 @@ def _nonfinite_leaf(x, depth=0):
         return None
     if isinstance(x, dict):
         for k, v in x.items():
+            # 点と対応する位置誤差の NaN は未推定を表す。 / A point-aligned XLD error can be unavailable.
+            if k == "standard_error" and "shape" in x and isinstance(x.get("cs"), list) and isinstance(v, list):
+                if len(v) == len(x["cs"]) and all(
+                    isinstance(p, np.ndarray) and p.ndim == 2 and p.shape[1] == 2
+                    and isinstance(s, np.ndarray) and s.shape == (len(p),) and s.dtype.kind == "f"
+                    and not np.isinf(s).any() for p, s in zip(x["cs"], v)
+                ):
+                    continue
             hit = _nonfinite_leaf(v, depth + 1)
             if hit is not None:
                 return "key %r: %s" % (k, hit)
@@ -4262,7 +4274,7 @@ def _check_chain_sorts(ops_, where: str = "run_pipeline", stage_offset=0) -> Non
     cur = None
     prev = None
     for i, op in enumerate(ops_, 1 + stage_offset):
-        if cur is not None and not _engine._compatible(cur, op.in_sort):
+        if cur is not None and not _engine._compatible(cur, op.in_sort, op.name):
             raise ValueError(
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
                 "-- the chain was refused before any stage ran; %s"

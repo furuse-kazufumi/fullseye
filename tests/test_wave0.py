@@ -66,9 +66,12 @@ def test_slots_are_registration_order():
     # 2026-09-07: entry bridges (category "bridge", backends_bridge) are in
     # REGISTRY for the name path but are NOT candidates — that is exactly what
     # keeps every pinned candidate list (and so every genome -> op index) intact.
-    for sort in SORTS:
+    # 新しい境界 op は名前で指定する。 / Select the new edge operators by name.
+    named_only = {"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"}
+    assert {op.name for op in ops.REGISTRY[-len(named_only):]} == named_only
+    for sort in [*SORTS, "color"]:
         expected = [op for op in ops.REGISTRY if op.in_sort in (sort, ops.ANY)
-                    and op.category not in ops._NOT_A_CANDIDATE]
+                    and op.category not in ops._NOT_A_CANDIDATE and op.name not in named_only]
         assert ops._candidates(sort) == expected
     assert not any(op.category in ops._NOT_A_CANDIDATE
                    for s_ in SORTS for op in ops._candidates(s_))
