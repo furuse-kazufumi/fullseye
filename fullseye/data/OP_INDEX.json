@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4055,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3091,
   "nary": 17,
   "registry": 935
  },
@@ -3037,6 +3037,20 @@
    "ledger": "opsoptics",
    "dim": "optics",
    "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "bent_sheet",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "section",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table"
+   ],
    "gpu_tier": "none"
   },
   {
@@ -33683,6 +33697,34 @@
    "in_sorts": [
     "scalar",
     "scalar"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "section_holes",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "section",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "section_wall_thickness",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "section",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table"
    ],
    "gpu_tier": "none"
   },

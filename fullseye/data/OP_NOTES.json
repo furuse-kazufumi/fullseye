@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4052,
- "n_notes": 4058,
+ "n_ops": 4055,
+ "n_notes": 4061,
  "notes": {
   "vol_dilate": [
    {
@@ -42839,6 +42839,16 @@
     "path": "docs/ops/simcal/report/simcal_report.md"
    }
   ],
+  "bent_sheet": [
+   {
+    "op": "bent_sheet",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/bent_sheet.md"
+   }
+  ],
   "mesh_cut_by_plane": [
    {
     "op": "mesh_cut_by_plane",
@@ -42857,6 +42867,26 @@
     "in": "mesh × table × scalar",
     "out": "table",
     "path": "docs/ops/solidconv/section/mesh_shadow_region.md"
+   }
+  ],
+  "section_holes": [
+   {
+    "op": "section_holes",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/section_holes.md"
+   }
+  ],
+  "section_wall_thickness": [
+   {
+    "op": "section_wall_thickness",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/section_wall_thickness.md"
    }
   ],
   "mesh_extrude_polygon": [

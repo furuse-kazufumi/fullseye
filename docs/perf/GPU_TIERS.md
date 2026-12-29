@@ -20,8 +20,8 @@
 | `required` | 49 |
 | `suitable` | 2259 |
 | `partial` | 683 |
-| `none` | 1061 |
-| **合計** | **4052** |
+| `none` | 1064 |
+| **合計** | **4055** |
 
 ## GPU 対応率
 
@@ -286,6 +286,7 @@
 | report | 0 | 2 | 0 | 3 | 5 |
 | reservoir | 0 | 4 | 1 | 0 | 5 |
 | riesz | 0 | 5 | 0 | 0 | 5 |
+| section | 0 | 0 | 2 | 3 | 5 |
 | shape_descriptor | 0 | 0 | 5 | 0 | 5 |
 | slice | 0 | 3 | 1 | 1 | 5 |
 | spectrometer | 0 | 0 | 1 | 4 | 5 |
@@ -466,7 +467,6 @@
 | polygrav | 0 | 0 | 0 | 2 | 2 |
 | robust | 0 | 2 | 0 | 0 | 2 |
 | sample | 0 | 2 | 0 | 0 | 2 |
-| section | 0 | 0 | 2 | 0 | 2 |
 | series | 0 | 2 | 0 | 0 | 2 |
 | shallow_water | 0 | 1 | 0 | 1 | 2 |
 | stack | 0 | 2 | 0 | 0 | 2 |

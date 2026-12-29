@@ -1070,7 +1070,27 @@ def sample_input(op_name: str):
     if key == "blob_select":
         # 見本では最初の領域を除く / The sample excludes the first labelled region.
         kwargs["vmin"] = 2
+    if key in {"section_wall_thickness", "section_holes", "bent_sheet"}:
+        args = [_sample_section(key)]
+        kwargs["noise_mm"] = 0.
+        if key == "bent_sheet":
+            kwargs["k_factor"] = .4
     return args, kwargs
+
+
+def _sample_section(op):
+    """Closed rings with known drawing dimensions. / 図面寸法が既知の閉じた輪郭。"""
+    import numpy as np
+
+    if op == "section_wall_thickness":
+        return [[[0., 0.], [18., 0.], [18., 2.], [0., 2.]]]
+    if op == "section_holes":
+        theta = np.linspace(0., 2*np.pi, 64, endpoint=False)
+        circle = np.column_stack([np.cos(theta), np.sin(theta)])
+        return [[[0., 0.], [18., 0.], [18., 12.], [0., 12.]], [4., 5.]+2*circle, [11., 5.]+1.5*circle]
+    theta = np.linspace(0., np.pi/2, 33)
+    arc = np.column_stack([np.cos(theta), np.sin(theta)])
+    return [np.vstack([[5., -12.], 5*arc, [-8., 5.], [-8., 3.], 3*arc[::-1], [3., -12.]])]
 
 
 def _sample_flow2d():

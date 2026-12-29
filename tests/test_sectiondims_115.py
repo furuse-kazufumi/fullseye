@@ -108,13 +108,13 @@ def test_holes():
     h1, h2, h3 = circle((-20, 0), 5)[::-1], circle((15, 5), 4)[::-1], circle((30, -10), 3, n=12)[::-1]
     r = S.section_holes([plate, h1, h2, h3])
     d = sorted(h["diameter_mm"] for h in r["holes"])
-    assert len(r["holes"]) == 2 and r["other_inner_rings"] == 1       # the 12-gon is not round within 2 %
-    assert d[0] == pytest.approx(8.0, rel=1e-9) and d[1] == pytest.approx(10.0, rel=1e-9)
+    assert [h["roundness_resolved"] for h in r["holes"]] == [True, True, False]
+    assert d == pytest.approx([6, 8, 10], rel=1e-9)
     cd = np.array(r["centre_distance_mm"])
     assert cd[0, 1] == pytest.approx(math.hypot(35, 5), rel=1e-9)
     lig = np.array(r["ligament_mm"])
     assert lig[0, 1] == pytest.approx(math.hypot(35, 5) - 9, rel=1e-9)
-    assert sorted(r["edge_distance_mm"]) == pytest.approx([11.0, 15.0], rel=1e-9)
+    assert sorted(r["edge_distance_mm"]) == pytest.approx([7, 11, 15], rel=1e-9)
     json.loads(json.dumps(r))
     with pytest.raises(ValueError, match="no round hole"):
         S.section_holes([plate])

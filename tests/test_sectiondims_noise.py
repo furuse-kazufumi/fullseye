@@ -50,12 +50,13 @@ def test_uncertain_roundness_preserves_other_hole_dimensions():
     unresolved = circle((13, 5), 2, 15)
     clear = circle((21, 5), 2, 64)
     result = fs.section_holes([outer, near_limit, unresolved, clear], noise_mm=.002)
-    assert [h["ring"] for h in result["holes"]] == [1, 3]
-    assert [h["roundness_resolved"] for h in result["holes"]] == [False, True]
-    assert [h["ring"] for h in result["unresolved_inner_rings"]] == [2]
-    assert result["ligament_mm"][0][1] == pytest.approx(12)
-    with pytest.raises(ValueError, match="roundness is unresolved.*finer cut"):
-        fs.section_holes([outer, unresolved], noise_mm=.002)
+    assert [h["ring"] for h in result["holes"]] == [1, 2, 3]
+    assert [h["roundness_resolved"] for h in result["holes"]] == [False, False, True]
+    assert [h["ring"] for h in result["unresolved_inner_rings"]] == [1, 2]
+    assert result["ligament_mm"][0] == pytest.approx([None, 4, 12])
+    h = fs.section_holes([outer, unresolved], noise_mm=.002)
+    assert h["holes"][0]["diameter_mm"] == pytest.approx(4)
+    assert "finer cut" in h["unresolved_inner_rings"][0]["reason"]
 
 
 @pytest.mark.parametrize("scale", [0.01, 1., 10000.])
@@ -140,8 +141,11 @@ def test_facade_ledger_help_and_mesh_example():
         assert spec["params"][0]["name"] == "rings" and spec["params"][0]["sort"] == "table"
         noise = next(p for p in spec["params"] if p["name"] == "noise_mm")
         assert noise["kind"] == "number" and noise["unit"] == "mm"
+        assert next(p for p in spec["params"] if p["name"] == "chord_error_mm")["unit"] == "mm"
         row = next(row for row in typed_catalog.catalog() if row[0] == name)
         assert row[1:4] == ("solidconv", ["table"], "table")
+        sample, _warnings = fs.op_run(name)
+        assert sample["noise_mm"] == 0 and sample["uncertainty"]
     data = {"rings": [_box(0, 0, 12, 2)]}
     assert fs.ledger.section_wall_thickness(data, noise_mm=0)["max_mm"] == pytest.approx(2.)
     measured, _warnings = fs.op_run("section_wall_thickness", data, noise_mm=0)

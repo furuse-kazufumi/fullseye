@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4058, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4061, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -240,6 +240,7 @@
 {"name":"bekker_pressure","status":"not_in_registry","in_sort":"signal × scalar × any","out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"bekker_wheel_sinkage","status":"not_in_registry","in_sort":"scalar × table × any","out_sort":"scalar","reason":"not executable by fullseye.apply"},
 {"name":"bend_singlet","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"bent_sheet","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"bessel","status":"not_in_registry","in_sort":"signal","out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"beta_from_mor","status":"not_in_registry","in_sort":"scalar","out_sort":"scalar","reason":"not executable by fullseye.apply"},
 {"name":"beverloo_fit","status":"not_in_registry","in_sort":"signal × signal × scalar × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -2890,6 +2891,8 @@
 {"name":"se3_exp","status":"not_in_registry","in_sort":"signal","out_sort":"matrix","reason":"not executable by fullseye.apply"},
 {"name":"se3_log","status":"not_in_registry","in_sort":"matrix","out_sort":"signal","reason":"not executable by fullseye.apply"},
 {"name":"search_expected_tries","status":"not_in_registry","in_sort":"scalar × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"section_holes","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"section_wall_thickness","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"seg_boundary_f","status":"not_in_registry","in_sort":"labels2d × labels2d","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"seg_boundary_membrane_gap","status":"not_in_registry","in_sort":"labels2d × image2d","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"seg_confusion_table","status":"not_in_registry","in_sort":"labels2d × labels2d","out_sort":"table","reason":"not executable by fullseye.apply"},
