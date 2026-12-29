@@ -265,28 +265,33 @@ def _six_candidates(arm, goal, limits, load, cost_args, lock_tol):
     if "why" in structure:
         raise ValueError("least_effort_pose: " + structure["why"])
     tol = _ak._POLE_EPS
-    q, code = _ak._closed_form(arm, structure, goal[None], tol)
-    discrete = q[0, (code[0] != _ak._UNREACHABLE)]
-    singular = np.flatnonzero(code[0] == _ak._SINGULAR)
-    if len(singular):
+    families = {}
+    q, code = _ak._closed_form(arm, structure, goal[None], tol, families=families)
+    candidates = [q[0, code[0] != _ak._UNREACHABLE]]
+    phase = np.linspace(-math.pi, math.pi, _GRID, endpoint=False)
+    near = cost_args[-1]
+    if "wrist" in families:
+        joints, last_at_zero, sign = families["wrist"]
+        w = structure["w"]
+        centred = np.clip(near, *limits.T)
+        if structure["kind"] == "ur":
+            start = np.sign(w[1] @ w[1:4].T) @ centred[1:4]
+        else:
+            start = centred[3]
+        wrist_cuts = sign[:, None] * (last_at_zero[:, None] - np.r_[limits[5], near[5]])
+        angles = np.unique(_wrap(np.r_[phase, start, wrist_cuts.ravel()]))
+        candidates.append(_sweep(joints, angles, len(sign), arm, load, cost_args, limits, lock_tol))
+    other = families["other"]
+    if len(other):
         def joints(phase, branch):
             phase, branch = np.broadcast_arrays(phase, branch)
             targets = np.broadcast_to(goal, (phase.size, 4, 4))
             angles, _ = _ak._closed_form(arm, structure, targets, tol, swivel=phase.ravel())
-            return angles[np.arange(phase.size), singular[branch.ravel()]].reshape(phase.shape + (6,))
+            return angles[np.arange(phase.size), other[branch.ravel()]].reshape(phase.shape + (6,))
 
-        near = cost_args[-1]
-        w = structure["w"]
-        swivel_at_start = near[3] if structure["kind"] == "spherical_wrist" else np.sign(w[1] @ w[1:4].T) @ near[1:4]
-        at_zero = joints(np.zeros(1), np.arange(len(singular)))
-        axis = _ak._rot(w[4], at_zero[:, 4]) @ w[5]
-        sign = np.sign(axis @ structure["first"])
-        wrist_cuts = sign[:, None] * (at_zero[:, 5, None] - np.r_[limits[5], near[5]])
-        phase = np.unique(_wrap(np.r_[np.linspace(-math.pi, math.pi, _GRID, endpoint=False),
-                                     swivel_at_start, near[0], wrist_cuts.ravel()]))
-        refined = _sweep(joints, phase, len(singular), arm, load, cost_args, limits, lock_tol)
-        discrete = np.concatenate((discrete, refined))
-    return _all_turns(discrete, limits, lock_tol), bool(len(singular))
+        angles = np.unique(_wrap(np.r_[phase, near[:2], limits[:2].ravel()]))
+        candidates.append(_sweep(joints, angles, len(other), arm, load, cost_args, limits, lock_tol))
+    return _all_turns(np.concatenate(candidates), limits, lock_tol), len(candidates) > 1
 
 
 def _numeric_candidates(arm, goal, mask, limits, load, cost_args, pos_tol, ang_tol):

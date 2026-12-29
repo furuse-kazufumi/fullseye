@@ -708,7 +708,7 @@ def _three_angles(R, first, middle, last, sign, tol, free_first=0.0):
     return x, y, z, (radius < tol) | (sine < tol), np.isnan(d)
 
 
-def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float, *, swivel=None) -> tuple[np.ndarray, np.ndarray]:
+def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float, *, swivel=None, families=None) -> tuple[np.ndarray, np.ndarray]:
     """All branches: q (N, 8, 6) and codes (N, 8). Branch bits: 4 = shoulder, 2 = wrist, 1 = elbow."""
     N = len(T)
     o, w, W = st["o"], st["w"], st["W"]
@@ -744,7 +744,7 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float, *, swivel=None)
         free_first = 0.0 if swivel is None else np.asarray(swivel)[:, None]
         return _three_angles(Rw, st["first"], w[4], w[5], sign, tol, free_first)
 
-    def planar(P):
+    def planar(P, elbow_sign):
         """P = Rot(w2, q2 about o2) Rot(w3, q3 about o3) V, both axes parallel -> q2, q3."""
         flat = np.eye(3) - np.outer(w[1], w[1])
         u, v = flat @ (o[2] - o[1]), flat @ (V - o[2])
@@ -756,27 +756,57 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float, *, swivel=None)
         h = _acos((d2 - lu * lu - lv * lv) / (2 * lu * lv))
         s3 = 1.0 if float(w[1] @ w[2]) > 0 else -1.0
         start = math.atan2(float(np.cross(u, v) @ w[1]), float(u @ v))
-        about = elbow * h - start                      # angle about w2
-        k = np.einsum("nbij,j->nbi", _rot(w[1], about), v) + u
+        about = elbow_sign * h - start                # angle about w2 / 第2軸まわりの角度
+        k = _rot(w[1], about) @ v + u
         q2, away = _turn(w[1], k, D)
+        folded = away <= _POLE_EPS * L
         if swivel is not None:
-            q2 = np.where(away <= 32 * np.finfo(float).eps * L, np.asarray(swivel)[:, None], q2)
-        return q2, s3 * about, (np.abs(np.sin(h)) < tol) | (away < tol * L), np.isnan(h)
+            q2 = np.where(folded, np.asarray(swivel)[:, None], q2)
+        return q2, s3 * about, (np.abs(np.sin(h)) < tol) | (away < tol * L), np.isnan(h), folded
 
-    if st["kind"] == "ur":
+    ur = st["kind"] == "ur"
+    P = R @ W + t                                     # the wrist intersection / 手首軸の交点
+    if ur:
+        Rw = R
         x, q[:, :, 4], q[:, :, 5], sw, uw = three(R, wrist)
         back = R @ np.swapaxes(_rot(w[4], q[:, :, 4]) @ _rot(w[5], q[:, :, 5]), -1, -2)
         V = o[3]                                       # W is fixed by joints 5 and 6
-        P = np.einsum("nbij,j->nbi", back, V - W) + np.einsum("nbij,j->nbi", R, W) + t
-        q[:, :, 1], q[:, :, 2], se, ue = planar(P)
+        q[:, :, 1], q[:, :, 2], se, ue, folded = planar(back @ (V - W) + P, elbow)
         s3, s4 = (1.0 if float(w[1] @ w[k]) > 0 else -1.0 for k in (2, 3))
         q[:, :, 3] = s4 * (x - q[:, :, 1] - s3 * q[:, :, 2])
     else:
         V = W
-        P = np.einsum("nbij,j->nbi", R, W) + t
-        q[:, :, 1], q[:, :, 2], se, ue = planar(P)
+        q[:, :, 1], q[:, :, 2], se, ue, folded = planar(P, elbow)
         Rw = np.swapaxes(_rot(w[1], q[:, :, 1]) @ _rot(w[2], q[:, :, 2]), -1, -2) @ R
         q[:, :, 3], q[:, :, 4], q[:, :, 5], sw, uw = three(Rw, wrist)
+    if families is not None:
+        # For a single target with a free wrist angle, retain the fixed geometry and vary only the coupled angles.
+        # 手首角が自由な単一目標では固定の幾何を保存し、連動する角だけを変える。
+        image = Rw[0] @ w[5]
+        pole = (np.linalg.norm(np.cross(st["first"], image), axis=-1) <= _POLE_EPS) & ~lost[0]
+        if ur:
+            fold = folded[0] & ~pole
+        else:
+            fold = folded[0]
+        families["other"] = np.flatnonzero(fold | (lost[0] & (abs(c) <= tol * L)))
+        slots = np.arange(len(pole))
+        indices = np.flatnonzero(pole & (((slots & 2) == 0) | ~pole[slots ^ 2]))
+        if len(indices):
+            sign = np.sign(image[indices] @ st["first"])
+            base = q[0, indices]
+
+            def wrist_family(phase, branch):
+                angle, branch = np.broadcast_arrays(phase, branch)
+                out = base[branch].copy()
+                out[..., 3] = angle
+                out[..., 5] -= sign[branch] * angle
+                if ur:
+                    centred = _rot(w[1], angle) @ (V - W) + P[0, indices[branch]]
+                    out[..., 1], out[..., 2], _, _, _ = planar(centred, elbow[indices[branch]])
+                    out[..., 3] = s4 * (angle - out[..., 1] - s3 * out[..., 2])
+                return out
+
+            families["wrist"] = (wrist_family, base[:, 5], sign)
     free = code == _OK
     code[free & (sw | se)] = _SINGULAR
     code[free & (uw | ue)] = _UNREACHABLE
