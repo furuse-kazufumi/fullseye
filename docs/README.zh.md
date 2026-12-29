@@ -21,7 +21,7 @@ lang: zh-CN
 
 *六幕，全部是真实算子输出：边缘方向 / 连通域筛选 / 亚像素测量 / SDF 转网格 / 点云聚类 / 镜头离焦。*
 
-**Fullseye**（工作代号 imgevolve）是一套 HALCON/HDevelop 级别的实用工具：由 numpy 原生的图像处理算子库、HDevelop 风格的可视化流水线设计环境（Fullseye Studio）以及执行运行时（FullseyeEngine）三者组成。算子约 **949** 个（以注册表计数），其中 **1016/2313** 个真实 HALCON 算子做到了 genuine（真正等效）实现，覆盖 48 个类别。
+**Fullseye**（工作代号 imgevolve）是一套 HALCON/HDevelop 级别的实用工具：由 numpy 原生的图像处理算子库、HDevelop 风格的可视化流水线设计环境（Fullseye Studio）以及执行运行时（FullseyeEngine）三者组成。算子约 **947** 个（以注册表计数），其中 **1016/2313** 个真实 HALCON 算子做到了 genuine（真正等效）实现，覆盖 48 个类别。
 
 ★ **在图像处理库中少见，Fullseye 还内置「虚拟光学设计」** —— 薄/厚透镜、光线追迹、Seidel 像差与 PSF/MTF，并以阻尼最小二乘（Levenberg–Marquardt）优化透镜处方本身（`optimize_lens`）。可从**设计成像系统，到用上述算子检查其成像，一气呵成** —— 在半导体与精密计量中是明确的差异化。
 
@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 58,431 个** — 包含在 1.4.0 中,commit `bc5d6e37e5`,2026-12-29 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
+**回归测试 57,403 个** — 包含在 1.3.12 中,commit `4118e8f389`,2026-12-29 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.4.0)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.12)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 9 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-546 个示例中,检查实际运行的有 541 个。
+537 个示例中,检查实际运行的有 532 个。
 
 ### 各版本的算子数
 
@@ -137,9 +137,9 @@ lang: zh-CN
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
+| 1.3.10 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 55,341 |
 | 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
-| 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,399 |
-| 1.4.0 | 2026-12-29 | 4,065 | 3,099 | 1,017 | 320 | 58,431 |
+| 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -157,7 +157,6 @@ lang: zh-CN
 <table class="vent">
 <tr>
 <td align="center" width="25%"><a href="pocs/en/"><img src="assets/img/fullseye_256.png" alt="" width="160" height="160" loading="lazy"><br><b>查看全部 PoC 案例</b></a></td>
-<td align="center" width="25%"><a href="pocs/en/#poc_rough_contact_scratch"><img src="articles/assets/poc/poc_rough_contact_scratch/01_scratch.png" alt="" width="160" height="160" loading="lazy"><br><b>Gap over a scratched flat face</b></a></td>
 <td align="center" width="25%"><a href="pocs/en/#poc_dic_stress"><img src="articles/assets/poc/poc_dic_stress/stress.png" alt="" width="160" height="160" loading="lazy"><br><b>Measure surface stress change from a photo pair</b></a></td>
 </tr>
 </table>
@@ -166,7 +165,7 @@ lang: zh-CN
 
 <!-- poc-index:start -->
 
-## PoC 系列 — 带真值求解的 320 个实际问题
+## PoC 系列 — 带真值求解的 319 个实际问题
 
 每一个都具有闭式或合成的真值，并必定附带零点(什么都不做)。失败模式分开计数，原因用对照组区分。完整列表: [examples/README.md](../examples/README.md)。 点按领域即可展开。
 
@@ -550,11 +549,10 @@ lang: zh-CN
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>其他</b> (5)</summary>
+<details class="vpoc"><summary><b>其他</b> (4)</summary>
 <ul>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> Measure surface stress change from a photo pair</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> Scoring Gravitational-Lens Images with Ordinary Industrial Measurement Operators</li>
-<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rough_contact_scratch.py"><code>poc_rough_contact_scratch</code></a> Gap over a scratched flat face</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> Did It Settle, or Did We Just Scan It Again — What Changes When You Cut at the Detection Limit</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> How One Star Image Reveals Satellite Attitude</li>
 </ul>
@@ -566,16 +564,16 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **4,071 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **4,058 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 949/949、类型化台账 3099/3099、单行门面 `fullseye.<名称>` 871/1776 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 947/947、类型化台账 3088/3088、单行门面 `fullseye.<名称>` 864/1766 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 4071 篇中，附有可运行示例的 **3974** 篇(97 篇没有)，用法说明 120 字以上的 **3881** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4071 篇全有。
+**内容实测**: 4058 篇中，附有可运行示例的 **3961** 篇(97 篇没有)，用法说明 120 字以上的 **3868** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4058 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
-| `2d` | 966 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 793 | [INDEX](ops/drive/INDEX.md) |
+| `2d` | 964 | [INDEX](ops/2d/INDEX.md) |
+| `drive` | 787 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 519 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 423 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
@@ -602,11 +600,11 @@ lang: zh-CN
 | `graph` | 20 | [INDEX](ops/graph/INDEX.md) |
 | `specular` | 20 | [INDEX](ops/specular/INDEX.md) · [guide](ops/specular/guides/specular_photometric.md) |
 | `blob` | 19 | [INDEX](ops/blob/INDEX.md) · [guide](ops/blob/guides/blob_analysis.md) |
-| `measure1d` | 19 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `quat` | 19 | [INDEX](ops/quat/INDEX.md) · [guide](ops/quat/guides/quaternion_monogenic.md) |
 | `multivar` | 18 | [INDEX](ops/multivar/INDEX.md) · [guide](ops/multivar/guides/design_of_experiments.md) |
 | `camview` | 17 | [INDEX](ops/camview/INDEX.md) |
 | `lightfield` | 17 | [INDEX](ops/lightfield/INDEX.md) · [guide](ops/lightfield/guides/lightfield_depth.md) |
+| `measure1d` | 17 | [INDEX](ops/measure1d/INDEX.md) · [guide](ops/measure1d/guides/subpixel_measuring.md) |
 | `photon` | 17 | [INDEX](ops/photon/INDEX.md) · [guide](ops/photon/guides/photon_timeresolved.md) |
 | `imgforensics` | 16 | [INDEX](ops/imgforensics/INDEX.md) |
 | `shapestat` | 16 | [INDEX](ops/shapestat/INDEX.md) · [guide](ops/shapestat/guides/shape_statistics.md) |
@@ -614,8 +612,8 @@ lang: zh-CN
 | `astrostack` | 14 | [INDEX](ops/astrostack/INDEX.md) |
 | `emproof` | 14 | [INDEX](ops/emproof/INDEX.md) · [guide](ops/emproof/guides/emproof.md) |
 | `live4d` | 14 | [INDEX](ops/live4d/INDEX.md) · [guide](ops/live4d/guides/live4d.md) |
-| `matchreg` | 14 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
 | `colortransport` | 13 | [INDEX](ops/colortransport/INDEX.md) |
+| `matchreg` | 12 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
 | `profile` | 12 | [INDEX](ops/profile/INDEX.md) · [guide](ops/profile/guides/profile_metrology.md) |
 | `volcolor` | 11 | [INDEX](ops/volcolor/INDEX.md) |
 | `llmcore` | 10 | [INDEX](ops/llmcore/INDEX.md) · [guide](ops/llmcore/guides/llmcore.md) |
@@ -633,10 +631,10 @@ lang: zh-CN
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
 | `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
-| `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
 | `solidconv` | 5 | [INDEX](ops/solidconv/INDEX.md) |
 | `cadmap` | 4 | [INDEX](ops/cadmap/INDEX.md) |
+| `fit` | 4 | [INDEX](ops/fit/INDEX.md) |
 | `text` | 3 | [INDEX](ops/text/INDEX.md) |
 | `pharma` | 2 | [INDEX](ops/pharma/INDEX.md) |
 | `display` | 1 | [INDEX](ops/display/INDEX.md) |
@@ -651,7 +649,7 @@ lang: zh-CN
 
 ## 从 C / C++ 调用
 
-这是开发用的预览版 SDK：Fullseye 的算子中有 **807** 个（C SDK 台账共 954 行）可以作为 C 函数调用，C++ 另有一层薄的 RAII 封装 `fullseye.hpp`。SDK 通过 pybind11 **在同一进程内嵌入 CPython 3.11**，因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法运行）。不发布 DLL：头文件、桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的编译器构建。
+这是开发用的预览版 SDK：Fullseye 的算子中有 **805** 个（C SDK 台账共 952 行）可以作为 C 函数调用，C++ 另有一层薄的 RAII 封装 `fullseye.hpp`。SDK 通过 pybind11 **在同一进程内嵌入 CPython 3.11**，因此构建和运行都需要装有 Fullseye 的 Python 3.11 环境（没有 Python 无法运行）。不发布 DLL：头文件、桥接源码和 CMake 配置随 `pip install fullseye` 一起安装，由使用者自己的编译器构建。
 
 构建分三行：
 
@@ -899,7 +897,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 文档地图 — 共 371 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,071 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,058 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 

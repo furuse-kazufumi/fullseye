@@ -367,7 +367,7 @@ _TASKS_140 = (
     ((_BENT_PART, _FIND, _OBJ + r"|\b(shapes?|outlines?|templates?|objects?|gaskets?)\b|形|輪郭|型|製品|パッキン|物"),
      r"\b(stress|mesh|lines?|beads?|widths?|cables?|text|labels?|cans?|bottles?|surface normals?|curvature|straighten\w*|3-?d)\b"
      r"|応力|メッシュ|線|ビード|幅|ケーブル|文字|ラベル|缶|ボトル|曲率|まっすぐ|点群",
-     ("find_deformable_shape_model", "rectify_deformable_shape_match", "find_local_deformable_model")),
+     ("find_deformable_shape_model", "rectify_deformable_shape_match")),
     ((r"\b(same|equal\w*|equally)\b|同じ|等し", r"\b(bright\w*|luminance|gr[ae]y|lightness)\b|明るさ|輝度|明度", _COLOUR, _STEP_EDGE), None,
      ("edges_color_sub_pix_dizenzo", "edges_color")),
     ((_COLOUR + r"|\b(red|green|blue|paints?)\b|塗り分け", _STEP_EDGE, r"\b(sub-?pixels?|precis\w*|accurate\w*|exact\w*|trace\w*|between)\b|サブピクセル|正確|精密|細かく|1 ?画素より|なぞ|の間"),

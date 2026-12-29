@@ -3103,7 +3103,7 @@ def _canonical_algo_name(name: str) -> str:
     target = _DEPRECATED_ALGO_NAMES.get(name)
     if target is not None:
         warnings.warn(
-            "algo.%s is deprecated; use algo.%s instead; the old name will be removed in Fullseye 1.4.0"
+            "algo.%s is deprecated; use algo.%s instead; the old name will be removed in Fullseye 2.0.0"
             % (name, target),
             DeprecationWarning,
             stacklevel=3,

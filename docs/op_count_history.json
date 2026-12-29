@@ -1092,27 +1092,7 @@
    ],
    "halcon": 1017,
    "poc": 318,
-   "tests": 57399
-  },
-  {
-   "version": "1.4.0",
-   "tag": "v1.4.0",
-   "date": "2026-12-29",
-   "registry": 937,
-   "nary": 17,
-   "color": 12,
-   "ledger": 3099,
-   "ledger_families": 65,
-   "index": 4065,
-   "index_tiers": [
-    "color",
-    "ledger",
-    "nary",
-    "registry"
-   ],
-   "halcon": 1017,
-   "poc": 320,
-   "tests": 58431
+   "tests": 57403
   }
  ]
 }
