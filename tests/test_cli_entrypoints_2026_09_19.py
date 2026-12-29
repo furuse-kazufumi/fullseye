@@ -476,16 +476,16 @@ def test_ops_help_describes_every_option(monkeypatch):
     """
     blocks = _ops_help_blocks(monkeypatch)
     # Every option is listed, and only these: the kept abbreviation `--i` is not advertised.
-    assert set(blocks) == {"-h, --help", "--search SEARCH", "--sort SORT", "--include-ledger", "--image-only"}
+    assert set(blocks) == {"-h, --help", "--search SEARCH", "--data-kind DATA_KIND", "--include-ledger", "--image-only"}
     assert blocks, blocks
     assert all(blocks.values()), blocks
     want = {
         "--search SEARCH": ["part of an op name, HALCON name or category", "(case and accents ignored)",
                             "looks in every tier"],
-        "--sort SORT": ["input sort (choices:", " image,", " table,"],
+        "--data-kind DATA_KIND": ["input data kind (choices:", " image,", " table,"],
         # English as well as Japanese (CHANGELOG 1.3.1).
-        "--include-ledger": ["list the typed-ledger ops too", "(--search and --sort already look in every tier)"],
-        "--image-only": ["keep to the image vocabulary (registry and n-ary)", "also with --search / --sort",
+        "--include-ledger": ["list the typed-ledger ops too", "(--search and --data-kind already look in every tier)"],
+        "--image-only": ["keep to the image vocabulary (registry and n-ary)", "also with --search / --data-kind",
                          "not with --include-ledger"],
     }
     for opt, phrases in want.items():
