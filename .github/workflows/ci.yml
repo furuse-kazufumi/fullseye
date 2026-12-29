@@ -566,6 +566,13 @@ jobs:
           pip uninstall -y opencv-python
           pip install "opencv-contrib-python>=4.8.1.78"
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
+      - name: Compare 1.4.0 convention fingerprints
+        timeout-minutes: 1
+        env:
+          FULLSEYE_NO_SHORTCUTS: "1"
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: python -m tools.conv_gate --check-fast
       - name: Registry and Studio timer pressure plugins
         run: |
           mapfile -t registry_pressure < tools/ci_registry_pressure_tests.txt
@@ -706,42 +713,6 @@ jobs:
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
       - name: 生成物の回し忘れ (regen_all --check)
         run: python tools/regen_all.py --check
-
-  conv-gate:
-    name: Operator convention skeleton (population floor and ownership, fingerprint diff is manual)
-    needs: changes
-    if: needs.changes.outputs.docs-only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      FULLSEYE_REQUIRE_OPTIONAL: "1"
-      FULLSEYE_NO_SHORTCUTS: "1"
-      OMP_NUM_THREADS: "1"
-      PYTHONUTF8: "1"
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
-        with:
-          python-version: "3.11"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-      - name: Upgrade pip and certifi
-        run: python -m pip install --upgrade "pip>=26.2.2" "certifi>=2026.10.19"
-      - name: Install gate dependencies
-        run: python -m pip install -e ".[opencv,skimage,pil,wavelets,video,volume,yaml]" pytest pytest-timeout
-      - name: Install optional registry backends
-        run: |
-          pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.13"
-          pip install "kornia>=0.9" "mahotas>=1.4"
-          pip uninstall -y opencv-python
-          pip install "opencv-contrib-python>=4.8.1.78"
-          python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
-      - name: Validate the shipped population and ownership
-        run: |
-          python -m tools.conv_gate
-          python -m tools.conv_owners
-      - name: Exercise convention helpers and pytest markers
-        run: python -m pytest -p no:randomly tests/conv/w0/test_conv_w0a.py
 
   test:
     # ★6 分割(2026-10-21): 4 片の実測が 24:54〜55:33 と偏ったため、履歴を使って6片に均す。

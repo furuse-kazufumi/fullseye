@@ -802,6 +802,8 @@ EXCLUDED = {
                              "勝者(out/、gitignore)なので CI では作れない。"),
     "recapture_wave0_pins.py": ("data/wave0_pins.json の**再承認**(--write)。門の基準値を自動で"
                                 "書き直すと門の意味が無くなるので、人が差分を読んでから回す。"),
+    "tools/conv_gate.py": ("互換性の指紋は比較対象の版で採る。Capture the compatibility pin from the "
+                           "reference checkout and review changes to it explicitly."),
     # (D) 実測の台帳(第 2 実装の探針)。手元では決定的・速い(6 本で約 2 分)が、
     #     値は backend の数値(小数 12 桁)で、ノート(opdocs)がこの台帳を契約として引用する。
     #     回し直すと**文書化された契約が変わる**ので、人が差分を読んで承認する。

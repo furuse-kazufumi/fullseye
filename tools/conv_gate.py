@@ -1,4 +1,14 @@
-"""出荷側の演算子人口と指紋を検査する。Check shipped operator coverage and fingerprints."""
+"""出荷演算子の網羅と結果の指紋を検査する。Check shipped operator coverage and results.
+
+--check-fast は bc6ed2c888 で採った固定入力の指紋と照合する。--capture-fast は別プロセスで実行する。
+The quick check uses a capture from bc6ed2c888. To make a new capture, use --capture-fast
+in a fresh process with PYTHONPATH pointing at the checkout being measured.
+
+全件の計測は別途実行して照合する。Compare full capture pairs separately with
+--silent-diff. Each JSONL row has an id and a variants mapping with a status per variant,
+a digest for successful calls and exception details for refusals. Supply the measured
+--exemptions and --unbuildable TSVs for that pair where applicable.
+"""
 
 from __future__ import annotations
 
@@ -10,11 +20,9 @@ import inspect
 import json
 from pathlib import Path
 
-from fullseye.conventions.decl import check_op_id
-from fullseye.conventions.warn import load_applied, load_changes
-
 ROOT = Path(__file__).resolve().parents[1]
-SHIPPED_FLOOR = 3902
+SHIPPED_FLOOR = 4114
+FAST_PIN = ROOT / "tests/conv/w0/fixtures/conv_fast_pin.json"
 # 基準の比較で成功ダイジェストは両側とも 15,328 セル。
 # Both baseline runs retained 15,328 successful digests after exemptions.
 FINGERPRINT_CELL_FLOOR = 15_000
@@ -54,20 +62,17 @@ def shipped_rows() -> tuple[OperatorRow, ...]:
 
 
 def facade_callables() -> dict[str, bool]:
-    """公開 callable とクラスかどうかを返す。Inventory public facade callables and class flags."""
+    """実体のある公開 callable とクラスを数える。Inventory declared facade callables and class flags."""
     import fullseye
 
-    result = {}
-    for name in dir(fullseye):
-        if not name.startswith("_"):
-            attr = getattr(fullseye, name)
-            if callable(attr):
-                result[name] = inspect.isclass(attr)
-    return result
+    return {name: inspect.isclass(attr) for name, attr in vars(fullseye).items()
+            if not name.startswith("_") and callable(attr)}
 
 
 def read_exemptions(path: Path) -> dict[str, str]:
     """ID と理由の TSV を読み、重複や空欄を断る。Read unique, reasoned operator exemptions."""
+    from fullseye.conventions.decl import check_op_id
+
     entries = {}
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
@@ -82,6 +87,8 @@ def read_exemptions(path: Path) -> dict[str, str]:
 
 def read_variant_exemptions(path: Path) -> dict[tuple[str, str], str]:
     """演算子 ID・変種・理由の TSV を読む。Read unique, reasoned variant exemptions."""
+    from fullseye.conventions.decl import check_op_id
+
     entries = {}
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
@@ -99,6 +106,8 @@ def read_variant_exemptions(path: Path) -> dict[tuple[str, str], str]:
 
 def validate_population(rows, exemptions, *, floor: int = SHIPPED_FLOOR) -> Counter:
     """重複・欠落・未解決 ID と床を検査する。Check population floor, IDs, and reachability."""
+    from fullseye.conventions.decl import check_op_id
+
     ids = set()
     counts = Counter()
     for row in rows:
@@ -124,10 +133,15 @@ def _has_digest(result: dict) -> bool:
 
 def read_fingerprints(path: Path) -> dict:
     """全変種を持つハーネスの行を読む。Read harness rows and require all variants."""
+    from fullseye.conventions.decl import check_op_id
+    from json_strict import loads_untrusted
+
     results = {}
     with path.open(encoding="utf-8") as source:
-        for line in source:
-            row = json.loads(line)
+        for lineno, line in enumerate(source, 1):
+            row = loads_untrusted(line, label=f"{path}:{lineno}")
+            if not isinstance(row, dict) or not isinstance(row.get("variants"), dict) or "id" not in row:
+                raise ValueError(f"{path}:{lineno}: expected an operator ID and variant results")
             op_id = check_op_id(row["id"])
             if op_id in results:
                 raise ValueError(f"{path}: duplicate fingerprint {op_id}")
@@ -135,8 +149,10 @@ def read_fingerprints(path: Path) -> dict:
             if set(variants) != set(VARIANTS):
                 raise ValueError(f"{path}: missing or unknown variants for {op_id}")
             for name, result in variants.items():
+                if not isinstance(result, dict):
+                    raise ValueError(f"{path}: expected a fingerprint object for {op_id} {name}")
                 status = result.get("status")
-                if status not in _STATUSES or (
+                if not isinstance(status, str) or status not in _STATUSES or (
                     status == "ok" and not _has_digest(result)
                 ) or (status == "exception" and not isinstance(result.get("exc_type"), str)):
                     raise ValueError(f"{path}: incomplete fingerprint for {op_id} {name}")
@@ -147,7 +163,7 @@ def read_fingerprints(path: Path) -> dict:
 def fingerprint_identity(result: dict) -> tuple:
     """時間・配置に依らない比較キー。Comparison key independent of timings and scheduling."""
     return tuple(result.get(key) for key in (
-        "status", "digest", "exc_type", "exc_msg", "reason", "input_mutated",
+        "status", "digest", "exc_type", "exc_msg", "reason", "input_mutated", "warnings",
     ))
 
 
@@ -173,6 +189,7 @@ def compare_fingerprints(base, head, exemptions, *, unbuildable, floor: int = SH
     counts = {side: {name: Counter() for name in VARIANTS} for side in ("base", "head")}
     digest_counts = Counter()
     differences = {}
+    incomplete = []
     for op_id in sorted(base):
         changed = []
         for name in VARIANTS:
@@ -183,6 +200,8 @@ def compare_fingerprints(base, head, exemptions, *, unbuildable, floor: int = SH
             counts["head"][name][after["status"]] += 1
             digest_counts["base"] += before["status"] == "ok" and _has_digest(before)
             digest_counts["head"] += after["status"] == "ok" and _has_digest(after)
+            if {before["status"], after["status"]} & {"timeout", "crash", "harness_error"}:
+                incomplete.append((op_id, name))
             if fingerprint_identity(before) != fingerprint_identity(after):
                 changed.append(name)
         if changed:
@@ -194,6 +213,9 @@ def compare_fingerprints(base, head, exemptions, *, unbuildable, floor: int = SH
         if min(ok, digests) < cell_floor:
             raise ValueError(f"{side} fingerprint coverage is below {cell_floor} cells "
                              f"(ok: {ok}, with digest: {digests})")
+    if incomplete:
+        op_id, variant = incomplete[0]
+        raise ValueError(f"Incomplete fingerprint run for {len(incomplete)} cells, starting with {op_id} {variant}")
     return {"rows": len(base), "exemptions": len(exemptions), "differences": differences,
             "compared_ok": ok_counts, "compared_digests": digest_counts, "variant_status": counts}
 
@@ -201,24 +223,47 @@ def compare_fingerprints(base, head, exemptions, *, unbuildable, floor: int = SH
 def main(argv=None) -> int:
     """出荷表・規約台帳または指紋比較を検査する。Validate shipped tables or fingerprint pairs."""
     parser = argparse.ArgumentParser(description="Check shipped operator coverage and fingerprints.")
-    parser.add_argument("--silent-diff", type=Path, nargs=2, metavar=("BASE", "HEAD"))
-    parser.add_argument("--exemptions", type=Path)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check-fast", action="store_true", help="compare the quick corpus with the 1.4.0 pin")
+    modes.add_argument("--capture-fast", type=Path, metavar="OUTPUT", help="capture the quick corpus from this checkout")
+    modes.add_argument("--silent-diff", type=Path, nargs=2, metavar=("BASE", "HEAD"), help="compare full JSONL captures")
+    parser.add_argument("--fast-baseline", type=Path, help="use this capture with --check-fast")
+    parser.add_argument("--exemptions", type=Path, help="variant exemptions for the full capture pair")
+    parser.add_argument("--unbuildable", type=Path, help="input-construction failures for the full capture pair")
     args = parser.parse_args(argv)
+    if (args.exemptions or args.unbuildable) and not args.silent_diff:
+        parser.error("--exemptions and --unbuildable require --silent-diff")
+    if args.fast_baseline and not args.check_fast:
+        parser.error("--fast-baseline requires --check-fast")
     try:
+        if args.check_fast or args.capture_fast:
+            from json_strict import read_untrusted
+            from tools.conv_fingerprints import capture, compare
+
+            actual = capture()
+            if args.capture_fast:
+                with args.capture_fast.open("x", encoding="utf-8", newline="\n") as target:
+                    json.dump(actual, target, indent=2, sort_keys=True)
+                    target.write("\n")
+                return 0
+            report = compare(read_untrusted(args.fast_baseline or FAST_PIN), actual)
+            print(json.dumps(report, indent=2))
+            return int(bool(report["differences"]))
         if args.silent_diff:
-            allowed = read_variant_exemptions(args.exemptions or ROOT / "tools/conv_nondeterministic.txt")
-            unbuildable = read_exemptions(ROOT / "tools/conv_unbuildable.txt")
+            allowed = read_variant_exemptions(args.exemptions) if args.exemptions else {}
+            unbuildable = read_exemptions(args.unbuildable) if args.unbuildable else {}
             before, after = (read_fingerprints(path) for path in args.silent_diff)
             report = compare_fingerprints(before, after, allowed, unbuildable=unbuildable)
             print(json.dumps(report, indent=2))
             return int(bool(report["differences"]))
-        allowed = read_exemptions(args.exemptions or ROOT / "tools/conv_unbuildable.txt")
+        from fullseye.conventions.warn import load_applied, load_changes
+
         rows = shipped_rows()
-        counts = validate_population(rows, allowed)
+        counts = validate_population(rows, {})
         facade = facade_callables()
         report = {"shipped": counts, "shipped_total": len(rows),
                   "facade_callables": len(facade), "facade_non_classes": sum(not item for item in facade.values()),
-                  "unbuildable": len(allowed), "changes": len(load_changes()), "applied": len(load_applied())}
+                  "changes": len(load_changes()), "applied": len(load_applied())}
         print(json.dumps(report, indent=2))
     except (OSError, ValueError, KeyError) as exc:
         parser.exit(1, f"Convention gate failed: {exc}\n")

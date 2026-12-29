@@ -1,6 +1,10 @@
-"""データ種の正本と別名を引く。Canonical kind names and spelling aliases."""
+"""D1 の 2.0 向けデータ種表。Approved D1 vocabulary for the 2.0 migration.
 
-from dataclasses import dataclass, replace
+互換の名前解決は 1.4 の各入口で行う。この表は宣言と移行のための資料。
+The 1.4 entry points own their compatibility behavior. This table describes migration targets.
+"""
+
+from dataclasses import dataclass
 from types import MappingProxyType
 
 
@@ -12,7 +16,6 @@ class DataKind:
     description: str
     aliases: tuple[str, ...] = ()
     deprecated_aliases: tuple[str, ...] = ()
-    clip_between_stages: bool = True
     clip_between_stages_2_0: bool = False
     provisional: bool = False
     subtype_of: str | None = None
@@ -49,7 +52,7 @@ _ROWS = (
     DataKind("depth", "単位付きの距離・高さ画像 / Distance or height map with units in metadata"),
     DataKind("normals", "単位法線 / Unit normals"),
     DataKind("points", "空間の点座標 / Three-dimensional point coordinates",
-             deprecated_aliases=("pointcloud",), clip_between_stages=False),
+             deprecated_aliases=("pointcloud",)),
     DataKind("image_set", "同形の濃淡画像の順序列 / Ordered same-shape gray images",
              deprecated_aliases=("video", "seq<image>", "images")),
     DataKind("colorimage_set", "同形の色画像の順序列 / Ordered same-shape color images",
@@ -60,7 +63,7 @@ _ROWS = (
     DataKind("image", "濃淡画像 [0,1] / Gray image in [0,1]",
              deprecated_aliases=("image2d",), clip_between_stages_2_0=True),
     DataKind("fimage", "実数画素の画像 / Unbounded real image", aliases=("real",)),
-    DataKind("cimage", "複素画素の画像 / Complex image", aliases=("complex",), clip_between_stages=False),
+    DataKind("cimage", "複素画素の画像 / Complex image", aliases=("complex",)),
     DataKind("u8image", "符号なし 8 bit 画像 / Unsigned 8-bit image", aliases=("byte",)),
     DataKind("i8image", "符号あり 8 bit 画像 / Signed 8-bit image", aliases=("int1",)),
     DataKind("i16image", "符号あり 16 bit 画像 / Signed 16-bit image", aliases=("int2",)),
@@ -72,12 +75,12 @@ _ROWS = (
     DataKind("region", "二次元の領域 / Two-dimensional region", deprecated_aliases=("mask",)),
     DataKind("region_set", "二次元領域の組 / Collection of planar regions"),
     DataKind("objs", "図像オブジェクトの列 / Iconic object tuple"),
-    DataKind("signal", "一次元信号 / One-dimensional signal", clip_between_stages=False),
-    DataKind("matrix", "数値行列 / Numeric matrix", clip_between_stages=False),
-    DataKind("lightfield", "光線場 / Light field", clip_between_stages=False),
-    DataKind("counts", "光子数の列 / Photon counts", clip_between_stages=False),
-    DataKind("histcube", "到達時間のヒストグラム画像 / Arrival-time histogram cube", clip_between_stages=False),
-    DataKind("keypoints", "画像の特徴点座標 / Image keypoint coordinates", clip_between_stages=False),
+    DataKind("signal", "一次元信号 / One-dimensional signal"),
+    DataKind("matrix", "数値行列 / Numeric matrix"),
+    DataKind("lightfield", "光線場 / Light field"),
+    DataKind("counts", "光子数の列 / Photon counts"),
+    DataKind("histcube", "到達時間のヒストグラム画像 / Arrival-time histogram cube"),
+    DataKind("keypoints", "画像の特徴点座標 / Image keypoint coordinates"),
     DataKind("qimage", "四元数画素の画像 / Quaternion image"),
     DataKind("contour", "サブピクセルの輪郭 / Subpixel contour"),
     DataKind("match", "照合の結果 / Matching result"),
@@ -88,6 +91,8 @@ _ROWS = (
     DataKind("bspline_curve", "B スプライン曲線 / B-spline curve"),
     DataKind("bspline_surface", "B スプライン曲面 / B-spline surface"),
     DataKind("calresult", "校正結果 / Calibration result"),
+    DataKind("camera", "校正と姿勢を持つカメラ / Camera with calibration and pose", provisional=True),
+    DataKind("cloud", "属性付き点群 / Point cloud with attributes", provisional=True),
     DataKind("conn_graph", "連結グラフ / Connectivity graph"),
     DataKind("coordgrid", "座標格子 / Coordinate grid"),
     DataKind("cpoints", "対応点 / Corresponding points"),
@@ -132,6 +137,7 @@ _ROWS = (
     DataKind("score", "評価値 / Score"),
     DataKind("shapemodel", "形状モデル / Shape model"),
     DataKind("shapeset", "形状の集合 / Shape collection"),
+    DataKind("shapetable", "認識した形状と関係の表 / Table of detected shapes and relations"),
     DataKind("shift", "移動量 / Displacement"),
     DataKind("simmodel", "シミュレーションモデル / Simulation model"),
     DataKind("sinogram", "サイノグラム / Sinogram"),
@@ -159,11 +165,9 @@ _LABELS_BY_NDIM = {1: "labels1d", 2: "labelimage", 3: "labelvolume"}
 
 
 def resolve_kind(name: str, *, ndim: int | None = None) -> DataKind:
-    """正本・別名を引く。Resolve a canonical name or spelling alias.
+    """移行先の名前を引く。Resolve a spelling to its migration target.
 
     旧 labels には実際の次元を要求する。Legacy labels requires the actual dimensionality.
-    1.x の clip は渡された綴り、2.0 の clip は正本名に従う。
-    Legacy clipping follows the spelling supplied; 2.0 clipping follows the canonical name.
     """
     if name in DATA_KINDS:
         return DATA_KINDS[name]
@@ -175,10 +179,7 @@ def resolve_kind(name: str, *, ndim: int | None = None) -> DataKind:
     if alias is None and name in DEPRECATED_ALIASES:
         alias = DEPRECATED_ALIASES[name][0]
     if alias is not None:
-        row = DATA_KINDS[alias]
-        if not row.clip_between_stages:
-            return replace(row, clip_between_stages=True)
-        return row
+        return DATA_KINDS[alias]
     raise ValueError(f"unknown data kind: {name!r}")
 
 

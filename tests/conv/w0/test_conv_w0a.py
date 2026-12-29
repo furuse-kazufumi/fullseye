@@ -15,12 +15,9 @@ ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 
-def test_data_kind_names_and_legacy_clipping():
-    import ops
-    from fullseye.data_kinds import ALIASES, DATA_KINDS, DEPRECATED_ALIASES, input_kind_names, resolve_kind
+def test_data_kind_names_and_future_clipping():
+    from fullseye.data_kinds import DATA_KINDS, input_kind_names, resolve_kind
 
-    spellings = DATA_KINDS.keys() | ALIASES.keys() | DEPRECATED_ALIASES.keys()
-    assert {name for name in spellings if not resolve_kind(name, ndim=2).clip_between_stages} == ops._UNCLIPPED_SORTS
     assert resolve_kind("feature").name == "number"
     assert resolve_kind("color").name == resolve_kind("rgb").name == "colorimage"
     assert resolve_kind("seq<image>").name == resolve_kind("images").name == "image_set"
@@ -35,9 +32,7 @@ def test_data_kind_names_and_legacy_clipping():
     assert resolve_kind("real").name == "fimage"
     assert resolve_kind("complex").name == "cimage"
     assert resolve_kind("depth").name == "depth"
-    for name in ("rgbimage", "fvolume", "image_set", "qimage"):
-        row = DATA_KINDS[name]
-        assert row.clip_between_stages and not row.clip_between_stages_2_0
+    assert {name for name, row in DATA_KINDS.items() if row.clip_between_stages_2_0} == {"image"}
 
 
 def test_border_translation_and_legacy_knob():
@@ -131,16 +126,11 @@ def test_named_results_and_legacy_tuple_identity():
 
 def test_parameter_contract():
     from fullseye.conventions.errors import ParamError
-    from fullseye.conventions.params import UNIT_SUFFIXES, connectivity, deprecated_param, reject_unknown_kwargs
+    from fullseye.conventions.params import UNIT_SUFFIXES, connectivity, reject_unknown_kwargs
 
     assert [UNIT_SUFFIXES[key] for key in ("pixel", "radian", "degree", "cycles_per_pixel", "count")] == [
         "_px", "_rad", "_deg", "_cpx", "",
     ]
-    with pytest.warns(FutureWarning, match="radius_px"):
-        assert deprecated_param("radius", "radius_px", old=2) == 2
-    assert deprecated_param("radius", "radius_px", new=None) is None
-    with pytest.raises(ParamError, match="both"):
-        deprecated_param("radius", "radius_px", old=None, new=None)
     with pytest.raises(ParamError, match="typo"):
         reject_unknown_kwargs({"typo": 1}, {"radius_px"})
     assert connectivity(np.int64(4)) == 4 and connectivity(8) == 8
@@ -385,12 +375,15 @@ def test_changes_fail_closed(tmp_path, bad_data):
 
 def test_gate_population_floor_and_exemptions():
     from conftest import requires_full_registry
+    from fullseye.data_kinds import ALIASES, DATA_KINDS, DEPRECATED_ALIASES
+    from opassist import known_data_kinds
     from tools.conv_gate import read_exemptions, shipped_rows, validate_population
 
     requires_full_registry()
     rows = shipped_rows()
     exemptions = read_exemptions(ROOT / "tools/conv_unbuildable.txt")
-    assert set(validate_population(rows, exemptions)) == {"registry", "nary", "ledger", "algo", "fslib"}
+    assert set(validate_population(rows, {})) == {"registry", "nary", "ledger", "algo", "fslib"}
+    assert set(known_data_kinds()) <= DATA_KINDS.keys() | ALIASES.keys() | DEPRECATED_ALIASES.keys()
     assert len(exemptions) == 74 and all(key.startswith("ledger:") for key in exemptions)
 
 
@@ -448,6 +441,17 @@ def test_gate_requires_exact_unbuildable_rows_even_with_variant_exemptions():
         compare_fingerprints(known, changed, {(op, "repeat"): "measured fluctuation"}, **options)
 
 
+def test_full_gate_refuses_matching_crashes():
+    from tools.conv_gate import VARIANTS, compare_fingerprints
+
+    op = "registry:demo"
+    variants = dict.fromkeys(VARIANTS, {"status": "ok", "digest": "a"})
+    variants["repeat"] = {"status": "crash"}
+    rows = {op: variants}
+    with pytest.raises(ValueError, match="Incomplete fingerprint run.*registry:demo repeat"):
+        compare_fingerprints(rows, rows, {}, unbuildable={}, floor=1, cell_floor=1)
+
+
 def test_gate_caps_variant_exemptions():
     from tools.conv_gate import MAX_VARIANT_EXEMPTIONS, VARIANTS, compare_fingerprints
 
@@ -501,11 +505,15 @@ def test_pytest_marker_applies_only_recorded_rows(tmp_path, monkeypatch, request
 
 
 def test_ownership_intersections_imports_and_site_assignments(tmp_path):
-    from tools.conv_owners import (Owner, comparison_sites, describe_site, direct_example_imports, validate_owners)
+    from tools.conv_owners import (Owner, comparison_sites, describe_site, direct_example_imports, load_owners,
+                                   validate_owners)
 
+    owners, exemptions = load_owners(ROOT / "tools/conv_ownership.json")
+    assert all((ROOT / owner.file).is_file() for owner in owners)
+    assert all((ROOT / file).is_file() for file in exemptions)
     (tmp_path / "ops.py").write_text(
         "def _candidates(op):\n    return op.in_sort == 'image'\n"
-        "def move(op):\n    return op.out_sort in {'image'}\n", encoding="utf-8",
+        "def move(op):\n    return op.out_kind in {'image'}\n", encoding="utf-8",
     )
     examples = tmp_path / "examples"
     examples.mkdir()
@@ -526,10 +534,36 @@ def test_workflow_wires_gate_with_the_registry_backends():
     import yaml
 
     jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
-    commands = "\n".join(step.get("run", "") for step in jobs["conv-gate"]["steps"])
-    assert all(target in commands for target in ("tools.conv_gate", "tools.conv_owners", "test_conv_w0a.py"))
-    registry_backends = next(step["run"] for step in jobs["regen"]["steps"] if "import torch, kornia" in step.get("run", ""))
-    assert registry_backends in commands
-    assert jobs["conv-gate"]["env"]["FULLSEYE_REQUIRE_OPTIONAL"] == "1"
+    commands = [step.get("run", "") for step in jobs["gates"]["steps"]]
+    optional = next(i for i, command in enumerate(commands) if "import torch, kornia" in command)
+    assert optional < commands.index("python -m tools.conv_gate --check-fast")
+    assert all("--silent-diff" not in command for command in commands)
+    always = (ROOT / "tools/ci_always_run.txt").read_text(encoding="utf-8").splitlines()
+    assert "tests/conv/w0/test_conv_w0a.py" in always
     assert jobs["regen"]["if"] == jobs["test"]["if"] == "needs.changes.outputs.docs-only != 'true'"
     assert "skip-conv-regen" not in jobs["changes"]["outputs"]
+
+
+def test_quick_fingerprints_detect_value_warning_and_missing_case():
+    import warnings
+
+    from tools.conv_fingerprints import _call, compare
+
+    def warn_and_keep(value):
+        warnings.warn("new notice", FutureWarning, stacklevel=2)
+        return value
+
+    def mutate(value):
+        value[0] *= -1
+        return value
+
+    before = _call(np.copy, np.array([-0.0]))
+    assert not before["input_mutated"] and before["warnings"] == []
+    after = _call(mutate, np.array([-0.0]))
+    assert after["input_mutated"] and after["digest"] != before["digest"]
+    warned = _call(warn_and_keep, np.array([-0.0]))
+    assert warned["digest"] == before["digest"]
+    assert warned["warnings"] == [["FutureWarning", "new notice"]]
+    left = {"call:signed": before, "call:warned": before, "call:removed": before}
+    right = {"call:signed": after, "call:warned": warned}
+    assert compare(left, right)["differences"] == ["call:removed", "call:signed", "call:warned"]

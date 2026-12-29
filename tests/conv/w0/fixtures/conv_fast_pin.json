@@ -1,0 +1,221 @@
+{
+  "call:empty_centroid": {
+    "digest": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:empty_region": {
+    "digest": "6ae8a711ac2480d4c23a4cdfb4bf938fddc9d2f5e300d1284b813928fb1778da",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:frame_bbox": {
+    "digest": "217dad7576875ab1d46f42a8d603aa30eac175940c20af523a74aef2294cc846",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:frame_centroid": {
+    "digest": "128991da7835d2e466841f14f4b4f6ff4735ae511f1160a3bc2c0c206e21c8b2",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:frame_contains": {
+    "digest": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:genome_image_stage": {
+    "digest": "4db8ec170aaba974ee62e759e740b7c9d0fa95c898bf5627f537ff17cfffe1ba",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:genome_points_stage": {
+    "digest": "b30ea512a5501f41c6bd2f09f630d63669290dbfc553ceb7b96cea3199b21d03",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:identity_rgb_split": {
+    "digest": "e9ba685d6cea817b9a688c1865140f586b4d89139f57a0b44f0b7956f1497b5b",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:pipeline": {
+    "digest": "e6d1ff664d37e29fd51e5449960d5597a135163e54144a2e67a8648e80ec7a60",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:quantization": {
+    "digest": "abbb83d1fb7dc7a4739cbba835cc745ffe46bdd6eb495101eab14b36bd0e951e",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:scalar_data_kind": {
+    "digest": "3ebd7aed96274cc489f3b4f6b69572eeef416ddf2176f5b4d9152576fbd4c5cc",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:scalar_legacy_keyword": {
+    "digest": "3ebd7aed96274cc489f3b4f6b69572eeef416ddf2176f5b4d9152576fbd4c5cc",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": [
+      [
+        "DeprecationWarning",
+        "'sort' is deprecated. Use 'data_kind'."
+      ]
+    ]
+  },
+  "call:scalar_legacy_tag": {
+    "digest": "3d057258a5bbfc8396256e2682da2182892be6bc180c0871ca0aa14dd4452904",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:signed_arithmetic": {
+    "digest": "1f0a33902530e4ab8debd4f8960bab87c832c9f2035c998f22e9a023ac7e84aa",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:threshold": {
+    "digest": "64dc1f2d2593adb7bcff722483db8e3cd4bcf1e4eea4aacd287c7a96762569fd",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:threshold_knob_clamp": {
+    "digest": "cbbd436079a6706fb09c01ed0551e65ccfdd759cf9b531cf71e4197547acea0e",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": []
+  },
+  "call:threshold_nan_refusal": {
+    "exc_msg": "threshold: input contains NaN or infinity (1 of 24 values non-finite (shape (4, 6))). Clean or mask the values first (np.nan_to_num, np.isfinite), or pass allow_nonfinite=True to hand the array to the op unchanged -- its answer is then whatever the implementation does with NaN (docs/NAN_INPUT_AUDIT.md)",
+    "exc_type": "FsValueError",
+    "input_mutated": false,
+    "status": "exception",
+    "warnings": []
+  },
+  "call:threshold_uint8": {
+    "digest": "554964e5cfa592d1c1b2464b8e367433cf3e81910416e1766cf0c242c521d77e",
+    "input_mutated": false,
+    "status": "ok",
+    "warnings": [
+      [
+        "FullseyeFallbackWarning",
+        "fullseye: 'threshold' input converted (uint8 -> float64 (/255); the contract is float64 in [0,1]). Further conversions of this op are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] or use fullseye.apply(img, 'threshold', on_error='raise') to refuse integer input."
+      ]
+    ]
+  },
+  "genome:any": {
+    "count": 1,
+    "digest": "5ea90eb4bcb1f84ff337d58a7e7a11731d7857749ea4c5d621c553539ec2c76e"
+  },
+  "genome:beatcube": {
+    "count": 5,
+    "digest": "6a7ea7ae5247302a3dc9e02c9e1d1f9ab2fca6c50ce123173238965e51efb019"
+  },
+  "genome:cimage": {
+    "count": 10,
+    "digest": "de2f3a496e08fd06c65459f58dcf117ec9e99b86fb24093249e330da17f90e42"
+  },
+  "genome:color": {
+    "count": 12,
+    "digest": "518f6ad1701b1fedc462239be017044eaf98b0094c766e884f0d48736c6c3ce1"
+  },
+  "genome:contour": {
+    "count": 66,
+    "digest": "50111e3c74b3635d9776bd955a9ea952fea4be38d220d546330a52fc58a5b044"
+  },
+  "genome:counts": {
+    "count": 9,
+    "digest": "ba354b7b763694881ef859e3d58e51cb4344a668d80f7213bcbc5fae28369468"
+  },
+  "genome:feature": {
+    "count": 1,
+    "digest": "5ea90eb4bcb1f84ff337d58a7e7a11731d7857749ea4c5d621c553539ec2c76e"
+  },
+  "genome:image": {
+    "count": 546,
+    "digest": "9cb1ed00328b07716a38caba176394aeeeedaec169b9ff83df64c37539d762c6"
+  },
+  "genome:keypoints": {
+    "count": 5,
+    "digest": "730dac07be5f1bf2c7fcf5cca41711d2303df61c51342fd717bbd2663d9ed8b7"
+  },
+  "genome:lightfield": {
+    "count": 9,
+    "digest": "c775c2399808464d5ee5a72354e02abe547c85600a80c99ba57eaa7e758d40ad"
+  },
+  "genome:match": {
+    "count": 1,
+    "digest": "5ea90eb4bcb1f84ff337d58a7e7a11731d7857749ea4c5d621c553539ec2c76e"
+  },
+  "genome:matrix": {
+    "count": 7,
+    "digest": "f8cc8a083ae9c57708384334fc796617ae7f819c2c3a49143cfde0be1a933d10"
+  },
+  "genome:points": {
+    "count": 59,
+    "digest": "7f1b78274022970692c6689697b1e7ee80565f2fb09e2fcb1bb4a252fba31fc9"
+  },
+  "genome:qimage": {
+    "count": 12,
+    "digest": "9803704529b4c29370aefc3ecdbdc5eee9d67907b99f4fd9dd493613732711e6"
+  },
+  "genome:region": {
+    "count": 131,
+    "digest": "5b9a0cc694b75690805911f24474e0f69b1c89916e7157ec9b13de3ce2010ed1"
+  },
+  "genome:rgbimage": {
+    "count": 8,
+    "digest": "08b15b8172e7089d9c288d6103612bef99ad712febe34a499f17c9e9676c6074"
+  },
+  "genome:signal": {
+    "count": 33,
+    "digest": "21bf5cea9e093ac58507004c6608d4b4fb57662174aa3ebc36e21ca07a8e92ec"
+  },
+  "genome:video": {
+    "count": 17,
+    "digest": "5888662f5d86a23387e99d28f7049d739f9fcc6c324d163348f5b53d5dbaf876"
+  },
+  "genome:volume": {
+    "count": 15,
+    "digest": "55c5365153fabe3549c49f0e53e1835e9fd28b08eff464501efd4b8c3575f83e"
+  },
+  "population:algo": {
+    "count": 39,
+    "digest": "716509b33be602b1a1bcdb2fc970690533906f458afc0bcb15eb321cbb747825"
+  },
+  "population:fslib": {
+    "count": 4,
+    "digest": "9e56ef5024a0f74780285cdc2bb409ad96c7b376eed83a3cc9c69087a6dba48f"
+  },
+  "population:ledger": {
+    "count": 3105,
+    "digest": "6b509a8b260188a6c65f04c458f3bf1e35de5ff183d641517ab383337eca757b"
+  },
+  "population:nary": {
+    "count": 17,
+    "digest": "ffe5b1cd4a245aebf9868f8f963a624c14018d1c40ba97a1cb95ecb11791f867"
+  },
+  "population:public_names": {
+    "count": 1776,
+    "digest": "9f23a9e06613aa97456b57b0e42ccded4ee1c979b9cdcd15417e36ad1eadaa80"
+  },
+  "population:registry": {
+    "count": 949,
+    "digest": "4765d17a84c20afa5ff7dfed6be1551e22400b1f811c15673cae1acc010569f7"
+  }
+}

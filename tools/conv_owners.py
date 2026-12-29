@@ -14,9 +14,10 @@ from pathlib import Path, PurePosixPath
 from json_strict import read_untrusted
 from tools.conv_gate import ROOT, shipped_rows
 
-_KEYS = frozenset(("in_sort", "out_sort", "in_sorts", "out_sorts"))
+_KEYS = frozenset(("in_kind", "out_kind", "in_kinds", "out_kinds", "data_kind",
+                   "in_sort", "out_sort", "in_sorts", "out_sorts"))
 _OPERATORS = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)
-_SKIP_PREFIXES = ("tests", "examples", ".", "docs", "build", "__pycache__")
+_SKIP_PREFIXES = ("tests", "examples", ".", "docs", "build", "__pycache__", "_cx")
 
 
 @dataclass(frozen=True)

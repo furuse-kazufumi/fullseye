@@ -1,3 +1,4 @@
+# Historical cd0e875026 captures / cd0e875026 の過去の計測用
 # Operator ID, variant, reason / 演算子 ID・変種・基準での揺れや時間切れの理由
 ledger:opsdrive:carla_scene_load	base	The result includes the generated temporary NPZ input path.
 ledger:opsdrive:carla_scene_load	repeat	The result includes the generated temporary NPZ input path.

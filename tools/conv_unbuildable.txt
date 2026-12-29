@@ -1,3 +1,4 @@
+# Historical cd0e875026 captures / cd0e875026 の過去の計測用
 # Audited input construction failures / 監査で入力を組めなかった行
 ledger:ops1d:read_audio	The seed recipe passes the signal as write_wav's path argument.
 ledger:ops1d:read_wav	The seed recipe passes the signal as write_wav's path argument.
