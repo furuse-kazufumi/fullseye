@@ -7121,6 +7121,38 @@ def _b_thacker(pool, rng):
     return ((24, 24), 0.125, float(rng.uniform(0.1, 2.0)), 0.1, 1.0, 0.3), {}
 
 
+def _b_sep_scene(rng):
+    """床の上の柱 1 本と、上から見る 1 台のカメラ。"""
+    cam = dict(fx=60.0, fy=60.0, cx=23.5, cy=17.5, width=48, height=36, R=np.diag([1.0, -1.0, -1.0]),
+               t_mm=[0.0, 0.0, 2500.0])
+    return cam, {"capsules": [((0.0, 0.0, 0.0), (0.0, 0.0, 600.0), float(rng.uniform(80.0, 150.0)))]}
+
+
+def _b_sep_check(pool, rng):
+    import separation
+    cam, robot = _b_sep_scene(rng)
+    depth = separation.depth_image(cam, capsules=robot["capsules"], floor_z_mm=0.0)
+    return ([dict(cam, depth_mm=depth)], robot), dict(
+        bounds_mm=[[-600, -600, 0], [600, 600, 900]], voxel_mm=100.0, smallest_object_mm=300.0, max_range_mm=None,
+        human_speed_mm_s=1500.0, robot_speed_mm_s=250.0, reaction_s=0.05, stop_time_s=0.1, stop_distance_mm=15.0,
+        intrusion_mm=0.0, depth_sd_mm=2.0, robot_pose_error_mm=1.0, calibration_error_mm=1.0, floor_z_mm=0.0)
+
+
+def _b_sep_picture(pool, rng):
+    import separation
+    args, kw = _b_sep_check(pool, rng)
+    return (separation.separation_check(*args, **kw), args[1]), {"pixels": 64}
+
+
+def _b_sep_noise(pool, rng):
+    return (1500.0 + rng.normal(0.0, 3.0, (12, 16, 20)),), {}
+
+
+def _b_sep_depth(pool, rng):
+    cam, robot = _b_sep_scene(rng)
+    return (cam,), {"capsules": robot["capsules"], "floor_z_mm": 0.0}
+
+
 def _b_lv_drain(pool, rng):
     return (np.linspace(0.0, 30.0, 16), float(rng.uniform(0.1, 0.5)), 1e-4, 0.01), {}
 
@@ -9357,6 +9389,8 @@ OP_ARG_BUILDERS = {
     "grow_surface": _b_grow, "surface_image": _b_surface_image,
     "duct_flow": lambda pool, rng: ((np.pad(np.ones((12, 9), bool), 2), 1e-4), {"viscosity_pa_s": 1e-3, "pressure_gradient_pa_m": 100.0}),
     "shallow_water_2d": _b_shallow, "thacker_bowl": _b_thacker,
+    "separation_check": _b_sep_check, "separation_picture": _b_sep_picture, "depth_noise": _b_sep_noise,
+    "depth_image": _b_sep_depth,
     "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
     "scherrer_size": _b_px_scherrer, "debye_ring_image": _b_px_ring, "detector_two_theta": _b_px_tth,

@@ -25935,6 +25935,42 @@
    "hi": "परवलयाकार कटोरे में झूलते पानी का Thacker का सटीक हल: चलती तटरेखा के साथ, गणना की जाँच के लिए।",
    "ja": "回転放物面の鉢の中で揺れる水の厳密な答え(Thacker)。岸が動くので、計算を確かめる真値に使う。"
   },
+  "drive/separation_check": {
+   "fp": "d7ba19764d43",
+   "en": "Checks from depth pictures whether anything is nearer to a robot than the required distance S, or whether a place is unseen. For planning, not a safety device.",
+   "zh": "根据深度图像检查是否有物体比所需距离 S 更靠近机器人,或是否存在看不到的区域。用于规划,不是安全装置。",
+   "tw": "根據深度影像檢查是否有物體比所需距離 S 更靠近機器人,或是否存在看不到的區域。用於規劃,不是安全裝置。",
+   "ko": "깊이 영상으로 필요한 거리 S보다 로봇에 가까운 물체가 있는지, 보이지 않는 곳이 있는지 확인합니다. 계획용이며 안전장치가 아닙니다.",
+   "de": "Prüft anhand von Tiefenbildern, ob etwas näher am Roboter ist als der nötige Abstand S oder ob ein Bereich nicht einsehbar ist. Für die Planung, keine Schutzeinrichtung.",
+   "hi": "depth चित्रों से जाँचता है कि आवश्यक दूरी S से अधिक पास कोई वस्तु रोबोट के निकट है या कोई जगह दिखाई नहीं देती। योजना के लिए, सुरक्षा उपकरण नहीं।"
+  },
+  "drive/separation_picture": {
+   "fp": "2e57e7314cbd",
+   "en": "Draws the answer of separation_check from above as an RGB uint8 picture.",
+   "zh": "把 separation_check 的结果画成从上方看的 RGB uint8 图像。",
+   "tw": "把 separation_check 的結果畫成從上方看的 RGB uint8 影像。",
+   "ko": "separation_check의 결과를 위에서 본 RGB uint8 그림으로 그립니다.",
+   "de": "Zeichnet das Ergebnis von separation_check von oben als RGB-Bild (uint8).",
+   "hi": "separation_check के उत्तर को ऊपर से देखे गए RGB uint8 चित्र के रूप में बनाता है।"
+  },
+  "drive/depth_noise": {
+   "fp": "5ea1655e3f5d",
+   "en": "Measures depth noise from about 100 repeated pictures of a scene that does not move, such as a wall.",
+   "zh": "用对静止场景(如墙面)重复拍摄的约 100 张图像测量深度噪声。",
+   "tw": "用對靜止場景(如牆面)重複拍攝的約 100 張影像測量深度雜訊。",
+   "ko": "벽처럼 움직이지 않는 장면을 약 100장 반복 촬영한 영상으로 깊이 잡음을 측정합니다.",
+   "de": "Misst das Tiefenrauschen aus etwa 100 wiederholten Aufnahmen einer unbewegten Szene, etwa einer Wand.",
+   "hi": "दीवार जैसे स्थिर दृश्य के लगभग 100 बार लिए गए चित्रों से depth का शोर मापता है।"
+  },
+  "drive/depth_image": {
+   "fp": "a96915ceb844",
+   "en": "Renders the optical-axis depth in mm along each pixel's centre ray for spheres, capsules, boxes and a floor. NaN where nothing is hit or the camera is inside a solid.",
+   "zh": "计算每个像素中心光线到球、胶囊体、长方体和地面的光轴深度(mm)。没有交点或相机在物体内部时为 NaN。",
+   "tw": "計算每個像素中心光線到球、膠囊體、長方體和地面的光軸深度(mm)。沒有交點或相機在物體內部時為 NaN。",
+   "ko": "각 픽셀 중심 광선이 구, 캡슐, 상자, 바닥과 만나는 광축 방향 깊이(mm)를 계산합니다. 만나지 않거나 카메라가 물체 안에 있으면 NaN입니다.",
+   "de": "Berechnet die Tiefe in mm entlang der optischen Achse für den Mittelstrahl jedes Pixels zu Kugeln, Kapseln, Quadern und Boden. NaN, wenn nichts getroffen wird oder die Kamera in einem Körper liegt.",
+   "hi": "हर पिक्सेल की केंद्र किरण के लिए गोलों, कैप्सूलों, डिब्बों और फ़र्श तक optical axis की गहराई (mm) निकालता है। कुछ न मिलने पर या camera वस्तु के भीतर होने पर NaN।"
+  },
   "drive/slosh_modes": {
    "fp": "9c530962a5e2",
    "en": "Natural sloshing periods of the liquid in a rectangular tank or an upright cylinder (linear theory).",

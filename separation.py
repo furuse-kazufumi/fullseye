@@ -57,6 +57,8 @@ import numpy as np
 from scipy import ndimage
 
 
+__all__ = ["separation_check", "separation_picture", "depth_noise", "depth_image"]
+
 NOT_A_SAFETY_DEVICE = ("this is not a safety device and is not certified for protecting people; use it to plan "
                        "and check, never as the protective function")
 SOURCE = ("sum of the approach, reaction, stopping, intrusion and uncertainty distances; choose every value from the "
@@ -1058,58 +1060,80 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
                      reaction_s, stop_time_s, stop_distance_mm, intrusion_mm, depth_sd_mm,
                      robot_pose_error_mm, calibration_error_mm, k_sigma=3.0, margin_mm=None, robot_margin_mm=None,
                      floor_z_mm=None, zero_depth="not_measured", fixtures=None,
-                     noise_correlation_px=1.0, picture_age_s=None, camera_time_spread_s=None, holes_filled=None,
+                     noise_correlation_px=None, picture_age_s=None, camera_time_spread_s=None, raw_depth=None,
                      dark_objects_read_zero=None):
     """Compare lower bounds on the nearest measured and unseen space with the required distance S.
     実測点と未観測空間までの距離下限を、必要距離 S と比較する。
 
-    Not a safety device. nothing_found_nearer is only given when the facts at the end of the example are stated.
-    安全装置ではない。例の最後の事実を渡した時だけ nothing_found_nearer と答える。
+    This does not replace a safety device. nothing_found_nearer is only given when the facts at the end of the example are stated.
+    安全機器の代わりにはならない。例の最後の事実を渡した時だけ nothing_found_nearer と答える。
 
     Example / 最初の例:
 
         import numpy as np, separation as sp
+        from scipy import ndimage
         robot = {"capsules": [((0, 0, 0), (0, 0, 800), 100.0)]}
         room = [((-3100, -3100, 0), (-3000, 3100, 3000)), ((3000, -3100, 0), (3100, 3100, 3000)),
                 ((-3100, -3100, 0), (3100, -3000, 3000)), ((-3100, 3000, 0), (3100, 3100, 3000))]
-        cameras = []
+        random = np.random.default_rng(0)
+        cameras, widths, sizes = [], [], []
         for a in np.radians([45, 135, 225, 315]):
             t = np.array([2500 * np.cos(a), 2500 * np.sin(a), 2400.0])
             z = np.array([0, 0, 500.0]) - t
             z /= np.linalg.norm(z)
             x = np.cross(z, [0, 0, 1.0])
             x /= np.linalg.norm(x)
-            cam = dict(fx=100.0, fy=100.0, cx=79.5, cy=59.5, width=160, height=120,
+            cam = dict(fx=200.0, fy=200.0, cx=159.5, cy=119.5, width=320, height=240,
                        R=np.stack([x, np.cross(z, x), z], axis=1), t_mm=t)
-            cameras.append(dict(cam, depth_mm=sp.depth_image(cam, capsules=robot["capsules"], boxes=room, floor_z_mm=0)))
-        # The speeds, times and distances are examples, not recommended values. / 値は例で、推奨値ではない。
+            # 1. Take pictures of the empty cell. They are drawn here, with noise of 2 mm shared over 3 pixels.
+            #    空の場所を何枚か撮る。ここでは 2 mm、3 画素で連動する雑音を付けて描く。
+            still = sp.depth_image(cam, capsules=robot["capsules"], boxes=room, floor_z_mm=0)
+            noise = ndimage.uniform_filter(random.normal(0, 6.0, (20, 240, 320)), (0, 3, 3))
+            pictures = still + noise
+            # 2. Measure the size and the width of the noise, here in the middle. / 雑音の大きさと連動の幅を中央で測る。
+            measured = sp.depth_noise(pictures[:, 80:160, 100:220])
+            widths.append(measured["noise_correlation_px"])
+            sizes.append(measured["median_sd_mm"])
+            cameras.append(dict(cam, depth_mm=pictures[-1]))
+        # 3. Pass both on. The speeds, times and distances are examples, not recommended values.
+        #    両方を渡す。速さ・時間・距離は例で、推奨値ではない。
         result = sp.separation_check(
             cameras, robot, bounds_mm=[[-2000, -2000, 0], [2000, 2000, 2200]], voxel_mm=100, smallest_object_mm=200,
             floor_z_mm=0, max_range_mm=None, human_speed_mm_s=1500, robot_speed_mm_s=250, reaction_s=0.1,
-            stop_time_s=0.2, stop_distance_mm=25, intrusion_mm=0, depth_sd_mm=0, robot_pose_error_mm=0,
-            calibration_error_mm=0, picture_age_s=0, camera_time_spread_s=0, holes_filled=False)
-        # With zero_depth="nothing_in_range" also dark_objects_read_zero=False, if that is true of the camera.
+            stop_time_s=0.2, stop_distance_mm=25, intrusion_mm=0, robot_pose_error_mm=0, calibration_error_mm=0,
+            depth_sd_mm=max(sizes), noise_correlation_px=max(widths),
+            # Put in what you measured. These depths are drawn, so they are raw. / 測った値を書く。この深度は計算で作ったので生。
+            picture_age_s=0.1, camera_time_spread_s=0.03, raw_depth=True)
         print(result["summary"])
         picture = sp.separation_picture(result, robot, cameras)  # RGB, seen from above / 上から見た絵
 
-    Pass raw depth. Do not pass depth whose holes were filled, or that was averaged over time, by the camera or by you.
-    A dark coat gives a hole, and a filled hole shows the wall behind the person, so the answer can be
-    nothing_found_nearer with a person inside S. Say holes_filled=False once you have turned such filters off.
-    If it is left at None, the answer is unknown instead of nothing_found_nearer. Runs of pixels without noise are treated as holes,
-    but a fill taken from an earlier picture cannot be recognised.
-    穴を埋めた深度や、時間方向に平均した深度を渡さない。暗い服は穴になり、埋めると後ろの壁の値になるため、
-    人が S の内側にいても nothing_found_nearer と出ることがある。カメラの穴埋めを切ったら holes_filled=False と書く。
-    None なら nothing_found_nearer の代わりに unknown と答える。雑音の無い画素の並びは穴として扱うが、前の画像の値で埋めた跡は見分けられない。
+    Pass raw depth. raw_depth=True declares that neither the camera nor your program filled holes or averaged over time.
+    Look at the camera's settings to find out, and leave the argument out if you do not know. A dark coat gives a hole,
+    and a filled hole shows the wall behind the person, so a wrong declaration can give nothing_found_nearer with a
+    person inside S. Runs of pixels without noise are treated as holes, but a fill taken from an earlier picture cannot
+    be recognised.
+    生の深度を渡す。raw_depth=True は、カメラもプログラムも穴埋めと時間方向の平均をしていないという申告。カメラの設定を
+    見て確かめ、分からなければ渡さない。暗い服は穴になり、埋めると後ろの壁の値になるため、誤った申告をすると、人が S の
+    内側にいても nothing_found_nearer と出ることがある。雑音の無い画素の並びは穴として扱うが、前の画像の値で埋めた跡は
+    見分けられない。
 
     picture_age_s is the age of the oldest picture when the answer is used, and camera_time_spread_s the time between
     the first and the last picture. S grows by human_speed_mm_s * picture_age_s, and free rays shrink by the way a
     person covers in half the spread. If one is None, the answer is unknown instead of
     nothing_found_nearer. One camera needs no spread. too_close and the other warnings are given without these facts.
-    missing_facts lists the arguments to add.
+    missing_facts lists the arguments that were left out, and summary repeats the declared values.
+    Read the time of each picture from the camera, at the middle of the exposure, on one clock for all cameras. The age is the
+    time at which the robot uses the answer, computing included, minus the oldest of them. The spread is the newest minus the oldest.
+    Use 320 x 240 pixels or more. In a test of 40 empty cells with 4 to 8 cameras, an age of 0.1 s and a spread of 0.033 s, 160 x 120
+    pixels gave an answer in 22 % and 320 x 240 in 95 %. The others were unknown.
     picture_age_s は答えを使う時の最も古い画像の古さ、camera_time_spread_s は最初と最後の画像の時刻差。
     S に人の速さ×古さを足し、空き光線を時刻差の半分に人が動く分だけ細くする。None なら
     nothing_found_nearer の代わりに unknown と答える。カメラ一台なら時刻差は要らない。too_close などの警告は、
-    渡さなくても出す。足りない引数は missing_facts に入る。
+    渡さなくても出す。渡していない引数は missing_facts に、申告した値は
+    summary に入る。時刻は各画像の露光の中央をカメラから読み、全カメラで同じ時計に合わせる。古さは、計算の時間も含めて
+    ロボットが答えを使う時刻から最も古い時刻を引いた値。時刻差は最も新しい時刻から最も古い時刻を引いた値。
+    320×240 画素以上を勧める。4〜8 台・古さ 0.1 秒・時刻差 0.033 秒の空の 40 場面で、答えが出た割合は
+    160×120 で 22 %、320×240 で 95 %。残りは unknown。
 
     For planning and for studying a layout, not for monitoring a moving robot. Not a safety device and not
     certified for protecting people. The status nothing_found_nearer means that no object of at least
@@ -1139,7 +1163,8 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     zero_depth says what 0 means: "not_measured" (default) or "nothing_in_range", free up to max_range_mm.
     Do not use "nothing_in_range" with a camera that also writes 0 for dark or shiny objects, as most do. Such an object
     would count as free space and be missed. The answer is then unknown instead of nothing_found_nearer, unless you state
-    with dark_objects_read_zero=False that dark and shiny objects never give 0 in your camera.
+    with dark_objects_read_zero=False that dark and shiny objects never give 0 in your camera. Hold a black cloth and a
+    shiny part in front of it to find out, and leave the argument out if you do not know.
     fixtures gives known solids that are not the robot: spheres, capsules, boxes as (min, max) and error_mm. They may
     be seen without counting as near, and the space behind them stays unseen.
     too_close needs a group of touching pixels larger than noise forms with a chance of 1 % per answer, all cameras together, and at least a
@@ -1147,7 +1172,9 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     than noise explains. Readings that noise explains are set aside and counted in chance. This cannot hide an object of
     the declared size, because rays that end on it leave its place unseen. chance["missed_object"] bounds the chance
     that they all read too far by more than k_sigma, for Gaussian noise that is shared over noise_correlation_px.
-    noise_correlation_px is the width of the area over which noise moves together, 1 for independent pixels (default).
+    noise_correlation_px is the width of the area over which noise moves together, 1 for independent pixels.
+    Without it the noise is taken as independent. In 720 empty cells that we made with shared noise, too_close appeared in 0.4 % with
+    the right width and in 10.7 % without it. With noise as large as 5 mm at 1 m the answer can stay unknown in an empty cell.
     If it is not known, take 100 pictures of a wall that does not move and pass them to depth_noise. Too small a value
     gives false too_close and weakens the bound on misses. A larger value needs larger groups and shortens free rays.
     nearest_occupied has edge_blend, true where the reading is at a depth step and may be a blend that reads too near.
@@ -1158,12 +1185,14 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     depth_sd_mm は一つの数、a + b * 深度**2 の係数、画素ごとの配列のどれか。カメラごとの depth_sd_mm も使える。
     zero_depth は 0 の意味(測れなかった・届く範囲に何も無い)。暗い物や光る物にも 0 を返すカメラ
     (多くがそう)で "nothing_in_range" を使うと、その物を空きと数えて見逃す。暗い物や光る物が
-    0 にならないと確かめ、dark_objects_read_zero=False と渡した時だけ nothing_found_nearer と答える。fixtures は位置の分かっている固体で、写っていても
+    0 にならないと、黒い布や光る部品を写して確かめ、dark_objects_read_zero=False と渡した時だけ nothing_found_nearer と答える。fixtures は位置の分かっている固体で、写っていても
     近い物とせず、陰は死角のまま。too_close は、雑音では全カメラを合わせた答え一回につき 1 % 未満の確率でしかできない大きさの群で、
     指定の物が覆う画素の一割以上の時に出す。それより少なく雑音で説明できない読みは few_near_readings とする。
     雑音で説明できる読みは外して件数を chance に入れる。指定の大きさの物に当たった光線はそこで止まり、その場所は
     見えていないままなので、外しても見逃さない。missed_object は見逃しの確率の上限で、雑音は正規分布とする。
-    noise_correlation_px は雑音が一緒に動く範囲の幅(画素)。既定の 1 は独立。分からない時は、動かない壁を
+    noise_correlation_px は雑音が一緒に動く範囲の幅(画素)。1 は独立で、渡さない時も独立とみなす。連動する雑音で
+    自作した空の 720 場面では、余計な too_close は正しい幅を渡すと 0.4 %、渡さないと 10.7 % だった。1 m で 5 mm ほどの
+    大きな雑音では、空の場所でも unknown のままで、近くに無いと言えない事がある。分からない時は、動かない壁を
     100 コマ撮って depth_noise に渡す。小さすぎると誤った too_close が出て、見逃しの上限も保てない。
     nearest_occupied の edge_blend は、深度の段差にあり、混合で近く出ているかもしれない読みの印。
     nearest_clean は段差を除いた最も近い読み。too_close で近い読みがすべて段差なら None。判定には使わない。only_thinner_than_declared は、近い物がすべて
@@ -1209,15 +1238,17 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     floor = _floor(floor_z_mm, op)
     v = _pos(voxel_mm, "voxel_mm", op)
     size = _in_unit(_pos(smallest_object_mm, "smallest_object_mm", op), "smallest_object_mm", op, 5)
-    vh = _in_unit(_pos(human_speed_mm_s, "human_speed_mm_s", op), "human_speed_mm_s", op, 100, 20000)
+    vh = _in_unit(_pos(human_speed_mm_s, "human_speed_mm_s", op), "human_speed_mm_s", op, 300, 10000)
     vr = _in_unit(_pos(robot_speed_mm_s, "robot_speed_mm_s", op, True), "robot_speed_mm_s", op, 10, 50000)
     Tr = _in_unit(_pos(reaction_s, "reaction_s", op, True), "reaction_s", op, 0, 30)
     Ts = _in_unit(_pos(stop_time_s, "stop_time_s", op, True), "stop_time_s", op, 0, 60)
     if stop_distance_mm is None or intrusion_mm is None:
         raise ValueError("%s: stop_distance_mm and intrusion_mm must be numbers" % op)
-    # A slow robot may stop within 1 mm. One that travels far in its stop time may not. / 遅いロボットなら 1 mm 未満もあり得る。
-    Ss = _pos(stop_distance_mm, "stop_distance_mm", op, True)
-    Ss = _in_unit(Ss, "stop_distance_mm", op, 1 if vr * Ts > 50 * Ss else 0, 20000)
+    Ss = _in_unit(_pos(stop_distance_mm, "stop_distance_mm", op, True), "stop_distance_mm", op, 0, 20000)
+    # Even braking covers half of speed times stop time. / 一定の減速なら、速さ×停止時間の半分を進む。
+    if Ss and vr * Ts > 10 * Ss:
+        raise ValueError("%s: stop_distance_mm = %g is too short for robot_speed_mm_s = %g and stop_time_s = %g. "
+                         "Give it in mm" % (op, Ss, vr, Ts))
     max_range = math.inf if max_range_mm is None else _in_unit(
         _pos(max_range_mm, "max_range_mm", op), "max_range_mm", op, 50)
     if np.max(bounds[1] - bounds[0]) < 20:
@@ -1232,9 +1263,9 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     if picture_age_s is not None and spread > age:
         raise ValueError("%s: picture_age_s is the age of the oldest picture and cannot be below camera_time_spread_s" % op)
     age = max(age, spread)
-    if holes_filled not in (None, False):
-        raise ValueError("%s: depth with filled holes cannot be used, because a filled hole hides a dark object. "
-                         "Turn the filter off, pass NaN in the holes and say holes_filled=False" % op)
+    if raw_depth not in (None, True):
+        raise ValueError("%s: depth with filled holes or averaged over time cannot be used, because it can hide a dark or "
+                         "moving person. Turn these filters off in the camera and pass NaN in the holes" % op)
     C = _in_unit(_pos(intrusion_mm, "intrusion_mm", op, True), "intrusion_mm", op, 5, 5000)
     left_out = [name for name, value in (("depth noise", 0 if all(c["noise"] is not None for c in cams) else depth_sd_mm), ("robot pose error", robot_pose_error_mm),
                                          ("calibration error", calibration_error_mm)) if value is None]
@@ -1243,7 +1274,11 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     for c, spec in zip(cams, noises):
         if spec[2] is not None and spec[2].shape != (c["H"], c["W"]):
             raise ValueError("%s: a depth_sd_mm array must match the picture of its camera" % op)
-    width = _pos(noise_correlation_px, "noise_correlation_px", op)
+    for a, b, x in noises:
+        # A value in metres would shorten S. / m で渡した値は S を縮める。
+        if x is None and b == 0:
+            _in_unit(a, "depth_sd_mm", op, .01)
+    width = 1.0 if noise_correlation_px is None else _pos(noise_correlation_px, "noise_correlation_px", op)
     if width < 1:
         raise ValueError("%s: noise_correlation_px must be 1 (independent pixels) or more" % op)
     k_ray = _ray_sigmas(k, width)
@@ -1263,10 +1298,10 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
             continue
         depth_error = max(depth_error, k * float(_noise_at(spec, np.array([max(z, 0.0)]), k)[0]))
     exact_depth = all(k * max(a, b, 0.0 if x is None else x.max()) == 0 for a, b, x in noises)
-    pose_error = 0.0 if robot_pose_error_mm is None else _pos(robot_pose_error_mm, "robot_pose_error_mm", op, True)
+    pose_error = 0.0 if robot_pose_error_mm is None else _in_unit(_pos(robot_pose_error_mm, "robot_pose_error_mm", op, True), "robot_pose_error_mm", op, .03)
     if robot_margin_mm is not None:
         pose_error = max(pose_error, _pos(robot_margin_mm, "robot_margin_mm", op, True))
-    calibration = 0.0 if calibration_error_mm is None else _pos(calibration_error_mm, "calibration_error_mm", op, True)
+    calibration = 0.0 if calibration_error_mm is None else _in_unit(_pos(calibration_error_mm, "calibration_error_mm", op, True), "calibration_error_mm", op, .03)
     margin = 0.0 if margin_mm is None else _pos(margin_mm, "margin_mm", op, True)
     drift = .5 * spread * vh  # A person moves this far from the middle of the spread. / 時刻差の中央から人が動く距離。
     h = .5 * math.sqrt(3) * v
@@ -1277,7 +1312,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     if not math.isfinite(S + error):
         raise ValueError("%s: required distance and combined errors must be finite" % op)
     notes = [NOT_A_SAFETY_DEVICE]
-    if not exact_depth and width == 1:
+    if not exact_depth and noise_correlation_px is None:
         notes.append("depth noise was taken as independent from pixel to pixel. Give noise_correlation_px if it is not.")
     if dark_objects_read_zero not in (None, False, True):
         raise ValueError("%s: dark_objects_read_zero must be True, False or None" % op)
@@ -1286,15 +1321,26 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         missing_facts.append("picture_age_s")
     if camera_time_spread_s is None and len(cams) > 1:
         missing_facts.append("camera_time_spread_s")
-    if holes_filled is None:
-        missing_facts.append("holes_filled")
+    if raw_depth is None:
+        missing_facts.append("raw_depth")
     if zero_depth == "nothing_in_range" and dark_objects_read_zero is not False:
         missing_facts.append("dark_objects_read_zero")
-    how = {"picture_age_s": "picture_age_s (seconds)", "camera_time_spread_s": "camera_time_spread_s (seconds)",
-           "holes_filled": "holes_filled=False if no hole was filled",
-           "dark_objects_read_zero": "dark_objects_read_zero=False if dark objects never give 0, or zero_depth='not_measured'"}
-    ask = ("A person could be missed because the pictures are not described well enough. To allow an answer, give "
-           + ", ".join(how[name] for name in missing_facts) + ".") if missing_facts else None
+    how = {"picture_age_s": "picture_age_s (measured)", "camera_time_spread_s": "camera_time_spread_s (measured)",
+           "raw_depth": "raw_depth (see the camera's settings for hole filling and averaging)",
+           "dark_objects_read_zero": "dark_objects_read_zero (test with a black cloth)"}
+    ask = ("A person could be missed because these facts about the pictures are not declared: "
+           + ", ".join(how[name] for name in missing_facts)
+           + ". Find them out and declare what is true. Leave out what you do not know.") if missing_facts else None
+    declared = [] if picture_age_s is None else [f"oldest picture {age:g} s old"]
+    if camera_time_spread_s is not None:
+        declared.append(f"{spread:g} s between the first and the last picture")
+        if spread == 0 and len(cams) > 1:
+            notes.append("camera_time_spread_s was declared as 0. This is true only if one trigger starts all cameras.")
+    if raw_depth:
+        declared.append("depth neither hole-filled nor averaged over time")
+    if zero_depth == "nothing_in_range" and dark_objects_read_zero is False:
+        declared.append("dark objects never read 0")
+    declared.append(f"person at most {vh / 1000:g} m/s, robot {vr / 1000:g} m/s")
     if ask:
         notes.append(ask)
     if left_out:
@@ -1591,6 +1637,9 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         where = ", ".join(f"{x:.1f}" for x in nearest_edge["where_mm"])
         action = (f"Only pixels on the edges of the robot or the floor read nearer than S, near ({where}) mm. They may "
                   "be two surfaces blended in one pixel or a thin object. Check that place, or let another camera see it.")
+    if too_close and noise_correlation_px is None and not exact_depth:
+        notes.append("the near readings may be a clump of noise. Measure the width with depth_noise and pass noise_correlation_px "
+                     "to get fewer false alarms. Treat the answer as too_close until then.")
     if status == NOTHING_FOUND and ask:
         status = "unknown"
         action = ask
@@ -1654,6 +1703,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     if chance["set_aside"]:
         summary += (f" {chance['set_aside']} near readings of {chance['pixels']} were set aside as noise "
                     f"({chance['expected_outliers']:.0f} beyond {k:g} sd are expected by chance).")
+    summary += " Declared by the caller, not checked: " + ", ".join(declared) + "."
     if left_out:
         summary += " Not included, no value given: " + ", ".join(left_out) + "."
     return {"status": status, "required_mm": float(S), "required_terms_mm": terms,

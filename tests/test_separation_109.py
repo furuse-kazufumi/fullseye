@@ -4,6 +4,7 @@ import textwrap
 import math
 
 import numpy as np
+from scipy import ndimage
 import pytest
 
 import separation
@@ -39,7 +40,7 @@ BOUNDS = [[-2000, -2000, 0], [2000, 2000, 2200]]
 TIMING = {"human_speed_mm_s": 1600.0, "robot_speed_mm_s": 250.0, "reaction_s": 0.1, "stop_time_s": 0.2,
           "stop_distance_mm": 25.0, "intrusion_mm": 0.0, "max_range_mm": None}
 ERRORS = {"depth_sd_mm": None, "robot_pose_error_mm": None, "calibration_error_mm": None}
-FACTS = {"picture_age_s": 0, "camera_time_spread_s": 0, "holes_filled": False, "dark_objects_read_zero": False}
+FACTS = {"picture_age_s": 0, "camera_time_spread_s": 0, "raw_depth": True, "dark_objects_read_zero": False}
 CHECK = dict(TIMING, smallest_object_mm=180.0)
 
 
@@ -663,7 +664,7 @@ def test_age_and_spread_enlarge_what_is_needed():
         separation_check(shots, robot, picture_age_s=.1, camera_time_spread_s=.2, **args)
 
 
-@pytest.mark.parametrize("name", ["picture_age_s", "camera_time_spread_s", "holes_filled", "dark_objects_read_zero"])
+@pytest.mark.parametrize("name", ["picture_age_s", "camera_time_spread_s", "raw_depth", "dark_objects_read_zero"])
 def test_a_missing_fact_gives_unknown_and_names_itself(name):
     shots, robot, args = _noisy_cell()
     if name == "dark_objects_read_zero":
@@ -672,6 +673,16 @@ def test_a_missing_fact_gives_unknown_and_names_itself(name):
     r = separation_check(shots, robot, **{**args, name: None})
     assert r["status"] == "unknown" and r["missing_facts"] == [name]
     assert len(r["advice"]) == 1 and name in r["advice"][0] and name in r["summary"]
+    assert "=True" not in r["advice"][0] and "=False" not in r["advice"][0]
+
+
+def test_summary_repeats_what_was_declared():
+    shots, robot, args = _noisy_cell()
+    r = separation_check(shots, robot, **{**args, "picture_age_s": .1, "camera_time_spread_s": .01})
+    for words in ("oldest picture 0.1 s", "0.01 s between", "neither hole-filled nor averaged", "person at most 1.6 m/s"):
+        assert words in r["summary"]
+    r = separation_check(shots, robot, **{**args, "raw_depth": None})
+    assert "hole-filled" not in r["summary"] and any("one trigger" in n for n in r["notes"])
 
 
 def test_too_close_needs_no_facts():
@@ -685,7 +696,8 @@ def test_too_close_needs_no_facts():
     ("robot_speed_mm_s", .5, "mm/s"), ("reaction_s", 100, "in s"), ("stop_time_s", 300, "in s"),
     ("stop_distance_mm", .06, "in mm"), ("intrusion_mm", .85, "in mm"), ("smallest_object_mm", .2, "in mm"),
     ("voxel_mm", .1, "too many cubes"), ("max_range_mm", 6., "in mm"), ("picture_age_s", 33, "in s"),
-    ("holes_filled", True, "filled holes")])
+    ("raw_depth", False, "filled holes"), ("human_speed_mm_s", 160, "mm/s"), ("human_speed_mm_s", 16000, "mm/s"),
+    ("robot_pose_error_mm", .005, "in mm"), ("calibration_error_mm", .005, "in mm"), ("depth_sd_mm", .002, "in mm")])
 def test_values_in_another_unit_are_refused(name, value, words):
     shots, robot, args = _noisy_cell()
     with pytest.raises(ValueError, match=words):
@@ -729,3 +741,29 @@ def test_example_in_the_help_runs_and_draws(capsys):
     assert picture.shape == (480, 480, 3) and picture.dtype == np.uint8
     for colour in ((110, 110, 110), (255, 226, 190), (30, 90, 200)):
         assert np.any(np.all(picture == colour, axis=-1))
+
+
+@pytest.mark.parametrize("width", [1, 2, 4, 8])
+@pytest.mark.parametrize("kind", ["block", "box", "gauss"])
+def test_depth_noise_returns_the_size_and_width_of_made_noise(width, kind):
+    r = np.random.default_rng(width)
+    if kind == "block":
+        e = np.repeat(np.repeat(r.normal(size=(40, 96 // width, 128 // width)), width, 1), width, 2)
+    elif kind == "box":
+        e = width * ndimage.uniform_filter(r.normal(size=(40, 96, 128)), (0, width, width), mode="wrap")
+    else:
+        s = width / math.sqrt(4 * math.pi) if width > 1 else 0
+        e = ndimage.gaussian_filter(r.normal(size=(40, 96, 128)), (0, s, s), mode="wrap")
+        e /= e.std()
+    got = separation.depth_noise(2000 + 3 * e)
+    assert got["noise_correlation_px"] == pytest.approx(width, rel=.12)
+    assert got["median_sd_mm"] == pytest.approx(3, rel=.05)
+
+
+def test_too_close_without_a_width_says_it_may_be_noise():
+    person = ((600., 0., 300.), (600., 0., 1500.), 150.)
+    args = dict(CHECK, bounds_mm=BOUNDS, voxel_mm=100., depth_sd_mm=2.)
+    shots = shoot(RING, extra=[person])
+    for width, said in ((None, True), (2., False)):
+        r = separation_check(shots, ROBOT, noise_correlation_px=width, **args)
+        assert r["status"] == "too_close" and any("clump of noise" in n for n in r["notes"]) == said

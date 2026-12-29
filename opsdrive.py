@@ -112,6 +112,7 @@ import pharmaparticle
 import ozakimm
 import swarmflow
 import liquidvessel
+import separation
 import scalartransport
 import ductflow
 import shallowwater
@@ -183,7 +184,7 @@ _MOD = {"opsdrive": _sys.modules[__name__], "drivecourse": drivecourse, "drivewo
         "rsssafety": rsssafety, "driveterrain": driveterrain,
         "ballistics": ballistics, "balltrack": balltrack, "ballworld": ballworld, "racket": racket,
         "roadjp": roadjp,
-        "armkin": armkin, "armpath": armpath, "armreach": armreach, "armcell": armcell, "armplan": armplan, "armmoveit": armmoveit, "strokefont": strokefont, "shallowwater": shallowwater, "ductflow": ductflow, "kendama": kendama, "liquidvessel": liquidvessel, "scalartransport": scalartransport, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
+        "armkin": armkin, "armpath": armpath, "armreach": armreach, "armcell": armcell, "armplan": armplan, "armmoveit": armmoveit, "strokefont": strokefont, "shallowwater": shallowwater, "ductflow": ductflow, "kendama": kendama, "liquidvessel": liquidvessel, "separation": separation, "scalartransport": scalartransport, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -1188,6 +1189,13 @@ _CATALOG = {
         ("duct_flow", "ductflow", ["mask", "scalar"], "table"),
     ],
     # 器の中の液体(liquidvessel、2026-12-27): 底の穴から抜ける・傾けて注ぐ・揺れの周期(閉形式)と、液面の時系列からの周期の読み
+    # ロボットの周りの距離(separation、2026-12-29): 深度画像から、必要な距離より近い物の有無・雑音の計測・上から見た絵・計算の深度
+    "robot_separation": [
+        ("separation_check", "separation", ["any", "any"], "table"),
+        ("separation_picture", "separation", ["table", "any"], "rgb"),
+        ("depth_noise", "separation", ["any"], "table"),
+        ("depth_image", "separation", ["any"], "image2d"),
+    ],
     "liquid_vessel": [
         ("tank_drain", "liquidvessel", ["signal", "scalar", "scalar", "any"], "table"),
         ("pour_from_tilt", "liquidvessel", ["signal", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
