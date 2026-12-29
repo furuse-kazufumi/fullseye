@@ -2213,6 +2213,31 @@ def _step_frame_points(points, ny, nx, pixels):
     return np.clip(points, 0, bound, out=points)
 
 
+def _step_reasons(out, mag, noise, seeds):
+    """放物線補間に戻った点と、誤差を見積もれない点の理由。
+
+    Reasons for points that fell back to the parabola or have no error estimate. The tests are those of
+    ``_local_step_refinement``: distance to the frame, then strength against the noise.
+    """
+    from reasons import reason
+
+    if not out["cs"]:
+        return [reason("no_contour", "cs")]
+    refined, pixels = np.concatenate(out["refined"]), np.concatenate(seeds)
+    total, coarse = len(refined), ~refined
+    border = coarse & (np.minimum(pixels, np.asarray(mag.shape) - 1 - pixels).min(axis=1) < _STEP_FRAME_MARGIN)
+    weak = coarse & ~border & (mag[tuple(pixels.T)] <= 10 * noise)
+    groups = (("points_at_border", border), ("points_in_noise", weak), ("step_not_fitted", coarse & ~border & ~weak))
+    points = np.concatenate(out["cs"])
+    found = [reason(code, "refined", count=int(chosen.sum()), total=total, where=points[np.argmax(chosen)])
+             for code, chosen in groups if chosen.any()]
+    unknown = np.isnan(np.concatenate(out["standard_error"]))
+    if unknown.any():
+        found.append(reason("error_unknown", "standard_error", count=int(unknown.sum()), total=total,
+                            where=points[np.argmax(unknown)]))
+    return found
+
+
 def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
     """色とグレーで同じ段差推定を使う。 / Share step refinement between colour and gray."""
     out = {"shape": mag.shape, "cs": [], "direction": [], "strength": [], "snr": [],
@@ -2220,11 +2245,13 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
     peak = mag.max()
     eps = np.finfo(float).eps
     if peak <= 8 * eps * image.max():
+        out["reasons"] = _step_reasons(out, mag, 0.0, [])
         return out
     m = mag / peak
     thin = _step_nms(m, ny, nx, (m > (0.15 + 0.5 * a + 8 * eps)) & has_normal)
     chains = _link_chains(thin)
     if not chains:
+        out["reasons"] = _step_reasons(out, mag, 0.0, [])
         return out
 
     samples = image[..., None] if image.ndim == 2 else image
@@ -2277,17 +2304,20 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
             near_unresolved = neighbor[tuple(pixels.T)]
             standard_error[near_unresolved & ~refined] = np.nan
     cursor = 0
+    used_seeds = []
     for chain, fit in zip(chains, straight):
         if fit is None or fit is _STEP_UNRESOLVED:
             span = slice(cursor, cursor + len(chain))
             cursor = span.stop
             idx = tuple(pixels[span].T)
+            seed_pixels = pixels[span]
             strength = mag[idx]
             keep = _one_per_step_scan(chain, strength, angles[span]) if fit is None else slice(None)
             fitted_points = points[span][keep].copy()
             direction = angles[span][keep]
             used_step, error = refined[span][keep], standard_error[span][keep]
             strength = strength[keep]
+            used_seeds.append(seed_pixels[keep])
             if near_unresolved[span].any():
                 # 枠の反射で分断された鎖の端にも、曖昧な位置の誤差を割り当てない。
                 # A nearby unresolved ridge can reappear along the frame as a reflected fragment.
@@ -2296,6 +2326,7 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
         else:
             fitted_pixels, fitted_points, angle, error = fit
             strength = mag[tuple(fitted_pixels.T)]
+            used_seeds.append(fitted_pixels)
             direction = np.full(len(fitted_points), angle)
             used_step = np.ones(len(fitted_points), dtype=bool)
         out["cs"].append(fitted_points)
@@ -2308,6 +2339,7 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
         # 量子化の位置換算には画素ごとの Sobel 強度を使う。 / Convert level uncertainty using each seed's Sobel strength.
         quant_error = 4 * quantisation / np.maximum(strength, eps * peak)
         out["standard_error"].append(np.hypot(error, quant_error))
+    out["reasons"] = _step_reasons(out, mag, noise, used_seeds)
     return out
 
 

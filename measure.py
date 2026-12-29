@@ -6,6 +6,7 @@ import numpy as np
 from geometry2d import _coordinate_delta
 from geompred import angle_wrap
 from backend_safe import require_int_param, require_positive_finite
+from reasons import reason
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
            "region_perimeter_estimate",
@@ -522,6 +523,33 @@ def _roundness_refit(p, center, radius, coeffs, high, gap_limit, tolerance):
     return geometry, (design[order], coeffs)
 
 
+def _roundness_reasons(result, *, points, need, gap_deg, order, source, high, highest_order, suspect, fitted):
+    """真円度と山の数に共通する理由。 / Reasons that hold back both the roundness and the lobe count."""
+    found = []
+    arcs = result["missing_arcs_deg"]
+    if len(arcs):
+        widest = arcs[int(np.argmax(arcs[:, 1] - arcs[:, 0]))]
+        found.append(("partial_outline", widest, {"missing_deg": float(widest[1] - widest[0])}))
+    strays = result["stray_indices"]
+    if strays.size:
+        found.append(("stray_points", None, {"count": int(strays.size)}))
+    if suspect:
+        found.append(("unresolved_jump", None, {}))
+    if source is None:
+        found.append(("order_limit_missing", None, {}))
+    elif source > high:
+        found.append(("order_limit_above_fit", None, {"limit": source, "max_order": high}))
+    elif order is not None and order > source:
+        found.append(("order_above_limit", None, {"found": order, "limit": source}))
+    if points < need:
+        found.append(("too_few_points", None, {"have": points, "need": need}))
+    elif not len(arcs) and high > highest_order:
+        found.append(("points_too_sparse", None, {"have": gap_deg, "need": 180.0 / high, "order": high}))
+    elif not fitted and not len(arcs):
+        found.append(("unstable_fit", None, {}))
+    return found
+
+
 def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
                       source_max_order=None):
     """輪郭の真円度を測り、角度別の動径偏差と高調波成分を返す。
@@ -635,6 +663,10 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
     Raises ValueError for malformed points, non-finite usable coordinates,
     fewer than three distinct usable points, a degenerate or unconverged
     circle, a sample at its centre, results outside float64, or invalid parameters.
+
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
     """
     op = "roundness_profile"
     low = require_int_param(form_order, "form_order", op, minimum=1)
@@ -717,8 +749,17 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
               "lobe_count_candidate": None, "highest_resolved_order": highest_order,
               "waviness_resolved": None, "lobe_count_candidates": (), "noise_px": None,
               "fitted_peak_to_valley_px": None, "peak_to_valley_uncertainty_px": None,
-              "roundness_confirmed": False}
+              "roundness_confirmed": False, "reasons": []}
+    shared = dict(points=len(gaps), need=3 * ncoeff, gap_deg=largest_gap, source=source, high=high,
+                  highest_order=highest_order, suspect=suspect)
+
+    def undecided(found, about):
+        result["reasons"] += [reason(code, about, where=where, **values) for code, where, values in found]
+
     if fit is None:
+        found = _roundness_reasons(result, order=None, fitted=False, **shared)
+        undecided(found, "roundness_confirmed")
+        undecided(found, "lobe_count")
         return result
     design, coeffs = fit
     cos_coeff, sin_coeff = coeffs[1:high + 1], coeffs[high + 1:]
@@ -736,7 +777,10 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
                   residual_px=_roundness_pixels(residual, unit), harmonic_amplitude_px=amplitude,
                   lobe_count_candidate=candidate, lobe_count_candidates=(candidate,) if candidate else (),
                   fitted_peak_to_valley_px=_roundness_pixels(fitted_span, unit))
+    found = _roundness_reasons(result, order=candidate, fitted=True, **shared)
     if len(gaps) <= ncoeff:
+        undecided(found, "roundness_confirmed")
+        undecided(found, "lobe_count")
         return result
     _, scale = _roundness_mad(residual)
     noise = scale * np.sqrt(len(gaps) / (len(gaps) - ncoeff))
@@ -754,6 +798,13 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
     result.update(noise_px=_roundness_pixels(noise, unit),
                   peak_to_valley_uncertainty_px=_roundness_pixels(uncertainty, unit),
                   roundness_confirmed=bool(confirmed))
+    if not confirmed:
+        undecided(found, "roundness_confirmed")
+        if fitted_span <= uncertainty:
+            undecided([("below_noise", None, {"measured": result["fitted_peak_to_valley_px"],
+                                              "limit": result["peak_to_valley_uncertainty_px"]})], "roundness_confirmed")
+        elif not found:
+            undecided([("deviation_local", None, {"noise": result["noise_px"]})], "roundness_confirmed")
     error = max(3 * noise * np.sqrt(2.0 / (len(gaps) - ncoeff)), floor)
     rivals = amplitude_local[2:].copy()
     rivals[dominant - 2] = -1.0
@@ -767,6 +818,16 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0,
     above_noise = amplitude_local[dominant] > error if candidate else amplitude[dominant] + error * unit < 0.5
     if resolvable and not tied and above_noise and largest_gap <= 1.25 * gaps.min():
         result.update(lobe_count=candidate, waviness_resolved=float(np.ptp(wave)) * unit >= 1.0)
+        return result
+    # 真円度だけに要る点数の条件は、山の数には当てはまらない。
+    # The stricter point count applies to the roundness only.
+    undecided([entry for entry in found if entry[0] != "too_few_points" or high > highest_order], "lobe_count")
+    if tied:
+        undecided([("rival_lobes", None, {"first": dominant, "second": runner_up})], "lobe_count")
+    elif not above_noise:
+        undecided([("lobes_near_noise", None, {"order": dominant, "measured": float(amplitude[dominant])})], "lobe_count")
+    if not missing.size and largest_gap > 1.25 * gaps.min():
+        undecided([("uneven_points", None, {"smallest": float(gaps.min()), "largest": largest_gap})], "lobe_count")
     return result
 
 

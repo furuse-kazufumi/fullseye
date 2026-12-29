@@ -1643,6 +1643,11 @@ from jointeffort import effort_cost, gravity_torque, least_effort_pose, potentia
 
 __all__ += ["gravity_torque", "potential_energy", "effort_cost", "least_effort_pose"]
 
+# Why an answer is undecided, in words: explain_result(result, lang="ja").
+from reasons import explain_result  # noqa: E402
+
+__all__ += ["explain_result"]
+
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
 

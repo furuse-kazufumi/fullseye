@@ -7,6 +7,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.0 — Unreleased
 
+### Results that say why an answer is undecided
+
+- Seven new operators return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` and `least_effort_pose`. Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
+- `fullseye.explain_result(result, lang="ja")` puts these entries into sentences in ja, en, de, hi, ko, zh or tw. For a result without the key it says that no reasons were recorded.
+
 ### CPU performance: the same answers in less time
 
 - `find_ncc_model` keeps raster-ordered ties while sorting only the sparse set of eligible scores. When requesting up to six matches, single-thread CPU time fell from 63 to 55 ms at 640×480 and from 1,422 to 797 ms at 2448×2048 on seeded textured images. On a large half-flat scene it fell from 23,859 to 1,141 ms by skipping recomputation of exactly constant windows.

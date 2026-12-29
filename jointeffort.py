@@ -9,6 +9,7 @@ import numpy as np
 
 import armfamilies as _fam
 import armkin as _ak
+from reasons import reason
 
 __all__ = ["gravity_torque", "potential_energy", "effort_cost", "least_effort_pose"]
 PROVISIONAL = tuple(__all__)
@@ -440,6 +441,10 @@ def least_effort_pose(arm, tip_pose, masses_kg, com_m, *, payload_kg=0.0, payloa
     candidates are sorted by cost and include the signed torque, travelled angle norm and both cost parts.
     runner_up and cost_lead compare the first two in cost order. A positive near_cost_slack selects the least
     travelling candidate within that absolute cost of the best.候補の内訳・次点との費用差・始点に近い姿勢を返す。
+
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
     """
     arm, load = _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2)
     cost_args = _cost_inputs(arm, load, torque_scale_Nm, motion_weight, start_rad)
@@ -496,17 +501,25 @@ def least_effort_pose(arm, tip_pose, masses_kg, com_m, *, payload_kg=0.0, payloa
         for i in np.argsort(cost, kind="stable") if np.isfinite(cost[i])
     ]
     if not rows:
+        reasons = []
+        for j in np.flatnonzero(~free & ((near < arm["limits"][:, 0]) | (near > arm["limits"][:, 1]))):
+            lower, upper = arm["limits"][j]
+            reasons.append(reason("lock_outside_range", "reached", joint=int(j), value=float(near[j]),
+                                  lower=float(lower), upper=float(upper)))
+        if not reasons:
+            reasons.append(reason("no_posture_found" if sampled else "no_posture", "reached"))
         if sampled:
             note = "Search was not exhaustive. " + note
         return {"reached": False, "q_rad": np.full(n, np.nan), "cost": math.nan, "gravity_part": math.nan,
                 "motion_part": math.nan, "motion_rad": math.nan, "torque_Nm": np.full(n, np.nan),
                 "position_error_m": math.nan, "angle_error_rad": math.nan,
                 "candidate_count": 0, "candidates": [], "runner_up": None, "cost_lead": None,
-                "best_cost": math.nan, "torque_scale_Nm": scale, "note": "No verified posture. " + note}
+                "best_cost": math.nan, "torque_scale_Nm": scale, "note": "No verified posture. " + note,
+                "reasons": reasons}
     best = rows[0]
     selected = best if slack == 0 else min(
         (r for r in rows if r["cost"] - best["cost"] <= slack), key=lambda r: r["motion_rad"])
     runner_up = rows[1] if len(rows) > 1 else None
     return {**selected, "reached": True, "candidate_count": len(rows), "candidates": rows, "runner_up": runner_up,
             "cost_lead": None if runner_up is None else runner_up["cost"] - best["cost"],
-            "best_cost": best["cost"], "torque_scale_Nm": scale, "note": note}
+            "best_cost": best["cost"], "torque_scale_Nm": scale, "note": note, "reasons": []}

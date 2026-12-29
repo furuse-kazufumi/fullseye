@@ -1538,6 +1538,34 @@ def _width_visibility(axial_blur, standard_error, good, coverage, step):
     return {"length_px": float(length), "width_change_px": float(depth)}
 
 
+_WIDTH_CODES = {
+    _WidthReason.NO_EDGE: "no_edge", _WidthReason.AMBIGUOUS: "near_edge", _WidthReason.HIDDEN: "masked",
+    _WidthReason.BORDER: "out_of_frame", _WidthReason.DIRECTION: "no_direction",
+    _WidthReason.EDGE_DISCONTINUITY: "edge_jump", _WidthReason.BLUR: "too_blurred", _WidthReason.DIP: "dip_inside",
+    _WidthReason.SHADING: "uneven_light", _WidthReason.CROSSING: "crossing", _WidthReason.TIGHT_BEND: "tight_bend",
+}
+
+
+def _curved_width_reasons(confirmed, reason, center, step, smallest):
+    """一番細い所・太い所を言い切れない理由。 / Reasons why the narrowest or widest place is unconfirmed."""
+    from reasons import reason as entry
+
+    if all(confirmed.values()):
+        return []
+    about, found = "extrema_confirmed", []
+    for kind, code in _WIDTH_CODES.items():
+        rows = np.flatnonzero(reason == kind)
+        if rows.size:
+            # 一番長く続く区間の真ん中を場所とする / Point at the middle of the longest stretch.
+            runs = np.split(rows, np.flatnonzero(np.diff(rows) > 1) + 1)
+            longest = max(runs, key=len)
+            extra = {"total": len(reason)} if code == "no_edge" else {}
+            found.append(entry(code, about, count=int(rows.size), where=center[longest[len(longest) // 2]], **extra))
+    if smallest is not None and step > smallest["length_px"]:
+        found.append(entry("step_too_coarse", about, step=float(step), length=smallest["length_px"]))
+    return found or [entry("between_stations", about)]
+
+
 def measure_curved_width(image, centerline, *, step=1.0, search_radius=40.0,
                          polarity="auto", min_contrast=0.10, mask=None, include_suspect: bool = False):
     """指定した中心線に沿って幅を測り、良好な断面の最小・最大幅を返す。
@@ -1630,6 +1658,10 @@ def measure_curved_width(image, centerline, *, step=1.0, search_radius=40.0,
     one band. Use a centreline close to the middle of the target. Widths
     below about three effective blur sigmas are suspect even after correction.
     Blur and noise can also leave a wider band's edges uncertain.
+
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
     """
     op = "measure_curved_width"
     im = np.asarray(image)
@@ -1707,7 +1739,8 @@ def measure_curved_width(image, centerline, *, step=1.0, search_radius=40.0,
     return {"distance": distance, "center": center, "left": left, "right": right,
             "width": width, "quality": quality, "blur_sigma": sigma, "standard_error": standard_error,
             "status": status, "valid": valid, "reason": reason, **extrema,
-            "extrema_confirmed": confirmed, "smallest_visible": smallest}
+            "extrema_confirmed": confirmed, "smallest_visible": smallest,
+            "reasons": _curved_width_reasons(confirmed, reason, center, step, smallest)}
 
 
 def mm_per_px_from_reference(measured_px, known_mm):

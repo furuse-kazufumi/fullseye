@@ -24,6 +24,7 @@ import native_kernels
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
 from measuring1d import _real_scalar
+from reasons import reason as _reason
 
 gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
@@ -831,11 +832,16 @@ def _used_coverage(t, used, count):
     return {}
 
 
+def _near_ties(challengers, noise):
+    """雑音の範囲で並ぶ別の縁。 / Rival edges tied within the noise."""
+    return [(i, point) for i, (margin, point) in challengers.items() if margin <= 2 * np.sqrt(2.) * noise]
+
+
 def _ambiguity_warning(t, p, pts, sides, fit, challengers, noise, limit_px, limit_rad, rectangle_tukey):
     """同程度の近接候補で寸法が変わるか検査。 / Test if near-tied rivals materially change the fit."""
     # 独立な二つの位置誤差の差に対して標準偏差二つ分。
     # Use two standard deviations of the difference between two independent edge positions.
-    near_ties = [(i, point) for i, (margin, point) in challengers.items() if margin <= 2 * np.sqrt(2.) * noise]
+    near_ties = _near_ties(challengers, noise)
     if not near_ties:
         return False
     alternative = pts.copy()
@@ -1020,6 +1026,10 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
 
     例 / Example:
         See ``examples/example_metrology_select.py`` for a circle with a hidden arc.
+
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
     """
     half = _selection_scalar(measure_length, "measure_length", positive=True)
     sigma = _selection_scalar(sigma, "sigma")
@@ -1065,6 +1075,47 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
         raise ValueError("angle_range requires at least one circle or ellipse in the model")
     return [_select_object(t, p, n, img, half, sigma, threshold, transition, select,
                            angle_range, exclude_mask, outlier_tolerance, limit_px, limit_rad) for t, p, n in objects]
+
+
+_DROP_CODES = {"no_edge": "no_edge", "below_threshold": "low_contrast", "wrong_transition": "wrong_direction",
+               "excluded_mask": "masked", "masked_nearer_edge": "masked"}
+_LEAST_POINTS = {"line": 2, "circle": 3, "ellipse": 5, "rect": 5}
+
+
+def _selection_reasons(t, result, probes, short_reference, limits, threshold):
+    """決まらなかった寸法と縁の選び方の理由。 / Reasons for an undecided size or choice of edge."""
+    found = []
+    if not result["well_determined"]:
+        about = "well_determined"
+        have = result["point_count"]
+        if result["params"] is None:
+            need = _LEAST_POINTS[t]
+            if 0 < have < need:
+                found.append(_reason("too_few_points", about, have=have, need=need))
+            else:
+                found.append(_reason("fit_failed", about, have=have))
+        elif short_reference:
+            found.append(_reason("short_arc", about))
+        else:
+            uncertainty = result["standard_uncertainty"]
+            exceeded = [(k, v, limits[k in ("phi", "angle_rad")]) for k, v in uncertainty.items()]
+            exceeded = [(k, v, limit) for k, v, limit in exceeded if not v <= limit]
+            if all(np.isfinite(v) for _, v, _ in exceeded):
+                found += [_reason("uncertainty_too_large", about, name=k, measured=v, limit=float(limit))
+                          for k, v, limit in exceeded]
+            if not found:
+                found.append(_reason("unstable_fit", about))
+        lost = {}
+        for row in result["dropped_points"]:
+            if row["reason"] in _DROP_CODES:
+                lost.setdefault(_DROP_CODES[row["reason"]], []).append(row)
+        extra = {"no_edge": {"total": probes}, "low_contrast": {"limit": float(threshold)}}
+        found += [_reason(code, about, count=len(rows), where=rows[0]["reference"], **extra.get(code, {}))
+                  for code, rows in lost.items()]
+    if result["ambiguity_warning"]:
+        found.append(_reason("rival_edge", "ambiguity_warning", count=result.pop("_near_ties")))
+    result.pop("_near_ties", None)
+    return found
 
 
 def _select_object(t, p, n, img, half, sigma, threshold, transition, select, angle_range, mask, tolerance,
@@ -1144,6 +1195,7 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
     result["edge_resolution"] = {"sigma_px": sigma, "caution_below_sigma_ratio": 4.0,
                                  "closest_candidate_gap_px": min(separations, default=None)}
     uncertainty, noise, reason, warning = None, None, "fit failed", False
+    short_reference = False
     if params is not None:
         try:
             uncertainty, noise, reason = _fit_uncertainty(t, pts, params, limit_px, limit_rad)
@@ -1154,12 +1206,14 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
                                                           limit_rad, noise=noise)
                 if reference_reason:
                     reason = "limited taught arc support: " + reference_reason
+                    short_reference = True
         except np.linalg.LinAlgError:
             reason = "could not evaluate fit Jacobian"
             uncertainty = dict.fromkeys(("angle_rad" if k == "angle_deg" else k for k in params), float("inf"))
         if challengers and noise is not None:
             accepted = {j: challengers[i] for j, i in enumerate(used) if i in challengers}
             warning = _ambiguity_warning(t, p, pts, side, params, accepted, noise, limit_px, limit_rad, tolerance is None)
+            result["_near_ties"] = len(_near_ties(accepted, noise))
     result.update(standard_uncertainty=uncertainty, point_noise_px=noise, point_count=len(pts),
                   well_determined=reason is None, determination_reason=reason, ambiguity_warning=warning,
                   **_used_coverage(t, used, len(ref)))
@@ -1168,6 +1222,7 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
             np.hypot(params["row2"] - params["row1"], params["col2"] - params["col1"]))
     if error is not None:
         result["error"] = error
+    result["reasons"] = _selection_reasons(t, result, len(ref), short_reference, (limit_px, limit_rad), threshold)
     return result
 
 

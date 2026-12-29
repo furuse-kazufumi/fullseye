@@ -1,0 +1,347 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""決められない理由の門 / Gates for the reasons of undecided answers.
+
+1. 決まったかの鍵が偽なら理由が 1 件以上、真ならその鍵の理由は 0 件。
+2. 理由の数は結果の数と一致。 3. 直し方のとおりにすると、その理由が消える。
+4. 理由の無い結果には「記録されていません」とだけ答える。
+"""
+import json
+import string
+
+import numpy as np
+import pytest
+from scipy import ndimage
+
+import armkin
+import backends_color
+import jointeffort
+import measure
+import measuring1d
+import metrology
+import reasons
+import shapematch
+
+
+# ---- 入力 / inputs
+def outline(n=360, lobes=3, amplitude=2.0, noise=0.02, start=0.0, stop=360.0, seed=0, angles=None):
+    a = np.radians(np.linspace(start, stop, n, endpoint=False) if angles is None else angles)
+    r = 50 + amplitude * np.cos(lobes * a) + np.random.default_rng(seed).normal(0, noise, len(a))
+    return np.column_stack((60 + r * np.sin(a), 60 + r * np.cos(a)))
+
+
+def disk(contrast=0.6, noise=0.0, radius=30.0, ring=None, seed=0):
+    y, x = np.mgrid[:120, :120]
+    d = np.hypot(y - 60.2, x - 59.7)
+    im = 0.2 + contrast * np.clip(radius + 0.5 - d, 0, 1)
+    if ring:
+        im = im + contrast * (np.clip(ring + 0.5 - d, 0, 1) - np.clip(radius + 0.5 - d, 0, 1)) * 0.97
+    return ndimage.gaussian_filter(im, 0.8) + np.random.default_rng(seed).normal(0, noise, im.shape)
+
+
+def circle(im, n=40, half=6.0, **kw):
+    model = metrology.create_metrology_model()
+    metrology.add_metrology_object_circle_measure(model, 60, 60, 30, n=n)
+    return metrology.apply_metrology_model_select(model, im, measure_length=half, **kw)[0]
+
+
+def stripe(cols=160, start=30, blur=0.8, noise=0.003):
+    """端 start 列目から始まる帯 / A curved band. ``start`` shifts it against the frame."""
+    y, x = np.mgrid[:110, :cols].astype(float)
+    centre = 55 + 6 * np.sin((x - start) / 25)
+    im = 0.2 + 0.6 * np.clip(6.5 - np.abs(y - centre), 0, 1)
+    return ndimage.gaussian_filter(im, blur) + np.random.default_rng(1).normal(0, noise, im.shape)
+
+
+def stripe_path(start=30, first=0, last=90):
+    x = np.arange(first, last + 1, 2.0)
+    return np.column_stack((55 + 6 * np.sin(x / 25), x + start))
+
+
+def edge_image(noise=0.0, contrast=0.6):
+    y, x = np.mgrid[:80, :80]
+    im = 0.2 + contrast * np.clip(40.3 + 0.2 * (y - 40) - x + 0.5, 0, 1)
+    return np.clip(ndimage.gaussian_filter(im, 1.2) + np.random.default_rng(3).normal(0, noise, im.shape), 0, None)
+
+
+ARM = dict(armkin.arm_preset("ur5e"))
+MASSES = [3.7, 8.4, 2.3, 1.2, 1.2, 0.2]
+COM = np.zeros((6, 3))
+TARGET = armkin.arm_fk(ARM, [0.3, -1.2, 1.5, -0.8, -1.4, 0.2])["tip"]
+
+
+def posture(target=TARGET, **kw):
+    return jointeffort.least_effort_pose(ARM, target, MASSES, COM, **kw)
+
+
+def step(im):
+    return backends_color._edges_sub_pix_step(im, 0.5, 0.5)
+
+
+def found_codes(result, about=None):
+    return {r["code"] for r in result["reasons"] if about in (None, r["about"])}
+
+
+# ---- 1: 鍵と理由 / keys and reasons agree
+def check(result, decided):
+    """decided: 結果の鍵 -> 決まったか / result key -> whether it is settled."""
+    for key, settled in decided.items():
+        entries = [r for r in result["reasons"] if r["about"] == key]
+        assert bool(entries) != settled, (key, settled, entries)
+    json.dumps(result["reasons"])
+    for lang in reasons.LANGUAGES:
+        assert reasons.explain_result(result, lang)
+
+
+@pytest.mark.parametrize("seed", range(40))
+def test_roundness_keys_agree_with_the_reasons(seed):
+    rng = np.random.default_rng(seed)
+    pts = outline(n=int(rng.choice([12, 20, 40, 60, 90, 360])), lobes=int(rng.integers(2, 11)),
+                  amplitude=float(rng.choice([0, 0.3, 0.52, 2])), noise=float(rng.choice([0, 0.02, 0.4])),
+                  stop=float(rng.choice([360, 360, 300, 150])), seed=seed)
+    if rng.random() < 0.4:
+        pts[rng.integers(0, len(pts), 2)] += 9
+    if rng.random() < 0.3:
+        pts = pts[rng.random(len(pts)) < 0.8]
+    source = [None, 4, 8, 12][int(rng.integers(4))]
+    r = measure.roundness_profile(pts, source_max_order=source)
+    check(r, {"roundness_confirmed": r["roundness_confirmed"], "lobe_count": r["lobe_count"] is not None})
+
+
+@pytest.mark.parametrize("seed", range(24))
+def test_metrology_keys_agree_with_the_reasons(seed):
+    rng = np.random.default_rng(seed)
+    mask = None
+    if rng.random() < 0.3:
+        mask = np.zeros((120, 120), bool)
+        mask[:int(rng.integers(20, 110))] = True
+    im = disk(contrast=float(rng.choice([0, 0.04, 0.6])), noise=float(rng.choice([0, 0.02])),
+              ring=float(rng.choice([0, 33])), seed=seed)
+    model = metrology.create_metrology_model()
+    metrology.add_metrology_object_circle_measure(model, 60, 60, 30, n=int(rng.choice([2, 4, 40])))
+    metrology.add_metrology_object_line_measure(model, 30, 50, 30, 70, n=int(rng.choice([1, 2, 12])))
+    metrology.add_metrology_object_rectangle2_measure(model, 60, 60, 0, 30, 30, n=8)
+    metrology.add_metrology_object_ellipse_measure(model, 60, 60, 0, 30, 30, n=int(rng.choice([4, 30])))
+    extent = float(rng.choice([0.3, 1.5, 2 * np.pi]))
+    results = metrology.apply_metrology_model_select(
+        model, im, transition=["all", "positive"][seed % 2], exclude_mask=mask, angle_range=(0.0, extent))
+    for r in results:
+        check(r, {"well_determined": r["well_determined"], "ambiguity_warning": not r["ambiguity_warning"]})
+        assert "_near_ties" not in r
+    assert reasons.explain_result(results)
+
+
+def test_curved_width_keys_agree_with_the_reasons():
+    cases = [dict(), dict(step=9.0), dict(min_contrast=0.7)]
+    seen = set()
+    for start, blur in ((30, 0.8), (-20, 0.8), (30, 5.0)):
+        for kw in cases:
+            path = stripe_path(start)
+            r = measuring1d.measure_curved_width(stripe(start=start, blur=blur), path, search_radius=15, **kw)
+            check(r, {"extrema_confirmed": all(r["extrema_confirmed"].values())})
+            seen |= found_codes(r)
+            for entry in r["reasons"]:
+                kinds = [k for k, code in measuring1d._WIDTH_CODES.items() if code == entry["code"]]
+                if kinds:
+                    assert entry["values"]["count"] == np.count_nonzero(r["reason"] == kinds[0])
+    assert {"out_of_frame", "step_too_coarse"} <= seen
+
+
+def test_every_curved_width_reason_has_a_code():
+    kinds = set(measuring1d._WidthReason) - {measuring1d._WidthReason.VALID}
+    assert set(measuring1d._WIDTH_CODES) == kinds
+    assert set(measuring1d._WIDTH_CODES.values()) <= set(reasons.codes())
+
+
+def part(extra=False, cut=False, faint=False):
+    y, x = np.mgrid[:140, :160]
+    im = 0.2 + 0.6 * (np.clip(20.5 - abs(y - 70), 0, 1) * np.clip(40.5 - abs(x - 80), 0, 1))
+    hole = np.clip(7.5 - np.hypot(y - 70, x - 95), 0, 1)
+    im = im - (0 if cut else 0.15 if faint else 0.6) * hole
+    return ndimage.gaussian_filter(im, 0.8)
+
+
+def test_deformable_keys_agree_with_the_reasons():
+    model = shapematch.create_shape_model(part()[40:100, 30:130])
+    seen = set()
+    for im in (part(), part(cut=True), part(faint=True), np.full((140, 160), 0.3), part()[:, :110]):
+        r = shapematch.find_deformable_shape_model(model, im)
+        if r["found"]:
+            for hit in [r, *r["matches"]]:
+                check(hit, {"trained_edges_confirmed": hit["trained_edges_confirmed"],
+                            "field_confirmed": hit["field_confirmed"], "ambiguous": not hit["ambiguous"]})
+                unseen = [p for p in hit["unconfirmed_parts"] if p.get("reason") != "low_contrast"]
+                assert sum(e["values"]["count"] for e in hit["reasons"] if e["code"] == "taught_edge_unseen") == len(unseen)
+        else:
+            check(r, {"found": False})
+            assert r["reasons"][0]["values"]["score"] == r["score"]
+        seen |= found_codes(r)
+    assert "no_match" in seen and seen & {"taught_edge_unseen", "taught_edge_faint"}
+
+
+def test_edge_keys_agree_with_the_reasons():
+    rgb = np.stack([edge_image(0.01), edge_image(0.02), edge_image()], -1)
+    images = [edge_image(), edge_image(0.03), edge_image(0.1), np.full((40, 40), 0.5), disk()[:70]]
+    results = [step(im) for im in images] + [backends_color._edges_color_sub_pix_dizenzo(rgb, 0.5, 0.5)]
+    for r in results:
+        if not r["cs"]:
+            check(r, {"cs": False})
+            continue
+        refined, error = np.concatenate(r["refined"]), np.concatenate(r["standard_error"])
+        check(r, {"refined": bool(refined.all()), "standard_error": not np.isnan(error).any(), "cs": True})
+        assert sum(e["values"]["count"] for e in r["reasons"] if e["about"] == "refined") == np.count_nonzero(~refined)
+        assert sum(e["values"]["count"] for e in r["reasons"] if e["about"] == "standard_error") == np.isnan(error).sum()
+
+
+def test_posture_keys_agree_with_the_reasons():
+    far = TARGET.copy()
+    far[:3, 3] *= 9
+    for r in (posture(), posture(far), posture(far[:3, 3]), posture(fixed_joints=[0], start_rad=[9, 0, 0, 0, 0, 0])):
+        check(r, {"reached": r["reached"]})
+    assert found_codes(posture(far)) == {"no_posture"}
+    assert found_codes(posture(far[:3, 3])) == {"no_posture_found"}
+
+
+# ---- 2: 数の一致 / the numbers are those of the result
+def test_the_numbers_are_those_of_the_result():
+    r = measure.roundness_profile(outline(noise=0.8, amplitude=0.2), source_max_order=8)
+    value = next(e["values"] for e in r["reasons"] if e["code"] == "below_noise")
+    assert value == {"measured": r["fitted_peak_to_valley_px"], "limit": r["peak_to_valley_uncertainty_px"]}
+    r = measure.roundness_profile(outline(stop=300), source_max_order=8)
+    value = next(e["values"] for e in r["reasons"] if e["code"] == "partial_outline")
+    assert value["missing_deg"] == float(np.diff(r["missing_arcs_deg"], axis=1).max())
+    pts = outline()
+    pts[[5, 200]] += 9
+    r = measure.roundness_profile(pts, source_max_order=8)
+    assert next(e["values"]["count"] for e in r["reasons"] if e["code"] == "stray_points") == len(r["stray_indices"]) == 2
+    r = circle(disk(noise=0.02), angle_range=(0.0, 0.5))
+    exceeded = [e["values"] for e in r["reasons"] if e["code"] == "uncertainty_too_large"]
+    assert exceeded and all(v["measured"] == r["standard_uncertainty"][v["name"]] > v["limit"] for v in exceeded)
+    r = circle(disk(contrast=0.03))
+    weak = [d for d in r["dropped_points"] if d["reason"] == "below_threshold"]
+    assert next(e["values"]["count"] for e in r["reasons"] if e["code"] == "low_contrast") == len(weak)
+
+
+# ---- 3: 直し方が効く / following the remedy removes the reason
+def _sparse():
+    keep = np.r_[0:360:5]
+    return np.delete(keep, [3, 4, 5, 6])
+
+
+REMEDIES = {
+    "partial_outline": lambda: (measure.roundness_profile(outline(n=250, stop=250), source_max_order=8),
+                                measure.roundness_profile(outline(), source_max_order=8)),
+    "stray_points": lambda: _strays(),
+    "order_limit_missing": lambda: (measure.roundness_profile(outline()),
+                                    measure.roundness_profile(outline(), source_max_order=8)),
+    "order_limit_above_fit": lambda: (measure.roundness_profile(outline(), source_max_order=12),
+                                      measure.roundness_profile(outline(), source_max_order=12, max_order=12)),
+    "too_few_points": lambda: (measure.roundness_profile(outline(n=20), source_max_order=8),
+                               measure.roundness_profile(outline(n=51), source_max_order=8)),
+    "points_too_sparse": lambda: (measure.roundness_profile(outline(angles=_sparse()), source_max_order=8),
+                                  measure.roundness_profile(outline(n=72), source_max_order=8)),
+    "uneven_points": lambda: (measure.roundness_profile(outline(angles=np.delete(np.arange(0, 360, 2), 9)), source_max_order=8),
+                              measure.roundness_profile(outline(n=180), source_max_order=8)),
+    "below_noise": lambda: (measure.roundness_profile(outline(noise=0.5, amplitude=0.7), source_max_order=8),
+                            measure.roundness_profile(outline(noise=0.02, amplitude=0.7), source_max_order=8)),
+    "lobes_near_noise": lambda: (measure.roundness_profile(outline(noise=0.5, amplitude=0.45), source_max_order=8),
+                                 measure.roundness_profile(outline(noise=0.01, amplitude=0.45), source_max_order=8)),
+    "low_contrast": lambda: (circle(disk(contrast=0.03)), circle(disk(contrast=0.03), threshold=0.01)),
+    "wrong_direction": lambda: (circle(disk(), transition="positive"), circle(disk(), transition="all")),
+    "uncertainty_too_large": lambda: (circle(disk(noise=0.02), angle_range=(0.0, 0.6)),
+                                      circle(disk(noise=0.02), angle_range=(0.0, 4.0))),
+    "short_arc": lambda: _short_arc(),
+    "rival_edge": lambda: _rival(),
+    "out_of_frame": lambda: tuple(measuring1d.measure_curved_width(stripe(start=s), stripe_path(s), search_radius=15)
+                                  for s in (-20, 30)),
+    "step_too_coarse": lambda: tuple(measuring1d.measure_curved_width(stripe(), stripe_path(), search_radius=15, step=s)
+                                     for s in (9.0, 1.0)),
+    "points_in_noise": lambda: (step(edge_image(0.1)), step(edge_image(0.002))),
+    "lock_outside_range": lambda: (posture(fixed_joints=[0], start_rad=[9, 0, 0, 0, 0, 0]),
+                                   posture(fixed_joints=[0], start_rad=[0.3, 0, 0, 0, 0, 0])),
+}
+
+
+def _strays():
+    pts = outline()
+    pts[[5, 200]] += 9
+    before = measure.roundness_profile(pts, source_max_order=8)
+    return before, measure.roundness_profile(np.delete(pts, before["stray_indices"], axis=0), source_max_order=8)
+
+
+def _short_arc():
+    im = disk(noise=0.02)
+    for extent in np.arange(0.2, 1.6, 0.1):
+        for n in (40, 120, 400):
+            before = circle(im, n=n, angle_range=(0.0, float(extent)), max_uncertainty_px=5.0, max_uncertainty_rad=5.0)
+            if "short_arc" in found_codes(before):
+                return before, circle(im, n=n, angle_range=(0.0, 4.0), max_uncertainty_px=5.0, max_uncertainty_rad=5.0)
+    raise AssertionError("no short arc")
+
+
+def _rival():
+    for ring in (32.0, 33.0, 34.0, 35.0):
+        for noise in (0.01, 0.03):
+            im = disk(noise=noise, ring=ring, seed=2)
+            before = circle(im, half=9.0, max_uncertainty_px=0.5)
+            if "rival_edge" in found_codes(before):
+                return before, circle(im, half=2.0, max_uncertainty_px=0.5)
+    # 同じ強さの縁が基準線の両側に並ぶ場合 / Two equal edges on either side of the taught circle.
+    y, x = np.mgrid[:120, :120]
+    d = np.hypot(y - 60, x - 60)
+    im = 0.2 + 0.6 * (np.clip(34.5 - d, 0, 1) - np.clip(26.4 - d, 0, 1))
+    im = ndimage.gaussian_filter(im, 0.8) + np.random.default_rng(0).normal(0, 0.01, im.shape)
+    before = circle(im, half=9.0)
+    model = metrology.create_metrology_model()
+    metrology.add_metrology_object_circle_measure(model, 60, 60, 34, n=40)
+    return before, metrology.apply_metrology_model_select(model, im, measure_length=3.0)[0]
+
+
+def test_every_remedy_has_an_example():
+    assert set(REMEDIES) == {code for code in reasons.codes() if reasons._TABLE[code][1] is not None}
+
+
+@pytest.mark.parametrize("code", sorted(REMEDIES))
+def test_following_the_remedy_removes_the_reason(code):
+    before, after = REMEDIES[code]()
+    assert code in found_codes(before)
+    assert code not in found_codes(after)
+    entry = next(r for r in before["reasons"] if r["code"] == code)
+    assert entry["remedy"]
+
+
+# ---- 4: 文 / wording
+def test_the_table_is_complete_in_every_language():
+    def names(sentence):
+        return {part[1] for part in string.Formatter().parse(sentence) if part[1]}
+
+    for code, (text, remedy) in reasons._TABLE.items():
+        assert len(text) == len(reasons.LANGUAGES) and all(names(s) == names(text[0]) for s in text), code
+        if remedy is not None:
+            assert len(remedy) == len(reasons.LANGUAGES) and all(names(s) == names(remedy[0]) for s in remedy), code
+    assert all(len(v) == len(reasons.LANGUAGES) for v in reasons._ABOUT.values())
+
+
+@pytest.mark.parametrize("old", [{}, {"found": False}, [], [{"rms": 1.0}], None, 3.0, np.zeros(3)])
+def test_an_old_result_says_that_nothing_was_recorded(old):
+    assert reasons.explain_result(old) == "理由は記録されていません。"
+    assert reasons.explain_result(old, "en") == "No reasons were recorded."
+
+
+def test_explain_result():
+    import fullseye
+
+    settled = measure.roundness_profile(outline(), source_max_order=8)
+    assert settled["roundness_confirmed"] and settled["lobe_count"] == 3 and settled["reasons"] == []
+    assert fullseye.explain_result(settled) == "決まらなかった答えはありません。"
+    text = fullseye.explain_result(measure.roundness_profile(outline()))
+    assert text.count("\n") == 0 and text.startswith("真円度、山の数:") and "source_max_order" in text
+    saved = json.loads(json.dumps({"reasons": measure.roundness_profile(outline())["reasons"]}))
+    assert fullseye.explain_result(saved) == text
+    later = {"reasons": [{"code": "of_a_later_version", "about": "new_key", "text": "A new reason.", "remedy": None}]}
+    assert fullseye.explain_result(later) == "new_key: A new reason."
+    with pytest.raises(ValueError, match="lang"):
+        fullseye.explain_result(settled, "xx")
+    with pytest.raises(KeyError):
+        reasons.reason("no_such_code", "found")
+    with pytest.raises(KeyError):
+        reasons.reason("no_match", "no_such_key", score=0.0)

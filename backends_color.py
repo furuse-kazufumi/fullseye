@@ -417,6 +417,10 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
     roundoff floor). Textures and correlated noise can bias the estimate.
     Chains shorter than three points are omitted.
 
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
+
     Raises:
         ValueError: Empty, invalid-shape, nonfinite or out-of-range input.
             空、形状不正、非有限、範囲外の画像。
@@ -493,6 +497,10 @@ def _edges_sub_pix_step(v, a, b):
     Suitable for unclipped backlit silhouettes and straight machined edges.
     Held-out ordinary textured photographs showed no improvement in fractional-shift
     repeatability.
+
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
 
     Raises:
         ValueError: Empty, invalid-shape, nonfinite or out-of-range input.

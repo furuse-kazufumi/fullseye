@@ -2189,6 +2189,32 @@ def _closed_contour_departures(hit, scoring_field, geometry, count, evidence, sc
     return departures
 
 
+def _deformable_match_reasons(hit):
+    """確認できない縁・曲がり・向きの理由。 / Reasons for unconfirmed edges, bend or direction."""
+    from reasons import reason
+
+    found = []
+    if not hit["trained_edges_confirmed"]:
+        for code, faint in (("taught_edge_unseen", False), ("taught_edge_faint", True)):
+            parts = [p for p in hit["unconfirmed_parts"] if (p.get("reason") == "low_contrast") == faint]
+            if parts:
+                found.append(reason(code, "trained_edges_confirmed", count=len(parts),
+                                    where=max(parts, key=lambda p: p["length"])["center"]))
+    if not hit["field_confirmed"]:
+        found.append(reason("bend_unproven", "field_confirmed"))
+    if hit["ambiguous"]:
+        found.append(reason("rival_pose", "ambiguous"))
+    return found
+
+
+def _deformable_miss(result):
+    """見つからなかった結果に理由を付ける。 / Add the reason to a miss."""
+    from reasons import reason
+
+    result["reasons"] = [reason("no_match", "found", score=float(result["score"]))]
+    return result
+
+
 def find_deformable_shape_model(model, image, *, angles=None, max_displacement=None,
                                 max_slope=0.25, min_score=0.5, min_explained=0.55, max_matches=1,
                                 grid_pitch=None, smooth_sigma=None):
@@ -2348,6 +2374,10 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     長さの 3%、4.5%、6% の公称 S 字振幅で全数を検出し、7.5% で全数を見失った。
     別の 2 部品では、縁の最長幅の 7.42–7.45% の実測変位で真の角度だけでは両方とも未検出。
     真の角度の周囲を 3 度刻みで 11 角度探索すると両方を検出した。
+
+    ``reasons`` は決まらなかった答えの理由の並びで、全部決まれば空。``fullseye.explain_result(result)`` で文になる。
+    ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
+    ``fullseye.explain_result(result, lang="en")`` puts it into words.
     """
     from argcheck import integer_in_open
 
@@ -2372,7 +2402,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     model_pts, model_normals = model["pts"], model["grad"]
     template = model["template"]
     if len(model_pts) < 3:
-        return result
+        return _deformable_miss(result)
     edge_mask = np.zeros(template.shape, dtype=bool)
     edge_mask[tuple(model_pts.T)] = True
     components = ndimage.label(edge_mask, structure=np.ones((3, 3), dtype=bool))[0]
@@ -2381,7 +2411,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
     quality_args = (groups, counts, min_score, min_explained)
     size = np.ptp(model_pts, axis=0).max()
     if size < 1:
-        return result
+        return _deformable_miss(result)
     scale = max(0.65, size / 200)
     cap = size * 0.08 if max_displacement is None else max_displacement
     pitch = size * 0.15 if grid_pitch is None else grid_pitch
@@ -2398,7 +2428,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
         lo = max(0.0, points[:, axis].min())
         hi = min(size - 1.0, points[:, axis].max())
         if hi - lo < 1:
-            return result
+            return _deformable_miss(result)
         axes.append(np.linspace(lo, hi, min(9, int(np.ceil((hi - lo) / pitch)) + 1)))
     span = np.ptp(points, axis=0)
     longitudinal = points[:, int(np.argmax(span))]
@@ -2422,7 +2452,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
         search = _clipped_deformable_seeds(model, img, angles, pivot, span, max_matches, min_score, min_contrast)
         first = next(search, None)
         if first is None:
-            return result
+            return _deformable_miss(result)
     (_, place, angle, _), legacy, _ = first
     exact = False
     if max_matches == len(angles) == 1 and legacy and angle % 360 == 0:
@@ -2532,6 +2562,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
                     hit, scoring_field, geometry, len(groups), evidence, verify_scale, min_contrast,
                     _deformable_frame(hit, pivot, center, origin))
             hit.update(confirmation)
+            hit["reasons"] = _deformable_match_reasons(hit)
             hit.pop("_polarity")
             hit["row"] += float(start[0])
             hit["col"] += float(start[1])
@@ -2539,6 +2570,7 @@ def find_deformable_shape_model(model, image, *, angles=None, max_displacement=N
         result.update(matches[0], matches=matches)
     else:
         result.update(score=best_miss[1], explained_fraction=best_miss[2])
+        return _deformable_miss(result)
     return result
 
 
