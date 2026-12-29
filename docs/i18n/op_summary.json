@@ -2120,7 +2120,7 @@
    "hi": "Local thresholding। Local mean (window भुजा ``_k(a)`` वाला ``uniform_filter``) में offset ``(b-0.5)*0.4`` जोड़कर उसे threshold बनाता है ―― असमान रोशनी वाली image में भी local contrast से foreground निकाल सकता है। HALCON के ``dyn_threshold`` (Segment an image using a local threshold.) के समकक्ष है।"
   },
   "2d/eccentricity": {
-   "fp": "d63842dfd200",
+   "fp": "23d82a35f078",
    "en": "Returns the three ellipse-derived shape features ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` data kind (a single scalar cannot carry three values — the same shape as ``area_center``).",
    "zh": "以 ``match`` 排序的 3 分量向量返回三个由椭圆参数导出的形状特征 ``(Anisometry, Bulkiness, StructureFactor)``(单个标量无法表示三个值,与 ``area_center`` 形式相同)。",
    "tw": "以 ``match`` 排序的 3 分量向量回傳三個由橢圓參數導出的形狀特徵 ``(Anisometry, Bulkiness, StructureFactor)``(單一純量無法表示三個值,與 ``area_center`` 形式相同)。",
@@ -2129,7 +2129,7 @@
    "hi": "Ellipse parameters से निकले 3 shape संकेतक ``(Anisometry, Bulkiness, StructureFactor)`` को ``match`` डेटा प्रकार के 3-component vector के रूप में लौटाता है (1 scalar से 3 मान नहीं दर्शाए जा सकते, इसलिए ``area_center`` जैसा ही रूप)।"
   },
   "2d/eccentricity_xld": {
-   "fp": "2f8de805b24b",
+   "fp": "9484799eb986",
    "en": "Contour counterpart of ``eccentricity``. For the largest contour it returns ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` data kind. **The same three values and the same formulas as** HALCON's ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.).",
    "zh": "``eccentricity`` 的轮廓版。对最大的轮廓以 ``match`` 排序的 3 分量向量返回 ``(Anisometry, Bulkiness, StructureFactor)``。与 HALCON 的 ``eccentricity_xld``(Shape features derived from the ellipse parameters of contours or polygons.)**是同样的三个值、同样的公式**。",
    "tw": "``eccentricity`` 的輪廓版。對最大的輪廓以 ``match`` 排序的 3 分量向量回傳 ``(Anisometry, Bulkiness, StructureFactor)``。與 HALCON 的 ``eccentricity_xld``(Shape features derived from the ellipse parameters of contours or polygons.)**是同樣的三個值、同樣的公式**。",
@@ -2210,7 +2210,7 @@
    "hi": "Sigma filter (Lee प्रकार) से noise दमन। Window के mean से अंतर threshold (0.05 से 0.4, b से बदलता है) से कम वाले pixels को ही इस्तेमाल करके फिर से औसत लेता है, और बहुत अलग pixels (salt-and-pepper noise आदि) का असर हटाता है। Window में ऐसे pixels न हों तो मूल मान ही लौटाता है। a window के आकार को 3/5/7/9 में बदलता है।"
   },
   "2d/elliptic_axis": {
-   "fp": "1388c36c91a7",
+   "fp": "474dffe8684a",
    "en": "Returns ``(Ra, Rb, Phi)`` of the equivalent ellipse of the region (the ellipse with the same moments of inertia) as a 3-component vector of ``match`` data kind — ``Ra``/``Rb`` are the major and minor semi-axes in **pixels**, ``Phi`` is the angle of the major axis (radians, counter-clockwise from the column axis). The same three values as HALCON's ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.).",
    "zh": "以 ``match`` 排序的 3 分量向量返回区域等价椭圆(惯性矩相同的椭圆)的 ``(Ra, Rb, Phi)``—— ``Ra``/``Rb`` 是长半轴与短半轴(**像素**),``Phi`` 是主轴的角度(弧度,从列轴逆时针)。与 HALCON 的 ``elliptic_axis``(Calculate the parameters of the equivalent ellipse.)是同样的三个值。",
    "tw": "以 ``match`` 排序的 3 分量向量回傳區域等價橢圓(慣性矩相同的橢圓)的 ``(Ra, Rb, Phi)``—— ``Ra``/``Rb`` 是長半軸與短半軸(**像素**),``Phi`` 是主軸的角度(弧度,從列軸逆時針)。與 HALCON 的 ``elliptic_axis``(Calculate the parameters of the equivalent ellipse.)是同樣的三個值。",
@@ -2219,7 +2219,7 @@
    "hi": "Region के equivalent ellipse (जिसका moment of inertia मेल खाता है) के ``(Ra, Rb, Phi)`` को ``match`` डेटा प्रकार के 3-component vector के रूप में लौटाता है —— ``Ra``/``Rb`` major radius और minor radius (**pixels** में) हैं, ``Phi`` principal axis का कोण है (radians, column axis से anticlockwise)। HALCON के ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.) वाले ही 3 मान।"
   },
   "2d/elliptic_axis_xld": {
-   "fp": "3bd51672c1af",
+   "fp": "23ad57cffaba",
    "en": "Fits an ellipse to the contour with the most points (``cv2.fitEllipse``) and returns ``(Ra, Rb, Phi)`` as a 3-component ``match`` data kind vector — ``Ra``/``Rb`` are the semi-major and semi-minor axes [px], ``Phi`` the main-axis angle (radians, from the column axis **counter-clockwise on screen** with rows pointing down, greater than -π/2 and at most π/2). The same three values as HALCON's ``elliptic_axis_xld`` (Parameters of the equivalent ellipse of contours or polygons.).",
    "zh": "对点数最多的那条轮廓拟合椭圆(``cv2.fitEllipse``),以 ``match`` 类型的 3 分量向量返回 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 为长半轴、短半轴 [px],``Phi`` 为主轴角(弧度,从列轴起**在屏幕上逆时针**,行向下,大于 -π/2 且不超过 π/2)。与 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)为相同的 3 个值。",
    "tw": "對點數最多的那條輪廓擬合橢圓(``cv2.fitEllipse``),以 ``match`` 型別的 3 分量向量回傳 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 為長半軸、短半軸 [px],``Phi`` 為主軸角(弧度,從欄軸起**在螢幕上逆時針**,列向下,大於 -π/2 且不超過 π/2)。與 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)為相同的 3 個值。",
@@ -2779,7 +2779,7 @@
    "hi": "वृत्ताकार (disk, radius ``_rad(a)``=1 से 4) structuring element से grayscale erosion (gray erosion) —— window के न्यूनतम मान से बदलता है। b इस्तेमाल नहीं होता।"
   },
   "2d/gray_histo_abs": {
-   "fp": "a8baa0edbb1d",
+   "fp": "6bff143ebfc3",
    "en": "Returns the standard deviation of the image's gray levels (``x.std()``). HALCON's ``gray_histo_abs`` (Calculate the gray value distribution.) is originally an operator that returns the entire histogram (bin counts for each gray level), but this stand-in summarizes it not as the histogram itself but as a single scalar -- the standard deviation representing the spread of the distribution (an approximation, due to the contractual constraint that this pipeline's ``feature`` data kind must be a single scalar).",
    "zh": "返回图像灰度的标准差(``x.std()``)。HALCON 的 ``gray_histo_abs``(Calculate the gray value distribution.)本来是返回整个直方图(各灰度级的柱状计数)的算子,但这个代替实现并非直方图本身,而是概括为表示分布离散程度的标准差这一个标量(近似——这是因为该流水线中 ``feature`` 排序必须是单一标量这一契约上的限制)。",
    "tw": "回傳影像灰階的標準差(``x.std()``)。HALCON 的 ``gray_histo_abs``(Calculate the gray value distribution.)原本是回傳整個直方圖(各灰階的柱狀計數)的運算子,但此替代實作並非直方圖本身,而是概括為代表分佈離散程度的標準差這一個純量(近似——這是因為此流水線的 ``feature`` 排序必須是單一純量的契約限制)。",

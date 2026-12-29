@@ -442,7 +442,7 @@ def test_the_descriptions_of_the_operators_say_data_kind():
         "image", "region", "feature", "match", "table", "points", "mesh", "qimage", "rgbimage", "matrix", "keypoints", "measurement"},
         key=len, reverse=True))
     old = re.compile(r"(?:``(?:%s)``|\b(?:image|feature|region|data|declared|input|output))[ -][Ss]orts?(?![A-Za-z_])|"
-                     r"[Ss]ort ``(?:%s)``" % (kinds, kinds))
+                     r"[Ss]ort ``(?:%s)``|``(?:%s)`` ?ソート" % (kinds, kinds, kinds))
     texts = [(r["name"], "source", r.get("doc") or "") for r in records]
     for table in (opdocs.summary_i18n(), opdocs.rest_i18n()):
         texts += [(key, lang, text) for key, entry in table.items() for lang, text in entry.items() if isinstance(text, str)]

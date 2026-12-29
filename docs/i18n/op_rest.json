@@ -5335,7 +5335,7 @@
    "hi": "``a``, ``b`` का उपयोग नहीं होता।"
   },
   "2d/area_center": {
-   "fp": "5860940bf9b9",
+   "fp": "b74fba9808b5",
    "en": "Because a single scalar cannot carry (Area, Row, Column), it returns a ``match`` data kind (a 1-D vector, the same shape as ``ncc_locate``), unlike the other region feature ops. An empty region gives ``(0, (H-1)/2, (W-1)/2)`` (zero area, centre = the pixel coordinates of the image centre) — fail-soft.\n\n★Until 2026-09-26 all three components were divided by the image size into 0–1 values (area ratio, normalised centroid). They are now in pixels (``docs/hardening/dimensional-features-were-normalised.md``). If you need normalised values, divide the area by ``H*W``, the row by ``H-1`` and the column by ``W-1``.\n\n``a`` and ``b`` are unused.\n\nRaises:\n    FsValueError: The image contains NaN / inf.",
    "zh": "由于单个标量无法表示 (Area, Row, Column),本 op 以 ``match`` 类型(一维向量,与 ``ncc_locate`` 同形)返回,这一点与其他 region 特征 op 不同。区域为空时返回 ``(0, (H-1)/2, (W-1)/2)``(面积为零、中心 = 图像中心的像素坐标),为 fail-soft 规格。\n\n★直到 2026-09-26,3 个分量都除以图像尺寸,返回 0〜1 的值(面积比、归一化质心)。现在为像素单位(``docs/hardening/dimensional-features-were-normalised.md``)。若需要归一化值,把面积除以 ``H*W``、行除以 ``H-1``、列除以 ``W-1``。\n\n``a``、``b`` 未使用。\n\n???\n    FsValueError????? NaN / inf?",
    "tw": "由於單一純量無法表示 (Area, Row, Column),本 op 以 ``match`` 型別(一維向量,與 ``ncc_locate`` 同形)回傳,這一點與其他 region 特徵 op 不同。區域為空時回傳 ``(0, (H-1)/2, (W-1)/2)``(面積為零、中心 = 影像中心的像素座標),為 fail-soft 規格。\n\n★直到 2026-09-26,3 個分量都除以影像尺寸,回傳 0〜1 的值(面積比、正規化重心)。現在為像素單位(``docs/hardening/dimensional-features-were-normalised.md``)。若需要正規化值,把面積除以 ``H*W``、列除以 ``H-1``、欄除以 ``W-1``。\n\n``a``、``b`` 未使用。\n\n???\n    FsValueError????? NaN / inf?",
@@ -5641,7 +5641,7 @@
    "hi": "``a`` random seed (= noise का pattern) को, और ``b`` noise की ताकत (standard deviation)\nको बदलता है। दोनों का उपयोग होता है, लेकिन ``a`` का अर्थ \"ताकत\" नहीं बल्कि \"pattern\"\nहै, यह बात इसे अन्य ops से अलग करती है।"
   },
   "2d/area_center_xld": {
-   "fp": "3d2d54954bf1",
+   "fp": "8107ddcb60ee",
    "en": "The area comes from the shoelace formula; the centroid is the **centroid of the enclosed area**, not the mean of the points. Returned as a ``match`` data kind 1-D vector (the same shape as ``area_center``).\n\n★Until 2026-09-26 it returned only the area, divided by the total number of image pixels, as one scalar (``docs/hardening/dimensional-features-were-normalised.md``).\n\n``a`` and ``b`` are unused. If no contour has 3 or more points it returns 0 (a scalar).",
    "zh": "面积用鞋带公式,质心不是点的平均,而是**所围面积的质心**。以 ``match`` 类型的一维向量返回(与 ``area_center`` 同形)。\n\n★直到 2026-09-26,只返回面积除以图像总像素数的 1 个标量(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``、``b`` 未使用。没有 3 点以上的轮廓时返回 0(标量)。",
    "tw": "面積用鞋帶公式,重心不是點的平均,而是**所圍面積的重心**。以 ``match`` 型別的一維向量回傳(與 ``area_center`` 同形)。\n\n★直到 2026-09-26,只回傳面積除以影像總像素數的 1 個純量(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``、``b`` 未使用。沒有 3 點以上的輪廓時回傳 0(純量)。",

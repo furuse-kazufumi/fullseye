@@ -195,7 +195,7 @@ SYSTEM_PARAMS = {
     "mcp_handle_max_bytes": {"values": (67108864, 134217728), "default": 134217728, "tightens_only": True,
                               "affects_numbers": False, "applied_by": ("fullseye/mcp/handles.py",), "doc": "LRU byte cap for live MCP handles."},
     "mcp_pipeline_max_intermediate_bytes": {"values": (67108864, 134217728), "default": 134217728, "tightens_only": True,
-                              "affects_numbers": False, "applied_by": ("fullseye/mcp/server.py",), "doc": "Cumulative byte cap for outputs produced by one MCP pipeline request."},
+                              "affects_numbers": False, "applied_by": ("fullseye/mcp/server.py", "fullseye/mcp/tables.py"), "doc": "Cumulative byte cap for outputs produced by one MCP pipeline request."},
     "mcp_stack_max_pixels": {"values": (16777216, 33554432), "default": 33554432, "tightens_only": True,
                               "affects_numbers": False, "applied_by": ("fullseye/mcp/server.py", "fullseye/mcp/handles.py"),
                               "doc": "Pixel cap for MCP image loads, stacks, and operation outputs (image headers are checked before decoding)."},

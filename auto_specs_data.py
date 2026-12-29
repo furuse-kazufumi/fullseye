@@ -529,7 +529,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'out_sort': 'match',
   'shape': 'region_feat',
   'params': {'metric': 'anisometry'},
-  'doc': '領域に等価な楕円(equivalent ellipse、慣性モーメントが一致する楕円)の``(Ra, Rb, Phi)`` を ``match`` ソートの 3 '
+  'doc': '領域に等価な楕円(equivalent ellipse、慣性モーメントが一致する楕円)の``(Ra, Rb, Phi)`` を ``match`` データ種の 3 '
          '成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径(**画素**)、``Phi`` は主軸の角(ラジアン、列軸から反時計回り)。HALCON の '
          '``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.)と同じ 3 値。\n'
          '\n'
