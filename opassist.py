@@ -1852,7 +1852,7 @@ def _facade_callables():
             return ()
     out = []
     for n in getattr(fs, "__all__", ()):
-        obj = getattr(fs, n, None)
+        obj = vars(fs).get(n)
         if obj is None or isinstance(obj, types.ModuleType) or not callable(obj):
             continue
         out.append((n, obj))

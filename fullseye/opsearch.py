@@ -1254,7 +1254,7 @@ def _next_call_skeleton(row: dict, surface: str = "mcp") -> str:
                 "fullseye_pipeline(handle=<scene_handle>, template_handle=<template_handle>, "
                 "stages=[{\"op\":%r}])" % op)
     if sort in ("seq<image>", "polsweep", "images"):
-        loader = "fullseye_load_stack(paths=[...], sort=%r)" % sort
+        loader = "fullseye_load_stack(paths=[...], data_kind=%r)" % sort
     elif sort in ("image", "color"):
         loader = "fullseye_load_image(path=...)"
     else:
