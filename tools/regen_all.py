@@ -1272,8 +1272,11 @@ def _trace_one(argv) -> int:
     repo 内で開いた/書いたパスを OUT.json に落とす。子プロセスは追わない(鎖の段は使わない)。"""
     import json
     import runpy
+    import tempfile
     out, script, rest = argv[0], argv[1], argv[2:]
     rd, wr = set(), set()
+    created_in_temp = set()
+    temp = _rel_in_root(tempfile.gettempdir())
     _W = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 
     def hook(ev, args):
@@ -1288,6 +1291,8 @@ def _trace_one(argv) -> int:
                 writing = any(c in str(mode) for c in "wax+")
             if writing and "__pycache__" in str(args[0]):
                 return   # ★import が .pyc を書くのは段の出力ではない(新しい .py を足した直後の初回だけ X.py を「書いた」と誤検出した)
+            if writing and temp and rel.startswith(temp + "/") and not os.path.lexists(args[0]):
+                created_in_temp.add(rel)
             (wr if writing else rd).add(rel)
         elif ev == "os.rename":
             if "__pycache__" in str(args[1]):
@@ -1298,8 +1303,11 @@ def _trace_one(argv) -> int:
                 wr.add(dst)
 
     def dump(rc):
+        # 一時領域で作成・削除されたファイルは成果物ではない。記録自体も書き込み前に集計する。
+        # Omit ephemeral files in TMP and snapshot the audit before writing its own trace.
+        writes = sorted(p for p in wr if p not in created_in_temp or os.path.lexists(os.path.join(_ROOT, p)))
         with open(out, "w", encoding="utf-8") as f:
-            json.dump({"script": script, "rc": rc, "r": sorted(rd), "w": sorted(wr)}, f,
+            json.dump({"script": script, "rc": rc, "r": sorted(rd), "w": writes}, f,
                       ensure_ascii=False)
 
     real_exit = os._exit

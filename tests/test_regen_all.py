@@ -285,6 +285,33 @@ def test_trace_counts_cached_imports_as_the_module():
     assert RA._rel_in_root(os.path.dirname(ROOT)) is None
 
 
+def test_trace_keeps_persistent_writes_when_temp_is_inside_root(tmp_path):
+    """Record outputs while omitting temporary and trace files. / 一時ファイルと監査記録を除いて成果物を記録する。"""
+    import json
+    import subprocess
+
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    trace = scratch / "trace.json"
+    (scratch / "existing").touch()
+    (tmp_path / "stage.py").write_text(
+        "from pathlib import Path\n"
+        "for name in ('ephemeral', 'persistent', 'existing'):\n"
+        "    path = Path('scratch') / name\n"
+        "    path.write_text('data')\n"
+        "    if name != 'persistent':\n"
+        "        path.unlink()\n",
+        encoding="utf-8",
+    )
+    launch = ("import sys; from tools import regen_all; "
+              "regen_all._ROOT = sys.argv[1]; sys.exit(regen_all._trace_one(sys.argv[2:]))")
+    env = dict(os.environ, PYTHONPATH=ROOT, TMPDIR=str(scratch), TEMP=str(scratch), TMP=str(scratch))
+    run = subprocess.run([sys.executable, "-c", launch, str(tmp_path), str(trace), "stage.py"],
+                         cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(trace.read_text(encoding="utf-8"))["w"] == ["scratch/existing", "scratch/persistent"]
+
+
 def test_every_chain_stage_is_traced_for_real(tmp_path):
     """`--_trace` の入口が本当に open を拾うこと。木を書き換えないよう、`--md` を付けない
     conversion_matrix(要約を標準出力に出すだけ = 2026-10-15 まで鎖が回していた形)で走らせ、
