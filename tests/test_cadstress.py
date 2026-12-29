@@ -282,7 +282,7 @@ def test_step_inner_shell(read_generated_step, inward):
         assert part["centroid_mm"] == pytest.approx((192 * np.array([4, 3, 0]) - 8 * np.array([2, 2, 0])) / (192 - 8))
     else:
         assert part["volume_mm3"] is None and part["centroid_mm"] is None
-        assert part["warnings"]
+        assert len(part["warnings"]) > 0
         assert any("Housing" in w and "triangles face away from the cavity" in w for w in part["warnings"])
 
 
@@ -323,7 +323,7 @@ def test_step_with_bad_part_withholds_mass_properties(tmp_path, monkeypatch, def
     data = _test_glb(nodes, (v / 1000, f), (v / 1000, bad))
     part = C.cad_read_step(path)
     assert part["volume_mm3"] is None and part["centroid_mm"] is None
-    assert part["warnings"]
+    assert len(part["warnings"]) > 0
     assert any("defective casting" in w and diagnostic in w for w in part["warnings"])
     assert all("0 open edges" not in w for w in part["warnings"])
     with pytest.raises(ValueError, match="no valid solid volume"):
