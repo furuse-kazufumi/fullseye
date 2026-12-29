@@ -498,17 +498,19 @@ def test_a_visible_hand_or_arm_is_not_set_aside_as_a_blend(size, gap):
     assert r["status"] != "nothing_found_nearer"
 
 
+ROOM_WALLS = [((-3100, -3100, -50), (-3000, 3100, 3100)), ((3000, -3100, -50), (3100, 3100, 3100)),
+              ((-3100, -3100, -50), (3100, -3000, 3100)), ((-3100, 3000, -50), (3100, 3100, 3100))]
+
+
 def _noisy_cell(objects=(), missing=0.0, seed=0, fixtures=None, **changes):
     """Five 160 x 120 views of the ring cell with noise growing as the square of the depth, not truncated."""
     rng = np.random.default_rng(seed)
     cams = [camera((100.0, 50.0, 2500.0), (0.0, 0.0, 500.0))]
     cams += [camera((1900 * math.cos(a), 1900 * math.sin(a), 1200.0), (0.0, 0.0, 500.0)) for a in np.arange(4) * 1.57 + .4]
     robot = {"capsules": [((0, 0, -80), (0, 0, 600), 80.0), ((0, 0, 600), (250, 0, 700), 50.0)]}
-    walls = [((-3100, -3100, -50), (-3000, 3100, 3100)), ((3000, -3100, -50), (3100, 3100, 3100)),
-             ((-3100, -3100, -50), (3100, -3000, 3100)), ((-3100, 3000, -50), (3100, 3100, 3100))]
     shots = []
     for c in cams:
-        z = depth_image(c, capsules=robot["capsules"] + list(objects), boxes=walls, floor_z_mm=0.0)
+        z = depth_image(c, capsules=robot["capsules"] + list(objects), boxes=ROOM_WALLS, floor_z_mm=0.0)
         z = z + rng.normal(size=z.shape) * 2e-6 * z ** 2
         z[rng.random(z.shape) < missing] = np.nan
         shots.append(dict(c, depth_mm=z))
@@ -554,3 +556,75 @@ def test_zero_means_not_measured_unless_the_caller_says_nothing_in_range():
     assert separation_check(shots, robot, **dict(args, zero_depth="nothing_in_range"))["status"] == "nothing_found_nearer"
     with pytest.raises(ValueError, match="needs max_range_mm"):
         separation_check(shots, robot, **dict(args, max_range_mm=None, zero_depth="nothing_in_range"))
+
+
+def _shared_noise(rng, shape, width):
+    """Noise that is the same over blocks of width x width pixels."""
+    dy, dx = rng.integers(0, width, 2)
+    values = rng.normal(size=(shape[0] // width + 2, shape[1] // width + 2))
+    return np.kron(values, np.ones((width, width)))[dy:dy + shape[0], dx:dx + shape[1]]
+
+
+@pytest.mark.parametrize("width", [1, 4, 8])
+def test_depth_noise_measures_sd_and_the_width_noise_is_shared_over(width):
+    rng = np.random.default_rng(2)
+    frames = 2000.0 + 10.0 * np.stack([_shared_noise(rng, (60, 80), width) for _ in range(100)])
+    frames[:, :3] = 0.0
+    out = separation.depth_noise(frames)
+    assert out["median_sd_mm"] == pytest.approx(10.0, rel=.05)
+    assert out["noise_correlation_px"] == pytest.approx(width, rel=.1)
+    assert np.isnan(out["sd_mm"][:3]).all() and out["pixels"] == 57 * 80
+    with pytest.raises(ValueError, match="at least 10"):
+        separation.depth_noise(frames[:5])
+
+
+def test_a_block_of_shared_noise_is_a_group_only_for_independent_pixels():
+    mask = np.zeros((120, 160), dtype=bool)
+    mask[40:46, 50:56] = True
+    deviation = np.where(mask, 3.6, 0.0)
+    for width, found in ((1.0, True), (6.0, False)):
+        _, _, large, chance = separation._split_by_chance(mask, deviation, mask.size, 3.0, True, width)
+        assert large.any() == found and chance.sum() == (0 if found else 36)
+    _, _, large, _ = separation._split_by_chance(mask, 3 * deviation, mask.size, 3.0, True, 6.0)
+    assert large.sum() == 36
+
+
+def test_an_empty_cell_with_shared_noise_is_answered():
+    rng = np.random.default_rng(3)
+    shots, robot, args = _noisy_cell()
+    for c in shots:
+        true = depth_image(c, capsules=robot["capsules"], boxes=ROOM_WALLS, floor_z_mm=0.0)
+        c["depth_mm"] = true + 2e-6 * true ** 2 * _shared_noise(rng, true.shape, 4)
+    assert separation_check(shots, robot, noise_correlation_px=4.0, **args)["status"] == "nothing_found_nearer"
+    with pytest.raises(ValueError, match="1 .independent"):
+        separation_check(shots, robot, noise_correlation_px=0.5, **args)
+
+
+def test_rays_get_more_allowance_when_noise_is_shared():
+    k = [separation._ray_sigmas(3.0, w) for w in (1.0, 2.0, 4.0, 8.0)]
+    assert k[0] == 3.0 and k == sorted(k) and k[-1] < 6.0
+
+
+def test_near_object_is_named_thin_and_the_reading_at_a_step_is_marked():
+    rod = ((450.0, 0.0, 100.0), (450.0, 0.0, 1300.0), 20.0)
+    shots, robot, args = _noisy_cell([rod])
+    r = separation_check(shots, robot, **args)
+    assert r["status"] == "too_close" and r["only_thinner_than_declared"] is True
+    assert r["near_width_mm"] < 150 and r["nearest_occupied"]["edge_blend"] is True
+    person = ((500.0, 0.0, 150.0), (500.0, 0.0, 1500.0), 150.0)
+    shots, robot, args = _noisy_cell([person])
+    r = separation_check(shots, robot, **args)
+    assert r["status"] == "too_close" and r["only_thinner_than_declared"] is False
+    assert r["nearest_clean"]["distance_mm"] >= r["nearest_occupied"]["distance_mm"]
+
+
+def test_unknown_says_what_to_change():
+    shots, robot, args = _noisy_cell(missing=0.4)
+    few = separation_check(shots[:2], robot, **args)
+    assert few["status"] == "unknown"
+    assert any("no return" in a for a in few["advice"]) and any("Only 2 camera" in a for a in few["advice"])
+    small = separation_check(shots, robot, **dict(args, bounds_mm=[[-400, -400, 0], [400, 400, 900]]))
+    if small["status"] == "unknown":
+        assert any("bounds_mm" in a and "at least" in a for a in small["advice"])
+    with pytest.raises(ValueError, match="Use voxel_mm of at most 115.5"):
+        separation_check(shots, robot, **dict(args, voxel_mm=150.0))
