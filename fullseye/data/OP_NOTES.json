@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4054,
- "n_notes": 4060,
+ "n_ops": 4055,
+ "n_notes": 4061,
  "notes": {
   "vol_dilate": [
    {
@@ -42877,6 +42877,16 @@
     "in": "table",
     "out": "table",
     "path": "docs/ops/solidconv/section/section_holes.md"
+   }
+  ],
+  "section_wall_thickness": [
+   {
+    "op": "section_wall_thickness",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/section_wall_thickness.md"
    }
   ],
   "mesh_extrude_polygon": [
