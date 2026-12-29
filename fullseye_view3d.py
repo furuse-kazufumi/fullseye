@@ -31,6 +31,7 @@ from typing import NamedTuple
 import numpy as np
 
 from fullseye_view_kinds import _name_to_read
+from fullseye_view_paint import guard_paint
 
 KIND = "3d"
 #: words for ``show(x, kind=...)`` -> what the value is ("" = find out from its shape)
@@ -2219,6 +2220,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._frame is None:
                 self._frame = image(self.frame_rgb(), self._shown)
 
+        @guard_paint
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:                      # "with": a painter that an error leaves open would end the viewer
                 p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
@@ -2528,10 +2530,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             ratio = self.devicePixelRatioF() * scale
             rgb, _, _ = self.draw(ratio, 2 if self.width() * self.height() * ratio * ratio < 6_000_000 else 1, light=light)
             out = image(rgb, ratio)
-            p = QtGui.QPainter(out)
-            p.setFont(self.font())
-            self._write(p, light)
-            p.end()
+            with QtGui.QPainter(out) as p:
+                p.setFont(self.font())
+                self._write(p, light)
             out.setDevicePixelRatio(1.0)
             return out
 

@@ -2158,13 +2158,12 @@ def serve(endpoint):
                 sign = app.windowIcon().pixmap(QtCore.QSize(size, size), 1.0)
                 if sign.isNull():
                     continue
-                pen = QtGui.QPainter(sign)
-                pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                side = sign.width() / sign.devicePixelRatio()
-                pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
-                pen.setBrush(QtGui.QColor(color))
-                pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
-                pen.end()
+                with QtGui.QPainter(sign) as pen:
+                    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                    side = sign.width() / sign.devicePixelRatio()
+                    pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
+                    pen.setBrush(QtGui.QColor(color))
+                    pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
                 self.icon.addPixmap(sign)
 
         def pinned_icon(self):
@@ -3114,18 +3113,17 @@ def program_icon(QtGui, QtCore, folder=None):
             return found
     drawn = QtGui.QPixmap(256, 256)
     drawn.fill(QtCore.Qt.GlobalColor.transparent)
-    pen = QtGui.QPainter(drawn)
-    pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    pen.setPen(QtCore.Qt.PenStyle.NoPen)
-    dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
-    for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
-        pen.setBrush(QtGui.QColor(color))
-        pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
-    pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
-    pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
-    pen.setBrush(QtGui.QColor("#FFF3D6"))
-    pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
-    pen.end()
+    with QtGui.QPainter(drawn) as pen:
+        pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        pen.setPen(QtCore.Qt.PenStyle.NoPen)
+        dark = "#0F203C"                                             # the sign of Fullseye: two rings around a point, cut by a cross
+        for color, radius in ((dark, 128), ("#17B8A6", 119), (dark, 88), ("#F5A623", 73), (dark, 41)):
+            pen.setBrush(QtGui.QColor(color))
+            pen.drawEllipse(QtCore.QPointF(128, 128), radius, radius)
+        pen.fillRect(QtCore.QRectF(123, 6, 10, 244), QtGui.QColor(dark))
+        pen.fillRect(QtCore.QRectF(6, 123, 244, 10), QtGui.QColor(dark))
+        pen.setBrush(QtGui.QColor("#FFF3D6"))
+        pen.drawEllipse(QtCore.QPointF(128, 128), 30, 30)
     return QtGui.QIcon(drawn)
 
 

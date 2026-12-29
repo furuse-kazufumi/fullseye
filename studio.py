@@ -11,7 +11,6 @@ pipeline as a `--ops` string or as Python. It is a thin front-end over the
 """
 from __future__ import annotations
 import ast
-
 import inspect
 import json
 import csv
@@ -51,6 +50,7 @@ import studio_layout
 import studio_project
 import studio_settings
 from defs_io import atomic_write
+from fullseye_view_paint import guard_paint
 from json_safety import _loads_limited
 
 
@@ -5967,13 +5967,16 @@ def _sync_view_class(QtWidgets, QtGui, QtCore):
             super().mouseMoveEvent(e)
             self._sync_hover(e)
 
+        @guard_paint
         def drawForeground(self, painter, rect):
             if self._pm is None and self._msg:
                 painter.save()
-                painter.resetTransform()
-                painter.setPen(QtGui.QColor(_C("muted")))
-                painter.drawText(self.viewport().rect(), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self._msg)
-                painter.restore()
+                try:
+                    painter.resetTransform()
+                    painter.setPen(QtGui.QColor(_C("muted")))
+                    painter.drawText(self.viewport().rect(), QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap, self._msg)
+                finally:
+                    painter.restore()
 
     return SyncView
 
@@ -6252,13 +6255,12 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
             h = max(self.viewport().height(), 300)
             pm = QtGui.QPixmap(w, h)
             pm.fill(QtGui.QColor(_C("chrome")))
-            p = QtGui.QPainter(pm)
-            p.setPen(QtGui.QColor(_C("text")))       # P-20: a clearly readable text colour on the chrome ground
-            f = p.font(); f.setPointSize(13); p.setFont(f)
-            # P-03: wrap long messages (a type-mismatch sentence used to be one line cut off on both sides)
-            p.drawText(pm.rect().adjusted(32, 24, -32, -24),
-                       int(QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap), text)
-            p.end()
+            with QtGui.QPainter(pm) as p:
+                p.setPen(QtGui.QColor(_C("text")))       # P-20: a clearly readable text colour on the chrome ground
+                f = p.font(); f.setPointSize(13); p.setFont(f)
+                # P-03: wrap long messages (a type-mismatch sentence used to be one line cut off on both sides)
+                p.drawText(pm.rect().adjusted(32, 24, -32, -24),
+                           int(QtCore.Qt.AlignCenter | QtCore.Qt.TextWordWrap), text)
             self.set_pixmap(pm)
             self._data = None
             self.reset_zoom()
@@ -6639,56 +6641,56 @@ def _viewer3d_class(QtWidgets, QtGui, QtCore):
             self._frame = None
             self.update()
 
+        @guard_paint
         def paintEvent(self, ev):
             if self._frame is None:
                 self._frame = self.frame_rgb()
             qi = _to_qimage(self._frame, QtGui)
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), QtGui.QColor(_C("bg0")))
-            if qi is not None:
-                # centred, unscaled (frame is already sized to the short side)
-                x0 = (self.width() - qi.width()) // 2
-                y0 = (self.height() - qi.height()) // 2
-                p.drawImage(x0, y0, qi)
-                if (self._wire and self._edges is not None and self._drag is None
-                        and not self._fp_keys):   # skip while walking, like drags
-                    # project only the true vertices (self._V): edges never
-                    # reference the appended face centroids, and _P[:len(V)]
-                    # is exactly _V — identical output, half the projection.
-                    size = qi.width()
-                    if self._fp:                  # perspective wire (walkthrough)
-                        xy, _, vis = viewer3d_project_persp(
-                            self._V, viewer3d_camera_fp(self._fp_yaw, self._fp_pitch),
-                            self._eye, self._fp_fov, size, near=1e-3 * self._radius)
-                        edges = self._edges[fp_visible_edge_mask(self._edges, vis)]
-                    else:                         # orthographic wire (orbit)
-                        xy, _ = viewer3d_project(
-                            self._V, viewer3d_camera(self._yaw, self._pitch),
-                            self._center, self._radius, self._zoom, self._pan, size)
-                        edges = self._edges
-                    pen = QtGui.QPen(QtGui.QColor(23, 184, 166, 90)); pen.setWidthF(1.0)
-                    p.setPen(pen)
-                    for a, b in edges:
-                        p.drawLine(QtCore.QPointF(x0 + xy[a, 0], y0 + xy[a, 1]),
-                                   QtCore.QPointF(x0 + xy[b, 0], y0 + xy[b, 1]))
-            dec = (" · preview %d pts" % self._n_drawn
-                   if 0 < self._n_drawn < self._P.shape[0] else "")
-            head = ("%s · %d pts%s%s"
-                    % (self.info.get("kind"), self.info.get("n_points", self._P.shape[0]),
-                       (" · %d faces" % self.info["n_faces"]) if self._F is not None else "",
-                       dec))
-            if self._fp:
-                hint = (head + " · walk x%.2g · fov %.0f°   WASD=move · Q/E/Space=down/up"
-                        " · Shift=fast · +/-=fov · drag=look · wheel=speed"
-                        " · R=entrance · F=orbit"
-                        % (self._fp_speed, self._fp_fov))
-            else:
-                hint = (head + "   drag=orbit · wheel=zoom · shift/middle-drag=pan"
-                        " · R=reset · F=walk%s"
-                        % (" · W=wire" if self._edges is not None else ""))
-            p.setPen(QtGui.QColor(_C("muted")))
-            p.drawText(8, self.height() - 8, hint)
-            p.end()
+            with QtGui.QPainter(self) as p:
+                p.fillRect(self.rect(), QtGui.QColor(_C("bg0")))
+                if qi is not None:
+                    # centred, unscaled (frame is already sized to the short side)
+                    x0 = (self.width() - qi.width()) // 2
+                    y0 = (self.height() - qi.height()) // 2
+                    p.drawImage(x0, y0, qi)
+                    if (self._wire and self._edges is not None and self._drag is None
+                            and not self._fp_keys):   # skip while walking, like drags
+                        # project only the true vertices (self._V): edges never
+                        # reference the appended face centroids, and _P[:len(V)]
+                        # is exactly _V — identical output, half the projection.
+                        size = qi.width()
+                        if self._fp:                  # perspective wire (walkthrough)
+                            xy, _, vis = viewer3d_project_persp(
+                                self._V, viewer3d_camera_fp(self._fp_yaw, self._fp_pitch),
+                                self._eye, self._fp_fov, size, near=1e-3 * self._radius)
+                            edges = self._edges[fp_visible_edge_mask(self._edges, vis)]
+                        else:                         # orthographic wire (orbit)
+                            xy, _ = viewer3d_project(
+                                self._V, viewer3d_camera(self._yaw, self._pitch),
+                                self._center, self._radius, self._zoom, self._pan, size)
+                            edges = self._edges
+                        pen = QtGui.QPen(QtGui.QColor(23, 184, 166, 90)); pen.setWidthF(1.0)
+                        p.setPen(pen)
+                        for a, b in edges:
+                            p.drawLine(QtCore.QPointF(x0 + xy[a, 0], y0 + xy[a, 1]),
+                                       QtCore.QPointF(x0 + xy[b, 0], y0 + xy[b, 1]))
+                dec = (" · preview %d pts" % self._n_drawn
+                       if 0 < self._n_drawn < self._P.shape[0] else "")
+                head = ("%s · %d pts%s%s"
+                        % (self.info.get("kind"), self.info.get("n_points", self._P.shape[0]),
+                           (" · %d faces" % self.info["n_faces"]) if self._F is not None else "",
+                           dec))
+                if self._fp:
+                    hint = (head + " · walk x%.2g · fov %.0f°   WASD=move · Q/E/Space=down/up"
+                            " · Shift=fast · +/-=fov · drag=look · wheel=speed"
+                            " · R=entrance · F=orbit"
+                            % (self._fp_speed, self._fp_fov))
+                else:
+                    hint = (head + "   drag=orbit · wheel=zoom · shift/middle-drag=pan"
+                            " · R=reset · F=walk%s"
+                            % (" · W=wire" if self._edges is not None else ""))
+                p.setPen(QtGui.QColor(_C("muted")))
+                p.drawText(8, self.height() - 8, hint)
 
         # ---- interaction ---------------------------------------------------- #
         def reset_view(self):
@@ -6998,112 +7000,111 @@ def _icon(QtGui, QtCore, name, color=TEXT, px=40):
     pm = QtGui.QPixmap(px * r, px * r)
     pm.setDevicePixelRatio(r)
     pm.fill(QtCore.Qt.transparent)
-    p = QtGui.QPainter(pm)
-    p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-    s = px / 20.0
-    col = QtGui.QColor(color)
-    pen = QtGui.QPen(col); pen.setWidthF(1.8 * s)
-    pen.setCapStyle(QtCore.Qt.RoundCap); pen.setJoinStyle(QtCore.Qt.RoundJoin)
-    p.setPen(pen); p.setBrush(QtCore.Qt.NoBrush)
+    with QtGui.QPainter(pm) as p:
+        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        s = px / 20.0
+        col = QtGui.QColor(color)
+        pen = QtGui.QPen(col); pen.setWidthF(1.8 * s)
+        pen.setCapStyle(QtCore.Qt.RoundCap); pen.setJoinStyle(QtCore.Qt.RoundJoin)
+        p.setPen(pen); p.setBrush(QtCore.Qt.NoBrush)
 
-    def P(x, y):
-        return QtCore.QPointF(x * s, y * s)
+        def P(x, y):
+            return QtCore.QPointF(x * s, y * s)
 
-    def L(x1, y1, x2, y2):
-        p.drawLine(P(x1, y1), P(x2, y2))
+        def L(x1, y1, x2, y2):
+            p.drawLine(P(x1, y1), P(x2, y2))
 
-    def rect(x, y, w, h, rad=0.0):
-        rr = QtCore.QRectF(x * s, y * s, w * s, h * s)
-        p.drawRoundedRect(rr, rad * s, rad * s) if rad else p.drawRect(rr)
+        def rect(x, y, w, h, rad=0.0):
+            rr = QtCore.QRectF(x * s, y * s, w * s, h * s)
+            p.drawRoundedRect(rr, rad * s, rad * s) if rad else p.drawRect(rr)
 
-    def ell(x, y, w, h, fill=False):
-        if fill:
-            p.setBrush(col)
-        p.drawEllipse(QtCore.QRectF(x * s, y * s, w * s, h * s))
-        p.setBrush(QtCore.Qt.NoBrush)
+        def ell(x, y, w, h, fill=False):
+            if fill:
+                p.setBrush(col)
+            p.drawEllipse(QtCore.QRectF(x * s, y * s, w * s, h * s))
+            p.setBrush(QtCore.Qt.NoBrush)
 
-    def poly(pts, fill=False, close=False):
-        pp = QtGui.QPolygonF([P(a, b) for a, b in pts])
-        if fill:
-            p.setBrush(col); p.drawPolygon(pp); p.setBrush(QtCore.Qt.NoBrush)
-        elif close:
-            p.drawPolygon(pp)
-        else:
-            p.drawPolyline(pp)
+        def poly(pts, fill=False, close=False):
+            pp = QtGui.QPolygonF([P(a, b) for a, b in pts])
+            if fill:
+                p.setBrush(col); p.drawPolygon(pp); p.setBrush(QtCore.Qt.NoBrush)
+            elif close:
+                p.drawPolygon(pp)
+            else:
+                p.drawPolyline(pp)
 
-    def arc(x, y, w, h, start, span):
-        p.drawArc(QtCore.QRectF(x * s, y * s, w * s, h * s), int(start * 16), int(span * 16))
+        def arc(x, y, w, h, start, span):
+            p.drawArc(QtCore.QRectF(x * s, y * s, w * s, h * s), int(start * 16), int(span * 16))
 
-    def glyph(txt, size=11):
-        f = p.font(); f.setPixelSize(int(size * s)); f.setBold(True); p.setFont(f)
-        p.drawText(QtCore.QRectF(0, 0, px, px), QtCore.Qt.AlignCenter, txt)
+        def glyph(txt, size=11):
+            f = p.font(); f.setPixelSize(int(size * s)); f.setBold(True); p.setFont(f)
+            p.drawText(QtCore.QRectF(0, 0, px, px), QtCore.Qt.AlignCenter, txt)
 
-    if name == "open":                                   # folder
-        poly([(3, 15), (3, 7), (8, 7), (9.5, 9), (17, 9), (17, 15)], close=True)
-    elif name == "save":                                 # floppy disk
-        rect(4, 4, 12, 12, 1.2); rect(7, 4, 4.5, 3.6); rect(6.5, 10.5, 7, 4.5)
-    elif name == "image":                                # framed picture
-        rect(4, 5, 12, 10, 1.2); ell(6.3, 7, 2.2, 2.2)
-        poly([(5, 14), (9, 9.5), (11, 12), (13, 10), (15, 14)])
-    elif name == "demo":                                 # sparkle (synthetic)
-        poly([(8, 3), (9.2, 6.8), (13, 8), (9.2, 9.2), (8, 13), (6.8, 9.2), (3, 8), (6.8, 6.8)], fill=True)
-        poly([(15, 12), (15.7, 14.3), (18, 15), (15.7, 15.7), (15, 18), (14.3, 15.7), (12, 15), (14.3, 14.3)], fill=True)
-    elif name == "play":                                 # single triangle
-        poly([(7, 5), (7, 15), (15, 10)], fill=True)
-    elif name == "playplay":                             # run-all: two triangles
-        poly([(5, 5), (5, 15), (11, 10)], fill=True); poly([(11, 5), (11, 15), (17, 10)], fill=True)
-    elif name == "playone":                              # run-once: play in circle
-        ell(3, 3, 14, 14); poly([(8, 7), (8, 13), (13.5, 10)], fill=True)
-    elif name == "step":                                 # skip-forward: play + bar
-        poly([(6, 5), (6, 15), (13, 10)], fill=True); L(15, 5, 15, 15)
-    elif name == "reset":                                # skip-back: bar + left triangle
-        L(5, 5, 5, 15); poly([(15, 5), (15, 15), (8, 10)], fill=True)
-    elif name == "up":                                   # chevron up
-        poly([(5, 12.5), (10, 7), (15, 12.5)])
-    elif name == "down":                                 # chevron down
-        poly([(5, 7.5), (10, 13), (15, 7.5)])
-    elif name == "trash":                                # trash can
-        L(4, 6, 16, 6); rect(8, 3.6, 4, 2.2, 0.6)
-        poly([(5.6, 6), (6.6, 16.2), (13.4, 16.2), (14.4, 6)])
-        L(8.6, 8.4, 8.6, 14); L(11.4, 8.4, 11.4, 14)
-    elif name == "zin":                                  # magnifier +
-        ell(4, 4, 9, 9); L(12, 12, 16.5, 16.5); L(8.5, 6, 8.5, 11); L(6, 8.5, 11, 8.5)
-    elif name == "zout":                                 # magnifier −
-        ell(4, 4, 9, 9); L(12, 12, 16.5, 16.5); L(6, 8.5, 11, 8.5)
-    elif name == "fit":                                  # frame corners (fit to window)
-        L(4, 7, 4, 4); L(4, 4, 7, 4); L(16, 7, 16, 4); L(16, 4, 13, 4)
-        L(4, 13, 4, 16); L(4, 16, 7, 16); L(16, 13, 16, 16); L(16, 16, 13, 16)
-    elif name == "actual":                               # 1:1 = square + centre pixel
-        rect(6, 6, 8, 8, 1.0); ell(9.2, 9.2, 1.6, 1.6, fill=True)
-    elif name == "export":                               # up-out of tray (share/export)
-        poly([(4, 11), (4, 16), (16, 16), (16, 11)]); L(10, 3.5, 10, 12)
-        poly([(7, 6.5), (10, 3.5), (13, 6.5)])
-    elif name == "apply":                                # check mark
-        poly([(4.5, 10.5), (8.5, 14.5), (16, 5)])
-    elif name == "sync":                                 # circular arrows
-        arc(5, 5, 10, 10, 55, 250); poly([(14.5, 4.5), (15.2, 8), (11.8, 7)])
-    elif name == "cube":                                 # isometric cube (3-D)
-        poly([(10, 3.5), (16, 7), (10, 10.5), (4, 7)], close=True)
-        L(4, 7, 4, 13.5); L(16, 7, 16, 13.5); L(10, 10.5, 10, 16.5)
-        L(4, 13.5, 10, 16.5); L(16, 13.5, 10, 16.5)
-    elif name == "plus":                                 # add
-        L(10, 5, 10, 15); L(5, 10, 15, 10)
-    elif name == "help":                                 # circled question mark
-        ell(4, 4, 12, 12); glyph("?", 10)
-    elif name == "eye":                                  # perception / view
-        poly([(4, 10), (7, 6.5), (13, 6.5), (16, 10)]); poly([(4, 10), (7, 13.5), (13, 13.5), (16, 10)])
-        ell(8.3, 8, 3.4, 3.4, fill=True)
-    elif name == "more":                                 # vertical ellipsis (popup menu)
-        ell(9.2, 4.2, 1.7, 1.7, fill=True); ell(9.2, 9.2, 1.7, 1.7, fill=True); ell(9.2, 14.2, 1.7, 1.7, fill=True)
-    elif name == "grid":                                 # sample gallery
-        rect(4, 4, 5, 5, 0.8); rect(11, 4, 5, 5, 0.8); rect(4, 11, 5, 5, 0.8); rect(11, 11, 5, 5, 0.8)
-    elif name == "ask":                                  # speech bubble with a question mark: ask an AI
-        poly([(3.2, 3.6), (16.8, 3.6), (16.8, 12.8), (10.2, 12.8), (6.4, 16.6), (6.4, 12.8), (3.2, 12.8)], close=True)
-        _f = p.font(); _f.setPixelSize(int(8 * s)); _f.setBold(True); p.setFont(_f)
-        p.drawText(QtCore.QRectF(3.2 * s, 3.6 * s, 13.6 * s, 9.2 * s), QtCore.Qt.AlignCenter, "?")
-    else:                                                # honest fallback: a dot
-        ell(8.5, 8.5, 3, 3, fill=True)
-    p.end()
+        if name == "open":                                   # folder
+            poly([(3, 15), (3, 7), (8, 7), (9.5, 9), (17, 9), (17, 15)], close=True)
+        elif name == "save":                                 # floppy disk
+            rect(4, 4, 12, 12, 1.2); rect(7, 4, 4.5, 3.6); rect(6.5, 10.5, 7, 4.5)
+        elif name == "image":                                # framed picture
+            rect(4, 5, 12, 10, 1.2); ell(6.3, 7, 2.2, 2.2)
+            poly([(5, 14), (9, 9.5), (11, 12), (13, 10), (15, 14)])
+        elif name == "demo":                                 # sparkle (synthetic)
+            poly([(8, 3), (9.2, 6.8), (13, 8), (9.2, 9.2), (8, 13), (6.8, 9.2), (3, 8), (6.8, 6.8)], fill=True)
+            poly([(15, 12), (15.7, 14.3), (18, 15), (15.7, 15.7), (15, 18), (14.3, 15.7), (12, 15), (14.3, 14.3)], fill=True)
+        elif name == "play":                                 # single triangle
+            poly([(7, 5), (7, 15), (15, 10)], fill=True)
+        elif name == "playplay":                             # run-all: two triangles
+            poly([(5, 5), (5, 15), (11, 10)], fill=True); poly([(11, 5), (11, 15), (17, 10)], fill=True)
+        elif name == "playone":                              # run-once: play in circle
+            ell(3, 3, 14, 14); poly([(8, 7), (8, 13), (13.5, 10)], fill=True)
+        elif name == "step":                                 # skip-forward: play + bar
+            poly([(6, 5), (6, 15), (13, 10)], fill=True); L(15, 5, 15, 15)
+        elif name == "reset":                                # skip-back: bar + left triangle
+            L(5, 5, 5, 15); poly([(15, 5), (15, 15), (8, 10)], fill=True)
+        elif name == "up":                                   # chevron up
+            poly([(5, 12.5), (10, 7), (15, 12.5)])
+        elif name == "down":                                 # chevron down
+            poly([(5, 7.5), (10, 13), (15, 7.5)])
+        elif name == "trash":                                # trash can
+            L(4, 6, 16, 6); rect(8, 3.6, 4, 2.2, 0.6)
+            poly([(5.6, 6), (6.6, 16.2), (13.4, 16.2), (14.4, 6)])
+            L(8.6, 8.4, 8.6, 14); L(11.4, 8.4, 11.4, 14)
+        elif name == "zin":                                  # magnifier +
+            ell(4, 4, 9, 9); L(12, 12, 16.5, 16.5); L(8.5, 6, 8.5, 11); L(6, 8.5, 11, 8.5)
+        elif name == "zout":                                 # magnifier −
+            ell(4, 4, 9, 9); L(12, 12, 16.5, 16.5); L(6, 8.5, 11, 8.5)
+        elif name == "fit":                                  # frame corners (fit to window)
+            L(4, 7, 4, 4); L(4, 4, 7, 4); L(16, 7, 16, 4); L(16, 4, 13, 4)
+            L(4, 13, 4, 16); L(4, 16, 7, 16); L(16, 13, 16, 16); L(16, 16, 13, 16)
+        elif name == "actual":                               # 1:1 = square + centre pixel
+            rect(6, 6, 8, 8, 1.0); ell(9.2, 9.2, 1.6, 1.6, fill=True)
+        elif name == "export":                               # up-out of tray (share/export)
+            poly([(4, 11), (4, 16), (16, 16), (16, 11)]); L(10, 3.5, 10, 12)
+            poly([(7, 6.5), (10, 3.5), (13, 6.5)])
+        elif name == "apply":                                # check mark
+            poly([(4.5, 10.5), (8.5, 14.5), (16, 5)])
+        elif name == "sync":                                 # circular arrows
+            arc(5, 5, 10, 10, 55, 250); poly([(14.5, 4.5), (15.2, 8), (11.8, 7)])
+        elif name == "cube":                                 # isometric cube (3-D)
+            poly([(10, 3.5), (16, 7), (10, 10.5), (4, 7)], close=True)
+            L(4, 7, 4, 13.5); L(16, 7, 16, 13.5); L(10, 10.5, 10, 16.5)
+            L(4, 13.5, 10, 16.5); L(16, 13.5, 10, 16.5)
+        elif name == "plus":                                 # add
+            L(10, 5, 10, 15); L(5, 10, 15, 10)
+        elif name == "help":                                 # circled question mark
+            ell(4, 4, 12, 12); glyph("?", 10)
+        elif name == "eye":                                  # perception / view
+            poly([(4, 10), (7, 6.5), (13, 6.5), (16, 10)]); poly([(4, 10), (7, 13.5), (13, 13.5), (16, 10)])
+            ell(8.3, 8, 3.4, 3.4, fill=True)
+        elif name == "more":                                 # vertical ellipsis (popup menu)
+            ell(9.2, 4.2, 1.7, 1.7, fill=True); ell(9.2, 9.2, 1.7, 1.7, fill=True); ell(9.2, 14.2, 1.7, 1.7, fill=True)
+        elif name == "grid":                                 # sample gallery
+            rect(4, 4, 5, 5, 0.8); rect(11, 4, 5, 5, 0.8); rect(4, 11, 5, 5, 0.8); rect(11, 11, 5, 5, 0.8)
+        elif name == "ask":                                  # speech bubble with a question mark: ask an AI
+            poly([(3.2, 3.6), (16.8, 3.6), (16.8, 12.8), (10.2, 12.8), (6.4, 16.6), (6.4, 12.8), (3.2, 12.8)], close=True)
+            _f = p.font(); _f.setPixelSize(int(8 * s)); _f.setBold(True); p.setFont(_f)
+            p.drawText(QtCore.QRectF(3.2 * s, 3.6 * s, 13.6 * s, 9.2 * s), QtCore.Qt.AlignCenter, "?")
+        else:                                                # honest fallback: a dot
+            ell(8.5, 8.5, 3, 3, fill=True)
     ic = QtGui.QIcon(pm)
     ic.addPixmap(_tinted(QtGui, QtCore, pm, off_colour), QtGui.QIcon.Disabled)
     _ICON_CACHE[key] = ic
@@ -7115,11 +7116,10 @@ def _tinted(QtGui, QtCore, pm, colour):
     out = QtGui.QPixmap(pm.size())
     out.setDevicePixelRatio(pm.devicePixelRatio())
     out.fill(QtCore.Qt.transparent)
-    p = QtGui.QPainter(out)
-    p.drawPixmap(0, 0, pm)
-    p.setCompositionMode(QtGui.QPainter.CompositionMode_SourceIn)
-    p.fillRect(out.rect(), QtGui.QColor(colour))
-    p.end()
+    with QtGui.QPainter(out) as p:
+        p.drawPixmap(0, 0, pm)
+        p.setCompositionMode(QtGui.QPainter.CompositionMode_SourceIn)
+        p.fillRect(out.rect(), QtGui.QColor(colour))
     return out
 
 
@@ -7719,6 +7719,7 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
         def sizeHint(self):
             return QtCore.QSize(self._editor.gutter_width(), 0)
 
+        @guard_paint
         def paintEvent(self, ev):
             self._editor.paint_gutter(ev)
 
@@ -7863,19 +7864,19 @@ def _code_editor_class(QtWidgets, QtGui, QtCore):
                                                   self.gutter_width(), cr.height()))
 
         def paint_gutter(self, ev):
-            p = QtGui.QPainter(self._gutter)
-            p.fillRect(ev.rect(), QtGui.QColor(_C("gutter")))
-            p.setPen(QtGui.QColor(_C("muted")))
-            block = self.firstVisibleBlock()
-            n = block.blockNumber()
-            top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
-            while block.isValid() and top <= ev.rect().bottom():
-                bh = self.blockBoundingRect(block).height()
-                if block.isVisible() and top + bh >= ev.rect().top():
-                    p.drawText(0, int(top), self._gutter.width() - 8,
-                               self.fontMetrics().height(),
-                               QtCore.Qt.AlignRight, str(n + 1))
-                block = block.next(); top += bh; n += 1
+            with QtGui.QPainter(self._gutter) as p:
+                p.fillRect(ev.rect(), QtGui.QColor(_C("gutter")))
+                p.setPen(QtGui.QColor(_C("muted")))
+                block = self.firstVisibleBlock()
+                n = block.blockNumber()
+                top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
+                while block.isValid() and top <= ev.rect().bottom():
+                    bh = self.blockBoundingRect(block).height()
+                    if block.isVisible() and top + bh >= ev.rect().top():
+                        p.drawText(0, int(top), self._gutter.width() - 8,
+                                   self.fontMetrics().height(),
+                                   QtCore.Qt.AlignRight, str(n + 1))
+                    block = block.next(); top += bh; n += 1
 
         def keyPressEvent(self, ev):
             # 候補が出ている間の Enter / Tab / Esc は候補の側が受ける(Qt の QCompleter の作法)
@@ -8006,6 +8007,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
         def sizeHint(self):
             return QtCore.QSize(self._editor.gutter_width(), 0)
 
+        @guard_paint
         def paintEvent(self, ev):
             self._editor.paint_gutter(ev)
 
@@ -8271,36 +8273,35 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
                                                   self.gutter_width(), cr.height()))
 
         def paint_gutter(self, ev):
-            p = QtGui.QPainter(self._gutter)
-            p.fillRect(ev.rect(), QtGui.QColor(_C("gutter")))
-            block = self.firstVisibleBlock()
-            n = block.blockNumber()
-            top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
-            bottom = top + self.blockBoundingRect(block).height()
-            fm = self.fontMetrics()
-            w = self._gutter.width()
-            numw = 16 + fm.horizontalAdvance("9") * max(2, len(str(max(1, self.blockCount()))))
-            while block.isValid() and top <= ev.rect().bottom():
-                if block.isVisible() and bottom >= ev.rect().top():
-                    ln = n + 1
-                    if ln in self.breakpoints:      # breakpoint dot
-                        p.setBrush(QtGui.QColor(self.BREAK)); p.setPen(QtCore.Qt.NoPen)
-                        p.drawEllipse(3, int(top) + (fm.height() - 8) // 2, 8, 8)
-                    p.setPen(QtGui.QColor(_C("err") if ln == self._exec_line else _C("muted")))
-                    p.drawText(0, int(top), numw, fm.height(),
-                               QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, str(ln))
-                    if ln in self._errors:          # 構文エラーの行: ガターの右端に赤い印
-                        p.fillRect(w - 5, int(top), 4, fm.height(), QtGui.QColor(self.BREAK))
-                    ms = self.timings.get(ln)
-                    if ms is not None:              # per-line execution time
-                        p.setPen(QtGui.QColor(_C("accent")))
-                        p.drawText(0, int(top), w - 4, fm.height(),
-                                   QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, "%.1fms" % ms)
-                block = block.next()
-                top = bottom
+            with QtGui.QPainter(self._gutter) as p:
+                p.fillRect(ev.rect(), QtGui.QColor(_C("gutter")))
+                block = self.firstVisibleBlock()
+                n = block.blockNumber()
+                top = self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
                 bottom = top + self.blockBoundingRect(block).height()
-                n += 1
-            p.end()
+                fm = self.fontMetrics()
+                w = self._gutter.width()
+                numw = 16 + fm.horizontalAdvance("9") * max(2, len(str(max(1, self.blockCount()))))
+                while block.isValid() and top <= ev.rect().bottom():
+                    if block.isVisible() and bottom >= ev.rect().top():
+                        ln = n + 1
+                        if ln in self.breakpoints:      # breakpoint dot
+                            p.setBrush(QtGui.QColor(self.BREAK)); p.setPen(QtCore.Qt.NoPen)
+                            p.drawEllipse(3, int(top) + (fm.height() - 8) // 2, 8, 8)
+                        p.setPen(QtGui.QColor(_C("err") if ln == self._exec_line else _C("muted")))
+                        p.drawText(0, int(top), numw, fm.height(),
+                                   QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, str(ln))
+                        if ln in self._errors:          # 構文エラーの行: ガターの右端に赤い印
+                            p.fillRect(w - 5, int(top), 4, fm.height(), QtGui.QColor(self.BREAK))
+                        ms = self.timings.get(ln)
+                        if ms is not None:              # per-line execution time
+                            p.setPen(QtGui.QColor(_C("accent")))
+                            p.drawText(0, int(top), w - 4, fm.height(),
+                                       QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter, "%.1fms" % ms)
+                    block = block.next()
+                    top = bottom
+                    bottom = top + self.blockBoundingRect(block).height()
+                    n += 1
 
         def gutter_click(self, ev):
             block = self.firstVisibleBlock()
@@ -8688,6 +8689,7 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
             self._inline_moved = False
             self._set_runtime({}, None)
 
+        @guard_paint
         def paintEvent(self, ev):
             super().paintEvent(ev)
             lay = self.inline_layout()
@@ -10211,12 +10213,12 @@ def build_window(model=None, start_mode="pipeline"):
         def minimumSizeHint(self):
             return QtCore.QSize(self.fontMetrics().horizontalAdvance("1. …"), super().minimumSizeHint().height())
 
+        @guard_paint
         def paintEvent(self, ev):
-            p = QtGui.QPainter(self)
-            self.style().drawItemText(p, self.contentsRect(), int(self.alignment()) | int(QtCore.Qt.TextSingleLine),
-                                      self.palette(), self.isEnabled(), self.drawn_text(),
-                                      QtGui.QPalette.WindowText)
-            p.end()
+            with QtGui.QPainter(self) as p:
+                self.style().drawItemText(p, self.contentsRect(), int(self.alignment()) | int(QtCore.Qt.TextSingleLine),
+                                          self.palette(), self.isEnabled(), self.drawn_text(),
+                                          QtGui.QPalette.WindowText)
 
     for _txt in FIRST_STEPS_PIPELINE:
         _fs_step = _StepLabel(_txt)        # 折り返さず 1 行(狭い欄では … で終える。全文はツールチップ。最小は「1. …」)
@@ -11189,11 +11191,10 @@ def build_window(model=None, start_mode="pipeline"):
             tw, th = _STAGE_THUMB
             pm = QtGui.QPixmap(tw, th)
             pm.fill(QtGui.QColor(_C("bg1")))
-            pt = QtGui.QPainter(pm)
-            pt.setPen(QtGui.QColor(tone))
-            f = pt.font(); f.setPointSize(13); pt.setFont(f)
-            pt.drawText(pm.rect(), QtCore.Qt.AlignCenter, glyph)
-            pt.end()
+            with QtGui.QPainter(pm) as pt:
+                pt.setPen(QtGui.QColor(tone))
+                f = pt.font(); f.setPointSize(13); pt.setFont(f)
+                pt.drawText(pm.rect(), QtCore.Qt.AlignCenter, glyph)
             ic = _icon_cache[key] = QtGui.QIcon(pm)
         return ic
 
@@ -11205,9 +11206,8 @@ def build_window(model=None, start_mode="pipeline"):
         tw, th = _STAGE_THUMB
         pm = QtGui.QPixmap(tw, th)
         pm.fill(QtGui.QColor(_C("bg1")))
-        pt = QtGui.QPainter(pm)
-        pt.drawImage((tw - w) // 2, (th - h) // 2, qi)
-        pt.end()
+        with QtGui.QPainter(pm) as pt:
+            pt.drawImage((tw - w) // 2, (th - h) // 2, qi)
         return QtGui.QIcon(pm)
 
     def update_stage_icons():
@@ -12504,13 +12504,12 @@ def build_window(model=None, start_mode="pipeline"):
     def _swipe_pixmap(pa, pb, frac):
         out = QtGui.QPixmap(pb)
         cut = int(round(pa.width() * frac))
-        pt = QtGui.QPainter(out)
-        if cut > 0:
-            pt.drawPixmap(0, 0, pa, 0, 0, cut, pa.height())
-        if 0 < cut < pa.width():
-            pt.setPen(QtGui.QPen(QtGui.QColor(_C("annot")), 1))
-            pt.drawLine(cut, 0, cut, pa.height())
-        pt.end()
+        with QtGui.QPainter(out) as pt:
+            if cut > 0:
+                pt.drawPixmap(0, 0, pa, 0, 0, cut, pa.height())
+            if 0 < cut < pa.width():
+                pt.setPen(QtGui.QPen(QtGui.QColor(_C("annot")), 1))
+                pt.drawLine(cut, 0, cut, pa.height())
         return out
 
     def _ab_show_composite():
@@ -14867,16 +14866,20 @@ def build_window(model=None, start_mode="pipeline"):
 
         def _axes_pixmap(h, draw, xticks, yticks, ylab):
             pm = QtGui.QPixmap(W + L + 12, h + B + 8); pm.fill(QtGui.QColor(26, 26, 30))
-            p = QtGui.QPainter(pm)
-            draw(p, L, 4, W, h)
-            p.setPen(QtGui.QColor(200, 200, 200)); p.drawRect(L, 4, W, h)
-            f = p.font(); f.setPointSize(8); p.setFont(f)
-            for v, pos in xticks:
-                xx = L + int(pos * W); p.drawLine(xx, 4 + h, xx, 8 + h); p.drawText(xx - 20, h + 22, "%g s" % v)
-            for v, pos in yticks:
-                yy = 4 + int((1 - pos) * h); p.drawLine(L - 4, yy, L, yy); p.drawText(2, yy + 4, v)
-            p.save(); p.translate(12, 4 + h // 2); p.rotate(-90); p.restore()
-            p.end()
+            with QtGui.QPainter(pm) as p:
+                draw(p, L, 4, W, h)
+                p.setPen(QtGui.QColor(200, 200, 200)); p.drawRect(L, 4, W, h)
+                f = p.font(); f.setPointSize(8); p.setFont(f)
+                for v, pos in xticks:
+                    xx = L + int(pos * W); p.drawLine(xx, 4 + h, xx, 8 + h); p.drawText(xx - 20, h + 22, "%g s" % v)
+                for v, pos in yticks:
+                    yy = 4 + int((1 - pos) * h); p.drawLine(L - 4, yy, L, yy); p.drawText(2, yy + 4, v)
+                p.save()
+                try:
+                    p.translate(12, 4 + h // 2)
+                    p.rotate(-90)
+                finally:
+                    p.restore()
             return pm
 
         dur = len(np.asarray(x).ravel()) / float(rate)
@@ -14952,7 +14955,8 @@ def build_window(model=None, start_mode="pipeline"):
                 img = QtGui.QImage(max(1, int(sz.width() * k * 2)), max(1, int(sz.height() * k * 2)),
                                    QtGui.QImage.Format_ARGB32)
                 img.fill(QtGui.QColor("white"))
-                p = QtGui.QPainter(img); rend.render(p); p.end()
+                with QtGui.QPainter(img) as p:
+                    rend.render(p)
                 lbl = QtWidgets.QLabel()
                 lbl.setPixmap(QtGui.QPixmap.fromImage(img).scaled(int(sz.width() * k) or 1, int(sz.height() * k) or 1,
                                                                   QtCore.Qt.KeepAspectRatio,
@@ -15036,16 +15040,15 @@ def build_window(model=None, start_mode="pipeline"):
         def _hist_pixmap(a):
             counts, _e = _viewer_histogram(a, 64)
             pm = QtGui.QPixmap(256, 120); pm.fill(QtGui.QColor(30, 30, 34))
-            p = QtGui.QPainter(pm)
-            cols = [QtGui.QColor(220, 220, 220)] if counts.shape[0] == 1 else \
-                [QtGui.QColor(230, 80, 80, 160), QtGui.QColor(80, 200, 80, 160), QtGui.QColor(90, 140, 240, 160)]
-            top = max(int(counts.max()), 1)
-            for c, col in zip(counts, cols):
-                p.setPen(QtCore.Qt.NoPen); p.setBrush(col)
-                for i, n in enumerate(c):
-                    hh = int(round(110 * n / top))
-                    p.drawRect(i * 4, 118 - hh, 4, hh)
-            p.end()
+            with QtGui.QPainter(pm) as p:
+                cols = [QtGui.QColor(220, 220, 220)] if counts.shape[0] == 1 else \
+                    [QtGui.QColor(230, 80, 80, 160), QtGui.QColor(80, 200, 80, 160), QtGui.QColor(90, 140, 240, 160)]
+                top = max(int(counts.max()), 1)
+                for c, col in zip(counts, cols):
+                    p.setPen(QtCore.Qt.NoPen); p.setBrush(col)
+                    for i, n in enumerate(c):
+                        hh = int(round(110 * n / top))
+                        p.drawRect(i * 4, 118 - hh, 4, hh)
             return pm
 
         def _load(path):
@@ -16605,22 +16608,21 @@ def build_window(model=None, start_mode="pipeline"):
         pm = QtGui.QPixmap(_VAR_THUMB, _VAR_THUMB)
         pm.fill(QtGui.QColor(_C("bg1")))              # match the panel background
         if cs:
-            p = QtGui.QPainter(pm)
-            p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-            pen = QtGui.QPen(QtGui.QColor(_C("accent"))); pen.setWidthF(1.2); p.setPen(pen)
-            s = (_VAR_THUMB - 2) / max(H, W)          # uniform scale, keep aspect, 1px margin
-            ox, oy = (_VAR_THUMB - s * W) / 2.0, (_VAR_THUMB - s * H) / 2.0
-            for c in cs:
-                try:
-                    pts = np.asarray(c, float)
-                except Exception:
-                    continue                      # a ragged/malformed contour entry is skipped
-                if pts.ndim != 2 or pts.shape[0] < 2 or pts.shape[1] < 2:
-                    continue
-                poly = QtGui.QPolygonF([QtCore.QPointF(ox + pts[i, 1] * s, oy + pts[i, 0] * s)
-                                        for i in range(pts.shape[0])])   # (row,col)->(x,y)
-                p.drawPolyline(poly)
-            p.end()
+            with QtGui.QPainter(pm) as p:
+                p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+                pen = QtGui.QPen(QtGui.QColor(_C("accent"))); pen.setWidthF(1.2); p.setPen(pen)
+                s = (_VAR_THUMB - 2) / max(H, W)          # uniform scale, keep aspect, 1px margin
+                ox, oy = (_VAR_THUMB - s * W) / 2.0, (_VAR_THUMB - s * H) / 2.0
+                for c in cs:
+                    try:
+                        pts = np.asarray(c, float)
+                    except Exception:
+                        continue                      # a ragged/malformed contour entry is skipped
+                    if pts.ndim != 2 or pts.shape[0] < 2 or pts.shape[1] < 2:
+                        continue
+                    poly = QtGui.QPolygonF([QtCore.QPointF(ox + pts[i, 1] * s, oy + pts[i, 0] * s)
+                                            for i in range(pts.shape[0])])   # (row,col)->(x,y)
+                    p.drawPolyline(poly)
         return QtGui.QIcon(pm)                         # empty XLD -> honest blank thumbnail
 
     def _var_icon(val):

@@ -26,6 +26,7 @@ import re
 import studio_layout
 import studio_settings
 import studio_theme
+from fullseye_view_paint import guard_paint
 
 #: Saved dock states are reused only from the same layout version ("3" = before the panel bar).
 LAYOUT_VERSION = "4"
@@ -175,93 +176,91 @@ def _glyph(name, colour, px=16):
     pm = QtGui.QPixmap(px * r, px * r)
     pm.setDevicePixelRatio(r)
     pm.fill(QtCore.Qt.transparent)
-    p = QtGui.QPainter(pm)
-    p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-    s = px / 16.0
-    col = QtGui.QColor(colour)
-    pen = QtGui.QPen(col); pen.setWidthF(1.4 * s)
-    pen.setCapStyle(QtCore.Qt.RoundCap); pen.setJoinStyle(QtCore.Qt.RoundJoin)
-    p.setPen(pen); p.setBrush(QtCore.Qt.NoBrush)
+    with QtGui.QPainter(pm) as p:
+        p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        s = px / 16.0
+        col = QtGui.QColor(colour)
+        pen = QtGui.QPen(col); pen.setWidthF(1.4 * s)
+        pen.setCapStyle(QtCore.Qt.RoundCap); pen.setJoinStyle(QtCore.Qt.RoundJoin)
+        p.setPen(pen); p.setBrush(QtCore.Qt.NoBrush)
 
-    def line(x1, y1, x2, y2):
-        p.drawLine(QtCore.QPointF(x1 * s, y1 * s), QtCore.QPointF(x2 * s, y2 * s))
+        def line(x1, y1, x2, y2):
+            p.drawLine(QtCore.QPointF(x1 * s, y1 * s), QtCore.QPointF(x2 * s, y2 * s))
 
-    def rect(x, y, w, h, fill=False):
-        if fill:
-            p.fillRect(QtCore.QRectF(x * s, y * s, w * s, h * s), col)
+        def rect(x, y, w, h, fill=False):
+            if fill:
+                p.fillRect(QtCore.QRectF(x * s, y * s, w * s, h * s), col)
+            else:
+                p.drawRect(QtCore.QRectF(x * s, y * s, w * s, h * s))
+
+        def dot(x, y, rad=1.7):
+            p.setBrush(col); p.drawEllipse(QtCore.QPointF(x * s, y * s), rad * s, rad * s); p.setBrush(QtCore.Qt.NoBrush)
+
+        def path(pts):
+            p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(a * s, b * s) for a, b in pts]))
+
+        if name == "program":                      # </>
+            path([(5.5, 4.5), (2, 8), (5.5, 11.5)]); path([(10.5, 4.5), (14, 8), (10.5, 11.5)]); line(9, 3, 7, 13)
+        elif name == "operators":                  # a list with a plus
+            line(2, 4, 8.5, 4); line(2, 8, 8.5, 8); line(2, 12, 8.5, 12); line(12, 5.5, 12, 10.5); line(9.5, 8, 14.5, 8)
+        elif name == "pipeline":                   # three sliders
+            for y, x in ((4, 5), (8, 11), (12, 7)):
+                line(2, y, 14, y); dot(x, y)
+        elif name == "variables":                  # a small table
+            rect(2, 3, 12, 10); line(2, 6.5, 14, 6.5); line(2, 9.8, 14, 9.8); line(7, 3, 7, 13)
+        elif name == "display":                    # histogram
+            line(2, 13.5, 14, 13.5)
+            for x, h in ((3, 4), (6, 9), (9, 6), (12, 3)):
+                rect(x - 0.9, 13 - h, 1.8, h, fill=True)
+        elif name == "compare":                    # in -> out
+            rect(1.5, 4.5, 4.5, 7); rect(10, 4.5, 4.5, 7); path([(7.2, 6.3), (8.8, 8), (7.2, 9.7)])
+        elif name == "ab":                         # split view, left half filled
+            rect(2, 3, 12, 10); rect(2, 3, 6, 10, fill=True)
+        elif name == "project":                    # a folder
+            path([(2, 4), (6, 4), (7.5, 5.5), (14, 5.5), (14, 13), (2, 13), (2, 4)]); line(2, 7.5, 14, 7.5)
+        elif name == "layout":                     # window split into three
+            rect(2, 2.5, 12, 11); line(6.5, 2.5, 6.5, 13.5); line(6.5, 8.5, 14, 8.5)
+        elif name == "float":                      # two overlapping windows
+            rect(5.5, 2.5, 8, 7); rect(2.5, 6.5, 8, 7)
+        elif name == "dock":                       # a window with its band at the bottom
+            rect(2.5, 2.5, 11, 11); rect(2.5, 9.5, 11, 4, fill=True)
+        elif name == "close":
+            line(4, 4, 12, 12); line(12, 4, 4, 12)
+        elif name == "menu":                       # three lines: a panel's menu button (D130: drawn)
+            line(3, 4.5, 13, 4.5); line(3, 8, 13, 8); line(3, 11.5, 13, 11.5)
+        elif name == "mark_run":                   # the state marks (D130): running = a filled triangle
+            p.setBrush(col)
+            p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(4.5 * s, 3 * s), QtCore.QPointF(13 * s, 8 * s),
+                                           QtCore.QPointF(4.5 * s, 13 * s)]))
+            p.setBrush(QtCore.Qt.NoBrush)
+        elif name == "mark_done":                  # ended (done / stopped) = a filled square
+            rect(4, 4, 8, 8, fill=True)
+        elif name == "mark_fail":                  # failed = a cross
+            pen.setWidthF(2.2 * s); p.setPen(pen)
+            line(4, 4, 12, 12); line(12, 4, 4, 12)
+        elif name == "image_focus":                # the image alone: four corners around a picture (D01)
+            path([(2, 6), (2, 3), (5, 3)]); path([(11, 3), (14, 3), (14, 6)])
+            path([(14, 10), (14, 13), (11, 13)]); path([(5, 13), (2, 13), (2, 10)])
+            rect(5.5, 6, 5, 4, fill=True)
+        elif name == "find_panel":                 # a panel and a magnifier (D01)
+            rect(1.5, 2.5, 9, 8); line(1.5, 5, 10.5, 5)
+            p.drawEllipse(QtCore.QPointF(10.5 * s, 10.5 * s), 2.6 * s, 2.6 * s); line(12.4, 12.4, 14.6, 14.6)
+        elif name == "auto_update":                # a circle of arrows: the display follows every change (D01)
+            import math   # noqa: PLC0415
+            pts = [(8 + 5.2 * math.cos(math.radians(a)), 8 - 5.2 * math.sin(math.radians(a))) for a in range(40, 330, 10)]
+            path(pts)
+            hx, hy = pts[-1]
+            path([(hx - 3.0, hy - 1.2), (hx, hy), (hx + 0.6, hy - 3.1)])
+        elif name == "scroll_back_h":              # the scroll buttons of a strip (A2): chevrons
+            path([(10, 3.5), (5.5, 8), (10, 12.5)])
+        elif name == "scroll_on_h":
+            path([(6, 3.5), (10.5, 8), (6, 12.5)])
+        elif name == "scroll_back_v":
+            path([(3.5, 10), (8, 5.5), (12.5, 10)])
+        elif name == "scroll_on_v":
+            path([(3.5, 6), (8, 10.5), (12.5, 6)])
         else:
-            p.drawRect(QtCore.QRectF(x * s, y * s, w * s, h * s))
-
-    def dot(x, y, rad=1.7):
-        p.setBrush(col); p.drawEllipse(QtCore.QPointF(x * s, y * s), rad * s, rad * s); p.setBrush(QtCore.Qt.NoBrush)
-
-    def path(pts):
-        p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(a * s, b * s) for a, b in pts]))
-
-    if name == "program":                      # </>
-        path([(5.5, 4.5), (2, 8), (5.5, 11.5)]); path([(10.5, 4.5), (14, 8), (10.5, 11.5)]); line(9, 3, 7, 13)
-    elif name == "operators":                  # a list with a plus
-        line(2, 4, 8.5, 4); line(2, 8, 8.5, 8); line(2, 12, 8.5, 12); line(12, 5.5, 12, 10.5); line(9.5, 8, 14.5, 8)
-    elif name == "pipeline":                   # three sliders
-        for y, x in ((4, 5), (8, 11), (12, 7)):
-            line(2, y, 14, y); dot(x, y)
-    elif name == "variables":                  # a small table
-        rect(2, 3, 12, 10); line(2, 6.5, 14, 6.5); line(2, 9.8, 14, 9.8); line(7, 3, 7, 13)
-    elif name == "display":                    # histogram
-        line(2, 13.5, 14, 13.5)
-        for x, h in ((3, 4), (6, 9), (9, 6), (12, 3)):
-            rect(x - 0.9, 13 - h, 1.8, h, fill=True)
-    elif name == "compare":                    # in -> out
-        rect(1.5, 4.5, 4.5, 7); rect(10, 4.5, 4.5, 7); path([(7.2, 6.3), (8.8, 8), (7.2, 9.7)])
-    elif name == "ab":                         # split view, left half filled
-        rect(2, 3, 12, 10); rect(2, 3, 6, 10, fill=True)
-    elif name == "project":                    # a folder
-        path([(2, 4), (6, 4), (7.5, 5.5), (14, 5.5), (14, 13), (2, 13), (2, 4)]); line(2, 7.5, 14, 7.5)
-    elif name == "layout":                     # window split into three
-        rect(2, 2.5, 12, 11); line(6.5, 2.5, 6.5, 13.5); line(6.5, 8.5, 14, 8.5)
-    elif name == "float":                      # two overlapping windows
-        rect(5.5, 2.5, 8, 7); rect(2.5, 6.5, 8, 7)
-    elif name == "dock":                       # a window with its band at the bottom
-        rect(2.5, 2.5, 11, 11); rect(2.5, 9.5, 11, 4, fill=True)
-    elif name == "close":
-        line(4, 4, 12, 12); line(12, 4, 4, 12)
-    elif name == "menu":                       # three lines: a panel's menu button (D130: drawn)
-        line(3, 4.5, 13, 4.5); line(3, 8, 13, 8); line(3, 11.5, 13, 11.5)
-    elif name == "mark_run":                   # the state marks (D130): running = a filled triangle
-        p.setBrush(col)
-        p.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(4.5 * s, 3 * s), QtCore.QPointF(13 * s, 8 * s),
-                                       QtCore.QPointF(4.5 * s, 13 * s)]))
-        p.setBrush(QtCore.Qt.NoBrush)
-    elif name == "mark_done":                  # ended (done / stopped) = a filled square
-        rect(4, 4, 8, 8, fill=True)
-    elif name == "mark_fail":                  # failed = a cross
-        pen.setWidthF(2.2 * s); p.setPen(pen)
-        line(4, 4, 12, 12); line(12, 4, 4, 12)
-    elif name == "image_focus":                # the image alone: four corners around a picture (D01)
-        path([(2, 6), (2, 3), (5, 3)]); path([(11, 3), (14, 3), (14, 6)])
-        path([(14, 10), (14, 13), (11, 13)]); path([(5, 13), (2, 13), (2, 10)])
-        rect(5.5, 6, 5, 4, fill=True)
-    elif name == "find_panel":                 # a panel and a magnifier (D01)
-        rect(1.5, 2.5, 9, 8); line(1.5, 5, 10.5, 5)
-        p.drawEllipse(QtCore.QPointF(10.5 * s, 10.5 * s), 2.6 * s, 2.6 * s); line(12.4, 12.4, 14.6, 14.6)
-    elif name == "auto_update":                # a circle of arrows: the display follows every change (D01)
-        import math   # noqa: PLC0415
-        pts = [(8 + 5.2 * math.cos(math.radians(a)), 8 - 5.2 * math.sin(math.radians(a))) for a in range(40, 330, 10)]
-        path(pts)
-        hx, hy = pts[-1]
-        path([(hx - 3.0, hy - 1.2), (hx, hy), (hx + 0.6, hy - 3.1)])
-    elif name == "scroll_back_h":              # the scroll buttons of a strip (A2): chevrons
-        path([(10, 3.5), (5.5, 8), (10, 12.5)])
-    elif name == "scroll_on_h":
-        path([(6, 3.5), (10.5, 8), (6, 12.5)])
-    elif name == "scroll_back_v":
-        path([(3.5, 10), (8, 5.5), (12.5, 10)])
-    elif name == "scroll_on_v":
-        path([(3.5, 6), (8, 10.5), (12.5, 6)])
-    else:
-        p.end()
-        raise KeyError("no glyph named %r" % (name,))
-    p.end()
+            raise KeyError("no glyph named %r" % (name,))
     _GLYPH_CACHE[key] = pm
     return pm
 
@@ -1319,25 +1318,25 @@ def flow_classes():
                 b.setIcon(ic)
                 b.setIconSize(QtCore.QSize(side, side))
 
+        @guard_paint
         def paintEvent(self, _ev):
             if not self._seps and not self.overlay and self.kind != "tabs":
                 return
             p = studio_theme.PALETTES[studio_theme.current_name()]
-            painter = QtGui.QPainter(self)
-            if self.kind == "tabs":                  # over Qt's own bar: nothing of it shows through (a ghost
-                painter.fillRect(self.rect(), QtGui.QColor(p["bg0"]))   # tab, its scroll boxes, letters)
-            if self.overlay:                         # over an image: a ground of its own
-                ground = QtGui.QColor(p["chrome"]); ground.setAlpha(220)
-                painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
-                painter.setPen(QtCore.Qt.NoPen); painter.setBrush(ground)
-                painter.drawRoundedRect(QtCore.QRectF(self.rect()), 5, 5)
-            painter.setPen(QtGui.QPen(QtGui.QColor(p["line"]), 1))
-            for a, c0, t in self._seps:              # a thin line between two groups
-                if self.orientation == "h":
-                    painter.drawLine(a, c0 + 3, a, c0 + t - 4)
-                else:
-                    painter.drawLine(c0 + 3, a, c0 + t - 4, a)
-            painter.end()
+            with QtGui.QPainter(self) as painter:
+                if self.kind == "tabs":                  # over Qt's own bar: nothing of it shows through (a ghost
+                    painter.fillRect(self.rect(), QtGui.QColor(p["bg0"]))   # tab, its scroll boxes, letters)
+                if self.overlay:                         # over an image: a ground of its own
+                    ground = QtGui.QColor(p["chrome"]); ground.setAlpha(220)
+                    painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+                    painter.setPen(QtCore.Qt.NoPen); painter.setBrush(ground)
+                    painter.drawRoundedRect(QtCore.QRectF(self.rect()), 5, 5)
+                painter.setPen(QtGui.QPen(QtGui.QColor(p["line"]), 1))
+                for a, c0, t in self._seps:              # a thin line between two groups
+                    if self.orientation == "h":
+                        painter.drawLine(a, c0 + 3, a, c0 + t - 4)
+                    else:
+                        painter.drawLine(c0 + 3, a, c0 + t - 4, a)
 
     class FlowTab(QtWidgets.QAbstractButton):
         """One tab of a TabRow, drawn by the strip: the text is never cut and never loses an '&' (it is
@@ -1366,31 +1365,31 @@ def flow_classes():
         def minimumSizeHint(self):
             return self.sizeHint()
 
+        @guard_paint
         def paintEvent(self, _ev):
             p = studio_theme.PALETTES[studio_theme.current_name()]
-            painter = QtGui.QPainter(self)
-            r = self.rect()
-            on = self.isChecked()
-            painter.fillRect(r, QtGui.QColor(p["bg2"] if on else (p["hover"] if self.underMouse() else p["bg1"])))
-            painter.setPen(QtGui.QColor(p["line"]))
-            painter.drawRect(r.adjusted(0, 0, -1, -1))
-            if on:                                   # the chosen tab: the accent edge, as Qt's tab had
-                edge = QtCore.QRect(0, 0, 2, r.height()) if self.vertical else QtCore.QRect(0, 0, r.width(), 2)
-                painter.fillRect(edge, QtGui.QColor(p["accent"]))
-                if self.row is not None and self.row.has_focus():
-                    pen = QtGui.QPen(QtGui.QColor(p["accent_hi"]), 1, QtCore.Qt.DotLine)
-                    painter.setPen(pen)
-                    painter.drawRect(r.adjusted(3, 3, -4, -4))
-            painter.setPen(QtGui.QColor(p["text"] if on else p["muted"]))
-            painter.setFont(self.font())
-            if self.vertical:
-                painter.translate(0, r.height())
-                painter.rotate(-90)
-                box = QtCore.QRect(0, 0, r.height(), r.width())
-            else:
-                box = QtCore.QRect(r)
-            painter.drawText(box, QtCore.Qt.AlignCenter, self.label)     # no mnemonic flag: '&' is drawn
-            painter.end()
+            with QtGui.QPainter(self) as painter:
+                r = self.rect()
+                on = self.isChecked()
+                painter.fillRect(r, QtGui.QColor(p["bg2"] if on else (p["hover"] if self.underMouse() else p["bg1"])))
+                painter.setPen(QtGui.QColor(p["line"]))
+                painter.drawRect(r.adjusted(0, 0, -1, -1))
+                if on:                                   # the chosen tab: the accent edge, as Qt's tab had
+                    edge = QtCore.QRect(0, 0, 2, r.height()) if self.vertical else QtCore.QRect(0, 0, r.width(), 2)
+                    painter.fillRect(edge, QtGui.QColor(p["accent"]))
+                    if self.row is not None and self.row.has_focus():
+                        pen = QtGui.QPen(QtGui.QColor(p["accent_hi"]), 1, QtCore.Qt.DotLine)
+                        painter.setPen(pen)
+                        painter.drawRect(r.adjusted(3, 3, -4, -4))
+                painter.setPen(QtGui.QColor(p["text"] if on else p["muted"]))
+                painter.setFont(self.font())
+                if self.vertical:
+                    painter.translate(0, r.height())
+                    painter.rotate(-90)
+                    box = QtCore.QRect(0, 0, r.height(), r.width())
+                else:
+                    box = QtCore.QRect(r)
+                painter.drawText(box, QtCore.Qt.AlignCenter, self.label)     # no mnemonic flag: '&' is drawn
 
         def mousePressEvent(self, ev):
             if ev.button() == QtCore.Qt.LeftButton:
@@ -2200,21 +2199,19 @@ def icon_frames(source, px=22, motion=BRAND_MOTION, n=BRAND_FRAMES, dpr=2):
         out = QtGui.QImage(base) if k == 0 or motion == "sweep" else QtGui.QImage(side, side, QtGui.QImage.Format_ARGB32)
         if motion == "turn" and k:
             out.fill(QtCore.Qt.transparent)
-            p = QtGui.QPainter(out)
-            p.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, True)
-            p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-            p.translate(c, c); p.rotate(90.0 * t); p.translate(-c, -c)     # the cross is four-fold: 90 degrees = a cycle
-            p.drawImage(0, 0, base)
-            p.end()
+            with QtGui.QPainter(out) as p:
+                p.setRenderHint(QtGui.QPainter.SmoothPixmapTransform, True)
+                p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+                p.translate(c, c); p.rotate(90.0 * t); p.translate(-c, -c)     # the cross is four-fold: 90 degrees = a cycle
+                p.drawImage(0, 0, base)
         elif motion == "breathe" and k:
             out = QtGui.QImage(base)
             pupil = ICON_RADII[0] + 0.10 * (0.5 - 0.5 * math.cos(2.0 * math.pi * t))
-            p = QtGui.QPainter(out)
-            p.setRenderHint(QtGui.QPainter.Antialiasing, True)
-            p.setPen(QtCore.Qt.NoPen)
-            p.setBrush(col["navy"]); p.drawEllipse(QtCore.QPointF(c, c), (pupil + 0.14) * R, (pupil + 0.14) * R)
-            p.setBrush(col["cream"]); p.drawEllipse(QtCore.QPointF(c, c), pupil * R, pupil * R)
-            p.end()
+            with QtGui.QPainter(out) as p:
+                p.setRenderHint(QtGui.QPainter.Antialiasing, True)
+                p.setPen(QtCore.Qt.NoPen)
+                p.setBrush(col["navy"]); p.drawEllipse(QtCore.QPointF(c, c), (pupil + 0.14) * R, (pupil + 0.14) * R)
+                p.setBrush(col["cream"]); p.drawEllipse(QtCore.QPointF(c, c), pupil * R, pupil * R)
         elif motion == "sweep":
             # teal pixels inside the teal ring get lighter in a sector that trails the head (clockwise from the top)
             head = 360.0 * t
@@ -2432,45 +2429,45 @@ def make_brand_status(parent, name="Fullseye Studio", icon=None, log=None, tr=No
             dpr = max(1, int(round(self.devicePixelRatioF() + 0.49)))
             return icon_frames(self.icon, 22, self.motion, BRAND_FRAMES, dpr)[k % BRAND_FRAMES]
 
+        @guard_paint
         def paintEvent(self, _ev):
             p = studio_theme.PALETTES[studio_theme.current_name()]
             cur = self.current()
-            painter = QtGui.QPainter(self)
-            r = self.rect()
-            x = 6
-            if cur[0] == "busy":
-                band = QtGui.QColor(p["rail_hi"])                # the text colour reads on it and on the chrome (4.5 +)
-                if cur[2] is not None:
-                    painter.fillRect(QtCore.QRect(0, 0, int(round(r.width() * cur[2])), r.height()), band)
-                else:                                            # unknown length: stripes that move
-                    painter.setClipRect(r)
-                    for sx in range(-24 + self.phase, r.width() + 24, 24):
-                        painter.fillRect(QtCore.QRect(sx, 0, 12, r.height()), band)
-                    painter.setClipping(False)
-                painter.fillRect(QtCore.QRect(0, r.height() - 2, r.width(), 2), QtGui.QColor(p["line"]))
-            elif cur[0] == "failed":                             # the error colour as a line, never an amber ground (D99)
-                painter.fillRect(QtCore.QRect(0, r.height() - 2, r.width(), 2), QtGui.QColor(p["err"]))
-            pm = self.icon_frame(self.frame if cur[0] == "busy" else 0)
-            if pm is not None:                                   # the icon stays; while busy it is the flip book
-                painter.drawPixmap(QtCore.QRect(6, (r.height() - 22) // 2, 22, 22), pm)
-                x = 34
-            self.shown_mark = None
-            if cur[0] == "idle":
-                painter.setFont(self.name_font); painter.setPen(QtGui.QColor(p["brand"]))
-                text = cur[1]
-            else:                                                # shape + word, not colour alone; the shape is
-                painter.setFont(self.job_font); painter.setPen(QtGui.QColor(p["text"]))   # drawn, not a character (D130)
-                self.shown_mark = BRAND_MARKS[cur[0]]
-                painter.drawPixmap(QtCore.QRect(x, (r.height() - 12) // 2, 12, 12),
-                                   _glyph(self.shown_mark, p["err"] if cur[0] == "failed" else p["text"], 12))
-                x += 16
-                text = cur[1]
-            fm = painter.fontMetrics()
-            more = " (+%d)" % cur[3] if cur[0] == "busy" and cur[3] else ""     # the count of other jobs is never cut
-            text = fm.elidedText(text, QtCore.Qt.ElideRight, r.width() - x - 6 - fm.horizontalAdvance(more)) + more
-            self.shown_text = text
-            painter.drawText(QtCore.QRect(x, 0, r.width() - x - 6, r.height()), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, text)
-            painter.end()
+            with QtGui.QPainter(self) as painter:
+                r = self.rect()
+                x = 6
+                if cur[0] == "busy":
+                    band = QtGui.QColor(p["rail_hi"])                # the text colour reads on it and on the chrome (4.5 +)
+                    if cur[2] is not None:
+                        painter.fillRect(QtCore.QRect(0, 0, int(round(r.width() * cur[2])), r.height()), band)
+                    else:                                            # unknown length: stripes that move
+                        painter.setClipRect(r)
+                        for sx in range(-24 + self.phase, r.width() + 24, 24):
+                            painter.fillRect(QtCore.QRect(sx, 0, 12, r.height()), band)
+                        painter.setClipping(False)
+                    painter.fillRect(QtCore.QRect(0, r.height() - 2, r.width(), 2), QtGui.QColor(p["line"]))
+                elif cur[0] == "failed":                             # the error colour as a line, never an amber ground (D99)
+                    painter.fillRect(QtCore.QRect(0, r.height() - 2, r.width(), 2), QtGui.QColor(p["err"]))
+                pm = self.icon_frame(self.frame if cur[0] == "busy" else 0)
+                if pm is not None:                                   # the icon stays; while busy it is the flip book
+                    painter.drawPixmap(QtCore.QRect(6, (r.height() - 22) // 2, 22, 22), pm)
+                    x = 34
+                self.shown_mark = None
+                if cur[0] == "idle":
+                    painter.setFont(self.name_font); painter.setPen(QtGui.QColor(p["brand"]))
+                    text = cur[1]
+                else:                                                # shape + word, not colour alone; the shape is
+                    painter.setFont(self.job_font); painter.setPen(QtGui.QColor(p["text"]))   # drawn, not a character (D130)
+                    self.shown_mark = BRAND_MARKS[cur[0]]
+                    painter.drawPixmap(QtCore.QRect(x, (r.height() - 12) // 2, 12, 12),
+                                       _glyph(self.shown_mark, p["err"] if cur[0] == "failed" else p["text"], 12))
+                    x += 16
+                    text = cur[1]
+                fm = painter.fontMetrics()
+                more = " (+%d)" % cur[3] if cur[0] == "busy" and cur[3] else ""     # the count of other jobs is never cut
+                text = fm.elidedText(text, QtCore.Qt.ElideRight, r.width() - x - 6 - fm.horizontalAdvance(more)) + more
+                self.shown_text = text
+                painter.drawText(QtCore.QRect(x, 0, r.width() - x - 6, r.height()), QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft, text)
 
     return BrandStatus()
 

@@ -62,6 +62,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Fixed: the window process ends without a crash
 
+- Drawing errors in result windows and Studio release Qt painters and report once across repeated failed repaints.
 - The process of the result windows no longer crashes at its end (signal 11, on Windows 0xC0000005) after a copy without a screen
   (`offscreen`) or after an error while a picture was drawn. Saved files were not affected.
 

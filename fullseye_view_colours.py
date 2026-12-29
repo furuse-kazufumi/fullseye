@@ -15,6 +15,7 @@ import re
 import numpy as np
 
 import fullseye_view_levels
+from fullseye_view_paint import guard_paint
 
 COUNT = 256
 #: name -> (group, what the group is for). ``even``: equal steps of the value look equally large, and the brightness only rises, so it can be read without
@@ -421,25 +422,26 @@ def strip_class(QtWidgets, QtGui, QtCore):
                 self.value = value
                 self.update()
 
+        @guard_paint
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            if not self.how or self.height() < 80:
-                p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
-                return
-            ratio = self.devicePixelRatioF()
-            key = self.height(), ratio
-            if self._look is None or self._look[0] != key:
-                dark = QtGui.QColor(studio_theme.colour("chrome")).lightness() < 128
-                look = bar_image(bar(self.how, self.covered, self.counts, self.height(), dark=dark), self.height(), ratio, dark)
-                image = QtGui.QImage(look.data, look.shape[1], look.shape[0], look.shape[1] * 3, QtGui.QImage.Format.Format_RGB888).copy()
-                image.setDevicePixelRatio(ratio)
-                self._look = key, image
-            p.drawImage(0, 0, self._look[1])
-            if self.value is not None and math.isfinite(self.value):
-                y = min(max(place(self.value, self.covered, self.height()), _TOP), self.height() - _TOP)
-                for colour, wide in (("#000000", 3), ("#ffffff", 1)):
-                    p.setPen(QtGui.QPen(QtGui.QColor(colour), wide))
-                    p.drawLine(QtCore.QPointF(_LEFT - 3, y), QtCore.QPointF(_LEFT + _BAR + 3, y))
+            with QtGui.QPainter(self) as p:
+                if not self.how or self.height() < 80:
+                    p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("chrome")))
+                    return
+                ratio = self.devicePixelRatioF()
+                key = self.height(), ratio
+                if self._look is None or self._look[0] != key:
+                    dark = QtGui.QColor(studio_theme.colour("chrome")).lightness() < 128
+                    look = bar_image(bar(self.how, self.covered, self.counts, self.height(), dark=dark), self.height(), ratio, dark)
+                    image = QtGui.QImage(look.data, look.shape[1], look.shape[0], look.shape[1] * 3, QtGui.QImage.Format.Format_RGB888).copy()
+                    image.setDevicePixelRatio(ratio)
+                    self._look = key, image
+                p.drawImage(0, 0, self._look[1])
+                if self.value is not None and math.isfinite(self.value):
+                    y = min(max(place(self.value, self.covered, self.height()), _TOP), self.height() - _TOP)
+                    for colour, wide in (("#000000", 3), ("#ffffff", 1)):
+                        p.setPen(QtGui.QPen(QtGui.QColor(colour), wide))
+                        p.drawLine(QtCore.QPointF(_LEFT - 3, y), QtCore.QPointF(_LEFT + _BAR + 3, y))
 
         def near(self, y):
             """The end under the mouse: "low", "high" or ``None``."""

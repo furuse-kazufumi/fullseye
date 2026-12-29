@@ -8,6 +8,7 @@ import os
 from functools import partial
 
 import fullseye_view_guide as guide
+from fullseye_view_paint import guard_paint
 
 ORANGE, WHITE = "#ff7a00", "#ffffff"
 CYCLE = 2600                                                     # ms for one slow pull of the arrow, with a rest at its end
@@ -360,48 +361,49 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
 
+        @guard_paint
         def paintEvent(self, _event):
             tour = self.tour
             if not tour.lay(redraw=False):
                 return
             place = tour.place
-            p = QtGui.QPainter(self)
-            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-            if not tour.trying:
-                p.fillRect(self.rect(), QtGui.QColor(0, 0, 0, 70))
-            if place is None or tour.small:
-                return
-            p.setOpacity(0.35 if tour.trying else 1.0)
-            one = place[0]
-            self.shadow(p, one, one + (place[-1] - one) * max(0.12, self.phase))
-            if len(place) == 1:
-                for colour, wide in ((WHITE, 8), (ORANGE, 4.5)):
-                    p.setPen(QtGui.QPen(QtGui.QColor(colour), wide))
-                    p.drawEllipse(one, 15 + 3 * (1 - self.phase), 15 + 3 * (1 - self.phase))
-                tip = one
-            else:
-                tip = one + (place[1] - one) * max(0.12, self.phase)
-                line = QtCore.QLineF(one, tip)
-                back = QtCore.QLineF(tip, one).unitVector()
-                along, side = QtCore.QPointF(back.dx(), back.dy()), QtCore.QPointF(-back.dy(), back.dx())
-                head = QtGui.QPolygonF([tip, tip + along * 17 + side * 9, tip + along * 17 - side * 9])
-                for colour, more in ((WHITE, 4), (ORANGE, 0)):
-                    p.setPen(QtGui.QPen(QtGui.QColor(colour), 5 + more, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-                    p.drawLine(line.p1(), tip + along * min(12, line.length()))
-                    p.setPen(QtGui.QPen(QtGui.QColor(colour), more, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin) if more else Qt.PenStyle.NoPen)
-                    p.setBrush(QtGui.QColor(colour))
-                    p.drawPolygon(head)
-                    p.drawEllipse(one, 7, 7)
-            font = p.font()
-            font.setBold(True)
-            font.setPixelSize(15)
-            p.setFont(font)
-            label = tour.label
-            p.setPen(QtGui.QPen(QtGui.QColor(WHITE), 2))
-            p.setBrush(QtGui.QColor(ORANGE))
-            p.drawRoundedRect(label, 6, 6)
-            p.setPen(QtGui.QColor("#1a1000"))
-            p.drawText(label, int(Qt.AlignmentFlag.AlignCenter), tour.short)
+            with QtGui.QPainter(self) as p:
+                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                if not tour.trying:
+                    p.fillRect(self.rect(), QtGui.QColor(0, 0, 0, 70))
+                if place is None or tour.small:
+                    return
+                p.setOpacity(0.35 if tour.trying else 1.0)
+                one = place[0]
+                self.shadow(p, one, one + (place[-1] - one) * max(0.12, self.phase))
+                if len(place) == 1:
+                    for colour, wide in ((WHITE, 8), (ORANGE, 4.5)):
+                        p.setPen(QtGui.QPen(QtGui.QColor(colour), wide))
+                        p.drawEllipse(one, 15 + 3 * (1 - self.phase), 15 + 3 * (1 - self.phase))
+                    tip = one
+                else:
+                    tip = one + (place[1] - one) * max(0.12, self.phase)
+                    line = QtCore.QLineF(one, tip)
+                    back = QtCore.QLineF(tip, one).unitVector()
+                    along, side = QtCore.QPointF(back.dx(), back.dy()), QtCore.QPointF(-back.dy(), back.dx())
+                    head = QtGui.QPolygonF([tip, tip + along * 17 + side * 9, tip + along * 17 - side * 9])
+                    for colour, more in ((WHITE, 4), (ORANGE, 0)):
+                        p.setPen(QtGui.QPen(QtGui.QColor(colour), 5 + more, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                        p.drawLine(line.p1(), tip + along * min(12, line.length()))
+                        p.setPen(QtGui.QPen(QtGui.QColor(colour), more, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin) if more else Qt.PenStyle.NoPen)
+                        p.setBrush(QtGui.QColor(colour))
+                        p.drawPolygon(head)
+                        p.drawEllipse(one, 7, 7)
+                font = p.font()
+                font.setBold(True)
+                font.setPixelSize(15)
+                p.setFont(font)
+                label = tour.label
+                p.setPen(QtGui.QPen(QtGui.QColor(WHITE), 2))
+                p.setBrush(QtGui.QColor(ORANGE))
+                p.drawRoundedRect(label, 6, 6)
+                p.setPen(QtGui.QColor("#1a1000"))
+                p.drawText(label, int(Qt.AlignmentFlag.AlignCenter), tour.short)
 
         def shadow(self, p, one, tip):
             """A faint drawing of what would happen. The content itself stays as it is."""
