@@ -64,12 +64,12 @@ def test_tiling_accepts_previous_valid_geometry_and_preserves_exact_output(tmp_p
     want = image.copy()
     for tile in (1, 16, np.int64(16), 16.0):
         assert np.array_equal(scale.process_tiled(lambda a, _a, _b: a, image,
-                                                  tile=tile, halo=0), want)
+                                                  tile=tile, halo=0, trusted_callable=True), want)
     assert np.array_equal(scale.process_tiled_mt(lambda a, _a, _b: a, image,
-                                                tile=16.0, halo=0, workers=1), want)
+                                                tile=16.0, halo=0, trusted_callable=True, workers=1), want)
     dst_path = tmp_path / "dst.npy"
     out = scale.process_tiled_memmap(lambda a, _a, _b: a, image, str(dst_path),
-                                     tile=np.int64(16), halo=0, workers=1)
+                                     tile=np.int64(16), halo=0, trusted_callable=True, workers=1)
     assert np.array_equal(np.asarray(out), want)
     _close_memmap(out)
 
