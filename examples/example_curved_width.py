@@ -30,11 +30,11 @@ def picture(*, broken=False):
 
 
 def short_notch():
-    """短い切欠きで最小幅の保留を確認 / Show how a short notch makes the minimum uncertain."""
+    """検出限界より短い切欠き / Measure a picture with a notch below the visible length."""
     rows, cols = np.ogrid[:69, :107]
     row = 32.27
-    start, end = 44.12, 47.52
-    normal_width, notch_width = 16.4, 10.2
+    start, end = 44.12, 44.67
+    normal_width, notch_width = 16.4, 13.4
 
     def coverage(position, low, high):
         return np.maximum(0., np.minimum(position + 0.5, high) - np.maximum(position - 0.5, low))
@@ -42,14 +42,22 @@ def short_notch():
     notch = coverage(cols, start, end)
     outer = coverage(rows, row - normal_width / 2, row + normal_width / 2)
     inner = coverage(rows, row - notch_width / 2, row + notch_width / 2)
-    image = 0.12 + 0.72 * gaussian_filter(outer * (1 - notch) + inner * notch, 0.65)
+    image = 0.12 + 0.72 * gaussian_filter(outer * (1 - notch) + inner * notch, 1.8)
     table = fs.ledger.measure_curved_width(image, [[row, 11.4], [row, 95.8]], step=0.65, polarity="bright")
-    np.testing.assert_allclose(table["narrowest"]["width"], normal_width, atol=0.2)
-    assert table["extrema_uncertain"]["narrowest"]
-    inside = (start < table["center"][:, 1]) & (table["center"][:, 1] < end)
-    assert inside.any() and (table["reason"][inside] == 6).all()
-    print(f"Short notch true width {notch_width:.2f} px. Supported minimum {table['narrowest']['width']:.2f} px. "
-          f"Minimum uncertain {table['extrema_uncertain']['narrowest']}.")
+    minimum = table["narrowest"]["width"]
+    np.testing.assert_allclose(minimum, normal_width, atol=0.5)
+    assert end - start < table["smallest_visible"]["length_px"]
+    assert table["extrema_confirmed"]["narrowest"]
+    print(f"Short notch length {end - start:.2f} px, true width {notch_width:.2f} px, measured minimum {minimum:.2f} px.")
+    print_visibility(table)
+
+
+def print_visibility(table):
+    """確認結果と検出限界を表示 / Print confirmation and the paired detection limit."""
+    flags, limit = table["extrema_confirmed"], table["smallest_visible"]
+    print(f"Minimum confirmed {flags['narrowest']}. Maximum confirmed {flags['widest']}.")
+    print(f"At 95% detection probability, this picture can show a change of {limit['width_change_px']:.2f} px "
+          f"in width over at least {limit['length_px']:.2f} px along the line, where stations are good.")
 
 
 def main():
@@ -67,11 +75,14 @@ def main():
         assert abs(actual_angle[extremum["index"]] - truth_angle) * RADIUS < 5
         assert abs(extremum["width"] - truth_width) < 0.25
         print(f"{name} {extremum['width']:.3f} px at row,col {extremum['center'].round(2)}")
+    print_visibility(measured)
     broken = fs.ledger.measure_curved_width(picture(broken=True), path, polarity="dark")
     gap = np.abs(actual_angle) < 0.11
     assert np.isnan(broken["width"][gap]).all()
     assert np.all(broken["valid"][np.abs(actual_angle) > 0.27])
+    assert not any(broken["extrema_confirmed"].values())
     print(f"Worst width error {np.max(np.abs(error)):.3f} px. Missing {np.count_nonzero(~broken['valid'])} sections.")
+    print_visibility(broken)
     short_notch()
 
 

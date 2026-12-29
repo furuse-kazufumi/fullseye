@@ -8,8 +8,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## Unreleased
 
 - `measure_curved_width` measures subpixel edge pairs along a bead, wire, groove or crack, with quality and explicit
-  missing sections. It reports the narrowest and widest widths supported by neighbouring good sections and flags
-  uncertain extrema near defects such as short notches. Supply an ordered centre line or let it trace a single band.
+  missing sections. It reports the narrowest and widest widths among good stations. `extrema_confirmed` qualifies
+  each extremum at the image's `smallest_visible` length and width change. Supply a centre line or let it trace a band.
   See `examples/example_curved_width.py`.
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

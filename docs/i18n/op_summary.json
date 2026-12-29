@@ -28636,13 +28636,13 @@
    "hi": "measurement line पर edge की position (subpixel) और amplitude निकालता है (measure_pos)।"
   },
   "measure1d/measure_curved_width": {
-   "fp": "31a3499037d1",
-   "en": "Measures both edges, width and quality along a curved line and locates its minimum and maximum widths.",
-   "zh": "沿曲线测量两侧边缘、宽度和质量，并定位最窄处和最宽处。",
-   "tw": "沿曲線量測兩側邊緣、寬度和品質，並定位最窄處和最寬處。",
-   "ko": "곡선을 따라 양쪽 가장자리, 폭, 품질을 측정하고 가장 좁은 곳과 넓은 곳을 찾는다.",
-   "de": "Misst beide Kanten, Breite und Qualität entlang einer Kurve und lokalisiert die schmalste und breiteste Stelle.",
-   "hi": "वक्र रेखा के साथ दोनों किनारों, चौड़ाई और गुणवत्ता को मापता है और सबसे संकरे व चौड़े स्थान बताता है।"
+   "fp": "97715bd64a05",
+   "en": "Measures width along a curve and gives the narrowest and widest widths among good stations.",
+   "zh": "沿曲线测量宽度，并给出质量良好的采样位置中的最小和最大宽度。",
+   "tw": "沿曲線量測寬度，並給出品質良好的取樣位置中的最小和最大寬度。",
+   "ko": "곡선을 따라 폭을 측정하고 품질이 양호한 측정 위치에서 최소 폭과 최대 폭을 반환한다.",
+   "de": "Misst die Breite entlang einer Kurve und gibt die kleinste und größte Breite unter den Messstellen mit guter Qualität zurück.",
+   "hi": "वक्र के साथ चौड़ाई मापता है और अच्छी गुणवत्ता वाले नमूना स्थानों की न्यूनतम और अधिकतम चौड़ाई देता है।"
   },
   "measure1d/measure_pairs": {
    "fp": "e8e0906f19a2",

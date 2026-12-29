@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3819,
+    "executable": 3820,
     "reasons": {
-      "python_signature": 2854,
+      "python_signature": 2855,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4056,
+    "edges": 4057,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2763
+    "conversion_edge_incidence": 2764
   },
   "nodes": [
     {
@@ -843,7 +843,7 @@
       "container": "dense_array",
       "size_hint": "input-dependent",
       "produced_by": 742,
-      "consumed_by": 1139,
+      "consumed_by": 1140,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,7 +1480,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1443,
+      "produced_by": 1444,
       "consumed_by": 696,
       "generator": true,
       "type_check": true,
@@ -261109,6 +261109,103 @@
       "source_ref": "S00053"
     },
     {
+      "op": "measure_curved_width",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "measure1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00053"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00053"
+        }
+      ],
+      "runtime_target": {
+        "module": "measuring1d",
+        "callable": "measure_curved_width"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "measuring1d",
+        "callable": "measure_curved_width"
+      },
+      "parameter_schema": [
+        {
+          "name": "centerline",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "step",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "search_radius",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 40.0
+        },
+        {
+          "name": "polarity",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "auto"
+        },
+        {
+          "name": "min_contrast",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1
+        },
+        {
+          "name": "mask",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "include_suspect",
+          "type": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00053"
+    },
+    {
       "op": "create_metrology_model",
       "inputs": [],
       "output": "metrologymodel",
@@ -316178,21 +316275,9 @@
         "module": "backend_safe",
         "callable": "_safe(_median)"
       },
-      "verified_executable": true,
-      "verification": {
-        "source": "tools/gen_op_facets.py::_verified_registry_ops",
-        "status": "ok",
-        "checks": [
-          "executed",
-          "typed",
-          "shape",
-          "finite",
-          "temporary_cwd",
-          "filesystem_unchanged",
-          "random_state_unchanged",
-          "under_2_seconds"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: byte_source",
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

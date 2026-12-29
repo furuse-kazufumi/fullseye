@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4053,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3089,
   "nary": 17,
   "registry": 935
  },
@@ -21939,6 +21939,20 @@
     "points"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "measure_curved_width",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "caliper",
+   "tier": "ledger",
+   "ledger": "opsmeasure1d",
+   "dim": "measure1d",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "measure_pairs",

@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4052,
- "n_notes": 4058,
+ "n_ops": 4053,
+ "n_notes": 4059,
  "notes": {
   "vol_dilate": [
    {
@@ -33223,6 +33223,16 @@
     "out": "measurehandle",
     "halcon": "gen_measure_rectangle2",
     "path": "docs/ops/measure1d/caliper/gen_measure_rectangle2.md"
+   }
+  ],
+  "measure_curved_width": [
+   {
+    "op": "measure_curved_width",
+    "dim": "measure1d",
+    "category": "caliper",
+    "in": "image2d",
+    "out": "table",
+    "path": "docs/ops/measure1d/caliper/measure_curved_width.md"
    }
   ],
   "measure_pairs": [

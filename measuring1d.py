@@ -549,8 +549,9 @@ _WIDTH_TRACK_STEP = 1.25
 _WIDTH_EDGE_SMOOTH = 0.65
 _WIDTH_BLUR_RATIO = 3.2
 _WIDTH_LOCALIZATION_LIMIT = 1.0
-_WIDTH_EXTREMUM_SPAN = 2.0
-_WIDTH_EXTREMUM_RANGE = 1.0
+_WIDTH_POOL_SIGMA = 3.3
+_WIDTH_POOL_NOISE_REDUCTION = 0.58
+_WIDTH_POWER_Z = float(special.ndtri(0.95))
 
 
 def _width_noise(im):
@@ -938,7 +939,7 @@ def _width_profile(raw, pooled, noise):
     # 1画素の差と画像の雑音から位置の揺れを見積もる / One-pixel differences estimate positional jitter.
     fraction = np.divide(noise, 0.15 * gradient, out=np.zeros_like(noise), where=gradient > 0).clip(0., 1.)
     profile = raw + fraction[:, None] * np.where(np.isfinite(pooled), pooled - raw, 0.)
-    return profile, noise * (1. - 0.58 * fraction)
+    return profile, noise * (1. - _WIDTH_POOL_NOISE_REDUCTION * fraction)
 
 
 def _width_dips(raw, offsets, edges, signs, sigma, noise, min_contrast):
@@ -989,7 +990,7 @@ def _width_dips(raw, offsets, edges, signs, sigma, noise, min_contrast):
         upper = np.max(np.where(right, high, -np.inf), axis=1)
         crest = np.max(high, axis=1)
         readable = np.isfinite(lower) & np.isfinite(upper)
-        peaks.append(np.subtract(crest, np.maximum(lower, upper), out=np.zeros(n), where=readable))
+        peak = np.subtract(crest, np.maximum(lower, upper), out=np.zeros(n), where=readable)
         # 両縁の内側を比較し、外側の線形照明を差し引く / Compare inner shoulders after removing linear background lighting.
         probes = (level[ix[:, None], a] * (1 - fraction) + level[ix[:, None], b] * fraction).T
         outer_l, inner_l, middle, inner_r, outer_r, left_out, left_in, right_in, right_out = probes
@@ -999,6 +1000,10 @@ def _width_dips(raw, offsets, edges, signs, sigma, noise, min_contrast):
         band_centre = 2 * special.ndtr(0.5 * width / sigma) - 1
         band_shoulder = special.ndtr(inward / sigma) - special.ndtr((inward - width) / sigma)
         expected = contrast * (1 - band_shoulder / band_centre)
+        # 均一帯のぼけで生じる山を引く / Subtract the crest expected from blur on a uniform band.
+        shoulder = np.minimum(0.5 * width, 3.5 - _WIDTH_SAMPLE)
+        blurred = special.ndtr(shoulder / sigma) - special.ndtr((shoulder - width) / sigma)
+        peaks.append(peak - np.maximum(0., contrast * (1 - blurred / band_centre)))
         excess = middle - 0.5 * (inner_l + inner_r) - expected
         uncertainty = 1.25 * noise + 0.32 * contrast / (np.sqrt(2 * np.pi) * sigma)
         emission = contrast >= min_contrast
@@ -1176,8 +1181,8 @@ def _width_short_excursions(d, offsets, track, jitter):
     return i[j[paired | single]]
 
 
-def _width_discontinuities(d, stations, offsets, raw, track, jitter):
-    """両縁の急変の影響範囲 / Transfer the optical footprint of a jump to the requested stations."""
+def _width_discontinuities(d, offsets, raw, track, jitter):
+    """両縁の急変の影響区間 / Return the optical footprint of each jump along the line."""
     i = _width_jump_positions(d, track, jitter)
     optical_center, confirmed = _width_jump_centers(d, i, offsets, raw, track)
     i, optical_center = i[confirmed], optical_center[confirmed]
@@ -1196,8 +1201,7 @@ def _width_discontinuities(d, stations, offsets, raw, track, jitter):
         stop[j] = np.maximum(stop[j], start[j + 1])
     short = _width_short_excursions(d, offsets, track, jitter)
     reach = np.maximum(1.65, 2.2 * track.sigma[short]) + jitter[short]
-    start, stop = np.r_[start, d[short] - reach], np.r_[stop, d[short] + reach]
-    return _width_intervals(stations, start, stop)
+    return np.r_[start, d[short] - reach], np.r_[stop, d[short] + reach]
 
 
 def _width_intervals(stations, start, stop):
@@ -1206,6 +1210,13 @@ def _width_intervals(stations, start, stop):
     leaves = np.searchsorted(stations, stop, side="right")
     active = np.bincount(enters, minlength=len(stations) + 1) - np.bincount(leaves, minlength=len(stations) + 1)
     return active.cumsum()[:-1] > 0
+
+
+def _width_segment_in_bounds(start, end, lower, upper):
+    """測線に届きうる線分を絞る / Cull path segments whose bounds cannot reach the scan."""
+    lo, hi = np.minimum(start, end), np.maximum(start, end)
+    return ((lower[:, 0] <= hi[0]) & (lower[:, 1] <= hi[1])
+            & (upper[:, 0] >= lo[0]) & (upper[:, 1] >= lo[1]))
 
 
 def _width_tight_bend(path, arc, d, points, normals, edges, sigma, automatic):
@@ -1222,19 +1233,23 @@ def _width_tight_bend(path, arc, d, points, normals, edges, sigma, automatic):
 
     # 法線が縁より先に閉路へ再入する場合、対岸を拾っている / Flag a scan re-entering the loop before its edge.
     stations = np.flatnonzero(np.isfinite(inner) & ~tight)
+    if not len(stations):
+        return tight
+    extent = np.max(np.abs(edges[stations]), axis=1)[:, None] + _WIDTH_SAMPLE
+    lower, upper = points[stations] - extent, points[stations] + extent
     for start, end in zip(path[:-1], path[1:]):
-        if not len(stations):
-            break
-        normal = normals[stations]
-        a, b = start - points[stations], end - points[stations]
+        test = stations[_width_segment_in_bounds(start, end, lower, upper) & ~tight[stations]]
+        if not len(test):
+            continue
+        normal = normals[test]
+        a, b = start - points[test], end - points[test]
         go = a[:, 0] * normal[:, 1] - a[:, 1] * normal[:, 0]
         stop = b[:, 0] * normal[:, 1] - b[:, 1] * normal[:, 0]
         crosses = ((go >= 0) & (stop < 0)) | ((go < 0) & (stop >= 0))
         fraction = go[crosses] / (go[crosses] - stop[crosses])
         offset = np.sum((a[crosses] + fraction[:, None] * (end - start)) * normal[crosses], axis=1)
-        i = stations[crosses]
+        i = test[crosses]
         tight[i] = (np.abs(offset) > 1.) & (edges[i, 0] < offset) & (offset < edges[i, 1])
-        stations = stations[~tight[stations]]
     return tight
 
 
@@ -1250,14 +1265,21 @@ def _width_crossing_path(path, arc, closed, d, points, edges):
     width = edges[:, 1] - edges[:, 0]
     radius = np.max(np.abs(edges), axis=1) + 0.75
     indices = np.flatnonzero(np.isfinite(width))
-    for start, vector, length, at in zip(path[:-1], segments, lengths, arc):
+    if not len(indices):
+        return crossing
+    extent = radius[indices, None] + _WIDTH_SAMPLE
+    lower, upper = points[indices] - extent, points[indices] + extent
+    for start, end, vector, length, at in zip(path[:-1], path[1:], segments, lengths, arc):
+        nearby = indices[_width_segment_in_bounds(start, end, lower, upper) & ~crossing[indices]]
+        if not len(nearby) or length <= 0:
+            continue
         # 経路上でも離れている区間だけを比較 / Compare branches separated in arc length as well as in direction.
-        span = np.abs(d[indices] - (at + 0.5 * length))
+        span = np.abs(d[nearby] - (at + 0.5 * length))
         if closed:
             span %= arc[-1]
             span = np.minimum(span, arc[-1] - span)
-        test = indices[(span + 0.5 * length > 2 * radius[indices]) & ~crossing[indices]]
-        if not len(test) or length <= 0:
+        test = nearby[span + 0.5 * length > 2 * radius[nearby]]
+        if not len(test):
             continue
         axis = vector / length
         delta = points[test] - start
@@ -1382,14 +1404,79 @@ def _width_track_reason(d, normals, raw, offsets, track, noise, min_contrast):
     return warning, jitter
 
 
+def _width_probe(profiles, offsets, positions):
+    """断面ごとの線形補間 / Interpolate each section without mixing stations."""
+    col = (positions - offsets[0]) / _WIDTH_SAMPLE
+    inside = (col >= 0) & (col <= len(offsets) - 1)
+    low = np.where(inside, col, 0.).astype(np.intp)
+    high = np.minimum(low + 1, len(offsets) - 1)
+    row = np.arange(len(profiles))[:, None, None]
+    a, b = profiles[row, low], profiles[row, high]
+    fraction = np.where(inside, col - low, 0.)
+    return np.where(inside, np.where(fraction > 0, a + fraction * (b - a), a), np.nan)
+
+
+def _width_standard_error(profile, offsets, edges, sigma, signs, noise):
+    """測光雑音と縁の重なりから幅の標準誤差を推定 / Estimate width error from noise and overlapping edges."""
+    span = np.maximum(1., sigma)[:, None, None]
+    levels = _width_probe(profile, offsets, edges[:, :, None] + span * np.array([-1., 1.]))
+    slope = (levels[:, :, 1] - levels[:, :, 0]) * (signs[:, None] * [1., -1.]) / (2 * span[:, :, 0])
+    edge_error = np.divide(noise[:, None], slope, out=np.full_like(slope, np.nan), where=slope > 0)
+    overlap = np.maximum(0., 4.7 - (edges[:, 1] - edges[:, 0]) / sigma)
+    # 標本化による誤差の床も残す / Keep a sampling error floor even in a noiseless image.
+    error = np.hypot(_WIDTH_SAMPLE / 2, np.hypot(*edge_error.T) * (1 + overlap))
+    return error, slope
+
+
+def _width_axial_blur(d, points, normals, track, noise):
+    """法線方向のぼけを中心線の弧長尺度へ換算 / Express blur and pooling in centreline arc-length units."""
+    advance = np.diff(points, axis=0)
+    direction = advance / np.maximum(np.hypot(*advance.T), np.finfo(float).tiny)[:, None]
+    rotation = np.sum(np.diff(normals, axis=0) * direction, axis=1)
+    edge_offset = (track.edges[1:] + track.edges[:-1]) / 2
+    stretch = (np.hypot(*advance.T) + np.min(rotation[:, None] * edge_offset, axis=1)) / np.diff(d)
+    stretch = np.minimum(1., np.fmin(np.r_[stretch[0], stretch], np.r_[stretch, stretch[-1]]))
+    optical = np.divide(track.sigma, stretch, out=np.full_like(stretch, np.nan), where=stretch > 0)
+    pooled = np.divide(noise - track.noise, _WIDTH_POOL_NOISE_REDUCTION * noise,
+                       out=np.zeros_like(noise), where=noise > 0).clip(0., 1.)
+    return np.hypot(optical, _WIDTH_POOL_SIGMA * np.sqrt(pooled))
+
+
+def _width_track_extrema(raw, offsets, track, error, slope):
+    """プールで弱まった幅変化を生の輝度と照合 / Check for width changes attenuated by pooling."""
+    positions = track.edges[:, :, None] + 0.5 * track.sigma[:, None, None] * np.array([-1., 0., 1.])
+    residual = (_width_probe(raw, offsets, positions) - _width_probe(track.profile, offsets, positions))
+    residual = residual.mean(axis=2) * track.signs[:, None]
+    motion = np.divide(residual, slope, out=np.zeros_like(slope), where=slope > 0).sum(axis=1)
+    motion = ndimage.median_filter(np.where(np.isfinite(motion), motion, 0.), size=3, mode="nearest")
+    width = track.edges[:, 1] - track.edges[:, 0] + motion
+    margin = np.maximum(2 * _WIDTH_SAMPLE, _WIDTH_POWER_Z * error)
+    return width + margin, width - margin
+
+
+class _WidthCoverage(NamedTuple):
+    """内部断面で見えた限界 / Coverage and limits from the internal stations."""
+
+    complete: bool
+    narrowest_bound: float
+    widest_bound: float
+    blur: float
+    error: float
+
+
 def _curved_width_tables(im, path, arc, distance, center, normals, closed, polarity, min_contrast,
-                         offsets, gradients):
+                         offsets, gradients, mask_clearance):
     """固定ピッチのトラックから出力断面を検証 / Use a fixed-pitch track to verify the output sections."""
     n = len(center) - int(closed)
     edges = np.full((len(center), 2), np.nan)
     sigma = np.full(len(center), np.nan)
+    standard_error = np.full(len(center), np.nan)
+    axial_blur = np.full(len(center), np.nan)
     quality = np.zeros(len(center))
     reason = np.full(len(center), _WidthReason.DIRECTION, dtype=np.uint8)
+    covered, checked = True, 0
+    track_low, track_high = np.inf, -np.inf
+    track_blur = track_error = 0.
     total = arc[-1]
     intervals = max(1, int(np.ceil(total / _WIDTH_TRACK_STEP)))
     pitch = total / intervals
@@ -1411,7 +1498,7 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
         raw, missing = _width_profiles(im, points, right, offsets)
         raw[~_width_readable(raw, missing)[2]] = np.nan
         local_noise = _width_noise_along(raw, noise)
-        pooled = _width_pooled(raw, 3.3 / max(pitch, 0.5 * _WIDTH_TRACK_STEP)) if local_noise.any() else None
+        pooled = _width_pooled(raw, _WIDTH_POOL_SIGMA / max(pitch, 0.5 * _WIDTH_TRACK_STEP)) if local_noise.any() else None
         track = _measure_width_profiles(im, points, right, offsets, raw, missing, pooled, local_noise,
                                         polarity, min_contrast, gradients)
         support, jitter = _width_track_reason(d, right, raw, offsets, track, local_noise, min_contrast)
@@ -1476,8 +1563,8 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
         warning[unresolved | (e[:, 1] - e[:, 0] < _WIDTH_BLUR_RATIO * s)] = _WidthReason.BLUR
         known = (inherited == _WidthReason.AMBIGUOUS) | (inherited >= _WidthReason.EDGE_DISCONTINUITY)
         warning[known] = inherited[known]
-        jumped = _width_discontinuities(d, distance[selected], offsets, raw, track, jitter)
-        warning[jumped] = _WidthReason.EDGE_DISCONTINUITY
+        jumps = _width_discontinuities(d, offsets, raw, track, jitter)
+        warning[_width_intervals(distance[selected], *jumps)] = _WidthReason.EDGE_DISCONTINUITY
         if gradients is None:
             crossing = _width_crossing_path(path, arc, closed, distance[selected], center[selected], e)
             warning[crossing] = _WidthReason.CROSSING
@@ -1487,51 +1574,73 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
             warning[tight] = _WidthReason.TIGHT_BEND
         edges[selected], sigma[selected], quality[selected] = e, s, q
         reason[selected] = np.where(measured, warning, r)
+
+        # 薄い帯の一時的な過小ぼけ推定を抑える / Use nearby PSF estimates to guard against spuriously sharp fits.
+        nearby_blur = ndimage.maximum_filter1d(np.nan_to_num(track.sigma, nan=0.), 9, mode="nearest")
+        section_error, _ = _width_standard_error(profile, offsets, e, np.fmax(s, nearby_blur[nearest]),
+                                                  sign, local_noise[nearest])
+        standard_error[selected] = section_error
+        optical = _width_axial_blur(d, points, right, track, local_noise)
+        axial_blur[selected] = np.fmax(s, optical[nearest])
+
+        # 隣のチャンクまで固定ピッチの断面を調べる / Check fixed-pitch coverage up to the next chunk, including the seam.
+        limit = int(np.ceil(distance[end] / pitch)) if end < n else intervals + int(not closed)
+        core = slice(max(0, checked - first), limit - first)
+        covered &= (first <= checked and stop + 1 >= limit and (reason[selected] == _WidthReason.VALID).all()
+                    and (support[core] == _WidthReason.VALID).all()
+                    and np.isfinite(optical[core]).all() and not _width_intervals(d[core], *jumps).any())
+        checked = limit
+        if covered and mask_clearance is not None:
+            clearance = ndimage.map_coordinates(mask_clearance, points[core].T, order=0, cval=0.)
+            footprint = np.max(np.abs(track.edges[core]), axis=1) + 2 * optical[core] + pitch + np.sqrt(2.)
+            covered = bool((clearance > footprint).all())
+        if covered and gradients is None:
+            covered = not _width_crossing_path(path, arc, closed, d[core], points[core], track.edges[core]).any()
+        if covered and closed:
+            covered = not _width_tight_bend(path, arc, d[core], points[core], right[core], track.edges[core],
+                                            track.sigma[core], gradients is not None).any()
+        if covered:
+            error, slope = _width_standard_error(track.profile, offsets, track.edges, nearby_blur, track.signs, local_noise)
+            low, high = _width_track_extrema(raw, offsets, track, error, slope)
+            covered = bool(np.isfinite(low[core]).all() and np.isfinite(high[core]).all())
+            track_low = min(track_low, np.min(low[core], initial=np.inf))
+            track_high = max(track_high, np.max(high[core], initial=-np.inf))
+            track_blur = max(track_blur, np.max(optical[core], initial=0.))
+            track_error = max(track_error, np.max(error[core], initial=0.))
         start = end
-    return edges, sigma, quality, reason
+    coverage = _WidthCoverage(covered, track_low, track_high, track_blur, track_error)
+    return edges, sigma, quality, reason, standard_error, axial_blur, coverage
 
 
-def _width_support_windows(distance, low, high):
-    """最短の片側支持窓 / Cover the shortest supporting window from each start."""
-    starts = np.arange(len(distance))
-    ends = np.searchsorted(distance, np.nextafter(distance + _WIDTH_EXTREMUM_SPAN, -np.inf))
-    sizes = ends - starts + 1
-    starts = starts[(ends < len(distance)) & (sizes > 1)]
-    delta = np.zeros(len(distance) + 1, dtype=int)
-    for size in np.unique(sizes[starts]):
-        i = starts[sizes[starts] == size]
-        first = ndimage.minimum_filter1d(low, size, origin=-(size // 2))[i]
-        last = ndimage.maximum_filter1d(high, size, origin=-(size // 2))[i]
-        i = i[last - first <= _WIDTH_EXTREMUM_RANGE]
-        delta[i] += 1
-        np.add.at(delta, ends[i] + 1, -1)
-    return delta.cumsum()[:-1] > 0
-
-
-def _width_extremum_support(distance, width, good, closed):
-    """値を支持する連続区間 / Mark stations on a contiguous, locally consistent width run."""
-    n = len(distance) - int(closed)
-    if np.count_nonzero(good[:n]) < 2 or distance[-1] < _WIDTH_EXTREMUM_SPAN:
-        return np.zeros(len(distance), bool)
-    if closed:
-        distance = np.r_[distance[:-1], distance[-1] + distance[:-1]]
-        width, good = np.tile(width[:-1], 2), np.tile(good[:-1], 2)
-    low = np.where(good, width, -np.inf)
-    high = np.where(good, width, np.inf)
-    covered = _width_support_windows(distance, low, high)
-    # 不等間隔の端点にも支持区間を与える / Include endpoint windows over the shorter last interval.
-    covered |= _width_support_windows(-distance[::-1], low[::-1], high[::-1])[::-1]
-    if closed:
-        covered = covered[:n] | covered[n:]
-        covered = np.r_[covered, covered[0]]
-    return covered
+def _width_visibility(axial_blur, standard_error, good, coverage, step):
+    """最も不利な良好断面で解像限界を推定 / Estimate visibility at the least favourable good station."""
+    if not good.any() or not (np.isfinite(axial_blur[good]) & np.isfinite(standard_error[good])).all():
+        return None
+    blur, error = np.max(axial_blur[good]), np.max(standard_error[good])
+    if coverage.complete:
+        blur, error = max(blur, coverage.blur), max(error, coverage.error)
+    length = max(2 * _WIDTH_TRACK_STEP, 4 * blur)
+    # 余弦形状の下限を三つの矩形で積分 / Integrate three rectangles below a raised-cosine excursion.
+    radii = np.arange(1, 4) / 8
+    heights = (1 + np.cos(2 * np.pi * radii)) / 2
+    phase = min(step, length) / 2
+    gain = np.dot(heights - np.r_[heights[1:], 0.],
+                  special.ndtr((length * radii - phase) / blur) - special.ndtr((-length * radii - phase) / blur))
+    # 片側95%点と二つの幅の誤差 / Use the one-sided 95% point and allow for error in both widths.
+    depth = (_WIDTH_SAMPLE + 2 * _WIDTH_POWER_Z * error) / gain
+    if not np.isfinite((length, depth)).all() or depth <= 0:
+        return None
+    return {"length_px": float(length), "width_change_px": float(depth)}
 
 
 def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0,
                          polarity="auto", min_contrast=0.10, mask=None, include_suspect: bool = False):
-    """曲線の法線ごとに両縁、幅、品質、最小値と最大値を返す。
+    """曲線に沿って幅を測り、良好な断面の最小・最大幅を返す。
 
-    Measure both edges and the width normal to an ordered centre line, in pixels.
+    幅は中心線の法線方向の画素数。extrema_confirmed と smallest_visible は極値を確認できた解像限界を表す。
+    Measure width along a curve and find the narrowest and widest good stations.
+    extrema_confirmed says whether coverage supports each extremum at the stated resolution.
+    smallest_visible gives the shortest length and smallest width change the picture can show together.
 
     image: 実数の 2×2 以上の画像。Real 2-D greyscale array, at least 2×2, finite at readable pixels.
     centerline: (row, col) の点列または None。Finite N×2 (row, col) array with N ≥ 2 and distinct consecutive points.
@@ -1557,7 +1666,11 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     ``width`` in pixels, ``quality`` (0–1, contrast and edge balance),
     ``blur_sigma`` (effective Gaussian spread in pixels), ``status``
     (``good``, ``suspect`` or ``missing``), ``valid`` (a width is available)
-    and ``reason`` (uint8). 要確認の幅と両縁も返し、欠測では NaN、品質は 0。
+    and ``reason`` (uint8). ``standard_error`` estimates one standard deviation
+    of width error in pixels, including sampling and the loss of precision
+    when two blurred edges overlap. It is NaN when it cannot be estimated.
+    standard_error は標本化と縁の重なりを含む幅の標準誤差 [px]。推定不能なら NaN。
+    要確認の幅と両縁も返し、欠測では NaN、品質は 0。
     Suspect rows retain both edges and the width. Missing rows have NaN edges,
     width and blur, zero quality and False validity.
     理由 / Reason codes:
@@ -1567,17 +1680,30 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     8 persistent interior dip (内部の谷), 9 shading (照明むら), 10 crossing (交差),
     11 tight closed bend (閉路の急曲がり).
     ``narrowest`` and ``widest`` contain index, distance, center and width of
-    the first supported extremum, or None. 既定では良好な幅だけを使う。
-    By default only good widths are eligible. An eligible row must be in a
-    continuous run of good rows spanning at least 2 px of arc length with
-    a width range of at most 1 px. 良好な断面が弧長 2 px 以上連続し、
-    区間内の幅の差が 1 px 以下のときだけ極値を採用する。
-    ``extrema_uncertain`` has Boolean entries for ``narrowest`` and ``widest``.
-    A flag means an excluded width could exceed the corresponding supported
-    extremum within the 1 px width tolerance, or all observed widths lack
-    support. 要確認・支持不足の幅が極値を更新しうるときに通知する。
+    the first occurrence of each extreme among good stations, or None.
+    By default only good widths are eligible. 良好な断面の最小・最大幅を返す。
     With ``include_suspect=True``, ``suspect_extrema`` gives the raw extrema of
     suspect rows for inspection. 要確認行の参考極値は別に返す。
+
+    ``extrema_confirmed`` defaults to False for ``narrowest`` and ``widest``.
+    True means the image supports that extremum up to the paired detection limit
+    in ``smallest_visible``. A narrower or wider change of at least that length
+    and depth would be expected to show with at least 95% probability under
+    the measurement model. Smaller features can be missed even when confirmed.
+    確認済みでも、長さと深さの検出限界に満たない変化は見落としうる。
+    Confirmation requires full good coverage, including between stations and
+    across a closed seam, with no affected mask, skipped stretch or suspect
+    station. The requested step must be at most the shortest visible length.
+    閉路の継ぎ目を含む全区間に良好な断面が必要。標本間隔が検出限界の長さを超えると確認しない。
+
+    ``smallest_visible`` gives ``length_px`` along the line and ``width_change_px``
+    across it, as a pair estimated from image noise, blur, step and the least
+    favourable good station. With a coarser step the pair describes the limit
+    at a resolving step and ``op_run`` reports the coarse spacing. It is None
+    if the good stations cannot supply a finite estimate. The estimate uses
+    Gaussian blur and image noise, with a raised-cosine width change as the
+    reference shape. 標本化を含むガウスぼけと雑音を仮定し、余弦形の
+    幅変化について長さと幅の差 [px] を組で返す。推定できない場合は None。
     自動追跡に失敗すると空の表を返す。
     Automatic tracing returns an empty table if there is no single usable path.
 
@@ -1655,12 +1781,14 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
         # 画面外を外挿しない / Bound the search by the image diagonal and never extrapolate pixels.
         intervals = int(min(reach, np.hypot(*im.shape)) / _WIDTH_SAMPLE)
         offsets = np.arange(-intervals, intervals + 1) * _WIDTH_SAMPLE
-        edges, sigma, quality, reason = _curved_width_tables(im, path, arc, distance, center, normals, closed,
-                                                            polarity, min_contrast, offsets, gradients)
+        clearance = ndimage.distance_transform_edt(mask) if mask is not None and not mask.all() else None
+        edges, sigma, quality, reason, standard_error, axial_blur, coverage = _curved_width_tables(
+            im, path, arc, distance, center, normals, closed, polarity, min_contrast, offsets, gradients, clearance)
     else:
         center = normals = edges = path
-        distance = sigma = quality = np.empty(0)
+        distance = sigma = quality = standard_error = axial_blur = np.empty(0)
         reason = np.empty(0, dtype=np.uint8)
+        coverage = _WidthCoverage(False, np.inf, -np.inf, 0., 0.)
     if closed:
         # 急曲がりの影響を光学的な近傍にも伝える / Include the optical neighbourhood of a tight bend.
         bend = reason == _WidthReason.TIGHT_BEND
@@ -1670,6 +1798,7 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
         near_bend = _width_intervals(distance, where - spread, where + spread)
         reason[near_bend & (quality > 0)] = _WidthReason.TIGHT_BEND
         edges[-1], normals[-1], sigma[-1], quality[-1], reason[-1] = edges[0], normals[0], sigma[0], quality[0], reason[0]
+        standard_error[-1], axial_blur[-1] = standard_error[0], axial_blur[0]
     width = edges[:, 1] - edges[:, 0]
     if automatic and distance.size and not closed:
         # 骨格の端はすでに端面から後退している / Skeleton tips already sit inboard of the physical caps.
@@ -1683,8 +1812,7 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     left = center + edges[:, :1] * normals
     right = center + edges[:, 1:2] * normals
     left[~valid] = right[~valid] = width[~valid] = np.nan
-    sigma[~valid] = np.nan
-    supported = _width_extremum_support(distance, width, good, closed)
+    sigma[~valid] = standard_error[~valid] = np.nan
 
     def extremum(indices, choose):
         if not indices.size:
@@ -1692,21 +1820,20 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
         i = int(indices[choose(width[indices])])
         return {"index": i, "distance": float(distance[i]), "center": center[i].copy(), "width": float(width[i])}
 
-    indices = np.flatnonzero(supported)
-    excluded = width[valid & ~supported]
+    indices = np.flatnonzero(good)
     extrema = {"narrowest": extremum(indices, np.argmin), "widest": extremum(indices, np.argmax)}
-    low, high = extrema["narrowest"], extrema["widest"]
-    uncertain = {
-        "narrowest": bool(excluded.size and (low is None or excluded.min() <= low["width"] + _WIDTH_EXTREMUM_RANGE)),
-        "widest": bool(excluded.size and (high is None or excluded.max() >= high["width"] - _WIDTH_EXTREMUM_RANGE)),
-    }
+    smallest = _width_visibility(axial_blur, standard_error, good, coverage, step)
+    full = coverage.complete and good.all() and smallest is not None and step <= smallest["length_px"] <= distance[-1]
+    confirmed = {"narrowest": bool(full and extrema["narrowest"]["width"] <= coverage.narrowest_bound),
+                 "widest": bool(full and extrema["widest"]["width"] >= coverage.widest_bound)}
     if include_suspect:
         candidates = np.flatnonzero(valid & ~good)
         extrema["suspect_extrema"] = {"narrowest": extremum(candidates, np.argmin),
                                       "widest": extremum(candidates, np.argmax)}
     return {"distance": distance, "center": center, "left": left, "right": right,
-            "width": width, "quality": quality, "blur_sigma": sigma, "status": status, "valid": valid, "reason": reason,
-            **extrema, "extrema_uncertain": uncertain}
+            "width": width, "quality": quality, "blur_sigma": sigma, "standard_error": standard_error,
+            "status": status, "valid": valid, "reason": reason, **extrema,
+            "extrema_confirmed": confirmed, "smallest_visible": smallest}
 
 
 def mm_per_px_from_reference(measured_px, known_mm):

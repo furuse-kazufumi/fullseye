@@ -1984,6 +1984,12 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
                              "(%s: %s) — pass them explicitly, e.g. op_run(%r, **{...})"
                              % (op_name, sorted(auto_keys), type(e).__name__, str(e)[:80], op_name)) from e
         raise
+    if op_name == "measure_curved_width" and result["smallest_visible"] is not None:
+        length = result["smallest_visible"]["length_px"]
+        step = float(kw.get("step", 1.0))
+        if step > length:
+            notes.append(f"Sampling step {step:.3g} px exceeds the shortest visible length {length:.3g} px. "
+                         "The extrema are unconfirmed.")
     return result, notes
 
 
@@ -2048,12 +2054,15 @@ def assist(op_name: str, measure: bool = True) -> dict:
         raise ValueError(f"opassist: unknown op {op_name!r} (not in any ledger){_unknown_op_suffix(op_name)}")
     specs = param_spec(op_name)
     needs = [s.get("sort") for s in specs if s["kind"] == "data"]
+    doc = entry.get("doc")
+    if op_name == "measure_curved_width":
+        doc = inspect.getdoc(entry["func"]).split("\n\n", 2)[1]
     return {
         "op": op_name,
         "ledger": mod_name,
         "module": entry.get("module"),
         "category": entry.get("category"),
-        "doc": entry.get("doc"),
+        "doc": doc,
         "params": specs,
         "presets": presets(op_name),
         "inputs": {sort: producers(sort) for sort in dict.fromkeys(needs) if sort},

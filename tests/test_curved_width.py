@@ -71,7 +71,7 @@ def test_missing_pair_is_explicit(damage):
         assert result["valid"][-8:].all()
 
 
-def test_suspect_overlap_keeps_width_and_reports_uncertain_extremum():
+def test_suspect_overlap_keeps_width_and_prevents_confirmation():
     image = _stripe()
     image[16:44, 45:52] = 0.85
     path = [[29.5, 12], [29.5, 84]]
@@ -83,7 +83,7 @@ def test_suspect_overlap_keeps_width_and_reports_uncertain_extremum():
         assert table["valid"][i] and table["quality"][i] > 0
         np.testing.assert_allclose(table["width"][i], 28., atol=0.2)
         np.testing.assert_allclose(table["widest"]["width"], 8.5, atol=0.2)
-        assert table["extrema_uncertain"]["widest"]
+        assert table["extrema_confirmed"] == {"narrowest": False, "widest": False}
         assert included["widest"]["width"] == table["widest"]["width"]
         np.testing.assert_allclose(included["suspect_extrema"]["widest"]["width"], 28., atol=0.2)
         for key in ("width", "left", "right", "status", "reason"):
@@ -99,6 +99,7 @@ def test_automatic_path_and_blank_picture():
     empty = fs.ledger.measure_curved_width(np.zeros_like(image))
     assert empty["center"].shape == (0, 2)
     assert empty["width"].size == 0 and empty["narrowest"] is None
+    assert empty["smallest_visible"] is None and not any(empty["extrema_confirmed"].values())
     crossed = image.copy()
     crossed[:, 45:55] = 0.85
     assert fs.ledger.measure_curved_width(crossed)["width"].size == 0
@@ -107,13 +108,14 @@ def test_automatic_path_and_blank_picture():
     assert fs.ledger.measure_curved_width(broken)["width"].size == 0
 
 
-def test_extremum_support_is_length_in_pixels():
+def test_extrema_select_good_stations_on_short_paths():
     image = _stripe()
     for step in (0.2, 0.85, 2.):
         short = fs.ledger.measure_curved_width(image, [[29.5, 18.4], [29.5, 20.]], step=step)
         assert (short["status"] == "good").all()
-        assert short["narrowest"] is None and short["widest"] is None
-        assert short["extrema_uncertain"] == {"narrowest": True, "widest": True}
+        np.testing.assert_allclose([short["narrowest"]["width"], short["widest"]["width"]], 8.5, atol=0.16)
+        assert short["extrema_confirmed"] == {"narrowest": False, "widest": False}
+        assert short["smallest_visible"]["length_px"] > short["distance"][-1]
         long = fs.ledger.measure_curved_width(image, [[29.5, 18.4], [29.5, 20.95]], step=step)
         np.testing.assert_allclose([long["narrowest"]["width"], long["widest"]["width"]], 8.5, atol=0.16)
 
@@ -127,7 +129,8 @@ def test_curved_ground_truth_example():
 def test_typed_run_with_byte_image_and_nonunit_step():
     image = np.round(255 * _stripe()).astype(np.uint8)
     result, notes = fs.op_run("measure_curved_width", image, [[29.5, 14], [29.5, 23]], step=4.0)
-    assert not notes
+    assert len(notes) == 1 and "exceeds the shortest visible length" in notes[0]
+    assert not any(result["extrema_confirmed"].values()) and 0. < result["smallest_visible"]["length_px"] < 4.
     np.testing.assert_array_equal(result["distance"], [0, 4, 8, 9])
     np.testing.assert_array_equal(result["center"][:, 1], [14, 18, 22, 23])
     np.testing.assert_allclose(result["width"], 8.5, atol=0.16)
@@ -135,7 +138,9 @@ def test_typed_run_with_byte_image_and_nonunit_step():
 
 def test_help_and_contrast_units():
     name = "measure_curved_width"
-    params = {p["name"]: p for p in fs.op_assist(name, measure=False)["params"]}
+    assist = fs.op_assist(name, measure=False)
+    assert "extrema_confirmed" in assist["doc"] and "smallest_visible" in assist["doc"]
+    params = {p["name"]: p for p in assist["params"]}
     assert params["centerline"]["container"]["shape"] == (None, 2)
     assert params["mask"]["container"]["shape"] == (None, None)
     assert params["mask"]["kind"] == "bool"
@@ -154,6 +159,20 @@ def test_help_and_contrast_units():
         scaled = fs.ledger.measure_curved_width(image, line, min_contrast=threshold)
         np.testing.assert_array_equal(scaled["reason"], byte["reason"])
         np.testing.assert_allclose(scaled["width"], byte["width"], atol=1e-10)
+        np.testing.assert_allclose(scaled["standard_error"], byte["standard_error"], atol=1e-10)
+
+
+def test_mask_between_good_stations_prevents_confirmation():
+    image = gaussian_filter(_stripe(), 1.4)
+    path = [[29.5, 12], [29.5, 84]]
+    clear = fs.ledger.measure_curved_width(image, path, step=4.)
+    assert all(clear["extrema_confirmed"].values()) and clear["smallest_visible"]["length_px"] > 4.
+    mask = np.ones_like(image, dtype=bool)
+    mask[29:31, 46] = False
+    hidden = fs.ledger.measure_curved_width(image, path, step=4., mask=mask)
+    assert (hidden["status"] == "good").all()
+    np.testing.assert_allclose(hidden["width"], clear["width"], atol=0.17)
+    assert not any(hidden["extrema_confirmed"].values())
 
 
 def _integrated_band(top, bottom, shape=(72, 100)):
@@ -276,6 +295,30 @@ def test_blurred_band_is_corrected_and_stays_suspect():
     np.testing.assert_allclose(table["blur_sigma"], sigma, atol=0.2)
 
 
+def test_noisy_thin_band_reports_a_width_standard_error():
+    center, width, sigma = np.array([40.31, 51.28]), 6.2, 1.8
+    angle = np.deg2rad(22.5)
+    normal = np.array([np.cos(angle), -np.sin(angle)])
+    rows, cols = np.ogrid[:81, :108]
+    signed = normal[0] * (rows - center[0]) + normal[1] * (cols - center[1])
+    sub = (np.arange(6) + 0.5) / 6 - 0.5
+    signal = sum(ndtr((signed + dr * normal[0] + dc * normal[1] + width / 2) / sigma)
+                 - ndtr((signed + dr * normal[0] + dc * normal[1] - width / 2) / sigma)
+                 for dr in sub for dc in sub) / sub.size**2
+    path = center + np.outer([-38., 39.], [-normal[1], normal[0]])
+    error, standard_error = [], []
+    for seed in range(67130, 67136):
+        image = 44 + 66 * signal + np.random.default_rng(seed).normal(0, 6, signal.shape)
+        table = fs.ledger.measure_curved_width(image, path, polarity="bright")
+        good = table["status"] == "good"
+        error.extend(np.abs(table["width"][good] - width))
+        standard_error.extend(table["standard_error"][good])
+    error, standard_error = np.asarray(error), np.asarray(standard_error)
+    assert len(error) > 5 and np.isfinite(standard_error).all()
+    assert np.mean(error <= standard_error) >= .60
+    assert np.mean(error <= 2 * standard_error) >= .85
+
+
 def test_automatic_normals_follow_edges_of_wide_oblique_band():
     angle = np.deg2rad(70.5)
     normal = np.array([np.cos(angle), -np.sin(angle)])
@@ -379,6 +422,28 @@ def test_closed_ring_uses_same_sampling_and_rejection_after_rotation():
     assert first["valid"].sum() > 130
     assert first["reason"][0] == first["reason"][-1] == 0
     np.testing.assert_allclose(first["width"][[0, -1]], 9.4, atol=0.17)
+
+
+def test_blurred_uniform_ring_has_no_shading_and_confirms_across_seam():
+    origin, radius, width = np.array([48.24, 52.95]), 25.83, 12.1
+    sub = 6
+    row = (np.arange(99 * sub) + .5) / sub - .5 - origin[0]
+    col = (np.arange(105 * sub) + .5) / sub - .5 - origin[1]
+    band = np.abs(np.hypot(row[:, None], col[None, :]) - radius) < width / 2
+    image = gaussian_filter(band.astype(float), 2.5 * sub).reshape(99, sub, 105, sub).mean(axis=(1, 3))
+    angles = np.arange(193) * (2 * np.pi / 193)
+    path = origin + radius * np.column_stack((-np.cos(angles), np.sin(angles)))
+    path = np.r_[path, path[:1]]
+    table = fs.ledger.measure_curved_width(image, path, step=1.3)
+    assert (table["status"] == "good").all() and all(table["extrema_confirmed"].values())
+    np.testing.assert_allclose(table["width"], width, atol=0.1)
+    np.testing.assert_array_equal(table["standard_error"][[0, -1]], np.repeat(table["standard_error"][0], 2))
+
+    mask = np.ones_like(image, dtype=bool)
+    mask[round(path[0, 0] - width / 2), round(path[0, 1])] = False
+    concealed = fs.ledger.measure_curved_width(image, path, step=1.3, mask=mask)
+    assert concealed["status"][0] == concealed["status"][-1] == "missing"
+    assert not any(concealed["extrema_confirmed"].values())
 
 
 def test_closed_band_at_the_normal_fold_cannot_supply_extrema():

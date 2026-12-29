@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(528 例)
+### 2-D 图像/信号/几何(529 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -79,6 +79,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_pxrd_phase_peel` — op: `axes_frame`, `axes_transform`, `azimuthal_integrate`, `cif_read`, `cubic_index`, `cubic_prototype`, `debye_ring_image`, `detector_calibrate`, `detector_two_theta`, `difference`, `diffraction_peaks`, `grid_lines`(另有 12 个) `py -3.11 examples/poc_pxrd_phase_peel.py`
 - `example_inner_diameter_mm` — op: `add_metrology_object_circle_measure`, `apply_metrology_model`, `area_center`, `create_metrology_model`, `gaussian`, `mm_per_px_from_reference`, `otsu`, `pixel_to_world`, `table_px_to_mm` `py -3.11 examples/example_inner_diameter_mm.py`
 - `example_scratch_width` — op: `bothat`, `gen_measure_rectangle2`, `lines_gauss`, `measure_pairs`, `mm_per_px_from_reference`, `table_px_to_mm`, `tophat` `py -3.11 examples/example_scratch_width.py`
+- `example_curved_width` — op: `measure_curved_width` `py -3.11 examples/example_curved_width.py`
 - `poc_dimensional_inspection` — op: `add_metrology_object_circle_measure`, `add_metrology_object_ellipse_measure`, `add_metrology_object_generic`, `add_metrology_object_line_measure`, `add_metrology_object_rectangle2_measure`, `align_metrology_model`, `apply_metrology_model`, `create_metrology_model`, `ellipse`, `erf`, `fuzzy_measure_pairing`, `gen_measure_arc`(另有 8 个) `py -3.11 examples/poc_dimensional_inspection.py`
 - `poc_compendial_particle_microscopy` — op: `annotate_figure_grid`, `blob_count_interval`, `blob_distance`, `blob_features`, `blob_label`, `blob_seeds`, `blob_split`, `ellipse`, `mm_per_px_from_reference`, `noise_sigma`, `particle_size_distribution`, `threshold` `py -3.11 examples/poc_compendial_particle_microscopy.py`
 - `poc_vial_particle_pod` — op: `axes_transform`, `data_to_pixel`, `pod_hitmiss_fit`, `proportion_interval`, `text_box`, `track_moving_particles`, `vial_spin_stop_sequence` `py -3.11 examples/poc_vial_particle_pod.py`
@@ -907,9 +908,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4059 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 18 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -5840,16 +5841,17 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `shape_perturb` `points → points` GPU: 无 — 对形状施加 1 个**已知的**变形。→ ``(N, 3)``。 · 示例: `shapestat_landmark_tour`
 - `shape_synth_family` `无输入 → shapeset` GPU: 无 — 生成具有已知变形模式的形状族。→ ``(n_shapes, n_points, 3)``。 · 示例: `shapestat_landmark_tour`
 
-### measure1d (17 ops / 4 categories)
+### measure1d (18 ops / 4 categories)
 
 #### measure1d / apply (2)
 - `align_metrology_model` (halcon: `align_metrology_model`) `metrologymodel → metrologymodel` GPU: 无 — 平移计量模型的所有对象以进行对齐(align_metrology_model)。 · 示例: `poc_dimensional_inspection`
 - `apply_metrology_model` (halcon: `apply_metrology_model`) `metrologymodel × image2d → table` GPU: 无 — 沿各计量对象参考形状的法线测量亚像素边缘，重新拟合形状并返回结果(apply_metrology_model)。 · 示例: `example_inner_diameter_mm`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_telecentric_metrology`
 
-#### measure1d / caliper (6)
+#### measure1d / caliper (7)
 - `fuzzy_measure_pairing` (halcon: `fuzzy_measure_pairing`) `image2d × measurehandle → table` GPU: 无 — 选择最符合模糊准则(预期宽度 pair_size)的边缘对(fuzzy_measure_pairing)。 · 示例: `poc_calipers_under_illusion`, `poc_dimensional_inspection`
 - `gen_measure_arc` (halcon: `gen_measure_arc`) `无输入 → measurehandle` GPU: 无 — 定义测量弧(沿圆周方向以 ≈1 px 间隔取剖面)(gen_measure_arc)。采样数 n = round(|angle_extent|*radius)+1，``spacing`` = 弧长/(n-1)。 · 示例: `poc_dimensional_inspection`
 - `gen_measure_rectangle2` (halcon: `gen_measure_rectangle2`) `无输入 → measurehandle` GPU: 无 — 定义旋转测量矩形(沿长轴 ``phi`` 方向以 1 px 间隔取剖面)(gen_measure_rectangle2)。采样数 n = max(2, round(2*length1)+1)，起点位于距中心 -(n-1)/2 px 处。``length2`` 为宽度方向的平均宽度 [px]。 · 示例: `example_scratch_width`, `poc_barcode_1d`, `poc_battery_electrode_breathing`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_screw_thread_metrology`, `poc_solar_limb_darkening`, `poc_telecentric_metrology`, `poc_tree_ring_dendro`, `poc_water_level`, `poc_weld_bead_profile`, `poc_weld_radiograph_porosity`
+- `measure_curved_width` `image2d → table` GPU: 无 — 沿曲线测量宽度，并给出质量良好的采样位置中的最小和最大宽度。 · 示例: `example_curved_width`
 - `measure_pairs` (halcon: `measure_pairs`) `image2d × measurehandle → table` GPU: 无 — 提取上升/下降边缘对(结构的宽度)(measure_pairs)。``first``/``second`` = 各边缘的 ``pos``，``width`` = 宽度 [px]，``first_point``/``second_point`` = (row, col)。 · 示例: `example_scratch_width`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_weld_radiograph_porosity`
 - `measure_pos` (halcon: `measure_pos`) `image2d × measurehandle → table` GPU: 无 — 提取测量线上的边缘位置(亚像素)和幅值(measure_pos)。 · 示例: `poc_barcode_1d`, `poc_battery_electrode_breathing`, `poc_calipers_under_illusion`, `poc_dimensional_inspection`, `poc_screw_thread_metrology`, `poc_solar_limb_darkening`, `poc_telecentric_metrology`, `poc_tree_ring_dendro`, `poc_water_level`, `poc_weld_bead_profile`, `poc_weld_radiograph_porosity`
 - `translate_measure` (halcon: `translate_measure`) `measurehandle → measurehandle` GPU: 无 — 平移测量对象(translate_measure)。 · 示例: `poc_dimensional_inspection`

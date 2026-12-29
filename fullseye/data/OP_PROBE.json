@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4058, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4059, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -1942,6 +1942,7 @@
 {"name":"mean_image","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
 {"name":"mean_reprojection_error","status":"not_in_registry","in_sort":"pose × points","out_sort":"measurement","reason":"not executable by fullseye.apply"},
 {"name":"mean_sp","status":"ok","in_sort":"image","out_sort":"image","probe_input":"op_probe.sample_input('image', structured=True)"},
+{"name":"measure_curved_width","status":"not_in_registry","in_sort":"image","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"measure_pairs","status":"not_in_registry","in_sort":"image2d × measurehandle","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"measure_pos","status":"not_in_registry","in_sort":"image2d × measurehandle","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"measure_text","status":"not_in_registry","in_sort":"text","out_sort":"table","reason":"not executable by fullseye.apply"},

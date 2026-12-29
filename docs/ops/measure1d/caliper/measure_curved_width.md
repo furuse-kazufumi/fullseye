@@ -19,9 +19,12 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 使い方
 
-曲線の法線ごとに両縁、幅、品質、最小値と最大値を返す。
+曲線に沿って幅を測り、良好な断面の最小・最大幅を返す。
 
-Measure both edges and the width normal to an ordered centre line, in pixels.
+幅は中心線の法線方向の画素数。extrema_confirmed と smallest_visible は極値を確認できた解像限界を表す。
+Measure width along a curve and find the narrowest and widest good stations.
+extrema_confirmed says whether coverage supports each extremum at the stated resolution.
+smallest_visible gives the shortest length and smallest width change the picture can show together.
 
 image: 実数の 2×2 以上の画像。Real 2-D greyscale array, at least 2×2, finite at readable pixels.
 centerline: (row, col) の点列または None。Finite N×2 (row, col) array with N ≥ 2 and distinct consecutive points.
@@ -47,7 +50,11 @@ the start), ``center``, ``left``, ``right`` (N×2, in traversal direction),
 ``width`` in pixels, ``quality`` (0–1, contrast and edge balance),
 ``blur_sigma`` (effective Gaussian spread in pixels), ``status``
 (``good``, ``suspect`` or ``missing``), ``valid`` (a width is available)
-and ``reason`` (uint8). 要確認の幅と両縁も返し、欠測では NaN、品質は 0。
+and ``reason`` (uint8). ``standard_error`` estimates one standard deviation
+of width error in pixels, including sampling and the loss of precision
+when two blurred edges overlap. It is NaN when it cannot be estimated.
+standard_error は標本化と縁の重なりを含む幅の標準誤差 [px]。推定不能なら NaN。
+要確認の幅と両縁も返し、欠測では NaN、品質は 0。
 Suspect rows retain both edges and the width. Missing rows have NaN edges,
 width and blur, zero quality and False validity.
 理由 / Reason codes:
@@ -57,17 +64,30 @@ width and blur, zero quality and False validity.
 8 persistent interior dip (内部の谷), 9 shading (照明むら), 10 crossing (交差),
 11 tight closed bend (閉路の急曲がり).
 ``narrowest`` and ``widest`` contain index, distance, center and width of
-the first supported extremum, or None. 既定では良好な幅だけを使う。
-By default only good widths are eligible. An eligible row must be in a
-continuous run of good rows spanning at least 2 px of arc length with
-a width range of at most 1 px. 良好な断面が弧長 2 px 以上連続し、
-区間内の幅の差が 1 px 以下のときだけ極値を採用する。
-``extrema_uncertain`` has Boolean entries for ``narrowest`` and ``widest``.
-A flag means an excluded width could exceed the corresponding supported
-extremum within the 1 px width tolerance, or all observed widths lack
-support. 要確認・支持不足の幅が極値を更新しうるときに通知する。
+the first occurrence of each extreme among good stations, or None.
+By default only good widths are eligible. 良好な断面の最小・最大幅を返す。
 With ``include_suspect=True``, ``suspect_extrema`` gives the raw extrema of
 suspect rows for inspection. 要確認行の参考極値は別に返す。
+
+``extrema_confirmed`` defaults to False for ``narrowest`` and ``widest``.
+True means the image supports that extremum up to the paired detection limit
+in ``smallest_visible``. A narrower or wider change of at least that length
+and depth would be expected to show with at least 95% probability under
+the measurement model. Smaller features can be missed even when confirmed.
+確認済みでも、長さと深さの検出限界に満たない変化は見落としうる。
+Confirmation requires full good coverage, including between stations and
+across a closed seam, with no affected mask, skipped stretch or suspect
+station. The requested step must be at most the shortest visible length.
+閉路の継ぎ目を含む全区間に良好な断面が必要。標本間隔が検出限界の長さを超えると確認しない。
+
+``smallest_visible`` gives ``length_px`` along the line and ``width_change_px``
+across it, as a pair estimated from image noise, blur, step and the least
+favourable good station. With a coarser step the pair describes the limit
+at a resolving step and ``op_run`` reports the coarse spacing. It is None
+if the good stations cannot supply a finite estimate. The estimate uses
+Gaussian blur and image noise, with a raised-cosine width change as the
+reference shape. 標本化を含むガウスぼけと雑音を仮定し、余弦形の
+幅変化について長さと幅の差 [px] を組で返す。推定できない場合は None。
 自動追跡に失敗すると空の表を返す。
 Automatic tracing returns an empty table if there is no single usable path.
 
