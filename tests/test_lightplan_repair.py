@@ -67,7 +67,7 @@ def test_direction_normalized_and_coincident_emitter_refused():
     with pytest.raises(ValueError, match="emitter coincides"):
         fs.height_render(height, 0.1, collision)
     with pytest.raises(ValueError, match="emitter coincides"):
-        fs.light_plan(height, 0.1, dict(CUT, length_mm=0.32), {"point": collision})
+        fs.light_plan(height, 0.1, dict(CUT, length_mm=0.32), {"point": collision}, surface="satin")
 
 
 def test_only_camera_facing_samples_return_radiance():
@@ -117,17 +117,17 @@ def test_footprint_uses_physical_field_and_reports_off_image_share():
     h, p = np.zeros((20, 40)), 0.05
     lights = side_lights()
     long_cut = dict(CUT, length_mm=1.6)
-    assert fs.light_plan(h, p, long_cut, lights, check_size=False)["table"]
+    assert fs.light_plan(h, p, long_cut, lights, check_size=False, surface="satin")["table"]
     with pytest.raises(ValueError, match="does not fit at 90 degrees"):
-        fs.light_plan(h, p, dict(long_cut, angle_deg=90), lights)
+        fs.light_plan(h, p, dict(long_cut, angle_deg=90), lights, surface="satin")
     with pytest.raises(ValueError, match="does not fit at 90 degrees"):
-        fs.light_plan(h, p, dict(long_cut, angle_deg=None), lights, n_angles=1)
+        fs.light_plan(h, p, dict(long_cut, angle_deg=None), lights, n_angles=1, surface="satin")
     with pytest.raises(ValueError, match=r"50\.000000%"):
-        fs.light_plan(h, p, dict(CUT, length_mm=0.5, angle_deg=90, center_mm=(1, 0)), lights)
+        fs.light_plan(h, p, dict(CUT, length_mm=0.5, angle_deg=90, center_mm=(1, 0)), lights, surface="satin")
     with pytest.raises(ValueError, match=r"100\.000000%"):
-        fs.light_plan(h, p, dict(CUT, center_mm=(11, 9)), lights)
+        fs.light_plan(h, p, dict(CUT, center_mm=(11, 9)), lights, surface="satin")
     with pytest.raises(ValueError, match="non-square pixels"):
-        fs.light_plan(h, (p, p / 2), CUT, lights)
+        fs.light_plan(h, (p, p / 2), CUT, lights, surface="satin")
     with pytest.raises(ValueError, match="non-square pixels"):
         fs.height_render(h, (p, p / 2), lights["along"])
 
@@ -145,17 +145,17 @@ def test_settled_checks_the_lead_and_refuses_ties_and_unchecked_widths():
         f"{dimension} x{factor}" for dimension in ("width", "depth", "length", "all") for factor in (0.9, 1.1)
     }
 
-    single = fs.light_plan(h, p, CUT, {"across": lights["across"]})
+    single = fs.light_plan(h, p, CUT, {"across": lights["across"]}, surface="satin")
     assert not single["settled"] and single["margin"] is None and single["score_error"] is None
     assert "only one candidate" in single["settled_reasons"][0]
-    tie = fs.light_plan(h, p, CUT, dict.fromkeys(("b", "a"), lights["across"]))
+    tie = fs.light_plan(h, p, CUT, dict.fromkeys(("b", "a"), lights["across"]), surface="satin")
     assert not tie["settled"] and not tie["decided"] and tie["margin"] == 0
     assert "tie" in tie["settled_reasons"][0]
     narrow = fs.light_plan(h, p, dict(CUT, width_mm=2.05 * p), lights, surface=SURFACE, pairs=False)
     assert not narrow["settled"]
     width_down = next(row for row in narrow["size_check"] if row["case"] == "width x0.9")
     assert not width_down["holds"] and "2 pixels" in width_down["reason"]
-    unchecked = fs.light_plan(h, p, CUT, lights, check_size=False)
+    unchecked = fs.light_plan(h, p, CUT, lights, check_size=False, surface="satin")
     assert not unchecked["settled"] and "check_size=False" in unchecked["settled_reasons"][0]
 
 
@@ -222,12 +222,12 @@ def dent(shape, pitch, radius, depth):
 
 
 def test_moving_the_points_of_a_dome_unsettles_a_lead_that_depends_on_them():
-    # 半球の点を回すだけで首位が入れ替わる(32 対 29 が 28 対 29 になる)。
-    # Turning the points of the domes alone swaps first place (32 to 29 becomes 28 to 29).
+    # 半球の点を回すだけで首位が入れ替わる(28.2 対 26.2 が 27.1 対 27.3 になる)。
+    # Turning the points of the domes alone swaps first place (28.2 to 26.2 becomes 27.1 to 27.3).
     shape, p = (14, 14), 0.05
     cut = dent(shape, p, 0.15, 0.012)
-    domes = {name: illumdesign.light_source("dome", n=16, radius_mm=r) for name, r in (("near", 33), ("far", 45))}
-    options = dict(surface=dict(albedo=0.7, roughness=0.3, f0=0.3), noise=0.002, pairs=False)
+    domes = {name: illumdesign.light_source("dome", n=16, radius_mm=r) for name, r in (("near", 33), ("far", 36))}
+    options = dict(surface=dict(albedo=0.7, roughness=0.3, f0=0.3), noise=0.002, pairs=False, min_lead=0)
     firsts = set()
     for a in (0, 60, 120):
         for b in (0, 60, 120):
@@ -303,4 +303,79 @@ def test_unusable_defect_maps_are_refused():
                             (dict(height_mm=None), "not all zero"), (dict(width_mm=1), "takes height_mm and albedo"),
                             (dict(mask=np.full(shape, 0.5)), "True and False")):
         with pytest.raises(ValueError, match=message):
-            fs.light_plan(np.zeros(shape), p, dict(spot, **change), lights)
+            fs.light_plan(np.zeros(shape), p, dict(spot, **change), lights, surface="satin")
+
+
+def brushed_dent():
+    # 縦すじの素地に丸いへこみ。平均の向きで素地のばらつきが大きく変わる。
+    # A round dent on a surface with stripes, where the averaging direction matters.
+    shape, p = (24, 24), 0.05
+    x, _ = lightplan._grid(shape, p)
+    return 0.0012 * np.sin(x / p * 1.1), p, dent(shape, p, 0.13, 0.02)
+
+
+def test_a_round_region_does_not_depend_on_one_pixel():
+    bg, p, spot = brushed_dent()
+    lights = side_lights()
+    options = dict(surface=SURFACE, pairs=False)
+    plan = fs.light_plan(bg, p, spot, lights, **options)
+    old = {row["light"]: row["score"] for row in plan["table"]}
+    rows, cols = np.nonzero(spot["mask"])
+    for r, c in ((rows.min() - 1, 12), (12, cols.max() + 1), (rows.min() - 1, cols.max() + 1)):
+        mask = spot["mask"].copy()
+        mask[r, c] = True
+        other = fs.light_plan(bg, p, dict(spot, mask=mask), lights, **options)
+        assert {row["light"]: row["score"] for row in other["table"]} == pytest.approx(old, rel=0.08)
+        assert other["best"] == plan["best"] or not (other["settled"] and plan["settled"])
+    trials = plan["stability"]["averaging"]["trials"]
+    assert {f"averaging along {turn} degrees" for turn in range(0, 180, 15)} == {trial["case"] for trial in trials}
+    assert any("one pixel added" in trial["case"] for trial in plan["size_check"])
+
+
+def test_an_invisible_defect_is_reported():
+    shape, p = (24, 24), 0.05
+    lights = side_lights()
+    faint = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 1e-5), lights, surface=SURFACE, pairs=False)
+    assert faint["visible"] is False and not faint["settled"] and faint["best_group"] == []
+    assert faint["table"][0]["score"] < 3 and "no light shows this defect" in " ".join(faint["notes"])
+    loose = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 1e-5), lights, surface=SURFACE, pairs=False,
+                          min_score=0)
+    assert loose["visible"] is True
+
+
+def test_nearly_equal_lights_come_back_as_a_group():
+    shape, p = (24, 24), 0.05
+    low, top = (illumdesign.light_source("point", position=at) for at in ((0, 40, 9), (0, 0, 60)))
+    near = dict(low, emitters=low["emitters"] * [1, 1, 1.02])
+    options = dict(surface=SURFACE, pairs=False)
+    plan = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, near=near, top=top), **options)
+    assert not plan["settled"] and set(plan["best_group"]) == {"low", "near"} and plan["visible"] is True
+    alone = fs.light_plan(np.zeros(shape), p, dent(shape, p, 0.3, 0.02), dict(low=low, top=top), **options)
+    assert alone["settled"] and alone["best_group"] == ["low"]
+
+
+def test_the_surface_must_be_given():
+    shape, p = (24, 24), 0.05
+    spot, lights = dent(shape, p, 0.3, 0.02), side_lights()
+    for options in ({}, dict(surface=None)):
+        with pytest.raises(ValueError, match="surface decides which light wins"):
+            fs.light_plan(np.zeros(shape), p, spot, lights, **options)
+    plan = fs.light_plan(np.zeros(shape), p, spot, lights, surface=dict(roughness=0.4), pairs=False)
+    assert not plan["settled"] and "the surface lacks albedo (taken as 0.5), f0" in " ".join(plan["settled_reasons"])
+
+
+def test_the_exposure_rule_and_the_saturation_limit():
+    raw = np.linspace(1, 9, 100).reshape(10, 10)
+    default = lightplan._Exposure(raw)
+    assert np.median(default.image) == pytest.approx(0.5) and default.reference == np.median(raw)
+    assert np.median(lightplan._Exposure(raw, ("median", 0.25, None)).image) == pytest.approx(0.25)
+    assert lightplan._Exposure(raw, ("peak", 0.8, None)).image.max() == pytest.approx(0.8)
+    bright = lightplan._Exposure(raw, ("median", 0.9, None))
+    assert bright.saturated > 5
+    assert 0 < lightplan._Exposure(raw, ("median", 0.9, 0.05)).saturated <= 5
+    assert lightplan._Exposure(raw, ("median", 0.9, 0.0)).saturated == 0
+    for bad, message in ((dict(exposure="mean"), "median"), (dict(exposure_level=1.5), "exposure_level"),
+                         (dict(max_saturated=2), "max_saturated"), (dict(min_lead=1), "min_lead")):
+        with pytest.raises(ValueError, match=message):
+            fs.light_plan(np.zeros((24, 24)), 0.05, dent((24, 24), 0.05, 0.3, 0.02), side_lights(), surface=SURFACE,
+                          **bad)

@@ -30,13 +30,13 @@ def test_same_scores_in_other_units_and_far_origin():
     bg = rng.normal(0, 3e-4, (64, 64))
     dfc = {"width_mm": 0.08, "depth_mm": 0.002, "length_mm": 0.6, "angle_deg": 30.0}
     cands = {"a": ring(30), "b": ring(70)}
-    a = light_plan(bg, 0.02, dfc, cands, pairs=False, check_size=False)
+    a = light_plan(bg, 0.02, dfc, cands, pairs=False, check_size=False, surface="satin")
     k = 1000.0                                        # the same in micrometres
     b = light_plan(bg * k, 0.02 * k, {kk: (v * k if kk != "angle_deg" else v) for kk, v in dfc.items()},
-                   {"a": ring(30, k), "b": ring(70, k)}, camera_z_mm=300.0 * k, pairs=False, check_size=False)
-    c = light_plan(bg + 1e6, 0.02, dfc, cands, pairs=False, check_size=False)
+                   {"a": ring(30, k), "b": ring(70, k)}, camera_z_mm=300.0 * k, pairs=False, check_size=False, surface="satin")
+    c = light_plan(bg + 1e6, 0.02, dfc, cands, pairs=False, check_size=False, surface="satin")
     # at 1e9 mm a float holds heights to about 1e-7 mm only, a third of this texture's 3e-4 mm: close, not equal
-    e = light_plan(bg + 1e9, 0.02, dfc, cands, pairs=False, check_size=False)
+    e = light_plan(bg + 1e9, 0.02, dfc, cands, pairs=False, check_size=False, surface="satin")
     assert len(a["table"]) == len(b["table"]) == len(c["table"]) == len(e["table"]) == len(cands)
     for x, y, z, f in zip(a["table"], b["table"], c["table"], e["table"]):
         assert x["light"] == y["light"] == z["light"] == f["light"]
@@ -49,7 +49,7 @@ def test_mirrored_defect_on_a_symmetric_setup_scores_the_same():
     cands = {"r": ring(40)}
     base = {"width_mm": 0.08, "depth_mm": 0.002, "length_mm": 0.6}
     s = [light_plan(np.zeros((64, 64)), 0.02, dict(base, angle_deg=a, center_mm=c), cands, pairs=False,
-                    check_size=False)["table"][0]["score"] for a, c in ((25.0, (0.1, 0.05)), (155.0, (-0.1, 0.05)))]
+                    check_size=False, surface="satin")["table"][0]["score"] for a, c in ((25.0, (0.1, 0.05)), (155.0, (-0.1, 0.05)))]
     assert s[0] == pytest.approx(s[1], rel=1e-6, abs=0)
 
 
@@ -81,12 +81,12 @@ def test_shadows_are_said_and_change_a_grazing_light():
 def test_a_slanted_defect_is_judged_like_a_straight_one():
     # a ring is the same from every side: the score must not depend on how the pixel grid cuts the defect
     r = light_plan(np.zeros((96, 96)), 0.02, {"width_mm": 0.2, "depth_mm": 0.005, "length_mm": 1.2, "angle_deg": None},
-                   {"r": ring(45)}, noise=1e-3, n_angles=8, pairs=False, check_size=False)
+                   {"r": ring(45)}, noise=1e-3, n_angles=8, pairs=False, check_size=False, surface="satin")
     s = r["table"][0]["score_by_angle"]
     assert max(s) / min(s) < 1.03
     one = light_plan(np.zeros((96, 96)), 0.02, {"width_mm": 0.2, "depth_mm": 0.005, "length_mm": 1.2,
                                                 "angle_deg": None}, {"r": ring(45)}, noise=1e-3, n_angles=8,
-                     pairs=False, check_size=False, supersample=1)["table"][0]["score_by_angle"]
+                     pairs=False, check_size=False, supersample=1, surface="satin")["table"][0]["score_by_angle"]
     # 溝の解析法線で、中心だけを標本化しても傾きの差が小さい。
     # Analytic groove normals keep angular variation small even at detector centres.
     assert max(one) / min(one) < 1.03
@@ -96,17 +96,17 @@ def test_gates_and_refusals():
     cands = {"r": ring(40)}
     bg = np.zeros((64, 64))
     ok = {"length_mm": 0.6, "depth_mm": 0.002, "angle_deg": 0.0}
-    light_plan(bg, 0.02, dict(ok, width_mm=0.044), cands, check_size=False)      # 2.2 pixels: taken
+    light_plan(bg, 0.02, dict(ok, width_mm=0.044), cands, check_size=False, surface="satin")      # 2.2 pixels: taken
     with pytest.raises(ValueError, match="2 pixels"):
-        light_plan(bg, 0.02, dict(ok, width_mm=0.036), cands, check_size=False)  # 1.8 pixels: refused
+        light_plan(bg, 0.02, dict(ok, width_mm=0.036), cands, check_size=False, surface="satin")  # 1.8 pixels: refused
     with pytest.raises(ValueError, match="noise"):
-        light_plan(bg, 0.02, dict(ok, width_mm=0.08), cands, noise=0.0)
+        light_plan(bg, 0.02, dict(ok, width_mm=0.08), cands, noise=0.0, surface="satin")
     with pytest.raises(ValueError, match="finite"):
-        light_plan(np.where(np.eye(64) > 0, np.nan, 0.0), 0.02, dict(ok, width_mm=0.08), cands)
+        light_plan(np.where(np.eye(64) > 0, np.nan, 0.0), 0.02, dict(ok, width_mm=0.08), cands, surface="satin")
     with pytest.raises(ValueError, match="does not fit"):
-        light_plan(bg, 0.02, dict(ok, width_mm=0.08, length_mm=2.0), cands)
+        light_plan(bg, 0.02, dict(ok, width_mm=0.08, length_mm=2.0), cands, surface="satin")
     # a defect exactly as long as the field is taken
-    light_plan(bg, 0.02, dict(ok, width_mm=0.08, length_mm=63 * 0.02 - 0.08), cands, check_size=False)
+    light_plan(bg, 0.02, dict(ok, width_mm=0.08, length_mm=63 * 0.02 - 0.08), cands, check_size=False, surface="satin")
 
 
 def test_a_defect_along_the_lay_scores_lower_than_across():
@@ -127,7 +127,7 @@ def test_a_defect_along_the_lay_scores_lower_than_across():
 def test_order_of_the_candidates_does_not_matter():
     cands = [("a", ring(20)), ("b", ring(50)), ("c", I.light_source("dome", radius_mm=150.0, n=48))]
     dfc = {"width_mm": 0.08, "depth_mm": 0.002, "length_mm": 0.6, "angle_deg": None}
-    x = light_plan(np.zeros((64, 64)), 0.02, dfc, dict(cands), n_angles=4, check_size=False)
-    y = light_plan(np.zeros((64, 64)), 0.02, dfc, dict(cands[::-1]), n_angles=4, check_size=False)
+    x = light_plan(np.zeros((64, 64)), 0.02, dfc, dict(cands), n_angles=4, check_size=False, surface="satin")
+    y = light_plan(np.zeros((64, 64)), 0.02, dfc, dict(cands[::-1]), n_angles=4, check_size=False, surface="satin")
     assert [r["light"] for r in x["table"]] == [r["light"] for r in y["table"]]
     assert [r["score"] for r in x["table"]] == pytest.approx([r["score"] for r in y["table"]], rel=1e-12, abs=0)
