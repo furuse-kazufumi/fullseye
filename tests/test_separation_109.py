@@ -679,7 +679,7 @@ def test_a_missing_fact_gives_unknown_and_names_itself(name):
 def test_summary_repeats_what_was_declared():
     shots, robot, args = _noisy_cell()
     r = separation_check(shots, robot, **{**args, "picture_age_s": .1, "camera_time_spread_s": .01})
-    for words in ("oldest picture 0.1 s", "0.01 s between", "neither hole-filled nor averaged", "person at most 1.6 m/s"):
+    for words in ("oldest picture 0.1 s", "0.01 s between", "neither hole-filled nor averaged", "person at most 1600 mm/s"):
         assert words in r["summary"]
     r = separation_check(shots, robot, **{**args, "raw_depth": None})
     assert "hole-filled" not in r["summary"] and any("one trigger" in n for n in r["notes"])
@@ -697,7 +697,7 @@ def test_too_close_needs_no_facts():
     ("stop_distance_mm", .06, "in mm"), ("intrusion_mm", .85, "in mm"), ("smallest_object_mm", .2, "in mm"),
     ("voxel_mm", .1, "too many cubes"), ("max_range_mm", 6., "in mm"), ("picture_age_s", 33, "in s"),
     ("raw_depth", False, "filled holes"), ("human_speed_mm_s", 160, "mm/s"), ("human_speed_mm_s", 16000, "mm/s"),
-    ("robot_pose_error_mm", .005, "in mm"), ("calibration_error_mm", .005, "in mm"), ("depth_sd_mm", .002, "in mm")])
+    ("human_speed_mm_s", 250, "pass 300"), ("robot_speed_mm_s", 5, "pass 10"), ("depth_sd_mm", .002, "in mm")])
 def test_values_in_another_unit_are_refused(name, value, words):
     shots, robot, args = _noisy_cell()
     with pytest.raises(ValueError, match=words):
@@ -767,3 +767,22 @@ def test_too_close_without_a_width_says_it_may_be_noise():
     for width, said in ((None, True), (2., False)):
         r = separation_check(shots, ROBOT, noise_correlation_px=width, **args)
         assert r["status"] == "too_close" and any("clump of noise" in n for n in r["notes"]) == said
+
+
+@pytest.mark.parametrize("speed, distance, words", [
+    (2000., 300., None), (200., 300., "not cm/s"), (25., 3.75, None), (25., 7.5, None), (250., 0., "is 0 although"),
+    (0., 0., None)])
+def test_stop_distance_that_does_not_fit_the_speed_is_pointed_out(speed, distance, words):
+    shots, robot, args = _noisy_cell()
+    args = {**args, "robot_speed_mm_s": speed, "stop_time_s": .3, "stop_distance_mm": distance}
+    r = separation_check(shots, robot, **args)
+    said = [n for n in r["notes"] if "stop_distance_mm" in n]
+    assert len(said) == (words is not None) and all(words in n for n in said)
+    assert f"robot {speed:g} mm/s" in r["summary"]
+
+
+def test_repeatability_is_accepted_as_an_error_but_pointed_out():
+    shots, robot, args = _noisy_cell()
+    r = separation_check(shots, robot, **{**args, "robot_pose_error_mm": .02, "calibration_error_mm": 1.})
+    assert r["required_terms_mm"]["robot_pose_Z_r"] == .02
+    assert sum("Repeatability" in n for n in r["notes"]) == 1

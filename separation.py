@@ -148,13 +148,13 @@ def _parts(spheres, capsules, op):
     return parts
 
 
-def _in_unit(x, name, op, low=0.0, high=math.inf):
+def _in_unit(x, name, op, low=0.0, high=math.inf, slow=""):
     """Refuse a value that is only plausible in another unit; 0 stays allowed.
     別の単位で渡したとしか思えない値を断る。0 は通す。
     """
     if x and not low <= x <= high:
         unit = {"mm_s": "mm/s", "mm": "mm", "s": "s"}["mm_s" if name.endswith("_mm_s") else name.rsplit("_", 1)[1]]
-        raise ValueError("%s: %s = %g is outside %g to %g. Give it in %s" % (op, name, x, low, high, unit))
+        raise ValueError("%s: %s = %g is outside %g to %g. Give it in %s%s" % (op, name, x, low, high, unit, slow if x < low else ""))
     return x
 
 
@@ -1103,7 +1103,8 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
             stop_time_s=0.2, stop_distance_mm=25, intrusion_mm=0, robot_pose_error_mm=0, calibration_error_mm=0,
             depth_sd_mm=max(sizes), noise_correlation_px=max(widths),
             # Put in what you measured. These depths are drawn, so they are raw. / 測った値を書く。この深度は計算で作ったので生。
-            picture_age_s=0.1, camera_time_spread_s=0.03, raw_depth=True)
+            picture_age_s=0.1, camera_time_spread_s=0.03,
+            raw_depth=True)  # On a real cell delete this line until you have checked the settings. / 実機では設定を確かめるまで、この行を消す。
         print(result["summary"])
         picture = sp.separation_picture(result, robot, cameras)  # RGB, seen from above / 上から見た絵
 
@@ -1238,8 +1239,10 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     floor = _floor(floor_z_mm, op)
     v = _pos(voxel_mm, "voxel_mm", op)
     size = _in_unit(_pos(smallest_object_mm, "smallest_object_mm", op), "smallest_object_mm", op, 5)
-    vh = _in_unit(_pos(human_speed_mm_s, "human_speed_mm_s", op), "human_speed_mm_s", op, 300, 10000)
-    vr = _in_unit(_pos(robot_speed_mm_s, "robot_speed_mm_s", op, True), "robot_speed_mm_s", op, 10, 50000)
+    vh = _in_unit(_pos(human_speed_mm_s, "human_speed_mm_s", op), "human_speed_mm_s", op, 300, 10000,
+                  ". For slower people pass 300, which is on the safe side")
+    vr = _in_unit(_pos(robot_speed_mm_s, "robot_speed_mm_s", op, True), "robot_speed_mm_s", op, 10, 50000,
+                  ". For a slower robot pass 10, which is on the safe side")
     Tr = _in_unit(_pos(reaction_s, "reaction_s", op, True), "reaction_s", op, 0, 30)
     Ts = _in_unit(_pos(stop_time_s, "stop_time_s", op, True), "stop_time_s", op, 0, 60)
     if stop_distance_mm is None or intrusion_mm is None:
@@ -1298,10 +1301,10 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
             continue
         depth_error = max(depth_error, k * float(_noise_at(spec, np.array([max(z, 0.0)]), k)[0]))
     exact_depth = all(k * max(a, b, 0.0 if x is None else x.max()) == 0 for a, b, x in noises)
-    pose_error = 0.0 if robot_pose_error_mm is None else _in_unit(_pos(robot_pose_error_mm, "robot_pose_error_mm", op, True), "robot_pose_error_mm", op, .03)
+    pose_error = 0.0 if robot_pose_error_mm is None else _pos(robot_pose_error_mm, "robot_pose_error_mm", op, True)
     if robot_margin_mm is not None:
         pose_error = max(pose_error, _pos(robot_margin_mm, "robot_margin_mm", op, True))
-    calibration = 0.0 if calibration_error_mm is None else _in_unit(_pos(calibration_error_mm, "calibration_error_mm", op, True), "calibration_error_mm", op, .03)
+    calibration = 0.0 if calibration_error_mm is None else _pos(calibration_error_mm, "calibration_error_mm", op, True)
     margin = 0.0 if margin_mm is None else _pos(margin_mm, "margin_mm", op, True)
     drift = .5 * spread * vh  # A person moves this far from the middle of the spread. / 時刻差の中央から人が動く距離。
     h = .5 * math.sqrt(3) * v
@@ -1312,6 +1315,14 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     if not math.isfinite(S + error):
         raise ValueError("%s: required distance and combined errors must be finite" % op)
     notes = [NOT_A_SAFETY_DEVICE]
+    if Ss > vr * Ts * (1 + 1e-9):
+        notes.append("stop_distance_mm is longer than robot_speed_mm_s times stop_time_s, which a braking robot cannot travel. The speed "
+                     "is too small or the distance includes a reserve. Check that the speed is in mm/s, not cm/s.")
+    elif Ss == 0 and vr * Ts > 0:
+        notes.append("stop_distance_mm is 0 although the robot moves and needs time to stop. Give the distance it travels while stopping.")
+    for name, value in (("robot_pose_error_mm", pose_error), ("calibration_error_mm", calibration)):
+        if 0 < value < .05:
+            notes.append(f"{name} is {value:g} mm. Repeatability is not absolute accuracy. Give the absolute error, in mm.")
     if not exact_depth and noise_correlation_px is None:
         notes.append("depth noise was taken as independent from pixel to pixel. Give noise_correlation_px if it is not.")
     if dark_objects_read_zero not in (None, False, True):
@@ -1340,7 +1351,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         declared.append("depth neither hole-filled nor averaged over time")
     if zero_depth == "nothing_in_range" and dark_objects_read_zero is False:
         declared.append("dark objects never read 0")
-    declared.append(f"person at most {vh / 1000:g} m/s, robot {vr / 1000:g} m/s")
+    declared.append(f"person at most {vh:g} mm/s, robot {vr:g} mm/s")
     if ask:
         notes.append(ask)
     if left_out:

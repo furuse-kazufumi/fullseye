@@ -11,7 +11,8 @@ PERSON = ((600, 0, 200), (600, 0, 1500), 200.0)
 CELL = dict(bounds_mm=[[-2000, -2000, 0], [2000, 2000, 2200]], voxel_mm=100, smallest_object_mm=200, floor_z_mm=0,
             max_range_mm=None, human_speed_mm_s=1500, robot_speed_mm_s=250, reaction_s=0.1, stop_time_s=0.2,
             stop_distance_mm=25, intrusion_mm=0, robot_pose_error_mm=0, calibration_error_mm=0,
-            picture_age_s=0.1, camera_time_spread_s=0.03, raw_depth=True)
+            picture_age_s=0.1, camera_time_spread_s=0.03,
+            raw_depth=True)  # 実機では、穴埋めと平均の設定を確かめるまで、この行を消す
 
 
 def cameras():
