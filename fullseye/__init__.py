@@ -1637,6 +1637,10 @@ from opsposetree import public as _posetree_public  # noqa: E402
 globals().update(_posetree_public())
 __all__ += list(_posetree_public())
 
+from jointeffort import effort_cost, gravity_torque, least_effort_pose, potential_energy  # noqa: E402
+
+__all__ += ["gravity_torque", "potential_energy", "effort_cost", "least_effort_pose"]
+
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402
 

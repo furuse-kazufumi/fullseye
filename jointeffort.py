@@ -1,407 +1,452 @@
-"""Choosing an arm's joint angles by effort: the static gravity torque a pose costs, plus how far it moves.
+"""Gravity and motion costs on an armkin model. armkin の腕モデルに作用する重力と移動の費用。"""
 
-numpy only.
-
-The idea: an arm hanging straight down from the shoulder costs nothing; holding heavy parts away from the body
-costs more, and so does moving a long way. Among the joint angles that put the hand at the same position and
-orientation (a 7-joint arm has a one-parameter family of them; a 6-joint arm a few separate ones), the cheapest is
-chosen.
-
-Arm: revolute joints in standard Denavit-Hartenberg form. Joint i turns frame i-1 into frame i by
-``Rz(q_i + theta_offset_i) Tz(d_i) Tx(a_i) Rx(alpha_i)``. Link i (the body moved by joint i) has mass ``masses_kg[i]``
-and its centre of mass ``com_m[i]`` in frame i. ``base`` (4, 4) places frame 0 in the world; ``tool`` (4, 4) places the
-hand (tool centre) in the last frame. The world's "up" is +z and gravity is ``g_mps2`` downwards. A payload of
-``payload_kg`` sits at ``payload_com_m`` in the tool frame.
-
-Gravity torque: the joint torques that hold the arm still, tau = dV/dq with V = sum m g height (N m; positive turns
-the joint the positive way). Zero for every joint when every centre of mass lies on the vertical through each joint
-axis it hangs from, for example an arm hanging straight down.
-
-Cost: ``sum((tau_i / torque_scale_Nm) ** 2) + motion_weight * sum((q_i - q_start_i) ** 2)``.
-``torque_scale_Nm`` defaults to g times the total mass (arm and payload) times the arm's reach, about the largest
-torque a fully stretched arm could need; ``q_start_rad`` defaults to the zero angles; ``motion_weight`` is per rad
-squared.
-
-Ops:
-  * ``arm_chain(dh, masses_kg, com_m, *, joint_limits_rad=None, base=None, tool=None)``: checked arm description.
-  * ``arm_forward(chain, q_rad)``: frames, hand pose, centres of mass (q may carry leading batch axes).
-  * ``gravity_torque(chain, q_rad, *, payload_kg=0.0, payload_com_m=(0, 0, 0), g_mps2=9.80665)``.
-  * ``effort_cost(chain, q_rad, ...)``: the cost and its parts.
-  * ``ik_solve(chain, target, q_init_rad, *, task_mask=None, fixed_joints=None, ...)``: damped least squares to a
-    hand pose (or a part of it), from one or many starting angles.
-  * ``least_effort_pose(chain, target, ...)``: many starts, then for a redundant arm a descent of the cost that keeps
-    the hand on the target; returns the cheapest pose and the other poses found.
-"""
 from __future__ import annotations
 
+import itertools
 import math
 
 import numpy as np
 
-G_STANDARD = 9.80665
+import armkin as _ak
+
+__all__ = ["gravity_torque", "potential_energy", "effort_cost", "least_effort_pose"]
+PROVISIONAL = tuple(__all__)
+
+_G = 9.80665
+_GRID = 96
+_ROUNDOFF = 64 * np.finfo(float).eps
 
 
-# ---------------------------------------------------------------- checks
-def _finite(a, name, op, shape=None):
-    a = np.asarray(a, dtype=np.float64)
-    if shape is not None and a.shape != shape:
-        raise ValueError("%s: %s must have shape %s, got %s" % (op, name, shape, a.shape))
-    if not np.all(np.isfinite(a)):
-        raise ValueError("%s: %s must be finite" % (op, name))
-    return a
+def _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2):
+    """Validate inertial inputs. 慣性の入力を検査する。"""
+    arm = _ak._check_arm(arm)
+    if np.any(arm["prismatic"]):
+        raise ValueError("effort requires an arm with revolute joints")
+    mass = _ak._finite("masses_kg", masses_kg, (arm["n"],))
+    centres = _ak._finite("com_m", com_m, (arm["n"], 3))
+    payload = float(_ak._finite("payload_kg", payload_kg, ()))
+    point = _ak._finite("payload_com_m", payload_com_m, (3,))
+    g = float(_ak._finite("g_mps2", g_mps2, ()))
+    if np.any(mass < 0) or payload < 0 or g < 0:
+        raise ValueError("masses_kg, payload_kg and g_mps2 must be nonnegative")
+    return arm, (mass, centres, payload, point, g)
 
 
-def _rigid(T, name, op):
-    T = _finite(T, name, op, (4, 4))
-    R = T[:3, :3]
-    if (np.abs(R @ R.T - np.eye(3)).max() > 1e-9 or abs(np.linalg.det(R) - 1) > 1e-9
-            or np.abs(T[3] - [0, 0, 0, 1]).max() > 0):
-        raise ValueError("%s: %s must be a rigid transform (rotation and translation)" % (op, name))
-    return T
-
-
-def arm_chain(dh, masses_kg, com_m, *, joint_limits_rad=None, base=None, tool=None):
-    """Check and pack an arm. ``dh`` (n, 4): a_m, alpha_rad, d_m, theta_offset_rad per joint."""
-    op = "arm_chain"
-    dh = _finite(dh, "dh", op)
-    if dh.ndim != 2 or dh.shape[1] != 4 or dh.shape[0] < 1:
-        raise ValueError("arm_chain: dh must have shape (n, 4) with n >= 1")
-    n = dh.shape[0]
-    m = _finite(masses_kg, "masses_kg", op, (n,))
-    if np.any(m < 0):
-        raise ValueError("arm_chain: masses_kg must be >= 0")
-    c = _finite(com_m, "com_m", op, (n, 3))
-    if joint_limits_rad is None:
-        lim = np.tile([-math.pi, math.pi], (n, 1))
-    else:
-        lim = _finite(joint_limits_rad, "joint_limits_rad", op, (n, 2))
-        if np.any(lim[:, 0] >= lim[:, 1]):
-            raise ValueError("arm_chain: each joint limit needs low < high")
-    B = np.eye(4) if base is None else _rigid(base, "base", op)
-    T = np.eye(4) if tool is None else _rigid(tool, "tool", op)
-    reach = float(np.sum(np.hypot(dh[:, 0], dh[:, 2])) + np.linalg.norm(T[:3, 3]))
-    return {"dh": dh, "masses_kg": m, "com_m": c, "joint_limits_rad": lim, "base": B, "tool": T, "n": n,
-            "reach_m": reach}
-
-
-# ---------------------------------------------------------------- kinematics
-def _dh_mats(dh, q):
-    a, al, d, off = dh.T
-    th = q + off
-    ct, st = np.cos(th), np.sin(th)
-    ca, sa = np.cos(al), np.sin(al)
-    A = np.zeros(q.shape + (4, 4))
-    A[..., 0, 0] = ct
-    A[..., 0, 1] = -st * ca
-    A[..., 0, 2] = st * sa
-    A[..., 0, 3] = a * ct
-    A[..., 1, 0] = st
-    A[..., 1, 1] = ct * ca
-    A[..., 1, 2] = -ct * sa
-    A[..., 1, 3] = a * st
-    A[..., 2, 1] = sa
-    A[..., 2, 2] = ca
-    A[..., 2, 3] = d
-    A[..., 3, 3] = 1
-    return A
-
-
-def _forward(ch, q):
-    n = ch["n"]
-    A = _dh_mats(ch["dh"], q)
-    F = np.empty(q.shape[:-1] + (n + 1, 4, 4))
-    F[..., 0, :, :] = ch["base"]
-    for i in range(n):
-        F[..., i + 1, :, :] = F[..., i, :, :] @ A[..., i, :, :]
-    hand = F[..., n, :, :] @ ch["tool"]
-    com = np.einsum("...kij,kj->...ki", F[..., 1:, :3, :3], ch["com_m"]) + F[..., 1:, :3, 3]
-    return F, hand, com
-
-
-def _q(ch, q_rad, op):
-    q = _finite(q_rad, "q_rad", op)
-    if q.shape[-1:] != (ch["n"],):
-        raise ValueError("%s: q_rad must end in %d joint angles" % (op, ch["n"]))
+def _angles(arm, q_rad):
+    """Accept any batch shape. 任意のバッチ形状を受ける。"""
+    q = _ak._finite("q_rad", q_rad)
+    if q.shape[-1:] != (arm["n"],):
+        raise ValueError("q_rad must end with one angle per joint")
     return q
 
 
-def arm_forward(chain, q_rad):
-    """Frames (..., n+1, 4, 4) of the base and every joint, the hand pose (..., 4, 4) and the links' centres of mass
-    (..., n, 3) in the world."""
-    q = _q(chain, q_rad, "arm_forward")
-    F, hand, com = _forward(chain, q)
-    return {"frames": F, "hand": hand, "com_world_m": com}
+def _centres(links, tip, local, point):
+    """Transform centres of mass to the world frame. 重心を世界座標に移す。"""
+    com = (links[..., :3, :3] @ local[..., None])[..., 0] + links[..., :3, 3]
+    payload = tip[:, :3, :3] @ point + tip[:, :3, 3]
+    return com, payload
 
 
-def _jac_point(F, p, upto):
-    """Linear Jacobian (..., 3, n) of a world point p (..., 3) carried by the body after joint *upto* (joints
-    0..upto move it)."""
-    n = F.shape[-3] - 1
-    z = F[..., :n, :3, 2]
-    o = F[..., :n, :3, 3]
-    J = np.cross(z, p[..., None, :] - o)
-    J[..., upto + 1:, :] = 0
-    return np.swapaxes(J, -1, -2)
+def _torque(axes, links, tip, load):
+    """Sum the supporting moments from the tip back to the base. 先端側から支持モーメントを合計する。"""
+    mass, local, payload, point, g = load
+    com, hand = _centres(links, tip, local, point)
+    origin = axes[:, :, :2, 3] - axes[:, :1, :2, 3]
+    first = (com[..., :2] - axes[:, :1, :2, 3]) * mass[:, None]
+    first = np.cumsum(first[:, ::-1], axis=1)[:, ::-1]
+    first += payload * (hand[:, None, :2] - axes[:, :1, :2, 3])
+    downstream = np.cumsum(mass[::-1])[::-1] + payload
+    arm = first - origin * downstream[:, None]
+    z = axes[:, :, :2, 2]
+    return g * (z[..., 0] * arm[..., 1] - z[..., 1] * arm[..., 0])
 
 
-def _payload(payload_kg, payload_com_m, op):
-    pk = float(_finite(payload_kg, "payload_kg", op, ()))
-    if pk < 0:
-        raise ValueError("%s: payload_kg must be >= 0" % op)
-    return pk, _finite(payload_com_m, "payload_com_m", op, (3,))
+def gravity_torque(arm, q_rad, masses_kg, com_m, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=_G):
+    """重力に抗して姿勢を保つ関節トルク（N m）。Signed joint torques that hold the arm and payload still (N m).
+
+    Each centre of mass in com_m is in its armkin link frame, and payload_com_m is in the tool tip frame.
+    q_rad can have leading batch dimensions. World +z is up. Revolute joints only. Joint limits do not restrict evaluation.
+    各重心はリンク座標系、荷の重心は手先座標系。世界 +z が上。回転関節のみ。範囲外の角度も評価できる。
+    The result is dV/dq, with no friction, dynamics or actuator model. 戻り値は位置エネルギーの勾配。
+    """
+    arm, load = _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2)
+    q = _angles(arm, q_rad)
+    tau = _torque(*_ak._forward(arm, q.reshape(-1, arm["n"])), load)
+    return _ak._finite("gravity torque", tau).reshape(q.shape)
 
 
-def _gtorque(ch, q, pk, pc, g):
-    F, hand, com = _forward(ch, q)
-    n = ch["n"]
-    up = np.array([0.0, 0.0, 1.0])
-    tau = np.zeros(q.shape)
-    for j in range(n):
-        if ch["masses_kg"][j] > 0:
-            tau += ch["masses_kg"][j] * g * np.einsum("...ij,i->...j", _jac_point(F, com[..., j, :], j), up)
-    if pk > 0:
-        p = np.einsum("...ij,j->...i", hand[..., :3, :3], pc) + hand[..., :3, 3]
-        tau += pk * g * np.einsum("...ij,i->...j", _jac_point(F, p, n - 1), up)
-    return tau
+def potential_energy(arm, q_rad, masses_kg, com_m, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=_G):
+    """世界座標の高さから重力位置エネルギー（J）を求める。Gravitational potential energy (J) from world z.
+
+    Uses the same armkin model, batch shapes and link-local centres as gravity_torque. Zero is world z = 0.
+    回転関節のみ。gravity_torque と同じリンク座標系の重心を使う。基準面は世界 z = 0。
+    """
+    arm, load = _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2)
+    mass, local, payload, point, g = load
+    q = _angles(arm, q_rad)
+    _, links, tip = _ak._forward(arm, q.reshape(-1, arm["n"]))
+    com, hand = _centres(links, tip, local, point)
+    energy = g * (com[..., 2] @ mass + payload * hand[:, 2])
+    return _ak._finite("potential energy", energy).reshape(q.shape[:-1])[()]
 
 
-def gravity_torque(chain, q_rad, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=G_STANDARD):
-    """Joint torques (..., n) in N m that hold the arm and payload still against gravity (dV/dq)."""
-    op = "gravity_torque"
-    q = _q(chain, q_rad, op)
-    pk, pc = _payload(payload_kg, payload_com_m, op)
-    g = float(_finite(g_mps2, "g_mps2", op, ()))
-    if g < 0:
-        raise ValueError("gravity_torque: g_mps2 must be >= 0")
-    return _gtorque(chain, q, pk, pc, g)
-
-
-def potential_energy(chain, q_rad, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=G_STANDARD):
-    """V = sum m g z (J) of the links and payload; gravity_torque is its gradient."""
-    op = "potential_energy"
-    q = _q(chain, q_rad, op)
-    pk, pc = _payload(payload_kg, payload_com_m, op)
-    g = float(_finite(g_mps2, "g_mps2", op, ()))
-    F, hand, com = _forward(chain, q)
-    V = g * np.einsum("k,...k->...", chain["masses_kg"], com[..., 2])
-    p = np.einsum("...ij,j->...i", hand[..., :3, :3], pc) + hand[..., :3, 3]
-    return V + pk * g * p[..., 2]
-
-
-def _cost_parts(ch, q, pk, pc, g, scale, w, q0):
-    tau = _gtorque(ch, q, pk, pc, g)
-    gp = np.sum((tau / scale) ** 2, -1)
-    mp = w * np.sum((q - q0) ** 2, -1)
-    return gp + mp, gp, mp, tau
-
-
-def _cost_args(ch, payload_kg, payload_com_m, g_mps2, torque_scale_Nm, motion_weight, q_start_rad, op):
-    pk, pc = _payload(payload_kg, payload_com_m, op)
-    g = float(_finite(g_mps2, "g_mps2", op, ()))
-    if g < 0:
-        raise ValueError("%s: g_mps2 must be >= 0" % op)
+def _cost_inputs(arm, load, torque_scale_Nm, motion_weight, q_start_rad):
     if torque_scale_Nm is None:
-        scale = g * (float(ch["masses_kg"].sum()) + pk) * ch["reach_m"]
-        if scale <= 0:
-            scale = 1.0
+        # The scale is a fixed property of the unloaded arm. 尺度は荷を除いた腕で固定する。
+        scale = load[-1] * float(load[0].sum()) * _ak._reach({**arm, "tool": np.eye(4)})
+        scale = _ak._positive("torque_scale_Nm", scale or 1.0)
     else:
-        scale = float(_finite(torque_scale_Nm, "torque_scale_Nm", op, ()))
-        if scale <= 0:
-            raise ValueError("%s: torque_scale_Nm must be > 0" % op)
-    w = float(_finite(motion_weight, "motion_weight", op, ()))
-    if w < 0:
-        raise ValueError("%s: motion_weight must be >= 0" % op)
-    q0 = np.zeros(ch["n"]) if q_start_rad is None else _finite(q_start_rad, "q_start_rad", op, (ch["n"],))
-    return pk, pc, g, scale, w, q0
+        scale = _ak._positive("torque_scale_Nm", torque_scale_Nm)
+    weight = float(_ak._finite("motion_weight", motion_weight, ()))
+    if weight < 0:
+        raise ValueError("motion_weight must be nonnegative")
+    near = np.zeros(arm["n"]) if q_start_rad is None else _ak._finite("q_start_rad", q_start_rad, (arm["n"],))
+    return scale, weight, near
 
 
-def effort_cost(chain, q_rad, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=G_STANDARD,
+def _parts(q, tau, scale, weight, near):
+    gravity = np.sum((tau / scale) ** 2, axis=-1)
+    motion = np.linalg.norm(q - near, axis=-1)
+    movement = weight * motion ** 2
+    return gravity + movement, gravity, movement, motion
+
+
+def effort_cost(arm, q_rad, masses_kg, com_m, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=_G,
                 torque_scale_Nm=None, motion_weight=0.01, q_start_rad=None):
-    """The cost of joint angles: {cost, gravity_part, motion_part, torque_Nm, torque_scale_Nm}."""
-    op = "effort_cost"
-    q = _q(chain, q_rad, op)
-    args = _cost_args(chain, payload_kg, payload_com_m, g_mps2, torque_scale_Nm, motion_weight, q_start_rad, op)
-    c, gp, mp, tau = _cost_parts(chain, q, *args)
-    return {"cost": c, "gravity_part": gp, "motion_part": mp, "torque_Nm": tau, "torque_scale_Nm": args[3]}
+    """重力トルクと現在角からの移動の費用。Cost of gravity torque and travel from the present joint angles.
+
+    Uses the inputs and batch shapes of gravity_torque. The two cost parts are sum((torque_Nm / scale)**2)
+    and motion_weight * sum((q_rad - q_start_rad)**2). Joint travel is unwrapped. The default scale is g times
+    the unloaded mass and bare-arm reach (1 N m for a zero scale). The default start is zero.
+    荷重によらない尺度で規格化する。移動量は角度差を一回転で折り返さない。既定の始点は零角度。
+    Returns cost, gravity_part, motion_part, motion_rad (joint-space norm), torque_Nm and torque_scale_Nm.
+    """
+    arm, load = _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2)
+    q = _angles(arm, q_rad)
+    cost_args = _cost_inputs(arm, load, torque_scale_Nm, motion_weight, q_start_rad)
+    tau = _torque(*_ak._forward(arm, q.reshape(-1, arm["n"])), load).reshape(q.shape)
+    cost, gravity, movement, motion = _parts(q, tau, *cost_args)
+    _ak._finite("effort cost", cost)
+    return {"cost": cost, "gravity_part": gravity, "motion_part": movement, "motion_rad": motion,
+            "torque_Nm": tau, "torque_scale_Nm": cost_args[0]}
 
 
-# ---------------------------------------------------------------- inverse kinematics
-def _target(target, op):
-    t = _finite(target, "target", op)
-    if t.shape == (4, 4):
-        return _rigid(t, "target", op)
-    if t.shape == (3,):
-        T = np.eye(4)
-        T[:3, 3] = t
-        return T
-    raise ValueError("%s: target must be a (4, 4) hand pose or a (3,) hand position" % op)
+def _wrap(q):
+    return (q + math.pi) % math.tau - math.pi
 
 
-def _rot_log(R):
-    """Rotation vector of R (..., 3, 3)."""
-    tr = np.clip((np.trace(R, axis1=-2, axis2=-1) - 1) / 2, -1.0, 1.0)
-    ang = np.arccos(tr)
-    v = np.stack([R[..., 2, 1] - R[..., 1, 2], R[..., 0, 2] - R[..., 2, 0], R[..., 1, 0] - R[..., 0, 1]], -1)
-    s = np.sin(ang)
-    small = s < 1e-6
-    k = np.where(small, 0.5, ang / np.where(small, 1.0, 2 * s))
-    out = v * k[..., None]
-    near_pi = small & (ang > 1.0)
-    if np.any(near_pi):                     # R ~ 2 a a^T - I: the axis from the largest column of (R + I) / 2
-        S = ((R + np.eye(3)) / 2).reshape(-1, 3, 3)
-        d = np.diagonal(S, axis1=-2, axis2=-1)
-        i = np.argmax(d, -1)
-        col = S[np.arange(len(S)), :, i] / np.sqrt(np.maximum(d[np.arange(len(S)), i], 1e-300))[:, None]
-        out = np.where(near_pi[..., None], col.reshape(out.shape) * ang[..., None], out)
-    return out
+def _turn_bounds(q, limits, lock_tol):
+    low, high = limits.T
+    pad = _ROUNDOFF * np.maximum(1.0, np.maximum(abs(low), abs(high)))
+    pad = np.where(low == high, np.maximum(pad, lock_tol), pad)
+    return np.ceil((low - pad - q) / math.tau), np.floor((high + pad - q) / math.tau)
 
 
-def _pose_error(hand, T):
-    ep = T[:3, 3] - hand[..., :3, 3]
-    R = T[:3, :3] @ np.swapaxes(hand[..., :3, :3], -1, -2)        # rotation still to apply, in the world
-    return np.concatenate([ep, _rot_log(R)], -1)
+def _all_turns(q, limits, lock_tol):
+    """All legal unwrapped representations of the discrete branches. 離散分枝の範囲内にある全回転数。"""
+    q = _wrap(q[np.isfinite(q).all(axis=1)])
+    first, last = _turn_bounds(q, limits, lock_tol)
+    turns = []
+    for row, lo, hi in zip(q, first, last):
+        if np.all(lo <= hi):
+            shifts = itertools.product(*(range(int(a), int(b) + 1) for a, b in zip(lo, hi)))
+            turns.extend(row + math.tau * np.array(list(shifts)))
+    return np.clip(np.asarray(turns).reshape(-1, limits.shape[0]), *limits.T)
 
 
-def _jac_hand(F, hand):
-    n = F.shape[-3] - 1
-    z = F[..., :n, :3, 2]
-    o = F[..., :n, :3, 3]
-    Jv = np.cross(z, hand[..., None, :3, 3] - o)
-    return np.concatenate([np.swapaxes(Jv, -1, -2), np.swapaxes(z, -1, -2)], -2)
+def _near_turns(q, limits, near, lock_tol):
+    """The least travelling legal turn of each sample. 標本ごとに移動が最小の回転数を選ぶ。"""
+    q = _wrap(q)
+    first, last = _turn_bounds(q, limits, lock_tol)
+    valid = (first <= last).all(axis=-1)
+    k = np.clip(np.rint((near - q) / math.tau), first, last)
+    return np.clip(q + math.tau * k, *limits.T), valid
 
 
-def _ik(ch, T, q, mask, free, iters, damping, pos_tol, ang_tol, clamp):
-    lim = ch["joint_limits_rad"]
-    q = q.copy()
-    for _ in range(iters):
-        F, hand, _ = _forward(ch, q)
-        e = _pose_error(hand, T)[..., mask]
-        J = _jac_hand(F, hand)[..., mask, :][..., :, free]
-        JJt = J @ np.swapaxes(J, -1, -2) + (damping ** 2) * np.eye(J.shape[-2])
-        dq = (np.swapaxes(J, -1, -2) @ np.linalg.solve(JJt, e[..., None]))[..., 0]
-        nrm = np.abs(dq).max(-1, keepdims=True)
-        dq = dq * np.minimum(1.0, clamp / np.maximum(nrm, 1e-300))
-        q[..., free] = np.clip(q[..., free] + dq, lim[free, 0], lim[free, 1])
-    F, hand, _ = _forward(ch, q)
-    e = _pose_error(hand, T)
-    pe = np.linalg.norm(e[..., :3] * mask[:3], axis=-1)
-    ae = np.linalg.norm(e[..., 3:] * mask[3:], axis=-1)
-    return q, pe, ae, (pe <= pos_tol) & (ae <= ang_tol)
+def _sweep(joints, phase, branches, arm, load, cost_args, limits, lock_tol):
+    """Sample the circle and refine each local minimum. 円周を走査し各局所最小点を絞る。"""
+    near = cost_args[-1]
+
+    def evaluate(x, branch):
+        q, valid = _near_turns(joints(x, branch), limits, near, lock_tol)
+        cost = np.full(q.shape[:-1], np.inf)
+        good = q[valid]
+        if len(good):
+            torque = _torque(*_ak._forward(arm, good), load)
+            cost[valid] = _parts(good, torque, *cost_args)[0]
+        return q, cost
+
+    q, cost = evaluate(phase[:, None], np.arange(branches)[None])
+    prev, following = np.roll(cost, 1, axis=0), np.roll(cost, -1, axis=0)
+    # Ignore numerical ripples on flat parts of the objective. 数値丸めだけの局所的な凹凸を無視する。
+    lower = cost + _ROUNDOFF * np.maximum(1.0, cost)
+    local = np.isfinite(cost) & (cost <= prev) & (cost <= following) & ((lower < prev) | (lower < following))
+    col = np.arange(branches)
+    row = np.argmin(cost, axis=0)
+    local[row, col] |= np.isfinite(cost[row, col])
+    row, col = np.nonzero(local)
+    if not len(row):
+        return q[row, col]
+    before = phase[(row - 1) % len(phase)] - math.tau * (row == 0)
+    after = phase[(row + 1) % len(phase)] + math.tau * (row == len(phase) - 1)
+    centre = phase[row]
+    best, best_cost = q[row, col], cost[row, col]
+    fractions = np.linspace(0.0, 1.0, 6)[:, None]
+    k = np.arange(len(col))
+    for _ in range(6):
+        # Batch both sides of every minimum and retain its centre, even for isolated feasible phases.
+        # 孤立した可行点を失わないよう、最小点とその両側を一括で評価する。
+        x = np.concatenate((before + fractions[:-1] * (centre - before),
+                            centre + fractions * (after - centre)))
+        qs, cs = evaluate(x, col)
+        hit = np.argmin(cs, axis=0)
+        better = cs[hit, k] < best_cost
+        hit = np.where(better, hit, len(fractions) - 1)
+        best[better], best_cost[better] = qs[hit[better], k[better]], cs[hit[better], k[better]]
+        before, centre, after = x[np.maximum(hit - 1, 0), k], x[hit, k], x[np.minimum(hit + 1, len(x) - 1), k]
+    return best
 
 
-def _mask(task_mask, pos_only, op):
-    if task_mask is None:
-        return np.array([True] * 3 + [not pos_only] * 3)
-    m = np.asarray(task_mask, dtype=bool)
-    if m.shape != (6,) or not m.any():
-        raise ValueError("%s: task_mask must be 6 booleans (x, y, z, rx, ry, rz), at least one true" % op)
-    return m
+def _pole_candidates(circle, poles, arm, load, cost_args, limits, lock_tol):
+    """Refine the coupled outer angles where a shoulder or wrist is exactly at a pole.
+
+    肩・手首の極で一方が自由になる外側の二角を探索する。
+    """
+    ids = np.arange(8)
+    matrices = circle.rotations(poles[:, None], ids // 4)
+    near = cost_args[-1]
+    hits = []
+    for R, pair in zip(matrices, ((0, 2), (4, 6))):
+        i, j = pair
+        axis = circle.axes[i]
+        image = R @ circle.axes[j]
+        p, b = np.nonzero(np.linalg.norm(np.cross(axis, image), axis=-1) <= _ak._POLE_EPS)
+        if not len(p):
+            continue
+        q = _wrap(circle.joints(poles[p], b))
+        sign = np.sign(image[p, b] @ axis)
+        _, keep = np.unique(np.round(q, decimals=11), axis=0, return_index=True)
+        for base, s in zip(q[keep], sign[keep]):
+            def joints(x, branch):
+                out = np.broadcast_to(base, np.broadcast_shapes(x.shape, branch.shape) + base.shape).copy()
+                out[..., i] = x
+                out[..., j] = base[j] - s * (x - base[i])
+                return out
+
+            cuts = np.r_[limits[i], near[i], base[i] + s * (base[j] - np.r_[limits[j], near[j]])]
+            phase = np.unique(_wrap(np.r_[np.linspace(-math.pi, math.pi, _GRID, endpoint=False), cuts]))
+            mids = (phase + np.r_[phase[1:], phase[0] + math.tau]) / 2
+            hits.extend(_sweep(joints, np.unique(np.r_[phase, _wrap(mids)]), 1, arm, load, cost_args, limits, lock_tol))
+    return np.asarray(hits).reshape(-1, 7)
 
 
-def ik_solve(chain, target, q_init_rad, *, task_mask=None, fixed_joints=None, iterations=200, damping=1e-3,
-             position_tol_m=1e-9, angle_tol_rad=1e-9, step_clamp_rad=0.2):
-    """Damped least squares from q_init_rad (..., n) to the target. ``task_mask`` picks the parts of the hand pose
-    (x, y, z, rx, ry, rz) to match (default: all for a (4, 4) target, the position for a (3,) one);
-    ``fixed_joints`` lists joints that keep their starting angle. Returns {q_rad, position_error_m,
-    angle_error_rad, reached}."""
-    op = "ik_solve"
-    T = _target(target, op)
-    mask = _mask(task_mask, np.asarray(target).shape == (3,), op)
-    q = _q(chain, q_init_rad, op)
-    free = np.ones(chain["n"], bool)
-    if fixed_joints is not None:
-        for j in fixed_joints:
-            if not 0 <= int(j) < chain["n"]:
-                raise ValueError("ik_solve: fixed joint %r is not a joint" % (j,))
-            free[int(j)] = False
-    if not free.any():
-        raise ValueError("ik_solve: every joint is fixed")
-    q, pe, ae, ok = _ik(chain, T, q, mask, free, int(iterations), float(damping), float(position_tol_m),
-                        float(angle_tol_rad), float(step_clamp_rad))
-    return {"q_rad": q, "position_error_m": pe, "angle_error_rad": ae, "reached": ok}
+def _circle_candidates(arm, goal, limits, load, cost_args, lock_tol):
+    circle = _ak._ElbowCircle(arm, goal)
+    if not circle.possible:
+        return np.empty((0, 7))
+    near = cost_args[-1]
+    bounds, poles = circle.limit_phases(limits, near)
+    joints = _ak._forward(arm, np.clip(near, *limits.T)[None])[0]
+    start_phase = circle.phase(joints[0, 3])
+    cuts = np.unique(_wrap(np.r_[np.linspace(-math.pi, math.pi, _GRID, endpoint=False), bounds, poles, start_phase]))
+    middles = (cuts + np.r_[cuts[1:], cuts[0] + math.tau]) / 2
+    # Pole neighbourhoods may contain narrow valleys even where no limit is active.
+    # 関節限界に達しなくても、極の近くには狭い最小値があり得る。
+    spacing = np.geomspace(1e-7, math.tau / _GRID, 7)
+    offsets = (poles[:, None] + np.r_[-spacing, spacing]).ravel()
+    phase = np.unique(_wrap(np.r_[cuts, middles, offsets]))
+    sweep = _sweep(circle.joints, phase, 8, arm, load, cost_args, limits, lock_tol)
+    at_poles = _pole_candidates(circle, poles, arm, load, cost_args, limits, lock_tol)
+    return np.concatenate((sweep, at_poles))
 
 
-# ---------------------------------------------------------------- least effort
-def _num_grad(f, q, h=1e-6):
-    g = np.zeros_like(q)
-    for i in range(q.shape[-1]):
-        dq = np.zeros(q.shape[-1])
-        dq[i] = h
-        g[..., i] = (f(q + dq) - f(q - dq)) / (2 * h)
-    return g
+def _six_candidates(arm, goal, limits, load, cost_args, lock_tol):
+    structure = _ak._structure(arm)
+    if "why" in structure:
+        raise ValueError("least_effort_pose: " + structure["why"])
+    tol = _ak._POLE_EPS
+    q, code = _ak._closed_form(arm, structure, goal[None], tol)
+    discrete = q[0, (code[0] != _ak._UNREACHABLE)]
+    singular = np.flatnonzero(code[0] == _ak._SINGULAR)
+    if len(singular):
+        def joints(phase, branch):
+            phase, branch = np.broadcast_arrays(phase, branch)
+            targets = np.broadcast_to(goal, (phase.size, 4, 4))
+            angles, _ = _ak._closed_form(arm, structure, targets, tol, swivel=phase.ravel())
+            return angles[np.arange(phase.size), singular[branch.ravel()]].reshape(phase.shape + (6,))
+
+        near = cost_args[-1]
+        w = structure["w"]
+        swivel_at_start = near[3] if structure["kind"] == "spherical_wrist" else np.sign(w[1] @ w[1:4].T) @ near[1:4]
+        at_zero = joints(np.zeros(1), np.arange(len(singular)))
+        axis = _ak._rot(w[4], at_zero[:, 4]) @ w[5]
+        sign = np.sign(axis @ structure["first"])
+        wrist_cuts = sign[:, None] * (at_zero[:, 5, None] - np.r_[limits[5], near[5]])
+        phase = np.unique(_wrap(np.r_[np.linspace(-math.pi, math.pi, _GRID, endpoint=False),
+                                     swivel_at_start, near[0], wrist_cuts.ravel()]))
+        refined = _sweep(joints, phase, len(singular), arm, load, cost_args, limits, lock_tol)
+        discrete = np.concatenate((discrete, refined))
+    return _all_turns(discrete, limits, lock_tol), bool(len(singular))
 
 
-def _wrap(a):
-    return (a + math.pi) % (2 * math.pi) - math.pi
+def _numeric_candidates(arm, goal, mask, limits, load, cost_args, pos_tol, ang_tol):
+    """Reuse armkin's inverse to sample non-geometric tasks. 幾何的な全探索の対象外では armkin の逆解を使う。"""
+    near = cost_args[-1]
+    lo, hi = limits.T
+    rng = np.random.default_rng(0)
+    mid = (lo + hi) / 2
+    starts = np.vstack((near, mid, rng.uniform(lo, hi, size=(32, arm["n"]))))
+    length = _ak._char_length(arm)
+    q, e, jac = _ak._descend(arm, goal, starts, mask, limits, length, pos_tol, ang_tol, 120, all_starts=True)
+    d, a = _ak._errors(e, length)
+    use = (d <= pos_tol) & (a <= ang_tol)
+    q, jac = q[use], jac[use]
+    free = lo < hi
+    if len(q) and mask.sum() < free.sum():
+        # Descend the effort along the task's null space, with armkin restoring the pose after each step.
+        # ヌル空間に沿って費用を下げ、各ステップ後に armkin で目標へ戻す。
+        def cost_at(x):
+            flat = x.reshape(-1, arm["n"])
+            tau = _torque(*_ak._forward(arm, flat), load)
+            return _parts(flat, tau, *cost_args)[0].reshape(x.shape[:-1])
 
-
-def least_effort_pose(chain, target, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=G_STANDARD,
-                      torque_scale_Nm=None, motion_weight=0.01, q_start_rad=None, task_mask=None, n_starts=64,
-                      seed=0, descent_steps=400, position_tol_m=1e-7, angle_tol_rad=1e-7, distinct_rad=1e-3):
-    """The cheapest joint angles that put the hand on the target.
-
-    Starts from ``n_starts`` random angles inside the joint limits (and from q_start), solves the hand pose, then,
-    where joints are left over (more joints than matched pose parts), walks down the cost inside the poses that
-    keep the hand on the target (projected gradient, re-solved after every step). Returns {reached, q_rad, cost,
-    gravity_part, motion_part, torque_Nm, torque_scale_Nm, redundancy, candidates (each distinct pose found, the
-    cheapest first), note}. An unreachable target gives reached False and NaN values, never a zero cost."""
-    op = "least_effort_pose"
-    ch = chain
-    T = _target(target, op)
-    mask = _mask(task_mask, np.asarray(target).shape == (3,), op)
-    args = _cost_args(ch, payload_kg, payload_com_m, g_mps2, torque_scale_Nm, motion_weight, q_start_rad, op)
-    q0 = args[5]
-    n = ch["n"]
-    if int(n_starts) < 1:
-        raise ValueError("least_effort_pose: n_starts must be >= 1")
-    for name, v in (("position_tol_m", position_tol_m), ("angle_tol_rad", angle_tol_rad)):
-        if not (math.isfinite(float(v)) and float(v) > 0):
-            raise ValueError("least_effort_pose: %s must be > 0" % name)
-    rng = np.random.default_rng(int(seed))
-    lim = ch["joint_limits_rad"]
-    Q = np.vstack([np.clip(q0, lim[:, 0], lim[:, 1])[None],
-                   lim[:, 0] + (lim[:, 1] - lim[:, 0]) * rng.random((int(n_starts), n))])
-    free = np.ones(n, bool)
-    Q, pe, ae, ok = _ik(ch, T, Q, mask, free, 300, 1e-3, position_tol_m, angle_tol_rad, 0.2)
-    redundancy = int(n - mask.sum())
-    cost = lambda q: _cost_parts(ch, q, *args)[0]
-    if redundancy > 0 and ok.any():
-        Qd = Q[ok]
-        step = np.full(len(Qd), 0.05)
-        cur = cost(Qd)
-        for _ in range(int(descent_steps)):
-            F, hand, _ = _forward(ch, Qd)
-            J = _jac_hand(F, hand)[..., mask, :]
-            N = np.eye(n) - np.linalg.pinv(J) @ J
-            d = -np.einsum("bij,bj->bi", N, _num_grad(cost, Qd))
-            dn = np.linalg.norm(d, axis=-1, keepdims=True)
-            d = d / np.where(dn > 0, dn, 1.0)
-            trial = np.clip(Qd + step[:, None] * d, lim[:, 0], lim[:, 1])
-            trial, _, _, tok = _ik(ch, T, trial, mask, free, 30, 1e-6, position_tol_m, angle_tol_rad, 0.05)
-            tc = cost(trial)
-            better = tok & (tc < cur)
-            Qd[better] = trial[better]
-            cur[better] = tc[better]
-            step = np.where(better, np.minimum(step * 1.5, 0.2), step * 0.5)
-            if np.all(step < 1e-9):
+        h = 1e-6 * np.eye(arm["n"])
+        step = np.full(len(q), 0.08)
+        cost = cost_at(q)
+        for _ in range(80):
+            slope = (cost_at(q[:, None] + h) - cost_at(q[:, None] - h)) / 2e-6
+            J = jac[:, :, free]
+            down = -(np.eye(free.sum()) - np.linalg.pinv(J) @ J) @ slope[:, free, None]
+            down = down[..., 0]
+            trial = q.copy()
+            trial[:, free] += step[:, None] * down / np.maximum(np.linalg.norm(down, axis=1, keepdims=True), 1e-15)
+            trial, e, J = _ak._descend(arm, goal, trial, mask, limits, length, pos_tol, ang_tol, 10, all_starts=True)
+            d, a = _ak._errors(e, length)
+            score = cost_at(trial)
+            better = (d <= pos_tol) & (a <= ang_tol) & (score < cost)
+            q[better], jac[better], cost[better] = trial[better], J[better], score[better]
+            step = np.where(better, np.minimum(step * 1.3, 0.15), step / 2)
+            if step.max() < 1e-8:
                 break
-        Q[ok] = Qd
-    if not ok.any():
-        nanv = np.full(n, np.nan)
-        return {"reached": False, "q_rad": nanv, "cost": math.nan, "gravity_part": math.nan, "motion_part": math.nan,
-                "torque_Nm": nanv, "torque_scale_Nm": args[3], "redundancy": redundancy, "candidates": [],
-                "note": "no start reached the target within the tolerances (out of reach or outside the joint limits)"}
-    Qk = Q[ok]
-    c, gp, mp, tau = _cost_parts(ch, Qk, *args)
-    order = np.argsort(c, kind="stable")
-    cands = []
-    for i in order:
-        if all(np.abs(_wrap(Qk[i] - x["q_rad"])).max() > distinct_rad for x in cands):
-            cands.append({"q_rad": Qk[i], "cost": float(c[i]), "gravity_part": float(gp[i]),
-                          "motion_part": float(mp[i]), "torque_Nm": tau[i]})
-    b = cands[0]
-    note = ("redundant arm: the cost was walked down inside the hand-on-target poses" if redundancy > 0 else
-            "no joints left over: the cheapest of the separate solutions found")
-    return {"reached": True, "q_rad": b["q_rad"], "cost": b["cost"], "gravity_part": b["gravity_part"],
-            "motion_part": b["motion_part"], "torque_Nm": b["torque_Nm"], "torque_scale_Nm": args[3],
-            "redundancy": redundancy, "candidates": cands, "note": note}
+    return q
+
+
+def _target_pose(target, task_mask):
+    value = _ak._finite("target", target)
+    position = value.shape == (3,)
+    if not position and value.shape != (4, 4):
+        raise ValueError("target must be one (4, 4) pose or one (3,) point")
+    goal = _ak._hom(p=value) if position else _ak._check_poses("target", value)[0][0]
+    R = goal[:3, :3]
+    if np.abs(R.T @ R - np.eye(3)).max() > 1e-9 or np.any(goal[3] != [0, 0, 0, 1]):
+        raise ValueError("target must be a rigid pose")
+    if task_mask is None:
+        return goal, np.array([True, True, True, not position, not position, not position])
+    mask = np.asarray(task_mask)
+    if (mask.shape != (6,) or not np.isin(mask, [0, 1]).all() or not mask.any()
+            or (position and mask[3:].any())):
+        raise ValueError("task_mask must select applicable x, y, z, rx, ry, rz components")
+    return goal, mask.astype(bool)
+
+
+def _pose_errors(goal, tip, mask):
+    """Check the residual independently of IK. 逆解で使った誤差と独立に確かめる。"""
+    p = tip[:, :3, 3]
+    d = np.linalg.norm((p - goal[:3, 3])[:, mask[:3]], axis=1)
+    R = goal[:3, :3] @ tip[:, :3, :3].swapaxes(-1, -2)
+    if mask[3:].all():
+        skew = np.stack((R[:, 2, 1] - R[:, 1, 2], R[:, 0, 2] - R[:, 2, 0], R[:, 1, 0] - R[:, 0, 1]), axis=1)
+        angle = np.arctan2(np.linalg.norm(skew, axis=1), np.trace(R, axis1=1, axis2=2) - 1.0)
+    elif mask[3:].any():
+        from scipy.spatial.transform import Rotation
+        angle = np.linalg.norm(Rotation.from_matrix(R).as_rotvec()[:, mask[3:]], axis=1)
+    else:
+        angle = np.zeros(len(d))
+    return d, angle
+
+
+def least_effort_pose(arm, target, masses_kg, com_m, *, payload_kg=0.0, payload_com_m=(0.0, 0.0, 0.0), g_mps2=_G,
+                      torque_scale_Nm=None, motion_weight=0.01, q_start_rad=None, fixed_joints=(), task_mask=None,
+                      position_tol_m=1e-7, angle_tol_rad=1e-7, near_cost_slack=0.0):
+    """手先の目標を満たす腕の姿勢を重力と移動で選ぶ。Choose a posture that reaches the target with low effort.
+
+    For a full (4, 4) world-frame pose use a closed-form six-revolute arm of armkin or a seven-revolute arm
+    with a spherical shoulder and wrist and centred elbow (e.g. iiwa). Finite joint limits are required.
+    Six-axis discrete branches include every legal turn. Continuous singular families and the seven-axis elbow
+    circle are sampled and locally refined. Other joint counts and partial tasks use sampled numerical IK.
+    七軸の肘円と特異姿勢の連続解は標本探索であり、大域最適の保証はない。部分拘束も数値探索となる。
+
+    fixed_joints holds zero-based indices at their exact q_start_rad value (zero by default).
+    A (3,) target selects position only. task_mask can select individual world translation and rotation-vector
+    components. Every candidate is rechecked for the selected task and joint limits. A failed search gives
+    reached=False, NaN angles/cost/torque, and an empty candidates list.
+    目標と全関節の範囲（固定関節を含む）を再検査する。解が見つからない場合は reached=False。
+
+    candidates are sorted by cost and include the signed torque, travelled angle norm and both cost parts.
+    runner_up and cost_lead compare the first two in cost order. A positive near_cost_slack selects the least
+    travelling candidate within that absolute cost of the best.候補の内訳・次点との費用差・始点に近い姿勢を返す。
+    """
+    arm, load = _load(arm, masses_kg, com_m, payload_kg, payload_com_m, g_mps2)
+    cost_args = _cost_inputs(arm, load, torque_scale_Nm, motion_weight, q_start_rad)
+    scale, _, near = cost_args
+    pos_tol = _ak._positive("position_tol_m", position_tol_m)
+    ang_tol = _ak._positive("angle_tol_rad", angle_tol_rad)
+    slack = float(_ak._finite("near_cost_slack", near_cost_slack, ()))
+    if slack < 0:
+        raise ValueError("near_cost_slack must be nonnegative")
+    goal, mask = _target_pose(target, task_mask)
+    limits = arm["limits"].copy()
+    if not np.isfinite(limits).all() or (limits[:, 0] >= limits[:, 1]).any():
+        raise ValueError("least_effort_pose requires finite increasing joint limits")
+    free = np.ones(arm["n"], dtype=bool)
+    for j in () if fixed_joints is None else fixed_joints:
+        if isinstance(j, (bool, np.bool_)) or not isinstance(j, (int, np.integer)) or not 0 <= j < arm["n"]:
+            raise ValueError("fixed_joints must contain valid zero-based joint indices")
+        free[j] = False
+    lock_ok = ((near >= limits[:, 0]) & (near <= limits[:, 1]) | free).all()
+    limits[~free] = near[~free, None]
+    n = arm["n"]
+    lock_tol = min(pos_tol / _ak._char_length(arm), ang_tol) / 4
+    if not lock_ok:
+        q, note = np.empty((0, n)), "A fixed joint is outside its limits"
+    elif not free.any():
+        q, note = near[None], "All joints held at the supplied posture"
+    elif mask.all() and n == 6:
+        q, singular = _six_candidates(arm, goal, limits, load, cost_args, lock_tol)
+        note = ("Geometric branches and legal turns, with a sampled singular family" if singular else
+                "Geometric branches and all legal turns")
+    elif mask.all() and n == 7:
+        q = _circle_candidates(arm, goal, limits, load, cost_args, lock_tol)
+        note = "Elbow-circle branch sweep with local refinement. The cost minimum is approximate"
+    else:
+        q = _numeric_candidates(arm, goal, mask, limits, load, cost_args, pos_tol, ang_tol)
+        note = "Sampled numerical IK. The cost minimum is approximate"
+    if lock_ok and free.any():
+        q = np.vstack((q, near))
+    q = q[np.isfinite(q).all(axis=1) & ((q >= limits[:, 0]) & (q <= limits[:, 1])).all(axis=1)]
+    _, unique = np.unique(np.round(q, decimals=12), axis=0, return_index=True)
+    q = q[np.sort(unique)]
+    axes, links, tip = _ak._forward(arm, q)
+    d, a = _pose_errors(goal, tip, mask)
+    valid = (d <= pos_tol) & (a <= ang_tol)
+    q, d, a = q[valid], d[valid], a[valid]
+    tau = _torque(axes[valid], links[valid], tip[valid], load)
+    cost, gravity, movement, motion = _parts(q, tau, *cost_args)
+    rows = [
+        {"q_rad": q[i], "cost": float(cost[i]), "gravity_part": float(gravity[i]), "motion_part": float(movement[i]),
+         "motion_rad": float(motion[i]), "torque_Nm": tau[i], "position_error_m": float(d[i]), "angle_error_rad": float(a[i])}
+        for i in np.argsort(cost, kind="stable") if np.isfinite(cost[i])
+    ]
+    if not rows:
+        return {"reached": False, "q_rad": np.full(n, np.nan), "cost": math.nan, "gravity_part": math.nan,
+                "motion_part": math.nan, "motion_rad": math.nan, "torque_Nm": np.full(n, np.nan),
+                "position_error_m": math.nan, "angle_error_rad": math.nan,
+                "candidate_count": 0, "candidates": [], "runner_up": None, "cost_lead": None,
+                "best_cost": math.nan, "torque_scale_Nm": scale, "note": "No verified posture. " + note}
+    best = rows[0]
+    selected = best if slack == 0 else min(
+        (r for r in rows if r["cost"] - best["cost"] <= slack), key=lambda r: r["motion_rad"])
+    runner_up = rows[1] if len(rows) > 1 else None
+    return {**selected, "reached": True, "candidate_count": len(rows), "candidates": rows, "runner_up": runner_up,
+            "cost_lead": None if runner_up is None else runner_up["cost"] - best["cost"],
+            "best_cost": best["cost"], "torque_scale_Nm": scale, "note": note}

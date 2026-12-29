@@ -46,6 +46,7 @@ PROVISIONAL = tuple(__all__)
 _LENGTH = {"m": 1.0, "mm": 1e-3}
 _ANGLE = {"rad": 1.0, "deg": math.pi / 180.0}
 _TWO_PI = 2.0 * math.pi
+_POLE_EPS = 128 * np.finfo(float).eps
 #: Answers of one branch of the inverse, in the order of their codes.
 REASONS = ("ok", "unreachable", "singular", "limit", "not_found")
 _OK, _UNREACHABLE, _SINGULAR, _LIMIT, _NOT_FOUND = range(5)
@@ -681,7 +682,33 @@ def _turn(w: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.n
     return ang, np.minimum(np.linalg.norm(a, axis=-1), np.linalg.norm(b, axis=-1))
 
 
-def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float) -> tuple[np.ndarray, np.ndarray]:
+def _three_angles(R, first, middle, last, sign, tol, free_first=0.0):
+    """Factor three axis rotations, including a free first angle at a pole. 三軸の回転に分け、極では第一角を指定。"""
+    image = R @ last
+    fm, lm = float(first @ middle), float(last @ middle)
+    A = float(first @ last) - fm * lm
+    B = float(first @ np.cross(middle, last))
+    phase = math.atan2(B, A)
+    if max(abs(fm), abs(lm)) < 1e-14:
+        # The transverse component retains precision at both poles. 両極でも横成分の桁を保つ。
+        sine = np.linalg.norm(np.cross(first, image), axis=-1)
+        d = np.arctan2(sine, image @ first)
+    else:
+        d = _acos((image @ first - fm * lm) / math.hypot(A, B))
+        sine = np.abs(np.sin(d))
+    y = phase + sign * d
+    Rm = _rot(middle, y)
+    x, radius = _turn(first, Rm @ last, image)
+    x = np.where(radius <= _POLE_EPS, free_first, x)
+    # Recover the last angle from the residual, avoiding a second ill-conditioned angle at a pole.
+    # 残りの回転から最後の角度を求め、極で二度不安定な角度を計算するのを避ける。
+    probe = np.cross(last, np.eye(3)[np.argmin(np.abs(last))])
+    remaining = np.swapaxes(_rot(first, x) @ Rm, -1, -2) @ R
+    z, _ = _turn(last, probe, remaining @ probe)
+    return x, y, z, (radius < tol) | (sine < tol), np.isnan(d)
+
+
+def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float, *, swivel=None) -> tuple[np.ndarray, np.ndarray]:
     """All branches: q (N, 8, 6) and codes (N, 8). Branch bits: 4 = shoulder, 2 = wrist, 1 = elbow."""
     N = len(T)
     o, w, W = st["o"], st["w"], st["W"]
@@ -702,6 +729,8 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float) -> tuple[np.nda
     sgn = float(np.cross(ex, w[1]) @ w[0])
     psi = np.arctan2(py, px)
     q[:, :, 0] = sgn * (psi[:, None] - (math.pi / 2 + shoulder * a[:, None]))
+    if swivel is not None:
+        q[lost, :, 0] = np.asarray(swivel)[lost, None] if abs(c) < tol * L else np.nan
     # the two answers for joint 1 fall together: W lies at the closest distance to axis 1
     edge1 = np.abs(np.sin(a)) < tol
     code[lost | edge1] = _SINGULAR
@@ -712,18 +741,8 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float) -> tuple[np.nda
 
     def three(Rw, sign):
         """Rw = Rot(first, x) Rot(w5, y) Rot(w6, z) -> x, y, z, singular, unreachable."""
-        f = st["first"]
-        f5, s5 = float(f @ w[4]), float(w[5] @ w[4])
-        A = float(f @ w[5]) - f5 * s5
-        B = float(f @ np.cross(w[4], w[5]))
-        amp = math.hypot(A, B)
-        val = (np.einsum("i,nbij,j->nb", f, Rw, w[5]) - f5 * s5) / amp
-        d = _acos(val)
-        y = math.atan2(B, A) + sign * d
-        R5 = _rot(w[4], y)
-        x, ax = _turn(f, R5 @ w[5], Rw @ w[5])
-        z, az = _turn(w[5], np.einsum("nbji,j->nbi", Rw, f), np.einsum("nbji,j->nbi", R5, f))
-        return x, y, z, (np.minimum(ax, az) < tol) | (np.abs(np.sin(d)) < tol), np.isnan(d)
+        free_first = 0.0 if swivel is None else np.asarray(swivel)[:, None]
+        return _three_angles(Rw, st["first"], w[4], w[5], sign, tol, free_first)
 
     def planar(P):
         """P = Rot(w2, q2 about o2) Rot(w3, q3 about o3) V, both axes parallel -> q2, q3."""
@@ -740,6 +759,8 @@ def _closed_form(arm: dict, st: dict, T: np.ndarray, tol: float) -> tuple[np.nda
         about = elbow * h - start                      # angle about w2
         k = np.einsum("nbij,j->nbi", _rot(w[1], about), v) + u
         q2, away = _turn(w[1], k, D)
+        if swivel is not None:
+            q2 = np.where(away <= 32 * np.finfo(float).eps * L, np.asarray(swivel)[:, None], q2)
         return q2, s3 * about, (np.abs(np.sin(h)) < tol) | (away < tol * L), np.isnan(h)
 
     if st["kind"] == "ur":
@@ -853,6 +874,121 @@ def _finish(arm: dict, T: np.ndarray, q: np.ndarray, code: np.ndarray) -> None:
         code[n_i[bad], b_i[bad]] = _NOT_FOUND
 
 
+# ---------------------------------------------------------------- seven-axis inverse family / 七軸の逆解族
+def _phase_roots(a, b, c):
+    """Roots of a cos(t) + b sin(t) = c. 一次の三角方程式の解。"""
+    radius = np.hypot(a, b)
+    use = (radius > 32 * np.finfo(float).eps) & (np.abs(c) <= radius + 1e-14)
+    offset = np.arctan2(b[use], a[use])
+    delta = np.arccos(np.clip(c[use] / radius[use], -1.0, 1.0))
+    return np.r_[offset - delta, offset + delta]
+
+
+class _ElbowCircle:
+    """Eight IK branches over the elbow circle of a spherical shoulder and wrist. 球状肩・手首の肘円の八分枝。"""
+
+    def __init__(self, arm, target):
+        axes, _, home = _forward(arm, np.zeros((1, 7)))
+        o, w = axes[0, :, :3, 3], axes[0, :, :3, 2]
+        length_tol = 1e-9 * _char_length(arm)
+        S = _meet(o[0], w[0], o[1], w[1], length_tol)
+        W = _meet(o[4], w[4], o[5], w[5], length_tol)
+        message = "least_effort_pose: a seven-joint elbow circle requires a spherical shoulder and wrist and a centred elbow"
+        if S is None or W is None or np.abs(np.sum(w[:-1] * w[1:], axis=1)).max() > 1e-9:
+            raise ValueError(message)
+        E = o[3] + ((S - o[3]) @ w[3]) * w[3]
+        upper, fore = np.linalg.norm(E - S), np.linalg.norm(W - E)
+        if (min(upper, fore) <= length_tol or
+                max(np.linalg.norm(np.cross(E - S, w[2])), np.linalg.norm(np.cross(W - E, w[4])),
+                    np.linalg.norm(np.cross(S - o[2], w[2])), np.linalg.norm(np.cross(W - o[6], w[6]))) > length_tol):
+            raise ValueError(message)
+
+        G = target @ np.linalg.inv(home[0])
+        delta = G[:3, :3] @ W + G[:3, 3] - S
+        distance = np.linalg.norm(delta)
+        inner, outer = abs(upper - fore), upper + fore
+        self.possible = distance > length_tol and inner - length_tol <= distance <= outer + length_tol
+        if not self.possible:
+            return
+        direction = delta / distance
+        d = np.clip(distance, inner, outer)
+        roundoff = _POLE_EPS * outer
+        if d - inner <= roundoff and inner > 0:
+            d = inner
+        if outer - d <= roundoff:
+            d = outer
+        # Heron's formula retains the radius near a straight or fully folded elbow.
+        # ヘロンの公式は伸び切った肘や折り畳んだ肘の近くでも半径を保つ。
+        radius = math.sqrt(max((outer - d) * (outer + d) * (d - inner) * (d + inner), 0.0)) / (2 * d)
+        along = (d * d + (upper - fore) * outer) / (2 * d)
+        side = _z_to(direction)[:, 0]
+        u = (along * direction + radius * side) / upper
+        tangent = (radius * direction - along * side) / upper
+        basis = np.column_stack((u, tangent, np.cross(u, tangent)))
+        U, V = (E - S) / upper, (W - E) / fore
+        bend_axis = np.cross(w[3], U)
+        signs = np.array([-1.0, 1.0])
+        bend = math.atan2(radius * d, along * (d - along) - radius * radius)
+        self.elbows = signs * bend - math.atan2(bend_axis @ V, U @ V)
+        self.axes = w
+        self.shoulder = np.stack([basis @ np.stack([U, s * bend_axis, np.cross(U, s * bend_axis)]) for s in signs])
+        self.back = _rot(w[3], -self.elbows)
+        self.goal = G[:3, :3]
+        self.direction = direction
+        self.shoulder_point = S
+        self.side = side
+        self.elbow_offset = (E - o[3]) @ w[3]
+
+    def phase(self, joint_pose):
+        """Phase of an elbow point. 肘の位置を円周上の角度で表す。"""
+        p = joint_pose[:3, 3] + self.elbow_offset * joint_pose[:3, 2] - self.shoulder_point
+        return math.atan2(p @ np.cross(self.direction, self.side), p @ self.side)
+
+    def rotations(self, phase, bend):
+        shoulder = _rot(self.direction, phase) @ self.shoulder[bend]
+        wrist = self.back[bend] @ np.swapaxes(shoulder, -1, -2) @ self.goal
+        return shoulder, wrist
+
+    def joints(self, phase, branch):
+        """Angles for pairs of phases and branch indices. 円周角と分枝番号の組の関節角。"""
+        phase, branch = np.broadcast_arrays(phase, branch)
+        bend, shoulder_sign, wrist_sign = branch // 4, 2 * ((branch // 2) % 2) - 1, 2 * (branch % 2) - 1
+        shoulder, wrist = self.rotations(phase, bend)
+        w = self.axes
+        a, b, c, _, _ = _three_angles(shoulder, *w[:3], shoulder_sign, 0.0)
+        e, f, g, _, _ = _three_angles(wrist, *w[4:], wrist_sign, 0.0)
+        return np.stack((a, b, c, self.elbows[bend], e, f, g), axis=-1)
+
+    def limit_phases(self, limits, near):
+        """Phases crossing a limit or turn seam, and closest approaches to the Euler poles.
+
+        関節限界と回転数の切り替え、およびオイラー角の極に最も近い円周角。
+        """
+        # Every rotation matrix on the circle is affine in cos(phi) and sin(phi).
+        # 円周上の回転行列の各成分は cos(phi) と sin(phi) の一次式。
+        orbit = _rot(self.direction, np.array([0.0, math.pi, math.pi / 2]))[:, None] @ self.shoulder
+        wrist = self.back @ orbit.swapaxes(-1, -2) @ self.goal
+        cuts = np.column_stack((limits, near + math.pi))
+        events = []
+        poles = []
+        for matrices, axes, angles in ((orbit, self.axes[:3], cuts[:3]), (wrist, self.axes[4:], cuts[4:])):
+            first, middle, last = axes
+            constant = (matrices[0] + matrices[1]) / 2
+            components = np.stack((constant, matrices[0] - constant, matrices[2] - constant))
+            forward, backward = components @ last, components.swapaxes(-1, -2) @ first
+            normals_first = _rot(first, angles[0]) @ middle
+            normals_last = _rot(last, -angles[2]) @ middle
+            invariant = forward @ first
+            middle_at = _rot(middle, angles[1]) @ last @ first
+            for (k, a, b), level in ((forward @ normals_first.T, 0), (backward @ normals_last.T, 0),
+                                      (invariant[..., None], middle_at)):
+                a, b, c = np.broadcast_arrays(a, b, level - k)
+                events.append(_phase_roots(a, b, c))
+            extrema = np.arctan2(invariant[2], invariant[1])
+            poles.extend([extrema, extrema + math.pi])
+        return np.concatenate(events), np.concatenate(poles)
+
+
 # ---------------------------------------------------------------- numerical inverse
 _TASKS = ("pose", "axis", "position")
 
@@ -861,9 +997,9 @@ def _task_rows(J: np.ndarray, tip: np.ndarray, goal: np.ndarray, task: str, L: f
     """(residual, Jacobian) of a task, lengths divided by ``L``. ``axis`` has 5 rows: turning about the pen is free."""
     e = (goal[:, :3, 3] - tip[:, :3, 3]) / L
     Jp = J[:, :3] / L
-    if task == "position":
+    if isinstance(task, str) and task == "position":
         return e, Jp
-    if task == "axis":
+    if isinstance(task, str) and task == "axis":
         z, g = tip[:, :3, 2], goal[:, :3, 2]
         c = np.cross(z, g)
         s = np.linalg.norm(c, axis=1)
@@ -875,14 +1011,20 @@ def _task_rows(J: np.ndarray, tip: np.ndarray, goal: np.ndarray, task: str, L: f
         return np.concatenate([e, np.einsum("nij,nj->ni", B, rot)], axis=1), np.concatenate([Jp, B @ J[:, 3:]], axis=1)
     from scipy.spatial.transform import Rotation
     rot = Rotation.from_matrix(goal[:, :3, :3] @ np.swapaxes(tip[:, :3, :3], 1, 2)).as_rotvec()
-    return np.concatenate([e, rot], axis=1), np.concatenate([Jp, J[:, 3:]], axis=1)
+    rows, jac = np.concatenate([e, rot], axis=1), np.concatenate([Jp, J[:, 3:]], axis=1)
+    if isinstance(task, np.ndarray):
+        # Keep the positional rows for _errors, with zero weight on unselected components.
+        # _errors のために行を残し、指定外の成分の重みを零にする。
+        rows *= task
+        jac *= task[:, None]
+    return rows, jac
 
 
 def _errors(e: np.ndarray, L: float) -> tuple[np.ndarray, np.ndarray]:
     return np.linalg.norm(e[:, :3], axis=1) * L, np.linalg.norm(e[:, 3:], axis=1)
 
 
-def _descend(arm, goal, q, task, limits, L, pos_tol, ang_tol, iterations):
+def _descend(arm, goal, q, task, limits, L, pos_tol, ang_tol, iterations, *, all_starts=False):
     """Damped least squares from several starts at once; the joints never leave ``limits``."""
     lo, hi = limits[:, 0], limits[:, 1]
     q = np.clip(q, lo, hi)
@@ -898,11 +1040,13 @@ def _descend(arm, goal, q, task, limits, L, pos_tol, ang_tol, iterations):
     eye = np.eye(arm["n"])
     for _ in range(iterations):
         d, a = _errors(e, L)
-        if ((d <= 0.01 * pos_tol) & (a <= 0.01 * ang_tol)).any():
+        close = (d <= 0.01 * pos_tol) & (a <= 0.01 * ang_tol)
+        done = close.all() if all_starts else close.any()
+        if done:
             break
         g = np.einsum("nji,nj->ni", J, e)
         # a joint at the end of its range that is pushed further out is held for this step
-        held = ((q <= lo) & (g < 0)) | ((q >= hi) & (g > 0))
+        held = (lo == hi) | ((q <= lo) & (g < 0)) | ((q >= hi) & (g > 0))
         Jf = np.where(held[:, None, :], 0.0, J)
         H = np.swapaxes(Jf, 1, 2) @ Jf + lam[:, None, None] * eye
         step = np.linalg.solve(H, np.where(held, 0.0, g)[..., None])[..., 0]

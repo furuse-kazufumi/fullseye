@@ -64,7 +64,7 @@ def test_the_ledger_lists_every_op_and_nothing_is_missing():
     # 754 → 757: 煙の移流と拡散 3(scalartransport、2026-12-27。numpy)
     # 757 → 759: 浅い水 2(shallowwater、2026-12-27。numpy)
     # 786 → 787: 管と溝の流れ 1(ductflow、2026-12-28。numpy + scipy)
-    assert len(opsdrive.OPSDRIVE) == 787
+    assert len(opsdrive.OPSDRIVE) == 791
     # 台帳の op は実装モジュールの __all__ に在る(逆は要らない: 補助関数は台帳に載せない)
     import drivecourse, driveworld, lidarsim, drivettc, rsssafety, driveterrain, ballistics, balltrack, ballworld, racket
     import roadjp
@@ -115,7 +115,7 @@ def test_the_ledger_lists_every_op_and_nothing_is_missing():
     import roverslip
     import polygrav
     import braidpath
-    import armkin, armpath, armreach, armcell, armplan, armmoveit, strokefont
+    import armkin, armpath, armreach, armcell, armplan, armmoveit, jointeffort, strokefont
     import terrain
     import locomotion
     import laneops
@@ -128,6 +128,7 @@ def test_the_ledger_lists_every_op_and_nothing_is_missing():
            | set(drivecrossing.__all__) | set(drivepass.__all__) | set(motionio.__all__)
            | set(drivehumanoid.__all__) | set(agvfleet.__all__) | set(carlabridge.__all__) | set(drivetown.__all__) | set(drivejapan.__all__) | set(driveplateau.__all__) | set(drivecommonroad.__all__) | set(pegsim.__all__) | set(tacsim.__all__) | set(tacslip.__all__) | set(tactorque.__all__) | set(puck.__all__) | set(pegfail.__all__) | set(granular.__all__) | set(tacscalib.__all__) | set(pegtactile.__all__) | set(cutting.__all__) | set(diabolo.__all__) | set(tacdome.__all__) | set(pegsym.__all__) | set(polish.__all__) | set(scoop.__all__) | set(grind.__all__) | set(ozakimm.__all__) | set(swarmflow.__all__) | set(liquidvessel.__all__) | set(scalartransport.__all__) | set(shallowwater.__all__) | set(ductflow.__all__) | set(pxrd.__all__) | set(doseunif.__all__) | set(cuttouch.__all__) | set(roverslip.__all__) | set(polygrav.__all__) | set(braidpath.__all__)
            | set(pharmaparticle.__all__) | set(armkin.__all__) | set(armpath.__all__) | set(armreach.__all__) | set(armcell.__all__) | set(armplan.__all__) | set(armmoveit.__all__) | set(strokefont.__all__) | set(terrain.__all__) | set(locomotion.__all__) | set(laneops.__all__))
+    pub.update(jointeffort.__all__)
     assert set(opsdrive.OPSDRIVE) <= pub, set(opsdrive.OPSDRIVE) - pub
 
 
@@ -144,7 +145,7 @@ def test_the_typed_catalog_declares_the_family():
     import typed_catalog as tc
 
     rows = [r for r in tc.catalog() if r[1] == "drive"]
-    assert len(rows) == 787
+    assert len(rows) == 791
     assert {r[3] for r in rows} == {"table", "image2d", "signal", "matrix", "scalar", "any", "points", "rgba", "rgb", "voxel", "normalmap",
                                  "depth", "mask", "measurement", "keypoints"}
 

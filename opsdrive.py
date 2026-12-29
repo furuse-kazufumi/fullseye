@@ -92,6 +92,7 @@ import tacslip
 import tactorque
 import puck
 import armkin
+import jointeffort
 import armpath
 import armreach
 import armcell
@@ -182,7 +183,7 @@ del _name, _param
 _MOD = {"opsdrive": _sys.modules[__name__], "drivecourse": drivecourse, "driveworld": driveworld, "lidarsim": lidarsim, "drivettc": drivettc,
         "rsssafety": rsssafety, "driveterrain": driveterrain,
         "ballistics": ballistics, "balltrack": balltrack, "ballworld": ballworld, "racket": racket,
-        "roadjp": roadjp,
+        "roadjp": roadjp, "jointeffort": jointeffort,
         "armkin": armkin, "armpath": armpath, "armreach": armreach, "armcell": armcell, "armplan": armplan, "armmoveit": armmoveit, "strokefont": strokefont, "shallowwater": shallowwater, "ductflow": ductflow, "kendama": kendama, "liquidvessel": liquidvessel, "scalartransport": scalartransport, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
@@ -873,6 +874,11 @@ _CATALOG = {
         ("arm_ik", "armkin", ["table", "matrix"], "table"),
         ("arm_ik_numeric", "armkin", ["table", "matrix"], "table"),
         ("arm_ik_pen", "armkin", ["table", "points", "vector"], "table"),
+        # 重力と移動による姿勢選択。Posture selection by gravity and travel.
+        ("gravity_torque", "jointeffort", ["table", "signal", "signal", "matrix"], "signal"),
+        ("potential_energy", "jointeffort", ["table", "signal", "signal", "matrix"], "scalar"),
+        ("effort_cost", "jointeffort", ["table", "signal", "signal", "matrix"], "table"),
+        ("least_effort_pose", "jointeffort", ["table", "matrix", "signal", "matrix"], "table"),
         # 道筋と文字(1.3.7): 線 → 紙の上のペン先 → 関節角の列 → 書いた線の誤差・貫通。折れ線の組(画)は any。
         ("text_strokes", "strokefont", ["any", "scalar"], "table"),
         ("arm_writing_path", "armpath", ["any", "matrix"], "table"),
