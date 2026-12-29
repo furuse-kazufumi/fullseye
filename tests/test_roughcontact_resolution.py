@@ -2,6 +2,7 @@
 
 import math
 from collections import Counter
+from sys import float_info
 
 import numpy as np
 import pytest
@@ -55,27 +56,30 @@ def test_open_scratches_over_width_phase_and_direction():
                     at_or_above[leak["status"]] += 1
                 else:
                     below[leak["status"]] += 1
-                if leak["status"] == "sealed":
+                if leak["status"] == "no path wider than limit":
                     assert width < limit
                     assert leak["resolution_limit_mm"] == limit * pixel
-                    assert "measured pixels" in leak["reason"]
+                if width == widths[-1]:
+                    assert leak["status"] == "path found"
                 if leak["status"] == "not resolved":
                     weak = leak["weakest_spot"]
                     assert -0.5 <= weak["rc_px"][0] < y.size - 0.5
                     assert -0.5 <= weak["rc_px"][1] < x.size - 0.5
                     assert weak["rc_mm"] == pytest.approx(np.array(weak["rc_px"]) * pixel)
                     assert weak["width_mm"] == pytest.approx(weak["width_px"] * pixel)
-                    assert 0 < weak["required_pixel_mm"] <= min(pixel / 2, weak["width_mm"] / limit)
+                    if weak["required_pixel_mm"] is not None:
+                        assert 0 < weak["required_pixel_mm"] <= min(pixel / 2, weak["width_mm"] / limit)
+                        assert "may still be unresolved" in leak["advice"]
     assert below.total() + at_or_above.total() >= 200
     assert len(loaded_errors) == (below.total() + at_or_above.total()) // 2
     assert max(loaded_errors) < 3e-12
     assert below["not resolved"] > 0
-    assert at_or_above["path found"] == at_or_above.total() > 0
+    assert at_or_above["path found"] > 0
     print(f"Open scratches below the limit {dict(below)}, at or above {dict(at_or_above)}. "
           f"Maximum loaded gap error ({len(loaded_errors)} cases) {max(loaded_errors):.3g} mm.")
 
 
-def test_refinement_finds_a_path_between_diagonal_samples():
+def test_refinement_can_locate_a_crossing_without_measured_width():
     depth = 4e-5
     gap = depth * np.eye(8)
     # No cell shares an open horizontal edge on the measured grid.
@@ -85,9 +89,46 @@ def test_refinement_finds_a_path_between_diagonal_samples():
     leak = result["leak"]
     # The two diagonal corners of a cell contribute equally at (1/4, 3/4).
     # セルの対角二隅が (1/4, 3/4) で同じ重みを持つ。
-    assert leak["status"] == "path found"
+    assert leak["status"] == "not resolved" and not leak["connected"]
     assert leak["refined_pixel_mm"] == 0.005
     assert leak["throat_mm"] == pytest.approx(2 * (1 / 4) * (3 / 4) * depth, rel=1e-12)
+    assert "measured width" in leak["reason"]
+    assert leak["weakest_spot"]["required_pixel_mm"] == pytest.approx(0.005)
+    assert "may still be unresolved" in leak["advice"]
+
+
+def test_opening_checks_width_along_the_whole_crossing():
+    pixel, depth = 0.02, 2e-4
+    gap = np.zeros((6, 9))
+    gap[2:4, :] = depth
+    options = dict(E1_MPa=182, nu1=0, approach_mm=0)
+    wide = rough_contact(-gap, pixel, **options)["leak"]
+    assert wide["status"] == "path found"
+    assert wide["throat_mm"] == pytest.approx(depth, abs=0)
+
+    gap[2, 1] = 0
+    narrow = rough_contact(-gap, pixel, **options)["leak"]
+    assert narrow["status"] == "not resolved" and not narrow["connected"]
+    assert narrow["throat_mm"] == pytest.approx(depth, abs=0)
+    assert narrow["weakest_spot"]["rc_mm"] == pytest.approx((2 * pixel, pixel))
+    assert "two samples wide" in narrow["reason"]
+    assert "may still be unresolved" in narrow["advice"]
+
+
+def test_padded_crossing_with_only_edge_contact_is_unresolved():
+    pixel, depth, approach = 0.02, 2e-4, 1e-6
+    # A ridge between columns is invisible in this measured map.
+    # 列の間にある稜線はこの実測格子には写らない。
+    height = np.full((4, 4), -depth)
+    height[0, 0] = 0
+    result = rough_contact(height, pixel, E1_MPa=182, nu1=0, approach_mm=approach)
+    assert result["converged"]
+    np.testing.assert_array_equal(result["contact"], height == 0)
+    leak = result["leak"]
+    assert depth - approach < leak["throat_mm"] < depth
+    assert leak["status"] == "not resolved" and not leak["connected"]
+    assert "padded edge" in leak["reason"] and leak["advice"] is None
+    assert leak["weakest_spot"]["required_pixel_mm"] is None
 
 
 def test_positive_margin_seals_with_full_and_partial_contact():
@@ -114,11 +155,11 @@ def test_positive_margin_seals_with_full_and_partial_contact():
             assert truth_reserve > 3 * (noise + result["gap_error_mm"])
             leak = result["leak"]
             statuses[leak["status"]] += 1
-            if leak["status"] == "sealed":
+            if leak["status"] == "no path wider than limit":
                 assert leak["refined_pixel_mm"] == pixel / 2
                 assert leak["seal_margin_mm"] > max(leak["sampled_margin_required_mm"],
                                                       leak["refined_margin_required_mm"])
-    assert statuses["sealed"] >= 0.8 * statuses.total()
+    assert statuses["no path wider than limit"] >= 0.8 * statuses.total()
     print(f"Known transverse seals {dict(statuses)}")
 
 
@@ -130,6 +171,27 @@ def _periodic_displacement(pressure, pixel, modulus):
     compliance = np.zeros_like(k)
     np.divide(1, math.pi * modulus * k, out=compliance, where=k != 0)
     return np.fft.ifft2(np.fft.fft2(pressure) * compliance).real
+
+
+def test_height_noise_can_close_a_two_sample_crossing():
+    pixel, modulus, noise = 0.02, 182, 1e-6
+    slit = np.zeros((4, 4), dtype=bool)
+    slit[1:3] = True
+    pressure = np.where(slit, 0, 0.25)
+    gap = np.where(slit, 1.5 * noise, 0)
+    height = _periodic_displacement(pressure, pixel, modulus) - gap
+    options = dict(E1_MPa=modulus, nu1=0, periodic=True, force_N=pressure.sum() * pixel ** 2)
+    assert rough_contact(height, pixel, **options)["leak"]["status"] == "path found"
+    allowed = rough_contact(height + np.where(slit, noise, -noise), pixel, **options)
+    assert allowed["contact"].all() and allowed["pressure_MPa"].min() > 0
+
+    result = rough_contact(height, pixel, height_noise_mm=noise, **options)
+    np.testing.assert_allclose(result["gap_mm"], gap, rtol=0, atol=1e-17)
+    leak = result["leak"]
+    assert leak["status"] == "not resolved" and not leak["connected"]
+    assert leak["throat_mm"] == pytest.approx(1.5 * noise, rel=1e-10, abs=0)
+    assert "height-noise" in leak["reason"] and "lower height noise" in leak["advice"]
+    assert leak["weakest_spot"]["required_pixel_mm"] is None
 
 
 def test_signed_gap_and_complementarity_on_spike_and_cutoff():
@@ -155,6 +217,8 @@ def test_signed_gap_and_complementarity_on_spike_and_cutoff():
             assert not result["converged"]
             assert result["min_gap_mm"] < -1e-6
             assert result["leak"]["status"] == "not resolved"
+            assert "Increase max_iter" in result["leak"]["advice"]
+            assert result["leak"]["weakest_spot"]["required_pixel_mm"] is None
         else:
             assert result["converged"]
             assert signed.min() >= -result["gap_tolerance_mm"]
@@ -178,22 +242,48 @@ def test_periodic_crossing_wraps_transverse_seam_without_axial_shortcut():
     assert across["leak"]["status"] == vertical["leak"]["status"] == "path found"
     assert across["leak"]["throat_mm"] == pytest.approx(4e-5, rel=1e-7)
     assert vertical["leak"]["throat_mm"] == pytest.approx(4e-5, rel=1e-7)
-    assert perpendicular["leak"]["status"] == "sealed"
+    assert perpendicular["leak"]["status"] == "no path wider than limit"
 
 
-def test_height_noise_can_remove_a_seal_and_report_sampling():
+def test_height_noise_advice_matches_barrier_failure():
     flat = np.zeros((8, 12))
     keywords = dict(E1_MPa=80, nu1=0, periodic=True, force_N=0.1, max_iter=1)
     exact = rough_contact(flat, 0.01, **keywords)
-    assert exact["converged"] and exact["leak"]["status"] == "sealed"
+    assert exact["converged"] and exact["leak"]["status"] == "no path wider than limit"
     noisy = rough_contact(flat, 0.01, height_noise_mm=2 * exact["leak"]["seal_margin_mm"], **keywords)
     assert noisy["converged"] and noisy["leak"]["status"] == "not resolved"
     assert noisy["leak"]["weakest_spot"]["width_mm"] == pytest.approx(0.08)
-    assert noisy["leak"]["weakest_spot"]["required_pixel_mm"] == pytest.approx(0.005)
+    assert noisy["leak"]["weakest_spot"]["required_pixel_mm"] is None
+    assert "lower height noise" in noisy["leak"]["advice"]
+    touch = rough_contact(flat, 0.01, E1_MPa=80, nu1=0, approach_mm=0)["leak"]
+    assert touch["status"] == "not resolved" and touch["advice"] is None
+    assert touch["weakest_spot"]["required_pixel_mm"] is None
     with pytest.raises(ValueError, match="square pixels"):
         rough_contact(flat, (0.01, 0.02), **keywords)
     with pytest.raises(ValueError, match="height_noise_mm"):
         rough_contact(flat, 0.01, height_noise_mm=float("nan"), **keywords)
+
+
+def test_no_path_result_carries_sampling_limit_and_caveat_together():
+    pixel = 0.02
+    solver = rough_contact(np.zeros((4, 4)), pixel, E1_MPa=182, nu1=0, periodic=True, force_N=0.0011)
+    leak = solver["leak"]
+    assert leak["status"] == "no path wider than limit" and not leak["connected"]
+    assert leak["resolution_limit_mm"] == 2 * pixel
+    assert leak["reason"] == ("No path wider than 0.04 mm was found at 0.02 mm measured spacing on the measured "
+                              "and half-pitch bilinear grids, and a path narrower than two measured samples may still exist.")
+    assert leak["weakest_spot"] is None and leak["advice"] is None
+
+
+def test_refuse_subnormal_force_or_mean_pressure():
+    flat = np.zeros((4, 4))
+    options = dict(E1_MPa=182, nu1=0, periodic=True)
+    with pytest.raises(ValueError, match="force_N is too small"):
+        rough_contact(flat, 1.0, force_N=1e-322, **options)
+    with pytest.raises(ValueError, match="applied pressure exceeds the numeric range"):
+        rough_contact(flat, 1.0, force_N=float_info.min, **options)
+    result = rough_contact(flat, 1.0, force_N=1e-300, **options)
+    assert result["converged"] and result["force_N"] == pytest.approx(1e-300, rel=1e-14, abs=0)
 
 
 def test_rough_contact_facade_and_ledger():
@@ -203,7 +293,7 @@ def test_rough_contact_facade_and_ledger():
     kw = dict(E1_MPa=80, nu1=0, periodic=True, force_N=0.1)
     a = fs.rough_contact(np.zeros((5, 8)), 0.01, **kw)
     b = fs.ledger.rough_contact(np.zeros((5, 8)), 0.01, **kw)
-    assert a["leak"]["status"] == b["leak"]["status"] == "sealed"
+    assert a["leak"]["status"] == b["leak"]["status"] == "no path wider than limit"
     assert np.array_equal(a["pressure_MPa"], b["pressure_MPa"])
     assert [r["name"] for r in fs.list_ops(search="rough_contact", include_ledger=True)] == ["rough_contact"]
     np.testing.assert_array_equal(fs.love_kernel(5, 8, 0.01, 80), fs.ledger.love_kernel(5, 8, 0.01, 80))
