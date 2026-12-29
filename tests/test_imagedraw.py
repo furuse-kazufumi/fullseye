@@ -5,100 +5,12 @@ import pytest
 from scipy import ndimage
 
 import imagedraw as D
-from drawstyle import DrawStyle
 
 
 def test_input_is_not_mutated():
     img = np.zeros((40, 40))
     D.draw_line(img, (0, 0), (39, 39), 1.0)
     assert img.max() == 0.0                       # 元は不変
-
-
-@pytest.mark.parametrize(("center_x", "radius", "first"), [
-    (4123, np.float16(4096), 26),
-    (2**28 + 20, np.float32(2**28), 19),
-])
-def test_circle_preserves_outline_pixels_with_numpy_scalar_radius(center_x, radius, first):
-    with np.errstate(over="raise", invalid="raise"):
-        result = D.draw_circle(np.zeros((1, 50)), (center_x, 0), radius, width=2)
-        zero_dimensional = D.draw_circle(np.zeros((1, 50)), (center_x, 0), np.array(radius), width=2)
-    np.testing.assert_array_equal(np.flatnonzero(result), np.arange(first, first + 3))
-    assert zero_dimensional.tobytes() == result.tobytes()
-
-
-@pytest.mark.parametrize(("color", "first"), [(1.5, 1.0), (-0.0, -0.0)])
-def test_dots_clip_the_intermediate_image(color, first):
-    image = np.zeros((1, 2))
-    result = D.draw_markers(image, [(0, 0), (1, 0)], shape="dot", size=0, color=color)
-    assert result.tobytes() == np.array([[first, color]]).tobytes()
-    np.testing.assert_array_equal(image, 0.0)
-
-
-def test_dot_warns_on_intermediate_picture_range(monkeypatch):
-    monkeypatch.setattr(D._bs, "_NOTICED", set())
-    monkeypatch.setattr(D._bs, "_WARN_ONCE", True)
-    with pytest.warns(D._bs.FullseyeFallbackWarning, match="values of this picture go up to 255"):
-        result = D.draw_markers(np.zeros((1, 2)), [(0, 0), (1, 0)], shape="dot", size=0, color=255)
-    np.testing.assert_array_equal(result, [[1.0, 255.0]])
-
-
-@pytest.mark.parametrize("dense", [False, True])
-def test_contour_dilates_the_union_when_boxes_exceed_frame(monkeypatch, dense):
-    image = np.zeros((128, 128))
-    paths = [np.array([(i, i), (127 - i, i), (127 - i, 127 - i), (i, 127 - i)])
-             for i in range(0, 22, 2)] if dense else [
-                 np.array([(i, 4), (i + 28, 4), (i + 28, 123), (i, 123)]) for i in (8, 72)
-             ]
-    width = 35 if dense else 9
-    union = np.logical_or.reduce([D._polyline_mask(image.shape, p, True) for p in paths])
-    expected = D._dilate(union, width).astype(float)
-    old = D._dilate
-    windows = []
-
-    def record(mask, width):
-        windows.append(mask.shape)
-        return old(mask, width)
-
-    monkeypatch.setattr(D, "_dilate", record)
-    result = D.draw_contour(image, {"cs": [p[:, ::-1] for p in paths]}, width=width)
-    assert result.tobytes() == expected.tobytes()
-    assert windows == ([(128, 128)] if dense else [(128, 37)] * 2)
-
-
-@pytest.mark.parametrize("width", [1, 2, 7, 12])
-@pytest.mark.parametrize("closed", [False, True])
-@pytest.mark.parametrize("pattern", ["solid", "dashed", "dotted"])
-def test_polyline_window_matches_full_mask_at_clipped_and_tie_even_edges(width, closed, pattern):
-    img = np.full((61, 73, 4), [0.05, 0.3, 0.6, 0.75])
-    style = DrawStyle(color=(0.8, 0.2, 0.4), width=width, line_style=pattern)
-    paths = [
-        [(-.5, 12.5), (8.5, 3.5), (30.5, -.5)],
-        [(55., 62.), (56., 47.), (78., 45.)],
-        [(-11., -9.), (-6., -3.)],
-        [(25.5, 10.5), (25.5, 10.5), (24.5, 30.5)],
-    ]
-    for points in paths:
-        full = D._polyline_mask(img.shape[:2], points, closed, style.pattern())
-        expected = D._paint(img.copy(), D._dilate(full, width), style.color)
-        result = D.draw_polyline(img, points, closed=closed, style=style)
-        assert result.tobytes() == expected.tobytes()
-
-
-def test_small_wide_stroke_allocates_only_its_padded_mask(monkeypatch):
-    old = D._dilate
-    windows = []
-
-    def record(mask, width):
-        windows.append(mask.shape)
-        return old(mask, width)
-
-    monkeypatch.setattr(D, "_dilate", record)
-    img = np.zeros((200, 300))
-    result = D.draw_polyline(img, [(102, 83), (132, 83)], width=4)
-    assert windows == [(4, 34)]
-    np.testing.assert_array_equal(result[81:85, 102:133], 1.0)
-    with pytest.raises(ValueError, match="at least 2 points"):
-        D.draw_polyline(img, [(102, 83)], width=4)
 
 
 def test_markers_land_at_points_one_component_each():

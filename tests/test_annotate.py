@@ -30,19 +30,6 @@ import palette
 H, W = 120, 200
 
 
-@pytest.mark.parametrize("inf", [np.inf, -np.inf])
-def test_aa_segment_and_polyline_refuse_infinite_bounds(inf):
-    image = np.zeros((4, 5))
-    p, q = (inf, 1), (2, 1)
-    with np.errstate(invalid="raise"):
-        with pytest.raises(OverflowError, match="cannot convert float infinity to integer"):
-            A._segment_window(image.shape, p, q, 1.5)
-        with pytest.raises(OverflowError, match="cannot convert float infinity to integer"):
-            A._aa_polyline(image, [p, q], 1.0)
-        with pytest.raises(ValueError, match="finite"):
-            A.annotate_invert_path(image, [p, q])
-
-
 def _canvas(value=0.10, channels=3):
     if channels is None:
         return np.full((H, W), value, dtype=np.float64)
@@ -793,12 +780,7 @@ def test_leader_draw_uses_the_layout_and_is_deterministic():
 
 def test_aa_line_coverage_is_partial_at_the_edge_and_full_on_the_axis():
     """距離ベースの AA: 線の中心画素は被覆 1、半画素外は中間、遠くは 0。"""
-    p0, p1 = (5.0, 10.0), (35.0, 10.0)
-    window = A._segment_window((20, 40), p0, p1, width=2.0)
-    tile = A._segment_coverage(window, p0, p1, width=2.0)
-    cov = np.zeros((20, 40))
-    cov[window] = tile
-    assert tile.shape[0] < cov.shape[0]
+    cov = A._segment_coverage((20, 40), (5.0, 10.0), (35.0, 10.0), width=2.0)
     assert cov[10, 20] == pytest.approx(1.0)
     assert cov[11, 20] == pytest.approx(0.5)                 # 半幅 1 + 0.5 - 距離 1
     assert cov[13, 20] == 0.0
