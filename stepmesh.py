@@ -37,10 +37,12 @@ geometry and provides no continuous Hausdorff bound or EXPRESS conformance check
 from __future__ import annotations
 
 from collections import Counter
+from contextvars import ContextVar
 from dataclasses import dataclass
 import math
 import os
 import re
+from time import monotonic
 import warnings
 
 import numpy as np
@@ -54,6 +56,8 @@ from mesh_props import mesh_area, mesh_volume
 MAX_BYTES = 256 * 1024 * 1024
 MAX_ENTITIES = 5_000_000
 MAX_DEPTH = 64
+MAX_WORK = 64_000_000
+_MAX_GEOMETRY_SECONDS = 40.
 _MAX_UNCERTAINTY_MM = 0.01
 SUPPORTED_SURFACES = ("PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE",
                       "B_SPLINE_SURFACE_WITH_KNOTS", "SURFACE_OF_REVOLUTION", "OFFSET_SURFACE")
@@ -89,12 +93,35 @@ _REFUSAL = {
     "source_gap": "The part has gaps beyond the accepted tolerance. Heal the part before re-exporting STEP, or export STL or 3MF.",
     "tolerance": "The mesh cannot meet the requested chord tolerance. Try a larger tolerance, or export STL or 3MF.",
     "topology": "The solid boundary could not be verified. Repair the closed shell before exporting it again.",
+    "work_limit": "This STEP file needs too much work to verify here. Export a smaller part, or export STL or 3MF.",
     "invalid_file": "This STEP file could not be read as exported. Export it again as a STEP solid, STL or 3MF.",
 }
 
 
 def _with_detail(context, error, fallback=None):
     return StepError(f"{context}: {error}", reason=getattr(error, "reason", None) or fallback)
+
+
+class _Work:
+    def __init__(self, limit):
+        self.limit = limit
+        self.used = 0
+        self.deadline = monotonic() + _MAX_GEOMETRY_SECONDS
+
+
+_WORK = ContextVar("stepmesh_work", default=None)
+
+
+def _spend(amount, operation):
+    work = _WORK.get()
+    if work is None:
+        return
+    work.used += int(amount)
+    if work.used > work.limit:
+        raise StepError("STEP: work limit of %d units exceeded while %s" % (work.limit, operation), reason="work_limit")
+    if monotonic() > work.deadline:
+        raise StepError("STEP: geometry time limit of %g seconds exceeded while %s"
+                        % (_MAX_GEOMETRY_SECONDS, operation), reason="work_limit")
 
 
 # ---------------------------------------------------------------- Part 21 syntax / 交換ファイル構文
@@ -210,6 +237,7 @@ def _parse_params(s, pos, max_depth, depth=1):
 
 def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
     """Return entity records by ID, with all parts of complex entities. ID ごとに要素と複合要素の各部分を返す。"""
+    _spend(1 + len(text) // 16, "scanning exchange text")
     s = _data_section(text)
     ent = {}
     i, n = 0, len(s)
@@ -227,6 +255,7 @@ def parse_step_text(text, *, max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH):
         i = m.end()
         if len(ent) >= max_entities:
             raise StepError("STEP: more than %d entities" % max_entities)
+        _spend(1, "reading entities")
         if i < n and s[i] == "(":                           # Complex entity / 複合要素
             i += 1
             parts = []
@@ -559,7 +588,7 @@ def _spline_surface(model, ref, mm):
     U = knot_vector(p, points.shape[0], mu, ku)
     V = knot_vector(q, points.shape[1], mv, kv)
     weights = parts.get("RATIONAL_B_SPLINE_SURFACE", [None])[0]
-    return SplineSurface(points, (p, q), (U, V), weights)
+    return SplineSurface(points, (p, q), (U, V), weights, _spend)
 
 
 class _Curve:
@@ -576,6 +605,7 @@ class _Curve:
             return self.o + self.a * np.cos(t)[..., None] * self.x + self.b * np.sin(t)[..., None] * self.y
         if self.kind == "HYPERBOLA":
             return self.o + self.a * np.cosh(t)[..., None] * self.x + self.b * np.sinh(t)[..., None] * self.y
+        _spend(t.size * (self.degree + 1) ** 2, "evaluating B-spline curves")
         return self.anchor + curve_values(self.net, self.knots, self.degree, t)
 
     def param(self, p):
@@ -778,8 +808,9 @@ def _sample_curve(c, ta, tb, tol, limit):
             bound = math.hypot(c.a * math.cosh(t), c.b * math.sinh(t))
         step = min(math.pi / 2, math.sqrt(8 * (tol / bound)))
         count = max(2, _segments(abs(tb - ta), step, limit - 1))
+        _spend(count, "sampling conic edges")
         return np.linspace(ta, tb, count + 1)
-    return curve_stations(c.net, c.knots, c.degree, ta, tb, tol, limit)
+    return curve_stations(c.net, c.knots, c.degree, ta, tb, tol, limit, _spend)
 
 
 # ---------------------------------------------------------------- Polygon triangulation / 多角形の三角形分割
@@ -789,6 +820,7 @@ def _area2(P):
 
 
 def _point_in_poly(pt, P):
+    _spend(len(P), "testing trim containment")
     x, y = pt
     end = np.roll(P, -1, axis=0)
     cuts = (P[:, 1] > y) != (end[:, 1] > y)
@@ -814,6 +846,7 @@ def _bridge_holes(outer, holes):
         cand = sorted(range(len(ring)), key=lambda k: (P[k, 0] < M[0] - 1e-12, np.hypot(*(P[k] - M))))
         chosen = None
         for k in cand:
+            _spend(len(P) + len(pts), "finding a visible bridge across trim holes")
             A = P[k]
             if not (_in_corner(P[k - 1], A, P[(k + 1) % len(P)], M, eps)
                     and _in_corner(H[hi - 1], M, H[(hi + 1) % len(H)], A, eps)):
@@ -891,6 +924,7 @@ def _ear_clip(P, ring, metric=(1.0, 1.0)):
     eps = 1e-14 * scale * scale
     while len(idx) > 3:
         n = len(idx)
+        _spend(n, "triangulating trim boundaries")
         A, B, C = np.roll(idx, 1), idx, np.roll(idx, -1)
         pa, pb, pc = P[A], P[B], P[C]
         cr = (pb[:, 0] - pa[:, 0]) * (pc[:, 1] - pa[:, 1]) - (pb[:, 1] - pa[:, 1]) * (pc[:, 0] - pa[:, 0])
@@ -903,6 +937,7 @@ def _ear_clip(P, ring, metric=(1.0, 1.0)):
         for i in np.argsort(-q, kind="stable"):
             if not np.isfinite(q[i]):
                 break
+            _spend(n, "testing a trim triangle")
             a, b, c = pa[i], pb[i], pc[i]
 
             if n == 4 and _orient(a, c, Q[(i + 2) % n]) <= eps:
@@ -1187,6 +1222,7 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
 
 def _grid(surf, low, high, rows, axis, low_pole, high_pole):
     """Triangulate a parameter strip, collapsing singular rows. 特異な行を一点にまとめながら帯を分割する。"""
+    _spend((rows + 1) * len(low), "sampling a periodic surface")
     ratio = np.linspace(0., 1., rows + 1)[:, None, None]
     uv = (low[None] + ratio * (high - low)[None]).reshape(-1, 2)
     width = len(low)
@@ -1333,6 +1369,7 @@ def _cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit):
         offsets[:, 0] -= turns * _PERIOD
         distance = np.linalg.norm(offsets * metric, axis=1)
         for j in np.argsort(distance, kind="stable")[:8]:
+            _spend(len(L) + len(high), "finding a clear periodic cut")
             dx, dy = offsets[j]
             if dy <= 0.:
                 continue
@@ -1387,6 +1424,7 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
     boundary = np.sort(np.column_stack((ring, np.roll(ring, -1))), axis=1)
     metric = _metric(surf, uv)
     while len(uv) < limit:
+        _spend(4 * len(faces), "refining surface triangles")
         edge_uses = faces[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
         edges, inverse = np.unique(np.sort(edge_uses, axis=1), axis=0, return_inverse=True)
         eid = inverse.reshape(-1, 3)
@@ -1471,6 +1509,7 @@ def _face_chord_error(surf, uv, triangles, radial, caps):
         return error
     for start in range(0, len(triangles), 1024):
         tri = triangles[start:start + 1024]
+        _spend(len(tri) * len(_FACET_SAMPLES), "checking patch deviation")
         param = uv[start:start + 1024]
         probes = np.einsum("bi,tij->tbj", _FACET_SAMPLES, tri)
         if radial:
@@ -1573,11 +1612,16 @@ def _join_meshes(parts):
 
 def _weld(vertices, faces):
     """Weld only within one shell. 一つのシェル内でだけ頂点を結合する。"""
+    _spend(len(vertices) + len(faces), "joining shell vertices")
     if not np.isfinite(vertices).all():
         raise StepError("STEP: a mesh has non-finite coordinates")
     vertices, inv = np.unique(vertices, axis=0, return_inverse=True)
     faces = inv.reshape(-1)[faces]
-    pairs = cKDTree(vertices).query_pairs(_slop(vertices), output_type="ndarray")
+    tree = cKDTree(vertices)
+    eps = _slop(vertices)
+    # Count near pairs before allocating them. / 近接する組は配列を確保する前に数える。
+    _spend((tree.count_neighbors(tree, eps) - len(vertices)) // 2, "checking vertices for welding")
+    pairs = tree.query_pairs(eps, output_type="ndarray")
     if len(pairs):
         _, group = _components(pairs, len(vertices))
         _, first, inv = np.unique(group, return_index=True, return_inverse=True)
@@ -1592,6 +1636,7 @@ def _components(links, size):
 
 
 def _check_shell_edges(vertices, faces, owners, partial):
+    _spend(3 * len(faces), "checking the shell's triangle edges")
     triangles = vertices[faces]
     sides = np.roll(triangles, -1, axis=1) - triangles
     area2 = np.linalg.norm(np.cross(sides[:, 0], sides[:, 1]), axis=1)
@@ -1629,14 +1674,21 @@ def _box_pairs(triangles, eps, block=65536):
 def _aabb_pairs(low, high, eps, block=65536):
     if len(low) < 2:
         return
-    axis = int(np.argmax(np.ptp(low, axis=0) / np.maximum((high - low).mean(axis=0), eps)))
-    order = np.argsort(low[:, axis], kind="stable")
-    low, high = low[order], high[order]
+    _spend(len(low) * low.shape[1], "sorting bounds for overlap checks")
     first = np.arange(1, len(low) + 1)
-    stops = np.searchsorted(low[:, axis], high[:, axis] + eps, side="right")
-    offsets = np.r_[0, np.cumsum(stops - first)]
+    # Use the axis with the fewest interval candidates. / 区間の候補組が最も少ない軸を使う。
+    best = math.inf
+    for axis in range(low.shape[1]):
+        indices = np.argsort(low[:, axis], kind="stable")
+        stops = np.searchsorted(low[indices, axis], high[indices, axis] + eps, side="right")
+        counts = stops - first
+        if (total := counts.sum()) < best:
+            best, order, offsets = total, indices, np.r_[0, np.cumsum(counts)]
+    low, high = low[order], high[order]
     for start in range(0, offsets[-1], block):
-        pair = np.arange(start, min(start + block, offsets[-1]))
+        stop = min(start + block, offsets[-1])
+        _spend(stop - start, "checking overlapping bounds")
+        pair = np.arange(start, stop)
         i = np.searchsorted(offsets, pair, side="right") - 1
         j = first[i] + pair - offsets[i]
         meet = np.all((low[i] <= high[j] + eps) & (low[j] <= high[i] + eps), axis=1)
@@ -1677,6 +1729,7 @@ def _check_crossings(vertices, faces, owners):
     normals /= np.linalg.norm(normals, axis=1)[:, None]
     eps = _slop(vertices)
     for i, j in _box_pairs(triangles, eps):
+        _spend(3 * len(i), "checking triangle crossings")
         a, b, na, nb = triangles[i], triangles[j], normals[i], normals[j]
         da = np.einsum("nvi,ni->nv", a - b[:, :1], nb)
         db = np.einsum("nvi,ni->nv", b - a[:, :1], na)
@@ -1700,6 +1753,7 @@ def _check_crossings(vertices, faces, owners):
 def _inside(point, mesh):
     """Classify a point away from the boundary by solid angle. 境界から離れた点を立体角で内外判定する。"""
     V, F = mesh
+    _spend(len(F), "checking cavity containment")
     a, b, c = (V[F] - point).transpose(1, 0, 2)
     lengths = np.linalg.norm(np.stack((a, b, c)), axis=-1)
     x, y, z = lengths
@@ -2035,7 +2089,7 @@ def _read_solid_meshes(model, tol, limit, skip_unsupported):
 
 
 def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_unsupported=False, max_bytes=MAX_BYTES,
-                   max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH, max_points_per_face=2_000_000):
+                   max_entities=MAX_ENTITIES, max_depth=MAX_DEPTH, max_points_per_face=2_000_000, max_work=MAX_WORK):
     """Return a STEP mesh ``(V, F)`` in millimetres from a path or exchange text.
     ファイル名または交換形式の文字列から三角形メッシュ ``(V, F)`` を mm 単位で返す。
 
@@ -2060,6 +2114,11 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
     even when skipping is enabled.
     未対応・不正な形状や許容誤差超過では例外を返す。省略を明示した場合の部分結果は体積を持たない。
     独立した曲面モデルの名前は診断または警告に出す。
+
+    ``max_work`` caps charged work across parsing, sampling and validation. The
+    reader also checks a geometry deadline at work checkpoints. Both apply
+    when skipping unsupported geometry. Diagnostics report ``work_units``.
+    構文解析、標本化、検証の作業量と所要時間を制限する。省略する場合にも適用し、診断に作業量を返す。
     """
     tol = float(chord_tol_mm)
     if not (math.isfinite(tol) and tol > 0):
@@ -2068,6 +2127,8 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
         raise StepError("read_step_mesh: max_points_per_face must be an integer of at least 4")
     if any(not isinstance(value, int) or value <= 0 for value in (max_bytes, max_entities, max_depth)):
         raise StepError("read_step_mesh: max_bytes, max_entities and max_depth must be positive integers")
+    if type(max_work) is not int or max_work <= 0:
+        raise StepError("read_step_mesh: max_work must be a positive integer")
     if skip_unsupported and not return_info:
         raise StepError("read_step_mesh: skip_unsupported requires return_info to identify omissions")
     if isinstance(path_or_text, str) and path_or_text.lstrip().startswith("ISO-10303-21;"):
@@ -2083,14 +2144,20 @@ def read_step_mesh(path_or_text, *, chord_tol_mm=0.05, return_info=False, skip_u
         if len(raw) != size:
             raise StepError("read_step_mesh: file size changed during the read")
         text = raw.decode("latin-1")
+    work = _Work(max_work)
+    token = _WORK.set(work)
     try:
         model = _Model(parse_step_text(text, max_entities=max_entities, max_depth=max_depth))
         mesh, info = _read_solid_meshes(model, tol, max_points_per_face, skip_unsupported)
+        _spend(0, "finishing mesh validation")
     except StepError as err:
         reason = err.reason or "invalid_file"
         raise StepError(f"{_REFUSAL[reason]} ({err})", reason=reason) from err
     except (ValueError, IndexError, KeyError, TypeError, OverflowError, RecursionError) as err:
         raise StepError(f"{_REFUSAL['invalid_file']} (Invalid entity data: {err})", reason="invalid_file") from err
+    finally:
+        _WORK.reset(token)
+    info["work_units"] = work.used
     if info["omitted_surface_models"] and not return_info:
         names = [f"{item['name']!r} ({item['type']}, entity #{item['id']})" if item["name"]
                  else f"{item['type']} (entity #{item['id']})" for item in info["omitted_surface_models"]]

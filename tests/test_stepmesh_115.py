@@ -621,7 +621,9 @@ def test_solid_and_named_standalone_surface_have_separate_inventory():
     shell = w.add(f"OPEN_SHELL('',(#{sheet}))")
     model = w.add(f"SHELL_BASED_SURFACE_MODEL('construction sheet',(#{shell}))")
     text = w.text()
-    text = re.sub(r"(ADVANCED_BREP_SHAPE_REPRESENTATION\('',\(#\d+)", rf"\1,#{model}", text)
+    representation = w.add(f"MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',(#{model}),#{w.n - 1})")
+    w.add(f"SHAPE_REPRESENTATION_RELATIONSHIP('','',#{representation - 1},#{representation})")
+    text = text.replace("\nENDSEC;\nEND-ISO", "\n" + "\n".join(w.lines[-2:]) + "\nENDSEC;\nEND-ISO")
     _, info = _read(text)
     assert info["solids"] == info["solids_in_file"] == 1 and info["closed"]
     assert info["volume_mm3"] == pytest.approx(8)
@@ -781,6 +783,24 @@ def test_trimmed_spline_sector_has_correct_signed_properties(rational):
         _read(text, chord_tol_mm=tol, max_points_per_face=4)
 
 
+def test_rational_trim_inserts_knots_inside_two_spans():
+    w = W()
+    r = 3.
+    c = rational_circle(w, (0, 0, 0), r)
+    d = r / math.sqrt(2)
+    ref = w.edge(w.vtx((d, d, 0)), w.vtx((-d, d, 0)), c)
+    model = S._Model(S.parse_step_text(w.text()))
+    tol = .003
+    trim = S._read_edge(model, ref, {}, tol, 1., 128, 0.)
+    assert trim.ts[0] == pytest.approx(.125) and trim.ts[-1] == pytest.approx(.375)
+    vertices = trim.points()
+    assert np.allclose(np.linalg.norm(vertices, axis=1), r)
+    angle = np.arctan2(vertices[:, 1], vertices[:, 0])
+    assert np.all(np.diff(angle) > 0)
+    # Exact sagitta of each circular arc. / 各円弧の厳密な矢高。
+    assert np.max(r * (1 - np.cos(np.diff(angle) / 2))) <= tol
+
+
 @pytest.mark.parametrize("support", ["revolution", "offset"])
 def test_analytic_revolution_and_signed_offset(support):
     r, h = 4., 5.
@@ -846,3 +866,17 @@ def test_report_sampled_deviation_when_point_budget_binds():
         _read(FIXTURES / "repro-sphere-poles.step", chord_tol_mm=.01, max_points_per_face=100)
     quoted = re.search(r"sampled patch deviation ([0-9.e+-]+) mm", str(exc.value))[1]
     assert float(quoted) > .01
+
+
+@pytest.mark.parametrize("skip", [False, True])
+def test_work_budget_covers_geometry_and_refuses_even_when_skipping(skip):
+    text = cylinder(r=3., h=6.)
+    _, initial = _read(text, skip_unsupported=skip)
+    budget = initial["work_units"] // 2
+    with pytest.raises(S.StepError, match="work limit of %d units exceeded" % budget) as refused:
+        _read(text, max_work=budget, skip_unsupported=skip)
+    assert refused.value.reason == "work_limit"
+    assert "Export a smaller part" in str(refused.value)
+    mesh, info = _read(text, max_work=initial["work_units"], skip_unsupported=skip)
+    assert info["closed"] and info["work_units"] == initial["work_units"]
+    assert mesh_volume(mesh) == pytest.approx(math.pi * 3 ** 2 * 6, rel=.01)

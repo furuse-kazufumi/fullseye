@@ -73,10 +73,12 @@ def _insert(net, knots, degree, value):
     return np.vstack((net[:left], q, net[right - 1:])), np.insert(knots, k + 1, value)
 
 
-def _bezier_segments(net, knots, degree, start, end):
+def _bezier_segments(net, knots, degree, start, end, spend):
     stations = np.unique(np.r_[start, knots[(start < knots) & (knots < end)], end])
     for t in stations:
+        spend(len(knots), "locating knots in a spline trim")
         for _ in range(degree - np.count_nonzero(knots == t)):
+            spend(len(knots), "inserting knots in a spline trim")
             net, knots = _insert(net, knots, degree, t)
     spans = np.searchsorted(knots, stations[:-1], side="right") - 1
     return [(a, b, net[k - degree:k + 1]) for a, b, k in zip(stations[:-1], stations[1:], spans)]
@@ -103,13 +105,14 @@ def _chord_bound(net):
     return np.linalg.norm(error, axis=1).max() / w.min()
 
 
-def curve_stations(net, knots, degree, start, end, tol, limit):
+def curve_stations(net, knots, degree, start, end, tol, limit, spend):
     """Use a bound on paired curve/chord points in both directions. 曲線と弦の対応点は双方向の上界を与える。"""
     lo, hi = sorted((start, end))
-    pending = _bezier_segments(net, knots, degree, lo, hi)[::-1]
+    pending = _bezier_segments(net, knots, degree, lo, hi, spend)[::-1]
     result = [lo]
     while pending:
         a, b, control = pending.pop()
+        spend(len(control), "bounding spline trim deviation")
         error = _chord_bound(control)
         if error <= tol:
             result.append(b)
@@ -117,6 +120,7 @@ def curve_stations(net, knots, degree, start, end, tol, limit):
         mid = a + (b - a) / 2
         if not a < mid < b or len(result) + len(pending) + 2 > limit:
             raise ValueError("B-spline trim cannot meet its chord tolerance within the point limit")
+        spend(len(control) ** 2, "subdividing a spline trim")
         left, right = _halves(control)
         pending.extend(((mid, b, right), (a, mid, left)))
     if len(result) > limit:
@@ -138,11 +142,12 @@ def _derivative(data, axis):
     return np.moveaxis(d, 0, axis), tuple(keys), tuple(degrees)
 
 
-def _tensor(data, uv):
+def _tensor(data, uv, spend):
     net, (U, V), (p, q) = data
     h = np.empty((len(uv), 4))
     for start in range(0, len(uv), 2048):
         chunk = uv[start:start + 2048]
+        spend(len(chunk) * ((p + 1) ** 2 + (q + 1) ** 2), "evaluating a spline face")
         i, a = _basis(chunk[:, 0], U, p, net.shape[0])
         j, b = _basis(chunk[:, 1], V, q, net.shape[1])
         h[start:start + len(chunk)] = np.einsum("ni,nj,nijd->nd", a, b, net[i[:, :, None], j[:, None, :]])
@@ -162,11 +167,12 @@ class SplineSurface:
     kind = "B_SPLINE_SURFACE_WITH_KNOTS"
     periodic_u = periodic_v = False
 
-    def __init__(self, points, degree, knots, weights):
+    def __init__(self, points, degree, knots, weights, spend):
         points = np.asarray(points)
         self.origin = points[0, 0]
         self.net = homogeneous(points - self.origin, weights)
         self.degree = degree
+        self._spend = spend
         self.knots = tuple((k - k[p]) / (k[n] - k[p]) for n, p, k in zip(points.shape, degree, knots))
         self.data = self.net, self.knots, self.degree
         self.first = tuple(_derivative(self.data, i) for i in range(2))
@@ -187,15 +193,15 @@ class SplineSurface:
         self._search = None
 
     def _sample(self, uv):
-        h = _tensor(self.data, uv)
+        h = _tensor(self.data, uv, self._spend)
         w = h[:, 3:]
         p = h[:, :3] / w
-        d = [_tensor(net, uv) for net in self.first]
+        d = [_tensor(net, uv, self._spend) for net in self.first]
         return p + self.origin, *((q[:, :3] - p * q[:, 3:]) / w for q in d)
 
     def eval(self, u, v):
         u, v = np.broadcast_arrays(u, v)
-        h = _tensor(self.data, np.column_stack((u.ravel(), v.ravel())))
+        h = _tensor(self.data, np.column_stack((u.ravel(), v.ravel())), self._spend)
         return (h[:, :3] / h[:, 3:] + self.origin).reshape(u.shape + (3,))
 
     def normal(self, u, v):
