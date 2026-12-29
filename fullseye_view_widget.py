@@ -672,8 +672,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.view_changed.emit()
 
         # -- drawing -------------------------------------------------------------------- #
-        # An error must not leave these two: Qt calls the next one while it is pending, and then PySide (6.11, 6.12) gives back a reference to
-        # the method that it does not own. After that the method is freed while the class still has it, and the process ends with a crash.
+        # An error must not leave these two. When Qt asks for drawForeground for the first time while an error is pending, PySide (6.11, 6.12) never
+        # calls it again in this window and gives back a reference that it does not own: the method is freed while the class still has it.
         unpainted = None                                         # the error of this painting, for viewportEvent
 
         def drawBackground(self, painter, area):
@@ -897,7 +897,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             done = super().viewportEvent(event)
             if self.unpainted is not None:
                 error, self.unpainted = self.unpainted, None
-                raise error
+                try:
+                    raise error
+                finally:
+                    del error                                    # else the error holds this frame and the frame holds the error
             return done
 
         def keyPressEvent(self, event):
