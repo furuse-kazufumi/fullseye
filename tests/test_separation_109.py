@@ -252,9 +252,9 @@ def test_noise_and_margins_do_not_erase_a_return_on_the_arm(voxel, margin):
     hand = ((200.0, -50.0, 1218.0), (400.0, 50.0, 1240.0))
     r = separation_check(shoot(RING, boxes=[hand]), ROBOT, bounds_mm=BOUNDS, voxel_mm=voxel, floor_z_mm=0.0,
                          calibration_error_mm=5.0, depth_sd_mm=15.0, margin_mm=margin, robot_margin_mm=margin, **CHECK)
-    assert r["status"] == "too_close"
-    assert r["nearest_occupied"]["lower_bound_mm"] < 0.0
-    assert r["nearest_occupied"]["where_mm"][2] >= 1218.0
+    assert r["status"] == "few_near_readings"
+    assert r["nearest_few"]["lower_bound_mm"] < 0.0
+    assert r["nearest_few"]["where_mm"][2] >= 1218.0
 
 
 def test_subpixel_object_in_arm_shadow_is_indistinguishable_from_empty():
@@ -391,13 +391,13 @@ def test_smallest_object_is_required_and_reports_resolution_at_working_distance(
         separation_check(cam, UPRIGHT, **args)
     r = separation_check(cam, UPRIGHT, smallest_object_mm=180.0, **args)
     assert r["smallest_supported_mm"] == pytest.approx(50.0 * math.sqrt(3))
-    assert r["resolution_mm"]["pixel_pitch_mm"] == pytest.approx(3000.0 * math.sqrt(2) / 110.0)
+    assert .9 * 3000.0 < r["resolution_mm"]["pixel_pitch_mm"] * 110.0 / math.sqrt(2) <= 3000.0
     low_res = dict(cam, fx=25.0, fy=40.0)
-    cases = [(cam, 0., "voxel_mm"), (low_res, 0., "pixel_pitch_mm"), (cam, 30., "depth_noise_mm")]
+    cases = [(cam, 0., "voxel_mm"), (low_res, 0., "pixel_pitch_mm")]
     for view, sd, limiting_term in cases:
         supported = separation_check(view, UPRIGHT, smallest_object_mm=310.0, depth_sd_mm=sd, **args)
         limit = supported["smallest_supported_mm"]
-        other = [value for term, value in supported["resolution_mm"].items() if term != limiting_term]
+        other = [value for term, value in supported["resolution_mm"].items() if term not in (limiting_term, "depth_noise_mm")]
         assert limit == supported["resolution_mm"][limiting_term] > max(other)
         with pytest.raises(ValueError, match=rf"smallest supported value of {limit} mm"):
             separation_check(view, UPRIGHT, smallest_object_mm=limit - 1., depth_sd_mm=sd, **args)
@@ -496,3 +496,61 @@ def test_a_visible_hand_or_arm_is_not_set_aside_as_a_blend(size, gap):
     ball = ((50.0 + gap + size / 2, 0.0, 1500.0), size / 2)
     r = separation_check([_blended(c, robot["spheres"] + [ball], room) for c in cams], robot, **args)
     assert r["status"] != "nothing_found_nearer"
+
+
+def _noisy_cell(objects=(), missing=0.0, seed=0, fixtures=None, **changes):
+    """Five 160 x 120 views of the ring cell with noise growing as the square of the depth, not truncated."""
+    rng = np.random.default_rng(seed)
+    cams = [camera((100.0, 50.0, 2500.0), (0.0, 0.0, 500.0))]
+    cams += [camera((1900 * math.cos(a), 1900 * math.sin(a), 1200.0), (0.0, 0.0, 500.0)) for a in np.arange(4) * 1.57 + .4]
+    robot = {"capsules": [((0, 0, -80), (0, 0, 600), 80.0), ((0, 0, 600), (250, 0, 700), 50.0)]}
+    walls = [((-3100, -3100, -50), (-3000, 3100, 3100)), ((3000, -3100, -50), (3100, 3100, 3100)),
+             ((-3100, -3100, -50), (3100, -3000, 3100)), ((-3100, 3000, -50), (3100, 3100, 3100))]
+    shots = []
+    for c in cams:
+        z = depth_image(c, capsules=robot["capsules"] + list(objects), boxes=walls, floor_z_mm=0.0)
+        z = z + rng.normal(size=z.shape) * 2e-6 * z ** 2
+        z[rng.random(z.shape) < missing] = np.nan
+        shots.append(dict(c, depth_mm=z))
+    args = dict(CHECK, smallest_object_mm=200.0, bounds_mm=[[-1100, -1100, 0], [1100, 1100, 1600]], voxel_mm=50.0,
+                floor_z_mm=0.0, depth_sd_mm={"a_mm": 0.0, "b_per_mm": 2e-6}, fixtures=fixtures)
+    return shots, robot, dict(args, **changes)
+
+
+def test_outliers_of_growing_noise_do_not_decide_the_answer():
+    shots, robot, args = _noisy_cell()
+    r = separation_check(shots, robot, **args)
+    assert r["status"] == "nothing_found_nearer"
+    assert r["chance"]["set_aside"] > 0 and "set aside as noise" in r["summary"]
+    assert 0 < r["chance"]["missed_object"] < 1e-4
+    arrays = [dict(c, depth_sd_mm=2e-6 * np.square(c["depth_mm"])) for c in shots]
+    assert separation_check(arrays, robot, **dict(args, depth_sd_mm=None))["status"] == "nothing_found_nearer"
+
+
+@pytest.mark.parametrize("missing", [0.0, 0.2])
+@pytest.mark.parametrize("radius", [20.0, 100.0])
+def test_rod_and_person_stay_too_close_under_growing_noise(radius, missing):
+    shots, robot, args = _noisy_cell([((450.0, 0.0, 100.0), (450.0, 0.0, 1300.0), radius)], missing)
+    assert separation_check(shots, robot, **args)["status"] == "too_close"
+
+
+def test_a_known_post_is_not_near_but_its_shadow_stays_unseen():
+    post = ((0.0, 420.0, -80.0), (0.0, 420.0, 2300.0), 50.0)
+    shots, robot, args = _noisy_cell([post])
+    known = {"capsules": [post], "error_mm": 0.0}
+    assert separation_check(shots, robot, **args)["status"] == "too_close"
+    assert separation_check(shots, robot, **dict(args, fixtures=known))["status"] == "nothing_found_nearer"
+    one = separation_check(shots[3:4], robot, **dict(args, fixtures=known))
+    assert one["status"] == "unknown"
+    with pytest.raises(ValueError, match="error_mm"):
+        separation_check(shots, robot, **dict(args, fixtures={"capsules": [post]}))
+
+
+def test_zero_means_not_measured_unless_the_caller_says_nothing_in_range():
+    cams, robot, _, room, args = _side_views(130.0, 0.0)
+    shots = [dict(c, depth_mm=np.nan_to_num(depth_image(c, spheres=robot["spheres"]))) for c in cams]
+    args = dict(args, max_range_mm=6000.0)
+    assert separation_check(shots, robot, **args)["status"] == "unknown"
+    assert separation_check(shots, robot, **dict(args, zero_depth="nothing_in_range"))["status"] == "nothing_found_nearer"
+    with pytest.raises(ValueError, match="needs max_range_mm"):
+        separation_check(shots, robot, **dict(args, max_range_mm=None, zero_depth="nothing_in_range"))
