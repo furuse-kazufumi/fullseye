@@ -2412,7 +2412,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 clock.deleteLater()
                 if self._job is state:
                     self._job = None
-                failed(state["error"]) if "error" in state else done(state["result"])
+                self.failing = "error" in state                  # the window offers the suggestion box beside what failed
+                try:
+                    failed(state["error"]) if self.failing else done(state["result"])
+                finally:
+                    self.failing = False
             model, thread, clock = self.model.apart(stop), threading.Thread(target=run, daemon=True), QtCore.QTimer(self)
             clock.timeout.connect(look)
             self._job = state

@@ -7,6 +7,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- Suggestion box in Fullseye Studio, in the windows with results and as `fullseye suggest`: write what is troublesome, wished for or liked, read and
+  change the draft, and send it yourself. Nothing is sent by itself; paths, names and secrets are taken out.
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
   sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.

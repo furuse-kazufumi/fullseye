@@ -1356,6 +1356,8 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("rest", nargs="*", help=argparse.SUPPRESS)
     p.set_defaults(fn=lambda a: __import__("fullseye.setup_cmd", fromlist=["main"]).main(a.rest))
 
+    sub.add_parser("suggest", add_help=False, help="the suggestion box: a draft of what is troublesome, wished for or liked; nothing is sent (fullseye suggest --help)")
+
     p = sub.add_parser("doctor", help="diagnose Windows/Python startup problems; --json for automation, --fix asks first")
     p.add_argument("rest", nargs="*", help=argparse.SUPPRESS)
     p.set_defaults(fn=lambda a: __import__("fullseye.doctor", fromlist=["main"]).main(a.rest))
@@ -1385,6 +1387,10 @@ def _main() -> int:
         from fullseye import setup_cmd
 
         return setup_cmd.main(argv[1:])
+    if argv[0] == "suggest":
+        import fullseye_suggest
+
+        return fullseye_suggest.main(argv[1:])
     if argv[0] == "doctor":
         from fullseye import doctor
 

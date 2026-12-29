@@ -9346,13 +9346,11 @@ def build_window(model=None, start_mode="pipeline"):
                        "Every file type Studio opens by drag and drop: what opens it, ASCII / binary, needed packages")
     m.addAction(act_formats)
     m.addSeparator()
-    act_feedback = QtGui.QAction("Feedback / Report an issue…", win)
-    act_feedback.setToolTip("Open the GitHub issue tracker — bug reports, operator "
-                            "requests and accuracy/honesty reports all have templates")
-    _FEEDBACK_URL = "https://github.com/furuse-kazufumi/fullseye/issues"
-    act_feedback.triggered.connect(
-        lambda _=False: QtGui.QDesktopServices.openUrl(QtCore.QUrl(_FEEDBACK_URL)))
-    win._act_feedback = act_feedback; win._feedback_url = _FEEDBACK_URL
+    # 目安箱(旧 "Feedback / Report an issue…"。入口は 1 つ): 押すと下書きの窓。開くだけでは何も外へ出ない
+    act_feedback = QtGui.QAction("Suggestion box…", win)
+    act_feedback.setToolTip("Write what is troublesome, what you wish for or what you like. Nothing is sent by itself")
+    act_feedback.triggered.connect(lambda _=False: win._open_suggest())
+    win._act_feedback = act_feedback
     m.addAction(act_ask); m.addAction(act_feedback); m.addSeparator()
     m.addAction(act_selected_help)
     m.addAction(act_shortcuts); m.addSeparator(); m.addAction(act_about)
@@ -10054,6 +10052,11 @@ def build_window(model=None, start_mode="pipeline"):
     input_confirm_buttons["adopt"].hide()
     input_confirm_bar.hide()
     play.addLayout(problems_header); play.addWidget(input_confirm_bar); play.addWidget(problems_list)
+    # 目安箱への言葉のボタン: エラーの行が在る間だけ、一覧の下の自分の行に出る(ほかのボタンの幅を取らない)
+    suggest_button = QtWidgets.QPushButton(tr("Suggestion box…")); suggest_button.setObjectName("suggest_button")
+    suggest_button.setToolTip(tr("Write what is troublesome, what you wish for or what you like. Nothing is sent by itself"))
+    suggest_button.clicked.connect(lambda _=False: win._open_suggest())
+    suggest_button.hide(); play.addWidget(suggest_button); win._suggest_button = suggest_button
     mv.addWidget(_group(QtWidgets, "PIPELINE", play), 1)
 
     stage_detail = QtWidgets.QLabel("select a stage to tune its knobs")
@@ -10747,7 +10750,7 @@ def build_window(model=None, start_mode="pipeline"):
         _panels_sub.addAction(_d.toggleViewAction())
     _more_menu.addMenu(_panels_sub)
     _more_menu.addSeparator()
-    for _a in (act_palette, act_holdout, act_samples, act_op_help, act_shortcuts, act_about):
+    for _a in (act_palette, act_holdout, act_samples, act_op_help, act_feedback, act_shortcuts, act_about):
         _more_menu.addAction(_a)
     # 「?」= AI に聞く(2026-11-30)。ヘルプの入口(⋮ の中)の隣に置く。QAction を帯に載せず _tbtn にする
     # (帯に載る QAction のボタンは 8 個: キーの門 D123 が数える)。押すと act_ask と同じ窓。
@@ -17110,6 +17113,35 @@ def build_window(model=None, start_mode="pipeline"):
         }, kind, op=op, error=error, prepare=_ask_prepare)
     act_ask.triggered.connect(lambda _=False: open_ask())
     win._open_ask = open_ask
+
+    # ---- 目安箱 ---------------------------------------------------------------------------------- #
+    def _suggest_about():
+        """目安箱の下書きに添える物: 選んでいる op・その段のつまみの値・いまのエラー。伏せ字は fullseye_suggest が行う。"""
+        op, err, i = _ask_selected_op(), _ask_current_error(), selected_index()
+        knobs = {}
+        if 0 <= i < len(model.stages) and model.stages[i][0] == op:
+            knobs = dict(zip(("a", "b"), model.stages[i][1:3]))
+        files = [str(state.get(k) or "") for k in ("image_path", "pipe_path")]
+        names = [os.path.basename(f) for f in files if f]
+        return {"operator": op, "settings": knobs, "message": err["text"] if err else None,
+                "private": names + [os.path.splitext(n)[0] for n in names]}
+
+    def open_suggest():
+        import fullseye_suggest_qt
+
+        def prepare(dlg):
+            tag_dialog(dlg, "reference")
+            _apply_density(dlg)
+            studio_theme.release_layout_item_wrappers()
+        return fullseye_suggest_qt.open_dialog(win, _suggest_about, lambda: _UI_LANG.get("code", "en"), prepare=prepare)
+    win._open_suggest = open_suggest
+
+    def _show_suggest_button():
+        suggest_button.setVisible(any(_ask_problem_row(problems_list.item(k), errors_only=True) for k in range(problems_list.count())))
+    _suggest_timer = QtCore.QTimer(win, singleShot=True, interval=0)      # 一覧は 1 行ずつ作り直される: 終わってから 1 回だけ見る
+    _suggest_timer.timeout.connect(_show_suggest_button)
+    for _signal in (problems_list.model().rowsInserted, problems_list.model().rowsRemoved, problems_list.model().modelReset):
+        _signal.connect(lambda *_: _suggest_timer.start())
 
     # right-click context menus (dev-IDE density: act where you point) --------- #
     def _ctx_menu(widget, actions_fn, select_under_cursor=False):
