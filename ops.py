@@ -1787,7 +1787,9 @@ def _fill_holes(v, a, b):
 
 **連結性**: 穴の判定に使う**背景は 4 連結**(``scipy.ndimage.binary_fill_holes`` の既定)。斜めだけで繋がった背景は繋がっているとみなさないので、市松模様では内側の背景画素がすべて穴として埋まる(8x8 で 32 -> 50 画素。実測して scipy の 4 連結参照と位置まで一致、8 連結とは不一致)。第 2 実装がここで別の連結性を選び、差分検査で露見した。"""
     m = _bin(v)
-    if m.ndim == 2 and m.size >= 4096:
+    if m.size >= 65536 and m.ndim == 2:
+        if m[0, 0] and m[-1, -1] and m.all():
+            return np.ones(m.shape, np.float64)
         box = foreground_box(m)
         if box is None:
             return np.zeros(m.shape, np.float64)
@@ -1915,7 +1917,7 @@ Raises:
     if m.size and m.all():
         return np.ones(m.shape, np.float64)       # 背景なし -> どこも最遠 = 正規化 1.0
     # タイル統計は元のタイルの座標で集計する。 / Tile statistics use the complete tile's coordinates.
-    if m.ndim == 2 and m.size >= 4096 and not _tilestat.in_tile():
+    if m.size >= 16384 and m.ndim == 2 and not _tilestat.in_tile():
         box = foreground_box(m, halo=1)
         if box is None:
             return np.zeros(m.shape, np.float64)
