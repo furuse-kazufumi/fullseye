@@ -113,7 +113,7 @@ def test_skill_and_llms_give_the_same_order_after_the_search():
     # R1-handson-6: SKILL.md said "search with find_ops (or plan), then follow the order below" and the
     # order below began with plan; llms.txt said find_ops, then describe or op_cards. A reader could not
     # tell whether plan is a step after find_ops. Both now give one order: find_ops or plan (when the
-    # input and goal sorts are known), then op_cards (or describe for one op), validate, pipeline.
+    # input and goal data kinds are known), then op_cards (or describe for one op), validate, pipeline.
     import fullseye.first_run as first_run
 
     def flat(text: str) -> str:
@@ -133,12 +133,12 @@ def test_skill_and_llms_give_the_same_order_after_the_search():
     for where, passage in passages.items():
         found = [passage.find(name) for name in order]
         assert -1 not in found and found == sorted(found), (where, dict(zip(order, found)), passage)
-        assert "when the input and goal sorts are known" in passage, (where, passage)
+        assert "when the input and goal data kinds are known" in passage, (where, passage)
         assert "`fullseye_describe`" in passage, (where, passage)
     ja = flat(first_run.AGENT_WORKFLOW.ja)
     found = [ja.find(name) for name in order]
     assert -1 not in found and found == sorted(found), (dict(zip(order, found)), ja)
-    assert "入力と欲しい型が分かっている時" in ja, ja
+    assert "入力と目標のデータ種が分かっている時" in ja, ja
 
 
 def test_rag_setup_language_lists_match_the_search_index():

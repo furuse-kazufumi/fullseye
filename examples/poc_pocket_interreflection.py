@@ -80,8 +80,8 @@ SEED = 20261015
 #: パッチの大きさ [mm]。ポケットの内側だけ細かく、外側(何とも光を交わさない)は 3 mm。
 PM_MODEL, PM_TRUTH, OUTER = 1.0, (0.7 if REDUCED else 0.5), 3.0
 MESH_STUDY = (1.5, 1.0) if REDUCED else (1.5, 1.0, 0.7)
-#: 所要の上限(この PoC 自身の CPU 時間)。
-BUDGET_S = 240.0 if REDUCED else 420.0
+#: 所要の門(手元の実測。基準の計算の何回分か)。full は縮小版の 1.75 倍まで(前の上限 240 秒 / 420 秒の比)。
+WORK = figs.WorkLimit(typical=1240 if REDUCED else 1.75 * 1240)
 
 #: Bulczak, Lambers, Kolb 2018, Sensors 18(1):13, 表 2 の MAE(CC BY 4.0、数値は改変なし)。
 #: 列 = (形状, 材料)。材料 #1 は光沢のある白いアクリル板、#5 は拡散的な白い PVC 発泡板(論文の表 1)。
@@ -98,6 +98,7 @@ CAM = OS.optical_camera(focal_mm=12.0, pixel_um=27.6, resolution=(96, 96), worki
 
 
 def gate(name: str, ok: bool, detail: str = "") -> None:
+    WORK.tick()
     print("   [%s] %s%s" % ("ok" if ok else "NG", name, (" — " + detail) if detail else ""))
     GATES.append(name)
     if not ok:
@@ -419,7 +420,7 @@ ROI_C = None
 
 def main():
     global ROI_C
-    t0 = time.process_time()
+    WORK.start()
     print("PoC 加工ポケットの相互反射を収束まで数える(予算 %s)" % ("reduced" if REDUCED else "full"))
     chapter_form_factors()
     chapter_progressive()
@@ -438,8 +439,7 @@ def main():
     ratios, mae = chapter_bulczak(forward, train)
     if all(res[n] is not None for n in res):
         figures(truth, crop, res, rows, need, noise_rel, mesh, ratios, mae, kappa)
-    used = time.process_time() - t0
-    gate("所要(この PoC の CPU 時間)%.0f s 以内" % BUDGET_S, used <= BUDGET_S, "%.1f s" % used)
+    gate("所要(この PoC の計算の重さ)", *WORK.result())
     print("\n門 %d 件中 NG %d 件" % (len(GATES), len(FAILS)))
     if FAILS:
         print("FAIL: " + ", ".join(FAILS))
