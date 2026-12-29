@@ -29,7 +29,6 @@ from __future__ import annotations
 from _data_kind import _kind_keywords, _with_kind_keys
 
 import os
-import threading
 import warnings
 import sys
 import hashlib
@@ -3243,33 +3242,25 @@ def _warn_call_fallbacks(name, mark, *, stacklevel):
                       FullseyeFallbackWarning, stacklevel=stacklevel)
 
 
-_NOTICE_DEPTH = threading.local()                      # .n = 外側の apply / run_pipeline の数 / facade calls now running
+def _with_2_0_notice(on_error, call, *, stacklevel):
+    """*call* を実行し、最初の劣化の警告を、呼んだ人の行で 1 つにまとめて出す。答えは変えない。
 
-
-def _with_2_0_notice(name, on_error, call, *, stacklevel):
-    """*call* を実行し、2.0.0 で例外になる呼び出しなら 1 回だけ知らせる。答えは変えない。
-
-    Run *call*. If it went on after a recorded problem, say once that the same call raises in 2.0.0. The answer is returned
-    unchanged. No notice when ``on_error`` (or ``FULLSEYE_ON_ERROR``) was given, for a call inside another facade call, for an
-    ordinary integer conversion, or with ``FULLSEYE_QUIET_FALLBACK``.
+    Run *call* and give the once-per-op warnings of :func:`backend_safe.record` as one warning at the caller's line. Where
+    nobody chose a policy (``on_error`` or ``FULLSEYE_ON_ERROR``), the warning also says that 2.0.0 raises for this call.
+    A call inside another facade call leaves its warnings to the outer one.
     """
-    outer = getattr(_NOTICE_DEPTH, "n", 0)
-    _NOTICE_DEPTH.n = outer + 1
-    mark = _bs.mark()
+    if on_error is not None or os.environ.get("FULLSEYE_ON_ERROR"):
+        with _bs._collect_warnings(None):
+            return call()
+    if _bs._collecting():
+        return call()
+    texts: list = []
     try:
-        out = call()
+        with _bs._collect_warnings(texts):
+            return call()
     finally:
-        _NOTICE_DEPTH.n = outer
-    if outer or on_error is not None or os.environ.get("FULLSEYE_ON_ERROR") or not _bs._WARN_ONCE or _bs.is_strict():
-        return out
-    problems = [e for e in _bs.events_since(mark) if not _bs._is_dtype_conversion(e["error"])]
-    if problems:
-        more = " (and %d more)" % (len(problems) - 1) if len(problems) > 1 else ""
-        warnings.warn("fullseye 2.0.0 will raise an error for this call of %s. Today it goes on despite a problem: %s: %s%s. "
-                      "To keep today's result, pass on_error='fallback'."
-                      % (name, problems[0]["name"], problems[0]["error"].rstrip("."), more), FutureWarning,
-                      stacklevel=stacklevel)
-    return out
+        if texts:
+            warnings.warn(" ".join(texts), FullseyeFallbackWarning, stacklevel=stacklevel)
 
 
 def _run_guarded(name, fn, policy, out_sort=None, v=None):
@@ -3819,7 +3810,7 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
             out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite)
         _warn_call_fallbacks(name, mark, stacklevel=3)
         return out
-    return _with_2_0_notice("apply", on_error, lambda: run(image, name, a, b, coerce, device, policy, template, fast,
+    return _with_2_0_notice(on_error, lambda: run(image, name, a, b, coerce, device, policy, template, fast,
                                                            allow_nonfinite), stacklevel=3)
 
 
@@ -4509,7 +4500,7 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                 image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset, _course(show)),
             degraded_reader=_bs.fallbacks,
         )
-    return _with_2_0_notice("run_pipeline", on_error, lambda: run(image, stages, a, b, coerce, device, on_error, fast,
+    return _with_2_0_notice(on_error, lambda: run(image, stages, a, b, coerce, device, on_error, fast,
                                                                   _stage_offset, _course(show)), stacklevel=3)
 
 

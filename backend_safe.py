@@ -208,6 +208,25 @@ def quiet_warnings():
         _TL.quiet = prev
 
 
+@contextmanager
+def _collect_warnings(texts):
+    """:func:`record` の警告を *texts* へ集める。None なら今までどおりその場で出す。
+
+    Append the warnings of :func:`record` to *texts* inside the block; None gives them on the spot as before.
+    """
+    prev = getattr(_TL, "texts", None)
+    _TL.texts = texts
+    try:
+        yield
+    finally:
+        _TL.texts = prev
+
+
+def _collecting() -> bool:
+    """この糸の外側の呼び出しが警告を集めているか。 / Whether an outer call of this thread collects the warnings."""
+    return getattr(_TL, "texts", None) is not None
+
+
 def _fmt_exc(exc) -> str:
     """``"Type: message"`` — never raises, even for an exception whose ``__str__`` is broken."""
     try:
@@ -261,16 +280,23 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
-            warnings.warn("fullseye: %r input converted (%s). Further conversions of this op "
+            text = ("fullseye: %r input converted (%s). Further conversions of this op "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
-                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key),
-                          FullseyeFallbackWarning, stacklevel=3)
+                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key))
         else:
-            warnings.warn("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
+            text = ("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
                           "of this op are counted silently - see fullseye.fallbacks() or "
-                          "pass on_error='raise'." % (key, source, ev["error"]),
-                          FullseyeFallbackWarning, stacklevel=3)
+                          "pass on_error='raise'." % (key, source, ev["error"]))
+        texts = getattr(_TL, "texts", None)
+        if texts is None:
+            warnings.warn(text, FullseyeFallbackWarning, stacklevel=3)
+        else:
+            # カラー画像の軸(slot)は 2.0.0 の形がまだ決まっていないので、予告を付けない。
+            # No announcement for colour axes (a slot of their own): their 2.0.0 form is not settled.
+            if not slot and not _is_dtype_conversion(ev["error"]):
+                text += " fullseye 2.0.0 will raise an error here; on_error='fallback' keeps today's result."
+            texts.append(text)
     return ev
 
 
