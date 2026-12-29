@@ -1651,7 +1651,82 @@ def _rpm_profile(rpm, n: int, op: str) -> np.ndarray:
     return prof
 
 
-def angular_resample(x, rate, rpm, samples_per_rev=64):
+#: Share of the record's power above the highest order from which folding is told.  0.001 of the power is 3 % of the
+#: amplitude: a line of that size stands clearly above the floor of an order spectrum, a smaller one is lost in measurement noise.
+FOLDED_POWER_SHARE = 1e-3
+
+
+def _order_frames(x, fs, f_shaft, spr):
+    """Cut a record into half-overlapping frames for a limit in orders that moves with the shaft speed.
+
+    Returns the padded record, the start of the first frame, the frame length, the window (its square adds up to 1), the highest
+    shaft rate of each frame [Hz] and the revolutions that each frame turns.
+    """
+    turning = f_shaft[f_shaft > 0]
+    limit = 0.5 * spr * (float(np.median(turning)) if turning.size else 1.0)
+    length = 256
+    while length < 32768 and length * limit < 16.0 * fs:              # at least 16 bins below the limit
+        length *= 2
+    hop = length // 2
+    n_frames = -(-x.size // hop) + 1
+    size = (n_frames + 1) * hop
+    padded = np.zeros(size)
+    padded[hop:hop + x.size] = x
+    speed = np.zeros(size)
+    speed[hop:hop + x.size] = f_shaft
+    halves = speed.reshape(-1, hop)
+    top, turns = halves.max(axis=1), halves.sum(axis=1) / fs
+    window = np.sin(np.pi * (np.arange(length) + 0.5) / length)
+    return padded, hop, length, window, np.maximum(top[:-1], top[1:]), turns[:-1] + turns[1:]
+
+
+def _power_above_order(x, fs, f_shaft, spr):
+    """Share of the power above order ``spr / 2``, and the order below which all but :data:`FOLDED_POWER_SHARE` lies.
+
+    Power counts per revolution, as in the angle domain.  Four bins at the limit are left out: the window spreads a line that far.
+    """
+    padded, hop, length, window, top, turns = _order_frames(x - x.mean(), fs, f_shaft, spr)
+    frames = np.lib.stride_tricks.sliding_window_view(padded, length)[::hop]
+    freq = np.arange(length // 2 + 1) * (fs / length)
+    edges = np.arange(1, 65537) * 0.5                                 # orders in steps of a half; the last bin takes the rest
+    by_order, plain = np.zeros(edges.size + 1), np.zeros(edges.size + 1)
+    whole = (np.arange(len(top)) >= 1) & ((np.arange(len(top)) + 2) * hop <= hop + x.size)
+    if whole.any():                                                   # a frame over an end of the record sees a step that is not there
+        turns = np.where(whole, turns, 0.0)
+    window = window ** 2                                              # Hann: a line leaks far less than through the sine window
+    for a in range(0, len(top), 256):
+        power = np.abs(np.fft.rfft(frames[a:a + 256] * window, axis=1)) ** 2
+        for row, f_top, turned in zip(power, top[a:a + 256], turns[a:a + 256]):
+            if f_top > 0 and turned > 0:
+                for shares, shift in ((by_order, 4.0 * fs / length), (plain, 0.0)):
+                    order = np.maximum(freq - shift, 0.0) / f_top
+                    shares += np.bincount(np.searchsorted(edges, order, side="left"), weights=row * turned, minlength=shares.size)
+    total = by_order.sum()
+    if not total > 0:
+        return 0.0, 0.0
+    share = 1.0 - float(np.cumsum(by_order)[min(spr, edges.size) - 1]) / total
+    beyond = 1.0 - np.cumsum(plain) / total                           # beyond[k]: share above order edges[k], nothing left out
+    needed = float(edges[min(int(np.argmax(beyond <= FOLDED_POWER_SHARE)), edges.size - 1)])
+    return max(share, 0.0), needed
+
+
+def _low_pass_orders(x, fs, f_shaft, spr):
+    """Take out what lies above order ``spr / 2``, with a limit in Hz that follows the shaft.  Untouched below 90 % of the limit."""
+    mean = x.mean()
+    padded, hop, length, window, top, _turns = _order_frames(x - mean, fs, f_shaft, spr)
+    frames = np.lib.stride_tricks.sliding_window_view(padded, length)[::hop]
+    freq = np.arange(length // 2 + 1) * (fs / length)
+    out = np.zeros(padded.size)
+    for k, f_top in enumerate(top):
+        limit = 0.5 * spr * f_top
+        if limit <= 0:                                                # the shaft stands still: no sample is taken here
+            continue
+        gain = 0.5 + 0.5 * np.cos(np.pi * np.clip((freq / limit - 0.9) / 0.1, 0.0, 1.0))
+        out[k * hop:k * hop + length] += window * np.fft.irfft(np.fft.rfft(frames[k] * window) * gain, length)
+    return out[hop:hop + x.size] + mean
+
+
+def angular_resample(x, rate, rpm, samples_per_rev=64, *, antialias=False):
     """Resample a time record onto the shaft-angle axis (computed order tracking).
 
     Under a changing shaft speed, a component locked to the shaft has a moving
@@ -1676,6 +1751,17 @@ def angular_resample(x, rate, rpm, samples_per_rev=64):
     provenance), ``mean_rpm``, ``max_order``.
 
     ``max_order`` is ``samples_per_rev / 2`` — the Nyquist of the *angle* axis.
+    What the record holds above it folds back to a wrong lower order: at 3000 rpm
+    a 2000 Hz tone is order 40 and reads as order 24 with 64 samples/rev. A
+    ``RuntimeWarning`` gives the ``samples_per_rev`` to use when more than 0.1 %
+    of the power lies above ``max_order``. ``antialias=True`` takes that content
+    out first, with a limit in Hz that follows the shaft speed; orders from 90 %
+    of ``max_order`` are then reduced as well. The default will become ``True``
+    in 2.0.0.
+
+    最高の次数 ``samples_per_rev / 2`` より上の成分は、低い次数に折り返して見える。
+    全体の強さの 0.1 % を超えると、要る ``samples_per_rev`` を警告で伝える。
+    ``antialias=True`` は、先にその成分を取り除く。
 
     Measured: a pure order-3.5 component on a 600 -> 1800 rpm ramp, resampled at
     64 samples/rev over 78 whole revolutions, reads amplitude 0.999371 in a
@@ -1722,6 +1808,21 @@ def angular_resample(x, rate, rpm, samples_per_rev=64):
         raise ValueError("%s: %g revolutions at %d samples/rev is %d samples, "
                          "over the %d cap (acoustics.MAX_ANGULAR_SAMPLES)"
                          % (op, total, spr, n_out, MAX_ANGULAR_SAMPLES))
+    if antialias:
+        arr = _low_pass_orders(arr, fs, f_shaft, spr)
+    elif 0.5 * fs > 0.5 * spr * float(f_shaft.min()):                 # the record can hold orders above the grid's limit
+        share, needed = _power_above_order(arr, fs, f_shaft, spr)
+        if share > FOLDED_POWER_SHARE:
+            import warnings
+            want, honest = 2 * int(np.ceil(needed)) + 2, max(2, int(fs / f_max))
+            if 2.0 * needed <= honest:
+                want = min(want, honest)
+            advice = ("Use samples_per_rev=%d or more, or antialias=True to take it out" % want if want <= honest else
+                      "Use antialias=True to take it out: %d samples_per_rev would be needed, and this record allows at most %d"
+                      % (want, honest))
+            warnings.warn("%s: %.3g %% of the power lies above order %g, the highest that samples_per_rev=%d can show, and appears "
+                          "at wrong lower orders. %s"
+                          % (op, 100.0 * share, 0.5 * spr, spr, advice), RuntimeWarning, stacklevel=2)
     grid = np.arange(n_out, dtype=np.float64) / spr
     out = np.interp(grid, rev, arr)
     return {
@@ -1737,7 +1838,7 @@ def angular_resample(x, rate, rpm, samples_per_rev=64):
 
 
 def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
-                   max_order=None, n_peaks=5):
+                   max_order=None, n_peaks=5, *, antialias=False):
     """Amplitude against shaft order — the spectrum a run-up should be read in.
 
     :func:`angular_resample` followed by an rFFT over a **whole number of
@@ -1763,6 +1864,12 @@ def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
     Cropping to an **even** number of revolutions puts every half-integer order
     on a bin. The default is the largest whole number available; pass
     ``revolutions`` when the order you care about is fractional.
+
+    Content above order ``samples_per_rev / 2`` folds back to a wrong lower order.
+    A ``RuntimeWarning`` tells when that matters, and ``antialias=True`` takes the
+    content out first (see :func:`angular_resample`).
+    ``samples_per_rev / 2`` 次より上の成分は折り返す。警告が出たら
+    ``samples_per_rev`` を上げるか、``antialias=True`` を使う。
 
     Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``; ``1/N``
     at the angular Nyquist ``samples_per_rev/2``),
@@ -1798,7 +1905,7 @@ def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
     ``samples_per_rev/2``.
     """
     op = "order_spectrum"
-    ang = angular_resample(x, rate, rpm, samples_per_rev=samples_per_rev)
+    ang = angular_resample(x, rate, rpm, samples_per_rev=samples_per_rev, antialias=antialias)
     k = _count(n_peaks, "n_peaks", 1, 4096)
     spr = ang["samples_per_rev"]
     whole = ang["whole_revolutions"]

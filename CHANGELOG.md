@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.1 — unreleased
+
+- New `separation_check` tells from the depth pictures of one or more cameras whether anything is nearer to a robot than the
+  distance required by speeds, stopping and errors, or whether a place that size is unseen. It is for planning a cell. It is not a
+  safety device. It answers `nothing_found_nearer` only when the age of the pictures, the time between the cameras and
+  `raw_depth` are declared, and it repeats these values in the summary. `separation_picture` draws the answer from above,
+  `depth_noise` measures the size of a camera's noise and the width over which it moves together (`noise_correlation_px`), and `depth_image` renders depth for a planned cell.
+- `cad_read_step` keeps the placed parts of an assembly apart. Each entry of `parts` still has its `name`, and now also its place, its ranges of
+  points and triangles and its solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result.
+- `angular_resample` and `order_spectrum` warn when content above order `samples_per_rev / 2` would appear at a wrong lower order, and name the
+  `samples_per_rev` to use: a 2000 Hz tone at 3000 rpm is order 40 and reads as order 24 with 64 samples per revolution. The new argument
+  `antialias=True` takes that content out first. Values without it are as before; it becomes the default in 2.0.0.
+- Through MCP, `apply_metrology_model_select`, `bandpass`, `envelope_spectrum`, `measure_curved_width` and `order_spectrum` can now be run.
+- The guide to vibration took the envelope of a bearing signal twice, which showed a wrong frequency. It now gives the raw signal and the band
+  to `envelope_spectrum`.
+
 ## 1.4.0 — 2026-12-30
 
 ### Changed: where an answer can differ from 1.3
@@ -103,11 +119,6 @@ The operators made faster in this version give exactly the same answers as befor
 
 ## 1.3.12 — 2026-12-29
 
-- New `separation_check` tells from the depth pictures of one or more cameras whether anything is nearer to a robot than the
-  distance required by speeds, stopping and errors, or whether a place that size is unseen. It is for planning a cell. It is not a
-  safety device. It answers `nothing_found_nearer` only when the age of the pictures, the time between the cameras and
-  `raw_depth` are declared, and it repeats these values in the summary. `separation_picture` draws the answer from above,
-  `depth_noise` measures the size of a camera's noise and the width over which it moves together (`noise_correlation_px`), and `depth_image` renders depth for a planned cell.
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
   sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.
