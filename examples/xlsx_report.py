@@ -4,7 +4,7 @@
     py -3.11 examples/xlsx_report.py
 
 【この例が示すこと】
-mdio.report と同じ ``(見出し, value, sort)`` の列から、現場が使う .xlsx を作る。測定表・
+mdio.report と同じ ``(見出し, value, data_kind)`` の列から、現場が使う .xlsx を作る。測定表・
 点群・スカラはセルに、画像はサムネイルを 1 枚埋め込む。書いたファイルを openpyxl で開き直し、
 セルの値と埋め込み画像の枚数を assert で確かめる(絵に描いたふりをしない)。
 

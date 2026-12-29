@@ -17,7 +17,7 @@ local) images. HTML files here are loaded at runtime — no code change needed.
    checks that the two stay in step and that what the pages say about `a` / `b` is what the
    operators do.
 3. a **generated** fallback built from the operator's registry metadata
-   (name, category, input→output sorts, HALCON alias) when no file exists.
+   (name, category, input and output data kinds, HALCON alias) when no file exists.
 
 Non-2-D operators use the same order under `op_help/<dim>/` (3-D and every ledger family).
 

@@ -355,7 +355,7 @@ TOOLS: dict[str, dict] = {
             "required":["query","start_kind","goal_kind"],"additionalProperties":False},
     },
     "fullseye_validate_pipeline": {
-        "description": "op・引数・段数・データ種の連鎖を実行前に検査する。不合格は段ごとに理由を返す(fail-closed)。",
+        "description": "パイプラインを検査する。実行前に op・引数・段数・データ種の連鎖を確認し、不合格は段ごとに理由を返す。",
         "inputSchema": {"type": "object", "properties": {
             "start_kind": {"type": "string"},
             "bindings": {"type":"object","additionalProperties":_HANDLE},
@@ -5274,8 +5274,14 @@ MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
 
 def _advertised_schema(name: str, profile: str) -> dict:
     schema = TOOLS[name]["inputSchema"]
+    # Both profiles accept the pipeline object returned by suggest_pipeline.
+    # どちらのプロファイルでも suggest_pipeline が返すパイプラインを受け付ける。
     if profile == "full":
         return schema_with_legacy_names(schema)
+    if name == "fullseye_validate_pipeline":
+        schema = schema_with_legacy_names(schema)
+        schema["properties"]["start_sort"].pop("deprecated")
+        return schema
     hidden = MINIMAL_HIDDEN_ARGS.get(name, ()) if profile == "minimal" else ()
     if not hidden:
         return schema

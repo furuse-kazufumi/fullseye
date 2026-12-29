@@ -167,9 +167,9 @@ def exercise_all() -> int:
             f"{name}: category {op.category!r} is outside the target family"
         for a, b in KNOBS:
             # 決定性: 独立だが等価な入力を 2 度渡してビット一致を要求。
-            out1 = op.fn(input_for(op.in_sort), a, b)
-            out2 = op.fn(input_for(op.in_sort), a, b)
-            assert_typed_finite(name, out1, op.out_sort)
+            out1 = op.fn(input_for(op.in_kind), a, b)
+            out2 = op.fn(input_for(op.in_kind), a, b)
+            assert_typed_finite(name, out1, op.out_kind)
             assert same_output(out1, out2), f"{name}: non-deterministic at a={a},b={b}"
     return len(OPS)
 

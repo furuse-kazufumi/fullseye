@@ -251,21 +251,21 @@ def test_no_bridge_means_other():
 
 
 # --------------------------------------------------------------------------- #
-# 実測(accepted_sorts)は上位 k 件にだけ・覚える                               #
+# 実測(accepted_data_kinds)は上位 k 件にだけ・覚える                               #
 # --------------------------------------------------------------------------- #
 def _counting_accepted(monkeypatch):
     calls = []
-    real = opassist.accepted_sorts
+    real = opassist.accepted_data_kinds
 
     def counted(name, *a, **k):
         calls.append(name)
         return real(name, *a, **k)
-    monkeypatch.setattr(opassist, "accepted_sorts", counted)
+    monkeypatch.setattr(opassist, "accepted_data_kinds", counted)
     return calls
 
 
 @pytest.mark.parametrize("k", [3, 8, 20])
-def test_accepted_sorts_calls_never_exceed_k(monkeypatch, k):
+def test_accepted_data_kinds_calls_never_exceed_k(monkeypatch, k):
     calls = _counting_accepted(monkeypatch)
     res = ss.search_grouped("輪郭", _image(), k=k)
     n_rows = len(res["applicable"] + res["needs_preprocessing"] + res["other"])
@@ -276,7 +276,7 @@ def test_accepted_sorts_calls_never_exceed_k(monkeypatch, k):
         assert len(calls) >= 1                      # 数える仕掛けが生きている(空振りでない)
 
 
-def test_accepted_sorts_is_cached_per_op(monkeypatch):
+def test_accepted_data_kinds_is_cached_per_op(monkeypatch):
     calls = _counting_accepted(monkeypatch)
     ss.search_grouped("輪郭", _image(), k=20)
     n1 = len(calls)
@@ -292,8 +292,8 @@ def test_measured_polymorphism_moves_an_op_to_applicable(monkeypatch):
     assert declared_table
     target = declared_table[0]["name"]
     ss.clear_caches()
-    real = opassist.accepted_sorts
-    monkeypatch.setattr(opassist, "accepted_sorts",
+    real = opassist.accepted_data_kinds
+    monkeypatch.setattr(opassist, "accepted_data_kinds",
                         lambda n, *a, **k: dict(real(n, *a, **k), image2d="works") if n == target else real(n, *a, **k))
     res = ss.search_grouped("輪郭", _image())
     row = {e["name"]: e for e in res["applicable"]}[target]

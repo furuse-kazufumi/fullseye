@@ -1,6 +1,8 @@
 """Compatibility for data-kind names at public boundaries / データ種の公開名の互換層。"""
 
 import argparse
+import dataclasses
+import re
 import sys
 import warnings
 from functools import wraps
@@ -91,7 +93,8 @@ def kind_keywords(**aliases):
 
 def _keyword_aliases(aliases, *, legacy_signature=False):
     def decorate(fn):
-        positional = [p.name for p in signature(fn).parameters.values()
+        sig = signature(fn)
+        positional = [p.name for p in sig.parameters.values()
                       if p.kind in (Parameter.POSITIONAL_ONLY, Parameter.POSITIONAL_OR_KEYWORD)]
         fields = [(old, new, old if legacy_signature else new) for old, new in aliases.items()]
         slots = [(old, new, target, positional.index(target) if target in positional else None)
@@ -99,9 +102,12 @@ def _keyword_aliases(aliases, *, legacy_signature=False):
 
         @wraps(fn)
         def call(*args, **kwargs):
+            # replace() reconstructs the instance with its stored field names.
+            # replace() は保存フィールドの名前でインスタンスを再構築する。
+            replacing = legacy_signature and sys._getframe(1).f_code is _DATACLASS_REPLACE
             for old, new, target, slot in slots:
                 has_position = slot is not None and slot < len(args)
-                if old in kwargs:
+                if old in kwargs and not replacing:
                     warn_legacy(old, new)
                 legacy = kwargs.pop(old, MISSING)
                 preferred = kwargs.pop(new, MISSING)
@@ -112,8 +118,16 @@ def _keyword_aliases(aliases, *, legacy_signature=False):
                     kwargs[target] = value
             return fn(*args, **kwargs)
 
+        if legacy_signature:
+            call.__signature__ = sig.replace(parameters=[
+                p.replace(name=aliases[p.name]) if p.name in aliases else p
+                for p in sig.parameters.values()
+            ])
         return call
     return decorate
+
+
+_DATACLASS_REPLACE = getattr(dataclasses, "_replace", dataclasses.replace).__code__
 
 
 def kind_fields(**aliases):
@@ -121,45 +135,36 @@ def kind_fields(**aliases):
     def decorate(cls):
         cls.__init__ = _keyword_aliases(aliases, legacy_signature=True)(cls.__init__)
         for old, new in aliases.items():
-            legacy, preferred = _field_properties(old, new, getattr(cls, old, MISSING))
-            setattr(cls, old, legacy)
-            setattr(cls, new, preferred)
+            # Keep the real fields available for dataclass utilities and inherited defaults.
+            # dataclass の標準操作とサブクラスの既定値のため、元のフィールドはそのまま使う。
+            setattr(cls, new, _field_alias(old))
         return cls
     return decorate
 
 
-def _field_properties(old, new, default):
-    def get_value(obj):
-        value = vars(obj).get(old, default)
-        if value is MISSING:
-            raise AttributeError(old)
-        return value
-
-    def get_legacy(obj):
-        warn_legacy(old, new)
-        return get_value(obj)
-
-    def set_value(obj, value):
-        vars(obj)[old] = value
-
-    def set_legacy(obj, value):
-        if old in vars(obj):
-            warn_legacy(old, new)
-        set_value(obj, value)
-
-    def delete_value(obj):
-        if old not in vars(obj):
-            raise AttributeError(old)
-        del vars(obj)[old]
-
-    def delete_legacy(obj):
-        warn_legacy(old, new)
-        delete_value(obj)
-
-    return property(get_legacy, set_legacy, delete_legacy), property(get_value, set_value, delete_value)
+def _field_alias(old):
+    return property(lambda obj: getattr(obj, old),
+                    lambda obj, value: setattr(obj, old, value),
+                    lambda obj: delattr(obj, old))
 
 
 PORT_NAMES = {"in_sort": "in_kind", "in_sorts": "in_kinds", "out_sort": "out_kind"}
+
+
+_PROSE_KIND = re.compile(
+    r"(<code\b[^>]*>[a-z][\w-]*</code>|`{1,2}[a-z][\w-]*`{1,2}|"
+    r"\b(?:input/output|in/out|input|output|declared|two|both|own|ledger|"
+    r"image|region|points|rgbimage|qimage|cimage|table|feature|mesh|sprite))"
+    r"(\s+)sort(s?)\b"
+)
+_PROSE_KIND_LABEL = re.compile(r"(\(|\bthe |\bof )sort(?=\s+(?:<code\b|`))")
+
+
+def data_kind_prose(text):
+    """Update terminology in operator notes and help / 演算子ノートとヘルプの用語を更新する。"""
+    text = _PROSE_KIND.sub(r"\1\2data kind\3", text)
+    text = _PROSE_KIND_LABEL.sub(r"\1data kind", text)
+    return text.replace("data sort", "data kind").replace("the sort for which", "the data kind for which")
 
 
 def with_kind_keys(row, aliases=PORT_NAMES):

@@ -40,7 +40,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-from _data_kind import kind_fields, kind_keywords, warn_legacy
+from _data_kind import data_kind_prose, kind_fields, kind_keywords, warn_legacy
 
 # fullseye/mcp/catalog.py -> fullseye/ -> repo root
 _PKG = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -641,6 +641,7 @@ class Catalog:
                 body = inspect.getdoc(op.fn) or op.doc
                 if body:
                     fmt, src = "text", "registry:" + op.name
+        body = data_kind_prose(body) if body else body
         out["body"] = body
         out["body_format"] = fmt
         out["body_source"] = src

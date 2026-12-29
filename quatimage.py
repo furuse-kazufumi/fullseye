@@ -84,11 +84,11 @@ field by a rotor from the wrong side differs by as much as the data itself
 
 Conventions
 -----------
-* A **quaternion image** (the ``qimage`` sort) is a real ``(H, W, 4)`` float64
+* A **quaternion image** (the ``qimage`` data kind) is a real ``(H, W, 4)`` float64
   array with component order ``(w, x, y, z)`` — the same order
   :mod:`pose_quat` uses for its 3-D pose quaternions, deliberately, so a rotor
   built there can be handed straight to :func:`quat_color_rotate`.
-* An **RGB image** is ``(H, W, 3)`` linear RGB (the ``rgbimage`` sort shared with
+* An **RGB image** is ``(H, W, 3)`` linear RGB (the ``rgbimage`` data kind shared with
   :mod:`specularity`). :func:`rgb_to_quaternion` embeds it as ``(0, R, G, B)``;
   :func:`quaternion_to_rgb` takes the vector part back and **refuses** a
   quaternion with a non-negligible scalar part rather than dropping it silently.
@@ -376,7 +376,7 @@ def _require_qimage(a, name: str, op: str) -> np.ndarray:
         raise ValueError("%s: %s must have shape (H, W, 4) — one quaternion "
                          "(w, x, y, z) per pixel — got shape %r; nothing is "
                          "reshaped silently. An (H, W, 3) colour image is the "
-                         "rgbimage sort: pass it through rgb_to_quaternion first"
+                         "rgbimage data kind: pass it through rgb_to_quaternion first"
                          % (op, name, tuple(arr.shape)))
     if arr.shape[0] < 1 or arr.shape[1] < 1:
         raise ValueError("%s: %s is empty (shape %r)" % (op, name, tuple(arr.shape)))
@@ -872,11 +872,11 @@ def quat_color_filter(qimage, direction_rgb, mode: str) -> np.ndarray:
     -----------------------------------------------------------------
     The ``remove`` branch **is** the specular-invariant projection of Mallick et
     al. (2005), which this repository already implements as
-    ``specularity.specular_free_transform`` for the ``rgbimage`` sort. Rather
+    ``specularity.specular_free_transform`` for the ``rgbimage`` data kind. Rather
     than write the same three lines twice, this operator *delegates* to it — so
-    agreement between the two sorts is by construction rather than by luck, and a
+    agreement between the two data kinds is by construction rather than by luck, and a
     future fix in one is a fix in both. What is added here is the ``keep``
-    branch (which has no counterpart there) and the ``qimage`` sort, so the
+    branch (which has no counterpart there) and the ``qimage`` data kind, so the
     projection composes with :func:`quat_color_rotate` and :func:`qft2`.
 
     What this can do that a channelwise pipeline cannot
@@ -1000,7 +1000,7 @@ def qft2(qimage, side: str, mu=None) -> np.ndarray:
 
     The spectrum is returned **centred** (DC at the array centre, via
     ``fftshift``), matching the convention ``complexops.cx_fft`` established for
-    the ``cimage`` sort. :func:`iqft2` un-centres before inverting, and the round
+    the ``cimage`` data kind. :func:`iqft2` un-centres before inverting, and the round
     trip is exact: measured ``max|iqft2(qft2(q, s), s) - q| = 2.22e-15`` for both
     sides on a standard-normal ``(32, 32, 4)`` field.
 

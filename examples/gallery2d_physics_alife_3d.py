@@ -116,7 +116,7 @@ def _check_contract(name: str, op, out, out2) -> None:
 
     Raises AssertionError on any violation — no swallowing, no tautology.
     """
-    sort = op.out_sort
+    sort = op.out_kind
     assert _is_finite(out), f"{name}: output not finite (NaN/Inf present)"
 
     if sort == "feature":
@@ -258,8 +258,8 @@ def main() -> int:
     for name in OPS:
         assert name in BY, f"{name}: not found in ops.REGISTRY"
         op = BY[name]
-        x1 = input_for(op.in_sort)
-        x2 = input_for(op.in_sort)  # independent identical copy for determinism
+        x1 = input_for(op.in_kind)
+        x2 = input_for(op.in_kind)  # independent identical copy for determinism
         try:
             out = op.fn(x1, 0.5, 0.5)
             out2 = op.fn(x2, 0.5, 0.5)
@@ -268,7 +268,7 @@ def main() -> int:
         _check_contract(name, op, out, out2)
         per_family[op.category] = per_family.get(op.category, 0) + 1
         shape = "scalar" if not isinstance(out, np.ndarray) else str(out.shape)
-        print(f"  ok  {name:34s} {op.in_sort:7s}-> {op.out_sort:7s} {shape}")
+        print(f"  ok  {name:34s} {op.in_kind:7s}-> {op.out_kind:7s} {shape}")
 
     print("== ground-truth / beat-the-null checks ==")
     gt = _gt_checks(BY)

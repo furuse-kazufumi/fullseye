@@ -1233,7 +1233,8 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     ap.add_argument("--version", action="version", version="fullseye %s" % _api.__version__)   # N19: 無かった
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("ops", help="list/search implemented operators")
+    p = sub.add_parser("ops", help="list/search implemented operators",
+                       description=first_run.DATA_KIND_HELP.en)
     # ★2026-10-18(外部レビュー 0.6.0 N217): `fullseye algo list` に倣って `fullseye ops list` と打つと
     #   rc=2(unrecognized arguments)だった。`list` は既定の動作と同じなので、語として受けて同じものを出す。
     p.add_argument("action", nargs="?", choices=["list"], default="list",

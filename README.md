@@ -428,7 +428,8 @@ fullseye.fallbacks()                                     #   recorded + one warn
 `apply(image, name, a=0.5, b=0.5)` and `run_pipeline` take an operator name and two
 knobs in `[0, 1]`. Feature operators return a Python float; contour operators a dict.
 
-Fullseye 1.4 calls the values passed between operators **data kinds**. Use `data_kind=` in Python,
+A **data kind** tells you what a value is, such as an image, a region or a table, and an operator's
+data kinds tell you what it takes and gives back. Use `data_kind=` in Python,
 `--data-kind` with `fullseye ops`, and `--in-kind` or `--out-kind` with `fullseye-rag search`.
 Existing type keywords and flags still work and issue a deprecation warning. Saved pipelines and graphs open as before.
 

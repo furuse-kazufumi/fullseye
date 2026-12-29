@@ -9,7 +9,7 @@ description: >-
   radar, acoustics, DEM / terrain, colour transport, quaternion-monogenic colour,
   motion magnification, astro stacking, image forensics, surface roughness, annotation
   and 2-D graphics. Look operators up in the machine-readable corpus (docs/ops), chain
-  them by type (sort), and verify with the shipped worked examples instead of writing
+  them by data kind, and verify with the shipped worked examples instead of writing
   ad-hoc cv2/skimage code.
 ---
 

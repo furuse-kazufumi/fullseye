@@ -1,6 +1,10 @@
 """Python data-kind compatibility and 1.3 files / Python のデータ種名と旧ファイルの互換性。"""
 
+import copy
+import dataclasses
+import inspect
 import json
+import pickle
 import sys
 import warnings
 from pathlib import Path
@@ -20,6 +24,7 @@ import imgops_nary
 import opassist
 import ops
 import ops3d
+from engine import pipeline_interface
 from fullseye import jsonio, opsearch, recipebook, recipesearch
 from fullseye.c_api_bridge import find_ops as c_find_ops
 from fullseye.mcp import server
@@ -232,6 +237,68 @@ def test_constructor_keywords_and_legacy_storage(name):
     obj = make(**{new: val for _, new, val, _ in pairs})
     assert tuple(vars(obj)[old] for old, _, _, _ in pairs) == truth
     assert tuple(getattr(obj, old) for old, _, _, _ in pairs) == truth
+
+
+@pytest.mark.parametrize("make,field,kind", [
+    (lambda: ops.Stage("otsu", .5, .5, "image"), "sort", "image"),
+    (lambda: ops.Stage("otsu", .5, .5, data_kind="image"), "sort", "image"),
+    (lambda: Variant(in_kind="image", out_kind="region"), "out_sort", "region"),
+    (lambda: Entry("otsu", out_kind="region"), "out_sort", "region"),
+    (lambda: fs.find_op("otsu"), "out_sort", "region"),
+    (lambda: next(op for op in imgops_nary.build_nary() if op.name == "add_image"), "out_sort", "image"),
+    (lambda: algo.ALGO_REGISTRY[0], "out_sort", "seq"),
+])
+def test_dataclass_operations_do_not_emit_legacy_notices(make, field, kind):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        obj = make()
+        assert dataclasses.asdict(obj)[field] == kind
+        assert dataclasses.replace(obj) == obj
+        assert copy.copy(obj) == copy.deepcopy(obj) == obj
+        assert pickle.loads(pickle.dumps(obj)) == obj
+        assert f"{field}={kind!r}" in repr(obj)
+
+
+def test_dataclass_subclass_redeclared_port_defaults():
+    @dataclasses.dataclass
+    class CustomVariant(Variant):
+        in_sort: str | None
+        out_sort: str | None = "table"
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        variant = CustomVariant()
+        assert variant.key() == (None, "table")
+        assert dataclasses.replace(variant, in_sort="points").key() == ("points", "table")
+
+
+def test_pipeline_interface_honors_legacy_method_overrides():
+    class CustomEngine(fs.FullseyeEngine):
+        def input_sort(self):
+            return "region"
+
+        def output_sort(self):
+            return "table"
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        pipe = CustomEngine.from_ops("abs_image")
+        assert pipeline_interface(pipe) == {
+            "inputs": [{"name": "image", "sort": "region"}],
+            "outputs": [{"name": "result", "sort": "table"}],
+        }
+
+
+def test_stage_signature_binds_the_preferred_keyword():
+    bound = inspect.signature(ops.Stage).bind("otsu", .5, .5, data_kind="image")
+    assert ops.Stage(*bound.args, **bound.kwargs).data_kind == "image"
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        stage = ops.Stage("otsu", .5, .5, data_kind="image")
+        update = dataclasses.replace(stage, op="abs_image")
+        assert update.op == "abs_image" and update.data_kind == "image"
+        with pytest.raises(DeprecationWarning, match="data_kind"):
+            ops.Stage("otsu", .5, .5, sort="image")
 
 
 def test_deprecated_callable_constant_and_value_names():

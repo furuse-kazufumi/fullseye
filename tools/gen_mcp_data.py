@@ -38,7 +38,8 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fullseye.mcp.catalog import NOTE_KEYS, OP_INDEX, OP_KNOB, OPS_DOCS, PKG_INDEX, PKG_KNOBS, PKG_NOTES, scan_notes  # noqa: E402
-from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, normalize_sort  # noqa: E402
+from _data_kind import data_kind_prose  # noqa: E402
+from fullseye.opsearch import PKG_CARDS, PKG_PROBE, PKG_SEARCH, PKG_TUNING, normalize_data_kind  # noqa: E402
 
 DATA_DIR = os.path.join(_ROOT, "fullseye", "data")
 TUNING_SOURCE = os.path.join(_ROOT, "docs", "ops", "segmentation", "guides",
@@ -109,15 +110,15 @@ def build_index() -> dict:
     # into it even while docs/OP_INDEX.json still contains them.
     # 配布用の生成物は公開境界なので、docs 側に旧別名が残っていても写さない。
     out = dict(idx)
-    out["sorts"] = sorted({normalize_sort(sort) for sort in (idx.get("sorts") or [])})
+    out["sorts"] = sorted({normalize_data_kind(sort) for sort in (idx.get("sorts") or [])})
     ops = []
     for row in idx["ops"]:
         item = dict(row)
         for key in ("in_sort", "out_sort"):
             if key in item:
-                item[key] = normalize_sort(item[key])
+                item[key] = normalize_data_kind(item[key])
         if "in_sorts" in item:
-            item["in_sorts"] = [normalize_sort(sort) for sort in item["in_sorts"]]
+            item["in_sorts"] = [normalize_data_kind(sort) for sort in item["in_sorts"]]
         ops.append(item)
     out["ops"] = ops
     return out
@@ -251,23 +252,23 @@ def build_search() -> dict:
     rows, n_tr = [], {lang: 0 for lang in LANGS}
     for r in recs:
         src = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
-        ja_summary = OD.op_summary(r, "ja")[0].strip()
-        ja_rest = OD.op_rest(r, "ja")[0].strip()
+        ja_summary = data_kind_prose(OD.op_summary(r, "ja")[0].strip())
+        ja_rest = data_kind_prose(OD.op_rest(r, "ja")[0].strip())
         # ``ja_summary`` is the current Japanese summary, including the source
         # text when that source is already Japanese.  Keep the detail separate
         # so long bodies cannot dilute the summary field at retrieval time.
         # ``ja_index`` retains RG5's non-duplicating compatibility payload so
         # the normal BM25 layer keeps its established document statistics.
-        ja_summary_extra = ja_summary if ja_summary != src else ""
+        ja_summary_extra = ja_summary if ja_summary != data_kind_prose(src) else ""
         ja_index = "\n\n".join(x for x in (ja_summary_extra, ja_rest) if x)
         summ = {}
         if src:
-            summ["ja"] = src
+            summ["ja"] = data_kind_prose(src)
             e = si.get("%s/%s" % (r["dim"], r["name"])) or {}
             if e.get("fp") == OD.fingerprint(src):
                 for lang in LANGS[1:]:
                     if e.get(lang):
-                        summ[lang] = e[lang]
+                        summ[lang] = data_kind_prose(e[lang])
         for lang in summ:
             n_tr[lang] += 1
         path = None
@@ -276,7 +277,7 @@ def build_search() -> dict:
                 path = fm["path"]
                 break
         row = {"n": r["name"], "d": r["dim"], "c": r.get("category"),
-               "i": normalize_sort(r.get("in")), "o": normalize_sort(r.get("out")),
+               "i": normalize_data_kind(r.get("in")), "o": normalize_data_kind(r.get("out")),
                "h": r.get("halcon") or None, "p": path, "s": summ, "t": ctx.get(r["name"]) or None,
                "te": ctx_en.get(r["name"]) or None, "gpu": r.get("gpu_status", "なし"),
                "ja_summary": ja_summary or None, "ja_detail": ja_rest or None,
