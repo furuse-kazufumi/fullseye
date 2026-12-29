@@ -77,10 +77,12 @@ from __future__ import annotations
 
 import lzma
 import zlib
+from functools import lru_cache
 
 import numpy as np
 from lazy_scipy import ndimage
 
+from arrayform import byte_table
 from metriccontract import MetricContractError
 
 
@@ -390,6 +392,12 @@ def xyz_to_lab(xyz, white=D65_WHITE):
     return np.stack([L, a, b], axis=-1)
 
 
+@lru_cache(maxsize=1)
+def _srgb_byte_table():
+    """既存の伝達関数を全バイト値で評価する。 / Evaluate the existing transfer function over all bytes."""
+    return byte_table(srgb_to_linear)
+
+
 def rgb_to_lab(rgb, white=D65_WHITE):
     """sRGB → CIE L\\*a\\*b\\*(D65)。ΔE を測る前段。
 
@@ -409,6 +417,8 @@ def rgb_to_lab(rgb, white=D65_WHITE):
     """
     if (len(rgb) if isinstance(rgb, (list, tuple)) else np.asarray(rgb).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("rgb_to_lab: rgb is empty — pass at least one element")
+    if type(rgb) is np.ndarray and rgb.size >= 12288 and rgb.dtype == np.uint8 and rgb.shape[-1] == 3:
+        return xyz_to_lab(_srgb_byte_table()[rgb] @ _M_RGB2XYZ.T, white=white)
     return xyz_to_lab(rgb_to_xyz(rgb), white=white)
 
 
