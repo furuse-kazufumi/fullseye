@@ -90,6 +90,7 @@ import tacsim
 import tacscalib
 import tacslip
 import tactorque
+import roughcontact
 import puck
 import armkin
 import armpath
@@ -180,6 +181,7 @@ for _name, _param in _RSS_TABLE_FIRST.items():
 del _name, _param
 
 _MOD = {"opsdrive": _sys.modules[__name__], "drivecourse": drivecourse, "driveworld": driveworld, "lidarsim": lidarsim, "drivettc": drivettc,
+        "roughcontact": roughcontact,
         "rsssafety": rsssafety, "driveterrain": driveterrain,
         "ballistics": ballistics, "balltrack": balltrack, "ballworld": ballworld, "racket": racket,
         "roadjp": roadjp,
@@ -825,6 +827,11 @@ _CATALOG = {
         ("torque_decompose", "tactorque", ["matrix", "matrix", "scalar", "scalar", "scalar"], "table"),
         ("dipole_torque_resolution", "tactorque", ["matrix", "matrix", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
         ("grasp_torque_frame", "tactorque", ["image2d", "image2d", "scalar", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
+    ],
+    # 表面の弾性接触と流路。 / Elastic surface contact and sampled leak paths.
+    "roughcontact": [
+        ("love_kernel", "roughcontact", ["scalar", "scalar", "scalar", "scalar"], "matrix"),
+        ("rough_contact", "roughcontact", ["matrix", "scalar"], "table"),
     ],
     # エアホッケーのパック追跡・予測・打ち返し(2026-10-04、物理シミュ × Fullseye 系列 第 3 弾): 低価格のエアホッケーロボット(Shinjo ほか、IROS 2024、
     # doi 10.1109/iros58592.2024.10801458)の鎖 カメラ → 検出 → 速度 → 予測 → 5 節リンクの計画 を学習なしで。真値 = 閉形式(Coulomb の等減速 a = μg、壁は

@@ -31,6 +31,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   the path and width change across it. See `examples/example_curved_width.py`.
 - `apply_metrology_model_select` measures the same models as `apply_metrology_model` and lets one choose the edge (first, last, strongest or nearest, by transition, with a mask). It reports the uncertainty of each fit, the rejected candidates and a warning when a rival edge is close. `apply_metrology_model` is unchanged.
 
+### Added: contact and leaks of rough surfaces
+
+- `rough_contact` computes the elastic contact of measured rough surfaces and looks for a leak path through the gap. `love_kernel` gives the compliance it uses. A closed answer carries the limits of the sampling: a groove narrower than the pixel pitch can resolve is not ruled out. See `examples/poc_rough_contact_scratch.py`.
+
 ## Unreleased
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh

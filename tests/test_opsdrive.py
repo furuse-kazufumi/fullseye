@@ -15,7 +15,7 @@ def test_the_ledger_lists_every_op_and_nothing_is_missing():
     assert set(opsdrive.categories()) == {"course", "world", "lidar", "ttc", "rss", "terrain",
                                           "ball", "balltrack", "ballworld", "racket", "roadjp",
                                           "kendama", "kendamaworld", "gsplat", "long", "env", "inf", "traffic", "decide", "lateral", "crossing", "pass",
-                                          "motion_io", "humanoid", "agv", "carla", "town", "japan", "commonroad", "pegsim", "tacsim", "tacslip", "tactorque", "puck", "armkin", "pegfail", "granular", "tacscalib", "pegtactile", "cutting", "diabolo", "tacdome", "pegsym", "polish", "scoop", "grind", "pharma", "ozaki", "swarmflow", "liquid_vessel", "smoke_transport", "shallow_water", "duct_flow", "pxrd", "doseunif", "cuttouch", "roverslip", "polygrav", "braidpath", "walkterrain", "locomotion", "lane"}
+                                          "motion_io", "humanoid", "agv", "carla", "town", "japan", "commonroad", "pegsim", "tacsim", "tacslip", "tactorque", "roughcontact", "puck", "armkin", "pegfail", "granular", "tacscalib", "pegtactile", "cutting", "diabolo", "tacdome", "pegsym", "polish", "scoop", "grind", "pharma", "ozaki", "swarmflow", "liquid_vessel", "smoke_transport", "shallow_water", "duct_flow", "pxrd", "doseunif", "cuttouch", "roverslip", "polygrav", "braidpath", "walkterrain", "locomotion", "lane"}
     # 288 → 292: gs_read_file + 動きのデータの入口 3(read_bvh / read_events / events_to_frames、2026-10-03)
     # 292 → 296: 歩くヒューマノイド 4(humanoid_clip_mesh / world_pose_humanoid / humanoid_impostors / world_camera_impostors)
     # 296 → 309: 工場・倉庫の AGV の群れ 13(agvfleet: 格子・CBS / 焦点探索 / 結合 A* / 優先度付き・ADG・VDA 5050)
@@ -64,7 +64,8 @@ def test_the_ledger_lists_every_op_and_nothing_is_missing():
     # 754 → 757: 煙の移流と拡散 3(scalartransport、2026-12-27。numpy)
     # 757 → 759: 浅い水 2(shallowwater、2026-12-27。numpy)
     # 786 → 787: 管と溝の流れ 1(ductflow、2026-12-28。numpy + scipy)
-    assert len(opsdrive.OPSDRIVE) == 787
+    # 787 → 789: 粗い面の弾性接触と漏れ 2(roughcontact、2026-12-29。numpy + scipy)
+    assert len(opsdrive.OPSDRIVE) == 789
     # 台帳の op は実装モジュールの __all__ に在る(逆は要らない: 補助関数は台帳に載せない)
     import drivecourse, driveworld, lidarsim, drivettc, rsssafety, driveterrain, ballistics, balltrack, ballworld, racket
     import roadjp
@@ -144,7 +145,7 @@ def test_the_typed_catalog_declares_the_family():
     import typed_catalog as tc
 
     rows = [r for r in tc.catalog() if r[1] == "drive"]
-    assert len(rows) == 787
+    assert len(rows) == 789
     assert {r[3] for r in rows} == {"table", "image2d", "signal", "matrix", "scalar", "any", "points", "rgba", "rgb", "voxel", "normalmap",
                                  "depth", "mask", "measurement", "keypoints"}
 

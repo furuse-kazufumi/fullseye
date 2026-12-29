@@ -23805,6 +23805,24 @@
    "de": "0. und 1. Moment eines Drucks p (n, n) [Pa] auf einem Gitter: ``P`` = Σ p h² [N], ``M1`` = Σ (x, y) p h² [N·m], ``tau`` = (−M1_y, M1_x) (z zeigt vom Gel zum Objekt; Moment der Kraft −ẑ p, mit der das Objekt auf das Gel drückt). **Raises** ValueError: Formen unterschiedlich, pitch ≤ 0.",
    "hi": "grid पर pressure p (n, n) [Pa] के 0th और 1st moments: ``P`` = Σ p h² [N], ``M1`` = Σ (x, y) p h² [N·m], ``tau`` = (−M1_y, M1_x) (z gel से object की ओर; object द्वारा gel को दबाने वाले बल −ẑ p का moment)। **Raises** ValueError: shapes अलग, pitch ≤ 0।"
   },
+  "drive/love_kernel": {
+   "fp": "bde8d19509c7",
+   "en": "Return the square-pixel half-space compliance on a doubled FFT grid.",
+   "zh": "在倍尺寸 FFT 网格上返回正方形像素的弹性半空间柔度。",
+   "tw": "在倍尺寸 FFT 網格上傳回正方形像素的彈性半空間柔度。",
+   "ko": "두 배 크기의 FFT 격자에서 정사각형 픽셀에 대한 탄성 반공간의 컴플라이언스를 반환한다.",
+   "de": "Gibt die Nachgiebigkeit eines elastischen Halbraums für quadratische Pixel auf einem verdoppelten FFT-Gitter zurück.",
+   "hi": "दोगुने FFT ग्रिड पर वर्गाकार पिक्सेल के लिए प्रत्यास्थ अर्ध-स्थान की अनुपालकता लौटाता है।"
+  },
+  "drive/rough_contact": {
+   "fp": "fd380875f859",
+   "en": "Solve elastic contact between facing rough surfaces and assess leakage using the sampling pitch and height uncertainty.",
+   "zh": "求解相对粗糙表面的弹性接触，并依据采样间距和高度误差判断是否存在泄漏路径。",
+   "tw": "求解相對粗糙表面的彈性接觸，並依據取樣間距與高度誤差判斷是否存在洩漏路徑。",
+   "ko": "마주 보는 거친 표면의 탄성 접촉을 풀고 표본 간격과 높이 오차를 고려해 누설 경로를 판정한다.",
+   "de": "Berechnet den elastischen Kontakt gegenüberliegender rauer Oberflächen und prüft den Leckpfad anhand von Abtastabstand und Höhenunsicherheit.",
+   "hi": "आमने-सामने की खुरदरी सतहों के प्रत्यास्थ संपर्क का हल निकालता है और नमूना दूरी व ऊँचाई की अनिश्चितता के आधार पर रिसाव का आकलन करता है।"
+  },
   "drive/boussinesq_kernel": {
    "fp": "6569a677cd2d",
    "en": "Discrete kernel (2n grid, already rfft2-transformed) of the surface displacement produced by normal pressure (uniform 1 Pa on 1 pixel = pitch²): ``Kx`` = ū_x, ``Ky`` = ū_y (tangential, −(1−2ν)/(4πG) · x/r² and y/r², point-load solution of Johnson 1985 §3.2), and with ``with_uz`` also ``Kz`` = ū_z ((1−ν)/(2πGr)). Pixel-averaged (sub² subsamples). Center pixel: ∫□ x/r² dA = 0 (odd function), ∫□ 1/r dA = 4h ln(1+√2) (analytic value). Normal-load counterpart built the same way as :func:`tacslip.cerruti_kernel` (tangential → tangential). **Raises** ValueError: n < 8, pitch, G ≤ 0, ν outside [0, 0.5].",
