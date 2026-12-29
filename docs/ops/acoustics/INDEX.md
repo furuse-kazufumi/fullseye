@@ -1,4 +1,4 @@
-# ACOUSTICS operator help — 27 ops in 7 categories
+# ACOUSTICS operator help — 28 ops in 7 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/acoustics/<category>/<op>.md` を走査。
 
@@ -16,9 +16,9 @@
 
 [coherence](dual/coherence.md) · [gcc_delay](dual/gcc_delay.md) · [transfer_function](dual/transfer_function.md)
 
-### level (6)
+### level (7)
 
-[apply_weighting](level/apply_weighting.md) · [equivalent_level](level/equivalent_level.md) · [octave_bands](level/octave_bands.md) · [octave_spectrum](level/octave_spectrum.md) · [percentile_level](level/percentile_level.md) · [weighting_response](level/weighting_response.md)
+[apply_weighting](level/apply_weighting.md) · [calibrate_sound_pressure](level/calibrate_sound_pressure.md) · [equivalent_level](level/equivalent_level.md) · [octave_bands](level/octave_bands.md) · [octave_spectrum](level/octave_spectrum.md) · [percentile_level](level/percentile_level.md) · [weighting_response](level/weighting_response.md)
 
 ### order (2)
 

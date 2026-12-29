@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 58,461건** — 1.4.0에 포함, commit `fea650a75a`, 2026-12-30에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
+**회귀 테스트 58,533건** — 1.4.2에 포함, commit `7859657c2d`, 2026-12-30에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -106,7 +106,7 @@ lang: ko
 
 ### 검증 단계
 
-능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.0)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
+능력 102건을 무엇으로 확인했는지에 따라 나눈 수(`docs/maturity.json`, 현재 트리(pyproject 버전 1.4.2)에서 `tools/gen_maturity.py`가 생성. 단계 정의는 [MATURITY.md](MATURITY.md)).
 
 | 단계 | 의미 | 능력 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: ko
 | `validated-public-real-data` | 공개 실측 데이터를 쓰는 예가 게이트에서 실제로 실행됨 | 9 |
 | `validated-hardware` | 실기로 검증(외부 보고를 수리한 경우에만) | 0 |
 
-예 547건 중 게이트가 실제로 실행하는 것은 542건.
+예 548건 중 게이트가 실제로 실행하는 것은 543건.
 
 ### 버전별 연산자 수
 
@@ -137,9 +137,9 @@ lang: ko
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.11 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 56,683 |
 | 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
+| 1.4.2 | 2026-12-30 | 4,069 | 3,103 | 1,017 | 320 | 58,533 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -566,11 +566,11 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 ## 연산자 찾기
 
-**4,073개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
+**4,075개의 연산자 노트**(호출 형식, 타입 계약, HALCON 대응, 참고문헌, 출처)와 **73개의 패밀리 가이드**가 있습니다. 차원별 입구:
 
-**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3101/3101, 한 줄 파사드 `fullseye.<이름>` 873/1778 — **파사드는 아직 절반**.
+**실측 커버리지**: 진화 연산자 949/949, 타입 원장 3103/3103, 한 줄 파사드 `fullseye.<이름>` 875/1780 — **파사드는 아직 절반**.
 
-**내용 실측**: 4073건 중 실행 가능한 예제가 붙은 것은 **3976**건(97건은 없음), 사용법이 120자 이상인 것은 **3883**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4073건 모두.
+**내용 실측**: 4075건 중 실행 가능한 예제가 붙은 것은 **3978**건(97건은 없음), 사용법이 120자 이상인 것은 **3885**건(190건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4075건 모두.
 
 | 차원 | 연산자 수 | 입구 |
 |---|---:|---|
@@ -583,7 +583,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `spc` | 61 | [INDEX](ops/spc/INDEX.md) |
 | `annotate` | 59 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
-| `oned` | 51 | [INDEX](ops/oned/INDEX.md) |
+| `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
@@ -593,9 +593,9 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 | `calib` | 33 | [INDEX](ops/calib/INDEX.md) · [guide](ops/calib/guides/camera_calibration.md) |
 | `symbol` | 33 | [INDEX](ops/symbol/INDEX.md) · [guide](ops/symbol/guides/symbol_reading.md) |
 | `piv` | 32 | [INDEX](ops/piv/INDEX.md) · [guide](ops/piv/guides/piv_displacement.md) |
+| `acoustics` | 28 | [INDEX](ops/acoustics/INDEX.md) · [guide](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `conngraph` | 28 | [INDEX](ops/conngraph/INDEX.md) · [guide](ops/conngraph/guides/conngraph.md) |
 | `fileio` | 28 | [INDEX](ops/fileio/INDEX.md) |
-| `acoustics` | 27 | [INDEX](ops/acoustics/INDEX.md) · [guide](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `dem` | 25 | [INDEX](ops/dem/INDEX.md) · [guide](ops/dem/guides/dem_terrain_analysis.md) |
 | `printpath` | 23 | [INDEX](ops/printpath/INDEX.md) · [guide](ops/printpath/guides/printpath.md) |
 | `flyvision` | 22 | [INDEX](ops/flyvision/INDEX.md) · [guide](ops/flyvision/guides/fly_vision.md) |
@@ -861,7 +861,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 문서 지도 — 전 371건
 
-**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,073건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
+**색인에서 닿지 않는 문서를 만들지 않기** 위한 전체 지도입니다(`docs/ops/`의 연산자 노트 4,075건과 패밀리 가이드 73건은 위의 「연산자 찾기」에서, 기사는 [articles/](articles/README.md)에서). **본문은 대부분 일본어입니다.**
 
 **Getting started**(13)
 

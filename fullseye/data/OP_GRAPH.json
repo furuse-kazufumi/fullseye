@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3834,
+    "executable": 3836,
     "reasons": {
-      "python_signature": 2867,
+      "python_signature": 2869,
       "registry": 966
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4071,
+    "edges": 4073,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2787
+    "conversion_edge_incidence": 2790
   },
   "nodes": [
     {
@@ -1041,7 +1041,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 86,
-      "consumed_by": 73,
+      "consumed_by": 74,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1393,7 +1393,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 167,
-      "consumed_by": 448,
+      "consumed_by": 450,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,7 +1480,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1453,
+      "produced_by": 1455,
       "consumed_by": 704,
       "generator": true,
       "type_check": true,
@@ -45035,6 +45035,119 @@
             "inputs": [
               "have:table"
             ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00004"
+    },
+    {
+      "op": "signal_level_intervals",
+      "inputs": [
+        "pairs"
+      ],
+      "output": "table",
+      "category": "1d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00004"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00004"
+        }
+      ],
+      "runtime_target": {
+        "module": "dsp",
+        "callable": "signal_level_intervals"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "dsp",
+        "callable": "signal_level_intervals",
+        "isolation": "worker",
+        "ledger_module": "ops1d",
+        "ledger_table": "OPS1D",
+        "key": "signal_level_intervals",
+        "data_names": [
+          "pairs"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "lower",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "upper",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "min_duration",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "max_gap",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "signal_level_intervals",
+            "inputs": [
+              "have:pairs"
+            ],
+            "params": {
+              "upper": -30.0,
+              "min_duration": 1.0
+            }
           }
         ]
       },
@@ -120640,6 +120753,155 @@
             ],
             "params": {
               "rate": 1.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00013"
+    },
+    {
+      "op": "calibrate_sound_pressure",
+      "inputs": [
+        "signal",
+        "signal"
+      ],
+      "output": "table",
+      "category": "acoustics",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00013"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00013"
+        }
+      ],
+      "input_roles": [
+        "x",
+        "calibration"
+      ],
+      "runtime_target": {
+        "module": "acoustics",
+        "callable": "calibrate_sound_pressure"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "acoustics",
+        "callable": "calibrate_sound_pressure",
+        "isolation": "worker",
+        "ledger_module": "opsacoustics",
+        "ledger_table": "OPSACOUSTICS",
+        "key": "calibrate_sound_pressure",
+        "data_names": [
+          "x",
+          "calibration"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "rate",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tone_hz",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "Hz",
+          "default": null
+        },
+        {
+          "name": "level_db_spl",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "clip_level",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "calibrator_uncertainty_db",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "min_tone_snr_db",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 20.0
+        },
+        {
+          "name": "max_gain_spread_db",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.5
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "calibrate_sound_pressure",
+            "inputs": [
+              "have:signal",
+              "have:signal"
+            ],
+            "params": {
+              "rate": 512.0,
+              "tone_hz": 128.0,
+              "level_db_spl": 94.0,
+              "calibrator_uncertainty_db": 0.1
             }
           }
         ]

@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [acoustic_condition_monitoring]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # percentile_level — ACOUSTICS `level` op
@@ -74,7 +74,7 @@ the same number while still looking like a statistic), ``ref <= 0``.
 
 ## 同カテゴリ(`level`)
 
-[octave_bands](octave_bands.md) · [octave_spectrum](octave_spectrum.md) · [weighting_response](weighting_response.md) · [apply_weighting](apply_weighting.md) · [equivalent_level](equivalent_level.md)
+[octave_bands](octave_bands.md) · [octave_spectrum](octave_spectrum.md) · [weighting_response](weighting_response.md) · [apply_weighting](apply_weighting.md) · [equivalent_level](equivalent_level.md) · [calibrate_sound_pressure](calibrate_sound_pressure.md)
 
 ---
 *Provenance: acoustics.py — ACOUSTICS operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -2356,8 +2356,11 @@ def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_
     gain_db = level + 20 * (np.log10(20e-6) - np.log10(rms))
     with np.errstate(over="ignore", under="ignore"):
         gain = float(np.power(10.0, gain_db / 20))
+    if not np.isfinite(gain) or gain <= 0:
+        raise ValueError(f"{op}: pressure scale is outside the numeric range")
+    with np.errstate(over="ignore", under="ignore"):
         pressure = signal * gain
-    if not np.isfinite(gain) or gain <= 0 or not np.all(np.isfinite(pressure)):
+    if not np.all(np.isfinite(pressure)):
         raise ValueError(f"{op}: pressure scale is outside the numeric range")
     if np.any((signal != 0) & (pressure == 0)):
         raise ValueError(f"{op}: pressure is outside the numeric range")

@@ -8,7 +8,7 @@ gpu: なし
 examples: [example_curved_width]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # measure_curved_width — MEASURE1D `caliper` op

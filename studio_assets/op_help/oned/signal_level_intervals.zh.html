@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">signal_level_intervals — ONED <code style="color:#22d3bf">signal</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">pairs</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.signal_level_intervals(pairs, *, lower: &#x27;float | None&#x27; = None, upper: &#x27;float | None&#x27; = None, min_duration: &#x27;float&#x27; = 0.0, max_gap: &#x27;float&#x27; = 0.0)</code>(要直接调用实现,<code style="color:#22d3bf">import dsp; dsp.signal_level_intervals(pairs, *, lower: &#x27;float | None&#x27; = None, upper: &#x27;float | None&#x27; = None, min_duration: &#x27;float&#x27; = 0.0, max_gap: &#x27;float&#x27; = 0.0)</code>;从台账取用则 <code style="color:#22d3bf">ops1d.get(&quot;signal_level_intervals&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>查找采样电平低于下限或高于上限的时间区间。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>時刻とレベルの対から、下限未満・上限超過の区間を測る。</p>
+<p>Pass (seconds, level) pairs in strictly increasing time order. The level at row i holds over [time[i], time[i+1]). The last time closes the record. Use at least one limit. Comparisons are strict; equality is in range. Merge same-direction runs across in-range gaps &lt;= max_gap seconds, then discard runs shorter than min_duration seconds. An opposite excursion always breaks the merge, even if subsequently discarded as too short.</p>
+<p>Returns parallel columns start, end, duration (seconds), direction (+1 above, -1 below), peak (maximum above or minimum below), and mean (time-weighted arithmetic mean including bridged gaps). Output levels retain input units; averaging dB here does not compute Leq. No events gives empty columns. Raises ValueError for invalid pairs, limits or times. 標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。同方向の区間だけを結合し、結合後に継続時間を判定する。平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:machine_sound_changes">machine_sound_changes</a> — <code style="color:#22d3bf">py -3.11 examples/machine_sound_changes.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="oponed:spectrogram_calibrated">spectrogram_calibrated</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">signal</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:lowpass">lowpass</a> · <a style="color:#22d3bf" href="oponed:highpass">highpass</a> · <a style="color:#22d3bf" href="oponed:bandpass">bandpass</a> · <a style="color:#22d3bf" href="oponed:envelope">envelope</a> · <a style="color:#22d3bf" href="oponed:rms">rms</a> · <a style="color:#22d3bf" href="oponed:local_std">local_std</a> · <a style="color:#22d3bf" href="oponed:quantize">quantize</a> · <a style="color:#22d3bf" href="oponed:companding_mu_law">companding_mu_law</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dsp.py — ONED 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

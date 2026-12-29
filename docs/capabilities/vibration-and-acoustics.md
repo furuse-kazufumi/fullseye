@@ -4,7 +4,7 @@ title: 振動と音から異常を診断する
 title_en: Diagnose faults from vibration and sound
 category: 波と信号
 ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spectrum, spectrum, read_wav_channels, spectrogram_calibrated, calibrate_sound_pressure, signal_level_intervals]
-examples: [poc_bearing_diagnosis, poc_rail_corrugation, machine_sound_changes]
+examples: [poc_bearing_diagnosis, poc_rail_corrugation]
 version: 0.1.11
 inputs: [signal]
 pipeline: [bandpass, envelope, envelope_spectrum, find_peaks, bearing_defect_frequencies]
@@ -94,6 +94,8 @@ For signed full-scale PCM from `read_wav_channels`, use `clip_level=1 - 2.0**(1 
 `signal_level_intervals` は、始点・終点・継続時間・方向・ピーク・時間加重平均を返します。最後に観測終了の時刻を置きます。閾値に等しい標本は範囲内です。
 
 `signal_level_intervals` turns time and level pairs into start, end, duration, direction, peak and time-weighted mean columns. Supply the terminal time as the final row. Same-direction runs can bridge short in-range gaps. Apply the duration limit after joining them. For dB inputs, compute Leq from mean band power separately.
+
+For MCP, import the two calibration inputs as separate `signal` envelopes and pass their handles in measurement/calibrator order to `fullseye_pipeline`. Import interval inputs as a `pairs` envelope with two columns, time in seconds and level in the supplied units.
 
 ```powershell
 $env:PYTHONPATH = (Get-Location).Path

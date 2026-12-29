@@ -1,8 +1,8 @@
 {
- "n_ops": 4067,
+ "n_ops": 4069,
  "tiers": {
   "color": 12,
-  "ledger": 3101,
+  "ledger": 3103,
   "nary": 17,
   "registry": 937
  },
@@ -4057,6 +4057,21 @@
     "scalar"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "calibrate_sound_pressure",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "table",
+   "category": "level",
+   "tier": "ledger",
+   "ledger": "opsacoustics",
+   "dim": "acoustics",
+   "in_sorts": [
+    "signal",
+    "signal"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "calibration_error_map",
@@ -35112,6 +35127,20 @@
    "dim": "drive",
    "in_sorts": [],
    "gpu_tier": "none"
+  },
+  {
+   "name": "signal_level_intervals",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "signal",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "pairs"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "signal_phase_plan",

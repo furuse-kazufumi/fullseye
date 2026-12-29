@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2265 |
-| `partial` | 684 |
+| `suitable` | 2266 |
+| `partial` | 685 |
 | `none` | 1069 |
-| **合計** | **4067** |
+| **合計** | **4069** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2314**
-- **GPU 対応率 = 7.0%** (161 / 2314)
+- `required` + `suitable`: **2315**
+- **GPU 対応率 = 7.0%** (161 / 2315)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -107,6 +107,7 @@
 | illumination | 1 | 4 | 1 | 8 | 14 |
 | pxrd | 0 | 6 | 0 | 8 | 14 |
 | restoration | 0 | 14 | 0 | 0 | 14 |
+| signal | 0 | 11 | 2 | 1 | 14 |
 | stats | 0 | 7 | 7 | 0 | 14 |
 | agv | 0 | 5 | 0 | 8 | 13 |
 | course | 0 | 2 | 0 | 11 | 13 |
@@ -119,7 +120,6 @@
 | noncoaxial | 0 | 1 | 0 | 12 | 13 |
 | oct | 0 | 3 | 0 | 10 | 13 |
 | polish | 0 | 10 | 0 | 3 | 13 |
-| signal | 0 | 11 | 1 | 1 | 13 |
 | synth | 0 | 9 | 4 | 0 | 13 |
 | walkterrain | 0 | 13 | 0 | 0 | 13 |
 | 3d | 0 | 12 | 0 | 0 | 12 |
@@ -203,6 +203,7 @@
 | feature_register | 1 | 1 | 5 | 0 | 7 |
 | fiber | 0 | 0 | 2 | 5 | 7 |
 | gsplat | 4 | 0 | 0 | 3 | 7 |
+| level | 0 | 6 | 0 | 1 | 7 |
 | match_pose | 0 | 2 | 3 | 2 | 7 |
 | matched | 0 | 6 | 1 | 0 | 7 |
 | perceptual | 0 | 7 | 0 | 0 | 7 |
@@ -236,7 +237,6 @@
 | intensityreg | 0 | 6 | 0 | 0 | 6 |
 | interp_poly | 0 | 5 | 1 | 0 | 6 |
 | lensmerit | 0 | 0 | 0 | 6 | 6 |
-| level | 0 | 5 | 0 | 1 | 6 |
 | linescan | 0 | 1 | 0 | 5 | 6 |
 | match_localize | 0 | 5 | 1 | 0 | 6 |
 | material | 0 | 5 | 0 | 1 | 6 |

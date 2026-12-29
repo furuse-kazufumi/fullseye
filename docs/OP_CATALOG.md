@@ -915,9 +915,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4075 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 51 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(966 ops / 49 categories)
 
@@ -3523,7 +3523,7 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### rangedoppler / simulate(1)
 - `fmcw_beat_simulate` `入力なし → beatcube` GPU: なし — Synthesise the complex ``(A, C, S)`` beat cube for known targets. · 例: `fmcw_range_doppler`
 
-### acoustics(27 ops / 7 categories)
+### acoustics(28 ops / 7 categories)
 
 #### acoustics / bearing(4)
 - `bearing_defect_frequencies` `入力なし → table` GPU: なし — The four characteristic rates of a rolling-element bearing, from geometry. · 例: `acoustic_condition_monitoring`, `poc_bearing_diagnosis`, `poc_machine_condition_fusion`
@@ -3536,8 +3536,9 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `gcc_delay` `signal × signal → measurement` GPU: なし — 2 チャンネルの**到達時間差**を一般化相互相関(GCC)で測る。→ ``(delay, table)``。 · 例: `acoustic_condition_monitoring`
 - `transfer_function` `signal × signal → table` GPU: なし — Estimate ``H(f)`` with ``x`` in and ``y`` out, with its coherence. · 例: `acoustic_condition_monitoring`, `poc_leak_localization`
 
-#### acoustics / level(6)
+#### acoustics / level(7)
 - `apply_weighting` `signal → signal` GPU: あり(許可リスト) — Apply an A / C / Z frequency weighting to a signal, zero-phase. · 例: `acoustic_condition_monitoring`
+- `calibrate_sound_pressure` `signal × signal → table` GPU: なし — Convert recorded samples to pascals using a checked calibrator tone. · 例: `machine_sound_changes`
 - `equivalent_level` `signal → measurement` GPU: なし — The energy-equivalent level of a record, in dB relative to ``ref``. · 例: `acoustic_condition_monitoring`
 - `octave_bands` `入力なし → table` GPU: なし — Fractional-octave band centres and edges, from the defining construction. · 例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
 - `octave_spectrum` `signal → table` GPU: なし — Band levels in dB, summed over fractional-octave bands by Parseval. · 例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
@@ -3554,7 +3555,7 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### acoustics / transform(3)
 - `istft` `table → signal` GPU: なし — Invert :func:`stft` by weighted overlap-add — exactly. · 例: `acoustic_condition_monitoring`
-- `stft` `signal → table` GPU: なし — Short-time Fourier transform that keeps the phase and can be inverted. · 例: `acoustic_condition_monitoring`
+- `stft` `signal → table` GPU: なし — Short-time Fourier transform that keeps the phase and can be inverted. · 例: `acoustic_condition_monitoring`, `machine_sound_changes`
 - `stft_cola_check` `入力なし → table` GPU: なし — Does this (window, hop) pair satisfy COLA, and how exactly? · 例: `acoustic_condition_monitoring`
 
 #### acoustics / ultrasonic(7)
@@ -4134,7 +4135,7 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `spoon_tilt_dispense` `scalar × scalar × scalar × scalar → table` GPU: なし — 傾き θ で出た粉の割合(:func:`spoon_tilt_critical` と同じ 2 次元模型、厳密な ``tan(φ − θ)``)。 · 例: `poc_granular_heap_repose`
 
 #### drive / grind(13)
-- `ae_band_power` `signal × scalar → table` GPU: なし — AE の帯域電力を 2 通りで出す(一方は公開の解析コードの定義、他方は ``acoustics.stft`` の密度スペクトル)。 · 例: `poc_powder_grinding_ae`
+- `ae_band_power` `signal × scalar → table` GPU: なし — AE の帯域電力を 2 通りで出す(一方は公開の解析コードの定義、他方は ``acoustics.stft`` の密度スペクトル)。 · 例: `machine_sound_changes`, `poc_powder_grinding_ae`
 - `ae_read_csv` `any → signal` GPU: なし — AE の生の CSV(ヘッダ ``header_lines`` 行 + 1 行 1 標本の ADC 値)を電圧 [V] の信号にする。 · 例: `poc_powder_grinding_ae`
 - `ae_size_correspondence` `signal × signal → table` GPU: なし — AE の帯域電力と D50 の対応(単調性・相関・log–log の傾き α、``P ∝ D50^α``)。 · 例: `poc_powder_grinding_ae`
 - `breakage_first_order_fit` `signal × signal → table` GPU: なし — 一次の破砕速度 ``w(t) = w₀ exp(−S t)`` を当てる(Deniz 2004 の式 (2)、出典 Austin)。 · 例: `poc_powder_grinding_ae`
@@ -5631,7 +5632,7 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: なし — **前の測定と厳密に同じ条件で**もう一組を測る。 · 例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: なし — 報告を ``(名前, 値)`` の表にする ―― 条件の行も**必ず一緒に**並べる。 · 例: `image_quality_metrics`
 
-### oned(51 ops / 4 categories)
+### oned(52 ops / 4 categories)
 
 プロファイル/信号の 1-D op。源流は 2-D の measure1d・3-D の probe・音声/センサー系列(dsp)— 取り出した (x, y) 列を funct1d/dsp で加工して測る。
 
@@ -5675,7 +5676,7 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `psd_welch` `signal → pairs` GPU: あり(許可リスト) — Welch 法の片側 PSD を ``pairs``(周波数 [Hz], S [1/Hz])で返す。 · 例: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: あり(許可リスト) — 雑音の PSD で割って白色化する(``x_w = irfft(rfft(x)·√(2Δt/S(f)))``)。 · 例: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal(17)
+#### oned / signal(18)
 - `bandpass` `signal → signal` GPU: なし — Butterworth band-pass between *low* and *high* Hz. Both edges must be inside ``(0, rate/2)``; same length contract as :func:`lowpass`. · 例: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: なし — mu-law companding — the G.711 curve, used here on any 1-D signal. · 例: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: あり(許可リスト) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · 例: `coherence_scanning`, `poc_beam_modal_video`
@@ -5689,6 +5690,7 @@ _計 4073 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `resample` `signal → signal` GPU: あり(許可リスト) — Resample a signal to *new_rate* (Fourier method). · 例: `poc_driving_school`
 - `rms` `signal → measurement` GPU: なし — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · 例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: なし — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · 例: `gallery_oned_audio_funct`
+- `signal_level_intervals` `pairs → table` GPU: なし — Find intervals where a sampled level crosses a lower or upper limit. · 例: `machine_sound_changes`
 - `spectrogram` `signal → image2d` GPU: なし — STFT magnitude spectrogram -> ``(freqs, times, S)`` with ``S`` shape ``(n_freqs, n_frames)``. Hann-windowed; *hop* defaults to ``win//2``. · 例: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
 - `spectrogram_calibrated` `table → table` GPU: なし — Measure how loud each frequency is over time in one WAV channel. · 例: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: あり(許可リスト) — Raw one-sided magnitude spectrum -> ``(freqs, magnitude)`` (``np.fft.rfft``). · 例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`

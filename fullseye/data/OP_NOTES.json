@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4067,
- "n_notes": 4073,
+ "n_ops": 4069,
+ "n_notes": 4075,
  "notes": {
   "vol_dilate": [
    {
@@ -17754,6 +17754,16 @@
     "path": "docs/ops/acoustics/level/apply_weighting.md"
    }
   ],
+  "calibrate_sound_pressure": [
+   {
+    "op": "calibrate_sound_pressure",
+    "dim": "acoustics",
+    "category": "level",
+    "in": "signal × signal",
+    "out": "table",
+    "path": "docs/ops/acoustics/level/calibrate_sound_pressure.md"
+   }
+  ],
   "equivalent_level": [
    {
     "op": "equivalent_level",
@@ -34709,6 +34719,16 @@
     "in": "signal",
     "out": "table",
     "path": "docs/ops/oned/signal/signal_features.md"
+   }
+  ],
+  "signal_level_intervals": [
+   {
+    "op": "signal_level_intervals",
+    "dim": "oned",
+    "category": "signal",
+    "in": "pairs",
+    "out": "table",
+    "path": "docs/ops/oned/signal/signal_level_intervals.md"
    }
   ],
   "spectrogram": [

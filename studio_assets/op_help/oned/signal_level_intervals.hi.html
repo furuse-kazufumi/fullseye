@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">signal_level_intervals — ONED <code style="color:#22d3bf">signal</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">pairs</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.signal_level_intervals(pairs, *, lower: &#x27;float | None&#x27; = None, upper: &#x27;float | None&#x27; = None, min_duration: &#x27;float&#x27; = 0.0, max_gap: &#x27;float&#x27; = 0.0)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import dsp; dsp.signal_level_intervals(pairs, *, lower: &#x27;float | None&#x27; = None, upper: &#x27;float | None&#x27; = None, min_duration: &#x27;float&#x27; = 0.0, max_gap: &#x27;float&#x27; = 0.0)</code>, registry से लेना हो तो <code style="color:#22d3bf">ops1d.get(&quot;signal_level_intervals&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>नमूना स्तर के निचली सीमा से नीचे या ऊपरी सीमा से ऊपर रहने के अंतराल ढूँढ़ें।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>時刻とレベルの対から、下限未満・上限超過の区間を測る。</p>
+<p>Pass (seconds, level) pairs in strictly increasing time order. The level at row i holds over [time[i], time[i+1]). The last time closes the record. Use at least one limit. Comparisons are strict; equality is in range. Merge same-direction runs across in-range gaps &lt;= max_gap seconds, then discard runs shorter than min_duration seconds. An opposite excursion always breaks the merge, even if subsequently discarded as too short.</p>
+<p>Returns parallel columns start, end, duration (seconds), direction (+1 above, -1 below), peak (maximum above or minimum below), and mean (time-weighted arithmetic mean including bridged gaps). Output levels retain input units; averaging dB here does not compute Leq. No events gives empty columns. Raises ValueError for invalid pairs, limits or times. 標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。同方向の区間だけを結合し、結合後に継続時間を判定する。平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:machine_sound_changes">machine_sound_changes</a> — <code style="color:#22d3bf">py -3.11 examples/machine_sound_changes.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="oponed:spectrogram_calibrated">spectrogram_calibrated</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">signal</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:lowpass">lowpass</a> · <a style="color:#22d3bf" href="oponed:highpass">highpass</a> · <a style="color:#22d3bf" href="oponed:bandpass">bandpass</a> · <a style="color:#22d3bf" href="oponed:envelope">envelope</a> · <a style="color:#22d3bf" href="oponed:rms">rms</a> · <a style="color:#22d3bf" href="oponed:local_std">local_std</a> · <a style="color:#22d3bf" href="oponed:quantize">quantize</a> · <a style="color:#22d3bf" href="oponed:companding_mu_law">companding_mu_law</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dsp.py — ONED operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

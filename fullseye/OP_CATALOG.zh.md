@@ -917,9 +917,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4075 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 51 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -3525,7 +3525,7 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### rangedoppler / simulate (1)
 - `fmcw_beat_simulate` `无输入 → beatcube` GPU: 无 — 为已知目标合成复数 ``(A, C, S)`` 拍频立方体。 · 示例: `fmcw_range_doppler`
 
-### acoustics (27 ops / 7 categories)
+### acoustics (28 ops / 7 categories)
 
 #### acoustics / bearing (4)
 - `bearing_defect_frequencies` `无输入 → table` GPU: 无 — 由几何求滚动轴承的四个特征频率。 · 示例: `acoustic_condition_monitoring`, `poc_bearing_diagnosis`, `poc_machine_condition_fusion`
@@ -3538,8 +3538,9 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `gcc_delay` `signal × signal → measurement` GPU: 无 — 用广义互相关(GCC)测量 2 个通道的**到达时间差**。→ ``(delay, table)``。 · 示例: `acoustic_condition_monitoring`
 - `transfer_function` `signal × signal → table` GPU: 无 — 以 ``x`` 为输入、``y`` 为输出估计 ``H(f)``,并给出相干。 · 示例: `acoustic_condition_monitoring`, `poc_leak_localization`
 
-#### acoustics / level (6)
+#### acoustics / level (7)
 - `apply_weighting` `signal → signal` GPU: 有(许可列表) — 对信号施加 A / C / Z 频率计权,零相位。 · 示例: `acoustic_condition_monitoring`
+- `calibrate_sound_pressure` `signal × signal → table` GPU: 无 — 验证校准音后将录音样本换算为帕斯卡。 · 示例: `machine_sound_changes`
 - `equivalent_level` `signal → measurement` GPU: 无 — 记录的能量等效级,以 ``ref`` 为基准的 dB。 · 示例: `acoustic_condition_monitoring`
 - `octave_bands` `无输入 → table` GPU: 无 — 由定义的构造给出 1/N 倍频程的中心频率与带边。 · 示例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
 - `octave_spectrum` `signal → table` GPU: 无 — 按 Parseval 在 1/N 倍频程带内求和的 dB 带级。 · 示例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
@@ -3556,7 +3557,7 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### acoustics / transform (3)
 - `istft` `table → signal` GPU: 无 — 用加权重叠相加精确地逆 :func:`stft`。 · 示例: `acoustic_condition_monitoring`
-- `stft` `signal → table` GPU: 无 — 保留相位且可逆的短时傅里叶变换。 · 示例: `acoustic_condition_monitoring`
+- `stft` `signal → table` GPU: 无 — 保留相位且可逆的短时傅里叶变换。 · 示例: `acoustic_condition_monitoring`, `machine_sound_changes`
 - `stft_cola_check` `无输入 → table` GPU: 无 — 这组(窗, 跳距)是否满足 COLA,以及满足得有多精确。 · 示例: `acoustic_condition_monitoring`
 
 #### acoustics / ultrasonic (7)
@@ -4136,7 +4137,7 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `spoon_tilt_dispense` `scalar × scalar × scalar × scalar → table` GPU: 无 — 倾角 θ 下洒出的粉体比例(与 :func:`spoon_tilt_critical` 相同的 2 维模型，严格的 ``tan(φ − θ)``)。 · 示例: `poc_granular_heap_repose`
 
 #### drive / grind (13)
-- `ae_band_power` `signal × scalar → table` GPU: 无 — 以 2 种方式计算 AE 的频带功率(一种按公开分析代码的定义，另一种用 ``acoustics.stft`` 的密度谱)。 · 示例: `poc_powder_grinding_ae`
+- `ae_band_power` `signal × scalar → table` GPU: 无 — 以 2 种方式计算 AE 的频带功率(一种按公开分析代码的定义，另一种用 ``acoustics.stft`` 的密度谱)。 · 示例: `machine_sound_changes`, `poc_powder_grinding_ae`
 - `ae_read_csv` `any → signal` GPU: 无 — 将 AE 的原始 CSV(表头 ``header_lines`` 行 + 每 1 行 1 个样本的 ADC 值)转换为电压 [V] 信号。 · 示例: `poc_powder_grinding_ae`
 - `ae_size_correspondence` `signal × signal → table` GPU: 无 — AE 频带功率与 D50 的对应关系(单调性、相关性、log–log 斜率 α，``P ∝ D50^α``)。 · 示例: `poc_powder_grinding_ae`
 - `breakage_first_order_fit` `signal × signal → table` GPU: 无 — 拟合一阶破碎速率 ``w(t) = w₀ exp(−S t)``(Deniz 2004 的式 (2)，出处 Austin)。 · 示例: `poc_powder_grinding_ae`
@@ -5633,7 +5634,7 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: 无 — **在与上一次完全相同的条件下**测量另一组。 · 示例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: 无 — 把报告整理成 ``(名称, 数值)`` 的表 —— 描述测量条件的行**必定一并列出**。 · 示例: `image_quality_metrics`
 
-### oned (51 ops / 4 categories)
+### oned (52 ops / 4 categories)
 
 剖面/信号的 1-D op。来源是 2-D 的 measure1d、3-D 的 probe 以及音频/传感器序列(dsp)—— 用 funct1d/dsp 加工取出的 (x, y) 序列并进行测量。
 
@@ -5677,7 +5678,7 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `psd_welch` `signal → pairs` GPU: 有(许可列表) — Welch 法单边功率谱密度，以 pairs（频率 [Hz]，S [1/Hz]）返回。 · 示例: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: 有(许可列表) — 用噪声 PSD 做白化（x_w = irfft(rfft(x)·√(2Δt/S(f)))）。 · 示例: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal (17)
+#### oned / signal (18)
 - `bandpass` `signal → signal` GPU: 无 — *low* 与 *high* Hz 之间的巴特沃斯带通。两端都必须在 ``(0, rate/2)`` 之内；长度约定与 :func:`lowpass` 相同。 · 示例: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: 无 — μ 律压扩 —— 把 G.711 的曲线用于任意一维信号。 · 示例: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: 有(许可列表) — 经解析(希尔伯特)信号求振幅包络——敲击/冲击/声发射猝发的形状。 · 示例: `coherence_scanning`, `poc_beam_modal_video`
@@ -5691,6 +5692,7 @@ _共 4073 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `resample` `signal → signal` GPU: 有(许可列表) — 把信号重采样到 *new_rate*(傅里叶法)。 · 示例: `poc_driving_school`
 - `rms` `signal → measurement` GPU: 无 — RMS 电平。对整个信号为标量；给定 *frame* 时为逐帧数组(随时间变化的振动/能量包络)。 · 示例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: 无 — 用于异常检测的紧凑声学/振动特征向量：``rms``、``peak``、``crest_factor``、``zcr``、``spectral_centroid``(Hz)、``peak_freq``(Hz)、``bandwidth``(Hz)。全部有限——含 NaN / Inf 的样本会抛出 ``ValueError``，而不是产生 NaN 特征(自 2026-10-12 起空信号亦然；此前返回零)。 · 示例: `gallery_oned_audio_funct`
+- `signal_level_intervals` `pairs → table` GPU: 无 — 查找采样电平低于下限或高于上限的时间区间。 · 示例: `machine_sound_changes`
 - `spectrogram` `signal → image2d` GPU: 无 — STFT 幅度谱图 -> ``(freqs, times, S)``，``S`` 的形状为 ``(n_freqs, n_frames)``。加汉宁窗；*hop* 默认为 ``win//2``。 · 示例: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
 - `spectrogram_calibrated` `table → table` GPU: 无 — 测量 WAV 单个声道中各个频率的振幅如何随时间变化。 · 示例: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: 有(许可列表) — 原始单边幅度谱 -> ``(freqs, magnitude)``(``np.fft.rfft``)。 · 示例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`

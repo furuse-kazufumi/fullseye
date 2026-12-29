@@ -3,15 +3,16 @@
   "ja": "回帰テストの件数の実測。収集は環境(optional backend の有無)で変わり 40 秒ほどかかるので、regen_all --check では数えず、版ごとに測ってここに記録する。tests/test_trust_block.py が version を pyproject と照合するので、版を上げたら測り直すまで門が落ちる。",
   "en": "Measured regression-test count. Collection depends on the environment (which optional backends are installed) and takes about 40 s, so regen_all --check does not run it; it is measured per version and recorded here. tests/test_trust_block.py checks version against pyproject, so a version bump fails the gate until this is re-measured."
  },
- "version": "1.4.0",
- "count": 58461,
+ "version": "1.4.2",
+ "count": 58533,
  "date": "2026-12-30",
- "commit": "fea650a75a",
+ "commit": "7859657c2d",
  "relation": "in_release",
- "command": "PYTHONPATH=tests PYTHONUTF8=1 QT_QPA_PLATFORM=offscreen python -m pytest --collect-only -q -c pyproject.toml -p conftest -p no:xdist -p no:cacheprovider tests",
+ "command": "PYTHONPATH=<checkout>;<checkout>/tests PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONUTF8=1 QT_QPA_PLATFORM=offscreen python -m pytest --collect-only -q -c pyproject.toml -p conftest -p no:xdist -p no:cacheprovider --basetemp _cx/sound2-collect tests",
+ "additional_collection": "The base collection counted 58,531 cases. Counting tests/test_jsonio.py with --collect-only -k pairs after adding the pairs bridge measured two additional cases.",
  "environment": {
   "os": "Windows 11",
   "python": "3.11.9",
-  "optional_backends": "Windows release-verification environment (OpenCV, kornia, mahotas, SimpleITK, PyWavelets, scikit-image, torch CPU build and PySide6 installed; CuPy not installed); collection includes the optional backends available in this environment"
+  "optional_backends": "OpenCV, kornia, mahotas, SimpleITK, PyWavelets, scikit-image, torch 2.15.0 and PySide6 present. CuPy absent."
  }
 }

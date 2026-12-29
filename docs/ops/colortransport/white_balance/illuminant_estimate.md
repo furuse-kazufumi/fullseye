@@ -8,7 +8,7 @@ gpu: なし
 examples: [color_inspection_under_changing_light, poc_white_balance]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # illuminant_estimate — COLORTRANSPORT `white_balance` op

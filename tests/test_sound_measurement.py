@@ -122,6 +122,8 @@ def test_mcp_sample_is_executable_and_keeps_the_measurement(name, tmp_path):
         expected = samples[0] * (20e-6 * 10 ** (94 / 20)) / (0.25 / np.sqrt(2))
         np.testing.assert_allclose(result["pressure_pa"], expected, rtol=1e-13, atol=0)
     else:
+        with pytest.raises(ValueError, match="last axis of 2"):
+            fs.to_jsonable(np.zeros((2, 3)), "pairs")
         np.testing.assert_array_equal(result["start"], [1])
         np.testing.assert_array_equal(result["end"], [3])
         np.testing.assert_array_equal(result["peak"], [-18])

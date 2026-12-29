@@ -917,9 +917,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4073 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4075 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 51 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 793 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -3525,7 +3525,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### rangedoppler / simulate (1)
 - `fmcw_beat_simulate` `no input → beatcube` GPU: none — Synthesise the complex ``(A, C, S)`` beat cube for known targets. · examples: `fmcw_range_doppler`
 
-### acoustics (27 ops / 7 categories)
+### acoustics (28 ops / 7 categories)
 
 #### acoustics / bearing (4)
 - `bearing_defect_frequencies` `no input → table` GPU: none — The four characteristic rates of a rolling-element bearing, from geometry. · examples: `acoustic_condition_monitoring`, `poc_bearing_diagnosis`, `poc_machine_condition_fusion`
@@ -3538,8 +3538,9 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `gcc_delay` `signal × signal → measurement` GPU: none — Measures the **time difference of arrival** between 2 channels by generalized cross-correlation (GCC). → ``(delay, table)``. · examples: `acoustic_condition_monitoring`
 - `transfer_function` `signal × signal → table` GPU: none — Estimate ``H(f)`` with ``x`` in and ``y`` out, with its coherence. · examples: `acoustic_condition_monitoring`, `poc_leak_localization`
 
-#### acoustics / level (6)
+#### acoustics / level (7)
 - `apply_weighting` `signal → signal` GPU: yes (allow-list) — Apply an A / C / Z frequency weighting to a signal, zero-phase. · examples: `acoustic_condition_monitoring`
+- `calibrate_sound_pressure` `signal × signal → table` GPU: none — Convert recorded samples to pascals using a checked calibrator tone. · examples: `machine_sound_changes`
 - `equivalent_level` `signal → measurement` GPU: none — The energy-equivalent level of a record, in dB relative to ``ref``. · examples: `acoustic_condition_monitoring`
 - `octave_bands` `no input → table` GPU: none — Fractional-octave band centres and edges, from the defining construction. · examples: `acoustic_condition_monitoring`, `poc_rail_corrugation`
 - `octave_spectrum` `signal → table` GPU: none — Band levels in dB, summed over fractional-octave bands by Parseval. · examples: `acoustic_condition_monitoring`, `poc_rail_corrugation`
@@ -3556,7 +3557,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 
 #### acoustics / transform (3)
 - `istft` `table → signal` GPU: none — Invert :func:`stft` by weighted overlap-add — exactly. · examples: `acoustic_condition_monitoring`
-- `stft` `signal → table` GPU: none — Short-time Fourier transform that keeps the phase and can be inverted. · examples: `acoustic_condition_monitoring`
+- `stft` `signal → table` GPU: none — Short-time Fourier transform that keeps the phase and can be inverted. · examples: `acoustic_condition_monitoring`, `machine_sound_changes`
 - `stft_cola_check` `no input → table` GPU: none — Does this (window, hop) pair satisfy COLA, and how exactly? · examples: `acoustic_condition_monitoring`
 
 #### acoustics / ultrasonic (7)
@@ -4136,7 +4137,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `spoon_tilt_dispense` `scalar × scalar × scalar × scalar → table` GPU: none — Fraction of powder dispensed at tilt θ (same 2-D model as :func:`spoon_tilt_critical`, exact ``tan(φ − θ)``). · examples: `poc_granular_heap_repose`
 
 #### drive / grind (13)
-- `ae_band_power` `signal × scalar → table` GPU: none — Computes the AE band power in 2 ways (one with the definition from the published analysis code, the other from the density spectrum of ``acoustics.stft``). · examples: `poc_powder_grinding_ae`
+- `ae_band_power` `signal × scalar → table` GPU: none — Computes the AE band power in 2 ways (one with the definition from the published analysis code, the other from the density spectrum of ``acoustics.stft``). · examples: `machine_sound_changes`, `poc_powder_grinding_ae`
 - `ae_read_csv` `any → signal` GPU: none — Converts a raw AE CSV (``header_lines`` header rows + 1 ADC sample per 1 row) into a voltage signal [V]. · examples: `poc_powder_grinding_ae`
 - `ae_size_correspondence` `signal × signal → table` GPU: none — Correspondence between AE band power and D50 (monotonicity, correlation, log–log slope α, ``P ∝ D50^α``). · examples: `poc_powder_grinding_ae`
 - `breakage_first_order_fit` `signal × signal → table` GPU: none — Fits the first-order breakage rate ``w(t) = w₀ exp(−S t)`` (Deniz 2004, Eq. (2); source: Austin). · examples: `poc_powder_grinding_ae`
@@ -5633,7 +5634,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: none — Measure another pair **under exactly the same conditions as the previous measurement**. · examples: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: none — Turn a report into a ``(name, value)`` table — the rows describing the conditions are **always listed with it**. · examples: `image_quality_metrics`
 
-### oned (51 ops / 4 categories)
+### oned (52 ops / 4 categories)
 
 1-D ops for profiles / signals. Their sources are 2-D measure1d, 3-D probe and audio / sensor series (dsp) — the extracted (x, y) sequence is processed with funct1d/dsp and measured.
 
@@ -5677,7 +5678,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `psd_welch` `signal → pairs` GPU: yes (allow-list) — One-sided Welch PSD as pairs (frequency [Hz], S [1/Hz]). · examples: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: yes (allow-list) — Whiten by the noise PSD (x_w = irfft(rfft(x)·√(2Δt/S(f)))). · examples: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal (17)
+#### oned / signal (18)
 - `bandpass` `signal → signal` GPU: none — Butterworth band-pass between *low* and *high* Hz. Both edges must be inside ``(0, rate/2)``; same length contract as :func:`lowpass`. · examples: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: none — mu-law companding — the G.711 curve, used here on any 1-D signal. · examples: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: yes (allow-list) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · examples: `coherence_scanning`, `poc_beam_modal_video`
@@ -5691,6 +5692,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `resample` `signal → signal` GPU: yes (allow-list) — Resample a signal to *new_rate* (Fourier method). · examples: `poc_driving_school`
 - `rms` `signal → measurement` GPU: none — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · examples: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: none — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · examples: `gallery_oned_audio_funct`
+- `signal_level_intervals` `pairs → table` GPU: none — Find intervals where a sampled level crosses a lower or upper limit. · examples: `machine_sound_changes`
 - `spectrogram` `signal → image2d` GPU: none — STFT magnitude spectrogram -> ``(freqs, times, S)`` with ``S`` shape ``(n_freqs, n_frames)``. Hann-windowed; *hop* defaults to ``win//2``. · examples: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
 - `spectrogram_calibrated` `table → table` GPU: none — Measure how loud each frequency is over time in one WAV channel. · examples: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: yes (allow-list) — Raw one-sided magnitude spectrum -> ``(freqs, magnitude)`` (``np.fft.rfft``). · examples: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`

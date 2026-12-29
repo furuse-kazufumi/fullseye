@@ -1,4 +1,4 @@
-# ONED operator help — 51 ops in 4 categories
+# ONED operator help — 52 ops in 4 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/oned/<category>/<op>.md` を走査。
 
@@ -16,9 +16,9 @@
 
 [chirp_mass_from_track](matched/chirp_mass_from_track.md) · [chirp_newtonian](matched/chirp_newtonian.md) · [coincidence_delay](matched/coincidence_delay.md) · [matched_filter_snr](matched/matched_filter_snr.md) · [optimal_snr](matched/optimal_snr.md) · [psd_welch](matched/psd_welch.md) · [whiten_by_psd](matched/whiten_by_psd.md)
 
-### signal (17)
+### signal (18)
 
-[bandpass](signal/bandpass.md) · [companding_mu_law](signal/companding_mu_law.md) · [envelope](signal/envelope.md) · [find_peaks](signal/find_peaks.md) · [highpass](signal/highpass.md) · [local_std](signal/local_std.md) · [lowpass](signal/lowpass.md) · [peak_subbin](signal/peak_subbin.md) · [point_spectrum](signal/point_spectrum.md) · [quantize](signal/quantize.md) · [resample](signal/resample.md) · [rms](signal/rms.md) · [signal_features](signal/signal_features.md) · [spectrogram](signal/spectrogram.md) · [spectrogram_calibrated](signal/spectrogram_calibrated.md) · [spectrum](signal/spectrum.md) · [zero_crossing_rate](signal/zero_crossing_rate.md)
+[bandpass](signal/bandpass.md) · [companding_mu_law](signal/companding_mu_law.md) · [envelope](signal/envelope.md) · [find_peaks](signal/find_peaks.md) · [highpass](signal/highpass.md) · [local_std](signal/local_std.md) · [lowpass](signal/lowpass.md) · [peak_subbin](signal/peak_subbin.md) · [point_spectrum](signal/point_spectrum.md) · [quantize](signal/quantize.md) · [resample](signal/resample.md) · [rms](signal/rms.md) · [signal_features](signal/signal_features.md) · [signal_level_intervals](signal/signal_level_intervals.md) · [spectrogram](signal/spectrogram.md) · [spectrogram_calibrated](signal/spectrogram_calibrated.md) · [spectrum](signal/spectrum.md) · [zero_crossing_rate](signal/zero_crossing_rate.md)
 
 ---
 © 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.
