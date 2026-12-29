@@ -94,7 +94,7 @@ def _source_evidence(fn, depth=2):
                 module = fn.__globals__.get(node.func.value.id)
                 if inspect.ismodule(module):
                     callee = vars(module).get(node.func.attr)
-            if not inspect.isfunction(callee) or Path(callee.__code__.co_filename).parent != _ROOT:
+            if not inspect.isfunction(callee) or Path(callee.__code__.co_filename).resolve().parent != _ROOT:
                 continue
             # 実引数を仮引数へ対応 / Match directly forwarded positional and keyword arguments.
             positional = takewhile(lambda arg: not isinstance(arg, ast.Starred), node.args)
