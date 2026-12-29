@@ -18,7 +18,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Results that say why an answer is undecided
 
-- Eight new operators return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` `least_effort_pose` and `rough_contact` (inside `leak`). Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
+- Eight new operators and `light_plan` return the key `reasons`: `roundness_profile`, `apply_metrology_model_select`, `measure_curved_width`, `find_deformable_shape_model`, `edges_sub_pix_step`, `edges_color_sub_pix_dizenzo` `least_effort_pose` and `rough_contact` (inside `leak`). Each entry names the undecided result key, the cause, the numbers used and, where a test shows that it helps, a remedy. The list is empty when nothing is left open. Operators released before 1.4.0 are unchanged.
 - `fullseye.explain_result(result, lang="ja")` puts these entries into sentences in ja, en, de, hi, ko, zh or tw. For a result without the key it says that no reasons were recorded.
 
 ### CPU performance: the same answers in less time
@@ -62,6 +62,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### Added: arm postures chosen by weight
 
 - `least_effort_pose` picks, among the postures that reach a target, the one that needs the least gravity torque and joint travel. `gravity_torque`, `potential_energy` and `effort_cost` give the numbers behind the choice. The answers of `arm_ik`, `arm_ik_pen` and `arm_ik_numeric` are unchanged. See `examples/arm_effort.py`.
+
+### Added: choice of a light for a groove
+
+- `light_plan` ranks lights by how well they show a V groove of a given size on a height map, and checks whether first place holds under
+  finer calculation, more camera noise and changed groove dimensions. `settled` says whether it does. `height_render` makes the picture,
+  `groove` cuts the groove and `turn_light` turns a light around the camera axis. The scores come from a reflection model, not from
+  photographs. An unknown groove direction with three lights takes 7 to 22 s at 128 x 128 pixels. The docstring shows how to try fewer pixels.
+- `light_source`, `irradiance_map` and `defect_contrast` accept a custom pointing direction of any finite, nonzero length. Directions
+  of about 1e-170 or 1e170 and beyond were refused as "zero length" or silently gave a dark result.
 
 ### Suggestion box
 
