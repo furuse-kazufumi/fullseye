@@ -5082,7 +5082,7 @@ def _ops_accepting(rows, sort):
     rows = list(rows)
     if sort is None:
         return rows
-    return [r for r in rows if engine._compatible(sort, r.get("in_sort") or "")]
+    return [r for r in rows if engine._compatible(sort, r.get("in_sort") or "", r.get("name"))]
 
 
 #: 検索が空の時の op の一覧の先頭(この順)。続きは ``studio_search.STAPLES`` の各組の先頭の op(定番の表が正本)。

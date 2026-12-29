@@ -17,8 +17,6 @@ import os
 import sys
 import warnings
 
-from _data_kind import _warn_legacy
-
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -1799,6 +1797,7 @@ def __dir__():
 def __getattr__(name):
     """Module-level hook: only reached when ``name`` is NOT a real attribute."""
     if name == "JSON_SORTS":
+        from _data_kind import _warn_legacy        # here, not at the top: nothing may be imported before the MCP check of the package
         _warn_legacy(name, "JSON_DATA_KINDS")
         return JSON_DATA_KINDS
     hint = _NAME_HINTS.get(name)
