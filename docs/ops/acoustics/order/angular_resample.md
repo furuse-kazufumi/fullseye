@@ -8,13 +8,13 @@ gpu: なし
 examples: [acoustic_condition_monitoring]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # angular_resample — ACOUSTICS `order` op
 
 - **データ種**: `signal` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.angular_resample(x, rate, rpm, samples_per_rev=64)` (実装を直接呼ぶなら `import acoustics; acoustics.angular_resample(x, rate, rpm, samples_per_rev=64)`、台帳から引くなら `opsacoustics.get("angular_resample")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.angular_resample(x, rate, rpm, samples_per_rev=64, *, antialias=False)` (実装を直接呼ぶなら `import acoustics; acoustics.angular_resample(x, rate, rpm, samples_per_rev=64, *, antialias=False)`、台帳から引くなら `opsacoustics.get("angular_resample")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -43,6 +43,17 @@ not exposing a bare video adapter.) The dict carries ``signal``,
 provenance), ``mean_rpm``, ``max_order``.
 
 ``max_order`` is ``samples_per_rev / 2`` — the Nyquist of the *angle* axis.
+What the record holds above it folds back to a wrong lower order: at 3000 rpm
+a 2000 Hz tone is order 40 and reads as order 24 with 64 samples/rev. A
+``RuntimeWarning`` gives the ``samples_per_rev`` to use when more than 0.1 %
+of the power lies above ``max_order``. ``antialias=True`` takes that content
+out first, with a limit in Hz that follows the shaft speed; orders from 90 %
+of ``max_order`` are then reduced as well. The default will become ``True``
+in 2.0.0.
+
+最高の次数 ``samples_per_rev / 2`` より上の成分は、低い次数に折り返して見える。
+全体の強さの 0.1 % を超えると、要る ``samples_per_rev`` を警告で伝える。
+``antialias=True`` は、先にその成分を取り除く。
 
 Measured: a pure order-3.5 component on a 600 -> 1800 rpm ramp, resampled at
 64 samples/rev over 78 whole revolutions, reads amplitude 0.999371 in a

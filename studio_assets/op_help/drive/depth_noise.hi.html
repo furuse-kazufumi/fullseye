@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">depth_noise — DRIVE <code style="color:#22d3bf">robot_separation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.depth_noise(frames, *, max_range_mm=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import separation; separation.depth_noise(frames, *, max_range_mm=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;depth_noise&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>दीवार जैसे स्थिर दृश्य के लगभग 100 बार लिए गए चित्रों से depth का शोर मापता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>frames has the shape (pictures, height, width) in mm. 0, NaN and max_range_mm or more are missing. Returns sd_mm per pixel (NaN where fewer than half of the pictures have a value), median_sd_mm, noise_correlation_px and pixels. The width is the square root of the summed correlation between a pixel and the pixels around it. Drift of the whole picture counts as shared noise. Pass the results to separation_check. frames は (枚数, 高さ, 幅) の mm。0・NaN・max_range_mm 以上は欠測。画素ごとの標準偏差、その中央値、雑音の連動の幅、使えた画素数を返す。幅は、ある画素と周囲の画素の相関の和の平方根。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_cell_separation">robot_cell_separation</a> — <code style="color:#22d3bf">py -3.11 examples/robot_cell_separation.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">robot_separation</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:separation_check">separation_check</a> · <a style="color:#22d3bf" href="opdrive:separation_picture">separation_picture</a> · <a style="color:#22d3bf" href="opdrive:depth_image">depth_image</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: separation.py — DRIVE operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

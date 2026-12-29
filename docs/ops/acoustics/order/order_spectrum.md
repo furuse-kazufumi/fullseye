@@ -8,13 +8,13 @@ gpu: なし
 examples: [acoustic_condition_monitoring]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # order_spectrum — ACOUSTICS `order` op
 
 - **データ種**: `signal` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None, max_order=None, n_peaks=5)` (実装を直接呼ぶなら `import acoustics; acoustics.order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None, max_order=None, n_peaks=5)`、台帳から引くなら `opsacoustics.get("order_spectrum")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None, max_order=None, n_peaks=5, *, antialias=False)` (実装を直接呼ぶなら `import acoustics; acoustics.order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None, max_order=None, n_peaks=5, *, antialias=False)`、台帳から引くなら `opsacoustics.get("order_spectrum")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -44,6 +44,12 @@ height one bin away (measured 0.6370 at order 3.4937 and 0.6353 at 3.5063).
 Cropping to an **even** number of revolutions puts every half-integer order
 on a bin. The default is the largest whole number available; pass
 ``revolutions`` when the order you care about is fractional.
+
+Content above order ``samples_per_rev / 2`` folds back to a wrong lower order.
+A ``RuntimeWarning`` tells when that matters, and ``antialias=True`` takes the
+content out first (see :func:`angular_resample`).
+``samples_per_rev / 2`` 次より上の成分は折り返す。警告が出たら
+``samples_per_rev`` を上げるか、``antialias=True`` を使う。
 
 Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``; ``1/N``
 at the angular Nyquist ``samples_per_rev/2``),

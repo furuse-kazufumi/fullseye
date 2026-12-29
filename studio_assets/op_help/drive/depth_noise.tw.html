@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">depth_noise — DRIVE <code style="color:#22d3bf">robot_separation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.depth_noise(frames, *, max_range_mm=None)</code>(要直接呼叫實作,<code style="color:#22d3bf">import separation; separation.depth_noise(frames, *, max_range_mm=None)</code>;從台帳取用則 <code style="color:#22d3bf">opsdrive.get(&quot;depth_noise&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>用對靜止場景(如牆面)重複拍攝的約 100 張影像測量深度雜訊。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>frames has the shape (pictures, height, width) in mm. 0, NaN and max_range_mm or more are missing. Returns sd_mm per pixel (NaN where fewer than half of the pictures have a value), median_sd_mm, noise_correlation_px and pixels. The width is the square root of the summed correlation between a pixel and the pixels around it. Drift of the whole picture counts as shared noise. Pass the results to separation_check. frames は (枚数, 高さ, 幅) の mm。0・NaN・max_range_mm 以上は欠測。画素ごとの標準偏差、その中央値、雑音の連動の幅、使えた画素数を返す。幅は、ある画素と周囲の画素の相関の和の平方根。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_cell_separation">robot_cell_separation</a> — <code style="color:#22d3bf">py -3.11 examples/robot_cell_separation.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">robot_separation</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:separation_check">separation_check</a> · <a style="color:#22d3bf" href="opdrive:separation_picture">separation_picture</a> · <a style="color:#22d3bf" href="opdrive:depth_image">depth_image</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: separation.py — DRIVE 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

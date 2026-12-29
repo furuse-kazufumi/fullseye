@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_contour_measure, gray_subpixel_step]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.0  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # edges_sub_pix_step — 2D `contour` op
