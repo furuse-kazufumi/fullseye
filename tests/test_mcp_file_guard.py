@@ -327,8 +327,17 @@ def test_a_link_to_a_network_name_is_read_but_never_followed(cat, store, places,
 @pytest.mark.parametrize("tool, arguments", [
     ("load_image", {"kind": "table"}), ("load_image", {}), ("show", {}), ("windows", {"action": "save"})])
 def test_a_network_name_is_refused_without_a_look(cat, store, no_network, tool, arguments, name):
-    assert not _ask(cat, store, tool, path=name, **arguments)[0]
+    ok, text = _ask(cat, store, tool, path=name, **arguments)
+    assert not ok and "no window is open" not in text, text            # refused for the name, whether a window is open or not
     assert not no_network
+
+
+@pytest.mark.parametrize("name", ["//stand-in/share/a.npy", r"\\stand-in\share\a.npy", r"\\?\UNC\stand-in\share\a.npy"])
+def test_no_result_is_saved_under_a_network_name(store, places, no_network, name):
+    before = sorted(os.listdir(places[0]))
+    with pytest.raises(server.ArgError, match="only inside the folders"):
+        server._save_path(name, store)
+    assert sorted(os.listdir(places[0])) == before and not no_network
 
 
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a POSIX pipe")
