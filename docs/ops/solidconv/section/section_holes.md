@@ -26,19 +26,28 @@ rings are candidates. ``holes`` has fitted centres and diameters even when
 ``roundness_resolved`` is false. ``round_tol`` is the allowed radial deviation
 divided by the radius. ``roundness_mm`` is twice the largest radial deviation
 of the sampled boundary, including its chords. ``slots`` gives centre, full
-end-to-end length, width and axial angle in degrees modulo 180.
+end-to-end length, width, axial angle in degrees modulo 180, and signed
+``edge_distance_mm``. Slot clearance is the minimum distance from the fitted
+axis segment to the containing outline minus the fitted cap radius.
 
 Use ``uncertainty`` for absolute half-widths in the same units as the outputs.
 ``noise_mm`` is per-coordinate point standard deviation. Its default estimates
-noise. For a mesh, ``chord_error_mm`` is a maximum boundary sag. Signed edge
-distance and ligament use fitted circles, with ``None`` for ligaments between
-parts or on the diagonal. ``other_inner_rings`` counts non-circular outlines,
-including slots. Invalid cuts or the absence of a usable hole raise ``ValueError``.
+noise. For a mesh, give the maximum boundary sag as ``chord_error_mm``. With
+the default, noisy circles allow for straight facets consistent with the
+samples. This assumes the cut sampled the facet joins. Each fitted hole
+reports the sag allowance used. If the chord span cannot be bounded, supply
+the measured sag or use a finer cut. Signed edge distance and ligament use
+fitted circles, with ``None`` for ligaments between parts or on the diagonal.
+``other_inner_rings`` counts non-circular outlines, including slots. Invalid
+cuts, the absence of a usable hole, or a search that exceeds the 5 s work
+limit raise ``ValueError``.
 
 奇数深さの輪を穴として調べる。真円度が判定できなくても円の中心と直径を返す。長穴は中心、
-全長、幅、軸角を返す。縁までの距離とリガメントは当てはめた円に対する符号付きの寸法。
+全長、幅、軸角、直近の親輪郭までの符号付き距離を返す。長穴の縁距離は軸線分から縁までの最短距離から半径を引く。
+丸穴の縁距離とリガメントは当てはめた円に対する符号付きの寸法。
 ``uncertainty`` は各寸法の絶対誤差幅。``noise_mm`` は座標ごとの点雑音、
-``chord_error_mm`` はメッシュの弦の最大矢高。中心間距離は異なる部品間でも測る。
+``chord_error_mm`` はメッシュの弦の最大矢高。既定では弦の継ぎ目を観測した輪郭から矢高を囲み、
+上界が得られない穴には実測した矢高が必要。中心間距離は異なる部品間でも測る。探索時間は最大 5 秒。
 
 ## 参考(サンプルデータ・文献)
 

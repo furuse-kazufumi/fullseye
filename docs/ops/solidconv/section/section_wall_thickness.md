@@ -39,12 +39,13 @@ per boundary for mesh cuts. The absolute uncertainty also allows for detected
 arc chords, possible intersections of observed flats at missed corners, and
 numeric error. It presumes the same opposing features on the underlying
 surfaces. Invalid cuts and walls within the uncertainty raise
-``ValueError``. A cut cannot reveal features entirely between samples.
+``ValueError``. Large searches can refuse within the 5 s work limit. A cut
+cannot reveal features entirely between samples.
 
 閉じた輪の対向する接点で内接円の最小・最大直径を測る。接点、円の中心、直径のラベルを返す。
 ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
 ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
-誤差幅は同じ対向面が存在する前提で、弦の矢高と数値誤差も含む。未観測の形状は測れない。
+誤差幅は同じ対向面が存在する前提で、弦の矢高と数値誤差も含む。探索時間は最大 5 秒。未観測の形状は測れない。
 
 ## 参考(サンプルデータ・文献)
 
