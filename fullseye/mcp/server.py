@@ -44,8 +44,9 @@ from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_messag
 
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
+from . import files
 from .handles import IMAGE_EXT, PREFIX, HandleError, HandleStore, safe_exception_detail, value_nbytes
-from . import files, tables
+from . import tables
 from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation

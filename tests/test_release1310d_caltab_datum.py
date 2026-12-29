@@ -30,7 +30,9 @@ def test_dot_plate_gate_rechecks_the_exported_pose(offset, angles):
     rms = np.sqrt(np.mean(residuals**2))
     np.testing.assert_allclose(fit["residuals"], residuals, rtol=0, atol=1e-11)
     assert fit["reproj_rms"] == pytest.approx(rms, abs=1e-11)
-    assert rms > 2 * close["reproj_rms"]
+    # How far the rounding at this datum moves the pose depends on the platform (measured: 1.2 to 46 times the error at the
+    # local datum). The limit below lies between both errors, so only a gate on the returned pose refuses it.
+    assert rms > 1.05 * close["reproj_rms"]
     with pytest.raises(ValueError, match="returned pose reprojection RMS.*local plate datum"):
         caltab.find_marks_and_pose(image, K, shifted, max_reproj_rms=(rms + close["reproj_rms"]) / 2)
 

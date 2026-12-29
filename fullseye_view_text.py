@@ -34,8 +34,8 @@ from typing import NamedTuple
 import numpy as np
 
 import studio_theme
-import fullseye_view_tips as tips
 import fullseye_view_kinds as kinds
+import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
 
 KINDS = ("text", "table", "number", "graph")

@@ -206,7 +206,10 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
             "for b in w.switches.findChildren(QtWidgets.QToolButton)[1:]]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
     assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 5
-    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([147, 87], abs=1)      # then the button of the row itself and "?"
+    alone, room, width, words = person.does("[windows[1].help.toolButtonStyle() == QtCore.Qt.ToolButtonStyle.ToolButtonIconOnly, windows[1].help_room, "
+                                            "windows[1].help.width(), windows[1].help.fontMetrics().horizontalAdvance(windows[1].help.text())]")
+    assert room == width + 2 and (width == 26 if alone else width >= words + 26)      # "?" has its words where the font leaves room for them
+    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119 + room, 59 + room], abs=1)      # then the button of the row itself and "?"
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
         "Nothing is laid over this content", "Pin: it stays here until you close it", "Always in front"]
     assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True

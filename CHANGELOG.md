@@ -21,23 +21,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   open folders is refused without being contacted, also when the file list is made. On a local Windows disk a name that turns into a
   link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
   describes the limits.
-- `fullseye_show` sends every file name through the same entry. Earlier versions read a table, graph or text file outside the open folders
-  when its name stood in quotes, ended in a dot, had a space (text), or stood deeper in the value (`{"values": "x.csv"}`). The names inside of
-  a saved `.insets.json` are checked, too.
-- A video file that an AI opens with `fullseye_show` must begin like a file that holds the pictures itself: MP4, MOV, AVI, MKV, WebM, MPEG, WMV, FLV,
-  Ogg or Motion JPEG. A file that only lists other files (playlists and similar) is refused, whatever its ending. FFmpeg opened the files named in some
-  of these lists without the check of the open folders. `fullseye.show` and the command line open all of them as before.
-- Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
-  servers in one process start and end in any order.
-- Changed default in the MCP server only: a video whose beginning is damaged, a multipart `.mjpeg`, and Y4M, NUT, MXF or raw DV under another ending
-  are refused.
-- A command that an AI sends to a window (`fullseye_windows` with `action="do"`), such as `inset add {...}`, opens only files in the open folders.
-  The process with the windows keeps the same rule, and the answers show `<root>` in place of whole paths. `fullseye.windows("do", ...)` and the command line work as before.
+- The names inside of a saved `.insets.json` are checked by the MCP server, too.
 - When windows of an older version are still open, the MCP server sends them no command that may name a file; the answer asks for them to be closed. Showing,
   listing, placing and closing work with them as before.
-- A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
-- Without OpenCV, a jump in a video could show another frame than its number says (`.ts`, `.avi`, some `.mp4`) or fail (short `.mpg`, `.ts`, `.mjpeg`); the frame is right now, and
-  outside of MP4, MOV, MKV and WebM a jump reads from the beginning, which takes longer.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
@@ -71,7 +57,28 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   colour; a click in a bar of `combo` beside the mark of a line gives the bar; the note of a pie counts the slices that are drawn; a column of
   a file that has no number, named with `value=`, is a series of gaps.
 
-## 1.3.11 — 2027-01-01
+### Changed: "Ask an AI" of Fullseye Studio leaves out file names
+
+- **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
+  this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
+
+### Fixed: an empty check box is seen
+
+- **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
+
+### Added: the window shows what one can do, at its place
+
+- **The question mark now shows it in the window itself**: a ring or an arrow at the real place, one thing at a time, with a faint drawing of what happens (a rectangle that grows, the
+  range that gets its colour, the line with its profile), "Next", "Back" and "Try it": then the person does it and gets a tick. The list stays one click away, and its rows have
+  "show me". Only what is there now is shown; the drawing follows the size of the window, stands still when the system is asked for less movement, and never changes data, choices or
+  saved pictures. Esc, or a click outside of the window, ends it. A small window shows the words alone.
+- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the size of
+  what it shows, the names of the columns, the operator and what one can do there. Values, and the names of the window and the file (they may be those of a person), go in only when the
+  person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
+  copies nothing, and the text that is shown is the text that is handed over.
+- **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
+
+## 1.3.11 — 2026-12-29
 
 ### Fixed
 
@@ -126,27 +133,6 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **A text that ends in "…" because there was no room shows all of it when the mouse rests on it**: titles, axis names, legends and categories of charts, table cells and headings,
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
-
-### Changed: "Ask an AI" of Fullseye Studio leaves out file names
-
-- **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
-  this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
-
-### Fixed: an empty check box is seen
-
-- **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
-
-### Added: the window shows what one can do, at its place
-
-- **The question mark now shows it in the window itself**: a ring or an arrow at the real place, one thing at a time, with a faint drawing of what happens (a rectangle that grows, the
-  range that gets its colour, the line with its profile), "Next", "Back" and "Try it": then the person does it and gets a tick. The list stays one click away, and its rows have
-  "show me". Only what is there now is shown; the drawing follows the size of the window, stands still when the system is asked for less movement, and never changes data, choices or
-  saved pictures. Esc, or a click outside of the window, ends it. A small window shows the words alone.
-- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the size of
-  what it shows, the names of the columns, the operator and what one can do there. Values, and the names of the window and the file (they may be those of a person), go in only when the
-  person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
-  copies nothing, and the text that is shown is the text that is handed over.
-- **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
 
 ### Fixed: the new tools of the windows, after an audit
 
@@ -223,6 +209,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
 - **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
 
+### MCP: video files
+
+- A video file that an AI opens with `fullseye_show` must begin like a file that holds the pictures itself: MP4, MOV, AVI, MKV, WebM, MPEG, WMV, FLV,
+  Ogg or Motion JPEG. A file that only lists other files (playlists and similar) is refused, whatever its ending. In earlier versions the check of
+  the open folders did not cover everything that is read for a video. `fullseye.show` and the command line open all of them as before.
+- Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
+  servers in one process start and end in any order.
+- Changed default in the MCP server only: a video whose beginning is damaged, a multipart `.mjpeg`, and Y4M, NUT, MXF or raw DV under another ending
+  are refused.
+- A command that an AI sends to a window (`fullseye_windows` with `action="do"`), such as `inset add {...}`, opens only files in the open folders.
+  The process with the windows keeps the same rule, and the answers show `<root>` in place of whole paths. `fullseye.windows("do", ...)` and the command line work as before.
+- A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
+- Without OpenCV, a jump in a video could show another frame than its number says (`.ts`, `.avi`, some `.mp4`) or fail (short `.mpg`, `.ts`, `.mjpeg`); the frame is right now, and
+  outside of MP4, MOV, MKV and WebM a jump reads from the beginning, which takes longer.
+
 ## 1.3.10 — 2026-12-29
 
 ### Changed defaults: edges at the end of the window and at the border (`apply_metrology_model`)
@@ -234,6 +235,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   edge is measured as before.
 - Unchanged, and to be known: the strongest edge in the window wins, whatever its direction. A neighbour of the opposite direction that is stronger is
   taken; choose `measure_length` so that only one edge lies in the window.
+
+### Security: files outside the open folders (MCP)
+
+- In 1.3.5 to 1.3.9 `fullseye_show` could read a table, chart or text file outside the open folders. The names of these files are now checked,
+  and one outside the open folders is refused. The answer tells neither the whole path of such a file nor whether it exists.
+- A network or device name outside the open folders is refused before Windows looks it up. 1.3.9 and earlier refused it, too, but only after Windows
+  could have contacted that server. Open folders on a network share stay usable.
+- Changed: `C:p.png`, a name without a folder after the drive, is refused when it is read; 1.3.9 took it as `p.png` in the open folder. The answer says what
+  to write instead.
+- `fullseye_show` shows a text that ends with a web address, such as "see https://example.com/readme.md", as text. It was refused as a file name.
 
 ### MCP: tables of whole numbers
 
@@ -262,7 +273,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
 - `apply_metrology_model` picks the strongest edge from the samples inside the search window, as before. Samples beyond it only resolve an edge at the end of
   the window and complete the signed contrast, up to half a window from the edge. The fitted position is tested against the requested width.
-- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
+- `laser_line_center_steger`: a centre is invalid where a dark gap or the end of the line lies inside the derivative kernel. In 1.3.9 such centres were
+  up to 1.7 px off. The dark columns beside a steep line that leaves the picture at the top or bottom do not count as a gap. With strong noise a steep line
+  keeps slightly fewer usable centres: with noise of 8 grey levels on a line of 200, lines at 75, 80 and 85 degrees kept 340, 212 and 91 centres within
+  0.25 px (1.3.9: 352, 235 and 116), and the centres that are further off fell from 1085, 1183 and 1281 to 451, 408 and 528.
 - Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
 - `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
 - Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
