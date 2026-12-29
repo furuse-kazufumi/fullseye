@@ -170,3 +170,46 @@ def test_unknown_angles_include_the_midpoints_in_the_stability_trial():
     merged = fs.light_plan(h, p, dict(CUT, angle_deg=None), lamps, surface=SURFACE, n_angles=6,
                            pairs=False, check_size=False)
     assert trial["best"] == merged["best"]
+
+
+def test_a_highlight_between_the_subpixels_does_not_settle_the_wrong_light():
+    # 3 分割と 6 分割の両方が C の細い反射を見落とす。細かい格子では C が首位(2.67 対 2.30)。
+    # Both 3 and 6 subpixels miss the narrow highlight of C, which wins on fine grids (2.67 against 2.30).
+    lights = {"B": illumdesign.light_source("point", position=(-1.63, -2.2, 2.75)),
+              "C": illumdesign.light_source("point", position=(-0.47, -0.04, 0.94))}
+    cut = dict(width_mm=0.135, depth_mm=0.0172, length_mm=0.106, angle_deg=115.0)
+    shiny = dict(albedo=0.3, roughness=0.03, f0=0.5)
+    plan = fs.light_plan(np.zeros((8, 8)), 0.05, cut, lights, surface=shiny, noise=0.005, pairs=False)
+    assert plan["best"] == "B" and not plan["settled"]
+    assert any("too narrow to decide for C" in reason for reason in plan["settled_reasons"])
+    finer = plan["stability"]["finer_picture"]
+    assert finer["finest_supersample"] > finer["supersample"]
+    # つや消しでは細分せず、確定する。 / A dull surface needs no extra division and settles.
+    dull = fs.light_plan(np.zeros((24, 28)), 0.08, CUT, side_lights(), surface=SURFACE, pairs=False)
+    finer = dull["stability"]["finer_picture"]
+    assert dull["settled"] and finer["finest_supersample"] == finer["supersample"] and finer["too_narrow"] == []
+
+
+def test_every_candidate_is_recomputed_finely():
+    lights = side_lights()
+    lights["third"] = illumdesign.light_source("point", position=(20, 20, 30))
+    plan = fs.light_plan(np.zeros((24, 28)), 0.08, CUT, lights, surface=SURFACE, pairs=False)
+    assert set(plan["stability"]["finer_picture"]["scores"]) == set(lights)
+
+
+def test_equal_rings_keep_their_published_order():
+    # 丸めの差で同点が決まる入力。df63b9c5fb の公開版の答えを固定する。
+    # Rounding decides these ties, so pin the answers of the published version (df63b9c5fb).
+    tied = illumdesign.illumination_design(
+        surface=dict(albedo=0.6936763954827434, f0=0.5163166571688936, roughness=1e-05),
+        defect="pigment", slope_deg=11.119225853158092, part_size_mm=12.79215265828611,
+        camera_height_mm=250.39714081097702)
+    assert tied["best_ring_elevation_deg"] == 50.0
+
+
+def test_extreme_direction_lengths_are_normalized():
+    base = np.array([[0.2, 0.1, -1.0]])
+    expected = illumdesign.irradiance_map(illumdesign.light_source("custom", emitters=[[0, 0, 8]], directions=base))
+    for factor in (1e-300, 1e-170, 1e170, 1e300):
+        light = illumdesign.light_source("custom", emitters=[[0, 0, 8]], directions=base * factor)
+        np.testing.assert_allclose(illumdesign.irradiance_map(light), expected, rtol=1e-14)

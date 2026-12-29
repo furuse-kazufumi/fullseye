@@ -23,6 +23,10 @@ _NOT_MODELLED = (
 )
 _FLOAT_EPS = np.finfo(float).eps
 _RENDER_TILE = 16384
+_MAX_SUBPIXELS = 96          # 1 画素の一辺の分割の上限 / finest grid across one detector pixel
+_MAX_REFINED_WORK = 1.5e8    # 細分の標本数 x 光源点数の上限 / samples times emitters spent on narrow highlights
+_BRIGHT_STEP = 0.05          # 標本 1 点が動かす画素値の許容 / full-scale change one subpixel may cause
+_MIN_HITS = 8                # 反射の山に要る標本数 / samples a highlight needs before it counts as seen
 
 
 def _height(h, op, name="height_mm"):
@@ -251,6 +255,19 @@ class _Groove:
         regular = (distance > 8 * _FLOAT_EPS * radius) & (distance < radius)
         factor = np.divide(self.depth / radius, distance, out=np.zeros_like(z), where=regular)
         return z, factor * (du * ct - v * st), factor * (du * st + v * ct)
+
+    def bend(self, x, y, angle):
+        """丸端で法線が向きを変える速さ (1/mm)。 / Turning rate of the slope around the round ends."""
+        a = math.radians(angle % 180)
+        ct, st = math.cos(a), math.sin(a)
+        x, y = x - self.centre[0], y - self.centre[1]
+        u, v = x * ct + y * st, y * ct - x * st
+        du = u - np.clip(u, -self.length / 2, self.length / 2)
+        distance = np.hypot(du, v)
+        radius = self.width / 2
+        # 端の中心の近くは面積が小さいので頭打ちにする。 / Cap the rate at the tip, whose area is negligible.
+        rate = self.depth / radius / np.maximum(distance, radius / 4)
+        return np.where((du != 0) & (distance < radius) & (distance >= radius / 4), rate, 0.0)
 
     def half_span(self, angle):
         a = math.radians(angle % 180)
@@ -502,7 +519,7 @@ class _PlanGrid:
             raise ValueError("light_plan: the defect footprint has no detector samples")
         return _Patch(geom, fine, coarse, active, fill, area, max(1, round(length_px)))
 
-    def image(self, name, patch):
+    def samples(self, name, patch):
         self.exposure(name)
         values = _raster(patch.geometry, self.lights[name], self.sp, self.shadow_pitch)
         if self.shadow_pitch is None:
@@ -512,7 +529,10 @@ class _PlanGrid:
             fine[patch.active] = values
         else:
             fine = values
-        return _downsample(fine, self.ss)
+        return fine
+
+    def image(self, name, patch):
+        return _downsample(self.samples(name, patch), self.ss)
 
     def measure(self, name, patch, angle):
         raw = self.image(name, patch)
@@ -598,6 +618,225 @@ def _pairs(grid, rows, data, angles, noise):
     return sorted(out, key=lambda r: -max(r["separate"], r["combined"]))
 
 
+class _Highlights:
+    """細い反射がかかりうる画素だけを、値が落ち着くまで細分する。
+
+    Refine only the detector pixels that a narrow highlight can reach. The GGX
+    lobe is about roughness**2 wide in the angle between normal and half
+    vector. That angle changes along the surface with the distances of light
+    and camera and with the curvature (the round groove ends, the twist of a
+    bilinear cell). Where one subpixel step changes it by more than the lobe
+    width, the plain grids can miss the highlight altogether.
+    """
+
+    def __init__(self, h, coarse, fine):
+        self.h, self.coarse, self.fine = h, coarse, fine
+        self.p, self.sp, self.cz = fine.p, fine.sp, fine.cz
+        self.width = fine.sp["roughness"] ** 2
+        self.twist = float(np.max(np.abs(h[1:, 1:] - h[1:, :-1] - h[:-1, 1:] + h[:-1, :-1]))) / fine.p**2
+        self.work = 0.0
+        self.finest = fine.ss
+        self.plain_pixels = {}
+
+    def _blocks(self, rows, cols, ss, defect, angle):
+        """画素の一覧の標本点。 / Sample points and curvature for a list of detector pixels."""
+        h, p = self.h, self.p
+        offsets = (np.arange(ss) + 0.5) / ss - 0.5
+        for start in range(0, len(rows), max(1, _RENDER_TILE * 4 // ss**2)):
+            part = slice(start, start + max(1, _RENDER_TILE * 4 // ss**2))
+            r = np.broadcast_to(rows[part, None, None] + offsets[None, :, None], (len(rows[part]), ss, ss))
+            c = np.broadcast_to(cols[part, None, None] + offsets[None, None, :], r.shape)
+            i = np.clip(np.floor(r).astype(int), 0, h.shape[0] - 2)
+            j = np.clip(np.floor(c).astype(int), 0, h.shape[1] - 2)
+            u, v = r - i, c - j
+            z00 = h[i, j]
+            zr, zc = h[i + 1, j] - z00, h[i, j + 1] - z00
+            cross = h[i + 1, j + 1] - h[i + 1, j] - zc
+            x, y = (c - (h.shape[1] - 1) / 2) * p, ((h.shape[0] - 1) / 2 - r) * p
+            z, zx, zy = z00 + zr * u + zc * v + cross * u * v, (zc + cross * u) / p, -(zr + cross * v) / p
+            bend = np.abs(cross) / p**2
+            if defect is not None:
+                dz, dx, dy = defect.sample(x, y, angle)
+                z, zx, zy = z + dz, zx + dx, zy + dy
+                bend = bend + defect.bend(x, y, angle)
+            yield part, _from_slopes(x, y, z, zx, zy, self.cz), bend
+
+    def _offsets(self, geometry, bend, emitter):
+        """半角と法線のずれ(正接)と、その 1 mm あたりの変化。 / Tangent offset from the lobe centre and its rate."""
+        x, y, z, nx, ny, nz, vx, vy, vz, ndv = geometry
+        lx, ly, lz = emitter[0] - x, emitter[1] - y, emitter[2] - z
+        inv = 1 / np.maximum(np.sqrt(lx * lx + ly * ly + lz * lz), 1e-150)
+        lx, ly, lz = lx * inv, ly * inv, lz * inv
+        ndl = lx * nx + ly * ny + lz * nz
+        hx, hy, hz = lx + vx, ly + vy, lz + vz
+        length = np.maximum(np.sqrt(hx * hx + hy * hy + hz * hz), 1e-150)
+        ndh = np.clip((ndl + ndv) / length, 1e-150, 1)
+        rate = bend + (inv + np.abs(vz) / np.maximum(self.cz - z, 1e-150)) / length
+        front = (ndl > 0) & (ndv > 0)
+        return np.where(front, np.sqrt(np.maximum(1 - ndh * ndh, 0)) / ndh, np.inf), rate
+
+    def select(self, name, window, defect=None, angle=0.0, samples=None):
+        """細分の要る画素とその隣。
+
+        Return the detector pixels in the window that need a finer grid: those a
+        narrow highlight can reach, those where one subpixel is so bright that
+        the cut edge of a groove flank moves the pixel, and their neighbours.
+        """
+        from scipy.ndimage import binary_dilation
+
+        rows, cols = (g.ravel() for g in np.mgrid[window])
+        out = np.zeros(len(rows), dtype=bool)
+        ss = self.fine.ss
+        limit = self.width / 1.5
+        # 中心の標本と曲がりの最大値で、反射が明らかに太い光源を省く。
+        # Skip the emitters whose lobe is clearly wide, from the pixel centres and the largest curvature.
+        bend_max = self.twist + (8 * defect.depth / (defect.width / 2) ** 2 if defect is not None else 0)
+        emitters = set()
+        for _, geometry, _ in self._blocks(rows, cols, 1, None, 0.0):
+            for k, emitter in enumerate(self.fine.lights[name][0]):
+                if k not in emitters:
+                    _, rate = self._offsets(geometry, bend_max, emitter)
+                    if 1.5 * np.max(rate) * self.p / ss > limit:
+                        emitters.add(k)
+        for part, geometry, bend in self._blocks(rows, cols, 4, defect, angle) if emitters else ():
+            for emitter in self.fine.lights[name][0][sorted(emitters)]:
+                offset, rate = self._offsets(geometry, bend, emitter)
+                narrow = rate * self.p / ss > limit
+                out[part] |= np.any(narrow & (offset <= rate * self.p / 4 + 3 * self.width), axis=(1, 2))
+        out = out.reshape(window[0].stop - window[0].start, window[1].stop - window[1].start)
+        if samples is not None:
+            bright = samples > _BRIGHT_STEP * 2 * self.fine.exposure(name).reference * ss**2
+            out |= bright.reshape(out.shape[0], ss, out.shape[1], ss).any(axis=(1, 3))
+        return binary_dilation(out, np.ones((3, 3), dtype=bool)) if out.any() else out
+
+    def render(self, name, rows, cols, ss, defect=None, angle=0.0):
+        """選んだ画素の値と、山を捉えたか。 / Pixel values, and whether every highlight in reach was sampled."""
+        light = self.fine.lights[name]
+        values = np.empty(len(rows))
+        reached = np.zeros(len(light[0]), dtype=bool)
+        hits = np.zeros(len(light[0]))
+        self.work += len(rows) * ss**2 * len(light[0])
+        step = self.p / ss
+        for part, geometry, bend in self._blocks(rows, cols, ss, defect, angle):
+            values[part] = _raster(geometry, light, self.sp).mean(axis=(1, 2))
+            for k, emitter in enumerate(light[0]):
+                offset, rate = self._offsets(geometry, bend, emitter)
+                reached[k] |= bool(np.any((rate * step > self.width / 1.5) & (offset <= rate * step)))
+                hits[k] += float(np.sum(1 / (1 + (offset / max(self.width, 1e-150)) ** 2) ** 2))
+        return values, not np.any(reached & (hits < _MIN_HITS))
+
+    def _affordable(self, name, count, ss):
+        return self.work + count * ss**2 * len(self.fine.lights[name][0]) <= _MAX_REFINED_WORK
+
+    def scores(self, name, defect, angles, noise):
+        """各方向の得点・誤差・上限と、落ち着いたか。
+
+        Return the score, its error and an upper bound for each direction, and
+        whether the highlights settled. The error adds the last refinement of
+        the highlights to the change of all other pixels between the two grids.
+        """
+        shape = self.h.shape
+        shadows = self.fine.shadow_pitch is not None
+        whole = slice(0, shape[0]), slice(0, shape[1])
+        plain_mask = self.select(name, whole)
+        cases = []
+        for angle in angles:
+            patches = self.fine.patch(defect, angle), self.coarse.patch(defect, angle)
+            window = patches[0].coarse
+            samples = self.fine.samples(name, patches[0])
+            raws = _downsample(samples, self.fine.ss), self.coarse.image(name, patches[1])
+            mask = self.select(name, window, defect, angle, samples) | plain_mask[window]
+            cases.append((angle, patches[0], raws, mask))
+        exposures = self.fine.exposure(name), self.coarse.exposure(name)
+
+        def measure(pictures, raws):
+            return np.array([exposure.measure(raw, patch.coarse, patch.fill, patch.area, angle, patch.n).score(noise)
+                             for exposure, (angle, patch, _, _), raw in zip(pictures, cases, raws)])
+
+        current = measure([exposures[0]] * len(cases), [case[2][0] for case in cases])
+        count = np.count_nonzero(plain_mask) + sum(np.count_nonzero(case[3]) for case in cases)
+        if not count:
+            other = measure([exposures[1]] * len(cases), [case[2][1] for case in cases])
+            return current, abs(current - other), current, True
+
+        settled, change, other = False, np.zeros(len(cases)), current
+        ss = self.fine.ss
+        # 影は格子全体の光線追跡なので、局所の細分はできない。
+        # Shadow rays need the whole height grid, so shadowed highlights are not refined locally.
+        while not shadows and not settled and 2 * ss <= _MAX_SUBPIXELS and self._affordable(name, count, 2 * ss):
+            ss *= 2
+            self.finest = max(self.finest, ss)
+            seen = True
+            pictures = exposures
+            if plain_mask.any():
+                values, seen = self.render(name, *np.nonzero(plain_mask), ss)
+                pictures = []
+                for exposure in exposures:
+                    raw = exposure.raw.copy()
+                    raw[plain_mask] = values
+                    pictures.append(_Exposure(raw))
+            refined = [], []
+            for angle, patch, raws, mask in cases:
+                r, c = np.nonzero(mask)
+                values, ok = self.render(name, r + patch.coarse[0].start, c + patch.coarse[1].start, ss, defect, angle)
+                seen &= ok
+                for out, raw in zip(refined, raws):
+                    out.append(raw.copy())
+                    out[-1][mask] = values
+            previous, current = current, measure([pictures[0]] * len(cases), refined[0])
+            other = measure([pictures[1]] * len(cases), refined[1])
+            change = 2 * abs(current - previous)
+            settled = seen and bool(np.all(change <= 0.02 * current))
+        error = change + abs(current - other)
+        bound = np.full(len(cases), np.inf)
+        if not settled and not plain_mask.any() and not shadows:
+            # 検出器は飽和するので、見落とした山が足せる明暗には上限がある。
+            # The detector clips, which bounds what an unseen highlight can add in the selected pixels.
+            raws = []
+            for _, patch, (raw, _), mask in cases:
+                base = exposures[0].image[patch.coarse]
+                raws.append(np.where(mask, np.where(base < 0.5, 2 * exposures[0].reference, 0), raw))
+            bound = measure([exposures[0]] * len(cases), raws)
+        return current, error, bound, settled
+
+
+def _finer_lead(bg, grid, defect, angles, noise, ranks):
+    """全候補を細かく計算し直して首位を確かめる。 / Recompute every candidate finely and test first place.
+
+    Return the evidence, the refined scores by direction and the reasons.
+    """
+    best = ranks[0]
+    fine_ss = max(4, 2 * grid.ss)
+    fine_ss += fine_ss % 2
+    if bg.size * fine_ss**2 > _illum.MAX_HEIGHT_ELEMENTS:
+        return None, None, ["the finer picture would exceed the supersampled height map limit"]
+    fine = _PlanGrid(bg, grid.p, fine_ss, grid.lights, grid.sp, grid.cz, grid.shadow_pitch is not None)
+    highlights = _Highlights(bg, grid, fine)
+    refined, low, high, narrow = {}, {}, {}, []
+    for name in ranks:
+        scores, error, bound, settled = highlights.scores(name, defect, angles, noise)
+        refined[name] = scores
+        low[name] = float(np.min(scores - error))
+        # 上限の無い見落としは首位に届くと見なす。 / An unbounded miss may reach first place.
+        high[name] = float(np.min(scores + error if settled else np.maximum(bound, scores + error)))
+        if not settled:
+            narrow.append(name)
+    minima = {name: float(np.min(scores)) for name, scores in refined.items()}
+    winner, holds = _winner(minima, best)
+    evidence = {"best": winner, "holds": holds, "supersample": fine_ss, "finest_supersample": highlights.finest,
+                "scores": minima, "too_narrow": narrow}
+    reasons = []
+    if not holds:
+        reasons.append("first place changes or ties in the finer picture")
+    rivals = [name for name in ranks[1:] if high[name] >= low[best]]
+    undecided = [name for name in narrow if name == best or name in rivals]
+    if undecided:
+        reasons.append("the reflection is too narrow to decide for " + ", ".join(map(str, undecided)))
+    elif rivals and holds:
+        reasons.append("the finer lead does not exceed its estimated error over " + ", ".join(map(str, rivals)))
+    return evidence, refined, reasons
+
+
 def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise, ranks, check_size):
     best = ranks[0]
     if len(ranks) < 2:
@@ -630,31 +869,15 @@ def _settle(bg, grid, defect, angles, mids, fit_angles, signals, by_angle, noise
         if not holds:
             reasons.append("first place changes or ties with the interleaved groove directions")
 
-    top = best, runner
-    fine_ss = max(4, 2 * grid.ss)
-    fine_scores = dict.fromkeys(top, math.inf)
-    pixel_error = dict.fromkeys(top, 0.0)
     error = None
-    if bg.size * fine_ss**2 > _illum.MAX_HEIGHT_ELEMENTS:
-        reasons.append("the finer picture would exceed the supersampled height map limit")
-    else:
-        fine = _PlanGrid(bg, grid.p, fine_ss, {name: grid.lights[name] for name in top}, grid.sp, grid.cz,
-                         grid.shadow_pitch is not None)
-        for k, a in enumerate(angles):
-            patch = fine.patch(defect, a)
-            for name in top:
-                signal, _ = fine.measure(name, patch, a)
-                score = signal.score(noise)
-                fine_scores[name] = min(fine_scores[name], score)
-                pixel_error[name] = max(pixel_error[name], abs(score - by_angle[name][k]))
-        winner, holds = _winner(fine_scores, best)
-        evidence["finer_picture"] = {"best": winner, "holds": holds, "supersample": fine_ss,
-                                     "scores": fine_scores}
-        if not holds:
-            reasons.append("first place changes or ties in the finer picture")
+    finer, refined, finer_reasons = _finer_lead(bg, grid, defect, angles + mids, noise, ranks)
+    reasons.extend(finer_reasons)
+    if finer is not None:
+        evidence["finer_picture"] = finer
         # 最悪方向が動いても、各標本方向で最大の変化が最小値の変化を上から抑える。
         # The largest pixel refinement delta bounds the observed change in the minimum, even if its angle moves.
-        error = sum(pixel_error[name] + abs(angular[name] - nominal[name]) for name in top)
+        error = sum(max(abs(s - t) for s, t in zip(refined[name], by_angle[name]))
+                    + abs(angular[name] - nominal[name]) for name in (best, runner))
         if margin <= error:
             reasons.append("the lead does not exceed the estimated score error")
 
@@ -700,10 +923,23 @@ def light_plan(background_mm, pixel_mm, defect, candidates, *, surface="satin", 
     for an unsettled result.
     A lead must survive finer rendering, dimension changes (width, depth,
     length and all three by +/-10%), double noise and interleaved directions
-    for an unknown angle. The lead (margin) and estimated error (score_error)
-    are in score units. The error combines observed subpixel and angular
-    changes for the two leaders. None marks an unavailable value. With
-    check_size=False the call ranks lights without declaring a settled lead.
+    for an unknown angle. Finer rendering repeats every candidate on a grid
+    twice as fine. On shiny surfaces the pixels that a narrow or very bright highlight
+    can reach are divided further, up to 96 x 96, until the score stays within
+    about 1%. A highlight that stays too narrow leaves the result unsettled.
+    Settled is a numerical check of this model, not a proof. The table keeps
+    the scores at the requested supersample, and
+    stability["finer_picture"] holds the refined ones. The lead (margin) and
+    estimated error (score_error) are in score units. The error combines
+    observed subpixel and angular changes for the two leaders. None marks an
+    unavailable value. With check_size=False the call ranks lights without
+    declaring a settled lead.
+
+    shadows=True traces every ray through the whole height map and is much
+    slower: 128 x 128 pixels with 6 lights (12 emitters) took over a minute
+    where the plain call took 2 s, and 256 x 256 took over five minutes. Rank
+    without shadows first. Narrow highlights are not refined with shadows, so such a
+    result stays unsettled.
     """
     op = "light_plan"
     bg = _height(background_mm, op, "background_mm")

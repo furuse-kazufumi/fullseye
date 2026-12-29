@@ -42,6 +42,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
 
+### Fixed
+
+- `light_source`, `irradiance_map` and `defect_contrast` accept a custom pointing direction of any finite, nonzero length. Directions
+  of about 1e-170 or 1e170 and beyond were refused as "zero length" or silently gave a dark result.
+
 ### Stereo confidence
 
 - `disparity_confidence` returns zero when a winning block uses missing samples. Pass a Census or SGM result as `disparity=` to give it zero confidence where the block match disagrees in either direction.
