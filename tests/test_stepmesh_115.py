@@ -506,6 +506,66 @@ def test_context_uncertainty_keeps_shared_edges_and_counts_gap(shift_plane):
         _read(text.replace(f"{z + .0002!r}));", f"{z + .0006!r}));"), chord_tol_mm=.2)
 
 
+def test_periodic_cut_preserves_vertical_segments_and_both_rims():
+    w = W()
+    r, low, high = 2., 2., 3.
+    far = (r, 0., low)
+    near = (-r, 0., low)
+    far_upper = (r, 0., high)
+    near_upper = (-r, 0., high)
+    v0 = w.vtx((r, 0., 0.))
+    ha, hb, la, lb = [w.vtx(p) for p in (far_upper, near_upper, near, far)]
+    direction = (0, 0, 1)
+    x = (1, 0, 0)
+    rim0 = w.edge(v0, v0, w.circle((0, 0, 0), direction, x, r))
+    top = w.edge(ha, hb, w.circle((0, 0, high), direction, x, r))
+    step_down = w.edge(hb, la, w.line(near_upper, (0, 0, -1)))
+    bottom = w.edge(la, lb, w.circle((0, 0, low), direction, x, r))
+    step_up = w.edge(lb, ha, w.line(far, direction))
+    diameter_top = w.edge(hb, ha, w.line(near_upper, x))
+    diameter_bottom = w.edge(lb, la, w.line(far, (-1, 0, 0)))
+
+    def boundary(*uses, orient=True):
+        return w.bound(w.loop([w.oe(abs(e), e > 0) for e in uses]), orient=orient)
+
+    faces = [
+        w.face([boundary(-rim0)], w.plane((0, 0, 0), (0, 0, -1), x)),
+        w.face([boundary(rim0), boundary(top, step_down, bottom, step_up, orient=False)],
+               w.cyl((0, 0, 0), direction, x, r)),
+        w.face([boundary(top, diameter_top)], w.plane((0, 0, high), direction, x)),
+        w.face([boundary(bottom, diameter_bottom)], w.plane((0, 0, low), direction, x)),
+        w.face([boundary(-diameter_bottom, step_up, -diameter_top, step_down)], w.plane(near, (0, -1, 0), x)),
+    ]
+    w.solid(faces)
+    tolerance = .025
+    (vertices, triangles), info = _read(w.text(), chord_tol_mm=tolerance)
+    assert info["closed"] and info["solids"] == 1
+    _assert_wound(triangles)
+    assert info["volume_mm3"] == pytest.approx(math.pi * r ** 2 * (low + high) / 2, rel=.01)
+    assert info["area_mm2"] == pytest.approx(math.pi * r * (low + high + 2 * r) + 2 * r * (high - low), rel=.01)
+    assert np.max(vertices[:, 2]) == high
+
+
+def test_hyperbola_trim_between_vertices_and_wrong_branch():
+    w = W()
+    a, b, t = 2., 3., .6
+    endpoints = np.array([[a * math.cosh(t), b * math.sinh(u), 0.] for u in (-t, t)])
+    curve = w.add(f"HYPERBOLA('',#{w.ax((0, 0, 0))},{a},{b})")
+    edge = w.edge(*(w.vtx(p) for p in endpoints), curve)
+    model = S._Model(S.parse_step_text(w.text()))
+    tol = .01
+    trim = S._read_edge(model, edge, {}, tol, 1., 200, 0.)
+    xyz = trim.points()
+    np.testing.assert_array_equal(xyz[[0, -1]], endpoints)
+    assert xyz[:, 0].min() == pytest.approx(a, abs=tol)
+    assert np.max(S._curve_errors(S._curve_probes(trim.curve, trim.ts), xyz)) <= tol
+    ref = model.ent[edge][1][1]
+    point = model.ent[ref][1][1]
+    model.ent[point][1][1][0] *= -1
+    with pytest.raises(S.StepError, match="endpoints"):
+        S._read_edge(model, edge, {}, tol, 1., 200, 0.)
+
+
 def test_touching_solids_stay_separate_in_read_mesh(tmp_path):
     w = W()
     for lower in ((0, 0, 0), (2, 0, 0)):
