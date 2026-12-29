@@ -4,18 +4,18 @@ STEP の B-rep ソリッドをミリメートル単位の三角形メッシュ�
 Supported geometry comprises CLOSED_SHELLs of ADVANCED_FACEs on planes,
 cylinders, cones, spheres and ring tori, including BREP_WITH_VOIDS. Edge geometry
 uses lines, circles, ellipses, hyperbolas and splines with knots (including rational ones).
-Open B-spline patches, including rational patches, are trimmed by their
-edges. Revolution profiles lie in a meridian half-plane. Signed offsets
+B-spline patches, including rational patches with verified closed directions,
+are trimmed by their edges. Revolution profiles lie in a meridian half-plane. Signed offsets
 of the analytic primitives are supported.
 平面、円柱、円錐、球、リングトーラス、空洞付きソリッド、スプライン辺を扱う。
-有理を含む開いた B スプライン曲面は辺でトリムする。子午線半平面内の回転曲面と解析曲面のオフセットに対応する。
+有理曲面や閉じた方向を持つ B スプライン曲面は辺でトリムする。子午線半平面内の回転曲面と解析曲面のオフセットに対応する。
 
 Rigid product assemblies and a single mapped part are supported. Drafting views
 do not place solids. Stand-alone surface models are listed as omissions.
 製品アセンブリの剛体配置と単一のマッピング配置に対応する。製図ビューは配置に使わず、独立した曲面モデルは省略として報告する。
 
 Unsupported inputs include faceted or
-tessellated B-reps, CSG solids, closed spline charts, general sweeps and pcurve-only
+tessellated B-reps, CSG solids, general sweeps and pcurve-only
 edges, horn/spindle tori, and loops winding in both parameters or wrapping
 repeatedly. Periodic bands can use a common cut between their trims.
 Wrapped bands with apertures require a cut disjoint from the apertures. The reader takes one unnamed DATA section.
@@ -39,6 +39,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from contextvars import ContextVar
 from dataclasses import dataclass
+from heapq import heappop, heappush
 import math
 import os
 import re
@@ -585,8 +586,8 @@ def _spline_surface(model, ref, mm):
         mu, mv, ku, kv, _ = span
     else:
         _, p, q, control, _, u_closed, v_closed, self_crossing, mu, mv, ku, kv, _ = span
-    if any(flag not in ("F", "U") for flag in (u_closed, v_closed, self_crossing)):
-        raise StepError("STEP: a closed or self-intersecting B-spline surface has no supported open trim chart",
+    if any(flag not in ("T", "F", "U") for flag in (u_closed, v_closed)) or self_crossing not in ("F", "U"):
+        raise StepError("STEP: invalid closure or a self-intersecting B-spline surface",
                         reason="unsupported_trim")
     points = np.asarray([[_point(model, r) * mm for r in row] for row in control])
     if points.ndim != 3 or points.shape[-1] != 3:
@@ -594,7 +595,7 @@ def _spline_surface(model, ref, mm):
     U = knot_vector(p, points.shape[0], mu, ku)
     V = knot_vector(q, points.shape[1], mv, kv)
     weights = parts.get("RATIONAL_B_SPLINE_SURFACE", [None])[0]
-    return SplineSurface(points, (p, q), (U, V), weights, _spend)
+    return SplineSurface(points, (p, q), (U, V), weights, _spend, (u_closed == "T", v_closed == "T"))
 
 
 class _Curve:
@@ -952,13 +953,15 @@ def _ear_clip(P, ring, metric=(1.0, 1.0), curved=None):
     uv = P
     P = (P - P[0]) * np.asarray(metric, float)
     scale = max(np.ptp(P[:, 0]), np.ptp(P[:, 1]), 1e-300)
-    eps = 1e-14 * scale * scale
-    height = 2e-10 * scale
+    height = 64 * np.finfo(float).eps * scale
     _spend(len(P) * max(1, len(P).bit_length()), "indexing a trim polygon")
     order = np.argsort(P, axis=0, kind="stable").T
-    sorted_coords = np.sort(P, axis=0).T
+    sorted_coords = np.take_along_axis(P.T, order, axis=1)
     active = np.bincount(idx, minlength=len(P))
-    area = _area2(P[idx])
+    cycle = np.arange(len(idx))
+    before, after = np.roll(cycle, 1), np.roll(cycle, -1)
+    alive = np.ones(len(idx), dtype=bool)
+    heap = []
 
     def winds(indices):
         if curved is None:
@@ -968,51 +971,63 @@ def _ear_clip(P, ring, metric=(1.0, 1.0), curved=None):
         cross = np.cross(tri[..., 1, :] - tri[..., 0, :], tri[..., 2, :] - tri[..., 0, :])
         return np.all((surf.normal(*np.moveaxis(centres, -1, 0)) * cross).sum(axis=-1) > 0)
 
-    while len(idx) > 3:
-        n = len(idx)
-        _spend(n, "triangulating trim boundaries")
-        A, B, C = np.roll(idx, 1), idx, np.roll(idx, -1)
-        pa, pb, pc = P[A], P[B], P[C]
-        cr = _orient(pa, pb, pc)
-        l2 = np.maximum.reduce([((pb - pa) ** 2).sum(1), ((pc - pb) ** 2).sum(1), ((pa - pc) ** 2).sum(1)])
-        guard = np.maximum(eps, height * np.sqrt(l2))
-        q = np.where(cr > guard, cr / np.maximum(l2, 1e-300), -np.inf)
-        Q = P[idx]
-        chosen = None
-        for i in np.argsort(-q, kind="stable"):
-            if not np.isfinite(q[i]):
-                break
-            a, b, c = pa[i], pb[i], pc[i]
-            if n == 4 and _orient(a, c, Q[(i + 2) % n]) <= guard[i]:
+    def offer(corners):
+        _spend(len(corners), "triangulating trim boundaries")
+        prev, following = before[corners], after[corners]
+        a, b, c = P[idx[prev]], P[idx[corners]], P[idx[following]]
+        cr = _orient(a, b, c)
+        l2 = np.maximum.reduce([((b - a) ** 2).sum(1), ((c - b) ** 2).sum(1), ((c - a) ** 2).sum(1)])
+        guard = height * np.sqrt(l2)
+        good = cr > guard
+        for item in zip(-cr[good] / l2[good], corners[good], prev[good], following[good], cr[good], guard[good]):
+            heappush(heap, item)
+
+    n = restart = len(idx)
+    offer(cycle)
+    while n > 3:
+        if not heap:
+            # A removed vertex can unblock a previously rejected ear. / 頂点を除くと候補の耳が開く場合がある。
+            if restart == n:
+                raise StepError("STEP: a face polygon could not be triangulated without a fold or degenerate ear")
+            restart = n
+            offer(cycle[alive])
+            continue
+        _, i, prev, following, cr, guard = heappop(heap)
+        if not alive[i] or before[i] != prev or after[i] != following:
+            continue
+        ia, ib, ic = idx[[prev, i, following]]
+        a, b, c = P[[ia, ib, ic]]
+        if n == 4:
+            last = idx[after[following]]
+            if _orient(a, c, P[last]) <= guard or not winds([ia, ic, last]):
                 continue
-            if n > 4 and area - cr[i] <= 4 * eps * (n - 3):
-                continue
-            # Bound the triangle enlarged by the barycentric roundoff guard.
-            # 重心座標の丸め誤差分だけ広げた三角形の範囲に探索を限定する。
-            lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
-            margin = guard[i] / cr[i] * (2 * (hi - lo) + scale)
-            ranges = [np.searchsorted(sorted_coords[axis], [lo[axis] - margin[axis], hi[axis] + margin[axis]])
-                      for axis in range(2)]
-            axis = int(ranges[1][1] - ranges[1][0] < ranges[0][1] - ranges[0][0])
-            start, end = ranges[axis]
-            candidates = order[axis, start:end]
-            _spend(end - start + 1, "testing a trim triangle")
-            near = P[candidates[active[candidates] > 0]]
-            inside = ((_orient(a, b, near) >= -guard[i]) & (_orient(b, c, near) >= -guard[i])
-                      & (_orient(c, a, near) >= -guard[i]))
-            same = ((near == a).all(1) | (near == b).all(1) | (near == c).all(1))
-            if not np.any(inside & ~same) and winds([A[i], B[i], C[i]]):
-                if n == 4 and not winds([A[i], C[i], idx[(i + 2) % n]]):
-                    continue
-                chosen = int(i)
-                break
-        if chosen is None:
-            raise StepError("STEP: a face polygon could not be triangulated without a fold or degenerate ear")
-        tris.append((int(A[chosen]), int(B[chosen]), int(C[chosen])))
-        active[B[chosen]] -= 1
-        area -= cr[chosen]
-        idx = np.delete(idx, chosen)
-    if len(idx) != 3 or _orient(*P[idx]) <= eps or not winds(idx):
+        # Search only the triangle's bounding box grown by the orientation guard.
+        # 向き判定の丸め誤差分だけ広げた三角形の範囲に探索を限定する。
+        lo, hi = np.minimum(np.minimum(a, b), c), np.maximum(np.maximum(a, b), c)
+        margin = guard / cr * (2 * (hi - lo) + scale)
+        ranges = [np.searchsorted(coords, [start, end], side="left")
+                  for coords, start, end in zip(sorted_coords, lo - margin, hi + margin)]
+        axis = int(ranges[1][1] - ranges[1][0] < ranges[0][1] - ranges[0][0])
+        start, end = ranges[axis]
+        candidates = order[axis, start:end]
+        _spend(end - start + 1, "testing a trim triangle")
+        near = P[candidates[active[candidates] > 0]]
+        inside = ((_orient(a, b, near) >= -guard) & (_orient(b, c, near) >= -guard)
+                  & (_orient(c, a, near) >= -guard))
+        same = ((near == a).all(1) | (near == b).all(1) | (near == c).all(1))
+        if np.any(inside & ~same) or not winds([ia, ib, ic]):
+            continue
+        tris.append((ia, ib, ic))
+        active[ib] -= 1
+        alive[i] = False
+        before[following], after[prev] = prev, following
+        n -= 1
+        offer(np.array([prev, following]))
+    i = cycle[alive][0]
+    idx = idx[[before[i], i, after[i]]]
+    final = P[idx]
+    guard = height * np.linalg.norm(final - np.roll(final, -1, axis=0), axis=1).max()
+    if len(idx) != 3 or _orient(*final) <= guard or not winds(idx):
         raise StepError("STEP: a face polygon ends in a degenerate ear")
     tris.append(tuple(int(x) for x in idx))
     return np.asarray(tris, dtype=np.int64)
@@ -1293,7 +1308,7 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
         segments = np.stack((uv[:-1], uv[1:]), axis=1)
         refine = surf.linear_error(segments) > tol
         if not refine.any():
-            return
+            return edge.ts, uv
         if len(edge.ts) + np.count_nonzero(refine) > limit:
             raise StepError("STEP: B-spline trim cannot meet its chord tolerance within the point limit",
                             reason="tolerance")
@@ -1303,7 +1318,7 @@ def _refine_spline_trim(surf, edge, allowance, tol, limit):
                             reason="spline_trim")
         at = np.flatnonzero(refine) + 1
         added = edge.curve.eval(mids[refine])
-        middle, _ = surf.params(added)
+        middle, _ = surf.params(added, segments[refine].mean(axis=1))
         edge.ts = np.insert(edge.ts, at, mids[refine])
         uv = np.insert(uv, at, middle, axis=0)
         if surf.collapsed:
@@ -1426,6 +1441,23 @@ def _cap_mesh(surf, face, rim, tol, limit):
     return (*mesh, False, None)
 
 
+def _wrapped_pole(surf, axis, direction):
+    if axis == 0:
+        if surf.kind == "CONICAL_SURFACE":
+            return -surf.a / math.tan(surf.b)
+        if surf.kind == "SPHERICAL_SURFACE":
+            return math.copysign(math.pi / 2, direction)
+        if isinstance(surf, _Revolution) and surf.curve.kind == "LINE":
+            across = surf.curve.d @ surf.x
+            if abs(across) > 64 * np.finfo(float).eps:
+                return (surf.o - surf.curve.p) @ surf.x / across
+    if isinstance(surf, SplineSurface):
+        pole = [value for i, value, _ in surf.collapsed if i == 1 - axis and (value > 0.) == (direction > 0.)]
+        if len(pole) == 1:
+            return pole[0]
+    return None
+
+
 def _band(surf, face, wrapping, tol, limit, holes=()):
     axis = int(wrapping[0].winds[0] == 0)
     curves, boundary, direction = [], [], []
@@ -1440,18 +1472,23 @@ def _band(surf, face, wrapping, tol, limit, holes=()):
         boundary.append(rim.xyz if w > 0 else rim.xyz[::-1])
         direction.append(w * (1 if rim.loop.forward == face.forward else -1) * (1 if axis == 0 else -1))
     singular_lo = singular_hi = False
-    if len(curves) == 1 and surf.kind in ("SPHERICAL_SURFACE", "CONICAL_SURFACE") and axis == 0:
+    if len(curves) == 1:
         P = curves[0]
-        if surf.kind == "SPHERICAL_SURFACE":
-            singular_hi = direction[0] > 0
-            apex = math.pi / 2 if singular_hi else -math.pi / 2
-        else:
-            apex = -surf.a / math.tan(surf.b)
-            singular_hi = apex > np.mean(P[:, 1])
+        apex = _wrapped_pole(surf, axis, direction[0])
+        if apex is None:
+            raise StepError("STEP: a single wrapped trim has no boundary pole", reason="unsupported_trim")
+        singular_hi = apex > np.mean(P[:, 1])
         singular_lo = not singular_hi
         pole = np.column_stack((P[:, 0], np.full(len(P), apex)))
         low, high = (P, pole) if singular_hi else (pole, P)
         low_xyz, high_xyz = (boundary[0], None) if singular_hi else (None, boundary[0])
+        if isinstance(surf, SplineSurface):
+            # The chart's collapsed rim keeps its parameters and uses one spatial pole.
+            # 退化した縁のパラメータは保持し、三次元座標は同じ極を使う。
+            v = next(p for i, value, p in surf.collapsed if i == 1 - axis and value == apex)
+            pole_xyz = np.broadcast_to(v, (len(P), 3))
+            return (*_cut_band(surf, low, high, boundary[0] if singular_hi else pole_xyz,
+                               pole_xyz if singular_hi else boundary[0], axis, tol, limit, holes), False, None)
     elif len(curves) == 2:
         if surf.periodic_v:
             if direction[0] == direction[1]:
@@ -1467,12 +1504,16 @@ def _band(surf, face, wrapping, tol, limit, holes=()):
         if singular_lo or singular_hi:
             raise StepError("STEP: a wrapped cap with a hole needs a regular trim chart", reason="unsupported_trim")
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes), False, None)
+    if isinstance(surf, SplineSurface):
+        return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     if isinstance(surf, _Revolution) and surf.curve.kind != "LINE":
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     monotone = np.all(np.diff(low[:, 0]) > 0) and np.all(np.diff(high[:, 0]) > 0)
     if not monotone:
         if singular_lo or singular_hi:
-            return _cap_mesh(surf, face, wrapping[0], tol, limit)
+            if surf.kind in ("CONICAL_SURFACE", "SPHERICAL_SURFACE"):
+                return _cap_mesh(surf, face, wrapping[0], tol, limit)
+            raise StepError("STEP: a wrapped revolution cap has a non-monotone boundary", reason="unsupported_trim")
         return (*_cut_band(surf, low, high, low_xyz, high_xyz, axis, tol, limit), False, None)
     phase = high[:-1, 0] - low[0, 0]
     index = int(np.argmin(np.abs(phase - _PERIOD * np.rint(phase / _PERIOD))))
@@ -1585,6 +1626,7 @@ def _place_band_holes(surf, low, high, axis, holes):
 
 
 def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
+    rim_low, rim_high = low, high
     start, stop = low[0], high[0]
     if axis:
         start, stop = start[::-1], stop[::-1]
@@ -1597,14 +1639,17 @@ def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
         xyz = surf.eval(*cut.T)
         mid = (cut[:-1] + cut[1:]) / 2
         error = np.linalg.norm(surf.eval(*mid.T) - (xyz[:-1] + xyz[1:]) / 2, axis=1)
+        if isinstance(surf, SplineSurface):
+            error = np.maximum(error, surf.linear_error(np.stack((cut[:-1], cut[1:]), axis=1)))
         more = error > tol / 4
         if not more.any():
             break
         if len(stations) + np.count_nonzero(more) > budget:
             raise StepError("STEP: periodic cut cannot meet the chord tolerance within the point limit")
         stations = np.sort(np.r_[stations, (stations[:-1] + stations[1:])[more] / 2])
-    if not holes and len(stations) == 2 and surf.kind in ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE"):
-        strip = _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit)
+    if not holes and len(stations) == 2 and (isinstance(surf, SplineSurface) or surf.kind in
+                                          ("CYLINDRICAL_SURFACE", "CONICAL_SURFACE")):
+        strip = _monotone_strip(surf, rim_low, rim_high, low_xyz, high_xyz, tol, limit, axis)
         if strip is not None:
             return strip
     turn = np.array([_PERIOD, 0.]) if axis == 0 else np.array([0., _PERIOD])
@@ -1613,7 +1658,7 @@ def _mesh_cut(surf, low, high, low_xyz, high_xyz, axis, tol, limit, holes=()):
     return _triangulate(surf, P if not axis else P[::-1], V if not axis else V[::-1], holes, tol, limit)
 
 
-def _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit):
+def _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit, axis=0):
     """Advance around both rims while keeping every shared station. 共有標本を保って両側の縁を順に分割する。"""
     dx, dy = high[0] - low[0]
     left = low[:, 0] - (dx / dy) * (low[:, 1] - low[0, 1])
@@ -1635,7 +1680,30 @@ def _monotone_strip(surf, low, high, low_xyz, high_xyz, tol, limit):
             triangles.append((i, count + j + 1, count + j))
             j += 1
     ring = np.r_[np.arange(count), np.arange(len(u) - 1, count - 1, -1)]
-    return _refine(surf, np.vstack((low, high)), np.vstack((low_xyz, high_xyz)), np.array(triangles), ring, tol / 2, limit)
+    uv, tri = np.vstack((low, high)), np.asarray(triangles)
+    if axis:
+        uv, tri = uv[:, ::-1], tri[:, ::-1]
+    return _refine(surf, uv, np.vstack((low_xyz, high_xyz)), tri, ring, tol / 2, limit)
+
+
+def _seamed_strip(surf, outer, xyz, tol, limit):
+    """Use the authored stations of a rectangular periodic boundary. 周期長方形の境界標本を使う。"""
+    axis = int(not surf.periodic_u)
+    uv = outer[:, ::1 - 2 * axis]
+    lo, hi = uv.min(axis=0), uv.max(axis=0)
+    eps = 64 * np.finfo(float).eps * max(1., np.abs(uv).max())
+    if abs(hi[0] - lo[0] - _PERIOD) > eps:
+        return None
+    low, high = uv[:, 1] - lo[1] <= eps, hi[1] - uv[:, 1] <= eps
+    if not np.all(low ^ high):
+        return None
+    cut = low != np.roll(low, 1)
+    ends = uv[cut, 0]
+    if len(ends) != 2 or not np.all(np.abs(np.sort(ends) - [lo[0], hi[0]]) <= eps):
+        return None
+    a, b = (np.flatnonzero(mask) for mask in (low, high))
+    a, b = a[np.argsort(uv[a, 0])], b[np.argsort(uv[b, 0])]
+    return _monotone_strip(surf, uv[a], uv[b], xyz[a], xyz[b], tol, limit, axis)
 
 
 _TRI_SPLITS = (
@@ -1676,12 +1744,16 @@ def _refine(surf, uv, xyz, faces, ring, tol, limit):
         flat = np.max(scores[candidates], axis=1) == 0
         choices = np.where(flat[:, None], longest[candidates], scores[candidates])
         split[candidates[np.arange(len(candidates)), choices.argmax(axis=1)]] = True
-        if surf.kind in _CURVED_CHARTS:
-            cross = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
-            folded = np.einsum("ij,ij->i", surf.normal(*mid_uv.T), cross) <= 0
-            bad = eid[folded & np.any(~fixed[eid], axis=1)]
+        if surf.kind in _CURVED_CHARTS or isinstance(surf, SplineSurface):
+            test = ~np.any(split[eid], axis=1) & np.any(~fixed[eid], axis=1)
+            if isinstance(surf, SplineSurface) and surf.collapsed:
+                test &= np.all(np.any(triangles != np.roll(triangles, -1, axis=1), axis=2), axis=1)
+            tri = triangles[test]
+            cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+            folded = np.einsum("ij,ij->i", surf.normal(*mid_uv[test].T), cross) <= 0
+            bad = eid[test][folded]
             split[bad[np.arange(len(bad)), longest[bad].argmax(axis=1)]] = True
-        elif isinstance(surf, SplineSurface) and surf.collapsed:
+        if isinstance(surf, SplineSurface) and surf.collapsed:
             sides = np.roll(triangles, -1, axis=1) - triangles
             size = np.linalg.norm(sides, axis=2)
             cross = np.cross(sides[:, 0], sides[:, 1])
@@ -1781,6 +1853,10 @@ def _split_planar_lobes(surf, uv, xyz, pinch, tol, limit):
 def _triangulate(surf, outer, xyz, holes, tol, limit, contacts=()):
     boundaries = [hole for hole, _ in holes]
     _check_rings([outer, *boundaries], contacts)
+    if isinstance(surf, SplineSurface) and (surf.periodic_u or surf.periodic_v) and not holes:
+        strip = _seamed_strip(surf, outer, xyz, tol, limit)
+        if strip is not None:
+            return strip
     if any(_point_in_poly(h[0], k) or _point_in_poly(k[0], h)
            for i, h in enumerate(boundaries) for k in boundaries[i + 1:]):
         raise StepError("STEP: one trim hole encloses another hole")
@@ -1853,23 +1929,20 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
     if wraps:
         holes = [ring for ring in wires if not any(ring.winds)]
         if vertices:
-            k = surf.kind
-            if k == "CONICAL_SURFACE":
-                position = -surf.a / math.tan(surf.b)
-            elif k == "SPHERICAL_SURFACE":
-                position = math.copysign(math.pi / 2, wraps[0].winds[0] *
-                                         (1 if wraps[0].loop.forward == face.forward else -1))
-            else:
-                position = None
+            rim = wraps[0]
+            axis = int(rim.winds[0] == 0)
+            direction = rim.winds[axis] * (1 if rim.loop.forward == face.forward else -1) * (1 - 2 * axis)
+            position = _wrapped_pole(surf, axis, direction)
             if position is None or len(isolated) != 1 or len(wraps) != 1:
                 raise StepError("STEP: unexpected isolated vertex bound on a periodic band")
             vertex = isolated[0]
-            vertex.gap = max(vertex.gap, _gap(vertex.xyz, surf.eval(np.array([0.]), np.array([position])), allowance,
+            pole_uv = [0., position] if axis == 0 else [position, 0.]
+            pole_xyz = surf.eval(*(np.array([p]) for p in pole_uv))
+            vertex.gap = max(vertex.gap, _gap(vertex.xyz, pole_xyz, allowance,
                                              "isolated trim vertex does not lie at the band pole"))
         uv, xyz, tri, radial, caps = _band(surf, face, wraps, tol, limit, holes)
         if isolated:
-            pole = surf.eval(np.array([0.]), np.array([position]))[0]
-            at_pole = np.linalg.norm(xyz - pole, axis=1) <= _slop(xyz) + isolated[0].gap
+            at_pole = np.linalg.norm(xyz - pole_xyz, axis=1) <= _slop(xyz) + isolated[0].gap
             if not at_pole.any():
                 raise StepError("STEP: the periodic trim mesh does not reach its declared pole")
             xyz[at_pole] = isolated[0].xyz[0]
@@ -1881,7 +1954,7 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
             valid = (len(distinct_poles) == len(vertices) and 1 <= len(vertices) <= 2
                      and all(abs(abs(v[1]) - math.pi / 2) < 1e-10 for v in vertices))
         else:
-            valid = surf.periodic_v and len(vertices) == 1
+            valid = surf.kind == "TOROIDAL_SURFACE" and len(vertices) == 1
         if not valid:
             raise StepError("STEP: vertex-only bounds must identify a sphere pole or a whole ring torus")
         uv, xyz, tri = _whole_surface(surf, tol, limit)
@@ -1895,7 +1968,7 @@ def _face_mesh(face, points, chart, tol, limit, allowance):
     else:
         P = wires[0].uv
         uses = Counter(e for e, _ in wires[0].loop.edges)
-        if (surf.periodic_v and len(wires) == 1 and all(n == 2 for n in uses.values())
+        if (surf.kind == "TOROIDAL_SURFACE" and len(wires) == 1 and all(n == 2 for n in uses.values())
                 and np.allclose(np.ptp(P, axis=0), _PERIOD)
                 and np.all(np.min(np.abs(np.diff(P, axis=0)), axis=1) < 1e-9)
                 and math.isclose(abs(_area2(P)) / 2, _PERIOD ** 2)):
@@ -2443,7 +2516,7 @@ def _gap_budget(faces, edges):
     return _REPAIR_FRACTION * smallest
 
 
-def _shared_trims(faces, edges, allowance, gap_limit):
+def _shared_trims(faces, edges, allowance, gap_limit, spline_charts):
     """Measure both face projections and keep one 3D trim. 両側の曲面の射影を比較し、境界を共有する。"""
     points, raw, errors, projections, charts = {}, {}, {}, defaultdict(list), defaultdict(dict)
     for ref, edge in edges.items():
@@ -2460,13 +2533,25 @@ def _shared_trims(faces, edges, allowance, gap_limit):
             sizes = [len(raw[e]) for e in refs]
             _spend(sum(sizes), "projecting shared trims onto their faces")
             samples = np.concatenate([raw[e] for e in refs])
-            uv, poles = face.surface.params(samples)
-            if isinstance(face.surface, SplineSurface) and face.surface.collapsed:
-                a = 0
+            if isinstance(face.surface, SplineSurface):
+                starts = []
+                for ref in refs:
+                    ts, uv = spline_charts[face.ref][ref]
+                    target = edges[ref].ts
+                    if ts is not target:
+                        order = slice(None) if ts[0] < ts[-1] else slice(None, None, -1)
+                        uv = np.column_stack([np.interp(target, ts[order], p[order]) for p in uv.T])
+                    intervals = np.diff(uv, axis=0)
+                    probes = uv[:-1, None] + _FRACTIONS[None, :, None] * intervals[:, None]
+                    starts.extend((uv, probes.reshape(-1, 2)))
+                uv, poles = face.surface.params(samples, np.vstack(starts))
+                offset = 0
                 for ref, size in zip(refs, sizes):
-                    n = len(points[ref])
-                    face.surface.trim_parameters(samples[a:a+n], uv[a:a+n])
-                    a += size
+                    uv_trims = slice(offset, offset + len(points[ref]))
+                    face.surface.trim_parameters(samples[uv_trims], uv[uv_trims])
+                    offset += size
+            else:
+                uv, poles = face.surface.params(samples)
             exact = face.surface.eval(*uv.T)
             offsets = np.cumsum(sizes)[:-1]
             for ref, projection, coords, singular in zip(refs, np.split(exact, offsets), np.split(uv, offsets),
@@ -2526,14 +2611,15 @@ def _mesh_shell(model, shell, mm, rad, tol, limit, allowance):
         if edge.gap > max(gap_limit, _slop(edge.endpoints)):
             raise StepError("STEP: edge #%d vertex-to-curve gap %.9g mm exceeds one sixth of the smallest shell feature "
                             "(allowance %.9g mm)" % (ref, edge.gap, gap_limit), reason="source_gap")
+    spline_charts = defaultdict(dict)
     for face in faces:
         if isinstance(face.surface, SplineSurface):
             for ref in {e for loop in face.loops for e, _ in loop.edges}:
                 try:
-                    _refine_spline_trim(face.surface, edges[ref], gap_limit, tol / 4, limit)
+                    spline_charts[face.ref][ref] = _refine_spline_trim(face.surface, edges[ref], gap_limit, tol / 4, limit)
                 except (ValueError, IndexError, TypeError, OverflowError) as err:
                     raise _with_detail("STEP: face #%d trim edge #%d" % (face.ref, ref), err, "spline_trim") from err
-    points, charts, errors, repaired, gaps = _shared_trims(faces, edges, allowance, gap_limit)
+    points, charts, errors, repaired, gaps = _shared_trims(faces, edges, allowance, gap_limit, spline_charts)
     source_gap = max(gaps.values(), default=0.)
     parts, ids, samples = [], [], []
     for face in faces:

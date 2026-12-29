@@ -941,6 +941,64 @@ def test_spline_patch_with_one_collapsed_side():
     _assert_wound(mesh[1])
 
 
+def _closed_spline_tube(radius, top, *, seam=False, swapped=False, pole=False, mismatch=False):
+    w = W()
+    rim = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0)]
+    low_radius = 0. if pole else radius
+    control = np.asarray([[(low_radius*x, low_radius*y, 0.), (radius*x, radius*y, top)] for x, y in rim])
+    weights = np.tile(np.where(np.arange(9) % 2, math.sqrt(.5), 1.)[:, None], (1, 2))
+    if mismatch:
+        control[-1, 1, 0] += radius / 4
+    knots = [("(3,2,2,2,3)", "(0.,.25,.5,.75,1.)"), ("(2,2)", "(0.,1.)")]
+    degrees = (2, 1)
+    if swapped:
+        control, weights = control.transpose(1, 0, 2), weights.T
+        knots, degrees = knots[::-1], degrees[::-1]
+    grid = ",".join("(" + ",".join(f"#{w.pt(p)}" for p in row) + ")" for row in control)
+    weight_rows = ",".join("(" + ",".join(str(v) for v in row) + ")" for row in weights)
+    flags = ".F.,.T." if swapped else ".T.,.F."
+    k0, k1 = knots
+    surf = w.add(f"(BOUNDED_SURFACE() B_SPLINE_SURFACE({degrees[0]},{degrees[1]},({grid}),.UNSPECIFIED.,{flags},.F.) "
+                 f"B_SPLINE_SURFACE_WITH_KNOTS({k0[0]},{k1[0]},{k0[1]},{k1[1]},.UNSPECIFIED.) "
+                 f"GEOMETRIC_REPRESENTATION_ITEM() RATIONAL_B_SPLINE_SURFACE(({weight_rows})) "
+                 "REPRESENTATION_ITEM('') SURFACE())")
+    origin = (0, 0, 0)
+    upper = (0, 0, top)
+    va, vb = w.vtx((low_radius, 0, 0)), w.vtx((radius, 0, top))
+    eb = w.edge(vb, vb, rational_circle(w, upper, radius))
+    cap = w.face([w.bound(w.loop([w.oe(eb)]))], w.plane(upper, (0, 0, 1), (1, 0, 0)))
+    upper_bound = w.bound(w.loop([w.oe(eb, False)]), outer=False)
+    faces = [cap]
+    if pole:
+        bounds = [upper_bound, w.vloop_bound(va)]
+    else:
+        ea = w.edge(va, va, rational_circle(w, origin, radius))
+        faces.append(w.face([w.bound(w.loop([w.oe(ea, False)]))], w.plane(origin, (0, 0, -1), (1, 0, 0))))
+        if seam:
+            line = w.edge(va, vb, w.line((radius, 0, 0), (0, 0, 1)))
+            bounds = [w.bound(w.loop([w.oe(ea), w.oe(line), w.oe(eb, False), w.oe(line, False)]))]
+        else:
+            bounds = [w.bound(w.loop([w.oe(ea)])), upper_bound]
+    w.solid([*faces, w.face(bounds, surf, not swapped)])
+    return w.text()
+
+
+@pytest.mark.parametrize("seam,swapped,pole", [(True, False, False), (False, True, False), (False, False, True)])
+def test_closed_spline_seams_and_pole(seam, swapped, pole):
+    r, h = 3., 4.
+    mesh, info = _read(_closed_spline_tube(r, h, seam=seam, swapped=swapped, pole=pole))
+    _assert_wound(mesh[1])
+    assert info["closed"] and info["solids"] == 1
+    assert mesh_volume(mesh) == pytest.approx(math.pi * r * r * h / (3 if pole else 1), rel=.01)
+    area = math.pi * r * (r + math.hypot(r, h) if pole else 2 * (r + h))
+    assert info["area_mm2"] == pytest.approx(area, rel=.01)
+
+
+def test_closed_spline_requires_matching_sides():
+    with pytest.raises(S.StepError, match="closed B-spline sides do not meet"):
+        _read(_closed_spline_tube(3., 4., mismatch=True))
+
+
 @pytest.mark.parametrize("rational", [False, True])
 def test_trimmed_spline_sector_has_correct_signed_properties(rational):
     r, h, tol = 3., 2., .025
