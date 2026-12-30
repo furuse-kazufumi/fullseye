@@ -5024,7 +5024,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 ### solidconv (8 ops / 2 categories)
 
 #### solidconv / section (5)
-- `bent_sheet` `table → table` GPU: none — Fits straight legs and circular bends of a sheet and measures its developed length. · examples: `section_dimensions`
+- `bent_sheet` `table → table` GPU: none — Measures developed length from round tangent bends. Sharp corners supply no bend arc. Use straight leg dimensions and a drawing or CAD flat pattern for sharp-cornered plates. · examples: `section_dimensions`
 - `mesh_cut_by_plane` `mesh × table → table` GPU: none — Cuts a mesh with any plane and returns closed rings (a polygon with holes) and unclosed lines separately. · examples: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: none — Drops the shadow of a mesh straight onto a plane as a region image (parallel light, either face side).
 - `section_holes` `table → table` GPU: none — Measures round bores and rounded-end slots in a planar section. · examples: `poc_real_stereo_depth`, `section_dimensions`

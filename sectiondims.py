@@ -16,7 +16,7 @@ from _sectiongeom import _EPS, _bounded_section, _check_budget, _cross, _left, _
 from _sectionwall import _circle_centre
 from _sectionwall import _extrema as _wall_extrema
 from geompred import _ring_distance, _sides, points_in_polygon
-from measure import fit_circle, fit_circle_geometric
+from measure import fit_circle
 from planeconv import _area, _rings
 
 __all__ = ["section_wall_thickness", "section_holes", "bent_sheet"]
@@ -24,6 +24,9 @@ __all__ = ["section_wall_thickness", "section_holes", "bent_sheet"]
 _PAIR_BATCH = 1 << 13
 _MAX_POINTS = 200_000
 _MAX_RINGS = 256
+_SHARP_SHEET = ("bent_sheet: cannot distinguish a sharp corner from a tangent bend. "
+                "Sample the curved face off its chord and away from both flats. "
+                "For a sharp-cornered plate, use straight leg dimensions and a drawing or CAD flat pattern")
 
 
 def _number(value, op, key, lo, hi=math.inf, *, positive=False):
@@ -338,6 +341,12 @@ def _section(rings, noise_mm, op, chord_error_mm=0.):
         raise ValueError(f"{op}: point uncertainty is as large as the section. Supply a better resolved outline")
     # 折返しの両端に雑音がある / Both samples at a small reversal can carry jitter.
     repair_sigma = 2*measured if holes and measured is not None else sigma
+    dense_tube = (op == "section_wall_thickness" and len(out) == 2 and min(map(len, out)) >= 256
+                  and all(np.ptp(_norm(r-_circle_centre(r))) <= 5*point_u for r in out))
+    if dense_tube and sigma:
+        # 密な円管で隣接点が入れ替わった小ループも位置の許容幅で判定する。
+        # Test small loops from swapped neighbours against the full point band on dense tube candidates.
+        repair_sigma = point_u
     original = tuple(out)
     out = _repair_boundaries(out, repair_sigma, op)
     repaired = any(a is not b for a, b in zip(original, out))
@@ -425,7 +434,7 @@ def _wall_model(section, op):
     return smooth if np.array_equal(parent, section.parent) and np.array_equal(ccw, section.ccw) else compact
 
 
-def _wall_corners(outline, section, material_left):
+def _wall_corners(outline, section, material_left, angle):
     """Build material envelopes between observed chords and fitted sharps. / 観測した弦と推定角から材料の上下輪郭を作る。"""
     tol = max(3.3*section.sigma, 32*section.rounding, 2*section.quantization)
     ordered, ids = _cycle_simplify(outline, tol)
@@ -445,6 +454,8 @@ def _wall_corners(outline, section, material_left):
     flank = np.minimum(before, after)
     wide = lengths >= 2.5*flank
     before_count, after_count = np.roll(count, 1), np.roll(count, -1)
+    sign = 1 if material_left else -1
+    tip = _wall_opening_uncertain(p, u, lengths, count, sign, angle, section)
     supported = np.maximum(before_count, after_count) >= 3
     # 長い弦には両側の支持が必要 / A long corner chord needs support on both sides.
     supported &= ~wide | (np.minimum(before_count, after_count) >= 3)
@@ -456,10 +467,16 @@ def _wall_corners(outline, section, material_left):
     closed = np.vstack([ordered, ordered[0]])
     corners = {}
     position_u = 0.
-    for j in np.flatnonzero(possible & supported):
+    for j in np.flatnonzero(possible):
         _check_budget()
         l, r = (j-1) % len(p), (j+1) % len(p)
         a, b = (_line_fit(closed, ids[k], end[k], section) for k in (l, r))
+        turn = sign*math.atan2(_cross(a.u, b.u), a.u @ b.u)
+        if ((section.sigma > 0 or min(before_count[j], after_count[j]) >= 2) and sign*(bend[j]+nxt[j]) > 0
+                and turn+2*(a.angle_u+b.angle_u) >= angle-32*_EPS):
+            tip = True
+        if not supported[j]:
+            continue
         det = abs(_cross(a.u, b.u))
         direction_u = a.angle_u+b.angle_u
         if det <= direction_u+32*_EPS:
@@ -478,7 +495,7 @@ def _wall_corners(outline, section, material_left):
             corners[j] = point, (bend[j] > 0) == material_left
             position_u = max(position_u, half)
     if not corners:
-        return None, 0., unresolved, []
+        return None, 0., unresolved, [], tip, False
 
     def profile(which):
         output = []
@@ -490,7 +507,40 @@ def _wall_corners(outline, section, material_left):
         return ring if material_left else ring[::-1]
 
     covered = [(p[j], p[(j+1) % len(p)]) for j in corners]
-    return [profile(None), profile(False), profile(True)], position_u, unresolved, covered
+    profiles = [profile(None), profile(False), profile(True)]
+    # 隣り合う弦のどちらも角を欠くなら、両方を同時に延長できるとは限らない。
+    # Adjacent candidate chords can each treat the other as a flank. Retain that ambiguity.
+    adjacent = any((j+1) % len(p) in corners for j in corners)
+    return profiles, position_u, unresolved, covered, tip, adjacent
+
+
+def _wall_opening_uncertain(p, u, lengths, count, orientation, angle, section):
+    """Check a wedge across short chords or near a shared endpoint. / 短い弦や共通端の角の開きを調べる。"""
+    point_u = section.point_u
+    swing = np.arcsin(np.minimum(1., 2*point_u/lengths))
+    for gap in range(3):
+        # 両側の弦が点誤差内で作れる鋭い角を調べる。
+        # Bound the opening and the extrapolation to where these two flanks meet.
+        before = np.roll(u, gap+1, axis=0)
+        det = _cross(before, u)
+        turn = orientation*np.arctan2(det, np.sum(before*u, axis=1))
+        join = p-np.roll(p, gap, axis=0)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            reach_a = _cross(join, u)/det
+            reach_b = -_cross(join, before)/det
+        before_length = np.roll(lengths, gap+1)
+        supported = np.minimum(lengths, before_length) > 3*point_u
+        if not section.sigma:
+            # 雑音のない輪郭でも、隣の面を越える長い外挿には角の根拠がない。
+            # On exact outlines, require the extrapolation to stay within the observed flank spans.
+            supported &= ((np.maximum(count, np.roll(count, gap+1)) >= 3)
+                          & (reach_a <= before_length+point_u) & (reach_b <= lengths+point_u))
+        allowance = 2*point_u
+        near = ((np.minimum(reach_a, reach_b) >= -allowance)
+                & (np.maximum(reach_a, reach_b) <= 4*_norm(join)+allowance))
+        if np.any(supported & near & (turn > 0.) & (turn+swing+np.roll(swing, gap+1) >= angle-32*_EPS)):
+            return True
+    return False
 
 
 def _corner_limits(section, part, ids, angle, op, limits, bounds):
@@ -499,13 +549,18 @@ def _corner_limits(section, part, ids, angle, op, limits, bounds):
     weak = []
     covered = []
     movement = 0.
+    possible_tip = False
+    adjacent = False
     for i, ring in zip(ids, part):
-        option = _wall_corners(section.rings[i], section, section.ccw[i] != section.hole[i])
-        profiles, half, unresolved, chords = (None, 0., [], []) if option is None else option
+        option = _wall_corners(section.rings[i], section, section.ccw[i] != section.hole[i], angle)
+        profiles, half, unresolved, chords, tip, overlap = (
+            (None, 0., [], [], False, False) if option is None else option)
         options.append([ring]*3 if profiles is None else profiles)
         weak.extend(unresolved)
         covered.append(chords)
         movement = max(movement, half)
+        possible_tip |= tip
+        adjacent |= overlap
     values = [limits]
     numeric = [bounds]
     for profile in zip(*options) if movement else ():
@@ -537,8 +592,10 @@ def _corner_limits(section, part, ids, angle, op, limits, bounds):
         raise ValueError(f"{op}: cannot bound the {' or '.join(unresolved)} on an unsupported corner. "
                          "Sample both adjoining flats")
     spread = np.max(np.abs([[v[0]-q[0] for v, q in zip(pair, chosen)] for pair in values]), axis=0)
+    if adjacent:
+        spread[0] = max(spread[0], max(pair[1][0] for pair in values)-chosen[0][0])
     angular = max(math.sin(angle/2)**2, _EPS)
-    return chosen, np.max(numeric, axis=0), spread+2*movement/angular, covered
+    return chosen, np.max(numeric, axis=0), spread+2*movement/angular, covered, possible_tip
 
 
 def _chord_sag(ring, *, paired=False, continuous=False, min_cos=_EPS, point_u=0., covered=None):
@@ -776,7 +833,7 @@ def _wall_sharp_tip(ring, angle):
     axis = edge/_norm(edge)[:, None]
     before = np.roll(axis, 1, axis=0)
     convex = _cross(before, axis) > 0
-    sharp = np.flatnonzero(convex & (np.sum(before*axis, axis=1) <= math.cos(angle)))
+    sharp = np.flatnonzero(convex & (np.sum(before*axis, axis=1) <= math.cos(angle)+_EPS))
     return ring[sharp[0]] if len(sharp) else None
 
 
@@ -918,14 +975,60 @@ def _wall_result(section, step, dimension, limits, errors, tested, accepted):
     return result
 
 
+def _noisy_round_tube(section, angle, step):
+    """Enclose a densely sampled noisy annulus. / 密な雑音付き円管を円で挟む。"""
+    from scipy.spatial import ConvexHull, QhullError
+
+    if (not section.sigma or len(section.rings) != 2 or not section.hole.any()
+            or min(map(len, section.rings)) < 256 or angle > 2*math.pi/3+_EPS):
+        return None
+    outer, hole = sorted(range(2), key=lambda j: section.hole[j])
+    rings = [section.rings[j] for j in (outer, hole)]
+    band = section.point_u*(2 if section.repaired else 1)+section.chord
+    centres, envelopes, hulls = [], [], []
+    for j, ring in enumerate(rings):
+        _check_budget()
+        centre = _circle_centre(ring)
+        if points_in_polygon(centre, ring) != 1:
+            return None
+        inner = float(_ring_distance(centre[None], ring)[0])
+        outermost = float(_norm(ring-centre).max())
+        if outermost-inner > 2.5*band or inner <= 4*band:
+            return None
+        centres.append(centre)
+        envelopes.append((inner-band, outermost+band))
+        try:
+            hull = ring[ConvexHull(ring).vertices]
+        except QhullError:
+            return None
+        hulls.append(hull if j == 0 else hull[::-1])
+    ecc = _norm(centres[0]-centres[1])
+    (ro_lo, ro_hi), (ri_lo, ri_hi) = envelopes
+    if ri_hi+ecc >= ro_lo:
+        return None
+    # 両方の円環で最大内接円を挟む。最大円の接点の開きは少なくとも 120 度。
+    # The enclosing annuli bound the largest disk. At a largest disk some two contacts open by at least 120 degrees.
+    lo, hi = ro_lo-ri_hi+ecc, ro_hi-ri_lo+ecc
+    limits, numerics, tested, accepted = _wall_extrema(hulls, angle)
+    if not accepted:
+        return None
+    smallest, largest = (item[0] for item in limits)
+    errors = np.maximum([max(smallest, hi-smallest), max(largest-lo, hi-largest)], numerics)
+    return {**_wall_result(section, step, "wall_thickness", limits, errors, tested, accepted),
+            "burrs": [], "contact_source": "convex-envelope",
+            "next_steps": ["Improve point accuracy to resolve the minimum when jitter is comparable to sample spacing"]}
+
+
 @_bounded_section
 def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float | None = None,
                            noise_mm: float | None = None, chord_error_mm: float = 0.) -> dict:
     """断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm.
     点雑音が標本間隔に近いときは測定精度を上げる。 / Improve point accuracy if jitter is comparable to sample spacing.
 
-    Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. The two
-    contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
+    Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. Draw a
+    disk inside the material and draw rays from its centre to its contact points.
+    It qualifies if any pair of rays subtends at least ``opposite_deg``. Contacts
+    at re-entrant corners count under the same rule. ``min_mm`` and ``max_mm``
     give the diameter of an inscribed circle between facing walls, which can
     differ from the distance measured perpendicular to a centre line on tapered
     walls and at frame corners. ``min_at`` and ``max_at`` give the two contacts and
@@ -939,10 +1042,15 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     ``min_with_burr_mm`` includes the tip and ``min_without_burr_mm`` is the
     separate minimum after extending the supported flats underneath it.
     A sharp material corner with opposed flanks has a zero infimum at its
-    tip, including a burr at the corner of a sheet end.
+    tip, including a burr at the corner of a sheet end. When a measured opening
+    could cross the angle limit, the minimum interval can include both the tip
+    and the smallest disk away from it.
 
     The segment calculation bounds entire contact intervals. Very finely faceted
-    circular outlines can use concentric bounds on all eligible disks. The legacy
+    circular outlines can use concentric bounds on all eligible disks. A dense
+    noisy tube can report fitted contacts on the convex envelopes of the rings
+    (``contact_source="convex-envelope"``) and an interval reaching zero for the
+    minimum. The legacy
     positive ``step_mm`` argument is accepted for compatibility. ``samples`` and
     ``accepted`` now count candidate disks tested and accepted.
 
@@ -967,6 +1075,9 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     cannot reveal features entirely between samples.
 
     閉じた輪の対向する接点で内接円の最小・最大直径を測る。接点、円の中心、直径のラベルを返す。
+    材料内の円の中心から二接点への開きが ``opposite_deg`` 以上なら対象とし、凹角の接点にも同じ規則を使う。
+    接触角が閾値をまたぎ得る場合は、先端と先端以外の最小円を誤差幅に含めることがある。
+    密な円管では凸包上の推定接点を返すことがある。雑音下で先端を除外できなければ最小値の区間はゼロまで含める。
     ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
     ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
     雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
@@ -991,6 +1102,10 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     if plate is not None:
         return {**_wall_result(section, step, "shape_width", *plate), "burrs": []}
     model = _wall_model(section, op)
+    if section.repaired or sum(map(len, model)) >= 384:
+        tube = _noisy_round_tube(section, angle, step)
+        if tube is not None:
+            return tube
     model = [r if ccw != hole else r[::-1] for r, ccw, hole in zip(model, section.ccw, section.hole)]
     low, high = (math.inf, None), (-math.inf, None)
     numerical = np.zeros(2)
@@ -1048,8 +1163,10 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
                 raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
             corner_chords = [[] for _ in part]
             if sum(map(len, part)) < 1024:
-                limits, bounds, corners_u, corner_chords = _corner_limits(section, part, ids, angle, op, limits, bounds)
+                limits, bounds, corners_u, corner_chords, corner_tip = _corner_limits(
+                    section, part, ids, angle, op, limits, bounds)
                 corner_allowance = np.maximum(corner_allowance, corners_u)
+                possible_tip |= corner_tip
             sag, round_sag = _wall_curve_sags(section, ids, part, corner_chords)
         else:
             limits, bounds, count, valid = sheet
@@ -1137,12 +1254,26 @@ def _circle(points, section):
     """Fit the vertices to a circle. / 頂点に円を当てはめる。"""
     _check_budget()
     fit = fit_circle(points)
-    if fit["rms"] > section.rounding:
-        evaluations = min(100, max(12, 1_600_000//len(points)))
-        fit = fit_circle_geometric(points, max_iterations=evaluations)
-        if not fit["converged"]:
-            raise ValueError("Circle fit did not converge")
     c, r = np.array([fit["cy"], fit["cx"]]), fit["r"]
+    if fit["rms"] > section.rounding:
+        from scipy.optimize import least_squares
+
+        def evaluate(x, *, jacobian=False):
+            _check_budget()
+            displacement = points-x[:2]
+            distance = _norm(displacement)
+            if jacobian:
+                return np.column_stack([-displacement/np.maximum(distance, _EPS)[:, None], -np.ones(len(points))])
+            return distance-x[2]
+
+        # 初期値と微分を再利用して、密な穴輪郭での探索量を減らす。
+        # Reuse the initial fit and exact Jacobian to limit work on dense bore outlines.
+        evaluations = min(100, max(12, 1_600_000//len(points)))
+        result = least_squares(evaluate, [*c, r], method="lm", max_nfev=evaluations,
+                               jac=lambda x: evaluate(x, jacobian=True), ftol=1e-12, xtol=1e-12, gtol=1e-12)
+        c, r = result.x[:2], float(result.x[2])
+        if not result.success or not 0. < r <= 1e6*_norm(np.ptp(points, axis=0)):
+            raise ValueError("Circle fit did not converge")
     delta = points-c
     d = _norm(delta)
     if min(d) <= section.rounding:
@@ -1564,7 +1695,8 @@ def _sheet_ends(ring, section, tol):
             if 0 < b1 < c1 < d1:
                 pairs.append((s+q+2*abs(t-t2)/max(t, t2), a, b, c, d, t, t2))
     if not pairs:
-        raise ValueError("bent_sheet: cannot identify two square sheet ends. Include both ends and the adjoining flats")
+        raise ValueError("bent_sheet: cannot identify two square sheet ends. "
+                         "Sample across both end faces between the corners and along their adjoining flats")
     _, a, b, c, d, t1, t2 = min(pairs)
 
     def path(i, j):
@@ -1657,7 +1789,8 @@ def _sheet_seed(r, section, thickness_tol, straight_tol, *, resolve_ends=False):
     if len(la) != len(lb):
         la, lb = (la[0], la[-1]), (lb[0], lb[-1])
     if len(la) < 2 or any(lines[0] is lines[-1] for lines in (la, lb)):
-        raise ValueError("bent_sheet: need at least two paired straight legs. Include the flats before and after a bend")
+        raise ValueError("bent_sheet: need at least two paired straight legs around a resolved bend. "
+                         "For a sharp corner, measure the legs directly and use the drawing or CAD flat pattern")
     centres, directions, offsets = [], [], []
     for fa, fb in zip(la, lb):
         d = abs(math.atan2(_cross(fa.u, fb.u), fa.u @ fb.u))
@@ -1746,7 +1879,7 @@ def _sheet_seed(r, section, thickness_tol, straight_tol, *, resolve_ends=False):
                 end_u = _two_corner_end(cap, flanks, u, t, section)
                 measured = end_u is not None
         # 観測の打ち切り位置は当てはめの範囲にのみ使う / A clipped end only bounds the fitted outline.
-        ends.append((cap[usable] if usable.any() else cap[at_end], measured, end_u))
+        ends.append((cap[usable] if usable.any() else cap[at_end], measured, end_u, len(cap) == 2))
     return np.r_[start, math.atan2(u0[1], u0[0]), t, lengths, turns, radii], len(turns), ends
 
 
@@ -1881,7 +2014,7 @@ def _drawing_dimensions(x, count, k):
                  x[2]+np.r_[0., np.cumsum(turns)], lengths.sum()+theta @ (inner+k*t)]
 
 
-def _solve_sheet(x, count, points, ends, section, thickness_tol, straight_tol):
+def _solve_sheet(x, count, points, ends):
     from scipy.optimize import least_squares
 
     turn = x[5+count:5+2*count]
@@ -1892,13 +2025,9 @@ def _solve_sheet(x, count, points, ends, section, thickness_tol, straight_tol):
                             jac=lambda *args: _sheet_samples(*args, derivative=True),
                             gtol=1e-15, ftol=1e-12, xtol=1e-13)
     except (ValueError, np.linalg.LinAlgError) as exc:
-        raise ValueError("bent_sheet: cannot fit a connected sheet. Include both ends and sample the flats and arcs") from exc
-    rms = float(np.sqrt(np.mean(fit.fun**2)))
-    budget = 1.7*section.sigma + section.chord + 128*section.rounding + section.quantization
-    allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
-    if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
-        raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. Sample the complete sheet")
-    return fit, rms
+        raise ValueError("bent_sheet: cannot fit a connected sheet with resolved tangent bends. "
+                         "For a sharp corner, measure the legs directly and use the drawing or CAD flat pattern") from exc
+    return fit, float(np.sqrt(np.mean(fit.fun**2)))
 
 
 def _unsupported_sheet_flat(x, count, ring, point_u):
@@ -1944,34 +2073,58 @@ def _check_sheet_support(x, count, ring, section, rms, thickness_tol, straight_t
                 first, last = use[np.argmin(along[use])], use[np.argmax(along[use])]
                 if abs(across[last]-across[first]) <= 2*band + straight_tol*(along[last]-along[first]):
                     low, high = max(low, along[first]), min(high, along[last])
-                    lines.append((side.a, axis) if section.sigma else
-                                 _observed_flat_line(ring, along, use, side.a, axis, band, straight_tol))
+                    line = _observed_flat_line(ring, along, use, side.a, axis, band, straight_tol, section)
+                    lines.append((*line, ring[first], ring[last]))
                     continue
             high = -math.inf
         if high-low <= 2*band:
             raise ValueError("bent_sheet: no overlapping samples on opposing leg faces. "
-                             "Sample both flats along the leg to distinguish the wall from a corner diagonal")
+                             "Sample both flats along the leg to distinguish the wall from a sharp corner diagonal")
         observed.append(lines)
     # 欠けた鋭い角の弦だけでは、円弧を観測したことにならない。
     # A chord across a missing sharp vertex is not evidence of an arc. Test the
     # observed departures themselves against point error, without adding between-sample sag.
     # 観測点の偏差には点の誤差を使い、標本間の矢高は加えない。
-    _, labels, _, _ = _sheet_samples(x, count, ring, identify=True)
+    _, labels, fractions, _ = _sheet_samples(x, count, ring, identify=True)
     for i in range(count):
+        sparse = 0
         for side in (0, 1):
             arc = faces[3+4*i+side]
-            points = ring[labels == arc.label]
-            (a, d), (b, e) = observed[i][side], observed[i+1][side]
+            use = (labels == arc.label) & (fractions > 0.) & (fractions < 1.)
+            points = ring[use]
+            (a, d, au, _, last), (b, e, bu, first, _) = observed[i][side], observed[i+1][side]
             sign = math.copysign(1., arc.turn)
-            if np.any((sign*_cross(d, points-a) > observed_u) & (sign*_cross(e, points-b) > observed_u)):
-                break
+            departure = ((sign*_cross(d, points-a) > observed_u+au*_norm(points-a)) &
+                         (sign*_cross(e, points-b) > observed_u+bu*_norm(points-b)))
+            if not departure.any():
+                continue
+            # 両端も実測点を使う。弦や鋭い角を円弧に当てはめても丸みの証拠にはならない。
+            # Use observed endpoints so a fitted arc alone cannot supply its own curvature evidence.
+            delta, fraction, _ = arc.closest(ring)
+            near = np.flatnonzero(np.abs(delta) <= 2*observed_u)
+            path = near[np.lexsort((np.abs(delta[near]), fraction[near]))]
+            start, end = last, first
+            if len(path) >= 3:
+                start = ring[path[0]]
+                end = ring[path[np.argmax(fraction[path])]]
+            chord = end-start
+            off = -sign*_cross(chord, points-start)
+            along = (points-start) @ chord
+            if np.any(departure & (off > 2*observed_u*_norm(chord)) & (along > 0.) & (along < chord @ chord)):
+                if len(path) >= 3:
+                    break
+                sparse += 1
         else:
-            raise ValueError("bent_sheet: cannot distinguish a sharp corner from a tangent bend. "
-                             "Sample the curved face away from both flats")
+            if sparse < 2:
+                raise ValueError(_SHARP_SHEET)
 
 
-def _observed_flat_line(ring, along, use, origin, axis, band, straight_tol):
-    """Use an observed edge in the middle of an exact flat. / 厳密な平面の中央で実測辺を使う。"""
+def _observed_flat_line(ring, along, use, origin, axis, band, straight_tol, section):
+    """Find an independent line on the flat. / 平面の直線を独立に求める。"""
+    if section.sigma:
+        order = use[np.argsort(along[use])]
+        line = _line_fit(ring[order], 0, len(order)-1, section)
+        return line.p, line.u, line.angle_u
     present = np.zeros(len(ring), dtype=bool)
     present[use] = True
     j = np.flatnonzero(present & np.roll(present, -1))
@@ -1980,12 +2133,43 @@ def _observed_flat_line(ring, along, use, origin, axis, band, straight_tol):
     length = _norm(edges)
     near = (length > 2*band) & (np.abs(_cross(edges, axis)) <= 2*band+length*straight_tol)
     if not near.any():
-        return origin, axis
+        return origin, axis, 0.
     middle = (along[use].min()+along[use].max())/2
     distance = np.abs((along[j]+along[k])/2-middle)
     i = int(np.argmin(np.where(near, distance, math.inf)))
     v = edges[i]/length[i]
-    return ring[j[i]], math.copysign(1., v @ axis)*v
+    return ring[j[i]], math.copysign(1., v @ axis)*v, 0.
+
+
+def _check_bend_thickness(arcs, ring, labels, fractions, thickness, tolerance, section):
+    """Check the local radial gap independently of the shared fit. / 曲げの局所肉厚を共通の当てはめとは独立に調べる。"""
+    values, errors, variation = [], [], []
+    for arc in sorted(arcs, key=lambda face: _norm(face.b)):
+        use = (labels == arc.label) & (fractions > .15) & (fractions < .85)
+        f = fractions[use]-.5
+        if not len(f):
+            return 0.
+        # 各面の中心角での半径を独立に推定し、曲げの中央で厚さを比較する。
+        # Compare the two levels at mid-bend, allowing a local slope and curvature on each face.
+        weight = np.full(len(f), 1/len(f))
+        if len(f) >= 3 and f.min() < 0. < f.max():
+            design = np.column_stack([np.ones(len(f)), f, f*f])
+            middle = np.linalg.pinv(design)[0]
+            if np.max(np.abs(middle)) <= 1.:
+                weight = middle
+        radial = _norm(ring[use]-arc.a)
+        values.append(float(weight @ radial))
+        errors.append(float(weight @ weight))
+        variation.append(np.max(np.abs(radial-values[-1])))
+    measured = values[1]-values[0]
+    noise = 4*section.sigma*math.sqrt(sum(errors))
+    bound = noise+2*section.quantization+128*section.rounding
+    if thickness-measured > max(tolerance*thickness, bound):
+        raise ValueError(f"bent_sheet: thickness varies at the bend. Mid-bend thickness is "
+                         f"{section.mm(measured):.6g} mm ± "
+                         f"{section.mm(bound+2*section.chord+sum(variation)):.6g} mm. "
+                         "Use the measured bend thickness and a forming model for the flat pattern")
+    return thickness-measured+bound if bound > tolerance*thickness and measured < thickness else 0.
 
 
 def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=False):
@@ -1994,7 +2178,7 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=Fals
     points = ring if section.sigma else _collinear(ring)
     if count > 24 or len(points)*(count+1) > 250_000:
         _check_budget("too many samples and bends for the sheet fit")
-    fit, rms = _solve_sheet(seed, count, points, ends, section, thickness_tol, straight_tol)
+    fit, rms = _solve_sheet(seed, count, points, ends)
     while resolve_bends and count > 1:
         support_u = section.point_u + 3*max(0., rms-section.sigma)
         i = _unsupported_sheet_flat(fit.x, count, ring, support_u)
@@ -2011,14 +2195,27 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=Fals
         reduced = np.r_[fit.x[:4], np.delete(lengths, i), turns[:i-1], angle, turns[i+1:],
                         radii[:i-1], radius, radii[i+1:]]
         try:
-            trial, error = _solve_sheet(reduced, count-1, points, ends, section, thickness_tol, straight_tol)
+            trial, error = _solve_sheet(reduced, count-1, points, ends)
         except ValueError as exc:
             raise ValueError(message) from exc
         if error > rms+section.sigma+section.quantization+128*section.rounding:
             raise ValueError(message)
         fit, rms, count = trial, error, count-1
+    faces, _ = _sheet_faces(fit.x, count)
+    _, labels, fractions, _ = _sheet_samples(fit.x, count, ring, identify=True)
+    thickness_u = max(_check_bend_thickness(faces[3+4*i:5+4*i], ring, labels, fractions, seed[3], thickness_tol, section)
+                      for i in range(count))
+    if resolve_bends and thickness_u:
+        raise ValueError("bent_sheet: cannot resolve constant thickness at the bend within point uncertainty. "
+                         "Measure both curved faces with better point accuracy")
+    budget = 1.7*section.sigma + section.chord + 128*section.rounding + section.quantization
+    allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
+    if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
+        raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. "
+                         "A sharp corner supplies no measured arc for the bend allowance. "
+                         "Use the drawing or CAD flat pattern for sharp corners, or sample the curved faces and ends")
     _check_sheet_support(fit.x, count, ring, section, rms, thickness_tol, straight_tol)
-    return fit, seed, count, ends, points, rms
+    return fit, seed, count, ends, points, rms, thickness_u
 
 
 def _arc_clearance(radius, turn, fraction):
@@ -2034,7 +2231,7 @@ def _bend_wall(section, ring, polygon):
     if not np.any(_cross(np.roll(edge, 1, axis=0), edge) < -32*_EPS):
         return None
     try:
-        fit, seed, count, _, points, rms = _fit_sheet(ring, section, .05, math.radians(.05))
+        fit, seed, count, _, points, rms, thickness_u = _fit_sheet(ring, section, .05, math.radians(.05))
         grad = np.zeros((1, len(fit.x)))
         grad[0, 3] = 1.
         uncertainty = _fit_error(fit.jac, grad, section, model_error=3*max(0., rms-section.sigma))[0]
@@ -2051,7 +2248,7 @@ def _bend_wall(section, ring, polygon):
     resolved = _arc_clearance(radii, turns[observed], fractions[on_arc]) > section.point_u
     if len(np.unique(observed[resolved])) != count:
         return None
-    uncertainty += abs(thickness-seed[3])/2 + 2*rms
+    uncertainty += abs(thickness-seed[3])/2 + 2*rms + thickness_u
     if uncertainty >= thickness:
         return None
     faces, _ = _sheet_faces(fit.x, count)
@@ -2078,7 +2275,7 @@ def _bend_wall(section, ring, polygon):
 def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = None,
                straight_tol_deg: float = 0.05, noise_mm: float | None = None,
                chord_error_mm: float = 0.) -> dict:
-    """曲げ板の脚と円弧を当てはめ展開長を測る / Fit bent sheet legs, arcs and developed length in mm.
+    """丸い曲げの展開長を測る。鋭角の板は図面・CAD で展開する。 / Unfold round bends. Use drawings or CAD for sharp corners.
 
     Supply one closed section ring in mm or a closed ``mesh_cut_by_plane`` result.
     Samples may miss the corners. The model fits both square ends, each flat, and
@@ -2087,6 +2284,10 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     inner and outer radii. ``radius_source`` identifies a radius that needs the
     assumption of tangency to both flats. With ``k_factor`` in [0, 1], developed
     length includes the allowance at ``inner_radius_mm + k_factor*thickness_mm``.
+    Sharp-cornered plates have no measured tangent arc for that allowance.
+    Measure their straight legs directly and use the drawing or CAD flat pattern.
+    If the bend measurements support thickness variation, use the measured
+    thickness there and a forming model.
 
     ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
     noise or set it to zero when there is no point noise. Decimal file grids
@@ -2095,7 +2296,9 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     ``uncertainty`` gives absolute half-widths. Separate bends in the same
     direction need a sampled flat between them. A square end can be resolved
     from face samples or two sharp corners with independently sampled adjoining
-    flats. Corner-only ends have a wider uncertainty. Rounded or ambiguous
+    flats. Corner-only ends have a wider uncertainty. Sample each end face
+    between its corners if the developed length needs a narrow interval.
+    Rounded or ambiguous
     closures give ``None`` for their leg lengths and developed length. Supply the
     untrimmed outline or leave crop closures open. A square crop with the same
     samples as a cut end is geometrically indistinguishable from it.
@@ -2107,10 +2310,13 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
 
     一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
     曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
+    鋭い角は接線連続の円弧を持たないため、展開長を返さない。脚を直接測り、図面または CAD の展開形状を使う。
+    曲げ部の厚さの変化が観測できる場合は、その実測値と成形モデルを使う。
     ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
     ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
     同方向の二つの曲げの間には観測した直線部が必要。端面は面上の実測点、または両側の直線と二つの鋭い角から求める。
-    角だけから求めた端面は誤差幅を広げる。丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
+    角だけから求めた端面は誤差幅を広げる。展開長の誤差幅を狭めるには端面の角の間も測る。
+    丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
     同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
     向かい合う平面の観測区間が重ならない場合や、鋭い角と円弧を区別できない場合は ``ValueError``。
     雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
@@ -2122,8 +2328,8 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     section = _section(rings, noise_mm, op, chord_error_mm)
     if len(section.rings) != 1:
         raise ValueError(f"{op}: a bent sheet section is one ring. Isolate one sheet without holes")
-    fit, x, count, ends, points, rms = _fit_sheet(section.rings[0], section, thickness_tol, straight_tol,
-                                                 resolve_bends=True)
+    fit, x, count, ends, points, rms, _ = _fit_sheet(section.rings[0], section, thickness_tol, straight_tol,
+                                                    resolve_bends=True)
 
     values = _drawing_dimensions(fit.x, count, k or 0.)
     # 展開長・仮想交点にも相関を含める / Include covariance in developed length and virtual sharps.
@@ -2138,9 +2344,10 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     bends, bend_u, legs, leg_u = [], [], [], []
     _, labels, fractions, normals = _sheet_samples(fit.x, count, points, identify=True)
     steps = []
-    end_measured = all(measured for _, measured, _ in ends)
-    if not end_measured:
-        steps.append("Sample both end faces to resolve terminal leg lengths and developed length")
+    end_measured = all(measured for _, measured, _, _ in ends)
+    if not end_measured or any(corner_only for _, _, _, corner_only in ends):
+        steps.append("Sample points across both end faces between the corners. "
+                     "Corner-only ends can leave a wide interval for terminal leg lengths and developed length")
     flat_length = flat_error = None
     if k is not None and end_measured:
         flat_length = section.mm(values[-1])

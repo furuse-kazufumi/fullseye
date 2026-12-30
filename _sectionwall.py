@@ -210,8 +210,17 @@ class _Disks:
                 if len(first):
                     near = np.clip(0, first, last)
                     far = np.where(np.abs(first) > np.abs(last), first, last)
-                    for t in (near[np.argmin(np.abs(near))], far[np.argmax(np.abs(far))]):
-                        self.record(math.hypot(w, t), m+t*e, a[i], a[others[k]])
+                    # 除外区間の端も他の辺で塞がる。次の候補まで照合する。
+                    # A clipped endpoint can still be blocked. Continue to the next candidate if so.
+                    for ts, sign in ((near, 1), (far, -1)):
+                        for t in ts[np.argsort(sign*np.abs(ts))]:
+                            radius = math.hypot(w, t)
+                            index = 0 if sign > 0 else 1
+                            if sign*radius >= sign*self.best[index][0]:
+                                break
+                            self.record(radius, m+t*e, a[i], a[others[k]])
+                            if self.best[index][0] == radius:
+                                break
 
 
 def _opposing(normals, limit):

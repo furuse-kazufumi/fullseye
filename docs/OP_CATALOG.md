@@ -5022,7 +5022,7 @@ _計 4061 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 ### solidconv(8 ops / 2 categories)
 
 #### solidconv / section(5)
-- `bent_sheet` `table → table` GPU: なし — 曲げ板の脚と円弧を当てはめ展開長を測る / Fit bent sheet legs, arcs and developed length in mm. · 例: `section_dimensions`
+- `bent_sheet` `table → table` GPU: なし — 丸い曲げの展開長を測る。鋭角の板は図面・CAD で展開する。 / Unfold round bends. Use drawings or CAD for sharp corners. · 例: `section_dimensions`
 - `mesh_cut_by_plane` `mesh × table → table` GPU: なし — メッシュを好きな平面で切り、閉じた輪(穴つきの多角形)と、閉じない線を分けて返す。 · 例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: なし — メッシュを平面へまっすぐ写した影を、領域の画像にする(平行な光、面の向きは問わない)。
 - `section_holes` `table → table` GPU: なし — 丸穴と長穴の寸法を測る / Measure round bores and rounded-end slots in mm. · 例: `poc_real_stereo_depth`, `section_dimensions`

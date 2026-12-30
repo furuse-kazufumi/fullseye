@@ -5024,7 +5024,7 @@ _共 4061 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 ### solidconv (8 ops / 2 categories)
 
 #### solidconv / section (5)
-- `bent_sheet` `table → table` GPU: 无 — 测量折弯板材的直边长度、弯曲半径和展开长度。 · 示例: `section_dimensions`
+- `bent_sheet` `table → table` GPU: 无 — 根据相切圆弧测量展开长度。尖角没有可用于计算的圆弧，请直接测量直边并使用图纸或 CAD 展开图。 · 示例: `section_dimensions`
 - `mesh_cut_by_plane` `mesh × table → table` GPU: 无 — 用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。 · 示例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: 无 — 把网格的影子垂直投到平面上,得到区域图像(平行光,不论面的朝向)。
 - `section_holes` `table → table` GPU: 无 — 测量平面截面中的圆孔和圆头长孔。 · 示例: `poc_real_stereo_depth`, `section_dimensions`

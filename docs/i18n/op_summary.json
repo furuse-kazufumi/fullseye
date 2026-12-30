@@ -13234,13 +13234,13 @@
    "hi": "समतल अनुप्रस्थ काट में गोल छेद और गोल सिरों वाले लंबे छेद मापता है।"
   },
   "solidconv/bent_sheet": {
-   "fp": "c8f065c3c05d",
-   "en": "Fits straight legs and circular bends of a sheet and measures its developed length.",
-   "zh": "测量折弯板材的直边长度、弯曲半径和展开长度。",
-   "tw": "量測折彎板材的直邊長度、彎曲半徑和展開長度。",
-   "ko": "굽힌 판재의 직선부 길이, 굽힘 반지름과 전개 길이를 측정합니다.",
-   "de": "Misst gerade Schenkel, Biegeradien und Abwicklungslänge eines gebogenen Blechs.",
-   "hi": "मुड़ी हुई शीट के सीधे हिस्सों, मोड़ की त्रिज्याओं और खोलने पर मिलने वाली लंबाई को मापता है।"
+   "fp": "0f4376e51201",
+   "en": "Measures developed length from round tangent bends. Sharp corners supply no bend arc. Use straight leg dimensions and a drawing or CAD flat pattern for sharp-cornered plates.",
+   "zh": "根据相切圆弧测量展开长度。尖角没有可用于计算的圆弧，请直接测量直边并使用图纸或 CAD 展开图。",
+   "tw": "依相切圓弧量測展開長度。尖角沒有可用於計算的圓弧，請直接量測直邊並使用圖面或 CAD 展開圖。",
+   "ko": "접선으로 연결된 원호에서 전개 길이를 측정합니다. 날카로운 모서리에는 굽힘 원호가 없으므로 직선부를 측정하고 도면이나 CAD 전개도를 사용하세요.",
+   "de": "Misst die Abwicklungslänge anhand tangentialer Rundungen. Scharfe Ecken liefern keinen Biegebogen. Hier die geraden Schenkel messen und die Zeichnung oder CAD-Abwicklung verwenden.",
+   "hi": "स्पर्शरेखीय गोल मोड़ों से विकसित लंबाई मापता है। नुकीले कोनों पर मोड़ का चाप नहीं मिलता। वहाँ सीधे हिस्सों के माप और ड्रॉइंग या CAD का समतल पैटर्न इस्तेमाल करें।"
   },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",

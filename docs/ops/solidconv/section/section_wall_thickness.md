@@ -22,8 +22,10 @@ version: 1.3.11  # fullseye lib version this note was generated for
 断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm.
 点雑音が標本間隔に近いときは測定精度を上げる。 / Improve point accuracy if jitter is comparable to sample spacing.
 
-Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. The two
-contact radii must subtend at least ``opposite_deg``. ``min_mm`` and ``max_mm``
+Supply closed outline rings or a closed ``mesh_cut_by_plane`` result. Draw a
+disk inside the material and draw rays from its centre to its contact points.
+It qualifies if any pair of rays subtends at least ``opposite_deg``. Contacts
+at re-entrant corners count under the same rule. ``min_mm`` and ``max_mm``
 give the diameter of an inscribed circle between facing walls, which can
 differ from the distance measured perpendicular to a centre line on tapered
 walls and at frame corners. ``min_at`` and ``max_at`` give the two contacts and
@@ -37,10 +39,15 @@ A corner entry has ``kind`` equal to ``corner`` or ``possible_corner``.
 ``min_with_burr_mm`` includes the tip and ``min_without_burr_mm`` is the
 separate minimum after extending the supported flats underneath it.
 A sharp material corner with opposed flanks has a zero infimum at its
-tip, including a burr at the corner of a sheet end.
+tip, including a burr at the corner of a sheet end. When a measured opening
+could cross the angle limit, the minimum interval can include both the tip
+and the smallest disk away from it.
 
 The segment calculation bounds entire contact intervals. Very finely faceted
-circular outlines can use concentric bounds on all eligible disks. The legacy
+circular outlines can use concentric bounds on all eligible disks. A dense
+noisy tube can report fitted contacts on the convex envelopes of the rings
+(``contact_source="convex-envelope"``) and an interval reaching zero for the
+minimum. The legacy
 positive ``step_mm`` argument is accepted for compatibility. ``samples`` and
 ``accepted`` now count candidate disks tested and accepted.
 
@@ -65,6 +72,9 @@ surfaces. Unbounded corners, invalid cuts and walls within uncertainty raise
 cannot reveal features entirely between samples.
 
 閉じた輪の対向する接点で内接円の最小・最大直径を測る。接点、円の中心、直径のラベルを返す。
+材料内の円の中心から二接点への開きが ``opposite_deg`` 以上なら対象とし、凹角の接点にも同じ規則を使う。
+接触角が閾値をまたぎ得る場合は、先端と先端以外の最小円を誤差幅に含めることがある。
+密な円管では凸包上の推定接点を返すことがある。雑音下で先端を除外できなければ最小値の区間はゼロまで含める。
 ``dimension`` は肉厚と中実形状の幅を区別する。``step_mm`` は互換用で、探索は辺上の区間全体を扱う。
 ``noise_mm`` は座標ごとの点雑音の標準偏差。``chord_error_mm`` はメッシュの弦の最大矢高。
 雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。

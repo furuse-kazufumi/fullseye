@@ -19,7 +19,7 @@ version: 1.3.11  # fullseye lib version this note was generated for
 
 ## 使い方
 
-曲げ板の脚と円弧を当てはめ展開長を測る / Fit bent sheet legs, arcs and developed length in mm.
+丸い曲げの展開長を測る。鋭角の板は図面・CAD で展開する。 / Unfold round bends. Use drawings or CAD for sharp corners.
 
 Supply one closed section ring in mm or a closed ``mesh_cut_by_plane`` result.
 Samples may miss the corners. The model fits both square ends, each flat, and
@@ -28,6 +28,10 @@ paired tangent arcs of a common thickness. ``thickness_tol`` is fractional and
 inner and outer radii. ``radius_source`` identifies a radius that needs the
 assumption of tangency to both flats. With ``k_factor`` in [0, 1], developed
 length includes the allowance at ``inner_radius_mm + k_factor*thickness_mm``.
+Sharp-cornered plates have no measured tangent arc for that allowance.
+Measure their straight legs directly and use the drawing or CAD flat pattern.
+If the bend measurements support thickness variation, use the measured
+thickness there and a forming model.
 
 ``noise_mm`` is the per-coordinate point standard deviation. Omit it to estimate
 noise or set it to zero when there is no point noise. Decimal file grids
@@ -36,7 +40,9 @@ Set ``chord_error_mm`` to the maximum boundary sag for a coarse mesh.
 ``uncertainty`` gives absolute half-widths. Separate bends in the same
 direction need a sampled flat between them. A square end can be resolved
 from face samples or two sharp corners with independently sampled adjoining
-flats. Corner-only ends have a wider uncertainty. Rounded or ambiguous
+flats. Corner-only ends have a wider uncertainty. Sample each end face
+between its corners if the developed length needs a narrow interval.
+Rounded or ambiguous
 closures give ``None`` for their leg lengths and developed length. Supply the
 untrimmed outline or leave crop closures open. A square crop with the same
 samples as a cut end is geometrically indistinguishable from it.
@@ -48,10 +54,13 @@ Large searches can refuse within the 5 s work limit.
 
 一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
 曲げ角、内外の半径、板厚、仮想交点と接点までの脚長にそれぞれ誤差幅を返す。
+鋭い角は接線連続の円弧を持たないため、展開長を返さない。脚を直接測り、図面または CAD の展開形状を使う。
+曲げ部の厚さの変化が観測できる場合は、その実測値と成形モデルを使う。
 ``radius_source`` は半径を決めるために二つの直線との接線条件が必要な場合に明示する。
 ``k_factor`` を指定すると展開長も求める。雑音がゼロでも、ファイルの十進格子による丸めを ``rounding_mm`` で返す。
 同方向の二つの曲げの間には観測した直線部が必要。端面は面上の実測点、または両側の直線と二つの鋭い角から求める。
-角だけから求めた端面は誤差幅を広げる。丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
+角だけから求めた端面は誤差幅を広げる。展開長の誤差幅を狭めるには端面の角の間も測る。
+丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
 同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
 向かい合う平面の観測区間が重ならない場合や、鋭い角と円弧を区別できない場合は ``ValueError``。
 雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
