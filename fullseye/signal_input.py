@@ -198,6 +198,14 @@ class SignalBlock:
     detail: str | None = None
 
 
+@dataclass(frozen=True)
+class _TimedSignalBlock(SignalBlock):
+    """Live clock observations. / ライブ入力の時刻推定情報。"""
+
+    clock_error_s: float | None = None
+    nominal_rate_hz: float | None = None
+
+
 @dataclass
 class _Packet:
     values: object
@@ -205,6 +213,8 @@ class _Packet:
     lost: int | None = 0
     disconnected: bool = False
     detail: str | None = None
+    timing_rate: float | None = None
+    clock_error_s: float | None = None
 
 
 def _sum_loss(left, right):
@@ -230,6 +240,7 @@ class SignalSource:
         self._error = None
         self._open_error = None
         self._close_error = None
+        self._read_diagnostic = None
         self._dropped = self._lost = 0
         self._cancelled = 0
         self._thread = Thread(target=self._run, args=(factory,), name="fullseye-signal", daemon=True)
@@ -252,6 +263,7 @@ class SignalSource:
             self._channels = _channels(driver.channels)
             self._rate = _real(driver.rate, "rate_hz", positive=True)
             self._clock = driver.clock
+            self._read_diagnostic = getattr(driver, "read_diagnostic", None)
             if (self._block_samples * self._ring.maxlen * len(self._channels)
                     * _BYTES_PER_VALUE > _MAX_RING_BYTES):
                 raise ValueError("requested signal ring exceeds its sample memory limit")
@@ -333,9 +345,14 @@ class SignalSource:
         for array in (raw, values, overrange):
             array.setflags(write=False)
         start = None if packet.start is None else _real(packet.start, "start time")
-        return SignalBlock(self._source, self._channels, self._rate, start,
-                           self._clock if start is not None else "unavailable", raw, values,
-                           overrange, packet.lost, disconnected=packet.disconnected, detail=packet.detail)
+        rate = self._rate if packet.timing_rate is None else packet.timing_rate
+        args = (self._source, self._channels, rate, start,
+                self._clock if start is not None else "unavailable", raw, values, overrange, packet.lost)
+        options = dict(disconnected=packet.disconnected, detail=packet.detail)
+        if packet.clock_error_s is not None:
+            return _TimedSignalBlock(*args, **options, clock_error_s=packet.clock_error_s,
+                                     nominal_rate_hz=self._rate if rate != self._rate else None)
+        return SignalBlock(*args, **options)
 
     def list_channels(self) -> tuple[SignalChannel, ...]:
         """Return channels in array-column order. / 配列の列順にチャンネル情報を返す。"""
@@ -382,7 +399,10 @@ class SignalSource:
                     if self._error is not None:
                         raise self._error.with_traceback(None)
                     return None
-                raise TimeoutError(f"timed out reading signal source {self._source}")
+                message = f"timed out reading signal source {self._source}"
+                if self._read_diagnostic is not None and (detail := self._read_diagnostic()):
+                    message += f". {detail}"
+                raise TimeoutError(message)
         finally:
             self._reader.release()
 
@@ -397,7 +417,8 @@ class SignalSource:
             try:
                 block = self.read(timeout=min(remaining, limit))
             except TimeoutError:
-                if monotonic() >= deadline:
+                if (monotonic() >= deadline
+                        and not (self._read_diagnostic is not None and self._read_diagnostic())):
                     return
                 raise
             if block is None:
@@ -490,7 +511,7 @@ def _require(name):
         raise SignalInputError(f"signal source {name} needs {package}{extra}") from exc
 
 
-def open_source(name: str, *, block_samples=128, ring_blocks=8, open_timeout=2.0, **options) -> SignalSource:
+def open_source(name: str, *, block_samples=None, ring_blocks=None, open_timeout=2.0, **options) -> SignalSource:
     """Open a named read-only source. Options are specific to the adapter.
 
     名前で読み取り専用の入力を開く。アダプターごとの設定はガイドを参照。
@@ -505,8 +526,21 @@ def open_source(name: str, *, block_samples=128, ring_blocks=8, open_timeout=2.0
         raise SignalInputError(f"signal source {name} is not implemented. Use {sdk}")
     if backend.platforms and platform not in backend.platforms:
         raise SignalInputError(f"signal source {name} requires {backend.driver} on Windows or Linux")
-    block_samples = _integer(block_samples, "block_samples", 1, _MAX_RING_BYTES // _BYTES_PER_VALUE)
+    buffered = name in ("sound", "ni-daqmx", "contec")
+    rate = _real(options["rate_hz"], "rate_hz", positive=True) if buffered and "rate_hz" in options else 0
+    if ring_blocks is None:
+        ring_blocks = 16 if rate > 128 / 0.04 else 8
     ring_blocks = _integer(ring_blocks, "ring_blocks", 1, 1024)
+    if block_samples is None:
+        block_samples = 128
+        if buffered:
+            metadata = options.get("channels")
+            count = len(_channels(metadata)) if metadata is not None else _integer(
+                options.get("channel_count", 1), "channel_count", 1, _MAX_CHANNELS)
+            ceiling = _MAX_RING_BYTES // (_BYTES_PER_VALUE * ring_blocks * count)
+            # 高速入力の適度なバッチ化。 / Batch high-rate input within the ring memory budget.
+            block_samples = min(ceiling, max(128, math.ceil(min(4096, rate * 0.04))))
+    block_samples = _integer(block_samples, "block_samples", 1, _MAX_RING_BYTES // _BYTES_PER_VALUE)
     open_timeout = _timeout(open_timeout, "open_timeout")
     if block_samples * ring_blocks * _BYTES_PER_VALUE > _MAX_RING_BYTES:
         raise ValueError("requested signal ring exceeds its sample memory limit")

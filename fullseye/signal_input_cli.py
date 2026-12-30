@@ -64,11 +64,15 @@ def _print(value):
 
 
 def _block(block):
-    return dict(source=block.source, channels=[_channel(channel) for channel in block.channels],
+    result = dict(source=block.source, channels=[_channel(channel) for channel in block.channels],
                 rate_hz=block.rate_hz, start_time=block.start_time, clock_source=block.clock_source,
                 raw=block.raw.tolist(), values=block.values.tolist(), overrange=block.overrange.tolist(),
                 lost_samples=block.lost_samples, dropped_samples=block.dropped_samples,
                 disconnected=block.disconnected, detail=block.detail)
+    for field in ("clock_error_s", "nominal_rate_hz"):
+        if (value := getattr(block, field, None)) is not None:
+            result[field] = value
+    return result
 
 
 def main(argv=None):
@@ -76,7 +80,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Read signal input and print JSON")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("catalog", help="List adapters without probing hardware")
-    channels = sub.add_parser("channels", help="List channels. CONTEC reports the board's current settings")
+    channels = sub.add_parser("channels", help="List channels or registered CONTEC board names")
     read = sub.add_parser("read", help="Read one block or a time-limited stream")
     for command in (channels, read):
         command.add_argument("source", help="Source name from the catalogue")
@@ -92,7 +96,8 @@ def main(argv=None):
         if args.command == "channels" and args.source == "contec":
             from ._contec_signal import describe_contec
 
-            _print(describe_contec(options.get("device")))
+            _print(describe_contec(options.get("device"), allow_reconfigure=options.get("allow_reconfigure", False),
+                                   channels=options.get("channels")))
             return 0
         with open_source(args.source, **options) as source:
             if args.command == "channels":

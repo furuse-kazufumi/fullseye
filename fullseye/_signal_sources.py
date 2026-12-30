@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from importlib import import_module
+import math
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,8 @@ from .signal_input import (
 _MAX_INDEX = 10**16 - 1
 _IO_POLL = 0.1
 _BUFFER_POLL = 0.01
+_USB_FLUSH = 0.016
+_USB_PACKET_BYTES = 64
 
 
 def _wait_until(stop, deadline):
@@ -64,6 +67,49 @@ class _RecordingClock:
             if _wait_until(stop, target):
                 return None
         return _Packet(raw, self.start + index / self.rate, lost)
+
+
+class _ArrivalClock:
+    """Fit a monotonic sample grid under host receipts. / ホスト受信を上限とする単調な標本時刻。"""
+
+    def __init__(self, rate, origin=None):
+        self.rate = rate
+        self.origin = self.next_time = origin
+        self.last = -math.inf
+        self.index = 0
+
+    def packet(self, raw, arrival, *, available=None, lost=0, detail=None, first_limit=math.inf):
+        count = len(raw)
+        end_offset = count - 1
+        if isinstance(arrival, tuple):
+            upper = tuple(enumerate(arrival))
+            first = min(t - i / self.rate for i, t in upper)
+            end = arrival[-1]
+        else:
+            end = arrival
+            upper = ((end_offset, end),)
+            first = end - (available - 1) / self.rate
+        first = min(first, first_limit)
+        if self.origin is None or lost is None:
+            self.origin = first - self.index / self.rate
+        self.index += lost or 0
+        nominal_end = self.origin + (self.index + end_offset) / self.rate
+        self.index += count
+        forecast = first if self.next_time is None or lost is None else self.next_time + lost / self.rate
+        start = max(self.last, min(forecast, first))
+        rate = self.rate
+        for i, t in upper:
+            if i and start + i / rate > t:
+                # 到着が密な場合はブロック内の間隔を詰める。 / Compress spacing for close arrivals.
+                room = t - start
+                if room <= 0:
+                    rate = np.finfo(float).max
+                else:
+                    rate = min(np.finfo(float).max, math.nextafter(i / room, math.inf))
+        self.last = start + end_offset / rate
+        self.next_time = self.last + 1 / self.rate
+        return _Packet(raw, start, lost, detail=detail, timing_rate=rate,
+                       clock_error_s=nominal_end - end)
 
 
 def simulated(size, *, rate_hz=128.0, samples=None, realtime=False, voltage_scale=None,
@@ -254,61 +300,116 @@ def serial(size, *, port, baudrate, rate_hz, channels):
     baudrate = _integer(baudrate, "baudrate", 1, 2**31 - 1)
     channels = _channels(channels)
     rate = _RecordingClock(rate_hz, 0.0, False).rate
-    line = _open_serial_passive(_require("serial"), port, baudrate=baudrate, timeout=_IO_POLL)
-    cut = False
-    rejected = 0
+    wire_byte = 10 / baudrate
+    byte_gap = 2 * _USB_FLUSH + _USB_PACKET_BYTES * wire_byte
+    line = _open_serial_passive(_require("serial"), port, baudrate=baudrate, timeout=min(_IO_POLL, byte_gap))
+    buffer = bytearray()
+    discard = True
+    started = False
+    arrival = last_row = monotonic()
+    last_length = 0
+    rejection = block_note = None
+    clock = _ArrivalClock(rate)
 
-    def diagnostic(count):
-        return f"Serial input rejected {count} malformed or cut rows"
+    def reject(reason):
+        nonlocal rejection, block_note
+        rejection = block_note = f"Serial input rejected a malformed row: {reason}"
+        return _IDLE
 
     def row(stop):
-        nonlocal cut, rejected
-        try:
-            data = line.read_until(expected=b"\n", size=_MAX_LINE + 1)
-        except OSError:
-            detail = "Serial input unavailable"
-            if rejected:
-                detail += f". {diagnostic(rejected)}"
-            return _Packet(None, None, None, disconnected=True, detail=detail)
-        arrival = monotonic()
-        if not data:
-            return _IDLE
-        if cut:
-            cut = not data.endswith(b"\n")
-            return _IDLE
-        if not data.endswith(b"\n"):
-            # read_until の未完行はタイムアウトか長さ制限。 / A partial read_until hit timeout or size limit.
-            cut = True
-            rejected += 1
-            return _IDLE
+        nonlocal discard, started, arrival, last_row, last_length, rejection, block_note
+        while not stop.is_set():
+            newline = buffer.find(b"\n")
+            if newline >= 0:
+                data = bytes(buffer[:newline + 1])
+                del buffer[:newline + 1]
+                if discard:
+                    discard = False
+                    continue
+                if data in (b"\n", b"\r\n"):
+                    continue
+                break
+            if len(buffer) >= _MAX_LINE:
+                buffer.clear()
+                if not discard:
+                    discard = True
+                    return reject("row exceeds the length limit")
+            try:
+                chunk = line.read(1)
+                if chunk and (queued := min(line.in_waiting, _MAX_LINE)):
+                    chunk += line.read(queued)
+            except OSError:
+                detail = "Serial input unavailable"
+                if rejection:
+                    detail += f". {rejection}"
+                return _Packet(None, None, None, disconnected=True, detail=detail)
+            now = monotonic()
+            if chunk:
+                buffer.extend(chunk)
+                arrival = now
+            elif buffer and now - arrival >= byte_gap:
+                buffer.clear()
+                if not discard:
+                    discard = True
+                    return reject("incomplete row after a gap in bytes")
+            elif now - last_row >= 1 / rate + byte_gap + last_length * wire_byte:
+                return _IDLE
+        else:
+            return None
+
+        last_row, last_length = arrival, len(data)
+        if any(byte not in b"\t\r\n" and not 32 <= byte <= 126 for byte in data):
+            return reject("unreadable bytes (check the baud rate)")
+        count = data.count(b",")
+        if count != len(channels):
+            return reject(f"wrong number of columns (got {count + 1}, expected {len(channels) + 1}, "
+                          "including the sample index)")
         try:
             index, values = parse_serial_line(data, len(channels))
-            if not rows.next_index <= index <= _MAX_INDEX:
-                raise ValueError("serial sample indices must be strictly increasing")
         except ValueError:
-            rejected += 1
-            return _IDLE
-        detail = diagnostic(rejected) if rejected else None
-        rejected = 0
-        return index, (values, arrival, detail)
+            return reject("invalid sample index or decimal value")
+        if not started:
+            rows.next_index = index
+            started = True
+        if index < rows.next_index:
+            return _Packet(None, None, None, detail=f"Serial sequence restarted or moved backwards "
+                           f"(got {index}, expected at least {rows.next_index}). Possible board reset")
+        note, rejection, block_note = rejection, None, None
+        return index, (values, arrival, note)
 
     def packet(stop, values, index, lost):
-        nonlocal rejected
+        nonlocal block_note
         raw, arrival, details = zip(*values)
-        # 各行の受信時刻を上限にする。 / Bound every estimated sample time by its host receipt.
-        start = min(received - offset / rate for offset, received in enumerate(arrival))
+        first_limit = math.inf
         if isinstance(rows.pending, tuple):
             next_index, (_, received, _) = rows.pending
-            start = min(start, received - (next_index - index) / rate)
+            first_limit = received - (next_index - index) / rate
         notes = [detail for detail in details if detail]
-        if rejected:
-            notes.append(diagnostic(rejected))
-            rejected = 0
-        return _Packet(raw, start, lost, detail=". ".join(notes) or None)
+        if block_note:
+            notes.append(block_note)
+            block_note = None
+        return clock.packet(raw, arrival, lost=lost, detail=". ".join(notes) or None, first_limit=first_limit)
+
+    def cancel_pending():
+        count = int(isinstance(rows.pending, tuple))
+        next_index = rows.pending[0] + 1 if count else rows.next_index
+        complete = bytes(buffer).split(b"\n")[:-1]
+        for data in complete[int(discard):]:
+            try:
+                index, _ = parse_serial_line(data + b"\n", len(channels))
+            except ValueError:
+                continue
+            if index < next_index:
+                break
+            next_index = index + 1
+            count += 1
+        return count
 
     rows = _Rows(size, row, packet)
-    return _Driver(channels, rate, "host_monotonic_serial_arrival_upper_estimate", rows.read,
-                   close=line.close, cancel_pending=lambda: int(isinstance(rows.pending, tuple)))
+    driver = _Driver(channels, rate, "host_monotonic_serial_arrival_upper_estimate", rows.read,
+                     close=line.close, cancel_pending=cancel_pending)
+    driver.read_diagnostic = lambda: rejection
+    return driver
 
 
 def modbus(size, *, address, rate_hz, channels, host=None, port=None, baudrate=9600,
@@ -349,7 +450,10 @@ def modbus(size, *, address, rate_hz, channels, host=None, port=None, baudrate=9
         lost = index - next_index
         next_index = index + 1
         try:
-            registers = client.read(kind, address, count)
+            registers = (client.read(kind, address, count, stop=stop) if host is None
+                         else client.read(kind, address, count))
+        except comm._RtuCancelled:
+            return None
         except TimeoutError:
             return _Packet(None, None, None, detail="Modbus request timed out")
         except OSError:
@@ -365,11 +469,14 @@ def modbus(size, *, address, rate_hz, channels, host=None, port=None, baudrate=9
         words = [_integer(word, "register value", 0, 65535) for word in registers]
         if signed:
             words = [word - 65536 if word >= 32768 else word for word in words]
-        if first_rtu_reply:
+        if host is None:
+            detail = "A late RTU reply with the same unit, function and width is indistinguishable"
+            if client.discarded_input:
+                detail = f"Discarded pending RTU bytes before the request. {detail}"
+            if first_rtu_reply or client.discarded_input:
+                lost = None
             first_rtu_reply = False
-            return _Packet([words], monotonic(), None,
-                           detail="First RTU reply after line drain: a late reply with the same unit, "
-                                  "function and width is indistinguishable")
+            return _Packet([words], monotonic(), lost, detail=detail)
         return _Packet([words], monotonic(), lost)
 
     return _Driver(channels, rate, "host_monotonic_receipt", read, close=client.close)
@@ -400,10 +507,9 @@ def sound(size, *, device, rate_hz, channel_count, channels=None):
         if isinstance(exc, (sdk.PortAudioError, OSError)):
             raise SignalInputError("could not open the requested sounddevice input through PortAudio") from exc
         raise
-    estimate = None
+    clock = _ArrivalClock(rate)
 
     def read(stop):
-        nonlocal estimate
         try:
             if not stream.active:
                 return _Packet(None, None, None, disconnected=True, detail="Sound input inactive")
@@ -413,15 +519,12 @@ def sound(size, *, device, rate_hz, channel_count, channels=None):
                 return _IDLE
             wanted = min(available, size)
             raw, overflowed = stream.read(wanted)
+            arrival = monotonic()
         except (sdk.PortAudioError, OSError):
             return _Packet(None, None, None, disconnected=True, detail="Sound input unavailable")
         if not isinstance(raw, np.ndarray) or raw.shape != (wanted, count):
             raise SignalInputError("sound input returned the wrong sample shape")
-        if estimate is None or overflowed:
-            estimate = monotonic() - (available - 1) / rate
-        start = estimate
-        estimate += wanted / rate
-        return _Packet(raw, start, None if overflowed else 0)
+        return clock.packet(raw, arrival, available=available, lost=None if overflowed else 0)
 
     return _Driver(channels, rate, "host_monotonic_audio_estimate", read, close=stream.close, rails=True)
 
@@ -462,25 +565,26 @@ def ni_daqmx(size, *, physical_channels, rate_hz, channels):
         task.timing.cfg_samp_clk_timing(rate, sample_mode=constants.AcquisitionType.CONTINUOUS,
                                         samps_per_chan=size)
         reader = readers.AnalogMultiChannelReader(task.in_stream)
+        start = monotonic()
         task.start()
         rate = _real(task.timing.samp_clk_rate, "actual NI sample clock rate", positive=True)
-        start = monotonic()
     except BaseException as exc:
         if task is not None:
             task.close()
         if isinstance(exc, (errors.DaqError, driver_missing, OSError)):
             raise SignalInputError("NI analog input requires nidaqmx and the NI-DAQmx driver, plus a valid task") from exc
         raise
-    index = 0
+    clock = _ArrivalClock(rate, start)
     terminal = None
     partial_error = getattr(errors, "DaqReadError", ())
 
     def read(stop):
-        nonlocal index, terminal
+        nonlocal terminal
         if terminal is not None:
             return terminal
         try:
-            wanted = min(size, task.in_stream.avail_samp_per_chan)
+            available = task.in_stream.avail_samp_per_chan
+            wanted = min(size, available)
             if wanted <= 0:
                 stop.wait(_BUFFER_POLL)
                 return _IDLE
@@ -492,6 +596,7 @@ def ni_daqmx(size, *, physical_channels, rate_hz, channels):
         except errors.DaqError as exc:
             n = exc.samps_per_chan_read if isinstance(exc, partial_error) else 0
             terminal = fault(exc, n)
+        arrival = monotonic()
         if isinstance(n, bool) or not isinstance(n, (int, np.integer)) or not 0 <= n <= wanted:
             raise SignalInputError("NI-DAQmx returned an invalid sample count")
         if n < wanted and terminal is None:
@@ -500,10 +605,8 @@ def ni_daqmx(size, *, physical_channels, rate_hz, channels):
             return terminal
         # NI のチャンネル優先配列では各行の有効部分だけを返す。
         # Keep only the valid prefix of each channel in NI's channel-major array.
-        packet = _Packet(raw[:, :n].T, start + index / rate,
-                         detail=terminal.detail if terminal is not None else None)
-        index += n
-        return packet
+        return clock.packet(raw[:, :n].T, arrival, available=available,
+                            detail=terminal.detail if terminal is not None else None)
 
     def fault(exc, n):
         code = exc.error_code

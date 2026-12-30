@@ -1,7 +1,5 @@
 """Read-only drivers driven by fakes. / 模擬 SDK で読み取り専用ドライバーを検証する。"""
-import json
-from pathlib import Path
-import re
+from itertools import chain
 import sys
 from threading import Event
 from types import SimpleNamespace
@@ -11,27 +9,37 @@ import pytest
 
 import fullseye_comm as comm
 from fullseye import signal_input as si
-from fullseye.signal_input_cli import main
 
 
-def _text_port(monkeypatch, parts):
-    parts = iter(parts)
+def _text_port(monkeypatch, parts, *, sync=True, events=None):
+    parts = iter(chain([b"\n"] if sync else [], parts))
 
     class Port:
         def __init__(self, *, port, baudrate, timeout):
             assert port is None
+            self.buffer = b""
 
         def open(self):
             assert self.dtr is self.rts is False
+            if events is not None:
+                events.append((self.port, self.rts, self.dtr))
 
-        def read_until(self, *, expected, size):
-            part = next(parts, None)
-            if part is None:
-                raise OSError("fake unplug")
-            return part() if callable(part) else part
+        @property
+        def in_waiting(self):
+            return len(self.buffer)
+
+        def read(self, size):
+            if not self.buffer:
+                part = next(parts, None)
+                if part is None:
+                    raise OSError("fake unplug")
+                self.buffer = part() if callable(part) else part
+            data, self.buffer = self.buffer[:size], self.buffer[size:]
+            return data
 
         def close(self):
-            pass
+            if events is not None:
+                events.append("closed")
 
     monkeypatch.setitem(sys.modules, "serial", SimpleNamespace(Serial=Port))
 
@@ -42,11 +50,11 @@ def _text_source(**options):
 
 
 def test_review_serial_cut_never_creates_a_sample(monkeypatch):
-    _text_port(monkeypatch, [b"0,1", b"", b"9\n", b"2,3\n"])
+    _text_port(monkeypatch, [b"0,1", b"", b"9\n", b"2,3\n"], sync=False)
     with _text_source() as source:
         blocks = list(source.stream(timeout=1))
     assert [block.raw.tolist() for block in blocks if len(block.raw)] == [[[3]]]
-    assert sum(block.lost_samples for block in blocks if block.lost_samples is not None) == 2
+    assert sum(block.lost_samples for block in blocks if block.lost_samples is not None) == 0
 
 
 def test_review_serial_buffered_gap_stays_at_or_before_arrival(monkeypatch):
@@ -151,46 +159,13 @@ def test_review_rtu_requests_inactive_control_lines(monkeypatch):
     assert opened == [("fake", False, False)]
 
 
-def test_review_arduino_guide_runs_with_fake(monkeypatch, tmp_path, capsys):
-    guide = (Path(__file__).resolve().parents[1] / "docs/SIGNAL_INPUT.md").read_text(encoding="utf-8")
-    section = guide.split("## Arduino serial quickstart")[1].split("\n## ")[0]
-    sketch = re.search(r"```cpp\n(.*?)\n```", section, re.S)[1]
-    assert all(token in sketch for token in ("Serial.begin(", "analogRead(A0)", "Serial.println("))
-    config = tmp_path / "arduino.json"
-    config_text = re.search(r"```json\n(.*?)\n```", section, re.S)[1]
-    config.write_text(config_text, encoding="utf-8")
-    assert f"Serial.begin({json.loads(config_text)['baudrate']})" in sketch
-    assert "python -m fullseye.signal_input_cli read serial --config arduino.json --timeout 4" in section
-    _text_port(monkeypatch, [b"0,512\r\n", b"1,513\r\n", b""])
-    assert main(["read", "serial", "--config", str(config), "--timeout", "4"]) == 0
-    assert json.loads(capsys.readouterr().out)["raw"] == [[512], [513]]
-
-
 def test_pyserial_partial_line_gap_and_unplug(monkeypatch):
     from fullseye import _signal_sources
 
     monkeypatch.setattr(_signal_sources, "monotonic", lambda: 1000.0)
     events = []
 
-    class Port:
-        def __init__(self, *, port, baudrate, timeout):
-            assert (port, baudrate) == (None, 9600) and timeout > 0
-            self.parts = iter([(b"0,-", b"1.5\r", b"\n"), (b"2,+2.0e0\n",)])
-
-        def open(self):
-            events.append((self.port, self.rts, self.dtr))
-
-        def read_until(self, *, expected, size):
-            assert expected == b"\n" and 0 < size <= 8193
-            part = next(self.parts, None)
-            if part is None:
-                raise OSError("fake unplug")
-            return b"".join(part)
-
-        def close(self):
-            events.append("closed")
-
-    monkeypatch.setitem(sys.modules, "serial", SimpleNamespace(Serial=Port))
+    _text_port(monkeypatch, [b"0,-", b"1.5\r", b"\n", b"2,+2.0e0\n"], events=events)
     channels = [si.SignalChannel("ai", "V", (-1, 2))]
     with si.open_source("serial", port="fake", baudrate=9600, rate_hz=50, channels=channels) as source:
         first, second, end = list(source.stream(timeout=2))

@@ -544,6 +544,13 @@ def _open_serial_passive(sdk, port, **options):
     return line
 
 
+class _RtuCancelled(CommError):
+    pass
+
+
+_RTU_IO_POLL = 0.05
+
+
 class ModbusRtuChannel(Channel):
     """A built-in Modbus **RTU** client — the same PDU as :class:`ModbusTcpChannel`,
     framed with a unit address and a CRC-16 for a serial line.
@@ -557,12 +564,13 @@ class ModbusRtuChannel(Channel):
     :class:`ModbusRtuLoopback` for tests and dry runs. Without it the port is
     opened with ``pyserial``, whose absence is reported by name.
 
-    The client drains the line on open and after a failed transaction before
-    sending again. A same-unit, same-function, same-width read reply has no
-    address or transaction number. Set *timeout* to cover the device and bridge
-    latency. The first reply after the drain can still be ambiguous.
+    Before sending, the client drains pending input and waits for frame silence.
+    On the first request and after a failure it also allows a full response
+    window. Set *timeout* to cover device and bridge latency. Wire time at the
+    selected baud rate is added. Same-unit, same-function, same-width read
+    replies have no address or transaction number and can still be ambiguous.
 
-    開始時と通信失敗後に受信を捨てて待機する。同じ局番・機能・長さの
+    全ての要求前に残った受信データを捨て、開始時と通信失敗後は応答時間も待つ。同じ局番・機能・長さの
     読み取り応答は区別できないため、機器と変換器の遅延を考慮して待ち時間を設定する。
     """
 
@@ -570,15 +578,14 @@ class ModbusRtuChannel(Channel):
                  transport=None, **kw):
         self.unit = int(unit)
         self.timeout = float(timeout)
-        self._late = False
-        self._next_send = 0.0
+        self._late = True
+        self.discarded_input = False
         baudrate = int(baudrate)
         if baudrate <= 0 or not isfinite(self.timeout) or self.timeout <= 0:
             raise ValueError("Modbus RTU baudrate and timeout must be finite and positive")
         bits = max(11, 1 + kw.get("bytesize", 8) + (kw.get("parity", "N") != "N") + kw.get("stopbits", 1))
-        self._frame_time = 256 * bits / baudrate
+        self._byte_time = bits / baudrate
         self._silence = 0.00175 if baudrate > 19200 else 3.5 * bits / baudrate
-        self._serial_port = transport is None
         if transport is not None:
             self._t = transport
         else:
@@ -588,96 +595,109 @@ class ModbusRtuChannel(Channel):
                 raise CommError(
                     "protocol 'modbus-rtu' needs 'serial' (pip install pyserial): %s" % e)
             self._t = _open_serial_passive(serial, port, baudrate=baudrate, timeout=self.timeout, **kw)
-        try:
-            self._drain()
-        except BaseException:
-            self.close()
-            raise
+    def _read_chunk(self, size, wait, stop):
+        if stop is not None and stop.is_set():
+            raise _RtuCancelled()
+        if hasattr(self._t, "timeout"):
+            self._t.timeout = wait
+        return self._t.read(size)
 
-    def _drain(self):
-        # 最大応答時間とフレームの終了を待つ。 / Allow a full late ADU and final frame silence.
-        guard = self.timeout + self._frame_time + self._silence
-        earliest = monotonic() + guard
+    def _drain(self, window, stop):
+        # 受信済みの重複と遅れて届くフレームを捨てる。 / Discard queued duplicates and in-flight frames.
+        now = monotonic()
+        earliest = now + (window if self._late else self._silence)
         quiet_until = earliest
-        reset = getattr(self._t, "reset_input_buffer", None)
-        if reset is not None:
-            reset()
-        if self._serial_port:
-            self._t.timeout = self._silence
-        try:
-            while True:
-                chunk = self._t.read(256)
-                now = monotonic()
-                if chunk:
-                    quiet_until = max(earliest, now + self._silence)
-                elif now >= quiet_until:
-                    return
-                if now >= earliest + guard:
-                    raise CommError("the Modbus line does not get quiet; nothing was sent")
-                if not chunk and not self._serial_port:
-                    sleep(min(self._silence, quiet_until - now))
-        finally:
-            if self._serial_port:
-                self._t.timeout = self.timeout
+        deadline = earliest + window
+        self.discarded_input = False
+        while True:
+            poll = min(_RTU_IO_POLL, self._silence)
+            chunk = self._read_chunk(256, min(poll, max(0, quiet_until - now)), stop)
+            now = monotonic()
+            if chunk:
+                self.discarded_input = True
+                quiet_until = max(earliest, now + self._silence)
+            elif now >= quiet_until:
+                return
+            if now >= deadline:
+                raise CommError("the Modbus line does not get quiet; nothing was sent")
+            if not chunk:
+                wait = min(poll, quiet_until - now)
+                sleep(wait)
 
     def close(self):
         if getattr(self, "_t", None) is not None:
+            transport, self._t = self._t, None
             try:
-                try:
-                    if self._late and self._next_send:
-                        self._drain()
-                finally:
-                    self._t.close()
-            finally:
-                self._t = None
+                transport.close()
+            except OSError:
+                pass
 
     # ------------------------------------------------------------------ wire --
-    def _read_exactly(self, n: int) -> bytes:
+    def _read_exactly(self, n: int, deadline, stop) -> bytes:
         buf = b""
         while len(buf) < n:
-            chunk = self._t.read(n - len(buf))
-            if not chunk:
+            remaining = deadline - monotonic()
+            if remaining <= 0:
                 raise CommError("Modbus RTU timed out after %d of %d bytes" % (len(buf), n))
+            poll = min(remaining, _RTU_IO_POLL)
+            until = monotonic() + poll
+            chunk = self._read_chunk(n - len(buf), poll, stop)
+            if not chunk:
+                if not hasattr(self._t, "timeout"):
+                    raise CommError("Modbus RTU timed out after %d of %d bytes" % (len(buf), n))
+                if (wait := until - monotonic()) > 0:
+                    sleep(wait)
             buf += chunk
         return buf
 
-    def _transact(self, pdu: bytes) -> bytes:
+    def _transact(self, pdu: bytes, stop=None) -> bytes:
         if self._t is None:
             raise CommError("the Modbus line is not open")
-        if self._late:
-            self._drain()
-        elif (remaining := self._next_send - monotonic()) > 0:
-            sleep(remaining)
+        request = modbus_rtu_frame(self.unit, pdu)
+        count = int.from_bytes(pdu[3:5], "big")
+        if pdu[0] in (_FC_READ_COILS, _FC_READ_DISCRETE):
+            reply_size = 5 + (count + 7) // 8
+        elif pdu[0] in (_FC_READ_HOLDING, _FC_READ_INPUT):
+            reply_size = 5 + count * 2
+        else:
+            reply_size = 8
+        window = self.timeout + (len(request) + reply_size) * self._byte_time + self._silence
+        self._drain(window, stop)
         self._late = True
         try:
-            resp = self._exchange(pdu)
+            resp = self._exchange(request, window, stop)
             _check_reply(pdu, resp)
+        except _RtuCancelled:
+            raise
         except CommError as e:
             raise CommError("%s; %s" % (e, _unknown_whether(pdu))) from e
-        finally:
-            self._next_send = monotonic() + self._silence
         self._late = False
         return resp
 
-    def _exchange(self, pdu: bytes) -> bytes:
-        self._t.write(modbus_rtu_frame(self.unit, pdu))
-        head = self._read_exactly(2)                   # address + function code
+    def _exchange(self, request: bytes, window, stop) -> bytes:
+        if stop is not None and stop.is_set():
+            raise _RtuCancelled()
+        if stop is not None and hasattr(self._t, "write_timeout"):
+            self._t.write_timeout = min(window, 0.1)
+        self._t.write(request)
+        deadline = monotonic() + window
+        head = self._read_exactly(2, deadline, stop)
         fc = head[1]
         if fc & 0x80:
-            tail = self._read_exactly(1 + 2)           # exception code + CRC
+            tail = self._read_exactly(1 + 2, deadline, stop)
         elif fc in _RTU_FIXED_TAIL:
-            tail = self._read_exactly(_RTU_FIXED_TAIL[fc] + 2)
+            tail = self._read_exactly(_RTU_FIXED_TAIL[fc] + 2, deadline, stop)
         else:
-            nb = self._read_exactly(1)                 # byte count
-            tail = nb + self._read_exactly(nb[0] + 2)
+            nb = self._read_exactly(1, deadline, stop)
+            tail = nb + self._read_exactly(nb[0] + 2, deadline, stop)
         return modbus_rtu_unframe(head + tail, self.unit)
 
-    def read(self, kind="holding", addr=0, count=1):
+    def read(self, kind="holding", addr=0, count=1, *, stop=None):
         if kind not in _KIND_FC_READ:
             raise ValueError("read kind must be one of %s" % list(_KIND_FC_READ))
         fc = _KIND_FC_READ[kind]
         return modbus_parse_response(
-            fc, self._transact(modbus_build_pdu(fc, addr, count)))[:count]
+            fc, self._transact(modbus_build_pdu(fc, addr, count), stop))[:count]
 
     def write(self, kind="holding", addr=0, value=0):
         if kind == "coil":

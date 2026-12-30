@@ -10,7 +10,7 @@ from time import monotonic
 
 import numpy as np
 
-from ._signal_sources import _BUFFER_POLL, _Driver
+from ._signal_sources import _BUFFER_POLL, _ArrivalClock, _Driver
 from .signal_input import (
     _BYTES_PER_VALUE, _IDLE, _MAX_RING_BYTES, SignalInputError, _Packet, _channels, _real, _require, _text,
 )
@@ -115,9 +115,9 @@ def _registered_devices(sdk, encoding):
         model = ct.create_string_buffer(256)
         if _call(sdk, "AioQueryDeviceName", index, name, model, accept=(10006,)) == 10006:
             break
-        devices.append(f"{name.value.decode(encoding, errors='replace')!r} "
-                       f"({model.value.decode(encoding, errors='replace')!r})")
-    return ", ".join(devices) or "none"
+        devices.append(dict(name=name.value.decode(encoding, errors="replace"),
+                            model=model.value.decode(encoding, errors="replace")))
+    return devices
 
 
 def _range_name(code):
@@ -137,7 +137,8 @@ class _InputTask:
         code = _call(sdk, "AioInit", device.encode(encoding), ct.byref(self.id), accept=(10000,))
         if code:
             try:
-                names = _registered_devices(sdk, encoding)
+                names = ", ".join(f"{item['name']!r} ({item['model']!r})"
+                                  for item in _registered_devices(sdk, encoding)) or "none"
             except SignalInputError as exc:
                 names = f"unavailable ({exc})"
             raise _CAIOError("AioInit", code, f" for {device!r}. Registered devices: {names}")
@@ -292,12 +293,12 @@ def _status_fault(status):
 def _reader(task, size, count, rate, start, device):
     buffer = (ct.c_float * (size * count))()
     rows = np.ctypeslib.as_array(buffer).reshape(size, count)
-    index = 0
+    clock = _ArrivalClock(rate, start)
     overflow = remaining = None
     poll_interval = min(_BUFFER_POLL, size / rate)
 
     def read(stop):
-        nonlocal index, overflow, remaining
+        nonlocal overflow, remaining
         try:
             status = task.get("AioGetAiStatus", kind=ct.c_long)
             if status & (_FAULT_MASK ^ _OVERFLOW):
@@ -318,6 +319,7 @@ def _reader(task, size, count, rate, start, device):
                 rows[:requested].fill(np.nan)
                 code = task.call("AioGetAiSamplingDataEx", ct.byref(samples), buffer,
                                  accept=(_FIFO_EMPTY, *_REDUCED_READ))
+                arrival = monotonic()
                 status = task.get("AioGetAiStatus", kind=ct.c_long)
                 if status & (_FAULT_MASK ^ _OVERFLOW):
                     return _status_fault(status)
@@ -326,8 +328,7 @@ def _reader(task, size, count, rate, start, device):
                 if code != _FIFO_EMPTY and (samples.value != 0 or code not in _REDUCED_READ):
                     if not 1 <= samples.value <= requested:
                         raise SignalInputError("CONTEC returned an invalid number of scans read")
-                    packet = _Packet(rows[:samples.value], start + index / rate)
-                    index += samples.value
+                    packet = clock.packet(rows[:samples.value], arrival, available=available)
                     if remaining is not None:
                         remaining -= samples.value
                     return packet
@@ -363,11 +364,25 @@ def _claim_task(device):
         raise
 
 
-def describe_contec(device):
-    """Read the board's active method and per-channel range settings.
+def describe_contec(device=None, *, allow_reconfigure=False, channels=None):
+    """List registered names, or inspect settings after authorized initialization.
 
-    ボードの現在の入力方式とチャンネルごとのレンジ設定を取得する。
+    登録名を取得する。許可された場合は初期化後の設定を取得する。
     """
+    if not isinstance(allow_reconfigure, bool):
+        raise ValueError("allow_reconfigure must be a boolean")
+    if not allow_reconfigure:
+        if device is not None:
+            _text(device, "CONTEC device name")
+        encoding = "mbcs" if platform == "win32" else "utf-8"
+        names = _registered_devices(_require("contec"), encoding)
+        channel_names = [dict(name=channel.name, raw_unit=None, raw_range=None, range_code=None)
+                         for channel in _channels(channels)] if channels is not None else []
+        return dict(device=device, devices=names, input_method=None, active_channel_count=None,
+                    channels=channel_names, detail="Channel count, input method and ranges are unknown. "
+                    "They require a device handle. AioInit can reset settings and AioExit can stop "
+                    "acquisition. Channel names, if supplied, come from the configuration.")
+
     with closing(_claim_task(device)) as task:
         method = task.get("AioGetAiInputMethod")
         maximum = task.get("AioGetAiMaxChannels")
@@ -380,7 +395,7 @@ def describe_contec(device):
             channels.append(dict(name=f"ai{index}", raw_unit=unit, raw_range=[low, high] if unit else None,
                                  range_code=code))
         return dict(device=device, input_method=_METHOD_NAMES.get(method), active_channel_count=count,
-                    channels=channels)
+                    channels=channels, detail="Settings after AioInit")
 
 
 def open_contec(size, *, device, rate_hz, channels, input_method="single-ended", allow_reconfigure=False):
@@ -389,8 +404,9 @@ def open_contec(size, *, device, rate_hz, channels, input_method="single-ended",
     連続したアナログ入力チャンネルを共通レンジと内部クロックで読み取る。
     """
     if allow_reconfigure is not True:
-        raise SignalInputError("CONTEC acquisition requires allow_reconfigure=true. It changes analog input "
-                               "settings and clears the board FIFO and status. Close other programs first.")
+        raise SignalInputError("CONTEC acquisition requires allow_reconfigure=true. Initialization can reset "
+                               "settings and teardown can stop acquisition. Acquisition clears the board FIFO "
+                               "and status. Close other programs first.")
     if not isinstance(input_method, str) or input_method not in _METHODS:
         raise ValueError("CONTEC input_method must be single-ended or differential")
     channels = _channels(channels)

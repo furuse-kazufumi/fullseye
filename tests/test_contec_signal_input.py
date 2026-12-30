@@ -189,14 +189,28 @@ def _open(*, count=2, allow_reconfigure=True, **options):
 
 def test_review_contec_channels_does_not_configure_start_or_consume(caio, tmp_path, capsys):
     caio.stored.append((1.5,))
+    caio.errors.update(AioInit=20003, AioExit=10004)
     options = tmp_path / "board.json"
     options.write_text(json.dumps({"device": "AIO_TEST", "rate_hz": 100, "channels": [
         {"name": "battery", "raw_unit": "V", "raw_range": [-5, 5]}]}), encoding="utf-8")
     assert main(["channels", "contec", "--config", str(options)]) == 0
-    calls = caio.calls
-    assert not any(call.startswith(("AioSet", "AioReset", "AioStart", "AioStop")) for call in calls)
+    assert caio.calls == ["AioQueryDeviceName", "AioQueryDeviceName"]
     assert caio.range_code == 0 and list(caio.stored) == [(1.5,)]
-    assert json.loads(capsys.readouterr().out)["channels"][0]["raw_range"] == [-10, 10]
+    result = json.loads(capsys.readouterr().out)
+    assert result["devices"] == [{"name": "AIO_TEST", "model": "TEST-BOARD"}]
+    assert result["channels"] == [dict(name="battery", raw_unit=None, raw_range=None, range_code=None)]
+    assert result["input_method"] is None and result["active_channel_count"] is None
+    assert "AioInit can reset settings" in result["detail"]
+
+
+def test_contec_channels_with_consent_labels_post_init_settings(caio, tmp_path, capsys):
+    config = tmp_path / "board.json"
+    config.write_text(json.dumps(dict(device="AIO_TEST", allow_reconfigure=True)), encoding="utf-8")
+    assert main(["channels", "contec", "--config", str(config)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["channels"][0]["raw_range"] == [-10, 10]
+    assert result["detail"] == "Settings after AioInit"
+    assert caio.calls[0] == "AioInit" and caio.calls[-1] == "AioExit"
 
 
 def test_review_contec_read_requires_consent_before_any_mutation(caio):
@@ -256,22 +270,25 @@ def test_contec_restores_settings_when_open_fails_after_changes(caio):
     assert "AioStartAi" not in caio.calls and caio.calls[-1] == "AioExit"
 
 
-def test_review_contec_guide_discovers_ranges_then_reads(caio, tmp_path, capsys):
+def test_review_contec_guide_lists_registered_names_then_reads(caio, tmp_path, capsys, monkeypatch):
     guide = (Path(__file__).resolve().parents[1] / "docs/SIGNAL_INPUT.md").read_text(encoding="utf-8")
     section = guide.split("## CONTEC board checklist")[1]
-    assert "python -m fullseye.signal_input_cli channels contec --config board.json" in section
+    channels, read = re.findall(r"`python -m fullseye\.signal_input_cli ([^`]+)`", section)
     discovery, battery = re.findall(r"```json\n(.*?)\n *```", section, re.S)
     caio.name = b"AIO000"
     caio.errors["AioSetAiRangeAll"] = 21060
     board = tmp_path / "board.json"
     board.write_text(discovery, encoding="utf-8")
-    assert main(["channels", "contec", "--config", str(board)]) == 0
+    monkeypatch.chdir(tmp_path)
+    assert main(channels.split()) == 0
     reported = json.loads(capsys.readouterr().out)
-    assert reported["channels"][0]["raw_range"] == json.loads(battery)["channels"][0]["raw_range"]
+    assert reported["devices"][0]["name"] == json.loads(battery)["device"]
+    assert not reported["channels"] and reported["active_channel_count"] is None
+    assert caio.calls == ["AioQueryDeviceName", "AioQueryDeviceName"]
     config = tmp_path / "battery.json"
     config.write_text(battery, encoding="utf-8")
     caio.fifo.append((1.5,))
-    assert main(["read", "contec", "--config", str(config)]) == 0
+    assert main(read.split()) == 0
     assert json.loads(capsys.readouterr().out)["values"] == [[1.5]]
 
 
