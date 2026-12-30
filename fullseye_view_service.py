@@ -408,12 +408,19 @@ def same_item(one, other):
                     for a, b in zip(one["arrays"], other["arrays"])))
 
 
+def _viewer_worker(name):
+    """最初の要求でスレッド起動を待たない。 / Start the worker before the GUI handles its first request."""
+    worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix=name)
+    worker.submit(threading.get_ident).result()
+    return worker
+
+
 class _StateNotes:
     """最後の状態だけを GUI の外で書く。 / Write the latest snapshot off the GUI thread."""
 
     def __init__(self, path, saved):
         self.path, self.saved = path, saved
-        self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="viewer-state")
+        self.worker = _viewer_worker("viewer-state")
         self.lock = threading.Lock()
         self.pending, self.running = None, False
 
@@ -578,8 +585,9 @@ def serve(endpoint, instance=None):
         import_module("fullseye_view_source")
         import_module("native_kernels" if kind == "picture" else "studio_panels")
         if kind == "3d":
-            for name in ("studio", "fullseye_view_cube", "fullseye_view_nook"):
-                import_module(name)
+            import_module("studio")
+            import_module("fullseye_view_cube")._faces_for_paint()
+            import_module("fullseye_view_nook")
         return module
 
     def pane_class(kind):
@@ -1749,7 +1757,7 @@ def serve(endpoint, instance=None):
             self.serial_shown = serial
             QtCore.QTimer.singleShot(0, service.answer_waiting)
 
-        def add(self, item, serial, title, run):
+        def add(self, item, serial, title, run, *, keep=None):
             """Show one more result. The old one stays when the new one cannot be shown (``ValueError``). Returns how many old pictures
             had to go for it, and why."""
             old = self.pane
@@ -1759,7 +1767,7 @@ def serve(endpoint, instance=None):
                 item = self.pane.join(self.results[-1]["item"], item)
             self.pane.called = item["label"] or title or ""
             try:
-                self.pane.set_content(item, serial, keep=old is self.pane)
+                self.pane.set_content(item, serial, keep=old is self.pane if keep is None else keep)
                 self.pane.describe(), self.pane.view(), self.pane.overlays(), self.pane.marked()      # every list asks for these: refuse now or never
                 picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
             except Exception as exc:
@@ -2357,6 +2365,7 @@ def serve(endpoint, instance=None):
             super().__init__()
             self.conversations, self.waiting = {}, []
             self.deferred = deque()
+            self.showing = None
             self.loaded.connect(self.show_loaded, Qt.ConnectionType.QueuedConnection)
             self.serial, self.used = 0, False
             self.telling = None                                  # the window that says one thing by itself now
@@ -2483,10 +2492,12 @@ def serve(endpoint, instance=None):
                         self.deferred.append((header, body, socket))
                         self.show_loaded()
                     else:
-                        self.dispatch(header, body, socket)
+                        self.dispatch(socket, lambda: self.handle(header, body, socket))
 
         def show_loaded(self):
             """表示要求の順序を保ち、読み込み中も一覧などに答える。 / Keep show requests ordered while serving lists during imports."""
+            if self.showing is not None:
+                return
             while self.deferred:
                 header, body, socket = self.deferred[0]
                 item = header.get("item")
@@ -2497,10 +2508,30 @@ def serve(endpoint, instance=None):
                 self.deferred.popleft()
                 if not isValid(socket) or socket.state() != QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
                     continue
-                self.dispatch(header, body, socket)
-                if self.deferred:
-                    QtCore.QTimer.singleShot(0, self.show_loaded)
+                self.showing = socket, self.show_request(header, body, socket)
+                self.advance_show()
                 return
+
+        def show_request(self, header, body, socket):
+            """初回表示を別々の GUI イベントで進める。 / Stage the first display across GUI event turns."""
+            self.quit_timer.start(20000)
+            try:
+                conversation = self.conversation(header)
+                if not conversation.windows:
+                    self.note()                                 # 最初の描画の前に会話を記録 / Record the conversation before its first draw.
+                yield from self.show(conversation, header, body, socket)
+            finally:
+                self.showing = None
+                self.note()
+                if self.deferred:
+                    QtCore.QTimer.singleShot(1, self.show_loaded)
+
+        def advance_show(self):
+            """次の表示段階まで進む。 / Advance a display by one stage."""
+            socket, steps = self.showing
+            self.dispatch(socket, lambda: next(steps, None))
+            if self.showing is not None:
+                QtCore.QTimer.singleShot(1, self.advance_show)
 
         def load(self, kind):
             """依存の読み込みを一度だけ始める。 / Start loading a pane's dependencies once."""
@@ -2509,10 +2540,10 @@ def serve(endpoint, instance=None):
                 modules[kind].add_done_callback(lambda _: self.loaded.emit())
             return modules[kind]
 
-        def dispatch(self, header, body, socket):
+        def dispatch(self, socket, act):
             """要求の結果を返す。 / Reply to a request."""
             try:
-                result = self.handle(header, body, socket)
+                result = act()
             except (ValueError, OSError, MemoryError) as exc:
                 result = {"error": str(exc) or type(exc).__name__}
             except Exception as exc:                             # noqa: BLE001 - one bad call must not end the other windows / 他の窓は残す
@@ -2545,10 +2576,6 @@ def serve(endpoint, instance=None):
         def act(self, header, body, socket):
             conversation = self.conversation(header)
             action, self.used = header.get("do"), True
-            if action == "show":
-                if not conversation.windows:
-                    self.note()                                 # 最初の描画の前に会話を記録 / Record the conversation before its first draw.
-                return self.show(conversation, header, body, socket)
             if action == "windows":
                 return self.change(conversation, header)
             if action == "data":
@@ -2670,7 +2697,14 @@ def serve(endpoint, instance=None):
             job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh, "left": {}}
             job["changed"] = [window] if fresh or any(header.get(k) is not None for k in ("place", "screen", "zoom", "at", "area")) else []
             try:
-                job["dropped"] = window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
+                if fresh:
+                    yield
+                    window.use_pane(item["kind"])
+                    yield
+                job["dropped"] = window.add(item, job["serial"], str(header.get("title") or "")[:200], header.get("run"),
+                                            keep=False if fresh else None)
+                if fresh:
+                    yield
                 for thing in (window, conversation):
                     thing.keepers.add(header)
                 window.outlived = False                          # it belongs to a conversation that goes on
@@ -3178,7 +3212,7 @@ def serve(endpoint, instance=None):
                         window.close()
                 if conversation.lost and time.monotonic() - self.started < GRACE_SECONDS:
                     continue                                     # it has not yet been told that its windows are gone
-                if not conversation.windows and not conversation.keepers.left(known=True):
+                if self.showing is None and not conversation.windows and not conversation.keepers.left(known=True):
                     if conversation.count and conversation.keepers.known():
                         self.past[key] = conversation.state()    # the numbers go on when it shows a picture again
                     del self.conversations[key]
@@ -3218,13 +3252,13 @@ def serve(endpoint, instance=None):
             return False
 
         def leave(self):
-            if not self.deferred and not any(c.windows for c in self.conversations.values()):
+            if self.showing is None and not self.deferred and not any(c.windows for c in self.conversations.values()):
                 self.server.close()
                 self.forget()
                 app.quit()
 
     modules = {}
-    loader = ThreadPoolExecutor(max_workers=1, thread_name_prefix="viewer-import")
+    loader = _viewer_worker("viewer-import")
     service = Service()
 
     def trouble(kind, value, where, *, report=True):
