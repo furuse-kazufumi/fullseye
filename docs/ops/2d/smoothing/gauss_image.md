@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # gauss_image — 2D `smoothing` op
 
-- `gauss_filter` の互換別名は `gauss_image`。
-
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "gauss_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `gauss_image`(意味・パラメータは HALCON リファレンスが参考になる)

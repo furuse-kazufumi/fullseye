@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # local_max — 2D `segmentation` op
 
-- 2.0.0 では `nonmax_suppression_amp` の処理が名前どおりになります。 現在の結果を得るには `local_max` を使ってください。
-
 - **データ種**: `image` → `region`
 - **呼び出し**: `fullseye.apply(img, "local_max", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `local_max`(意味・パラメータは HALCON リファレンスが参考になる)

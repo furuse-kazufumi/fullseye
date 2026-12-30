@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # lines_gauss — 2D `contour` op
 
-- 2.0.0 では `lines_facet` の処理が名前どおりになります。 現在の結果を得るには `lines_gauss` を使ってください。
-
 - **データ種**: `image` → `contour`
 - **呼び出し**: `fullseye.apply(img, "lines_gauss", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `lines_gauss`(意味・パラメータは HALCON リファレンスが参考になる)

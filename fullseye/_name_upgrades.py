@@ -80,7 +80,8 @@ def load(path):
         if (not _identifier(row.old) or not (_identifier(row.keep) or (row.keep is None and row.future))
                 or row.old in rows or type(row.same_answer) is not bool
                 or type(row.future) is not bool or type(row.rewrite) is not bool
-                or (row.source is not None and (row.source != row.old or not row.same_answer))
+                or (row.source is not None and (row.source != row.old or row.keep is None
+                                                or row.arguments != "identity"))
                 or (row.keep is None and row.same_answer)
                 or not isinstance(row.reason, str)
                 or row.arguments not in ("identity", "swap_ab")
@@ -106,25 +107,35 @@ def load(path):
 
 
 @lru_cache(maxsize=1)
+def shipped():
+    """同梱の移行表。 / Shipped proposals and approved routes."""
+    return load(Path(__file__).with_name("data") / "OP_NAME_UPGRADES.json")
+
+
 def routes():
     """同梱の承認済み経路。 / Shipped approved routes."""
-    return load(Path(__file__).with_name("data") / "OP_NAME_UPGRADES.json")[1]
+    return shipped()[1]
+
+
+@lru_cache(maxsize=1)
+def _new_spellings():
+    # 新しい名前は実装を借りるだけで、既存の組を統合しない。
+    # A new spelling can use a registered implementation independently of any merge.
+    return {row.keep: row.source for row in shipped()[0] if row.source}
 
 
 @lru_cache(maxsize=4)
 def _discovery_maps(get_routes):
-    sources, spellings = {}, {}
+    spellings = {}
     for old, route in get_routes().items():
-        if route.steps[0].source:
-            sources[route.keep] = old
         if route.same_answer and not route.future:
             spellings.setdefault(route.keep, []).append(old)
-    return sources, spellings
+    return spellings
 
 
 def source_name(name):
     """新しい公開名の登録元。 / Registered implementation behind a new public name."""
-    return _discovery_maps(routes)[0].get(name, name)
+    return _new_spellings().get(name, name)
 
 
 def normalize(name):
@@ -132,7 +143,7 @@ def normalize(name):
     return name.strip().lower().replace("-", "_") if isinstance(name, str) else name
 
 
-def resolve(name, lookup, *, equivalent=False):
+def resolve(name, lookup, *, equivalent=False, exact_checked=False):
     """利用可能な実装と引数順を返す。 / Find an available implementation and its knob order.
 
     既存名が優先。機能表では同等な旧名も探す。 / Preserve exact entries, with optional
@@ -140,8 +151,7 @@ def resolve(name, lookup, *, equivalent=False):
     """
     if not isinstance(name, str):
         return None, False
-    result = lookup(name)
-    if result is not None:
+    if not exact_checked and (result := lookup(name)) is not None:
         return result, False
     normalized = normalize(name)
     if normalized != name and (result := lookup(normalized)) is not None:
@@ -181,23 +191,26 @@ def visible(name):
     return canonical(name) == name
 
 
-def discovery_rows(rows, key="name"):
+def discovery_rows(rows, key="name", *, query=""):
     """登録名を変更せず公開一覧を作る。 / Project public names without editing registry records."""
+    new_names = {source: name for name, source in _new_spellings().items()}
     for row in rows:
         name = row[key]
+        # connection の検索結果を維持する。 / Preserve discovery for the HALCON query connection.
+        if name == "cv_cc_count" and normalize(query) == "connection":
+            continue
         if row.get("dim", row.get("d", "2d")) != "2d" or row.get("tier", "registry") in ("ledger", "z_algo"):
             yield row
             continue
         if visible(name):
             yield row
-        route = routes().get(name)
-        if route and route.steps[0].source:
-            yield {**row, key: route.keep}
+        if name in new_names:
+            yield {**row, key: new_names[name]}
 
 
 def aliases_for(name):
     """現在の互換名。 / Current compatibility spellings."""
-    return _discovery_maps(routes)[1].get(name, ())
+    return _discovery_maps(routes).get(name, ())
 
 
 def names_for(name):
@@ -230,7 +243,7 @@ def notice(name):
                     "There is no verified name that keeps today's result.")
         text = f"Fullseye operator {name!r} will follow its name in 2.0.0. {recovery}"
     else:
-        text = f"Fullseye operator {name!r} has a preferred name {route.keep!r}. The replacement changes results."
+        text = f"Fullseye operator {name!r}: changing to {route.keep!r} changes results."
     warnings.warn(text, FutureWarning, stacklevel=3)
 
 

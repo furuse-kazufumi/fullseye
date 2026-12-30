@@ -20,7 +20,7 @@ verified name that keeps today's result where one is available.
 | `strict_empty_fallback` | Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results. | Request fullseye.apply(image, name, on_error='fallback') or fullseye.run_pipeline(image, stages, on_error='fallback') where explicit fallback remains supported. |
 | `sort_names` | Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas. | Use data_kind=, in_kind=, out_kind=, --data-kind, --in-kind or --out-kind on the corresponding boundary. Follow the planned schema migration for saved fields. |
 | `algo_aliases` | Keep the old algo names as permanent aliases. | Use algo.graph_component_count(...) and algo.convex_hull_2d(...). |
-| `region_moments_alias` | Keep the old moments name as a permanent alias with its existing genome slot. | Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available. |
+| `region_moments_alias` | Keep the old moments name as a permanent alias with its existing genome slot. | Use fullseye.apply(region, 'moments_region_2nd') on the named path. Review saved uses with fullseye upgrade. |
 | `whole_image_tiling` | Refuse diagnosed whole-image operations through simple tilers. | Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits. |
 | `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
 | `unsafe_axes` | Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths. | Call fullseye.apply(rgb, name, channel_mode='split') where supported, convert explicitly to grey, or use the correct volume operator. |
@@ -75,3 +75,47 @@ they are announced in another way.
 - `realrun_positive_zero`: Realrun canonical positive zero
 - `realrun_measure_units`: Realrun measurements in frame units
 - `other_numeric_candidates`: Other candidate numeric changes
+- `operator_name_connect_and_holes`: connect_and_holes semantics
+- `operator_name_eliminate_min_max`: eliminate_min_max semantics
+- `operator_name_median_separate`: median_separate semantics
+- `operator_name_median_weighted`: median_weighted semantics
+- `operator_name_get_region_contour`: get_region_contour semantics
+- `operator_name_guided_filter`: guided_filter semantics
+- `operator_name_erosion_golay`: erosion_golay semantics
+- `operator_name_select_shape_std`: select_shape_std semantics
+- `operator_name_bit_not`: bit_not semantics
+- `operator_name_opening_golay`: opening_golay semantics
+- `operator_name_get_region_convex`: get_region_convex semantics
+- `operator_name_shape_trans`: shape_trans semantics
+- `operator_name_closing_golay`: closing_golay semantics
+- `operator_name_simulate_defocus`: simulate_defocus semantics
+- `operator_name_fft_generic`: fft_generic semantics
+- `operator_name_fft_image`: fft_image semantics
+- `operator_name_power_byte`: power_byte semantics
+- `operator_name_power_ln`: power_ln semantics
+- `operator_name_phase_deg`: phase_deg semantics
+- `operator_name_phase_rad`: phase_rad semantics
+- `operator_name_dilation_golay`: dilation_golay semantics
+- `operator_name_nonmax_suppression_amp`: nonmax_suppression_amp semantics
+- `operator_name_dual_rank`: dual_rank semantics
+- `operator_name_rank_rect`: rank_rect semantics
+- `operator_name_watersheds_threshold`: watersheds_threshold semantics
+- `operator_name_dots_image`: dots_image semantics
+- `operator_name_regiongrowing_mean`: regiongrowing_mean semantics
+- `operator_name_thinning_golay`: thinning_golay semantics
+- `operator_name_thinning_seq`: thinning_seq semantics
+- `operator_name_affine_trans_image_size`: affine_trans_image_size semantics
+- `operator_name_coherence_enhancing_diff`: coherence_enhancing_diff semantics
+- `operator_name_projective_trans_image_size`: projective_trans_image_size semantics
+- `operator_name_rgb3_to_gray`: rgb3_to_gray semantics
+- `operator_name_lines_facet`: lines_facet semantics
+- `operator_name_polar_trans_image_ext`: polar_trans_image_ext semantics
+- `operator_name_add_noise_distribution`: add_noise_distribution semantics
+- `operator_name_power_real`: power_real semantics
+- `operator_name_rft_generic`: rft_generic semantics
+- `operator_name_trimmed_mean`: trimmed_mean semantics
+- `name_review_count_obj`: Name for the connected-component count
+- `name_review_edges_image`: Name for the Canny edge mask
+- `name_review_derivate_gauss`: Name for Gaussian gradient magnitude
+- `name_review_lines_gauss`: Name for Gaussian ridge contours
+- `name_review_connection_search`: Default search for connection

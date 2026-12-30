@@ -1,6 +1,5 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">moments_region_2nd_invar — 2D <code style="color:#22d3bf">features</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">moments_region_2nd</code> の互換別名は <code style="color:#22d3bf">moments_region_2nd_invar</code>。</p>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;moments_region_2nd_invar&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">moments_region_2nd_invar</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
@@ -12,7 +11,7 @@
 <p><b>段階</b>(前置きの op → この op。左から順):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/moments_region_2nd_invar.chain.jpg">moments_region_2nd_invar: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>互換別名。<code style="color:#22d3bf">moments_region_2nd</code> をそのまま呼ぶので返り値は同一である。<code style="color:#22d3bf">moments_region_2nd_invar</code> は 2.0 以降も使える。推奨名は <code style="color:#22d3bf">moments_region_2nd</code>。</p>
+<p>非推奨の互換別名。<code style="color:#22d3bf">moments_region_2nd</code> をそのまま呼ぶので返り値は同一である。<code style="color:#22d3bf">moments_region_2nd_invar</code> は 2.0 で削除予定で、呼ぶたびに <code style="color:#22d3bf">DeprecationWarning</code> を出す。移行先は <code style="color:#22d3bf">moments_region_2nd</code>。</p>
 <p>HALCON では両名は別の複数値演算子だが、この repo の 1 スカラー化では量が潰れて同一になった。docs/KNOWN_ISSUES.md §52。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
 <p>空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.</p>

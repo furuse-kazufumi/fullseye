@@ -253,9 +253,6 @@ def test_established_prefix_forms_use_the_shared_candidate_gate():
 
 
 _CURRENT_TOP3 = {
-    # 同名の別の型は独立した候補として残す。 / Keep the distinct typed operators with the same spellings.
-    "highpass": ["highpass_image", "highpass", "tb_highpass"],
-    "fill_holes": ["fill_up", "fill_holes", "mesh_fill_holes"],
     "sk_butterworth": ["sk_butterworth", "bandpass", "highpass"],
     "sk_remove_holes": ["sk_remove_holes", "fill_holes", "section_holes"],
     "area_holes": ["area_holes", "connect_and_holes", "fill_holes"],

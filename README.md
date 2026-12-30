@@ -47,6 +47,10 @@ Use `python -m studio` if the Studio launcher is missing.
 
 <!-- first-run:end -->
 
+Run `fullseye upgrade PATH` to list operator-name migration candidates in Python, notebooks and saved JSON.
+Each result gives the file, line, old name, suggested name and confidence.
+[Operator-name upgrade guide](docs/OPERATOR_NAME_UPGRADES.md).
+
 **Real RGB-D 6-DoF PoC:** [`poc_real_tless_6dof`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_real_tless_6dof.py)
 runs the depth-to-point-cloud, normal, table-removal, clustering, PPF and ICP chain on
 BOP T-LESS (CC BY 4.0), scores it with symmetry-aware MSSD/MSPD, and compares it with

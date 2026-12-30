@@ -3091,9 +3091,9 @@ SEED: list[tuple] = [
     ("height_width_ratio", "features", REG, FEA, "region_feat", {"metric": "aspect"},
      '軸平行の外接矩形の縦横比 ``高さ / 幅``。上限は無く、縦長なら 1 を超える\n(160x4 なら 40.0)。HALCON の ``height_width_ratio``（Compute the width,\nheight, and aspect ratio of the surrounding rectangle parallel to the\ncoordinate axes.）が返す 3 値のうち **Ratio と同じ量**(Height と Width は\n画素の長さなので返していない —— docs/KNOWN_ISSUES.md §51)。\n\n★2026-09-26 まで ``min(1, 高さ/幅)`` で切っていたので、**縦長の対象が全部\n1.0** になっていた(60x20 で 1.0、真値 3.0)。横長は正しく出るので、\n**向きが変わった瞬間に情報が消える**。飽和は説明文に「仕様」として書かれて\nいたが、値域 [0,1] は feature の契約ではなく、潰す理由が無かった ――\n``docs/hardening/features-saturated-at-one.md``。\n\n``a``, ``b`` は未使用。'),
     ("moments_region_2nd", "features", REG, FEA, "region_feat", {"metric": "moment2"},
-     '正規化中心 2 次モーメントの和の絶対値 ``|μ20 + μ02|``(``skimage.\nmeasure.moments_normalized`` 由来)。HALCON の ``moments_region_2nd``\n（Calculate the geometric moments of regions.）は本来 M20/M02/M11 を\nそれぞれ返すが、この代役では 1 スカラーに単純化するため 2 成分を単純\n加算した合成値で近似している(個々の方向成分は失われる)。\n\n★2026-09-26 まで ``min(1, ...)`` で頭打ちしていた —— 細長い形(幅 4・長さ 80 以上)で**全部 1.0** になり、形が違うのに同じ数が返っていた。値域 [0,1] は feature の契約ではない(``docs/hardening/features-saturated-at-one.md``)。\n\n★**``moments_region_2nd_invar`` はこの op の互換別名で、同じ数を返す。** ``|μ20+μ02|`` は定義上 Hu の第 1 不変モーメントそのものなので、別の量ではない。別名は 2.0 以降も使える。HALCON では前者が 5 値、後者が 3 値の別演算子である。docs/KNOWN_ISSUES.md §52。\n\n``a``, ``b`` は未使用。'),
+     '正規化中心 2 次モーメントの和の絶対値 ``|μ20 + μ02|``(``skimage.\nmeasure.moments_normalized`` 由来)。HALCON の ``moments_region_2nd``\n（Calculate the geometric moments of regions.）は本来 M20/M02/M11 を\nそれぞれ返すが、この代役では 1 スカラーに単純化するため 2 成分を単純\n加算した合成値で近似している(個々の方向成分は失われる)。\n\n★2026-09-26 まで ``min(1, ...)`` で頭打ちしていた —— 細長い形(幅 4・長さ 80 以上)で**全部 1.0** になり、形が違うのに同じ数が返っていた。値域 [0,1] は feature の契約ではない(``docs/hardening/features-saturated-at-one.md``)。\n\n★**``moments_region_2nd_invar`` はこの op の非推奨別名で、同じ数を返す。** ``|μ20+μ02|`` は定義上 Hu の第 1 不変モーメントそのものなので、別の量ではない。別名は 2.0 で削除予定で、呼ぶと ``DeprecationWarning`` を出す。HALCON では前者が 5 値、後者が 3 値の別演算子である。docs/KNOWN_ISSUES.md §52。\n\n``a``, ``b`` は未使用。'),
     ("moments_region_2nd_invar", "features", REG, FEA, "region_feat", {"alias_of": "moments_region_2nd"},
-     '互換別名。``moments_region_2nd`` をそのまま呼ぶので返り値は同一である。\n``moments_region_2nd_invar`` は 2.0 以降も使える。推奨名は ``moments_region_2nd``。\n\nHALCON では両名は別の複数値演算子だが、この repo の 1 スカラー化では量が潰れて\n同一になった。docs/KNOWN_ISSUES.md §52。\n\n``a``, ``b`` は未使用。'),
+     '非推奨の互換別名。``moments_region_2nd`` をそのまま呼ぶので返り値は同一である。\n``moments_region_2nd_invar`` は 2.0 で削除予定で、呼ぶたびに ``DeprecationWarning``\nを出す。移行先は ``moments_region_2nd``。\n\nHALCON では両名は別の複数値演算子だが、この repo の 1 スカラー化では量が潰れて\n同一になった。docs/KNOWN_ISSUES.md §52。\n\n``a``, ``b`` は未使用。'),
     # Haralick texture (image -> feature)
     ("cooc_feature_matrix", "texture", IMG, FEA, "cooc", {"prop": "ASM"},
      'グレーレベル共起行列(GLCM、``skimage.feature.graycomatrix``、16 階調\nに量子化、距離 ``1+3*a``、角度 0°)から Haralick テクスチャ特徴量\n``energy``(角二次モーメント Σ P²、行列の値の集中度=テクスチャの均一性)を計算\nする。HALCON の ``cooc_feature_matrix``（Calculate gray value features\nfrom a co-occurrence matrix.）に相当(HALCON は複数の特徴量・複数角度を\n同時に返せるが、ここでは energy・角度 0° 固定に単純化)。\n\n値は HALCON の Energy と同じ二乗和で、``skimage`` の ``graycoprops`` の ``energy``(この平方根)ではない。1.3.4 までは平方根を返していた。\n\n``a`` が共起を取る画素間距離を 1〜4 の範囲で振る。\u2605``b >= 0.75`` で **0/45/90/135 度の 4 方向を平均**する(既定 ``b=0.5`` は 0 度だけ)。\n\n実写テクスチャ(brick / grass / gravel)を回して測ると(``poc_real_texture_invariance`` の節 6)、**効くかどうかは距離 ``a`` で変わる**:\n\n* まず ``a`` を伸ばすと**素材どうしの分解能そのものが潰れる**(0.0119 -> 0.0033、3.7 分の 1)。異方な brick の振れ幅は分解能の **0.98 -> 12.78 倍**へ膨らむ。\n* 4 方向平均は**等方な素材には短中距離で効く**(grass 0.21 -> 0.11、gravel 0.22 -> 0.12)。\n* 異方な brick には**距離 4 ではっきり効き**(12.78 -> 6.18)、**距離 1 では逆に悪化する**(0.98 -> 1.90)。\n* 距離 4 まで来ると等方な grass すら改善しない(0.16 -> 0.18)—— 分解能が潰れたあとは平均しても取り返せない。\n\n**長い距離で使うときは、平均を掛ける前に素材がまだ分かれているかを確かめること。**なお「取り違えの回数」で測ると手順(補間の次数・切り出し方・角度の刻み)に敏感で、比(振れ幅 / 分解能)のほうが安定する。'),
@@ -3268,9 +3268,21 @@ def _safe(fn, out_sort=None):
     return guard(fn, out_sort)
 
 
-def _compatibility_alias(target, alias):
-    """旧名でも登録時の文脈を保つ。 / Preserve the registered context of a compatibility alias."""
+_ALIAS_OF: dict = {}                                     # 廃止予定の別名 -> 正式名 / deprecated name -> its operator
+
+
+def _warn_deprecated_alias(alias, *, stacklevel):
+    """廃止予定の別名の予告。GPU の経路は別名の関数を通らないので、そこからも呼ぶ。 / Also called where a GPU route skips the alias."""
+    warnings.warn("%s is deprecated and will be removed in 2.0; use %s instead" % (alias, _ALIAS_OF[alias]),
+                  DeprecationWarning, stacklevel=stacklevel + 1)
+
+
+def _deprecated_alias(target, alias, canonical):
+    """Wrap *target* as a still-registered compatibility alias / 互換別名にする。"""
+    _ALIAS_OF[alias] = canonical
+
     def fn(v, a, b):
+        _warn_deprecated_alias(alias, stacklevel=3)
         with current_op(alias):
             return target(v, a, b)
     fn.__name__ = alias
@@ -3337,7 +3349,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             if target is None:
                 dropped.append(("missing_alias_target", name + ":" + alias_of))
                 continue
-            fn = _compatibility_alias(target, name)
+            fn = _deprecated_alias(target, name, alias_of)
         else:
             try:
                 fn = SHAPES[shape](params, name) if shape in ("region_feat", "xld") else SHAPES[shape](params)

@@ -1,6 +1,5 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">moments_region_2nd — 2D <code style="color:#22d3bf">features</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">moments_region_2nd</code>, also known as <code style="color:#22d3bf">moments_region_2nd_invar</code>.</p>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;moments_region_2nd&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">moments_region_2nd</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
@@ -14,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>The absolute value of the sum of the normalized central second-order moments, <code style="color:#22d3bf">|mu20 + mu02|</code> (derived from <code style="color:#22d3bf">skimage.measure.moments_normalized</code>). HALCON&#x27;s <code style="color:#22d3bf">moments_region_2nd</code> (Calculate the geometric moments of regions.) originally returns M20/M02/M11 separately, but this stand-in approximates them with a composite value obtained by simply adding the two components to reduce them to a single scalar (the individual directional components are lost).</p>
 <p>★Until 2026-09-26 it levelled off at <code style="color:#22d3bf">min(1, ...)</code> -- for elongated shapes (width 4, length 80 or more) it became <b>all 1.0</b>, returning the same number for different shapes. The range [0,1] is not part of the feature contract (<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>).</p>
-<p>The permanent alias <code style="color:#22d3bf">moments_region_2nd_invar</code> returns the same value. HALCON treats them as different operators with different numbers of returned values. See docs/KNOWN_ISSUES.md §52.</p>
+<p>moments_region_2nd_invar is this op&#x27;s deprecated alias, returns the same value, emits DeprecationWarning, and is removed in 2.0. HALCON&#x27;s operators have five and three values. docs/KNOWN_ISSUES.md ?52.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p>An empty region returns the legacy placeholder with a warning.</p>
 <p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>

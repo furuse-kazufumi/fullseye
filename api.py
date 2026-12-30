@@ -1818,29 +1818,31 @@ _ALIAS_CANONICAL = {
 
 def find_op(name: str):
     """名前または別名で 2-D 演算子を引く。 / Look up a 2-D operator by name or alias."""
+    if not isinstance(name, str):
+        return None
+    original = _find_original_op(name)
+    if original is not None:
+        return original
     from fullseye._name_upgrades import resolve
 
-    return resolve(name, _find_original_op)[0]
+    return resolve(name, _find_original_op, exact_checked=True)[0]
 
 
 def _upgrade_registry_call(name, a, b):
     """既存実装は維持し、互換名だけなら変換する。 / Adapt synthesized aliases and preserve existing implementations."""
-    from fullseye._name_upgrades import has_upgrade, normalize, notice, resolve, routes
+    from fullseye._name_upgrades import normalize, notice, resolve, routes
 
-    if not has_upgrade(name):
+    if not isinstance(name, str):
         return name, a, b
     key = normalize(name)
     route = routes().get(key)
-    if route is None:
-        # 保存実行でも公開名を保つ。 / Keep the public spelling through repeated dispatch.
-        return key, a, b
-    if route.future or not route.same_answer or _find_original_op(key) is None:
+    if route and (route.future or not route.same_answer or _find_original_op(key) is None):
         op, swap = resolve(key, lambda n: _find_original_op(n) or _nary_by_name().get(n))
         if op is not None:
             notice(key)
             if swap:
                 return op.name, b, a
-    return key, a, b
+    return (key if route else name), a, b
 
 
 def _find_original_op(name: str):
@@ -3507,7 +3509,11 @@ def _try_accel(op, v, a, b, device):
             # torch を持たない差し替えの accel 表(故障注入の門)は従来どおり kernel を呼ぶ。
             raise RuntimeError("torch.cuda.is_available() is False")
         if backend is accel:
-            return backend.run_batch(accel_name, [v], a, b, device)[0]
+            out = backend.run_batch(accel_name, [v], a, b, device)[0]
+            from backends_auto import _ALIAS_OF, _warn_deprecated_alias
+            if op.name in _ALIAS_OF:
+                _warn_deprecated_alias(op.name, stacklevel=2)
+            return out
         if op.in_kind == "volume":
             return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
         template = _ops._MATCH_CTX.get("template")
@@ -4885,7 +4891,7 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown data kind %r; choose from: %s" % (data_kind, ", ".join(known)))
     out = []
-    for r in discovery_rows(rows):
+    for r in discovery_rows(rows, query=kw):
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
             canonical_match = normalize_data_kind(r["in_sort"]) == normalize_data_kind(requested_sort)

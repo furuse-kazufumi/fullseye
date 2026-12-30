@@ -407,7 +407,7 @@ def cmd_ops(a):
         print("%s: error: --include-ledger and --image-only cannot be used together "
               "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
         raise SystemExit(2)
-    rows = list(discovery_rows(_all_ops()))
+    rows = list(discovery_rows(_all_ops(), query=a.search))
     ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
     query_name = kw.strip()
@@ -493,7 +493,7 @@ def cmd_has(a):
     for line in notes(a.op, mark=""):
         print(line)
     a.op = canonical(a.op)
-    rows = list(discovery_rows(_all_ops()))
+    rows = list(discovery_rows(_all_ops(), query=a.op))
     q = a.op.lower()
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
     import api as _api
@@ -1384,7 +1384,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_channel_mode(p)
     p.set_defaults(fn=cmd_run)
 
-    sub.add_parser("upgrade", add_help=False, help="preview approved operator-name upgrades")
+    sub.add_parser("upgrade", add_help=False, help="list operator-name migration candidates")
     sub.add_parser("upgrade-check", add_help=False, help="inspect Python and saved programs for 2.0.0 changes")
 
     p = sub.add_parser("coverage", help="print honest coverage numbers")

@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # thinning_golay — 2D `region` op
 
-- 2.0.0 では `thinning_golay` の処理が名前どおりになります。 現在の結果を得るには `thinning` を使ってください。
-
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "thinning_golay", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `thinning_golay`(意味・パラメータは HALCON リファレンスが参考になる)

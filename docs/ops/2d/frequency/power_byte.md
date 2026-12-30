@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # power_byte — 2D `frequency` op
 
-- 2.0.0 では `power_byte` の処理が名前どおりになります。 現在の結果を得るには `fft_log_magnitude` を使ってください。
-
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "power_byte", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `power_byte`(意味・パラメータは HALCON リファレンスが参考になる)

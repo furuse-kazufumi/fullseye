@@ -1431,24 +1431,22 @@ def _core_batch(name, imgs, a, b):
     個数・座標などの値域を保持する(画像・領域は 0..1 に切り、特徴 reducer は個数や座標を保持する)。
     """
     import ops
-    # バッチ名の境界規約を使う。橋渡し表の汎用 core は GPU カーネル用。
-    # Use the batch spelling's border contract. The bridge core describes the GPU kernel.
-    named_core = {"gauss_filter", "median_image", "gray_opening_rect", "gray_closing_rect"}
-    core = ops.RT[name if name in named_core else ACCEL[name][1]]
+    core = ops.RT[ACCEL[name][1]]
     out = [np.asarray(core(np.asarray(im, np.float64).copy(), a, b), np.float64) for im in imgs]
     return out if name in REDUCERS else [np.clip(value, 0.0, 1.0) for value in out]
 
 
 def _batch_stage(name, a, b):
-    """バッチ表にある互換名を引く。 / Resolve compatible spellings in the batch table."""
-    from fullseye._name_upgrades import notice, resolve
+    """既存のバッチ経路を優先する。 / Preserve existing batch routes."""
+    if name in ACCEL:
+        return name, a, b
+    from fullseye._name_upgrades import has_upgrade, notice, resolve
 
+    if not has_upgrade(name):
+        return name, a, b
     resolved, swap = resolve(name, lambda key: key if key in ACCEL else None, equivalent=True)
     if resolved is not None:
         notice(name)
-        # mean_image は b 未使用。 / The saved mean_image contract ignores b.
-        if resolved == "mean_image":
-            resolved = "simulate_defocus"
         return (resolved, b, a) if swap else (resolved, a, b)
     return name, a, b
 
@@ -1498,11 +1496,12 @@ def run_pipeline(steps, imgs, device="cpu"):
     transfer; float32 values produced between resident GPU stages are not
     promised to equal the CPU reference.
     """
-    steps = [_batch_stage(*step) for step in steps]
+    steps = list(steps)
     if not imgs:
         return []
     if not steps:
         return list(imgs)
+    steps = [_batch_stage(*step) for step in steps]
     t = None
     for i, (name, a, b) in enumerate(steps):
         if ACCEL[name][1] in _PRECISION_SENSITIVE_CORES:

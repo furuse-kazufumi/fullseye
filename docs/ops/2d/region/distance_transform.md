@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # distance_transform — 2D `region` op
 
-- `distance_transform` の互換別名は `dist_transform`。
-
 - **データ種**: `region` → `image`
 - **呼び出し**: `fullseye.apply(img, "distance_transform", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `distance_transform`(意味・パラメータは HALCON リファレンスが参考になる)

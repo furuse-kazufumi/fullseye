@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # bin_threshold — 2D `segmentation` op
 
-- `otsu` の互換別名は `bin_threshold`。
-
 - **データ種**: `image` → `region`
 - **呼び出し**: `fullseye.apply(img, "bin_threshold", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `bin_threshold`(意味・パラメータは HALCON リファレンスが参考になる)

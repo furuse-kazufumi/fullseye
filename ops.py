@@ -3742,6 +3742,8 @@ def genome_for_names(stage_specs, start: str = IMAGE):
         return None
     g = np.zeros(GENOME_LEN, np.float64)
     sort = start
+    from fullseye._name_upgrades import resolve
+
     for i in range(N_SLOTS):
         if i < len(slots):
             spec = slots[i]
@@ -3753,7 +3755,12 @@ def genome_for_names(stage_specs, start: str = IMAGE):
         cands = _candidates(sort)
         idx = next((j for j, o in enumerate(cands) if o.name == name), None)
         if idx is None:
-            return None                       # この encoding では表現できない
+            idx, swap = resolve(name, {op.name: j for j, op in enumerate(cands)}.get, equivalent=True)
+            if idx is None:
+                return None  # この encoding では表現できない。 / Outside this encoding.
+            if swap:
+                a, b = b, a
+            name = cands[idx].name
         g[3 * i] = (idx + 0.5) / len(cands)   # その区間の中央 = 端の丸めに強い
         g[3 * i + 1], g[3 * i + 2] = a, b
         if name != "identity":
@@ -3769,6 +3776,8 @@ def decode_by_names(stage_specs) -> list[Stage]:
     so a champion saved by name (see :func:`pipeline_stages`) rebuilds to the same
     pipeline regardless of which optional backends shifted the index layout. Raises
     ``KeyError`` (fail-closed) if a named op is absent in this install."""
+    from fullseye._name_upgrades import resolve
+
     out: list[Stage] = []
     for spec in stage_specs:
         if isinstance(spec, dict):
@@ -3777,7 +3786,12 @@ def decode_by_names(stage_specs) -> list[Stage]:
             b = float(spec.get("b", 0.0))
         else:
             name, a, b = spec[0], float(spec[1]), float(spec[2])
-        out.append(Stage(name, a, b, _BY_NAME[name].in_kind))
+        op, swap = resolve(name, _BY_NAME.get)
+        if op is None:
+            raise KeyError(name)
+        if swap:
+            a, b = b, a
+        out.append(Stage(op.name, a, b, op.in_kind))
     return out
 
 

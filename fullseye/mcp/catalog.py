@@ -529,7 +529,7 @@ class Catalog:
                 variant_sources = v.sources or e.sources
                 if source and source not in variant_sources:
                     continue
-                for projected in discovery_rows(({"name": e.name, "dim": v.dim or "2d", "tier": v.tier},)):
+                for projected in discovery_rows(({"name": e.name, "dim": v.dim or "2d", "tier": v.tier},), query=q):
                     name = projected["name"]
                     names = names_for(name) if v.dim == "2d" else name
                     hay = " ".join(x for x in (names, v.halcon, v.category, v.dim, v.tier) if x).lower()
