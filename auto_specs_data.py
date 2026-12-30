@@ -533,7 +533,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          '成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径(**画素**)、``Phi`` は主軸の角(ラジアン、列軸から反時計回り)。HALCON の '
          '``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.)と同じ 3 値。\n'
          '\n'
-         'Phi は画素から計測した角度。二次モーメントが等方で角度を求められないときは代わりに π/2。円や正多角形からも同じ画素が得られる場合は計測角に知らせを添える。\n'
+         'Phi は画素から計測した角度。二次モーメントが等しく主軸の無い形では π/4 を返す。\n'
          '\n'
          '★2026-09-26 まで ``Ra/Rb``(= **別の演算子 `eccentricity` の出力** Anisometry)を 10 で割った 1 '
          'スカラーを返していた —— 名前が約束している量ではなかった。docs/hardening/halcon-named-shape-factors.md。\n'
