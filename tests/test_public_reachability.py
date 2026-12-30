@@ -164,7 +164,9 @@ _INTERNAL = {
     # studio 111 → 115 2026-12-09 (1.2.10): report_snapshot / report_html /
     # report_png_bytes / report_mime_data are Studio's report-export internals;
     # Studio のレポート出力から使う GUI 内部部品であり、op ではない。
-    "studio": 115, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    "studio": 100, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    # Studio から移した 3-D のカメラと描画。 / Internal camera and rendering functions moved from Studio.
+    "_studio_viewer3d": 15,
     # ★2026-09-14: この 13 本は 2026-09-05 から wheel に**入っていなかった**もので、
     #   py-modules へ足した結果ここに現れた。演算子としては `unified._3DGS_OPS` が
     #   `_lazy_call(モジュール名, 関数名)` で**文字列から**登録しているので、利用者には

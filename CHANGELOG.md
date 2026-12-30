@@ -11,6 +11,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Signals can be read from serial lines, Modbus, NI-DAQmx, a sound input and CONTEC boards (`fullseye.signal_input`, guide:
   `docs/SIGNAL_INPUT.md`). It only reads. These five were tried with stand-ins and not yet on real hardware (実機では未確認).
+- Initial viewer pane imports run beside the Qt event loop. The first 3-D pane can load Studio while other open windows continue to respond.
+- Window lists report unresponsive viewers. The CLI and MCP can preview the affected conversations and windows, then explicitly end the verified viewer process using a confirmation token.
 
 ## 1.4.2 — 2026-12-31
 

@@ -7,6 +7,7 @@ way home appear while the mouse is over it, and two curved arrows that turn the 
 """
 import itertools
 import math
+from functools import lru_cache
 
 import numpy as np
 from fullseye_view_paint import _guard_paint
@@ -42,6 +43,12 @@ def faces():
     return out
 
 
+@lru_cache(maxsize=1)
+def _faces_for_paint():
+    """描画で共用する面。 / Face geometry shared by the painters."""
+    return faces()
+
+
 def next_step(angle, sign):
     """The next multiple of STEP in that direction, so that the arrows lead to round numbers."""
     return (math.floor(angle / STEP + 1e-6) + 1) * STEP if sign > 0 else (math.ceil(angle / STEP - 1e-6) - 1) * STEP
@@ -51,7 +58,7 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
     """The widget. *camera(yaw, pitch)*: rows right, down, away; *colour(name)*: of the theme; *word(view)*: on a side;
     *tip(what)*: for the tool tip, *what* is a list of sides or the name of an arrow."""
     Qt = QtCore.Qt
-    FACES = faces()
+    FACES = _faces_for_paint()
 
     class Sign(QtWidgets.QWidget):
         """What is left of a hidden cube: three edges of it that turn with the view."""

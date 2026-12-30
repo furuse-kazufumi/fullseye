@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from contextlib import contextmanager
 
 #: Programs that run an AI agent (lower case, without ``.exe``).
 AGENTS = frozenset((
@@ -93,25 +94,132 @@ def _windows_facts(pid, command=True):
     if not handle:
         return None
     try:
-        times = [w.FILETIME() for _ in range(4)]
-        if not k.GetProcessTimes(handle, *map(ctypes.byref, times)):
-            return None
-        start = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
-        line = None
-        if command:
-            query = ctypes.WinDLL("ntdll").NtQueryInformationProcess
-            query.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.ULONG, ctypes.POINTER(w.ULONG))
-            need = w.ULONG(0)
-            query(handle, 60, None, 0, ctypes.byref(need))        # ProcessCommandLineInformation
-            if 0 < need.value <= 1 << 20:
-                space = ctypes.create_string_buffer(need.value)
-                if query(handle, 60, space, need.value, ctypes.byref(need)) >= 0:
-                    head = 2 * ctypes.sizeof(ctypes.c_void_p)     # UNICODE_STRING: length, maximum, pointer
-                    length = int.from_bytes(space.raw[:2], "little")
-                    line = space.raw[head:head + length].decode("utf-16-le", "replace")
-        return start, line
+        return _windows_handle_facts(ctypes, w, k, handle, command)
     finally:
         k.CloseHandle(handle)
+
+
+def _windows_handle_facts(ctypes, w, k, handle, command=True):
+    """同じハンドルから生成時刻と引数を取る。 / Read creation time and command line on the same handle."""
+    times = [w.FILETIME() for _ in range(4)]
+    if not k.GetProcessTimes(handle, *map(ctypes.byref, times)):
+        return None
+    start = times[0].dwHighDateTime << 32 | times[0].dwLowDateTime
+    line = None
+    if command:
+        query = ctypes.WinDLL("ntdll").NtQueryInformationProcess
+        query.argtypes = (w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.ULONG, ctypes.POINTER(w.ULONG))
+        need = w.ULONG(0)
+        query(handle, 60, None, 0, ctypes.byref(need))             # ProcessCommandLineInformation
+        if 0 < need.value <= 1 << 20:
+            space = ctypes.create_string_buffer(need.value)
+            if query(handle, 60, space, need.value, ctypes.byref(need)) >= 0:
+                head = 2 * ctypes.sizeof(ctypes.c_void_p)         # UNICODE_STRING
+                length = int.from_bytes(space.raw[:2], "little")
+                line = space.raw[head:head + length].decode("utf-16-le", "replace")
+    return start, line
+
+
+def _windows_image(ctypes, w, k, handle):
+    """実行ファイルの絶対パス。 / Full path of the process image."""
+    size = w.DWORD(32768)
+    space = ctypes.create_unicode_buffer(size.value)
+    k.QueryFullProcessImageNameW.argtypes = (w.HANDLE, w.DWORD, w.LPWSTR, ctypes.POINTER(w.DWORD))
+    return os.path.normcase(space.value) if k.QueryFullProcessImageNameW(handle, 0, space, ctypes.byref(size)) else None
+
+
+def _windows_argv(ctypes, w, k, line):
+    """Windows の引用規則で引数を読む。 / Parse arguments using Windows quoting rules."""
+    parse = ctypes.WinDLL("shell32").CommandLineToArgvW
+    parse.argtypes, parse.restype = (w.LPCWSTR, ctypes.POINTER(ctypes.c_int)), ctypes.POINTER(w.LPWSTR)
+    k.LocalFree.argtypes, k.LocalFree.restype = (w.HLOCAL,), w.HLOCAL
+    count = ctypes.c_int()
+    argv = parse(line, ctypes.byref(count)) if line else None
+    if not argv:
+        return []
+    try:
+        return argv[:count.value]
+    finally:
+        k.LocalFree(argv)
+
+
+def _viewer_identity(instance):
+    """起動したビューアーを記録する。 / Record the spawned viewer's identity."""
+    if os.name == "nt":
+        ctypes, w, k = _windows_api()
+        k.GetCurrentProcess.restype = w.HANDLE
+        handle = k.GetCurrentProcess()
+        facts = _windows_handle_facts(ctypes, w, k, handle, command=False)
+        start, image = facts[0] if facts else None, _windows_image(ctypes, w, k, handle)
+    elif os.path.isdir("/proc/self"):
+        facts = _proc_facts(os.getpid())
+        start, image = facts[2] if facts else None, os.readlink("/proc/self/exe")
+    else:
+        start, image = myself()["start"], None
+    return {"start": start, "image": image, "instance": instance}
+
+
+@contextmanager
+def _viewer_target(endpoint, state, *, legacy_executables=()):
+    """確認したプロセスだけを指す終了関数を渡す。 / Yield an action bound to the verified process, or None."""
+    pid, start, image, instance = (state.get(k) for k in ("pid", "start", "image", "instance"))
+    legacy = os.name == "nt" and legacy_executables and all(k not in state for k in ("image", "instance", "heartbeat"))
+    if (type(pid) is not int or not 0 < pid < 2**32 or pid == os.getpid() or type(start) is not int or start <= 0
+            or not legacy and (not isinstance(image, str) or not isinstance(instance, str) or re.fullmatch(r"[0-9a-f]{32}", instance) is None)):
+        yield None
+        return
+    args = ["-P", "-m", "fullseye_view_service", endpoint]
+    if not legacy:
+        args += ["--instance", instance]
+    if os.name == "nt":
+        ctypes, w, k = _windows_api()
+        # 同一ハンドルで検査と終了。 / Keep the same handle for verification and termination.
+        handle = k.OpenProcess(0x1000 | 0x00100000 | 1, False, pid)
+        if not handle:
+            yield None
+            return
+        try:
+            k.TerminateProcess.argtypes = (w.HANDLE, w.UINT)
+            facts = _windows_handle_facts(ctypes, w, k, handle)
+            images = legacy_executables if legacy else (image,)
+            actual = _windows_argv(ctypes, w, k, facts[1])[1:] if facts is not None else []
+            if legacy and len(actual) == len(args) + 2 and actual[-2] == "--instance" and re.fullmatch(r"[0-9a-f]{32}", actual[-1]):
+                actual = actual[:-2]                             # 古い本体を新しい呼び出し側が起動した / A newer client launched the older service.
+            match = (facts is not None and facts[0] == start and actual == args
+                     and _windows_image(ctypes, w, k, handle) in images and k.WaitForSingleObject(handle, 0) == 258)
+            yield (lambda: bool(k.TerminateProcess(handle, 1)) and k.WaitForSingleObject(handle, 5000) == 0) if match else None
+        finally:
+            k.CloseHandle(handle)
+        return
+    import select
+    import signal
+    try:
+        fd = os.pidfd_open(pid) if hasattr(signal, "pidfd_send_signal") else None
+    except OSError:
+        fd = None
+    if fd is None:
+        yield None
+        return
+    try:
+        try:
+            facts = _proc_facts(pid)
+            with open("/proc/%d/cmdline" % pid, "rb") as file:
+                words = file.read(1 << 20).rstrip(b"\0").split(b"\0")
+            match = (facts is not None and facts[2] == start and os.stat("/proc/%d" % pid).st_uid == os.getuid()
+                     and words[1:] == list(map(os.fsencode, args)) and os.readlink("/proc/%d/exe" % pid) == image)
+        except OSError:
+            match = False
+        def terminate():
+            wait = select.poll()
+            wait.register(fd, select.POLLIN)
+            try:
+                signal.pidfd_send_signal(fd, signal.SIGKILL)
+            except OSError:
+                return False
+            return bool(wait.poll(5000))
+        yield terminate if match else None
+    finally:
+        os.close(fd)
 
 
 def _proc_facts(pid):

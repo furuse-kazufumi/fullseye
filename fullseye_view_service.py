@@ -16,9 +16,14 @@ import html
 import json
 import math
 import os
+import struct
 import sys
+import threading
 import time
 import types
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from importlib import import_module
 
 import fullseye_suggest_icon
 import fullseye_view_guide as guide
@@ -403,6 +408,60 @@ def same_item(one, other):
                     for a, b in zip(one["arrays"], other["arrays"])))
 
 
+def _viewer_worker(name):
+    """最初の要求でスレッド起動を待たない。 / Start the worker before the GUI handles its first request."""
+    worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix=name)
+    worker.submit(threading.get_ident).result()
+    return worker
+
+
+class _StateNotes:
+    """最後の状態だけを GUI の外で書く。 / Write the latest snapshot off the GUI thread."""
+
+    def __init__(self, path):
+        self.path = path
+        self.worker = _viewer_worker("viewer-state")
+        self.lock = threading.Lock()
+        self.pending, self.running, self.warning = None, False, None
+
+    def write(self, state):
+        with self.lock:
+            self.pending = json.dumps(state)
+            if not self.running:
+                self.running = True
+                self.worker.submit(self._write)
+
+    def take_warning(self):
+        with self.lock:
+            warning, self.warning = self.warning, None
+            return warning
+
+    def _write(self):
+        while True:
+            with self.lock:
+                text, self.pending = self.pending, None
+                if text is None:
+                    self.running = False
+                    break
+            try:
+                handle = os.open(self.path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+                with os.fdopen(handle, "w", encoding="utf-8") as file:
+                    file.write(text)
+                os.replace(self.path + ".new", self.path)
+            except BaseException as exc:                        # noqa: BLE001 - ワーカーを生かす / Keep the writer available after any failed write.
+                with self.lock:
+                    self.warning = "viewer state could not be saved (%s)" % type(exc).__name__
+
+    def close(self, remove):
+        self.worker.shutdown()
+        if remove:
+            for name in (self.path, self.path + ".new"):
+                try:
+                    os.unlink(name)
+                except OSError:
+                    pass
+
+
 class Keepers:
     """Who keeps a window open: the MCP servers that have used it, and the client or terminal of the last call from a command line."""
 
@@ -478,7 +537,7 @@ class Keepers:
         return now - self.used <= IDLE_SECONDS
 
 
-def serve(endpoint):
+def serve(endpoint, instance=None):
     """Run the viewer until its last window is closed. Returns the exit code of the process."""
     lock = single(endpoint)
     if lock is None:
@@ -489,6 +548,7 @@ def serve(endpoint):
     if os.environ.get("DISPLAY") and os.environ.get("WAYLAND_DISPLAY") and os.environ.get("QT_QPA_PLATFORM", "wayland").startswith("wayland"):
         os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"            # only through XWayland can a program say where its windows go
     from PySide6 import QtCore, QtGui, QtNetwork, QtWidgets
+    from shiboken6 import isValid
 
     import fullseye_time_widget
     import fullseye_view
@@ -520,11 +580,28 @@ def serve(endpoint):
     app.setWindowIcon(program_icon(QtGui, QtCore))
     pane_classes = {}
 
+    def connected(socket):
+        return isValid(socket) and socket.state() == QtNetwork.QLocalSocket.LocalSocketState.ConnectedState
+
+    def load_pane(kind):
+        """ペインの依存を読み込む。Qt のクラスと部品は GUI 側で作る。 / Import dependencies, leaving Qt object creation on the GUI thread."""
+        module = import_module(fullseye_view.KINDS[kind].pane)
+        import_module("native_kernels" if kind == "picture" else "studio_panels")
+        if kind == "3d":
+            import_module("fullseye_view_cube")._faces_for_paint()
+            import_module("fullseye_view_nook")
+        return module
+
     def pane_class(kind):
         if kind not in pane_classes:
             if kind not in fullseye_view.KINDS:
                 raise ValueError("this viewer does not know content of the kind %r" % (kind,))
-            module = __import__(fullseye_view.KINDS[kind][1])
+            future = modules.get(kind)
+            try:
+                module = future.result() if future is not None else load_pane(kind)
+            except Exception:
+                modules.pop(kind, None)                          # 次の表示で再試行 / Retry on the next show.
+                raise
             make = getattr(module, kind + "_pane", None) or module.pane_class      # a module with several kinds has text_pane, table_pane ...
             pane_classes[kind] = make(QtWidgets, QtGui, QtCore)
         return pane_classes[kind]
@@ -853,6 +930,7 @@ def serve(endpoint):
             self.main = self.group([self.menu_action])
             self.main.move(3, 3)
             self.keeper = self.group([self.keep_row])
+            self.show_keeper()
             self.switches = self.group([self.veil, self.pin, self.always_front], 58)      # room for a short name: no change of width when switched
             self.eye = self.switches.findChildren(QtWidgets.QToolButton)[0]        # it goes first when there is little room
             self.busy = False
@@ -1687,7 +1765,7 @@ def serve(endpoint):
             self.serial_shown = serial
             QtCore.QTimer.singleShot(0, service.answer_waiting)
 
-        def add(self, item, serial, title, run):
+        def add(self, item, serial, title, run, *, keep=None):
             """Show one more result. The old one stays when the new one cannot be shown (``ValueError``). Returns how many old pictures
             had to go for it, and why."""
             old = self.pane
@@ -1697,7 +1775,7 @@ def serve(endpoint):
                 item = self.pane.join(self.results[-1]["item"], item)
             self.pane.called = item["label"] or title or ""
             try:
-                self.pane.set_content(item, serial, keep=old is self.pane)
+                self.pane.set_content(item, serial, keep=old is self.pane if keep is None else keep)
                 self.pane.describe(), self.pane.view(), self.pane.overlays(), self.pane.marked()      # every list asks for these: refuse now or never
                 picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
             except Exception as exc:
@@ -1924,8 +2002,14 @@ def serve(endpoint):
             hints.setChecked(tips.hints_on())
             hints.triggered.connect(tips.set_hints)
             menu.addAction(tr("Close"), self.close)
-            if len(self.conversation.windows) > 1:
-                menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
+            if len(self.conversation.windows) > 1 or service.showing is not None and service.showing[0] is self.conversation:
+                menu.addAction(tr("Close all windows"), self.close_all)
+
+        def close_all(self):
+            """準備中の表示も取り消す。 / Close this conversation's windows and cancel pending displays."""
+            service.cancel_preparing(self.conversation, None)
+            for window in list(self.conversation.windows.values()):
+                window.close()
 
         def side_by_side(self):
             """What the AI model gets with "tile". What it has not been told yet about closed windows stays for its next call."""
@@ -2111,6 +2195,7 @@ def serve(endpoint):
                     QtCore.QTimer.singleShot(pause, self, self.use_title)
 
         def showEvent(self, event):
+            service.windows_changed()
             super().showEvent(event)
             QtCore.QTimer.singleShot(0, self, self.use_title)
             self.watch_mouse()
@@ -2131,6 +2216,7 @@ def serve(endpoint):
             if self.conversation.clicked is self:
                 self.conversation.clicked = None
             if self.conversation.windows.pop(self.number, None) is not None:
+                service.windows_changed()
                 self.conversation.remember(self.number, self.name, self.words(),
                                            "was closed" if self.by_call else "was closed by the person", self.former)
                 if not self.by_call:
@@ -2288,14 +2374,25 @@ def serve(endpoint):
     NO_WORK = [getattr(Qt.Key, "Key_" + name) for name in "Shift Control Alt AltGr Meta CapsLock Tab Backtab Escape F1 F10 Menu Print".split()]          # only the way to something
 
     class Service(QtCore.QObject):
+        warmed = QtCore.Signal(str)
+
         def __init__(self):
             super().__init__()
             self.conversations, self.waiting = {}, []
-            self.serial, self.used, self.warm = 0, False, False
+            self.deferred = deque()
+            self.showing, self.preparing = None, None
+            self.warming = None
+            self.warmed.connect(self.warm_next, Qt.ConnectionType.QueuedConnection)
+            self.serial, self.used = 0, False
             self.telling = None                                  # the window that says one thing by itself now
             self.edges = rows.chosen()                           # where the buttons and the small pictures are and whether they hide, in every window
             self.unhidden = self.edges["list"]["show"] if self.edges["list"]["show"] != "near" else "auto"
             self.past, self.noted, self.started = {}, None, time.monotonic()     # past: conversations that go on, but have no window
+            self.identity = owners._viewer_identity(instance)
+            self.heartbeat = fullseye_view._heartbeat_map(instance, write=True, windows=True)
+            self.window_epoch = 0                               # 窓がまだ一度も表示されていない / No window has been shown yet.
+            self.notes = _StateNotes(fullseye_view.state_file(endpoint))
+            self.remove_notes = False
             self.take_over(fullseye_view.read_state(endpoint))
             self.trouble = None                                  # (time, text) of the last error that Python could give to nobody
             self.server = QtNetwork.QLocalServer(self)
@@ -2336,35 +2433,36 @@ def serve(endpoint):
             one.restore(talk)
             return one
 
-        def note(self):
+        def windows_changed(self):
+            """ディスクへの記録より先に窓の変更を伝える。 / Invalidate the recovery snapshot when the open windows or their owners change."""
+            self.window_epoch += 1
+            if self.heartbeat is not None:
+                struct.pack_into("<Q", self.heartbeat, 8, self.window_epoch)
+
+        def note(self, heartbeat=False):
             """Write down numbers and names when they have changed. Never a reason to fail: without notes only a crash is not explained."""
-            state = {"pid": os.getpid(), "start": owners.myself()["start"] if self.noted is None else self.noted["start"], "v": 1,
+            now = time.monotonic()
+            if self.heartbeat is not None:
+                struct.pack_into("<d", self.heartbeat, 0, now)
+            pending = self.preparing
+            state = {"pid": os.getpid(), **self.identity, "v": 1, "window_epoch": self.window_epoch,
+                     "preparing": pending.conversation.key if pending is not None and isValid(pending) else None,
                      "talks": [c.state() for c in self.conversations.values()] + list(self.past.values())}
-            if state == self.noted:
+            snapshot = json.dumps(state)
+            if not heartbeat and snapshot == self.noted:
                 return
-            path = fullseye_view.state_file(endpoint)
-            try:
-                handle = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-                with os.fdopen(handle, "w", encoding="utf-8") as file:
-                    json.dump(state, file)
-                os.replace(path + ".new", path)
-                self.noted = json.loads(json.dumps(state))
-            except OSError:
-                pass
+            self.noted = snapshot
+            state["heartbeat"] = now
+            self.notes.write(state)
 
         def forget(self):
             """The regular end: no notes are left behind, except numbers that a conversation without windows still counts on."""
-            path = fullseye_view.state_file(endpoint)
             self.conversations.clear()
             self.past = {key: talk for key, talk in self.past.items() if Keepers.restore(talk.get("keep") or {}) is not None}
             if self.past:
                 self.note()
                 return
-            for name in (path, path + ".new"):
-                try:
-                    os.unlink(name)
-                except OSError:
-                    pass
+            self.remove_notes = True
 
         def others(self):
             """The notes of other viewers on this desktop that run now (see ``fullseye_view.own_endpoint``)."""
@@ -2413,21 +2511,101 @@ def serve(endpoint):
                 if state["size"] >= state["need"]:
                     header, body = state["header"], b"".join(state["parts"])
                     state.update(parts=[], size=0, need=None, header=None)
-                    try:
-                        result = self.handle(header, body, socket)
-                    except (ValueError, OSError, MemoryError) as exc:
-                        result = {"error": str(exc) or type(exc).__name__}
-                    except Exception as exc:                     # noqa: BLE001 - one bad call must not end the windows of others
-                        result = {"error": "%s: %s" % (type(exc).__name__, exc)}
-                    if result is not None:
-                        self.reply(socket, result)
+                    if header.get("do") == "show":
+                        self.used = True
+                        self.dispatch(socket, lambda: self.enqueue(header, body, socket))
+                    else:
+                        self.dispatch(socket, lambda: self.handle(header, body, socket))
+
+        def enqueue(self, header, body, socket):
+            self.deferred.append((self.conversation(header), header, body, socket))
+            self.show_loaded()
+
+        def show_loaded(self):
+            """表示要求の順序を保ち、読み込み中も一覧などに答える。 / Keep show requests ordered while serving lists during imports."""
+            if self.showing is not None:
+                return
+            while self.deferred:
+                conversation, header, body, socket = self.deferred.popleft()
+                if not connected(socket):
+                    continue
+                self.showing = conversation, header, socket, self.show_request(conversation, header, body, socket)
+                self.advance_show()
+                return
+
+        def show_request(self, conversation, header, body, socket):
+            """初回表示を別々の GUI イベントで進める。 / Stage the first display across GUI event turns."""
+            self.quit_timer.start(20000)
+            try:
+                yield from self.show(conversation, header, body, socket)
+            finally:
+                self.showing = None
+                self.note()
+                if self.deferred:
+                    QtCore.QTimer.singleShot(1, self.show_loaded)
+
+        def advance_show(self):
+            """次の表示段階まで進む。 / Advance a display by one stage."""
+            job = self.showing
+            if job is None:
+                return
+            _, _, socket, steps = job
+            if (not connected(socket)
+                    or self.preparing is not None and (not isValid(self.preparing) or self.preparing.isHidden())):
+                self.cancel_show(job)
+                return
+            pause = None
+
+            def step():
+                nonlocal pause
+                pause = next(steps, None)
+
+            self.dispatch(socket, step)
+            if self.showing is job:
+                QtCore.QTimer.singleShot(pause or 1, lambda: self.showing is job and self.advance_show())
+
+        def cancel_show(self, job):
+            """作成前の表示を終了して呼び出し元に知らせる。 / Cancel a pending display and tell its caller."""
+            _, _, socket, steps = job
+            steps.close()
+            self.reply(socket, {"shown": False, "reason": "the show was cancelled while preparing"})
+
+        def load(self, kind):
+            """依存の読み込みを共有する。 / Share a pane's pending or successful import."""
+            if kind not in modules:
+                modules[kind] = loader.submit(load_pane, kind)
+            return modules[kind]
+
+        def warm_next(self, previous=""):
+            """読み込みはワーカーで一つずつ、クラスは Qt のスレッドで作る。 / Warm one import at a time, building classes on the Qt thread."""
+            if previous in modules and modules[previous].done():
+                try:
+                    pane_class(previous)
+                except Exception:                               # noqa: BLE001 - 次の表示で再試行 / Leave the failed kind retryable on the next show.
+                    sys.__excepthook__(*sys.exc_info())
+            if self.warming:
+                kind = self.warming.popleft()
+                self.load(kind).add_done_callback(lambda _: self.warmed.emit(kind))
+            else:
+                self.warming = None
+
+        def dispatch(self, socket, act):
+            """要求の結果を返す。 / Reply to a request."""
+            try:
+                result = act()
+            except (ValueError, OSError, MemoryError) as exc:
+                result = {"error": str(exc) or type(exc).__name__}
+            except Exception as exc:                             # noqa: BLE001 - one bad call must not end the other windows / 他の窓は残す
+                result = {"error": "%s: %s" % (type(exc).__name__, exc)}
+            if result is not None:
+                self.reply(socket, result)
 
         def refuse(self, socket, state, reason):
             state.update(refused=True, parts=[], size=0)
             self.reply(socket, {"error": reason})
 
         def reply(self, socket, result):
-            if socket.state() == QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
+            if connected(socket):
                 body = result.pop("body", b"")
                 socket.write(json.dumps(result, ensure_ascii=False).encode("utf-8") + b"\n")
                 if body:
@@ -2447,8 +2625,6 @@ def serve(endpoint):
         def act(self, header, body, socket):
             conversation = self.conversation(header)
             action, self.used = header.get("do"), True
-            if action == "show":
-                return self.show(conversation, header, body, socket)
             if action == "windows":
                 return self.change(conversation, header)
             if action == "data":
@@ -2470,7 +2646,9 @@ def serve(endpoint):
                 return {"ok": window is not None}
             if action == "ready":
                 conversation.keepers.add(header)
-                QtCore.QTimer.singleShot(0, self.warm_up)
+                if self.warming is None:
+                    self.warming = deque(kind for kind in dict.fromkeys(("3d", "picture", *fullseye_view.KINDS)) if kind not in pane_classes)
+                    self.warm_next()
                 return {"ok": True}
             if action == "grab" and offscreen:
                 return self.grab(conversation, header)
@@ -2499,6 +2677,7 @@ def serve(endpoint):
                 one = next((c for c in reversed(list(self.conversations.values())) if c.windows and c.callers & callers and not any(
                     thing.keepers.left() for thing in (c, *c.windows.values()))), None)
                 if one is not None:
+                    self.windows_changed()
                     del self.conversations[one.key]
                     one.key, one.keepers = key, Keepers()
                     self.conversations[key] = one
@@ -2510,6 +2689,8 @@ def serve(endpoint):
                 one.call_it(self.free_client(name, one))
             one.callers |= callers
             if server:
+                if self.window_epoch and mine not in one.keepers.servers:
+                    self.windows_changed()
                 one.keepers.add(header)
             return one
 
@@ -2562,20 +2743,57 @@ def serve(endpoint):
             if header.get("screen") is not None:
                 places.screen_by_number(screens, header["screen"])
             item = self.item(header, body)
+            future = self.load(item["kind"])
             fresh = window is None
             if fresh:
-                conversation.count += 1
-                window = Window(conversation, name, conversation.count)
+                if not conversation.windows:
+                    self.note()
+                window = Window(conversation, name, conversation.count + 1)
+                conversation.count = window.number
             self.serial += 1
-            job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh, "left": {}}
+            job = {"socket": socket, "window": window, "window_number": window.number, "start": time.monotonic(),
+                   "serial": self.serial, "fresh": fresh, "left": {}}
             job["changed"] = [window] if fresh or any(header.get(k) is not None for k in ("place", "screen", "zoom", "at", "area")) else []
+            label, opened = None, False
             try:
-                job["dropped"] = window.add(item, self.serial, str(header.get("title") or "")[:200], header.get("run"))
+                if fresh and item["kind"] == "3d":
+                    self.preparing = window
+                    label = QtWidgets.QLabel(tr("Preparing…"), window.stage, alignment=Qt.AlignmentFlag.AlignCenter)
+                    window.halves.addWidget(label, 1)
+                    window.centralWidget().setEnabled(False)
+                    base = (places.screen_by_number(screens, header["screen"]) if header.get("screen") is not None else desktop.work_screen(screens))
+                    rect = places.resolve(place, screens, header.get("screen")) if place is not None else places.free_spot(
+                        None, [base], [r for _, r in self.taken(window)], base)
+                    desktop.move(window, rect)
+                    window.show()
+                while not future.done():
+                    yield 10
+                if future.exception() is not None:
+                    if modules.get(item["kind"]) is future:
+                        del modules[item["kind"]]
+                    future.result()
+                if fresh:
+                    yield
+                    window.use_pane(item["kind"])
+                    if label is not None:
+                        window.pane.hide()
+                    yield
+                job["dropped"] = window.add(item, job["serial"], str(header.get("title") or "")[:200], header.get("run"),
+                                            keep=False if fresh else None)
+                if fresh:
+                    yield
                 for thing in (window, conversation):
                     thing.keepers.add(header)
                 window.outlived = False                          # it belongs to a conversation that goes on
                 front = fresh                                    # a new picture in an open window changes neither its place nor its order
                 if fresh:
+                    if label is not None:
+                        self.preparing = None
+                        window.centralWidget().setEnabled(True)
+                        window.halves.removeWidget(label)
+                        label.hide()
+                        label.deleteLater()
+                        window.pane.show()
                     conversation.windows[window.number] = window
                     job["changed"] += self.open(window, place, header, screens)
                 elif (place, header.get("screen")) not in (window.wish, (None, None)):
@@ -2588,14 +2806,19 @@ def serve(endpoint):
                     front = True
                 if desktop.here(window) or front:
                     desktop.front(window)
-            except Exception:
-                if fresh:                                        # nothing stays of it, not even its number
-                    conversation.windows.pop(window.number, None)
-                    window.by_call = True
-                    window.close()
-                    if conversation.count == window.number:
+                opened = True
+            finally:
+                if fresh and not opened:                         # nothing stays of it, not even its number
+                    self.preparing = None
+                    number = job["window_number"]
+                    if isValid(window):
+                        conversation.windows.pop(number, None)
+                        window.by_call = True
+                        if window.pane is not None:
+                            window.pane.release()
+                        window.close()
+                    if conversation.count == number:
                         conversation.count -= 1
-                raise
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
                     window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
@@ -2674,6 +2897,9 @@ def serve(endpoint):
                 except Exception as exc:                         # noqa: BLE001 - whoever waits must hear something, and the others wait, too
                     sys.excepthook(*sys.exc_info())
                     answer = {"error": "the content cannot be described (%s: %s)" % (type(exc).__name__, exc)}
+                warning = self.notes.take_warning() if connected(job["socket"]) else None
+                if warning:
+                    answer["state_warning"] = warning
                 self.reply(job["socket"], answer)
 
         def complete(self, job, window, answer):
@@ -2707,7 +2933,7 @@ def serve(endpoint):
             """Give a new window its place, then make it visible without taking the keyboard. Returns the windows that made room for it."""
             taken = self.taken(window)
             screens = self.room(header, screens, [w for w, _ in taken if w.conversation is window.conversation], window.size_seen())
-            return self.settle(window, place, header, screens, taken)
+            return self.settle(window, place, header, screens, taken, fresh=True)
 
         def place(self, window, place, header, screens):
             """Give an open window another place, or only another screen. Returns the windows that made room for it."""
@@ -2717,11 +2943,11 @@ def serve(endpoint):
                 place = "word", window.word                      # the same place on another screen
             return self.settle(window, place, header, self.room(header, screens, [window], window.size_seen()), self.taken(window))
 
-        def settle(self, window, place, header, screens, taken):
+        def settle(self, window, place, header, screens, taken, *, fresh=False):
             own = [(w, rect) for w, rect in taken if w.conversation is window.conversation]
             number, others = header.get("screen"), []
             if place is not None:
-                rect = places.resolve(place, screens, number, desktop.rect(window) if window.isVisible() else None)
+                rect = places.resolve(place, screens, number, desktop.rect(window) if window.isVisible() and not fresh else None)
             else:
                 if number is not None:
                     base = places.screen_by_number(screens, number)
@@ -2809,6 +3035,8 @@ def serve(endpoint):
             if name and plain(name) in ("all", "*", "every", "everything"):
                 return list(windows.values())
             if name:
+                if self.preparing_window(conversation, name):
+                    raise ValueError("the window %s is being prepared" % name)
                 screens, there = desktop.screens(), []
                 word = places.SAME.get(plain(name), plain(name))
                 window = conversation.find(name)
@@ -2856,8 +3084,14 @@ def serve(endpoint):
                 conversation.keepers.add(header)
                 return {"done": "this conversation is now called %s" % conversation.name, **self.short(conversation)}
             named = isinstance(name, str) and plain(name) not in ("", "all", "*", "every", "everything")
+            if action == "close" and (name or not conversation.windows):
+                cancelled = self.cancel_preparing(conversation, name if named else None)
+                if cancelled and (not conversation.windows or named and conversation.find(name) is None):
+                    return {"done": "cancelled the preparing show", **self.short(conversation)}
             if action == "list" or not conversation.windows:
                 if action != "list" and named:
+                    if self.preparing_window(conversation, name):
+                        raise ValueError("the window %s is being prepared" % name)
                     raise conversation.none(name)
                 if action not in ("list", "close"):
                     raise ValueError("no window is open")
@@ -2998,16 +3232,47 @@ def serve(endpoint):
             itself = {"placed_by_system": True} if changed and app.platformName().startswith("wayland") else {}
             return self.news(conversation, {"windows": facts, "client": conversation.name, **itself})
 
+        def cancel_preparing(self, conversation, name):
+            """この会話の保留中の表示を取り消す。 / Cancel pending shows in this conversation."""
+            def matches(job):
+                return job[0] is conversation and (name is None or plain(job[1].get("window") or "main") == plain(name))
+
+            cancelled = [job for job in self.deferred if matches(job)]
+            self.deferred = deque(job for job in self.deferred if not matches(job))
+            for _, _, _, socket in cancelled:
+                self.reply(socket, {"shown": False, "reason": "the show was cancelled while preparing"})
+            pending = self.preparing
+            if self.showing and (matches(self.showing) or self.showing[0] is conversation and pending is not None
+                                 and isValid(pending) and window_number(name) == pending.number):
+                self.cancel_show(self.showing)
+                return len(cancelled) + 1
+            return len(cancelled)
+
         def long(self, conversation, name=None, everyone=False):
             """The list. *everyone*: a section for each conversation that has windows; the others can only be looked at."""
             screens = desktop.screens()
-            chosen = self.pick(conversation, name) if name else conversation.windows.values()
-            answer = {"client": conversation.name, "windows": [w.facts(screens) for w in chosen],
+            def listed(talk, name=None):
+                if name and plain(name) in ("all", "*", "every", "everything"):
+                    name = None
+                pending = self.preparing_window(talk, name)
+                if pending is not None:
+                    facts = {**pending.facts(screens), "preparing": True}
+                    return [facts] if name else [w.facts(screens) for w in talk.windows.values()] + [facts]
+                return [w.facts(screens) for w in (self.pick(talk, name) if name else talk.windows.values())]
+
+            answer = {"client": conversation.name, "windows": listed(conversation, name),
                       "screens": [{k: v for k, v in s.items() if k != "handle"} for s in screens]}
             if everyone:
-                answer["clients"] = [{"client": c.name, "windows": [w.facts(screens) for w in c.windows.values()]}
-                                     for c in self.conversations.values() if c.windows]
+                answer["clients"] = [{"client": c.name, "windows": facts} for c in self.conversations.values() if (facts := listed(c))]
             return self.news(conversation, answer)
+
+        def preparing_window(self, conversation, name):
+            """一覧に出る準備中の窓を探す。 / Find the preparing window shown in the list."""
+            pending = self.preparing
+            if pending is not None and isValid(pending) and pending.conversation is conversation:
+                if not name or plain(name) == plain(pending.name) or window_number(name) == pending.number:
+                    return pending
+            return None
 
         def grab(self, conversation, header):
             """For tests on the platform "offscreen": what the window shows (its drawing area, or the *whole* window), as a PNG in base64.
@@ -3023,30 +3288,6 @@ def serve(endpoint):
             _grab_picture(window, part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
                     "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
-
-        def warm_up(self):
-            """Lay out and draw one window that nobody ever sees: what Qt loads for the first window (fonts, icons, styles) is then
-            there when the first picture comes."""
-            if self.warm or any(c.windows for c in self.conversations.values()):
-                return
-            self.warm = True
-            for kind in fullseye_view.KINDS:                     # their modules are then there when the first content comes
-                pane_class(kind)
-            import numpy as np
-            from PIL import PngImagePlugin  # noqa: F401 - for save and copy
-            window = Window(Conversation("", "Fullseye", COLORS[0]), "main", 0)
-            try:
-                rows.side("auto", "text", (1, 1), None, BAR, BAR)      # loads the rule for all but pictures
-                window.add({"kind": "picture", "label": "step 1: Aa あ漢字 한 हि", "arrays": [np.zeros((48, 64), np.uint8)],
-                            "meta": {"type": "uint8", "low": 0, "high": 255, "note": "あ"}}, 0, "", None)
-                window.resize(640, 640)
-                window.winId()
-                _grab_picture(window)
-            finally:
-                window.by_call = True
-                if window.pane is not None:
-                    window.pane.release()
-                window.deleteLater()
 
         def choose(self, part, key, value):
             """The person has chosen where the buttons or the small pictures ("list") are, or whether they hide: for all windows, also for later ones."""
@@ -3100,14 +3341,14 @@ def serve(endpoint):
                         window.close()
                 if conversation.lost and time.monotonic() - self.started < GRACE_SECONDS:
                     continue                                     # it has not yet been told that its windows are gone
-                if not conversation.windows and not conversation.keepers.left(known=True):
+                if self.showing is None and not conversation.windows and not conversation.keepers.left(known=True):
                     if conversation.count and conversation.keepers.known():
                         self.past[key] = conversation.state()    # the numbers go on when it shows a picture again
                     del self.conversations[key]
             for key, talk in list(self.past.items()):
                 if Keepers.restore(talk.get("keep") or {}) is None:
                     del self.past[key]
-            self.note()
+            self.note(heartbeat=bool(self.conversations))
             if self.conversations:
                 self.quit_timer.stop()
             elif self.used and self.quit_timer.remainingTime() not in range(STAY_SECONDS * 1000 + 1):
@@ -3140,11 +3381,13 @@ def serve(endpoint):
             return False
 
         def leave(self):
-            if not any(c.windows for c in self.conversations.values()):
+            if self.showing is None and not self.deferred and not any(c.windows for c in self.conversations.values()):
                 self.server.close()
                 self.forget()
                 app.quit()
 
+    modules = {}
+    loader = _viewer_worker("viewer-import")
     service = Service()
 
     def trouble(kind, value, where, *, report=True):
@@ -3162,6 +3405,10 @@ def serve(endpoint):
             signal.signal(number, lambda *_: (service.note(), service.server.close(), app.quit()))
     with _paint_error_reporter(trouble):
         code = app.exec()
+    loader.shutdown()
+    service.notes.close(service.remove_notes)
+    if service.heartbeat is not None:
+        service.heartbeat.close()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)
@@ -3251,7 +3498,8 @@ def release(lock):
 
 def main():
     try:
-        return serve(sys.argv[1])
+        instance = sys.argv[3] if len(sys.argv) == 4 and sys.argv[2] == "--instance" else None
+        return serve(sys.argv[1], instance)
     except Exception:                                            # noqa: BLE001 - the reason goes where the caller can read it
         import traceback
         text = traceback.format_exc()
