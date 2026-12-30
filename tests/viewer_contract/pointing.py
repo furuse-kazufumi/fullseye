@@ -72,7 +72,7 @@ def places():
 
 def picture(talk, clicks, random):
     """-> (number of clicks, those that named another pixel than the one that is seen)"""
-    code, wrong, count = places(), [], 0
+    code, wrong, count, before = places(), [], 0, None           # the mark stays when the zoom changes
     talk.show("code", "picture", {"type": "uint8", "low": 0, "high": 255}, [code], [0, 0, 560, 470])
     for zoom in (1, 1.5, 2, 3.7, 8, 33.3):
         for at in ((0, 0), (WIDE - 1, HIGH - 1), (251.3, 199.7)):
@@ -82,13 +82,18 @@ def picture(talk, clicks, random):
             x, y = np.minimum(seen[..., 0] + 256 * (tens % 2), WIDE - 1), np.minimum(seen[..., 1] + 256 * (tens // 2), HIGH - 1)
             there = (seen == code[y, x]).all(-1)
             there[:40] = there[:, -40:] = False                  # a button may stand there
+            whole = there.copy()                                 # the tip after the first click may have the colour of a pixel by chance:
+            for down in range(-2, 3):                            # all round the place it must be picture too
+                for aside in range(-2, 3):
+                    whole &= np.roll(there, (down, aside), (0, 1))
+            there = whole
             edge = there.copy()                                  # where another pixel of the picture begins, a small error is seen
             edge[1:-1, 1:-1] &= ((x[1:-1, 1:-1] != x[1:-1, :-2]) | (x[1:-1, 1:-1] != x[1:-1, 2:])) & ((y[1:-1, 1:-1] != y[:-2, 1:-1]) | (y[1:-1, 1:-1] != y[2:, 1:-1]))
             spots = np.argwhere(edge)
-            before = None
             for row, col in spots[random.integers(0, len(spots), clicks)]:
                 true = [int(x[row, col]), int(y[row, col])]
-                if true == before:                               # the same pixel again takes the mark away
+                if before and max(abs(true[0] - before[0]), abs(true[1] - before[1])) * zoom <= 8:
+                    # a click on the mark, or right beside it, takes it away
                     continue
                 before, count = true, count + 1
                 told = talk.click("code", col, row).get("point")

@@ -13,8 +13,9 @@
 <p>Returns:</p>
 <p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code></p>
 <p>(<code style="color:#22d3bf">None</code> when the file names none; mm is then assumed), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p><code style="color:#22d3bf">part_count</code> (also <code style="color:#22d3bf">bodies</code> for compatibility) counts the entries in <code style="color:#22d3bf">parts</code>. <code style="color:#22d3bf">solids</code> counts solid</p>
-<p>occurrences and is <code style="color:#22d3bf">None</code> when the reader cannot determine the count. A part can contain several solids.</p>
+<p><code style="color:#22d3bf">bodies</code> counts the separate pieces of the mesh: triangles that share a corner belong to one piece.</p>
+<p><code style="color:#22d3bf">part_count</code> counts the named parts, the entries in <code style="color:#22d3bf">parts</code>. One part can hold several pieces.</p>
+<p><code style="color:#22d3bf">solids</code> counts the solids that the file places, touching or not, and is <code style="color:#22d3bf">None</code> when the reader cannot tell.</p>
 <p><code style="color:#22d3bf">parts</code> lists named mesh occurrences with half-open vertex and triangle ranges and</p>
 <p>column-vector transforms from local mm to world mm. <code style="color:#22d3bf">surfaces</code> lists independent construction surfaces.</p>
 <p>Their ranges are <code style="color:#22d3bf">None</code> when the reader cannot isolate their triangles. The mesh includes all returned ranges.</p>
@@ -24,7 +25,10 @@
 <p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
 <p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
 <p>部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は <code style="color:#22d3bf">None</code>。</p>
-<p>部品数とソリッドの配置数は別に返し、ソリッド数が不明の場合は <code style="color:#22d3bf">None</code>。体積と重心を返せない理由も添える。</p>
+<p><code style="color:#22d3bf">bodies</code> はメッシュの離れた塊の数で、角を共有する三角形は 1 つの塊に数える。</p>
+<p><code style="color:#22d3bf">part_count</code> は名前のある部品の数(<code style="color:#22d3bf">parts</code> の行数)で、1 つの部品に塊が 2 つ以上あることもある。</p>
+<p><code style="color:#22d3bf">solids</code> はファイルが配置するソリッドの数で、触れていても別に数え、分からない時は <code style="color:#22d3bf">None</code>。</p>
+<p>体積と重心を返せない理由も添える。</p>
 <p>Raises:</p>
 <p>ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.</p>
 <p>呼び出し例 / call example::</p>

@@ -36,8 +36,9 @@ Args:
 Returns:
     ``vertices_mm (N,3)``, ``faces (M,3)``, ``size_mm`` (x, y, z), ``volume_mm3``, ``centroid_mm``, ``unit_in_file``
     (``None`` when the file names none; mm is then assumed), ``backend``, ``warnings`` and ``source``.
-    ``part_count`` (also ``bodies`` for compatibility) counts the entries in ``parts``. ``solids`` counts solid
-    occurrences and is ``None`` when the reader cannot determine the count. A part can contain several solids.
+    ``bodies`` counts the separate pieces of the mesh: triangles that share a corner belong to one piece.
+    ``part_count`` counts the named parts, the entries in ``parts``. One part can hold several pieces.
+    ``solids`` counts the solids that the file places, touching or not, and is ``None`` when the reader cannot tell.
     ``parts`` lists named mesh occurrences with half-open vertex and triangle ranges and
     column-vector transforms from local mm to world mm. ``surfaces`` lists independent construction surfaces.
     Their ranges are ``None`` when the reader cannot isolate their triangles. The mesh includes all returned ranges.
@@ -47,7 +48,10 @@ Returns:
     Parts that overlap are counted twice: two copies in the same place give twice the volume.
     :func:`cad_solve_stress` takes the table as its shape.
     部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は ``None``。
-    部品数とソリッドの配置数は別に返し、ソリッド数が不明の場合は ``None``。体積と重心を返せない理由も添える。
+    ``bodies`` はメッシュの離れた塊の数で、角を共有する三角形は 1 つの塊に数える。
+    ``part_count`` は名前のある部品の数(``parts`` の行数)で、1 つの部品に塊が 2 つ以上あることもある。
+    ``solids`` はファイルが配置するソリッドの数で、触れていても別に数え、分からない時は ``None``。
+    体積と重心を返せない理由も添える。
 
 Raises:
     ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.

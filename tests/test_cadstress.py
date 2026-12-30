@@ -304,6 +304,70 @@ def test_cascadio_counts_multiple_solids_in_one_part(read_generated_step):
         C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
 
 
+STEP_COUNTS = {                      # places of 2 mm cubes for each part -> bodies, part_count
+    "one part": ([[0]], 1, 1),
+    "one part, two pieces": ([[0, 5]], 2, 1),
+    "one part, three pieces": ([[0, 5, 10]], 3, 1),
+    "two parts that touch": ([[0], [2]], 1, 2),
+    "two parts apart": ([[0], [5]], 2, 2),
+    "two parts, four pieces": ([[0, 10], [5, 15]], 4, 2),
+}
+
+
+@pytest.mark.parametrize("entry", ["python", "op", "mcp", "command"])
+@pytest.mark.parametrize("case", STEP_COUNTS)
+def test_step_counts_pieces_parts_and_solids_at_every_entry(read_generated_step, tmp_path, case, entry):
+    """``bodies`` is the number of separate pieces, as in 1.4.0, and is neither the number of parts nor that of solids."""
+    from test_stepmesh_115 import W, _cube_faces
+
+    groups, bodies, count = STEP_COUNTS[case]
+    w, (v, f) = W(), block(l=2, w=2, t=2)
+    for x in sum(groups, []):
+        w.solid(_cube_faces(w, 2, (x, 0, -1)))
+    meshes = [(np.concatenate([v + [x, 0, 0] for x in g]), np.concatenate([f + i * len(v) for i in range(len(g))])) for g in groups]
+    nodes = [{"mesh": i, "name": f"Part {i}"} for i in range(len(groups))]
+    part, path, solids = read_generated_step(nodes, *meshes, source=w.text()), tmp_path / "solids.step", len(sum(groups, []))
+    if entry == "op":
+        import fullseye
+
+        part, _notes = fullseye.op_run("cad_read_step", str(path))
+    elif entry == "mcp":
+        from fullseye.mcp import tables
+
+        part = tables.decode_geometry(".step", np.frombuffer(path.read_bytes(), np.uint8), str(tmp_path))["step"]
+    elif entry == "command":                                         # what ``fullseye show part.step`` reads and says
+        import fullseye_view3d
+
+        options = {}
+        what, _mesh = fullseye_view3d._read(str(path), None, options)
+        assert what == "mesh" and (f"The file holds {solids} solids." in options["step_note"]) == (solids > 1)
+        return
+    assert (part["bodies"], part["part_count"], part["solids"]) == (bodies, count, solids)
+
+
+def test_step_without_cascadio_counts_pieces(tmp_path, monkeypatch):
+    import sys
+
+    from test_stepmesh_115 import W, _cube_faces
+
+    monkeypatch.setitem(sys.modules, "cascadio", None)
+    for places, bodies in (((0,), 1), ((0, 5), 2), ((0, 2), 1), ((0, 5, 10), 3)):
+        w = W()
+        for x in places:
+            w.solid(_cube_faces(w, 2, (x, 0, -1)))
+        (tmp_path / "part.step").write_text(w.text(), encoding="ascii")
+        part = C.cad_read_step(tmp_path / "part.step")
+        assert part["backend"] == "stepmesh" and (part["bodies"], part["solids"]) == (bodies, len(places))
+
+
+def test_stress_refuses_separate_pieces_when_the_solids_are_unknown(read_generated_step):
+    v, f = block(l=2, w=2, t=2)
+    part = read_generated_step([{"mesh": 0}], (np.concatenate([v, v + [5, 0, 0]]), np.concatenate([f, f + len(v)])))
+    assert part["solids"] is None and part["bodies"] == 2 and part["volume_mm3"] == pytest.approx(16)
+    with pytest.raises(ValueError, match="2 separate bodies"):
+        C.cad_solve_stress(part, young_mpa=70e3, poisson=0.33, supports=SLIDE, loads=PULL)
+
+
 def test_step_weld_tolerance_is_local_to_each_part(read_generated_step):
     v, f = block(l=4, w=2, t=1)
     nodes = [{"mesh": 0, "name": "Near"}, {"mesh": 0, "name": "Far", "translation": [1e4, 0, 0]}]

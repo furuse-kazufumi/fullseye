@@ -5,33 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>STEP 파일의 부품을 mm 단위의 삼각형 형상으로 읽고, 파일이 선언한 단위와 외형 치수를 함께 반환한다.</p>
-<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
-<p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Uses <code style="color:#22d3bf">cascadio</code> when installed (<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>), otherwise the built-in <code style="color:#22d3bf">stepmesh</code> reader. <code style="color:#22d3bf">tolerance_mm</code> is a tessellation target. The real distance from the CAD surface to the mesh can exceed it. With cascadio that distance is unmeasured. Compare <code style="color:#22d3bf">size_mm</code> with the drawing before using the mesh. オプションの cascadio を優先し、なければ内蔵リーダーを使う。実際の曲面からメッシュまでの距離は目標値を超える場合がある。cascadio ではその距離を計測しない。使用前に <code style="color:#22d3bf">size_mm</code> を図面と照合する。</p>
+<p>STEP 파일의 부품을 mm 단위 삼각형 메시로 읽고, 파일이 선언한 단위와 외형 치수를 함께 돌려줍니다.</p>
+<p><code style="color:#22d3bf">cascadio</code>가 설치되어 있으면(<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>) 그것을 쓰고, 없으면 내장 <code style="color:#22d3bf">stepmesh</code> 리더를 씁니다. <code style="color:#22d3bf">tolerance_mm</code>는 목표값입니다. CAD 곡면과 메시 사이의 실제 거리는 이 값을 넘을 수 있으며, cascadio에서는 그 거리를 측정하지 않습니다. 메시를 쓰기 전에 <code style="color:#22d3bf">size_mm</code>를 도면과 비교하십시오.</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.</p>
-<p>tolerance_mm: requested tessellation tolerance in mm.</p>
+<p>path: <code style="color:#22d3bf">.step</code> 또는 <code style="color:#22d3bf">.stp</code> 파일.</p>
+<p>tolerance_mm: 요청하는 삼각형 분할 공차(mm).</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code></p>
-<p>(<code style="color:#22d3bf">None</code> when the file names none; mm is then assumed), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p><code style="color:#22d3bf">part_count</code> (also <code style="color:#22d3bf">bodies</code> for compatibility) counts the entries in <code style="color:#22d3bf">parts</code>. <code style="color:#22d3bf">solids</code> counts solid</p>
-<p>occurrences and is <code style="color:#22d3bf">None</code> when the reader cannot determine the count. A part can contain several solids.</p>
-<p><code style="color:#22d3bf">parts</code> lists named mesh occurrences with half-open vertex and triangle ranges and</p>
-<p>column-vector transforms from local mm to world mm. <code style="color:#22d3bf">surfaces</code> lists independent construction surfaces.</p>
-<p>Their ranges are <code style="color:#22d3bf">None</code> when the reader cannot isolate their triangles. The mesh includes all returned ranges.</p>
-<p><code style="color:#22d3bf">sampled_chord_error_mm</code> is only available with stepmesh. <code style="color:#22d3bf">tolerance_mm</code> records the target.</p>
-<p>Volume and centroid combine the individually checked solid parts and are <code style="color:#22d3bf">None</code> for open, inverted or ambiguous geometry.</p>
-<p><code style="color:#22d3bf">mass_properties_reason</code> explains unavailable volume and centroid.</p>
-<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
-<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
-<p>部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は <code style="color:#22d3bf">None</code>。</p>
-<p>部品数とソリッドの配置数は別に返し、ソリッド数が不明の場合は <code style="color:#22d3bf">None</code>。体積と重心を返せない理由も添える。</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code> (파일에 단위가 없으면 <code style="color:#22d3bf">None</code>이며 mm로 간주), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code>, <code style="color:#22d3bf">source</code>. <code style="color:#22d3bf">bodies</code>는 메시에서 서로 떨어진 덩어리의 수입니다. 꼭짓점을 공유하는 삼각형은 한 덩어리입니다. <code style="color:#22d3bf">part_count</code>는 이름이 있는 부품의 수, 즉 <code style="color:#22d3bf">parts</code>의 항목 수입니다. 한 부품에 여러 덩어리가 있을 수 있습니다. <code style="color:#22d3bf">solids</code>는 파일이 배치하는 솔리드의 수로, 서로 닿아 있어도 따로 세며, 리더가 알 수 없으면 <code style="color:#22d3bf">None</code>입니다. <code style="color:#22d3bf">parts</code>는 이름이 있는 배치된 메시의 목록이며, 꼭짓점과 삼각형의 반열린 범위와 로컬 mm에서 월드 mm로 가는 열벡터 변환을 담습니다. <code style="color:#22d3bf">surfaces</code>는 독립된 구성 곡면의 목록이며, 삼각형을 분리할 수 없으면 범위가 <code style="color:#22d3bf">None</code>입니다. 메시는 반환된 모든 범위를 포함합니다. <code style="color:#22d3bf">sampled_chord_error_mm</code>는 stepmesh에서만 제공됩니다. <code style="color:#22d3bf">tolerance_mm</code>는 목표값을 기록합니다. 부피와 무게중심은 하나씩 검사한 솔리드 부품을 합친 값이며, 형상이 열려 있거나 뒤집혔거나 모호하면 <code style="color:#22d3bf">None</code>이고 <code style="color:#22d3bf">mass_properties_reason</code>이 이유를 알려 줍니다. 겹치는 부품은 중복해서 셉니다. <code style="color:#22d3bf">cad_solve_stress</code>는 이 표를 그대로 형상으로 받습니다.</p>
 <p>Raises:</p>
-<p>ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.</p>
-<p>呼び出し例 / call example::</p>
-<p>import cadstress</p>
-<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
+<p>ValueError: 파일이 없거나 올바르지 않은 경우, 리더가 거부한 경우, 또는 쓸 수 있는 삼각형이 없는 경우.</p>
+<p>::</p>
+<p>import cadstress part = cadstress.cad_read_step(&quot;bracket.step&quot;) print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
