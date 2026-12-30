@@ -206,6 +206,14 @@ def _chain_remedy(out_sort: str, in_sort: str, name: str) -> str:
     return "insert an op that converts %s -> %s between them" % (out_sort, in_sort)
 
 
+def _file_input_kind(operators):
+    """Look through leading pass-through stages to choose file channels / 通過段の先を見て色数を選ぶ。"""
+    for op in operators:
+        if op is not None and op.in_kind != _ANY:
+            return op.in_kind
+    return "image"
+
+
 def _thread_sort(cur, op) -> str:
     """The sort flowing OUT of *op* when *cur* flows in (mirrors ``ops._effective_out_sort``).
 
@@ -569,8 +577,10 @@ class FullseyeEngine:
             return image                             # no stages -> the input, unchanged
         return api.run_pipeline(image, stages, coerce=coerce, channel_mode=channel_mode)
 
-    def run_stepwise(self, image, coerce: bool = True) -> list:
+    def run_stepwise(self, image, coerce: bool = True, *, upto: int | None = None) -> list:
         """Return the intermediate result after each stage (length = #stages).
+
+        *upto* selects an inclusive prefix / 終点を含む前置き。
 
         The step-through a debugger shows: ``steps[i]`` is the value after stage
         ``i``. Efficient — threads the array through once rather than re-running
@@ -581,7 +591,7 @@ class FullseyeEngine:
         same up-front checks (sort chain, knobs), dtype contract and fallback guard.
         (2026-10-11: it called ``RT`` directly, so a uint8 frame skipped ``/255``
         and the last step disagreed with :meth:`run`.)"""
-        stages = self._stage_tuples()
+        stages = self._stage_tuples(upto)
         if not stages:
             return []
         policy = api._policy(None)
@@ -654,10 +664,12 @@ class FullseyeEngine:
         Returns the raw result. If *out_path* is given and the result is a raster
         (2-D/3-D) it is saved (a scalar/feature result is returned only).
 
-        The file is read as grey, except with ``channel_mode="split"``: then a colour
+        The file is read as RGB for a colour operator, or with ``channel_mode="split"``: then a colour
         file is read as RGB, and one with an alpha channel is refused."""
         import imgio
-        color = api._check_channel_mode(channel_mode) and imgio._file_is_color(os.fspath(in_path))
+        split = api._check_channel_mode(channel_mode)
+        kind = _file_input_kind(api.find_op(s[0]) for s in self._stage_tuples(upto))
+        color = imgio._file_is_color(os.fspath(in_path)) if split else kind == "color"
         img = imgio.load(os.fspath(in_path), color=color)
         result = self.run(img, upto=upto, channel_mode=channel_mode)
         if out_path is not None and isinstance(result, np.ndarray) and result.ndim in (2, 3):

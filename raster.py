@@ -185,18 +185,8 @@ def _cv2_read_rgb(path: str):
     cv2 = _cv2()
     if cv2 is None:
         return None
-    try:
-        buf = np.fromfile(path, dtype=np.uint8)
-    except OSError:
-        return None
-    im = cv2.imdecode(buf, cv2.IMREAD_UNCHANGED) if buf.size else None
-    if im is None:
-        return None
-    if im.ndim == 3 and im.shape[-1] == 3:
-        im = im[:, :, ::-1]                                # BGR -> RGB
-    elif im.ndim == 3 and im.shape[-1] == 4:
-        im = im[:, :, [2, 1, 0, 3]]                        # BGRA -> RGBA
-    return np.ascontiguousarray(im)
+    from imgio import _read_pixels
+    return _read_pixels(path)
 
 
 # ---- normalisation (explicit, never automatic) ----------------------------- #
@@ -323,7 +313,7 @@ def _tiff_first_page(data) -> dict:
     return tags
 
 
-def _deep_planar_tiff(data, src):
+def _deep_planar_tiff(data, src, *, normalize=True):
     """Samples (H, W, channels) in ``[0, 1]`` of a colour TIFF that stores its channels one after another with more than 8 bits; else ``None``.
 
     OpenCV 5.1 returns such a file without an error, but with memory that it never wrote: every read gave another picture. *data* are the bytes
@@ -356,6 +346,8 @@ def _deep_planar_tiff(data, src):
     except Exception as e:
         raise ValueError("cannot decode TIFF: %s (%s: %s)" % (src, type(e).__name__, e)) from e
     arr = np.moveaxis(arr.reshape(samples, height, width), 0, -1)
+    if not normalize:
+        return arr
     if arr.dtype.kind == "u" and isinstance(bits, int) and bits < 8 * arr.dtype.itemsize:      # 10, 12 or 14 bits in a 16-bit box
         return arr.astype(np.float64) / float(2 ** bits - 1)
     return to01(arr)
@@ -427,6 +419,8 @@ def _read_imageio(path: str, ext: str):
         try:
             import imageio.v2 as iio
             return np.asarray(iio.imread(path))
+        except (FileNotFoundError, PermissionError, IsADirectoryError):
+            raise
         except Exception:
             return None
 

@@ -629,14 +629,32 @@ class PillowReader(Reader):
             raise ValueError("frame %d of %s cannot be read: %s" % (n, self.path, exc)) from None
 
     def _deep(self, n):
-        """A page of 16 bit colour through OpenCV, or ``None``: Pillow would leave 8 bits of it."""
+        """Read one 16-bit colour page from a Python file / Python で開いた TIFF の深い色を保つ。"""
         cv2 = _cv2()
-        if cv2 is None:
+        decoder = getattr(cv2, "imdecodemulti", None)
+        if decoder is not None:
+            with open(self.path, "rb") as stream:
+                data = stream.read()
+            from raster import _tiff_first_page
+            if _tiff_first_page(data).get(284) != 2:
+                good, pages = decoder(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED,
+                                      range=(n, n + 1))
+                if good and pages:
+                    page = pages[0]
+                    if page.dtype == np.uint16 and page.ndim == 3 and page.shape[-1] in (3, 4):
+                        return page[..., [2, 1, 0, 3] if page.shape[-1] == 4 else [2, 1, 0]]
+        try:
+            import tifffile
+        except ImportError:
             return None
-        good, pages = cv2.imreadmulti(self.path, start=n, count=1, flags=cv2.IMREAD_UNCHANGED)
-        if not good or pages[0].dtype != np.uint16 or pages[0].ndim != 3 or pages[0].shape[2] not in (3, 4):
-            return None
-        return cv2.cvtColor(pages[0], cv2.COLOR_BGR2RGB if pages[0].shape[2] == 3 else cv2.COLOR_BGRA2RGBA)
+        with open(self.path, "rb") as stream, tifffile.TiffFile(stream) as book:
+            info = book.pages[n]
+            page = info.asarray()
+            if info.planarconfig == 2:
+                page = np.moveaxis(page, 0, -1)
+        if page.dtype == np.uint16 and page.ndim == 3 and page.shape[-1] in (3, 4):
+            return page
+        return None
 
     def close(self):
         self.im.close()

@@ -138,8 +138,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 s = _torch()
                 for f in pts:
                     try:
-                        model = s["torch"].jit.load(os.path.join(mdir, f),
-                                                    map_location=s["dev"]).eval()
+                        with open(os.path.join(mdir, f), "rb") as weights:
+                            model = s["torch"].jit.load(weights, map_location=s["dev"]).eval()
                     except Exception:
                         continue
 

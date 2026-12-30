@@ -756,86 +756,138 @@ def save(path: str, arr, depth=None) -> None:
         u8 = np.stack([u8] * 3, axis=-1)            # ppm は色の形式: 灰は 3 ch に複製
     if ext in (".pgm", ".pbm") and u8.ndim == 3:
         raise ValueError("save: %r is a grey format; pass a 2-D image or use .ppm / .png" % ext)
+    _write_pixels(path, u8, ext)
+
+
+def _write_pixels(path, pixels, ext, *, raw_float=False):
+    """Write encoded pixels through a Python file / 符号化した画素を Python のファイルへ保存。"""
+    from io import BytesIO
+    import os
+
+    if ext in (".tif", ".tiff") and _cv2() is None and pixels.ndim == 3 and pixels.dtype != np.uint8:
+        try:
+            import tifffile
+        except ImportError as exc:
+            raise ValueError("high-depth colour TIFF needs OpenCV or tifffile; use .npy") from exc
+        with open(path, "wb") as stream:
+            tifffile.imwrite(stream, pixels, photometric="rgb")
+        return
+    data = _encode_pixels(pixels, ext, raw_float=raw_float)
+    with open(os.fspath(path), "wb") as stream:
+        stream.write(data.getbuffer() if isinstance(data, BytesIO) else data)
+
+
+def _encode_pixels(pixels, ext, *, raw_float=False):
+    """Encode already-typed RGB(A) or grey pixels / 型付きの画素をメモリ内で符号化する。"""
     cv2 = _cv2()
     if cv2 is not None:
-        if u8.ndim == 3:
-            # RGB -> BGR, RGBA -> BGRA: the alpha channel stays in place.
-            order = [2, 1, 0, 3] if u8.shape[-1] == 4 else [2, 1, 0]
-            bgr = np.ascontiguousarray(u8[:, :, order])
-        else:
-            bgr = np.ascontiguousarray(u8)
-        # cv2.imencode RAISES cv2.error on an unknown extension (or returns False);
-        # tofile raises OSError on an unwritable path. Normalise ALL of them to a
-        # clean OSError so a caller's try/except sees one exception type.
+        if pixels.ndim == 3:
+            order = [2, 1, 0, 3] if pixels.shape[-1] == 4 else [2, 1, 0]
+            pixels = pixels[..., order]
         try:
-            ok, buf = cv2.imencode(ext, bgr)
-        except cv2.error as e:
-            raise OSError("could not encode image for %r (%s, dtype %s): %s"
-                          % (os.fspath(path), ext, bgr.dtype, str(e).strip().splitlines()[-1][:160]))
+            params = [cv2.IMWRITE_TIFF_COMPRESSION, 1] if raw_float else []
+            ok, buf = cv2.imencode(ext, np.ascontiguousarray(pixels), params)
+        except cv2.error as exc:
+            raise OSError("could not encode %s (%s): %s"
+                          % (ext, pixels.dtype, str(exc).strip().splitlines()[-1][:160])) from exc
         if not ok:
-            raise OSError("could not encode image for %r (%s does not take dtype %s / %d channel(s))"
-                          % (os.fspath(path), ext, bgr.dtype, 1 if bgr.ndim == 2 else bgr.shape[-1]))
-        try:
-            np.asarray(buf, np.uint8).ravel().tofile(path)
-        except OSError as e:
-            raise OSError("could not write image to %r (unwritable path?): %s" % (path, e))
-        return
-    if depth != 8:
-        raise RuntimeError("save: 16-bit / float output needs opencv-python")
+            raise OSError("could not encode %s (%s)" % (ext, pixels.dtype))
+        return memoryview(buf)
+
+    from io import BytesIO
     try:
         from PIL import Image
-        Image.fromarray(u8).save(path)
-    except Exception as e:  # pragma: no cover
-        raise RuntimeError("save needs opencv-python or Pillow: %s" % e)
+    except ImportError as exc:
+        raise RuntimeError("save needs OpenCV or Pillow") from exc
+    stream = BytesIO()
+    Image.init()
+    image_format = Image.registered_extensions().get(ext)
+    if image_format is None:
+        raise OSError("cannot encode image format %s with Pillow" % ext)
+    Image.fromarray(pixels).save(stream, format=image_format)
+    return stream
+
+
+def _read_pixels(path, *, camera=False):
+    """Read native pixel values from a Python file / Python で開き画素値をそのまま読む。"""
+    from io import BytesIO
+
+    with open(path, "rb") as stream:
+        data = stream.read()
+    if data[:2] in (b"II", b"MM"):
+        import raster
+        planar = raster._deep_planar_tiff(data, str(path), normalize=False)
+        if planar is not None:
+            return planar[..., :3] if camera else planar
+    cv2 = _cv2()
+    if cv2 is not None:
+        image = _decode_cv(data, cv2.IMREAD_UNCHANGED, cv2)
+        if image is not None:
+            if image.ndim == 3 and image.shape[-1] in (3, 4):
+                order = [2, 1, 0, 3] if image.shape[-1] == 4 and not camera else [2, 1, 0]
+                return np.ascontiguousarray(image[..., order])
+            return image
+        return None
+    from PIL import Image
+    with Image.open(BytesIO(data)) as image:
+        return np.asarray(image)
+
+
+def _save_cli(path, value, depth):
+    """Write the CLI result and report losses from legacy 8-bit conversion / CLI の保存と損失件数。"""
+    import os
+    from defs_io import atomic_write
+
+    ext = os.path.splitext(os.fspath(path))[1].lower()
+    v = np.asarray(value)
+    if ext == ".npy":
+        if depth is not None:
+            raise ValueError(".npy already preserves the exact array; omit --output-depth")
+        atomic_write(path, lambda target: np.save(target, v, allow_pickle=False), suffix=ext)
+        return 0, 0
+    if v.ndim == 3 and v.shape[-1] == 1:
+        v = v[..., 0]
+    if not v.size or v.ndim not in (2, 3) or (v.ndim == 3 and v.shape[-1] not in (3, 4)):
+        raise ValueError("output must be a grey, RGB or RGBA image; use .npy for other shapes")
+    _check_write_target(path, ext)
+    clipped = quantized = 0
+    if depth == "float":
+        if ext not in (".tif", ".tiff"):
+            raise ValueError("--output-depth float needs .tif or .tiff; use .npy for exact values")
+        with np.errstate(over="ignore"):
+            out = v.astype(np.float32)
+        if np.any(np.isfinite(v) & ~np.isfinite(out)):
+            raise ValueError("values overflow float32 TIFF; use .npy for exact values")
+    elif depth == "16":
+        if ext not in _EXT_16BIT:
+            raise ValueError("--output-depth 16 needs PNG or TIFF")
+        if v.dtype == np.uint16:
+            out = v
+        else:
+            if not np.all(np.isfinite(v) & (v >= 0) & (v <= 1)):
+                raise ValueError("--output-depth 16 needs values in [0, 1]; use float TIFF or .npy")
+            out = np.rint(v * 65535.0).astype(np.uint16)
+    else:
+        if v.ndim != 3 or v.shape[-1] != 3 or _cv2() is None:
+            v = v.astype(np.float64, copy=False)
+        if depth is None and not (v.min() >= 0 and v.max() <= 1):
+            clipped = int(np.count_nonzero((v < 0) | (v > 1) | np.isnan(v)))
+        # Reuse the scaled work array to compare the stored levels. / 作業配列を保存値との比較に再利用。
+        with np.errstate(invalid="ignore", over="ignore"):
+            scaled = v * 255
+            np.clip(scaled, 0, 255, out=scaled)
+            out = scaled.astype(np.uint8)
+        if depth is None:
+            stored = np.divide(out, 255.0, out=scaled if scaled.dtype == np.float64 else None)
+            quantized = int(np.count_nonzero(v != stored)) - clipped
+    atomic_write(path, lambda target: _write_pixels(target, out, ext, raw_float=depth == "float"),
+                 suffix=ext, durable=False, follow_symlinks=False)
+    return clipped, quantized
 
 
 _JPEG_MAGIC = b"\xff\xd8\xff"
 #: 切れた JPEG の EOI を探す末尾 byte 数。Tail size used for the JPEG EOI fallback check.
 _JPEG_TAIL_BYTES = 4096
-
-
-def _check_jpeg_complete(path: str) -> None:
-    """Fail closed on a truncated JPEG — run BEFORE any backend decodes it.
-
-    libjpeg-based readers *pad* a truncated JPEG with grey and return a partial
-    image without any error (``cv2.imread`` does; ``cv2.imdecode`` returns None
-    and the ``raster`` fallback then decodes the partial file), so a
-    half-downloaded photo silently loads as "top half picture, bottom half
-    grey". Pillow's decoder refuses instead (``OSError: image file is
-    truncated``), so when Pillow is available the file is decoded once by Pillow
-    in 1/8-scale ``draft`` mode (the entropy data must still be consumed in
-    full, so truncation is detected, at a fraction of a full decode). Without
-    Pillow the EOI marker ``FF D9`` is required to appear in the last 4 KiB of
-    the file (weaker: a file truncated right after an embedded EXIF thumbnail,
-    which carries its own EOI, would pass). Non-JPEG files (by magic bytes) and
-    unreadable paths return silently — the decoders report those.
-    Raises ``ValueError`` — the contract :func:`load` promises for a file no
-    backend can decode *correctly*.
-    """
-    try:
-        with open(path, "rb") as fh:
-            head = fh.read(3)
-            if not head.startswith(_JPEG_MAGIC):
-                return
-            fh.seek(0, 2)
-            fh.seek(max(0, fh.tell() - _JPEG_TAIL_BYTES))
-            tail = fh.read()
-    except OSError:
-        return
-    try:
-        from PIL import Image
-    except Exception:  # pragma: no cover - Pillow absent
-        if b"\xff\xd9" not in tail:
-            raise ValueError("cannot decode image: %s (truncated JPEG: no EOI marker "
-                             "in the file tail)" % path)
-        return
-    try:
-        with Image.open(path) as im:
-            im.draft(None, (max(1, im.width // 8), max(1, im.height // 8)))
-            im.load()
-    except OSError as e:
-        raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
-                         % (path, e))
 
 
 def _as_gray_or_color(f, color: bool):
@@ -898,7 +950,7 @@ def _pil_to01(im, color: bool, stored=None):
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
-def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>"):
+def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *, _legacy_float=False):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
     This is the consent path used by Studio: the caller hashes and passes the
@@ -923,35 +975,30 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
             except OSError as exc:
                 raise ValueError("cannot decode image: %s (truncated or corrupt JPEG: %s)"
                                  % (source, exc)) from exc
-    import raster
-    planar = raster._deep_planar_tiff(data, source)
-    if planar is not None:
-        return _as_gray_or_color(planar, color)
+    if data[:2] in (b"II", b"MM"):
+        import raster
+        planar = raster._deep_planar_tiff(data, source)
+        if planar is not None:
+            return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
         flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
-        buf = np.frombuffer(data, dtype=np.uint8)
-        im = cv2.imdecode(buf, flag) if buf.size else None
+        im = _decode_cv(data, flag, cv2)
         if im is not None:
             if color:
                 im = im[:, :, ::-1]
+            if _legacy_float and im.dtype.kind == "f":
+                return im.astype(np.float64)
             return _to01_by_depth(im)
     try:
-        from PIL import Image, ImageOps
         return _pil_read01(io.BytesIO(data), color)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
 
-def _deep_planar_file(path: str):
-    """:func:`raster._deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
-    with open(path, "rb") as fh:
-        if fh.read(2) not in (b"II", b"MM"):
-            return None
-        fh.seek(0)
-        data = fh.read()
-    import raster
-    return raster._deep_planar_tiff(data, path)
+def _decode_cv(data, flags, cv2):
+    """Decode an already-opened byte buffer / 読み込んだバイト列を復号する。"""
+    return cv2.imdecode(np.frombuffer(data, dtype=np.uint8), flags) if data else None
 
 
 def _load_via_fallback(path: str, color: bool):
@@ -963,7 +1010,7 @@ def _load_via_fallback(path: str, color: bool):
         import raster
         arr, meta = raster.read_raster(path, keep_dtype=True)
         f = raster.to01(arr, meta)
-    except FileNotFoundError:
+    except (FileNotFoundError, PermissionError, IsADirectoryError):
         raise
     except Exception:
         f = None
@@ -994,11 +1041,12 @@ def _file_is_color(path: str) -> bool:
             bands = {"P": ("R", "G", "B"), "PA": ("R", "G", "B", "A")}.get(im.mode, im.getbands())
             alpha = "A" in bands or "a" in bands or "transparency" in im.info
             channels = len(bands)
-    except FileNotFoundError:
+    except (FileNotFoundError, PermissionError, IsADirectoryError):
         raise
     except Exception:  # noqa: BLE001 - no Pillow, or not one of its formats: ask OpenCV
+        from pathlib import Path
         cv2 = _cv2()
-        im = None if cv2 is None else cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
+        im = None if cv2 is None else _decode_cv(Path(path).read_bytes(), cv2.IMREAD_UNCHANGED, cv2)
         if im is None:
             raise ValueError("cannot tell whether %s is in colour; read it in Python and pass the array" % path) from None
         channels = 1 if im.ndim == 2 else im.shape[2]
@@ -1009,7 +1057,7 @@ def _file_is_color(path: str) -> bool:
     return channels >= 3
 
 
-def load(path: str, color: bool = False):
+def load(path: str, color: bool = False, *, _legacy_float=False):
     """Load *path* as float64 [0, 1] (grayscale by default).
 
     8-bit PNG/JPG go through OpenCV (or Pillow) divided by 255 — the contract the
@@ -1021,10 +1069,9 @@ def load(path: str, color: bool = False):
     reporting the failure as a missing file. A file that genuinely does not exist
     raises ``FileNotFoundError``; a file that exists but no backend can decode
     raises a clear ``ValueError`` — and so does a **truncated JPEG** (libjpeg
-    would otherwise hand back a partial image padded with grey, silently; see
-    :func:`_check_jpeg_complete`).
+    would otherwise hand back a partial image padded with grey).
 
-    The bytes are read by numpy and decoded with ``cv2.imdecode`` (not
+    The bytes are read by Python and decoded with ``cv2.imdecode`` (not
     ``cv2.imread``), so non-ASCII paths work on Windows too. EXIF orientation is
     honoured on every path (``imdecode`` applies it like ``imread``; the Pillow
     branches use ``ImageOps.exif_transpose``).
@@ -1039,39 +1086,14 @@ def load(path: str, color: bool = False):
     if not os.path.exists(path):
         raise FileNotFoundError("load: no such image file: %r; check the path and current directory, "
                                 "then run `fullseye doctor`" % path)
+    with open(path, "rb") as fh:
+        data = fh.read()
     try:
-        with open(path, "rb") as fh:
-            fh.read(1)
-    except PermissionError as exc:
-        raise PermissionError("load: permission denied for %r; check file permissions and "
-                              "run `fullseye doctor`" % path) from exc
-    except OSError as exc:
-        raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
-                      % (path, exc)) from exc
-    _check_jpeg_complete(path)                  # before ANY backend touches it
-    planar = _deep_planar_file(path)
-    if planar is not None:
-        return _as_gray_or_color(planar, color)
-    cv2 = _cv2()
-    if cv2 is not None:
-        # ANYDEPTH keeps 16-bit / float samples native; the channel coercion
-        # (gray vs 3-channel) is untouched, so 8-bit files decode as before.
-        flag = (cv2.IMREAD_COLOR if color else cv2.IMREAD_GRAYSCALE) | cv2.IMREAD_ANYDEPTH
-        try:
-            buf = np.fromfile(path, dtype=np.uint8)
-        except OSError:                         # a directory, a locked file, ...
-            buf = np.zeros(0, np.uint8)
-        im = cv2.imdecode(buf, flag) if buf.size else None
-        if im is not None:
-            if color:
-                im = im[:, :, ::-1]
-            return _to01_by_depth(im)
-        return _load_via_fallback(path, color)  # present -> undecodable by cv2
-    try:
-        from PIL import Image, ImageOps
-        return _pil_read01(path, color)   # honour EXIF orientation
-    except Exception as e:  # pragma: no cover
-        raise ValueError("cannot decode image: %s (%s)" % (path, e))
+        return _load_bytes(data, color, path, _legacy_float=_legacy_float)
+    except ValueError:
+        if data.startswith(_JPEG_MAGIC) or _cv2() is None:
+            raise
+        return _load_via_fallback(path, color)
 
 
 def save_ply(path: str, points, colors=None) -> None:

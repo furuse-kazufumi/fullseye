@@ -22,6 +22,7 @@ import os
 import re
 import stat
 import tempfile
+from defs_io import _open_temporary
 from contextlib import contextmanager
 from collections import OrderedDict
 
@@ -807,7 +808,7 @@ class HandleStore:
         # ★2026-11-22(独立レビュー): Windows で大文字小文字だけ違う名前を別の台帳行にし、
         #   古い行を追い出す時に新しい行と同じ実体を消した。normcase した鍵で書き換えにする。
         key = os.path.normcase(path)
-        fd, temporary = tempfile.mkstemp(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
+        fd, temporary = _open_temporary(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
         os.close(fd)
         try:
             with open(temporary, "wb") as fh:

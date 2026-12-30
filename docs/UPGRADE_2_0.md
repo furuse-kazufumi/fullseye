@@ -21,6 +21,14 @@ not run it, so a name built at run time or a result that depends on your data is
 | `realrun_ellipsoid` | Use the 3-D equivalent ellipsoid radius formula sqrt(5 * eigenvalue) for physical covariance. | Read the 3-D radii from the corrected realrun.moments(X) and refit limits calculated using the old radius formula. |
 | `realrun_records_validation` | Retire the approved spellings, adopt named records and refuse input cases identified by the validation plan. | Use named record fields, pass a valid nonnegative index, and replace a NaN bound with the intended explicit selection behavior. |
 
+## CLI output depth
+
+In 2.0.0, `fullseye apply` and `fullseye pipeline` will require an explicit output depth when the result would lose values in the legacy
+8-bit conversion. Choose `--output-depth 8` to keep that conversion. Use `.npy` for exact arrays, `--output-depth float` with TIFF
+for float32 output, or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples. The CLI in 1.4.3 reports the loss when it occurs.
+
+CLI の暗黙の 8 ビット保存で値を失う場合は、2.0.0 で出力深度を指定する必要があります。従来の変換は `--output-depth 8` で選べます。
+
 ## Waiting for a replacement
 
 `upgrade-check` finds these uses, but what to write instead does not exist yet. They stay out of 2.0.0 until it does.

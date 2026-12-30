@@ -1357,11 +1357,11 @@ def _plain(value):
 
 def write_whole(path, data):
     """A file is there completely or not at all: a temporary file beside it, then a rename."""
-    import tempfile
+    from defs_io import _open_temporary
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise FileNotFoundError("no folder %s" % folder)
-    handle, temporary = tempfile.mkstemp(prefix=".fullseye-", dir=folder)
+    handle, temporary = _open_temporary(prefix=".fullseye-", dir=folder)
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(data)

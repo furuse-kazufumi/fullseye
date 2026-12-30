@@ -1673,17 +1673,21 @@ class PipelineModel:
             out_arg, usage = "args[0] if args else", "[OUTPUT_IMAGE]"
         else:
             note = ("   # Studio had: %s" % os.path.basename(str(input_path))) if input_path else ""
+            from engine import _file_input_kind
+            kind = _file_input_kind(api.find_op(st[0]) for st in self.stages if not _is_bypassed(st))
+            read = ("    img = fullseye.read_image(args[0], data_kind='color')" if kind == "color"
+                    else "    img = fullseye.read_image(args[0])")
             load = ["    if not args:",
                     "        print('usage: %s INPUT_IMAGE [OUTPUT_IMAGE]' % os.path.basename(sys.argv[0]), file=sys.stderr)",
                     "        return 2",
-                    "    img = fullseye.read_image(args[0])" + note]
+                    read + note]
             out_arg, usage = "args[1] if len(args) > 1 else", "INPUT_IMAGE [OUTPUT_IMAGE]"
         body = ["", "", "def main(args):", *load,
                 "    result = pipeline(img)",
                 "    out = %s 'pipeline_result.png'" % out_arg,
                 "    try:",
                 "        fullseye.write_image(out, result)",
-                "    except Exception:   # not image-shaped (e.g. a region list): keep the numbers instead",
+                "    except (TypeError, ValueError):   # not image-shaped (e.g. a region list): keep the numbers instead",
                 "        out = os.path.splitext(out)[0] + '.npy'",
                 "        np.save(out, np.asarray(result))",
                 "    print(out)",

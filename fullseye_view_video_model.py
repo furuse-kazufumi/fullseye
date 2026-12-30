@@ -16,7 +16,7 @@ import json
 import math
 import os
 import re
-import tempfile
+from defs_io import _open_temporary
 import threading
 import time
 
@@ -1010,7 +1010,7 @@ def _write(path, data):
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise FileNotFoundError("no folder %s" % folder)
-    handle, part = tempfile.mkstemp(prefix=".fullseye-", dir=folder)
+    handle, part = _open_temporary(prefix=".fullseye-", dir=folder)
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(data)

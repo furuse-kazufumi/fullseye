@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_contour_measure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # affine_trans_contour_xld — 2D `contour` op
@@ -62,7 +62,7 @@ transformation to XLD contours.）は任意のアフィン行列(平行移動・
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 affine_trans_contour_xld 0.50 0.50
 ```

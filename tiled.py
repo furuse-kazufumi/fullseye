@@ -19,6 +19,7 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+from defs_io import _open_temporary
 import threading
 import warnings
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -273,7 +274,7 @@ class _Output:
             return
         self.path = os.fspath(out)
         folder, name = os.path.split(os.path.abspath(self.path))
-        fd, self.temp = tempfile.mkstemp(prefix=name + ".", suffix=".partial", dir=folder)
+        fd, self.temp = _open_temporary(prefix=name + ".", suffix=".partial", dir=folder)
         os.close(fd)
         try:
             if _suffix(out) == ".npy":

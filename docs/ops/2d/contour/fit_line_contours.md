@@ -9,7 +9,7 @@ gpu: なし
 examples: [colour_subpixel_edge, gallery2d_contour_measure, poc_screw_thread_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # fit_line_contours — 2D `contour` op
@@ -59,7 +59,7 @@ Nearly equal point spreads leave the fitted line sensitive to vertex spacing and
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 fit_line_contours 0.50 0.50
 ```

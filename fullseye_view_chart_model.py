@@ -20,7 +20,7 @@ import math
 import os
 import re
 import sys
-import tempfile
+from defs_io import _open_temporary
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
@@ -2759,7 +2759,7 @@ class Model:
                 self.finish()
             content = (self.svg(width, height, dark, lang).encode("utf-8") if ending == ".svg" else
                        self.to_drawing(width, height, dark, lang).to_json(indent=1).encode("utf-8") if ending == ".json" else self.text_table(",").encode("utf-8-sig"))
-        handle, temporary = tempfile.mkstemp(suffix=ending, prefix=".fullseye-", dir=folder)
+        handle, temporary = _open_temporary(suffix=ending, prefix=".fullseye-", dir=folder)
         try:
             with os.fdopen(handle, "wb") as file:
                 file.write(content)

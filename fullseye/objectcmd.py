@@ -19,7 +19,7 @@ import io
 import json
 import math
 import os
-import tempfile
+from defs_io import _open_temporary
 
 import numpy as np
 
@@ -73,15 +73,10 @@ def _samples(path: str) -> np.ndarray:
         raise ValueError("no such file: %s" % path)
     if path.lower().endswith(".npy"):
         return np.load(path, allow_pickle=False)
-    try:
-        import cv2
-        data = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_UNCHANGED)
-        if data is not None and data.ndim == 3:
-            data = data[:, :, [2, 1, 0]]
-    except ImportError:
-        from PIL import Image
-        with Image.open(path) as picture:
-            data = np.asarray(picture)
+    from imgio import _read_pixels
+    data = _read_pixels(path)
+    if data is not None and data.ndim == 3 and data.shape[-1] == 4:
+        data = data[..., :3]
     if data is None:
         raise ValueError("cannot read a picture from %s" % path)
     return data
@@ -189,17 +184,9 @@ def _labels_bytes(path, labels) -> bytes:
     if top > 65535 or not path.lower().endswith((".png", ".tif", ".tiff")):
         raise ValueError("--out: numbers up to %d fit into .npy%s" % (top, "" if top > 65535 else ", .png or .tif (16 bit)"))
     data = labels.astype(np.uint16)
-    try:
-        import cv2
-        ok, code = cv2.imencode(os.path.splitext(path)[1], data)
-        if not ok:
-            raise ValueError("cannot write %s" % path)
-        return code.tobytes()
-    except ImportError:
-        from PIL import Image
-        f = io.BytesIO()
-        Image.fromarray(data).save(f, "PNG" if path.lower().endswith(".png") else "TIFF")
-        return f.getvalue()
+    from imgio import _encode_pixels
+    code = _encode_pixels(data, os.path.splitext(path)[1].lower())
+    return code.getvalue() if isinstance(code, io.BytesIO) else code.tobytes()
 
 
 def _check_outputs(a) -> None:
@@ -223,7 +210,7 @@ def _write_all(files) -> None:
     try:
         for path, data in files:
             target = os.path.realpath(path)
-            handle, temporary = tempfile.mkstemp(prefix=".fullseye-", suffix=os.path.splitext(target)[1], dir=os.path.dirname(target))
+            handle, temporary = _open_temporary(prefix=".fullseye-", suffix=os.path.splitext(target)[1], dir=os.path.dirname(target))
             staged.append((temporary, target))
             with os.fdopen(handle, "wb") as f:
                 f.write(data)

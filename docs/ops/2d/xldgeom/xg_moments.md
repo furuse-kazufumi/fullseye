@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xg_moments — 2D `xldgeom` op
@@ -55,7 +55,7 @@ An empty point set returns 0 with a warning. / 点の集合が空なら知らせ
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 xg_moments 0.50 0.50
 ```

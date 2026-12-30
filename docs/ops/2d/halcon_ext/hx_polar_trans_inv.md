@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hx_polar_trans_inv — 2D `halcon_ext` op
@@ -65,7 +65,7 @@ contour 点を (radius, angle) とみなし直交座標へ逆変換(polar_trans 
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 hx_polar_trans_inv 0.50 0.50
 ```

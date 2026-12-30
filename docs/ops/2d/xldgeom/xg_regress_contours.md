@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_geometry, poc_screw_thread_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xg_regress_contours — 2D `xldgeom` op
@@ -55,7 +55,7 @@ return 0 with a warning. / 単位は画素。二点未満では知らせを出�
 下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
 
 ```program
-threshold 0.50 0.50
+it_region_to_bin 0.50 1.00
 sk_find_contours 0.50 0.50
 xg_regress_contours 0.50 0.50
 ```

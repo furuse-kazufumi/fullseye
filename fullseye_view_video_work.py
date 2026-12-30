@@ -18,7 +18,7 @@ import re
 import struct
 import subprocess
 import sys
-import tempfile
+from defs_io import _open_temporary
 import threading
 import zlib
 
@@ -276,7 +276,7 @@ def write_moving(path, pictures, starts):
     ext, parts, note = os.path.splitext(name)[1].lower(), [], ""
 
     def part():
-        handle, new = tempfile.mkstemp(prefix=".fullseye-", suffix=ext, dir=folder or ".")
+        handle, new = _open_temporary(prefix=".fullseye-", suffix=ext, dir=folder or ".")
         os.close(handle)
         parts.append(new)
         return new

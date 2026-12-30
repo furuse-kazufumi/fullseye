@@ -282,14 +282,17 @@ def test_every_ok_op_note_embeds_its_figure_and_program():
                if p.name != "INDEX.md" and "guides" not in p.parts}
     missing = [n for n in st["ok"] + st["unreachable"] + st["domain"] + st["empty"] if n not in path_of]
     assert not missing, "manifest にあるのにノートが無い op: %s" % missing[:8]
+    from tools.opdocs import _verified_studio_program
+
     bad = []
     for n in st["ok"]:
+        verified = _verified_studio_program(m["ops"][n]["program"])
         md = Path(path_of[n]).read_text(encoding="utf-8")
         if "_fig/%s.png)" % n not in md:
             bad.append("%s: 図の埋め込みが無い" % n)
-        elif "```program" not in md:
+        elif verified and "```program" not in md:
             bad.append("%s: Studio プログラムが無い" % n)
-        elif m["ops"][n]["program"].splitlines()[-1] not in md:
+        elif verified and verified not in md:
             bad.append("%s: プログラムの中身が manifest と違う" % n)
     for n in st["unreachable"] + st["domain"] + st["empty"]:
         md = Path(path_of[n]).read_text(encoding="utf-8")
@@ -310,7 +313,9 @@ def test_every_ok_op_help_page_shows_the_figure_and_the_buttons():
     """★Studio のヘルプ HTML(人が開く側)。6 言語すべてで図とボタンが出ること。"""
     if not HELP.is_dir():
         pytest.skip("studio_assets/op_help が無い")
-    st = _by_status(_manifest())
+    manifest = _manifest()
+    st = _by_status(manifest)
+    from tools.opdocs import _verified_studio_program
     hand = {"gaussian", "otsu", "sobel_mag"}       # 手書き。自前の sample: を持つ
     bad = []
     for n in st["ok"]:
@@ -323,53 +328,38 @@ def test_every_ok_op_help_page_shows_the_figure_and_the_buttons():
             h = p.read_text(encoding="utf-8", errors="replace")
             if 'src="fig/%s.png"' % n not in h:
                 bad.append("%s%s: <img> が無い" % (n, "." + lang if lang else ""))
-            elif 'href="sample:' not in h or 'href="run:' not in h:
+            elif _verified_studio_program(manifest["ops"][n]["program"]) and (
+                    'href="sample:' not in h or 'href="run:' not in h):
                 bad.append("%s%s: sample:/run: ボタンが無い" % (n, "." + lang if lang else ""))
     assert not bad, ("ヘルプに載っていない: %d 件 —— `py -3.11 tools/opdocs.py html`\n  %s"
                      % (len(bad), "\n  ".join(bad[:10])))
 
 
 def test_the_sample_program_in_the_help_round_trips_and_runs():
-    """ヘルプの `sample:` を復号すると manifest のプログラムに戻り、**実際に走る**。"""
+    """The decoded help program runs as a chain / ヘルプを復号したプログラムは一続きで動く。"""
     import urllib.parse as up
 
-    sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "tools"))
-    import fullseye as fs
-    import gen_op_figures as G
-
     import ops
+    from tools.gen_op_figures import canonical_image, verify_program
+    from tools.opdocs import _verified_studio_program
 
     m = _manifest()
     st = _by_status(m)
-    here = {o.name for o in ops.REGISTRY}                   # この環境に居る op だけ走らせる
     picks = [n for n in st["ok"] if n not in ("gaussian", "otsu", "sobel_mag")
-             and n in here
-             and all(l.split()[0] in here for l in m["ops"][n]["program"].splitlines())]
-    picks = picks[::97][:8]                                # 8 本を抜き取り
-    assert len(picks) >= 4, "抜き取れる op が %d 本しか無い" % len(picks)
-    img = G.canonical_image()
-    ran, skipped = 0, []
-    for n in picks:
+             and all(line.split()[0] in ops._BY_NAME for line in m["ops"][n]["program"].splitlines())]
+    img = canonical_image()
+    ran = 0
+    for n in picks[::97]:
+        expected = _verified_studio_program(m["ops"][n]["program"])
         h = (HELP / ("%s.html" % n)).read_text(encoding="utf-8")
-        enc = re.search(r'href="sample:([^"]+)"', h).group(1)
-        prog = up.unquote(enc)
-        assert prog == m["ops"][n]["program"], n
-        v = img
-        try:
-            for line in prog.splitlines():
-                name, a, b = line.split()
-                v = fs.apply(v, name, float(a), float(b), on_error="raise")
-        except ImportError as e:
-            # ★optional backend(torch 等)が無い環境では、その op は「走らせられない」のであって「壊れている」のではない。
-            #   97 本おきの抜き取りは登録簿が増減するたびにずれるので、torch の要る op に当たる/当たらないが環境で変わる
-            #   (2026-09-29: op が 2 本増えて tb_points_to_voxel に当たり、torch の無い py3.10 / 3.12 のシャードだけ赤)。
-            #   飛ばした本数は数えて、実際に走った本数で門を立てる。
-            if "optional" not in str(e):
-                raise
-            skipped.append((n, str(e).split(" (")[0]))
+        sample = re.search(r'href="sample:([^"]+)"', h)
+        if expected is None:
+            assert sample is None, n
             continue
+        assert sample is not None and up.unquote(sample.group(1)) == expected, n
+        verify_program(up.unquote(sample.group(1)), img)
         ran += 1
-    assert ran >= 4, "実際に走ったサンプルが %d 本しか無い(飛ばした: %s)" % (ran, skipped)
+    assert ran >= 4, ran
 
 
 def test_the_figures_are_deterministic():

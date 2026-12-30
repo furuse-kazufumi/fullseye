@@ -851,7 +851,8 @@ class Camera:
         cv2 = _cv2()
         if cv2 is None:
             raise RuntimeError("opencv backend needs opencv-python")
-        cap = cv2.VideoCapture(self.source)
+        source = os.fspath(self.source) if isinstance(self.source, os.PathLike) else self.source
+        cap = cv2.VideoCapture(source)
         if not cap.isOpened():
             raise RuntimeError("could not open camera/source %r" % (self.source,))
         self._handle = cap
@@ -1002,20 +1003,7 @@ class Camera:
             path = self._dir_files[self._dir_pos % len(self._dir_files)]
             self._dir_pos += 1
             import imgio
-            if imgio._deep_planar_file(path) is not None:    # OpenCV returns memory it never wrote for these
-                import raster
-                im = raster.read_raster(path)[0]
-                return np.moveaxis(im.reshape((-1,) + im.shape[-2:])[:3], 0, -1), {"frame_id": self._dir_pos - 1}
-            cv2 = _cv2()
-            if cv2 is not None:
-                im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
-                if im is None:
-                    return None, {}
-                if im.ndim == 3 and im.shape[2] >= 3:
-                    im = im[:, :, :3][:, :, ::-1]        # BGR -> RGB
-                return im, {"frame_id": self._dir_pos - 1}
-            from PIL import Image
-            return np.asarray(Image.open(path)), {"frame_id": self._dir_pos - 1}
+            return imgio._read_pixels(path, camera=True), {"frame_id": self._dir_pos - 1}
         if b == "opencv":
             ok, bgr = self._handle.read()
             if not ok or bgr is None:
