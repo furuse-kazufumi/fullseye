@@ -419,3 +419,21 @@ def test_real_numbers_without_limits_go_from_0_to_1():
     ramp = np.array([[0.0, 0.25, 0.5, 1.0]], np.float32)
     assert np.abs(widget.eight_bit(ramp, {}).astype(int) - [[0, 64, 128, 255]]).max() <= 1
     assert widget.eight_bit((ramp * 255).astype(np.uint8), {}).tolist() == [[0, 63, 127, 255]]
+
+
+@pytest.mark.parametrize("form", ["ansi", "markdown"])
+@pytest.mark.parametrize("long", [False, True])
+def test_signs_without_width_that_the_text_has_itself_stay(pane, form, long):
+    """The window marks where it has cut a long line. A text with the same signs, also at the end of a line, must come back as it was."""
+    for sign in ("\u2060\u2060", "\u2060\u2063\u2064\u2062\u2061" * 2):
+        lines = ["a" + sign, "b" + sign + "c", "x" * (9000 if long else 9) + sign, "last"]
+        text = ("\n\n" if form == "markdown" else "\n").join(lines)
+        one = pane(v.pack(text, format=form))
+        assert one.plain().split() == lines
+        one.canvas.selectAll()
+        assert one.selected().split() == lines
+        assert one.web(everything=True).count("\u2060") == text.count("\u2060")
+        if form == "ansi":
+            assert one.plain() == text
+    red = pane(v.pack("a\u2060\x1b[31m\u2060\nb" + "y" * 5000, format="ansi"))   # the two signs stand together only in the window
+    assert red.plain() == "a\u2060\u2060\nb" + "y" * 5000
