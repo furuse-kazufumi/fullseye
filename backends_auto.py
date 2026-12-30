@@ -1127,7 +1127,8 @@ def _region_angle(pr, name, *, radians=False):
     rr, cc = tensor[0, 0], tensor[1, 1]
     gap = math.hypot(rr - cc, 2 * tensor[0, 1])
     placeholder = gap == 0
-    phi = np.pi / 2 if placeholder else float(pr.orientation + np.pi / 2)
+    # 主軸の無い形の値は 1.4.1 と同じ: 角度は skimage の値(45 度)、割合は 0.5。 / Without an axis both keep the 1.4.1 value.
+    phi = np.pi / 2 if placeholder and not radians else float(pr.orientation + np.pi / 2)
     value = _signed_axis(phi) if radians else (0.0 if phi >= np.pi else phi / np.pi)
     # Tiny discs can cover just two centres along one axis. / 微小な円は一軸上の二画素だけを覆うことがある。
     if placeholder or ((gap <= 0.2 * (rr + cc) or max(pr.image.shape) <= 5)
@@ -2624,7 +2625,9 @@ def _sh_xld(p, name=None):
                 if not abs(dy1 * dx2 - dx1 * dy2) > (1e-10 * span) * span:
                     _, rows, cols, *_ = _polygon_terms(c)
                     local = np.column_stack((rows, cols))
-                    if np.linalg.matrix_rank(local - local[0]) < 2:
+                    # 直線の向きは決まるので orientation は 1.4.1 と同じ値を返す。楕円の半軸は決まらない。
+                    # A line has a direction, so orientation answers as in 1.4.1. It has no ellipse.
+                    if kind == "elliptic_axis" and np.linalg.matrix_rank(local - local[0]) < 2:
                         raise ValueError(f"{name}: collinear points cannot define an ellipse")
             elif _polygon_terms(c)[0] == 0:
                 measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
@@ -3383,9 +3386,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             _op.doc += ("\n\n空または点数不足なら知らせを出し、従来の代替値を返す。"
                         " An empty contour or too few points triggers a warning and returns the legacy placeholder.")
             if kind in ("orientation", "elliptic_axis"):
-                _op.doc += (" 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。"
-                            " Collinear points raise ValueError. An unresolved principal direction warns"
-                            " alongside the measured angle.")
+                line = kind == "elliptic_axis"
+                _op.doc += (" " + ("一直線上の点は ValueError。" if line else "") + "主軸を区別できないときは角度に知らせを添える。"
+                            + (" Collinear points raise ValueError." if line else "")
+                            + " An unresolved principal direction warns alongside the measured angle.")
             elif kind not in ("diameter", "num_points"):
                 _op.doc += " 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning."
         ops_out.append(_op)

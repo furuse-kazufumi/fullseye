@@ -3073,8 +3073,8 @@ def distance_line_line(p1, d1, p2, d2):
     3-D では ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行扱い)なら ``distance_point_line(p2, p1, d1)``、それ
     以外は ``|(p2 − p1)·n̂|``(共通垂線の長さ)を float で返す。交わる直線では 0。
     ``p1, d1, p2, d2`` は数値の 2 または 3 ベクトル、次元の混在は ValueError。
-    2-D では厳密に平行な場合だけ点と直線の距離を返す。非平行なら交わるため距離は 0。
-    In 2-D only exactly parallel directions give the point-to-line distance. Intersecting lines have distance zero.
+    2-D でも同じ幅で平行とみなして点と直線の距離を返す。それ以外は交わるため距離は 0。
+    In 2-D the same limit decides: parallel directions give the point-to-line distance, other lines meet and give zero.
     単位は入力座標の単位。
     零方向では直線が決まらない。1.4.x では知らせを出し、以前と同じ代わりの値を返す。
     A zero direction triggers a warning. In 1.4.x a zero first direction returns the
@@ -3090,14 +3090,12 @@ def distance_line_line(p1, d1, p2, d2):
             return float(np.linalg.norm(p2 - p1))
         return distance_point_line(p2, p1, _u(d1))
     if d1.size == 2:
-        from predicates import orient2d_exact
-
-        if orient2d_exact((0.0, 0.0), d1, d2):
-            return 0.0
-        unit = _u(d1)
-        if not unit.any():
-            unit = _u(d1 / np.max(np.abs(d1)))
-        return distance_point_line(p2, p1, unit)
+        # 丸めた平行(d と 3.7 * d、角度 a と a + 180 度)も平行とみなす。厳密な符号で分けると平行線の距離が 0 になる。
+        # Directions that are parallel up to rounding (d and 3.7 * d) stay parallel: an exact sign test would give 0.
+        d1, d2 = _u(d1), _u(d2)
+        if abs(d1[0] * d2[1] - d1[1] * d2[0]) < 1e-9:
+            return distance_point_line(p2, p1, d1)
+        return 0.0
     d1, d2 = _u(d1), _u(d2)
     n = np.cross(d1, d2)
     ln = np.linalg.norm(n)

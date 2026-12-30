@@ -593,8 +593,6 @@ def pod_from_ahat(fit, a_dec, level=0.95, n_grid=200, a=None):
     a90/95 はデルタ法: ``(β0, β1, σ)`` の共分散をヤコビアン
     ``∂(μ, σ_pod)/∂(β0, β1, σ)`` で写し、``x90 + z_level · sqrt(vμ + z_0.9² vσ + 2 z_0.9 c)``。
     ``level`` は片側の信頼水準(既定 0.95 → ``z = 1.644854``)。
-    For an uncensored fit, ``pod_decision_tradeoff`` gives a finite-sample upper bound.
-    打ち切りなしの有限標本の上限は ``pod_decision_tradeoff`` で得られる。
 
     曲線の下限 ``pod_lower`` は「各 POD 水準 p の大きさ a_p の上限」をつないだ線
     (水平方向のデルタ法)。だから下限が 0.9 を横切る大きさは a90/95 と**一致する**。
@@ -1030,57 +1028,6 @@ def pod_false_call(noise, a_dec, log_response=False):
 # =========================================================================== #
 # 4. 判定閾値の取引表
 # =========================================================================== #
-def _ahat_uncensored_upper(fit, ys, b0, b1, sigma, z90, level, st):
-    """Invert a pointwise lower bound on the response's tenth percentile.
-
-    応答の第 10 百分位点の片側下限を反転し、a90 の上限を得る。
-    """
-    from scipy.optimize import brentq
-
-    x = np.asarray(fit["x"], dtype=np.float64)
-    n = x.size
-    if x.ndim != 1 or n < 3 or not np.isfinite(x).all() or np.ptp(x) == 0:
-        raise ValueError("pod_decision_tradeoff: the uncensored fit needs a finite design with at least three "
-                         "observations at two or more sizes")
-    df = n - 2
-    xbar = float(x.mean())
-    sxx = float(np.square(x - xbar).sum())
-    if not math.isfinite(sxx) or sxx <= 0:
-        raise ValueError("pod_decision_tradeoff: the design spread is outside the representable range")
-    sd = sigma * math.sqrt(n / df)
-    scale = math.sqrt(sxx / n)
-    slope_t = b1 * math.sqrt(sxx) / sd
-    # At +infinity the pivot is the slope t statistic with zero noncentrality.
-    # 大きさが無限大では傾きの t 統計量に収束する。ここで棄却できなければ上限はない。
-    if slope_t <= st.t.ppf(level, df):
-        return np.full(ys.shape, math.inf)
-
-    root_n = math.sqrt(n)
-    mean_at_center = b0 + b1 * xbar
-    upper = np.full(ys.shape, math.inf)
-    for i, yd in enumerate(ys):
-        # At a candidate a90, (mean response - threshold)/sigma = z90.
-        # a90 の候補点では (平均応答 − 判定閾値)/σ = z90。推定標準誤差で割ると非心 t。
-        offset = (mean_at_center - float(yd)) / sd * root_n
-        if not math.isfinite(offset):
-            continue
-
-        def score(u):
-            norm = math.hypot(1.0, u)
-            statistic = offset / norm + slope_t * (u / norm)
-            return st.nct.cdf(statistic, df, z90 * root_n / norm) - level
-
-        lo = -offset / slope_t
-        step = max(1.0, abs(lo))
-        hi = lo + step
-        while math.isfinite(hi) and score(hi) <= 0:
-            step *= 2.0
-            hi = lo + step
-        if math.isfinite(hi):
-            upper[i] = xbar + scale * brentq(score, lo, hi)
-    return upper
-
-
 def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     """判定閾値 ``a_dec`` を振ったときの (a50, a90, a90/95, 誤検出確率) の取引表(``table``)。
 
@@ -1091,16 +1038,12 @@ def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     *fit* は ``pod_ahat_fit`` の表、*noise* は無欠陥部位の応答(元の â の単位、
     座標は *fit* の ``log_response`` に従う)。*a_dec_grid* を省略すると、雑音の
     中央値から「雑音の平均 + 6 標準偏差」までを ``n_grid`` 点(対数座標なら等比)。
-    点推定は ``pod_from_ahat``、誤検出率は ``pod_false_call`` と一致する。
-    打ち切りのない正規回帰では、応答の第 10 百分位点の片側非心 t 検定を反転する。
-    各固定閾値について有限標本で有効な a90 上限を求める。傾きの片側下限が正でなければ
-    有限の上限はない。打ち切りありや元の当てはめデータのない表では近似の Wald 上限。
+    各行は ``pod_from_ahat`` と ``pod_false_call`` を同じ閾値で呼んだものと一致する。
 
-    For uncensored Gaussian regression the bound is pointwise at each fixed threshold.
-    It inverts the exact one-sided noncentral t test for the response's tenth percentile.
-    If the slope lacks a positive lower limit, the upper bound is infinite or the fit is refused.
-    With censoring or without the original design data the result labels the Wald bound approximate
-    in ``a90_bound_method``.
+    ★``a90_95`` は ``pod_from_ahat`` と同じ Wald の上限で、点が少ないと名目の 95 % に届かない。真の a90 が
+    既知の合成(正規の誤差、各 400 回)で、上限が真の a90 以上だった割合は 12 点で 82.5 %、128 点で 90.8 %。
+    With few parts ``a90_95`` covers the true a90 less often than its nominal 95%: 82.5% of 400
+    simulated fits with 12 parts, 90.8% with 128. ``pod_from_ahat`` also gives ``a90_95_lr``.
 
     返り: 列 ``a_dec`` ``a50`` ``a90`` ``a90_95`` ``pfp_normal`` ``pfp_empirical``
     ``pfp50`` ``pfp95`` ``a_dec_below_floor``(すべて長さ ``n_grid`` か ``len(a_dec_grid)``)。
@@ -1135,26 +1078,20 @@ def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     pe = np.empty(grid.size)
     p50 = np.empty(grid.size)
     p95 = np.empty(grid.size)
-    uncensored = ("x" in fit and fit.get("n_censored") == 0
-                  and fit.get("censor_low") is None and fit.get("censor_high") is None)
     for i, (ad, yd) in enumerate(zip(grid, ys)):
         mu, spd, cp = _pod_params_from_ahat(b0, b1, s, cov, float(yd))
         x90, x9095, _ = _quantile_upper(mu, spd, cp, z90, zl)
         a50[i] = _from_x(mu, lsz)
         a90[i] = _from_x(x90, lsz)
-        if not uncensored:
-            a9095[i] = _from_x(x9095, lsz)
+        a9095[i] = _from_x(x9095, lsz)
         k = int((v > ad).sum())
         pe[i] = k / v.size
         p50[i], _, p95[i] = _pfp_bounds(k, v.size)
     lo_rec = fit.get("censor_low")
-    if uncensored:
-        a9095 = _from_x(_ahat_uncensored_upper(fit, ys, b0, b1, s, z90, lv, st), lsz)
     return {
         "a_dec": grid, "a50": a50, "a90": a90, "a90_95": a9095,
         "pfp_normal": st.norm.sf((ys - m) / sd), "pfp_empirical": pe,
         "pfp50": p50, "pfp95": p95, "level": lv,
-        "a90_bound_method": "noncentral_t" if uncensored else "approximate_wald",
         "a_dec_below_floor": (grid < float(lo_rec)) if lo_rec is not None else np.zeros(grid.size, bool),
     }
 

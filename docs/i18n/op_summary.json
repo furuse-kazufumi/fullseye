@@ -26490,13 +26490,13 @@
    "hi": "Tone के **steps (banding) जहाँ दिखाई दे रहे हैं** वे जगहें लौटाता है। ``a`` bit की संख्या है, ``b`` window है।"
   },
   "2d/effective_bit_depth": {
-   "fp": "b6bf88f561d8",
-   "en": "Estimate the effective bit depth from occupied grey-level spacing and return the estimate divided by 16.",
-   "zh": "根据实际灰阶间隔估算有效位数，并将估算值除以 16 后返回。",
-   "tw": "根據實際灰階間隔估算有效位元數，並將估算值除以 16 後回傳。",
-   "ko": "실제 회색값 간격으로 유효 비트 깊이를 추정하고 16으로 나눈 값을 반환합니다.",
-   "de": "Schätzt die effektive Bittiefe aus dem Grauwertabstand und gibt die Schätzung geteilt durch 16 zurück.",
-   "hi": "वास्तविक धूसर स्तरों के अंतर से प्रभावी बिट गहराई का अनुमान लगाकर 16 से भाग देता है।"
+   "fp": "3619a4de0cc4",
+   "en": "Estimates the number of bits the image **actually** uses and returns it mapped to ``[0,1]`` (feature).",
+   "zh": "估计图像**实际**使用的位数，并映射到 ``[0,1]`` 后返回(feature)。",
+   "tw": "估計影像**實際**使用的位元數，並映射到 ``[0,1]`` 後回傳(feature)。",
+   "ko": "영상이 **실제로** 사용하는 비트 수를 추정하여 ``[0,1]``로 사상해 반환한다(feature).",
+   "de": "Schätzt die Anzahl der Bits, die das Bild **tatsächlich** nutzt, und gibt sie auf ``[0,1]`` abgebildet zurück (feature).",
+   "hi": "Image **वास्तव में** कितने bit इस्तेमाल करती है, इसका अनुमान लगाकर उसे ``[0,1]`` में map करके लौटाता है (feature)।"
   },
   "2d/local_bimodality": {
    "fp": "de8cc8364915",
