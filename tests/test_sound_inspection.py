@@ -567,8 +567,9 @@ def test_mcp_sound_card_parameter_units():
         "spectrogram_calibrated": {"channel": "1-based index", "win": "samples", "hop": "samples",
                                    "db_ref": "FS", "db_floor": "dB"},
     }
-    cards = op_cards(list(expected), budget_tokens=6000)
-    assert {row["name"] for row in cards["cards"]} == expected.keys()
-    for card in cards["cards"]:
+    cards = op_cards(list(expected), budget_tokens=6000)["cards"]
+    assert len(cards) == len(expected)
+    assert {row["name"] for row in cards} == expected.keys()
+    for card in cards:
         units = {row["name"]: row["unit"] for row in card["parameters"]}
         assert {name: units[name] for name in expected[card["name"]]} == expected[card["name"]]

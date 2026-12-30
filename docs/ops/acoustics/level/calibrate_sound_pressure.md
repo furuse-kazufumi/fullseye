@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # calibrate_sound_pressure — ACOUSTICS `level` op
 
 - **データ種**: `signal × signal` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.calibrate_sound_pressure(x, calibration, rate: 'float', tone_hz: 'float', level_db_spl: 'float', *, clip_level: 'float' = 1.0, calibrator_uncertainty_db: 'float | None' = None, min_tone_snr_db: 'float' = 20.0, max_gain_spread_db: 'float' = 0.5)` (実装を直接呼ぶなら `import acoustics; acoustics.calibrate_sound_pressure(x, calibration, rate: 'float', tone_hz: 'float', level_db_spl: 'float', *, clip_level: 'float' = 1.0, calibrator_uncertainty_db: 'float | None' = None, min_tone_snr_db: 'float' = 20.0, max_gain_spread_db: 'float' = 0.5)`、台帳から引くなら `opsacoustics.get("calibrate_sound_pressure")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.calibrate_sound_pressure(x, calibration, rate: 'float', tone_hz: 'float', level_db_spl: 'float', *, clip_level: 'float' = 1.0, calibrator_uncertainty_db: 'float | None' = None, min_tone_snr_db: 'float' = 20.0, max_gain_spread_db: 'float' = 0.5, allow_broadband_noise: 'bool' = False)` (実装を直接呼ぶなら `import acoustics; acoustics.calibrate_sound_pressure(x, calibration, rate: 'float', tone_hz: 'float', level_db_spl: 'float', *, clip_level: 'float' = 1.0, calibrator_uncertainty_db: 'float | None' = None, min_tone_snr_db: 'float' = 20.0, max_gain_spread_db: 'float' = 0.5, allow_broadband_noise: 'bool' = False)`、台帳から引くなら `opsacoustics.get("calibrate_sound_pressure")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -45,6 +45,16 @@ deviation uncertainty by root-sum-square. It is a standard uncertainty
 estimate, with no promised coverage. It is None if the certificate
 uncertainty is unknown.
 
+With allow_broadband_noise=True, a fit failing only the residual limit can
+use a broadband fallback. This requires independent, approximately normal
+phasor errors in the disjoint blocks, no concentrated line in the residual,
+and a positive lower tone bound. The same phase, gain and clipping checks
+apply. The fallback adds tone_rms_interval (sample units), a nominal 95%
+fit-only interval under that model before screening. It omits certificate
+uncertainty. The conservative engineering fit estimate still uses the
+full residual and is at least the maximum dB departure to either bound.
+Fits already accepted by the ordinary checks return the ordinary result.
+
 Raises ValueError for invalid settings or unrepresentable scales.
 The uncertainty does not cover interference at the tone frequency,
 clipping below an unknown rail, or a gain difference between recordings.
@@ -55,6 +65,8 @@ settings and chain independently. No standards conformity is implied.
 不合格なら Pa と換算係数を返さない。校正器の不確かさが未知なら合成値も未知。
 合成値は標準偏差一つ分の推定で、被覆率は保証しない。同一周波数の干渉や未知の飽和は対象外。
 極値の繰り返しは飽和や量子化の可能性を警告する。
+allow_broadband_noise では位相・ゲイン・飽和の判定を維持し、広帯域雑音の仮定のもとで
+トーン実効値の 95% 区間を追加する。校正器の証明書に由来する不確かさは区間に含めない。
 2 録音のゲイン一致は利用者が確認する。規格適合を主張しない。
 
 ## 詳しい使い方ガイド

@@ -2,7 +2,6 @@
 """Compare a machine's recordings and measure an air leak. / 機械音を比較し、空気漏れを測る。"""
 
 import argparse
-import warnings
 from pathlib import Path
 from time import perf_counter
 
@@ -21,7 +20,6 @@ MACHINE_BANDS = dict(rate=RATE, edges_hz=np.r_[BAND_CENTERS - 5, BAND_CENTERS[-1
 NOISE_RMS = 0.065
 HISS_BAND = (1600, 2800)
 HISS_WINDOW = 256
-CHANGE_MEANING = "Relative change of the band; a common shift can be gain or broadband noise."
 
 
 def _db(power):
@@ -29,122 +27,19 @@ def _db(power):
     return 10 * np.log10(np.maximum(power / REF_PA**2, 1e-12))
 
 
-def _bands_suggest_rate_mismatch(before_db, after_db, edges):
-    """Check for a shared shift in prominent bands. / 目立つ帯域が同じ周波数比でずれたか調べる。"""
-    peaks = []
-    for levels in (before_db, after_db):
-        # Use interior peaks above the band median. / 帯域レベルの中央値を超える内側のピークを使う。
-        indices = 1 + np.flatnonzero(
-            (levels[1:-1] > levels[:-2]) & (levels[1:-1] > levels[2:])
-            & (levels[1:-1] > np.median(levels) + 6.0)
-        )
-        if indices.size < 2:
-            return False
-        peaks.append(np.sort(indices[np.argsort(levels[indices])[-2:]]))
-    before, after = peaks
-    if not (np.all(after > before) or np.all(after < before)):
-        return False
-    # Each band gives a range of possible frequency ratios. / 帯域端から周波数比の範囲を求める。
-    lower = edges[after] / edges[before + 1]
-    upper = edges[after + 1] / edges[before]
-    return bool(lower.max() <= upper.min())
+compare_recordings = fs.compare_recordings
 
 
-def compare_recordings(before, after, *, rate, edges_hz, after_rate=None):
-    """Compare calibrated signals in matched bands. / 校正済み録音を共通の帯域で比較する。
-
-    Both recordings must be in Pa at the supplied rate in Hz. When the second
-    rate is known separately, pass after_rate. Use fullseye.resample to bring
-    recordings to one rate. Use matched speed, load, and contiguous band
-    edges in Hz. The median shift represents the majority of usable bands.
-    Relative change of the band; a common shift can be gain or broadband noise.
-    Each recording contributes its complete frames. The analyzed span and
-    omitted tail are reported separately for each recording, in seconds.
-    Without after_rate, warn if lengths differ by a full analysis frame or two
-    prominent bands shift by a consistent ratio. Different durations or machine
-    speeds can also trigger the warning. Check the recording metadata.
-    共通の標本率・運転条件を使用する。帯域の相対変化と、録音ごとの解析範囲・未解析の末尾を返す。
-    後者の標本率が不明で長さや帯域のずれが疑わしい場合は警告する。録音のメタデータで確認する。
-    """
-    if isinstance(rate, (bool, np.bool_)) or not np.isfinite(rate) or rate < 16:
-        raise ValueError("Comparison needs a finite rate of at least 16 Hz.")
-    if after_rate is not None and after_rate != rate:
-        raise ValueError("Comparison requires equal sample rates. Use fullseye.resample(x, rate, new_rate) first.")
-    win = int(rate / 2)
-    edges = np.asarray(edges_hz, dtype=np.float64)
-    if (edges.ndim != 1 or edges.size < 4 or not np.all(np.isfinite(edges))
-            or edges[0] < 0 or edges[-1] > rate / 2 or np.any(np.diff(edges) <= 0)):
-        raise ValueError("Comparison needs at least three contiguous bands within Nyquist.")
-
-    def band_powers(x):
-        # Integrate the existing density STFT over each band. / 既存の密度 STFT を帯域毎に積分する。
-        st = fs.stft(x, rate, win=win, hop=win, window="boxcar", scaling="density")
-        cuts = np.searchsorted(st["freqs"], edges)
-        if edges[-1] == rate / 2:
-            cuts[-1] = np.searchsorted(st["freqs"], edges[-1], side="right")
-        if np.any(np.diff(cuts) < 2):
-            raise ValueError("Comparison needs at least two FFT bins per band.")
-        selection = slice(cuts[0], cuts[-1])
-        density = np.abs(st["spectra"][selection][:, st["interior"]]) ** 2
-        power = np.add.reduceat(density, cuts[:-1] - cuts[0], axis=0) * (rate / win)
-        if not np.all(np.isfinite(power)):
-            raise ValueError("Band power is outside the numeric range.")
-        return power, st["length"]
-
-    (p_a, n_a), (p_b, n_b) = band_powers(before), band_powers(after)
-    if min(p_a.shape[1], p_b.shape[1]) < 4:
-        raise ValueError("Comparison needs at least four complete frames in each recording.")
-    a, b = _db(p_a.mean(axis=1)), _db(p_b.mean(axis=1))
-    a_low, a_high = np.quantile(_db(p_a), [0.1, 0.9], axis=1)
-    b_low, b_high = np.quantile(_db(p_b), [0.1, 0.9], axis=1)
-    usable = (np.min(p_a, axis=1) > REF_PA**2 * 1e-12) & (np.min(p_b, axis=1) > REF_PA**2 * 1e-12)
-    if np.count_nonzero(usable) < 3:
-        raise ValueError("Comparison needs at least three bands above the measurement floor.")
-    if after_rate is None:
-        if abs(n_b - n_a) >= win:
-            reason = "The sample counts differ by at least one analysis frame."
-        elif _bands_suggest_rate_mismatch(a, b, edges):
-            reason = "Two strong bands shifted by a consistent frequency ratio."
-        else:
-            reason = None
-        if reason:
-            warnings.warn(
-                f"{reason} Possible sample rate mismatch: after_rate is missing. "
-                "Check the recording metadata and use fullseye.resample if the rates differ.",
-                stacklevel=2,
-            )
-    delta = b - a
-    common = float(np.median(delta[usable]))
-    # Require a gap between the two central spreads plus the margin.
-    # 中央範囲の間の隙間が追加マージンも超えた場合だけ検出する。
-    margin = 0.75
-    positive_limit = (a_high - a) + (b - b_low) + margin
-    negative_limit = (a_low - a) - (b_high - b) - margin
-    excess = delta - common
-    rise = usable & (excess > positive_limit)
-    changed = rise | (usable & (excess < negative_limit))
-    new_tone_power = np.maximum(p_b.mean(axis=1) - 10 ** (common / 10) * p_a.mean(axis=1), 0)
-    analyzed_frames = {"before": p_a.shape[1] * win, "after": p_b.shape[1] * win}
-    analyzed_span_s = {name: (0.0, count / rate) for name, count in analyzed_frames.items()}
-    omitted_tail_s = {name: (total - analyzed_frames[name]) / rate
-                      for name, total in (("before", n_a), ("after", n_b))}
-    return dict(freq_hz=(edges[:-1] + edges[1:]) / 2, before_db=a, after_db=b, delta_db=delta, common_db=common,
-                analyzed_span_s=analyzed_span_s, omitted_tail_s=omitted_tail_s, meaning=CHANGE_MEANING,
-                after_frame_edges_s=np.arange(p_b.shape[1] + 1) * (win / rate), after_frame_db=_db(p_b),
-                before_low_db=a_low, before_high_db=a_high, after_low_db=b_low, after_high_db=b_high,
-                usable=usable, exceeds_spread=usable & ((delta > positive_limit) | (delta < negative_limit)),
-                excess_db=excess, rise_limit_db=positive_limit, fall_limit_db=negative_limit,
-                rise=rise, changed=changed, new_tone_db=_db(new_tone_power))
-
-
-def measure_leak(before, after):
+def measure_leak(before, after, *, drop_short_first=False):
     """Measure threshold-crossing times in the hiss band. / ヒスの帯域の閾値超過時刻を測る。
 
     Weak events tend to start late or end early. Strong events can extend on
     both sides of the true burst. See the timing measurements in
     docs/capabilities/vibration-and-acoustics.md for the strength dependence
     and observed coverage of endpoint intervals in synthetic trials.
+    Set drop_short_first to trim isolated peaks before joining nearby runs.
     微弱音は区間を短く、強い音は長く測る傾向がある。合成試験の端点精度は解説ページを参照。
+    drop_short_first を指定すると結合より前に短区間を除く。
     """
     lo, hi = HISS_BAND
     baseline = ae_band_power(before, RATE, lo, hi, win=HISS_WINDOW)
@@ -156,7 +51,8 @@ def measure_leak(before, after):
     start = recording["times"] + hop / 2
     edges = np.r_[start, start[-1] + hop]
     events = fs.signal_level_intervals((edges, np.r_[level, level[-1]]), upper=threshold,
-                                       min_duration=4 * hop, max_gap=1.01 * hop)
+                                       min_duration=4 * hop, max_gap=1.01 * hop, drop_short_first=drop_short_first,
+                                       noise_level_db=float(_db(baseline["band_series"].mean())))
     excess_db = []
     for begin, end in zip(events["start"], events["end"], strict=True):
         selected = (start >= begin) & (start < end)
@@ -251,6 +147,9 @@ def demo():
     assert not np.any(same["changed"])
     k = TONE_BAND
     assert BAND_CENTERS[np.argmax(comparison["excess_db"])] == TONE_HZ
+    assert comparison["status"] == "ok" and gain_only["common_changed"]
+    assert comparison["excess_interval_db"][k, 0] > 0
+    assert gain_only["common_interval_db"][0] <= 20 * np.log10(gain_change) <= gain_only["common_interval_db"][1]
     assert comparison["rise"][k] and not weak["changed"][k] and not np.any(gain_only["changed"])
     tone_frames = comparison["after_frame_db"][k]
     tone_spans = fs.signal_level_intervals((comparison["after_frame_edges_s"], np.r_[tone_frames, tone_frames[-1]]),
@@ -281,6 +180,13 @@ def demo():
           f"(limit {comparison['rise_limit_db'][k]:.3f}), gain-only {gain_only['common_db']:+.3f} dB")
     print(f"PASS weak tone: cannot tell, {weak_snr:+.3f} dB injected band SNR, "
           f"{weak['excess_db'][k]:+.3f} dB measured rise (limit {weak['rise_limit_db'][k]:.3f})")
+    low, high = comparison["excess_interval_db"][k]
+    gain_low, gain_high = gain_only["common_interval_db"]
+    print(f"Simultaneous tone-band change interval [{low:+.3f}, {high:+.3f}] dB; "
+          f"gain-only common interval [{gain_low:+.3f}, {gain_high:+.3f}] dB.")
+    short = compare_recordings(pa_before[:RATE], pa_before[:RATE], **MACHINE_BANDS)
+    assert short["status"] == "cannot_tell" and not short["changed"].any()
+    print(f"Short recording: {short['status']}; needs {short['required_duration_s']:g} s per recording.")
     print(comparison["meaning"])
     for name, (first, last) in comparison["analyzed_span_s"].items():
         print(f"{name}: analyzed {first:g}–{last:g} s, omitted tail {comparison['omitted_tail_s'][name]:g} s")

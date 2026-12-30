@@ -43,7 +43,9 @@ __all__ = [
 
 
 def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | None = None,
-                           min_duration: float = 0.0, max_gap: float = 0.0):
+                           min_duration: float = 0.0, max_gap: float = 0.0,
+                           drop_short_first: bool = False, noise_level_db: float | None = None,
+                           quiet_span_s: tuple[float, float] | None = None):
     """Find intervals where a sampled level crosses a lower or upper limit.
 
     時刻とレベルの対から、下限未満・上限超過の区間を測る。
@@ -55,8 +57,18 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
     discard runs shorter than min_duration seconds. The inclusive limits allow
     rounding of decimal timestamps: the tolerance is float64 epsilon times
     the larger absolute endpoint in seconds. A zero gap allows no bridging.
-    An opposite excursion
-    always breaks the merge, even if subsequently discarded as too short.
+    With drop_short_first=True, discard short excursions before merging.
+    Measure the gap between the surviving endpoints, including any discarded
+    excursions inside it. An opposite excursion always breaks the merge.
+    On a slow rise, the start is the timestamp of the first retained sample
+    strictly above the upper threshold. There is no interpolation.
+
+    For dB levels, optionally pass noise_level_db in the same reference or give
+    quiet_span_s=(start, end) inside the record to estimate the noise Leq.
+    These options are mutually exclusive and add above_noise_db (interval Leq
+    minus noise Leq), uncertain (less than 3 dB above noise), and noise_level_db.
+    Leq weights power by time and includes bridged gaps. The flag describes
+    separation from the supplied background, independent of excursion direction.
 
     Returns parallel columns start, end, duration (seconds), direction
     (+1 above, -1 below), peak (maximum above or minimum below), and mean
@@ -64,9 +76,11 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
     retain input units; averaging dB here does not compute Leq. No events
     gives empty columns. Raises ValueError for invalid pairs, limits or times.
     標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。
-    同方向の区間だけを結合し、結合後に継続時間を判定する。
+    通常は同方向の区間を結合してから継続時間を判定する。drop_short_first で順序を逆にできる。
+    緩やかな立ち上がりでも、採用された区間で最初に上限を超える標本時刻を開始とする。
     時間の境界では両端の絶対値の最大値に float64 の機械イプシロンを掛けた許容差を使う。
     平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。
+    雑音レベルまたは静穏区間を指定した場合は、等価レベルの差が 3 dB 未満なら不確かとする。
     """
     from acoustics import _finite_scalar, _nonneg
     from reprconv import _n2
@@ -90,17 +104,41 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
     hi = np.inf if upper is None else _finite_scalar(upper, "upper")
     if (lower is None and upper is None) or lo >= hi:
         raise ValueError("signal_level_intervals: supply a lower or upper limit with lower < upper")
+    if not isinstance(drop_short_first, (bool, np.bool_)):
+        raise ValueError("drop_short_first must be boolean")
+    if noise_level_db is not None and quiet_span_s is not None:
+        raise ValueError("Supply noise_level_db or quiet_span_s, not both")
+    noise = None if noise_level_db is None else _finite_scalar(noise_level_db, "noise_level_db")
+    if quiet_span_s is not None:
+        try:
+            quiet_start, quiet_end = quiet_span_s
+        except (ValueError, TypeError):
+            raise ValueError("quiet_span_s must contain a start and end time") from None
+        quiet_start = _finite_scalar(quiet_start, "quiet start")
+        quiet_end = _finite_scalar(quiet_end, "quiet end")
+        if not times[0] <= quiet_start < quiet_end <= times[-1]:
+            raise ValueError("quiet_span_s must lie inside the record and have positive duration")
+        first = np.searchsorted(times, quiet_start, side="right") - 1
+        last = np.searchsorted(times, quiet_end)
+        quiet_widths = np.minimum(times[first + 1:last + 1], quiet_end) - np.maximum(
+            times[first:last], quiet_start)
+        noise = _interval_leq(levels[first:last], quiet_widths, quiet_end - quiet_start)
     states = (levels > hi).astype(np.int8) - (levels < lo).astype(np.int8)
     edges = np.r_[0, np.flatnonzero(states[1:] != states[:-1]) + 1, states.size]
     active = states[edges[:-1]] != 0
     starts, ends = edges[:-1][active], edges[1:][active]
 
-    # Only consecutive excursions on the same side can merge. / 直前と同方向の超過だけを結合する。
+    # Save barriers before dropping short runs. / 短区間を落とす前に逆方向の境界を記録する。
     directions = states[starts]
-    gap_start, gap_end = times[ends[:-1]], times[starts[1:]]
     epsilon = np.finfo(np.float64).eps
+    groups = np.cumsum(np.r_[True, directions[1:] != directions[:-1]])[:starts.size]
+    if drop_short_first:
+        tolerance = epsilon * np.maximum(np.abs(times[starts]), np.abs(times[ends]))
+        keep = minimum - (times[ends] - times[starts]) <= tolerance
+        starts, ends, groups = starts[keep], ends[keep], groups[keep]
+    gap_start, gap_end = times[ends[:-1]], times[starts[1:]]
     gap_tolerance = epsilon * np.maximum(np.abs(gap_start), np.abs(gap_end)) if gap else 0.0
-    merge = (directions[1:] == directions[:-1]) & (gap_end - gap_start - gap <= gap_tolerance)
+    merge = (groups[1:] == groups[:-1]) & (gap_end - gap_start - gap <= gap_tolerance)
     cuts = np.flatnonzero(~merge) + 1
     if starts.size:
         starts, ends = starts[np.r_[0, cuts]], ends[np.r_[cuts - 1, starts.size - 1]]
@@ -110,6 +148,7 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
     starts, ends, durations = starts[keep], ends[keep], durations[keep]
     direction = states[starts]
     peaks, means = np.empty(starts.size), np.empty(starts.size)
+    above_noise = np.empty(starts.size) if noise is not None else None
     for i, (start, end, sign, duration) in enumerate(zip(starts, ends, direction, durations, strict=True)):
         y = levels[start:end]
         peaks[i] = y.max() if sign > 0 else y.min()
@@ -119,8 +158,28 @@ def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | 
             means[i] = np.clip(normalized, -1, 1) * scale
         else:
             means[i] = 0.0
-    return dict(start=times[starts], end=times[ends], duration=durations, direction=direction,
-                peak=peaks, mean=means)
+        if above_noise is not None:
+            above_noise[i] = float(_interval_leq(y, widths[start:end], duration)) - noise
+    result = dict(start=times[starts], end=times[ends], duration=durations, direction=direction,
+                  peak=peaks, mean=means)
+    if above_noise is not None:
+        if not np.all(np.isfinite(above_noise)):
+            raise ValueError("Noise separation is outside the numeric range")
+        result.update(above_noise_db=above_noise, uncertain=above_noise < 3.0, noise_level_db=noise)
+    return result
+
+
+def _interval_leq(levels, widths, duration):
+    """Average dB levels in power over time. / dB レベルを時間加重の電力平均にする。"""
+    peak = float(np.max(levels))
+    if levels.min() == peak:
+        return peak
+    with np.errstate(over="ignore", under="ignore", divide="ignore"):
+        # Work in log power to retain very short cells. / 短い区間も対数電力のまま合算する。
+        natural_per_db = np.log(10) / 10
+        relative = (levels - peak) * natural_per_db + np.log(widths)
+        correction = (np.logaddexp.reduce(relative) - np.log(duration)) / natural_per_db
+    return peak + min(0.0, correction)
 
 
 def _require_finite(x, name: str = "signal") -> np.ndarray:

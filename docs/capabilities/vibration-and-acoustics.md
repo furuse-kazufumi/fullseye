@@ -99,9 +99,15 @@ The combined uncertainty estimates one standard deviation from the certificate a
 
 For signed full-scale PCM from `read_wav_channels`, use `clip_level=1 - 2.0**(1 - audio["valid_bits"])` to catch the positive digital rail as well as the negative rail. For other recording chains, use the smaller absolute clipping rail in the units supplied to the operator.
 
+`allow_broadband_noise=True` は独立なブロックで広帯域雑音が支配的と分かっている録音向けです。飽和、位相、振幅、残差の線成分を検査し、トーン実効値の区間を追加します。
+
+Use `allow_broadband_noise=True` when independent blocks have broadband residuals. The fallback keeps the clipping, phase and gain checks and screens the residual for strong lines. `tone_rms_interval` is a nominal 95% range for the fitted tone RMS in input units under the independent Gaussian phasor model, before screening. The interval describes the fit alone. The existing combined uncertainty field includes the supplied certificate uncertainty.
+
 `signal_level_intervals` は、始点・終点・継続時間・方向・ピーク・時間加重平均を返します。最後に観測終了の時刻を置きます。閾値に等しい標本は範囲内です。
 
-`signal_level_intervals` turns time and level pairs into start, end, duration, direction, peak and time-weighted mean columns. Supply the terminal time as the final row. Same-direction runs can bridge short in-range gaps. Apply the duration limit after joining them. For dB inputs, compute Leq from mean band power separately.
+`signal_level_intervals` turns time and level pairs into start, end, duration, direction, peak and time-weighted mean columns. Supply the terminal time as the final row. The default joins across short gaps before applying the duration limit. Set `drop_short_first=True` to prune short excursions first. On a slow rise, the start is the timestamp of the first retained sample strictly above the threshold.
+
+For dB inputs, pass either `noise_level_db` or `quiet_span_s=(start, end)`. The operator returns the interval's energy-averaged level minus the noise level as `above_noise_db`. It marks levels less than 3 dB above noise as `uncertain`.
 
 The gap and duration limits are inclusive and use seconds. Their timestamp tolerance is float64 epsilon times the larger absolute endpoint in seconds. A zero gap disables bridging.
 
@@ -113,11 +119,11 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 py -3.11 examples/machine_sound_changes.py --trials --export output-directory
 ```
 
-The worked example uses the density STFT for both recordings on the same 10 Hz bands. It reports each recording's analyzed span and omitted tail in seconds. The comparison uses complete frames. Use `fullseye.resample(x, rate, new_rate)` to bring differing rates to a common one before comparing. Pass `after_rate` when you have the second rate separately so the example can check for a mismatch. If it is missing and the sample counts or prominent bands suggest a mismatch, the example warns and keeps the comparison values. Check the recording metadata, since differing durations or machine speeds can also trigger the warning. [Worked example](../../examples/machine_sound_changes.py)
+The worked example calls `fullseye.compare_recordings` with matched 10 Hz bands. The function reports each recording's analyzed span and omitted tail in seconds and uses complete frames. Use `fullseye.resample(x, rate, new_rate)` to bring differing rates to a common one before comparing. Pass `after_rate` when you have the second rate separately. When it is omitted, differing sample counts or shifted spectral peaks can warn of a possible mismatch. [Worked example](../../examples/machine_sound_changes.py)
 
-A band rises when the comparison's 10th–90th percentile frame range clears the baseline range by 0.75 dB after subtracting the median shift over usable bands. Read this as the relative change of the band. A common shift can be gain or broadband noise. Match speed and load. The median describes the majority of usable bands, and a tone can move within a band without triggering it.
+Set `false_alarm_rate` for the chance of any false band decision under the independent-frame model. Relative-band intervals account for all requested bands. The default declares a change when the full interval exceeds 0.75 dB in either direction. Frame medians provide a reference that cancels common scaling. Match speed and load. For correlated band levels, space the frames with `frame_stride`. The function returns `cannot_tell` with a required duration per recording if the number of independent frames is too small. A common shift can be gain or broadband noise.
 
-合成例では 930 Hz を 0–4 s に検出しました。帯域の雑音を差し引いた結果は 67.014 dB SPL、合成振幅の解析解は 66.308 dB SPL でした。ゲインのみの例では全帯域の差が +2.607 dB です。帯域内 SNR が −9.726 dB の微弱音は判定できませんでした。
+合成例では 930 Hz を 0–4 s に検出しました。帯域の雑音を差し引いた結果は 67.017 dB SPL、合成振幅の解析解は 66.308 dB SPL でした。相対変化の同時区間は +5.429～+15.003 dB です。ゲインのみの例では共通変化の区間は +2.475～+2.738 dB でした。帯域内 SNR が −9.726 dB の微弱音は判定できませんでした。
 
 The leak example uses `ae_band_power` for 1600–2800 Hz and feeds the frame levels to the interval operator. It recovered 1.256–1.576 s against the injected 1.2500–1.5625 s. Excess band power gave 82.781 dB SPL against 82.786 dB SPL from the random-phase comb's closed-form RMS. The background-only recording yielded zero intervals.
 
@@ -127,10 +133,10 @@ The seed-fixed run used 200 cases with independent Gaussian noise in the two rec
 
 | 対象 / Target | 検出 / Detection | 誤警報 / False alarms | 時間精度 / Both endpoints within tolerance |
 |---|---:|---:|---:|
-| 930 Hz | 61/100 | 0/100 | — |
+| 930 Hz | 46/100 | 0/100 | — |
 | Hiss | 62/100 | 0/100 | 18/100 |
 
-Across all trials there was one positive rise in another band. These rates describe the specified flows, comparison bands and synthetic noise conditions. The tone test monitors a predetermined band. The leak's windowed power blurs its endpoints, and an uncertain result can merit a longer recording or a stronger event.
+The previous rule detected 61 of the 100 tones and produced one positive rise in another band. The simultaneous rule produced zero positive rises in other bands in this run. The leak's windowed power blurs its endpoints.
 
 ### 漏れ検出時刻の偏り / Leak timing bias
 

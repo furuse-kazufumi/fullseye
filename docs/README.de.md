@@ -568,7 +568,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 **4,075 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
 
-**Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3103/3103, Fassade `fullseye.<name>` 875/1780 — **die Fassade ist erst zur Hälfte abgedeckt**.
+**Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3103/3103, Fassade `fullseye.<name>` 875/1781 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
 **Gemessener Inhalt**: von 4075 Notizen verweisen **3978** auf mindestens ein lauffähiges Beispiel (97 ohne), **3885** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4075.
 

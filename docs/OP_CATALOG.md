@@ -3555,7 +3555,7 @@ _計 4075 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### acoustics / transform(3)
 - `istft` `table → signal` GPU: なし — Invert :func:`stft` by weighted overlap-add — exactly. · 例: `acoustic_condition_monitoring`
-- `stft` `signal → table` GPU: なし — Short-time Fourier transform that keeps the phase and can be inverted. · 例: `acoustic_condition_monitoring`, `machine_sound_changes`
+- `stft` `signal → table` GPU: なし — Short-time Fourier transform that keeps the phase and can be inverted. · 例: `acoustic_condition_monitoring`
 - `stft_cola_check` `入力なし → table` GPU: なし — Does this (window, hop) pair satisfy COLA, and how exactly? · 例: `acoustic_condition_monitoring`
 
 #### acoustics / ultrasonic(7)

@@ -568,7 +568,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **4,075 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
 
-**Measured coverage**: evolvable ops 949/949, typed ledger 3103/3103, one-line facade `fullseye.<name>` 875/1780 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
+**Measured coverage**: evolvable ops 949/949, typed ledger 3103/3103, one-line facade `fullseye.<name>` 875/1781 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
 **Measured substance**: of 4075 notes, **3978** link at least one runnable example (97 have none) and **3885** have a usage section of 120+ characters (190 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4075.
 

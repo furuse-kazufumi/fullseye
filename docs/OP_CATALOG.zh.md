@@ -3557,7 +3557,7 @@ _共 4075 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### acoustics / transform (3)
 - `istft` `table → signal` GPU: 无 — 用加权重叠相加精确地逆 :func:`stft`。 · 示例: `acoustic_condition_monitoring`
-- `stft` `signal → table` GPU: 无 — 保留相位且可逆的短时傅里叶变换。 · 示例: `acoustic_condition_monitoring`, `machine_sound_changes`
+- `stft` `signal → table` GPU: 无 — 保留相位且可逆的短时傅里叶变换。 · 示例: `acoustic_condition_monitoring`
 - `stft_cola_check` `无输入 → table` GPU: 无 — 这组(窗, 跳距)是否满足 COLA,以及满足得有多精确。 · 示例: `acoustic_condition_monitoring`
 
 #### acoustics / ultrasonic (7)

@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # signal_level_intervals — ONED `signal` op
 
 - **データ種**: `pairs` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.signal_level_intervals(pairs, *, lower: 'float | None' = None, upper: 'float | None' = None, min_duration: 'float' = 0.0, max_gap: 'float' = 0.0)` (実装を直接呼ぶなら `import dsp; dsp.signal_level_intervals(pairs, *, lower: 'float | None' = None, upper: 'float | None' = None, min_duration: 'float' = 0.0, max_gap: 'float' = 0.0)`、台帳から引くなら `ops1d.get("signal_level_intervals")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.signal_level_intervals(pairs, *, lower: 'float | None' = None, upper: 'float | None' = None, min_duration: 'float' = 0.0, max_gap: 'float' = 0.0, drop_short_first: 'bool' = False, noise_level_db: 'float | None' = None, quiet_span_s: 'tuple[float, float] | None' = None)` (実装を直接呼ぶなら `import dsp; dsp.signal_level_intervals(pairs, *, lower: 'float | None' = None, upper: 'float | None' = None, min_duration: 'float' = 0.0, max_gap: 'float' = 0.0, drop_short_first: 'bool' = False, noise_level_db: 'float | None' = None, quiet_span_s: 'tuple[float, float] | None' = None)`、台帳から引くなら `ops1d.get("signal_level_intervals")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -30,8 +30,18 @@ Merge same-direction runs across in-range gaps <= max_gap seconds, then
 discard runs shorter than min_duration seconds. The inclusive limits allow
 rounding of decimal timestamps: the tolerance is float64 epsilon times
 the larger absolute endpoint in seconds. A zero gap allows no bridging.
-An opposite excursion
-always breaks the merge, even if subsequently discarded as too short.
+With drop_short_first=True, discard short excursions before merging.
+Measure the gap between the surviving endpoints, including any discarded
+excursions inside it. An opposite excursion always breaks the merge.
+On a slow rise, the start is the timestamp of the first retained sample
+strictly above the upper threshold. There is no interpolation.
+
+For dB levels, optionally pass noise_level_db in the same reference or give
+quiet_span_s=(start, end) inside the record to estimate the noise Leq.
+These options are mutually exclusive and add above_noise_db (interval Leq
+minus noise Leq), uncertain (less than 3 dB above noise), and noise_level_db.
+Leq weights power by time and includes bridged gaps. The flag describes
+separation from the supplied background, independent of excursion direction.
 
 Returns parallel columns start, end, duration (seconds), direction
 (+1 above, -1 below), peak (maximum above or minimum below), and mean
@@ -39,9 +49,11 @@ Returns parallel columns start, end, duration (seconds), direction
 retain input units; averaging dB here does not compute Leq. No events
 gives empty columns. Raises ValueError for invalid pairs, limits or times.
 標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。
-同方向の区間だけを結合し、結合後に継続時間を判定する。
+通常は同方向の区間を結合してから継続時間を判定する。drop_short_first で順序を逆にできる。
+緩やかな立ち上がりでも、採用された区間で最初に上限を超える標本時刻を開始とする。
 時間の境界では両端の絶対値の最大値に float64 の機械イプシロンを掛けた許容差を使う。
 平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。
+雑音レベルまたは静穏区間を指定した場合は、等価レベルの差が 3 dB 未満なら不確かとする。
 
 ## 参考(サンプルデータ・文献)
 

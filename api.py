@@ -1062,7 +1062,7 @@ from volcolor import (  # noqa: E402,F401
 import acoustics  # noqa: E402  (STFT / bearing envelope / order tracking / sound level)
 from acoustics import (  # noqa: E402,F401
     angular_resample, apply_weighting, bearing_defect_frequencies,
-    calibrate_sound_pressure, cepstrum, coherence, envelope_spectrum, equivalent_level, istft,
+    calibrate_sound_pressure, cepstrum, coherence, compare_recordings, envelope_spectrum, equivalent_level, istft,
     octave_bands, octave_spectrum, order_spectrum, percentile_level,
     spectral_kurtosis, stft, stft_cola_check, synthesize_bearing_signal,
     synthesize_speed_ramp, transfer_function, weighting_response,
@@ -1642,7 +1642,7 @@ __all__ = [
     "csi_contrast_map", "csi_design", "csi_envelope", "csi_height_map",
     "csi_peak_position", "csi_signal_simulate", "csi_stack_simulate",
     "angular_resample", "apply_weighting", "bearing_defect_frequencies",
-    "calibrate_sound_pressure", "cepstrum", "coherence", "envelope_spectrum", "equivalent_level",
+    "calibrate_sound_pressure", "cepstrum", "coherence", "compare_recordings", "envelope_spectrum", "equivalent_level",
     "istft", "octave_bands", "octave_spectrum", "order_spectrum",
     "percentile_level", "spectral_kurtosis", "stft", "stft_cola_check",
     "synthesize_bearing_signal", "synthesize_speed_ramp",

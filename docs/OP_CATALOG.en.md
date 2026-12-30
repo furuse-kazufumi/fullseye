@@ -3557,7 +3557,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 
 #### acoustics / transform (3)
 - `istft` `table → signal` GPU: none — Invert :func:`stft` by weighted overlap-add — exactly. · examples: `acoustic_condition_monitoring`
-- `stft` `signal → table` GPU: none — Short-time Fourier transform that keeps the phase and can be inverted. · examples: `acoustic_condition_monitoring`, `machine_sound_changes`
+- `stft` `signal → table` GPU: none — Short-time Fourier transform that keeps the phase and can be inverted. · examples: `acoustic_condition_monitoring`
 - `stft_cola_check` `no input → table` GPU: none — Does this (window, hop) pair satisfy COLA, and how exactly? · examples: `acoustic_condition_monitoring`
 
 #### acoustics / ultrasonic (7)

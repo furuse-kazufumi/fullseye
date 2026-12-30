@@ -69,6 +69,28 @@ def test_calibration_warns_about_repeated_extremes_below_the_declared_rail():
     assert clean["valid"] and not clean.get("warnings")
 
 
+def test_broadband_calibration_bounds_tone_and_retains_refusals():
+    rng = np.random.default_rng(529462)
+    noise = rng.normal(0, 0.05, CAL.size)
+    options = dict(calibrator_uncertainty_db=0.2)
+
+    def calibrate(cal, **kwargs):
+        return fs.calibrate_sound_pressure(MEASUREMENT, cal, RATE, TONE_HZ, 92, **options, **kwargs)
+
+    np.testing.assert_equal(calibrate(CAL), calibrate(CAL, allow_broadband_noise=True))
+    noisy = CAL + noise
+    assert not calibrate(noisy)["valid"]
+    recovered = calibrate(noisy, allow_broadband_noise=True)
+    lo, hi = recovered["tone_rms_interval"]
+    assert lo < 0.3 / np.sqrt(2) < hi
+    assert recovered["valid"] and recovered["pressure_pa"][0] < 0 < recovered["pressure_pa"][2]
+    assert recovered["uncertainty_db"] > calibrate(CAL)["uncertainty_db"]
+    for rejected in (np.r_[noisy[:-1], -1], np.where(TIME >= 0.5, 1.2 * CAL, CAL) + noise,
+                     noisy + 0.15 * np.cos(2 * np.pi * 821 * TIME), noise):
+        result = calibrate(rejected, allow_broadband_noise=True)
+        assert not result["valid"] and "pressure_pa" not in result
+
+
 def test_intervals_merge_then_use_duration_and_signed_levels():
     t = [0, 1, 1.5, 1.75, 2.75, 3, 4, 6, 7]
     y = [-5, -1, -4, 2, -4, -10, -12, -4, 100]
@@ -79,6 +101,33 @@ def test_intervals_merge_then_use_duration_and_signed_levels():
     np.testing.assert_array_equal(result["peak"], [2, -12])
     np.testing.assert_allclose(result["mean"], [0.5 / 1.75, -34 / 3], rtol=2e-16, atol=1e-15)
     np.testing.assert_array_equal(result["duration"], [1.75, 3])
+
+
+def test_intervals_drop_short_peaks_and_measure_noise_separation():
+    pairs = [(0, 54), (0.5, 63), (1.25, 54), (1.33, 62), (1.42, 54), (2, 54)]
+    settings = dict(upper=60, max_gap=0.1, min_duration=0.2)
+    old = fs.signal_level_intervals(pairs, **settings)
+    clean = fs.signal_level_intervals(pairs, **settings, drop_short_first=True, quiet_span_s=(0.15, 0.45))
+    np.testing.assert_array_equal(old["end"], [1.42])
+    np.testing.assert_array_equal(clean["start"], [0.5])
+    np.testing.assert_array_equal(clean["end"], [1.25])
+    np.testing.assert_array_equal(clean["above_noise_db"], [9])
+    np.testing.assert_array_equal(clean["uncertain"], [False])
+
+    ramp = [(0, 55), (0.1, 57), (0.3, 58), (0.5, 59.8), (0.9, 60), (1.3, 72)]
+    options = dict(upper=58, noise_level_db=57)
+    weak = fs.signal_level_intervals(ramp, **options)
+    np.testing.assert_array_equal(weak["start"], [0.5])
+    np.testing.assert_allclose(weak["above_noise_db"], [10 * np.log10((10 ** 0.28 + 10 ** 0.3) / 2)], atol=1e-13)
+    np.testing.assert_array_equal(weak["uncertain"], [True])
+    on_boundary = fs.signal_level_intervals([(0, 60), (1, 55)], **options)
+    np.testing.assert_array_equal(on_boundary["uncertain"], [False])
+
+    opposite = [(0, 65), (1, 40), (1.1, 65), (2.1, 0)]
+    split = fs.signal_level_intervals(opposite, lower=52, drop_short_first=True, **settings)
+    np.testing.assert_array_equal(split["end"], [1, 2.1])
+    with pytest.raises(ValueError, match="inside the record"):
+        fs.signal_level_intervals(ramp, upper=58, quiet_span_s=(0, 2))
 
 
 def test_raised_floor_equality_short_and_opposite_runs():
@@ -185,6 +234,42 @@ def test_comparison_reports_tail_and_refuses_a_different_sample_rate():
     assert not result["changed"].any()
     with pytest.raises(ValueError, match="fullseye.resample"):
         compare_recordings(before, after, after_rate=12000, **MACHINE_BANDS)
+
+
+def test_comparison_abstains_by_band_count_and_independent_frames():
+    from examples.machine_sound_changes import MACHINE_BANDS, RATE
+
+    edges = MACHINE_BANDS["edges_hz"]
+    options = dict(rate=RATE, after_rate=RATE)
+    rng = np.random.default_rng(729)
+    a, b = rng.normal(0, 0.03, (2, 4 * RATE))
+    missing = fs.compare_recordings(a[:3 * RATE], b[:3 * RATE], edges_hz=edges, **options)
+    assert missing["status"] == "cannot_tell" and missing["required_duration_s"] == 4
+    assert missing["independent_frames"] == {"before": 6, "after": 6}
+    assert not missing["changed"].any() and np.isnan(missing["excess_interval_db"]).all()
+    limited = fs.compare_recordings(a[:3 * RATE], b[:3 * RATE], edges_hz=edges[68:80], **options)
+    assert limited["status"] == "ok" and limited["required_duration_s"] == 3
+    spaced = fs.compare_recordings(a, b, edges_hz=edges, frame_stride=2, **options)
+    assert spaced["status"] == "cannot_tell" and spaced["required_duration_s"] == 7.5
+    no_frame = fs.compare_recordings(a[:100], b[:100], edges_hz=edges, **options)
+    assert no_frame["status"] == "cannot_tell" and no_frame["frames_used_per_recording"] == 0
+
+
+def test_comparison_signed_changes_and_intervals():
+    from examples.machine_sound_changes import MACHINE_BANDS, RATE, TONE_BAND, TONE_HZ
+
+    rng = np.random.default_rng(61)
+    before, after = rng.normal(0, 0.03, (2, 4 * RATE))
+    with_tone = after + 0.06 * np.cos(2 * np.pi * TONE_HZ * np.arange(after.size) / RATE)
+    rise = fs.compare_recordings(before, with_tone, **MACHINE_BANDS)
+    fall = fs.compare_recordings(with_tone, before, **MACHINE_BANDS)
+    assert rise["rise"][TONE_BAND] and fall["changed"][TONE_BAND] and not fall["rise"][TONE_BAND]
+    assert rise["excess_interval_db"][TONE_BAND, 0] > 0 and fall["excess_interval_db"][TONE_BAND, 1] < 0
+    np.testing.assert_array_equal(rise["excess_interval_db"], -fall["excess_interval_db"][:, ::-1])
+    gain = fs.compare_recordings(before, 1.35 * before, **MACHINE_BANDS)
+    assert gain["common_changed"] and not gain["changed"].any()
+    assert gain["common_interval_db"][0] < 20 * np.log10(1.35) < gain["common_interval_db"][1]
+    assert gain["common_db"] == pytest.approx(20 * np.log10(1.35), abs=1e-12)
 
 
 @pytest.mark.parametrize(("seconds", "hint"), [(5, "sample counts"), (4, "Two strong bands")])
