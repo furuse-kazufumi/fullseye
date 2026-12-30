@@ -12,10 +12,11 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/area_center_xld.chain.jpg">area_center_xld: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以 3 分量向量 <code style="color:#22d3bf">(面积 [px²], 质心行 [px], 质心列 [px])</code> 返回点数最多的那条轮廓所围多边形的面积与质心。为 HALCON 的 <code style="color:#22d3bf">area_center_xld</code>（Area and center of gravity (centroid) of contours and polygons.）4 个值中去掉方向标记 PointOrder 的 3 个值。</p>
-<p>面积用鞋带公式,质心不是点的平均,而是<b>所围面积的质心</b>。以 <code style="color:#22d3bf">match</code> 类型的一维向量返回(与 <code style="color:#22d3bf">area_center</code> 同形)。</p>
-<p>★直到 2026-09-26,只返回面积除以图像总像素数的 1 个标量(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
-<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。没有 3 点以上的轮廓时返回 0(标量)。</p>
-<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 包围面积为零时也发出警告。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>面積はシューレース公式(靴紐公式)、重心は点の平均ではなく<b>囲まれた面積の重心</b>。<code style="color:#22d3bf">match</code> データ種の 1 次元ベクトルで返す(<code style="color:#22d3bf">area_center</code> と同じ形)。</p>
+<p>★2026-09-26 まで面積だけを画像の全画素数で割った 1 スカラーを返していた(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。点が 3 個以上の輪郭が無いときは 0(スカラー)を返す。</p>
+<p>空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder. OpenCV が無い環境では代替値に知らせを添える。 Without OpenCV, the placeholder comes with a warning. OpenCV が無い環境では面積ゼロの場合も知らせを出す。 Without OpenCV, zero enclosed area also triggers a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

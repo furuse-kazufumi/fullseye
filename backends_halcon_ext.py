@@ -18,7 +18,10 @@ from backend_safe import empty_region_notice
 from backend_safe import measurement_notice as measurement
 import tilestat as _tilestat
 from backend_safe import PLAIN_RANGE, is_plain
+from lazy_optional import module_available
 from lazy_scipy import ndimage
+
+_HAS_CV = module_available("cv2")
 
 
 def _grid(shape):
@@ -1304,6 +1307,7 @@ def _fit_circle_contour_xld(v, a, b):
 
     There are fewer than three contour points. The legacy placeholder comes with a warning.
     輪郭点が三つ未満です。知らせを出して従来の値を返す。
+    Without OpenCV, a rank-deficient fit also warns. / OpenCV が無い場合、階数不足の当てはめにも知らせを添える。
     """
     p = _all_pts(v)
     if len(p) < 3:
@@ -1313,7 +1317,7 @@ def _fit_circle_contour_xld(v, a, b):
     A = np.column_stack([x, y, np.ones_like(x)])
     bb = x * x + y * y
     sol, _, rank, _ = np.linalg.lstsq(A, bb, rcond=None)
-    if rank < 3:
+    if not _HAS_CV and rank < 3:
         measurement("hx_fit_circle_contour", "collinear points do not define a fitted circle", "点が一直線上にあり円を当てはめられません")
     cx, cy = sol[0] / 2, sol[1] / 2
     r = np.sqrt(max(sol[2] + cx * cx + cy * cy, 0))
@@ -1453,8 +1457,8 @@ def _dist_ellipse_contour_xld(v, a, b):
     0.2938)。比較用の相対指標として使い、絶対値で「楕円かどうか」を切らない。最大値版は ``hx_dist_ellipse_points``、
     軸比は ``hx_fit_ellipse_contour``。
 
-    Fewer than four contour points or a zero axis trigger a warning.
-    輪郭点が四つ未満か軸がゼロの場合は知らせを出す。
+    Fewer than four contour points trigger a warning. Without OpenCV, a zero axis also warns.
+    輪郭点が四つ未満の場合は知らせを出す。OpenCV が無い場合は軸がゼロのときも知らせる。
     """
     p = _all_pts(v)
     if len(p) < 4:
@@ -1463,7 +1467,7 @@ def _dist_ellipse_contour_xld(v, a, b):
     c = p.mean(0)
     d = p - c
     w_, V = np.linalg.eigh(np.cov(d.T))
-    if w_[0] <= np.finfo(w_.dtype).eps * w_[1]:
+    if not _HAS_CV and w_[0] <= np.finfo(w_.dtype).eps * w_[1]:
         measurement("hx_dist_ellipse_contour", "the fitted ellipse has zero width", "当てはめた楕円の幅がゼロです")
     w_ = np.clip(w_, 1e-9, None)
     loc = d @ V                                          # 主軸系
@@ -1765,8 +1769,9 @@ def _dist_ellipse_contour_points_xld(v, a, b):
     で返す。
 
     - ``a``, ``b`` は未使用。
-    - 点が 4 個未満なら 0.0。点数不足または軸がゼロの場合は知らせを出す。
-      Fewer than four contour points or a zero axis trigger a warning.
+    - 点が 4 個未満なら知らせを出して 0.0。
+      Fewer than four contour points trigger a warning.
+    OpenCV が無い場合は軸がゼロのときも知らせる。 / Without OpenCV, a zero axis also warns.
 
     最大値なので外れ点 1 つで決まる(雑音に敏感)。値は楕円の正規化座標での差で画素距離ではない。半軸 2σ の
     取り方は境界だけの点群に対して sqrt(2) 倍大きいため、完全な楕円輪郭でも約 0.29 の下駄が乗る点は平均版と同じ。
@@ -1779,7 +1784,7 @@ def _dist_ellipse_contour_points_xld(v, a, b):
     c = p.mean(0)
     d = p - c
     w_, V = np.linalg.eigh(np.cov(d.T))
-    if w_[0] <= np.finfo(w_.dtype).eps * w_[1]:
+    if not _HAS_CV and w_[0] <= np.finfo(w_.dtype).eps * w_[1]:
         measurement("hx_dist_ellipse_points", "the fitted ellipse has zero width", "当てはめた楕円の幅がゼロです")
     w_ = np.clip(w_, 1e-9, None)
     loc = d @ V

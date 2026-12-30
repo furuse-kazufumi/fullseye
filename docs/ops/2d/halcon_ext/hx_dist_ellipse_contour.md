@@ -47,8 +47,8 @@ contour 点の当てはめ楕円境界からの平均距離を返す(小=楕円�
 0.2938)。比較用の相対指標として使い、絶対値で「楕円かどうか」を切らない。最大値版は ``hx_dist_ellipse_points``、
 軸比は ``hx_fit_ellipse_contour``。
 
-Fewer than four contour points or a zero axis trigger a warning.
-輪郭点が四つ未満か軸がゼロの場合は知らせを出す。
+Fewer than four contour points trigger a warning. Without OpenCV, a zero axis also warns.
+輪郭点が四つ未満の場合は知らせを出す。OpenCV が無い場合は軸がゼロのときも知らせる。
 
 ## 詳しい使い方ガイド
 

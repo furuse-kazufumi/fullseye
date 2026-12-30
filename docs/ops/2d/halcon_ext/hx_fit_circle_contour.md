@@ -48,6 +48,7 @@ Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 �
 
 There are fewer than three contour points. The legacy placeholder comes with a warning.
 輪郭点が三つ未満です。知らせを出して従来の値を返す。
+Without OpenCV, a rank-deficient fit also warns. / OpenCV が無い場合、階数不足の当てはめにも知らせを添える。
 
 ## 詳しい使い方ガイド
 

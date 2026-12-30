@@ -357,11 +357,13 @@ def _rect_mask(m, cy, cx, V, half):
     return ((np.abs(q[0]) <= half[0]) & (np.abs(q[1]) <= half[1])).reshape(m.shape)
 
 
-def _moment_rectangle(mask):
+def _moment_rectangle(mask, *, check_sampled=True):
     """同じ 1 次・2 次モーメントを持つ矩形のマスク。
 
     半辺は分散から ``a = sqrt(3·λ)``(一様な矩形の分散が ``a²/3`` であることから)。
     等方な形では向きが定義されないので、重なりが最大になる向きを選ぶ(上の註)。
+    ``check_sampled`` は画素化で見かけの異方性が出た場合も調べる。
+    With ``check_sampled``, check for apparent anisotropy caused by raster sampling.
     """
     m = np.asarray(mask, bool)
     ys, xs = np.nonzero(m)
@@ -377,6 +379,8 @@ def _moment_rectangle(mask):
     if float(w.sum()) <= 0:
         return np.zeros_like(m)
     if abs(w[1] - w[0]) / float(w.sum()) >= _ISOTROPIC_TOL:
+        if not check_sampled:
+            return _rect_mask(m, cy, cx, V, half)
         crop = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         area = len(ys)
         if not isotropic_outline(crop, area, cov[0, 0] * area, cov[1, 1] * area, cov[0, 1] * area):
@@ -392,7 +396,7 @@ def _moment_rectangle(mask):
     return best
 
 
-def _halcon_rectangularity(mask):
+def _halcon_rectangularity(mask, *, check_sampled=True):
     """``1 - |領域 XOR 矩形| / |矩形|``(矩形なら 1、離れるほど小さい)。
 
     ★HALCON の註記どおり、**2 次モーメントから向きが決まらない形**(正方形など)
@@ -400,7 +404,7 @@ def _halcon_rectangularity(mask):
     ない(https://www.mvtec.com/doc/halcon/1911/en/rectangularity_xld.html)。
     """
     m = np.asarray(mask, bool)
-    rect = _moment_rectangle(m)
+    rect = _moment_rectangle(m, check_sampled=check_sampled)
     f_rect = float(rect.sum())
     if f_rect <= 0:
         return 0.0
@@ -2557,7 +2561,8 @@ def _sh_xld(p, name=None):
         if kind in ("area", "circularity", "compactness", "convexity", "num_points"):
             cs = [c for c in cv["cs"] if len(c) >= 3]
             if not cs:
-                measurement(name, "the contour is empty or has fewer than three points", "輪郭が空か点が三つ未満です")
+                if not _HAS_CV or kind == "num_points":
+                    measurement(name, "the contour is empty or has fewer than three points", "輪郭が空か点が三つ未満です")
                 return np.float64(0.0)
             c = np.asarray(max(cs, key=len))
             if kind == "num_points":
@@ -2566,7 +2571,7 @@ def _sh_xld(p, name=None):
                 return np.float64(min(1.0, len(c) / 500.0))
             a2, y, x, y1, x1, y0, x0 = _polygon_terms(c)
             area = 0.5 * abs(a2)
-            if area == 0:
+            if not _HAS_CV and area == 0:
                 measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
             if kind == "area":
                 # ★画素で返す(2026-09-26)。HALCON の `area_center_xld` は
@@ -2603,7 +2608,8 @@ def _sh_xld(p, name=None):
                 _require_dep(_HAS_CV, "cv2", "cv2.fitEllipse / cv2.moments on the contour points")
             cs = [c for c in cv["cs"] if len(c) >= 5]
             if not cs:
-                measurement(name, "the contour is empty or has fewer than five points", "輪郭が空か点が五つ未満です")
+                if not _HAS_CV:
+                    measurement(name, "the contour is empty or has fewer than five points", "輪郭が空か点が五つ未満です")
                 return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
             c = max(cs, key=len)
             if kind == "diameter":
@@ -2620,7 +2626,7 @@ def _sh_xld(p, name=None):
                     pts = xy - xy[0] if np.max(np.abs(xy)) >= 1e5 else xy.astype(np.float32)
                 d2 = ((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
                 return np.float64(float(np.sqrt(d2.max())))
-            if kind in ("orientation", "elliptic_axis"):
+            if kind == "elliptic_axis":
                 # A well-separated triangle proves the contour spans two dimensions.
                 # 十分な面積の三角形を取れれば、輪郭が一直線上にないことが分かる。
                 r0, c0 = map(float, c[0])
@@ -2633,15 +2639,16 @@ def _sh_xld(p, name=None):
                     local = np.column_stack((rows, cols))
                     if np.linalg.matrix_rank(local - local[0]) < 2:
                         raise ValueError(f"{name}: collinear points cannot define an ellipse")
-            elif _polygon_terms(c)[0] == 0:
-                measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
-            pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
-            if kind == "rectangularity":
+            elif kind == "rectangularity":
+                if not _HAS_CV and _polygon_terms(c)[0] == 0:
+                    measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
                 # ★HALCON は最小外接矩形ではなく**同じモーメントを持つ矩形**で測る。
                 # 輪郭を一度ラスタ化して region 版と同じ式に載せる(差の面積を
                 # 直接測るため)。
+                # Use the legacy rectangle for native XLD. / OpenCV 併用時は輪郭版の従来の矩形を使う。
                 return np.float64(_halcon_rectangularity(
-                    _rasterise_contour(c, cv["shape"])))
+                    _rasterise_contour(c, cv["shape"]), check_sampled=not _HAS_CV))
+            pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
             if kind == "moment_xld":
                 # ★領域版と**同じ頭打ちが輪郭版にも在った**(2026-09-26)。
                 # 直した op の双子を見落とすと、穴が半分残る。
@@ -3388,15 +3395,26 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                             " A placeholder is used only when the angle is undefined.")
             if metric == "eccentricity":
                 _op.doc += " 短軸がゼロの場合も知らせを出す。 A zero minor axis also triggers a warning."
-        if shape == "xld" and out_sort in (FEATURE, "match") and kind != "length":
+        if shape == "xld" and kind == "num_points":
             _op.doc += ("\n\n空または点数不足なら知らせを出し、従来の代替値を返す。"
                         " An empty contour or too few points triggers a warning and returns the legacy placeholder.")
+        if shape == "xld" and out_sort in (FEATURE, "match") and kind not in ("length", "num_points"):
+            _op.doc += ("\n\n空または点数不足なら従来の代替値を返す。"
+                        " An empty contour or too few points returns the legacy placeholder.")
+            if kind == "elliptic_axis":
+                _op.doc += " 一直線上の点は ValueError。 Collinear points raise ValueError."
+            if kind == "orientation":
+                _op.doc += (" 一直線上でも異なる点が十分なら OpenCV による従来の角度を返す。"
+                            " With enough distinct collinear points, return the legacy OpenCV angle.")
             if kind in ("orientation", "elliptic_axis"):
-                _op.doc += (" 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。"
-                            " Collinear points raise ValueError. An unresolved principal direction warns"
-                            " alongside the measured angle.")
-            elif kind not in ("diameter", "num_points"):
-                _op.doc += " 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning."
+                _op.doc += (" 主軸を区別できないときは角度に知らせを添える。"
+                            " An unresolved principal direction warns alongside the measured angle.")
+            if kind in ("area", "circularity", "compactness", "convexity", "diameter", "rectangularity"):
+                _op.doc += (" OpenCV が無い環境では代替値に知らせを添える。"
+                            " Without OpenCV, the placeholder comes with a warning.")
+            if kind in ("area", "circularity", "compactness", "convexity", "rectangularity"):
+                _op.doc += (" OpenCV が無い環境では面積ゼロの場合も知らせを出す。"
+                            " Without OpenCV, zero enclosed area also triggers a warning.")
         ops_out.append(_op)
         # Keep the implementation function before wrapping it in ``Op``.  ``Op``
         # is a public constructor contract, and callers may supply a compatible

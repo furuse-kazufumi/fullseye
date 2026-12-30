@@ -12,11 +12,12 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_xld.chain.jpg">orientation_xld: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>對最大輪廓擬合橢圓(<code style="color:#22d3bf">cv2.fitEllipse</code>)所得的<b>主軸角 θ / 180</b>(θ 從欄軸起<b>在螢幕上逆時針</b>量測,列向下,折疊到 [0, 180) 度)。與區域版 <code style="color:#22d3bf">orientation_region</code> 規約相同(乘以 180 即為度)。HALCON 的 <code style="color:#22d3bf">orientation_xld</code>(Calculate the orientation of contours or polygons.)以 -π..π 弧度回傳同方向的角(以最遠點決定朝向),這裡是折疊到 180 度並正規化到 [0,1) 的版本。</p>
-<p>當擬合所得兩軸長度相等或接近時，角度可能取決於頂點間距和捨入誤差。</p>
-<p>★直到 2026-11-03 一直原樣使用 <code style="color:#22d3bf">cv2.fitEllipse</code> 的角,回傳的是<b>短軸的、螢幕上順時針的角</b>(= 90 - θ)(逆時針轉 20 度的棒得到 0.389 = 70 度,只有 45 度碰巧一致)。</p>
-<p>擬合只使用<b>頂點</b>(不看邊的中間)。不同的點少於 5 個的輪廓(例如只有 4 個角的矩形)無法確定橢圓,因此改由所圍面積的矩求得。</p>
-<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
-<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 共線點無法確定橢圓，會引發 ValueError。 輪廓無法確定主軸方向時，會在回傳實測角度的同時發出警告。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>輪郭点に当てた楕円の両軸が等しいか近いと、点の刻みや丸めで角度が変わる。</p>
+<p>★2026-11-03 まで <code style="color:#22d3bf">cv2.fitEllipse</code> の角をそのまま使っていて、<b>短軸の、画面上で時計回りの角</b> (= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。</p>
+<p>当てはめは<b>頂点</b>に対して行う(辺の途中は見ない)。異なる点が 5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p>空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder. 一直線上でも異なる点が十分なら OpenCV による従来の角度を返す。 With enough distinct collinear points, return the legacy OpenCV angle. 主軸を区別できないときは角度に知らせを添える。 An unresolved principal direction warns alongside the measured angle.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

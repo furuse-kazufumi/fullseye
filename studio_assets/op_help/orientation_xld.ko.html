@@ -12,11 +12,12 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_xld.chain.jpg">orientation_xld: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>가장 큰 윤곽에 타원을 피팅(<code style="color:#22d3bf">cv2.fitEllipse</code>)한 <b>주축 각 θ / 180</b>(θ는 열 축에서 <b>화면상 반시계 방향</b>, 행은 아래 방향, [0, 180)도로 접음). 영역 버전 <code style="color:#22d3bf">orientation_region</code>과 같은 규약(180을 곱하면 도). HALCON의 <code style="color:#22d3bf">orientation_xld</code>(Calculate the orientation of contours or polygons.)는 같은 방향의 각을 -π..π 라디안으로 반환하므로(가장 먼 점으로 방향 결정), 이것은 180도로 접어 [0,1)로 정규화한 버전이다.</p>
-<p>맞춘 두 축의 길이가 같거나 비슷하면 각도가 꼭짓점 간격과 반올림에 따라 달라질 수 있다.</p>
-<p>★2026-11-03까지 <code style="color:#22d3bf">cv2.fitEllipse</code>의 각을 그대로 써서 <b>단축의, 화면상 시계 방향의 각</b>(= 90 - θ)을 반환했다(반시계 방향 20도 막대에서 0.389 = 70도, 45도만 우연히 일치).</p>
-<p>피팅은 <b>꼭짓점</b>에 대해서만 한다(변의 중간은 보지 않는다). 서로 다른 점이 5개 미만인 윤곽(네 모서리뿐인 직사각형 등)은 타원이 정해지지 않으므로, 둘러싼 면적의 모멘트로 구한다.</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
-<p>윤곽이 비었거나 점이 너무 적으면 경고와 기존 대체값을 반환합니다. 일직선 위의 점은 타원을 정할 수 없어 ValueError가 발생합니다. 윤곽으로 주축 방향을 정할 수 없으면 측정한 각도와 함께 경고를 반환한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>輪郭点に当てた楕円の両軸が等しいか近いと、点の刻みや丸めで角度が変わる。</p>
+<p>★2026-11-03 まで <code style="color:#22d3bf">cv2.fitEllipse</code> の角をそのまま使っていて、<b>短軸の、画面上で時計回りの角</b> (= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。</p>
+<p>当てはめは<b>頂点</b>に対して行う(辺の途中は見ない)。異なる点が 5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p>空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder. 一直線上でも異なる点が十分なら OpenCV による従来の角度を返す。 With enough distinct collinear points, return the legacy OpenCV angle. 主軸を区別できないときは角度に知らせを添える。 An unresolved principal direction warns alongside the measured angle.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

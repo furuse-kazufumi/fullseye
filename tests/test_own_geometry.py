@@ -1,5 +1,7 @@
 """Analytic geometry checks for the registered operators / 登録演算を解析解と照合する。"""
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -61,6 +63,53 @@ def test_collinear_ellipse_is_rejected(opencv):
     t = np.arange(7, dtype=float)
     with pytest.raises(ValueError, match="collinear"):
         _apply(_contour(np.column_stack((t, 2 * t))), "elliptic_axis_xld")
+
+
+@pytest.mark.parametrize("policy", [None, "raise"])
+@pytest.mark.parametrize("name, expected", [
+    ("area_center_xld", [0.0, 6.0, 9.0]),
+    ("circularity_xld", 0.0),
+    ("compactness_xld", 1.0),
+    ("convexity_xld", 0.0),
+    ("eccentricity_xld", [1.0, 1.0, 0.0]),
+    ("hx_dist_ellipse_contour", 0.5942795870332103),
+    ("hx_dist_ellipse_points", 1.0),
+    ("hx_fit_circle_contour", 0.016606845595839324),
+    ("moments_xld", 0.0),
+    ("rectangularity_xld", 5 / 7),
+    ("xg_elliptic_axis", 1e6),
+])
+def test_opencv_line_measurements_keep_baseline_value_and_notice(opencv, name, expected, policy):
+    t = np.arange(9, dtype=float)
+    contour = {"shape": (41, 37), "cs": [np.column_stack((t + 2, 2 * t + 1))]}
+    before = mark()
+    with warnings.catch_warnings(record=True) as notices:
+        warnings.simplefilter("always")
+        actual = fs.apply(contour, name, 0.73, 0.23, on_error=policy)
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=0)
+    assert not notices
+    assert not events_since(before)
+
+
+@pytest.mark.parametrize("policy", [None, "raise"])
+@pytest.mark.parametrize("points", [
+    np.column_stack((np.arange(9) + 2, 2 * np.arange(9) + 1)),
+    np.array([[2, 3], [5, 6], [8, 9], [8, 3], [5, 6], [2, 9]]),
+])
+def test_opencv_orientation_keeps_baseline_fit(opencv, points, policy):
+    import cv2
+
+    # OpenCV perturbs singular fits. / OpenCV は特異な当てはめに摂動を加える。
+    cv2.setRNGSeed(1)
+    _, (d1, d2), angle = cv2.fitEllipse(points[:, ::-1].astype(np.float32))
+    expected = (-(angle + (90 if d1 < d2 else 0)) % 180) / 180
+    cv2.setRNGSeed(1)
+    before = mark()
+    with warnings.catch_warnings(record=True) as notices:
+        warnings.simplefilter("always")
+        assert fs.apply(_contour(points), "orientation_xld", on_error=policy) == expected
+    assert not notices
+    assert not events_since(before)
 
 
 @pytest.mark.parametrize("name", ["projective_trans_image", "projective_trans_image_size", "projective_trans_region"])

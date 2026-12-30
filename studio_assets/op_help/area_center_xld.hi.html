@@ -12,10 +12,11 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/area_center_xld.chain.jpg">area_center_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>सबसे अधिक points वाले contour से घिरे polygon का क्षेत्रफल और centroid 3-component vector <code style="color:#22d3bf">(क्षेत्रफल [px²], centroid row [px], centroid column [px])</code> के रूप में लौटाता है — HALCON के <code style="color:#22d3bf">area_center_xld</code> (Area and center of gravity (centroid) of contours and polygons.) के 4 मानों में से, orientation flag PointOrder को छोड़कर 3 मान।</p>
-<p>क्षेत्रफल shoelace formula से, और centroid points का औसत नहीं बल्कि <b>घिरे हुए क्षेत्रफल का centroid</b> है। <code style="color:#22d3bf">match</code> डेटा प्रकार के 1-D vector के रूप में लौटता है (<code style="color:#22d3bf">area_center</code> जैसा आकार)।</p>
-<p>★2026-09-26 तक केवल क्षेत्रफल, image के कुल pixels से भाग देकर, एक scalar के रूप में लौटता था (<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)।</p>
-<p><code style="color:#22d3bf">a</code> और <code style="color:#22d3bf">b</code> उपयोग नहीं होते। 3 या अधिक points वाला कोई contour न हो तो 0 (scalar) लौटता है।</p>
-<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। घिरा हुआ क्षेत्रफल शून्य होने पर भी चेतावनी मिलती है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>面積はシューレース公式(靴紐公式)、重心は点の平均ではなく<b>囲まれた面積の重心</b>。<code style="color:#22d3bf">match</code> データ種の 1 次元ベクトルで返す(<code style="color:#22d3bf">area_center</code> と同じ形)。</p>
+<p>★2026-09-26 まで面積だけを画像の全画素数で割った 1 スカラーを返していた(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。点が 3 個以上の輪郭が無いときは 0(スカラー)を返す。</p>
+<p>空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder. OpenCV が無い環境では代替値に知らせを添える。 Without OpenCV, the placeholder comes with a warning. OpenCV が無い環境では面積ゼロの場合も知らせを出す。 Without OpenCV, zero enclosed area also triggers a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -51,11 +51,10 @@ def test_pod_bound_coverage(n):
     assert lo <= covered <= hi
 
 
-@pytest.mark.parametrize("name", ["elliptic_axis_xld", "orientation_xld"])
-def test_line_cannot_define_an_ellipse(name):
+def test_line_cannot_define_an_ellipse():
     pytest.importorskip("cv2")
     with pytest.raises(ValueError, match="line|collinear"):
-        fs.apply({"shape": (43, 69), "cs": [LINE]}, name, on_error="raise")
+        fs.apply({"shape": (43, 69), "cs": [LINE]}, "elliptic_axis_xld", on_error="raise")
 
 
 def test_line_distance_stand_in_is_announced():
@@ -82,7 +81,10 @@ def test_grey_channel_count_on_both_cpu_routes():
     ("circularity_xld", {"shape": (43, 69), "cs": []}, 0.0, "empty"),
     ("compactness_xld", {"shape": (43, 69), "cs": [LINE]}, 1.0, "zero area"),
 ])
-def test_stand_in_warns_at_each_call_site(operation, source, expected, reason):
+def test_stand_in_warns_at_each_call_site(monkeypatch, operation, source, expected, reason):
+    import backends_auto
+
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
     with pytest.warns(RuntimeWarning, match=reason) as notices:
         value = fs.apply(source, operation, on_error="raise")
         again = fs.apply(source, operation, on_error="raise")

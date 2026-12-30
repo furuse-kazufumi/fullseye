@@ -12,11 +12,12 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_xld.chain.jpg">orientation_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>सबसे बड़े कंटूर पर फ़िट किए गए दीर्घवृत्त (<code style="color:#22d3bf">cv2.fitEllipse</code>) का <b>मुख्य अक्ष कोण θ / 180</b> (θ स्तंभ अक्ष से <b>स्क्रीन पर वामावर्त</b> मापा गया, पंक्तियाँ नीचे की ओर, [0, 180) डिग्री में मोड़ा गया)। क्षेत्र संस्करण <code style="color:#22d3bf">orientation_region</code> जैसा ही नियम (180 से गुणा करने पर डिग्री)। HALCON का <code style="color:#22d3bf">orientation_xld</code> (Calculate the orientation of contours or polygons.) उसी दिशा का कोण -π..π रेडियन में लौटाता है (सबसे दूर के बिंदु से दिशा तय), इसलिए यह 180 डिग्री पर मोड़ा और [0,1) में सामान्यीकृत संस्करण है।</p>
-<p>जब फ़िट किए गए अक्षों की लंबाइयाँ समान या लगभग समान हों, तो कोण शीर्षों की दूरी और राउंडिंग पर निर्भर हो सकता है।</p>
-<p>★2026-11-03 तक <code style="color:#22d3bf">cv2.fitEllipse</code> का कोण जस का तस इस्तेमाल होता था और <b>लघु अक्ष का, स्क्रीन पर दक्षिणावर्त कोण</b> (= 90 - θ) लौटता था (वामावर्त 20 डिग्री घुमाई छड़ पर 0.389 = 70 डिग्री; केवल 45 डिग्री संयोग से मेल खाता था)।</p>
-<p>फ़िट केवल <b>शीर्ष बिंदुओं</b> पर होता है (किनारे के बीच के बिंदु नहीं देखे जाते)। 5 से कम अलग बिंदुओं वाला कंटूर (जैसे केवल 4 कोनों वाला आयत) दीर्घवृत्त तय नहीं करता, इसलिए घिरे क्षेत्रफल के मोमेंट से निकाला जाता है।</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
-<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। समरेखीय बिंदु दीर्घवृत्त निर्धारित नहीं कर सकते, इसलिए ValueError मिलता है। यदि रूपरेखा से प्रधान दिशा तय नहीं होती, तो मापा गया कोण चेतावनी के साथ लौटता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>輪郭点に当てた楕円の両軸が等しいか近いと、点の刻みや丸めで角度が変わる。</p>
+<p>★2026-11-03 まで <code style="color:#22d3bf">cv2.fitEllipse</code> の角をそのまま使っていて、<b>短軸の、画面上で時計回りの角</b> (= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。</p>
+<p>当てはめは<b>頂点</b>に対して行う(辺の途中は見ない)。異なる点が 5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p>空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder. 一直線上でも異なる点が十分なら OpenCV による従来の角度を返す。 With enough distinct collinear points, return the legacy OpenCV angle. 主軸を区別できないときは角度に知らせを添える。 An unresolved principal direction warns alongside the measured angle.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

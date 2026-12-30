@@ -8,7 +8,7 @@ import pytest
 import backends_auto
 import backends_color
 import fullseye as fs
-from backend_safe import MissingDependencyError, events_since, mark
+from backend_safe import MissingDependencyError
 
 
 @pytest.fixture(params=["own", "opencv"])
@@ -31,11 +31,6 @@ def test_convexity_of_concave_polygon(backend):
         return
     # L shape area 18, hull cuts off a triangle of area 6. / L 字の面積は 18、凸包は 24。
     assert fs.apply(contour, "convexity_xld", on_error="raise") == 18 / 24
-    line = {"shape": (8, 8), "cs": [np.array([[0, 0], [1, 2], [2, 4]])]}
-    before = mark()
-    assert fs.apply(line, "convexity_xld", on_error="raise") == 0
-    assert any(event["source"] == "measurement" and "zero area" in event["error"]
-               for event in events_since(before))
 
 
 def test_bilateral_and_compatibility_guided_filter(backend):

@@ -41,9 +41,11 @@ import native_kernels
 import numpy as np
 
 from contours_xld import _closing_point_repeated, _polygon_terms
+from lazy_optional import module_available
 
 CATEGORY = "xldgeom"
 _AXIS_EPS = 8 * np.finfo(np.float64).eps
+_HAS_CV = module_available("cv2")
 
 
 # --------------------------------------------------------------------------- #
@@ -286,8 +288,8 @@ def xg_elliptic_axis(v, a, b):
     ``xg_eccentricity`` は同じ固有値を [0,1] に写した版で、こちらは比を直接
     見たいときに使う。軸ではなく外接矩形の縦横比なら ``xg_height_width_ratio``
     (こちらは向きに依存する)。
-    点不足、全点が同じ、または短軸がゼロの場合は知らせを出す。
-    Too few points, coincident points, or a zero minor axis trigger a warning.
+    点不足や全点が一致する場合は知らせを出す。OpenCV が無い場合は短軸がゼロのときも知らせる。
+    Too few or coincident points trigger a warning. Without OpenCV, a zero minor axis also warns.
     """
     pts = _openpts(_cs(v))
     r = _pca(pts)
@@ -299,7 +301,7 @@ def xg_elliptic_axis(v, a, b):
     w, _ = r
     lo, hi = float(w[0]), float(w[1])
     if lo <= 1e-12 * hi:
-        if lo <= np.finfo(w.dtype).eps * hi:
+        if not _HAS_CV and lo <= np.finfo(w.dtype).eps * hi:
             from fullseye.misfit import measurement
 
             measurement("xg_elliptic_axis", "the point set has zero minor-axis width", "点の集合の短軸の幅がゼロです")

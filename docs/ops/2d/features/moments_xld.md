@@ -42,7 +42,7 @@ M20, M02, and M11 of contours or polygons.）が返す M20/M02/M11 の 3 成分�
 
 ``a``, ``b`` は未使用。
 
-空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
+空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder.
 
 ## 詳しい使い方ガイド
 

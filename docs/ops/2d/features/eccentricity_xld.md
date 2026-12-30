@@ -46,7 +46,7 @@ contours or polygons.）**と同じ 3 値・同じ式**。
 点数が足りない、面積が 0 のときは円の値 ``(1, 1, 0)`` を返す。cv2 が無い環境では ``MissingDependencyError`` で止まる。
 ``a``, ``b`` は未使用。
 
-空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
+空または点数不足なら従来の代替値を返す。 An empty contour or too few points returns the legacy placeholder.
 
 ## 詳しい使い方ガイド
 

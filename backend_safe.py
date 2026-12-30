@@ -237,25 +237,6 @@ def _set_notice(m, notice) -> None:
                 e["notice"] = notice
 
 
-@contextmanager
-def _collect_warnings(texts):
-    """:func:`record` の警告を *texts* へ集める。None なら今までどおりその場で出す。
-
-    Append the warnings of :func:`record` to *texts* inside the block; None gives them on the spot as before.
-    """
-    prev = getattr(_TL, "texts", None)
-    _TL.texts = texts
-    try:
-        yield
-    finally:
-        _TL.texts = prev
-
-
-def _collecting() -> bool:
-    """この糸の外側の呼び出しが警告を集めているか。 / Whether an outer call of this thread collects the warnings."""
-    return getattr(_TL, "texts", None) is not None
-
-
 def _fmt_exc(exc) -> str:
     """``"Type: message"`` — never raises, even for an exception whose ``__str__`` is broken."""
     try:
