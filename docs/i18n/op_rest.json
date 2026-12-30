@@ -5344,7 +5344,7 @@
    "hi": "एक scalar (Area, Row, Column) नहीं ढो सकता, इसलिए यह ``match`` डेटा प्रकार (1-D vector, ``ncc_locate`` जैसा आकार) लौटाता है — बाकी region feature ops से यही अंतर है। Region खाली हो तो ``(0, (H-1)/2, (W-1)/2)`` (क्षेत्रफल शून्य, केंद्र = image केंद्र के pixel coordinates) लौटता है — fail-soft।\n\n★2026-09-26 तक तीनों components image size से भाग देकर 0–1 के मान (area ratio, normalised centroid) थे। अब pixels में हैं (``docs/hardening/dimensional-features-were-normalised.md``)। Normalised मान चाहिए तो क्षेत्रफल को ``H*W``, row को ``H-1`` और column को ``W-1`` से भाग दें।\n\n``a`` और ``b`` उपयोग नहीं होते।\n\n?????:\n    FsValueError: image ??? NaN / inf ????? ???"
   },
   "2d/count_obj": {
-   "fp": "c2401c0305dd",
+   "fp": "fc979bd54cd4",
    "en": "``a``, ``b`` are unused.\n\nThe default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to ``fullseye.apply`` to report both counts when 4- and 8-connectivity differ.\n\nThe record of each stage keeps the grey formula used for a colour picture and the border rule of a smoothing. No warning is given for them.\n\nMCP keeps both counts and by default tells you when they still differ after parts under 20 pixels are left out.",
    "zh": "``a``、``b`` 未使用。\n\n默认只计数 8 连通分量。向 ``fullseye.apply`` 传入 ``check_connectivity=True``，可在 4 连通与 8 连通计数不同时提示两个值。\n\n各处理阶段的记录会保留彩色图像所用的灰度公式和平滑的边界规则，不会给出警告。\n\nMCP 会记录两个计数；默认在排除小于 20 像素的部分后仍不同时给出提示。",
    "tw": "``a``、``b`` 未使用。\n\n預設只計數 8 連通元件。向 ``fullseye.apply`` 傳入 ``check_connectivity=True``，可在 4 連通與 8 連通計數不同時提示兩個值。\n\n各處理階段的紀錄會保留彩色影像所用的灰階公式和平滑的邊界規則，不會給出警告。\n\nMCP 會記錄兩個計數；預設在排除小於 20 像素的部分後仍不同時給出提示。",

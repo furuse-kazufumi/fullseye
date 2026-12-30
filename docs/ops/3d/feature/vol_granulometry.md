@@ -21,7 +21,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Pore and particle size distribution from digital local thickness.
+Pore and particle size distribution from the local thickness of voxels.
 
 This approximation to opening granulometry thresholds the
 :func:`vol_local_thickness` map at each diameter ``2r``. The fraction of

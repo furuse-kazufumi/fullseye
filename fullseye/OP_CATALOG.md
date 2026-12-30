@@ -1162,7 +1162,7 @@ _計 4083 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `convexity_xld` (halcon: `convexity_xld`) `contour → feature` GPU: なし — 最大の輪郭について凸性 ``輪郭の面積 / 凸包の面積`` を計算する (``cv2.convexHull`` + ``cv2.contourArea``)。cv2 が無い環境では ``MissingDependencyError`` で止まる(2026-10-25 までは常に 1.0 = 完全凸を返していた)。HALCON の ``convexity_xld`` （Shape factor for the convexity of contours or polygons.）に相当。 · 例: `gallery2d_features`
 - `count_channels` (halcon: `count_channels`) `color → feature` GPU: なし — 画像のチャンネル数を数える。HALCON の ``count_channels``（画像のチャンネル 数を数える）に相当。 · 例: `gallery2d_features`
 - `count_contours` (halcon: `count_obj`) `contour → feature` GPU: なし — 輪郭（オブジェクト）の本数を返す特徴量。HALCON の ``count_obj``（Number of objects in a tuple.）に相当。 · 例: `gallery2d_features`
-- `count_obj` (halcon: `count_obj`) `region → feature` GPU: 鎖の中だけ(lbl_count_obj) — 8 連結の前景成分を数える。a と b は未使用。 Count 8-connected foreground parts. · 例: `gallery2d_features`, `mcp_task_score`, `run_tiled_large_image`
+- `count_obj` (halcon: `count_obj`) `region → feature` GPU: 鎖の中だけ(lbl_count_obj) — 連結成分の個数を数える(``ndimage.label``、既定 8 連結)。HALCON の ``count_obj``/``connection`` の既定と同じ 8 連結を採用しており、斜めに 接する 2 つの塊は 1 個として数える(4 連結にすると過剰カウントになる例 =セルカウントで実測 342 個 vs 327 個、コード内コメント参照)。HALCON の ``count_obj``（Number of objects in a tuple.）に相当。 · 例: `gallery2d_features`, `mcp_task_score`, `run_tiled_large_image`
 - `cv_cc_count` (halcon: `connection`) `region → feature` GPU: 鎖の中だけ(lbl_cv_cc_count) — 連結成分数のカウント(1 スカラー特徴量、OpenCV 実装)。二値領域中の連結成分(前景の塊)の個数を数える —— 背景ラベル分の 1 を引いてから返す。 · 例: `gallery2d_features`, `genspark_external_review`
 - `cv_good_features` `image → feature` GPU: なし — Shi-Tomasi 法による高品質コーナー検出(1 スカラー特徴量、OpenCV 実装)。cv_min_eigen と同じ最小固有値基準でコーナーらしさを評価し、非極大抑制と最小距離フィルタで間引いた上位のコーナーを検出する —— ここでは検出できた個数だけを返す(0 個なら 0)。 · 例: `gallery2d_features`
 - `cv_hough_circles` (halcon: `hough_circles`) `image → feature` GPU: なし — Hough 変換による円検出(1 スカラー特徴量、OpenCV 実装)。エッジの勾配情報を使う HOUGH_GRADIENT 法で円の中心・半径を投票検出する —— ここでは検出できた円の個数だけを返す(0 個なら 0)。 · 例: `gallery2d_features`
@@ -2119,11 +2119,11 @@ _計 4083 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `vol_euler_number` `voxel → measurement` GPU: なし — Euler characteristic of a binary volume, split into its three Betti numbers. · 例: `ct_porosity_and_fibre_morphometry`
 - `vol_frangi` `voxel → voxel` GPU: あり(許可リスト) — 3-D Frangi vesselness — multiscale tubular-structure enhancement. · 例: `vessel_metrology`, `volume_downsampling`
 - `vol_gradient_magnitude` `voxel → voxel` GPU: あり(許可リスト) — 3-D Sobel gradient magnitude ``sqrt(gz**2 + gy**2 + gx**2)``. · 例: `vessel_metrology`
-- `vol_granulometry` `voxel → measurement` GPU: なし — Pore and particle size distribution from digital local thickness. · 例: `ct_porosity_and_fibre_morphometry`
+- `vol_granulometry` `voxel → measurement` GPU: なし — Pore and particle size distribution from the local thickness of voxels. · 例: `ct_porosity_and_fibre_morphometry`
 - `vol_hessian_blobness` `voxel → voxel` GPU: あり(許可リスト) — Blob-like (spherical) response from the Hessian eigenvalues at one *scale*. · 例: `vessel_metrology`
 - `vol_local_maxima` `voxel → points` GPU: あり(許可リスト) — 3-D local-maxima (peak) detection. · 例: `molecule_atom_count`, `vessel_metrology`
 - `vol_local_std` `voxel → voxel` GPU: あり(許可リスト) — Unbiased local standard deviation inside a cubic window. · 例: `ct_porosity_and_fibre_morphometry`
-- `vol_local_thickness` `voxel → voxel` GPU: なし — Digital local thickness map estimated from inscribed balls. · 例: `ct_porosity_and_fibre_morphometry`
+- `vol_local_thickness` `voxel → voxel` GPU: なし — Local thickness map of a voxel volume, estimated from inscribed balls. · 例: `ct_porosity_and_fibre_morphometry`
 - `vol_orientation_coherence` `voxel → voxel` GPU: なし — How strongly the local structure points **one way** (3-D structure tensor). · 例: `ct_porosity_and_fibre_morphometry`
 - `vol_sato` `voxel → voxel` GPU: あり(許可リスト) — 3-D Sato tubeness — the simpler two-eigenvalue line filter. · 例: `vessel_metrology`
 

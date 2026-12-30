@@ -1,10 +1,10 @@
-# Proposed 1.4.2 convention notices
+# Proposed 1.4.3 convention notices
 
 Use the resolved operator, bindings and effective policy. A runtime notice uses facts already available during argument binding, routing or calculation. Reuse a recorded event or an already computed scalar or result field when that proves a change. Skip a notice when the cheap check gives equality or leaves the effect unknown. Each call gets one notice per distinct change across the facade, wrapper and backend. Reuse a notice already emitted by the selected route. Publish the preserving call and its measured parity before enabling a new notice.
 
 ## Call contracts and release answers
 
-`python -m tools.conv_gate --check-call-contracts` checks call contracts against the 1.4.2 pin. It reports the number and share of shipped IDs whose Python bodies execute during the small call corpus. The denominator includes registry, n-ary, typed ledger, algorithm, fslib and realrun IDs. Aliases sharing an executed body count separately. Use the release gate for answer changes.
+`python -m tools.conv_gate --check-call-contracts` checks call contracts against the 1.4.3 pin. It reports the number and share of shipped IDs whose Python bodies execute during the small call corpus. The denominator includes registry, n-ary, typed ledger, algorithm, fslib and realrun IDs. Aliases sharing an executed body count separately. Use the release gate for answer changes.
 
 Master CI runs the answer gate before tagging. It checks out the highest reachable stable release tag from a prior commit and compares two trusted source trees in the same Python environment. The gate builds inputs in a fresh case folder and replays the same bytes in the other tree's case folder. It compares values, dtypes, shapes, fields, refusals and generated file contents. Integer and label values are exact. Float and complex components use a relative tolerance of `2.3e-10` with zero absolute tolerance, preserving NaN locations, infinity and signed zero. Documented wall-clock fields in `inspection_dataset` retain their field and type checks. The `select_rows` snapshot uses the public selection and its explanations.
 

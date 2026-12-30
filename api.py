@@ -3107,29 +3107,36 @@ def _dtype_scale(dtype, lo, hi):
     dtype's maximum. Whichever branch runs, the conversion is recorded.
     既知のセンサー型は型の最大値で割り、それ以外の 0 / 1 は型だけ変える。
     """
-    s = _DTYPE_FULL_SCALE.get(dtype.name)
+    s = _DTYPE_FULL_SCALE.get(_dtype_facts(dtype)[0])
     if s is not None:
         return s
     if lo >= 0 and hi <= 1:
         return 1.0                                   # already contract-valued; only the dtype is off
-    return float(np.iinfo(dtype).max)
+    return float(_dtype_facts(dtype)[1])
+
+
+@lru_cache(maxsize=32)
+def _dtype_facts(dtype):
+    """Name, largest value and ledger slot of a dtype, worked out once / 型の名前・最大値・台帳の区分を 1 度だけ求める。"""
+    return dtype.name, 1 if dtype.kind == "b" else int(np.iinfo(dtype).max), f"dtype:{dtype.name}"
 
 
 def _record_picture_conversion(name, dtype, out_kind, scale, lo=0, hi=0, *, array=None):
     """Record the conversion and tell its scale / 写真の型変換とその尺度を記録する。"""
     # A 16-bit picture without a sensor-shaped range gets the plain text of 1.4.2, not the advice about its scale.
     # センサーらしい値域でない 16-bit の絵には、尺度の助言でなく 1.4.2 と同じ文を出す。
-    ordinary_16bit = dtype == np.uint16 and not _bs._possible_sensor_ceiling(array, hi)
+    dtype_name, full, slot = _dtype_facts(dtype)
+    plain = dtype_name == "uint8" or (dtype_name == "uint16" and not _bs._possible_sensor_ceiling(array, hi))
     if dtype.kind == "b":
         how, notice, conditions = "bool -> float64 {0,1}", None, ()
     else:
-        divisor = int(np.iinfo(dtype).max) if scale != 1 else 1
-        how = f"{dtype} -> float64 (/{divisor})"
-        notice, conditions = (None, ()) if ordinary_16bit else _bs.integer_picture_notice(dtype, lo, hi, divisor)
+        divisor = full if scale != 1 else 1
+        how = f"{dtype_name if dtype.isnative else dtype} -> float64 (/{divisor})"
+        notice, conditions = (None, ()) if plain else _bs.integer_picture_notice(dtype, lo, hi, divisor)
     details = f"dtype_converted: {how}; the contract is float64 in [0,1]"
     if notice:
         details += ". " + notice["en"]
-    _bs.record(name, ValueError(details), out_kind, source="input", slot=f"dtype:{dtype.name}",
+    _bs.record(name, ValueError(details), out_kind, source="input", slot=slot,
                notice=notice, conditions=conditions)
 
 

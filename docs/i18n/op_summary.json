@@ -1589,13 +1589,13 @@
    "hi": "Contours (objects) की संख्या लौटाने वाला feature। HALCON के ``count_obj`` (Number of objects in a tuple.) के समकक्ष है।"
   },
   "2d/count_obj": {
-   "fp": "92b6161eee5e",
-   "en": "Count 8-connected foreground components.",
-   "zh": "统计前景的 8 连通分量。",
-   "tw": "統計前景的 8 連通元件。",
-   "ko": "전경의 8 연결 성분 수를 셉니다.",
-   "de": "Zählt getrennte Regionen im Vordergrund mit 8er-Nachbarschaft.",
-   "hi": "अग्रभूमि के 8-संयोजित घटकों की गिनती करता है।"
+   "fp": "d2d0f61dc96c",
+   "en": "Counts the number of connected components (``ndimage.label``, default 8-connectivity). Uses 8-connectivity, the same default as HALCON's ``count_obj``/``connection``, so two blobs touching diagonally are counted as one (an example where switching to 4-connectivity causes over-counting -- measured cell counts of 342 vs. 327; see the in-code comment). Equivalent to HALCON's ``count_obj`` (Number of objects in a tuple.).",
+   "zh": "统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。",
+   "tw": "統計連通成分的個數(``ndimage.label``,預設 8 連通)。採用與 HALCON 的 ``count_obj``/``connection`` 預設相同的 8 連通,因此對角相接的兩個團塊會被算成 1 個(若改為 4 連通會導致計數過多的例子——細胞計數實測為 342 個 vs 327 個,參見程式碼內註解)。相當於 HALCON 的 ``count_obj``(Number of objects in a tuple.)。",
+   "ko": "연결 성분의 개수를 센다(``ndimage.label``, 기본 8-연결). HALCON의 ``count_obj``/``connection``의 기본값과 같은 8-연결을 채택하고 있어, 대각선으로 맞닿은 두 덩어리를 1개로 센다(4-연결로 하면 과다 계수되는 예 = 세포 계수 실측 342개 vs 327개, 코드 내 주석 참조). HALCON의 ``count_obj``(Number of objects in a tuple.)에 해당.",
+   "de": "Zählt die Anzahl zusammenhängender Komponenten (``ndimage.label``, standardmäßig 8-Konnektivität). Verwendet dieselbe 8-Konnektivität wie der Standard von HALCONs ``count_obj``/``connection``, sodass zwei diagonal berührende Klumpen als einer gezählt werden (ein Beispiel, bei dem 4-Konnektivität zu Überzählung führt -- gemessene Zellzahlen von 342 gegenüber 327, siehe Kommentar im Code). Entspricht HALCONs ``count_obj`` (Number of objects in a tuple.).",
+   "hi": "Connected components की संख्या गिनता है (``ndimage.label``, default 8-connectivity)। HALCON के ``count_obj``/``connection`` के default जैसी ही 8-connectivity अपनाई गई है, इसलिए तिरछे छूने वाले 2 टुकड़ों को 1 गिना जाता है (4-connectivity से ज़्यादा गिनती हो जाती है, उदाहरण = cell count में मापा गया 342 बनाम 327, code के अंदर का comment देखें)। HALCON के ``count_obj`` (Number of objects in a tuple.) के समकक्ष है।"
   },
   "2d/cv_adaptive_gauss": {
    "fp": "a4dd1b4b5236",
@@ -11915,7 +11915,7 @@
    "hi": "3-D Sobel gradient magnitude ``sqrt(gz**2 + gy**2 + gx**2)``।"
   },
   "3d/vol_granulometry": {
-   "fp": "feb4ce3fb922",
+   "fp": "446d9846d88d",
    "ja": "離散的な局所肉厚から求めた気孔径・粒径の分布。",
    "zh": "由离散局部厚度计算的孔径和粒径分布。",
    "tw": "由離散局部厚度計算的孔徑和粒徑分布。",
@@ -11960,7 +11960,7 @@
    "hi": "cubic window के अंदर unbiased local standard deviation।"
   },
   "3d/vol_local_thickness": {
-   "fp": "7a1dac0b5b89",
+   "fp": "7c224cfa285d",
    "ja": "内接球から推定した離散的な局所肉厚マップ。",
    "zh": "从内接球估算的离散局部厚度图。",
    "tw": "從內接球估算的離散局部厚度圖。",

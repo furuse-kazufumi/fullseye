@@ -19,7 +19,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Digital local thickness map estimated from inscribed balls.
+Local thickness map of a voxel volume, estimated from inscribed balls.
 
 The ideal local thickness is the diameter of the largest inscribed ball
 covering a foreground voxel. This implementation measures EDT distances to

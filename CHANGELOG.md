@@ -35,6 +35,9 @@ Leave them out and nothing changes.
 - `check_connectivity=True` for `count_obj`, `blob_count`, `connect_and_holes`, `cv_cc_count` and `blob_label` says when parts that touch only at a
   corner change the count. MCP checks this by itself and gives both counts.
 - `signal_local_std(..., return_mask=True)` also says which values lie so near an end that part of their window is mirrored.
+- `check_connectivity=True` for `connection_opts` too, `run_stepwise(upto=...)` for the engine, `ModbusRtuChannel.read(stop=...)`, and
+  `windows("force-close", pid=..., confirm=...)`.
+- `gray_features`, `area_center_gray` and `blob_label` can be called as `fullseye.<name>`.
 - `--output-depth 8|16|float` for the command line, and `--method`, `--weights`, `--border`, `--full-scale`, `--connectivity`,
   `--check-connectivity` and `--params`.
 - `vol_granulometry` adds `diameter_uncertainty` to its result.

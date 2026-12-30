@@ -145,7 +145,7 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
-        assert len(rows) == 4076
+        assert len(rows) == 4077
         assert sum(bool(row.get("requires")) for row in rows) == 471
         assert _requires_fingerprint(rows) == (
             "8e7654c185670cde4a78ea72108001294218b19914d02329c02766753095a460"

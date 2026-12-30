@@ -1153,6 +1153,26 @@
    "halcon": 1017,
    "poc": 320,
    "tests": 59543
+  },
+  {
+   "version": "1.4.3",
+   "tag": "v1.4.3",
+   "date": "2026-12-31",
+   "registry": 937,
+   "nary": 17,
+   "color": 12,
+   "ledger": 3111,
+   "ledger_families": 65,
+   "index": 4077,
+   "index_tiers": [
+    "color",
+    "ledger",
+    "nary",
+    "registry"
+   ],
+   "halcon": 1017,
+   "poc": 320,
+   "tests": 60702
   }
  ]
 }

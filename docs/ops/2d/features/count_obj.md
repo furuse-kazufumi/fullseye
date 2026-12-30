@@ -35,7 +35,13 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-8 連結の前景成分を数える。a と b は未使用。 Count 8-connected foreground parts.
+連結成分の個数を数える(``ndimage.label``、既定 8 連結)。HALCON の
+``count_obj``/``connection`` の既定と同じ 8 連結を採用しており、斜めに
+接する 2 つの塊は 1 個として数える(4 連結にすると過剰カウントになる例
+=セルカウントで実測 342 個 vs 327 個、コード内コメント参照)。HALCON の
+``count_obj``（Number of objects in a tuple.）に相当。
+
+``a``, ``b`` は未使用。
 
 既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree.
 

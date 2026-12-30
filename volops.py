@@ -1265,7 +1265,7 @@ def _c4_3d(n: int) -> float:
 
 
 def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
-    """Digital local thickness map estimated from inscribed balls.
+    """Local thickness map of a voxel volume, estimated from inscribed balls.
 
     The ideal local thickness is the diameter of the largest inscribed ball
     covering a foreground voxel. This implementation measures EDT distances to
@@ -1476,7 +1476,7 @@ def vol_euler_number(vol_binary, connectivity=26):
 
 
 def vol_granulometry(vol_binary, radii=None, spacing=None):
-    """Pore and particle size distribution from digital local thickness.
+    """Pore and particle size distribution from the local thickness of voxels.
 
     This approximation to opening granulometry thresholds the
     :func:`vol_local_thickness` map at each diameter ``2r``. The fraction of

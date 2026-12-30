@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• Underlying return: <code style="color:#22d3bf">中央径</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Pore and particle size distribution from digital local thickness.</p>
+<p>Pore and particle size distribution from the local thickness of voxels.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <p>This approximation to opening granulometry thresholds the <code style="color:#22d3bf">vol_local_thickness</code> map at each diameter <code style="color:#22d3bf">2r</code>. The fraction of foreground at or above that diameter gives the size distribution; its negative increment gives the mass in each interval. Discrete openings can give different values. For a 3-voxel cube at radii 1, 1.5, 2, this function gives 1, 1, 1 and discrete ball openings give 0.259, 0.704, 0.</p>
 <p>局所肉厚を直径 <code style="color:#22d3bf">2r</code> でしきい値処理し、残る前景の割合を求める。離散球による開処理とは値が異なり、幅 3 の立方体で半径 1, 1.5, 2 の場合は 1, 1, 1 に対して開処理では 0.259, 0.704, 0 となる。</p>

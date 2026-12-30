@@ -4,7 +4,7 @@
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.vol_local_thickness(vol_binary, spacing=None, max_radius=None)</code> (to call the implementation directly, <code style="color:#22d3bf">import volops; volops.vol_local_thickness(vol_binary, spacing=None, max_radius=None)</code>; from the registry, <code style="color:#22d3bf">ops3d.get(&quot;vol_local_thickness&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Digital local thickness map estimated from inscribed balls.</p>
+<p>Local thickness map of a voxel volume, estimated from inscribed balls.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <p>The ideal local thickness is the diameter of the largest inscribed ball covering a foreground voxel. This implementation measures EDT distances to background voxel centres and uses radius steps of <code style="color:#22d3bf">min(spacing)</code>. It paints the discrete balls largest first and clips to the foreground. 真の局所肉厚はその点を覆う最大内接球の直径。この実装では背景ボクセルの中心までの距離を使い、最小ピッチ刻みの離散球で近似する。</p>
 <p>★<b>Distinct from <code style="color:#22d3bf">vol_wall_thickness</code></b>, which walks a single probe segment <code style="color:#22d3bf">p0 -&gt; p1</code> and returns a list of crossings.  This one is a *volume*, so the thickness of every feature is available at once and can be histogrammed.</p>

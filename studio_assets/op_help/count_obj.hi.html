@@ -12,7 +12,7 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/count_obj.chain.jpg">count_obj: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>अग्रभूमि के 8-संयोजित घटकों की गिनती करता है।</p>
+<p>Connected components की संख्या गिनता है (<code style="color:#22d3bf">ndimage.label</code>, default 8-connectivity)। HALCON के <code style="color:#22d3bf">count_obj</code>/<code style="color:#22d3bf">connection</code> के default जैसी ही 8-connectivity अपनाई गई है, इसलिए तिरछे छूने वाले 2 टुकड़ों को 1 गिना जाता है (4-connectivity से ज़्यादा गिनती हो जाती है, उदाहरण = cell count में मापा गया 342 बनाम 327, code के अंदर का comment देखें)। HALCON के <code style="color:#22d3bf">count_obj</code> (Number of objects in a tuple.) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
 <p>डिफ़ॉल्ट रूप से केवल 8-संयोजकता की गिनती होती है। <code style="color:#22d3bf">fullseye.apply</code> में <code style="color:#22d3bf">check_connectivity=True</code> देने पर 4 और 8 संयोजकता की गिनती अलग होने पर दोनों मान बताए जाते हैं।</p>
 <p>हर चरण के रिकॉर्ड में रंगीन इमेज का ग्रे सूत्र और स्मूदिंग का किनारा नियम रहता है। इसके लिए कोई चेतावनी नहीं आती।</p>
