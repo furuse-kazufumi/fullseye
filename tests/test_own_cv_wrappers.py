@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import fullseye as fs
+from backend_safe import MissingDependencyError
 from fullseye.opsearch import search_ops
 from lazy_optional import module_available
 
@@ -41,12 +42,14 @@ def test_adaptive_mean_rounds_the_replicated_window(a, b, expected):
     np.testing.assert_array_equal(_apply(image, "cv_adaptive_mean", a, b), [expected])
 
 
-def test_own_otsu_chooses_the_first_exact_tie():
+@pytest.mark.parametrize("policy", ["raise", "fallback"])
+def test_own_otsu_refuses_an_ambiguous_mask(policy):
     if module_available("cv2"):
         pytest.skip("requires OpenCV to be blocked")
     # Both splits give the same variance. / どちらの分割もクラス間分散は同じ。
     levels = np.array([[0., 1., 2.]]) / 255
-    np.testing.assert_array_equal(_apply(levels, "cv_otsu"), [[0, 1, 1]])
+    with pytest.raises(MissingDependencyError, match="opencv-python.*tied optimum"):
+        fs.apply(levels, "cv_otsu", on_error=policy)
 
 
 @pytest.mark.parametrize("steps,normalised", [(-1, False), (0, True), (1, True)])

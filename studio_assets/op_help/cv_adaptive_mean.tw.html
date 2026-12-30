@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_adaptive_mean.b.jpg">cv_adaptive_mean: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_adaptive_mean.inputs.jpg">cv_adaptive_mean: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
+<p>*圖中輸入均為灰階影像。請先用 <code style="color:#22d3bf">rgb1_to_gray</code> 轉換 RGB 影像。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>基於局部平均值的閾值二值化（adaptive threshold，mean 版本，OpenCV 實作）。以各像素鄰域的簡單平均值減去一個常數作為閾值 —— 在光照不均的影像上比全域閾值更穩定。</p>
-<p>相當於 HALCON 的 <code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)。實作為 <code style="color:#22d3bf">cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))</code> —— a 將局部視窗的大小(blockSize)在 3～15(奇數)範圍內、b 將從局部平均中減去的常數 C 在 0～10 範圍內調整(C 越大，被判為前景的像素越少)。</p>
+<p>以局部平均閾值將灰階影像二值化，可因應不均勻照明。</p>
+<p>OpenCV 和 SciPy 都先複製邊界像素，再對 8 位元影像計算局部平均值並四捨五入。視窗寬度為 <code style="color:#22d3bf">2*int(a*6)+3</code>，從平均值減去 <code style="color:#22d3bf">int(b*10)</code> 得到閾值，像素值大於閾值時為前景。b 增大可增加前景。RGB 影像先用 <code style="color:#22d3bf">rgb1_to_gray</code> 轉為灰階。</p>
 <p><b>邊界處理</b>：複製邊緣像素（最近鄰）（實測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>）。</p>
 <p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，全部像素都成為前景（1）</b>。過曝、被遮擋或沒有被攝物的影格會被報為「<b>缺陷 100%</b>」，因此應在上游判定是否均勻並加以剔除。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

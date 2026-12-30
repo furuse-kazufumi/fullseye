@@ -15,8 +15,7 @@
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>In Fullseye 1.4.x führt dieser Operator denselben Bilateralfilter wie bilateral_filter aus.</p>
-<p>a setzt das räumliche Sigma, b das Intensitäts-Sigma. Auch ohne OpenCV läuft derselbe Bilateralfilter. Für selbstgeführte Filterung mit lokaler linearer Regression dient dl_guided_filter (PyTorch).</p>
-<p>Am analytischen Sprung betrug der maximale absolute Fehler 1,8e-8 für OpenCV und 1,1e-16 für Fullseye.</p>
+<p>a und b setzen die räumliche und die Intensitäts-Standardabweichung. Die Ergebnisse von guided_filter und bilateral_filter sind mit und ohne OpenCV bis auf etwa 1e-7 gleich. Die Abweichung kommt von OpenCVs float32-Arithmetik. dl_guided_filter (PyTorch) bietet einen selbstgeführten Filter mit lokaler linearer Regression.</p>
 <p><b>Andere Implementierungen derselben Operation (gemessen; <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: Bei gleichen Eingaben und gleichen a, b beträgt der Unterschied im Inneren (relativ zum Wertebereich; unter 5e-3 gilt als gleich) <code style="color:#22d3bf">dl_guided_filter</code> 0.36. Warum die abweichenden sich unterscheiden (Knopf-Abbildung, Fenster, Rand, Quantisierung, andere Definition), steht in der Tabelle.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">Leitfaden zur Familie gallery2d_smoothing_rank</a></p>

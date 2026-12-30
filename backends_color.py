@@ -161,15 +161,14 @@ def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demos
     if not _HAS_CV:
         from gfx2d import raw_demosaic_bilinear
 
-        raw = opencv_fallback_raster(np.asarray(v, dtype=np.float64), channels=(1,))
-        if not raw.size or not np.isfinite(raw).all():
-            raise ValueError("cfa_to_rgb: expected a nonempty finite 2-D Bayer frame")
+        raw = opencv_fallback_raster(np.asarray(v, dtype=np.float64), channels=(1,), op="cfa_to_rgb")
+        raw = (_gray(raw) * 255).astype(np.uint8)
         h, w = raw.shape
         if min(h, w) < 3:
             return np.zeros((h, w, 3), dtype=np.float64)
         # 2 のべき乗で割ると 8 bit の平均と半整数の丸めが正確。
         # Scale by a power of two to keep the byte averages and half ties exact.
-        raw = (np.clip(raw, 0, 1) * 255).astype(np.uint8) / 256.0
+        raw = raw / 256.0
         even = np.pad(raw, ((0, h % 2), (0, w % 2)), mode="reflect")
         rgb = raw_demosaic_bilinear(even, ("BGGR", "GBRG", "RGGB", "GRBG")[phase])
         interior = np.floor(rgb[1:h - 1, 1:w - 1] * 256 + 0.5) / 255.0

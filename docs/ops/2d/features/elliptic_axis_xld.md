@@ -33,11 +33,24 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-最多点の輪郭の楕円について、長半径・短半径 [px] と、列軸から画面上で反時計回りの主軸角 [rad] を返す。
+最大の点数を持つ輪郭に楕円を当てはめ(``cv2.fitEllipse``)、``(Ra, Rb, Phi)`` を ``match`` データ種の 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径 [px]、``Phi`` は主軸の角(ラジアン、列軸から**画面上で反時計回り**・行は下向き、-π/2 より大きく π/2 以下)。HALCON の ``elliptic_axis_xld``（Parameters of the equivalent ellipse of contours or polygons.）と同じ 3 値。
 
-OpenCV があれば従来の fitEllipse、無ければ頂点に楕円制約付き最小二乗法を適用する。異なる頂点が 5 個未満なら面積モーメントを使う。共線・楕円を一意に定められない点配置ではエラーになることがあり、ほぼ円形なら角度は不安定。半径版の角度は (-π/2, π/2]。a、b は未使用。
+両軸が等しいか近いと、輪郭点の刻みや丸めで Phi が変わる。
 
-Fullseye は輪郭を中心化し、長手・横手方向の尺度をそろえ、直交分解で楕円を当てはめる。短半径の精度は入力座標に残る横幅に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
+★2026-11-03 まで Phi の**符号が逆**だった(``cv2.fitEllipse`` の角は画面上で時計回り。反時計回り 20 度の棒で -0.3505 rad)。
+
+領域版 ``elliptic_axis`` と同じ形。輪郭点への最小二乗当てはめなので、領域の
+モーメントからの値とは一致しない(30x70 の矩形で region (40.41, 17.31, 0.0) 対
+xld (44.53, 16.99, 0.0018))。
+
+★2026-09-26 まで短軸/長軸の比 1 スカラーを返していた
+(``docs/hardening/dimensional-features-were-normalised.md``)。
+
+``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0(スカラー)を返す。
+当てはめは**頂点**に対して行う(辺の途中は見ない)ので、直線の辺は途中にも点を置くこと。異なる点が
+5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメント(HALCON の定義)から
+求める: 半辺長 l1 の矩形で Ra = 2 l1 / sqrt(3)。
+cv2 が要る。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。 Collinear points raise ValueError. An unresolved principal direction warns alongside the measured angle.
 

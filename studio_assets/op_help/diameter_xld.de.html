@@ -12,8 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/diameter_xld.chain.jpg">diameter_xld: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Der Durchmesser der Kontur mit den meisten Punkten in Pixeln = der größte Abstand zweier Konturpunkte (die längste Sehne) — dieselbe Größe in derselben Einheit wie HALCONs <code style="color:#22d3bf">diameter_xld</code> (Maximum distance between two contour or polygon points.).</p>
-<p>Mit OpenCV bleibt die bisherige Berechnung über alle Punktpaare erhalten. Fullseye vergleicht in doppelter Genauigkeit die Paare auf der konvexen Hülle. a und b bleiben ungenutzt. Weniger als fünf Punkte liefern null.</p>
-<p>Extrem kleine oder große Koordinaten oder Maße können zu Unter- oder Überlauf führen. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
+<p>Mit und ohne OpenCV wird dieselbe Sehnenlänge berechnet. Bei weniger als fünf Konturpunkten ist das Ergebnis null. a und b sind unbenutzt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

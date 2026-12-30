@@ -15,8 +15,7 @@
 <p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Bilateral smoothing में पड़ोसी pixels का भार दूरी और तीव्रता के अंतर पर निर्भर है।</p>
-<p>फ़िल्टर 2 पिक्सेल त्रिज्या के वृत्त में औसत लेता है और सीमा पर अंतिम पिक्सेल दोहराए बिना प्रतिबिंब लेता है। a स्थानिक sigma (1–4) और b तीव्रता sigma (0.05–0.45) तय करता है। OpenCV के बिना Fullseye भार सीधे double precision में निकालता है। राउंडिंग और तीव्रता भार के सन्निकटन से परिणाम बदल सकता है।</p>
-<p>विश्लेषणात्मक स्टेप पर अधिकतम निरपेक्ष त्रुटि OpenCV में 1.8e-8 और Fullseye में 1.1e-16 थी।</p>
+<p>दो पिक्सेल की त्रिज्या वाले वृत्त में भारित औसत निकालता है और किनारे के पिक्सेल को दोहराए बिना प्रतिबिंब लेता है। a स्थानिक और b तीव्रता का मानक विचलन तय करता है। OpenCV के float32 चरणों के कारण bilateral_filter और guided_filter के परिणामों में OpenCV के साथ और बिना लगभग 1e-7 का अंतर है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

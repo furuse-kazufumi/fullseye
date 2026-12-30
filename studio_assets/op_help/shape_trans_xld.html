@@ -13,9 +13,8 @@
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/shape_trans_xld.inputs.jpg">shape_trans_xld: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>各輪郭の凸包を輪郭形式のまま返す。</p>
-<p>OpenCV があれば従来の cv2.convexHull、無ければ倍精度の単調連鎖を使う。頂点の開始位置は異なり得る。a、b は未使用。HALCON の変形モードのうち凸包のみを実装する。</p>
-<p>遠くの整数座標は原点を引いてから凸包を求め、元の整数頂点を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。</p>
+<p>輪郭の凸包(<code style="color:#22d3bf">cv2.convexHull</code>)を計算し、輪郭形式のまま返す(<code style="color:#22d3bf">shape_trans</code> の輪郭版)。HALCON の <code style="color:#22d3bf">shape_trans_xld</code>（Transform the shape of contours or polygons.）が持つ複数の変形モードのうち、凸包 1 種類のみを実装している(近似)。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。cv2 が無い環境では <code style="color:#22d3bf">MissingDependencyError</code>(何を入れればよいかを言う)で止まる —— 別の答えは返さない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

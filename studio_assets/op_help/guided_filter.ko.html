@@ -15,8 +15,7 @@
 <p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Fullseye 1.4.x에서는 bilateral_filter와 같은 양방향 평활화를 실행한다.</p>
-<p>a는 공간 시그마, b는 밝기 시그마를 설정한다. OpenCV가 없어도 bilateral_filter와 같은 경로를 쓴다. 국소 선형 회귀 자기 가이드 필터는 dl_guided_filter (PyTorch)를 호출한다.</p>
-<p>해석적 계단 영상의 최대 절대 오차는 OpenCV 1.8e-8, Fullseye 1.1e-16이었다.</p>
+<p>a는 공간 표준편차, b는 밝기 표준편차다. OpenCV 설치 여부에 따른 guided_filter와 bilateral_filter의 결과 차이는 float32 연산으로 약 1e-7이다. 국소 선형 회귀를 사용하는 자체 가이드 필터는 dl_guided_filter(PyTorch)에서 제공한다.</p>
 <p><b>같은 처리의 다른 구현(실측, <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 같은 입력·같은 a, b에서의 내부 차이(값 범위 대비 비율, 5e-3 미만이면 일치)는 <code style="color:#22d3bf">dl_guided_filter</code> 0.36. 어긋나는 이유(노브 매핑·창·가장자리·양자화·정의 차이)는 표에 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 패밀리 가이드</a></p>

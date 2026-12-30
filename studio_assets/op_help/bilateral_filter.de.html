@@ -15,8 +15,7 @@
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Der Bilateralfilter gewichtet Nachbarpixel nach räumlichem Abstand und Helligkeitsunterschied.</p>
-<p>Mittelt in einer Scheibe mit Radius 2 und spiegelt am Rand ohne Wiederholung des Randpixels. a setzt das räumliche Sigma (1–4), b das Intensitäts-Sigma (0,05–0,45). Ohne OpenCV berechnet Fullseye die Gewichte direkt in doppelter Genauigkeit. Rundung und angenäherte Intensitätsgewichte können das Ergebnis ändern.</p>
-<p>Am analytischen Sprung betrug der maximale absolute Fehler 1,8e-8 für OpenCV und 1,1e-16 für Fullseye.</p>
+<p>Bildet ein gewichtetes Mittel in einer Scheibe mit Radius 2 und spiegelt den Rand ohne Wiederholung des Randpixels. a und b setzen die räumliche und die Intensitäts-Standardabweichung. Die Ergebnisse von bilateral_filter und guided_filter sind mit und ohne OpenCV bis auf etwa 1e-7 gleich. Die Abweichung kommt von OpenCVs float32-Arithmetik.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">Leitfaden zur Familie gallery2d_smoothing_rank</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

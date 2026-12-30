@@ -11,10 +11,9 @@
 <p><b>阶段</b>(前置算子 → 本算子，从左到右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/convexity_xld.chain.jpg">convexity_xld: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>用点数最多的轮廓面积除以其凸包面积。</p>
-<p>没有 OpenCV 时使用双精度凸包与鞋带公式。两条路径均将凸包面积下限设为 1e-6 px²。a 和 b 未使用。轮廓少于三个点或面积为零时返回 0，并发出警告。</p>
-<p>在解析 L 形上，OpenCV 与 Fullseye 的凸性均精确等于 0.75。</p>
-<p>OpenCV 使用单精度凸包，细轮廓的分数可能不同。205 个样例中两种结果的最大差为 0.01044。与精确多边形面积比相比，Fullseye 的最大误差为 1.42e-10，OpenCV 为 0.01044，Fullseye 更接近真值。两个分数均在 [0,1] 内，因此差值的通用上界为 1。</p>
+<p>针对最大的轮廓，计算凸性 <code style="color:#22d3bf">轮廓面积 / 凸包面积</code>（<code style="color:#22d3bf">cv2.convexHull</code> + <code style="color:#22d3bf">cv2.contourArea</code>）。没有 cv2 时以 <code style="color:#22d3bf">MissingDependencyError</code> 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 <code style="color:#22d3bf">convexity_xld</code>（Shape factor for the convexity of contours or polygons.）。</p>
+<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 包围面积为零时也发出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

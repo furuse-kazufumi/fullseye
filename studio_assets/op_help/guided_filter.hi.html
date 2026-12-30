@@ -15,8 +15,7 @@
 <p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Fullseye 1.4.x में यह bilateral_filter वाली bilateral smoothing चलाता है।</p>
-<p>a स्थानिक sigma और b तीव्रता sigma तय करता है। OpenCV के बिना भी वही bilateral_filter मार्ग चलता है। स्थानीय रैखिक प्रतिगमन वाला self-guided filter चुनने के लिए dl_guided_filter (PyTorch) चलाएँ।</p>
-<p>विश्लेषणात्मक स्टेप पर अधिकतम निरपेक्ष त्रुटि OpenCV में 1.8e-8 और Fullseye में 1.1e-16 थी।</p>
+<p>a स्थानिक और b तीव्रता का मानक विचलन तय करता है। OpenCV के float32 चरणों के कारण guided_filter और bilateral_filter के परिणामों में OpenCV के साथ और बिना लगभग 1e-7 का अंतर है। स्थानीय रैखिक प्रतिगमन वाला स्व-निर्देशित फ़िल्टर dl_guided_filter (PyTorch) में मिलता है।</p>
 <p><b>उसी operation के दूसरे implementation (मापा गया; <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: एक ही input और एक ही a, b पर भीतरी अंतर (value range के अनुपात में; 5e-3 से कम = मेल) <code style="color:#22d3bf">dl_guided_filter</code> 0.36 है। जो मेल नहीं खाते उनका कारण (knob mapping, window, border, quantisation, अलग परिभाषा) table में लिखा है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>

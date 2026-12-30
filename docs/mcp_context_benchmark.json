@@ -36,8 +36,8 @@
     {
       "task": "recover projected fringe height",
       "tool_schema_tokens": 1499,
-      "response_tokens": 301,
-      "total_tokens": 1800,
+      "response_tokens": 300,
+      "total_tokens": 1799,
       "planned": true,
       "expected": "decode_fringe",
       "expected_rank": 1,

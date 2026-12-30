@@ -111,7 +111,7 @@
       "judge": "judge_match_position",
       "top_2": [
         "Measure — orientation angle of an elongated part",
-        "Measure — radius of a round part from its contour (elliptic Fourier)"
+        "Measure — orientation of a bar from its sub-pixel outline (orientation_xld)"
       ],
       "hit": false
     },
@@ -548,7 +548,7 @@
       "top_3": [
         "Inspect — image fidelity report of a noisy capture (PSNR / RMSE with conditions)",
         "Measure — sub-pixel shift between two images (phase correlation)",
-        "Inspect — perceptual colour difference ΔE*ab against a reference colour"
+        "Measure — ring radius by polar unwrapping"
       ],
       "family_hit": true,
       "op_hit": true

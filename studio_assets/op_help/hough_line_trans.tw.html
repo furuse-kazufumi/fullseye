@@ -14,9 +14,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hough_line_trans.inputs.jpg">hough_line_trans: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>將 Sobel 邊緣的直線 Hough 投票視覺化。</p>
-<p>a 設定邊緣閾值 (0.2–0.6)，b 未使用。欄代表法線角度，列代表有號距離。票數依最大值正規化，再雙線性縮放至輸入尺寸。輸出像素用於顯示。缺少 OpenCV 或 scikit-image 時由 Fullseye 完成投票及插值。半像素距離附近的捨入可能改變投票分箱。</p>
-<p>在解析階躍的法線角 0 和 -π/2 欄中，原路徑的最大絕對誤差為 0，Fullseye 為 3.5e-18。</p>
+<p>用於直線偵測的 Hough 變換累加器。先由 Sobel 梯度產生邊緣遮罩，用 <code style="color:#22d3bf">skimage.transform.hough_line</code> 計算累加器空間（角度×距離），歸一化後再縮放到與輸入相同的像素形狀後回傳（以影像的形式視覺化，而非累加器本身的座標系）。相當於 HALCON 的 <code style="color:#22d3bf">hough_line_trans</code>（Produce the Hough transform for lines within regions.）。</p>
+<p><code style="color:#22d3bf">a</code> 調整邊緣擷取的閾值(0.2～0.6)。<code style="color:#22d3bf">b</code> 未使用。半徑與角度解析度固定為 skimage 的預設值。</p>
 <p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>

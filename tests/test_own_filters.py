@@ -8,7 +8,7 @@ import pytest
 import backends_auto
 import backends_color
 import fullseye as fs
-from backend_safe import events_since, mark
+from backend_safe import MissingDependencyError, events_since, mark
 
 
 @pytest.fixture(params=["own", "opencv"])
@@ -25,6 +25,10 @@ def backend(request, monkeypatch):
 def test_convexity_of_concave_polygon(backend):
     points = np.array([[0, 0], [0, 6], [2, 6], [2, 2], [5, 2], [5, 0]])
     contour = {"shape": (8, 8), "cs": [points[::-1] + 10**12]}
+    if backend == "own":
+        with pytest.raises(MissingDependencyError, match="opencv-python"):
+            fs.apply(contour, "convexity_xld", on_error="raise")
+        return
     # L shape area 18, hull cuts off a triangle of area 6. / L 字の面積は 18、凸包は 24。
     assert fs.apply(contour, "convexity_xld", on_error="raise") == 18 / 24
     line = {"shape": (8, 8), "cs": [np.array([[0, 0], [1, 2], [2, 4]])]}
@@ -56,6 +60,10 @@ def test_hough_line_raster_at_zero_and_negative_normal(backend):
         pytest.importorskip("skimage")
     h, w = 97, 180
     image = np.broadcast_to(np.arange(w) >= 40, (h, w)).astype(float)
+    if backend == "own":
+        with pytest.raises(MissingDependencyError, match="scikit-image"):
+            fs.apply(image, "hough_line_trans", on_error="fallback")
+        return
     out = fs.apply(image, "hough_line_trans", on_error="raise")
     # At theta=0, the two Sobel edges vote at rho=39 and 40. At
     # theta=-pi/2, each image row casts exactly two votes at -row.
@@ -83,3 +91,10 @@ def test_bayer_demosaics_affine_rgb_planes(backend, phase, pattern):
     expected = np.pad(truth[1:-1, 1:-1], ((1, 1), (1, 1), (0, 0)), mode="edge")
     np.testing.assert_array_equal(demosaiced, expected / 255)
     np.testing.assert_array_equal(fs.apply(raw[:2] / 255, "cfa_to_rgb", a=a, on_error="raise"), 0)
+
+
+def test_hough_line_requires_scikit_image_with_opencv(monkeypatch):
+    pytest.importorskip("cv2")
+    monkeypatch.setattr(backends_auto, "_HAS_SK", False)
+    with pytest.raises(MissingDependencyError, match="scikit-image"):
+        fs.apply(np.eye(9, 13), "hough_line_trans", on_error="raise")

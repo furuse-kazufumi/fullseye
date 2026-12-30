@@ -39,11 +39,15 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Sobel エッジから直線 Hough 投票の可視化画像を作る。 / Visualise line Hough votes from Sobel edges.
+直線検出のための Hough 変換アキュムレータ。まず Sobel 勾配からエッジ
+マスクを作り、``skimage.transform.hough_line`` でアキュムレータ空間
+(角度×距離)を計算、正規化してから入力と同じ画素形状にリサイズして返す
+(アキュムレータそのものの座標系ではなく画像として可視化する形)。HALCON の
+``hough_line_trans``（Produce the Hough transform for lines within
+regions.）に相当。
 
-a はエッジ閾値 (0.2〜0.6)、b は未使用。列は法線角、行は符号付き距離。投票を最大値で正規化し、入力サイズへ双線形補間する。出力の画素は投票ビンの座標ではない。OpenCV と scikit-image が揃わない場合は Fullseye で投票と補間を行う。半画素付近で投票先が異なることがある。
-
-解析ステップの法線角 0 と -π/2 の列で、最大絶対誤差は従来経路 0、Fullseye 3.5e-18。 / For the normal-angle columns at 0 and -π/2 on the analytic step, maximum absolute errors were 0 on the legacy path and 3.5e-18 with Fullseye.
+``a`` がエッジ抽出の閾値(0.2〜0.6)を振る。``b`` は未使用。半径・角度分解能
+は skimage の既定値に固定されている。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

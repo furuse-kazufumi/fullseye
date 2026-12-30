@@ -12,8 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/diameter_xld.chain.jpg">diameter_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>सबसे अधिक points वाले contour का व्यास pixels में = दो contour points के बीच की अधिकतम दूरी (सबसे लंबी chord) — HALCON के <code style="color:#22d3bf">diameter_xld</code> (Maximum distance between two contour or polygon points.) जैसी ही मात्रा, उसी unit में।</p>
-<p>OpenCV वाले विन्यास में सभी बिंदु-युग्मों की पुरानी गणना रहती है। Fullseye उत्तल आवरण के युग्मों की तुलना दुहरी परिशुद्धता में करता है। a और b का उपयोग नहीं होता। पाँच से कम बिंदुओं पर शून्य लौटता है।</p>
-<p>अत्यंत छोटे या बड़े निर्देशांक या माप अंडरफ़्लो या ओवरफ़्लो कर सकते हैं। NaN और अनंत मान सामान्यतः अस्वीकृत हैं। allow_nonfinite के साथ भी Fullseye को सीमित मान चाहिए। तब OpenCV का व्यवहार बैकएंड पर निर्भर है।</p>
+<p>OpenCV के साथ और बिना वही जीवा गणना होती है। पाँच से कम बिंदुओं वाली रूपरेखा के लिए परिणाम शून्य है। a और b का उपयोग नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -8,8 +8,8 @@
 <p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Das erste Hu-Invariantenmoment eines Graustufenbildes (OpenCV <code style="color:#22d3bf">cv2.HuMoments(cv2.moments(...))[0,0]</code>). Ein auf dem Zentralmoment zweiter Ordnung basierendes Merkmal, das die rotations-, skalierungs- und translationsinvariante Streuung beschreibt, wenn man nicht eine binäre Form, sondern die Graustufenwerte selbst als Massenverteilung auffasst. Bei 1.0 gedeckelt.</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet. Beachten Sie, dass im Unterschied zu den üblichen Hu-Momenten zur Formbeschreibung binärer Regionen die Grauwerte direkt als Gewichte verwendet werden.</p>
+<p>Erstes invariantes Hu-Moment eines Graustufenbildes mit Intensitäten als Masse. Der Wert ist auf 1 begrenzt.</p>
+<p>OpenCV verwendet <code style="color:#22d3bf">cv2.HuMoments</code>. NumPy teilt die Summe der beiden zentralen Momente zweiter Ordnung durch das Quadrat der Gesamtintensität. Ist die Gesamtintensität null, lautet das Ergebnis null. Die Eingabe ist einkanalig. a und b sind unbenutzt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -13,8 +13,7 @@
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>오츠(Otsu)의 판별 분석법에 의한 전역 임계값 이진화(OpenCV 구현). sk_otsu와 같은 알고리즘이지만, 내부적으로 8비트로 양자화한 후 계산한다는 점이 다르다(결과가 약간 달라질 수 있다).</p>
-<p>HALCON의 <code style="color:#22d3bf">binary_threshold</code>에 해당한다. 구현은 <code style="color:#22d3bf">cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)</code>의 결과를 참거짓 값으로 변환한 것. a, b는 사용하지 않는다.</p>
-<p>OpenCV가 없으면 클래스 간 분산이 같은 경우 가장 낮은 바이트 임계값을 선택한다. OpenCV는 반올림으로 인해 다른 동률 임계값을 선택할 수 있다.</p>
+<p>8비트 영상을 Otsu 임계값으로 이진화한다. a와 b는 사용하지 않는다. 여러 마스크의 클래스 간 분산이 공동 최대이고 OpenCV가 없으면, 반올림으로 선택이 바뀔 수 있어 의존성 오류를 보고한다.</p>
 <p><b>같은 처리의 다른 구현(실측, <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 같은 입력·같은 a, b에서의 내부 차이(값 범위 대비 비율, 5e-3 미만이면 일치)는 <code style="color:#22d3bf">otsu</code> 0.007, <code style="color:#22d3bf">sk_otsu</code> 0.012. 어긋나는 이유(노브 매핑·창·가장자리·양자화·정의 차이)는 표에 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 패밀리 가이드</a></p>

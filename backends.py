@@ -70,6 +70,7 @@ _CV_ONLY_ALTERNATIVES = {
 }
 
 _CV_CUT_NOTE = "\n\nしきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。"
+_BYTE_TO_FLOAT = np.arange(256, dtype=np.float64) / 255
 
 
 def opencv_unavailable_hint(name):
@@ -165,6 +166,8 @@ def _u8(v):
     a = np.asarray(v, np.float64)
     if a.size:
         lo, hi = _tilestat.nanminmax(a)
+        if 0.0 <= lo and hi <= 1.0:
+            return (a * 255).astype(np.uint8)
         if hi > 1.0 or lo < 0.0:
             span = hi - lo
             if not math.isfinite(span):
@@ -739,17 +742,18 @@ DOCS: dict[str, str] = {
         "HALCON の `binary_threshold` に相当。実装は "
         "``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` の結果を"
         "真偽値化したもの。a, b は未使用。\n\n"
-        "OpenCV が無い場合はクラス間分散を最大にする最小のバイトしきい値を選び、OpenCV では丸めにより同点時に別のしきい値を選ぶことがある。"
+        "OpenCV が無い場合もクラス間分散を最大化する。異なるマスクを返すしきい値が同点なら、"
+        "丸めで選択が変わるため OpenCV を要求する。"
     ),
     "cv_adaptive_mean": (
-        "局所平均によるしきい値二値化(adaptive threshold、mean 版、OpenCV 実装)。"
+        "グレースケール画像を局所平均で二値化する(adaptive threshold、mean 版)。"
         "各画素の周辺の単純平均から定数を引いた値をしきい値として使う —— 照明ムラの"
         "ある画像で大域しきい値より安定する。\n\n"
         "HALCON の `dyn_threshold`(Segment an image using a local threshold.)に"
-        "相当。実装は ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, "
-        "THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a は局所窓の"
-        "サイズ(blockSize)を 3〜15(奇数)に、b は局所平均から引く定数 C を 0〜10 に"
-        "振る(C が大きいほど前景と判定される画素が減る)。"
+        "相当。OpenCV または SciPy で、端を複製した 8 bit 画像の局所平均を整数に丸める。"
+        "a は窓幅 ``2*int(a*6)+3``、b は平均から引く定数 ``int(b*10)``。"
+        "画素値がこのしきい値を超えれば前景になるため、b を大きくすると前景は減らない。"
+        "RGB は ``rgb1_to_gray`` で変換してから渡す。"
     ),
     "cv_adaptive_gauss": (
         "局所ガウス重み付き平均によるしきい値二値化(adaptive threshold、"
@@ -846,13 +850,13 @@ DOCS: dict[str, str] = {
         "強さ(鮮鋭化の度合い)を 0〜1 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_trunc": (
-        "階調の上側切り詰め(THRESH_TRUNC、OpenCV 実装)。指定値より明るい画素は"
+        "階調の上側切り詰め(THRESH_TRUNC)。指定値より明るい画素は"
         "すべてその値に丸め、それ以下の画素はそのまま —— ハイライトだけを潰す"
         "階調操作(暗部には触れない)。\n\n"
         "HALCON の `scale_image`(Scale the gray values of an image.)に相当"
-        "(近似。線形スケーリングではなく片側クリップ)。実装は "
-        "``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` —— a は切り詰め"
-        "レベルを 0〜1 に振る。b は未使用。"
+        "(近似。片側クリップ)。OpenCV があれば ``cv2.threshold``、"
+        "無ければ ``np.minimum(v, a)`` で各画素を a 以下にする。"
+        "a は切り詰めレベルを 0〜1 に振る。b は未使用。"
     ),
     "cv_dist": (
         "距離変換(distance transform、OpenCV 実装、L2/ユークリッド近似)。前景領域"
@@ -1010,6 +1014,7 @@ def _own_otsu(v, a, b):
     total = sum(level * count for level, count in enumerate(counts))
     weight = moment = threshold = best_num = 0
     best_den = 1
+    tied = False
     for level, count in enumerate(counts):
         if not count:
             continue
@@ -1019,8 +1024,14 @@ def _own_otsu(v, a, b):
         moment += level * count
         num = (size * moment - weight * total)**2
         den = weight * (size - weight)
-        if num * best_den > best_num * den:
+        order = num * best_den - best_num * den
+        if order > 0:
             best_num, best_den, threshold = num, den, level
+            tied = False
+        elif order == 0:
+            tied = True
+    if tied:
+        raise _bs.missing_dependency("cv2", "rounding can select a different Otsu mask at a tied optimum", "cv_otsu")
     # A single occupied bin leaves threshold zero. / 単一階調ではしきい値はゼロのまま。
     return (byte > threshold).astype(np.float64)
 
@@ -1048,22 +1059,13 @@ def _own_cv_filters(norm, binm):
     def spatial_laplace(v):
         return _bs.opencv_spatial_filter(v, ndi.laplace, mode="mirror")
 
-    def laplace_row_order(v):
-        p = np.pad(v, 1, mode="reflect")
-        return p[:-2, 1:-1] + p[1:-1, :-2] - 4 * v + p[1:-1, 2:] + p[2:, 1:-1]
+    laplace_kernel = np.array([[0., 1., 0.], [1., -4., 1.], [0., 1., 0.]])
 
     def laplacian(v, a, b):
-        response = np.abs(spatial_laplace(v))
-        if response.size == 0:
-            return response
-        # Only near norm's floor can summation roundoff change the scaling decision.
-        # 正規化の境界付近だけ、加算順の丸めがスケーリングの有無を変え得る。
-        roundoff = (16 * np.finfo(np.float64).eps) * np.max(np.abs(v))
-        if abs(response.max() - 1e-8) <= roundoff:
-            # OpenCV's four-neighbour stencil accumulates in row order.
-            # OpenCV の四近傍カーネルは行順に加算する。
-            response = np.abs(_bs.opencv_spatial_filter(v, laplace_row_order))
-        return norm(response)
+        # Accumulate in row order before normalising weak responses.
+        # 弱い応答を正規化する前に、行順で加算する。
+        response = _bs.opencv_spatial_filter(v, ndi.correlate, laplace_kernel, mode="mirror")
+        return norm(np.abs(response))
 
     def scharr(v, a, b):
         # Differentiate first to avoid cancelling weighted intensities on flat patches.
@@ -1077,7 +1079,7 @@ def _own_cv_filters(norm, binm):
     def median(v, a, b):
         k = side(a)
         if v.ndim == 3 and k > 5:
-            v = _bs.opencv_fallback_raster(v, channels=(1, 3, 4))
+            v = _bs.opencv_fallback_raster(v, channels=(1, 3, 4), op="cv_median")
         return _bs.opencv_spatial_filter(_u8(v), ndi.median_filter, size=k, mode="nearest").astype(np.float64) / 255
 
     return {
@@ -1292,7 +1294,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("cv_bilateral", "smoothing", "bilateral_filter", IMAGE, IMAGE,
              lambda v, a, b: cv2.bilateralFilter(v.astype(np.float32), 5, 0.05 + 0.4 * b, 1.0 + 3.0 * a).astype(np.float64)),
             ("cv_median", "rank", "median_image", IMAGE, IMAGE,
-             lambda v, a, b: cv2.medianBlur(_u8(v), 3 + 2 * int(a * 3)).astype(np.float64) / 255),
+             lambda v, a, b: _BYTE_TO_FLOAT[cv2.medianBlur(_u8(v), 3 + 2 * int(a * 3))]),
             ("cv_box", "smoothing", "mean_image", IMAGE, IMAGE,
              lambda v, a, b: cv2.blur(v, (3 + 2 * int(a * 3),) * 2)),
             ("cv_gaussian", "smoothing", "gauss_filter", IMAGE, IMAGE,
@@ -1375,16 +1377,16 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         else:
             own = _own_cv_filters(norm, binm)
 
-            def _fallback_first(fn, channels):
+            def _fallback_first(name, fn, channels):
                 def run(v, a, b):
-                    v = np.asarray(v, np.float64)
-                    if v.ndim != 2:
-                        v = _bs.opencv_fallback_raster(v, channels=channels)
+                    v = _bs.opencv_fallback_raster(np.asarray(v, np.float64), channels=channels,
+                                                   finite=name in {"cv_box", "cv_laplacian", "cv_scharr",
+                                                                   "cv_sharpen", "cv_trunc"}, op=name)
                     return fn(v, a, b)
                 run.__doc__ = fn.__doc__
                 return run
 
-            ops_out += [Op(n, c, h, i, o, _safe(_fallback_first(own[n], (1,) if REGION in (i, o) else None), o))
+            ops_out += [Op(n, c, h, i, o, _safe(_fallback_first(n, own[n], (1,) if REGION in (i, o) else None), o))
                         for n, c, h, i, o, _ in cv if n in own]
     except ImportError:
         pass                                              # cv2 absent: documented optional

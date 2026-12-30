@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_adaptive_mean.b.jpg">cv_adaptive_mean: つまみ b を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_adaptive_mean.inputs.jpg">cv_adaptive_mean: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
+<p>*グレースケール入力。RGB 画像は <code style="color:#22d3bf">rgb1_to_gray</code> で変換してから渡す。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>局所平均によるしきい値二値化(adaptive threshold、mean 版、OpenCV 実装)。各画素の周辺の単純平均から定数を引いた値をしきい値として使う —— 照明ムラのある画像で大域しきい値より安定する。</p>
-<p>HALCON の <code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)に相当。実装は <code style="color:#22d3bf">cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))</code> —— a は局所窓のサイズ(blockSize)を 3〜15(奇数)に、b は局所平均から引く定数 C を 0〜10 に振る(C が大きいほど前景と判定される画素が減る)。</p>
+<p>グレースケール画像を局所平均で二値化する(adaptive threshold、mean 版)。各画素の周辺の単純平均から定数を引いた値をしきい値として使う —— 照明ムラのある画像で大域しきい値より安定する。</p>
+<p>HALCON の <code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)に相当。OpenCV または SciPy で、端を複製した 8 bit 画像の局所平均を整数に丸める。a は窓幅 <code style="color:#22d3bf">2*int(a*6)+3</code>、b は平均から引く定数 <code style="color:#22d3bf">int(b*10)</code>。画素値がこのしきい値を超えれば前景になるため、b を大きくすると前景は減らない。RGB は <code style="color:#22d3bf">rgb1_to_gray</code> で変換してから渡す。</p>
 <p><b>端の扱い</b>: 端の画素を複製する(最近傍)(実測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>)。</p>
 <p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく全画素が前景(1)</b>になる。照明が飛んだ・遮られた・被写体が無いフレームは「<b>欠陥 100%</b>」として返るので、上流で「一様かどうか」を判定して弾くこと。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

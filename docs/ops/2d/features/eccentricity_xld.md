@@ -38,9 +38,13 @@ StructureFactor)`` を ``match`` データ種の 3 成分ベクトルで返す�
 ``eccentricity_xld``（Shape features derived from the ellipse parameters of
 contours or polygons.）**と同じ 3 値・同じ式**。
 
-OpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。
+★``Ra``/``Rb`` は**囲まれた面積の幾何モーメント**から導く。2026-09-26 まで
+``cv2.fitEllipse``(輪郭「点」への最小二乗当てはめ)を使っていて、細長い形で
+大きく外れていた —— 4x80 の棒で Anisometry 39.1 対 20.65。HALCON の定義は
+モーメント由来の方である。
 
-両経路とも短半径 Rb を 1e-9 px 以上、面積 A を 1e-9 px² 以上として計算する。下限未満では結果が倍率に依存する。自己交差で正定値共分散を得られない場合、Fullseye はエラーを返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
+点数が足りない、面積が 0 のときは円の値 ``(1, 1, 0)`` を返す。cv2 が無い環境では ``MissingDependencyError`` で止まる。
+``a``, ``b`` は未使用。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

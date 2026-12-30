@@ -15,8 +15,7 @@
 <p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>양방향 평활화는 공간 거리와 밝기 차이로 이웃 화소에 가중치를 준다.</p>
-<p>반경 2인 원판 안에서 평균을 내고, 경계 화소를 반복하지 않고 반사한다. a는 공간 시그마 (1–4), b는 밝기 시그마 (0.05–0.45)를 설정한다. OpenCV가 없으면 Fullseye가 배정밀도로 가중치를 직접 계산한다. 반올림과 밝기 가중치 근사로 결과에 차이가 생길 수 있다.</p>
-<p>해석적 계단 영상의 최대 절대 오차는 OpenCV 1.8e-8, Fullseye 1.1e-16이었다.</p>
+<p>반경 2인 원판에서 가중 평균을 구하고 가장자리 화소를 반복하지 않고 반사한다. a는 공간 표준편차, b는 밝기 표준편차다. OpenCV 설치 여부에 따른 bilateral_filter와 guided_filter의 결과 차이는 float32 연산으로 약 1e-7이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

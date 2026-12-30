@@ -524,20 +524,25 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     return w
 
 
-def opencv_fallback_raster(v, *, channels=None):
+def opencv_fallback_raster(v, *, channels=None, finite=False, op=None):
     """Match OpenCV's raster layout / OpenCV と同じ画像の軸構成に揃える。
 
-    OpenCV presents an H×W×1 raster as H×W, and single-channel kernels
-    reject other channel counts. / 1 チャンネル軸は取り除き、単チャンネル
-    専用の演算では他のチャンネル数を受け付けない。
+    OpenCV presents an H×W×1 raster as H×W. Refuse inputs outside the
+    verified fallback domain. / 1 チャンネル軸を取り除く。互換性を確認した
+    入力の範囲外では依存エラーを返す。
     """
+    if not v.size or (finite and not np.isfinite(v).all()):
+        raise missing_dependency("cv2", "the fallback requires a nonempty raster"
+                                 + (" with finite samples" if finite else ""), op)
     if v.ndim == 2:
         return v
     if v.ndim == 3 and v.shape[-1] == 1:
         return v[..., 0]
-    if v.ndim != 3 or v.shape[-1] == 0 or (channels and v.shape[-1] not in channels):
+    # The OpenCV 5 Python raster adapter accepts at most 128 channels.
+    # OpenCV 5 の Python 画像変換は最大 128 チャネルを受け付ける。
+    if v.ndim != 3 or v.shape[-1] > 128 or (channels and v.shape[-1] not in channels):
         expected = f"an image with channel count in {channels}" if channels else "an HxW or HxWxC image"
-        raise ValueError(f"Expected {expected}, got shape {v.shape}")
+        raise missing_dependency("cv2", f"the fallback expects {expected}, got shape {v.shape}", op)
     return v
 
 

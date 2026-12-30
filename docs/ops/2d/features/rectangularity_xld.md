@@ -38,13 +38,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 ``rectangularity_xld``（Shape factor for the rectangularity of contours or
 polygons.）**と同じ定義**。
 
-OpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。
+★2026-09-26 まで**最小外接回転矩形**(``cv2.minAreaRect``)との比だった ——
+似てはいるが別の測り方で、凹んだ形で系統的にずれる。
 
-塗った画素中心の一部がモーメント矩形から外れるか、輪郭の幅が約 3 画素未満なら、どちらの経路も警告する。単純多角形の連続形状を測るには、多角形の面積を最小面積外接矩形の面積で割る。
-
-自己交差でも Fullseye は偶奇塗りを評価し、符号付き面積が相殺する輪郭の内側を含める。一直線の輪郭は 0 を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
-
-比較した 732 件で両経路の差は最大 1。一直線の輪郭で、Fullseye は 0、OpenCV は 1 を返した。厳密な画素中心の塗りと独立したモーメント矩形を基準にすると、最大誤差は Fullseye が 0.05715、OpenCV が 1 で、Fullseye が基準に近かった。 / Across 732 comparisons the largest gap was 1, which is also the absolute bound. On a collinear contour, Fullseye gave 0 and OpenCV gave 1. Fullseye was closer to the exact pixel-centre fill scored against an independent moment rectangle. The maximum errors were 0.05715 for Fullseye and 1 for OpenCV.
+``a``, ``b`` は未使用。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

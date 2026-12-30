@@ -890,12 +890,12 @@ DOCS = {
      "にクリップ。"
  ),
  "xcv3_gray_hu1": (
-     "グレースケール画像の第 1 Hu 不変モーメント(OpenCV "
-     "``cv2.HuMoments(cv2.moments(...))[0,0]``)。画像を二値形状ではなく濃淡"
+     "グレースケール画像の第 1 Hu 不変モーメント。画像の濃淡"
      "そのものを質量分布とみなしたときの、回転・拡大縮小・平行移動に不変な"
      "広がり具合を表す特徴量(2 次の中心モーメントに基づく)。1.0 で頭打ち。\n\n"
-     "``a``, ``b`` は未使用。二値領域の形状記述に使う通常の Hu モーメントとは"
-     "異なり、濃淡値をそのまま重みとして使う点に注意。"
+     "OpenCV があれば ``cv2.HuMoments``、無ければ NumPy で 2 次中心モーメントの和を"
+     "総濃淡値の二乗で割る。総濃淡値がゼロの画像には 0 を返す。"
+     "濃淡値を重みとする単一チャネル画像を渡す。``a``, ``b`` は未使用。"
  ),
  "xcv3_sift_count": (
      "SIFT 特徴点数(OpenCV ``cv2.SIFT_create().detect``)。画像から検出された"
@@ -1018,9 +1018,7 @@ def _probe_cache_write(key, passed):
 
 def _own_gray_hu1(v, a, b):
     """First intensity-weighted Hu moment, capped at one / 濃淡重み付き第1 Hu モーメントを1で制限する。"""
-    image = np.asarray(v, np.float64)
-    if image.ndim != 2:
-        image = opencv_fallback_raster(image, channels=(1,))
+    image = opencv_fallback_raster(np.asarray(v, np.float64), channels=(1,), op="xcv3_gray_hu1")
     image = np.clip(image, 0, 1)
     mass = image.sum()
     if mass <= np.finfo(np.float64).eps:

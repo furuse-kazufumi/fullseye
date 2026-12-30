@@ -39,11 +39,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-画像を固定サイズのキャンバス上で台形に射影変換する。
+実装は ``projective_trans_image`` と同一(``kind: "projective"``)。
+名前は出力サイズを指定できることを示唆するが、このバックエンドでは
+出力キャンバスサイズは変更されず、``projective_trans_image`` と全く同じ
+台形歪みを返す(近似の限界、サイズ変更機能は再現されていない)。HALCON の
+``projective_trans_image_size``（Apply a projective transformation to an
+image and specify the output image size.）の代役。
 
-OpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。
-
-Fullseye は単位正方形上で台形射影を解くため、縦横比が大きい画像や幅・高さが 1 画素の画像にも使える。任意のほぼ特異なホモグラフィは固定台形演算の対象外。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
+``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。
 
 ## 詳しい使い方ガイド
 

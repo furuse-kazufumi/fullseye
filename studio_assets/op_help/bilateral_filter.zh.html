@@ -15,8 +15,7 @@
 <p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>双边平滑按空间距离和亮度差为邻近像素加权。</p>
-<p>在半径为 2 的圆盘内取加权平均，边界镜像时不重复边缘像素。a 设置空间 sigma (1–4)，b 设置亮度 sigma (0.05–0.45)。没有 OpenCV 时，Fullseye 用双精度直接计算权重。舍入与亮度权重的近似会带来差异。</p>
-<p>解析阶跃的最大绝对误差为 OpenCV 1.8e-8、Fullseye 1.1e-16。</p>
+<p>在半径为 2 的圆盘内计算加权平均，边界镜像时不重复边缘像素。a 是空间标准差，b 是亮度标准差。有无 OpenCV 时，bilateral_filter 和 guided_filter 的结果一致到约 1e-7，差异来自 OpenCV 的 float32 运算。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

@@ -1535,13 +1535,13 @@
    "hi": "Convexity ``area / convex-hull area`` (1 के जितना करीब, shape उतना convex)। ``skimage. measure.regionprops`` के ``area`` और ``area_convex`` का अनुपात। HALCON के ``convexity`` (Shape factor for the convexity of a region.) के समकक्ष है।"
   },
   "2d/convexity_xld": {
-   "fp": "655665a2baaa",
-   "en": "Divide the area of the contour with the most points by its convex hull area.",
-   "zh": "用点数最多的轮廓面积除以其凸包面积。",
-   "tw": "用點數最多的輪廓面積除以其凸包面積。",
-   "ko": "점이 가장 많은 윤곽선의 면적을 그 볼록 껍질의 면적으로 나눈다.",
-   "de": "Teilt die Fläche der Kontur mit den meisten Punkten durch die Fläche ihrer konvexen Hülle.",
-   "hi": "सबसे अधिक बिंदुओं वाले कंटूर का क्षेत्रफल उसके convex hull के क्षेत्रफल से भाग दें।"
+   "fp": "b103700064a1",
+   "en": "For the largest contour, computes convexity as ``contour area / convex hull area`` (``cv2.convexHull`` + ``cv2.contourArea``). Without cv2 it stops with ``MissingDependencyError`` (until 2026-10-25 it always returned 1.0 = fully convex). Corresponds to HALCON's ``convexity_xld`` (Shape factor for the convexity of contours or polygons.).",
+   "zh": "针对最大的轮廓，计算凸性 ``轮廓面积 / 凸包面积``（``cv2.convexHull`` + ``cv2.contourArea``）。没有 cv2 时以 ``MissingDependencyError`` 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。",
+   "tw": "針對最大的輪廓，計算凸性 ``輪廓面積 / 凸包面積``（``cv2.convexHull`` + ``cv2.contourArea``）。沒有 cv2 時以 ``MissingDependencyError`` 停止（2026-10-25 之前會永遠回傳 1.0 = 完全凸）。相當於 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。",
+   "ko": "가장 큰 윤곽선에 대해 볼록도 ``윤곽선 면적 / 볼록 껍질 면적``을 계산한다(``cv2.convexHull`` + ``cv2.contourArea``). cv2가 없는 환경에서는 ``MissingDependencyError``로 멈춘다(2026-10-25까지는 항상 1.0 = 완전 볼록을 반환했다). HALCON의 ``convexity_xld``(Shape factor for the convexity of contours or polygons.)에 해당.",
+   "de": "Für die größte Kontur wird die Konvexität als ``Konturfläche / Fläche der konvexen Hülle`` berechnet (``cv2.convexHull`` + ``cv2.contourArea``). Ohne cv2 hält der Operator mit ``MissingDependencyError`` an (bis zum 2026-10-25 gab er immer 1,0 = vollständig konvex zurück). Entspricht HALCONs ``convexity_xld`` (Shape factor for the convexity of contours or polygons.).",
+   "hi": "सबसे बड़े contour के लिए convexity ``contour area / convex hull area`` की गणना करता है (``cv2.convexHull`` + ``cv2.contourArea``)। cv2 न हो तो ``MissingDependencyError`` के साथ रुक जाता है (2026-10-25 तक यह हमेशा 1.0 = पूरी तरह convex लौटाता था)। HALCON के ``convexity_xld`` (Shape factor for the convexity of contours or polygons.) के समकक्ष है।"
   },
   "2d/cooc_feature_matrix": {
    "fp": "40921399b10c",
@@ -1607,13 +1607,13 @@
    "hi": "Local Gaussian-weighted mean से threshold binarisation (adaptive threshold, Gaussian संस्करण, OpenCV implementation)। cv_adaptive_mean जैसा ही ढाँचा, लेकिन local mean साधारण औसत के बजाय Gaussian-weighted औसत से लेता है, इसलिए window की सीमा के पास अचानक बदलाव कम आते हैं।"
   },
   "2d/cv_adaptive_mean": {
-   "fp": "cf00cdd45026",
-   "en": "Thresholding based on the local mean (adaptive threshold, mean variant, OpenCV implementation). Uses, as the threshold, the simple average of each pixel's neighborhood minus a constant - more stable than a global threshold on images with uneven illumination.",
-   "zh": "基于局部均值的阈值二值化（adaptive threshold，mean 版本，OpenCV 实现）。以各像素邻域的简单平均值减去一个常数作为阈值 —— 在光照不均的图像上比全局阈值更稳定。",
-   "tw": "基於局部平均值的閾值二值化（adaptive threshold，mean 版本，OpenCV 實作）。以各像素鄰域的簡單平均值減去一個常數作為閾值 —— 在光照不均的影像上比全域閾值更穩定。",
-   "ko": "국소 평균에 의한 임계값 이진화(adaptive threshold, mean 버전, OpenCV 구현). 각 화소 주변의 단순 평균에서 상수를 뺀 값을 임계값으로 사용한다 —— 조명이 불균일한 이미지에서 전역 임계값보다 안정적이다.",
-   "de": "Schwellenwertbildung basierend auf dem lokalen Mittelwert (adaptive threshold, mean-Variante, OpenCV-Implementierung). Verwendet als Schwellenwert den einfachen Mittelwert der Umgebung jedes Pixels abzüglich einer Konstante - stabiler als ein globaler Schwellenwert bei Bildern mit ungleichmäßiger Beleuchtung.",
-   "hi": "Local mean से threshold binarisation (adaptive threshold, mean संस्करण, OpenCV implementation)। हर pixel के आसपास के साधारण औसत में से एक constant घटाकर मिले मान को threshold बनाता है —— असमान रोशनी वाली images में global threshold से ज़्यादा स्थिर।"
+   "fp": "43d90284e15f",
+   "en": "Binarise a grayscale image with a local mean threshold. A local threshold can handle uneven lighting.",
+   "zh": "用局部平均阈值对灰度图像二值化，可适应不均匀照明。",
+   "tw": "以局部平均閾值將灰階影像二值化，可因應不均勻照明。",
+   "ko": "국소 평균 임계값으로 회색조 영상을 이진화한다. 조명이 불균일한 영상에 사용할 수 있다.",
+   "de": "Graustufenbilder anhand eines lokalen Mittelwerts binarisieren. Das Verfahren eignet sich für ungleichmäßige Beleuchtung.",
+   "hi": "स्थानीय औसत की सीमा से ग्रेस्केल चित्र को द्विआधारी बनाएँ। यह असमान रोशनी में भी काम करता है।"
   },
   "2d/cv_bilateral": {
    "fp": "9b55324602bd",
@@ -1850,13 +1850,13 @@
    "hi": "Top-hat transform (OpenCV implementation)। \"मूल image − opening परिणाम\" की गणना करके चमकीले background पर स्थित, structuring element से छोटे चमकीले features को ही निकालता है।"
   },
   "2d/cv_trunc": {
-   "fp": "be266fc29efc",
-   "en": "Upper-tone clipping (THRESH_TRUNC, OpenCV implementation). All pixels brighter than the specified value are clamped to that value, while pixels at or below it are left unchanged - a tonal operation that crushes only the highlights (does not touch the shadows).",
-   "zh": "高光阶调截断（THRESH_TRUNC，OpenCV 实现）。所有比指定值更亮的像素都会被截断为该值，其余像素保持不变 —— 一种只压缩高光而不触及暗部的阶调操作。",
-   "tw": "高光階調截斷（THRESH_TRUNC，OpenCV 實作）。所有比指定值更亮的像素都會被截斷為該值，其餘像素保持不變 —— 一種只壓縮高光而不觸及暗部的階調操作。",
-   "ko": "상위 계조 절단(THRESH_TRUNC, OpenCV 구현). 지정한 값보다 밝은 화소는 모두 그 값으로 잘라내고, 그 이하의 화소는 그대로 둔다 —— 하이라이트만을 뭉개는 계조 조작(어두운 부분은 건드리지 않는다).",
-   "de": "Obere Tonwertbeschneidung (THRESH_TRUNC, OpenCV-Implementierung). Alle Pixel, die heller als der angegebene Wert sind, werden auf diesen Wert begrenzt, während Pixel bei oder unter diesem Wert unverändert bleiben - eine Tonwertoperation, die nur die Lichter staucht (die Schatten bleiben unberührt).",
-   "hi": "Tone की ऊपरी truncation (THRESH_TRUNC, OpenCV implementation)। दिए गए मान से ज़्यादा चमकीले सभी pixels को उसी मान पर ले आता है, उससे नीचे के pixels वैसे ही रहते हैं —— केवल highlights को दबाने वाला tone operation (अँधेरे हिस्सों को नहीं छूता)।"
+   "fp": "1b5f33173e10",
+   "en": "Cap pixel intensities at the specified level (THRESH_TRUNC). Darker pixels keep their original intensities.",
+   "zh": "将像素亮度限制在指定值以内。较暗的像素保留原值。",
+   "tw": "將像素亮度限制在指定值以內。較暗的像素保留原值。",
+   "ko": "지정한 값으로 화소 밝기의 상한을 제한한다. 더 어두운 화소의 값은 그대로 유지한다.",
+   "de": "Pixelhelligkeiten nach oben begrenzen. Dunklere Pixel behalten ihren Wert.",
+   "hi": "पिक्सेल की चमक को दिए गए मान पर सीमित करें। गहरे पिक्सेल अपने मूल मान रखते हैं।"
   },
   "2d/dc_homomorphic": {
    "fp": "f1fb3c4a3105",
@@ -2219,13 +2219,13 @@
    "hi": "Region के equivalent ellipse (जिसका moment of inertia मेल खाता है) के ``(Ra, Rb, Phi)`` को ``match`` डेटा प्रकार के 3-component vector के रूप में लौटाता है —— ``Ra``/``Rb`` major radius और minor radius (**pixels** में) हैं, ``Phi`` principal axis का कोण है (radians, column axis से anticlockwise)। HALCON के ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.) वाले ही 3 मान।"
   },
   "2d/elliptic_axis_xld": {
-   "fp": "cd66722428d7",
-   "en": "Returns the major and minor semi-axes in pixels and the major-axis angle in radians counterclockwise on screen from the column axis for the contour with the most vertices.",
-   "zh": "对顶点最多的轮廓返回拟合椭圆的长、短半轴（像素）和主轴角（弧度，从列轴起在屏幕上逆时针）。",
-   "tw": "對頂點最多的輪廓傳回擬合橢圓的長、短半軸（像素）與主軸角（弧度，從欄軸起在畫面上逆時針）。",
-   "ko": "꼭짓점이 가장 많은 윤곽에 대해 장·단반경(픽셀)과 열 축에서 화면 반시계 방향으로 잰 주축 각(라디안)을 반환한다.",
-   "de": "Liefert für die Kontur mit den meisten Punkten große und kleine Halbachse in Pixeln sowie den Winkel der Hauptachse in Radiant gegen den Uhrzeigersinn ab der Spaltenachse.",
-   "hi": "सबसे अधिक शीर्षों वाले कंटूर की बड़ी और छोटी अर्ध-अक्ष पिक्सेल में और स्तंभ अक्ष से स्क्रीन पर वामावर्त मुख्य अक्ष का कोण रेडियन में लौटाता है।"
+   "fp": "23ad57cffaba",
+   "en": "Fits an ellipse to the contour with the most points (``cv2.fitEllipse``) and returns ``(Ra, Rb, Phi)`` as a 3-component ``match`` data kind vector — ``Ra``/``Rb`` are the semi-major and semi-minor axes [px], ``Phi`` the main-axis angle (radians, from the column axis **counter-clockwise on screen** with rows pointing down, greater than -π/2 and at most π/2). The same three values as HALCON's ``elliptic_axis_xld`` (Parameters of the equivalent ellipse of contours or polygons.).",
+   "zh": "对点数最多的那条轮廓拟合椭圆(``cv2.fitEllipse``),以 ``match`` 类型的 3 分量向量返回 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 为长半轴、短半轴 [px],``Phi`` 为主轴角(弧度,从列轴起**在屏幕上逆时针**,行向下,大于 -π/2 且不超过 π/2)。与 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)为相同的 3 个值。",
+   "tw": "對點數最多的那條輪廓擬合橢圓(``cv2.fitEllipse``),以 ``match`` 型別的 3 分量向量回傳 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 為長半軸、短半軸 [px],``Phi`` 為主軸角(弧度,從欄軸起**在螢幕上逆時針**,列向下,大於 -π/2 且不超過 π/2)。與 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)為相同的 3 個值。",
+   "ko": "점이 가장 많은 윤곽에 타원을 피팅(``cv2.fitEllipse``)하여 ``(Ra, Rb, Phi)``를 ``match`` 정렬의 3성분 벡터로 반환 —— ``Ra``/``Rb``는 장반경·단반경 [px], ``Phi``는 주축 각(라디안, 열 축에서 **화면상 반시계 방향**, 행은 아래 방향, -π/2보다 크고 π/2 이하). HALCON의 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)와 같은 3개 값.",
+   "de": "Passt an die Kontur mit den meisten Punkten eine Ellipse an (``cv2.fitEllipse``) und liefert ``(Ra, Rb, Phi)`` als 3-komponentigen Vektor der Sorte ``match`` — ``Ra``/``Rb`` sind große und kleine Halbachse [px], ``Phi`` der Hauptachsenwinkel (Radiant, von der Spaltenachse **auf dem Bildschirm gegen den Uhrzeigersinn**, Zeilen nach unten, größer als -π/2 und höchstens π/2). Dieselben drei Werte wie HALCONs ``elliptic_axis_xld`` (Parameters of the equivalent ellipse of contours or polygons.).",
+   "hi": "सबसे अधिक बिंदुओं वाले कंटूर पर दीर्घवृत्त फ़िट करता है (``cv2.fitEllipse``) और ``(Ra, Rb, Phi)`` को ``match`` सॉर्ट के 3-घटक सदिश के रूप में लौटाता है —— ``Ra``/``Rb`` अर्ध-दीर्घ और अर्ध-लघु अक्ष [px], ``Phi`` मुख्य अक्ष कोण (रेडियन, स्तंभ अक्ष से **स्क्रीन पर वामावर्त**, पंक्तियाँ नीचे की ओर, -π/2 से बड़ा और अधिकतम π/2)। HALCON के ``elliptic_axis_xld`` (Parameters of the equivalent ellipse of contours or polygons.) जैसे ही 3 मान।"
   },
   "2d/em_skeleton": {
    "fp": "2386e20fa264",
@@ -2887,13 +2887,13 @@
    "hi": "वृत्त detection के लिए Hough transform। Edge mask पर radius 4 से 19 (3 के अंतराल पर) वाले circle templates से ``skimage.transform.hough_circle`` की गणना करता है और सभी radius पर अधिकतम response को [0,1] में normalise करके लौटाता है। HALCON के ``hough_circle_trans`` (Return the Hough-Transform for circles with a given radius.) के समकक्ष है (HALCON radius स्पष्ट रूप से लेता है, लेकिन यहाँ एक तय range को पूरा आज़माने वाला सन्निकटन है)।"
   },
   "2d/hough_line_trans": {
-   "fp": "68013c72881c",
-   "en": "Visualise line Hough votes from Sobel edges.",
-   "zh": "将 Sobel 边缘的直线 Hough 投票可视化。",
-   "tw": "將 Sobel 邊緣的直線 Hough 投票視覺化。",
-   "ko": "Sobel 에지의 직선 Hough 투표를 시각화한다.",
-   "de": "Visualisiert die Hough-Stimmen für Geraden aus Sobel-Kanten.",
-   "hi": "Sobel किनारों से मिली रेखाओं के Hough वोट दिखाता है।"
+   "fp": "5d475563931e",
+   "en": "The Hough transform accumulator for line detection. First creates an edge mask from the Sobel gradient, computes the accumulator space (angle x distance) with ``skimage.transform.hough_line``, normalizes it, then resizes it to the same pixel shape as the input before returning (visualized as an image rather than in the accumulator's own coordinate system). Corresponds to HALCON's ``hough_line_trans`` (Produce the Hough transform for lines within regions.).",
+   "zh": "用于直线检测的 Hough 变换累加器。先由 Sobel 梯度生成边缘掩膜，用 ``skimage.transform.hough_line`` 计算累加器空间（角度×距离），归一化后再缩放到与输入相同的像素形状后返回（以图像的形式可视化，而非累加器本身的坐标系）。相当于 HALCON 的 ``hough_line_trans``（Produce the Hough transform for lines within regions.）。",
+   "tw": "用於直線偵測的 Hough 變換累加器。先由 Sobel 梯度產生邊緣遮罩，用 ``skimage.transform.hough_line`` 計算累加器空間（角度×距離），歸一化後再縮放到與輸入相同的像素形狀後回傳（以影像的形式視覺化，而非累加器本身的座標系）。相當於 HALCON 的 ``hough_line_trans``（Produce the Hough transform for lines within regions.）。",
+   "ko": "직선 검출을 위한 Hough 변환 누산기. 먼저 Sobel 그래디언트로 에지 마스크를 만들고, ``skimage.transform.hough_line``으로 누산기 공간(각도×거리)을 계산한 뒤 정규화하고, 입력과 같은 화소 형태로 리사이즈하여 반환한다(누산기 고유 좌표계가 아니라 이미지로서 시각화하는 형태). HALCON의 ``hough_line_trans``(Produce the Hough transform for lines within regions.)에 해당.",
+   "de": "Der Hough-Transformations-Akkumulator zur Linienerkennung. Erstellt zunächst aus dem Sobel-Gradienten eine Kantenmaske, berechnet den Akkumulatorraum (Winkel x Distanz) mit ``skimage.transform.hough_line``, normiert ihn und skaliert ihn dann auf dieselbe Pixelform wie die Eingabe, bevor er zurückgegeben wird (als Bild visualisiert statt im eigenen Koordinatensystem des Akkumulators). Entspricht HALCONs ``hough_line_trans`` (Produce the Hough transform for lines within regions.).",
+   "hi": "सीधी रेखा detection के लिए Hough transform accumulator। पहले Sobel gradient से edge mask बनाता है, ``skimage.transform.hough_line`` से accumulator space (कोण × दूरी) की गणना करता है, normalise करके इनपुट जैसे ही pixel shape में resize करके लौटाता है (accumulator के अपने coordinate system के बजाय image के रूप में दिखाने वाला रूप)। HALCON के ``hough_line_trans`` (Produce the Hough transform for lines within regions.) के समकक्ष है।"
   },
   "2d/hx_add_noise_contour": {
    "fp": "ff380eb588a2",
@@ -4363,13 +4363,13 @@
    "hi": "Hu के invariant moment नंबर 2 (``hu[1]``) का absolute value। HALCON के ``moments_region_central_invar`` (Geometric moments of regions.) के समकक्ष सन्निकटन (``moments_region_2nd_invar`` जहाँ Hu[0] इस्तेमाल करता है, यह Hu[1] इस्तेमाल करता है ―― दोनों में से कोई भी HALCON की अपनी relative invariant moments का सटीक विकल्प नहीं है)।"
   },
   "2d/moments_xld": {
-   "fp": "e5f0bf8227a6",
-   "en": "Returns a scalar approximation to (mu20 + mu02) / area² from the central area moments of the contour with the most vertices.",
-   "zh": "根据顶点最多的轮廓的面积中心矩返回 (mu20 + mu02) / 面积² 的标量近似。",
-   "tw": "根據頂點最多的輪廓的面積中心矩傳回 (mu20 + mu02) / 面積² 的純量近似。",
-   "ko": "꼭짓점이 가장 많은 윤곽의 면적 중심 모멘트로 (mu20 + mu02) / 면적²의 스칼라 근삿값을 반환한다.",
-   "de": "Liefert aus den zentralen Flächenmomenten der Kontur mit den meisten Punkten eine skalare Näherung für (mu20 + mu02) / Fläche².",
-   "hi": "सबसे अधिक शीर्षों वाले कंटूर के केंद्रीय क्षेत्रफल आघूर्णों से (mu20 + mu02) / क्षेत्रफल² का अदिश सन्निकटन लौटाता है।"
+   "fp": "3fdee432b6fc",
+   "en": "Computes a single scalar, ``(mu20+mu02)/area²``, from the raw moments of the contour (``cv2.moments``) — an approximation that composes into one value the three components M20/M02/M11 that HALCON's ``moments_xld`` (Geometric moments M20, M02, and M11 of contours or polygons.) returns (the individual directional components and M11 are lost).",
+   "zh": "从轮廓的原始矩（``cv2.moments``）计算单一标量 ``(mu20+mu02)/面积²``——这是把 HALCON ``moments_xld``（Geometric moments M20, M02, and M11 of contours or polygons.）返回的 M20/M02/M11 三个分量合成为一个值的近似（各方向分量及 M11 会丢失）。",
+   "tw": "從輪廓的原始矩（``cv2.moments``）計算單一純量 ``(mu20+mu02)/面積²``——這是把 HALCON ``moments_xld``（Geometric moments M20, M02, and M11 of contours or polygons.）回傳的 M20/M02/M11 三個分量合成為一個值的近似（各方向分量及 M11 會遺失）。",
+   "ko": "윤곽선의 원시 모멘트(``cv2.moments``)로부터 단일 스칼라 ``(mu20+mu02)/면적²``를 계산한다 — HALCON의 ``moments_xld``(Geometric moments M20, M02, and M11 of contours or polygons.)가 반환하는 M20/M02/M11 세 성분을 하나로 합성한 근사이다(개별 방향 성분과 M11은 손실됨).",
+   "de": "Berechnet einen einzelnen Skalar, ``(mu20+mu02)/Fläche²``, aus den rohen Momenten der Kontur (``cv2.moments``) — eine Annäherung, die die drei Komponenten M20/M02/M11, die HALCONs ``moments_xld`` (Geometric moments M20, M02, and M11 of contours or polygons.) zurückgibt, zu einem einzigen Wert zusammenfasst (die einzelnen Richtungskomponenten und M11 gehen verloren).",
+   "hi": "Contour के raw moments (``cv2.moments``) से ``cv2.moments`` नाम का एक अकेला scalar निकालता है ―― HALCON के ``moments_xld`` (Geometric moments M20, M02, and M11 of contours or polygons.) द्वारा लौटाए गए M20/M02/M11 के 3 components को 1 में मिलाने वाला सन्निकटन (अलग-अलग दिशा components और M11 खो जाते हैं)।"
   },
   "2d/monotony": {
    "fp": "3a5690db2382",
@@ -4453,13 +4453,13 @@
    "hi": "क्षेत्र के मुख्य अक्ष की दिशा θ / 180 (θ समतुल्य दीर्घवृत्त के दीर्घ अक्ष का कोण है, स्तंभ अक्ष से **स्क्रीन पर वामावर्त** मापा गया, पंक्तियाँ नीचे की ओर, [0, 180) डिग्री; 180 से गुणा करने पर डिग्री; ``regionprops`` के ``orientation`` को ``(orientation + π/2) / π`` से मैप करके लागू)। क्षैतिज क्षेत्र (स्तंभ अक्ष की दिशा में) 0 और 1 दोनों दे सकता था, अब 0 पर मोड़ा जाता है. HALCON के ``orientation_region`` (Orientation of a region.) जैसी ही दिशा —— HALCON सबसे दूर के बिंदु से दिशा तय करके -π..π रेडियन देता है, यहाँ 180 डिग्री पर मोड़कर [0,1) में सामान्यीकृत है। ``elliptic_axis`` के Phi (रेडियन) से θ ≡ Phi (mod π) के रूप में मेल खाता है।"
   },
   "2d/orientation_xld": {
-   "fp": "f9aec64638d1",
-   "en": "Returns the major-axis angle θ/180 of the ellipse for the contour with the most vertices. θ is measured counterclockwise on screen from the column axis and folded into [0,180) degrees.",
-   "zh": "返回顶点最多的轮廓的椭圆主轴角 θ/180。θ 从列轴起在屏幕上逆时针测量，折叠到 [0,180) 度。",
-   "tw": "傳回頂點最多的輪廓的橢圓主軸角 θ/180。θ 從欄軸起在畫面上逆時針量測，折疊到 [0,180) 度。",
-   "ko": "꼭짓점이 가장 많은 윤곽의 타원 주축 각 θ/180을 반환한다. θ는 열 축에서 화면 반시계 방향으로 재고 [0,180)도로 접는다.",
-   "de": "Liefert den Hauptachsenwinkel θ/180 der Ellipse für die Kontur mit den meisten Punkten. θ wird am Bildschirm ab der Spaltenachse gegen den Uhrzeigersinn gemessen und auf [0,180) Grad gefaltet.",
-   "hi": "सबसे अधिक शीर्षों वाले कंटूर के दीर्घवृत्त का मुख्य अक्ष कोण θ/180 लौटाता है। θ स्तंभ अक्ष से स्क्रीन पर वामावर्त मापा जाता है और [0,180) डिग्री में मोड़ा जाता है।"
+   "fp": "55011ab070d6",
+   "en": "The **main-axis angle θ / 180** of the ellipse fitted (``cv2.fitEllipse``) to the largest contour (θ measured from the column axis **counter-clockwise on screen**, rows pointing down, folded into [0, 180) degrees). The same convention as the region version ``orientation_region`` (multiply by 180 for degrees). HALCON's ``orientation_xld`` (Calculate the orientation of contours or polygons.) returns the angle in the same sense as radians in -π..π (direction decided by the farthest point), so this is the version folded at 180 degrees and normalised to [0,1).",
+   "zh": "对最大轮廓拟合椭圆(``cv2.fitEllipse``)所得的**主轴角 θ / 180**(θ 从列轴起**在屏幕上逆时针**测量,行向下,折叠到 [0, 180) 度)。与区域版 ``orientation_region`` 规约相同(乘以 180 即为度)。HALCON 的 ``orientation_xld``(Calculate the orientation of contours or polygons.)以 -π..π 弧度返回同方向的角(用最远点确定朝向),这里是折叠到 180 度并归一化到 [0,1) 的版本。",
+   "tw": "對最大輪廓擬合橢圓(``cv2.fitEllipse``)所得的**主軸角 θ / 180**(θ 從欄軸起**在螢幕上逆時針**量測,列向下,折疊到 [0, 180) 度)。與區域版 ``orientation_region`` 規約相同(乘以 180 即為度)。HALCON 的 ``orientation_xld``(Calculate the orientation of contours or polygons.)以 -π..π 弧度回傳同方向的角(以最遠點決定朝向),這裡是折疊到 180 度並正規化到 [0,1) 的版本。",
+   "ko": "가장 큰 윤곽에 타원을 피팅(``cv2.fitEllipse``)한 **주축 각 θ / 180**(θ는 열 축에서 **화면상 반시계 방향**, 행은 아래 방향, [0, 180)도로 접음). 영역 버전 ``orientation_region``과 같은 규약(180을 곱하면 도). HALCON의 ``orientation_xld``(Calculate the orientation of contours or polygons.)는 같은 방향의 각을 -π..π 라디안으로 반환하므로(가장 먼 점으로 방향 결정), 이것은 180도로 접어 [0,1)로 정규화한 버전이다.",
+   "de": "Der **Hauptachsenwinkel θ / 180** der an die größte Kontur angepassten Ellipse (``cv2.fitEllipse``) (θ von der Spaltenachse **auf dem Bildschirm gegen den Uhrzeigersinn** gemessen, Zeilen nach unten, in [0, 180) Grad gefaltet). Dieselbe Konvention wie die Regionsversion ``orientation_region`` (mal 180 ergibt Grad). HALCONs ``orientation_xld`` (Calculate the orientation of contours or polygons.) liefert den Winkel im gleichen Drehsinn als Radiant in -π..π (Richtung über den entferntesten Punkt), dies ist also die auf 180 Grad gefaltete und auf [0,1) normierte Version.",
+   "hi": "सबसे बड़े कंटूर पर फ़िट किए गए दीर्घवृत्त (``cv2.fitEllipse``) का **मुख्य अक्ष कोण θ / 180** (θ स्तंभ अक्ष से **स्क्रीन पर वामावर्त** मापा गया, पंक्तियाँ नीचे की ओर, [0, 180) डिग्री में मोड़ा गया)। क्षेत्र संस्करण ``orientation_region`` जैसा ही नियम (180 से गुणा करने पर डिग्री)। HALCON का ``orientation_xld`` (Calculate the orientation of contours or polygons.) उसी दिशा का कोण -π..π रेडियन में लौटाता है (सबसे दूर के बिंदु से दिशा तय), इसलिए यह 180 डिग्री पर मोड़ा और [0,1) में सामान्यीकृत संस्करण है।"
   },
   "2d/otsu": {
    "fp": "444db6cc648d",
@@ -4579,40 +4579,40 @@
    "hi": "Contour के हर point को image के केंद्र से polar coordinates (radius, कोण) में बदलता है, और नकली pixel coordinates (radius को ``H`` or ``W`` में से बड़े से scale, कोण को [0,1] में map) में फिर से भरता है। HALCON के ``polar_trans_contour_xld`` (Transform a contour in an annular arc to polar coordinates.) के समकक्ष सरल coordinate transform।"
   },
   "2d/polar_trans_image": {
-   "fp": "bf58436a01df",
-   "en": "Unwraps an image into polar coordinates. Rows are clockwise angles on screen and columns are radii.",
-   "zh": "将图像展开为极坐标。行是屏幕上的顺时针角度，列是半径。",
-   "tw": "將影像展開為極座標。列（row）為畫面上的順時針角度，欄（column）為半徑。",
-   "ko": "이미지를 극좌표로 펼친다. 행은 화면에서 시계 방향의 각도이며 열은 반지름이다.",
-   "de": "Entrollt das Bild in Polarkoordinaten. Zeilen sind Winkel im Uhrzeigersinn auf dem Bildschirm, Spalten sind Radien.",
-   "hi": "चित्र को ध्रुवीय निर्देशांकों में खोलता है। पंक्तियाँ स्क्रीन पर दक्षिणावर्त कोण और स्तंभ त्रिज्या दर्शाते हैं।"
+   "fp": "753c0ebd7b0e",
+   "en": "A Cartesian-to-polar coordinate transform (``cv2.warpPolar``). Using the image center as the pole and ``min(H,W)/2`` as the maximum radius, it unrolls ring-shaped content: the rows of the result are the angle (clockwise on the screen), the columns the radius. A ring round the centre becomes a vertical band; HALCON has the two axes the other way round. Unmapped pixels are filled with 0 (``dst`` is zero-cleared beforehand, and the return value from cv2 is read -- an implementation note detailed in the code comments explains that reading the ``dst`` buffer itself can sometimes come back empty). Corresponds to HALCON's ``polar_trans_image`` (Transform an image to polar coordinates).",
+   "zh": "直角坐标→极坐标变换(``cv2.warpPolar``)。以图像中心为极点、``min(H,W)/2``为最大半径,展开环状内容:输出的行 = 角度(画面上顺时针),列 = 半径。绕中心的圆环变成竖直的带;HALCON 的两轴正好相反。未映射的像素以0填补(先将``dst``清零,再读取cv2的返回值——若直接读取``dst``缓冲区本身有时会是空的,这一实作上的注意事项在代码注释中有详细说明)。相当于HALCON的``polar_trans_image``(Transform an image to polar coordinates)。",
+   "tw": "直角座標→極座標變換(``cv2.warpPolar``)。以影像中心為極點、``min(H,W)/2``為最大半徑,展開環狀內容:輸出的列(row)= 角度(畫面上順時針),行(column)= 半徑。繞中心的圓環變成垂直的帶;HALCON 的兩軸正好相反。未對應的像素以0填補(先將``dst``清零,再讀取cv2的回傳值——若直接讀取``dst``緩衝區本身有時會是空的,這項實作上的注意事項在程式碼註解中有詳細說明)。相當於HALCON的``polar_trans_image``(Transform an image to polar coordinates)。",
+   "ko": "직교좌표→극좌표 변환(``cv2.warpPolar``). 이미지 중심을 극(pole)으로, ``min(H,W)/2``를 최대 반지름으로 하여, 고리 모양의 내용을 펼친다: 출력의 행 = 각도(화면에서 시계 방향), 열 = 반지름. 중심을 도는 고리는 세로 띠가 된다. HALCON은 두 축이 반대이다. 매핑되지 않은 화소는 0으로 채운다(``dst``를 미리 0으로 클리어한 뒤 cv2가 반환하는 값을 읽는다 —— ``dst`` 버퍼 자체를 읽으면 비어 있을 수 있다는 구현상의 주의점이 코드 주석에 자세히 설명되어 있다). HALCON의 ``polar_trans_image``(Transform an image to polar coordinates)에 해당한다.",
+   "de": "Eine Transformation von kartesischen in Polarkoordinaten (``cv2.warpPolar``). Mit dem Bildmittelpunkt als Pol und ``min(H,W)/2`` als maximalem Radius wird ringförmiger Inhalt abgerollt: Die Zeilen des Ergebnisses sind der Winkel (auf dem Bildschirm im Uhrzeigersinn), die Spalten der Radius. Ein Ring um die Mitte wird zu einem senkrechten Band; bei HALCON sind die Achsen vertauscht. Nicht zugeordnete Pixel werden mit 0 aufgefüllt (``dst`` wird vorab auf Null gesetzt, und der von cv2 zurückgegebene Wert wird gelesen -- ein Implementierungshinweis in den Codekommentaren erklärt ausführlich, dass das direkte Lesen des ``dst``-Puffers manchmal leer zurückkommen kann). Entspricht HALCONs ``polar_trans_image`` (Transform an image to polar coordinates).",
+   "hi": "Cartesian coordinates → polar coordinates transform (``cv2.warpPolar``)। Image के केंद्र को pole का केंद्र और ``min(H,W)/2`` को अधिकतम radius मानकर, गोल ring जैसी सामग्री को खोलता है: परिणाम की rows = कोण (screen पर घड़ी की दिशा में), columns = radius। केंद्र के चारों ओर की ring एक खड़ी पट्टी बनती है; HALCON में दोनों axes उलटे हैं। जिन pixels की mapping नहीं होती वे 0 से भरे जाते हैं (``dst`` को पहले शून्य करके, cv2 का return value पढ़ा जाता है ―― ``dst`` buffer को खुद पढ़ने पर वह खाली हो सकता है, implementation की यह सावधानी code comment में विस्तार से लिखी है)। HALCON के ``polar_trans_image`` (Transform an image to polar coordinates) के समकक्ष है।"
   },
   "2d/polar_trans_image_ext": {
-   "fp": "bf58436a01df",
-   "en": "Unwraps an image into polar coordinates. Rows are clockwise angles on screen and columns are radii.",
-   "zh": "将图像展开为极坐标。行是屏幕上的顺时针角度，列是半径。",
-   "tw": "將影像展開為極座標。列（row）為畫面上的順時針角度，欄（column）為半徑。",
-   "ko": "이미지를 극좌표로 펼친다. 행은 화면에서 시계 방향의 각도이며 열은 반지름이다.",
-   "de": "Entrollt das Bild in Polarkoordinaten. Zeilen sind Winkel im Uhrzeigersinn auf dem Bildschirm, Spalten sind Radien.",
-   "hi": "चित्र को ध्रुवीय निर्देशांकों में खोलता है। पंक्तियाँ स्क्रीन पर दक्षिणावर्त कोण और स्तंभ त्रिज्या दर्शाते हैं।"
+   "fp": "fee363c0cc4b",
+   "en": "Converts the entire image into a polar representation (rows = angle, clockwise on the screen; columns = radius) (``cv2.warpPolar``, forward direction, linear interpolation). The center is fixed at the image center, and the maximum radius is ``min(h,w)/2``. a and b are unused (shares the ``polar`` branch of ``_sh_geom`` with ``polar_trans_image``).",
+   "zh": "将整幅图像转换为极坐标表示（行 = 角度，画面上顺时针；列 = 半径）（``cv2.warpPolar``，正向、线性插值）。中心固定为图像中心，半径最大值为 ``min(h,w)/2``。a、b 未使用（与 ``polar_trans_image`` 共享 ``_sh_geom`` 中相同的 ``polar`` 分支）。",
+   "tw": "將整張影像轉換為極座標表示（列(row) = 角度，畫面上順時針；行(column) = 半徑）（``cv2.warpPolar``，正向、線性內插）。中心固定為影像中心，半徑最大值為 ``min(h,w)/2``。a、b 未使用（與 ``polar_trans_image`` 共用 ``_sh_geom`` 中相同的 ``polar`` 分支）。",
+   "ko": "이미지 전체를 극좌표 표현(행 = 각도, 화면에서 시계 방향; 열 = 반지름)으로 변환한다(``cv2.warpPolar``, 순방향·선형 보간). 중심은 이미지 중심으로 고정, 반지름 최댓값은 ``min(h,w)/2``. a, b는 사용되지 않는다(``polar_trans_image``와 동일한 ``_sh_geom``의 ``polar`` 분기를 공유).",
+   "de": "Wandelt das gesamte Bild in eine Polarkoordinaten-Darstellung (Zeilen = Winkel, auf dem Bildschirm im Uhrzeigersinn; Spalten = Radius) um (``cv2.warpPolar``, Vorwärtsrichtung, lineare Interpolation). Das Zentrum ist fest auf die Bildmitte gesetzt, der maximale Radius beträgt ``min(h,w)/2``. a und b werden nicht verwendet (teilt sich den ``polar``-Zweig von ``_sh_geom`` mit ``polar_trans_image``).",
+   "hi": "पूरी image को polar coordinates रूप (rows = कोण, screen पर घड़ी की दिशा में; columns = radius) में बदलता है (``cv2.warpPolar``, forward दिशा, linear interpolation)। केंद्र image के केंद्र पर तय है, radius का अधिकतम मान ``min(h,w)/2`` है। a, b इस्तेमाल नहीं होते (वही ``_sh_geom`` की ``polar`` branch ``polar_trans_image`` के साथ साझा)।"
   },
   "2d/polar_trans_image_inv": {
-   "fp": "f55d1ec271bd",
-   "en": "Maps a polar image with angle in rows and radius in columns back to Cartesian coordinates.",
-   "zh": "将行表示角度、列表示半径的极坐标图像映射回直角坐标。",
-   "tw": "將列（row）為角度、欄（column）為半徑的極座標影像映回直角座標。",
-   "ko": "행이 각도이고 열이 반지름인 극좌표 이미지를 직교좌표로 되돌린다.",
-   "de": "Bildet ein Polarbild mit Winkeln in den Zeilen und Radien in den Spalten auf kartesische Koordinaten zurück.",
-   "hi": "पंक्तियों में कोण और स्तंभों में त्रिज्या वाले ध्रुवीय चित्र को वापस कार्तीय निर्देशांकों में लाता है।"
+   "fp": "1b7218173ef6",
+   "en": "Inverse transformation from polar to Cartesian coordinates (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). The inverse mapping of ``polar_trans_image`` (input: rows = angle, columns = radius); the area outside the disk of radius ``min(H,W)/2`` is filled with 0. A bug where \"pixels not written by cv2 were returned uninitialized\" was fixed on 2026-09-02 (it had been reading the passed-in ``dst`` instead of the return value, so values changed on every run — see the in-code comments for details). Corresponds to HALCON's ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates).",
+   "zh": "从极坐标到直角坐标的逆变换（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的逆映射（输入：行 = 角度，列 = 半径），半径为 ``min(H,W)/2`` 的圆盘外侧以 0 填充。2026-09-02 已修复“cv2 未写入的像素以未初始化状态返回”的缺陷（原因是读取了传入的 ``dst`` 而非返回值，导致每次执行结果都不同——详见代码内注释）。相当于 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。",
+   "tw": "從極座標到直角座標的反轉換（``cv2.warpPolar`` + ``WARP_INVERSE_MAP``）。是 ``polar_trans_image`` 的反向映射（輸入：列(row) = 角度，行(column) = 半徑），半徑為 ``min(H,W)/2`` 的圓盤外側以 0 填補。2026-09-02 已修正「cv2 未寫入的像素以未初始化狀態回傳」的錯誤（原因是讀取了傳入的 ``dst`` 而非回傳值，導致每次執行結果都不同——詳見程式碼內註解）。相當於 HALCON 的 ``polar_trans_image_inv``（Transform an image in polar coordinates back to Cartesian coordinates）。",
+   "ko": "극좌표에서 직교좌표로의 역변환(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). ``polar_trans_image``의 역사상(입력: 행 = 각도, 열 = 반지름)이며, 반지름 ``min(H,W)/2`` 원판 바깥쪽은 0으로 채운다. 2026-09-02에 \"cv2가 쓰지 않은 화소가 초기화되지 않은 채 반환되는\" 버그를 수정함(반환값이 아니라 전달한 ``dst``를 읽고 있어서 실행할 때마다 값이 달라졌음 — 자세한 내용은 코드 내 주석 참고). HALCON의 ``polar_trans_image_inv``(Transform an image in polar coordinates back to Cartesian coordinates)에 해당.",
+   "de": "Inverse Transformation von Polar- zu kartesischen Koordinaten (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``). Die inverse Abbildung von ``polar_trans_image`` (Eingabe: Zeilen = Winkel, Spalten = Radius); der Bereich außerhalb der Scheibe mit Radius ``min(H,W)/2`` wird mit 0 gefüllt. Am 02.09.2026 wurde ein Fehler behoben, bei dem \"von cv2 nicht geschriebene Pixel uninitialisiert zurückgegeben wurden\" (es wurde das übergebene ``dst`` statt des Rückgabewerts gelesen, wodurch sich die Werte bei jedem Lauf änderten — Details siehe Code-Kommentare). Entspricht HALCONs ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates).",
+   "hi": "Polar coordinates → Cartesian coordinates का inverse transform (``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)। यह ``polar_trans_image`` की inverse mapping है (input: rows = कोण, columns = radius), और radius ``min(H,W)/2`` वाली disk के बाहर का हिस्सा 0 से भरता है। 2026-09-02 को \"cv2 ने जो pixels नहीं लिखे वे uninitialised ही लौट आते हैं\" वाला bug ठीक किया गया (return value के बजाय दिया गया ``dst`` पढ़ा जा रहा था, इसलिए हर run में मान बदल जाते थे ―― विवरण code के अंदर के comment में)। HALCON के ``polar_trans_image_inv`` (Transform an image in polar coordinates back to Cartesian coordinates) के समकक्ष है।"
   },
   "2d/polar_trans_region_inv": {
-   "fp": "8460d6dfb707",
-   "en": "Maps a polar region back to Cartesian coordinates and returns a binary mask.",
-   "zh": "将极坐标区域映射回直角坐标并返回二值掩膜。",
-   "tw": "將極座標區域映回直角座標並傳回二值遮罩。",
-   "ko": "극좌표 영역을 직교좌표로 되돌려 이진 마스크를 반환한다.",
-   "de": "Bildet eine Polarregion auf kartesische Koordinaten zurück und liefert eine Binärmaske.",
-   "hi": "ध्रुवीय क्षेत्र को कार्तीय निर्देशांकों में वापस लाकर द्विआधारी मास्क लौटाता है।"
+   "fp": "e0a75846b3ed",
+   "en": "Inverse-transforms a polar representation back to ordinary rectangular (Cartesian) coordinates (the inverse-mapping mode of ``cv2.warpPolar``). Fills the area outside the disk of radius ``min(h,w)/2`` from the center with 0, then converts back to a binary region via ``_rebinarise`` with a 0.5 threshold. a and b are unused (shares the ``polar_inv`` branch of ``_sh_geom`` with ``polar_trans_image_inv``).",
+   "zh": "将极坐标表示逆变换为普通的直角坐标（笛卡尔坐标）（``cv2.warpPolar`` 的逆映射模式）。以中心为基准，半径 ``min(h,w)/2`` 的圆盘外部用 0 填充，然后通过 ``_rebinarise`` 以 0.5 阈值恢复为二值区域。a、b 未使用（与 ``polar_trans_image_inv`` 共享 ``_sh_geom`` 的 ``polar_inv`` 分支）。",
+   "tw": "將極座標表示逆轉換為一般的直角座標（笛卡爾座標）（``cv2.warpPolar`` 的逆映射模式）。以中心為基準，半徑 ``min(h,w)/2`` 的圓盤外部以 0 填補，之後透過 ``_rebinarise`` 以 0.5 閾值還原為二值區域。a、b 未使用（與 ``polar_trans_image_inv`` 共用 ``_sh_geom`` 的 ``polar_inv`` 分支）。",
+   "ko": "극좌표 표현을 일반적인 직교 좌표(데카르트 좌표)로 역변환한다(``cv2.warpPolar``의 역매핑 모드). 중심에서 반지름 ``min(h,w)/2``인 원판 바깥은 0으로 채우고, ``_rebinarise``로 0.5 임계값을 통해 이진 영역으로 되돌린다. a, b는 사용되지 않는다(``polar_trans_image_inv``와 동일한 ``_sh_geom``의 ``polar_inv`` 분기를 공유한다).",
+   "de": "Transformiert eine Polardarstellung zurück in gewöhnliche rechtwinklige (kartesische) Koordinaten (der inverse Abbildungsmodus von ``cv2.warpPolar``). Füllt den Bereich außerhalb der Scheibe mit Radius ``min(h,w)/2`` um das Zentrum mit 0 auf und wandelt ihn anschließend mit ``_rebinarise`` über einen Schwellenwert von 0,5 in eine binäre Region zurück. a und b werden nicht verwendet (teilt sich den ``polar_inv``-Zweig von ``_sh_geom`` mit ``polar_trans_image_inv``).",
+   "hi": "Polar coordinates रूप को सामान्य Cartesian coordinates में inverse transform करता है (``cv2.warpPolar`` का inverse mapping mode)। केंद्र से radius ``min(h,w)/2`` वाली disk के बाहर 0 भरता है, और ``_rebinarise`` से 0.5 threshold द्वारा वापस binary region बनाता है। a, b इस्तेमाल नहीं होते (``polar_trans_image_inv`` वाली ही ``_sh_geom`` की ``polar_inv`` branch साझा)।"
   },
   "2d/pouring": {
    "fp": "65865c40977c",
@@ -4705,31 +4705,31 @@
    "hi": "Contour के हर point पर column position के अनुसार नकली perspective सिकुड़न लागू करता है (``d = 1 + 0.3*a*(col - center)/width`` से हर point के coordinates को भाग देता है)। ध्यान दें कि यह असली 3x3 homography matrix वाला projective transform नहीं, बल्कि केवल एक दिशा में scale बदलने वाला सरल सन्निकटन है। HALCON के ``projective_trans_contour_xld`` (Apply a projective transformation to an XLD contour.) का विकल्प।"
   },
   "2d/projective_trans_image": {
-   "fp": "bcd60da9b4c0",
-   "en": "Applies a trapezoidal projective warp on a fixed-size image canvas.",
-   "zh": "在固定大小的图像画布上应用梯形投影变换。",
-   "tw": "在固定大小的影像畫布上套用梯形投影變換。",
-   "ko": "고정 크기 이미지 캔버스에서 사다리꼴 투영 변환을 적용한다.",
-   "de": "Wendet eine trapezförmige projektive Transformation auf einer Bildfläche fester Größe an.",
-   "hi": "निश्चित आकार के चित्र कैनवस पर समलंबाकार प्रक्षेपी रूपांतरण लगाता है।"
+   "fp": "2fb4c9e66dbe",
+   "en": "Perspective (projective) transformation (``cv2.warpPerspective``). Creates a trapezoidal (perspective-distorted) warp by pulling the top two of the four corners inward by a ratio of ``d=0.06+0.12*a``. Areas outside the frame are filled by reflection. Corresponds to HALCON's ``projective_trans_image`` (Apply a projective transformation to an image.) (HALCON can take an arbitrary homography matrix, but this is an approximation limited to a single trapezoidal-distortion pattern).",
+   "zh": "透视（射影）变换（``cv2.warpPerspective``）。将四个角中的上方两个角按 ``d=0.06+0.12*a`` 的比例向内收拢，从而制造出梯形（带透视感）畸变。画面外的区域用反射填充。相当于 HALCON 的 ``projective_trans_image``（Apply a projective transformation to an image.）（HALCON 可以传入任意单应性矩阵，而此处近似为仅限于一种梯形畸变的模式）。",
+   "tw": "透視（射影）變換（``cv2.warpPerspective``）。將四個角中的上方兩個角以 ``d=0.06+0.12*a`` 的比例向內收攏，藉此製造梯形（帶透視感）的變形。畫面外的區域以反射方式填補。相當於 HALCON 的 ``projective_trans_image``（Apply a projective transformation to an image.）（HALCON 可傳入任意的單應矩陣，此處則簡化為僅限一種梯形變形的近似）。",
+   "ko": "원근(투영) 변환(``cv2.warpPerspective``). 네 모서리 중 위쪽 두 모서리를 ``d=0.06+0.12*a`` 비율로 안쪽으로 당겨 사다리꼴(원근이 걸린) 왜곡을 만든다. 프레임 밖은 반사로 채운다. HALCON의 ``projective_trans_image``(Apply a projective transformation to an image.)에 해당(HALCON은 임의의 호모그래피 행렬을 지정할 수 있지만, 여기서는 사다리꼴 왜곡 한 가지 패턴으로 한정한 근사이다).",
+   "de": "Perspektivische (projektive) Transformation (``cv2.warpPerspective``). Erzeugt eine trapezförmige (perspektivisch verzerrte) Verzerrung, indem die oberen zwei der vier Ecken im Verhältnis ``d=0.06+0.12*a`` nach innen gezogen werden. Bereiche außerhalb des Rahmens werden durch Spiegelung gefüllt. Entspricht HALCONs ``projective_trans_image`` (Apply a projective transformation to an image.) (HALCON erlaubt eine beliebige Homographie-Matrix, hier ist es jedoch eine Annäherung, die auf ein einziges Trapezverzerrungsmuster beschränkt ist).",
+   "hi": "Perspective (projective) transform (``cv2.warpPerspective``)। 4 कोनों में से ऊपर के 2 कोनों को ``d=0.06+0.12*a`` के अनुपात से अंदर की ओर खिसकाकर trapezoid (perspective वाली) विकृति बनाता है। Frame के बाहर का हिस्सा reflection से भरता है। HALCON के ``projective_trans_image`` (Apply a projective transformation to an image.) के समकक्ष है (HALCON कोई भी homography matrix ले सकता है, लेकिन यहाँ 1 trapezoid विकृति pattern तक सीमित सन्निकटन है)।"
   },
   "2d/projective_trans_image_size": {
-   "fp": "bcd60da9b4c0",
-   "en": "Applies a trapezoidal projective warp on a fixed-size image canvas.",
-   "zh": "在固定大小的图像画布上应用梯形投影变换。",
-   "tw": "在固定大小的影像畫布上套用梯形投影變換。",
-   "ko": "고정 크기 이미지 캔버스에서 사다리꼴 투영 변환을 적용한다.",
-   "de": "Wendet eine trapezförmige projektive Transformation auf einer Bildfläche fester Größe an.",
-   "hi": "निश्चित आकार के चित्र कैनवस पर समलंबाकार प्रक्षेपी रूपांतरण लगाता है।"
+   "fp": "bc18385475d2",
+   "en": "The implementation is identical to ``projective_trans_image`` (``kind: \"projective\"``). The name implies the output size can be specified, but this backend does not change the output canvas size and returns exactly the same trapezoidal distortion as ``projective_trans_image`` (a limitation of the approximation — the size-change feature is not reproduced). A stand-in for HALCON's ``projective_trans_image_size`` (Apply a projective transformation to an image and specify the output image size.).",
+   "zh": "实现与 ``projective_trans_image`` 完全相同（``kind: \"projective\"``）。名称暗示可以指定输出尺寸，但该后端并不改变输出画布大小，返回的梯形畸变与 ``projective_trans_image`` 完全一致（近似的局限，尺寸变更功能未被重现）。用作 HALCON ``projective_trans_image_size``（Apply a projective transformation to an image and specify the output image size.）的替代。",
+   "tw": "實作與 ``projective_trans_image`` 完全相同（``kind: \"projective\"``）。名稱暗示可以指定輸出尺寸，但此後端並不會改變輸出畫布大小，回傳的梯形變形與 ``projective_trans_image`` 完全一致（近似的侷限，尺寸變更功能並未重現）。用作 HALCON ``projective_trans_image_size``（Apply a projective transformation to an image and specify the output image size.）的替代。",
+   "ko": "구현은 ``projective_trans_image``와 동일하다(``kind: \"projective\"``). 이름은 출력 크기를 지정할 수 있음을 암시하지만, 이 백엔드에서는 출력 캔버스 크기가 변경되지 않으며 ``projective_trans_image``와 완전히 동일한 사다리꼴 왜곡을 반환한다(근사의 한계로, 크기 변경 기능은 재현되지 않는다). HALCON의 ``projective_trans_image_size``(Apply a projective transformation to an image and specify the output image size.)의 대역.",
+   "de": "Die Implementierung ist identisch mit ``projective_trans_image`` (``kind: \"projective\"``). Der Name legt nahe, dass die Ausgabegröße angegeben werden kann, doch dieses Backend ändert die Größe der Ausgabe-Leinwand nicht und liefert genau dieselbe trapezförmige Verzerrung wie ``projective_trans_image`` (eine Grenze der Annäherung — die Größenänderungsfunktion wird nicht nachgebildet). Ein Ersatz für HALCONs ``projective_trans_image_size`` (Apply a projective transformation to an image and specify the output image size.).",
+   "hi": "Implementation ``projective_trans_image`` जैसा ही है (``kind: \"projective\"``)। नाम से लगता है कि आउटपुट का आकार दिया जा सकता है, लेकिन इस backend में आउटपुट canvas का आकार नहीं बदलता और ``projective_trans_image`` जैसी ही trapezoid विकृति लौटती है (सन्निकटन की सीमा, आकार बदलने की सुविधा दोहराई नहीं गई है)। HALCON के ``projective_trans_image_size`` (Apply a projective transformation to an image and specify the output image size.) का विकल्प।"
   },
   "2d/projective_trans_region": {
-   "fp": "1a8bf271a679",
-   "en": "Applies a trapezoidal projective warp to a region and returns a binary mask.",
-   "zh": "对区域应用梯形投影变换并返回二值掩膜。",
-   "tw": "對區域套用梯形投影變換並傳回二值遮罩。",
-   "ko": "영역에 사다리꼴 투영 변환을 적용하고 이진 마스크를 반환한다.",
-   "de": "Wendet eine trapezförmige projektive Transformation auf eine Region an und liefert eine Binärmaske.",
-   "hi": "क्षेत्र पर समलंबाकार प्रक्षेपी रूपांतरण लगाकर द्विआधारी मास्क लौटाता है।"
+   "fp": "e30b244fdee5",
+   "en": "Applies the same trapezoidal distortion as ``projective_trans_image`` to a region (binary mask). Since ``out_kind`` is ``region``, ``build()`` wraps it with ``_rebinarise``, converting the fractional values produced by interpolation back to binary using ``>0.5`` before returning (post-processing so as not to break the region's {0,1} contract). Corresponds to HALCON's ``projective_trans_region`` (Apply a projective transformation to a region.).",
+   "zh": "将与 ``projective_trans_image`` 相同的梯形畸变应用于区域（二值掩膜）。由于 ``out_kind`` 为 ``region``，``build()`` 会用 ``_rebinarise`` 包裹，将插值产生的小数值以 ``>0.5`` 转回二值后再返回（这是为了不破坏区域 {0,1} 约定所做的后处理）。相当于 HALCON 的 ``projective_trans_region``（Apply a projective transformation to a region.）。",
+   "tw": "將與 ``projective_trans_image`` 相同的梯形變形套用到區域（二值遮罩）上。由於 ``out_kind`` 為 ``region``，``build()`` 會以 ``_rebinarise`` 包裹，把插值產生的小數值以 ``>0.5`` 轉回二值後才回傳（這是為了不破壞區域 {0,1} 契約所做的後處理）。相當於 HALCON 的 ``projective_trans_region``（Apply a projective transformation to a region.）。",
+   "ko": "``projective_trans_image``와 동일한 사다리꼴 왜곡을 영역(이진 마스크)에 적용한다. ``out_kind``가 ``region``이므로 ``build()``가 ``_rebinarise``로 감싸서, 보간으로 생긴 소수 값을 ``>0.5``로 이진값으로 되돌린 뒤 반환한다(영역의 {0,1} 계약을 깨지 않기 위한 후처리). HALCON의 ``projective_trans_region``(Apply a projective transformation to a region.)에 해당.",
+   "de": "Wendet dieselbe trapezförmige Verzerrung wie ``projective_trans_image`` auf eine Region (Binärmaske) an. Da ``out_kind`` gleich ``region`` ist, umschließt ``build()`` dies mit ``_rebinarise`` und wandelt die durch Interpolation entstandenen Fließkommawerte mit ``>0.5`` zurück in Binärwerte, bevor sie zurückgegeben werden (Nachbearbeitung, um den {0,1}-Vertrag der Region nicht zu brechen). Entspricht HALCONs ``projective_trans_region`` (Apply a projective transformation to a region.).",
+   "hi": "``projective_trans_image`` जैसी ही trapezoid विकृति region (2-मान mask) पर लागू करता है। ``out_kind`` ``region`` है, इसलिए ``build()`` इसे ``_rebinarise`` में लपेटता है और interpolation से बने दशमलव मानों को ``>0.5`` से वापस binary बनाकर लौटाता है (region के {0,1} contract को न तोड़ने के लिए post-processing)। HALCON के ``projective_trans_region`` (Apply a projective transformation to a region.) के समकक्ष है।"
   },
   "2d/pruning": {
    "fp": "32ff3dfa5c09",
@@ -5317,13 +5317,13 @@
    "hi": "Region का convex hull (``skimage.morphology.convex_hull_image``) लौटाता है। HALCON का ``shape_trans`` (Transform the shape of a region.) मूल रूप से convex/rectangle1/ellipse जैसे कई transform modes ``Type`` argument से चुन सकने वाला operator है, लेकिन यह विकल्प केवल 1 प्रकार, convex hull, पर तय है (सन्निकटन की सीमा)।"
   },
   "2d/shape_trans_xld": {
-   "fp": "27b9bd467c95",
-   "en": "Returns the convex hull of each contour in contour format.",
-   "zh": "以轮廓格式返回每条轮廓的凸包。",
-   "tw": "以輪廓格式傳回每條輪廓的凸包。",
-   "ko": "각 윤곽의 볼록 껍질을 윤곽 형식으로 반환한다.",
-   "de": "Liefert die konvexe Hülle jeder Kontur im Konturformat.",
-   "hi": "हर कंटूर का उत्तल आवरण कंटूर प्रारूप में लौटाता है।"
+   "fp": "f831b7ad4ac1",
+   "en": "Computes the convex hull of the contour (``cv2.convexHull``) and returns it still in contour form (the contour-based version of ``shape_trans``). Implements only convex hull, one of the multiple transformation modes that HALCON's ``shape_trans_xld`` (Transform the shape of contours or polygons.) has (an approximation).",
+   "zh": "计算轮廓的凸包（``cv2.convexHull``）并以轮廓形式返回（是 ``shape_trans`` 的轮廓版）。在 HALCON ``shape_trans_xld``（Transform the shape of contours or polygons.）所拥有的多种变形模式中，仅实现了凸包这一种（近似）。",
+   "tw": "計算輪廓的凸包（``cv2.convexHull``）並以輪廓形式回傳（是 ``shape_trans`` 的輪廓版）。在 HALCON ``shape_trans_xld``（Transform the shape of contours or polygons.）所擁有的多種變形模式中，僅實作凸包這一種（近似）。",
+   "ko": "윤곽선의 볼록 껍질(``cv2.convexHull``)을 계산해 윤곽선 형태 그대로 반환한다(``shape_trans``의 윤곽선 버전). HALCON의 ``shape_trans_xld``(Transform the shape of contours or polygons.)가 가진 여러 변형 모드 중 볼록 껍질 한 가지만 구현했다(근사).",
+   "de": "Berechnet die konvexe Hülle der Kontur (``cv2.convexHull``) und gibt sie weiterhin in Konturform zurück (die Konturversion von ``shape_trans``). Implementiert nur die konvexe Hülle, einen von mehreren Verformungsmodi, die HALCONs ``shape_trans_xld`` (Transform the shape of contours or polygons.) besitzt (eine Annäherung).",
+   "hi": "Contour का convex hull (``cv2.convexHull``) निकालकर contour रूप में ही लौटाता है (``shape_trans`` का contour संस्करण)। HALCON के ``shape_trans_xld`` (Transform the shape of contours or polygons.) के कई transform modes में से केवल 1 प्रकार, convex hull, implement करता है (सन्निकटन)।"
   },
   "2d/sigma_image": {
    "fp": "b4b1d79dd9cf",
@@ -7765,13 +7765,13 @@
    "hi": "Total variation L1 noise removal (OpenCV ``cv2.denoise_TVL1``, Primal-Dual algorithm)। Edges बचाते हुए noise हटाने वाली total variation minimisation पर आधारित विधि, जिसमें सामान्य Gaussian smoothing से ज़्यादा sharp edges बचते हैं।"
   },
   "2d/xcv3_gray_hu1": {
-   "fp": "77fd298402f0",
-   "en": "The first Hu invariant moment of a grayscale image (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). A feature representing the rotation-, scale-, and translation-invariant spread, based on the second-order central moment, when the grayscale values themselves - rather than a binary shape - are treated as a mass distribution. Capped at 1.0.",
-   "zh": "灰度图像的第 1 个 Hu 不变矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。将灰度值本身(而非二值形状)视为质量分布时，表示旋转、缩放、平移不变的分布广度的特征量(基于二阶中心矩)。以 1.0 封顶。",
-   "tw": "灰階影像的第 1 個 Hu 不變矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。將灰階值本身(而非二值形狀)視為質量分布時，表示旋轉、縮放、平移不變之分布廣度的特徵量(基於二階中心矩)。以 1.0 封頂。",
-   "ko": "그레이스케일 이미지의 제1 Hu 불변 모멘트(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). 이진 형상이 아니라 농담 값 자체를 질량 분포로 보았을 때의, 회전·확대축소·평행이동에 불변인 퍼짐 정도를 나타내는 특징량(2차 중심 모멘트에 기반). 1.0으로 상한.",
-   "de": "Das erste Hu-Invariantenmoment eines Graustufenbildes (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). Ein auf dem Zentralmoment zweiter Ordnung basierendes Merkmal, das die rotations-, skalierungs- und translationsinvariante Streuung beschreibt, wenn man nicht eine binäre Form, sondern die Graustufenwerte selbst als Massenverteilung auffasst. Bei 1.0 gedeckelt.",
-   "hi": "Grayscale image का Hu invariant moment नंबर 1 (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)। Image को binary shape नहीं बल्कि intensity को ही mass distribution मानने पर, rotation, scaling और translation के प्रति invariant फैलाव दर्शाने वाला feature (क्रम 2 के central moments पर आधारित)। 1.0 पर सीमित।"
+   "fp": "e11966725372",
+   "en": "The first Hu invariant moment of a grayscale image, treating intensities as mass and capping the result at one.",
+   "zh": "将灰度值作为质量，计算灰度图像的第一 Hu 不变矩，结果上限为 1。",
+   "tw": "將灰階值視為質量，計算灰階影像的第一 Hu 不變矩，結果上限為 1。",
+   "ko": "회색조 값을 질량으로 삼아 첫 번째 Hu 불변 모멘트를 구하고 결과를 1로 제한한다.",
+   "de": "Erstes invariantes Hu-Moment eines Graustufenbildes mit Intensitäten als Masse. Der Wert ist auf 1 begrenzt.",
+   "hi": "ग्रेस्केल चित्र की तीव्रता को द्रव्यमान मानकर पहला Hu अपरिवर्ती आघूर्ण निकालें। परिणाम की अधिकतम सीमा 1 है।"
   },
   "2d/xcv3_inpaint_ns": {
    "fp": "665e89b23c2c",

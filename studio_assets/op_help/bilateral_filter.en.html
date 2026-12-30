@@ -15,8 +15,7 @@
 <p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Bilateral smoothing weights neighbours by spatial distance and intensity difference.</p>
-<p>The filter averages within a radius-two disk and reflects at the border without repeating its edge pixels. a sets the spatial sigma (1–4) and b sets the intensity sigma (0.05–0.45). Without OpenCV, Fullseye evaluates the weights directly in double precision. Rounding and the approximation of intensity weights can change the result.</p>
-<p>On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.</p>
+<p>The filter averages over a disk of radius two and reflects the border without repeating the edge pixels. a sets the spatial sigma and b sets the intensity sigma. With and without OpenCV, bilateral_filter and guided_filter give the same result up to about 1e-7 due to OpenCV&#x27;s float32 steps.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

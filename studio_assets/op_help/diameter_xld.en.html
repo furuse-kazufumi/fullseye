@@ -12,8 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/diameter_xld.chain.jpg">diameter_xld: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>The diameter of the contour with the most points in pixels = the maximum distance between two contour points (the longest chord) — the same quantity in the same unit as HALCON&#x27;s <code style="color:#22d3bf">diameter_xld</code> (Maximum distance between two contour or polygon points.).</p>
-<p>The OpenCV configuration retains the legacy all-pairs calculation. Fullseye compares pairs on the convex hull in double precision. a and b are unused. Fewer than five points return zero.</p>
-<p>Extremely small or large coordinates or dimensions can underflow or overflow. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
+<p>Both installations use the same chord calculation. A contour with fewer than five points returns zero. a and b are unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

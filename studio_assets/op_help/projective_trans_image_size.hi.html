@@ -14,9 +14,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/projective_trans_image_size.inputs.jpg">projective_trans_image_size: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>निश्चित आकार के चित्र कैनवस पर समलंबाकार प्रक्षेपी रूपांतरण लगाता है।</p>
-<p>OpenCV उपलब्ध हो तो पुराना warpPerspective चलता है। Fullseye चार कोने-युग्मों से होमोग्राफी हल करता है और दुहरी परिशुद्धता में द्विरेखीय अंतर्वेशन करता है। किनारे पर प्रतिबिंबन होता है। a तीव्रता और b बाएँ-दाएँ असममिति तय करते हैं। आकार वाला संस्करण भी इनपुट का आकार रखता है। क्षेत्र वाला संस्करण &gt;0.5 पर द्विआधारीकरण करता है।</p>
-<p>Fullseye इकाई वर्ग के निर्देशांकों में हल निकालता है, जिसमें लंबी या एक पिक्सेल चौड़ी या ऊँची छवियाँ शामिल हैं। लगभग सिंगुलर मनमानी होमोग्राफ़ी इस नियत समलंब रूपांतरण के दायरे से बाहर हैं। NaN और अनंत मान सामान्यतः अस्वीकृत हैं। allow_nonfinite के साथ भी Fullseye को सीमित मान चाहिए। तब OpenCV का व्यवहार बैकएंड पर निर्भर है।</p>
+<p>Implementation <code style="color:#22d3bf">projective_trans_image</code> जैसा ही है (<code style="color:#22d3bf">kind: &quot;projective&quot;</code>)। नाम से लगता है कि आउटपुट का आकार दिया जा सकता है, लेकिन इस backend में आउटपुट canvas का आकार नहीं बदलता और <code style="color:#22d3bf">projective_trans_image</code> जैसी ही trapezoid विकृति लौटती है (सन्निकटन की सीमा, आकार बदलने की सुविधा दोहराई नहीं गई है)। HALCON के <code style="color:#22d3bf">projective_trans_image_size</code> (Apply a projective transformation to an image and specify the output image size.) का विकल्प।</p>
+<p><code style="color:#22d3bf">a</code> विरूपण की ताकत को और <code style="color:#22d3bf">b</code> असममिति को बदलता है। दोनों का उपयोग होता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

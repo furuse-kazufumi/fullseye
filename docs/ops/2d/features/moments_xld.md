@@ -33,11 +33,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-最多点の輪郭の面積中央モーメントから (mu20 + mu02) / 面積² のスカラー近似を返す。
+輪郭の生モーメント(``cv2.moments``)から ``(mu20+mu02)/面積²`` という
+単一スカラーを計算する ―― HALCON の ``moments_xld``（Geometric moments
+M20, M02, and M11 of contours or polygons.）が返す M20/M02/M11 の 3 成分を
+1 つに合成した近似(個々の方向成分・M11 は失われる)。
 
-OpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。
+★2026-09-26 まで ``min(1, ...)`` で頭打ちしていた —— 細長い形(幅 4・長さ 80 以上)で**全部 1.0** になり、形が違うのに同じ数が返っていた。値域 [0,1] は feature の契約ではない(``docs/hardening/features-saturated-at-one.md``)。
 
-互換性のため両経路の分母は面積² + 1e-6 px⁴。ごく小さな輪郭ではこの項が支配し、結果が倍率に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
+``a``, ``b`` は未使用。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

@@ -13,10 +13,8 @@
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_region_inv.inputs.jpg">polar_trans_region_inv: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>将极坐标区域映射回直角坐标并返回二值掩膜。</p>
-<p>安装 OpenCV 时使用原有 warpPolar。Fullseye 以双精度双线性插值跨越角度的周期接缝。极点在图像中心，有效圆盘半径为 min(H,W)/2 - 1，盘外为零。输出与输入同尺寸。a、b 未使用。区域版使用 &gt;0.5 二值化。</p>
-<p>Fullseye 以更高精度重新评估 &gt;0.5 阈值附近的样本，将恰好等于或仍无法区分的值归为背景。 极长图像可能超过 OpenCV 的重映射尺寸限制。Fullseye 支持细长图像。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
-<p><b>旋钮（实测）</b>：将 <code style="color:#22d3bf">a</code> 从 0 扫到 1 <b>输出不变</b>（以 5 种输入实测）。</p>
+<p>将极坐标表示逆变换为普通的直角坐标（笛卡尔坐标）（<code style="color:#22d3bf">cv2.warpPolar</code> 的逆映射模式）。以中心为基准，半径 <code style="color:#22d3bf">min(h,w)/2</code> 的圆盘外部用 0 填充，然后通过 <code style="color:#22d3bf">_rebinarise</code> 以 0.5 阈值恢复为二值区域。a、b 未使用（与 <code style="color:#22d3bf">polar_trans_image_inv</code> 共享 <code style="color:#22d3bf">_sh_geom</code> 的 <code style="color:#22d3bf">polar_inv</code> 分支）。</p>
+<p>相当于 HALCON 的 <code style="color:#22d3bf">polar_trans_region_inv</code>（将极坐标区域还原为原笛卡尔坐标系区域的运算）。在实现上，圆盘边界附近约 1 像素可能因插值舍入而变得不确定，因此显式地将外侧填为 0，以偏向安全一侧（2026-09-02 已修正，详见 <code style="color:#22d3bf">_sh_geom</code> 中 <code style="color:#22d3bf">polar_inv</code> 分支的注释）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

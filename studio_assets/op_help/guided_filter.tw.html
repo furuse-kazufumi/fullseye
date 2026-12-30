@@ -15,8 +15,7 @@
 <p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>在 Fullseye 1.4.x 中，此算子執行與 bilateral_filter 相同的雙邊平滑。</p>
-<p>a 設定空間 sigma，b 設定亮度 sigma。沒有 OpenCV 時仍執行 bilateral_filter 的處理。若要使用局部線性迴歸的自引導濾波，請呼叫 dl_guided_filter（PyTorch）。</p>
-<p>解析階躍的最大絕對誤差為 OpenCV 1.8e-8、Fullseye 1.1e-16。</p>
+<p>a 是空間標準差，b 是亮度標準差。有無 OpenCV 時，guided_filter 和 bilateral_filter 的結果相同至約 1e-7，差異來自 OpenCV 的 float32 運算。基於局部線性迴歸的自引導濾波由 dl_guided_filter（PyTorch）提供。</p>
 <p><b>同一處理的其他實作（實測，<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>）</b>：在相同輸入、相同 a、b 下，內部差（相對於值域之比；小於 5e-3 視為一致）為 <code style="color:#22d3bf">dl_guided_filter</code> 0.36。不一致的原因（旋鈕對應、視窗、邊界、量化、定義不同）寫在表中。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>

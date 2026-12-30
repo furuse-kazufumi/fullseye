@@ -12,8 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/diameter_xld.chain.jpg">diameter_xld: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>点数最多的那条轮廓的直径 [px] = 轮廓点两点间的最大距离(最长弦)。与 HALCON 的 <code style="color:#22d3bf">diameter_xld</code>（Maximum distance between two contour or polygon points.）为相同的量、相同的单位。</p>
-<p>安装 OpenCV 时保留原有逐对比较。Fullseye 以双精度比较凸包上的点对。a、b 未使用。点数不足五个时返回零。</p>
-<p>坐标或尺寸极小时可能下溢，极大时可能上溢。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
+<p>有无 OpenCV 时使用同一弦长计算。轮廓少于五个点时返回零。a 和 b 未使用。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

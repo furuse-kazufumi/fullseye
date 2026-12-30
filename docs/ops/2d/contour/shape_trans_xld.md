@@ -37,11 +37,12 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-各輪郭の凸包を輪郭形式のまま返す。
+輪郭の凸包(``cv2.convexHull``)を計算し、輪郭形式のまま返す
+(``shape_trans`` の輪郭版)。HALCON の ``shape_trans_xld``（Transform the
+shape of contours or polygons.）が持つ複数の変形モードのうち、凸包 1 種類
+のみを実装している(近似)。
 
-OpenCV があれば従来の cv2.convexHull、無ければ倍精度の単調連鎖を使う。頂点の開始位置は異なり得る。a、b は未使用。HALCON の変形モードのうち凸包のみを実装する。
-
-遠くの整数座標は原点を引いてから凸包を求め、元の整数頂点を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
+``a``, ``b`` は未使用。cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
 
 ## 詳しい使い方ガイド
 

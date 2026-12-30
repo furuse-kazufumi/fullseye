@@ -13,8 +13,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_trunc.inputs.jpg">cv_trunc: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Obere Tonwertbeschneidung (THRESH_TRUNC, OpenCV-Implementierung). Alle Pixel, die heller als der angegebene Wert sind, werden auf diesen Wert begrenzt, während Pixel bei oder unter diesem Wert unverändert bleiben - eine Tonwertoperation, die nur die Lichter staucht (die Schatten bleiben unberührt).</p>
-<p>Entspricht HALCONs <code style="color:#22d3bf">scale_image</code>(Scale the gray values of an image.) (Näherung; keine lineare Skalierung, sondern einseitiges Clipping). Die Implementierung ist <code style="color:#22d3bf">cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)</code> - a variiert die Abschneideschwelle über 0-1. b wird nicht verwendet.</p>
+<p>Pixelhelligkeiten nach oben begrenzen. Dunklere Pixel behalten ihren Wert.</p>
+<p>Nähert HALCONs <code style="color:#22d3bf">scale_image</code> durch eine obere Begrenzung an. OpenCV nutzt <code style="color:#22d3bf">cv2.threshold</code>, der NumPy-Pfad nutzt <code style="color:#22d3bf">np.minimum(v, a)</code>. a legt die Obergrenze in [0,1] fest. b ist unbenutzt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">Leitfaden zur Familie gallery2d_gray_arith</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

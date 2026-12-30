@@ -79,8 +79,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         if not has_cv:
             from scipy.ndimage import binary_hit_or_miss
 
-            if m.ndim != 2:
-                m = opencv_fallback_raster(m, channels=(1,))
+            m = opencv_fallback_raster(m, channels=(1,), op="xcv2_hitmiss")
             return binary_hit_or_miss(m, ker == 1, ker == -1).astype(np.float64)
         return (
             cv2.morphologyEx(

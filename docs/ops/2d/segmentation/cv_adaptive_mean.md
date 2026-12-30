@@ -35,13 +35,13 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_adaptive_mean: other inputs](../../_fig/cv_adaptive_mean.inputs.jpg)
 
-*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*
+*グレースケール入力。RGB 画像は `rgb1_to_gray` で変換してから渡す。*
 
 ## 使い方
 
-局所平均によるしきい値二値化(adaptive threshold、mean 版、OpenCV 実装)。各画素の周辺の単純平均から定数を引いた値をしきい値として使う —— 照明ムラのある画像で大域しきい値より安定する。
+グレースケール画像を局所平均で二値化する(adaptive threshold、mean 版)。各画素の周辺の単純平均から定数を引いた値をしきい値として使う —— 照明ムラのある画像で大域しきい値より安定する。
 
-HALCON の `dyn_threshold`(Segment an image using a local threshold.)に相当。実装は ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a は局所窓のサイズ(blockSize)を 3〜15(奇数)に、b は局所平均から引く定数 C を 0〜10 に振る(C が大きいほど前景と判定される画素が減る)。
+HALCON の `dyn_threshold`(Segment an image using a local threshold.)に相当。OpenCV または SciPy で、端を複製した 8 bit 画像の局所平均を整数に丸める。a は窓幅 ``2*int(a*6)+3``、b は平均から引く定数 ``int(b*10)``。画素値がこのしきい値を超えれば前景になるため、b を大きくすると前景は減らない。RGB は ``rgb1_to_gray`` で変換してから渡す。
 
 **端の扱い**: 端の画素を複製する(最近傍)(実測。`tools/impl2/border_probe.py`)。
 

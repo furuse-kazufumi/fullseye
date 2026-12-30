@@ -190,13 +190,12 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'out_sort': 'image',
   'shape': 'geom',
   'params': {'kind': 'polar'},
-  'doc': '画像を極座標に展開する。行 = 角度（画面上で時計回り）、列 = 半径。\n'
+  'doc': '画像全体を極座標表現（行 = 角度、画面上で時計回り。列 = 半径）へ変換する（``cv2.warpPolar``、順方向・線形補間）。中心は画像中心固定、半径の最大値は '
+         '``min(h,w)/2``。a, b は未使用（同じ ``_sh_geom`` の ``polar`` 分岐を ``polar_trans_image`` と共有）。\n'
          '\n'
-         'OpenCV があれば従来の warpPolar、無ければ倍精度の逆写像と双線形補間を使い、画素中心の外では端の値を延長する。中心は画像中心、半径は '
-         'min(H,W)/2。出力サイズは入力と同じ。a、b は未使用。HALCON と軸の並びが逆で、角度や半径の範囲は固定。\n'
-         '\n'
-         '非常に長い画像は OpenCV の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite '
-         '指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'},
+         'HALCON の '
+         '``polar_trans_image_ext``（中心・半径範囲・角度範囲などを個別指定できる、環状の一部だけを切り出して極座標変換する拡張版演算）とは異なり、この実装は画像全体を固定パラメータで変換する簡略近似 '
+         '—— 環状領域や角度範囲の指定はできない。'},
  {'halcon': 'lines_facet',
   'category': 'contour',
   'in_sort': 'image',
@@ -546,14 +545,13 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'out_sort': 'region',
   'shape': 'geom',
   'params': {'kind': 'polar_inv'},
-  'doc': '極座標の領域を直交座標に戻し、二値マスクを返す。\n'
+  'doc': '極座標表現を通常の直交座標（デカルト座標）へ逆変換する（``cv2.warpPolar`` の逆写像モード）。中心から半径 ``min(h,w)/2`` の円盤の外側は 0 '
+         'で埋め、``_rebinarise`` により 0.5 しきい値で二値領域に戻す。a, b は未使用（``polar_trans_image_inv`` と同じ '
+         '``_sh_geom`` の ``polar_inv`` 分岐を共有）。\n'
          '\n'
-         'OpenCV があれば従来の warpPolar、無ければ角度の継ぎ目を周期的につなぐ倍精度の双線形補間を使う。中心は画像中心。半径 min(H,W)/2 - 1 '
-         'の有効円盤の外は 0。出力サイズは入力と同じ。a、b は未使用。領域版では >0.5 で二値化する。\n'
-         '\n'
-         'Fullseye は >0.5 の境界近傍を高精度で再評価し、ちょうど 0.5 と高精度でも区別できない値を背景にする。 非常に長い画像は OpenCV '
-         'の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye '
-         'は有限値を要求する。OpenCV 側の結果は処理系に依存する。'},
+         'HALCON の ``polar_trans_region_inv``（極座標領域を元のデカルト座標系の領域に戻す演算）に相当。実装上、円盤境界付近 1 '
+         '画素程度は補間の丸めで非決定的になりうるため外側を明示的に 0 で塗って安全側に倒している（2026-09-02 修正済み、詳細は ``_sh_geom`` の '
+         '``polar_inv`` 分岐のコメント参照）。'},
  {'halcon': 'affine_trans_polygon_xld',
   'category': 'contour',
   'in_sort': 'contour',

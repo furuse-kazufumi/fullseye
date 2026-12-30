@@ -11,9 +11,11 @@
 <p><b>段階</b>(前置きの op → この op。左から順):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_xld.chain.jpg">orientation_xld: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>最多点の輪郭の楕円主軸角 θ/180 を返す。θ は列軸から画面上で反時計回りに測り、[0,180) 度に折り畳む。</p>
-<p>OpenCV があれば従来の fitEllipse、無ければ頂点に楕円制約付き最小二乗法を適用する。異なる頂点が 5 個未満なら面積モーメントを使う。共線・楕円を一意に定められない点配置ではエラーになることがあり、ほぼ円形なら角度は不安定。半径版の角度は (-π/2, π/2]。a、b は未使用。</p>
-<p>Fullseye は輪郭を中心化し、長手・横手方向の尺度をそろえ、直交分解で楕円を当てはめる。短半径の精度は入力座標に残る横幅に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。</p>
+<p>楕円フィット(<code style="color:#22d3bf">cv2.fitEllipse</code>)した最大の輪郭の<b>主軸の角 θ / 180</b>(θ は列軸から <b>画面上で反時計回り</b>、行は下向き、[0, 180) 度に折り返す)。領域版 <code style="color:#22d3bf">orientation_region</code> と同じ規約(× 180 で度)。HALCON の <code style="color:#22d3bf">orientation_xld</code>（Calculate the orientation of contours or polygons.）は同じ向きの角をラジアンで -π..π に返す(最遠点で向きを決める)ので、ここは 180 度で畳んで [0,1) に正規化した版。</p>
+<p>輪郭点に当てた楕円の両軸が等しいか近いと、点の刻みや丸めで角度が変わる。</p>
+<p>★2026-11-03 まで <code style="color:#22d3bf">cv2.fitEllipse</code> の角をそのまま使っていて、<b>短軸の、画面上で時計回りの角</b> (= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。</p>
+<p>当てはめは<b>頂点</b>に対して行う(辺の途中は見ない)。異なる点が 5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
 <p>空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。 Collinear points raise ValueError. An unresolved principal direction warns alongside the measured angle.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>

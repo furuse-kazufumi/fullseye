@@ -13,9 +13,8 @@
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/shape_trans_xld.inputs.jpg">shape_trans_xld: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>以轮廓格式返回每条轮廓的凸包。</p>
-<p>安装 OpenCV 时使用原有 cv2.convexHull。Fullseye 使用双精度单调链。起始顶点可能不同。a、b 未使用。HALCON 的变换模式中仅支持凸包。</p>
-<p>对于远离原点的整数坐标，Fullseye 先平移原点再求凸包，返回原始整数顶点。 坐标或尺寸极小时可能下溢，极大时可能上溢。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
+<p>计算轮廓的凸包（<code style="color:#22d3bf">cv2.convexHull</code>）并以轮廓形式返回（是 <code style="color:#22d3bf">shape_trans</code> 的轮廓版）。在 HALCON <code style="color:#22d3bf">shape_trans_xld</code>（Transform the shape of contours or polygons.）所拥有的多种变形模式中，仅实现了凸包这一种（近似）。</p>
+<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。没有 cv2 时以 <code style="color:#22d3bf">MissingDependencyError</code>（说明需要安装什么）停止——不会返回另一种答案。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

@@ -11,9 +11,12 @@
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_xld.chain.jpg">orientation_xld: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>傳回頂點最多的輪廓的橢圓主軸角 θ/180。θ 從欄軸起在畫面上逆時針量測，折疊到 [0,180) 度。</p>
-<p>安裝 OpenCV 時使用原有 fitEllipse。Fullseye 對頂點做帶橢圓約束的最小平方法擬合。不同頂點少於五個時採用面積矩。共線或約束不足的擬合可能報錯，近圓時角度不穩定。半軸版角度為 (-π/2, π/2]。a、b 未使用。</p>
-<p>Fullseye 將輪廓置中，分別縮放縱向與橫向座標，再用正交分解擬合橢圓。短半徑的精度取決於輸入座標保留的橫向細節。 座標或尺寸極小時可能下溢，極大時可能溢位。 預設拒絕 NaN 和無窮大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此時 OpenCV 的行為取決於後端。</p>
+<p>對最大輪廓擬合橢圓(<code style="color:#22d3bf">cv2.fitEllipse</code>)所得的<b>主軸角 θ / 180</b>(θ 從欄軸起<b>在螢幕上逆時針</b>量測,列向下,折疊到 [0, 180) 度)。與區域版 <code style="color:#22d3bf">orientation_region</code> 規約相同(乘以 180 即為度)。HALCON 的 <code style="color:#22d3bf">orientation_xld</code>(Calculate the orientation of contours or polygons.)以 -π..π 弧度回傳同方向的角(以最遠點決定朝向),這裡是折疊到 180 度並正規化到 [0,1) 的版本。</p>
+<p>當擬合所得兩軸長度相等或接近時，角度可能取決於頂點間距和捨入誤差。</p>
+<p>★直到 2026-11-03 一直原樣使用 <code style="color:#22d3bf">cv2.fitEllipse</code> 的角,回傳的是<b>短軸的、螢幕上順時針的角</b>(= 90 - θ)(逆時針轉 20 度的棒得到 0.389 = 70 度,只有 45 度碰巧一致)。</p>
+<p>擬合只使用<b>頂點</b>(不看邊的中間)。不同的點少於 5 個的輪廓(例如只有 4 個角的矩形)無法確定橢圓,因此改由所圍面積的矩求得。</p>
+<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 共線點無法確定橢圓，會引發 ValueError。 輪廓無法確定主軸方向時，會在回傳實測角度的同時發出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

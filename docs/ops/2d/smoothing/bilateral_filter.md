@@ -41,9 +41,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 近傍の空間距離と輝度差で重み付けするバイラテラル平滑化。 / Bilateral smoothing weights neighbours by spatial distance and intensity difference.
 
-半径 2 の円内で平均し、端の画素を繰り返さずに鏡映する。a は空間シグマ (1〜4)、b は輝度シグマ (0.05〜0.45)。OpenCV が無い場合は Fullseye が倍精度で直接計算し、丸めや輝度重みの近似により差が出る。
+半径 2 の円内で平均し、端の画素を繰り返さずに鏡映する。a は空間シグマ (1〜4)、b は輝度シグマ (0.05〜0.45)。
 
-解析ステップでの最大絶対誤差は OpenCV 1.8e-8、Fullseye 1.1e-16。 / On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.
+bilateral_filter と同じ処理を行う guided_filter は OpenCV が無くても動作し、OpenCV の float32 演算による約 1e-7 の差まで一致する。
 
 ## 詳しい使い方ガイド
 

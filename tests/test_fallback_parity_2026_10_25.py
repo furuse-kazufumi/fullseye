@@ -20,8 +20,8 @@
 full 側に skimage / cv2 が無い環境では比較そのものが成立しないので、理由を明示して skip する
 (CI の pytest ジョブは extras つきで走る。core-minimal ジョブはこのファイルを走らせない)。
 
-The independent geometry implementations are checked against analytic truth in
-``test_own_geometry.py``. 幾何の独立実装は同ファイルで解析解と比較する。
+The bilateral filters have a separate float32 tolerance in
+``test_opencv_fallback_parity.py``. バイラテラルフィルタの float32 の許容差は同ファイルで検査する。
 """
 from __future__ import annotations
 
@@ -72,25 +72,19 @@ FAIL_CLOSED = (
     "convexity", "get_region_convex", "shape_trans", "f2_gray_inside",
     # 断層(radon / iradon / iradon_sart。numpy の近似は backends_tomo._radon_np 等の名前でだけ呼べる)
     "tm_radon_forward", "tm_fbp_reconstruct", "tm_sart_reconstruct", "tm_backproject_unfiltered",
-)
-
-#: Independent geometry has a ground-truth gate in test_own_geometry.py.
-#: 幾何の独立実装は test_own_geometry.py で解析解と照合する。
-OWN_GEOMETRY = (
     "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv", "polar_trans_region_inv",
     "projective_trans_image", "projective_trans_image_size", "projective_trans_region",
+    "hough_line_trans",
 )
-# 独立のフィルタと直線 Hough は test_own_filters.py で検証。
-# Independent filters and line Hough are covered in test_own_filters.py.
-OWN_FILTERS = ("bilateral_filter", "guided_filter", "hough_line_trans")
-ALL_OPS = TWIN_EXACT + FAIL_CLOSED + OWN_GEOMETRY + OWN_FILTERS
+OWN_FILTERS = ("bilateral_filter", "guided_filter")
+ALL_OPS = TWIN_EXACT + FAIL_CLOSED + OWN_FILTERS
 KNOBS = ((0.5, 0.5), (0.2, 0.8))
 GOOD = {"bit_identical", "within_ulp"}
 
 
 def test_the_scope_is_the_89_named_ops_and_nothing_is_counted_twice():
     assert len(set(ALL_OPS)) == len(ALL_OPS) == 89, len(ALL_OPS)
-    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 24 and len(OWN_GEOMETRY) == 7 and len(OWN_FILTERS) == 3
+    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 32 and len(OWN_FILTERS) == 2
 
 
 def _full_side_ready():

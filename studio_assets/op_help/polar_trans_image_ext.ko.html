@@ -12,10 +12,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_image_ext.inputs.jpg">polar_trans_image_ext: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>이미지를 극좌표로 펼친다. 행은 화면에서 시계 방향의 각도이며 열은 반지름이다.</p>
-<p>OpenCV가 있으면 기존 warpPolar를 사용한다. Fullseye는 배정밀도 역매핑과 경계값을 연장하는 쌍선형 보간을 사용한다. 극점은 이미지 중심, 반지름은 min(H,W)/2이며 입출력 크기는 같다. a, b는 사용하지 않는다. HALCON과 축이 반대이며 범위는 고정이다.</p>
-<p>아주 긴 영상은 OpenCV의 재매핑 크기 한도를 넘을 수 있다. Fullseye는 길고 좁은 영상도 처리한다. 기본적으로 NaN과 무한대를 거부한다. allow_nonfinite를 사용해도 Fullseye는 유한값을 요구하며 OpenCV의 동작은 백엔드에 따라 달라진다.</p>
-<p><b>노브(실측)</b>: <code style="color:#22d3bf">a</code>를 0에서 1까지 변화시켜도 <b>출력이 바뀌지 않는다</b>(5가지 입력으로 실측).</p>
+<p>이미지 전체를 극좌표 표현(행 = 각도, 화면에서 시계 방향; 열 = 반지름)으로 변환한다(<code style="color:#22d3bf">cv2.warpPolar</code>, 순방향·선형 보간). 중심은 이미지 중심으로 고정, 반지름 최댓값은 <code style="color:#22d3bf">min(h,w)/2</code>. a, b는 사용되지 않는다(<code style="color:#22d3bf">polar_trans_image</code>와 동일한 <code style="color:#22d3bf">_sh_geom</code>의 <code style="color:#22d3bf">polar</code> 분기를 공유).</p>
+<p>HALCON의 <code style="color:#22d3bf">polar_trans_image_ext</code>(중심·반경 범위·각도 범위 등을 개별 지정할 수 있고, 고리 모양의 일부만 잘라 극좌표 변환하는 확장판 연산)와 달리, 이 구현은 영상 전체를 고정 파라미터로 변환하는 간략 근사 — 고리 모양 영역이나 각도 범위는 지정할 수 없다.</p>
 <p><b>아무것도 찍히지 않은 프레임(실측)</b>: 밝기가 균일한 이미지를 넣으면 <b>밝기와 무관하게 결과가 비어 있다(모든 화소가 배경 0)</b>. 순백이든 순흑이든 같으며, 밝기 자체로는 아무것도 검출하지 않는다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 패밀리 가이드</a></p>

@@ -41,11 +41,13 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-領域に台形の射影変換を適用し、二値マスクを返す。
+``projective_trans_image`` と同じ台形歪みを領域(2 値マスク)に適用する。
+``out_sort`` が ``region`` のため ``build()`` が ``_rebinarise`` で包み、
+補間で生じた小数値を ``>0.5`` で二値に戻してから返す(領域の {0,1} 契約を
+壊さないための後処理)。HALCON の ``projective_trans_region``（Apply a
+projective transformation to a region.）に相当。
 
-OpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。
-
-Fullseye は単位正方形上で台形射影を解くため、縦横比が大きい画像や幅・高さが 1 画素の画像にも使える。任意のほぼ特異なホモグラフィは固定台形演算の対象外。 Fullseye は >0.5 判定に丸めが影響し得る画素を有理数で再計算する。ちょうど 0.5 は背景。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
+``a`` が歪みの強さ、``b`` が非対称さを振る。両方が使われる。
 
 ## 詳しい使い方ガイド
 

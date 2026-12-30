@@ -1,6 +1,5 @@
 """Compare registered OpenCV fallbacks in fresh processes / 別プロセスで OpenCV 互換経路を照合する。"""
 
-from fractions import Fraction
 from inspect import unwrap
 import os
 from pathlib import Path
@@ -49,6 +48,7 @@ def _images():
 
 
 def _capture(fs, image, name, policy, a):
+    from backend_safe import MissingDependencyError
     from fullseye import misfit
 
     fs.clear_fallbacks(reset_warnings=True)
@@ -63,6 +63,8 @@ def _capture(fs, image, name, policy, a):
             warnings.filterwarnings("ignore", "invalid value encountered in cast", RuntimeWarning, module="backends_auto")
         try:
             value = np.asarray(fs.apply(image, name, a, on_error=policy, fast=False))
+        except MissingDependencyError as exc:
+            value = ("missing", exc.module, str(exc))
         except Exception as exc:
             # The native exception type is only available with cv2 installed.
             # ネイティブ例外の型は cv2 を導入した環境にのみ存在する。
@@ -106,27 +108,9 @@ def _collect(mode, path, fallback_path=None):
         pickle.dump((names, rows), stream)
 
 
-def _otsu_score(byte, mask):
-    # Compare exact between-class variance ratios when native rounding breaks a tie.
-    # 丸めが同点を分けた場合は、整数から求めたクラス間分散を比較する。
-    weight = int(mask.sum())
-    if weight in (0, byte.size):
-        return Fraction(0)
-    moment = int(byte[mask].sum())
-    return Fraction((byte.size * moment - weight * int(byte.sum()))**2, weight * (byte.size - weight))
-
-
-# The existing gray ground-truth tests allow interpolation and float32 rounding.
-# 既存の白黒画像の真値テストは、補間と float32 の丸めの差を許容する。
-ATOL = {
-    "bilateral_filter": 1e-6,
-    "guided_filter": 1e-6,
-    "polar_trans_image": 4e-4,
-    "polar_trans_image_ext": 4e-4,
-    "polar_trans_image_inv": 1e-3,
-    "projective_trans_image": 3e-4,
-    "projective_trans_image_size": 3e-4,
-}
+# Float32 bilateral filtering can differ in its final digits.
+# float32 のバイラテラル処理では末尾の桁に差が出ることがある。
+ATOL = {"bilateral_filter": 1e-6, "guided_filter": 1e-6}
 
 
 def test_opencv_fallback_parity(tmp_path):
@@ -149,12 +133,14 @@ def _assert_parity(own_path, cv_path):
         cv_names, cv = pickle.load(stream)
     assert own_names and own_names == cv_names
     assert own.keys() == cv.keys()
-    images = dict(_images())
     differences = []
     for key, (expected, expected_notes) in cv.items():
-        name, channels, label, _, _ = key
+        name = key[0]
         value, notes = own[key]
         try:
+            if isinstance(value, tuple) and value[0] == "missing":
+                assert value[1] == "cv2" and "opencv-python" in value[2]
+                continue
             assert notes == expected_notes, (notes, expected_notes)
             if isinstance(expected, tuple):
                 assert isinstance(value, tuple) and value == expected, (value, expected)
@@ -162,17 +148,7 @@ def _assert_parity(own_path, cv_path):
                 assert isinstance(value, np.ndarray), value
                 assert value.shape == expected.shape, (value.shape, expected.shape)
                 assert value.dtype == expected.dtype, (value.dtype, expected.dtype)
-                if (name == "cv_otsu" and label.startswith(("1x", "2x", "3x"))
-                        and not np.array_equal(value, expected)):
-                    from backends import _u8
-
-                    byte = _u8(images[channels, label]).reshape(expected.shape)
-                    got, want = value.astype(bool), expected.astype(bool)
-                    assert got.any() and want.any() and not got.all() and not want.all()
-                    assert byte[~got].max() < byte[got].min()
-                    assert _otsu_score(byte, got) == _otsu_score(byte, want)
-                else:
-                    np.testing.assert_allclose(value, expected, rtol=0, atol=ATOL.get(name, 1e-14))
+                np.testing.assert_allclose(value, expected, rtol=0, atol=ATOL.get(name, 1e-14))
         except AssertionError as exc:
             differences.append(f"{key}: {str(exc)[:450]}")
     assert not differences, f"{len(differences)} / {len(cv)} comparisons differ\n" + "\n".join(differences[:30])

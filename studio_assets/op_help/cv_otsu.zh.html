@@ -13,8 +13,7 @@
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>基于大津判别分析法的全局阈值二值化（OpenCV 实现）。算法与 sk_otsu 相同，但内部会先量化为 8 位再计算，因此结果可能略有偏差。</p>
-<p>相当于 HALCON 的 <code style="color:#22d3bf">binary_threshold</code>。实现为将 <code style="color:#22d3bf">cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)</code> 的结果转为布尔值。a、b 未使用。</p>
-<p>不使用 OpenCV 时，类间方差相同则选择最小的字节阈值。OpenCV 可能因舍入而选择另一个并列阈值。</p>
+<p>用 Otsu 阈值对 8 位图像二值化。a 和 b 未使用。没有 OpenCV 时，若不同掩膜的类间方差并列最高，则抛出依赖项错误，因为舍入可能改变掩膜的选择。</p>
 <p><b>同一处理的其他实现（实测，<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>）</b>：在相同输入、相同 a、b 下，内部差（相对于取值范围之比；小于 5e-3 视为一致）为 <code style="color:#22d3bf">otsu</code> 0.007, <code style="color:#22d3bf">sk_otsu</code> 0.012。不一致的原因（旋钮映射、窗口、边界、量化、定义不同）写在表中。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>

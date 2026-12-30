@@ -12,10 +12,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rectangularity_xld.chain.jpg">rectangularity_xld: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>矩形度的輪廓版。將輪廓填滿後,用與其具有<b>相同一階、二階矩</b>的矩形之差的面積除以該矩形的面積;矩形時為 1。與 HALCON 的 <code style="color:#22d3bf">rectangularity_xld</code>(Shape factor for the rectangularity of contours or polygons.)<b>定義相同</b>。</p>
-<p>安裝 OpenCV 時保留原有光柵化。Fullseye 在像素中心用奇偶規則填滿。兩者均與區域的矩等效矩形比較。細形狀與次像素邊界的光柵化可能不同。a、b 未使用。</p>
-<p>如果矩等效矩形遺漏填滿的像素中心，或輪廓寬度小於約 3 像素，兩種後端都會發出警告。對簡單多邊形作連續測量時，將多邊形面積除以最小面積外接矩形的面積。</p>
-<p>Fullseye 依奇偶規則填充自交輪廓，即使各部分的有號面積抵消也計入填充區域。Fullseye 對共線輪廓傳回零。 座標或尺寸極小時可能下溢，極大時可能溢位。 預設拒絕 NaN 和無窮大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此時 OpenCV 的行為取決於後端。</p>
-<p>732 個樣本中兩種結果的最大差為 1，這也是絕對差的上界。對於共線輪廓，Fullseye 回傳 0，OpenCV 回傳 1。以精確的像素中心填充與獨立的矩等效矩形為基準，Fullseye 更接近真值，最大誤差為 0.05715，OpenCV 為 1。</p>
+<p>★2026-09-26 之前是與<b>最小外接旋轉矩形</b>(<code style="color:#22d3bf">cv2.minAreaRect</code>)之比 —— 相似但是另一種量測方式,在凹形狀上會系統性地偏離。</p>
+<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 包圍面積為零時也發出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

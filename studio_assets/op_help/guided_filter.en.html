@@ -15,8 +15,7 @@
 <p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>In Fullseye 1.4.x this runs the same bilateral smoothing as bilateral_filter.</p>
-<p>a sets the spatial sigma and b sets the intensity sigma. Without OpenCV it still follows the bilateral_filter path. To choose the self-guided filter based on local linear regression, call dl_guided_filter (PyTorch).</p>
-<p>On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.</p>
+<p>a sets the spatial sigma and b sets the intensity sigma. With and without OpenCV, guided_filter and bilateral_filter give the same result up to about 1e-7 due to OpenCV&#x27;s float32 steps. dl_guided_filter (PyTorch) provides a self-guided local linear filter.</p>
 <p><b>Other implementations of the same operation (measured; <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: on the same inputs and the same a, b, the interior difference (relative to the value range; below 5e-3 counts as a match) is <code style="color:#22d3bf">dl_guided_filter</code> 0.36. Why the mismatching ones differ (knob mapping, window, border, quantisation, a different definition) is in the table.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>
