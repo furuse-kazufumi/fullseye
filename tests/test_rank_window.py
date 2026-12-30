@@ -105,6 +105,12 @@ def test_window_kernels_match_reference_across_strips_and_tiles(backend):
     window_shapes = [(3, 3), (3, 5), (5, 3), (5, 5), (7, 7)]
     if native is not None:
         window_shapes.extend([(7, 9), (9, 9)])
+        # The extension still sees logical rows with a Fortran-order halo.
+        # Fortran 順の余白でも拡張は論理的な行の順で読む。
+        halo = np.asfortranarray(np.pad(image, 1, mode="symmetric"))
+        steps, wires = rank_window._native_network((3, 3, 3), (4,))
+        (got,) = native.rank_network_f64(halo, image.shape, (3, 3), ((0, 3),) * 3, steps, wires)
+        assert got.tobytes() == ndimage.median_filter(image, size=3).tobytes()
     for h, w in window_shapes:
         for mode in ("reflect", "constant", "nearest", "wrap"):
             for spans in (None, rank_window.disk_spans(h // 2)) if h == w else (None,):

@@ -53,9 +53,10 @@ impl Image {
 }
 
 fn copied(input: &PyReadonlyArray2<'_, f64>) -> PyResult<Vec<f64>> {
-    let values: Vec<f64> = match input.as_slice() {
-        Ok(slice) => slice.to_vec(),
-        Err(_) => input.as_array().iter().copied().collect(),
+    let values: Vec<f64> = if input.is_c_contiguous() {
+        input.as_slice().expect("C-contiguous rank input").to_vec()
+    } else {
+        input.as_array().iter().copied().collect()
     };
     if values
         .iter()
