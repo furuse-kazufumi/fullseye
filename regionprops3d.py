@@ -241,7 +241,8 @@ def region_props(vol, connectivity: int = 26) -> list[dict]:
         centroid = tuple(float(c) for c in coords.mean(axis=0))
 
         axes, lengths = _principal_analysis(coords)
-        if np.any(np.abs(np.diff(lengths)) <= 8 * np.finfo(np.float64).eps * lengths[0]):
+        first, second, third = (float(x) for x in lengths)
+        if min(abs(first - second), abs(second - third)) <= 8 * 2.0 ** -52 * first:      # 2**-52 = float64 の eps
             from fullseye.misfit import measurement
 
             measurement("region_props", "a component has equal principal lengths, so some axes are arbitrary",

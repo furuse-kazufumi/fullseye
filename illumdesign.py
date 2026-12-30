@@ -111,11 +111,12 @@ def _check_light(light):
     if not (np.all(np.isfinite(E)) and np.all(np.isfinite(D))):
         raise ValueError("light: emitters/directions must be finite")
     scale = np.max(np.abs(D), axis=1)
-    if np.any(scale == 0):
+    shortest, longest = float(scale.min()), float(scale.max())
+    if shortest == 0:
         raise ValueError("light: a pointing direction has zero length")
     # 二乗が桁あふれする長さだけ先に縮める。 / Rescale only the lengths whose squares leave the float range.
-    extreme = (scale < 1e-150) | (scale > 1e150)
-    if np.any(extreme):
+    if shortest < 1e-150 or longest > 1e150:
+        extreme = (scale < 1e-150) | (scale > 1e150)
         D = np.where(extreme[:, None], D / scale[:, None], D)
     D = D / np.linalg.norm(D, axis=1)[:, None]
     I0 = _finite(light.get("intensity", 1.0), "intensity", positive=True)

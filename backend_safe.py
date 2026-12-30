@@ -223,7 +223,7 @@ def _misfit_scope():
 
 def _drop_text(name) -> None:
     """Take back the collected raw warning of *name*: the user's sentence was given instead."""
-    texts = getattr(_TL, "texts", None)
+    texts = _held_warnings()
     if texts:
         texts[:] = [t for t in texts if not t.startswith("fullseye: %r degraded" % (name,))]
 
@@ -237,23 +237,14 @@ def _set_notice(m, notice) -> None:
                 e["notice"] = notice
 
 
-@contextmanager
-def _collect_warnings(texts):
-    """:func:`record` の警告を *texts* へ集める。None なら今までどおりその場で出す。
+def _held_warnings():
+    """この糸の呼び出しが警告を集めている list。その場で出すなら None。
 
-    Append the warnings of :func:`record` to *texts* inside the block; None gives them on the spot as before.
+    The list in which the running call of this thread holds its warnings (``api._with_2_0_notice``), or None where a policy
+    was chosen and they are given on the spot. The environment is read only here, when there is something to say.
     """
-    prev = getattr(_TL, "texts", None)
-    _TL.texts = texts
-    try:
-        yield
-    finally:
-        _TL.texts = prev
-
-
-def _collecting() -> bool:
-    """この糸の外側の呼び出しが警告を集めているか。 / Whether an outer call of this thread collects the warnings."""
-    return getattr(_TL, "texts", None) is not None
+    texts = getattr(_TL, "texts", None)
+    return None if texts is None or os.environ.get("FULLSEYE_ON_ERROR") else texts
 
 
 def _fmt_exc(exc) -> str:
@@ -320,7 +311,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
             text = ("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
                           "of this op are counted silently - see fullseye.fallbacks() or "
                           "pass on_error='raise'." % (key, source, ev["error"]))
-        texts = getattr(_TL, "texts", None)
+        texts = _held_warnings()
         if texts is None:
             warnings.warn(text, FullseyeFallbackWarning, stacklevel=3)
         else:

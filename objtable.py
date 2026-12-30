@@ -1084,6 +1084,10 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
 
     ``width``, ``height``, ``ratio``, ``extent`` and some others change when a part is turned: see ``turning`` in :func:`object_items`.
 
+    The angle of a nearly round or nearly square region comes only from its pixels: a disc between two pixel centres and a block of
+    16 by 17 pixels still get a number. Do not use an angle when ``ratio`` or ``elongation`` says that both sides are almost equal.
+    円や正方形に近い領域の角度は画素だけで決まる。縦横がほとんど同じ時は使わない。
+
     ``circularity`` is ``4 pi area / perimeter**2`` as in ``blob_features``. HALCON's quantity of that name is ``circularity_farthest``.
 
     Examples

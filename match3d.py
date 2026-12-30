@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import warnings
 
+import math
+
 import numpy as np
 from backend_safe import (_mark_undefined_normals, require_finite,
                           require_int_param, require_positive_finite)
@@ -548,9 +550,8 @@ def moment_axes(points, weights=None):
     Q = P - c
     cov = (Q * w[:, None]).T @ Q
     vals, vecs = np.linalg.eigh(cov)
-    if np.any(np.diff(vals) <= 8 * np.finfo(vals.dtype).eps * np.max(np.abs(vals))):
-        from backend_safe import measurement_notice
-
+    low, middle, high = vals.tolist()                       # rising / 小さい順
+    if min(middle - low, high - middle) <= 8 * _EPS64 * max(abs(low), abs(high)):
         from fullseye.misfit import measurement
 
         measurement("moment_axes", "equal principal variances leave some axes arbitrary",
@@ -2856,10 +2857,13 @@ def morph_blackhat3d(vol, r=1, device="cpu", se="cube"):
 # 幾何プリミティブ / メトロロジー(2点→線・3点→面/角度、2D/3D 共通)
 # 検出/マッチを「計測」に変える層(HALCON の 2D/3D metrology 相当)。全て閉形式。
 # ═══════════════════════════════════════════════════════════════════════════
+_EPS64 = float(np.finfo(np.float64).eps)
+
+
 def _u(v):
     """単位ベクトル化。正のノルムは実ノルムで割り、零ベクトルは零のまま返す。"""
     v = np.asarray(v, float)
-    norm = np.linalg.norm(v)
+    norm = math.sqrt(v.dot(v)) if v.ndim == 1 else np.linalg.norm(v)      # np.linalg.norm の中身と同じ式 / the same formula
     if norm == 0.0:
         return np.zeros_like(v)
     return v / norm
@@ -2916,6 +2920,11 @@ def _pts(points, op, min_pts, name="points"):
     return P
 
 
+def _is_zero(v) -> bool:
+    """Is every part of a 2- or 3-vector zero? / 2・3 ベクトルが零か。"""
+    return not (v[0] or v[1] or v[-1])
+
+
 def line_from_2points(a, b):
     """2 点 → 直線(通過点, 単位方向)。2 座標で線が定まる(2D/3D 共通)。
 
@@ -2928,11 +2937,12 @@ def line_from_2points(a, b):
     ``angle_between_lines`` にこの ``(a, u)`` を渡す。点群から直線を取るなら ``fit_line_3d``。
     """
     a, b = _vecs("line_from_2points", a=a, b=b)
-    if np.array_equal(a, b):
+    along = b - a
+    if _is_zero(along):
         from fullseye.misfit import measurement
 
         measurement("line_from_2points", "coincident points do not define a line", "点が同じ位置なので直線がありません")
-    return a, _u(b - a)
+    return a, _u(along)
 
 
 def plane_from_3points(a, b, c):
@@ -2967,11 +2977,12 @@ def angle_3points(a, b, c):
     用途: 曲げ角・関節角の計測、``fit_line_3d`` で得た 2 直線の交点まわりの角度。
     """
     a, b, c = _vecs("angle_3points", a=a, b=b, c=c)
-    if np.array_equal(a, b) or np.array_equal(c, b):
+    u, v = a - b, c - b
+    if _is_zero(u) or _is_zero(v):
         from fullseye.misfit import measurement
 
         measurement("angle_3points", "an arm of the angle has zero length", "角を作る辺の長さがゼロです")
-    return float(np.degrees(np.arccos(np.clip(_u(a - b) @ _u(c - b), -1, 1))))
+    return float(np.degrees(np.arccos(np.clip(_u(u) @ _u(v), -1, 1))))
 
 
 def angle_between_lines(d1, d2):
@@ -2985,7 +2996,7 @@ def angle_between_lines(d1, d2):
     平行、90 に近いほど直交)。
     """
     d1, d2 = _vecs("angle_between_lines", d1=d1, d2=d2)
-    if not d1.any() or not d2.any():
+    if _is_zero(d1) or _is_zero(d2):
         from fullseye.misfit import measurement
 
         measurement("angle_between_lines", "a zero direction does not define a line", "方向がゼロなので直線がありません")
@@ -3003,7 +3014,7 @@ def angle_between_planes(n1, n2):
     の前の平行判定。
     """
     n1, n2 = _vecs("angle_between_planes", n1=n1, n2=n2)
-    if not n1.any() or not n2.any():
+    if _is_zero(n1) or _is_zero(n2):
         from fullseye.misfit import measurement
 
         measurement("angle_between_planes", "a zero normal does not define a plane", "法線がゼロなので平面がありません")
@@ -3020,7 +3031,7 @@ def angle_line_plane(d, n):
     飛ぶ)。
     """
     d, n = _vecs("angle_line_plane", d=d, n=n)
-    if not d.any() or not n.any():
+    if _is_zero(d) or _is_zero(n):
         from fullseye.misfit import measurement
 
         measurement("angle_line_plane", "the line direction or plane normal is zero", "直線の方向または平面の法線がゼロです")
@@ -3039,7 +3050,7 @@ def distance_point_plane(p, plane_pt, n):
     (残差を 1 点ずつ)。
     """
     p, plane_pt, n = _vecs("distance_point_plane", p=p, plane_pt=plane_pt, n=n)
-    if not n.any():
+    if _is_zero(n):
         from fullseye.misfit import measurement
 
         measurement("distance_point_plane", "a zero normal does not define a plane", "法線がゼロなので平面がありません")
@@ -3057,7 +3068,7 @@ def distance_point_line(p, line_pt, d):
     (1 点ずつ)。
     """
     p, line_pt, d = _vecs("distance_point_line", p=p, line_pt=line_pt, d=d)
-    if not d.any():
+    if _is_zero(d):
         from fullseye.misfit import measurement
 
         measurement("distance_point_line", "a zero direction does not define a line", "方向がゼロなので直線がありません")
@@ -3086,11 +3097,11 @@ def distance_line_line(p1, d1, p2, d2):
     用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
     """
     p1, d1, p2, d2 = _vecs("distance_line_line", p1=p1, d1=d1, p2=p2, d2=d2)
-    if not d1.any() or not d2.any():
+    if _is_zero(d1) or _is_zero(d2):
         from fullseye.misfit import measurement
 
         measurement("distance_line_line", "a zero direction does not define a line", "方向がゼロなので直線がありません")
-        if not d1.any():
+        if _is_zero(d1):
             return float(np.linalg.norm(p2 - p1))
         return distance_point_line(p2, p1, _u(d1))
     if d1.size == 2:

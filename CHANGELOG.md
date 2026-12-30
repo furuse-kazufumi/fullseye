@@ -85,7 +85,7 @@ same inputs and are the same, up to rounding.
 - `effective_bit_depth`: the help gives a formula from the spacing of the grey levels, but a picture with only two levels did not use it. Levels 0.2 and
   0.4: 0.0625 → 0.1616. Pictures with three or more levels are the same.
 - `rectangularity` in `object_table`: the help says that it also tries the smallest rectangle, but a turned square was measured only along the picture.
-  A square standing on its corner: 0.599 → 0.995.
+  The old value was too small for every part that lies at an angle and whose smallest rectangle is a square; a square on its corner: 0.599 → 0.995.
 - `elliptic_axis_xld`: points that all lie on one line have no ellipse, yet the half axes came back as numbers that differed from call to call. Now
   `on_error="raise"` refuses them and the default call returns 0 with a notice. `orientation_xld` still gives the direction of the line.
 - `count_channels`: the help gives 1 for a grey picture, but `on_error="raise"` refused it. Now it is 1 there too. The default call gave 1 before.

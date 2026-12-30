@@ -176,7 +176,7 @@ def gray_projections(image, region=None):
     im = _checked(image, region, "gray_projections"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0)
     rows, cols = m.sum(axis=1), m.sum(axis=0)
-    if not rows.any():
+    if not rows[rows.size // 2] and not rows.any():         # the middle row settles most calls / 多くは中央の行で分かる
         empty_region_notice("gray_projections")
     return {"horizontal": g.sum(axis=1) / np.maximum(rows, 1),
             "vertical": g.sum(axis=0) / np.maximum(cols, 1)}

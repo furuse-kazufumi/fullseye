@@ -2738,7 +2738,7 @@ sinogram は元の画像の大きさを持っていない。47 本からは 32 �
 
 ## §54 Undefined measurements with compatibility placeholders in 1.4.x
 
-The fallback ledger records each call. An empty region warns once per call site and asks the caller to check the threshold or selection. Other repeated notices use the shared warning counts. When an angle can be measured but the outline leaves its direction ambiguous, the warning gives the measured angle and suggests using a higher-resolution image or an independent direction reference. Undefined measurements still use compatibility placeholders in 1.4.x and are planned to raise an error in 2.0.0. An empty result from an operation that lists regions or contours can be the complete answer.
+The fallback ledger records each call. An empty region warns once per call site and asks the caller to check the threshold or selection. Other repeated notices use the shared warning counts. When a shape has no main axis, as a square, the warning says which angle was returned. The angle of a nearly round or nearly square shape comes from its pixels and gives no warning; the help of `orientation_region` says how far it can be off. Undefined measurements still use compatibility placeholders in 1.4.x and are planned to raise an error in 2.0.0. An empty result from an operation that lists regions or contours can be the complete answer.
 
 | Condition | Operators |
 |---|---|

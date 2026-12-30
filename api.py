@@ -3255,16 +3255,15 @@ def _with_2_0_notice(on_error, call, *, stacklevel):
     nobody chose a policy (``on_error`` or ``FULLSEYE_ON_ERROR``), the warning also says that 2.0.0 raises for this call.
     A call inside another facade call leaves its warnings to the outer one.
     """
-    if on_error is not None or os.environ.get("FULLSEYE_ON_ERROR"):
-        with _bs._collect_warnings(None):
-            return call()
-    if _bs._collecting():
+    held = _bs._TL                                       # plain assignments: every apply passes here / 毎回通るので軽く
+    before = getattr(held, "texts", None)
+    if on_error is None and before is not None:
         return call()
-    texts: list = []
+    texts = held.texts = [] if on_error is None else None
     try:
-        with _bs._collect_warnings(texts):
-            return call()
+        return call()
     finally:
+        held.texts = before
         if texts:
             warnings.warn(" ".join(texts), FullseyeFallbackWarning, stacklevel=stacklevel)
 
@@ -3334,8 +3333,6 @@ def _run_told(op, fn, policy, v, held=None):
     *held* is a notice of :func:`_guard_input` for a real result; the sentence about a stand-in replaces it.
     The value returned (and what ``on_error="raise"`` raises) is the same as without it.
     """
-    if held is None and not _misfit(v, op):
-        return _run_guarded(op.name, fn, policy, op.out_kind, v)
     from fullseye import misfit
     mark = _bs.mark()
     try:
@@ -3914,8 +3911,10 @@ def _notice_hidden_template(name):
 
     Say once per operator that 2.0.0 does not read a template left by :func:`set_match_template`.
     """
+    if _ops._MATCH_CTX.get("template") is None:
+        return
     op = find_op(name)
-    if op is None or op.name not in ("ncc_locate", "shape_locate") or _ops._MATCH_CTX.get("template") is None:
+    if op is None or op.name not in ("ncc_locate", "shape_locate"):
         return
     with _bs._LEDGER_LOCK:
         first = (op.name, "template") not in _bs._WARNED
@@ -4156,15 +4155,17 @@ def _cpu_core(op, v, a, b, source):
 
 def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
     a, b = _check_call_args(image, name, a, b, policy)
-    nop = _nary_by_name().get(name) if find_op(name) is None else None
+    known = find_op(name) is not None                     # looked up once: the search walks the registry / 引くのは 1 回
+    nop = None if known else _nary_by_name().get(name)
     if nop is not None and isinstance(image, (list, tuple)):
         # ★2026-11-05(敵対的検証 C12): 単入力の apply / run_pipeline は fullseye.Image を剥がすのに、
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
-    if nop is not None or find_op(name) is not None:
+    known = known or nop is not None
+    if known:
         _refuse_masked(image, name)
-    if not allow_nonfinite and (nop is not None or find_op(name) is not None):
+    if known and not allow_nonfinite:
         _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
         if isinstance(image, np.ndarray) or not isinstance(image, (list, tuple)):
@@ -4281,7 +4282,10 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return res
         return _cpu_core(op, v, a, b, image)
 
-    out = _run_told(op, _call, policy, v, held)
+    if held is None and not _misfit(v, op):
+        out = _run_guarded(op.name, _call, policy, op.out_kind, v)
+    else:
+        out = _run_told(op, _call, policy, v, held)
     if op.out_kind == "feature":
         return float(np.asarray(out).reshape(-1)[0])
     return out
@@ -4498,7 +4502,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                     return res
             return _cpu_core(_op, _v, _a, _b, source)
 
-        v = _run_told(op, _stage, policy, v)
+        v = _run_told(op, _stage, policy, v) if _misfit(v, op) else _run_guarded(op.name, _stage, policy, op.out_kind, v)
         yield v
 
 

@@ -1056,9 +1056,10 @@ def picture_rank(value, data_kind=None):
     *data_kind* is the type that Fullseye gave it: points, a mesh and a volume are shown in 3-D."""
     if isinstance(value, (str, os.PathLike, Item)):
         return 2
-    from fullseye_view_kinds import _audio_view_kind
-    if _audio_view_kind(value) is not None:
-        return 2
+    if isinstance(value, dict):
+        from fullseye_view_kinds import _audio_view_kind
+        if _audio_view_kind(value) is not None:
+            return 2
     from fullseye_view3d import wanted
     if wanted(value, data_kind=data_kind) is not None:
         return 2
