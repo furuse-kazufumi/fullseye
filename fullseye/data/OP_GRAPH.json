@@ -45800,7 +45800,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -45930,6 +45930,15 @@
           "name": "fit_count",
           "type": "int",
           "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_gap",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -46189,7 +46198,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -46198,7 +46207,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -46216,7 +46225,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -46225,8 +46234,17 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
+        },
+        {
+          "name": "allow_all_gaps",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
         }
       ],
       "verified_executable": true,
@@ -290299,7 +290317,17 @@
         "literal_inputs": [],
         "array_params": []
       },
-      "parameter_schema": [],
+      "parameter_schema": [
+        {
+          "name": "plain",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
       "verified_executable": true,
       "example": {
         "stages": [

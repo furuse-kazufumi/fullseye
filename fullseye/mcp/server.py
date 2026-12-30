@@ -337,7 +337,7 @@ TOOLS: dict[str, dict] = {
         "inputSchema": {"type":"object","properties":{"data_kind":{"type":"string"}},"additionalProperties":False},
     },
     "fullseye_op_cards": {
-        "description": "op のカード(型・引数・MCP で走るか)をトークンの上限内で返す。途中で切らず、収まらない名前は missing に書く。",
+        "description": "型・引数・実行可否のカードを返す。トークン上限に収まらない名前は missing に書く。",
         "inputSchema": {"type": "object", "properties": {
             "names": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"}},
             # ★2026-11-13: ハンドラは budget_tokens を読むのに schema に無く、上限を上げる手が無かった
@@ -397,6 +397,7 @@ TOOLS: dict[str, dict] = {
             "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
             ".npy の数表は kind=table、点群は kind=points。 "
             "Load a local .csv with kind=text, then apply table_read_csv to the returned text handle. "
+            "Use plain=true for ordinary header/data CSV, or see its op card for the unit-bearing format. "
             "Load .wav, .rf64 or .w64 (or sample:stereo.wav) as a file handle for read_wav_channels. "
             "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
             "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
@@ -1674,7 +1675,8 @@ def _load_data(a: dict, store: HandleStore) -> dict:
     if kind == "text":
         body, label = tables.read_csv_text(store, path)
         meta = store.put(body, data_kind="text", provenance=[{"load": label}])
-        return tool_result(f"CSV {meta['handle']}: pass this text handle to table_read_csv.", meta)
+        return tool_result(f"CSV {meta['handle']}: pass this text handle to table_read_csv "
+                           "(plain=true for ordinary header/data CSV).", meta)
     geometry = {}
     coordinate_system = None
     if kind == "table":

@@ -38,12 +38,15 @@ fitted sinusoids. SINAD uses harmonic power plus residual power.
 ENOB is sine-referred (SINAD_dB - 1.7609) / 6.0206. DC is excluded.
 Infinite ratios are returned as null. Frequency and amplitude intervals
 are approximate 95% bounds under independent, constant-variance
-Gaussian residual noise. Trends, transients, unknown interferers,
-and aliases of unmodeled orders can bias the result.
+Gaussian residual noise. A prominent coherent residual unexplained
+by higher integer orders raises ValueError. This diagnostic can miss
+weak interharmonics, slow chirps, close tones, transients and aliases.
+Truncated harmonic fits can leave higher-order power in the residual.
 最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
 最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
 全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
 折り返し先が衝突する成分は識別できない。区間は独立な等分散ガウス雑音での近似。
+定常な整数次で説明できない強い残差は拒否するが、弱い妨害でも推定は偏りうる。
 
 ## 参考(サンプルデータ・文献)
 

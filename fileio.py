@@ -286,7 +286,7 @@ def _csv_number_column(values: list[str]):
     return np.asarray(out, dtype=np.float64)
 
 
-def table_read_csv(text):
+def table_read_csv(text, *, plain: bool = False):
     """ :func:`table_write_csv` の単位つき CSV を読み、列・単位・メタデータの ``table`` を返す。
 
     返り値は ``{"columns": {列名: 1-D 配列}, "units": {...}, "meta": {...}}``。列名と単位の
@@ -295,15 +295,20 @@ def table_read_csv(text):
     正確に持てない値(絶対値が 2**53 超)を含む列は int64 / uint64 で返す(丸めて返さない)。
     その列に空欄(欠測)があれば、空欄を mask した int64 / uint64 の ``numpy.ma.MaskedArray`` で返す。
     入力は UTF-8 の ``str`` または ``bytes``(先頭の BOM は読み飛ばす)。
+    ``plain=True`` では列名とデータ行だけの CSV を読み、単位とメタデータを空で返す。
+    By default read a header, a ``# units:`` row and source, generated_at (ISO 8601)
+    and coordinate_meaning metadata. Use plain=True for ordinary header/data CSV.
 
     呼び出し例: ``roundtrip = table_read_csv(table_write_csv(table, units=units, meta=meta))``。
     """
-    columns, units, metadata = _csv_parts(text, "table_read_csv")
+    if not isinstance(plain, (bool, np.bool_)):
+        raise ValueError("table_read_csv: plain must be boolean")
+    columns, units, metadata = _csv_parts(text, "table_read_csv", plain=plain)
     return {"columns": {name: _csv_number_column(values) for name, values in columns.items()},
             "units": units, "meta": metadata}
 
 
-def _csv_parts(text, op: str):
+def _csv_parts(text, op: str, *, plain=False):
     """The cells of a :func:`table_write_csv` text as they stand in the file: ``({name: [str]}, units, meta)``.
 
     A caller that knows the type of a column (``table_open``) must see the text itself: "0007" is no longer a serial
@@ -322,36 +327,43 @@ def _csv_parts(text, op: str):
     if len(text) > _MAX_CSV_CHARS:
         raise ValueError(f"{op}: input has {len(text)} characters; limit is {_MAX_CSV_CHARS}")
     lines = list(io.StringIO(text, newline=""))            # only \n, \r and \r\n end a line, not U+2028 or U+0085 inside a text
-    if len(lines) < 2:
-        raise ValueError(f"{op}: expected a column-name line and a '# units:' line")
+    if not lines:
+        raise ValueError(f"{op}: expected a column-name line")
     try:
-        names = next(csv.reader([lines[0].rstrip("\r\n")]))
-        unit_row = next(csv.reader([lines[1].rstrip("\r\n")]))
+        names = next(csv.reader([lines[0].rstrip("\r\n")], strict=plain))
+        unit_row = next(csv.reader([lines[1].rstrip("\r\n")])) if len(lines) > 1 else []
     except csv.Error as exc:
         raise ValueError(f"{op}: malformed CSV header: {exc}") from exc
     if not names or any(not name or name.startswith("#") for name in names) or len(set(names)) != len(names):
         raise ValueError(f"{op}: column names must be non-empty, unique, and not comments: {names!r}")
-    if not unit_row or unit_row[0].strip() != "# units:" or len(unit_row) != len(names) + 1:
-        raise ValueError(f"{op}: line 2 must be '# units:' plus {len(names)} units")
-    units = dict(zip(names, unit_row[1:]))
-    if any(not value.strip() for value in units.values()):
-        raise ValueError(f"{op}: every column must have a non-empty unit")
-    meta, index = {}, 2
-    while index < len(lines) and lines[index].startswith("#"):
-        line = lines[index].rstrip("\r\n")[1:].strip()
-        if ":" not in line:
-            raise ValueError(f"{op}: metadata line {index + 1} lacks ':': {lines[index]!r}")
-        key, value = (part.strip() for part in line.split(":", 1))
-        if not key or key in meta:
-            raise ValueError(f"{op}: invalid or duplicate metadata key {key!r}")
-        meta[key] = value
-        index += 1
-    metadata = _csv_meta(meta, op)
+    units, metadata, index = {}, {}, 1
+    has_units = bool(unit_row and unit_row[0].strip() == "# units:")
+    if plain and has_units:
+        raise ValueError(f"{op}: use the unit-bearing format for a '# units:' row")
+    if not plain:
+        if not has_units or len(unit_row) != len(names) + 1:
+            raise ValueError(f"{op}: line 2 must be '# units:' plus {len(names)} units; use plain=True for header/data CSV")
+        units = dict(zip(names, unit_row[1:]))
+        if any(not value.strip() for value in units.values()):
+            raise ValueError(f"{op}: every column must have a non-empty unit")
+        index = 2
+        while index < len(lines) and lines[index].startswith("#"):
+            line = lines[index].rstrip("\r\n")[1:].strip()
+            if ":" not in line:
+                raise ValueError(f"{op}: metadata line {index + 1} lacks ':': {lines[index]!r}")
+            key, value = (part.strip() for part in line.split(":", 1))
+            if not key or key in metadata:
+                raise ValueError(f"{op}: invalid or duplicate metadata key {key!r}")
+            metadata[key] = value
+            index += 1
+        metadata = _csv_meta(metadata, op)
     columns = {name: [] for name in names}
     data_start = sum(len(line) for line in lines[:index])
     data_text = text[data_start:]
     try:
-        for row_number, row in enumerate(csv.reader(io.StringIO(data_text, newline="")), index + 1):
+        for row_number, row in enumerate(csv.reader(io.StringIO(data_text, newline=""), strict=plain), index + 1):
+            if plain and not row:
+                continue
             if len(row) != len(names):
                 raise ValueError(f"{op}: row {row_number} has {len(row)} fields; expected {len(names)}")
             for name, value in zip(names, row):

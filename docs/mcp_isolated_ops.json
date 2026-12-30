@@ -1068,14 +1068,14 @@
      "name": "rate_a",
      "kind": "number",
      "required": true,
-     "unit": null,
+     "unit": "Hz",
      "default": null
     },
     {
      "name": "rate_b",
      "kind": "number",
      "required": true,
-     "unit": null,
+     "unit": "Hz",
      "default": null
     },
     {
@@ -1089,15 +1089,22 @@
      "name": "bandwidth_a",
      "kind": "number",
      "required": false,
-     "unit": null,
+     "unit": "Hz",
      "default": null
     },
     {
      "name": "bandwidth_b",
      "kind": "number",
      "required": false,
-     "unit": null,
+     "unit": "Hz",
      "default": null
+    },
+    {
+     "name": "allow_all_gaps",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
     }
    ],
    "example": {
@@ -84839,7 +84846,15 @@
      "literal": false
     }
    ],
-   "params": [],
+   "params": [
+    {
+     "name": "plain",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
    "example": {
     "stages": [
      {
@@ -94561,6 +94576,13 @@
      "required": false,
      "unit": null,
      "default": null
+    },
+    {
+     "name": "max_gap",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
     }
    ],
    "example": {
@@ -94594,7 +94616,7 @@
      "name": "rate",
      "kind": "number",
      "required": true,
-     "unit": null,
+     "unit": "Hz",
      "default": null
     },
     {

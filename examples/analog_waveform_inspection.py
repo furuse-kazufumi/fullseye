@@ -156,11 +156,13 @@ def current_drawing(x, clean, current, result, truth, thd):
                               (318, 118), (338, 110), (363, 118), (384, 144), (476, 144)],
                    stroke=INK, head="circle", tail="circle", width=3),
               label("amps", 12, 208, "電流 / Current (A)", bold=True)]
-    stop = np.searchsorted(x, 0.065)
-    assert np.max(np.abs(current[:stop])) < 11
-    axes, xy = plot("wave", (82, 244, 688, 456), ((0, 65), (-11, 11)), [0, 20, 40, 60], [-10, 0, 10])
-    items += axes + [series("clean", xy, 1000 * x[:stop], clean[:stop], BLUE, dash="dash"),
-                     series("current", xy, 1000 * x[:stop], current[:stop], RED),
+    ms = 1000 * x
+    assert np.max(np.abs(current)) < 11 and np.all(np.diff(ms) > 0)
+    axes, xy = plot("wave", (82, 244, 688, 456), ((0, ms[-1]), (-11, 11)), [0, 75, 150, 225, 300], [-10, 0, 10])
+    clean_line = series("clean", xy, ms, clean, BLUE, dash="dash")
+    current_line = series("current", xy, ms, current, RED)
+    assert len(clean_line.points) == len(current_line.points) == x.size
+    items += axes + [clean_line, current_line,
                      label("ms", 385, 506, "時刻 / Time (ms)", anchor="middle", bold=True),
                      label("input", 12, 551, "赤：実波形 / Red: measured waveform", color=RED),
                      label("clean-key", 12, 586, "青：基本波 / Blue: fundamental", color=BLUE),
@@ -175,7 +177,7 @@ def current_drawing(x, clean, current, result, truth, thd):
               label("legend", 12, 967, "青：測定 | 緑：真値 / Fit | truth"),
               label("thd", 12, 1015, f"THD {result['thd']:.1%}   真値 / Truth {thd:.1%}", bold=True)]
     print(f"motor: fitted {result['fundamental']['value']:.8f} Hz; THD {result['thd']:.6%}; "
-          f"truth {thd:.6%}; waveform samples shown {stop}/{x.size}")
+          f"truth {thd:.6%}; waveform samples shown {len(current_line.points)}/{x.size}")
     return Drawing(title="Motor current", elements=items)
 
 

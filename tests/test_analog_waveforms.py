@@ -63,6 +63,46 @@ def test_single_transition_has_no_period_and_keeps_sign():
     assert result["fall_time"] is result["period"] is result["width"] is result["duty"] is None
 
 
+def test_edges_refuse_outlier_states_and_observed_third_level():
+    samples = np.arange(240)
+    pulse = (samples >= 70) & (samples < 170)
+    noisy = pulse + np.random.default_rng(814).choice([-0.48, 0.48], samples.size)
+    with pytest.raises(ValueError, match="plateau"):
+        fs.waveform_edges((samples / 1000, noisy))
+    for y in (np.repeat([0, 1, 2, 1, 0], 24),
+              np.r_[np.zeros(50), np.full(8, 0.4), np.ones(45), np.zeros(49)]):
+        with pytest.raises(ValueError, match="plateau"):
+            fs.waveform_edges((np.arange(y.size) / 1000, y))
+
+
+def test_ringing_prefix_is_one_edge_and_overshoot_is_retained():
+    ringing = np.r_[np.zeros(70), [1.18, 0.99, 0.12, 0.08, 0.20, 0.95], np.ones(94), np.zeros(70)]
+    result = fs.waveform_edges((np.arange(ringing.size) / 1000, ringing))
+    assert result["transitions"] == 2
+    assert covers(result["width"], 0.100)
+    assert result["period"] is result["duty"] is None
+    assert result["overshoot"]["value"] == pytest.approx(0.18)
+    mild = np.r_[np.zeros(24), [1.2, 0.96], np.ones(24), [-0.12, 0.04], np.zeros(24)]
+    result = fs.waveform_edges((np.arange(mild.size) / 1000, mild))
+    assert result["overshoot"]["value"] == pytest.approx(0.2)
+    assert result["undershoot"]["value"] == pytest.approx(0.12)
+
+
+def test_edges_slow_ramp_irregular_clock_and_short_pulses():
+    t = np.arange(241) / 1000
+    for clock in (t, t + 0.0002 * np.sin(np.pi * t / 0.02)):
+        y = np.interp(clock, [0, 0.04, 0.08, 0.16, 0.18, 0.24], [0, 0, 1, 1, 0, 0])
+        result = fs.waveform_edges((clock, y))
+        for name, expected in (("rise_time", 0.032), ("fall_time", 0.016), ("width", 0.110)):
+            assert result[name]["value"] == pytest.approx(expected, abs=1e-12)
+    short = np.r_[np.zeros(8), np.ones(3), np.zeros(8)]
+    assert fs.waveform_edges((t[:short.size], short))["width"]["value"] == pytest.approx(0.003)
+    for bad in (np.delete(short, 8), np.delete(short, [8, 9]),
+                np.pad(short, 90), y + np.linspace(0, 1, y.size), np.r_[short, np.nan]):
+        with pytest.raises(ValueError, match="state|plateau|non-finite"):
+            fs.waveform_edges((t[:bad.size], bad))
+
+
 def test_harmonic_intervals_cover_off_bin_gaussian_trials():
     rng = np.random.default_rng(711)
     counts = dict(frequency=0, fundamental=0, third=0, fifth=0)
@@ -113,3 +153,44 @@ def test_harmonics_nyquist_collisions_and_short_records():
         fs.waveform_harmonics(np.ones(100), rate=rate)
     with pytest.raises(ValueError, match="Nyquist"):
         fs.waveform_harmonics(signal, rate=rate, fundamental_hz=rate / 2)
+
+
+def test_short_tone_search_tracks_both_phases_and_subperiods():
+    frequency = 20.20625
+    t = np.arange(64) / 1000
+    for phase in np.linspace(-np.pi, np.pi, 9):
+        result = fs.waveform_harmonics(np.sin(2 * np.pi * frequency * t + phase), rate=1000, harmonic_count=3)
+        assert result["fundamental"]["value"] == pytest.approx(frequency, abs=1e-9)
+        assert covers(result["fundamental"], frequency, tolerance=0)
+        assert result["thd"] == pytest.approx(0, abs=1e-9)
+    subperiod = np.sin(2 * np.pi * 10 * t)
+    with pytest.raises(ValueError, match="specify fundamental_hz"):
+        fs.waveform_harmonics(subperiod, rate=1000, harmonic_count=3)
+
+
+def test_chirp_interharmonic_and_close_tones_refuse_stationary_model():
+    t = np.arange(503) / 1000
+    carrier = np.sin(2 * np.pi * 73.125 * t)
+    signals = [
+        np.sin(2 * np.pi * (73.125 * t + 10 * t**2)),
+        carrier + 0.25 * np.sin(2 * np.pi * 119.25 * t),
+        np.sin(2 * np.pi * 80.125 * t) + np.sin(2 * np.pi * 81.05 * t),
+    ]
+    for signal in signals:
+        with pytest.raises(ValueError, match="coherent residual"):
+            fs.waveform_harmonics(signal, rate=1000, harmonic_count=3)
+
+
+def test_clipping_and_near_nyquist_against_independent_truth():
+    t = np.arange(1000) / 1000
+    clipped = np.clip(np.sin(2 * np.pi * 67 * t), -0.6, 0.6)
+    peaks = np.abs(np.fft.rfft(clipped))[67 * np.arange(1, 8)]
+    result = fs.waveform_harmonics(clipped, rate=1000, harmonic_count=7, fundamental_hz=67)
+    assert result["thd"] == pytest.approx(np.linalg.norm(peaks[1:]) / peaks[0], abs=1e-7)
+    phase = 2 * np.pi * 489.25 * t
+    folded = fs.waveform_harmonics(np.sin(phase) + 0.2 * np.cos(2 * phase) + 0.3 * np.sin(3 * phase),
+                                   rate=1000, harmonic_count=3)
+    assert len(folded["harmonics"]) == 3
+    for row, hz, amplitude in zip(folded["harmonics"], [489.25, 21.5, 467.75], [1, 0.2, 0.3], strict=True):
+        assert row["folded_hz"] == pytest.approx(hz, abs=1e-9)
+        assert row["amplitude"]["value"] == pytest.approx(amplitude, abs=1e-9)

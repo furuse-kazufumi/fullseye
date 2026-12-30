@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # align_signals — ONED `analog` op
 
 - **データ種**: `pairs × pairs` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.align_signals(a, b, *, rate_a: 'float', rate_b: 'float', target_rate_hz: 'float | None' = None, bandwidth_a: 'float | None' = None, bandwidth_b: 'float | None' = None)` (実装を直接呼ぶなら `import analog_records; analog_records.align_signals(a, b, *, rate_a: 'float', rate_b: 'float', target_rate_hz: 'float | None' = None, bandwidth_a: 'float | None' = None, bandwidth_b: 'float | None' = None)`、台帳から引くなら `ops1d.get("align_signals")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.align_signals(a, b, *, rate_a: 'float', rate_b: 'float', target_rate_hz: 'float | None' = None, bandwidth_a: 'float | None' = None, bandwidth_b: 'float | None' = None, allow_all_gaps: 'bool' = False)` (実装を直接呼ぶなら `import analog_records; analog_records.align_signals(a, b, *, rate_a: 'float', rate_b: 'float', target_rate_hz: 'float | None' = None, bandwidth_a: 'float | None' = None, bandwidth_b: 'float | None' = None, allow_all_gaps: 'bool' = False)`、台帳から引くなら `ops1d.get("align_signals")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -22,9 +22,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 Place two sampled records on a shared seconds grid. / 二つの記録を共通の時刻格子に置く。
 
 Each input is (seconds, value) pairs on its declared clock. Omit missing
-samples so gaps appear as integer steps on that clock. The grid covers
-both records, starts at the earlier first sample and uses target_rate_hz
-(default the faster input rate). Interpolate linearly only between
+samples so gaps appear as integer steps on that clock. Rates are in Hz.
+Each channel needs an adjacent pair to check the units. Only set
+allow_all_gaps when the units and clock are independently verified.
+Use timestamps in the same physical clock to account for clock drift.
+The grid starts at the earlier first sample and uses target_rate_hz
+(default the faster input rate). It stops at or before the latest input.
+a_end_offset_s and b_end_offset_s report source time beyond the grid.
+Interpolate linearly only between
 adjacent input samples; outside support and inside gaps return null plus
 a false validity flag. This interpolation approximates intersample
 values and performs no anti-alias filtering. For each lowered rate,
@@ -34,6 +39,7 @@ anti-alias filtering before relying on a downsampled trace.
 欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
 低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
 補間はアンチエイリアス処理を行わず、標本間の値は近似である。
+共通時計の秒単位の時刻を使い、格子の末尾を越えた時間はチャネルごとに返す。
 
 ## 参考(サンプルデータ・文献)
 

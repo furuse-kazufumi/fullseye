@@ -51,3 +51,18 @@ def test_csv_writer_rejects_column_and_metadata_mismatches():
         fileio.table_write_csv({"x": [1]}, units={}, meta=META)
     with pytest.raises(ValueError, match="missing required key"):
         fileio.table_write_csv({"x": [1]}, units={"x": "mm"}, meta={})
+
+
+def test_explicit_plain_csv_preserves_signed_columns_and_rejects_invalid_rows():
+    text = b"\xef\xbb\xbftime,volts\r\n0,-3.75\r\n0.01,2.5\r\n"
+    result = fileio.table_read_csv(text, plain=True)
+    np.testing.assert_array_equal(result["columns"]["time"], [0, 0.01])
+    np.testing.assert_array_equal(result["columns"]["volts"], [-3.75, 2.5])
+    assert result["units"] == result["meta"] == {}
+    with pytest.raises(ValueError, match="plain=True"):
+        fileio.table_read_csv(text)
+    with pytest.raises(ValueError, match="fields; expected"):
+        fileio.table_read_csv(text + b"0.02,3,4\r\n", plain=True)
+    formatted = fileio.table_write_csv({"x": [1]}, units={"x": "mm"}, meta=META)
+    with pytest.raises(ValueError, match="unit-bearing format"):
+        fileio.table_read_csv(formatted, plain=True)

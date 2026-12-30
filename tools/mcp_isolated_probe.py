@@ -254,6 +254,10 @@ def _param_rows(spec: list[dict], *, op: str) -> list[dict]:
         kind = "null" if default_only or sp["kind"] in ("mapping", "callable") else sp["kind"]
         row = {"name": sp["name"], "kind": kind, "required": bool(sp.get("required")),
                "unit": _unit(sp["name"], sp.get("unit"))}
+        if (op, sp["name"]) in {("waveform_harmonics", "rate"), ("align_signals", "rate_a"),
+                                ("align_signals", "rate_b"), ("align_signals", "bandwidth_a"),
+                                ("align_signals", "bandwidth_b")}:
+            row["unit"] = "Hz"
         if sp["name"] == "device":
             row.update(kind="choice", choices=list(CPU_ONLY))
             row["doc"] = "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"

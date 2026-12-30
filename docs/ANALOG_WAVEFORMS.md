@@ -9,29 +9,64 @@ explicit sample rate, explicit coordinate/value pairs, or a column table as list
 
 | Operator | Input → output | Interpretation and limits |
 |---|---|---|
-| `waveform_edges` | Time/level pairs → pulse timing table | State levels are plateau medians in the input unit. Rise and fall time span 10–90% of the state swing. Width spans rising to falling 50% crossings, period spans successive rising 50% crossings, and duty is the high width divided by its enclosing period. Overshoot and undershoot are positive fractions of the swing. Settling spans the 50% crossing to final entry into the selected tolerance band during the observed dwell. Sample brackets and plateau noise give approximate bounds. Missing events give null and ambiguous states raise. These definitions carry no claim of standards conformity. |
-| `waveform_harmonics` | Uniform signal, rate in Hz → harmonic and distortion table | A Hann-windowed FFT locates the strongest tone. A continuous-frequency sine fit on the original samples handles leakage from fractional periods. Specify the fundamental when it is weaker than another line, or to fit a sufficiently well-conditioned subperiod record. The table gives peak amplitude, nominal and folded Hz, and an alias flag per order. Colliding orders and orders at DC or Nyquist have unidentifiable amplitudes. THD compares modeled harmonic RMS to fundamental RMS. SNR uses fit residual noise and SINAD includes noise plus harmonic power. ENOB is sine-referred. Frequency and amplitude bounds assume independent equal-variance Gaussian residuals. |
-| `waveform_envelope_check` | Good-part columns, candidate pairs → aligned band and excursion intervals | The first subset sets the median template and a separate calibration subset sets one tolerance band over the chosen time or stroke axis. A single bounded shift is determined by mean absolute deviation. Excursions give side, start, end and peak excess in the input unit. Coordinate values hold until the next sample. Incomplete support or too few good parts gives `cannot_tell`. With exchangeable parts, split conformal calibration bounds the marginal record-level false alarm probability across calibrations. A single production batch can have a different rate. Measure it on independent good parts from the same process. |
-| `scale_sensor_signal` | Seconds/reading pairs → physical units, bounds and statuses | Presets take numeric mA or V. Two-point mode supplies explicit input and output endpoints. Below the current preset's open-wire threshold the result is `broken_wire`, with a null measurement. Out-of-range readings are labeled separately. Zero in the voltage preset is a valid endpoint. Use stuck detection when a sustained flat reading is abnormal for that process. |
-| `align_signals` | Two time/value records with rates → shared seconds, values and validity | Omit missing source rows. Interpolation only spans adjacent source samples, with nulls and validity flags at gaps or outside coverage. Lowering the rate reports alias risk from the declared input bandwidth. If bandwidth is unavailable, the result reports that the risk is unknown. Linear interpolation leaves anti-alias filtering to the caller. |
+| `waveform_edges` | Time/level pairs → pulse timing table | State levels are plateau medians. Rise and fall time span the 10% and 90% crossings of the state swing. Width spans rising to falling 50% crossings, period spans successive rising 50% crossings, and duty is width divided by its enclosing period. Overshoot and undershoot are positive fractions of the swing. Settling spans the 50% crossing to final entry into the tolerance band during the observed dwell. Each edge must reach a sustained plateau, so short ringing excursions are ignored. Strong plateau noise or a sustained intermediate level can make the trace ambiguous. Missing events give null, ambiguous states raise, and sample gaps or a rare state can make pulses unmeasurable. |
+| `waveform_harmonics` | Uniform signal, rate in Hz → harmonic and distortion table | A Hann-windowed FFT locates the strongest tone, then a continuous-frequency sine fit uses the original samples. Specify the fundamental when it is weaker or the record spans less than one period. THD uses the RMS of the fitted orders relative to the fundamental, including resolved folds. SNR uses fit residual power and SINAD includes residual and harmonic power. ENOB is sine-referred. Colliding orders and orders at DC or Nyquist have null amplitudes. A strong coherent residual outside the stationary harmonic model raises an error. Weak interharmonics, slow chirps and close tones can still bias estimates. Bounds assume independent equal-variance Gaussian residuals. |
+| `waveform_envelope_check` | Good-part columns, candidate pairs → aligned band and excursion intervals | Separate reference subsets fit the template and calibrate the band. The operator rejects gaps within the inspection support, using `max_gap` in axis units (default 1.5 times the median reference spacing). Excursions use samples held up to the following coordinate. Use `max_shift=0` when absolute timing matters. Alignment can absorb timing faults. `unaligned_peak_excess` shows the raw trace's largest excursion against the same band. Too few references gives `cannot_tell` and `min_false_alarm_bound` gives the available rank limit. |
+| `scale_sensor_signal` | Seconds/reading pairs → physical units, bounds and statuses | Presets take numeric mA or V. The current preset signals `broken_wire` below its threshold and returns a null measurement. An open wire floating in range can still read `ok`. Zero in the voltage preset is a valid endpoint. Use stuck detection when a sustained flat reading is abnormal for that process. Positive peak-to-peak tolerances allow endpoint rounding at an ADC count boundary. |
+| `align_signals` | Two time/value records with rates → shared seconds, values and validity | Use common-clock timestamps in seconds and rates in Hz. Drift hidden by separate local clocks stays hidden. The operator checks for adjacent samples before allocating the grid. Set `allow_all_gaps=True` only with independently verified units for entirely sparse records. The regular grid stops at or before the latest timestamp. `a_end_offset_s` and `b_end_offset_s` give the tail beyond it. Gaps and outside support return null with a false validity flag. Downsampling reports alias risk from the declared bandwidth or `unknown`. Linear interpolation provides no anti-alias filtering. |
 
 ## CSV から回答まで / CSV to an answer
 
-Use the unit-bearing CSV format of `table_write_csv`. In MCP, open a local CSV
-from an allowed folder using `fullseye_load_image` with `kind="text"`. On the returned handle, run a pipeline with
-`table_read_csv`, `table_field_signal` with the measurement column name,
+In MCP, open a UTF-8 local CSV from an allowed folder using
+`fullseye_load_image` with `kind="text"`. On the returned handle, run a pipeline with
+`table_read_csv` (`plain: true` for ordinary header/data files),
+`table_field_signal` with the measurement column name,
 then `waveform_harmonics` with the verified sample rate. Read the answer
 from the final value handle. A time column with gaps needs clock alignment
 or selection of a contiguous segment before this harmonic analysis.
+
+For unit-bearing CSV, use `table_write_csv` or write the header
+`time,volts`, then `# units:,s,V`. Before the data add one comment line
+each for `# source:`, `# generated_at:` (ISO 8601), and
+`# coordinate_meaning:`, with values after the colons. Plain CSV
+returns empty units and metadata.
 
 単位付き CSV は `table_read_csv` で読み、`table_field_signal` で列を選ぶ。
 標本化周波数を確認して `waveform_harmonics` に渡す。欠測のある区間は切り出すか、
 共通の時刻格子にそろえて有効区間を確認する。
 
-In the seeded synthetic stroke test, a band targeting 10% marginal false
-alarms rejected 32 of 200 independent good traces (16%) for one fitted
-band. The coverage experiment draws the reference parts and held-out parts
-independently and reports the realized rate for that band.
+## 未使用良品の誤報率 / False alarms on unseen good records
+
+`false_alarm_target` selects a rank. Under exchangeability,
+`false_alarm_bound` bounds the marginal probability across calibrations
+of rejecting a good record. A specific fitted band can reject good records
+more often. With Gaussian part offsets, one fitted band targeting 10%
+rejected 32 of 200 independently drawn good traces (16%). Its rank
+bound was 4/41 and the fitted band's conditional probability under the
+known Gaussian model was 17.88%.
+
+The default split with 5 or 10 reference records can attain marginal
+rank bounds of 25% or 16.67% respectively, so both give `cannot_tell`
+at a 10% target. With 10 reference records and `fit_count=1`, nine remain
+for calibration and the operator can give a verdict at the 10% target.
+
+The seeded validation in `tests/test_analog_records.py` draws good parts
+with AR(1) noise and independent shifts within ±12 ms. Each refit uses
+new references and unseen test parts. The fixed-band column uses a
+separate set of references and independent good parts.
+
+| Good references | Unseen parts across refits | Unseen parts for one fixed band |
+|---:|---|---|
+| 5 | 192/192 `cannot_tell` | 200/200 `cannot_tell` |
+| 10 | 192/192 `cannot_tell` | 200/200 `cannot_tell` |
+| 20 | 25/192 alarms (13.02%) | 4/200 alarms (2%) |
+| 50 | 13/192 alarms (6.77%) | 27/200 alarms (13.5%) |
+
+Among the previously passing records selected for defect injection, the
+20-reference band detected a local peak of one half-width in 26/89 and
+a full width in 89/89. The 50-reference band detected those peaks in
+33/77 and 76/77 respectively. Both bands detected every test peak of two
+or three full widths. These rates describe the synthetic study.
 
 ## 図の検証表 / Figure gates
 

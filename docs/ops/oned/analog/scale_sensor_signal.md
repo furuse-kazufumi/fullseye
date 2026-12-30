@@ -34,9 +34,12 @@ Returns values (out-of-range extrapolations, broken wires null), status
 per row, and lower/upper limits propagating a symmetric input error
 bound with an exact affine calibration. Use a continuous, gap-free trace
 when detecting stuck intervals. This is threshold-based fault indication.
+An open wire floating above the threshold can appear in range. Use
+hardware open-wire diagnostics for that failure mode.
 断線しきい値、範囲外、指定時間以上の平坦な区間を区別する。電圧と任意の二点
 校正では断線しきい値が必要。断線の換算値は null、範囲外は外挿する。
 平坦が異常な工程でのみ固着判定を有効にする。誤差幅は入力の誤差を線形に伝播する。
+入力が範囲内に浮いた断線はこの判定では検出できない。
 
 ## 参考(サンプルデータ・文献)
 

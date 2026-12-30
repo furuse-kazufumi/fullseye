@@ -73,7 +73,15 @@ def test_cards_agree_with_executed_measurements(mcp, tmp_path):
         assert fs.to_jsonable(result, "table") == fs.to_jsonable(reference, "table")
 
 
-def test_csv_to_motor_harmonics_via_mcp(mcp, tmp_path):
+def test_sensor_card_reports_floating_open_wire_limit_at_default_budget(mcp):
+    rpc, _ = mcp
+    result = rpc("fullseye_op_cards", names=["scale_sensor_signal"])
+    assert not result["missing"]
+    assert "Open wires floating in range can read ok." in result["cards"][0]["summary"]
+
+
+@pytest.mark.parametrize("plain", [False, True])
+def test_csv_to_motor_harmonics_via_mcp(mcp, tmp_path, plain):
     rpc, store = mcp
     rate, tone = 800, 61.25
     time = np.arange(173) / rate
@@ -82,15 +90,26 @@ def test_csv_to_motor_harmonics_via_mcp(mcp, tmp_path):
     text = fs.table_write_csv({"time": time, "current": current}, units={"time": "s", "current": "A"},
                               meta=dict(rate_hz=str(rate), source="synthetic motor current",
                                         generated_at="2000-01-01", coordinate_meaning="elapsed seconds"))
+    cards = rpc("fullseye_op_cards", names=["table_read_csv", "waveform_harmonics"], budget_tokens=1500)["cards"]
+    csv_card, harmonic_card = cards
+    assert any("plain=true" in note for note in csv_card["cautions"])
+    assert any("# units:,s,V" in note and "generated_at" in note for note in csv_card["cautions"])
+    assert any("Uniform sampling" in note for note in harmonic_card["cautions"])
+    assert next(p for p in harmonic_card["parameters"] if p["name"] == "rate")["unit"] == "Hz"
+    if plain:
+        text = "time,current\n" + "\n".join(f"{t},{a}" for t, a in zip(time, current, strict=True))
     path = tmp_path / "motor.csv"
     path.write_text(text, encoding="utf-8")
     csv = rpc("fullseye_load_image", path=str(path), kind="text", vision="none")
-    steps = [{"op": "table_read_csv"},
+    steps = [{"op": "table_read_csv", "params": {"plain": True} if plain else {}},
              {"op": "table_field_signal", "params": {"key": "current"}},
              {"op": "waveform_harmonics", "params": {"rate": rate}}]
     pipe = rpc("fullseye_pipeline", handle=csv["handle"], stages=steps, vision="none")
     loaded = store.get(pipe["stages"][0]["value_handle"])[1]
-    assert loaded["units"]["current"] == "A" and loaded["meta"]["rate_hz"] == "800"
+    if plain:
+        assert loaded["units"] == loaded["meta"] == {}
+    else:
+        assert loaded["units"]["current"] == "A" and loaded["meta"]["rate_hz"] == "800"
     value = store.get(pipe["stages"][-1]["value_handle"])[1]
     assert value["dc"] == pytest.approx(-2, abs=1e-8)
     assert value["fundamental"]["value"] == pytest.approx(tone, abs=1e-7)

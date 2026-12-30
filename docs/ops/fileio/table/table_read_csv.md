@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # table_read_csv — FILEIO `table` op
 
 - **データ種**: `text` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.table_read_csv(text)` (実装を直接呼ぶなら `import fileio; fileio.table_read_csv(text)`、台帳から引くなら `opsfileio.get("table_read_csv")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.table_read_csv(text, *, plain: 'bool' = False)` (実装を直接呼ぶなら `import fileio; fileio.table_read_csv(text, *, plain: 'bool' = False)`、台帳から引くなら `opsfileio.get("table_read_csv")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -27,6 +27,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 正確に持てない値(絶対値が 2**53 超)を含む列は int64 / uint64 で返す(丸めて返さない)。
 その列に空欄(欠測)があれば、空欄を mask した int64 / uint64 の ``numpy.ma.MaskedArray`` で返す。
 入力は UTF-8 の ``str`` または ``bytes``(先頭の BOM は読み飛ばす)。
+``plain=True`` では列名とデータ行だけの CSV を読み、単位とメタデータを空で返す。
+By default read a header, a ``# units:`` row and source, generated_at (ISO 8601)
+and coordinate_meaning metadata. Use plain=True for ordinary header/data CSV.
 
 呼び出し例: ``roundtrip = table_read_csv(table_write_csv(table, units=units, meta=meta))``。
 

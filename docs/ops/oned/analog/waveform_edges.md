@@ -22,8 +22,11 @@ version: 1.4.2  # fullseye lib version this note was generated for
 Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
 Use increasing (seconds, level) pairs and sampled, quiet low/high
-plateaus. Level estimates are medians near the outer deciles. Rise and
-fall are the 10–90% and 90–10% transition durations. High width is
+plateaus. Level estimates are medians near the outer deciles. Each
+plateau must dominate its half of the signal and an edge must connect
+runs of at least three plateau samples. Short ringing excursions do
+not count as edges. A sustained intermediate plateau is ambiguous.
+Rise and fall are the 10–90% and 90–10% transition durations. High width is
 rising-to-falling 50%, period is rising-to-rising 50%, and duty is width
 divided by the enclosing period. Positive overshoot and undershoot are
 peak excess fractions of the state swing. Settling is from 50% to final
@@ -44,6 +47,7 @@ ringing outside the observation window, and gaps can defeat measurement.
 デューティは同一周期の幅の比。行き過ぎは振幅に対する比。整定は50%交点から
 許容帯への最終進入までで、次の遷移との中点までを見る。標本間隔と台地の雑音から
 近似範囲を求め、測れない量は null、明瞭な二状態がなければ例外とする。
+短いリンギングは遷移に数えず、中間の台地や大きい雑音で状態が曖昧なら拒否する。
 
 ## 参考(サンプルデータ・文献)
 

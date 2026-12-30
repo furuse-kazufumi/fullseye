@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # waveform_envelope_check — ONED `analog` op
 
 - **データ種**: `table × pairs` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None)` (実装を直接呼ぶなら `import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None)`、台帳から引くなら `ops1d.get("waveform_envelope_check")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None, max_gap: 'float | None' = None)` (実装を直接呼ぶなら `import analog_records; analog_records.waveform_envelope_check(good, candidate, *, axis_key: 'str' = 'time', max_shift: 'float' = 0.0, false_alarm_target: 'float' = 0.1, fit_count: 'int | None' = None, max_gap: 'float | None' = None)`、台帳から引くなら `ops1d.get("waveform_envelope_check")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -33,17 +33,24 @@ of their maximum absolute residuals. Alignment and comparison use the
 same sample positions for every record. The last sample closes each hold
 interval. Returns pass, fail, or cannot_tell, with signed sides and positive
 peak excess for sampled intervals outside the band.
+Candidate and reference coverage must be continuous over the shift search.
+A sample interval exceeding max_gap (default 1.5 times the median
+reference spacing, in axis units) is treated as missing support.
+A nonzero max_shift can absorb a timing fault. Keep it at zero for
+absolute timing. unaligned_peak_excess compares the raw trace with the
+same band for diagnosis, in the input unit. It has no separate calibration.
 
 The target is a marginal record-level false alarm bound for exchangeable
 good records. Verify on independent parts from the same process. It is
 neither a measured rate nor a per-coordinate error rate. Too few reference
 traces, too little interior support, or insufficient candidate coverage
-gives cannot_tell. No extrapolation, local warping or gap filling is
-supported: inputs must be gap-free over the inspected axis.
+gives cannot_tell. min_false_alarm_bound reports the smallest finite
+rank bound attainable with the available calibration traces, or null.
 同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
 一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
 仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
 参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
+最大間隔を超す欠測を拒否する。絶対時刻を検査する場合は max_shift をゼロにする。
 
 ## 参考(サンプルデータ・文献)
 

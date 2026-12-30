@@ -45,6 +45,34 @@ TUNING_SOURCE = os.path.join(_ROOT, "docs", "ops", "segmentation", "guides",
                              "normalized_threshold_tuning_cards.json")
 SPEED_SOURCE = os.path.join(DATA_DIR, "SPEED_RULES.json")
 
+# Operational limits kept short for tool clients. / ツールの短いカードに載せる動作上の制約。
+CARD_SUMMARIES = {
+    "scale_sensor_signal": "Scale readings. Open wires floating in range can read ok.",
+}
+
+CARD_CAUTIONS = {
+    "waveform_edges": ["Requires two sustained plateaus. Short ringing excursions do not count as edges."],
+    "waveform_harmonics": [
+        "Uniform sampling required; rate is in Hz.",
+        "Stationary integer-order model. Strong coherent residuals (chirps, interharmonics, close tones) can cause refusal. "
+        "Weak interference can still bias the fit. Collisions at aliases, DC or Nyquist have null amplitudes.",
+    ],
+    "waveform_envelope_check": [
+        "Missing coverage or too few good records gives cannot_tell. min_false_alarm_bound is a marginal rank limit. "
+        "Measure the actual rate on unseen good records.",
+        "For absolute timing keep max_shift=0. Shifts can hide a timing fault; see unaligned_peak_excess.",
+    ],
+    "align_signals": [
+        "Use a shared clock in seconds, rates in Hz. Drift hidden by local clocks stays hidden.",
+        "Check a_end_offset_s and b_end_offset_s for off-grid tails. Gaps stay missing. No anti-alias filter.",
+    ],
+    "table_read_csv": [
+        "Use plain=true for a UTF-8 header like time,volts followed by data rows. Units and metadata will be empty.",
+        "Default: header time,volts, then # units:,s,V, then # source: ..., # generated_at: YYYY-MM-DD, "
+        "and # coordinate_meaning: ... on separate lines before the data.",
+    ],
+}
+
 
 def _speed_by_operator() -> dict[str, list[dict]]:
     """Return compact measured speed evidence for search/cards / 実測速度証拠を返す。"""
@@ -358,8 +386,10 @@ def build_cards(search: dict, knobs: list) -> dict:
     for r in search["ops"]:
         name, kr = r["n"], kt.get(r["n"]) or {}
         how = card_call(name, r.get("i"), tiers)
+        summaries = r.get("s") or {}
+        summary = CARD_SUMMARIES.get(name) or summaries.get("en") or summaries.get("ja") or ""
         card = {"name": name, "in_sort": r.get("i"), "out_sort": r.get("o"),
-                "summary": ((r.get("s") or {}).get("en") or (r.get("s") or {}).get("ja") or "")[:220]}
+                "summary": summary[:220]}
         if r.get("speed_conditions"):
             # Cards have a 500-token default budget.  Keep the bilingual measured
             # condition summary here; OP_SEARCH/OP_NOTES retain full ratios and
@@ -373,7 +403,8 @@ def build_cards(search: dict, knobs: list) -> dict:
                              "b": "unused" if kr.get("b_used") is False else "unspecified"}
         card["cautions"] = ((["type metadata is incomplete"] if not r.get("i") or not r.get("o") else []) +
                             (["knob probe: %s" % kr["status"]] if kr.get("status") not in (None, "determined") else []) +
-                            (["op_run returns (result, notes)"] if how["entry"] == "op_run" else []))
+                            (["op_run returns (result, notes)"] if how["entry"] == "op_run" else []) +
+                            CARD_CAUTIONS.get(name, []))
         card.update(how)
         card["tokens"] = max(1, (len(json.dumps(card, ensure_ascii=False)) + 3) // 4)
         rows.append(card)
