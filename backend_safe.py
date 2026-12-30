@@ -283,6 +283,13 @@ def measurement_notice(name, why, why_ja):
     measurement(name, why, why_ja)
 
 
+def empty_region_notice(name, *reason):
+    """Report an empty foreground after registry loading. / 登録の読み込み後に空領域を知らせる。"""
+    from fullseye.misfit import empty_region
+
+    empty_region(name, *reason)
+
+
 def _notice(name, text) -> None:
     """Warn once per *name* about an input whose result is NOT a fallback.
 

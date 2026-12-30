@@ -183,9 +183,9 @@ def r3_region_features(v, a, b):
     area = float(m.sum())
     if area == 0.0:
         if _knob(a) >= 0.5:
-            from fullseye.misfit import measurement
+            from fullseye.misfit import empty_region
 
-            measurement("r3_region_features", "compactness requires a region with positive area", "コンパクトネスには正の面積が必要です")
+            empty_region("r3_region_features")
         return np.float64(0.0)
     if _knob(a) < 0.5:
         return np.float64(area / float(m.size))
@@ -207,9 +207,9 @@ def r3_runlength_distribution(v, a, b):
     m = _as_mask(v)
     lengths = _all_run_lengths(m)
     if lengths.size == 0:
-        from fullseye.misfit import measurement
+        from fullseye.misfit import empty_region
 
-        measurement("r3_runlength_distribution", "the region has no foreground runs", "領域に前景ランがありません")
+        empty_region("r3_runlength_distribution")
         return np.float64(0.0)
     if _knob(a) < 0.5:
         return np.float64(float(np.var(lengths)))

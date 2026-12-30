@@ -47,7 +47,8 @@ def test_pod_bound_coverage(n):
         covered += upper >= truth
         margins.append(upper - result["a90"][0])
     print(f"POD n={n}: {covered}/{TRIALS}, mean margin={np.mean(margins):.6f}")
-    assert covered >= 0.95 * TRIALS
+    lo, hi = stats.binom.interval(0.99, TRIALS, 0.95)
+    assert lo <= covered <= hi
 
 
 @pytest.mark.parametrize("name", ["elliptic_axis_xld", "orientation_xld"])
@@ -114,6 +115,7 @@ def test_grey_weighted_centroid_and_empty_plane_have_notice():
 @pytest.mark.parametrize("shape", ["circle", "square"])
 def test_region_and_contour_both_report_an_unresolved_axis(shape):
     from backend_safe import events_since, mark
+    from backends_auto import _region_props
 
     pytest.importorskip("cv2")
     pytest.importorskip("skimage")
@@ -129,7 +131,8 @@ def test_region_and_contour_both_report_an_unresolved_axis(shape):
     region = inside.astype(float)
     contour = fs.apply(region, "gen_contour_region_xld", on_error="raise")
     start = mark()
-    assert fs.apply(region, "orientation_region", on_error="raise") == 0.5
+    want = (_region_props(inside).orientation + np.pi / 2) / np.pi
+    assert fs.apply(region, "orientation_region", on_error="raise") == pytest.approx(want)
     assert 0.0 <= fs.apply(contour, "orientation_xld", on_error="raise") < 1.0
     assert 0.0 <= fs.apply(contour, "xg_orientation", on_error="raise") < 1.0
     events = events_since(start)

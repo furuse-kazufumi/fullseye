@@ -7,11 +7,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.2
 
-- `mc_sequential_mean` now accounts for looking at the interval after each batch. The interval can be wider and require more samples.
-- `pod_decision_tradeoff` uses a finite-sample upper bound for uncensored Gaussian regression. It identifies the method used for each table.
-- `elliptic_axis_xld` and `orientation_xld` refuse to fit an ellipse to collinear points. `distance_line_line` warns when a zero direction leaves a line undefined.
-- `effective_bit_depth` uses the observed spacing even when there are only two grey levels. `count_channels` accepts a two-dimensional grey image.
-- Measurements that return a placeholder for an empty or degenerate input now report why. The 2.0.0 refusal is tracked in `docs/KNOWN_ISSUES.md`.
+- `mc_sequential_mean` accounts for repeated looks and waits for measurable variation in callable samples. The result labels callable coverage approximate.
+- `pod_decision_tradeoff` uses exact one-sided noncentral t inversion for uncensored Gaussian regression and labels the censored Wald bound approximate.
+- Region and contour measurements retain the measured angle and warn when the outline leaves the principal direction ambiguous. Collinear contours cannot define an ellipse.
+- `distance_line_line` returns zero for intersecting 2-D lines and warns when a zero direction leaves a line undefined.
+- `effective_bit_depth` uses the observed spacing even with two grey levels. Its help gives the range of the formula. `count_channels` accepts a two-dimensional grey image.
+- Empty regions warn once per call site and explain how to supply foreground. The 2.0.0 refusal for undefined measurements is tracked in `docs/KNOWN_ISSUES.md`.
 - The help gives the units for contour lengths and other dimensions. The circle help explains what is divided by the image's longer side.
 
 ## 1.4.1 — 2026-12-30

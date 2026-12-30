@@ -425,9 +425,9 @@ def _area_center(t, a, b, dev):
     out = []
     for n, y, x in vals:
         if n <= 0:
-            from fullseye.misfit import measurement
+            from fullseye.misfit import empty_region
 
-            measurement("area_center", "the region is empty, so it has no centroid", "領域が空で重心がありません")
+            empty_region("area_center")
             out.append(np.array([0.0, (H - 1) / 2.0, (W - 1) / 2.0]))
         else:
             out.append(np.array([float(n), float(y) / float(n), float(x) / float(n)]))

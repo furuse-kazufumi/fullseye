@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend_safe import empty_region_notice
 from backend_safe import measurement_notice as measurement
 import tilestat as _tilestat
 from backend_safe import PLAIN_RANGE, is_plain
@@ -1948,7 +1949,7 @@ def _distance_pr(v, a, b):
     """
     reg = v > 0.5
     if not reg.any():
-        measurement("hx_distance_pr", "the region has no foreground pixels to measure from", "距離を測る領域画素がありません")
+        empty_region_notice("hx_distance_pr")
         return np.float64(1.0)
     dt = ndimage.distance_transform_edt(~reg)
     h, w = v.shape

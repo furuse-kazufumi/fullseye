@@ -580,7 +580,7 @@ def _sequential_columns(draw, k, tol, rel_tol, z, batch, n_min, max_samples, op,
             hist.append((int(mom.n), mom.mean.copy(), se.copy()))
         if mom.n >= n_min:
             width = z * se if half_width is None else half_width(mom)
-            if np.all(width <= tol + rel_tol * np.abs(mom.mean)):
+            if np.all(np.isfinite(width) & (width <= tol + rel_tol * np.abs(mom.mean))):
                 converged = True
                 break
     if (not hist or hist[-1][0] != mom.n) and history_stride != 1:
@@ -596,18 +596,23 @@ def mc_sequential_mean(sampler="pi", tol=0.01, rel_tol=0.0, confidence=0.95, bat
     (4 * [u^2 + v^2 <= 1], mean pi). Batch b is drawn from ``default_rng((seed, b))``, so the
     result is reproducible and does not depend on how many batches came before.
 
-    Stops at the first batch boundary, from the second batch on, where the half-width
-    is at most ``tol + rel_tol * abs(mean)``. The Bonferroni union bound (Boole's inequality)
+    Stops at the first eligible batch boundary where the half-width is at most
+    ``tol + rel_tol * abs(mean)``. Looks start at the second batch for ``"pi"``. For a
+    callable, the first look also requires 32 samples or all available samples when the
+    budget is smaller. If the draws have no measurable variation, sampling continues.
+    The Bonferroni union bound (Boole's inequality)
     budgets the total error ``1 - confidence`` across looks. At look i, starting at 1,
     spend ``alpha / (i * (i + 1))``; spend the remaining ``alpha / i`` at the last look.
     Each look uses Student's t with n-1 degrees of freedom for Gaussian samples, or
     Clopper–Pearson for the built-in binomial experiment, symmetrized about the estimate.
     This controls the chance of any reported interval missing, including at a data-dependent
     stop. For other i.i.d. samplers the t interval is a large-sample approximation and can
-    undercover for small batches, skewed distributions, or heavy tails.
+    undercover for small batches, skewed distributions, or heavy tails. The result's
+    ``coverage`` field is ``"approximate"`` for a callable or ``"exact"`` for ``"pi"``.
 
     各バッチの誤り確率の和を Bonferroni の不等式で抑える。正規標本には t 区間、円周率の
-    二項試行には Clopper–Pearson 区間を使う。それ以外の標本の t 区間は近似。
+    二項試行には Clopper–Pearson 区間を使う。呼び出し関数の区間の被覆率は近似と明記し、
+    最初の判定には 32 標本（予算が少なければ全標本）を要する。同値や数値精度で幅を測れない場合は続行する。
 
     Returns ``mean``, ``se``, ``ci`` (lower, upper), ``half_width``, ``n_samples`` (used),
     ``converged`` and ``history`` (n, mean, se per batch). ``z`` is the nominal fixed-sample
@@ -636,20 +641,33 @@ def mc_sequential_mean(sampler="pi", tol=0.01, rel_tol=0.0, confidence=0.95, bat
     history_stride = require_int_param(history_stride, "history_stride", op, minimum=0)
     if history_stride < 0:
         raise ValueError("history_stride must be >= 0")
-    n_min = 2 * batch
+    n_min = 2 * batch if truth is not None else max(2 * batch, min(32, max_samples))
+    first_look = (n_min + batch - 1) // batch
+    first_value = None
+    varied = False
 
     def draw(b, n):
-        return np.asarray(sampler(np.random.default_rng((seed, b)), n), dtype=np.float64).reshape(-1)
+        nonlocal first_value, varied
+        values = np.asarray(sampler(np.random.default_rng((seed, b)), n), dtype=np.float64).reshape(-1)
+        if truth is None and not varied and values.size:
+            if first_value is None:
+                first_value = values[0]
+            varied = bool(np.any(values != first_value))
+        return values
 
     from scipy import special
 
     def half_width(mom):
-        look = max(1, (mom.n + batch - 1) // batch - 1)
+        look = max(1, (mom.n + batch - 1) // batch - first_look + 1)
         alpha = (1.0 - float(confidence)) / look
         if mom.n < max_samples:
             alpha /= look + 1
         if truth is None:
-            return -special.stdtrit(mom.n - 1, alpha / 2) * mom.se()[0]
+            if not varied:
+                return math.inf
+            width = -special.stdtrit(mom.n - 1, alpha / 2) * mom.se()[0]
+            mean = mom.mean[0]
+            return width if math.isfinite(width) and mean - width < mean + width else math.inf
         # 二項区間を標本平均の周りで対称にして既存の出力形式を保つ。
         # Enclose the binomial interval in the existing symmetric output format.
         hits = round(mom.n * mom.mean[0] / 4.0)
@@ -664,16 +682,19 @@ def mc_sequential_mean(sampler="pi", tol=0.01, rel_tol=0.0, confidence=0.95, bat
     se = float(mom.se()[0])
     width = float(half_width(mom))
     rec = {"op": op, "converged": bool(converged), "n_samples": int(mom.n), "confidence": float(confidence),
-           "z": z,
+           "z": z, "coverage": "approximate" if truth is None else "exact",
            "history": [{"n": n, "mean": float(mu[0]), "se": float(s[0])} for n, mu, s in hist]}
     if truth is not None:
         rec["reference_value"] = truth
     if converged:
         rec.update({"mean": mean, "se": se, "half_width": width, "ci": (mean - width, mean + width)})
         return rec
+    reason = ("max_samples = %d reached before an eligible interval met the tolerance "
+              "(half-width %.3g, tolerance %.3g)" % (max_samples, width, tol + rel_tol * abs(mean)))
+    if truth is None and not math.isfinite(width):
+        reason = f"max_samples = {max_samples} reached without measurable variation for an interval"
     rec.update({"mean": None, "se": None, "ci": None, "half_width": None, "last_mean": mean, "last_se": se,
-                "reason": "max_samples = %d reached before an eligible interval met the tolerance "
-                          "(half-width %.3g, tolerance %.3g)" % (max_samples, width, tol + rel_tol * abs(mean))})
+                "reason": reason})
     if on_fail == "raise":
         raise NotConvergedError("%s: %s — no interval is returned as converged" % (op, rec["reason"]), rec)
     return rec

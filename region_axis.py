@@ -132,16 +132,16 @@ def _polygon(inside, outside, points, mask, lower, upper, n, interval):
     return False
 
 
-def gap_within_sampling_bound(width, area, gap):
+def gap_within_sampling_bound(width, area, gap, *, radius_factor=math.sqrt(2)):
     """Fast rejection for a disc or regular polygon / 円・正多角形の候補を上界で絞る。"""
     # The inscribed disc has a foreground sample at most 2*d from each tip:
     # move d inward and round. For n>=4, R<=sqrt(2)*r and P<=2*pi*R.
     # 内接円の端から d 戻って丸めると前景が得られる。短い方の幅から外接円半径を抑える。
-    radius = math.sqrt(2) * ((width - 1) / 2 + 2 * _HALF_DIAGONAL)
+    radius = radius_factor * ((width - 1) / 2 + 2 * _HALF_DIAGONAL)
     return gap <= sampling_gap_bound(area, 2 * math.pi * radius, radius)
 
 
-def isotropic_outline(image, area, rr, cc, rc, *, square_box=False):
+def isotropic_outline(image, area, rr, cc, rc, *, square_box=False, allow_triangle=False):
     """Find a digitised isotropic outline with the observed samples, when possible.
 
     同じ画素が得られる円や正多角形を探す。候補を確認できない場合は元の角度を使う。
@@ -149,7 +149,11 @@ def isotropic_outline(image, area, rr, cc, rc, *, square_box=False):
     if not square_box and abs(rr - cc) <= 1e-12 * (rr + cc) and abs(rc) <= 1e-12 * (rr + cc):
         return True
     width = min(image.shape)
-    if width <= 1 or not gap_within_sampling_bound(width, area, math.hypot(rr - cc, 2 * rc)):
+    if width <= 1:
+        return False
+    # An equilateral triangle has twice its inradius. / 正三角形の外接円半径は内接円半径の二倍。
+    factor = 2 if allow_triangle else math.sqrt(2)
+    if not gap_within_sampling_bound(width, area, math.hypot(rr - cc, 2 * rc), radius_factor=factor):
         return False
 
     from scipy.ndimage import binary_dilation, binary_erosion
@@ -176,13 +180,13 @@ def isotropic_outline(image, area, rr, cc, rc, *, square_box=False):
     try:
         inside = inside[ConvexHull(inside).vertices]
     except QhullError:
-        return False
+        return allow_triangle and _disc(inside, outside, grid, values)
     if _disc(inside, outside, grid, values):
         return True
     lower, upper = _outside_normal_cones(inside, outside)
     if np.any(lower >= upper):
         return False
-    sides = range(4, 13, 4) if square_box else range(4, 13)
+    sides = range(4, 13, 4) if square_box else range(3 if allow_triangle else 4, 13)
     for n in sides:
         for interval in _normal_phases(lower, upper, 2 * np.pi / n):
             if _polygon(inside, outside, grid, values, lower, upper, n, interval):

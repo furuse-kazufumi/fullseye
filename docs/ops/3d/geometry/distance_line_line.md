@@ -27,10 +27,12 @@ version: 1.4.1  # fullseye lib version this note was generated for
 :func:`distance_segment_segment` を使うこと —— 安全距離の判定でここを取り違えると
 **危険を過小評価する**側に外れる。
 
-``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行)なら ``distance_point_line(p2, p1, d1)``、それ
+3-D では ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行扱い)なら ``distance_point_line(p2, p1, d1)``、それ
 以外は ``|(p2 − p1)·n̂|``(共通垂線の長さ)を float で返す。交わる直線では 0。
 ``p1, d1, p2, d2`` は数値の 2 または 3 ベクトル、次元の混在は ValueError。
-2-D の非平行な直線は交わるため距離は 0。単位は入力座標の単位。
+2-D では厳密に平行な場合だけ点と直線の距離を返す。非平行なら交わるため距離は 0。
+In 2-D only exactly parallel directions give the point-to-line distance. Intersecting lines have distance zero.
+単位は入力座標の単位。
 零方向では直線が決まらない。1.4.x では知らせを出し、以前と同じ代わりの値を返す。
 A zero direction triggers a warning. In 1.4.x a zero first direction returns the
 point-to-point distance. A zero second direction returns the distance from p2 to the first line.

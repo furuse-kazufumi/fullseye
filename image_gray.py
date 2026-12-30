@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import native_kernels
 import numpy as np
-from backend_safe import measurement_notice, require_int_param
+from backend_safe import empty_region_notice, measurement_notice, require_int_param
 
 
 def _img(a):
@@ -56,8 +56,11 @@ def area_center_gray(image, region=None):
     total = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     if total <= 1e-12:
-        measurement_notice("area_center_gray", "the total grey weight is too small to define a centroid",
-                           "灰色値の重みの合計が小さすぎて重心を決められません")
+        if m.any():
+            measurement_notice("area_center_gray", "the total grey weight is too small to define a centroid",
+                               "灰色値の重みの合計が小さすぎて重心を決められません")
+        else:
+            empty_region_notice("area_center_gray")
         return {"area": 0.0, "row": 0.0, "column": 0.0}
     return {"area": float(total), "row": float((g * rr).sum() / total),
             "column": float((g * cc).sum() / total)}
@@ -73,8 +76,8 @@ def moments_gray_plane(image, region=None):
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     r = rr[m].astype(float); c = cc[m].astype(float); g = im[m]
     if not g.size:
-        measurement_notice("moments_gray_plane", "the selected pixels do not determine a plane",
-                           "選んだ画素では平面を決められません")
+        empty_region_notice("moments_gray_plane", "the selected pixels do not determine a plane because the region is empty",
+                            "領域が空なので平面を決められません")
         return {"alpha": 0.0, "beta": 0.0, "mean": float("nan")}
     A = np.column_stack([c - c.mean(), r - r.mean(), np.ones_like(c)])
     coef, _, rank, _ = np.linalg.lstsq(A, g, rcond=None)
@@ -97,8 +100,11 @@ def elliptic_axis_gray(image, region=None):
     g = np.where(m, im, 0.0); s = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     if s <= 1e-12:
-        measurement_notice("elliptic_axis_gray", "the total grey weight is too small to define an ellipse",
-                           "灰色値の重みの合計が小さすぎて楕円を決められません")
+        if m.any():
+            measurement_notice("elliptic_axis_gray", "the total grey weight is too small to define an ellipse",
+                               "灰色値の重みの合計が小さすぎて楕円を決められません")
+        else:
+            empty_region_notice("elliptic_axis_gray")
         return {"ra": 0.0, "rb": 0.0, "phi": 0.0}
     r0 = (g * rr).sum() / s; c0 = (g * cc).sum() / s
     m20 = (g * (cc - c0) ** 2).sum() / s
@@ -107,11 +113,13 @@ def elliptic_axis_gray(image, region=None):
     cov = np.array([[m20, m11], [m11, m02]])
     w, v = np.linalg.eigh(cov)
     w = np.clip(w, 0, None)
-    if w[1] - w[0] <= 8 * np.finfo(w.dtype).eps * w[1]:
-        measurement_notice("elliptic_axis_gray", "the weighted region has no identifiable principal direction",
-                           "灰色値で重み付けした領域の主軸の向きを決められません")
     ra = float(2 * np.sqrt(w[1])); rb = float(2 * np.sqrt(w[0]))
     phi = float(np.arctan2(v[1, 1], v[0, 1]))
+    if w[1] - w[0] <= 8 * np.finfo(w.dtype).eps * w[1]:
+        from fullseye.misfit import uncertain_axis
+
+        uncertain_axis("elliptic_axis_gray", "weighted region", "灰色値で重み付けした領域", phi,
+                       radians=True, placeholder=w[1] == 0)
     return {"ra": ra, "rb": rb, "phi": phi}
 
 
@@ -130,8 +138,7 @@ def gray_histo(image, region=None, bins=256):
     bins = require_int_param(bins, "bins", "gray_histo", minimum=1)
     hist, edges = native_kernels.histogram(vals, bins, 0.0, 1.0)
     if vals.size == 0:
-        measurement_notice("gray_histo", "the selected region has no pixels for relative frequencies",
-                           "領域に相対度数を求める画素がありません")
+        empty_region_notice("gray_histo")
     rel = hist / max(1, hist.sum())
     return {"absolute": hist, "relative": rel, "edges": edges}
 
@@ -152,8 +159,7 @@ def gray_features(image, region=None):
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
     if v.size == 0:
-        measurement_notice("gray_features", "the selected region has no pixels for grey statistics",
-                           "領域に灰色値統計を求める画素がありません")
+        empty_region_notice("gray_features")
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
     return {"mean": float(v.mean()), "deviation": float(v.std()), "min": float(v.min()),
             "max": float(v.max()), "median": float(np.median(v)), "area": float(v.size)}
@@ -170,7 +176,9 @@ def gray_projections(image, region=None):
     im = _checked(image, region, "gray_projections"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0)
     rows, cols = m.sum(axis=1), m.sum(axis=0)
-    if not rows.all() or not cols.all():
+    if not rows.any():
+        empty_region_notice("gray_projections")
+    elif not rows.all() or not cols.all():
         measurement_notice("gray_projections", "some rows or columns have no selected pixels to average",
                            "平均を求める画素が無い行または列があります")
     return {"horizontal": g.sum(axis=1) / np.maximum(rows, 1),
@@ -222,7 +230,9 @@ def gen_cooc_matrix(image, region=None, ldgray=8, direction=0):
         counts += np.bincount(a[valid] * L + b[valid], minlength=L * L)
     P = counts.reshape(L, L).astype(float)
     s = P.sum()
-    if s == 0:
+    if not v.size:
+        empty_region_notice("gen_cooc_matrix")
+    elif s == 0:
         measurement_notice("gen_cooc_matrix", "there are no valid pixel pairs to normalize",
                            "正規化できる有効な画素対がありません")
     return P / s if s > 0 else P

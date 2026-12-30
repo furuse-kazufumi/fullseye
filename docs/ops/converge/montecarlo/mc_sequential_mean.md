@@ -25,18 +25,23 @@ Sequential Monte Carlo mean: add samples until the confidence interval is narrow
 (4 * [u^2 + v^2 <= 1], mean pi). Batch b is drawn from ``default_rng((seed, b))``, so the
 result is reproducible and does not depend on how many batches came before.
 
-Stops at the first batch boundary, from the second batch on, where the half-width
-is at most ``tol + rel_tol * abs(mean)``. The Bonferroni union bound (Boole's inequality)
+Stops at the first eligible batch boundary where the half-width is at most
+``tol + rel_tol * abs(mean)``. Looks start at the second batch for ``"pi"``. For a
+callable, the first look also requires 32 samples or all available samples when the
+budget is smaller. If the draws have no measurable variation, sampling continues.
+The Bonferroni union bound (Boole's inequality)
 budgets the total error ``1 - confidence`` across looks. At look i, starting at 1,
 spend ``alpha / (i * (i + 1))``; spend the remaining ``alpha / i`` at the last look.
 Each look uses Student's t with n-1 degrees of freedom for Gaussian samples, or
 Clopper–Pearson for the built-in binomial experiment, symmetrized about the estimate.
 This controls the chance of any reported interval missing, including at a data-dependent
 stop. For other i.i.d. samplers the t interval is a large-sample approximation and can
-undercover for small batches, skewed distributions, or heavy tails.
+undercover for small batches, skewed distributions, or heavy tails. The result's
+``coverage`` field is ``"approximate"`` for a callable or ``"exact"`` for ``"pi"``.
 
 各バッチの誤り確率の和を Bonferroni の不等式で抑える。正規標本には t 区間、円周率の
-二項試行には Clopper–Pearson 区間を使う。それ以外の標本の t 区間は近似。
+二項試行には Clopper–Pearson 区間を使う。呼び出し関数の区間の被覆率は近似と明記し、
+最初の判定には 32 標本（予算が少なければ全標本）を要する。同値や数値精度で幅を測れない場合は続行する。
 
 Returns ``mean``, ``se``, ``ci`` (lower, upper), ``half_width``, ``n_samples`` (used),
 ``converged`` and ``history`` (n, mean, se per batch). ``z`` is the nominal fixed-sample

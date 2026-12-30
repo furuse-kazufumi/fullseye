@@ -43,6 +43,7 @@ import numpy as np
 from contours_xld import _closing_point_repeated, _polygon_terms
 
 CATEGORY = "xldgeom"
+_AXIS_EPS = 8 * np.finfo(np.float64).eps
 
 
 # --------------------------------------------------------------------------- #
@@ -61,7 +62,7 @@ def _cs(v, *, keep_integers=False):
                 arr = arr.astype(np.float64, copy=False)
         except (ValueError, TypeError):
             continue  # non-numeric element -> skip (fail-soft contract)
-        if arr.ndim == 2 and arr.shape[0] > 0 and arr.shape[1] == 2 and np.all(np.isfinite(arr)):
+        if arr.ndim == 2 and arr.shape[0] > 0 and arr.shape[1] == 2 and np.isfinite(arr).all():
             out.append(arr)
     return out
 
@@ -90,6 +91,10 @@ def _openpts(cs):
     (first == last), so point statistics (moments / PCA / bbox) are not biased by a
     point counted twice.  The shoelace area does not use this (the closing point is
     harmless there), and contour->contour ops keep it."""
+    if len(cs) == 1 and cs[0].flags.c_contiguous:
+        # The point statistics only read the array. / 点の統計量は配列を読み取るだけ。
+        c = cs[0]
+        return c[:-1] if len(c) > 2 and _closing_point_repeated(c) else c
     out = []
     for c in cs:
         if len(c) > 2 and _closing_point_repeated(c):
@@ -228,8 +233,9 @@ def xg_orientation(v, a, b):
     is the opposite sense to HALCON (``orientation_points_xld`` / ``orientation_xld``
     / ``orientation_region`` measure counter-clockwise on screen, "mathematically
     positive"); ``orientation_xld`` and ``orientation_region`` here follow HALCON.
-    Empty or isotropic point sets have no principal direction. The legacy value comes with a warning.
-    空または等方的な点集合では主軸を決められない。従来の値とともに知らせを出す。
+    A sampled angle can be returned with a warning if the direction is unresolved.
+    Fewer than two points return a zero placeholder with a warning.
+    主軸を区別できないときは計測角に知らせを添える。二点未満では代わりに 0 を返す。
 
     Discontinuity (inherent, documented): a line orientation lives on a circle of
     180 degrees, and this op unrolls it to [0, 1), so the wrap sits at HORIZONTAL —
@@ -239,23 +245,31 @@ def xg_orientation(v, a, b):
     (cos 2*theta, sin 2*theta) or take the difference mod 1. The closing point of a
     closed contour is not double-counted in the PCA.
     """
-    from fullseye.misfit import measurement
-    from backends_auto import _sampled_contour_no_axis
-
     cs = _cs(v)
     pts = _openpts(cs)
     r = _pca(pts)
     if r is None:
-        measurement("xg_orientation", "the point set is empty or has only one point", "点の集合が空か一点のみです")
+        from fullseye.misfit import measurement
+
+        measurement("xg_orientation", "the point set is empty or has only one point", "点の集合が空か一点のみです",
+                    returned=("Returned the placeholder angle 0.0.", "代替の角度 0.0 を返しました。"),
+                    recovery=("Use at least two distinct contour points.", "異なる輪郭点を二点以上使ってください。"))
         return np.float64(0.0)
     w, vecs = r
-    if (w[-1] <= _var_floor(pts) or w[-1] - w[0] <= 8 * np.finfo(w.dtype).eps * w[-1]
-            or (len(cs) == 1 and _sampled_contour_no_axis(cs[0]))):
-        measurement("xg_orientation", "the point set has no identifiable principal direction",
-                    "点の集合から主軸の向きを決められません")
     vy, vx = float(vecs[0, 1]), float(vecs[1, 1])  # major-axis eigenvector (row,col)
-    ang = math.degrees(math.atan2(vy, vx)) % 180.0
-    return _fin(ang / 180.0)
+    angle = _fin((math.degrees(math.atan2(vy, vx)) % 180.0) / 180.0)
+    lo, hi = float(w[0]), float(w[1])
+    gap = hi - lo
+    unresolved = gap <= _AXIS_EPS * hi
+    if not unresolved and len(cs) == 1 and (gap <= 0.2 * (lo + hi) or len(pts) <= 24):
+        from backends_auto import _sampled_contour_no_axis
+
+        unresolved = _sampled_contour_no_axis(cs[0])
+    if unresolved:
+        from fullseye.misfit import uncertain_axis
+
+        uncertain_axis("xg_orientation", "point set", "点の集合", angle, placeholder=hi == 0)
+    return angle
 
 
 def xg_elliptic_axis(v, a, b):

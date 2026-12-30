@@ -515,9 +515,9 @@ def r2_runlength_features(v, a, b):
     """
     m = _as_mask(v)
     if not m.any():
-        from fullseye.misfit import measurement
+        from fullseye.misfit import empty_region
 
-        measurement("r2_runlength_features", "the region has no foreground runs", "領域に前景ランがありません")
+        empty_region("r2_runlength_features")
         return np.float64(0.0)
     lengths = []
     for row in m:
