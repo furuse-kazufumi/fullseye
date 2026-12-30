@@ -3,7 +3,7 @@
   "ja": "op を 1 本足したとき、どの種類の門がそれを確かめるかの実測(mutation probe)。数字は手で書かず、この表から tools/gen_trust_block.py が描く。",
   "en": "Measured answer to: if one op is added to a tier, which kinds of gates check it (mutation probe). Rendered by tools/gen_trust_block.py; never hand-written."
  },
- "valid_for_version": "1.4.0",
+ "valid_for_version": "1.4.1",
  "method": {
   "ja": "層ごと・壊し方ごとに、わざと壊した op を 1 本だけ注入して全テストを走らせ、落ちた試験を数えた。壊し方: (a) 正しく書いた op、(b) 例外を投げる、(c) NaN を返す、(d) 型の違う値を返す、(e) 呼ぶたびに出力が変わる、(f) 引数を無視する、(g) 説明が無い、(g2) 説明が英語だけ、(h) 拒否すべき空入力を受け付ける。手続きの門 = (a) で落ちた試験(正しい op でも、ノート・索引などを作り直すまで落ちる)。振る舞いの門 = (b)〜(h) で落ちた試験のうち (a) で落ちなかったものの種類数。✓ = その壊し方で手続き以外の試験が 1 本以上落ちた。基準実行で落ちた試験は全計数から除く。再実測には tools/mutation_probe.py を使い、外部計算環境で層ごとに実行する。",
   "en": "Per tier and per kind of breakage, exactly one deliberately broken op was injected and the whole suite was run; failing tests were counted. Breakages: (a) a well-formed op, (b) raises, (c) returns NaN, (d) returns the wrong type, (e) output changes between calls, (f) ignores its parameters, (g) no description, (g2) English-only description, (h) accepts empty input that should be refused. Bookkeeping gates = tests failing for (a) (they fire for any new op until its note, index etc. are regenerated). Behavioural gates = distinct tests failing for (b)–(h) beyond those failing for (a). ✓ = at least one non-bookkeeping test failed for that breakage. Tests failing in the baseline are excluded from every count. Re-measure with tools/mutation_probe.py, running one tier per external compute job."
@@ -42,6 +42,33 @@
     "ja": "0.6.0 の後に足した門(説明の門の分割・効かないノブ・空入力)を含めて、7 層すべてを同じ commit で測り直した(63 回+基準 1 回)。",
     "en": "All seven tiers re-measured on one commit (63 runs plus one baseline), including the gates added after 0.6.0 (split description gate, dead knobs, empty input)."
    }
+  }
+ ],
+ "additions": [
+  {
+   "release": "1.4.1",
+   "commit": "7e81e04154",
+   "date": "2026-12-30",
+   "added_to": "m3",
+   "tiers": [
+    "t1",
+    "t2",
+    "t3",
+    "t4",
+    "t5",
+    "t5b",
+    "t6"
+   ],
+   "test_files": 25,
+   "tests": 333,
+   "runs": 63,
+   "bookkeeping_gates_added": 0,
+   "behavioural_gates_added": 0,
+   "not_measured": [
+    "tests/test_view_pointing_2026_12_30.py"
+   ],
+   "ja": "全部を測り直してはいない。表の数字は m3(2026-10-11、0.6.0 の後)のまま。ここで測ったのは、1.4.0 の後に増えた試験ファイル 26 のうち 25 だけ(7 層 × 9 通り = 63 回と基準 1 回)で、注入した op で落ちた試験は 1 件も無かった。だから表に足す数は 0。窓の座標だけを見る 1 ファイルは時間がかかるので測っていない。m3 の後から 1.4.0 までに増えた門は、ここでも測っていない。",
+   "en": "Not a full re-measurement: the numbers of the table are still those of m3 (2026-10-11, after 0.6.0). Measured here are only 25 of the 26 test files added after 1.4.0 (7 tiers x 9 kinds = 63 runs plus one baseline); no test of them failed for an injected op, so nothing is added to the table. One file that only looks at window coordinates takes long and was not measured. Gates added between m3 and 1.4.0 are not measured here either."
   }
  ],
  "tiers": [

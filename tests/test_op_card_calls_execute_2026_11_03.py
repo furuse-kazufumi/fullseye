@@ -245,7 +245,7 @@ def test_find_ops_does_not_give_a_pipeline_skeleton_to_ops_mcp_cannot_run():
     edges = {e["op"]: e for e in _graph()["edges"]}
     cards = {c["name"]: c for c in _cards()}
     # ★2026-11-13: dem_slope は隔離した子プロセスで MCP から走るようになった。走らない物(ファイルを読む op)で見る。
-    names = [n for n in ("lens_file_read", "bandpass") if n in edges]
+    names = [n for n in ("lens_file_read", "octave_spectrum") if n in edges]
     assert len(names) == 2
     for n in names:
         assert not edges[n].get("verified_executable"), n

@@ -431,7 +431,7 @@ class Picture:
     # -- codes -------------------------------------------------------------------------- #
     def cheap(self, key):
         """Codes that are the numbers of the picture itself."""
-        return key == "level:grey" and not self.colour and self.levels.full
+        return key == "level:grey" and not self.colour and self.levels is not None and self.levels.full
 
     def _axis(self, feature, step):
         """The steps of an axis. Whole numbers: the same number of levels in each step (or one less)."""
@@ -500,6 +500,8 @@ class Picture:
         if kind == "joint":
             first, _, second = rest.partition(":")
             axes = self._axis(first, step), self._axis(second, step)
+        if self.levels is None and key.startswith("level:"):    # only NaN and infinity
+            raise ValueError("no finite number")
         direct = step == 1 and self.cheap(key)
         out = None if direct else np.empty((height, width), self.levels.type if kind == "level" else np.uint16)
         size = 256 if kind == "level" and self.levels.type is np.uint8 else 65536

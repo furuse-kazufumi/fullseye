@@ -2414,6 +2414,9 @@ EXAMPLES = [
     {"id": "air_density_and_vessels", "task": "optics_sensing", "data": "synthetic",
      "name": "温まった空気を背景のずれで測り、器から抜ける・注ぐ・揺れる液体を計算する",
      "summary": "温かい空気を通した点の模様のずれ(BOS)から空気の密度の谷を測り返す。穴から抜ける時間、傾けて注いだ量、揺れの周期を求め、雑音つきの液面の高さから周期を読み返す。"},
+    {"id": "section_dimensions", "task": "metrology", "data": "synthetic",
+     "name": "部品の断面から丸穴の径・肉の厚さと、長穴の幅と長さを測る",
+     "summary": "穴のある板のメッシュを切り、`section_holes` で直径・穴の間に残る肉・長穴の幅と長さを読む。作った時の寸法と比べ、差が答えと一緒に返る不確かさの中にある事を確かめる。"},
 ]
 
 # Scripts under examples/ that are deliberately NOT in the gallery — each with the

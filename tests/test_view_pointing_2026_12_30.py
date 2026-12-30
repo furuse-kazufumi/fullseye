@@ -105,7 +105,7 @@ class Tally:
         self.count[what] = self.count.get(what, 0) + 1
         told = None if told is None else [float(v) if isinstance(v, float) else int(v) for v in told]
         if told is None or len(told) != len(true) or max(abs(a - b) for a, b in zip([0, *told], [0, *true])) > 1e-3:
-            self.wrong.append([what, round(zoom, 3), list(place), told, list(true)])
+            self.wrong.append([what, round(zoom, 3), list(place), told, [v if isinstance(v, float) else int(v) for v in true]])
 
 
 def corners():
@@ -270,8 +270,9 @@ def both_ways(tally, random):
     import studio
     kit, shift = (QtWidgets, QtGui, QtCore), QtCore.Qt.KeyboardModifier.ShiftModifier
 
-    def compare(name, desk, place, read, keys=shift, least=2):
-        """*place(zoom, at)* sets the view, *read()* gives the area of the last drag; *least*: the smallest side that is taken for an area."""
+    def compare(name, desk, place, read, keys=shift, least=2, narrow=0):
+        """*place(zoom, at)* sets the view, *read()* gives the area of the last drag; *least*: the smallest side that is taken for an area;
+        *narrow*: a rubber band of fewer whole points of the window than this is a click."""
         for zoom in (0.4, 1, 1.25, 3.7, 8, 33.3):
             for at in corners():
                 place(zoom, at)
@@ -298,6 +299,8 @@ def both_ways(tally, random):
                     far = max(abs(one[i] - other[i]) for i in (0, 1)) > 6 * desk.ratio
                     if zoom * desk.ratio >= 1 and far and all(there[r, c] for c, r in (one, other)):
                         true = pixels(one + ends[0], other + ends[1])
+                        if min(abs(math.floor(one[i] / desk.ratio + 0.5) - math.floor(other[i] / desk.ratio + 0.5)) + 1 for i in (0, 1)) < narrow:
+                            true = (-1,) * 4
                         tally.add(name + ", the pixels", zoom, told[0] or (-1,) * 4, true if min(true[2:]) >= least else (-1,) * 4, one + other)
         desk.window.close()
 
@@ -313,7 +316,7 @@ def both_ways(tally, random):
             canvas.mode = "free"
             canvas.centerOn(*at)
         return place
-    compare("Studio", Desk(view, view.viewport()), free(view), lambda: told.pop("area", None))
+    compare("Studio", Desk(view, view.viewport()), free(view), lambda: told.pop("area", None), narrow=3)
 
     pane = fullseye_view_widget.pane_class(*kit)()
     pane.set_content({"meta": {"type": "uint8", "low": 0, "high": 255}, "arrays": [CODE]}, 1)
@@ -493,7 +496,9 @@ def test_a_cell_and_a_bar_are_what_is_seen_and_the_nearest_point_stays():
     pane, desk = shown(random.random(40), "individuals")
     view, (left, top) = pane.seen, desk.corner()
     x, y, w, h = view.frame["panels"][0]["box"]
-    for col, row in zip(random.integers(left + x, left + x + w, 200).tolist(), random.integers(top + y, top + y + h, 200).tolist()):
+    places = np.column_stack((random.integers(left + x, left + x + w, 200), random.integers(top + y, top + y + h, 200))).tolist()
+    assert len(places) == 200
+    for col, row in places:
         desk.send("MouseMove", col, row)
         assert view.at(*view.pointer) == view.at(col - left, row - top)      # measured from the same place as before
     desk.window.close()

@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(538 例)
+### 2-D 图像/信号/几何(539 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -145,6 +145,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_thermal_radiometry` — op: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — op: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope`(另有 3 个) `py -3.11 examples/poc_geodetic_height_frames.py`
 - `drop_contact_angle` — op: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
+- `section_dimensions` — op: `mesh_cut_by_plane`, `mesh_extrude_polygon`, `plane_frame`, `section_holes` `py -3.11 examples/section_dimensions.py`
 
 **morphing**
 - `image_morph` — op: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`

@@ -63,6 +63,7 @@ def shoot(cams, robot=ROBOT, extra=(), boxes=(), shift=(0.0, 0.0, 0.0), scale=1.
 def test_first_note_says_it_is_not_a_safety_device():
     r = separation_check(shoot([TOP]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, floor_z_mm=0.0, **CHECK)
     assert r["notes"][0].startswith("this is not a safety device")
+    assert len(r["notes"]) > 0
     assert any("calibration error" in n for n in r["notes"])
 
 
@@ -201,6 +202,7 @@ def test_five_views_clear_with_verified_coverage(observed_upright, voxel):
     assert raw_result["cubes"]["unknown"] > 0
     noisy = separation_check(observed_upright, UPRIGHT, **dict(args, depth_sd_mm=1.0))
     assert noisy["status"] == "nothing_found_nearer"
+    assert len(noisy["notes"]) > 0
     assert any("requires zero depth" in note for note in noisy["notes"])
 
 
@@ -212,15 +214,18 @@ def test_exterior_of_clipped_bounds_is_unseen_and_floor_stays_excluded(observed_
     assert r["nearest_outside"]["from"] == "bounds_mm x-max"
     assert r["nearest_outside"]["lower_bound_mm"] == pytest.approx(630.0 - 110.0)
     enough = math.ceil(110.0 + r["required_mm"])
+    assert len(r["notes"]) > 0
     assert any("x-max" in note and f"at least {enough} mm" in note for note in r["notes"])
     restored = [[-1000.0, -1000.0, -150.0], [enough + args["voxel_mm"], 1000.0, 1100.0]]
     out = separation_check(observed_upright, UPRIGHT, bounds_mm=restored, **args)
     assert out["status"] == "nothing_found_nearer"
     assert out["nearest_outside"]["lower_bound_mm"] >= out["required_mm"]
+    assert len(out["notes"]) > 0
     assert not any("z-min" in note for note in out["notes"])
     raised = [[-1000.0, -1000.0, 7.0], [1000.0, 1000.0, 1100.0]]
     out = separation_check(observed_upright, UPRIGHT, bounds_mm=raised, **args)
     assert out["status"] == "unknown"
+    assert len(out["notes"]) > 0
     assert any("z-min" in note and "at most 0 mm" in note for note in out["notes"])
 
 
@@ -232,6 +237,7 @@ def test_out_of_bounds_measurement_still_counts():
     assert r["nearest_occupied"]["distance_mm"] == pytest.approx(330.0, abs=1.0)
     assert r["nearest_occupied"]["where_mm"][0] >= 850.0
     assert r["nearest_occupied"]["lower_bound_mm"] < 330.0
+    assert len(r["notes"]) > 0
     assert any("x-max" in note and "600 mm" in note for note in r["notes"])
 
 
@@ -299,6 +305,7 @@ def test_camera_inside_declared_robot_cannot_carve_from_exit_depths():
     r = separation_check(cam, {"spheres": [(eye, 150.0)]}, bounds_mm=BOUNDS, voxel_mm=100.0, **CHECK)
     assert r["status"] == "unknown"
     assert r["cubes"]["free"] == 0
+    assert len(r["notes"]) > 0
     assert any("inside the robot" in note for note in r["notes"])
 
 
@@ -324,14 +331,17 @@ def test_inconsistent_robot_pose_and_floor_do_not_give_clear(observed_upright):
     args = dict(bounds_mm=UPRIGHT_BOUNDS, voxel_mm=50.0, **CHECK)
     raised = separation_check(observed_upright, UPRIGHT, floor_z_mm=60.0, **args)
     assert raised["status"] == "unknown"
+    assert len(raised["notes"]) > 0
     assert any("pass behind" in note for note in raised["notes"])
     above_cameras = separation_check(observed_upright, UPRIGHT, floor_z_mm=5000.0, **args)
     assert above_cameras["status"] == "unknown"
+    assert len(above_cameras["notes"]) > 0
     assert any("camera evidence is unavailable" in note for note in above_cameras["notes"])
     wrong = {"capsules": [((450.0, 0.0, -180.0), (450.0, 0.0, 280.0), 110.0)]}
     shifted = separation_check(observed_upright, wrong, floor_z_mm=0.0, **args)
     assert shifted["status"] == "too_close"
     assert shifted["nearest_occupied"]["lower_bound_mm"] < shifted["required_mm"]
+    assert len(shifted["notes"]) > 0
     assert any("pass behind" in note for note in shifted["notes"])
 
 
@@ -628,6 +638,7 @@ def test_unknown_says_what_to_change():
     assert any("no return" in a for a in few["advice"]) and any("Only 2 camera" in a for a in few["advice"])
     small = separation_check(shots, robot, **dict(args, bounds_mm=[[-400, -400, 0], [400, 400, 900]]))
     if small["status"] == "unknown":
+        assert len(small["advice"]) > 0
         assert any("bounds_mm" in a and "at least" in a for a in small["advice"])
     with pytest.raises(ValueError, match="Use voxel_mm of at most 115.5"):
         separation_check(shots, robot, **dict(args, voxel_mm=150.0))

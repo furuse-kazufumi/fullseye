@@ -140,7 +140,7 @@ nearest_clean is the nearest reading away from steps. With too_close it is None 
 only_thinner_than_declared is true when every near object looks narrower than 3/4 of smallest_object_mm, about
 near_width_mm, in the views that show it whole. It is false when no view does,
 which is common, so false does not mean that the object has the declared size. advice says what to change when the status is unknown.
-depth_sd_mm は一つの数、a + b * 深度**2 の係数、画素ごとの配列のどれか。カメラごとの depth_sd_mm も使える。
+depth_sd_mm は一つの数、a + b × 深度の 2 乗の係数、画素ごとの配列のどれか。カメラごとの depth_sd_mm も使える。
 zero_depth は 0 の意味(測れなかった・届く範囲に何も無い)。暗い物や光る物にも 0 を返すカメラ
 (多くがそう)で "nothing_in_range" を使うと、その物を空きと数えて見逃す。暗い物や光る物が
 0 にならないと、黒い布や光る部品を写して確かめ、dark_objects_read_zero=False と渡した時だけ nothing_found_nearer と答える。fixtures は位置の分かっている固体で、写っていても

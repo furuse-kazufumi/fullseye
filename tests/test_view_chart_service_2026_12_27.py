@@ -36,6 +36,15 @@ def test_chart_of_a_window_is_linked(desk, tmp_path):
     assert view.show(str(tmp_path / "out.json"), window="kept") and view.windows("list", "kept")["windows"][0]["kind"] == "diagram"
 
 
+@pytest.mark.parametrize("image", [np.full((3, 4), np.nan), np.full((8, 9, 3), np.inf, np.float32)], ids=["grey", "colour"])
+def test_chart_of_a_picture_without_a_finite_number_is_a_window_that_says_so(desk, image):
+    assert view.show(image, window="w", kind="chart")
+    assert "no finite number" in str(view.windows("list", "w"))
+    with pytest.raises(ValueError, match="finite"):
+        view.windows("do", "w", what="range 0 1")
+    assert view.show(RAMP, window="w", kind="chart") and "no finite number" not in str(view.windows("list", "w"))
+
+
 def test_name_of_the_view_is_enough():
     assert kinds.pack(RAMP, kind="histogram")["meta"]["options"] == {"view": "histogram"}
     assert kinds.pack(RAMP, edge_share=0.5)["kind"] == "chart"   # an option that only this kind has

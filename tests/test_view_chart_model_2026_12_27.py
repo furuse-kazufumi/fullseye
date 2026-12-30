@@ -302,6 +302,8 @@ def test_a_picture_without_a_finite_number_has_nothing_to_zoom(image, view):
     if view in ("joint", "scatter"):
         with pytest.raises(ValueError, match="no finite number"):
             charts.from_item(charts._packed(image, "x", view=view, zoom=(0, 1)))
+    with pytest.raises(ValueError, match="no finite number"):
+        model.picture.get("level:grey")
 
 
 @pytest.mark.parametrize("text", ["", "foo", "range", "range a b", "range nan 3", "hue 1", "box 1 2", "line 0 0 0 0", "view x", "channel pink", "log maybe", "zoom 5 5"])

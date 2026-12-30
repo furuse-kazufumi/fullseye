@@ -52,6 +52,7 @@ _NEW_IN_1_3_6 = frozenset((
 ))
 
 
+_NEW_IN_1_4_1 = {"depth_image", "depth_noise", "section_holes", "separation_check", "separation_picture"}
 _NEW_IN_1_4_0 = frozenset((
     "apply_metrology_model_select", "edges_color_sub_pix_dizenzo", "edges_sub_pix_step", "effort_cost",
     "find_deformable_shape_model", "gravity_torque", "least_effort_pose", "love_kernel", "measure_curved_width",
@@ -142,6 +143,13 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
+        assert len(rows) == 4070
+        assert sum(bool(row.get("requires")) for row in rows) == 471
+        assert _requires_fingerprint(rows) == (
+            "722aa95b4707802838d752ecae037c8e5eba7f46988530ffb1ba3cf039543b06"
+        )
+        # The operators of 1.4.0 without the 5 of 1.4.1: still what was measured then. 1.4.0 までの分は前の値のまま。
+        rows = [row for row in rows if row["name"] not in _NEW_IN_1_4_1]
         assert len(rows) == 4065
         assert sum(bool(row.get("requires")) for row in rows) == 471
         assert _requires_fingerprint(rows) == (

@@ -66,9 +66,9 @@ _OP_FIND_129_TOP3.update({
     "sg_kmeans_intensity": ["sg_kmeans_intensity", "group_kmeans", "intensity"],
     # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
     # 1.3.6: cloud_remove_outliers makes the word "remove" less rare; the hole ops with score 20 stand in name order now
-    "sk_remove_holes": ["sk_remove_holes", "area_holes", "connect_and_holes"],
+    "sk_remove_holes": ["sk_remove_holes", "fill_holes", "section_holes"],  # 1.4.1: see below / 下を参照
     # 1.3.6: with two more ops named "remove", "noise" is the rarer word: the noise ops with score 17 stand in name order
-    "remove_noise_region": ["remove_noise_region", "add_noise_distribution", "add_noise_white"],
+    "remove_noise_region": ["remove_noise_region", "cloud_remove_outliers", "depth_noise"],  # 1.4.1: see below / 下を参照
     # 1.3.6: contour_select has the same score as the two behind it, "select" being less rare now
     "select_contours_xld": ["select_contours_xld", "contour_select", "contour_to_world_plane_xld"],  # 1.4.0: see below / 下を参照
     "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
@@ -97,6 +97,9 @@ _OP_FIND_129_TOP3.update({
     "r2_sort_region": ["r2_sort_region", "hx_sort_contours", "r2_endpoints_skeleton"],
     "roundness": ["roundness", "roundness_profile", "inspect_roundness"],
     "deform_ffd": ["deform_ffd", "register_ffd", "deformation_to_points"],
+    # 1.4.1: section_holes and depth_noise are new; their names have the words holes and noise. The exact name is still first.
+    # 1.4.1: 新しい section_holes と depth_noise が holes・noise の語を名に持つ。先頭は同じ。
+    "connect_and_holes": ["connect_and_holes", "find_marks_and_pose", "bit_and"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.
