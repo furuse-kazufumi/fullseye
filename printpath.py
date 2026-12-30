@@ -893,7 +893,10 @@ def _stroke_two_opt(p, order, rounds):
 
 
 def mst_length(points):
-    """最小全域木の長さ(Prim)。**閉じた巡回路はこれより短くなれない**(下界)。"""
+    """最小全域木の長さ(Prim)。**閉じた巡回路はこれより短くなれない**(下界)。
+
+    長さの単位は入力座標と同じ。 Length is in the input coordinate units.
+    """
     p = _stroke_points(points, "mst_length")
     n = p.shape[0]
     inside = np.zeros(n, dtype=bool)

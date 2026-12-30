@@ -11,11 +11,12 @@
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_circle_contour.chain.jpg">hx_fit_circle_contour: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Passt einen Kreis (algebraisch nach Kåsa) an die Konturpunkte an und liefert das Anpassungsresiduum (RMS) — klein = kreisnah.</p>
+<p>Radiales RMS-Residuum der Kåsa-Kreisanpassung, geteilt durch die längere Bildseite und bei 1 begrenzt. Die Ausgabe misst den Anpassungsfehler.</p>
 <p>Fasst die Punkte aller Konturen zusammen, passt mit Kåsas algebraischer Methode einen Kreis an (<code style="color:#22d3bf">[x, y, 1]·sol = x^2 + y^2</code> nach kleinsten Quadraten lösen; Mittelpunkt <code style="color:#22d3bf">(sol0/2, sol1/2)</code>, Radius <code style="color:#22d3bf">sqrt(sol2 + cx^2 + cy^2)</code>) und gibt den RMS der Differenz zwischen dem Abstand jedes Punktes vom Mittelpunkt und dem Radius, geteilt durch <code style="color:#22d3bf">max(H, W)</code> und bei 1 gekappt, als <code style="color:#22d3bf">np.float64</code> zurück. Die Kreisparameter selbst werden nicht zurückgegeben.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 bei weniger als 3 Punkten (nicht von einem perfekten Kreis zu unterscheiden). Ist der Ausdruck unter der Radiuswurzel negativ, wird der Radius als 0 behandelt.</p>
 <p>Die algebraische Methode minimiert nicht den geometrischen Abstand, daher ist der Radius bei kurzen Bögen (enger Winkelbereich) und bei Ausreißern verzerrt. Bei nahezu kollinearen Punkten liefert die Lösung minimaler Norm einen sehr großen Radius und ein kleines Residuum (eine Gerade sieht wie &quot;ein großer Kreis&quot; aus). Zur Beurteilung der Kreisförmigkeit mit <code style="color:#22d3bf">hx_regress_contours</code> kombinieren, um Geraden auszuschließen. Der Radius des umschließenden Kreises ist <code style="color:#22d3bf">hx_smallest_circle_xld</code>.</p>
+<p>Eine leere Kontur oder zu wenige Punkte ergeben eine Warnung und den bisherigen Ersatzwert. Kollineare Punkte lösen ebenfalls eine Warnung aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">Leitfaden zur Familie gallery2d_halcon_ext</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

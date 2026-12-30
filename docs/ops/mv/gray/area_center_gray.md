@@ -24,7 +24,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 灰色値を重みとした質量と重心 ``(row, col)`` を返す(area_center_gray)。
 
 ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
-(理由: 重みが無いと重心が定義できない)。空の入力(``image`` が 0 要素)は ValueError。
+とともに知らせを出す。空の入力(``image`` が 0 要素)は ValueError。
+The centroid is in pixels. A zero or negligible total weight triggers a warning.
 
 ## 詳しい使い方ガイド
 

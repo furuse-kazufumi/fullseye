@@ -309,7 +309,10 @@ def puck_mirror_path(p0, v0, table: dict, t_end: float) -> np.ndarray:
 
 
 def puck_stop_distance(v0: float, table: dict) -> float:
-    """停止距離 v₀²/(2μg)(:func:`ballistics.slide_stop_distance` と同じ式、こちらは table から μ・g を取る)。"""
+    """停止距離 v₀²/(2μg)(:func:`ballistics.slide_stop_distance` と同じ式、こちらは table から μ・g を取る)。
+
+    距離の単位はメートル [m]。 Distance is in metres [m].
+    """
     if table["mu"] <= 0:
         raise ValueError("mu must be > 0 for a finite stop distance")
     return float(v0 * v0 / (2.0 * table["mu"] * table["g"]))
@@ -498,11 +501,14 @@ def puck_track(frames, cam: dict, *, max_jump_px: float = 40.0, **detect_kw) -> 
 # ─────────────────────────────── 速度・μ・e の推定 ───────────────────────────────
 
 def puck_velocity_estimate(t, xy, table: dict, *, model: str = "coulomb", t_ref=None, iters: int = 3) -> dict:
-    """N 点の位置から速度を最小二乗で: 向き û を固定した等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。
+    """速度の単位はメートル毎秒 [m/s]。 N 点の位置から速度を最小二乗で: 向き û を固定した等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。
 
     û は v_ref から取るので 3 回反復(初期値 = 端点の差)。"viscous" は基底 (1 − e^{−kτ})/k で線形、"none" は直線。
     雑音の見積り: 残差から σ_pos、(AᵀA)⁻¹ から v_ref の分散(``sigma_v``、等方)。返り値
-    ``{"p_ref","v_ref","speed","u","t_ref","sigma_pos","sigma_v","sigma_p","resid_rms","n","model"}``。N < 3 は ValueError。"""
+    ``{"p_ref","v_ref","speed","u","t_ref","sigma_pos","sigma_v","sigma_p","resid_rms","n","model"}``。N < 3 は ValueError。
+
+    Velocity is in metres per second [m/s].
+    """
     tt = np.asarray(t, np.float64).reshape(-1)
     P = np.asarray(xy, np.float64).reshape(-1, 2)
     if tt.size != P.shape[0] or tt.size < 3:

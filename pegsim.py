@@ -271,11 +271,14 @@ def contact_state_predict(kp, tip_xyz, axis, tol: float = 0.06e-3) -> dict:
 # ----------------------------------------------------------------------------------------------------------------------
 # 既知半径の当てはめ
 def circle_fit_known_radius(points, r: float, iters: int = 30) -> dict:
-    """半径 r が既知の円を 2-D 点列 (row, col) に当てる(中心だけを Gauss-Newton で解く。部分弧でも安定)。
+    """中心と残差は入力座標と同じ単位。 半径 r が既知の円を 2-D 点列 (row, col) に当てる(中心だけを Gauss-Newton で解く。部分弧でも安定)。
 
     :func:`measure.fit_circle`(代数的、半径も未知)と同じ入出力の規約(``cy``・``cx``・``rms``)。ペグの断面のように半径が
     図面で分かっている対象は、半径を固定したほうが短い弧でも中心が決まる(自由な当てはめは弧が短いと半径と中心が相殺する)。
-    **Raises** ``ValueError``: 点が 2 つ未満、非有限、r ≤ 0。"""
+    **Raises** ``ValueError``: 点が 2 つ未満、非有限、r ≤ 0。
+
+    Centre and residual use the input coordinate units.
+    """
     p = np.asarray(points, np.float64)
     if p.ndim != 2 or p.shape[1] != 2 or len(p) < 2:
         raise ValueError("circle_fit_known_radius: points must be (N >= 2, 2) of (row, col)")

@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Expected run length (ERL) of a skeleton under a candidate labelling of its nodes.
+Lengths use the tree's coordinate units. Expected run length (ERL) of a skeleton under a candidate labelling of its nodes.
 
 ``labels`` gives, for every node of the tree table, the candidate object it falls in.
 A **run** is a maximal connected piece of the tree whose nodes all carry the same
@@ -43,6 +43,9 @@ cut at ``m`` uniformly random points, ``E[erl] = 2L / (m + 2)`` (Dirichlet(1, ..
 
 **Raises** ``ValueError``: not a tree table; ``labels`` not one integer per node,
 non-finite or non-integer.
+
+
+長さは木の座標と同じ単位。
 
 ## 参考(サンプルデータ・文献)
 

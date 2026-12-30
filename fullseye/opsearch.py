@@ -2573,22 +2573,35 @@ def _sound_examples(query: str) -> list[dict]:
             if words & {name, _SOUND_EXAMPLE["name"]} or any(topic <= words for topic in topics)]
 
 
-_SOUND_MCP_USAGE = {
+_EXTRA_MCP_USAGE = {
     "calibrate_sound_pressure": "Pass the measurement, then the calibrator tone: same sample units, rate and gain. Output in Pa.\n"
                                 "tone_rms_interval: nominal 95% RMS range. fit_uncertainty_db: much wider fit allowance.",
     "read_wav_channels": "The output table gives rate in Hz, time_origin in seconds for the first selected frame, "
                          "and recording_duration in seconds for the whole recording. Channel samples are in FS.",
+    "section_wall_thickness": "On sharp-cornered shapes even tiny noise (0.002 mm or less) can widen the interval of the "
+                              "minimum down to 0. The maximum hardly changes.",
+    "bent_sheet": "Round bends only. With noise of 0.01 mm or more the developed length is declined more often.",
     "table_field_signal": "Pass the read_wav_channels table (previous stage or its value_handle) and set "
                           "params.key to the channel name. This also works for channels beyond the preview.",
 }
 
 
-def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
-    """Return complete short cards without splitting a card at the token budget."""
+def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") -> dict:
+    """Return complete short cards, with summaries in the requested language when available.
+
+    指定言語に訳があれば使う。予算内に収まるカードだけ返す。
+    """
     if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
         raise ValueError("op_cards: names must be a non-empty list of strings")
     if not isinstance(budget_tokens, int) or budget_tokens < 1:
         raise ValueError("op_cards: budget_tokens must be a positive int")
+    if lang not in LANGS:
+        raise ValueError("op_cards: unsupported language %r" % lang)
+    summaries = {}
+    if lang != "en":
+        summaries = {(r["n"], r.get("i"), r.get("o")): (
+            r.get("ja_summary") if lang == "ja" else (r.get("s") or {}).get(lang))
+                     for r in _load_data(PKG_SEARCH)["ops"] if r["n"] in names}
     table: dict[str, list[dict]] = {}
     for row in _load_data(PKG_CARDS)["ops"]:
         table.setdefault(row["name"], []).append(row)
@@ -2613,6 +2626,9 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
+            translated = summaries.get((name, card.get("in_sort"), card.get("out_sort")))
+            if translated:
+                card["summary"] = translated[:220]
             edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
             # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
             #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
@@ -2631,7 +2647,7 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
                          "python_executable":bool(edge.get("executable")),
                          "executable_reason":edge.get("executable_reason"),
                          "parameters":parameters})
-            usage = edge.get("mcp_usage") or _SOUND_MCP_USAGE.get(name)
+            usage = edge.get("mcp_usage") or _EXTRA_MCP_USAGE.get(name)
             if usage:
                 card["mcp_usage"] = usage
             if not edge.get("verified_executable"):

@@ -49,6 +49,8 @@ orientation of contours or polygons.）は同じ向きの角をラジアンで -
 
 ``a``, ``b`` は未使用。
 
+空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。 Collinear points raise ValueError. An unresolved principal direction warns alongside the measured angle.
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

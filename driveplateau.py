@@ -443,13 +443,16 @@ def buildings_in_box(
 # 4. 多角形の道具と押し出し
 # --------------------------------------------------------------------------
 def polygon_area(poly: np.ndarray | Sequence[Sequence[float]]) -> float:
-    """単純多角形の符号つき面積(靴紐公式)。反時計回りで正。
+    """面積の単位は入力長さの単位の二乗。 単純多角形の符号つき面積(靴紐公式)。反時計回りで正。
 
     Args:
         poly: (k,2) の頂点列。閉じていなくてよい。
 
     Raises:
         ValueError: 形が (k,2) でない、k < 3、非有限値。
+
+
+    Area is in squared input length units.
     """
     p = _check_polygon(poly)
     x = p[:, 0]

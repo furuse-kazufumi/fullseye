@@ -15,6 +15,7 @@
 <p>Unlike the &quot;thickness profile along the main axis&quot; defined by HALCON&#x27;s <code style="color:#22d3bf">get_region_thickness</code> (Access the thickness of a region along the main axis.), this is a simplification that looks only at the global, direction-free largest inscribed radius (the main-axis information is lost).</p>
 <p>★Until 2026-09-26 it was divided by the image&#x27;s longest side, and every region thicker than half that side saturated at 1.0 (0.1500 for a 30x70 rectangle; now 30.0). <code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>.</p>
 <p><code style="color:#22d3bf">a</code> and <code style="color:#22d3bf">b</code> are unused.</p>
+<p>An empty region returns the legacy placeholder with a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

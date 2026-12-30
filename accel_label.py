@@ -425,6 +425,9 @@ def _area_center(t, a, b, dev):
     out = []
     for n, y, x in vals:
         if n <= 0:
+            from fullseye.misfit import empty_region
+
+            empty_region("area_center")
             out.append(np.array([0.0, (H - 1) / 2.0, (W - 1) / 2.0]))
         else:
             out.append(np.array([float(n), float(y) / float(n), float(x) / float(n)]))
@@ -724,6 +727,10 @@ def _orientation(big_i, a, b):
 def _eccentricity(big_i, a, b):
     import backends_auto as A
     pr = _Props(big_i)
+    if pr.axis_minor_length == 0:
+        from fullseye.misfit import measurement
+
+        measurement("eccentricity", "the region has zero moment width", "領域のモーメント短軸長がゼロです")
     return A._halcon_eccentricity(pr.axis_major_length / 2.0, pr.axis_minor_length / 2.0, pr.area)
 
 

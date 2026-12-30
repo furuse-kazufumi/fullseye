@@ -21,6 +21,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 等しい半径 r の 2 円(中心間 d)の重なりの面積(閉形式)。d ≥ 2r なら 0。
 
+面積の単位は入力長さの単位の二乗。 Area is in squared input length units.
+
 ## 詳しい使い方ガイド
 
 - [halcon_segmentation ファミリ ガイド](../guides/halcon_segmentation.md)

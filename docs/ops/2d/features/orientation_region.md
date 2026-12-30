@@ -36,14 +36,16 @@ version: 1.4.1  # fullseye lib version this note was generated for
 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は
 下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を
 ``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので
-0 に畳む。円や正方形のように主軸の無い形は 0.5)。HALCON の
+0 に畳む)。HALCON の
 ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で
 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。
 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。
 
-画素中心の内外が円や四〜十二辺の正多角形の描画と一致するなら、主軸を区別できないので 0.5。境界の帯の広さと重心からの距離で、画素化で生じ得るモーメントの差を抑える。0.5 は縦の主軸でも返る。
+二次モーメントが等方で角度を求められないときは代わりに 0.5。長軸と短軸が近い場合や微小な形状では、観測画素が円や正多角形からも生じるか調べ、主軸を区別できなければ計測角に知らせを添える。
 
 ``a``, ``b`` は未使用。
+
+空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 主軸を区別できないときは計測角に知らせを添える。角度が求まらないときだけ代替値を使う。 An unresolved principal direction warns alongside the measured angle. A placeholder is used only when the angle is undefined.
 
 ## 詳しい使い方ガイド
 

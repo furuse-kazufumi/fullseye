@@ -19,10 +19,12 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-見える距離 ``sight`` の中で止まれる最大の速さ v*: drivelong.stopping_distance_grade(v*) = sight。
+速度の単位はメートル毎秒 [m/s]。 見える距離 ``sight`` の中で止まれる最大の速さ v*: drivelong.stopping_distance_grade(v*) = sight。
 
 k = 0 では v ρ + v²/(2A) = D の正の根 v* = A (√(ρ² + 2D/A) − ρ)(A = brake + g sin θ + c_rr g cos θ)。
 k > 0 は停止距離が v に単調なので二分法(1e-12)。A ≤ 0(下りで制動が負ける)なら 0。
+
+Velocity is in metres per second [m/s].
 
 ## 参考(サンプルデータ・文献)
 

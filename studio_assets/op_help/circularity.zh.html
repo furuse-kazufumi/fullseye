@@ -14,6 +14,7 @@
 <p>圆形度 <code style="color:#22d3bf">min(1, 面积 /(π·max²))</code>,<code style="color:#22d3bf">max</code> 是<b>从重心到轮廓像素的最大距离</b>。圆为 1,越细长或有大的凸起/孔洞则越小。存在多个连通分量时只评估面积最大的一个。与 HALCON 的 <code style="color:#22d3bf">circularity</code>(Shape factor for the circularity (similarity to a circle) of a region.)<b>是同一个公式</b>。</p>
 <p>★2026-09-26 之前返回的是等周比 <code style="color:#22d3bf">4π·面积/周长²</code> 这个<b>不同的量</b>。名字借自 HALCON 但数值不同,因此移植 HALCON 配方的人用同一阈值得到了不同的判定(正方形上 0.826 对 0.670,<b>连顺序都会改变</b>)。<code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>空区域会发出警告并返回原有占位值。</p>
 <p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
 <p>针对 v 中最大的连通块</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>

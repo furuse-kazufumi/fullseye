@@ -514,9 +514,10 @@ def moment_axes(points, weights=None):
     - 固有ベクトルの符号は任意で、``axes`` は左手系(det=−1)になり得る(``match_pca`` は第 3 軸を
     反転して右手系にしている)。
     - ``weights`` は長さ N の有限・非負配列。0 の重みは許される。
-      総和 0 は 0 除算で NaN(例外は出ない)という既存契約を保つ。
+      総和 0 なら知らせを出して従来の NaN を返す。
       点数 0 は明示的に ValueError。
-    - 主軸が縮退(球など)なら軸の向きは不定。
+    - 主軸長を区別できない(球など)ときは軸の向きが不定なので知らせを出す。
+      Zero total weight or unresolved principal directions trigger a warning.
     後段: ``match_pca``、``obb``(有向 bbox)、正準姿勢への回転。
 
     空の入力(``points`` が 0 要素)は ValueError。
@@ -533,6 +534,10 @@ def moment_axes(points, weights=None):
         raise ValueError("moment_axes: weights must be non-negative")
     total = w.sum()
     if total == 0:
+        from backend_safe import measurement_notice
+
+        measurement_notice("moment_axes", "zero total weight leaves the centroid and axes undefined",
+                           "重みの合計がゼロで重心と主軸を決められません")
         # Existing contract: an all-zero mass has no defined centroid or axes,
         # so return NaNs rather than changing this documented fail-soft result
         # into an eigensolver exception.
@@ -543,6 +548,11 @@ def moment_axes(points, weights=None):
     Q = P - c
     cov = (Q * w[:, None]).T @ Q
     vals, vecs = np.linalg.eigh(cov)
+    if np.any(np.diff(vals) <= 8 * np.finfo(vals.dtype).eps * np.max(np.abs(vals))):
+        from backend_safe import measurement_notice
+
+        measurement_notice("moment_axes", "equal principal variances leave some axes arbitrary",
+                           "主軸の分散が等しく、一部の軸の向きが決まりません")
     order = np.argsort(vals)[::-1]
     return c, vecs[:, order], vals[order]
 
@@ -2907,12 +2917,17 @@ def line_from_2points(a, b):
 
     返り値 ``(a, u)``: ``a`` は入力の 1 点目(float 配列)、``u = (b − a)/|b − a|``。引数は数値の
     2 または 3 ベクトル(それ以外・次元の混在は ValueError)。``a == b`` のときは方向が零ベクトルの
-    まま返る(例外は出ない。呼び手で ``|u| > 0`` を確かめる)。座標の並び順は問わない(入力の
+    まま返り、知らせを出す。Coincident points trigger a warning and return the zero direction.
+    座標の並び順は問わない(入力の
     順のまま返る)ので、(x,y,z) でも (z,y,x) でも一貫していればよい。
     後段: ``distance_point_line`` / ``distance_line_line`` / ``intersect_line_plane`` /
     ``angle_between_lines`` にこの ``(a, u)`` を渡す。点群から直線を取るなら ``fit_line_3d``。
     """
     a, b = _vecs("line_from_2points", a=a, b=b)
+    if np.array_equal(a, b):
+        from fullseye.misfit import measurement
+
+        measurement("line_from_2points", "coincident points do not define a line", "点が同じ位置なので直線がありません")
     return a, _u(b - a)
 
 
@@ -2921,7 +2936,7 @@ def plane_from_3points(a, b, c):
 
     返り値 ``(a, n)``: ``a`` は 1 点目、``n = (b−a)×(c−a)`` を単位化したもの(向きは a→b→c の
     右ねじ)。引数は数値の 2 または 3 ベクトル(それ以外・次元の混在は ValueError)。3 点が同一
-    直線上なら ``n`` は零ベクトルのまま返る(例外は出ない)。
+    直線上なら ``n`` は零のまま返り、知らせを出す。 Collinear points trigger a warning and return a zero normal.
     2 次元の点を渡すと ``np.cross`` がスカラー(符号つき面積の 2 倍)を返すので、``n`` はベクトルで
     なく ±1 のスカラーになる。2-D で線の法線が欲しい場合は ``line_from_2points`` の方向を 90°
     回して使うこと。
@@ -2929,7 +2944,12 @@ def plane_from_3points(a, b, c):
     ``angle_between_planes`` にこの ``(a, n)`` を渡す。点群からは ``fit_plane_3d``。
     """
     a, b, c = _vecs("plane_from_3points", a=a, b=b, c=c)
-    return a, _u(np.cross(b - a, c - a))
+    normal = np.cross(b - a, c - a)
+    if not normal.any():
+        from fullseye.misfit import measurement
+
+        measurement("plane_from_3points", "collinear points do not define a plane", "点が一直線上にあり平面がありません")
+    return a, _u(normal)
 
 
 def angle_3points(a, b, c):
@@ -2937,11 +2957,16 @@ def angle_3points(a, b, c):
 
     ``arccos(û·v̂)``(``u = a − b``, ``v = c − b``)を度で返す(float)。値は **[0, 180]** で符号は
     無い(2-D でも回転の向きは区別しない)。引数は数値の 2 または 3 ベクトル、次元の混在は
-    ValueError。``a == b`` か ``c == b`` だと零ベクトルの内積 0 で 90 が返る(例外は出ない)。
+    ValueError。``a == b`` か ``c == b`` だと 90 を返し知らせを出す。
+    If either arm has zero length, warn and return 90 degrees.
     内積は [−1,1] に clip するので数値誤差で NaN にはならない。
     用途: 曲げ角・関節角の計測、``fit_line_3d`` で得た 2 直線の交点まわりの角度。
     """
     a, b, c = _vecs("angle_3points", a=a, b=b, c=c)
+    if np.array_equal(a, b) or np.array_equal(c, b):
+        from fullseye.misfit import measurement
+
+        measurement("angle_3points", "an arm of the angle has zero length", "角を作る辺の長さがゼロです")
     return float(np.degrees(np.arccos(np.clip(_u(a - b) @ _u(c - b), -1, 1))))
 
 
@@ -2950,11 +2975,16 @@ def angle_between_lines(d1, d2):
 
     ``arccos(|d̂1·d̂2|)`` を度で返す(float)。絶対値を取るので **[0, 90]**(向きの前後を区別しない。
     鈍角側が要るなら ``180 −`` する)。``d1``, ``d2`` は方向ベクトル(長さは問わない、内部で単位化)、
-    数値の 2 または 3 ベクトルで次元の混在は ValueError。零ベクトルは 90 が返る。
+    数値の 2 または 3 ベクトルで次元の混在は ValueError。零ベクトルなら知らせを出して 90 を返す。
+    A zero direction triggers a warning and returns 90 degrees.
     用途: ``fit_line_3d`` / ``line_from_2points`` の方向同士の平行度・直角度チェック(0 に近いほど
     平行、90 に近いほど直交)。
     """
     d1, d2 = _vecs("angle_between_lines", d1=d1, d2=d2)
+    if not d1.any() or not d2.any():
+        from fullseye.misfit import measurement
+
+        measurement("angle_between_lines", "a zero direction does not define a line", "方向がゼロなので直線がありません")
     return float(np.degrees(np.arccos(np.clip(abs(_u(d1) @ _u(d2)), -1, 1))))
 
 
@@ -2963,11 +2993,16 @@ def angle_between_planes(n1, n2):
 
     法線同士の角 ``arccos(|n̂1·n̂2|)`` を度で返す(float)。絶対値を取るので **[0, 90]** の鋭角側
     (法線の向きに依らない。鈍角側が要るなら ``180 −``)。0 = 平行、90 = 直交。``n1``, ``n2`` は
-    数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零ベクトルは 90 が返る。
+    数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零法線なら知らせを出して 90 を返す。
+    A zero normal triggers a warning and returns 90 degrees.
     用途: ``fit_plane_3d`` / ``hough_plane_3d`` で取った 2 面の平行度・直角度、``intersect_planes``
     の前の平行判定。
     """
     n1, n2 = _vecs("angle_between_planes", n1=n1, n2=n2)
+    if not n1.any() or not n2.any():
+        from fullseye.misfit import measurement
+
+        measurement("angle_between_planes", "a zero normal does not define a plane", "法線がゼロなので平面がありません")
     return float(np.degrees(np.arccos(np.clip(abs(_u(n1) @ _u(n2)), -1, 1))))
 
 
@@ -2976,11 +3011,15 @@ def angle_line_plane(d, n):
 
     ``90 − arccos(|d̂·n̂|)`` を度で返す(float)。値は **[0, 90]**、0 = 直線が平面に平行、90 = 垂直。
     ``d``, ``n`` は数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零ベクトル
-    は 0 が返る。
+    は 0 が返り知らせを出す。 A zero direction or normal triggers a warning and returns zero.
     用途: 穴軸と基準面の直角度、``intersect_line_plane`` の前の平行判定(0 に近いと交点が遠くへ
     飛ぶ)。
     """
     d, n = _vecs("angle_line_plane", d=d, n=n)
+    if not d.any() or not n.any():
+        from fullseye.misfit import measurement
+
+        measurement("angle_line_plane", "the line direction or plane normal is zero", "直線の方向または平面の法線がゼロです")
     return float(90.0 - np.degrees(np.arccos(np.clip(abs(_u(d) @ _u(n)), -1, 1))))
 
 
@@ -2990,11 +3029,16 @@ def distance_point_plane(p, plane_pt, n):
     ``|(p − plane_pt)·n̂|`` を float で返す(``n`` は内部で単位化)。符号は捨てるので、面のどちら側か
     が要るなら ``(p − plane_pt) @ n̂`` を直接計算する。``p``, ``plane_pt``, ``n`` は数値の 2 または
     3 ベクトル、次元の混在は ValueError。2-D では ``n`` を直線の法線として点-直線距離になる。
-    零ベクトルの ``n`` は 0 を返す。単位は入力座標の単位。
+    零ベクトルの ``n`` は知らせを出して 0 を返す。単位は入力座標の単位。
+    A zero normal triggers a warning and returns zero.
     用途: ``fit_plane_3d`` / ``hough_plane_3d`` の面からの高さ、``surface_form_error`` の点群版
     (残差を 1 点ずつ)。
     """
     p, plane_pt, n = _vecs("distance_point_plane", p=p, plane_pt=plane_pt, n=n)
+    if not n.any():
+        from fullseye.misfit import measurement
+
+        measurement("distance_point_plane", "a zero normal does not define a plane", "法線がゼロなので平面がありません")
     return float(abs((p - plane_pt) @ _u(n)))
 
 
@@ -3004,10 +3048,15 @@ def distance_point_line(p, line_pt, d):
     ``w = p − line_pt`` の、方向 ``d̂`` に直交する成分の長さ ``|w − (w·d̂)d̂|`` を float で返す
     (``d`` は内部で単位化。2-D/3-D 共通)。``p``, ``line_pt``, ``d`` は数値の 2 または 3 ベクトル、
     次元の混在は ValueError。``d`` が零ベクトルなら ``|w|`` がそのまま返る。単位は入力座標の単位。
+    零方向では知らせを出す。A zero direction triggers a warning before returning the point-to-point distance.
     用途: ``fit_line_3d`` の軸からの偏心、``line_from_2points`` の線に対する点群のばらつき
     (1 点ずつ)。
     """
     p, line_pt, d = _vecs("distance_point_line", p=p, line_pt=line_pt, d=d)
+    if not d.any():
+        from fullseye.misfit import measurement
+
+        measurement("distance_point_line", "a zero direction does not define a line", "方向がゼロなので直線がありません")
     d = _u(d); w = p - line_pt
     return float(np.linalg.norm(w - (w @ d) * d))
 
@@ -3021,15 +3070,37 @@ def distance_line_line(p1, d1, p2, d2):
     :func:`distance_segment_segment` を使うこと —— 安全距離の判定でここを取り違えると
     **危険を過小評価する**側に外れる。
 
-    ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行)なら ``distance_point_line(p2, p1, d1)``、それ
+    3-D では ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行扱い)なら ``distance_point_line(p2, p1, d1)``、それ
     以外は ``|(p2 − p1)·n̂|``(共通垂線の長さ)を float で返す。交わる直線では 0。
     ``p1, d1, p2, d2`` は数値の 2 または 3 ベクトル、次元の混在は ValueError。
-    2-D の非平行な直線は交わるので距離 0 のはずだが、``np.cross`` がスカラーになるため ``@`` が
-    失敗する(2-D は平行な場合しか通らない)。3-D で使うこと。単位は入力座標の単位。
+    2-D では厳密に平行な場合だけ点と直線の距離を返す。非平行なら交わるため距離は 0。
+    In 2-D only exactly parallel directions give the point-to-line distance. Intersecting lines have distance zero.
+    単位は入力座標の単位。
+    零方向では直線が決まらない。1.4.x では知らせを出し、以前と同じ代わりの値を返す。
+    A zero direction triggers a warning. In 1.4.x a zero first direction returns the
+    point-to-point distance. A zero second direction returns the distance from p2 to the first line.
     用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
     """
     p1, d1, p2, d2 = _vecs("distance_line_line", p1=p1, d1=d1, p2=p2, d2=d2)
-    d1 = _u(d1); d2 = _u(d2); n = np.cross(d1, d2); ln = np.linalg.norm(n)
+    if not d1.any() or not d2.any():
+        from fullseye.misfit import measurement
+
+        measurement("distance_line_line", "a zero direction does not define a line", "方向がゼロなので直線がありません")
+        if not d1.any():
+            return float(np.linalg.norm(p2 - p1))
+        return distance_point_line(p2, p1, _u(d1))
+    if d1.size == 2:
+        from predicates import orient2d_exact
+
+        if orient2d_exact((0.0, 0.0), d1, d2):
+            return 0.0
+        unit = _u(d1)
+        if not unit.any():
+            unit = _u(d1 / np.max(np.abs(d1)))
+        return distance_point_line(p2, p1, unit)
+    d1, d2 = _u(d1), _u(d2)
+    n = np.cross(d1, d2)
+    ln = np.linalg.norm(n)
     if ln < 1e-9:
         return distance_point_line(p2, p1, d1)
     return float(abs((p2 - p1) @ (n / ln)))

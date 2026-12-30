@@ -505,15 +505,19 @@ def r2_runlength_features(v, a, b):
     長さをすべて集めて、その平均(画素数)を 1 つのスカラーで返す。行ごとにゼロ
     埋めした行の差分でランの開始/終了を検出する。``a``, ``b`` は未使用。
 
-    返り値は ``numpy.float64``。前景が無ければ 0.0。単位は画素で、画像サイズで
+    返り値は ``numpy.float64``。前景が無ければ知らせを出して 0.0。単位は画素で、画像サイズで
     正規化しない(同じ形状でも解像度が 2 倍なら値も 2 倍になる)。垂直方向のランは
     数えない(縦縞と横縞で値が大きく変わる、向きに依存する特徴量)。細い横線が
     多い領域では値が大きく、点状ノイズが多いと 1 に近づく。ラン長の分散や
     エントロピーは ``r3_runlength_distribution``、短いランの除去は
     ``r3_eliminate_runs``。特徴量なので後段に画像 op は繋げない。
+    An empty region has no mean run length. It returns zero with a warning.
     """
     m = _as_mask(v)
     if not m.any():
+        from fullseye.misfit import empty_region
+
+        empty_region("r2_runlength_features")
         return np.float64(0.0)
     lengths = []
     for row in m:

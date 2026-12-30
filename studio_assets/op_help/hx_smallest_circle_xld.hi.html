@@ -11,11 +11,12 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_circle_xld.chain.jpg">hx_smallest_circle_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>सभी contour points के minimum enclosing circle (सन्निकटन = centroid केंद्र) की radius लौटाता है (normalised feature)।</p>
+<p>सभी कंटूर बिंदुओं को घेरने वाले वृत्त की त्रिज्या, जिसका केंद्र बिंदुओं का औसत है, छवि की लंबी भुजा से भाग देकर।</p>
 <p>contour dict के सभी contours के points को मिलाकर, points के औसत (centroid) को केंद्र मानकर सबसे दूर के point तक की दूरी <code style="color:#22d3bf">r</code> निकालता है, और <code style="color:#22d3bf">r / max(H, W)</code> को <code style="color:#22d3bf">np.float64</code> के रूप में लौटाता है। यह असली minimum enclosing circle (जिसमें केंद्र भी optimise होता है) नहीं, बल्कि &quot;centroid को केंद्र मानने वाले enclosing circle&quot; का approximation है, और radius वास्तविक मान के बराबर या उससे बड़ा होता है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते।</p>
 <p style="margin:2px 0 2px 12px">• 1 भी point न हो तो 0.0 (वैध मान 0 से भेद नहीं किया जा सकता)।</p>
 <p>कई contours हों तब भी उन्हें 1 circle से घेरा जाता है (हर contour के लिए अलग नहीं)। normalisation image की लंबी भुजा से होता है, इसलिए समान आकार पर भी image का आकार बदलने से मान बदल जाता है। गोलाई मापनी हो तो <code style="color:#22d3bf">hx_fit_circle_contour</code> (residual) या <code style="color:#22d3bf">circularity_xld</code>। region संस्करण का सटीक हल <code style="color:#22d3bf">r2_smallest_circle</code> है।</p>
+<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

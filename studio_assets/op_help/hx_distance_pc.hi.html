@@ -19,6 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → query point का column (0 से 1)।</p>
 <p style="margin:2px 0 2px 12px">• contours में कोई point न हो तो 0.0 (point के contour पर होने वाली स्थिति से अलग नहीं पहचाना जा सकता)।</p>
 <p>distance vertices तक है, segments तक नहीं, इसलिए जिन contours में points के बीच की दूरी ज़्यादा है उनमें यह सच्ची distance से अधिकतम लगभग &quot;points की दूरी का आधा&quot; बड़ी आती है। बारीक contours (<code style="color:#22d3bf">edges_sub_pix</code> के 1 pixel step) में यह लगभग मेल खाती है। region तक की distance <code style="color:#22d3bf">hx_distance_pr</code>, horizontal line से distance <code style="color:#22d3bf">hx_distance_sc</code>, और point वाले contours का चयन <code style="color:#22d3bf">hx_select_xld_point</code> करता है।</p>
+<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

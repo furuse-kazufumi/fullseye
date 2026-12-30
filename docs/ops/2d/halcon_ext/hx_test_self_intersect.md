@@ -41,7 +41,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 除外する。
 
 - ``a``, ``b`` は未使用。
-- contour が無ければ 0.0。点数 3 以下の contour は交差なしとして数える。
+- contour が無ければ知らせを出して 0.0。点数 3 以下の contour は交差なしとして数える。
+  An empty contour collection has no fraction and returns zero with a warning.
 
 判定は真に交差する場合のみで、端点が相手の線分上に乗る接触や同一直線上の重なりは検出しない(不等号が厳密)。
 計算量は contour ごとに線分数の 2 乗で、点の多い contour では遅い(``hx_split_contours`` や

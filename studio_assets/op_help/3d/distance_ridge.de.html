@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• Rückgabe der Funktion: <code style="color:#22d3bf">(ridge, dist)</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (mechanischer GPU-Pfad aus der Allow-List, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> wählt die GPU ab der gemessenen Größe (16,777,216 Pixel)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Extrahiert den Grat der EDT (die lokalen Maxima des Distanzfeldes) als Medialachse. Liefert (ridge_mask, edt).</p>
+<p>Extrahiert den Grat der EDT (die lokalen Maxima des Distanzfeldes) als Medialachse. Liefert (ridge_mask, edt). <code style="color:#22d3bf">edt</code> — Einheit der Ausgabe: Voxelabstände.</p>
 <p>Berechnet die EDT jedes Vordergrund-Voxels und betrachtet <b>lokale Maxima in der 26-Nachbarschaft</b> (eigene EDT mindestens das Maximum der umliegenden 26 Voxel) als medial. Dieses Kriterium liefert ganz natürlich eine Dimension passend zur lokalen Dimension des Objekts:</p>
 <p>Klumpen (Kugel)  -&gt; EDT unimodal -&gt; punktförmiges Medial (1 Mittelpunkt).</p>
 <p>Rohr (Zylinder)-&gt; flach entlang der Achse, radial unimodal -&gt; linienförmiges Medial (Achslinie).</p>
@@ -18,6 +18,7 @@
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): Medial-Voxel.</p>
 <p>edt (float64 3D): euklidischer Abstand jedes Voxels zum Hintergrund (= lokaler Radius). Außerhalb des Arrays wird für die EDT Hintergrund angenommen.</p>
+<p>Einheit der Ausgabe: Voxelabstände.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

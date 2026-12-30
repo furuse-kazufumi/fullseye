@@ -21,6 +21,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 真下でこの速さを与えると振幅 θ₀ になる(エネルギー保存): v₀ = √(2gL(1 − cos θ₀))。θ₀ ∈ [0, π]。
 
+速度の単位はメートル毎秒 [m/s]。 Velocity is in metres per second [m/s].
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

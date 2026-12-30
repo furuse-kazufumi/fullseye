@@ -17,6 +17,7 @@
 <p style="margin:2px 0 2px 12px">• 点が 3 個未満なら 0.0。全点が一直線に並ぶ(幅 0 の矩形)ときも 0.0。</p>
 <p>値は「輪郭がどれだけ矩形の縁に沿っているか」を表す: 矩形の輪郭そのものなら 0、円なら半径の約 0.0997 倍(<code style="color:#22d3bf">1 - (4/π)·sin(π/4)</code>)、内側に点が多いほど大きい。矩形の向きによらない(回転不変)。HALCON の <code style="color:#22d3bf">dist_rectangle2_contour_points_xld</code> は矩形を引数で受け取り点ごとの距離を返すが、この op は contour 自身に当てた最小面積矩形を使い、平均の 1 値に畳む。</p>
 <p>2026-10-11 まで、名前に反して矩形を求めず「点の重心からの平均距離」を返していた(矩形の輪郭でも 0 にならず、正方形の輪郭で約 0.57·辺長/<code style="color:#22d3bf">max(H, W)</code>)。矩形そのものは <code style="color:#22d3bf">hx_smallest_rect2_xld</code> / <code style="color:#22d3bf">hx_fit_rectangle2_contour</code>、重心からの広がりは <code style="color:#22d3bf">hx_moments_any_xld</code>。</p>
+<p>There are fewer than three contour points. The legacy placeholder comes with a warning. 輪郭点が三つ未満です。知らせを出して従来の値を返す。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

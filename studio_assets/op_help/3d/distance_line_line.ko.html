@@ -6,8 +6,9 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>두 직선 사이 거리(꼬인 위치도 가능). 평행하면 점-선 거리로 물러납니다.</p>
 <p>★이것은 <b>무한 직선</b> 사이의 거리이다. 팔다리, 로봇 링크, 배관 같은 <b>유한 선분</b>에사용하면 떨어져 있는데도 0이 반환될 수 있다(실측: (0,0,0)-(1,0,0)과(5,0,0)-(6,0,0)에서 0.0, 참값 4.0). 선분끼리는 <code style="color:#22d3bf">distance_segment_segment</code>를 사용할 것 —— 안전 거리 판정에서 이를 혼동하면 <b>위험을 과소평가하는</b> 쪽으로 빗나간다.</p>
-<p><code style="color:#22d3bf">n = d̂1 × d̂2</code>를 취하고, <code style="color:#22d3bf">|n| &lt; 1e-9</code>(평행)이면 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>, 그외에는 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(공통 수선의 길이)를 float로 반환한다. 교차하는 직선에서는 0. <code style="color:#22d3bf">p1, d1, p2, d2</code>는 수치 2 또는 3 벡터이며, 차원이 섞이면 ValueError. 2-D의 평행하지 않은 직선은 교차하므로 거리가 0이어야 하지만, <code style="color:#22d3bf">np.cross</code>가 스칼라가 되므로 <code style="color:#22d3bf">@</code>가실패한다(2-D는 평행한 경우만 통과한다). 3-D에서 사용할 것. 단위는 입력 좌표의 단위.</p>
+<p>3차원에서는 <code style="color:#22d3bf">n = d̂1 × d̂2</code>를 취하고, <code style="color:#22d3bf">|n| &lt; 1e-9</code>(평행)이면 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>, 그외에는 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(공통 수선의 길이)를 float로 반환한다. 교차하는 직선에서는 0. <code style="color:#22d3bf">p1, d1, p2, d2</code>는 수치 2 또는 3 벡터이며, 차원이 섞이면 ValueError. 2차원에서 평행하지 않은 직선 사이의 거리는 0입니다. 방향이 0이면 경고합니다. 첫 방향이 0이면 두 점의 거리, 두 번째 방향이 0이면 p2에서 첫 직선까지의 거리를 반환합니다. 단위는 입력 좌표와 같습니다.</p>
 <p>용도: 2개 축(<code style="color:#22d3bf">fit_line_3d</code>)의 동축도, 구멍 피치.</p>
+<p>2차원에서는 방향이 정확히 평행할 때만 점과 직선 사이의 거리를 반환한다.</p>
 <p><code class="formula">h = \frac{\left| s \right|}{c}</code></p>
 <p>이 식이 성립하는 조건: <code style="color:#22d3bf">not parallel(d1, d2)</code></p>
 <p>h = <code style="color:#22d3bf">return</code> · s = <code style="color:#22d3bf">dot(p2 - p1, cross(d1, d2))</code> · c = <code style="color:#22d3bf">norm(cross(d1, d2))</code></p>

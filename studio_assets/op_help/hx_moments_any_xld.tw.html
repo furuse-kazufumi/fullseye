@@ -16,6 +16,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 點少於 2 個時為 0.0。</p>
 <p>這是「點集從質心擴散多遠」的等向性指標,不包含方向與長寬比。它依賴輪廓的點密度,因此即使是同一圖形,點的步長不均勻時值也會改變。帶方向的慣性(長軸、短軸)見 <code style="color:#22d3bf">hx_fit_ellipse_contour</code> / <code style="color:#22d3bf">elliptic_axis_xld</code>,region 的 2 階矩見 <code style="color:#22d3bf">moments_region_2nd</code>。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

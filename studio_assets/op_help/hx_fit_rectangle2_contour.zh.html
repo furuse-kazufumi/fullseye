@@ -16,6 +16,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 点少于 3 个时为 0.0。长边小于 1e-9(全部点重合)时也为 0.0。</p>
 <p>不返回矩形的中心、角度、边长。越接近 1 越接近正方形,越接近 0 越细长。不带旋转的外接矩形的面积比见 <code style="color:#22d3bf">hx_smallest_rect1_xld</code>,region 版(旋转卡尺)见 <code style="color:#22d3bf">r2_smallest_rectangle2</code>。</p>
+<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 短轴为零或无法分辨时会发出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

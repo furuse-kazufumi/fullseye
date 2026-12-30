@@ -458,12 +458,15 @@ def _decel_time(va: float, vb: float, A: float, k: float) -> float:
 
 def stopping_distance_grade(v: float, reaction: float, brake: float, theta: float = 0.0, c_rr: float = 0.0,
                             k: float = 0.0, g: float = G) -> float:
-    """停止距離の閉形式 = 空走 v ρ + 制動距離 (1/(2k)) ln(1 + k v²/A)、A = brake + g sin θ + c_rr g cos θ(k = 0 で v²/(2A))。
+    """距離の単位はメートル [m]。 停止距離の閉形式 = 空走 v ρ + 制動距離 (1/(2k)) ln(1 + k v²/A)、A = brake + g sin θ + c_rr g cos θ(k = 0 で v²/(2A))。
 
     θ > 0 が上り(止まりやすい)、θ < 0 が下り。ρ の間は速さを保つ。A ≤ 0(下りで制動が坂に負ける)なら止まらない → ``inf``。
     平地・c_rr = k = 0 で ``rsssafety.rss_stopping_distance(v, ρ, 0, brake)`` と同じ式。
 
-    **Raises** ``ValueError``: v < 0、非有限、|θ| ≥ 45°。"""
+    **Raises** ``ValueError``: v < 0、非有限、|θ| ≥ 45°。
+
+    Distance is in metres [m].
+    """
     op = "stopping_distance_grade"
     v = _nonneg(v, "v", op)
     rho = _nonneg(reaction, "reaction", op)

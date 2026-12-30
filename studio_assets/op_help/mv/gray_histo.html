@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>灰色値のヒストグラムを絶対度数と相対度数で返す(gray_histo)。</p>
-<p>範囲は <code style="color:#22d3bf">[0, 1]</code> に固定する。範囲の外の画素があると ValueError(<code style="color:#22d3bf">np.histogram</code> は外の値を黙って捨て、8 bit の画像を渡すとほぼ空の表が返るため)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
+<p>範囲は <code style="color:#22d3bf">[0, 1]</code> に固定する。範囲の外の画素があると ValueError(<code style="color:#22d3bf">np.histogram</code> は外の値を黙って捨て、8 bit の画像を渡すとほぼ空の表が返るため)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。空の領域では相対度数を求められないため知らせを出す。An empty region triggers a warning for the undefined relative frequencies.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

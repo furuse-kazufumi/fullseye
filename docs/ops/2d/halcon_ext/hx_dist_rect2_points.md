@@ -52,6 +52,9 @@ contour 各点から最小面積外接矩形の辺までの正規化距離の平
 (矩形の輪郭でも 0 にならず、正方形の輪郭で約 0.57·辺長/``max(H, W)``)。矩形そのものは
 ``hx_smallest_rect2_xld`` / ``hx_fit_rectangle2_contour``、重心からの広がりは ``hx_moments_any_xld``。
 
+There are fewer than three contour points. The legacy placeholder comes with a warning.
+輪郭点が三つ未満です。知らせを出して従来の値を返す。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

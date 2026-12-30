@@ -23,7 +23,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ``90 − arccos(|d̂·n̂|)`` を度で返す(float)。値は **[0, 90]**、0 = 直線が平面に平行、90 = 垂直。
 ``d``, ``n`` は数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零ベクトル
-は 0 が返る。
+は 0 が返り知らせを出す。 A zero direction or normal triggers a warning and returns zero.
 用途: 穴軸と基準面の直角度、``intersect_line_plane`` の前の平行判定(0 に近いと交点が遠くへ
 飛ぶ)。
 

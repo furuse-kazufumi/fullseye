@@ -7,6 +7,7 @@
 <p>回傳點到平面的距離(無符號,單位與輸入座標相同)。</p>
 <p>以 float 回傳 <code style="color:#22d3bf">|(p − plane_pt)·n̂|</code>(<code style="color:#22d3bf">n</code> 在內部單位化)。正負號被捨棄,因此若需要知道在面的哪一側, 請直接計算 <code style="color:#22d3bf">(p − plane_pt) @ n̂</code>。<code style="color:#22d3bf">p</code>, <code style="color:#22d3bf">plane_pt</code>, <code style="color:#22d3bf">n</code> 為數值的 2 或 3 維向量,維度混用則 ValueError。在 2-D 中 <code style="color:#22d3bf">n</code> 作為直線的法線,結果為點到直線的距離。零向量的 <code style="color:#22d3bf">n</code> 回傳 0。單位為輸入座標的單位。</p>
 <p>用途: 距 <code style="color:#22d3bf">fit_plane_3d</code> / <code style="color:#22d3bf">hough_plane_3d</code> 平面的高度,<code style="color:#22d3bf">surface_form_error</code> 的點雲版(每次 1 個點給出殘差)。</p>
+<p>此時會發出警告並回傳原有佔位值。</p>
 <p><code class="formula">d = \frac{\left| n_{x} ( p_{x} - q_{x} ) + n_{y} ( p_{y} - q_{y} ) + n_{z} ( p_{z} - q_{z} ) \right|}{\sqrt{n_{x}^{2} + n_{y}^{2} + n_{z}^{2}}}</code></p>
 <p>d = <code style="color:#22d3bf">return</code> · p_x = <code style="color:#22d3bf">p[0]</code> · p_y = <code style="color:#22d3bf">p[1]</code> · p_z = <code style="color:#22d3bf">p[2]</code> · q_x = <code style="color:#22d3bf">plane_pt[0]</code> · q_y = <code style="color:#22d3bf">plane_pt[1]</code> · q_z = <code style="color:#22d3bf">plane_pt[2]</code> · n_x = <code style="color:#22d3bf">n[0]</code> · n_y = <code style="color:#22d3bf">n[1]</code> · n_z = <code style="color:#22d3bf">n[2]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

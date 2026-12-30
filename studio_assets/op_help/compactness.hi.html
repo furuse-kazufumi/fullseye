@@ -17,6 +17,7 @@
 <p>HALCON की तरह ही <code style="color:#22d3bf">max(1, C)</code> से <b>नीचे की ओर से</b> काटा जाता है (क्योंकि pixel सन्निकटन में मान 1 से कम हो सकता है। HALCON 23.11 में <code style="color:#22d3bf">compactness</code> का विवरण: &quot;C = max(1, C′)&quot;, &quot;The value of C is clipped to 1.0&quot;, और return मान का assertion <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>)। radius 3 से 6 की discs का मान 1.0 होता है। Region खाली हो तो 0।</p>
 <p>★2026-11-05 (adversarial verification, दौर 2, P2) तक यह विवरण &quot;यहाँ नहीं काटा जाता&quot; लिखता था -- implementation 2026-09-26 से ही HALCON का <code style="color:#22d3bf">max(1, C)</code> था, केवल विवरण का पाठ उससे पहले की नीति पर ही रह गया था।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p>खाली क्षेत्र पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
 <p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
 <p>v के सबसे बड़े जुड़े हुए टुकड़े का मान</p>
 <p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

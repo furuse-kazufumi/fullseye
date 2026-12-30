@@ -23,7 +23,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ``arccos(|d̂1·d̂2|)`` を度で返す(float)。絶対値を取るので **[0, 90]**(向きの前後を区別しない。
 鈍角側が要るなら ``180 −`` する)。``d1``, ``d2`` は方向ベクトル(長さは問わない、内部で単位化)、
-数値の 2 または 3 ベクトルで次元の混在は ValueError。零ベクトルは 90 が返る。
+数値の 2 または 3 ベクトルで次元の混在は ValueError。零ベクトルなら知らせを出して 90 を返す。
+A zero direction triggers a warning and returns 90 degrees.
 用途: ``fit_line_3d`` / ``line_from_2points`` の方向同士の平行度・直角度チェック(0 に近いほど
 平行、90 に近いほど直交)。
 

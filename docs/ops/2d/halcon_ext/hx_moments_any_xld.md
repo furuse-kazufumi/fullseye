@@ -46,6 +46,9 @@ contour dict の全点をまとめ、重心からの二乗距離の平均 ``mean
 同じ図形でも点の刻みが不均一だと値が変わる。向き付きの慣性(長軸・短軸)は ``hx_fit_ellipse_contour`` /
 ``elliptic_axis_xld``、region の 2 次モーメントは ``moments_region_2nd``。
 
+There are fewer than two contour points. The legacy placeholder comes with a warning.
+輪郭点が二つ未満です。知らせを出して従来の値を返す。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

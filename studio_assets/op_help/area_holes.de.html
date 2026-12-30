@@ -13,6 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Der Flächenanteil, den Löcher innerhalb einer Region einnehmen: <code style="color:#22d3bf">(Fläche nach Lochfüllung - ursprüngliche Fläche) / Fläche nach Lochfüllung</code>. Je näher an 0, desto weniger Löcher; je näher an 1, desto extremer die Form, bei der der Großteil aus Löchern besteht. Entspricht HALCONs <code style="color:#22d3bf">area_holes</code> (Compute the area of holes of regions.).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
 <p><code class="formula">r = \frac{A_{f} - A}{A_{f}}</code></p>
 <p>für das größte zusammenhängende Stück in v</p>
 <p>r = <code style="color:#22d3bf">return</code> · A_f = <code style="color:#22d3bf">filled_area(v)</code> [px^2] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

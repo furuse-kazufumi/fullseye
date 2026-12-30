@@ -15,6 +15,7 @@
 <p>与 HALCON 的 <code style="color:#22d3bf">get_region_thickness</code>（Access the thickness of a region along the main axis.）所定义的“沿主轴的粗细剖面”不同,这是只看与方向无关的全局最大内切半径的简化(主轴方向的信息会丢失)。</p>
 <p>★直到 2026-09-26 都除以图像的最大边长,粗细超过图像长边一半的区域全部截顶为 1.0(30x70 的矩形为 0.1500,现在为 30.0)。<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>空区域会发出警告并返回原有占位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

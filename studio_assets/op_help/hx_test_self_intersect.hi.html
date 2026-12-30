@@ -16,6 +16,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते।</p>
 <p style="margin:2px 0 2px 12px">• contour न हो तो 0.0। 3 या कम points वाले contour को intersection रहित गिना जाता है।</p>
 <p>केवल सच्चे crossing पकड़े जाते हैं; end point का दूसरे segment पर टिकना (touch) या एक ही line पर overlap detect नहीं होता (inequalities strict हैं)। हर contour के लिए computation segments की संख्या की 2nd power है, इसलिए ज़्यादा points वाले contour पर यह धीमा है (पहले <code style="color:#22d3bf">hx_split_contours</code> या <code style="color:#22d3bf">smooth_contours_xld</code> से points घटाएँ)। <code style="color:#22d3bf">hx_gen_parallel_contour</code> से अंदर की ओर खिसकाए गए outline के टूटने का पता लगाने में काम आता है।</p>
+<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
+<p>खाली कंटूर संग्रह पर चेतावनी के साथ शून्य लौटता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

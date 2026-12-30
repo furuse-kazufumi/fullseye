@@ -16,6 +16,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 點少於 4 個時為 0.0。</p>
 <p>由於是最大值,由 1 個離群點決定(對雜訊敏感)。值是橢圓正規化座標中的差,不是像素距離。半軸 2σ 的取法對只有邊界的點集大了 sqrt(2) 倍,因此即使是完美的橢圓輪廓也會帶有約 0.29 的偏置,這一點與平均版相同。平均版是 <code style="color:#22d3bf">hx_dist_ellipse_contour</code>,要減少離群點就在前級放 <code style="color:#22d3bf">smooth_contours_xld</code>。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 短軸為零或無法分辨時會發出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

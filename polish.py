@@ -358,10 +358,13 @@ def preston_track_profile(y, force: float, radius: float, k_p: float, kind: str 
 
 
 def wipe_band_width(force: float, radius: float, k_p: float, coat: float, kind: str = "flat", estar=None) -> dict:
-    """厚さ ``coat`` の膜を回らない工具の直線の一筆で拭いた時、膜が消える帯の幅(閉形式)。返り ``width``(0 なら拭けない)、
+    """帯幅と深さ、接触半径の単位は m。 厚さ ``coat`` の膜を回らない工具の直線の一筆で拭いた時、膜が消える帯の幅(閉形式)。返り ``width``(0 なら拭けない)、
     ``half_width``、``force_min``(帯ができ始める力)、``centre_depth``(中心の除去の深さ)、``a``(接触半径)。
     平板: D = 2 a k_p p、半幅 a √(1 − (h0/D)²)、F_min = π a h0/(2 k_p)。Hertz: D = k_p E* a²/R、半幅 √(a² − h0 R/(k_p E*))、
-    F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。速さに依らない(回らない時)。**Raises** ValueError: 数の検査。"""
+    F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。速さに依らない(回らない時)。**Raises** ValueError: 数の検査。
+
+    Width, depth and contact radius are in metres [m].
+    """
     op = "wipe_band_width"
     F = _pos(force, "force", op)
     R = _pos(radius, "radius", op)
@@ -391,11 +394,14 @@ def _lens(a: float, s: float) -> float:
 
 
 def raster_wipe_area(radius: float, length: float, pitch: float, n_strokes: int, centre=(0.0, 0.0), step=None) -> dict:
-    """半径 ``radius`` の工具で、長さ ``length`` の平行な一筆(+x へ、間隔 ``pitch`` で +y へ並べ、一筆ごとに持ち上げて戻る)を
+    """面積の単位は入力長さの単位の二乗。 半径 ``radius`` の工具で、長さ ``length`` の平行な一筆(+x へ、間隔 ``pitch`` で +y へ並べ、一筆ごとに持ち上げて戻る)を
     ``n_strokes`` 本引いた時、工具が触れた面積の閉形式: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。
     返り ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 本の和 − 面積)、``path``((M, 2)、NaN で
     区切った軌跡、``step`` があれば各一筆をその刻みの点列に)。**Raises** ValueError: 数の検査、n_strokes < 1、面積が溢れる、
-    一筆の点が 1e6 を超える。"""
+    一筆の点が 1e6 を超える。
+
+    Area is in squared input length units.
+    """
     op = "raster_wipe_area"
     a = _pos(radius, "radius", op)
     L = _pos(length, "length", op)

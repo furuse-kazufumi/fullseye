@@ -13,6 +13,9 @@
 from __future__ import annotations
 
 import numpy as np
+
+from backend_safe import empty_region_notice
+from backend_safe import measurement_notice as measurement
 import tilestat as _tilestat
 from backend_safe import PLAIN_RANGE, is_plain
 from lazy_scipy import ndimage
@@ -1070,7 +1073,7 @@ def _all_pts(v):
 
 
 def _smallest_circle_xld(v, a, b):
-    """全 contour 点の最小包含円(近似=重心中心)の半径を返す(正規化 feature)。
+    """輪郭点の重心を中心とする包含円の半径を、画像の長辺で割って返す。
 
     contour dict の全 contour の点をまとめ、点の平均(重心)を中心として最も遠い点までの距離 ``r`` を求め、
     ``r / max(H, W)`` を ``np.float64`` で返す。真の最小包含円(中心も最適化)ではなく「重心を中心とする包含円」の
@@ -1082,9 +1085,13 @@ def _smallest_circle_xld(v, a, b):
     複数 contour があっても 1 つの円で包む(contour ごとではない)。正規化は画像の長辺なので、同じ形でも画像サイズが
     変わると値が変わる。円らしさを測りたいなら ``hx_fit_circle_contour``(残差)や ``circularity_xld``。
     region 版の厳密解は ``r2_smallest_circle``。
+
+    There are no contour points. The legacy placeholder comes with a warning.
+    輪郭点がありません。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) == 0:
+        measurement("hx_smallest_circle_xld", "there are no contour points", "輪郭点がありません")
         return np.float64(0.0)
     c = p.mean(0)
     r = float(np.sqrt(((p - c) ** 2).sum(1)).max())
@@ -1102,9 +1109,13 @@ def _smallest_rectangle1_xld(v, a, b):
 
     全 contour をまとめた 1 つの矩形なので、離れた contour が 2 つあると間の空白も面積に入る。向きを持つ
     最小面積矩形は ``hx_smallest_rect2_xld``、region に対する軸並行外接矩形は ``smallest_rectangle1``。
+
+    There are no contour points. The legacy placeholder comes with a warning.
+    輪郭点がありません。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) == 0:
+        measurement("hx_smallest_rect1_xld", "there are no contour points", "輪郭点がありません")
         return np.float64(0.0)
     hw = (p.max(0) - p.min(0))
     h, w = _c_shape(v)
@@ -1124,9 +1135,13 @@ def _test_closed_xld(v, a, b):
     始点=終点を重複させて閉じる ``close_contours_xld`` の出力は距離 0 なので必ず閉と判定される。
     ``hx_clip_end_points`` や ``hx_clip_contours`` で端を落とした後は開いた扱いになる。個々の contour がどれかは
     返さない(割合のみ)。
+
+    There are no contours to count in the denominator. The legacy placeholder comes with a warning.
+    割合の分母となる輪郭がありません。知らせを出して従来の値を返す。
     """
     cs = _c_cs(v)
     if not cs:
+        measurement("hx_test_closed_xld", "there are no contours to count in the denominator", "割合の分母となる輪郭がありません")
         return np.float64(0.0)
     tol = 1.0 + a * 4.0
     closed = sum(1 for c in cs if len(c) > 2 and np.hypot(*(c[0] - c[-1])) <= tol)
@@ -1146,6 +1161,9 @@ def _regress_contours_xld(v, a, b):
     小さいほど直線的。直線そのものの傾きや位置は返さない(当てはめ結果が要るなら ``fit_line_contours``)。
     折れ線としての角の数を見たいなら ``hx_split_contours`` で分割してから線分数を数える。点数 2 以下の contour は
     評価から外れる。1 本の contour だけを対象にした同種の指標は ``xg_regress_contours``。
+
+    No contour has enough points to fit a line. The legacy placeholder comes with a warning.
+    直線を当てはめられる輪郭がありません。知らせを出して従来の値を返す。
     """
     cs = _c_cs(v)
     res = []
@@ -1157,6 +1175,7 @@ def _regress_contours_xld(v, a, b):
         n = V[:, 0]                                       # 最小固有ベクトル=法線
         res.append(float(np.sqrt((( d @ n) ** 2).mean())))
     if not res:
+        measurement("hx_regress_contours", "no contour has enough points to fit a line", "直線を当てはめられる輪郭がありません")
         return np.float64(0.0)
     return np.float64(min(np.mean(res) / max(_c_shape(v)), 1.0))
 
@@ -1174,9 +1193,13 @@ def _moments_any_xld(v, a, b):
     「点群が重心からどれだけ広がっているか」の等方的な指標で、向きや縦横比は含まない。輪郭の点密度に依存するので、
     同じ図形でも点の刻みが不均一だと値が変わる。向き付きの慣性(長軸・短軸)は ``hx_fit_ellipse_contour`` /
     ``elliptic_axis_xld``、region の 2 次モーメントは ``moments_region_2nd``。
+
+    There are fewer than two contour points. The legacy placeholder comes with a warning.
+    輪郭点が二つ未満です。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) < 2:
+        measurement("hx_moments_any_xld", "there are fewer than two contour points", "輪郭点が二つ未満です")
         return np.float64(0.0)
     d = p - p.mean(0)
     mu = (d[:, 0] ** 2 + d[:, 1] ** 2).mean()
@@ -1266,7 +1289,7 @@ def _gen_parallel_contour_xld(v, a, b):
 
 # ── 第 9 バッチ: XLD contour への形状フィット(contour -> feature)──────────────── #
 def _fit_circle_contour_xld(v, a, b):
-    """Kåsa 代数法で contour 点に円を当て、フィット残差(RMS)を返す(小=円に近い)。
+    """Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 で切って返す。円の半径は出力しない。
 
     全 contour の点をまとめ、Kåsa の代数法(``[x, y, 1]·sol = x^2 + y^2`` を最小二乗で解き、中心
     ``(sol0/2, sol1/2)``、半径 ``sqrt(sol2 + cx^2 + cy^2)``)で円を当て、各点の中心からの距離と半径の差の RMS を
@@ -1278,14 +1301,20 @@ def _fit_circle_contour_xld(v, a, b):
     代数法は幾何学的な距離の最小化ではないので、円弧が短い(角度範囲が狭い)点群や外れ値では半径が偏る。
     ほぼ直線上の点群では最小ノルム解の半径が非常に大きくなり、残差は小さく出る(直線が「大きな円」に見える)。
     円らしさの判定には ``hx_regress_contours`` と併用して直線を除く。包含円の半径は ``hx_smallest_circle_xld``。
+
+    There are fewer than three contour points. The legacy placeholder comes with a warning.
+    輪郭点が三つ未満です。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) < 3:
+        measurement("hx_fit_circle_contour", "there are fewer than three contour points", "輪郭点が三つ未満です")
         return np.float64(0.0)
     x, y = p[:, 1], p[:, 0]
     A = np.column_stack([x, y, np.ones_like(x)])
     bb = x * x + y * y
-    sol, *_ = np.linalg.lstsq(A, bb, rcond=None)
+    sol, _, rank, _ = np.linalg.lstsq(A, bb, rcond=None)
+    if rank < 3:
+        measurement("hx_fit_circle_contour", "collinear points do not define a fitted circle", "点が一直線上にあり円を当てはめられません")
     cx, cy = sol[0] / 2, sol[1] / 2
     r = np.sqrt(max(sol[2] + cx * cx + cy * cy, 0))
     res = np.sqrt(((np.hypot(x - cx, y - cy) - r) ** 2).mean())
@@ -1299,18 +1328,25 @@ def _fit_ellipse_contour_xld(v, a, b):
     の比 = 慣性楕円の短軸/長軸)を ``np.float64`` で返す。
 
     - ``a``, ``b`` は未使用。
-    - 点が 3 個未満、または ``λmax <= 1e-9``(全点一致)なら 0.0。負の固有値は 0 に clip する。
+    - 点が 3 個未満、または ``λmax <= 1e-9`` なら知らせを出して 0.0。負の固有値は 0 に clip する。
+      A point set with no measurable spread triggers a warning.
 
     1 に近いほど等方(真円)、0 に近いほど細長い。楕円境界を当てはめる代数的フィットではなく点群の 2 次モーメント
     なので、点の密度の偏りや欠けた弧では軸比が変わる。楕円の傾き・中心は返さない(``orientation_xld`` /
     ``area_center_xld``)。``cv2.fitEllipse`` 版は ``elliptic_axis_xld``。楕円からの逸脱量は ``hx_dist_ellipse_contour``。
+
+    There are fewer than three contour points. The legacy placeholder comes with a warning.
+    輪郭点が三つ未満です。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) < 3:
+        measurement("hx_fit_ellipse_contour", "there are fewer than three contour points", "輪郭点が三つ未満です")
         return np.float64(0.0)
     d = p - p.mean(0)
     w_, _ = np.linalg.eigh(np.cov(d.T))
     w_ = np.clip(w_, 0, None)
+    if w_[1] <= 1e-9:
+        measurement("hx_fit_ellipse_contour", "the major axis has no measurable length", "長軸の長さを測れません")
     return np.float64(np.sqrt(w_[0] / w_[1]) if w_[1] > 1e-9 else 0.0)
 
 
@@ -1331,16 +1367,24 @@ def _fit_rectangle2_contour_xld(v, a, b):
     短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ矩形)。
 
     - ``a``, ``b`` は未使用。
-    - 点が 3 個未満なら 0.0。長辺が 1e-9 未満(全点一致)でも 0.0。
+    - 点が 3 個未満か長辺が 1e-9 以下なら知らせを出して 0.0。
+      A long side with no measurable length triggers a warning.
 
     矩形の中心・角度・辺長は返さない。1 に近いほど正方形、0 に近いほど細長い。回転を伴わない外接矩形の面積比は
     ``hx_smallest_rect1_xld``、region 版(回転キャリパー)は ``r2_smallest_rectangle2``。
+
+    There are fewer than three contour points. The legacy placeholder comes with a warning.
+    輪郭点が三つ未満です。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) < 3:
+        measurement("hx_fit_rectangle2_contour", "there are fewer than three contour points", "輪郭点が三つ未満です")
         return np.float64(0.0)
     _, e1, e2 = _min_area_rect_ratio(p)
     lo, hi = sorted((e1, e2))
+    if hi <= 1e-9:
+        measurement("hx_fit_rectangle2_contour", "the bounding rectangle has no measurable length",
+                    "外接矩形の長さを測れません")
     return np.float64(lo / hi if hi > 1e-9 else 0.0)
 
 
@@ -1356,9 +1400,13 @@ def _smallest_rectangle2_xld(v, a, b):
     全 contour を 1 つの矩形で包むため、
     離れた contour が複数あると間の空白も含む。アスペクト比は ``hx_fit_rectangle2_contour``、軸並行版は
     ``hx_smallest_rect1_xld``。
+
+    There are fewer than three contour points. The legacy placeholder comes with a warning.
+    輪郭点が三つ未満です。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) < 3:
+        measurement("hx_smallest_rect2_xld", "there are fewer than three contour points", "輪郭点が三つ未満です")
         return np.float64(0.0)
     area, _, _ = _min_area_rect_ratio(p)
     h, w = _c_shape(v)
@@ -1404,13 +1452,19 @@ def _dist_ellipse_contour_xld(v, a, b):
     境界だけの点群では ``σ = 半軸/sqrt(2)`` になるため、完全な楕円輪郭でも 0 にならず約 0.29 の下駄が乗る(実測
     0.2938)。比較用の相対指標として使い、絶対値で「楕円かどうか」を切らない。最大値版は ``hx_dist_ellipse_points``、
     軸比は ``hx_fit_ellipse_contour``。
+
+    Fewer than four contour points or a zero axis trigger a warning.
+    輪郭点が四つ未満か軸がゼロの場合は知らせを出す。
     """
     p = _all_pts(v)
     if len(p) < 4:
+        measurement("hx_dist_ellipse_contour", "there are fewer than four contour points", "輪郭点が四つ未満です")
         return np.float64(0.0)
     c = p.mean(0)
     d = p - c
     w_, V = np.linalg.eigh(np.cov(d.T))
+    if w_[0] <= np.finfo(w_.dtype).eps * w_[1]:
+        measurement("hx_dist_ellipse_contour", "the fitted ellipse has zero width", "当てはめた楕円の幅がゼロです")
     w_ = np.clip(w_, 1e-9, None)
     loc = d @ V                                          # 主軸系
     ax = 2 * np.sqrt(w_)                                 # 半軸(≈2σ)
@@ -1433,7 +1487,8 @@ def _test_self_intersection_xld(v, a, b):
     除外する。
 
     - ``a``, ``b`` は未使用。
-    - contour が無ければ 0.0。点数 3 以下の contour は交差なしとして数える。
+    - contour が無ければ知らせを出して 0.0。点数 3 以下の contour は交差なしとして数える。
+      An empty contour collection has no fraction and returns zero with a warning.
 
     判定は真に交差する場合のみで、端点が相手の線分上に乗る接触や同一直線上の重なりは検出しない(不等号が厳密)。
     計算量は contour ごとに線分数の 2 乗で、点の多い contour では遅い(``hx_split_contours`` や
@@ -1441,6 +1496,7 @@ def _test_self_intersection_xld(v, a, b):
     """
     cs = _c_cs(v)
     if not cs:
+        measurement("hx_test_self_intersect", "there are no contours to count in the denominator", "割合の分母となる輪郭がありません")
         return np.float64(0.0)
     hit = 0
     for c in cs:
@@ -1709,7 +1765,8 @@ def _dist_ellipse_contour_points_xld(v, a, b):
     で返す。
 
     - ``a``, ``b`` は未使用。
-    - 点が 4 個未満なら 0.0。
+    - 点が 4 個未満なら 0.0。点数不足または軸がゼロの場合は知らせを出す。
+      Fewer than four contour points or a zero axis trigger a warning.
 
     最大値なので外れ点 1 つで決まる(雑音に敏感)。値は楕円の正規化座標での差で画素距離ではない。半軸 2σ の
     取り方は境界だけの点群に対して sqrt(2) 倍大きいため、完全な楕円輪郭でも約 0.29 の下駄が乗る点は平均版と同じ。
@@ -1717,10 +1774,13 @@ def _dist_ellipse_contour_points_xld(v, a, b):
     """
     p = _all_pts(v)
     if len(p) < 4:
+        measurement("hx_dist_ellipse_points", "there are fewer than four contour points", "輪郭点が四つ未満です")
         return np.float64(0.0)
     c = p.mean(0)
     d = p - c
     w_, V = np.linalg.eigh(np.cov(d.T))
+    if w_[0] <= np.finfo(w_.dtype).eps * w_[1]:
+        measurement("hx_dist_ellipse_points", "the fitted ellipse has zero width", "当てはめた楕円の幅がゼロです")
     w_ = np.clip(w_, 1e-9, None)
     loc = d @ V
     ax = 2 * np.sqrt(w_)
@@ -1803,9 +1863,13 @@ def _dist_rectangle2_contour_points_xld(v, a, b):
     2026-10-11 まで、名前に反して矩形を求めず「点の重心からの平均距離」を返していた
     (矩形の輪郭でも 0 にならず、正方形の輪郭で約 0.57·辺長/``max(H, W)``)。矩形そのものは
     ``hx_smallest_rect2_xld`` / ``hx_fit_rectangle2_contour``、重心からの広がりは ``hx_moments_any_xld``。
+
+    There are fewer than three contour points. The legacy placeholder comes with a warning.
+    輪郭点が三つ未満です。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) < 3:
+        measurement("hx_dist_rect2_points", "there are fewer than three contour points", "輪郭点が三つ未満です")
         return np.float64(0.0)
     c, e1, e2, h1, h2 = _min_area_rect_exact(p)
     if h1 <= 0.0 or h2 <= 0.0:
@@ -1829,9 +1893,13 @@ def _distance_pc(v, a, b):
     距離は頂点までであって線分までではないので、点の間隔が粗い contour では真の距離より最大で「点間隔の半分」程度
     大きく出る。細かい contour(``edges_sub_pix`` の 1 画素刻み)ではほぼ一致する。region までの距離は
     ``hx_distance_pr``、水平線からの距離は ``hx_distance_sc``、点を含む contour の選択は ``hx_select_xld_point``。
+
+    There are no contour points to measure from. The legacy placeholder comes with a warning.
+    距離を測る輪郭点がありません。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) == 0:
+        measurement("hx_distance_pc", "there are no contour points to measure from", "距離を測る輪郭点がありません")
         return np.float64(0.0)
     h, w = _c_shape(v)
     q = np.array([a * h, b * w])
@@ -1875,9 +1943,13 @@ def _distance_pr(v, a, b):
     クエリ点が region の内側なら 0。距離変換は画像全体に対して計算するので 1 点の問い合わせとしては重いが、
     値は厳密な画素間距離(``hx_distance_pc`` のような頂点近似ではない)。含むかどうかだけなら
     ``hx_test_region_point``。
+
+    The region has no foreground pixels to measure from. The legacy placeholder comes with a warning.
+    距離を測る領域画素がありません。知らせを出して従来の値を返す。
     """
     reg = v > 0.5
     if not reg.any():
+        empty_region_notice("hx_distance_pr")
         return np.float64(1.0)
     dt = ndimage.distance_transform_edt(~reg)
     h, w = v.shape
@@ -1885,7 +1957,7 @@ def _distance_pr(v, a, b):
 
 
 def _distance_sc(v, a, b):
-    """水平線分(行 a*H)から contour までの最小距離(feature)。
+    """水平線（行 a*H）から輪郭の頂点までの最小縦距離を画像の高さで割り、1 で切る。
 
     行 ``a*H`` の水平線から、全 contour の頂点までの縦方向の距離 ``|row - a*H|`` の最小値を ``max(H, 1)`` で割って
     1 で頭打ちした ``np.float64`` で返す。列は見ないので、線分は画像の幅いっぱいに伸びる水平線として扱う。
@@ -1896,9 +1968,13 @@ def _distance_sc(v, a, b):
 
     距離は頂点までなので、隣接 2 頂点の間で線を横切る contour でも 0 にはならず「近い方の頂点の行差」になる。
     点から contour までの距離は ``hx_distance_pc``、点から region までは ``hx_distance_pr``。
+
+    There are no contour points to measure from. The legacy placeholder comes with a warning.
+    距離を測る輪郭点がありません。知らせを出して従来の値を返す。
     """
     p = _all_pts(v)
     if len(p) == 0:
+        measurement("hx_distance_sc", "there are no contour points to measure from", "距離を測る輪郭点がありません")
         return np.float64(0.0)
     h, w = _c_shape(v)
     return np.float64(min(float(np.abs(p[:, 0] - a * h).min()) / max(h, 1), 1.0))

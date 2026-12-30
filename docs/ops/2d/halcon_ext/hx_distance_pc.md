@@ -50,6 +50,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 大きく出る。細かい contour(``edges_sub_pix`` の 1 画素刻み)ではほぼ一致する。region までの距離は
 ``hx_distance_pr``、水平線からの距離は ``hx_distance_sc``、点を含む contour の選択は ``hx_select_xld_point``。
 
+There are no contour points to measure from. The legacy placeholder comes with a warning.
+距離を測る輪郭点がありません。知らせを出して従来の値を返す。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

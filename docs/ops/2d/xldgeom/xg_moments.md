@@ -33,11 +33,12 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Normalized 2nd central moment of the point set: mu20 + mu02.
+Normalized 2nd central moment of the point set in px²: mu20 + mu02.
 
 Each ``mu`` is the per-point mean of the squared centred coordinate
 (HALCON's moments_points_xld normalizes central moments by point count).
 The trace mu20+mu02 is a single rotation-invariant scalar.
+An empty point set returns 0 with a warning. / 点の集合が空なら知らせを出して 0 を返す。
 
 ## 詳しい使い方ガイド
 

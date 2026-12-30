@@ -45,6 +45,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 離れた contour が複数あると間の空白も含む。アスペクト比は ``hx_fit_rectangle2_contour``、軸並行版は
 ``hx_smallest_rect1_xld``。
 
+There are fewer than three contour points. The legacy placeholder comes with a warning.
+輪郭点が三つ未満です。知らせを出して従来の値を返す。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

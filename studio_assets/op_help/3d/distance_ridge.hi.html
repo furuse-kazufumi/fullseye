@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• मूल function का return: <code style="color:#22d3bf">(ridge, dist)</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: हाँ (allow-list का mechanical GPU path, CuPy)। <code style="color:#22d3bf">device=&quot;auto&quot;</code> मापे गए आकार (16,777,216 pixel) और उससे बड़े पर GPU चुनता है</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>EDT के ridge (distance field के local maxima) को medial के रूप में निकालता है। return value (ridge_mask, edt)।</p>
+<p>EDT के ridge (distance field के local maxima) को medial के रूप में निकालता है। return value (ridge_mask, edt)। <code style="color:#22d3bf">edt</code> — आउटपुट की इकाई: वॉक्सेल के बीच की दूरी।</p>
 <p>हर foreground voxel का EDT निकाला जाता है, और <b>26-neighbourhood के local maxima</b> (अपना EDT आसपास के 26 voxel के maximum से कम न हो) को medial माना जाता है। यह मानदंड object की local dimension के अनुसार अपने आप सही dimension देता है:</p>
 <p>blob (sphere)  -&gt; EDT unimodal -&gt; point जैसा medial (1 centre point)।</p>
 <p>tube (cylinder)-&gt; axis की दिशा में flat, radial दिशा में unimodal -&gt; line जैसा medial (axis line)।</p>
@@ -18,6 +18,7 @@
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): medial voxel।</p>
 <p>edt (float64 3D): हर voxel से background तक की Euclidean distance (= local radius)। EDT के लिए array के बाहर को background माना जाता है।</p>
+<p>आउटपुट की इकाई: वॉक्सेल के बीच की दूरी।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

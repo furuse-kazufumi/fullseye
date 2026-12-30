@@ -19,6 +19,7 @@
 <p>与 HALCON 的 <code style="color:#22d3bf">eccentricity</code>（Shape features derived from the ellipse parameters.）<b>是相同的 3 个值、相同的公式</b>。3 个都是无量纲量,因此未做归一化。</p>
 <p>★2026-09-26 之前以 1 个标量返回 skimage 的离心率 <code style="color:#22d3bf">sqrt(1-(b/a)²)</code>,这是<b>3 个中哪一个都不是的量</b>(圆上 0.0 对 HALCON 的 1.0,4x80 的棒上 0.999 对 20.65)。由于 1 个标量无法表示 3 个值,已改为与 <code style="color:#22d3bf">area_center</code> 相同的 <code style="color:#22d3bf">match</code> 数据种类。<code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>。</p>
 <p>区域为空时按 fail-soft 规格返回圆的值 <code style="color:#22d3bf">(1, 1, 0)</code>(分量数不随输入而变)。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>空区域会发出警告并返回原有占位值。 短轴为零或无法分辨时会发出警告。</p>
 <p><code class="formula">S = \frac{\pi a^{2}}{A} - 1</code></p>
 <p>针对 v 中最大的连通块</p>
 <p>S = <code style="color:#22d3bf">return[2]</code> · a = <code style="color:#22d3bf">half_major(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

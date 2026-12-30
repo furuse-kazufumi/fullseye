@@ -17,6 +17,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - When an operator cannot use its input because it is a colour picture, or a picture where contours belong, 1.x answers with a stand-in such
   as 0, which reads like "no defect". This is now said on every call, in plain words and with a line that works; calls from one loop are
   joined and counted. The MCP answer begins with it, and Studio marks the stage. The values are unchanged.
+- `bent_sheet` reads the drawing dimensions of a round-bent sheet from its section: thickness, legs, bend angles and radii, and the developed length
+  for a given `k_factor`, each with an uncertainty. Plates with sharp corners are not unfolded: measure the straight legs and use the drawing or the
+  CAD flat pattern. With point noise of 0.01 mm or more it declines the developed length more often.
+- `section_wall_thickness` gives the smallest and largest circle that fits between facing walls of a closed section, with intervals and the places. On
+  a shape with sharp corners, noise of 0.002 mm or less can already widen the interval of the smallest thickness down to 0. The largest hardly changes.
+  [Which one to use](docs/SECTION_DIMENSIONS.md).
 - Sound in physical units. `read_wav_channels` reads a WAV with one signed column per channel, its rate and its start time, and `spectrogram_calibrated`
   gives amplitude, Hz and seconds. `calibrate_sound_pressure` turns samples into pascals with a recorded calibrator tone. It gives no pressure when the
   tone is missing, clipped or unsteady. `signal_level_intervals` lists when a level was above or below a limit, for how long and how far.
@@ -56,14 +62,31 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 
 - `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
   1e170 and beyond were refused as "zero length" or silently gave a dark result.
-- `orientation_region` and `elliptic_axis` no longer state an angle for a shape without a main axis. **The answer changes for these shapes**: a
-  disc, a square or another regular polygon used to get an angle that came only from how its edge fell on the pixels, and now gets the
-  documented fallback. The object and contour tables mark such a direction as missing. Elongated shapes keep their angle.
+- `orientation_region`, `elliptic_axis` and the contour versions warn when the outline leaves the main direction open, as for a disc or a square, and say
+  which angle they returned. **The values are the same as in 1.4.1.** The object and contour tables mark such a direction as missing.
+- A measurement of an empty region, or one that is not defined, says so once per line of your program and names what to check. The stand-in values are
+  the same. The [known issues](docs/KNOWN_ISSUES.md) list them; 2.0.0 is planned to raise an error there.
+- The help gives the units of contour lengths and other dimensions, and says what the circle results are divided by.
 - The result windows show a text with a very long line soon. A line of 1 MB took a minute or more. Copies and saved files hold the line as it was.
 - On a chart whose axis covers a narrow range far from zero, the numbers at the ticks can be told apart. They were all the same.
 - A picture of real numbers shown without limits goes from 0 to 1. It was read as 0 to 255 and looked black.
 - When one cell of a table is marked, the answer to the program says why the cell is not OK.
 - The help of `xsk3_corner_moravec` says that it also responds to straight steps, and names `xsk3_corner_fast` for corners only. Its answers are the same.
+
+### Answers that change
+
+Each line gives the reason and one measured example, 1.4.1 → 1.4.2.
+
+- `mc_sequential_mean`: it looked at the data many times and used the limit for a single look, so its 95% interval missed too often. Normal samples in
+  batches of 2, tolerance 0.4: the interval held the true mean in 88% → 98% of 400 runs, with 21 → 83 samples on average. The built-in `"pi"` example at
+  tolerance 0.01 now takes 606,208 samples, before 106,496. For your own sampler the result labels the coverage as approximate.
+- `pod_decision_tradeoff`: `a90_95` used a limit for large samples. With 12 parts the 95% bound held in 82.5% → 95% of 400 runs, and its distance above
+  `a90` grew from 0.15 to 0.29. With 128 parts: 90.8% → 94.3%, 0.050 → 0.057. Data with censored responses keeps the approximate bound and says so.
+- `distance_line_line`: two almost parallel lines in 2-D were taken as parallel. Lines through (0, 0) and (0, 1) with directions (1, 0) and (1, 1e-10) cross:
+  distance 1 → 0.
+- `effective_bit_depth`: with only two grey levels the spacing was not used. Levels 0.2 and 0.4: 0.0625 → 0.1616. Full 8-bit pictures give 0.5 as before.
+- `count_channels` with `on_error="raise"` refused a grey picture → 1. The default call gave 1 before and still does.
+- An ellipse or its angle from contour points that all lie on one line gave numbers, and is now refused in strict mode.
 
 ## 1.4.1 — 2026-12-30
 

@@ -280,7 +280,13 @@ def _warm_registry_verification_dependencies(registry) -> None:
     process-wide な初期化を 1 op の 2 秒門に含めると、Windows の file cache
     によって生成結果が反転する。import 失敗は後段の通常の guarded call
     に記録させ、成功した初期化だけを op ごとの計時外に移す。
+
+    Measurement notices also load the facade on demand. Warm that import before
+    timing so the first ambiguous measurement pays only for its own work.
+    計測の知らせが初めて必要になった op に facade の読み込み時間を加えない。
     """
+    import fullseye.misfit
+
     if not any(op.name in {"dl_aniso_diffusion", "dl_guided_filter"} for op in registry):
         return
     try:

@@ -16,6 +16,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
 <p style="margin:2px 0 2px 12px">• 0.0, wenn keine Konturen vorhanden sind. Konturen mit 3 oder weniger Punkten zählen als schnittfrei.</p>
 <p>Erkannt werden nur echte Schnitte; Berührungen (ein Endpunkt liegt auf dem anderen Segment) und kollineare Überlappungen nicht (die Ungleichungen sind strikt). Der Aufwand wächst pro Kontur mit der 2. Potenz der Segmentzahl, daher langsam bei Konturen mit vielen Punkten (Punkte vorher mit <code style="color:#22d3bf">hx_split_contours</code> oder <code style="color:#22d3bf">smooth_contours_xld</code> reduzieren). Nützlich, um das Zusammenbrechen eines mit <code style="color:#22d3bf">hx_gen_parallel_contour</code> nach innen versetzten Umrisses zu erkennen.</p>
+<p>Eine leere Kontur oder zu wenige Punkte ergeben eine Warnung und den bisherigen Ersatzwert.</p>
+<p>Eine leere Kontursammlung ergibt null mit einer Warnung.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">Leitfaden zur Familie gallery2d_halcon_ext</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

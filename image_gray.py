@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import native_kernels
 import numpy as np
-from backend_safe import require_int_param
+from backend_safe import empty_region_notice, measurement_notice, require_int_param
 
 
 def _img(a):
@@ -48,25 +48,42 @@ def area_center_gray(image, region=None):
     """灰色値を重みとした質量と重心 ``(row, col)`` を返す(area_center_gray)。
 
     ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
-    (理由: 重みが無いと重心が定義できない)。空の入力(``image`` が 0 要素)は ValueError。
+    とともに知らせを出す。空の入力(``image`` が 0 要素)は ValueError。
+    The centroid is in pixels. A zero or negligible total weight triggers a warning.
     """
     im = _checked(image, region, "area_center_gray"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0)
     total = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     if total <= 1e-12:
+        if m.any():
+            measurement_notice("area_center_gray", "the total grey weight is too small to define a centroid",
+                               "灰色値の重みの合計が小さすぎて重心を決められません")
+        else:
+            empty_region_notice("area_center_gray")
         return {"area": 0.0, "row": 0.0, "column": 0.0}
     return {"area": float(total), "row": float((g * rr).sum() / total),
             "column": float((g * cc).sum() / total)}
 
 
 def moments_gray_plane(image, region=None):
-    """1 次グレーモーメント(平面近似係数 alpha,beta,mean)(moments_gray_plane)。"""
+    """1 次グレーモーメント(平面近似係数 alpha,beta,mean)(moments_gray_plane)。
+
+    平面を一意に決められない画素配置では知らせを出す。傾きは階調/px。
+    Slopes are grey levels per pixel. A rank-deficient arrangement triggers a warning.
+    """
     im = _checked(image, region, "moments_gray_plane"); m = _mask(region, im.shape)
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     r = rr[m].astype(float); c = cc[m].astype(float); g = im[m]
+    if not g.size:
+        empty_region_notice("moments_gray_plane", "the selected pixels do not determine a plane because the region is empty",
+                            "領域が空なので平面を決められません")
+        return {"alpha": 0.0, "beta": 0.0, "mean": float("nan")}
     A = np.column_stack([c - c.mean(), r - r.mean(), np.ones_like(c)])
-    coef, *_ = np.linalg.lstsq(A, g, rcond=None)
+    coef, _, rank, _ = np.linalg.lstsq(A, g, rcond=None)
+    if rank < 3:
+        measurement_notice("moments_gray_plane", "the selected pixels do not determine a plane",
+                           "選んだ画素では平面を決められません")
     # Mean = 領域の平均グレー値(重心での値), alpha/beta = 列/行方向の勾配
     return {"alpha": float(coef[0]), "beta": float(coef[1]), "mean": float(g.mean())}
 
@@ -76,11 +93,18 @@ def elliptic_axis_gray(image, region=None):
 
     固有値がほぼ等しい場合、画素化や丸めで phi が変わる。
     Equal or nearly equal weighted moments leave phi sensitive to sampling and roundoff.
+    重み不足や区別できない主軸では知らせを出す。半軸は px、角度は rad。
+    Semi-axes are in pixels and the angle is in radians. Negligible mass or an unresolved axis triggers a warning.
     """
     im = _checked(image, region, "elliptic_axis_gray"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0); s = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
     if s <= 1e-12:
+        if m.any():
+            measurement_notice("elliptic_axis_gray", "the total grey weight is too small to define an ellipse",
+                               "灰色値の重みの合計が小さすぎて楕円を決められません")
+        else:
+            empty_region_notice("elliptic_axis_gray")
         return {"ra": 0.0, "rb": 0.0, "phi": 0.0}
     r0 = (g * rr).sum() / s; c0 = (g * cc).sum() / s
     m20 = (g * (cc - c0) ** 2).sum() / s
@@ -91,6 +115,11 @@ def elliptic_axis_gray(image, region=None):
     w = np.clip(w, 0, None)
     ra = float(2 * np.sqrt(w[1])); rb = float(2 * np.sqrt(w[0]))
     phi = float(np.arctan2(v[1, 1], v[0, 1]))
+    if w[1] - w[0] <= 8 * np.finfo(w.dtype).eps * w[1]:
+        from fullseye.misfit import uncertain_axis
+
+        uncertain_axis("elliptic_axis_gray", "weighted region", "灰色値で重み付けした領域", phi,
+                       radians=True, placeholder=w[1] == 0)
     return {"ra": ra, "rb": rb, "phi": phi}
 
 
@@ -100,12 +129,16 @@ def gray_histo(image, region=None, bins=256):
     範囲は ``[0, 1]`` に固定する。範囲の外の画素があると ValueError(``np.histogram`` は外の値を
     黙って捨て、8 bit の画像を渡すとほぼ空の表が返るため)。
     空の入力(``image`` が 0 要素)は ValueError。
+    空の領域では相対度数を求められないため知らせを出す。
+    An empty region triggers a warning for the undefined relative frequencies.
     """
     im = _checked(image, region, "gray_histo"); m = _mask(region, im.shape)
     vals = im[m]
     _require_unit_range(vals, "gray_histo")
     bins = require_int_param(bins, "bins", "gray_histo", minimum=1)
     hist, edges = native_kernels.histogram(vals, bins, 0.0, 1.0)
+    if vals.size == 0:
+        empty_region_notice("gray_histo")
     rel = hist / max(1, hist.sum())
     return {"absolute": hist, "relative": rel, "edges": edges}
 
@@ -118,10 +151,15 @@ def gray_histo_range(image, region=None, minv=0.0, maxv=1.0, bins=256):
 
 
 def gray_features(image, region=None):
-    """領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。"""
+    """領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。
+
+    面積は画素数。空の領域では知らせを出して全て 0 を返す。
+    Area is the pixel count. An empty region returns zeros with a warning.
+    """
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
     if v.size == 0:
+        empty_region_notice("gray_features")
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
     return {"mean": float(v.mean()), "deviation": float(v.std()), "min": float(v.min()),
             "max": float(v.max()), "median": float(np.median(v)), "area": float(v.size)}
@@ -133,11 +171,18 @@ def gray_projections(image, region=None):
     ``horizontal`` は長さ H(各行の平均)、``vertical`` は長さ W(各列の平均)。``region`` の
     画素だけで平均し、領域の画素が 1 つも無い行と列は 0.0 を返す(理由: 平均する画素が無い)。
     空の入力(``image`` が 0 要素)は ValueError。
+    該当する行や列があれば知らせを出す。 Rows or columns with no selected pixels trigger a warning.
     """
     im = _checked(image, region, "gray_projections"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0)
-    return {"horizontal": g.sum(axis=1) / np.maximum(m.sum(axis=1), 1),
-            "vertical": g.sum(axis=0) / np.maximum(m.sum(axis=0), 1)}
+    rows, cols = m.sum(axis=1), m.sum(axis=0)
+    if not rows.any():
+        empty_region_notice("gray_projections")
+    elif not rows.all() or not cols.all():
+        measurement_notice("gray_projections", "some rows or columns have no selected pixels to average",
+                           "平均を求める画素が無い行または列があります")
+    return {"horizontal": g.sum(axis=1) / np.maximum(rows, 1),
+            "vertical": g.sum(axis=0) / np.maximum(cols, 1)}
 
 
 def histo_2dim(image1, image2, region=None, bins=64):
@@ -159,7 +204,9 @@ def histo_2dim(image1, image2, region=None, bins=64):
 def gen_cooc_matrix(image, region=None, ldgray=8, direction=0):
     """グレー共起行列 (GLCM)(gen_cooc_matrix)。direction=0/45/90/135 度。
 
-    画素は ``[0, 1]``。外の画素は端の階級に数え、RuntimeWarning を出す(1e-9 以内の丸めは黙って端に寄せる)。"""
+    画素は ``[0, 1]``。外の画素は端の階級に数え、RuntimeWarning を出す(1e-9 以内の丸めは黙って端に寄せる)。
+    有効な画素対が無いと知らせを出す。 A region with no valid pixel pairs triggers a warning.
+    """
     im = _checked(image, region, "gen_cooc_matrix"); m = _mask(region, im.shape)
     v = im[m]
     if v.size and (v.min() < -1e-9 or v.max() > 1.0 + 1e-9):
@@ -183,29 +230,48 @@ def gen_cooc_matrix(image, region=None, ldgray=8, direction=0):
         counts += np.bincount(a[valid] * L + b[valid], minlength=L * L)
     P = counts.reshape(L, L).astype(float)
     s = P.sum()
+    if not v.size:
+        empty_region_notice("gen_cooc_matrix")
+    elif s == 0:
+        measurement_notice("gen_cooc_matrix", "there are no valid pixel pairs to normalize",
+                           "正規化できる有効な画素対がありません")
     return P / s if s > 0 else P
 
 
 def cooc_feature_matrix(cooc):
-    """GLCM から Haralick 特徴(energy/contrast/correlation/homogeneity)(cooc_feature_matrix)。"""
+    """GLCM から Haralick 特徴(energy/contrast/correlation/homogeneity)(cooc_feature_matrix)。
+
+    階調軸の分散がゼロなら相関が未定義なので知らせを出す。
+    Zero variance on either grey axis triggers a warning for the undefined correlation.
+    """
     P = np.asarray(cooc, float); L = P.shape[0]
     i, j = np.mgrid[0:L, 0:L]
     mu_i = (i * P).sum(); mu_j = (j * P).sum()
     si = np.sqrt(((i - mu_i) ** 2 * P).sum()); sj = np.sqrt(((j - mu_j) ** 2 * P).sum())
+    if si == 0 or sj == 0:
+        measurement_notice("cooc_feature_matrix", "zero grey-level variance leaves correlation undefined",
+                           "階調の分散がゼロで相関を決められません")
     corr = (((i - mu_i) * (j - mu_j) * P).sum() / (si * sj + 1e-12))
     return {"energy": float((P ** 2).sum()), "contrast": float(((i - j) ** 2 * P).sum()),
             "correlation": float(corr), "homogeneity": float((P / (1 + np.abs(i - j))).sum())}
 
 
 def fuzzy_entropy(image, region=None, bins=256):
-    """領域グレー分布の Shannon エントロピー(fuzzy_entropy)。"""
+    """領域グレー分布の Shannon エントロピー(fuzzy_entropy)。
+
+    単位は bit。空の領域ではヒストグラムから知らせが出て 0 を返す。
+    An empty region returns zero in bits and reports the undefined histogram.
+    """
     h = gray_histo(image, region, bins)["relative"]
     p = h[h > 0]
     return float(-(p * np.log2(p)).sum())
 
 
 def fuzzy_perimeter(image, region=None):
-    """グレー勾配総和による fuzzy 周長(fuzzy_perimeter)。"""
+    """グレー勾配総和による fuzzy 周長(fuzzy_perimeter)。
+
+    灰色値が無次元なら単位は px。 With dimensionless grey levels the unit is pixels.
+    """
     im = _checked(image, region, "fuzzy_perimeter"); m = _mask(region, im.shape)
     gy, gx = np.gradient(np.where(m, im, 0.0))
     return float(np.hypot(gx, gy)[m].sum())

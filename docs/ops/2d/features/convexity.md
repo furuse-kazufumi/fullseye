@@ -39,6 +39,8 @@ measure.regionprops`` の ``area`` と ``area_convex`` の比。HALCON の
 
 ``a``, ``b`` は未使用。
 
+空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
+
 $$C = \frac{A}{A_{c}}$$
 
 v の中で一番大きいひと続きの塊についての値

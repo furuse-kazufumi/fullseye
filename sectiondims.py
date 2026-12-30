@@ -1070,7 +1070,9 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     Wide clipped corners require samples on both adjoining flats. An uncertain
     corner that supports a minimum or maximum contact raises ``ValueError``.
     It presumes the same opposing features and topology on the underlying
-    surfaces. Unbounded corners, invalid cuts and walls within uncertainty raise
+    surfaces. On a shape with sharp corners, very small noise (0.002 mm or less) can
+    widen the interval of the minimum down to zero. The maximum hardly changes.
+    Unbounded corners, invalid cuts and walls within uncertainty raise
     ``ValueError``. Large searches can refuse within the 5 s work limit. A cut
     cannot reveal features entirely between samples.
 
@@ -1088,6 +1090,7 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     点雑音と、外周・穴・島・丸い端部の円弧から得た弦の矢高を、成分ごとの誤差幅に別々に含める。
     円弧の間隔を解像できない場合や小円弧の仮定が使えない場合は ``chord_error_mm`` を指定する。
     バリの側面が解像しない場合は最小値の下限にゼロを含める。
+    角の立った形では、ごく小さな雑音(0.002 mm 以下)でも最小の厚さの幅がゼロまで広がる事がある。最大の厚さはほぼ変わらない。
     解像した平板では独立な点雑音を平均する。バリ、相関する誤差、未解像の角は精度を制限する。
     長く欠けた角の推定には隣接する両方の平面の標本が必要。最小・最大の接点を支える角が未確定なら
     ``ValueError``。対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
@@ -2309,6 +2312,7 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     geometry, including an unresolved sharp bend or a 180-degree return, raises
     ``ValueError``. Sample opposing leg faces over a shared span and the curved
     face away from both flats.
+    With point noise of 0.01 mm or more the developed length is declined more often.
     Large searches can refuse within the 5 s work limit.
 
     一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
@@ -2322,6 +2326,7 @@ def bent_sheet(rings, *, thickness_tol: float = 0.05, k_factor: float | None = N
     丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
     同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
     向かい合う平面の観測区間が重ならない場合や、鋭い角と円弧を区別できない場合は ``ValueError``。
+    点雑音が 0.01 mm 以上では、展開長を断る割合が増える。
     雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
     """
     op = "bent_sheet"

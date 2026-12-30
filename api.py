@@ -2291,6 +2291,7 @@ def _coerce_input(v, op):
 # The default can be set process-wide with FULLSEYE_ON_ERROR=raise (CI / verifiers).
 _ON_ERROR_CHOICES = ("fallback", "warn", "raise")
 _NDIM_OK = {"image": (2, 3), "region": (2, 3), "color": (3,), "volume": (3, 4)}
+_GREYSCALE_COLOR_OPS = frozenset(("edges_color_sub_pix_dizenzo", "count_channels"))
 _NOACCEL = object()
 # GPU circuit breaker (TRIZ #9 preliminary anti-action / #23 feedback): once an op's
 # accelerated path has FAILED it is not retried on every call — a broken kernel
@@ -2771,8 +2772,8 @@ def _check_channel_axis(v, op):
 
 def _check_input_sort(v, op):
     """Exception describing a clearly wrong input for *op*, or None (light, ndim-level check)."""
-    # この色境界 op は 2-D グレーも扱う。 / This colour edge op also accepts 2-D gray.
-    ok = (2, 3) if op.name == "edges_color_sub_pix_dizenzo" else _NDIM_OK.get(op.in_kind)
+    # グレー画像も受ける色 op。 / Color ops that also accept grayscale.
+    ok = (2, 3) if op.name in _GREYSCALE_COLOR_OPS else _NDIM_OK.get(op.in_kind)
     if ok is None:
         return None
     try:

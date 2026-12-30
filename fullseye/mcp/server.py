@@ -340,6 +340,7 @@ TOOLS: dict[str, dict] = {
         "description": "op のカード(型・引数・MCP で走るか)をトークンの上限内で返す。途中で切らず、収まらない名前は missing に書く。",
         "inputSchema": {"type": "object", "properties": {
             "names": {"type": "array", "minItems": 1, "maxItems": 100, "items": {"type": "string"}},
+            "lang": {"type": "string", "enum": ["ja", "en", "zh", "tw", "ko", "de", "hi"], "default": "en"},
             # ★2026-11-13: ハンドラは budget_tokens を読むのに schema に無く、上限を上げる手が無かった
             "budget_tokens": {"type": "integer", "minimum": 1, "maximum": 20000, "default": 500,
                               "description": "token budget for all cards; names that do not fit are listed in missing"}},
@@ -1942,7 +1943,9 @@ def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
 
 def _check_sort(op, cur_sort: str, *, stage: int | None = None, prev: str = "ハンドル") -> None:
     """型契約を境界で守る。in_sort が合わなければ走らせない。"""
-    if op.in_kind in ("any", cur_sort):
+    from api import _GREYSCALE_COLOR_OPS
+
+    if op.in_kind in ("any", cur_sort) or (cur_sort == "image" and op.name in _GREYSCALE_COLOR_OPS):
         return
     where = "(段 %d)" % stage if stage else ""
     fixes = _sort_mismatch_fixes(cur_sort, op.in_kind)
@@ -3097,8 +3100,11 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
                         detail = "stage:1; " + detail
                     errors.append({"layer":"stage","stage":i,"reason":"unknown_input_ref",
                                    "value":ref,"detail":detail,"candidates":[]})
+            from api import _GREYSCALE_COLOR_OPS
+
             mismatches=[{"input":j,"actual":a,"expected":b} for j,(a,b) in enumerate(zip(actual,expected_inputs))
                         if a != "unknown" and b not in ("poly",a)
+                        and not (a == "image" and b == "color" and name in _GREYSCALE_COLOR_OPS)
                         and not (a == "points" and b == "mesh" and edge["executor"].get("mesh_parts"))
                         and not (isolated and b in _SCALAR_INPUT_SORTS and a in _SCALAR_COMPATIBLE_SORTS)]
             if mismatches:
@@ -3453,6 +3459,11 @@ def _stage_text(rec: dict) -> str:
         rec.get("handle") or ("value=%s" % rec.get("value") if "value" in rec else "contour"))
     text = head + "\n" + _stats_line(rec["stats"], rec)
     if rec["degraded"]:
+        from fullseye.misfit import notes
+
+        told = notes(rec["degraded"])
+        if told:
+            text += "\n" + "\n".join(told)
         text += "\n劣化 %d 件: " % len(rec["degraded"]) + "; ".join(
             "%s@%s: %s" % (d["name"], d["source"], d["error"][:80]) for d in rec["degraded"][:5])
     from fullseye.misfit import notes
@@ -5465,7 +5476,7 @@ MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
     "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
     "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),
-    "fullseye_op_cards": ("budget_tokens",)}
+    "fullseye_op_cards": ("budget_tokens", "lang")}
 
 
 def _advertised_schema(name: str, profile: str) -> dict:
@@ -6407,7 +6418,7 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
     if name == "fullseye_op_cards":
         from fullseye.opsearch import op_cards
         try:
-            r = op_cards(a["names"], a.get("budget_tokens", 500))
+            r = op_cards(a["names"], a.get("budget_tokens", 500), lang=a.get("lang", "en"))
         except ValueError as exc:
             raise ArgError(str(exc)) from exc
         text = json.dumps(r, ensure_ascii=False, indent=2)

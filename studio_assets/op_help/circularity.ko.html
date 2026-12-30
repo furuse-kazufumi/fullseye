@@ -14,6 +14,7 @@
 <p>원형도 <code style="color:#22d3bf">min(1, 면적 /(π・max²))</code>. <code style="color:#22d3bf">max</code>는 <b>무게중심에서 윤곽 화소까지의 최대 거리</b>이며, 원이면 1이고 가늘고 길거나 큰 돌출·구멍이 있을수록 작아진다. 연결 성분이 여러 개면 면적이 가장 큰 것만 평가한다. HALCON의 <code style="color:#22d3bf">circularity</code>(Shape factor for the circularity (similarity to a circle) of a region.)와 <b>같은 식</b>이다.</p>
 <p>★2026-09-26까지 등주비 <code style="color:#22d3bf">4π·면적/둘레²</code>라는 <b>다른 양</b>을 반환하고 있었다. 이름은 HALCON에서 빌렸는데 수가 달라서, HALCON 레시피를 옮겨 온 사람이같은 임계값으로 다른 판정을 얻고 있었다(정사각형에서 0.826 대 0.670으로 <b>순서까지 바뀐다</b>). <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
+<p>빈 영역에는 경고를 내고 기존 대체값을 반환합니다.</p>
 <p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
 <p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>

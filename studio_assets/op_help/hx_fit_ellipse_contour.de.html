@@ -16,6 +16,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 bei weniger als 3 Punkten oder <code style="color:#22d3bf">λmax &lt;= 1e-9</code> (alle Punkte fallen zusammen). Negative Eigenwerte werden auf 0 geclippt.</p>
 <p>Nahe 1 heißt isotrop (echter Kreis), nahe 0 heißt langgestreckt. Es ist das Moment 2. Ordnung der Punktmenge, kein algebraischer Fit einer Ellipsengrenze, daher ändert sich das Achsverhältnis bei ungleichmäßiger Punktdichte oder fehlenden Bögen. Neigung und Mittelpunkt der Ellipse werden nicht zurückgegeben (<code style="color:#22d3bf">orientation_xld</code> / <code style="color:#22d3bf">area_center_xld</code>). Die <code style="color:#22d3bf">cv2.fitEllipse</code>-Version ist <code style="color:#22d3bf">elliptic_axis_xld</code>. Die Abweichung von einer Ellipse liefert <code style="color:#22d3bf">hx_dist_ellipse_contour</code>.</p>
+<p>Eine leere Kontur oder zu wenige Punkte ergeben eine Warnung und den bisherigen Ersatzwert. Eine kurze Achse von null oder eine nicht bestimmbare Achse löst eine Warnung aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">Leitfaden zur Familie gallery2d_halcon_ext</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

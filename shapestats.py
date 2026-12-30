@@ -244,10 +244,15 @@ def procrustes_align(source, target, scaling: bool = True, reflection: bool = Fa
 
 def procrustes_distance(source, target, scaling: bool = True,
                         reflection: bool = False, normalize: bool = True):
-    """Procrustes 距離 = 重ねたあとの点ごと RMS。→ float。
+    """正規化なしの距離の単位は入力座標と同じ。 Procrustes 距離 = 重ねたあとの点ごと RMS。→ float。
 
     ``normalize=True``(既定)は *target* の重心距離 RMS で割った**無次元**の値。
     形どうしを大きさに依らず比べるならこちら。生の距離が要るなら False。
+
+
+    Unnormalized distance uses the input coordinate units.
+    A target with no spread returns zero with a warning if normalization is requested.
+    正規化を要求し、比較対象に広がりがない場合は知らせを出して 0 を返す。
     """
     a = _as_shape(source, "source")
     b = _as_shape(target, "target")
@@ -256,6 +261,11 @@ def procrustes_distance(source, target, scaling: bool = True,
     if not normalize:
         return rms
     size = float(np.sqrt(np.mean(np.sum((b - b.mean(0)) ** 2, axis=1))))
+    if size == 0.0:
+        from fullseye.misfit import measurement
+
+        measurement("procrustes_distance", "the target point set has no spread for normalization",
+                    "比較対象の点群に正規化に使える広がりがありません")
     return rms / size if size > 0.0 else 0.0
 
 
@@ -636,7 +646,7 @@ def landmark_asymmetry(landmarks, pairs=None, plane=None):
 # 5. 面までの符号つき距離                                                      #
 # --------------------------------------------------------------------------- #
 def signed_surface_distance(query, surface, surface_normals=None, k: int = 1):
-    """問い合わせ点から面までの**符号つき**距離。→ ``(N,)``。
+    """距離の単位は入力座標と同じ。 問い合わせ点から面までの**符号つき**距離。→ ``(N,)``。
 
     符号は面の法線から決める(外側が正)。1-D の輪郭には
     ``profileops.profile_deviation`` があるのに 3-D に相当が無かった、というのが
@@ -649,6 +659,9 @@ def signed_surface_distance(query, surface, surface_normals=None, k: int = 1):
     ``k`` は符号を決めるときに使う最近傍の数。1 だと最近傍 1 点の法線に賭ける
     ことになり、雑音のある面では符号が飛ぶ。2 以上にすると距離で重みを付けた
     平均の向きで決める(距離そのものは最近傍のまま)。
+
+
+    Distance is in the input coordinate units.
     """
     k = require_int_param(k, "k", "signed_surface_distance", minimum=1)
     from scipy.spatial import cKDTree

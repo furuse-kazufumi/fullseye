@@ -19,6 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 行 <code style="color:#22d3bf">min(int(b*W), W-1)</code>。</p>
 <p style="margin:2px 0 2px 12px">• region 為空時為 1.0(意為「最大距離」。與 <code style="color:#22d3bf">hx_distance_pc</code> 的空=0 相反,需注意)。</p>
 <p>查詢點在 region 內側時為 0。距離轉換對整幅影像計算,作為 1 個點的查詢較重, 但值是嚴格的像素間距離(不是 <code style="color:#22d3bf">hx_distance_pc</code> 那樣的頂點近似)。只需判斷是否包含時用 <code style="color:#22d3bf">hx_test_region_point</code>。</p>
+<p>空區域會發出警告並回傳原有佔位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
