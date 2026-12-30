@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">cv_cc_count — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;cv_cc_count&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名选项</b>  <code style="color:#22d3bf">check_connectivity</code>. 角接触改变数量时报告两种计数。<code style="color:#22d3bf">fullseye.apply(image, &quot;cv_cc_count&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;cv_cc_count&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">connection</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:仅在链中(<code style="color:#22d3bf">lbl_cv_cc_count</code>)。相邻阶段也在 GPU 上的流水线中,数据留在 GPU 上运行。单独调用即使 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 也在 CPU 上运行(实测:单独运行赢不了 CPU)</p>
 <p><img src="fig/cv_cc_count.png" alt="cv_cc_count: input → output"></p>

@@ -101,7 +101,7 @@ _OWN = frozenset(("api.py", "engine.py", "backend_safe.py", "fslib.py", "backend
                   "misfit.py", "opassist.py", "ops.py", "backends_auto.py", "backends_xldgeom.py",
                   "backends_halcon_ext.py", "accel_label.py", "match3d.py", "objmodel3d.py", "regionprops3d.py",
                   "measure3d.py", "objtable.py", "contourfeat.py", "backends_regions2.py", "backends_regions3.py",
-                  "shapestats.py", "image_gray.py"))
+                  "shapestats.py", "image_gray.py", "blob2d.py"))
 
 
 def _caller():
@@ -170,6 +170,7 @@ def measurement(name, why, why_ja, *, returned=None, recovery=None, once=False):
     }
     _bs.record(name, why, source="measurement", slot="measurement", notice=notice)
     tell(name, notice["en"], why, once=once)
+    return notice
 
 
 def empty_region(name, why="the region is empty", why_ja="領域が空です"):

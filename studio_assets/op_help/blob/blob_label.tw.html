@@ -1,7 +1,8 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_label — BLOB <code style="color:#22d3bf">connect</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">mask</code> → <code style="color:#22d3bf">labels2d</code></p>
-<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;np.ndarray&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import blob2d; blob2d.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8) -&gt; &#x27;np.ndarray&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsblob.get(&quot;blob_label&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8, *, check_connectivity: &#x27;bool&#x27; = False) -&gt; &#x27;np.ndarray&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import blob2d; blob2d.blob_label(region: &#x27;Any&#x27;, connectivity: &#x27;int&#x27; = 8, *, check_connectivity: &#x27;bool&#x27; = False) -&gt; &#x27;np.ndarray&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsblob.get(&quot;blob_label&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名選項</b>  <code style="color:#22d3bf">connectivity</code> (4, 8), <code style="color:#22d3bf">check_connectivity</code>. 角接觸改變數量時報告兩種計數。<code style="color:#22d3bf">fullseye.apply(image, &quot;blob_label&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;blob_label&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:僅在鏈中(許可清單中的機械式 GPU 路徑,CuPy)。僅當相鄰階段也在許可清單中時才留在 GPU 上執行。單獨呼叫在 CPU 上執行</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>將二值區域劃分為連通分量，回傳 <code style="color:#22d3bf">int32</code> 的標籤影像(背景 0，物體 1..n)。</p>
@@ -19,6 +20,7 @@
 <p>&gt;&gt;&gt; m = np.zeros((6, 9), 布林); m[1:4, 1:4] = 真； m[1:4, 5:8] = 真</p>
 <p>&gt;&gt;&gt; int(blob_label(m).max())</p>
 <p>2</p>
+<p>角接觸改變數量時，check_connectivity=True 報告兩種計數。把標籤傳給 object_table 量測各零件。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -566,11 +566,11 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 ## Einen Operator finden
 
-**4,082 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
+**4,083 Operator-Notizen** (Aufrufform, Typvertrag, HALCON-Pendant, Literatur, Provenienz) und **73 Familien-Leitfäden**. Einstiegspunkte nach Dimension:
 
-**Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3110/3110, Fassade `fullseye.<name>` 878/1789 — **die Fassade ist erst zur Hälfte abgedeckt**.
+**Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3111/3111, Fassade `fullseye.<name>` 881/1792 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4082 Notizen verweisen **3988** auf mindestens ein lauffähiges Beispiel (94 ohne), **3896** haben einen Nutzungsabschnitt ab 120 Zeichen (186 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4082.
+**Gemessener Inhalt**: von 4083 Notizen verweisen **3988** auf mindestens ein lauffähiges Beispiel (95 ohne), **3897** haben einen Nutzungsabschnitt ab 120 Zeichen (186 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4083.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|
@@ -584,7 +584,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 | `annotate` | 59 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
 | `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
-| `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
+| `mv` | 48 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
 | `generative` | 42 | [INDEX](ops/generative/INDEX.md) · [guide](ops/generative/guides/generative_art.md) |
@@ -866,7 +866,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## Dokumentkarte — alle 374
 
-Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 4,082 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
+Die vollständige Karte, damit **kein Dokument vom Index aus unerreichbar ist** (die 4,083 Operator-Notizen und 73 Familien-Leitfäden unter `docs/ops/` über den Operator-Abschnitt oben; Artikel über [articles/](articles/README.md)). **Die Texte sind überwiegend japanisch.**
 
 **Getting started**(13)
 

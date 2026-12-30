@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">area_center_gray — MV <code style="color:#22d3bf">gray</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">full_scale</code>. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。<code style="color:#22d3bf">fullseye.apply(image, &quot;area_center_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;area_center_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">area_center_gray</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
@@ -19,7 +20,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
 <p><a style="color:#22d3bf" href="opmv:map_image">map_image</a> · <a style="color:#22d3bf" href="opmv:rectify_to_world_plane">rectify_to_world_plane</a> · <a style="color:#22d3bf" href="opmv:change_radial_distortion_image">change_radial_distortion_image</a> · <a style="color:#22d3bf" href="opmv:find_ncc_models">find_ncc_models</a> · <a style="color:#22d3bf" href="opmv:run_bg_esti">run_bg_esti</a> · <a style="color:#22d3bf" href="opmv:give_bg_esti">give_bg_esti</a> · <a style="color:#22d3bf" href="opmv:update_bg_esti">update_bg_esti</a> · <a style="color:#22d3bf" href="opmv:classify_class_gmm">classify_class_gmm</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">gray</code>)</h3>
-<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
+<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:gray_features">gray_features</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: image_gray.py — MV operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

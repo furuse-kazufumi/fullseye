@@ -619,6 +619,12 @@ def _child_main(tmp: str) -> int:
         try:
             import warnings
             capture_volume_warning = job.get("key") == "mesh_volume"
+            capture_measurements = job.get("measurement_notices", False)
+            if capture_measurements:
+                import backend_safe
+                from operator_options import sample_units
+
+                notice_mark = backend_safe.mark()
             with warnings.catch_warnings(record=capture_volume_warning) as recorded:
                 warnings.simplefilter("ignore")
                 if capture_volume_warning:
@@ -627,6 +633,9 @@ def _child_main(tmp: str) -> int:
                     from .tables import decode_geometry
 
                     result = decode_geometry(job["geometry_reader"], args[0], in_dir)
+                elif capture_measurements:
+                    with sample_units(job.get("sample_info")):
+                        result = _call_ledger_op(job, args, kwargs)
                 else:
                     result = _call_ledger_op(job, args, kwargs)
             elapsed = time.monotonic() - started
@@ -655,6 +664,10 @@ def _child_main(tmp: str) -> int:
                     os.makedirs(out_dir, exist_ok=True)
                     reply = {"id": jid, "phase": "done", "ok": True, "value": encode_tree(result, out_dir),
                              "elapsed_s": elapsed}
+                    if capture_measurements:
+                        reply["measurement_notices"] = [
+                            {k: event[k] for k in ("name", "source", "error", "notice")}
+                            for event in backend_safe.events_since(notice_mark) if event.get("notice")]
                     if recorded:
                         reply["warnings"] = [safe_exception_detail(record.message, roots=error_roots,
                                                                    include_type=False, max_chars=300)
@@ -990,6 +1003,8 @@ class OpWorker:
                     info = {"elapsed_s": float(reply.get("elapsed_s", 0.0))}
                     if reply.get("warnings"):
                         info["warnings"] = reply["warnings"]
+                    if reply.get("measurement_notices"):
+                        info["measurement_notices"] = reply["measurement_notices"]
                     return value, info
             finally:
                 shutil.rmtree(in_dir, ignore_errors=True)

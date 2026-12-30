@@ -311,7 +311,13 @@ def test_f10_save_result_writes_pipeline_output_not_the_view(app, win, tmp_path,
     import imgio
     w, model = win
     _apply(w, "otsu (0.5, 0.5)")
-    w._set_display_mode("region overlay"); app.processEvents()
+    w._set_display_mode("region overlay")
+    # Apply の描画が終わってから確認する。 / Inspect the view after the Apply worker finishes.
+    deadline = time.monotonic() + 5
+    while w._run_controller.running and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(.01)
+    assert not w._run_controller.running
     st = w._state
     assert st["result"].shape != st["raw"].shape          # the view is RGB, the output 2-D
     out = tmp_path / "r.png"

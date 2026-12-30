@@ -16,6 +16,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 - **データ種**: `image2d` → `table`
 - **呼び出し**: `import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)` (実装を直接呼ぶなら `import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)`、台帳から引くなら `opsmv.get("area_center_gray")`)
+- **名前付き選択肢**  `full_scale`. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。
+  `fullseye.apply(image, "area_center_gray", params={...})` · `{"op": "area_center_gray", "params": {...}}` · `--params`
 - **HALCON 相当**: `area_center_gray`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 
@@ -54,7 +56,7 @@ above it also trigger a warning. Floating-point input needs an explicit full sca
 
 ## 同カテゴリ(`gray`)
 
-[atan2_image](atan2_image.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md) · [get_grayval_contour_xld](get_grayval_contour_xld.md)
+[atan2_image](atan2_image.md) · [gray_features](gray_features.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md) · [get_grayval_contour_xld](get_grayval_contour_xld.md)
 
 ---
 *Provenance: image_gray.py — MV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

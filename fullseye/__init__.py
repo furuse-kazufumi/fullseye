@@ -728,6 +728,9 @@ with warnings.catch_warnings():
         psf_from_opd, psf_field_grid, through_focus_mtf, distortion_map, render_through_lens, defect_dataset,
         calibration_views,
     )
+    from blob2d import blob_label  # noqa: E402,F401
+    from image_gray import area_center_gray, gray_features  # noqa: E402,F401
+
     # Public coordinate/projection utilities that complement the typed omni360 ledger ops.
     from omni360 import (  # noqa: E402,F401
         anaglyph_preview, cubemap_to_dir, dir_to_cubemap, dir_to_equirect,
@@ -890,7 +893,7 @@ class _OpNamespace:
 
         _call.__name__ = name
         _call.__qualname__ = "fullseye.op." + name
-        body = op.doc or ""
+        body = op.doc or getattr(op.fn, "__doc__", None) or ""
         if not body:
             runtime = RT.get(op.name)
             body = getattr(runtime, "__doc__", None) or ""
@@ -1499,6 +1502,7 @@ __all__ = [
     "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
     "group_labelimage", "group_label_convert",
     "object_table", "object_select", "object_items", "object_suggest", "object_learn", "object_judge",
+    "blob_label", "area_center_gray", "gray_features",
     "mt_space", "mt_distance", "mt_items", "mt_limit", "mt_ranges", "mt_optimize",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "mesh_decimate_preserving", "pc_density", "pc_poisson_disk", "pc_fill_sparse",

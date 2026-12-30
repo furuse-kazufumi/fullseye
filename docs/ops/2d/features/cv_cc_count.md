@@ -16,6 +16,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "cv_cc_count", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `check_connectivity`. 対角の接触で個数が変わる場合に両方の個数を知らせる。
+  `fullseye.apply(image, "cv_cc_count", params={...})` · `{"op": "cv_cc_count", "params": {...}}` · `--params`
 - **HALCON 相当**: `connection`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: 鎖の中だけ(`lbl_cv_cc_count`)。隣の段も GPU のパイプラインでは GPU に載せたまま走る。単独の呼び出しは `device="cuda"` でも CPU(単独では CPU に勝たないと実測した)
 

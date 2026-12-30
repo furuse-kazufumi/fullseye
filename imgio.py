@@ -211,7 +211,11 @@ def _grey_weights(method, weights):
         if weights is not None:
             raise ValueError("grey weights require method='custom'")
         return _GREY_WEIGHTS[method]
-    w = np.asarray(weights, dtype=np.float64)
+    w = np.asarray(weights)
+    if (w.dtype.kind not in "iuf" or (isinstance(weights, (tuple, list))
+                                    and any(isinstance(x, (bool, np.bool_)) for x in weights))):
+        raise ValueError("grey weights must be three finite nonnegative RGB coefficients summing to 1")
+    w = w.astype(np.float64, copy=False)
     if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or not np.isclose(
             w.sum(), 1.0, rtol=0.0, atol=1e-12):
         raise ValueError("grey weights must be three finite nonnegative RGB coefficients summing to 1")
@@ -899,16 +903,24 @@ def _to01_by_depth(im):
     return np.clip(a.astype(np.float64), 0.0, 1.0)
 
 
-def _pil_read01(source, color: bool):
+def _remember_sample_format(info, dtype):
+    if info is not None:
+        from operator_options import sample_format
+
+        info.update(sample_format(dtype, normalized=True))
+
+
+def _pil_read01(source, color: bool, sample_info=None):
     """Open *source* (a path or a binary file) with Pillow, honour the EXIF orientation, return float64 [0, 1]."""
     from PIL import Image, ImageOps
     with Image.open(source) as im:
         tags = getattr(im, "tag_v2", None) or {}
         bits, kind = (int((*np.ravel(tags.get(tag, default)), 0)[0]) for tag, default in ((258, 0), (339, 1)))
-        return _pil_to01(ImageOps.exif_transpose(im), color, {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)))
+        return _pil_to01(ImageOps.exif_transpose(im), color,
+                         {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)), sample_info)
 
 
-def _pil_to01(im, color: bool, stored=None):
+def _pil_to01(im, color: bool, stored=None, sample_info=None):
     """A picture opened by Pillow as float64 [0, 1], with the rules of the OpenCV path.
 
     ``convert("L")`` and ``convert("RGB")`` clip samples above 255, so without OpenCV a 16-bit picture was read as solid white.
@@ -921,8 +933,12 @@ def _pil_to01(im, color: bool, stored=None):
             a = a.astype(np.int32).view(np.uint32) if stored is np.uint32 else a.astype(stored)
         elif a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
             a = a.astype(np.uint16)                 # 16-bit samples in a 32-bit box (mode "I" of older Pillow)
+        _remember_sample_format(sample_info, a.dtype)
         grey = _to01_by_depth(a)
         return np.repeat(grey[:, :, None], 3, axis=2) if color else grey
+    _remember_sample_format(sample_info, np.uint8)
+    if sample_info is not None and not color and im.mode not in ("L", "1"):
+        sample_info["grey_method"] = "bt601_pillow"
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
@@ -971,7 +987,7 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
 
-def _deep_planar_file(path: str):
+def _deep_planar_file(path: str, sample_info=None):
     """:func:`raster._deep_planar_tiff` for a file; ``None`` at once for anything but a TIFF."""
     with open(path, "rb") as fh:
         if fh.read(2) not in (b"II", b"MM"):
@@ -979,10 +995,10 @@ def _deep_planar_file(path: str):
         fh.seek(0)
         data = fh.read()
     import raster
-    return raster._deep_planar_tiff(data, path)
+    return raster._deep_planar_tiff(data, path, sample_info=sample_info)
 
 
-def _load_via_fallback(path: str, color: bool):
+def _load_via_fallback(path: str, color: bool, sample_info=None):
     """Decode a file OpenCV could *see* but not decode (a 16-bit / float TIFF, a
     PFM, ...) via the bit-depth-preserving `raster` reader, then Pillow. Returns
     float64 [0, 1]. Raises a clear ValueError if no backend can decode it."""
@@ -991,6 +1007,7 @@ def _load_via_fallback(path: str, color: bool):
         import raster
         arr, meta = raster.read_raster(path, keep_dtype=True)
         f = raster.to01(arr, meta)
+        _remember_sample_format(sample_info, arr.dtype)
     except FileNotFoundError:
         raise
     except Exception:
@@ -998,7 +1015,7 @@ def _load_via_fallback(path: str, color: bool):
     if f is None:
         try:
             from PIL import Image, ImageOps
-            return _pil_read01(path, color)   # honour EXIF orientation
+            return _pil_read01(path, color, sample_info)   # honour EXIF orientation
         except FileNotFoundError:
             raise
         except Exception:
@@ -1037,7 +1054,7 @@ def _file_is_color(path: str) -> bool:
     return channels >= 3
 
 
-def load(path: str, color: bool = False, *, method=None, weights=None):
+def load(path: str, color: bool = False, *, method=None, weights=None, _sample_info=None):
     """Load *path* as float64 [0, 1] (grayscale by default).
 
     8-bit PNG/JPG go through OpenCV (or Pillow) divided by 255 — the contract the
@@ -1073,7 +1090,11 @@ def load(path: str, color: bool = False, *, method=None, weights=None):
         if color:
             raise ValueError("load: grey method and weights require a grayscale result")
         w = _grey_weights(method, weights)
-        return ensure_gray(load(path, color=True), weights=w)
+        result = ensure_gray(load(path, color=True, _sample_info=_sample_info), weights=w)
+        if _sample_info is not None:
+            _sample_info["grey_method"] = method or ("custom" if weights is not None else "bt601")
+            _sample_info["grey_weights"] = list(w)
+        return result
     # ★2026-09-20(GenSpark 第 18 報 N78): 無い・ディレクトリ・読めない、が全部同じ文だった。
     if not isinstance(path, (str, os.PathLike)) or not os.fspath(path):
         raise TypeError("load: path must be a non-empty str or os.PathLike, got %r" % (path,))
@@ -1093,8 +1114,10 @@ def load(path: str, color: bool = False, *, method=None, weights=None):
         raise OSError("load: cannot read %r (%s); check file permissions and run `fullseye doctor`"
                       % (path, exc)) from exc
     _check_jpeg_complete(path)                  # before ANY backend touches it
-    planar = _deep_planar_file(path)
+    planar = _deep_planar_file(path, _sample_info)
     if planar is not None:
+        if _sample_info is not None and not color:
+            _sample_info["grey_method"] = "bt601"
         return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
@@ -1109,11 +1132,15 @@ def load(path: str, color: bool = False, *, method=None, weights=None):
         if im is not None:
             if color:
                 im = im[:, :, ::-1]
+            _remember_sample_format(_sample_info, im.dtype)
+            if _sample_info is not None and not color:
+                _sample_info["grey_method"] = ("decoder_luma" if path.lower().endswith((".jpg", ".jpeg", ".jpe"))
+                                               else "bt601_opencv")
             return _to01_by_depth(im)
-        return _load_via_fallback(path, color)  # present -> undecodable by cv2
+        return _load_via_fallback(path, color, _sample_info)  # present -> undecodable by cv2
     try:
         from PIL import Image, ImageOps
-        return _pil_read01(path, color)   # honour EXIF orientation
+        return _pil_read01(path, color, _sample_info)   # honour EXIF orientation
     except Exception as e:  # pragma: no cover
         raise ValueError("cannot decode image: %s (%s)" % (path, e))
 

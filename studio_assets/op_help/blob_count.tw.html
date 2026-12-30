@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">blob_count — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼叫</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;blob_count&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一張圖 + 兩個純量旋鈕 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名選項</b>  <code style="color:#22d3bf">check_connectivity</code>. 角接觸改變數量時報告兩種計數。<code style="color:#22d3bf">fullseye.apply(image, &quot;blob_count&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;blob_count&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 對應</b>:<code style="color:#22d3bf">count_obj</code>(其含義與參數可參考 HALCON 手冊)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:僅在鏈中(<code style="color:#22d3bf">lbl_blob_count</code>)。相鄰階段也在 GPU 上的管線中,資料留在 GPU 上執行。單獨呼叫即使 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 也在 CPU 上執行(實測:單獨執行贏不了 CPU)</p>
 <p><img src="fig/blob_count.png" alt="blob_count: input → output"></p>

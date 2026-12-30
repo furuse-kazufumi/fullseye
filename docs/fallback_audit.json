@@ -143,7 +143,7 @@
     {
       "module": "blob2d.py",
       "function": "_convex_area",
-      "line": 327,
+      "line": 336,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -152,7 +152,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 702,
+      "line": 711,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -161,7 +161,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 726,
+      "line": 735,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",

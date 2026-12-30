@@ -35483,6 +35483,16 @@
    "ko": "WAV 한 채널에서 주파수별 진폭이 시간에 따라 어떻게 변하는지 측정합니다.",
    "de": "Misst in einem WAV-Kanal, wie sich die Amplitude jeder Frequenz mit der Zeit ändert.",
    "hi": "WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।"
+  },
+  "mv/gray_features": {
+   "fp": "2d0dc54d4bed",
+   "ja": "一つの領域の灰色値の平均、標準偏差、最小、最大、中央値、画素数を測る。",
+   "en": "Measure the mean, deviation, minimum, maximum, median and pixel count of one grayscale region.",
+   "zh": "测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。",
+   "tw": "量測單一灰階區域的平均、標準差、最小值、最大值、中位數與像素數。",
+   "ko": "한 회색조 영역의 평균, 표준편차, 최솟값, 최댓값, 중앙값, 화소 수를 측정한다.",
+   "de": "Misst Mittelwert, Standardabweichung, Minimum, Maximum, Median und Pixelanzahl einer Grauwertregion.",
+   "hi": "एक ग्रेस्केल क्षेत्र का माध्य, मानक विचलन, न्यूनतम, अधिकतम, माध्यिका और पिक्सेल संख्या मापता है।"
   }
  }
 }

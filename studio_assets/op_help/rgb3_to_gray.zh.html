@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">rgb3_to_gray — 2D <code style="color:#22d3bf">color</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">color</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;rgb3_to_gray&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名选项</b>  <code style="color:#22d3bf">method</code> (bt601, bt709, mean, custom), <code style="color:#22d3bf">weights</code>. 执行记录显示实际使用的灰度公式和边界规则。<code style="color:#22d3bf">fullseye.apply(image, &quot;rgb3_to_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;rgb3_to_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">rgb3_to_gray</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:仅在链中(许可列表中的机械式 GPU 路径,CuPy)。仅当相邻阶段也在许可列表中时才留在 GPU 上运行。单独调用在 CPU 上运行</p>
 <p><img src="fig/rgb3_to_gray.png" alt="rgb3_to_gray: input → output"></p>

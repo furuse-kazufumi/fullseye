@@ -16,6 +16,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "mean_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "mean_image", params={...})` · `{"op": "mean_image", "params": {...}}` · `--params`
 - **HALCON 相当**: `mean_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`mean_image@twin`、`device="cuda"` で高速経路)
 

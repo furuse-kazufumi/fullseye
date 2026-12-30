@@ -55,6 +55,8 @@ def add_parser(sub) -> None:
     kind.add_argument("--labels", action="store_true", help="the file is a label image, whatever it looks like")
     kind.add_argument("--threshold", type=float, metavar="T", help="the file is a grey picture: take what is brighter than T (0 to 1)")
     p.add_argument("--connectivity", type=int, choices=(4, 8), default=8, help="for a mask: do corners connect? (default 8 = yes)")
+    p.add_argument("--check-connectivity", action="store_true", help="report both counts if corner contacts change them")
+    p.add_argument("--full-scale", type=float, help="sensor white level in stored grayscale sample units")
     p.add_argument("--good", type=_numbers(0, True), metavar="N,N", help="with --bad: propose a condition that keeps these regions")
     p.add_argument("--bad", type=_numbers(0, True), metavar="N,N", help="and drops these")
     p.add_argument("--turned", action="store_true", help="with --good and --bad: the parts lie in any direction, use only items that turning does not change")
@@ -99,6 +101,8 @@ def _to_labels(data: np.ndarray, a, say) -> np.ndarray:
         if a.threshold is None and not (data[..., :1] == data[..., 1:3]).all():
             raise ValueError("%s is a colour picture, not a label image: make a mask first, or give --threshold" % a.inp)
         full = _white(data)
+        if a.threshold is not None:
+            say("RGB to grey for thresholding uses the arithmetic mean of the channels")
         data = data[..., :3].mean(-1) if a.threshold is not None else data[..., 0]
     else:
         full = _white(data)
@@ -126,9 +130,13 @@ def _to_labels(data: np.ndarray, a, say) -> np.ndarray:
                                  "give --threshold, or --labels if it is one" % a.inp)
     if data.dtype == bool:
         if data.ndim == 3:
+            if a.check_connectivity:
+                raise ValueError("--check-connectivity compares 2-D masks")
             from scipy import ndimage
             return ndimage.label(data, np.ones((3, 3, 3)))[0].astype(np.int32)
-        return blob_label(data, a.connectivity)
+        return blob_label(data, a.connectivity, check_connectivity=a.check_connectivity)
+    if a.check_connectivity:
+        raise ValueError("--check-connectivity requires a binary mask or --threshold")
     return data
 
 
@@ -292,9 +300,16 @@ def _run(a) -> int:
         a.usage_error("--turned belongs to --good and --bad")
     if a.touch and a.area is None:
         a.usage_error("--touch belongs to --area")
+    if a.full_scale is not None and (a.where or a.good is not None):
+        a.usage_error("--full-scale goes with the grey feature table. Pass --image and --features gray.")
     _check_outputs(a)
     notes: list = []
+    from backend_safe import events_since, mark
+    from fullseye.misfit import notes as measurement_notes
+
+    start = mark()
     labels = _to_labels(_samples(a.inp), a, notes.append)
+    notes.extend(measurement_notes(events_since(start), a.lang))
     picture = _samples(a.image) if a.image else None
     features = a.features or None
     if a.good is not None:
@@ -321,13 +336,15 @@ def _run(a) -> int:
         total = "%d kept, %d dropped" % (len(found["labels"]), len(found["dropped"]))
     else:
         found = None
-        table = object_table(labels, image=picture, features=features or "basic circularity elongation orientation_deg", spacing=a.spacing, only=only, sort=a.sort)
+        table = object_table(labels, image=picture, features=features or "basic circularity elongation orientation_deg", spacing=a.spacing, only=only, sort=a.sort, full_scale=a.full_scale)
         kept = labels if only is None else np.where(np.isin(labels, table["label"]), labels, 0)
         total = "%d region%s" % (table["n"], "" if table["n"] == 1 else "s")
         notes += table["notes"]
     _write_all([(path, encode(path, what)) for path, encode, what in ((a.table, _table_bytes, table), (a.out, _labels_bytes, kept)) if path])
     if a.json:
         answer = {"labels": table["label"], "table": {n: table[n] for n in table["columns"]}, "units": table["units"], "notes": notes}
+        if "saturation" in table:
+            answer.update(saturation=table["saturation"], full_scale=table["full_scale"])
         if found is not None:
             answer.update(condition=found["condition"], dropped=found["dropped"], undecided=found["undecided"], reasons=found["reasons"])
         print(json.dumps(_plain(answer), ensure_ascii=False))

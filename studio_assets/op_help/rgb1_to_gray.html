@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">rgb1_to_gray — 2D <code style="color:#22d3bf">color</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">color</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;rgb1_to_gray&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">method</code> (bt601, bt709, mean, custom), <code style="color:#22d3bf">weights</code>. 実行記録には使用した濃淡変換式と境界規則を表示する。<code style="color:#22d3bf">fullseye.apply(image, &quot;rgb1_to_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;rgb1_to_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">rgb1_to_gray</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <p><img src="fig/rgb1_to_gray.png" alt="rgb1_to_gray: input → output"></p>

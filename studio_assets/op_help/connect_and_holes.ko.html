@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">connect_and_holes — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;connect_and_holes&quot;, a=0.5, b=0.5)</code>(2-D 는 이미지 1 장 + 스칼라 노브 2 개 <code style="color:#22d3bf">a,b∈[0,1]</code> 모델)</p>
+<p style="margin:2px 0 2px 12px">• <b>이름 있는 선택 항목</b>  <code style="color:#22d3bf">check_connectivity</code>. 모서리 접촉으로 개수가 달라질 때 두 결과를 보고한다. <code style="color:#22d3bf">fullseye.apply(image, &quot;connect_and_holes&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;connect_and_holes&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 대응</b>: <code style="color:#22d3bf">connect_and_holes</code>(의미·매개변수는 HALCON 레퍼런스가 참고가 됩니다)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 체인 안에서만(<code style="color:#22d3bf">lbl_connect_and_holes</code>). 이웃 단계도 GPU인 파이프라인에서는 GPU에 올린 채 실행된다. 단독 호출은 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 여도 CPU(실측: 단독으로는 CPU를 이기지 못함)</p>
 <p><img src="fig/connect_and_holes.png" alt="connect_and_holes: input → output"></p>

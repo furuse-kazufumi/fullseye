@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4076,
- "n_notes": 4082,
+ "n_ops": 4077,
+ "n_notes": 4083,
  "notes": {
   "vol_dilate": [
    {
@@ -34001,6 +34001,16 @@
     "out": "signal",
     "halcon": "get_grayval_contour_xld",
     "path": "docs/ops/mv/gray/get_grayval_contour_xld.md"
+   }
+  ],
+  "gray_features": [
+   {
+    "op": "gray_features",
+    "dim": "mv",
+    "category": "gray",
+    "in": "image2d",
+    "out": "table",
+    "path": "docs/ops/mv/gray/gray_features.md"
    }
   ],
   "gray_histo": [

@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">median_separate — 2D <code style="color:#22d3bf">rank</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;median_separate&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名选项</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). 执行记录显示实际使用的灰度公式和边界规则。<code style="color:#22d3bf">fullseye.apply(image, &quot;median_separate&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;median_separate&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">median_separate</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(<code style="color:#22d3bf">median_separate</code>,<code style="color:#22d3bf">device=&quot;cuda&quot;</code> 走快速路径)</p>
 <p><img src="fig/median_separate.png" alt="median_separate: input → output"></p>

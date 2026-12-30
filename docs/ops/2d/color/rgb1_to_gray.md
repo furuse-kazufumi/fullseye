@@ -16,6 +16,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 - **データ種**: `color` → `image`
 - **呼び出し**: `fullseye.apply(img, "rgb1_to_gray", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `method` (bt601, bt709, mean, custom), `weights`. 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "rgb1_to_gray", params={...})` · `{"op": "rgb1_to_gray", "params": {...}}` · `--params`
 - **HALCON 相当**: `rgb1_to_gray`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

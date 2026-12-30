@@ -1,8 +1,8 @@
 {
- "n_ops": 4076,
+ "n_ops": 4077,
  "tiers": {
   "color": 12,
-  "ledger": 3110,
+  "ledger": 3111,
   "nary": 17,
   "registry": 937
  },
@@ -15736,6 +15736,20 @@
     "signal",
     "signal",
     "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "gray_features",
+   "halcon": "",
+   "in_sort": "image",
+   "out_sort": "table",
+   "category": "gray",
+   "tier": "ledger",
+   "ledger": "opsmv",
+   "dim": "mv",
+   "in_sorts": [
+    "image"
    ],
    "gpu_tier": "suitable"
   },

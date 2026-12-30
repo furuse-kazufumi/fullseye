@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">rgb3_to_gray — 2D <code style="color:#22d3bf">color</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">color</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;rgb3_to_gray&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">method</code> (bt601, bt709, mean, custom), <code style="color:#22d3bf">weights</code>. Das Ausführungsprotokoll zeigt die Grauwertformel und die Randregel. <code style="color:#22d3bf">fullseye.apply(image, &quot;rgb3_to_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;rgb3_to_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">rgb3_to_gray</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nur innerhalb einer Kette (mechanischer GPU-Pfad aus der Allow-List, CuPy). Bleibt nur auf der GPU, wenn auch die Nachbarstufe auf der Allow-List steht. Ein Einzelaufruf läuft auf der CPU</p>
 <p><img src="fig/rgb3_to_gray.png" alt="rgb3_to_gray: input → output"></p>

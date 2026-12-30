@@ -923,9 +923,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4082 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4083 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 8 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 8 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 48 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -5464,7 +5464,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `capture_degrade` `image2d → image2d` GPU: none — Apply capture degradation (illumination, blur, sensor noise) to a reflectance image (`image2d`). · examples: `poc_symbol_lot_ocr`, `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 - `render_symbol` `table → image2d` GPU: none — Render a symbol (1-D widths or a 2-D module grid) as the reflectance image of a plane (`image2d`). · examples: `poc_symbol_package_1d`, `poc_symbol_part_dpm`
 
-### mv (47 ops / 10 categories)
+### mv (48 ops / 10 categories)
 
 #### mv / classify (12)
 - `classify_class_gmm` (halcon: `classify_class_gmm`) `table × matrix → table` GPU: none — Return the class with the largest posterior for each row under a Gaussian mixture model. · examples: `machine_vision_tour`, `poc_real_typewritten_ocr`, `poc_surface_defect_classifiers`
@@ -5488,10 +5488,11 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `find_ncc_models` (halcon: `find_ncc_models`) `table × image2d → table` GPU: none — Find one or more NCC models in one image. · examples: `machine_vision_tour`, `poc_real_stereo_multiscanline`
 - `points_lepetit` (halcon: `points_lepetit`) `image2d → keypoints` GPU: none — Detect interest points by comparing opposite pairs on a circle (the Lepetit-Fua detector). · examples: `machine_vision_tour`, `poc_real_chessboard_undistort`, `poc_real_stereo_multiscanline`
 
-#### mv / gray (5)
+#### mv / gray (6)
 - `area_center_gray` (halcon: `area_center_gray`) `image2d → table` GPU: none — Return the gray-weighted mass and centroid `(row, col)`. · examples: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `atan2_image` (halcon: `atan2_image`) `image2d × image2d → image2d` GPU: none — Return the per-pixel `atan2(image1, image2)` of two images in radians. · examples: `machine_vision_tour`, `poc_real_bg_kalman_tracking`
 - `get_grayval_contour_xld` (halcon: `get_grayval_contour_xld`) `image2d × keypoints → signal` GPU: none — Read gray values along a contour by interpolation into one signal. · examples: `machine_vision_tour`
+- `gray_features` `image2d → table` GPU: none — Measure the mean, deviation, minimum, maximum, median and pixel count of one grayscale region.
 - `gray_histo` (halcon: `gray_histo`) `image2d → table` GPU: none — Return the gray-value histogram as absolute and relative frequencies. · examples: `machine_vision_tour`, `poc_real_typewritten_ocr`
 - `gray_projections` (halcon: `gray_projections`) `image2d → table` GPU: none — Return the mean gray value per row and per column. · examples: `machine_vision_tour`, `poc_real_typewritten_ocr`
 

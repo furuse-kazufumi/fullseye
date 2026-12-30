@@ -1,4 +1,4 @@
-# MV operator help — 47 ops in 10 categories
+# MV operator help — 48 ops in 10 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/mv/<category>/<op>.md` を走査。
 
@@ -20,9 +20,9 @@
 
 [create_ncc_model](detect/create_ncc_model.md) · [find_ncc_models](detect/find_ncc_models.md) · [points_lepetit](detect/points_lepetit.md)
 
-### gray (5)
+### gray (6)
 
-[area_center_gray](gray/area_center_gray.md) · [atan2_image](gray/atan2_image.md) · [get_grayval_contour_xld](gray/get_grayval_contour_xld.md) · [gray_histo](gray/gray_histo.md) · [gray_projections](gray/gray_projections.md)
+[area_center_gray](gray/area_center_gray.md) · [atan2_image](gray/atan2_image.md) · [get_grayval_contour_xld](gray/get_grayval_contour_xld.md) · [gray_features](gray/gray_features.md) · [gray_histo](gray/gray_histo.md) · [gray_projections](gray/gray_projections.md)
 
 ### morphology (9)
 

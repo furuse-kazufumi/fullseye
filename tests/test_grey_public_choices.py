@@ -1,0 +1,303 @@
+"""公開ヘルプの選択肢と通知を入口ごとに検証する。 / Exercise public choices and notices at their entrances."""
+
+import json
+import sys
+import warnings
+
+import numpy as np
+import pytest
+
+import backend_safe
+import fullseye as fs
+import imgevolve
+import imgio
+import operator_options
+from engine import load_pipeline
+from fullseye.mcp import Catalog, call_tool
+from fullseye.mcp.handles import HandleStore
+from fullseye.mcp.server import ArgError
+from studio import PipelineModel
+
+
+_MASK = np.eye(4)
+_IMAGE = np.arange(25, dtype=np.float64).reshape(5, 5) / 255
+_COLOUR = np.eye(3)[None, :, :].repeat(3, axis=0)
+_RAIL = np.array([[7.0, 8.0], [1.0, 7.0]])
+_CASES = {
+    **{name: (_IMAGE, "image", {"border": "constant"}, None) for name in operator_options.SMOOTHING},
+    **{name: (_COLOUR, "color", {"method": "custom", "weights": [.5, .25, .25]}, None)
+       for name in operator_options.COLOUR},
+    **{name: (_MASK, "region", {"check_connectivity": True}, "4-connected count is 4, 8-connected count is 1")
+       for name in backend_safe._COUNT_OPS},
+    "blob_label": (_MASK, "region", {"connectivity": 4, "check_connectivity": True}, "4-connected count is 4"),
+    "gray_features": (_RAIL, "image", {"full_scale": 7}, "lower bound"),
+    "area_center_gray": (_RAIL, "image", {"full_scale": 7}, "lower bound"),
+    "object_table": (np.array([[7, 7], [4, 4]]), "labels2d",
+                     {"full_scale": 7, "features": "gray", "image": _RAIL.tolist()}, "lower bound"),
+}
+
+
+def _same(actual, expected):
+    if isinstance(expected, dict):
+        for key, val in expected.items():
+            _same(actual[key], val)
+    elif isinstance(expected, np.ndarray) or isinstance(expected, list):
+        np.testing.assert_array_equal(actual, expected)
+    else:
+        assert actual == expected
+
+
+def _ground_truth(name, value, sort, params):
+    if "border" in params:
+        direct = fs.find_op(name).fn
+        expected = direct(value, .5, .5, **params)
+        assert np.max(np.abs(expected - direct(value, .5, .5))) > 0
+        return expected
+    if sort == "color":
+        expected = np.array([[.5, .25, .25]] * len(value))
+        _same(fs.op[name](value, **params), expected)
+        return expected
+    if name == "blob_label":
+        return np.diag(np.arange(1, len(value) + 1))
+    if sort == "region":
+        return 1.0
+    if name == "gray_features":
+        return {"mean": 5.75, "area": 4.0}
+    if name == "area_center_gray":
+        return {"area": 23.0, "row": 8 / 23, "column": 15 / 23}
+    return {"label": [4, 7], "mean_gray": [4.0, 7.5], "sum_gray": [8.0, 15.0]}
+
+
+def _mcp(tool, request, store):
+    result = call_tool(tool, {**request, "vision": "none"}, Catalog.load(), store)
+    assert not result.get("isError"), result
+    return result["structuredContent"]
+
+
+@pytest.mark.parametrize("name", sorted(_CASES))
+def test_documented_choices_across_public_entrances(name, tmp_path, monkeypatch, capsys):
+    value, sort, params, wanted = _CASES[name]
+    if fs.find_op(name) is None:
+        pytest.skip("optional operator unavailable")
+    assert operator_options.schema(name).keys() <= params.keys()
+    stage = {"op": name, "params": params}
+    recipe = {"stages": [stage]}
+    recipe_path = tmp_path / "recipe.json"
+    recipe_path.write_text(json.dumps(recipe), encoding="utf-8")
+    path = tmp_path / ("input.npy" if name in operator_options.MEASUREMENT else "input.png")
+    if path.suffix == ".npy":
+        np.save(path, value, allow_pickle=False)
+    else:
+        imgio.save(path, value)
+    model = PipelineModel()
+    model.image = value
+    model.load_dict(recipe)
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=None)
+    handle = store.put(value, data_kind=sort, provenance=[])["handle"]
+    mcp_params = dict(params)
+    if name == "object_table":
+        image = store.put(_RAIL, data_kind="image", provenance=[])["handle"]
+        mcp_params["image"] = {"ref": image}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", backend_safe.FullseyeFallbackWarning)
+        expected = _ground_truth(name, value, sort, params)
+        for run in (
+            lambda: fs.apply(value, name, params=params),
+            lambda: fs.run_pipeline(value, [stage]),
+            lambda: load_pipeline(recipe_path).run(value),
+            lambda: fs.ledger[name](value, **params) if name in operator_options.LEDGER else fs.op[name](value, **params),
+        ):
+            mark = backend_safe.mark()
+            _same(run(), expected)
+            if wanted:
+                assert any(wanted in event["notice"]["en"] for event in backend_safe.events_since(mark)
+                           if event.get("notice"))
+        _same(model.output(), expected)
+        assert model.to_dict()["stages"][0]["params"] == params
+        if wanted:
+            assert wanted in " ".join(model.stage_notices(0))
+        for tool, request in (
+            ("fullseye_apply", {"op": name, "handle": handle, "params": mcp_params}),
+            ("fullseye_pipeline", {"handle": handle, "stages": [{"op": name, "params": mcp_params}]}),
+        ):
+            payload = _mcp(tool, request, store)
+            rec = payload["stages"][0] if "stages" in payload else payload
+            result_handle = rec.get("handle") or rec.get("value_handle")
+            result = store.get(result_handle)[1] if result_handle else rec["value"]
+            _same(result, expected)
+            if wanted:
+                assert any(wanted in event["notice"]["en"] for event in rec["degraded"])
+        if name in operator_options.MEASUREMENT:
+            out = tmp_path / "output.json"
+        elif name == "blob_label":
+            out = tmp_path / "output.npy"
+        else:
+            out = tmp_path / "output.png"
+        written = []
+        monkeypatch.setattr(imgevolve, "_imwrite", lambda _, result: written.append(result))
+        args = [name, str(path), str(out), "--params", json.dumps(params)]
+        monkeypatch.setattr(sys, "argv", ["fullseye", "apply", *args])
+        with warnings.catch_warnings(record=True) as notes:
+            warnings.simplefilter("always", backend_safe.FullseyeFallbackWarning)
+            assert imgevolve.main() == 0
+        if wanted:
+            assert any(wanted in str(note.message) for note in notes)
+        if out.suffix == ".npy":
+            _same(np.load(out, allow_pickle=False), expected)
+        elif out.suffix == ".json":
+            _same(json.loads(out.read_text(encoding="utf-8")), expected)
+        elif sort == "region":
+            assert capsys.readouterr().out.endswith("= 1.0\n")
+        else:
+            _same(written[0], expected)
+
+
+def test_file_sample_units_and_repeated_notices(tmp_path):
+    from PIL import Image
+
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=None)
+    for i, (dtype, scale, measured) in enumerate(
+        [(np.uint8, 255, 255), (np.uint16, 65535, 65535), (np.uint16, 65535, 4095)]
+    ):
+        path = tmp_path / f"sensor{i}.png"
+        Image.fromarray(np.full((4, 4), measured, dtype)).save(path)
+        file = _mcp("fullseye_load_image", {"path": str(path)}, store)
+        assert file["sample_info"]["dtype"] == np.dtype(dtype).name
+        assert file["sample_info"]["full_scale"] == scale
+        handle = file["handle"]
+        params = {} if measured == scale else {"full_scale": measured}
+        for _ in range(2):
+            result = _mcp("fullseye_apply", {"op": "gray_features", "handle": handle, "params": params}, store)
+            stage = result["stages"][0]
+            assert any("lower bound" in e["notice"]["en"] for e in stage["degraded"])
+            table = store.get(stage["value_handle"])[1]
+            assert table["mean"] == measured / scale
+        result = _mcp("fullseye_pipeline", {"handle": handle, "stages": [
+            {"op": "show_image"}, {"op": "gray_features", "params": params},
+        ]}, store)
+        shown, measured_stage = result["stages"]
+        assert shown["handle"] == handle
+        assert any("lower bound" in e["notice"]["en"] for e in measured_stage["degraded"])
+
+
+def test_quiet_ordinary_images_and_bounded_repetition():
+    rng = np.random.default_rng(133)
+    with warnings.catch_warnings(record=True) as notes:
+        warnings.simplefilter("always", backend_safe.FullseyeFallbackWarning)
+        for _ in range(200):
+            image = rng.integers(16, 240, (32, 32), dtype=np.uint8)
+            mask = np.zeros_like(image, dtype=bool)
+            x, y = rng.integers(0, 20, size=2)
+            mask[x:x + 10, y:y + 10] = True
+            labels = fs.blob_label(mask, check_connectivity=True)
+            assert labels.max() == 1
+            fs.object_table(labels, image, "gray")
+            fs.gray_features(image, mask)
+            fs.area_center_gray(image, mask)
+            fs.apply(np.repeat((image / 255)[..., None], 3, axis=2), "rgb1_to_gray")
+            fs.apply(image / 255, "mean_image")
+        assert not notes
+        for _ in range(100):
+            fs.blob_label(_MASK, check_connectivity=True)
+        assert 1 <= len(notes) <= 3
+        notes.clear()
+        for n in (2, 3, 5):
+            fs.blob_label(np.eye(n), check_connectivity=True)
+        assert len(notes) == 3
+
+
+def test_mcp_rejects_mistyped_choices_and_reports_defaults():
+    store = HandleStore(roots=[], thumb_dir=None)
+    h = store.put(_IMAGE, data_kind="image", provenance=[])["handle"]
+    with pytest.raises(ArgError) as rejected:
+        call_tool("fullseye_apply", {"handle": h, "op": "mean_image", "params": {"border": "wrong"}},
+                  Catalog.load(), store)
+    pipeline = call_tool("fullseye_pipeline", {"handle": h, "vision": "none", "stages": [
+        {"op": "mean_image", "params": {"border": "wrong"}},
+    ]}, Catalog.load(), store)
+    assert pipeline.get("isError")
+    for result in (rejected.value, pipeline):
+        assert all(mode in str(result) for mode in ("constant", "nearest", "reflect", "mirror", "wrap"))
+    assert _mcp("fullseye_apply", {"handle": h, "op": "mean_image", "b": .9},
+                store)["choices"] == {"border": "reflect"}
+    with pytest.warns(backend_safe.FullseyeFallbackWarning, match="foreground pixels with positive total intensity"):
+        assert fs.area_center_gray(np.zeros((2, 2)))["area"] == 0
+
+
+def test_public_help_and_mcp_graph_advertise_the_same_choices():
+    from fullseye.opsearch import _graph
+
+    edges = {row["op"]: row for row in _graph()["edges"]}
+    for name, (_, _, params, _) in _CASES.items():
+        if fs.find_op(name) is None:
+            continue
+        edge = edges[name]
+        assert edge["verified_executable"], name
+        published = {row["name"] for row in edge["parameter_schema"]}
+        assert operator_options.schema(name).keys() <= published <= params.keys() | {
+            "image", "region", "features", "spacing", "only", "sort", "pattern"}
+
+
+def test_studio_program_and_worker_keep_the_measurement_record():
+    from studio import _run_snapshot, _run_worker_class, parse_hdev_program_lines, report_snapshot
+    from threading import Event
+
+    QtCore = pytest.importorskip("PySide6.QtCore")
+    model = PipelineModel()
+    text = '{"op":"blob_label","params":{"check_connectivity":true}}'
+    stages, errors, _ = parse_hdev_program_lines(text, {"blob_label"})
+    assert not errors
+    model.stages = stages
+    for n in (3, 5):
+        model.image = np.eye(n)
+        snapshot = _run_snapshot(model, n)
+        worker = _run_worker_class(QtCore)(snapshot, Event())
+        finished = []
+        worker.finished.connect(lambda *args: finished.append(args))
+        worker.run()
+        _, i, value, error, ms = finished[0]
+        assert error is None
+        assert model._apply_worker_result(snapshot, i, value, ms)
+        row = report_snapshot(model)["stages"][0]
+        assert row["choices"]["check_connectivity"] is True
+        assert f"4-connected count is {n}, 8-connected count is 1" in row["notices"][0]
+
+
+def test_gray_features_preserves_signed_values_and_rejects_a_wrong_region():
+    image = np.array([[-8, -4], [2, 8]], dtype=np.int16)
+    selected = np.array([[True, True], [False, False]])
+    result = fs.apply(image, "gray_features", params={"region": selected})
+    assert result["mean"] == -6.0
+    assert result["min"] == -8.0
+    with pytest.raises(ValueError, match="region shape"):
+        fs.gray_features(image, region=np.ones((2, 1), bool))
+
+
+def test_cli_pipeline_and_saved_recipe_forward_border(tmp_path, monkeypatch):
+    path = tmp_path / "edge.png"
+    out = tmp_path / "edge-out.png"
+    imgio.save(path, _IMAGE)
+    image = imgio.load(path)
+    wanted = fs.apply(image, "mean_image", border="mirror")
+    written = []
+    monkeypatch.setattr(imgevolve, "_imwrite", lambda _, value: written.append(value))
+    cli = ["fullseye", "pipeline", str(path), str(out), "--ops", "mean_image",
+           "--params", '{"mean_image":{"border":"mirror"}}']
+    monkeypatch.setattr(sys, "argv", cli)
+    assert imgevolve.main() == 0
+    _same(written[0], wanted)
+    recipe = tmp_path / "edge.json"
+    recipe.write_text('{"stages":[{"op":"mean_image","params":{"border":"mirror"}}]}', encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["fullseye", "run", str(recipe), str(path), "--out", str(out)])
+    assert imgevolve.main() == 0
+    np.testing.assert_allclose(imgio.load(out), wanted, atol=.5 / 255, rtol=0)
+
+
+def test_large_strided_mask_checks_every_sample_before_coercion():
+    from api import _needs_binarise
+
+    pixels = np.full((512, 512), .2)[:, ::2]
+    pixels[:256] = .8
+    assert not _needs_binarise(pixels)
+    pixels[-1, -1] = .6
+    assert _needs_binarise(pixels)

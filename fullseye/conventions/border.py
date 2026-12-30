@@ -20,14 +20,19 @@ _BACKENDS = {"np.pad": "numpy", "numpy.pad": "numpy", "scipy.ndimage": "scipy",
              "ndimage": "scipy", "opencv": "cv2", "torch.nn.functional": "torch"}
 
 
+def smoothing_modes():
+    """平滑化で使える境界名。 / Border names accepted by smoothing operators."""
+    return tuple(sorted(_PAD["scipy"]))
+
+
 def fs_border(mode: Border, lib: str, interpolating: bool = False) -> str | int:
     """境界を変換し、表せない組合せは断る。Translate a border or reject unsupported pairs.
 
     実数ランの語彙はそのまま渡す。Pass the real-run vocabulary through directly.
     """
     lib = _BACKENDS.get(lib, lib)
-    if mode not in BORDER_MODES:
-        raise ValueError(f"unknown border mode: {mode!r}")
+    if not isinstance(mode, str) or mode not in BORDER_MODES:
+        raise ValueError(f"unknown border mode: {mode!r}; choose from {', '.join(_PAD.get(lib, _CV2))}")
     if lib == "realrun" and mode in ("ignore", "unbounded", "background"):
         return mode
     if lib == "scipy" and interpolating and mode in ("wrap", "constant"):
@@ -38,7 +43,8 @@ def fs_border(mode: Border, lib: str, interpolating: bool = False) -> str | int:
     try:
         return _PAD[lib][mode]
     except KeyError:
-        raise ValueError(f"{lib!r} does not support border mode {mode!r}") from None
+        raise ValueError(f"{lib!r} does not support border mode {mode!r}; "
+                         f"choose from {', '.join(_PAD.get(lib, _CV2))}") from None
 
 
 def border_from_knob(b) -> str:

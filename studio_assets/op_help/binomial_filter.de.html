@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">binomial_filter — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;binomial_filter&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). Das Ausführungsprotokoll zeigt die Grauwertformel und die Randregel. <code style="color:#22d3bf">fullseye.apply(image, &quot;binomial_filter&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;binomial_filter&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">binomial_filter</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (<code style="color:#22d3bf">binomial_filter</code>, schneller Pfad mit <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
 <p><img src="fig/binomial_filter.png" alt="binomial_filter: input → output"></p>

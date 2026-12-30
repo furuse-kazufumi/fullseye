@@ -8,6 +8,7 @@ from __future__ import annotations
 import native_kernels
 import numpy as np
 from backend_safe import empty_region_notice, measurement_notice, require_int_param
+from operator_options import rail
 
 
 # 合成部品の平均の偏り / Mean bias on the synthetic part: 2% × 25% overshoot = 0.5% full scale.
@@ -16,46 +17,52 @@ _CLIPPED_FRACTION_DENOMINATOR = 50
 
 def _check_full_scale(raw, mask, full_scale, name, statistic, *, selected=None, maximum=None):
     """選択画素の上限を確認する。 / Check the upper rail of the selected samples."""
-    if full_scale is None:
-        if raw.dtype.kind not in "iu":
-            return
-        full_scale = np.iinfo(raw.dtype).max
-        if maximum is not None and maximum < full_scale:
+    ceiling, stored_scale, explicit = rail(raw, full_scale, name)
+    if ceiling is None or (maximum is not None and maximum < ceiling):
+        return
+    if not explicit:
+        # 飽和のない大画像ではマスクを作らない。 / Skip the mask allocation for an unsaturated large image.
+        if maximum is None and raw.size > 64 * 1024 and raw.max() < ceiling:
             return
         # 64 bit 整数の上限は元の型で比較する。 / Compare the rail in the original integer type.
         if selected is not None and raw.dtype.itemsize < 8:
-            at_rail = np.count_nonzero(selected == full_scale)
+            at_rail = np.count_nonzero(selected == ceiling)
         else:
-            hits = raw == full_scale
+            hits = raw == ceiling
             hits &= mask
             at_rail = np.count_nonzero(hits)
         above = 0
     else:
-        if (isinstance(full_scale, (bool, np.bool_))
-                or not isinstance(full_scale, (int, float, np.integer, np.floating))
-                or not np.isfinite(full_scale) or full_scale <= 0):
-            raise ValueError(f"{name}: full_scale must be a positive finite number")
         pixels = raw[mask]
-        at_rail = np.count_nonzero(pixels == full_scale)
-        above = np.count_nonzero(pixels > full_scale)
+        at_rail = np.count_nonzero(pixels == ceiling)
+        above = np.count_nonzero(pixels > ceiling)
     if not (at_rail or above):
         return
     size = selected.size if selected is not None else np.count_nonzero(mask)
+    _report_full_scale(name, statistic, stored_scale, at_rail, size, above)
+
+
+def _report_full_scale(name, statistic, full_scale, at_rail, size, above, part_count=None):
+    """画素数を知らせ、呼び出しごとに記録する。 / Report the facts and record them for each call."""
     from fullseye.misfit import measurement
 
-    reading = ("sum", "合計") if statistic == "sum" else ("mean", "平均")
+    reading = {"sum": ("sum", "合計"), "mean": ("mean", "平均"), "both": ("mean and sum", "平均と合計")}[statistic]
+    where = "" if part_count is None else f" across {part_count} part(s)"
+    where_ja = "" if part_count is None else f"部品 {part_count} 個の"
     recovery = ("Check the sensor range and exposure.", "センサーの範囲と露光を確認してください。")
     if above:
-        measurement(name, f"{above} selected pixels exceed the declared full_scale {full_scale}",
-                    f"選択した {above} 画素が指定した上限 {full_scale} を超えています",
+        over_notice = measurement(name, f"{above} of {size} selected pixels{where} exceed the declared full_scale {full_scale}",
+                    f"{where_ja}選択画素 {size} 個中 {above} 個が指定上限 {full_scale} を超えています",
                     returned=("The reading uses the stored samples.", "測定値には保存された画素値を使います。"),
                     recovery=recovery)
     if at_rail and _CLIPPED_FRACTION_DENOMINATOR * at_rail >= size:
-        measurement(name, f"{at_rail} of {size} selected pixels are at full scale {full_scale}",
-                    f"選択した {size} 画素中 {at_rail} 画素が上限 {full_scale} に達しています",
-                    returned=(f"The {reading[0]} is clipped and is a lower bound if the samples hit the sensor limit.",
+        conclusion = ("are clipped and are lower bounds" if statistic == "both" else "is clipped and is a lower bound")
+        return measurement(name, f"{at_rail} of {size} selected pixels{where} are at full scale {full_scale}",
+                    f"{where_ja}選択画素 {size} 個中 {at_rail} 個が上限 {full_scale} に達しています",
+                    returned=(f"The {reading[0]} {conclusion} if the samples hit the sensor limit.",
                               f"センサーが飽和している場合、{reading[1]}はクリップされており、真値の下限です。"),
                     recovery=recovery)
+    return over_notice if above else None
 
 
 def _img(a):
@@ -107,15 +114,19 @@ def area_center_gray(image, region=None, *, full_scale=None):
     """
     im = _checked(image, region, "area_center_gray"); m = _mask(region, im.shape)
     raw = np.asarray(image)
-    if full_scale is not None or raw.dtype.kind in "iu":
-        _check_full_scale(raw, m, full_scale, "area_center_gray", "sum")
+    _check_full_scale(raw, m, full_scale, "area_center_gray", "sum")
     g = np.where(m, im, 0.0)
     total = g.sum()
     rr, cc = np.ogrid[0:im.shape[0], 0:im.shape[1]]
     if total <= 1e-12:
         if m.any():
-            measurement_notice("area_center_gray", "the total grey weight is too small to define a centroid",
-                               "灰色値の重みの合計が小さすぎて重心を決められません")
+            from fullseye.misfit import measurement
+
+            measurement("area_center_gray", f"total grey weight {total:g} is too small to define a centroid",
+                        f"灰色値の重みの合計 {total:g} は重心を求めるには小さすぎます",
+                        returned=("Returned the origin with zero weight.", "重み 0 と原点を返しました。"),
+                        recovery=("Check the selection and pass foreground pixels with positive total intensity.",
+                                  "選択範囲を確認し、灰色値の合計が正の前景画素を渡してください。"))
         else:
             empty_region_notice("area_center_gray")
         return {"area": 0.0, "row": 0.0, "column": 0.0}
@@ -217,13 +228,19 @@ def gray_features(image, region=None, *, full_scale=None):
     :func:`area_center_gray` for the synthetic bias behind this threshold.
     Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
     above it also trigger a warning. Floating-point input needs an explicit full scale.
+    部品ごとの表には ``object_table(..., features="gray")`` を使う。
+    For multiple labeled parts, use ``object_table(..., features="gray")``.
+
+    Examples
+    --------
+    >>> result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])
+    >>> assert result["mean"] == 3.0 and result["area"] == 2.0
     """
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
     maximum = float(v.max()) if v.size else None
     raw = np.asarray(image)
-    if full_scale is not None or raw.dtype.kind in "iu":
-        _check_full_scale(raw, m, full_scale, "gray_features", "mean", selected=v, maximum=maximum)
+    _check_full_scale(raw, m, full_scale, "gray_features", "mean", selected=v, maximum=maximum)
     if v.size == 0:
         empty_region_notice("gray_features")
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
