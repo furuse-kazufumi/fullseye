@@ -5,6 +5,13 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.3 — unreleased
+
+### New
+
+- Signals can be read from serial lines, Modbus, NI-DAQmx, a sound input and CONTEC boards (`fullseye.signal_input`, guide:
+  `docs/SIGNAL_INPUT.md`). It only reads. These five were tried with stand-ins and not yet on real hardware (実機では未確認).
+
 ## 1.4.2 — 2026-12-31
 
 ### New
