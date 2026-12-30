@@ -49,8 +49,9 @@ def test_every_corner_is_free_of_everything_else(person, wide, high):  # noqa: F
 @pytest.mark.parametrize("corner", rows.CORNERS)
 def test_a_hidden_cube_comes_in_its_corner_and_moves_nothing(person, corner):  # noqa: F811
     show(person)
-    pick(person, "cube " + corner, "cube near")
-    assert person.does(SEEN) == [True, False]                    # seen for a moment, so that one knows where it went
+    # Seen for a moment, so that one knows where it went. Chosen and looked at in one request: on a busy computer a second request came after the moment.
+    chosen = "windows[1].choices[('cube', %r)].trigger(), windows[1].choices[('cube', 'near')].trigger(), " % corner
+    assert person.does("[" + chosen + WAIT % 30 + ", " + SEEN + "][-1]") == [True, False]
     person.does(WAIT % 2700 + " and None")
     assert person.does(SEEN) == [False, True]
     # The solid as drawn, to the bit. Not the finished picture: Qt letters the axes on Linux up to 4 of 255 different after it has written other text.
