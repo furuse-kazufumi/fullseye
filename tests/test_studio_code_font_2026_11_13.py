@@ -574,6 +574,8 @@ def test_a_lent_font_leaves_nothing_behind_for_the_tests_after_it():
              "tests/test_studio_keymap_2026_11_13.py::test_dialog_search_record_conflict_and_assign",
              "tests/test_view_insets_2026_12_28.py::test_the_svg_is_what_is_seen"]
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # The shard and the selection of the outer run would leave out some or all of the four tests.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FULLSEYE_CI_")}
     run = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *order], cwd=root, capture_output=True, text=True,
-                         encoding="utf-8", errors="replace", timeout=600, env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
-    assert run.returncode == 0, run.stdout[-2000:]
+                         encoding="utf-8", errors="replace", timeout=600, env=dict(env, QT_QPA_PLATFORM="offscreen"))
+    assert run.returncode == 0 and "4 passed" in run.stdout, run.stdout[-2000:]
