@@ -40,6 +40,16 @@ def _inputs():
     return {"region": regions, "contour": contours, "image": regions}
 
 
+def _parts():
+    """Label images: the regions above, and the same square turned by 24 angles. / 上の領域と、24 の角度に回した正方形。"""
+    parts = {name: (m > 0).astype(np.int32) for name, m in _inputs()["region"].items() if m.any()}
+    r, c = np.mgrid[-14:15, -14:15].astype(float)
+    turned = [np.maximum(abs(r * np.cos(t) + c * np.sin(t)), abs(c * np.cos(t) - r * np.sin(t))) <= 7.3
+              for t in np.arange(24) * np.pi / 48]
+    parts["turned squares"] = np.hstack([m * np.int32(k + 1) for k, m in enumerate(turned)])
+    return parts
+
+
 def _plain(v):
     if isinstance(v, dict):
         return {str(k): _plain(x) for k, x in v.items()}
@@ -74,6 +84,15 @@ def measure():
                         answer = "refused: " + type(exc).__name__
                 row += [answer, sum("ullseye" in w.category.__name__ for w in told), len(fullseye.fallbacks())]
             rows["%s | %s" % (op.name, label)] = row
+    for label, value in _parts().items():
+        fullseye.clear_fallbacks(reset_warnings=True)
+        with warnings.catch_warnings(record=True) as told:
+            warnings.simplefilter("always")
+            table = fullseye.object_table(value, features="all")
+        for name in table["columns"]:
+            column = np.asarray(table[name])
+            if column.dtype.kind in "biuf":
+                rows["object_table.%s | %s" % (name, label)] = [column.astype(float).tolist(), len(told), len(fullseye.fallbacks())]
     fullseye.clear_fallbacks(reset_warnings=True)
     return rows
 
@@ -91,7 +110,7 @@ def _same(a, b):
 def test_degenerate_shapes_answer_as_in_1_4_2():
     old = json.loads(RECORD.read_text(encoding="utf-8"))
     now = json.loads(json.dumps(measure()))
-    assert len(old) > 800
+    assert len(old) > 1000
     for key, (answer, why) in CHANGED.items():
         assert why and old[key][0] != answer, key
         old[key] = [answer, *old[key][1:3], answer, *old[key][4:]]
