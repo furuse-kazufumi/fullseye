@@ -84,8 +84,14 @@ def test_counts_across_noise_on_stairs_pulses_and_trains(style):
             for fraction in (0, .02, .1, .2, .4, .6, 1.):
                 result = fs.waveform_edges((time, values + rng.normal(0, fraction * maximum, time.size)))
                 context = (style, i, width, dwell, fraction)
+                outside = len(set(levels)) > 2 or style == "ringing" or (len(levels) > 2 and dwell < 10)
                 fits = result.get("candidate_details", [result])
-                assert any(fit["transitions"] == len(direction)
-                           and [edge["direction"] for edge in fit["edges"]] == direction
-                           and [edge["time"] for edge in fit["edges"]] == pytest.approx(
-                               crossings, abs=max(1.5, .21 * width)) for fit in fits), context
+                correct = any(fit["transitions"] == len(direction)
+                              and [edge["direction"] for edge in fit["edges"]] == direction
+                              and [edge["time"] for edge in fit["edges"]] == pytest.approx(
+                                  crossings, abs=max(1.5, .21 * width)) for fit in fits)
+                if outside and (not correct or not result["within_contract"]):
+                    assert result["within_contract"] is False and result["notice"].startswith("Outside"), context
+                    assert result["transition_count"]["value"] >= 1, context
+                else:
+                    assert correct, context

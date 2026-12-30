@@ -30,6 +30,7 @@ def test_period_sample_cutoff_across_400_records():
         noise = rng.uniform(0, .06 if sparse else .025)
         result = fs.waveform_edges((t / rate, -2.8 + 2 * (y + rng.normal(0, noise, t.size))))
         if sparse:
+            assert result["transition_count"] == dict(value=None, lower=None, upper=None)
             for name in ("period", "frequency", "width", "duty"):
                 assert result[name] is None
                 assert name in result["unavailable"]

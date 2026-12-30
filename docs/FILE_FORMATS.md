@@ -68,7 +68,7 @@
 | Text/XYZ | `.txt` | `cloudio.cloud_read`<br>`mesh.read_points` | `mesh.write_points` | `cloud_read` | stdlib / core | `tests/test_acquire_contract.py`<br>`tests/test_analog_mcp.py`<br>+83 | — |
 | URDF | `.urdf` | — | `armmoveit.arm_urdf_write` | `arm_urdf_write` | stdlib / core | `tests/test_arm138_offset_tool_2026_12_27.py`<br>`tests/test_arm_rev138a_2026_12_27.py`<br>+6 | — |
 | VOL | `.vol` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_caps_before_conversion_2026_11_24.py`<br>`tests/test_click_select_angle_2026_12_27.py`<br>+50 | — |
-| WAV | `.wav` | `dsp.read_wav`<br>`dsp.read_wav_channels` | `dsp.write_wav` | `read_wav`<br>`read_wav_channels`<br>`write_wav` | optional: soundfile | `tests/test_analog_records.py`<br>`tests/test_analog_wave10.py`<br>+43 | — |
+| WAV | `.wav` | `dsp.read_wav`<br>`dsp.read_wav_channels` | `dsp.write_wav` | `read_wav`<br>`read_wav_channels`<br>`write_wav` | optional: soundfile | `tests/test_analog_records.py`<br>`tests/test_analog_wave10.py`<br>+44 | — |
 | WebM video | `.webm` | — | `video.write_video` | — | optional: PIL, imageio | `tests/test_gen_visionlab_video.py`<br>`tests/test_gif_frame_time_2026_12_27.py`<br>+6 | — |
 | WEBP | `.webp` | — | `fullseye_view_video_work.write_moving`<br>`fullseye_view_widget.save_picture` | — | optional: PIL, tifffile | `tests/test_docs_index_reachable.py`<br>`tests/test_no_stray_root_images_2026_11_01.py`<br>+2 | — |
 | Excel workbook | `.xlsx` | `bridge_table.table_open` | `bridge_table.table_save`<br>`fullseye.xlsxio.save_xlsx_report`<br>`fullseye_plot_office.write` | — | optional: openpyxl | `tests/test_abi_signatures_match.py`<br>`tests/test_abi_wheel.py`<br>+411 | — |

@@ -19,64 +19,45 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。3標本平均の分布のピークと平坦な滞留を評価し、標本数の対数で増える罰則を課す。追加の滞留が採用のしきい値を超え確定のしきい値に届かないときは candidate_details に両候補の値と根拠を返す。時間計測は二状態に限る。三段以上では出現順のレベルと符号付き段差、levels seen を返す。滞留に比べ遷移が遅い場合は測定区間を参照する。遷移の遅い合成パルス列の最大相対誤差は幅で約10%、デューティで約11%、立上り時間で約12%。ADC 飽和端は clip_limits で指定する。周期には8標本以上、各台地に3標本以上が必要。行き過ぎ・行き不足・整定時間は確認用の暫定値。
+時間計測の適用条件は持続する二つのレベル、各平坦部に10標本以上、各遷移は前後の短い方の平坦部以下、遷移後のリンギングなし、基線変動は雑音以下。ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。conditions に記録から測った値と条件の判定、notice に短い説明を返す。条件外でも測れる値は広い区間で返す。途中の台地と遅い遷移を区別できない場合にその旨を示し、遷移数が不確かなら transition_count に範囲を返す。
 
 Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
-Pass increasing (seconds, level) pairs. Segment consecutive samples around peaks in the
-smoothed distribution of three-sample means, scoring each dwell by peak prominence and
-flatness with penalties growing as log(sample count) for changes in direction. Use log(sample count)
-as the inclusion cutoff and return both fits when extra dwells clear it but fall below 2.7 times that cutoff.
+Pass increasing (seconds, level) pairs. The timing conditions require two sustained levels.
+Each flat part has at least 10 samples. Each edge is no longer than the shorter neighboring
+flat part. The destination does not ring and baseline drift is no larger than the noise.
+ADC quantization and noise up to 5% of the step are supported, as are unequal rise and fall
+times, unequal dwell lengths and edges shorter than a sample interval.
 
-With two sustained levels, measure single edges, pulses and trains. Rise and fall
-span 10–90% and 90–10% of the swing. Width and period use the 50% crossings, and
-duty divides width by the enclosing period. Period needs at least eight samples per
-repeat and three flat samples at each level. A shorter repeat can provide
-samples_per_period and minimum_sample_rate_hz as acquisition guidance.
-For one complete low-going pulse, width spans its falling and rising midpoints.
-If the samples cannot resolve a positive rise or fall duration, its interval starts at zero.
-Triangle and sawtooth waves without sustained levels are outside the timing contract.
-Slow edges relative to the dwell bias width and rise time. On synthetic slow-edge trains,
-the mean signed error was +6.6% for width and duty and −4.8% for rise time. The largest
-absolute relative errors were about 10% for width, 11% for duty and 12% for rise time.
-A combined rise and fall span of at least half the width can give width and duty
-errors above 5%. Read cautions and use the measurement intervals.
+Rise and fall are measured at 10–90% and 90–10% of the step. Width and period use the 50%
+crossings. Duty divides width by period. An unresolved positive duration has a zero lower
+bound. A single complete low-going pulse gives width but cannot give a repeat period.
+Supply adc_step and clip_limits in the input's value units when known.
 
-For three or more levels, reason gives "levels seen: N" and levels lists dwell
-estimates in acquisition order, including revisits. Edges give signed change and
-the observed midpoint time. Pulse timing and the two-level summary are unavailable.
-If counts compete, shape and status are "undecided", transitions is None, and
-candidate_details carries each count's levels, changes, sample spans and scores.
-Short shelves, ringing and overlapping level bands can make counts unresolved.
+Read within_contract, conditions and notice. Each condition lists met, the measured value,
+limit and unit. A null met means the check lacks evidence. These are checks on the sampled
+trace. Ringing, small shelves and drift can be hidden by noise or sampling. A possible shelf
+can be indistinguishable from a slow edge. Read transition_count for the count and range.
+Outside the timing conditions, read the wider intervals and any candidate_details. Ordered
+levels and signed edges remain available for multilevel records. Read unavailable for missing
+quantities. Peak and settling values are provisional, and repeatability retains individual events.
+An aliased repeat can give samples_per_period and minimum_sample_rate_hz as acquisition guidance.
+The pulse presence test has a 1% false-alarm bound for independent Gaussian white noise.
+A record without two supported levels can raise ValueError.
 
-Two-level intervals retain level noise, adjacent correlation, local slopes and
-detectable ADC steps. Crossing uncertainty includes differences between local fits
-and can widen for a precursor. Repeatability retains individual events, spread and
-standard error. Overshoot, undershoot and settling are provisional observations with
-wide intervals. Use them for inspection. Read unavailable for missing observations.
-The pulse presence test uses a 1% false-alarm bound for independent Gaussian white
-noise. A wandering baseline can resemble a pulse. Supply adc_step in input units if known.
-Otherwise estimate the shared code spacing from observed differences. Supply clip_limits=(lower, upper)
-in input units to detect clipped plateaus and peaks. If timestamps are coarse,
-subtract the start tick in integer device ticks before conversion to seconds.
-
-入力は増加する時刻（秒）とレベル。3標本平均の平滑化分布のピーク付近で連続標本を区分し、
-ピークの突出度と平坦度から得点を求め、折り返しには標本数の対数で増える罰則を課す。
-同じ罰則を採用のしきい値とし、追加の滞留が採用のしきい値を超えその2.7倍に届かないときは両候補を返す。
-二状態の単一遷移、パルス、パルス列が時間計測の対象。立上りと立下りは振幅の10–90%と90–10%、
-幅と周期は50%交点で測り、デューティは幅と周期の比。周期には1周期につき8標本以上、両台地に各3標本以上が必要。
-完全な単発負パルスの幅は立下りから立上りまで。正の遷移時間を識別できない場合は区間の下限をゼロとする。
-持続レベルのない三角波や鋸歯状波には適用できない。既知の ADC 刻みは adc_step に指定し、省略時は観測差から推定する。
-滞留に比べ遷移が遅いと幅と立上り時間に偏りが出る。遷移の遅い合成パルス列では符号付き相対誤差の平均が
-幅とデューティで +6.6%、立上り時間で −4.8%。最大絶対相対誤差は幅で約10%、デューティで約11%、
-立上り時間で約12%。幅の半分以上を遷移が占める場合は cautions と測定区間を参照する。
-三段以上では reason に levels seen: N を示し、levels は再訪を含む出現順、edges は符号付き段差と中点時刻を返す。
-パルス時間量と二状態の要約は未取得。遷移数が競合するときは shape と status が undecided となり、
-candidate_details に候補ごとのレベル、段差、標本区間、得点を返す。
-二状態の区間には台地の雑音、隣接相関、局所勾配、ADC 刻み、先行波の影響を見込む。
-repeatability に事象ごとの値、ばらつきと平均の標準誤差を返す。行き過ぎ・行き不足と整定は暫定値で確認用。
-独立なガウス白色雑音でパルス検定の誤報上限は1%。単一記録では基線変動とパルスが識別できないことがある。
-ADC 飽和の検出には入力と同じ単位で clip_limits を指定する。時刻の刻みが粗い場合は端末の整数ティックで経過時間を求める。
+入力は増加する時刻（秒）とレベル。時間計測の対象は持続する二つのレベル。各平坦部に10標本以上あり、
+各遷移は前後の短い方の平坦部以下で、遷移後のリンギングがなく、基線変動は雑音以下。
+ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。
+立上りと立下りは段差の10–90%と90–10%、幅と周期は50%交点で測り、デューティは幅と周期の比。
+正の遷移時間を識別できない場合は区間の下限をゼロとする。完全な単発負パルスでも幅を測れるが周期は未取得。
+既知の ADC 刻みと飽和端は入力と同じ単位で adc_step と clip_limits に指定する。
+within_contract、conditions、notice を参照する。各条件には判定 met、測定値、基準値、単位を返す。
+証拠が不足する条件では met は null。リンギング、途中の台地、基線変動は雑音や標本化で識別できないことがある。
+途中の台地と遅い遷移を区別できない場合も示す。transition_count に遷移数と範囲を返す。
+条件外では広い区間と候補 candidate_details を参照する。多段波形は出現順のレベルと符号付き段差を返す。
+未取得の量は unavailable に示す。行き過ぎ・行き不足と整定は暫定値で、repeatability に各事象を残す。
+未解像の反復では samples_per_period と minimum_sample_rate_hz を取得の目安にできる。
+独立なガウス白色雑音でパルス検定の誤報上限は1%。二つのレベルを支持する証拠がなければ ValueError を返すことがある。
 
 ## 参考(サンプルデータ・文献)
 

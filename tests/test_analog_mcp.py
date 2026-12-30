@@ -93,7 +93,7 @@ def test_sensor_card_reports_floating_open_wire_limit_at_default_budget(mcp):
 
 
 @pytest.mark.parametrize(("name", "review_sentence"), [
-    ("waveform_edges", "The pulse presence test comes first and has a 1% false-alarm bound"),
+    ("waveform_edges", "The timing conditions require two sustained levels, at least 10 samples in each flat part"),
     ("waveform_harmonics", "Detected frequency flutter is reported."),
     ("waveform_envelope_check", "Read the reachable false-alarm bound in false_alarm_bound and summary first."),
     ("scale_sensor_signal",

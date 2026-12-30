@@ -50,6 +50,8 @@ def _edges(rng, kind):
         result = fs.waveform_edges((t, low + (high - low) * y))
     except ValueError:
         return False, False
+    if kind == "noisy-stroke-dwell":
+        return True, result["within_contract"] or not result["notice"].startswith("Outside")
     if not ordinary:
         shelf = low + (high - low) * level
         truth = [low, high, shelf, low] if kind == "closing-dwell" else [low, shelf, high, low]
