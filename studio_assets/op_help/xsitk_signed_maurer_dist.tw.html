@@ -8,7 +8,7 @@
 <p>*輸出以類 viridis 偽彩色顯示(深紫 = 小，黃 = 大)，便於讀取距離、相位、方向、深度這類「量的場」。*</p>
 <p><b>掃描旋鈕 a</b>(0.1 / 0.5 / 0.9，另一旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.a.jpg">xsitk_signed_maurer_dist: 旋鈕 a 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.chain.jpg">xsitk_signed_maurer_dist: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>將符號距離圖（SimpleITK <code style="color:#22d3bf">SignedMaurerDistanceMap</code>）用tanh壓縮到[0,1]所得的結果。將二值區域邊界的距離（內側、外側皆含）表示為連續值影像，邊界處為0.5，離邊界越遠越偏離0.5（內側較暗，外側較亮）。</p>
 <p><code style="color:#22d3bf">a</code> 調整 tanh 的尺度(由 <code style="color:#22d3bf">1.0+9.0*a</code> 得到 1~10。越大過渡越平緩，變為灰色的範圍越廣)。<code style="color:#22d3bf">b</code> 未使用。請注意，距離是依像素座標的尺度解讀的，正負號(內側/外側哪一側為正)遵循 SimpleITK 的預設約定。</p>
+<p>影像或體積之外視為背景。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

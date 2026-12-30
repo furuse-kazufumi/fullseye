@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # it_crop_domain — 2D `domain` op
@@ -27,7 +27,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![it_crop_domain: knob a sweep](../../_fig/it_crop_domain.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -40,8 +40,6 @@ version: 1.4.1  # fullseye lib version this note was generated for
 crop_domain: restrict the image domain to the central ``a`` window,
 zeroing every pixel outside it (pixels outside the domain are undefined ->
 0). ``a`` sets the kept window fraction; ``b`` is ignored.
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 
 ## 詳しい使い方ガイド
 

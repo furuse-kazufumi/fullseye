@@ -8,7 +8,7 @@ gpu: あり(vol_threshold_g)
 examples: [gallery2d_physics_alife_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # vol_threshold — 2D `3d` op
@@ -25,7 +25,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![vol_threshold: knob a sweep](../../_fig/vol_threshold.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 4 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 

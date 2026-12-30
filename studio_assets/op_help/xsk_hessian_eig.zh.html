@@ -8,7 +8,7 @@
 <p>*输出以类 viridis 伪彩色显示(深紫 = 小，黄 = 大)，便于读取距离、相位、方向、深度这类“量的场”。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_hessian_eig.a.jpg">xsk_hessian_eig: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsk_hessian_eig.inputs.jpg">xsk_hessian_eig: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
@@ -17,7 +17,6 @@
 <p>由 skimage.feature.hessian_matrix(基于高斯微分的黑塞矩阵)求出特征值，将绝对值最大的分量 <code style="color:#22d3bf">ev[0]</code> 用 <code style="color:#22d3bf">_norm</code> 归一化后返回。曲率越强的地方(斑点(blob)中心或脊线)值越大。</p>
 <p><code style="color:#22d3bf">a</code> 将微分尺度 <code style="color:#22d3bf">sigma</code> 在 0.5~3.0 内调节(越大越对粗的结构响应)。<code style="color:#22d3bf">b</code> 未使用。由于舍弃了符号，不区分山(亮 blob)与谷(暗 blob)。</p>
 <p><b>数值可比性（实测）</b>：输出按<b>该图自身的最大值归一化</b>（输出最大值恒为 1.0，输入整体缩放不改变输出）。因此<b>不能跨图比较数值</b>——同样强度的特征会因该图中最强特征的不同而取不同的值；在只有弱特征的图中，噪声会被抬升到 1.0。要跨图比较，请以统一基准重新缩放。</p>
-<p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">gallery2d_edges 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

@@ -5,11 +5,12 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <p><img src="fig/xsk3_estimate_sigma.png" alt="xsk3_estimate_sigma: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 a는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>노이즈 표준편차 추정(skimage <code style="color:#22d3bf">restoration.estimate_sigma</code>, 웨이블릿 계수의 중앙절대편차(MAD)에 기반한 Donoho 추정량). 추정값을 5배 한 뒤 1.0으로 상한을 두어 feature로 반환한다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다. 디노이즈 강도(예를 들어 임계값 처리의 파라미터)를 영상마다 자동으로 결정하고 싶을 때의 기준으로 쓸 수 있다.</p>
+<p>클리핑한 밝기 범위가 최대 절댓값의 <code style="color:#22d3bf">1e-9</code> 배 이하이거나 0이 아닌 상세 계수가 없으면 0을 반환한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

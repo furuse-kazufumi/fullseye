@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <p><img src="fig/xpil_contour.png" alt="xpil_contour: input → output"></p>
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
-<p>*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
+<p>*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
+<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xpil_contour.inputs.jpg">xpil_contour: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
@@ -15,7 +15,7 @@
 <p>a, b は未使用（固定カーネル）。</p>
 <p>カーネルは 3x3 の <code style="color:#22d3bf">[-1,-1,-1; -1,8,-1; -1,-1,-1]</code>（scale 1、offset 255）で、出力は <code style="color:#22d3bf">255 + (8*中心 - 8 近傍の和)</code> を 0〜255 に飽和させたもの。平坦部は255（白）、周囲より暗い画素は暗く、周囲より明るい画素は 255 で飽和する。つまり段差の「暗い側」に 1 画素幅の黒線が乗り、明るい側は白のまま（<code style="color:#22d3bf">xpil_find_edges</code> は同じカーネルで offset 0 なので両側が明るく出る）。</p>
 <p>入力は [0,1] に clip して <code style="color:#22d3bf">*255</code> の切り捨てで 8 ビットの L 画像にし、出力を <code style="color:#22d3bf">/255</code> で [0,1] に戻す（1/255 の量子化が入る）。画像の外は端の画素を複製して計算する（1.3.3 までは最外周 1 画素に入力値がそのまま残っていた）。0 サイズの画像はValueError で拒否され、fail-soft で入力のクリップ版に落ちる（台帳に記録）。ノイズにも反応するので、前段に <code style="color:#22d3bf">xpil_smooth_more</code> や <code style="color:#22d3bf">median</code> を置くと線が整理される。線を領域として使うなら <code style="color:#22d3bf">invert</code> で黒線側を明るくしてから <code style="color:#22d3bf">threshold</code> に繋ぐ。</p>
-<p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく全画素が前景(1)</b>になる。照明が飛んだ・遮られた・被写体が無いフレームは「<b>欠陥 100%</b>」として返るので、上流で「一様かどうか」を判定して弾くこと。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の出力値は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">gallery2d_edges ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

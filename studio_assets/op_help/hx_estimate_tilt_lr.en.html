@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/hx_estimate_tilt_lr.png" alt="hx_estimate_tilt_lr: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Lee-Rosenfeld: the light-source azimuth tilt = atan2(&lt;Ey&gt;, &lt;Ex&gt;) (the mean gradient direction). Normalised to [0,1].</p>
 <p>Averages the Sobel gradients <code style="color:#22d3bf">Ex</code> (column direction) and <code style="color:#22d3bf">Ey</code> (row direction) over the whole image and returns <code style="color:#22d3bf">tilt = arctan2(&lt;Ey&gt;, &lt;Ex&gt;)</code> mapped to [0,1) by <code style="color:#22d3bf">(tilt / 2π) mod 1</code> as <code style="color:#22d3bf">np.float64</code>. This is the Lee-Rosenfeld estimate, in which the light source azimuth (tilt) of a Lambertian surface appears in the direction of the mean gradient.</p>

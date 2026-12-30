@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_segmentation_gauntlet, threshold_family_agreement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_niblack — 2D `segmentation` op
@@ -27,7 +27,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![sk_niblack: knob a sweep](../../_fig/sk_niblack.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -41,9 +41,11 @@ Niblack の局所適応しきい値。Sauvola と同じく局所平均・標準�
 
 HALCON の `var_threshold` に相当(近似)。実装は ``v > filters.threshold_niblack(v, window_size=2*int(a*6)+3)`` —— a は局所窓サイズを 3〜15(奇数)に振る。b は未使用。sk_sauvola と同じ入力・同じ a の振り方で並べ、結果を見比べる用途を想定。
 
+輝度幅が最大絶対輝度の ``1e-9`` 以下なら空の領域を返す。Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity.
+
 **端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

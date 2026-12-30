@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>區域成長的簡易近似。首先以高閾值(<code style="color:#22d3bf">x &gt; 0.5+0.3*a</code>)建立種子區域,再對其進行<code style="color:#22d3bf">1+4*b</code>次二值膨脹以擴大——這並非真正的區域成長(依序判斷與鄰近像素的相似度而擴展),而是以閾值+膨脹這種輕量方式代替(近似的侷限)。屬於HALCON<code style="color:#22d3bf">regiongrowing</code>(Segment an image using region growing.)的代用。</p>
 <p><code style="color:#22d3bf">a</code> 調整種子點的閾值，<code style="color:#22d3bf">b</code> 調整膨脹的迭代次數。兩者都使用。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 <code style="color:#22d3bf">0–0.65</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.66–1</code> → <code style="color:#22d3bf">1</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

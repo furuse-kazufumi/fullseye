@@ -7,13 +7,15 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_chan_vese.a.jpg">sk_chan_vese: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_chan_vese.inputs.jpg">sk_chan_vese: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Chan-Vese segmentation। Level set को इस तरह बार-बार खिसकाने वाला active contour model कि region के अंदर brightness का variance न्यूनतम हो; edge स्पष्ट न होने वाली वस्तुओं में भी region पहचान सकता है।</p>
 <p>HALCON में कोई सीधा समकक्ष नहीं है। Implementation <code style="color:#22d3bf">segmentation.chan_vese(v, mu=0.1+0.4*a, max_num_iter=60)</code> है —— a &#x27;edge length&#x27; weight mu को 0.1–0.5 पर sweep करता है (यह जितना बड़ा, contour उतना गोल और चिकना होता है और बारीक details उतनी आसानी से अनदेखी होती हैं)। Iterations की संख्या 60 पर स्थिर है। b उपयोग नहीं होता। प्रारंभिक level set default &#x27;checkerboard&#x27; (शतरंज की बिसात जैसा pattern) है।</p>
+<p>तीव्रता का फैलाव अधिकतम निरपेक्ष तीव्रता के <code style="color:#22d3bf">1e-9</code> गुने तक हो तो खाली क्षेत्र लौटता है।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

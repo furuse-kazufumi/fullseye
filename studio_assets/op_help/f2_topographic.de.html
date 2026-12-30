@@ -17,7 +17,7 @@
 <p>Haralicks topografische Urskizze (topographic primal sketch): Klassifiziert jedes Pixel anhand seines Gradientenbetrags und der Vorzeichen der beiden Hessischen Eigenwerte in peak (Gipfel) / pit (Grube) / ridge (Grat) / ravine (Schlucht) / saddle (Sattel) / flat (flach) / hillside (Hang) und gibt die Klasse als Graycode aus.</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
 <p><code style="color:#22d3bf">a</code> sets the derivative smoothing scale; <code style="color:#22d3bf">b</code> sets the &quot;flat gradient&quot; tolerance. Codes: flat=0.0, pit=0.14, ravine=0.30, saddle=0.45, hillside=0.55, ridge=0.75, peak=1.0.</p>
-<p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit liefert <b>unabhängig von der Helligkeit ein leeres Ergebnis (jedes Pixel ist Hintergrund 0)</b>. Reinweiß und Reinschwarz verhalten sich gleich; Helligkeit allein detektiert nichts.</p>
+<p><b>Gleichmäßiges Bild (gemessen)</b>: Bei Standardeinstellungen gilt Eingabehelligkeit → Wert aller Ausgabepixel <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. Die Größen waren 24×24, 64×80 und die Helligkeitsschrittweite war 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_edges">Leitfaden zur Familie gallery2d_edges</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

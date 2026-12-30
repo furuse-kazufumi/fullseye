@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <p><img src="fig/hx_estimate_sl_al_zc.png" alt="hx_estimate_sl_al_zc: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 a는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Zheng-Chellappa: slant 를 기울기 에너지로 보정해 추정.</p>
 <p><code style="color:#22d3bf">hx_estimate_sl_al_lr</code>와 같은 <code style="color:#22d3bf">arccos(&lt;I&gt;)</code>의 slant에, Sobel 기울기 진폭의 평균 <code style="color:#22d3bf">e</code>(1에서 포화)에 의한 계수 <code style="color:#22d3bf">(1 + min(e, 1))</code>를 곱하고, <code style="color:#22d3bf">pi/2</code>로 나누어 1에서 포화시킨 <code style="color:#22d3bf">np.float64</code>를 반환한다. &quot;기울기가 강하다=사광=slant 큼&quot; 이라는 방향의 보정.</p>

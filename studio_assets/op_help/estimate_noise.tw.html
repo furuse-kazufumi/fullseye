@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/estimate_noise.png" alt="estimate_noise: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>穩健地估計加性雜訊的標準差 σ（<code style="color:#22d3bf">_noise_sigma</code>：把拉普拉斯響應的 MAD 換算為常態分佈等效尺度，再除以 5 點拉普拉斯核的雜訊增益 <code style="color:#22d3bf">sqrt(20)</code>）。設計上對邊緣產生的離群值不敏感，只擷取平坦區域的雜訊（2026-09-02 已修正舊實作中「σ 沒有單位、在 σ≈0.08 以上會飽和到 1.0」的缺陷，詳見 <code style="color:#22d3bf">_noise_sigma</code> 的 docstring）。相當於 HALCON 的 <code style="color:#22d3bf">estimate_noise</code>（Estimate the image noise from a single image.）。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>

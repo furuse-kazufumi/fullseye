@@ -70,6 +70,21 @@ def byte_table(transform):
     return table
 
 
+def _touches_frame(mask):
+    """Whether foreground touches any face of the array. / 前景が配列の面に触れているか。"""
+    return any(np.swapaxes(mask, 0, axis)[end].any() for axis in range(mask.ndim) for end in (0, -1))
+
+
+def _include_foreground_rim(boundary, mask):
+    """Include foreground adjacent to the exterior. / 画像外の背景に接する前景を輪郭に加える。"""
+    if mask.size:
+        boundary[0] |= mask[0]
+        boundary[-1] |= mask[-1]
+        boundary[:, 0] |= mask[:, 0]
+        boundary[:, -1] |= mask[:, -1]
+    return boundary
+
+
 def foreground_box(mask, *, halo=0):
     """前景を囲むスライス。空なら None。 / Bounding slices of a 2-D mask, or None if empty."""
     h, w = mask.shape

@@ -7,7 +7,7 @@
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
 <p><b>노브 a 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xkor_clahe.a.jpg">xkor_clahe: 노브 a 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xkor_clahe.inputs.jpg">xkor_clahe: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
@@ -15,7 +15,6 @@
 <p>CLAHE(대비 제한 적응형 히스토그램 균등화). <code style="color:#22d3bf">kornia.enhance.equalize_clahe</code>를 호출한다.</p>
 <p>a가 클립 제한(<code style="color:#22d3bf">1.0 + 4.0 * a</code>, 범위 1.0~5.0)을 바꾼다. 값이 클수록 대비가 강하게 올라가는 대신 잡음도 강조되기 쉽다. b는 사용하지 않는다.</p>
 <p><b>kornia 0.9 이상이 필요하다</b>. 0.8 이전의 <code style="color:#22d3bf">equalize_clahe</code>는 OpenCV의 CLAHE와평균 0.04~0.17, 최대 0.46 어긋난다(0.9에서 히스토그램의 bin, 잘라 낸 나머지의 분배 방식, LUT의 반올림, 타일 보간이 고쳐졌다). 버전에 따라 값이 조용히 바뀌지 않도록 0.9 미만에서는이유를 붙여 거부한다. 타일 격자는 보통 8x8이지만, 작은 이미지에서는 각 축에 들어가는 가장 큰 격자로 줄인다.</p>
-<p><b>노브(실측)</b>: <code style="color:#22d3bf">a</code>를 0에서 1까지 변화시켜도 <b>출력이 바뀌지 않는다</b>(5가지 입력으로 실측).</p>
 <p><b>같은 처리의 다른 구현(실측, <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 같은 입력·같은 a, b에서의 내부 차이(값 범위 대비 비율, 5e-3 미만이면 일치)는 <code style="color:#22d3bf">clahe</code> 0.61, <code style="color:#22d3bf">cv_clahe</code> 0.087. 어긋나는 이유(노브 매핑·창·가장자리·양자화·정의 차이)는 표에 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 패밀리 가이드</a></p>

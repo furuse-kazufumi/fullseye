@@ -38,7 +38,7 @@ import splinecoef
 
 from _data_kind import _kind_fields
 from fslib import FsValueError
-from backend_safe import PLAIN_RANGE
+from backend_safe import PLAIN_RANGE, _gradient_2d
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -889,7 +889,7 @@ def _structure_tensor(x, sigma, rho):
     テンソルの階数が 1 に落ちて向きしか残らない(異方度が常に 1 になる)。
     """
     g = ndimage.gaussian_filter(np.asarray(x, np.float64), sigma)
-    gy, gx = np.gradient(g)
+    gy, gx = _gradient_2d(g)
     return (ndimage.gaussian_filter(gx * gx, rho),
             ndimage.gaussian_filter(gy * gy, rho),
             ndimage.gaussian_filter(gx * gy, rho))
@@ -931,6 +931,7 @@ def _st_orientation(v, a, b):
 ``0.5`` を返す —— ここで床を置かないと、一様な面で丸め屑が ``arctan2`` に増幅されて
 **明るさを 0.01 変えただけで向きが一斉に反転する**。向きの確からしさは
 ``structure_tensor_coherence`` で別に測ること。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **用途**: 繊維強化材の繊維配向、圧延・研磨の条痕方向、木目、結晶粒の伸長方向。
 HALCON に対応する単体 op は無い。"""
@@ -953,6 +954,7 @@ def _st_coherence(v, a, b):
 ``(lambda1 - lambda2) / (lambda1 + lambda2)`` そのもの。``1`` は完全に一方向(理想的な縞)、
 ``0`` は等方(平坦面・白色雑音・十字の交点)。``a``/``b`` は
 ``structure_tensor_orientation`` と同じ 2 つのスケール。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **``structure_tensor_orientation`` と対で使う**: 向きの図は全画素に値が入るので、
 向きが意味を持たない所も色がつく。この op を重みにして初めて「どこの向きを信じてよいか」
@@ -995,6 +997,7 @@ def _local_thickness(v, a, b):
 (3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
 (4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
 偶数の幅はそのまま(4 → 4)。
+画像枠の外は背景とする。 / The region ends at the frame and the exterior is background.
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。"""
@@ -1002,10 +1005,13 @@ def _local_thickness(v, a, b):
     rmax = 1 + int(round(float(np.clip(a, 0.0, 1.0)) * 11))       # 1..12
     thr = 0.1 + 0.8 * float(np.clip(b, 0.0, 1.0))
     mask = x > thr
-    if not mask.any():
+    box = foreground_box(mask)
+    if box is None:
         return np.zeros_like(x)
-    d = ndimage.distance_transform_edt(mask)
-    out = np.zeros_like(x)
+    part = mask[box]
+    # The object ends at the frame. / 画像枠の外を背景として測る。
+    d = ndimage.distance_transform_edt(np.pad(part, 1))[1:-1, 1:-1]
+    out = np.zeros(part.shape, dtype=np.float64)
     yy, xx = np.mgrid[-rmax:rmax + 1, -rmax:rmax + 1]
     for r in range(rmax, 0, -1):
         centres = d >= r
@@ -1018,8 +1024,9 @@ def _local_thickness(v, a, b):
     #   円板**で膨らませると境界の外の画素まで塗る —— 実測で前景 197 画素の円に
     #   対し外へ 48 画素(24%)漏れ、そのせいで粒度分布の生存率が 1.0 を超えた。
     #   太さは前景の量なので、必ず前景で切る。
-    out = np.where(mask, out, 0.0)
-    return np.clip(out / (2.0 * rmax), 0.0, 1.0)
+    result = np.zeros_like(x)
+    result[box] = np.where(part, out / (2.0 * rmax), 0.0)
+    return result
 
 
 # -------------------------------------------------------------------------- #

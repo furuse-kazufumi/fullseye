@@ -7,14 +7,13 @@
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
 <p><b>つまみ a を振る</b>(0.1 / 0.5 / 0.9、もう一方は既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_region_growing_seeded.a.jpg">sg_region_growing_seeded: つまみ a を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_region_growing_seeded.inputs.jpg">sg_region_growing_seeded: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>画像中心を種として、輝度が近い画素を繋げていく領域拡張（シードグロウイング）（HALCON <code style="color:#22d3bf">regiongrowing</code> は既に別 op でカバー済みのため、重複申告を避けて <code style="color:#22d3bf">halcon=&quot;&quot;</code> としている）。</p>
 <p>種は画像中心の 1 画素。<code style="color:#22d3bf">a</code>（0〜1）が同質性の許容差（種の輝度 ±a 以内なら繋がる）、<code style="color:#22d3bf">b</code> が連結性を切り替える（<code style="color:#22d3bf">b &gt; 0.5</code> で 8 連結、それ以外は 4 連結）。結果は種を含む連結成分のみ。</p>
-<p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく全画素が前景(1)</b>になる。照明が飛んだ・遮られた・被写体が無いフレームは「<b>欠陥 100%</b>」として返るので、上流で「一様かどうか」を判定して弾くこと。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

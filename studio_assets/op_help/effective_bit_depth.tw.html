@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/effective_bit_depth.png" alt="effective_bit_depth: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>根據實際灰階間隔估算有效位元數，並將估算值除以 16 後回傳。</p>
 <p>即使裝在 <code style="color:#22d3bf">8</code> 位元的容器裡，內容只相當於 <code style="color:#22d3bf">6</code> 位元的情況也很常見 —— 拉伸了低位元感測器的輸出、經過一次 JPEG、套用了伽瑪，等等。這裡根據所佔灰階的<b>實際間隔</b>來估計有效位元數：把出現過的像素值排序，把相鄰值之差的<b>眾數</b>視為步長 <code style="color:#22d3bf">Δ</code>，<code style="color:#22d3bf">bits = log2(1 + 1/Δ)</code>。回傳值為 <code style="color:#22d3bf">bits / 16</code>（<code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> 未使用）。</p>

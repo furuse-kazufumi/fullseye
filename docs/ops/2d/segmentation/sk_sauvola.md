@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_matrix_code_reading, poc_segmentation_gauntlet, threshold_family_agreement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_sauvola — 2D `segmentation` op
@@ -27,7 +27,6 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![sk_sauvola: knob a sweep](../../_fig/sk_sauvola.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -44,6 +43,8 @@ HALCON の `var_threshold`(Threshold an image by local mean and standard deviati
 **a だけなら窓は最大 15 px**(R087 の 11 件の 06): Sauvola と Pietikäinen(2000)は線の太さより十分大きい窓を前提にしている。太さ 2〜18 px の線を描いた作り物の頁(照明の傾きと雑音つき)で、インクの F 値は窓 9(a = 0.5)で78.4、窓 15(a = 1)で 92.1、窓 51 なら 99.9。18 px の線ではインクの 35〜60 % が抜ける。線の太さが窓の半分を超えるなら b で窓を広げる: 同じ頁で a = 1 のまま b = 0.6(窓 33)・0.75(61)・1(105)の F は 99.9・99.9・99.7(numpy で書いた同じ式で測った値。scikit-image の ``threshold_sauvola`` を大きな ``window_size`` で直接使っても同じ)。
 
 **端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0` → `0`, `0.01–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

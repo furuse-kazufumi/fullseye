@@ -447,7 +447,7 @@ def _small(rgb: np.ndarray, n: int = SWEEP_SIZE) -> np.ndarray:
 
 
 def _sweep(base, pre_value, op, knob: str):
-    """つまみを SWEEP に振った 3 枚。全部同じなら None(= そのつまみは効かない)。"""
+    """図用の試行で差がなければ None。 / A figure is omitted when its example shows no difference."""
     import fullseye as fs
 
     ka, kb = _knobs(op)
@@ -767,7 +767,8 @@ def main() -> int:
             row = {"status": "ok", "fig": rel, "program": _program(op, pre),
                    "out_kind": type(out).__name__, "pseudocolor": _wants_pseudocolor(op),
                    "extra": {}, "knob_dead": []}
-            # つまみの段階図(効くときだけ)
+            # The manifest's legacy field records only the figure trial; help uses knob_probe evidence.
+            # 旧フィールドは図の試行だけを記録。ヘルプには knob_probe の実測を使う。
             for knob in ("a", "b"):
                 sw = _sweep(base, before, op, knob)
                 if sw is None:

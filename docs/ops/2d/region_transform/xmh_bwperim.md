@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xmh_bwperim — 2D `region-transform` op
@@ -21,7 +21,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **つまみ b を振る**(0.1 / 0.5 / 0.9、もう一方は既定):
 
@@ -38,6 +38,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ## 使い方
 
 領域の輪郭抽出(``mahotas.bwperim``)。二値領域から、背景と接する境界画素だけを残した 1 画素幅の輪郭を作る。
+
+画像枠の外は背景。 / The exterior of the image is background.
 
 ``b`` が 0.5 より大きいと 8 連結、そうでなければ 4 連結で境界を判定する。``a`` は未使用。
 

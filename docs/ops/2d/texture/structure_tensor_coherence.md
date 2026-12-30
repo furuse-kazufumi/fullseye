@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # structure_tensor_coherence — 2D `texture` op
@@ -44,6 +44,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``(lambda1 - lambda2) / (lambda1 + lambda2)`` そのもの。``1`` は完全に一方向(理想的な縞)、
 ``0`` は等方(平坦面・白色雑音・十字の交点)。``a``/``b`` は
 ``structure_tensor_orientation`` と同じ 2 つのスケール。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **``structure_tensor_orientation`` と対で使う**: 向きの図は全画素に値が入るので、
 向きが意味を持たない所も色がつく。この op を重みにして初めて「どこの向きを信じてよいか」
@@ -57,6 +58,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 跡が全画像最大の ``1e-6`` を下回る画素は ``0`` を返す(平坦面)。HALCON に対応する
 単体 op は無い。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

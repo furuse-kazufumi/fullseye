@@ -19,6 +19,7 @@
 <p><b><code style="color:#22d3bf">std_filter</code>와의 차이는 이것뿐이며, 바로 그것이 핵심이다</b>: <code style="color:#22d3bf">std_filter</code>는 출력을 그 영상의 최댓값으로 정규화하므로 <b>영상을 넘나들며 값을 비교할 수 없다</b>(약한 텍스처밖에 없는 영상에서는 잡음이 1.0까지 들어 올려진다). 이 op는 나누지 않으므로 <b>다른 영상, 다른 시각의 값과 그대로 비교할 수 있다</b>. HALCON의 <code style="color:#22d3bf">deviation_image</code>도 정규화하지 않으므로, 의미상으로는 이쪽이 충실하다. 평활화 필터 <code style="color:#22d3bf">sigma_image</code>와는 별개다(그쪽은 σ를 써서 평활화한다).</p>
 <p><b>추정량과 오차(닫힌 식)</b>: 창의 화소 수를 <code style="color:#22d3bf">n = 폭 x 높이</code>로 하여, 평균을 뺀 분산을 <code style="color:#22d3bf">n/(n-1)</code>로 불편화하고, 다시 <code style="color:#22d3bf">sigma</code>에 남는 치우침을 <code style="color:#22d3bf">c4(n) ≈ 1 - 1/(4n)</code>로 제거한다. 따라서 추정은 거의 불편이다(실측: 참값의 99.8〜100.1%). <b>1 화소당 상대 표준오차는 <code style="color:#22d3bf">1/sqrt(2(n-1))</code></b> —— 3x3 창에서 약 25%, 9x9 창에서 약 7.9%(실측이 이론과 일치). 거칠기나 잡음량을 숫자로 말할 때는 이 폭을 함께 적을 것.</p>
 <p>입력이 <code style="color:#22d3bf">[0,1]</code>이면 출력은 <code style="color:#22d3bf">0</code> 이상 <code style="color:#22d3bf">0.55</code> 이하(최대는 창의 절반이 0, 절반이 1일 때).</p>
+<p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 출력 픽셀 값은 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/xmh_haar.png" alt="xmh_haar: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xmh_haar.inputs.jpg">xmh_haar: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
@@ -14,7 +14,6 @@
 <p>Haar wavelet transform (<code style="color:#22d3bf">mahotas.haar</code>). Truncates the image to an even size before transforming, then displays the resulting coefficient array -- a Matlab-style in-place layout where the approximation/horizontal/vertical/diagonal subbands are packed into an array the same size as the original image -- directly as an image after min-max normalization.</p>
 <p>The decomposition level is fixed at 1. <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. Note that the values themselves are a visualisation of coefficients, not a reconstructable image.</p>
 <p><b>Value comparability (measured)</b>: the output is <b>normalised by that image&#x27;s own maximum</b> (the output maximum is always 1.0, and scaling the input leaves the output unchanged). Values therefore <b>cannot be compared across images</b> — a feature of the same strength takes a different value depending on what the strongest feature in that image happens to be, and in an image holding only weak features the noise is lifted to 1.0. To compare across images, rescale by a common reference.</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -50,7 +50,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 EPS = 1e-9
-N = 24
+SHAPES = ((24, 24), (64, 80))
 #: 掃きの刻み。跳びの位置はこの幅ぶんの不確かさを持つ(そのまま記録する)。
 STEPS = 101
 
@@ -91,33 +91,43 @@ def _classify(levels: np.ndarray, values: list[float | None]) -> dict:
 def measure(op: str) -> dict:
     import fullseye as fs
 
-    rec: dict = {"op": op, "steps": STEPS}
+    rec: dict = {"op": op, "steps": STEPS, "shapes": SHAPES}
     levels = _levels()
     values: list[float | None] = []
     non_constant_at: list[float] = []
     for c in levels:
-        im = np.full((N, N), float(c))
-        try:
-            o = np.asarray(fs.apply(im.copy(), op, a=0.5, b=0.5), np.float64)
-        except Exception as e:
-            return {**rec, "status": "not_applicable",
-                    "reason": f"{type(e).__name__}: {e}"[:140]}
-        if o.shape != im.shape or not np.isfinite(o).all():
-            return {**rec, "status": "not_applicable", "reason": "形が違う/非有限"}
-        spread = float(o.max() - o.min())
-        if spread > EPS:
+        bounds = []
+        for shape in SHAPES:
+            im = np.full(shape, float(c))
+            try:
+                o = np.asarray(fs.apply(im, op, a=0.5, b=0.5, on_error="raise"), np.float64)
+            except Exception as e:
+                return {**rec, "status": "not_applicable",
+                        "reason": f"{type(e).__name__}: {e}"[:140]}
+            if o.shape != im.shape or not np.isfinite(o).all():
+                return {**rec, "status": "not_applicable", "reason": "Output has a different shape or nonfinite values"}
+            bounds.append((float(o.min()), float(o.max())))
+        lo, hi = min(x[0] for x in bounds), max(x[1] for x in bounds)
+        if hi - lo > EPS:
             # **定数を入れたのに定数が返らない** —— 位置依存(端の扱い等)か乱数。
             # 判定はせず事実だけ残す。ここで「おかしい」と断じると推測が契約になる。
             non_constant_at.append(round(float(c), 4))
             values.append(None)
         else:
-            values.append(float(o.flat[0]))
+            values.append(lo)
     rec["non_constant_output_at"] = non_constant_at[:12]
     rec["n_non_constant"] = len(non_constant_at)
     if len(non_constant_at) == len(levels):
         return {**rec, "status": "non_constant_output",
                 "reason": "どの定数画像でも出力が一様にならない(位置依存か乱数)"}
     rec.update(_classify(levels, values))
+    if not non_constant_at and all(v in (0.0, 1.0) for v in values):
+        rec["binary_runs"] = []
+        for i, value in enumerate(values):
+            if i == 0 or value != values[i - 1]:
+                rec["binary_runs"].append([round(float(levels[i]), 4), round(float(levels[i]), 4), value])
+            else:
+                rec["binary_runs"][-1][1] = round(float(levels[i]), 4)
     return rec
 
 
@@ -180,6 +190,9 @@ def main() -> int:
         print("→ 道具が当てられないので op は測らない(思い込みを事実として出さない)")
         return 3
 
+    import fullseye as fs
+
+    sorts = {o["name"]: o["out_sort"] for o in fs.list_ops()}
     out = []
     for op in names:
         try:
@@ -187,6 +200,7 @@ def main() -> int:
         except Exception as e:
             r = {"op": op, "status": "not_applicable",
                  "reason": f"{type(e).__name__}: {e}"[:140]}
+        r["out_sort"] = sorts.get(op)
         out.append(r)
         line = f"[{r['status']:20s}] {op:26s}"
         if r.get("constant_in_c"):

@@ -18,7 +18,7 @@
 <p>円検出のための Hough 変換。エッジマスクに対して半径 4〜19(3 刻み)の円テンプレート群で <code style="color:#22d3bf">skimage.transform.hough_circle</code> を計算し、全半径での最大応答を [0,1] に正規化して返す。HALCON の <code style="color:#22d3bf">hough_circle_trans</code> （Return the Hough-Transform for circles with a given radius.）に相当(HALCON は半径を明示指定するが、ここでは固定レンジを総当たりする近似)。</p>
 <p><code style="color:#22d3bf">a</code> がエッジ抽出の閾値を振り、<code style="color:#22d3bf">b</code> が探索する半径の上限を決める(<code style="color:#22d3bf">radii = arange(4, max(7, round(4 + 32*b)), 3)</code>。既定の <code style="color:#22d3bf">b=0.5</code> は従来どおり半径 4〜19)。★<b>対象より小さい半径しか探していないと、この op は落ちずに意味の無い累算器を返す</b>。実写のコイン 24 枚(半径 19〜31 px)で非極大抑制して数えると <code style="color:#22d3bf">b=0.5</code> で 13 峰、上限まで広げた <code style="color:#22d3bf">b=1.0</code> でも 19 峰にしかならない ―― 半径の刻みが 3 で、しかも全半径の最大に潰しているため。<b>半径を明示できる HALCON の同名 op の代わりにはならない</b> (<code style="color:#22d3bf">examples/poc_real_coin_metrology.py</code> が数字で示す)。</p>
 <p><b>値の比較可能性(実測)</b>: 出力を<b>その画像の最大値で正規化</b>している(出力の最大が常に 1.0、入力を定数倍しても出力が変わらない)。したがって<b>画像をまたいで値を比較できない</b> —— 同じ強さの特徴でも、その画像の中で最も強い特徴が何かによって値が変わる。弱い特徴しか無い画像では雑音が 1.0 まで持ち上がる。画像間で比べたいときは、共通の基準で割り直すこと。</p>
-<p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく空(全画素が背景 0)</b>になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の出力値は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

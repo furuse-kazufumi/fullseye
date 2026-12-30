@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_active_contours, poc_segmentation_gauntlet]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_chan_vese — 2D `segmentation` op
@@ -25,7 +25,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![sk_chan_vese: knob a sweep](../../_fig/sk_chan_vese.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -38,6 +38,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 Chan-Vese セグメンテーション。レベルセット(等位集合)を輝度の分散が領域内で最小になるように反復して動かす能動輪郭モデルで、エッジがはっきりしない対象でも領域を検出できる。
 
 HALCON に直接対応するものは無い。実装は ``segmentation.chan_vese(v, mu=0.1+0.4*a, max_num_iter=60)`` —— a は'edge length' 重み mu を 0.1〜0.5 に振る(大きいほど輪郭が丸く滑らかになり細部を無視しやすくなる)。反復回数は 60 に固定。b は未使用。初期レベルセットは既定の 'checkerboard'(チェッカーボード状)。
+
+輝度幅が最大絶対輝度の ``1e-9`` 以下なら空の領域を返す。Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity.
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/hx_estimate_al_am.png" alt="hx_estimate_al_am: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Albedo (परावर्तकता) और ambient (परिवेश प्रकाश) का अनुमान: albedo ~ brightness range; यहाँ albedo लौटाता है।</p>
 <p>image के maximum और minimum का अंतर <code style="color:#22d3bf">max(v) - min(v)</code>, [0,1] पर clip करके, <code style="color:#22d3bf">np.float64</code> के रूप में लौटाया जाता है। यह estimate &quot;reflectance (albedo) जितनी ऊँची, shading का light-dark अंतर उतना बड़ा&quot; वाले संबंध की जगह luminance की dynamic range इस्तेमाल करता है। ambient (आसपास की light) न गिनी जाती है, न लौटाई जाती है।</p>

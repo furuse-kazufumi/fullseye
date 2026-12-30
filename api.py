@@ -2142,7 +2142,7 @@ def _shipped_knobs() -> dict:
             with open(p, encoding="utf-8") as f:
                 rows = json.load(f)
             table = {r["op"]: r for r in rows
-                     if isinstance(r, dict) and r.get("op") and r.get("status") == "determined"}
+                     if isinstance(r, dict) and r.get("op") and (r.get("status") == "determined" or r.get("help_sweep"))}
             if table:
                 break
         except Exception:  # noqa: BLE001 - missing/corrupt copy: try the next candidate
@@ -2161,7 +2161,7 @@ def knob_summary(name: str) -> dict | None:
     ``fullseye/data/op_knob.json``. Rows of :func:`list_ops` carry this under ``"knobs"``.
     """
     r = _shipped_knobs().get(name)
-    if r is None:
+    if r is None or r.get("status") != "determined":
         return None
     return {"a": r.get("a_kind"), "b": bool(r.get("b_used")),
             "breakpoints": [float(x) for x in (r.get("breakpoints") or [])]}

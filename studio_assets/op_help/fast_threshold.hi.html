@@ -8,13 +8,13 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fast_threshold.a.jpg">fast_threshold: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fast_threshold.inputs.jpg">fast_threshold: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Fixed threshold से binarisation। <code style="color:#22d3bf">x</code> जिन pixels में <code style="color:#22d3bf">(a, a+0.5+0.5b)</code> band के अंदर है उन्हें foreground (1) मानता है (<code style="color:#22d3bf">threshold</code> seed op वाली ही <code style="color:#22d3bf">_sh_threshold</code> की <code style="color:#22d3bf">fixed</code> branch)। a निचली सीमा और b band की चौड़ाई (ऊपरी सीमा) बदलता है।</p>
 <p>HALCON के <code style="color:#22d3bf">fast_threshold</code> (global threshold से तेज़ binarisation, आमतौर पर threshold से ऊपर/नीचे की सरल जाँच) के समकक्ष है, लेकिन यह इस अर्थ में एक सन्निकटन है कि यह implementation निचली और ऊपरी दोनों सीमाओं वाला band threshold है, और गति के लिए integer सन्निकटन या ऐसे उपाय नहीं करता।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

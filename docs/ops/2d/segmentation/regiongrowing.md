@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # regiongrowing — 2D `segmentation` op
@@ -46,6 +46,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 （Segment an image using region growing.）の代役。
 
 ``a`` がシードのしきい値を、``b`` が膨張の反復回数を振る。両方が使われる。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–0.65` → `0`, `0.66–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

@@ -5,16 +5,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(许可列表中的机械式 GPU 路径,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在实测尺寸(4,194,304 像素)及以上选择 GPU</p>
 <p><img src="fig/macro_edge.png" alt="macro_edge: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*旋钮 a 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 a，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/macro_edge.inputs.jpg">macro_edge: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>由进化搜索发现的固定流水线：<code style="color:#22d3bf">gamma(a=0.39,b=0.94)</code> → <code style="color:#22d3bf">bilateral(a=0.22,b=0.08)</code> → <code style="color:#22d3bf">sobel_mag(a=0.81,b=0.80)</code> → <code style="color:#22d3bf">scale_clip(a=1.00,b=0.90)</code> → <code style="color:#22d3bf">otsu(a=0.78,b=0.93)</code>（5 级：伽马校正 → 平滑 → 梯度强度 → 缩放 → 基于大津判别分析法（Otsu&#x27;s method）的二值化）。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 已冻结且未使用。在 edge 任务(F1)中锁定的保留集为 0.91,超过手工基线 0.77。输出不是 image 而是 region(二值掩模)。没有对应的单一 HALCON 算子。</p>
-<p><b>旋钮（实测）</b>：将 <code style="color:#22d3bf">a</code> 从 0 扫到 1 <b>输出不变</b>（以 5 种输入实测）。</p>
-<p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，全部像素都成为前景（1）</b>。过曝、被遮挡或没有被摄物的帧会被报为「<b>缺陷 100%</b>」，因此应在上游判定是否均匀并加以剔除。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的值（0 背景，1 前景）为 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

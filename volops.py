@@ -93,6 +93,7 @@ and caps the voxel count *before* any heavy allocation. A malformed input raises
 from __future__ import annotations
 
 import numpy as np
+from arrayform import _touches_frame
 from lazy_scipy import ndimage
 
 import arrayguard as _arrayguard
@@ -1283,6 +1284,7 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     result is in **millimetres**; otherwise in voxels.  *max_radius* caps the
     search (in the same units); leave it ``None`` to derive it from the largest
     distance actually present, which costs one pass more but never saturates.
+    The exterior of the volume is background. / 体積の外は背景とする。
 
     **Applicability.** (1) The foreground comes from a single threshold, so
     beam hardening or a brightness gradient biases the thickness across the
@@ -1300,7 +1302,10 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     m = _as_binary(vol_binary)
     _check_voxels(m, MAX_VOXELS, "vol_local_thickness", "MAX_VOXELS")
     sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
-    dt = ndimage.distance_transform_edt(m, sampling=sp)
+    if _touches_frame(m):
+        dt = ndimage.distance_transform_edt(np.pad(m, 1), sampling=sp)[1:-1, 1:-1, 1:-1]
+    else:
+        dt = ndimage.distance_transform_edt(m, sampling=sp)
     if not dt.any():
         return np.zeros(m.shape, dtype=np.float64)
     r_top = float(dt.max()) if max_radius is None else float(max_radius)

@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <p><img src="fig/shape_locate.png" alt="shape_locate: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*旋钮 a 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 a，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>考虑旋转的模板匹配（基于形状的匹配）。相当于 HALCON 的 <code style="color:#22d3bf">find_shape_model</code>（Find the best matches of a shape model in an image.）。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用——模板与 <code style="color:#22d3bf">_ncc_locate</code> 一样用 <code style="color:#22d3bf">set_match_template</code> 预先登记。把模板从 <code style="color:#22d3bf">0°〜330°</code> 以 <code style="color:#22d3bf">30°</code> 为步长旋转，分别计算 <code style="color:#22d3bf">_ncc_map</code>（NCC），并以 <code style="color:#22d3bf">[相关值, y, x, 角度]</code> 返回所有位置、所有角度中最佳的相关。由于角度步长较粗（30°），达不到 HALCON 的 <code style="color:#22d3bf">find_shape_model</code> 那样连续的角度精度——用于大致的方向检测（要指定步长并细化到步长以下，用 <code style="color:#22d3bf">matching.shape_locate_fine</code>）。未设置模板时为 <code style="color:#22d3bf">[0,0,0,0]</code>。</p>

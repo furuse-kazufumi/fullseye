@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_color_artistic, threshold_family_agreement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xsitk_huang_thresh — 2D `extra` op
@@ -25,7 +25,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![xsitk_huang_thresh: knob a sweep](../../_fig/xsitk_huang_thresh.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -38,6 +38,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 Huang のファジィエントロピー法による二値化(SimpleITK ``HuangThreshold``)。ファジィ集合として見た前景/背景のあいまいさ(ファジィエントロピー)が最小になる閾値を選ぶ。
 
 ``a`` はヒストグラムのビン数(64〜256)を振る。``b`` は未使用。xsitk_maxentropy_thresh・xsitk_moments_thresh の姉妹 op。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0` → `0`, `0.01–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

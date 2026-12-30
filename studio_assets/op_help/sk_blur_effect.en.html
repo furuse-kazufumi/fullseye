@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/sk_blur_effect.png" alt="sk_blur_effect: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Blur estimation (a single scalar feature). Deliberately re-blurs the image slightly and compares how much edge sharpness changes between the original and re-blurred versions, returning a score from 0 (no blur) to 1 (maximally blurred) -- quantifies focus/motion blur without a reference image.</p>
 <p>HALCON has no direct counterpart. The implementation is <code style="color:#22d3bf">measure.blur_effect(v)</code>. a, b are unused — the size of the re-blurring filter stays at the default (11).</p>

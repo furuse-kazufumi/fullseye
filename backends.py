@@ -19,7 +19,9 @@ import os
 
 import numpy as np
 
-from backend_safe import _reflect_padded, _zero_if_plain, signed01
+from backend_safe import PLAIN_RANGE, _reflect_padded, _zero_if_plain, signed01
+from arrayform import _include_foreground_rim, _touches_frame
+from region_morph import _fill_enclosed_holes
 from lazy_optional import lazy_module, module_available
 import tilestat as _tilestat
 
@@ -47,10 +49,13 @@ _ERR_MAX = _bs._EVENT_MAX
 
 def _small_holes(morphology, mask, size):
     """``remove_small_holes``: the argument has a new name since scikit-image 0.26, and the old one warns at every call."""
-    try:
-        return morphology.remove_small_holes(mask, max_size=size)
-    except TypeError:
-        return morphology.remove_small_holes(mask, area_threshold=size)
+    def fill(region):
+        try:
+            return morphology.remove_small_holes(region, max_size=size)
+        except TypeError:
+            return morphology.remove_small_holes(region, area_threshold=size)
+
+    return _fill_enclosed_holes(mask, size, fill)
 
 
 def swallowed_errors() -> list[dict]:
@@ -283,7 +288,9 @@ DOCS: dict[str, str] = {
         "HALCON の `var_threshold` に相当(近似)。実装は "
         "``v > filters.threshold_niblack(v, window_size=2*int(a*6)+3)`` —— a は局所窓"
         "サイズを 3〜15(奇数)に振る。b は未使用。sk_sauvola と同じ入力・同じ a の"
-        "振り方で並べ、結果を見比べる用途を想定。"
+        "振り方で並べ、結果を見比べる用途を想定。\n\n"
+        "輝度幅が最大絶対輝度の ``1e-9`` 以下なら空の領域を返す。"
+        "Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity."
     ),
     "sk_canny": (
         "Canny エッジ検出(領域版)。ガウス平滑化 → 勾配計算 → 非極大抑制 → "
@@ -311,7 +318,7 @@ DOCS: dict[str, str] = {
         "``morphology.medial_axis(binm(v), rng=0)`` —— ``rng=0`` はタイ(同点)の"
         "崩し方を決める乱数シードを固定し、毎回同じ結果になるようにしている。"
         "a, b は未使用。distance 出力(``return_distance``)は使っておらず、骨格の"
-        "真偽値マスクのみを返す。"
+        "真偽値マスクのみを返す。画像枠の外は背景。 / The exterior of the image is background."
     ),
     "sk_convex": (
         "凸包(convex hull)による領域の変形。前景領域を包む最小の凸多角形を求め、"
@@ -336,7 +343,7 @@ DOCS: dict[str, str] = {
         "全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は "
         "``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— "
         "a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの"
-        "面積の孔は残る)。b は未使用。"
+        "面積の孔は残る)。b は未使用。枠につながる背景は埋めない。 / Border-connected background stays open."
     ),
     "sk_euler": (
         "オイラー数(Euler number)。「連結成分の数 − 穴の数」で定義されるトポロジー"
@@ -354,6 +361,7 @@ DOCS: dict[str, str] = {
         "``measure.find_contours(v, level=0.2+0.5*a)`` のうち頂点数 3 未満の断片を"
         "捨てたもの —— a は等高線のレベル(しきい値)を 0.2〜0.7 に振る。b は未使用。"
         "戻り値は画像形状と輪郭座標配列のリストを持つ辞書(``contour`` 型)。"
+        "等高線は画像枠で途切れる。 / Isolines end at the frame."
     ),
     "sk_lbp": (
         "LBP(Local Binary Pattern、局所二値パターン)。各画素を中心に円周上の"
@@ -525,7 +533,9 @@ DOCS: dict[str, str] = {
         "``segmentation.chan_vese(v, mu=0.1+0.4*a, max_num_iter=60)`` —— a は"
         "'edge length' 重み mu を 0.1〜0.5 に振る(大きいほど輪郭が丸く滑らかになり"
         "細部を無視しやすくなる)。反復回数は 60 に固定。b は未使用。初期レベルセット"
-        "は既定の 'checkerboard'(チェッカーボード状)。"
+        "は既定の 'checkerboard'(チェッカーボード状)。\n\n"
+        "輝度幅が最大絶対輝度の ``1e-9`` 以下なら空の領域を返す。"
+        "Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity."
     ),
     "sk_local_maxima": (
         "局所極大点の検出。近傍のどの画素よりも真に大きい(プラトー=同値の連結"
@@ -559,6 +569,7 @@ DOCS: dict[str, str] = {
         "HALCON の `boundary`(Reduce a region to its boundary.)に相当。実装は "
         "``segmentation.find_boundaries(binm(v))``。a, b は未使用 —— connectivity は"
         "既定の 1、mode は既定の 'thick'(境界の両側 1 画素ずつを含む太めの境界)。"
+        "画像枠の外は背景。 / The exterior of the image is background."
     ),
     "sk_entropy_feat": (
         "画像全体のシャノンエントロピー(1 スカラー特徴量)。輝度ヒストグラムの"
@@ -869,6 +880,32 @@ def _hessian_response(v):
     return np.where(y >= 1.0, 0.0, y)
 
 
+def _sk_medial(morphology, mask):
+    """Measure the axis of the whole region. / 画像枠を背景で囲んで中心軸を求める。"""
+    if mask.size and _touches_frame(mask):
+        axis = morphology.medial_axis(np.pad(mask, 1), rng=0)[1:-1, 1:-1]
+    else:
+        axis = morphology.medial_axis(mask, rng=0)
+    return axis.astype(np.float64)
+
+
+def _sk_boundaries(segmentation, mask):
+    """Trace the rim of border-touching regions too. / 枠に触れる領域の縁も求める。"""
+    return _include_foreground_rim(segmentation.find_boundaries(mask), mask).astype(np.float64)
+
+
+def _sk_niblack(filters, v, a):
+    """Avoid variance cancellation on weak images / 微小コントラストで分散の桁落ちを避ける。"""
+    lo, hi = _tilestat.minmax(v)
+    span, level = hi - lo, max(abs(lo), abs(hi))
+    if span <= PLAIN_RANGE * level:
+        return np.zeros_like(v, dtype=np.float64)
+    if span <= 64 * np.sqrt(np.finfo(float).eps) * level:
+        v = (v - lo) / span
+    threshold = filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)
+    return (v > threshold).astype(np.float64)
+
+
 def _sk_sauvola(filters, v, a, b):
     """sk_sauvola: Sauvola's threshold through scikit-image (R087 item 06).
 
@@ -1031,13 +1068,13 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_sauvola", "segmentation", "var_threshold", IMAGE, REGION,
              lambda v, a, b: _sk_sauvola(filters, v, a, b)),
             ("sk_niblack", "segmentation", "var_threshold", IMAGE, REGION,
-             lambda v, a, b: (v > filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)).astype(np.float64)),
+             lambda v, a, b: _sk_niblack(filters, v, a)),
             ("sk_canny", "segmentation", "edges_image", IMAGE, REGION,
              lambda v, a, b: feature.canny(v, sigma=0.5 + 2.0 * a).astype(np.float64)),
             ("sk_skeleton", "region", "skeleton", REGION, REGION,
              lambda v, a, b: morphology.skeletonize(binm(v)).astype(np.float64)),
             ("sk_medial", "region", "skeleton", REGION, REGION,
-             lambda v, a, b: morphology.medial_axis(binm(v), rng=0).astype(np.float64)),
+             lambda v, a, b: _sk_medial(morphology, binm(v))),
             ("sk_convex", "region", "shape_trans", REGION, REGION,
              lambda v, a, b: morphology.convex_hull_image(binm(v)).astype(np.float64)),
             ("sk_thin", "region", "thinning", REGION, REGION,
@@ -1103,7 +1140,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              lambda v, a, b: segmentation.find_boundaries(
                  segmentation.slic(_slic_range(v), n_segments=int(10 + 80 * a), channel_axis=None)).astype(np.float64)),
             ("sk_chan_vese", "segmentation", "", IMAGE, REGION,
-             lambda v, a, b: segmentation.chan_vese(v, mu=0.1 + 0.4 * a, max_num_iter=60).astype(np.float64)),
+             lambda v, a, b: _zero_if_plain(
+                 lambda x: segmentation.chan_vese(x, mu=0.1 + 0.4 * a, max_num_iter=60).astype(np.float64), v)),
             ("sk_local_maxima", "segmentation", "local_max", IMAGE, REGION,
              lambda v, a, b: morphology.local_maxima(v).astype(np.float64)),
             ("sk_hysteresis", "segmentation", "hysteresis_threshold", IMAGE, REGION,
@@ -1112,7 +1150,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_clear_border", "region", "", REGION, REGION,
              lambda v, a, b: segmentation.clear_border(binm(v)).astype(np.float64)),
             ("sk_find_boundaries", "region", "boundary", REGION, REGION,
-             lambda v, a, b: segmentation.find_boundaries(binm(v)).astype(np.float64)),
+             lambda v, a, b: _sk_boundaries(segmentation, binm(v))),
             ("sk_entropy_feat", "features", "entropy_gray", IMAGE, FEATURE,
              # shannon_entropy は値の種類ごとに数える。float のままだと画素数の対数(log2 N)になるので 256 階調で数える。
              lambda v, a, b: np.float64(measure.shannon_entropy(_u8s(v)))),

@@ -6,15 +6,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: yes (mechanical GPU path from the allow-list, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> chooses the GPU from the measured size (4,194,304 pixels) up</p>
 <p><img src="fig/sk_li.png" alt="sk_li: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_li.inputs.jpg">sk_li: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Global thresholding by Li&#x27;s minimum cross entropy method. Determines the threshold by iteratively minimizing the cross entropy between the foreground/background distributions -- an automatic thresholding method in a different lineage from Otsu&#x27;s method.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">binary_threshold</code> (an approximation; the algorithm is a different one). The implementation is <code style="color:#22d3bf">v &gt; filters.threshold_li(v)</code> —— a, b are unused. In some situations it is considered more robust than Otsu&#x27;s method against noise and heavy-tailed histograms.</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every pixel&#x27;s value (0 background, 1 foreground) is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -16,7 +16,8 @@ import sys
 
 import numpy as np
 import tilestat as _tilestat
-from backend_safe import _at_least_3, _inpaint_u8
+from arrayform import _include_foreground_rim, _touches_frame
+from backend_safe import _at_least_3, _inpaint_u8, is_plain
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
@@ -25,7 +26,41 @@ OPTIONAL_DEPENDENCIES = ("skimage",)
 
 from backend_safe import _zero_if_plain  # noqa: E402  (the recipes use it)
 
+
+def _estimate_sigma(restoration, v):
+    """Wavelet noise scale, zero without detail. / ウェーブレット雑音推定。細部が無ければゼロ。"""
+    x = np.clip(v, 0, 1)
+    if is_plain(x):
+        return np.float64(0.0)
+    sigma = float(restoration.estimate_sigma(x))
+    # The detail estimator returns NaN when it has no nonzero coefficients.
+    # 非ゼロの細部係数が無ければ推定器は NaN を返す。
+    return np.float64(0.0 if np.isnan(sigma) else min(1.0, sigma * 5))
+
+
+def _signed_maurer(sitk, v, a):
+    """Distance to the full region boundary. / 領域の外周全体までの距離。"""
+    m = np.asarray(v) > 0.5
+    if not m.size:
+        raise ValueError("Signed distance requires a nonempty image")
+    padded = _touches_frame(m)
+    mask = np.pad(m, 1) if padded else m
+    im = sitk.GetImageFromArray(mask.astype(np.uint8))
+    d = sitk.GetArrayFromImage(sitk.SignedMaurerDistanceMap(im, False, False, False))
+    if padded:
+        d = d[1:-1, 1:-1]
+    return np.clip(0.5 + 0.5 * np.tanh(d / (1.0 + 9.0 * a)), 0, 1)
+
+
+def _bwperim(mahotas, mask, connectivity):
+    """Trace the region against exterior background. / 画像枠の外を背景として輪郭を測る。"""
+    return _include_foreground_rim(mahotas.bwperim(mask, n=connectivity), mask).astype(np.float64)
+
+
 _NS = {"np": np, "_at_least_3": _at_least_3, "_inpaint_u8": _inpaint_u8, "_tilestat": _tilestat, "_zero_if_plain": _zero_if_plain}
+_NS["_estimate_sigma"] = _estimate_sigma
+_NS["_signed_maurer"] = _signed_maurer
+_NS["_bwperim"] = _bwperim
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -150,7 +185,7 @@ RECIPES = {
  "xmh_bwperim": {
   "in": "region",
   "out": "region",
-  "recipe": "mahotas.bwperim(v>0.5, n=(8 if b>0.5 else 4)).astype(np.float64)",
+  "recipe": "_bwperim(mahotas, v>0.5, 8 if b>0.5 else 4)",
   "cat": "region-transform"
  },
  "xmh_regmin": {
@@ -272,7 +307,7 @@ RECIPES = {
  "xsitk_signed_maurer_dist": {
   "in": "region",
   "out": "image",
-  "recipe": "(lambda d: np.clip(0.5+0.5*np.tanh(d/(1.0+9.0*a)),0,1))(sitk.GetArrayFromImage(sitk.SignedMaurerDistanceMap(sitk.GetImageFromArray((np.asarray(v)>0.5).astype('uint8')),False,False,False)))",
+  "recipe": "_signed_maurer(sitk, v, a)",
   "cat": ""
  },
  "xsitk_connected_threshold": {
@@ -387,7 +422,7 @@ RECIPES = {
  "xsk3_estimate_sigma": {
   "in": "image",
   "out": "feature",
-  "recipe": "np.float64(min(1.0, float(restoration.estimate_sigma(np.clip(v,0,1)))*5))",
+  "recipe": "_estimate_sigma(restoration, v)",
   "cat": "features"
  },
  "xsk3_peak_local_max": {
@@ -553,6 +588,7 @@ DOCS = {
  "xmh_bwperim": (
      "領域の輪郭抽出(``mahotas.bwperim``)。二値領域から、背景と接する境界画素"
      "だけを残した 1 画素幅の輪郭を作る。\n\n"
+     "画像枠の外は背景。 / The exterior of the image is background.\n\n"
      "``b`` が 0.5 より大きいと 8 連結、そうでなければ 4 連結で境界を判定する。"
      "``a`` は未使用。"
  ),
@@ -707,7 +743,7 @@ DOCS = {
      "``a`` は tanh のスケール(``1.0+9.0*a`` で 1〜10。大きいほど遷移が緩やかで"
      "広い範囲がグレーになる)を振る。``b`` は未使用。距離を画素座標のスケール"
      "で解釈する点、符号(内側/外側どちらが正か)は SimpleITK のデフォルト規約に"
-     "従う点に注意。"
+     "従う点に注意。画像枠の外は背景として距離を測る。 / Measure with background outside the frame."
  ),
  "xsitk_connected_threshold": (
      "連結閾値領域拡張(SimpleITK ``ConnectedThreshold``、region growing)。画像"
@@ -852,6 +888,9 @@ DOCS = {
      "ノイズ標準偏差の推定(skimage ``restoration.estimate_sigma``、ウェーブレット"
      "係数の中央絶対偏差(MAD)に基づく Donoho の推定量)。推定値を 5 倍したのち "
      "1.0 で頭打ちにして feature として返す。\n\n"
+     "輝度幅が最大絶対輝度の ``1e-9`` 以下、または非ゼロの細部係数が無ければ 0。"
+     "Return zero if the intensity span is at most ``1e-9`` times the maximum absolute intensity, "
+     "or if there are no nonzero detail coefficients.\n\n"
      "``a``, ``b`` は未使用。デノイズ強度(例えば閾値処理のパラメータ)を画像"
      "ごとに自動決定したい場合の目安に使える。"
  ),

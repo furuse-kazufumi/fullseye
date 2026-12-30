@@ -5,15 +5,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <p><img src="fig/xsp_dct.png" alt="xsp_dct: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsp_dct.inputs.jpg">xsp_dct: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Zeigt das Leistungsspektrum der 2D-Diskreten-Kosinustransformation (DCT-II, ortho-Normalisierung) logarithmisch komprimiert an.</p>
 <p>Transformiert mit <code style="color:#22d3bf">scipy.fft.dctn</code> in den Frequenzbereich und normiert <code style="color:#22d3bf">log1p(|Koeffizient|)</code> auf [0,1]. <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet. Je niederfrequenter die Komponente (oben links in der Ausgabe), desto größer der Wert; ähnlich dem DFT-Leistungsspektrum, doch da die DCT nur reelle Zahlen behandelt, tritt keine symmetrische Rückfaltung auf. Zur Visualisierung und Diagnose von Frequenzkomponenten.</p>
-<p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit liefert <b>unabhängig von der Helligkeit ein leeres Ergebnis (jedes Pixel ist Hintergrund 0)</b>. Reinweiß und Reinschwarz verhalten sich gleich; Helligkeit allein detektiert nichts.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">Leitfaden zur Familie gallery2d_texture_freq</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xkor_median — 2D `rank` op
@@ -25,7 +25,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![xkor_median: knob a sweep](../../_fig/xkor_median.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -42,8 +42,6 @@ a でカーネルサイズを 3/5/7/9 の 4 段階から選ぶ
 外れ値ノイズに強く、ガウシアンぼかしよりエッジを保ちやすい。
 
 **端の扱い**: 画像の外側は背景(0)とみなす(実測。`tools/impl2/border_probe.py`)。
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `cv_median` 0.99, `median` 6.5e-08。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

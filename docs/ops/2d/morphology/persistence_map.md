@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_morphology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # persistence_map — 2D `morphology` op
@@ -60,6 +60,8 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
 高さ 0.3 の山だけが消え、1.0 と 0.6 は残ることを実測した)。(2) 平坦な台地(同じ値が続く)は 1 つの山として
 扱われ、台地の画素はどれも同じ値になる。同じ高さの山どうしは、頂上の画素がラスタ順で先の方を年長とする。(3) 計算は画素を降順に走査する union-find なので、大きな画像では
 ``h_maxima`` より遅い。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

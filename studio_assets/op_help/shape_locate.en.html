@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/shape_locate.png" alt="shape_locate: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Template matching that accounts for rotation (shape-based matching). Equivalent to HALCON&#x27;s <code style="color:#22d3bf">find_shape_model</code> (Find the best matches of a shape model in an image.).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused — as with <code style="color:#22d3bf">_ncc_locate</code>, the template is pre-registered with <code style="color:#22d3bf">set_match_template</code>. The template is rotated from <code style="color:#22d3bf">0°〜330°</code> in <code style="color:#22d3bf">30°</code> steps, <code style="color:#22d3bf">_ncc_map</code> (NCC) is computed for each, and the best correlation over all positions and all angles is returned as <code style="color:#22d3bf">[correlation, y, x, angle]</code>. Because the angle step is coarse (30°), it does not reach continuous angular precision like HALCON&#x27;s <code style="color:#22d3bf">find_shape_model</code> — it is for rough orientation detection (to choose the step and refine below it, use <code style="color:#22d3bf">matching.shape_locate_fine</code>). If no template is set, <code style="color:#22d3bf">[0,0,0,0]</code>.</p>

@@ -7,6 +7,20 @@ from lazy_scipy import ndimage
 from backend_safe import require_int_param
 
 
+def _fill_enclosed_holes(mask, limit, fill):
+    """Keep border-connected background open. / 枠につながる背景は埋めない。"""
+    h, w = mask.shape
+    if not mask.size:
+        return fill(mask)
+    # Ensure the exterior background component alone exceeds the size limit.
+    # 外側の背景成分だけで面積上限を超えるようにする。
+    edge = 2 * (h + w)
+    if edge - 4 > limit and not (mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any()):
+        return fill(mask)
+    pad = 1 + limit // (edge + 4)
+    return fill(np.pad(mask, pad))[pad:-pad, pad:-pad]
+
+
 def _disc(r):
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
     return xx * xx + yy * yy <= r * r

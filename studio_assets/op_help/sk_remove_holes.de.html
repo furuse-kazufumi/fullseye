@@ -8,7 +8,7 @@
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_remove_holes.a.jpg">sk_remove_holes: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_remove_holes.chain.jpg">sk_remove_holes: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche höchstens einen Schwellenwert erreicht (der Wert selbst eingeschlossen) -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">fill_up</code>(Fill up holes in regions.) (Näherung; die HALCON-Version füllt alle Löcher, diese hat einen Flächenfilter). Die Implementierung ist <code style="color:#22d3bf">morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))</code> - a variiert die Flächenobergrenze der zu füllenden Löcher über 8-68 Pixel. b wird nicht verwendet. Mit scikit-image 0.25 oder älter bleibt ein Loch von genau der Grenzfläche stehen.</p>
+<p>Mit dem Bildrand verbundener Hintergrund bleibt offen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">Leitfaden zur Familie gallery2d_region</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

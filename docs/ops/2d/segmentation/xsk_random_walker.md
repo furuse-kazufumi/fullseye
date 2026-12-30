@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_segmentation, genspark_external_review, poc_segmentation_gauntlet]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xsk_random_walker — 2D `segmentation` op
@@ -48,8 +48,6 @@ skimage.segmentation.random_walker で、明暗の閾値から自動生成した
 ``> 0.7-0.2a``。``a`` が大きいほどシードが広がり不定領域が減る)。
 ``b`` は拡散のしやすさを決める ``beta``(10〜210)を振り、大きいほど
 エッジをまたいだ伝播が抑えられ境界がシャープになる。
-
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 
 ## 詳しい使い方ガイド
 

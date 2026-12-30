@@ -16,7 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Schwellenwertbildung basierend auf einem lokal gaußgewichteten Mittelwert (adaptive threshold, Gaussian-Variante, OpenCV-Implementierung). Dasselbe Grundgerüst wie cv_adaptive_mean, jedoch wird der lokale Mittelwert nicht als einfacher, sondern als gaußgewichteter Mittelwert gebildet, sodass abrupte Änderungen nahe der Fenstergrenze seltener auftreten.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">local_threshold</code> (Segment an image using local thresholding.). Die Implementierung ist <code style="color:#22d3bf">cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_GAUSSIAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))</code> —— a variiert blockSize über 3–15 (ungerade), b die Konstante C über 0–10.</p>
-<p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit macht <b>unabhängig von der Helligkeit jedes Pixel zum Vordergrund (1)</b>. Ein überbelichtetes, verdecktes oder motivloses Bild kommt als „<b>100 % defekt</b>“ zurück; prüfe daher vorgelagert auf Gleichmäßigkeit und verwirf solche Bilder.</p>
+<p><b>Gleichmäßiges Bild (gemessen)</b>: Bei Standardeinstellungen gilt Eingabehelligkeit → Wert aller Pixel (0 Hintergrund, 1 Vordergrund) <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>. Die Größen waren 24×24, 64×80 und die Helligkeitsschrittweite war 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">Leitfaden zur Familie gallery2d_segmentation</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

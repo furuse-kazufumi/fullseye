@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/sk_medial.png" alt="sk_medial: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_medial.chain.jpg">sk_medial: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Medial axis transform। Distance transform की ridge lines निकालकर skeleton प्राप्त करने वाली विधि, जो sk_skeleton से अलग algorithm है। इसका skeleton contour से दूरी की जानकारी को बनाए रखने की प्रवृत्ति रखता है।</p>
 <p>HALCON के <code style="color:#22d3bf">skeleton</code> के बराबर (approximation)। implementation <code style="color:#22d3bf">morphology.medial_axis(binm(v), rng=0)</code> है — <code style="color:#22d3bf">rng=0</code> बराबरी (tie) तोड़ने का तरीका तय करने वाले random seed को fix करता है, ताकि हर बार वही result आए। a, b उपयोग नहीं होते। distance output (<code style="color:#22d3bf">return_distance</code>) उपयोग नहीं होता; केवल skeleton का boolean mask लौटाया जाता है।</p>
+<p>इमेज या वॉल्यूम के बाहर का क्षेत्र पृष्ठभूमि माना जाता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

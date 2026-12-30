@@ -693,6 +693,29 @@ def gradient_normals(x):
     return g, gy / gs, gx / gs
 
 
+def _gradient_2d(image):
+    """A singleton axis has zero slope. / 長さ 1 の軸の勾配はゼロとする。"""
+    if image.ndim != 2 or min(image.shape) != 1:
+        return np.gradient(image)
+    return tuple(np.gradient(image, axis=axis) if length > 1 else np.zeros_like(image)
+                 for axis, length in enumerate(image.shape))
+
+
+def _affine_image(image):
+    """Check a gray plane to floating-point accuracy. / グレー画像の平面性を丸め精度で調べる。"""
+    h, w = image.shape
+    base = image[0, 0]
+    dy, dx = image[-1, 0] - base, image[0, -1] - base
+    tol = 16 * np.finfo(float).eps * max(abs(base), abs(image[-1, 0]), abs(image[0, -1]), abs(image[-1, -1]))
+    if abs((image[-1, -1] - base) - (dy + dx)) > tol:
+        return False
+    cy, cx = h // 2, w // 2
+    if abs((image[cy, cx] - base) - (dy * (cy / max(h - 1, 1)) + dx * (cx / max(w - 1, 1)))) > tol:
+        return False
+    plane = base + np.linspace(0, dy, h)[:, None] + np.linspace(0, dx, w)
+    return bool(np.all(np.abs(image - plane) <= tol))
+
+
 def _as_arr(v):
     return v if isinstance(v, np.ndarray) else None
 

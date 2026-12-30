@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <p><img src="fig/hx_estimate_sl_al_lr.png" alt="hx_estimate_sl_al_lr: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Lee-Rosenfeld: schätzt den Slant der Lichtquelle (Zenitwinkel, 0 = frontal bis pi/2 = streifend). Auf [0,1] normiert.</p>
 <p>Passt die mittlere Leuchtdichte des Bildes <code style="color:#22d3bf">&lt;I&gt;</code> an die Beziehung einer Lambert-Fläche mit Reflexionsgrad 1, <code style="color:#22d3bf">&lt;I&gt; = albedo * cos(slant)</code>, an und gibt <code style="color:#22d3bf">slant = arccos(&lt;I&gt;)</code> geteilt durch <code style="color:#22d3bf">pi/2</code> als <code style="color:#22d3bf">np.float64</code> (0 bis 1) zurück. 0 ist frontales Licht (Mittel 1.0), 1 ist streifend von der Seite (Mittel 0).</p>

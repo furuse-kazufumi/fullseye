@@ -5,11 +5,12 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <p><img src="fig/xsk3_estimate_sigma.png" alt="xsk3_estimate_sigma: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Schätzung der Rausch-Standardabweichung (skimage <code style="color:#22d3bf">restoration.estimate_sigma</code>, Donoho-Schätzer basierend auf der medianen absoluten Abweichung (MAD) der Wavelet-Koeffizienten). Gibt den mit 5 multiplizierten und bei 1.0 gedeckelten Schätzwert als Feature zurück.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet. Nutzbar als Richtwert, wenn die Entrauschungsstärke (etwa ein Parameter einer Schwellwertverarbeitung) pro Bild automatisch bestimmt werden soll.</p>
+<p>Bei einer beschnittenen Helligkeitsspanne bis zum <code style="color:#22d3bf">1e-9</code>-Fachen des maximalen Absolutwerts oder ohne von null verschiedene Detailkoeffizienten kommt null zurück.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

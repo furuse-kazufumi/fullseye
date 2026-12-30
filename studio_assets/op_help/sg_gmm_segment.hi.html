@@ -7,7 +7,7 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_gmm_segment.a.jpg">sg_gmm_segment: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_gmm_segment.inputs.jpg">sg_gmm_segment: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*Colour (H,W,3) input नहीं दिखाया गया: यह op colour channel को तीसरे spatial axis की तरह लेता है (channels को पार करता है)। इसे हर channel के लिए अलग से call करें।*</p>
@@ -15,7 +15,7 @@
 <p>Brightness मानों पर 2-class Gaussian mixture model (EM विधि) से चमकीले cluster को region के रूप में लौटाता है (<code style="color:#22d3bf">skimage</code> पर निर्भर न रहने वाला अपना EM implementation, HALCON में इसके समकक्ष कोई operator नहीं)।</p>
 <p>25/75 percentiles से initialise किए गए deterministic EM से 1-D 2-component Gaussian mixture fit करता है, और अधिक mean वाले component को &quot;चमकीली class&quot; मानता है। <code style="color:#22d3bf">a</code> (0 से 1) posterior probability के threshold <code style="color:#22d3bf">t = 0.25 + 0.5*a</code> को बदलता है; जितना बड़ा, उतना केवल वे pixels चुने जाते हैं जिन्हें &quot;निश्चित रूप से चमकीला&quot; आँका गया हो। <code style="color:#22d3bf">b</code> उपयोग नहीं होता। random numbers का उपयोग नहीं होता, इसलिए परिणाम reproducible है।</p>
 <p><b>Border handling</b>: किनारे के pixel को दोहराकर mirror होता है (d c b a | a b c d, scipy का default <code style="color:#22d3bf">reflect</code>) (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

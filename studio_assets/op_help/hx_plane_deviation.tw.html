@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
 <p><img src="fig/hx_plane_deviation.png" alt="hx_plane_deviation: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_plane_deviation.inputs.jpg">hx_plane_deviation: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
@@ -16,7 +16,6 @@
 <p>以座標正規化到 [-1,1] 的基底 <code style="color:#22d3bf">[1, x, y]</code> 把 gray 值擬合到最小平方平面（與 <code style="color:#22d3bf">hx_fit_surface1</code> 相同的迴歸），把殘差的絕對值 <code style="color:#22d3bf">|v - plane|</code> 截斷到 [0,1] 後回傳。不做正規化（純平面時會成為捨入誤差程度的幾乎為 0 的影像）。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p>偏離平面大的像素=無法以照明傾斜解釋的結構（刮痕、壓痕、異物）。輸出捨棄了正負號，因此不區分「比平面亮/暗」。需要區分時，另行以原影像減去 <code style="color:#22d3bf">hx_fit_surface1</code> 的結果。由於是 1 次面，平緩彎曲的背景會出現在殘差中。此時改以 <code style="color:#22d3bf">hx_fit_surface2</code> 估計背景。後續可以 <code style="color:#22d3bf">threshold</code> 轉為瑕疵 region，或作為 <code style="color:#22d3bf">hx_char_threshold</code> 的前處理代替背景扣除。</p>
-<p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

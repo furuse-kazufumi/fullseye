@@ -7,7 +7,7 @@
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
 <p><b>つまみ a を振る</b>(0.1 / 0.5 / 0.9、もう一方は既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xkor_clahe.a.jpg">xkor_clahe: つまみ a を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
+<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xkor_clahe.inputs.jpg">xkor_clahe: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
@@ -15,7 +15,6 @@
 <p>CLAHE（コントラスト制限適応ヒストグラム均等化）。<code style="color:#22d3bf">kornia.enhance.equalize_clahe</code> を呼ぶ。</p>
 <p>a がクリップ制限（<code style="color:#22d3bf">1.0 + 4.0 * a</code>、範囲 1.0〜5.0）を振る。値が大きいほどコントラストが強く持ち上がる代わりにノイズも強調されやすい。b は未使用。</p>
 <p><b>kornia 0.9 以上が要る</b>。0.8 以前の <code style="color:#22d3bf">equalize_clahe</code> は OpenCV の CLAHE と平均 0.04〜0.17、最大 0.46 ずれる（0.9 でヒストグラムの bin・切った余りの配り方・ LUT の丸め・タイル補間が直った）。版で値が黙って変わらないよう、0.9 未満では理由つきで断る。タイルの格子は通常 8x8 とし、小さい画像では各辺に収まる最大の格子へ縮める。</p>
-<p><b>つまみ(実測)</b>: <code style="color:#22d3bf">a</code> を 0 から 1 まで振っても<b>出力は変わらない</b>(実測。5 種類の入力で確認)。</p>
 <p><b>同じ処理の別実装(実測、<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は <code style="color:#22d3bf">clahe</code> 0.61, <code style="color:#22d3bf">cv_clahe</code> 0.087。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith ファミリ ガイド</a></p>

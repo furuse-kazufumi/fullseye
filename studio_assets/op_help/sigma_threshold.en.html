@@ -5,8 +5,6 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/sigma_threshold.png" alt="sigma_threshold: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sigma_threshold.inputs.jpg">sigma_threshold: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
@@ -16,6 +14,7 @@
 <p><code style="color:#22d3bf">b</code> の 3 帯が明側 <code style="color:#22d3bf">x&gt;k</code> / 暗側 <code style="color:#22d3bf">x&lt;-k</code> / 両側 <code style="color:#22d3bf">|x|&gt;k</code>。<code style="color:#22d3bf">image</code> データ種の入力は <code style="color:#22d3bf">[0,1]</code> 強度なので、この 2-D レジストリ版は中央値と 1.4826×MAD で内部標準化してから比較する。名前付き API は既に σ 単位の入力も直接扱える。</p>
 <p><b>空入力は σ単位を検査できないため拒否し、空 region へ黙って落とさない。</b></p>
 <p><b>Knobs (measured)</b>: <code style="color:#22d3bf">a</code> acts in <b>discrete steps</b>; it switches at a ≈ 0.01、0.03、0.05 (measured on a sweep of step 0.02).</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every pixel&#x27;s value (0 background, 1 foreground) is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

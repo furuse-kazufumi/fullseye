@@ -17,6 +17,7 @@
 <p>Local minima (region minima) detection। उन pixels को foreground मानता है जहाँ <code style="color:#22d3bf">x</code> window (<code style="color:#22d3bf">_k(a)</code>) के न्यूनतम मान के बराबर है और <code style="color:#22d3bf">x &lt; 0.7-0.4*b</code> भी पूरा होता है; यह <code style="color:#22d3bf">local_max</code> का अँधेरा संस्करण है। HALCON के <code style="color:#22d3bf">local_min</code> (Detect all local minima in an image.) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code> window size को, और <code style="color:#22d3bf">b</code> luminance के ऊपरी threshold को sweep करता है। दोनों उपयोग होते हैं।</p>
 <p><b>Knobs (मापा गया)</b>: <code style="color:#22d3bf">a</code> <b>चरणों में</b> असर करता है, और बदलाव a ≈ 0.25、0.49、0.75 पर होता है (मापा गया; 0.02 के step वाले sweep से मापी गई स्थिति)।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–0.49</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.5–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

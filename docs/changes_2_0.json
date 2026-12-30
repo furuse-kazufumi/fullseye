@@ -547,7 +547,7 @@
     {
       "id": "other_numeric_candidates",
       "item": "Other candidate numeric changes",
-      "change": "Measure proposed abs_diff_image defaults, CT partition changes and knob defaults before choosing what to ship.",
+      "change": "Measure proposed abs_diff_image defaults, CT partition changes, knob defaults and a perimeter estimator that counts both sides of one-pixel-wide parts in contlength and compactness before choosing what to ship.",
       "affected": "Callers of a selected operator, including CT workflows and saved programs relying on the old default",
       "replacement": "For a changed abs_diff_image default, pass abs_diff_image(a, b, mult=1.0) to preserve the current multiplier. Other calls are pending evidence.",
       "warn_in": null,

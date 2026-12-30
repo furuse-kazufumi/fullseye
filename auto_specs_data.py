@@ -453,7 +453,8 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'shape': 'region_trans',
   'params': {'kind': 'remove_holes'},
   'doc': '領域内の小さな穴を埋める。``area_threshold = 16+200a`` 画素以下の穴だけを埋める（skimage の '
-         '``remove_small_holes``）。b は未使用。\n'
+         '``remove_small_holes``）。b は未使用。画像枠につながる背景は埋めない。 / Background connected to the frame '
+         'stays open.\n'
          '\n'
          'HALCON の ``fill_up_shape``（面積・円形度など形状特徴で選んだ穴だけを埋める演算）とは異なり、この実装は面積の上限だけで穴を選別する単純化された近似 '
          '—— 円形度や凸性など他の形状特徴によるフィルタリングはできない。'},

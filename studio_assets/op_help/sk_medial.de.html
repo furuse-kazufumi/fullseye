@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <p><img src="fig/sk_medial.png" alt="sk_medial: input → output"></p>
 <p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler a wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_medial.chain.jpg">sk_medial: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Medial-Axis-Transformation (medial axis transform). Ein von sk_skeleton verschiedener Algorithmus, der das Skelett durch Extraktion der Kammlinien der Distanztransformation bestimmt und tendenziell ein Skelett liefert, das die Abstandsinformation zur Kontur bewahrt.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">skeleton</code> (Näherung). Die Implementierung ist <code style="color:#22d3bf">morphology.medial_axis(binm(v), rng=0)</code> - <code style="color:#22d3bf">rng=0</code> fixiert den Zufalls-Seed, der entscheidet, wie Gleichstände aufgelöst werden, sodass das Ergebnis jedes Mal gleich ist. a, b werden nicht verwendet. Die distance-Ausgabe (<code style="color:#22d3bf">return_distance</code>) wird nicht genutzt; zurückgegeben wird nur die boolesche Maske des Skeletts.</p>
+<p>Der Außenbereich wird als Hintergrund behandelt.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">Leitfaden zur Familie gallery2d_region</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

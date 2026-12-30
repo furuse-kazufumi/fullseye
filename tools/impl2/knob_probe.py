@@ -104,7 +104,7 @@ def _probe_images(n: int = 24) -> list[np.ndarray]:
 
 
 def _run(fs, op: str, img: np.ndarray, a: float, b: float):
-    out = np.asarray(fs.apply(img.copy(), op, a=a, b=b), np.float64)
+    out = np.asarray(fs.apply(img.copy(), op, a=a, b=b, on_error="raise"), np.float64)
     if not np.isfinite(out).all():
         return None
     return out
@@ -133,14 +133,15 @@ def measure(op: str, steps: int = 51) -> dict:
     # --- b は効くか ------------------------------------------------------- #
     b_diff = 0.0
     for im in imgs:                      # **全部の探針で試す**。1 枚で 0 でも他で動く
-        ref = _run(fs, op, im, 0.5, 0.5)
-        if ref is None or ref.shape != im.shape:
-            return {**rec, "status": "not_applicable", "reason": "b の基準を取れない"}
-        for b in (0.0, 0.25, 0.75, 1.0):
-            o = _run(fs, op, im, 0.5, b)
-            if o is None or o.shape != ref.shape:
-                return {**rec, "status": "not_applicable", "reason": "b を振ると形が変わる/非有限"}
-            b_diff = max(b_diff, float(np.max(np.abs(o - ref))))
+        for a in (0.5, 0.1, 0.9):
+            ref = _run(fs, op, im, a, 0.5)
+            if ref is None or ref.shape != im.shape:
+                return {**rec, "status": "not_applicable", "reason": "b の基準を取れない"}
+            for b in np.linspace(0.0, 1.0, steps):
+                o = _run(fs, op, im, a, float(b))
+                if o is None or o.shape != ref.shape:
+                    return {**rec, "status": "not_applicable", "reason": "b を振ると形が変わる/非有限"}
+                b_diff = max(b_diff, float(np.max(np.abs(o - ref))))
     rec["b_effect"] = b_diff
     rec["b_used"] = b_diff > EFFECT
 
@@ -181,6 +182,156 @@ def measure(op: str, steps: int = 51) -> dict:
     return rec
 
 
+_HELP_LEVELS = tuple(sorted({*np.linspace(0, 1, 7).tolist(), 0.1, 0.9}))
+_COMPANIONS = (0.5, 0.1, 0.9)
+
+
+def _same_output(a, b):
+    """Compare values, including structured results. / 構造化出力も値で比較する。"""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(_same_output(a[k], b[k]) for k in a)
+    if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        return len(a) == len(b) and all(_same_output(x, y) for x, y in zip(a, b))
+    if isinstance(a, np.ndarray) or isinstance(b, np.ndarray):
+        a, b = np.asarray(a), np.asarray(b)
+        if a.dtype.kind in "fc" and b.dtype.kind in "fc":
+            return a.shape == b.shape and bool(np.allclose(a, b, rtol=0.0, atol=EFFECT, equal_nan=True))
+        return np.array_equal(a, b)
+    if isinstance(a, (float, np.floating)) and isinstance(b, (float, np.floating)):
+        return abs(a - b) <= EFFECT or a == b or (np.isnan(a) and np.isnan(b))
+    return bool(a == b)
+
+
+def _help_inputs(op):
+    """Typed pictures and special fixtures for threshold, circle and shape controls.
+
+    型に合った画像のほか、しきい値・円・形状選択が反応する入力を含める。
+    """
+    import fullseye as fs
+
+    from op_probe import OP_PROBE_OVERRIDE, sample_probes
+
+    probes = _probe_images()
+    imgs = [probes[1], probes[2], probes[4]]
+    if op.in_sort in ("image", "any", "region", "contour", "color", "rgbimage"):
+        y, x = np.indices((64, 64))
+        smooth = 0.5 + 0.25 * np.sin(x / 5) * np.cos(y / 7)
+        sizes = np.zeros_like(smooth)
+        sizes[4:10, 4:10] = 1
+        sizes[30:50, 30:55] = 1
+        if op.name == "cv_hough_circles":
+            import cv2
+
+            circles = np.zeros((160, 200), np.uint8)
+            for center, radius in (((40, 40), 18), ((120, 40), 15), ((60, 110), 12)):
+                cv2.circle(circles, center, radius, 255, -1, cv2.LINE_AA)
+            imgs.append(cv2.GaussianBlur(circles, (0, 0), 1) / 255)
+            circles.fill(0)
+            for center, radius in (((40, 40), 10), ((62, 40), 10)):
+                cv2.circle(circles, center, radius, 255, -1, cv2.LINE_AA)
+            for span, center in ((160, (120, 40)), (230, (120, 90)), (290, (40, 100))):
+                cv2.ellipse(circles, center, (18, 18), 0, 0, span, 255, 2, cv2.LINE_AA)
+            imgs.append(cv2.GaussianBlur(circles, (0, 0), 1) / 255)
+        if op.name in {"hysteresis_threshold", "sk_sauvola", "sk_adapthist", "ptile_threshold", "sigma_threshold"}:
+            imgs.append(smooth)
+        if op.in_sort in ("region", "contour"):
+            imgs[0] = sizes
+        if op.in_sort == "region":
+            return _binarise(imgs)
+        if op.in_sort == "contour":
+            return [fs.apply(mask, "gen_contour_region_xld", on_error="raise") for mask in _binarise(imgs)]
+        if op.in_sort in ("color", "rgbimage"):
+            return [np.stack((im, im[::-1], im[:, ::-1]), axis=-1) for im in imgs]
+        return imgs
+    override = OP_PROBE_OVERRIDE.get(op.name)
+    probes = sample_probes(op.in_sort, op.name)
+    return [override[0](), *probes] if override else probes
+
+
+def _help_sweep(op, knobs):
+    """Audit controls across the normalized interval with the companion also varied.
+
+    もう一方のつまみも変えながら、正規化範囲全体でつまみを調べる。
+    """
+    import fullseye as fs
+
+    inputs = _help_inputs(op)
+    changed = {}
+    tested = 0
+    incomplete = False
+    for value in inputs:
+        try:
+            first = fs.apply(value, op.name, on_error="raise", device="cpu")
+            second = fs.apply(value, op.name, on_error="raise", device="cpu")
+            if not _same_output(first, second):
+                incomplete = True
+                continue
+            cache = {(0.5, 0.5): first}
+            for knob in knobs:
+                if knob in changed:
+                    continue
+                for companion in _COMPANIONS:
+                    diffs = []
+                    for point in _HELP_LEVELS:
+                        key = (point, companion) if knob == "a" else (companion, point)
+                        if key not in cache:
+                            cache[key] = fs.apply(value, op.name, *key, on_error="raise", device="cpu")
+                        diffs.append(cache[key])
+                    jumps = [i for i, (left, right) in enumerate(zip(diffs, diffs[1:])) if not _same_output(left, right)]
+                    if jumps:
+                        changed[knob] = [round((_HELP_LEVELS[i] + _HELP_LEVELS[i + 1]) / 2, 4) for i in jumps]
+                        break
+            tested += 1
+            if len(changed) == len(knobs):
+                break
+        except Exception:  # noqa: BLE001 - a rejected picture cannot prove inactivity / 拒否された画像は根拠にしない
+            incomplete = True
+    statuses = {k: "changed" if k in changed else "same" if tested >= 3 and not incomplete else "unknown" for k in knobs}
+    return statuses, changed, tested
+
+
+def _audit_help(names=()) -> list[dict]:
+    import ops
+
+    manifest = json.loads((ROOT / "docs/ops/_fig/figures.json").read_text(encoding="utf-8"))["ops"]
+    rows = json.loads((ROOT / "docs/op_knob.json").read_text(encoding="utf-8"))
+    by_name = {row["op"]: row for row in rows}
+    for op in ops.REGISTRY:
+        if names and op.name not in names:
+            continue
+        row = by_name.get(op.name, {})
+        knobs = set(manifest.get(op.name, {}).get("knob_dead", ()))
+        knobs.update(row.get("help_sweep", {}).get("controls", ()))
+        if row.get("status") == "determined":
+            if row.get("a_kind") == "unused":
+                knobs.add("a")
+            if not row.get("b_used"):
+                knobs.add("b")
+        if not knobs:
+            continue
+        statuses, changes, tested = _help_sweep(op, sorted(knobs))
+        if not row:
+            row = {"op": op.name, "status": "not_applicable", "reason": "Only the figure's controls were audited"}
+            rows.append(row)
+        row["help_sweep"] = {"controls": statuses, "tested": tested, "levels": list(_HELP_LEVELS),
+                             "companions": list(_COMPANIONS)}
+        if row.get("status") == "determined":
+            if changes.get("a") and row["a_kind"] == "unused":
+                jumps = changes["a"]
+                row["a_kind"] = "discrete" if len(jumps) < len(_HELP_LEVELS) - 1 else "continuous"
+                row["breakpoints"] = jumps if row["a_kind"] == "discrete" else []
+                row["breakpoint_resolution"] = float(max(np.diff(_HELP_LEVELS)))
+            if "a" in changes and not row.get("a_effect"):
+                row.pop("a_effect", None)
+                row.pop("a_effect_per_image", None)
+            if "b" in changes:
+                row["b_used"] = True
+                if not row.get("b_effect"):
+                    row.pop("b_effect", None)
+        print(f"{op.name}: {statuses} ({tested} inputs)", flush=True)
+    return rows
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--ops")
@@ -196,8 +347,16 @@ def main() -> int:
     ap.add_argument("--all-region", action="store_true",
                     help="region -> region の op も測る(入力は二値マスク)")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--audit-help", action="store_true", help="Recheck inactive controls in help and the registry")
     ap.add_argument("--json")
     a = ap.parse_args()
+
+    if a.audit_help:
+        if not a.json:
+            ap.error("--audit-help requires --json")
+        names = {name.strip() for name in (a.ops or "").split(",") if name.strip()}
+        Path(a.json).write_text(json.dumps(_audit_help(names), indent=2, ensure_ascii=False), encoding="utf-8")
+        return 0
 
     names = [o.strip() for o in (a.ops or "").split(",") if o.strip()]
     if a.all_image:

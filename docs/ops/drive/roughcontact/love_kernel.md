@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_rough_contact_scratch]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # love_kernel — DRIVE `roughcontact` op

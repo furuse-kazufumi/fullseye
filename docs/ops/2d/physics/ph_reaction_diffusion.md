@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_physics_alife_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # ph_reaction_diffusion — 2D `physics` op
@@ -45,6 +45,8 @@ Two coupled species u,v obeying
 seeded from the input image. ``a`` -> feed F, ``b`` -> kill kappa (both mapped
 into the classic pattern-forming regime). Produces spots/stripes/labyrinth
 texture; u,v stay bounded so the returned (normalised v) is in [0,1].
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0` → `0`, `0.01–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

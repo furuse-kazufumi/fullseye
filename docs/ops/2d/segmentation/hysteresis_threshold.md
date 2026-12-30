@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_fresco_craquelure, poc_solar_el_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hysteresis_threshold — 2D `segmentation` op
@@ -27,7 +27,6 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![hysteresis_threshold: knob a sweep](../../_fig/hysteresis_threshold.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -45,6 +44,8 @@ threshold``)。低いしきい値(``0.2+0.3*a``)を超えた画素のうち、�
 threshold operation on an image.）に相当。
 
 ``a`` が低いしきい値を、``b`` が高いしきい値を振る。両方が使われる。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–0.65` → `0`, `0.66–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

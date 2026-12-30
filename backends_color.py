@@ -528,10 +528,23 @@ def _lines_color(v, a, b):                        # color -> contour : ridges on
     ``0.2 + 0.4 * b`` でしきい値二値化して 8 連結ラベリングする。
     a はリッジの太さ（LoG のスケール）、b は検出しきい値を振る。
     3 画素未満の成分は捨てる。
+
+    輝度幅が最大絶対輝度の ``1e-9`` 以下なら空。応答が全面を選ぶ場合は輝度の直流分を引いて再計算する。
+    Return no lines if the luminance span is at most ``1e-9`` times its maximum absolute value.
+    Recompute without the luminance offset when the response covers the entire frame or is too weak for the initial normalization.
     """
+    from backend_safe import is_plain
+
     g = _rgb_to_gray(v, a, b)
-    r = _norm(np.abs(ndimage.gaussian_laplace(g, 0.5 + 2.5 * a)))
-    lab, n = ndimage.label(r > (0.2 + 0.4 * b), structure=np.ones((3, 3)))
+    if is_plain(g):
+        return {"shape": g.shape, "cs": []}
+    sigma, threshold = 0.5 + 2.5 * a, 0.2 + 0.4 * b
+    r = _norm(np.abs(ndimage.gaussian_laplace(g, sigma)))
+    band = r > threshold
+    if band.all() or not band.any():
+        r = np.abs(ndimage.gaussian_laplace(g - g.flat[0], sigma))
+        band = r > threshold * r.max()
+    lab, n = ndimage.label(band, structure=np.ones((3, 3)))
     cs = [np.stack(np.where(lab == i), 1).astype(np.float64) for i in range(1, n + 1)]
     return {"shape": g.shape, "cs": [c for c in cs if len(c) >= 3]}
 

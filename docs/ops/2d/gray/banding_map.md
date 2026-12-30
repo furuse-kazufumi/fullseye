@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # banding_map — 2D `gray` op
@@ -25,7 +25,6 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![banding_map: knob a sweep](../../_fig/banding_map.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -59,6 +58,8 @@ ptp がたまたま ``Δ`` になるだけで条件を満たしてしまうた�
 ``effective_bit_depth`` で先に測る。(2) 入力が一度でも滑らかに補間・再標本化
 されていると条件 1 が崩れる(格子から外れる)。段差を測るなら**量子化した直後の
 画像に当てる**こと。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

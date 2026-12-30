@@ -634,13 +634,13 @@
    "de": "**Regler %s durchfahren** (0,1 / 0,5 / 0,9, der andere Regler auf Standard):",
    "hi": "**Knob %s को बदलकर** (0.1 / 0.5 / 0.9, दूसरा knob default पर):"
   },
-  "*つまみ %s は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*": {
-   "en": "*Knob %s does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*",
-   "zh": "*旋钮 %s 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*",
-   "tw": "*旋鈕 %s 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*",
-   "ko": "*노브 %s 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*",
-   "de": "*Regler %s ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*",
-   "hi": "*Knob %s output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*"
+  "*つまみ %s は %d 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*": {
+   "en": "*No output change from knob %s was observed on %d inputs at the tested settings across 0–1 for both knobs.*",
+   "zh": "*对旋钮 %s，用 %d 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*",
+   "tw": "*對旋鈕 %s，用 %d 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*",
+   "ko": "*노브 %s는 %d가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*",
+   "de": "*Für Regler %s wurde bei %d Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*",
+   "hi": "*Knob %s के लिए %d इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*"
   },
   "**段階**(前置きの op → この op。左から順):": {
    "en": "**Stages** (the ops that come before → this op, left to right):",
@@ -858,13 +858,21 @@
    "de": "mit Wiederholung des Randpixels spiegeln (d c b a | a b c d — scipys Standard ``reflect``)",
    "hi": "किनारे के pixel को दोहराकर mirror होता है (d c b a | a b c d, scipy का default ``reflect``)"
   },
-  "**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。": {
-   "en": "**Knobs (measured)**: sweeping ``a`` from 0 to 1 **does not change the output** (measured on five different inputs).",
-   "zh": "**旋钮（实测）**：将 ``a`` 从 0 扫到 1 **输出不变**（以 5 种输入实测）。",
-   "tw": "**旋鈕（實測）**：將 ``a`` 從 0 掃到 1 **輸出不變**（以 5 種輸入實測）。",
-   "ko": "**노브(실측)**: ``a``를 0에서 1까지 변화시켜도 **출력이 바뀌지 않는다**(5가지 입력으로 실측).",
-   "de": "**Regler (gemessen)**: ``a`` von 0 bis 1 zu variieren **ändert die Ausgabe nicht** (an fünf verschiedenen Eingaben gemessen).",
-   "hi": "**Knobs (मापा गया)**: ``a`` को 0 से 1 तक बदलने पर भी **output नहीं बदलता** (मापा गया; 5 तरह के inputs पर जाँचा गया)।"
+  "**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は {a0}。測定寸法は {a1}、輝度の刻みは {a2}。": {
+   "en": "**Uniform image (measured)**: at default settings, input brightness → every pixel's value (0 background, 1 foreground) is {a0}. The sizes were {a1} and the brightness step was {a2}.",
+   "zh": "**均匀图像（实测）**：默认旋钮下，输入亮度 → 所有像素的值（0 背景，1 前景）为 {a0}。测试尺寸为 {a1}，亮度步长为 {a2}。",
+   "tw": "**均勻影像（實測）**：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 {a0}。測試尺寸為 {a1}，亮度步長為 {a2}。",
+   "ko": "**균일한 이미지(실측)**: 기본 설정에서 입력 밝기 → 모든 픽셀 값(0 배경, 1 전경)은 {a0}이다. 측정 크기는 {a1}, 밝기 간격은 {a2}이다.",
+   "de": "**Gleichmäßiges Bild (gemessen)**: Bei Standardeinstellungen gilt Eingabehelligkeit → Wert aller Pixel (0 Hintergrund, 1 Vordergrund) {a0}. Die Größen waren {a1} und die Helligkeitsschrittweite war {a2}.",
+   "hi": "**एकसमान इमेज (मापा गया)**: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) {a0} है। आकार {a1} और चमक का अंतराल {a2} था।"
+  },
+  "**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は {a0}。測定寸法は {a1}、輝度の刻みは {a2}。": {
+   "en": "**Uniform image (measured)**: at default settings, input brightness → every output pixel's value is {a0}. The sizes were {a1} and the brightness step was {a2}.",
+   "zh": "**均匀图像（实测）**：默认旋钮下，输入亮度 → 所有像素的输出值为 {a0}。测试尺寸为 {a1}，亮度步长为 {a2}。",
+   "tw": "**均勻影像（實測）**：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 {a0}。測試尺寸為 {a1}，亮度步長為 {a2}。",
+   "ko": "**균일한 이미지(실측)**: 기본 설정에서 입력 밝기 → 모든 출력 픽셀 값은 {a0}이다. 측정 크기는 {a1}, 밝기 간격은 {a2}이다.",
+   "de": "**Gleichmäßiges Bild (gemessen)**: Bei Standardeinstellungen gilt Eingabehelligkeit → Wert aller Ausgabepixel {a0}. Die Größen waren {a1} und die Helligkeitsschrittweite war {a2}.",
+   "hi": "**एकसमान इमेज (मापा गया)**: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी आउटपुट पिक्सेल का मान {a0} है। आकार {a1} और चमक का अंतराल {a2} था।"
   },
   "**つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ {a0}(実測。刻み {a1} の掃きで測った位置)。": {
    "en": "**Knobs (measured)**: ``a`` acts in **discrete steps**; it switches at a ≈ {a0} (measured on a sweep of step {a1}).",

@@ -215,18 +215,37 @@ def _profile_edges(prof):
     """
     p = np.asarray(prof, np.float64)
     edges = _native_edges(p)
+    if edges and _linear_profile(p, 16 * np.finfo(float).eps * max(abs(p[0]), abs(p[-1]))):
+        return []
     return _python_edges(p) if edges is None else edges
 
 
+def _linear_profile(p, tol):
+    """Resolve a linear slope before smoothing. / 平滑化の前に一定の傾きを判定する。"""
+    middle = len(p) // 2
+    if abs(p[middle] - (p[0] + (p[-1] - p[0]) * (middle / (len(p) - 1)))) > tol:
+        return False
+    return bool(np.all(np.abs(p - np.linspace(p[0], p[-1], p.size)) <= tol))
+
+
 def _python_edges(p):
-    """``_profile_edges`` in Python, the reference."""
+    """Reference peaks with two resolvable shoulders / 両側で丸め幅を超えて下がるピークを測る。"""
+    tol = 16 * np.finfo(float).eps * max(abs(p.min()), abs(p.max()))
     if p.size >= 3:
+        if _linear_profile(p, tol):
+            return []
         p = ndimage.gaussian_filter1d(p, _SMOOTH_SIGMA, mode="nearest")
     g = np.gradient(p)
     ag = np.abs(g)
     out = []
     for i in range(1, len(ag) - 1):
         if ag[i] >= ag[i - 1] and ag[i] >= ag[i + 1] and ag[i] > 1e-9:
+            level = ag[i] - tol
+            if ag[i - 1] >= level:
+                if i < 2 or ag[i - 2] >= level or ag[i + 1] >= level:
+                    continue
+            elif ag[i + 1] >= level and (i + 2 >= len(ag) or ag[i + 2] >= level):
+                continue
             den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
             delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
             delta = float(np.clip(delta, -1.0, 1.0))
@@ -242,6 +261,9 @@ def _line_edges(img, a, level, least=0.0):
         return None, []
     edges = _native_edges(samp["prof"]) if known else None
     if edges:
+        prof = samp["prof"]
+        if _linear_profile(prof, 16 * np.finfo(float).eps * max(abs(prof[0]), abs(prof[-1]))):
+            return samp, []
         top = max(range(len(edges)), key=lambda i: edges[i][1])
         strongest = edges[top][1]
         limit = level(strongest)

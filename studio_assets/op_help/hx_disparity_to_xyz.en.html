@@ -21,8 +21,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → baseline length <code style="color:#22d3bf">baseline = 0.05 + 0.15*b</code>.</p>
 <p style="margin:2px 0 2px 12px">• The disparity has a lower bound of 0.5, so no division by zero occurs.</p>
 <p>Note: <code style="color:#22d3bf">f * baseline</code> is a constant factor common to all pixels and is cancelled by the final min-max normalisation, so changing <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> does not change the output (measured: identical). The output is effectively &quot;the normalised reciprocal of the disparity&quot;: maximum disparity (<code style="color:#22d3bf">v = 1</code>) gives 0, minimum disparity (<code style="color:#22d3bf">v = 0</code>) gives 1 (the nearer, the darker). It cannot be used where absolute depth is needed. The reciprocal makes the quantization of distant values coarse, so values in regions with small <code style="color:#22d3bf">v</code> are unstable.</p>
-<p><b>Knobs (measured)</b>: sweeping <code style="color:#22d3bf">a</code> from 0 to 1 <b>does not change the output</b> (measured on five different inputs).</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every output pixel&#x27;s value is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

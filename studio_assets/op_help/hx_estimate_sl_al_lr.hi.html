@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/hx_estimate_sl_al_lr.png" alt="hx_estimate_sl_al_lr: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Lee-Rosenfeld: light source के slant का अनुमान लगाता है (zenith कोण, 0=सामने से pi/2=ठीक बगल तक)। [0,1] में normalised।</p>
 <p>image की mean luminance <code style="color:#22d3bf">&lt;I&gt;</code> को reflectance 1 वाली Lambertian surface के संबंध <code style="color:#22d3bf">&lt;I&gt; = albedo * cos(slant)</code> में fit करके, <code style="color:#22d3bf">slant = arccos(&lt;I&gt;)</code> को <code style="color:#22d3bf">pi/2</code> से भाग देकर <code style="color:#22d3bf">np.float64</code> (0 से 1) के रूप में लौटाया जाता है। 0 सामने से light (mean 1.0) है, 1 बिल्कुल बगल से (mean 0)।</p>

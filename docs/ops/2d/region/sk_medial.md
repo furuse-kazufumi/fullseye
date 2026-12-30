@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_region, poc_crack_width, poc_vessel_network]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_medial — 2D `region` op
@@ -23,9 +23,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -39,7 +39,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 中心軸変換(medial axis transform)。距離変換の尾根線を抽出する方式で骨格を求める、sk_skeleton とは別アルゴリズム。輪郭からの距離情報を保った骨格になりやすい。
 
-HALCON の `skeleton` に相当(近似)。実装は ``morphology.medial_axis(binm(v), rng=0)`` —— ``rng=0`` はタイ(同点)の崩し方を決める乱数シードを固定し、毎回同じ結果になるようにしている。a, b は未使用。distance 出力(``return_distance``)は使っておらず、骨格の真偽値マスクのみを返す。
+HALCON の `skeleton` に相当(近似)。実装は ``morphology.medial_axis(binm(v), rng=0)`` —— ``rng=0`` はタイ(同点)の崩し方を決める乱数シードを固定し、毎回同じ結果になるようにしている。a, b は未使用。distance 出力(``return_distance``)は使っておらず、骨格の真偽値マスクのみを返す。画像枠の外は背景。 / The exterior of the image is background.
 
 ## 詳しい使い方ガイド
 

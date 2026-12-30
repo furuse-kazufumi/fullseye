@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_tacsim_elastic_membrane, sim2real_and_alife]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # tac_contact_mask — 2D `tactile` op
@@ -47,7 +47,7 @@ morphological cleanup strength. Returns a BINARY 0/1 float64 region of the
 input HxW; a perfectly flat (constant) frame has zero deviation everywhere
 and therefore yields an EMPTY mask.
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 参考(サンプルデータ・文献)
 

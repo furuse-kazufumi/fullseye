@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: yes (mechanical GPU path from the allow-list, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> chooses the GPU from the measured size (4,194,304 pixels) up</p>
 <p><img src="fig/hx_plane_deviation.png" alt="hx_plane_deviation: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_plane_deviation.inputs.jpg">hx_plane_deviation: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
@@ -16,7 +16,6 @@
 <p>Fits the gray values to a least-squares plane on the basis <code style="color:#22d3bf">[1, x, y]</code> with coordinates normalised to [-1,1] (the same regression as <code style="color:#22d3bf">hx_fit_surface1</code>), and returns the absolute residual <code style="color:#22d3bf">|v - plane|</code> clipped to [0,1]. It is not normalised (for a pure plane it becomes an almost-0 image at the level of rounding error).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p>Pixels with a large deviation from the plane = structures not explained by an illumination tilt (scratches, dents, foreign matter). The output discards the sign, so it does not distinguish &quot;brighter/darker than the plane&quot;. If you need that distinction, subtract the result of <code style="color:#22d3bf">hx_fit_surface1</code> from the original image separately. Since it is a 1st-order surface, gently curved backgrounds show up in the residual. In that case, estimate the background with <code style="color:#22d3bf">hx_fit_surface2</code>. Downstream, turn it into a defect region with <code style="color:#22d3bf">threshold</code>, or use it as preprocessing for <code style="color:#22d3bf">hx_char_threshold</code> in place of background subtraction.</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

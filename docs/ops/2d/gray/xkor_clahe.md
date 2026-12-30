@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_gray_arith]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xkor_clahe — 2D `gray` op
@@ -25,7 +25,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![xkor_clahe: knob a sweep](../../_fig/xkor_clahe.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -46,8 +46,6 @@ b は未使用。
 平均 0.04〜0.17、最大 0.46 ずれる（0.9 でヒストグラムの bin・切った余りの配り方・
 LUT の丸め・タイル補間が直った）。版で値が黙って変わらないよう、0.9 未満では
 理由つきで断る。タイルの格子は通常 8x8 とし、小さい画像では各辺に収まる最大の格子へ縮める。
-
-**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `clahe` 0.61, `cv_clahe` 0.087。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

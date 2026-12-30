@@ -520,6 +520,9 @@ def test_dirty_ignores_touched_but_identical_files(tmp_path, monkeypatch):
     real.write_bytes(b"y\n")
     (tmp_path / "new.txt").write_bytes(b"n\n")
     monkeypatch.setattr(RA, "_ROOT", str(tmp_path))
+    git("add", "real.txt")
+    assert RA._dirty() == ["?? new.txt"]
+    real.write_bytes(b"z\n")
     lines = RA._dirty()
     assert len([ln for ln in lines if ln.endswith("same.txt")]) == 0, lines
     assert len([ln for ln in lines if ln.endswith("real.txt")]) == 1, lines

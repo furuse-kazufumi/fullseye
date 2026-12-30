@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sg_felzenszwalb — 2D `segment` op
@@ -41,7 +41,7 @@ Felzenszwalb のグラフベース領域分割の境界を返す（``skimage.seg
 
 ``a`` はクラスタの粗さを決める ``scale`` を 40〜540 に振り（大きいほど大きな塊にまとまる）、``b`` は最小成分サイズを 15〜100 に振る（``min_size = round(15+b*85)``）。戻り値はラベル画像の外側境界（region）で、真の物体輪郭に沿いやすい。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `sk_felzenszwalb` 1。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

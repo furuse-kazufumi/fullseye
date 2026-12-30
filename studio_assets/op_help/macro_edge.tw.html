@@ -5,16 +5,15 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(許可清單中的機械式 GPU 路徑,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在實測尺寸(4,194,304 像素)以上選擇 GPU</p>
 <p><img src="fig/macro_edge.png" alt="macro_edge: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/macro_edge.inputs.jpg">macro_edge: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>由進化搜尋發現的固定管線：<code style="color:#22d3bf">gamma(a=0.39,b=0.94)</code> → <code style="color:#22d3bf">bilateral(a=0.22,b=0.08)</code> → <code style="color:#22d3bf">sobel_mag(a=0.81,b=0.80)</code> → <code style="color:#22d3bf">scale_clip(a=1.00,b=0.90)</code> → <code style="color:#22d3bf">otsu(a=0.78,b=0.93)</code>（5 段：伽瑪校正 → 平滑化 → 梯度強度 → 縮放 → 以大津判別分析法（Otsu&#x27;s method）進行二值化）。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 已凍結且未使用。在 edge 任務(F1)中鎖定的保留集為 0.91,超過手工基準線 0.77。輸出不是 image 而是 region(二值遮罩)。沒有對應的單一 HALCON 運算子。</p>
-<p><b>旋鈕（實測）</b>：將 <code style="color:#22d3bf">a</code> 從 0 掃到 1 <b>輸出不變</b>（以 5 種輸入實測）。</p>
-<p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，全部像素都成為前景（1）</b>。過曝、被遮擋或沒有被攝物的影格會被報為「<b>缺陷 100%</b>」，因此應在上游判定是否均勻並加以剔除。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

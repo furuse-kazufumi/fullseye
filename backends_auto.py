@@ -37,7 +37,10 @@ import numpy as np
 from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
-from backend_safe import current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
+from backend_safe import (
+    _affine_image, _reflect_padded, current_op, empty_region_notice, gradient_normals,
+    is_plain, signed01, subpixel_refine_edges,
+)
 from backend_safe import measurement_notice as measurement
 from lazy_scipy import ndimage, special
 import gausskern
@@ -350,14 +353,13 @@ def _halcon_roundness(dists):
 _ISOTROPIC_TOL = 0.05
 
 
-def _rect_mask(m, cy, cx, V, half):
-    yy, xx = np.mgrid[:m.shape[0], :m.shape[1]]
-    q = V.T @ np.stack([(yy - cy).ravel(), (xx - cx).ravel()])
-    return ((np.abs(q[0]) <= half[0]) & (np.abs(q[1]) <= half[1])).reshape(m.shape)
+def _rect_mask(deltas, shape, axes, half):
+    q = axes.T @ deltas
+    return ((np.abs(q[0]) <= half[0]) & (np.abs(q[1]) <= half[1])).reshape(shape)
 
 
 def _moment_rectangle(mask):
-    """同じ 1 次・2 次モーメントを持つ矩形のマスク。
+    """Region and moment rectangle on a common canvas / 領域とモーメント矩形を同じ座標面に置く。
 
     半辺は分散から ``a = sqrt(3·λ)``(一様な矩形の分散が ``a²/3`` であることから)。
     等方な形では向きが定義されないので、重なりが最大になる向きを選ぶ(上の註)。
@@ -365,7 +367,7 @@ def _moment_rectangle(mask):
     m = np.asarray(mask, bool)
     ys, xs = np.nonzero(m)
     if ys.size == 0:
-        return np.zeros_like(m)
+        return m, np.zeros_like(m)
     cy, cx = float(ys.mean()), float(xs.mean())
     dy, dx = ys - cy, xs - cx
     cov = np.array([[float((dy * dy).mean()), float((dy * dx).mean())],
@@ -374,21 +376,36 @@ def _moment_rectangle(mask):
     w = np.clip(w, 0.0, None)
     half = np.sqrt(3.0 * w)
     if float(w.sum()) <= 0:
-        return np.zeros_like(m)
-    if abs(w[1] - w[0]) / float(w.sum()) >= _ISOTROPIC_TOL:
-        crop = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        area = len(ys)
-        if not isotropic_outline(crop, area, cov[0, 0] * area, cov[1, 1] * area, cov[0, 1] * area):
-            return _rect_mask(m, cy, cx, V, half)
+        return m, np.zeros_like(m)
+    ymin, ymax, xmin, xmax = ys[0], ys[-1], xs.min(), xs.max()
+    crop = m[ymin:ymax + 1, xmin:xmax + 1]
+    area = len(ys)
+    has_axis = abs(w[1] - w[0]) / float(w.sum()) >= _ISOTROPIC_TOL and not isotropic_outline(
+        crop, area, cov[0, 0] * area, cov[1, 1] * area, cov[0, 1] * area)
+    # Include the entire fitted rectangle beyond the frame. / 画像枠の外の矩形も評価する。
+    if has_axis:
+        ry, rx = np.abs(V) @ half
+    else:
+        ry = rx = np.hypot(*half)
+    top = min(ymin, int(np.floor(cy - ry)))
+    bottom = max(ymax, int(np.ceil(cy + ry)))
+    left = min(xmin, int(np.floor(cx - rx)))
+    right = max(xmax, int(np.ceil(cx + rx)))
+    m = np.zeros((bottom - top + 1, right - left + 1), dtype=bool)
+    m[ymin - top:ymax - top + 1, xmin - left:xmax - left + 1] = crop
+    deltas = np.stack((np.repeat(np.arange(top, bottom + 1) - cy, m.shape[1]),
+                       np.tile(np.arange(left, right + 1) - cx, m.shape[0])))
+    if has_axis:
+        return m, _rect_mask(deltas, m.shape, V, half)
     best, best_ov = None, -1.0
     for deg in range(0, 90, 3):
         t = np.deg2rad(deg)
         R = np.array([[np.cos(t), -np.sin(t)], [np.sin(t), np.cos(t)]])
-        cand = _rect_mask(m, cy, cx, R, half)
+        cand = _rect_mask(deltas, m.shape, R, half)
         ov = float(np.logical_and(m, cand).sum())
         if ov > best_ov:
             best, best_ov = cand, ov
-    return best
+    return m, best
 
 
 def _halcon_rectangularity(mask):
@@ -398,8 +415,7 @@ def _halcon_rectangularity(mask):
     では向きによって最大 10% 過小評価される —— アルゴリズムの性質であって誤りでは
     ない(https://www.mvtec.com/doc/halcon/1911/en/rectangularity_xld.html)。
     """
-    m = np.asarray(mask, bool)
-    rect = _moment_rectangle(m)
+    m, rect = _moment_rectangle(mask)
     f_rect = float(rect.sum())
     if f_rect <= 0:
         return 0.0
@@ -1165,8 +1181,15 @@ def _sh_segment(p):
             _require_dep(_HAS_CV, "cv2", "cv2.MSER_create")
             _require_dep(_HAS_SK, "skimage", "region boundaries = skimage.segmentation.find_boundaries "
                                              "(without it the filled regions were returned instead)")
+            if is_plain(x):
+                return np.zeros_like(x, dtype=np.float64)
             mser = cv2.MSER_create(delta=int(3 + 8 * a))
-            regs, bboxes = mser.detectRegions(_u8(x))
+            u8 = _u8(x)
+            if u8.min() == u8.max():
+                # Recover contrast lost in a single byte bin. / 1 階調に丸められたコントラストを復元する。
+                low, high = x.min(), x.max()
+                u8 = _u8((x - low) / (high - low))
+            regs, bboxes = mser.detectRegions(u8)
             out = np.zeros_like(x, bool)
             height, width = x.shape
             for pts, (bx, by, bw, bh) in zip(regs, bboxes):
@@ -1270,7 +1293,10 @@ def _sh_region_trans(p):
             keep = np.isin(lab, [i for i, s in enumerate(sizes, 1) if s >= thr])
             return keep.astype(np.float64)
         if kind == "remove_holes":
-            return _remove_small_holes(m, area_threshold=int(16 + a * 200)).astype(np.float64)
+            from region_morph import _fill_enclosed_holes
+
+            size = int(16 + a * 200)
+            return _fill_enclosed_holes(m, size, lambda region: _remove_small_holes(region, area_threshold=size)).astype(np.float64)
         if kind == "select_largest":
             big, _, n = _largest_label(m)
             return big.astype(np.float64) if big is not None else np.zeros_like(m, np.float64)
@@ -1351,6 +1377,9 @@ def _sh_region_feat(p, name=None):
             if metric == "eccentricity":
                 return np.array([1.0, 1.0, 0.0])
             return np.float64(0.0)
+        if metric == "rectangularity":
+            # Compare the region and its moment rectangle directly. / 領域とモーメント矩形を直接比較する。
+            return np.float64(_halcon_rectangularity(big))
         # 2026-10-25 まで skimage 無しでは**ここで面積率を返していた** —— 23 本の領域特徴が全部同じ数(coins で
         # 0.0844)になり、例外は出なかった。いまは regionprops と同じ属性を numpy で持つ双子に替わる。
         pr = _region_props(big)
@@ -1374,12 +1403,6 @@ def _sh_region_feat(p, name=None):
             return np.float64(pr.area / max(pr.area_convex, 1))
         if metric == "solidity":
             return np.float64(pr.solidity)
-        if metric == "rectangularity":
-            # ★HALCON は**同じ 1 次・2 次モーメントを持つ矩形**との差で測る。
-            # 以前は軸平行の外接矩形との比(skimage の extent)だったので、
-            # **同じ長方形を 30 度回しただけで 1.000 が 0.359 に落ちていた**
-            # (HALCON は 0.998 のまま)。docs/hardening/halcon-named-shape-factors.md
-            return np.float64(_halcon_rectangularity(big))
         if metric == "eccentricity":
             if pr.axis_minor_length == 0:
                 measurement(name, "the region has zero moment width", "領域のモーメント短軸長がゼロです")
@@ -1591,6 +1614,24 @@ def _nms_mask(mag, ny, nx):
         bwd = pm[1 - dy:1 - dy + H, 1 - dx:1 - dx + W]
         keep |= sel & (mag >= fwd) & (mag > bwd)
     return keep
+
+
+def _localized_nms(mag, ny, nx, candidates, tolerance):
+    """Keep a peak with resolvable shoulders on both sides. / 両側で丸め幅を超えて下がる山を残す。"""
+    rows, cols = candidates.nonzero()
+    edge = (rows, cols)
+    turns = np.rint(np.arctan2(ny[edge], nx[edge]) / (np.pi / 4)).astype(np.intp) % 8
+    dy, dx = np.asarray(_NMS_STEP, dtype=np.intp)[turns].T
+    padded = np.pad(mag, 2)
+    rows, cols = rows + 2, cols + 2
+    level = mag[edge] - tolerance
+    front = padded[rows + dy, cols + dx] < level
+    back = padded[rows - dy, cols - dx] < level
+    # A step between pixels has two tied samples. / 画素間の段差では 2 点が同じ高さになる。
+    keep = (front & (back | (padded[rows - 2 * dy, cols - 2 * dx] < level))) | (
+        back & (padded[rows + 2 * dy, cols + 2 * dx] < level))
+    candidates[edge] = keep
+    return candidates
 
 
 def _link_chains(mask, min_len=3):
@@ -2280,11 +2321,12 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
            "refined": [], "standard_error": []}
     peak = mag.max()
     eps = np.finfo(float).eps
-    if peak <= 8 * eps * image.max():
+    if peak <= 8 * eps * image.max() or (image.ndim == 2 and _affine_image(image)):
         out["reasons"] = _step_reasons(out, mag, 0.0, [])
         return out
     m = mag / peak
     thin = _step_nms(m, ny, nx, (m > (0.15 + 0.5 * a + 8 * eps)) & has_normal)
+    thin = _localized_nms(m, ny, nx, thin, 16 * eps * image.max() / peak)
     chains = _link_chains(thin)
     if not chains:
         out["reasons"] = _step_reasons(out, mag, 0.0, [])
@@ -2490,9 +2532,14 @@ def _sh_xld(p, name=None):
             #   **1 本の線として並んだ**サブピクセルのエッジ輪郭を返す。非極大抑制(Canny)で
             #   1 画素幅に細らせ、曲線に沿って繋いで(分岐で分ける)から、各点を法線方向に精密化する。
             x = np.asarray(v, np.float64)
+            if not x.size or _affine_image(x):
+                return {"shape": x.shape, "cs": []}
             g, ny, nx = gradient_normals(x)
-            m = _norm(g)
+            peak = float(g.max())
+            m = g / peak if peak > 1e-8 else g
             thin = _nms_mask(m, ny, nx) & (m > (0.15 + 0.5 * a))
+            tol = 16 * np.finfo(float).eps * _tilestat.absmax(x)
+            thin = _localized_nms(m, ny, nx, thin, tol / peak if peak > 1e-8 else tol)
             cs = [subpixel_refine_edges(c, m, ny, nx) for c in _link_chains(thin)]
             return {"shape": x.shape, "cs": cs}
         if kind == "lines_gauss":
@@ -3045,7 +3092,7 @@ SEED: list[tuple] = [
     ("circularity", "features", REG, FEA, "region_feat", {"metric": "circularity"},
      '円形度 ``min(1, 面積 /(π・max²))``。``max`` は**重心から輪郭画素までの最大距離**\nで、円なら 1、細長い形や大きな出っ張り・穴があるほど小さい。連結成分が複数ある\n場合は最大面積のものだけを評価する。HALCON の ``circularity``（Shape factor for\nthe circularity (similarity to a circle) of a region.）**と同じ式**。\n\n★2026-09-26 まで等周比 ``4π・面積/周囲長²`` という**別の量**を返していた。\n名前は HALCON から借りているのに数が違うので、HALCON のレシピを移してきた人が\n同じしきい値で違う判定を得ていた(正方形で 0.826 対 0.670 と**順序まで変わる**)。\n``docs/hardening/halcon-named-shape-factors.md``。\n\n``a``, ``b`` は未使用。'),
     ("compactness", "features", REG, FEA, "region_feat", {"metric": "compactness"},
-     'コンパクトさ ``max(1, 周囲長² / (4π・面積))``。円で 1、細長い/ぎざぎざ/穴が多いほど\n大きくなり、**上限は無い**。HALCON の ``compactness``（Shape factor for the\ncompactness of a region.）と同じ量。\n\n**周囲長の規約(この op は太字の行を使う)。** 絶対値は境界の推定量に載る。\n\n| 推定量 | 円 r=96 / 真値 | 正方形 128 / 真値 | この op |\n|---|---:|---:|---|\n| **``skimage.measure.perimeter``** | **1.0518** | **0.9922** | **使用する** |\n| ``skimage.measure.perimeter_crofton`` | 1.0016 | 0.9459 | 使用しない |\n\nしたがって曲線では前者の偏りが解像度を上げても +5.18 % まで残り、Crofton へ\n替えれば円には寄るが軸平行の正方形で -5.41 % になる。推定量を替えても数値は\n互換ではない。``docs/KNOWN_ISSUES.md`` §50。\n\n★2026-09-26 まで ``/10`` して ``min(1.0, ...)`` で切っていた —— 値を [0,1] に\n収めるための便宜だったが、``周囲長²/(4π・面積)`` が 10 を超える形(幅 2 px なら\n長さ 80 以上の傷)を**全部 1.0 に潰していた**。傷や割れという、いちばん見たい\n領域で「形が違うのに同じ数」が返っていたことになる。値域 [0,1] はそもそも\nfeature の契約ではない(``elliptic_axis`` は 6.35、``r3_region_features`` は\n18.1 を返す)ので、潰す理由が無かった ——\n``docs/hardening/compactness-saturated-at-one.md``。\n\nHALCON と同じく ``max(1, C)`` と**下で**切る(画素近似で 1 を下回りうるため。\nHALCON 23.11 の ``compactness`` の説明: 「C = max(1, C′)」「The value of C is\nclipped to 1.0」、返り値の表明 ``Compactness >= 1.0 || Compactness == 0``)。\n半径 3〜6 の円板は 1.0 になる。領域が空なら 0。\n\n★2026-11-05(敵対的検証 第 2 巡 P2)まで、この説明は「ここでは切らない」と\n書いていた —— 実装は 2026-09-26 から HALCON の ``max(1, C)`` で、説明文だけが\nその前の方針のまま残っていた。\n\n``a``, ``b`` は未使用。'),
+     'コンパクトさ ``max(1, 周囲長² / (4π・面積))``。円で 1、細長い/ぎざぎざ/穴が多いほど\n大きくなり、**上限は無い**。HALCON の ``compactness``（Shape factor for the\ncompactness of a region.）と同じ量。\n\n**周囲長の規約(この op は太字の行を使う)。** 絶対値は境界の推定量に載る。\n\n| 推定量 | 円 r=96 / 真値 | 正方形 128 / 真値 | この op |\n|---|---:|---:|---|\n| **``skimage.measure.perimeter``** | **1.0518** | **0.9922** | **使用する** |\n| ``skimage.measure.perimeter_crofton`` | 1.0016 | 0.9459 | 使用しない |\n\nしたがって曲線では前者の偏りが解像度を上げても +5.18 % まで残り、Crofton へ\n替えれば円には寄るが軸平行の正方形で -5.41 % になる。推定量を替えても数値は\n互換ではない。``docs/KNOWN_ISSUES.md`` §50。\n\n★2026-09-26 まで ``/10`` して ``min(1.0, ...)`` で切っていた —— 値を [0,1] に\n収めるための便宜だったが、``周囲長²/(4π・面積)`` が 10 を超える形(幅 2 px なら\n長さ 80 以上の傷)を**全部 1.0 に潰していた**。傷や割れという、いちばん見たい\n領域で「形が違うのに同じ数」が返っていたことになる。値域 [0,1] はそもそも\nfeature の契約ではない(``elliptic_axis`` は 6.35、``r3_region_features`` は\n18.1 を返す)ので、潰す理由が無かった ——\n``docs/hardening/compactness-saturated-at-one.md``。\n\nHALCON と同じく ``max(1, C)`` と**下で**切る(画素近似で 1 を下回りうるため。\nHALCON 23.11 の ``compactness`` の説明: 「C = max(1, C′)」「The value of C is\nclipped to 1.0」、返り値の表明 ``Compactness >= 1.0 || Compactness == 0``)。\n半径 3〜6 の円板は 1.0 になる。領域が空なら 0。\n\n★2026-11-05(敵対的検証 第 2 巡 P2)まで、この説明は「ここでは切らない」と\n書いていた —— 実装は 2026-09-26 から HALCON の ``max(1, C)`` で、説明文だけが\nその前の方針のまま残っていた。\n\n幅 1 画素の筋ではこの推定量は両側を別々に数えない。幅 2 画素の筋からの連続性や、細くするほど compactness が増えることは保証しない。 / For one-pixel-wide structures this estimator counts the two sides together. Compactness need not increase as the width drops to one pixel.\n\n``a``, ``b`` は未使用。'),
     ("convexity", "features", REG, FEA, "region_feat", {"metric": "convexity"},
      '凸性 ``面積 / 凸包面積``(1 に近いほど凸形状に近い)。``skimage.\nmeasure.regionprops`` の ``area`` と ``area_convex`` の比。HALCON の\n``convexity``（Shape factor for the convexity of a region.）に相当。\n\n``a``, ``b`` は未使用。'),
     ("rectangularity", "features", REG, FEA, "region_feat", {"metric": "rectangularity"},
@@ -3085,7 +3132,7 @@ SEED: list[tuple] = [
     # ---- v11b increment: newly-enabled genuine families ------------------
     # region measurements
     ("contlength", "features", REG, FEA, "region_feat", {"metric": "perimeter"},
-     '領域の周囲長 [px] (``regionprops`` の ``perimeter``)。HALCON の ``contlength``（Contour length of a region.）と同じ量・同じ単位。\n\n**周囲長の規約(この op は太字の行を使う)。** 真の周囲長に対する実測比は次の\nとおりで、値は推定量を替えると互換ではない。\n\n| 推定量 | 円 r=96 / 真値 | 正方形 128 / 真値 | この op |\n|---|---:|---:|---|\n| **``skimage.measure.perimeter``** | **1.0518** | **0.9922** | **使用する** |\n| ``skimage.measure.perimeter_crofton`` | 1.0016 | 0.9459 | 使用しない |\n\n前者は曲線で +5.18 % の側へ、Crofton は軸平行で -5.41 % の側へ寄る。解像度を\n上げても規約差は消えない。``docs/KNOWN_ISSUES.md`` §50。\n\n★2026-09-26 まで画像の外周長 ``2*(H+W)`` で割って 1.0 で頭打ちにした値を返していた\n(30x70 の矩形で 0.2450、いまは 196.0)。\n``docs/hardening/dimensional-features-were-normalised.md``。\n\n``a``, ``b`` は未使用。'),
+     '領域の周囲長 [px] (``regionprops`` の ``perimeter``)。HALCON の ``contlength``（Contour length of a region.）と同じ量・同じ単位。\n\n**周囲長の規約(この op は太字の行を使う)。** 真の周囲長に対する実測比は次の\nとおりで、値は推定量を替えると互換ではない。\n\n| 推定量 | 円 r=96 / 真値 | 正方形 128 / 真値 | この op |\n|---|---:|---:|---|\n| **``skimage.measure.perimeter``** | **1.0518** | **0.9922** | **使用する** |\n| ``skimage.measure.perimeter_crofton`` | 1.0016 | 0.9459 | 使用しない |\n\n前者は曲線で +5.18 % の側へ、Crofton は軸平行で -5.41 % の側へ寄る。解像度を\n上げても規約差は消えない。``docs/KNOWN_ISSUES.md`` §50。\n\n★2026-09-26 まで画像の外周長 ``2*(H+W)`` で割って 1.0 で頭打ちにした値を返していた\n(30x70 の矩形で 0.2450、いまは 196.0)。\n``docs/hardening/dimensional-features-were-normalised.md``。\n\n幅 1 画素の筋ではこの推定量は両側を別々に数えない。幅 2 画素の筋からの連続性や、細くするほど compactness が増えることは保証しない。 / For one-pixel-wide structures this estimator counts the two sides together. Compactness need not increase as the width drops to one pixel.\n\n``a``, ``b`` は未使用。'),
     ("area_holes", "features", REG, FEA, "region_feat", {"metric": "area_holes"},
      '領域内の穴が占める面積比 ``(穴埋め後面積 - 元面積) / 穴埋め後面積``。\n0 に近いほど穴が無く、1 に近いほど大半が穴という極端な形状を示す。HALCON\nの ``area_holes``（Compute the area of holes of regions.）に相当。\n\n``a``, ``b`` は未使用。'),
     ("height_width_ratio", "features", REG, FEA, "region_feat", {"metric": "aspect"},
@@ -3151,7 +3198,7 @@ SEED: list[tuple] = [
     ("dual_threshold", "segmentation", IMG, REG, "threshold", {"method": "dual"},
      '符号つき画像向けのしきい値処理。中央値 0.5 を「ゼロ」とみなし、\n``|x - 0.5| > 0.1+0.35*a`` を満たす画素(0.5 から十分離れた画素)を前景と\nする ―― 正負どちらの側にも対称に反応する。HALCON の ``dual_threshold``\n（Threshold operator for signed images.）に相当(HALCON は正負で別々の\nしきい値を持てるが、ここでは 0.5 を中心とした対称な帯域に単純化)。\n\n``a`` が除外帯域の半幅を振る。``b`` は未使用。``highpass_image`` や\n``bandpass_image`` のような符号つき応答(0.5=ゼロ)の後段でよく使う。'),
     ("segment_image_mser", "segmentation", IMG, REG, "segment", {"kind": "mser"},
-     'MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出\n(``cv2.MSER_create``)。しきい値を連続的に変化させても形が安定して残る\n領域を検出し、入れ子の領域もそれぞれの境界線を返す(文字・ロゴなど照明変化に\n頑健な領域検出に使われる)。HALCON の ``segment_image_mser``（Segment image using\nMaximally Stable Extremal Regions (MSER).）に相当。\n\n``a`` が MSER の安定性パラメータ(delta、3〜11)を振る。``b`` は未使用。\ncv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
+     'MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出\n(``cv2.MSER_create``)。しきい値を連続的に変化させても形が安定して残る\n領域を検出し、入れ子の領域もそれぞれの境界線を返す(文字・ロゴなど照明変化に\n頑健な領域検出に使われる)。HALCON の ``segment_image_mser``（Segment image using\nMaximally Stable Extremal Regions (MSER).）に相当。\n\n``a`` が MSER の安定性パラメータ(delta、3〜11)を振る。``b`` は未使用。\n輝度幅が最大絶対輝度の ``1e-9`` 以下なら空。8 bit で 1 階調に潰れる非一様画像は輝度幅を拡げてから測る。 / Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity. Stretch nonuniform input if it would quantize to one byte value.\ncv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
     ("regiongrowing_mean", "segmentation", IMG, REG, "segment", {"kind": "regiongrow"},
      '実装は ``regiongrowing`` と同一(しきい値によるシード生成+膨張)。\nHALCON の ``regiongrowing_mean``（Perform a region growing using mean gray\nvalues.）は本来、各領域の平均輝度との近さを基準に成長させる演算子だが、\nこの代役では平均輝度による判定を行わず ``regiongrowing`` と同じ処理を\n返す(近似の限界)。\n\n``a`` がシードのしきい値、``b`` が膨張の反復回数を振る。両方が使われる。'),
     ("estimate_noise", "features", IMG, FEA, "img_feat", {"metric": "noise_est"},

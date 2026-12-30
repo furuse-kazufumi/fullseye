@@ -20,6 +20,7 @@
 <p><code style="color:#22d3bf">a</code> 为求导前的平滑 <code style="color:#22d3bf">sigma</code>(0.5〜3.0 像素),<code style="color:#22d3bf">b</code> 为积分窗 <code style="color:#22d3bf">rho</code>(1.0〜8.0 像素)。<code style="color:#22d3bf">rho</code> 表示&quot;在多大范围内视为方向一致&quot;,应取得比纤维或研磨纹的间距大。</p>
 <p><b>适用条件</b>:方向只在<b>梯度结构性偏向的地方</b>才有定义。张量各向异性度相对迹低于 <code style="color:#22d3bf">1e-6</code> 的像素(平坦面、各向同性噪声)作为&quot;方向未定义&quot;返回 <code style="color:#22d3bf">0.5</code> —— 若不设此下限,均匀面上的舍入残渣会被 <code style="color:#22d3bf">arctan2</code> 放大,<b>亮度仅变 0.01 方向就会一齐翻转</b>。方向的可信度请另用 <code style="color:#22d3bf">structure_tensor_coherence</code> 测量。</p>
 <p><b>用途</b>:纤维增强材料的纤维取向、轧制/研磨纹方向、木纹、晶粒的伸长方向。HALCON 没有对应的单个 op。</p>
+<p>长度为一的轴的梯度取零。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

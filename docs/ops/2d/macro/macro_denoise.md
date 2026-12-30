@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_physics_alife_3d, sim2real_and_alife]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # macro_denoise — 2D `macro` op
@@ -21,9 +21,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -36,8 +36,6 @@ version: 1.4.1  # fullseye lib version this note was generated for
 進化探索（``evolve.py`` / ``robust.py``）が発見した固定パイプライン: ``bilateral(a=0.10,b=0.76)`` → ``bilateral(a=0.12,b=0.27)`` → ``bilateral(a=0.73,b=0.11)``（既存 op のバイラテラルフィルタを、強さの違うパラメータで 3 段連ねたもの）。
 
 ``a``, ``b`` は凍結済みで未使用 —— このパイプライン自体が進化で選ばれた 1 つの固定構成である。denoise 課題（PSNR）でロック済みホールドアウト 26.28dB、手作りベースライン 22.83dB を上回る（train/holdout/locked_holdout のどれで測っても手作りベースラインに勝っている）。HALCON に対応する単一オペレータは無い（``halcon=""``）。
-
-**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 
 ## 詳しい使い方ガイド
 

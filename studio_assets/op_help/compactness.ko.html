@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 체인 안에서만(<code style="color:#22d3bf">lbl_compactness</code>). 이웃 단계도 GPU인 파이프라인에서는 GPU에 올린 채 실행된다. 단독 호출은 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 여도 CPU(실측: 단독으로는 CPU를 이기지 못함)</p>
 <p><img src="fig/compactness.png" alt="compactness: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 a는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>단계</b>(앞에 오는 op → 이 op, 왼쪽에서 오른쪽으로):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/compactness.chain.jpg">compactness: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
@@ -18,6 +18,7 @@
 <p>★2026-11-05(적대적 검증 제2차 P2)까지 이 설명은 「여기서는 자르지 않는다」라고쓰여 있었다 —— 구현은 2026-09-26부터 HALCON의 <code style="color:#22d3bf">max(1, C)</code>였고, 설명문만이그 이전의 방침 그대로 남아 있었다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
 <p>빈 영역에는 경고를 내고 기존 대체값을 반환합니다.</p>
+<p>추정기는 폭이 한 픽셀인 구조의 양쪽을 한 경로로 센다. 폭이 한 픽셀로 줄면 조밀도가 낮아질 수 있다.</p>
 <p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
 <p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
 <p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

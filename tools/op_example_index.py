@@ -253,9 +253,13 @@ def _is_presence_check(src: str, pos: int) -> bool:
 
 def _index_for(names: list, subdir: str) -> dict:
     srcs = _sources(subdir)
+    # All call patterns require a complete word for a word-only operator name.
+    # 単語だけの op 名は、どの呼び出し形式でも独立した単語として現れる。
+    words = {ex: set(re.findall(r"\w+", source)) for ex, source in srcs.items()}
     idx = {}
     for n in names:
-        idx[n] = [ex for ex, s in srcs.items() if _called(n, s)]
+        word_name = re.fullmatch(r"\w+", n) is not None
+        idx[n] = [ex for ex, s in srcs.items() if (not word_name or n in words[ex]) and _called(n, s)]
     return idx
 
 

@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hx_region_to_label — 2D `halcon_ext` op
@@ -27,7 +27,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![hx_region_to_label: knob a sweep](../../_fig/hx_region_to_label.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -48,6 +48,8 @@ float 画像を返す。背景は 0、成分は ``1/n, 2/n, ..., 1`` の等間�
 ラベル番号は走査順(左上から)で振られるため、同じ成分でも画像内の他の成分数 ``n`` が変わると値が変わる。
 値で成分を識別する用途にのみ向き、値の大小に意味は無い。成分ごとの統計が欲しければ ``hx_region_to_mean``
 (平均 gray 値で塗る)を使う。ラベル画像から 1 成分だけを取り出すには ``threshold`` 系で値域を切る。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–0.5` → `0`, `0.51–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

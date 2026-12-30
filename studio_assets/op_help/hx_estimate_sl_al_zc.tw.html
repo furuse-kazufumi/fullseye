@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/hx_estimate_sl_al_zc.png" alt="hx_estimate_sl_al_zc: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Zheng-Chellappa:用梯度能量修正後估計 slant。</p>
 <p>在與 <code style="color:#22d3bf">hx_estimate_sl_al_lr</code> 相同的 <code style="color:#22d3bf">arccos(&lt;I&gt;)</code> 的 slant 上,乘以由 Sobel 梯度幅值的平均 <code style="color:#22d3bf">e</code>(以 1 飽和截頂)得到的係數 <code style="color:#22d3bf">(1 + min(e, 1))</code>,除以 <code style="color:#22d3bf">pi/2</code> 並以 1 飽和截頂後回傳 <code style="color:#22d3bf">np.float64</code>。這是「梯度強=斜射光=slant 大」這一方向的修正。</p>

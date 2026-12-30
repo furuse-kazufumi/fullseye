@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: inside a chain only (<code style="color:#22d3bf">lbl_compactness</code>). In a pipeline whose neighbouring stage is also on the GPU it stays resident on the GPU. A single call runs on the CPU even with <code style="color:#22d3bf">device=&quot;cuda&quot;</code> (measured: alone it does not beat the CPU)</p>
 <p><img src="fig/compactness.png" alt="compactness: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/compactness.chain.jpg">compactness: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
@@ -18,6 +18,7 @@
 <p>★Until 2026-11-05 (adversarial verification, round 2, P2), this description said &quot;it is not clipped here&quot; -- the implementation had used HALCON&#x27;s <code style="color:#22d3bf">max(1, C)</code> since 2026-09-26, and only the description text had remained at the earlier policy.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p>An empty region returns the legacy placeholder with a warning.</p>
+<p>The estimator uses a single trace for both sides of a one-pixel-wide structure. Compactness can decrease as width drops to one pixel.</p>
 <p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
 <p>of the largest connected piece in v</p>
 <p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

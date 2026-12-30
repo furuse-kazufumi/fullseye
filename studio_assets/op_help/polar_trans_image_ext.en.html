@@ -6,15 +6,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/polar_trans_image_ext.png" alt="polar_trans_image_ext: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_image_ext.inputs.jpg">polar_trans_image_ext: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Converts the entire image into a polar representation (rows = angle, clockwise on the screen; columns = radius) (<code style="color:#22d3bf">cv2.warpPolar</code>, forward direction, linear interpolation). The center is fixed at the image center, and the maximum radius is <code style="color:#22d3bf">min(h,w)/2</code>. a and b are unused (shares the <code style="color:#22d3bf">polar</code> branch of <code style="color:#22d3bf">_sh_geom</code> with <code style="color:#22d3bf">polar_trans_image</code>).</p>
 <p>Unlike HALCON&#x27;s <code style="color:#22d3bf">polar_trans_image_ext</code> (an extended operation that lets the centre, radius range, angle range, etc. be specified individually and converts only a cut-out part of an annulus to polar coordinates), this implementation is a simplified approximation that transforms the whole image with fixed parameters — an annular region or angle range cannot be specified.</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

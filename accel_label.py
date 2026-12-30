@@ -334,7 +334,7 @@ def _holes_inclusive() -> bool:
 
 
 def _fill_small_holes(t, thr):
-    """補集合の 4 連結成分のうち面積が閾値以下(または未満)のものを埋める(縁に触れる成分も数える)。"""
+    """Fill small enclosed background components. / 小さな 4 連結の穴を埋め、枠につながる背景は残す。"""
     m = _bin_t(t)
     bg = ~m
     B, H, W = m.shape
@@ -347,6 +347,8 @@ def _fill_small_holes(t, thr):
     s = area[roots]
     small = (s <= thr) if _holes_inclusive() else (s < thr)
     flag = _flag_of(roots[small], N, t.device)
+    rim = torch.cat((L[:, 0].reshape(-1), L[:, -1].reshape(-1), L[:, :, 0].reshape(-1), L[:, :, -1].reshape(-1)))
+    flag[rim] = False
     return (m | flag[L]).unsqueeze(1).float()
 
 

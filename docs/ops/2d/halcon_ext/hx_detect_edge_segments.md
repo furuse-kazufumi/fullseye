@@ -9,7 +9,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hx_detect_edge_segments — 2D `halcon_ext` op
@@ -51,7 +51,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 注意: 直線性の判定は「点群の広がりが 1 軸に偏っているか」であり、曲線でも十分細長ければ通る。連結成分単位なので、交差した線は 1 つの成分として比が下がる。後段で線分ごとに扱うなら
 ``hx_region_to_label`` や ``hough_line_trans``。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

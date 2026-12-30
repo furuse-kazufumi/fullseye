@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_porosity_and_fibre_morphometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # vol_local_thickness — 3D `feature` op
@@ -37,6 +37,7 @@ Pass *spacing* ``(sz, sy, sx)`` (or a :class:`volio.VolumeMeta`) and the
 result is in **millimetres**; otherwise in voxels.  *max_radius* caps the
 search (in the same units); leave it ``None`` to derive it from the largest
 distance actually present, which costs one pass more but never saturates.
+The exterior of the volume is background. / 体積の外は背景とする。
 
 **Applicability.** (1) The foreground comes from a single threshold, so
 beam hardening or a brightness gradient biases the thickness across the

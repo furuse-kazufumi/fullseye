@@ -18,6 +18,7 @@
 <p>出力は各画素に「その画素が属する山の persistence」を入れた地図。<code style="color:#22d3bf">a</code> は残す下限(これ未満の山は 0 にする)、<code style="color:#22d3bf">b</code> は連結の仕方(0.5 未満で 4 近傍、以上で 8 近傍)。</p>
 <p><b><code style="color:#22d3bf">h_maxima</code> / MSER との違い</b>: <code style="color:#22d3bf">xsk2_h_maxima</code> は <code style="color:#22d3bf">h</code> をひとつ選んで「それ以上の山」を返す —— つまり閾値を 1 つ選んでいる。こちらは <b>全部の h についての答えを 1 枚に畳んだもの</b>なので、後から好きな水準で切れる。MSER は「面積が安定な領域」を探すので似た発想だが、あちらは領域の形、こちらは高さ。</p>
 <p><b>適用条件</b>: (1) 画像全体で一番高い山は消滅しないので、<code style="color:#22d3bf">最大値 - 最小値</code> を persistence とする(慣例)。<b>そのため背景は全体最大の値(1.0)を持つ</b> —— 背景は一番最後に処理され、そのときには成分がすべて併合されているので、位相的には確かに全体成分に属する。<b>山の高さを読む地図であって、背景を 0 にする地図ではない</b>。背景を落としたいなら閾値 op と掛けるか、<code style="color:#22d3bf">a</code> で下限を上げること(<code style="color:#22d3bf">a=0.45</code> で高さ 0.3 の山だけが消え、1.0 と 0.6 は残ることを実測した)。(2) 平坦な台地(同じ値が続く)は 1 つの山として扱われ、台地の画素はどれも同じ値になる。同じ高さの山どうしは、頂上の画素がラスタ順で先の方を年長とする。(3) 計算は画素を降順に走査する union-find なので、大きな画像では <code style="color:#22d3bf">h_maxima</code> より遅い。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の出力値は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

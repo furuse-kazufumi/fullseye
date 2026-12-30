@@ -9,7 +9,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_segmentation, genspark_external_review]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_canny — 2D `segmentation` op
@@ -27,7 +27,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ![sk_canny: knob a sweep](../../_fig/sk_canny.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -41,7 +41,7 @@ Canny エッジ検出(領域版)。ガウス平滑化 → 勾配計算 → 非�
 
 HALCON の `edges_image` に相当。実装は ``feature.canny(v, sigma=0.5+2.0*a)`` —— a は前段のガウス平滑化の σ を 0.5〜2.5 に振る(大きいほど細かいノイズ由来のエッジが消え、太い輪郭だけ残る)。b は未使用 —— ヒステリシスの低/高しきい値は skimage の既定値 0.1 / 0.2 に**固定**(画像からは推定しない)。低コントラストの画像では、はっきりした段差でもエッジが 1 画素も出ないことがある(σ=1.5 で高さ 0.1 の段差は 0 画素)。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `canny` 0.77, `cv_canny` 0.94, `xkor_canny` 0.94。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

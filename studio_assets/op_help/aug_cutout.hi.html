@@ -14,7 +14,6 @@
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Cutout / random-erasing occlusion (DeVries &amp; Taylor 2017; Zhong et al. 2020): image से भुजा <code style="color:#22d3bf">max(1, a*min(H,W))</code> वाला square patch मिटाया जाता है, जिससे pipeline को एक प्रमुख blob पर निर्भर रहने के बजाय आंशिक occlusion झेलना पड़ता है। <code style="color:#22d3bf">b</code> patch की (deterministic, b से seed की गई) position AND भरने का मान चुनता है: b &lt;= 0.5 -&gt; काला (0.0), b &gt; 0.5 -&gt; मध्यम gray (0.5)। Patch हमेशा पूरी तरह frame के अंदर रहता है।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

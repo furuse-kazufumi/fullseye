@@ -8,7 +8,7 @@
 <p>*출력은 viridis 풍의 의사 컬러(짙은 보라 = 작음, 노랑 = 큼)로 표시한다. 거리·위상·방향·깊이 같은 「양의 장」을 읽기 위해.*</p>
 <p><b>노브 a 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.a.jpg">xsitk_signed_maurer_dist: 노브 a 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>단계</b>(앞에 오는 op → 이 op, 왼쪽에서 오른쪽으로):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.chain.jpg">xsitk_signed_maurer_dist: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>부호 있는 거리 맵(SimpleITK <code style="color:#22d3bf">SignedMaurerDistanceMap</code>)을 tanh로 [0,1]에 눌러 담은 것. 이진 영역 경계로부터의 거리(안쪽/바깥쪽 모두)를, 경계에서 0.5이고 경계에서 멀수록 0.5에서 멀어지는 연속값 이미지로 나타낸다(안쪽은 더 어둡고 바깥쪽은 더 밝다).</p>
 <p><code style="color:#22d3bf">a</code>는 tanh의 스케일(<code style="color:#22d3bf">1.0+9.0*a</code>로 1~10. 클수록 전이가 완만하고 넓은 범위가 회색이 된다)을 바꾼다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. 거리를 화소 좌표의 스케일로 해석한다는 점, 부호(안쪽/바깥쪽 중 어느 쪽이 양인가)는 SimpleITK의 기본 규약을 따른다는 점에 주의.</p>
+<p>영상이나 볼륨의 바깥은 배경으로 처리한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -5,8 +5,6 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/xsk_blob_doh.png" alt="xsk_blob_doh: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Number of detected blobs (speckle-like structures) (detected using one of LoG/DoG/DoH).</p>
 <p>Detects blobs using one of skimage.feature&#x27;s Laplacian of Gaussian (LoG) / Difference of Gaussian (DoG) / Determinant of Hessian (DoH) (this code implements the 3 kinds in common, and which one is used is decided by the op name under which the caller registered it — <code style="color:#22d3bf">xsk_blob_log</code> / <code style="color:#22d3bf">xsk_blob_dog</code> / <code style="color:#22d3bf">xsk_blob_doh</code> —) and returns their count as is (feature output).</p>
