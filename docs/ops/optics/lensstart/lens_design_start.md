@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_design_start]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # lens_design_start — OPTICS `lensstart` op
