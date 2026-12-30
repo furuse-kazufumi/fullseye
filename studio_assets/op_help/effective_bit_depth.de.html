@@ -8,10 +8,10 @@
 <p>*Regler a ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Schätzt die effektive Bittiefe aus dem Grauwertabstand und gibt die Schätzung geteilt durch 16 zurück.</p>
+<p>Schätzt die Anzahl der Bits, die das Bild <b>tatsächlich</b> nutzt, und gibt sie auf <code style="color:#22d3bf">[0,1]</code> abgebildet zurück (feature).</p>
 <p>Auch in einem <code style="color:#22d3bf">8</code>-Bit-Behälter steckt häufig nur Inhalt im Wert von <code style="color:#22d3bf">6</code> Bit - ein gestreckter Low-Bit-Sensor, ein Durchgang durch JPEG, eine angewandte Gamma-Kurve und so weiter. Hier wird die effektive Bitzahl aus dem <b>tatsächlichen Abstand</b> der belegten Graustufen geschätzt:</p>
 <p>Die vorkommenden Pixelwerte werden sortiert, der <b>Modus</b> der Differenzen benachbarter Werte gilt als Schrittweite <code style="color:#22d3bf">Δ</code>, und <code style="color:#22d3bf">bits = log2(1 + 1/Δ)</code>. Der Rückgabewert ist <code style="color:#22d3bf">bits / 16</code> (<code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> werden nicht verwendet).</p>
-<p>Pixelwerte werden auf [0, 1] begrenzt, und Abstände bis 1e-12 werden ignoriert. Der Wertebereich reicht von 1/16 bis log2(1 + 1e12)/16 und kann 1 überschreiten.</p>
+<p>Pixelwerte werden auf [0, 1] begrenzt, und Abstände bis 1e-12 werden ignoriert. Die Schätzung ist auf 1 bis 16 Bit begrenzt, der Wertebereich reicht also von 1/16 bis 1. Ein Bild mit feineren Stufen als 16 Bit ergibt 1.</p>
 <p>Ein Bild ohne messbare Grauwertabstufung ergibt eine Warnung und den Wert 1/16.</p>
 <p>Bei fast kontinuierlichen Graustufen über den gesamten Bereich kann ein Bildausschnitt die typische Schrittweite ändern. Nichtlineare Transformationen können die Abstände ungleichmäßig machen, und Dithering kann die Schätzung erhöhen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>

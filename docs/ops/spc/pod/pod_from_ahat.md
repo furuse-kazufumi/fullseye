@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_equipment_selection_map, poc_pod_lighting, poc_sam_hybrid_bonding_voids]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # pod_from_ahat — SPC `pod` op
@@ -29,8 +29,6 @@ version: 1.4.1  # fullseye lib version this note was generated for
 a90/95 はデルタ法: ``(β0, β1, σ)`` の共分散をヤコビアン
 ``∂(μ, σ_pod)/∂(β0, β1, σ)`` で写し、``x90 + z_level · sqrt(vμ + z_0.9² vσ + 2 z_0.9 c)``。
 ``level`` は片側の信頼水準(既定 0.95 → ``z = 1.644854``)。
-For an uncensored fit, ``pod_decision_tradeoff`` gives a finite-sample upper bound.
-打ち切りなしの有限標本の上限は ``pod_decision_tradeoff`` で得られる。
 
 曲線の下限 ``pod_lower`` は「各 POD 水準 p の大きさ a_p の上限」をつないだ線
 (水平方向のデルタ法)。だから下限が 0.9 を横切る大きさは a90/95 と**一致する**。

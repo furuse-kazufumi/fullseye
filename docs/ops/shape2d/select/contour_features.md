@@ -8,7 +8,7 @@ gpu: なし
 examples: [select_contours_and_lines]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # contour_features — SHAPE2D `select` op
@@ -39,11 +39,9 @@ Returns
 -------
 dict
     Name → array with one entry per contour. A value that does not exist is ``nan``: an open contour has no area,
-    a circle has no direction. ``closed`` and ``crosses_itself`` are yes/no, ``points`` is a whole number.
+    an exact circle has no direction. The outline of a disc or a square on a pixel grid can still have an angle that
+    comes only from the pixels; do not use it when the two axes are almost equally long. ``closed`` and ``crosses_itself`` are yes/no, ``points`` is a whole number.
     No contours in ``cs`` give an empty table.
-
-    For a closed binary marching-squares outline, the angle checks use the recovered centre samples.
-    二値マーチングスクエアの閉輪郭では、元の画素中心で向きの有無を判定する。
 
 Examples
 --------

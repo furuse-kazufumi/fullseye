@@ -9,7 +9,7 @@ gpu: あり(lbl_elliptic_axis)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # elliptic_axis — 2D `features` op
@@ -41,7 +41,7 @@ Phi は画素から計測した角度。二次モーメントが等方で角度�
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 主軸を区別できないときは計測角に知らせを添える。角度が求まらないときだけ代替値を使う。 An unresolved principal direction warns alongside the measured angle. A placeholder is used only when the angle is undefined.
+空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 二次モーメントが等しく主軸の無い形(正方形など)では知らせを出す。円に近い形の角度は画素の並びで決まる。短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。 A shape without an axis, such as a square, triggers a warning. The angle of a nearly round shape depends on the pixels: for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.
 
 **同じ語幹の別の op**: `xg_elliptic_axis` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 

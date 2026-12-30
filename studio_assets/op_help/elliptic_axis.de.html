@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/elliptic_axis.chain.jpg">elliptic_axis: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liefert <code style="color:#22d3bf">(Ra, Rb, Phi)</code> der äquivalenten Ellipse der Region (die Ellipse mit denselben Trägheitsmomenten) als dreikomponentigen Vektor der Sortierung <code style="color:#22d3bf">match</code> — <code style="color:#22d3bf">Ra</code>/<code style="color:#22d3bf">Rb</code> sind große und kleine Halbachse in <b>Pixeln</b>, <code style="color:#22d3bf">Phi</code> ist der Winkel der Hauptachse (Bogenmaß, gegen den Uhrzeigersinn von der Spaltenachse). Dieselben drei Werte wie HALCONs <code style="color:#22d3bf">elliptic_axis</code> (Calculate the parameters of the equivalent ellipse.).</p>
-<p>Phi ist der aus den Pixeln gemessene Winkel. Bei isotropen zweiten Momenten ist π/2 der Ersatzwert.</p>
+<p>Phi ist der aus den Pixeln gemessene Winkel. Bei isotropen zweiten Momenten ist π/4 der Ersatzwert.</p>
 <p>★Bis 2026-09-26 wurde 1 Skalar zurückgegeben: <code style="color:#22d3bf">Ra/Rb</code> (= <b>Ausgabe eines anderen Operators, <code style="color:#22d3bf">eccentricity</code></b>, Anisometry) geteilt durch 10 — nicht die Größe, die der Name verspricht. docs/hardening/halcon-named-shape-factors.md.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
-<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert. Lässt die Kontur die Hauptrichtung offen, wird der gemessene Winkel mit einer Warnung ausgegeben.</p>
+<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert. Eine Form ohne Hauptachse, etwa ein Quadrat, löst eine Warnung aus. Bei fast runden Formen hängt der Winkel von den Pixeln ab: Bei einer Ellipse mit kleiner Halbachse 10 px und Achsenverhältnis 1,05 weicht er in einem von 20 Fällen um mehr als 10 Grad ab.</p>
 <p><b>Andere Ops mit demselben Wortstamm</b>: <code style="color:#22d3bf">xg_elliptic_axis</code> — eine andere Operation mit anderen Ein-/Ausgabetypen; nur der Name ist ähnlich (<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>

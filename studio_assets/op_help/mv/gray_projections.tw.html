@@ -7,7 +7,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>回傳每列與每行的灰度平均值。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p><code style="color:#22d3bf">horizontal</code> は長さ H(各行の平均)、<code style="color:#22d3bf">vertical</code> は長さ W(各列の平均)。<code style="color:#22d3bf">region</code> の画素だけで平均し、領域の画素が 1 つも無い行と列は 0.0 を返す(理由: 平均する画素が無い)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。該当する行や列があれば知らせを出す。 Rows or columns with no selected pixels trigger a warning.</p>
+<p><code style="color:#22d3bf">horizontal</code> は長さ H(各行の平均)、<code style="color:#22d3bf">vertical</code> は長さ W(各列の平均)。<code style="color:#22d3bf">region</code> の画素だけで平均し、領域の画素が 1 つも無い行と列は 0.0 を返す(理由: 平均する画素が無い)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。領域が空のときは知らせも出す。 An empty region also triggers a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

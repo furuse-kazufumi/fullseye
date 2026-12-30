@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # mc_sequential_mean — CONVERGE `montecarlo` op
@@ -25,28 +25,22 @@ Sequential Monte Carlo mean: add samples until the confidence interval is narrow
 (4 * [u^2 + v^2 <= 1], mean pi). Batch b is drawn from ``default_rng((seed, b))``, so the
 result is reproducible and does not depend on how many batches came before.
 
-Stops at the first eligible batch boundary where the half-width is at most
-``tol + rel_tol * abs(mean)``. Looks start at the second batch for ``"pi"``. For a
-callable, the first look also requires 32 samples or all available samples when the
-budget is smaller. If the draws have no measurable variation, sampling continues.
-The Bonferroni union bound (Boole's inequality)
-budgets the total error ``1 - confidence`` across looks. At look i, starting at 1,
-spend ``alpha / (i * (i + 1))``; spend the remaining ``alpha / i`` at the last look.
-Each look uses Student's t with n-1 degrees of freedom for Gaussian samples, or
-Clopper–Pearson for the built-in binomial experiment, symmetrized about the estimate.
-This controls the chance of any reported interval missing, including at a data-dependent
-stop. For other i.i.d. samplers the t interval is a large-sample approximation and can
-undercover for small batches, skewed distributions, or heavy tails. The result's
-``coverage`` field is ``"approximate"`` for a callable or ``"exact"`` for ``"pi"``.
+Stops at the first batch boundary, from the second batch on, where the half-width
+z * s / sqrt(n) <= ``tol`` + ``rel_tol`` * |mean| (z from ``confidence``; s the running
+sample standard deviation). This is the fixed-width sequential interval of Chow & Robbins
+1965; never stopping inside the first two batches guards against an early, accidentally
+small variance (raise ``batch`` to guard more) — the actual coverage is checked by the
+gates, not assumed.
 
-各バッチの誤り確率の和を Bonferroni の不等式で抑える。正規標本には t 区間、円周率の
-二項試行には Clopper–Pearson 区間を使う。呼び出し関数の区間の被覆率は近似と明記し、
-最初の判定には 32 標本（予算が少なければ全標本）を要する。同値や数値精度で幅を測れない場合は続行する。
+**Small batches miss more often**, because the look at the data is repeated and the first
+ones see few samples. Nominal 95% with normal samples, 400 runs each: 94.8% at the default
+batch of 4096 (tolerance 0.01), but 88% at a batch of 2 (tolerance 0.4). Do not trust a stop
+before 20 to 30 samples have come together; use ``batch`` of at least 30.
+小さい ``batch`` では区間が真値を含む割合が名目より下がる(正規標本、各 400 回: 4096 で 94.8 %、2 で 88 %)。
+20〜30 標本がたまる前の停止は信用せず、``batch`` を 30 以上にする。
 
 Returns ``mean``, ``se``, ``ci`` (lower, upper), ``half_width``, ``n_samples`` (used),
-``converged`` and ``history`` (n, mean, se per batch). ``z`` is the nominal fixed-sample
-normal cutoff for comparison. / ``z`` は比較用の固定標本正規分位点。
-**Refusal**: ``max_samples`` reached
+``converged`` and ``history`` (n, mean, se per batch). **Refusal**: ``max_samples`` reached
 first raises ``NotConvergedError`` (``on_fail="record"`` returns the record with
 ``mean = None`` and the running values under ``last_mean`` / ``last_se``).
 

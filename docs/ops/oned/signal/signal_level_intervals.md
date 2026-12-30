@@ -8,7 +8,7 @@ gpu: なし
 examples: [machine_sound_changes]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # signal_level_intervals — ONED `signal` op

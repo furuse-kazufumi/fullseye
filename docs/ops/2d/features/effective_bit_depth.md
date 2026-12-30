@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # effective_bit_depth — 2D `features` op
@@ -27,17 +27,17 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-画像が**実際に**使っているビット数を推定し、16 で割って返す(feature)。
+画像が**実際に**使っているビット数を推定して ``[0,1]`` に写して返す(feature)。
 
 ``8`` ビットの器に入っていても、中身が ``6`` ビット相当しかないことはよくある ——
 低ビットのセンサを引き伸ばした、一度 JPEG を通した、ガンマを掛けた、など。
 ここでは占有している階調の**実際の間隔**から実効ビット数を推定する:
 出現した画素値を並べ、隣り合う値の差の**最頻値**を刻み ``Δ`` とみて
 ``bits = log2(1 + 1/Δ)``。返り値は ``bits / 16`` (``a``/``b`` は未使用)。
-画素値を [0, 1] に収め、``Δ <= 1e-12`` の差を除くので、値の範囲は
-``1/16`` から ``log2(1 + 1e12)/16`` までで、1 を超えることがある。
+画素値を [0, 1] に収め、``Δ <= 1e-12`` の差を除く。推定は 1〜16 ビットに収めるので、
+値の範囲は ``1/16`` から ``1`` まで。刻みが 16 ビットより細かい画像は 1 になる。
 階調の刻みが得られない画像では、知らせを出して従来の 1/16 を返す。
-The range is 1/16 to log2(1 + 1e12)/16. The estimate can exceed 1.
+The estimate is limited to 1 to 16 bits, so the range is 1/16 to 1.
 Images without a measurable spacing warn and return 1/16.
 
 ほぼ連続で全範囲に広がる階調では、切り抜きの画素数によって代表的な間隔が変わる。

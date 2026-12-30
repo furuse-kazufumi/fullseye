@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # orientation_xld — 2D `features` op
@@ -49,7 +49,7 @@ orientation of contours or polygons.）は同じ向きの角をラジアンで -
 
 ``a``, ``b`` は未使用。
 
-空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。 Collinear points raise ValueError. An unresolved principal direction warns alongside the measured angle.
+空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 円や正方形の輪郭には主軸が無く、角度は頂点の並びだけで決まる。二つの半径が近い時は角度を使わない。 The outline of a disc or a square has no main axis: its angle comes from the order and position of the vertices alone. Do not use the angle when the two radii are nearly equal.
 
 ## 詳しい使い方ガイド
 

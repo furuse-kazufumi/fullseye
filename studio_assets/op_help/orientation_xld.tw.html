@@ -16,7 +16,7 @@
 <p>★直到 2026-11-03 一直原樣使用 <code style="color:#22d3bf">cv2.fitEllipse</code> 的角,回傳的是<b>短軸的、螢幕上順時針的角</b>(= 90 - θ)(逆時針轉 20 度的棒得到 0.389 = 70 度,只有 45 度碰巧一致)。</p>
 <p>擬合只使用<b>頂點</b>(不看邊的中間)。不同的點少於 5 個的輪廓(例如只有 4 個角的矩形)無法確定橢圓,因此改由所圍面積的矩求得。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
-<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 共線點無法確定橢圓，會引發 ValueError。 輪廓無法確定主軸方向時，會在回傳實測角度的同時發出警告。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 圓或正方形的輪廓沒有主軸，角度只取決於頂點的順序和位置。兩個半徑接近時，不要使用該角度。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
