@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_gw_detector_pseudo_simulation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # chirp_mass_from_track — ONED `matched` op
@@ -52,7 +52,7 @@ Notes
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
 
 ## 同カテゴリ(`matched`)
 

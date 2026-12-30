@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_driving_pass]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # crest_sight_distance — DRIVE `pass` op
@@ -19,13 +19,15 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-凸形縦断曲線(放物線)を越える最小の視距(閉形式)。場面 S065・S081(上り坂の頂上付近)。
+距離の単位はメートル [m]。 凸形縦断曲線(放物線)を越える最小の視距(閉形式)。場面 S065・S081(上り坂の頂上付近)。
 
 ``radius`` だけなら長さ無限の曲線(視距が曲線の中に収まる): S = √(2R)(√h₁ + √h₂)。``grade_in`` / ``grade_out``
 (比、上りが正)と ``length`` = 曲線の水平の長さ L なら A = grade_in − grade_out(> 0)、R = L/A で、
 S ≤ L なら上の式、S > L なら S = L/2 + (√h₁ + √h₂)²/A。h₁ = ``eye_height``、h₂ = ``object_height``
 (既定 1.2 m・0.1 m = 道路構造令 2 条 24 号。対向車を見るなら h₂ = 車の高さ)。
 返り値: ``sight``、``radius``、``within_curve``(S ≤ L)。
+
+Distance is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

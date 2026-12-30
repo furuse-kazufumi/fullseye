@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_oned_audio_funct]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # signal_features — ONED `signal` op
@@ -45,7 +45,7 @@ Empty input (``x`` with 0 elements) raises ``ValueError``.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](spectrogram_calibrated.md)
 
 ## 同カテゴリ(`signal`)
 

@@ -1506,8 +1506,6 @@ def _effective_bit_depth(v, a, b):
 それは「情報として何ビット分あるか」ではなく「何段使っているか」の答え。"""
     x = np.clip(np.asarray(v, np.float64), 0.0, 1.0)
     u = np.unique(x)
-    if u.size < 3:
-        return 1.0 / 16.0
     d = np.diff(u)
     d = d[d > 1e-12]
     if d.size == 0:
@@ -2059,7 +2057,10 @@ def _smooth_contours(cv, a, b):
 def _fit_line_contours(cv, a, b):
     """各 XLD 輪郭を 1 本の直線で近似する。HALCON の ``fit_line_contour_xld``（Approximate XLD contours by line segments.）に相当。
 
-``a``, ``b`` は未使用。輪郭点群の重心を通り、SVD（特異値分解）で求めた第一主成分方向を直線の向きとして採用し（全点との距離二乗和を最小化する直線）、元の点群の射影範囲に等間隔に打ち直した点列に置き換える。HALCON 版は折れ線（複数線分）に分割できるが、この実装は輪郭全体を 1 本の直線にする点が異なる。点が 2 点未満の輪郭はそのまま返す。"""
+``a``, ``b`` は未使用。輪郭点群の重心を通り、SVD（特異値分解）で求めた第一主成分方向を直線の向きとして採用し（全点との距離二乗和を最小化する直線）、元の点群の射影範囲に等間隔に打ち直した点列に置き換える。HALCON 版は折れ線（複数線分）に分割できるが、この実装は輪郭全体を 1 本の直線にする点が異なる。点が 2 点未満の輪郭はそのまま返す。
+
+点の広がりが二方向でほぼ等しい場合、点の配置や丸めで直線の向きが変わる。
+Nearly equal point spreads leave the fitted line sensitive to vertex spacing and roundoff."""
     out = []
     for c in cv["cs"]:
         if len(c) >= 2:
@@ -2099,7 +2100,7 @@ def _count_contours(cv, a, b):
 
 
 def _total_length(cv, a, b):
-    """全 XLD 輪郭の合計弧長を返す特徴量。HALCON の ``length_xld``（Length of contours or polygons.）に相当。
+    """全 XLD 輪郭の合計弧長 [px] を返す特徴量。HALCON の ``length_xld``（Length of contours or polygons.）に相当。
 
 ``a``, ``b`` は未使用。各輪郭について隣接点間のユークリッド距離を足し合わせたもの（折れ線の全長）を、全輪郭ぶん合算する。点が 2 点未満の輪郭は長さ 0 として扱われる。"""
     tot = 0.0

@@ -579,7 +579,8 @@ from pose_quat import (  # noqa: E402,F401
 # (2026-09-01 実測: api.__all__ に bandpass が無く fullseye にはあった)。
 import dsp  # noqa: E402  (1-D signal / acoustic / vibration)
 from dsp import (  # noqa: E402,F401
-    read_wav, write_wav, read_audio, spectrum, spectrogram, lowpass,
+    read_wav, write_wav, read_audio, read_wav_channels, spectrum, spectrogram, spectrogram_calibrated, lowpass,
+    signal_level_intervals,
     highpass, bandpass, envelope, rms, find_peaks, peak_subbin,
     local_std as signal_local_std, quantize as signal_quantize,
     companding_mu_law as signal_companding_mu_law,
@@ -1065,7 +1066,7 @@ from volcolor import (  # noqa: E402,F401
 import acoustics  # noqa: E402  (STFT / bearing envelope / order tracking / sound level)
 from acoustics import (  # noqa: E402,F401
     angular_resample, apply_weighting, bearing_defect_frequencies,
-    cepstrum, coherence, envelope_spectrum, equivalent_level, istft,
+    calibrate_sound_pressure, cepstrum, coherence, compare_recordings, envelope_spectrum, equivalent_level, istft,
     octave_bands, octave_spectrum, order_spectrum, percentile_level,
     spectral_kurtosis, stft, stft_cola_check, synthesize_bearing_signal,
     synthesize_speed_ramp, transfer_function, weighting_response,
@@ -1532,7 +1533,8 @@ __all__ = [
     "tcspc_stats", "dtof_depth", "dtof_cube_simulate", "dtof_cube_depth",
     "lifetime_fit", "lifetime_phasor",
     "dsp",
-    "read_wav", "write_wav", "read_audio", "spectrum", "spectrogram",
+    "read_wav", "write_wav", "read_audio", "read_wav_channels", "spectrum", "spectrogram", "spectrogram_calibrated",
+    "signal_level_intervals",
     "lowpass", "highpass", "bandpass", "envelope", "rms", "find_peaks",
     "signal_local_std", "signal_quantize", "signal_companding_mu_law",
     "peak_subbin", "point_spectrum",
@@ -1644,7 +1646,7 @@ __all__ = [
     "csi_contrast_map", "csi_design", "csi_envelope", "csi_height_map",
     "csi_peak_position", "csi_signal_simulate", "csi_stack_simulate",
     "angular_resample", "apply_weighting", "bearing_defect_frequencies",
-    "cepstrum", "coherence", "envelope_spectrum", "equivalent_level",
+    "calibrate_sound_pressure", "cepstrum", "coherence", "compare_recordings", "envelope_spectrum", "equivalent_level",
     "istft", "octave_bands", "octave_spectrum", "order_spectrum",
     "percentile_level", "spectral_kurtosis", "stft", "stft_cola_check",
     "synthesize_bearing_signal", "synthesize_speed_ramp",
@@ -2289,6 +2291,7 @@ def _coerce_input(v, op):
 # The default can be set process-wide with FULLSEYE_ON_ERROR=raise (CI / verifiers).
 _ON_ERROR_CHOICES = ("fallback", "warn", "raise")
 _NDIM_OK = {"image": (2, 3), "region": (2, 3), "color": (3,), "volume": (3, 4)}
+_GREYSCALE_COLOR_OPS = frozenset(("edges_color_sub_pix_dizenzo", "count_channels"))
 _NOACCEL = object()
 # GPU circuit breaker (TRIZ #9 preliminary anti-action / #23 feedback): once an op's
 # accelerated path has FAILED it is not retried on every call — a broken kernel
@@ -2769,8 +2772,8 @@ def _check_channel_axis(v, op):
 
 def _check_input_sort(v, op):
     """Exception describing a clearly wrong input for *op*, or None (light, ndim-level check)."""
-    # この色境界 op は 2-D グレーも扱う。 / This colour edge op also accepts 2-D gray.
-    ok = (2, 3) if op.name == "edges_color_sub_pix_dizenzo" else _NDIM_OK.get(op.in_kind)
+    # グレー画像も受ける色 op。 / Color ops that also accept grayscale.
+    ok = (2, 3) if op.name in _GREYSCALE_COLOR_OPS else _NDIM_OK.get(op.in_kind)
     if ok is None:
         return None
     try:
@@ -2970,7 +2973,8 @@ def _warn_if_labels_are_lost(a, name, what="picture"):
                       "labels > 0." % (levels.size, lost))
 
 
-def _guard_input(v, op, policy):
+def _guard_input(v, op, policy, defer=False):
+    """Refuse or report an input against the contract. *defer*: a warn-only notice is returned, for :func:`_run_told`."""
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
     color_axis = _check_color_channel_axis(v, op)
@@ -2992,6 +2996,8 @@ def _guard_input(v, op, policy):
         raise err
     if warn_only:
         # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
+        if defer:
+            return str(err)
         _bs._notice(op.name, str(err))
         return
     # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
@@ -3227,7 +3233,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
 
 def _warn_call_fallbacks(name, mark, *, stacklevel):
     """呼び出しの劣化を一度に通知する。 / Report all fallbacks from one call together."""
-    fallbacks = _bs.events_since(mark)
+    fallbacks = [e for e in _bs.events_since(mark) if "notice" not in e]      # those were told already
     if not fallbacks:
         return
     if all(_bs._is_dtype_conversion(event["error"]) for event in fallbacks):
@@ -3240,6 +3246,26 @@ def _warn_call_fallbacks(name, mark, *, stacklevel):
         warnings.warn("fullseye: %r degraded to a fallback (%s)"
                       % (name, "; ".join(event["error"] for event in fallbacks)),
                       FullseyeFallbackWarning, stacklevel=stacklevel)
+
+
+def _with_2_0_notice(on_error, call, *, stacklevel):
+    """*call* を実行し、最初の劣化の警告を、呼んだ人の行で 1 つにまとめて出す。答えは変えない。
+
+    Run *call* and give the once-per-op warnings of :func:`backend_safe.record` as one warning at the caller's line. Where
+    nobody chose a policy (``on_error`` or ``FULLSEYE_ON_ERROR``), the warning also says that 2.0.0 raises for this call.
+    A call inside another facade call leaves its warnings to the outer one.
+    """
+    held = _bs._TL                                       # plain assignments: every apply passes here / 毎回通るので軽く
+    before = getattr(held, "texts", None)
+    if on_error is None and before is not None:
+        return call()
+    texts = held.texts = [] if on_error is None else None
+    try:
+        return call()
+    finally:
+        held.texts = before
+        if texts:
+            warnings.warn(" ".join(texts), FullseyeFallbackWarning, stacklevel=stacklevel)
 
 
 def _run_guarded(name, fn, policy, out_sort=None, v=None):
@@ -3279,6 +3305,59 @@ def _run_guarded(name, fn, policy, out_sort=None, v=None):
             out = _bs.fallback(v, out_sort)
     if policy == "warn":
         _warn_call_fallbacks(name, m, stacklevel=5)
+    return out
+
+
+def _misfit(v, op) -> bool:
+    """Is *v* clearly not what *op* works on: colour for a grey operator, an array where contours belong, a wrong shape?"""
+    if not isinstance(v, np.ndarray):
+        return False
+    kind = op.in_kind
+    if kind == "image" or kind == "region":
+        return v.ndim == 3 and v.shape[-1] in (3, 4)
+    if kind == "contour":
+        return True
+    want = _MISFIT_SHAPES.get(kind)
+    return want is not None and (v.ndim not in want[0] or v.shape[-1] not in (want[1] or v.shape[-1:]))
+
+
+#: 種類 → (次元の数, 最後の軸の長さ)。画像・region・contour は _misfit の中。 / kind -> (ndim, length of the last axis).
+_MISFIT_SHAPES = {"color": ((3,), (3, 4)), "rgbimage": ((3,), (3,)), "qimage": ((3,), (4,)), "volume": ((3, 4), ()),
+                  "video": ((3, 4), ()), "lightfield": ((4, 5), ()), "beatcube": ((3,), ()), "points": ((2,), (3,)),
+                  "keypoints": ((2,), (2,)), "signal": ((1,), ()), "cimage": ((2,), ()), "matrix": ((2,), ())}
+
+
+def _run_told(op, fn, policy, v, held=None):
+    """:func:`_run_guarded` that names, on every call, an answer which is only a stand-in for an input of the wrong form.
+
+    *held* is a notice of :func:`_guard_input` for a real result; the sentence about a stand-in replaces it.
+    The value returned (and what ``on_error="raise"`` raises) is the same as without it.
+    """
+    from fullseye import misfit
+    mark = _bs.mark()
+    try:
+        with _bs._misfit_scope():
+            out = _run_guarded(op.name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
+    except Exception as e:                     # noqa: BLE001 - the same exception, with the sentence as a note
+        if held is not None:
+            _bs._notice(op.name, held)
+        e._fullseye_misfit = misfit.sentence(op, v, refused=True)
+        if hasattr(e, "add_note"):
+            e.add_note("fullseye: " + e._fullseye_misfit["en"])
+        raise
+    failed = any(e["source"] == "op" and not _bs._is_dtype_conversion(e["error"]) for e in _bs.events_since(mark))
+    if not failed:
+        empty = (not out.get("cs") if isinstance(out, dict) else not np.any(out))
+        if not empty or not (op.name in misfit.SILENT_ZERO or op.name in _CHANNEL_UNSAFE_OPS or op.in_kind == "contour"):
+            if held is not None:
+                _bs._notice(op.name, held)
+            return out
+        with _bs._misfit_scope():
+            _bs.record(op.name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
+    notice = misfit.sentence(op, v, out)
+    _bs._set_notice(mark, notice)
+    misfit.tell(op.name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
+    _bs._drop_text(op.name)
     return out
 
 
@@ -3389,7 +3468,11 @@ def _try_accel(op, v, a, b, device):
             # torch を持たない差し替えの accel 表(故障注入の門)は従来どおり kernel を呼ぶ。
             raise RuntimeError("torch.cuda.is_available() is False")
         if backend is accel:
-            return backend.run_batch(accel_name, [v], a, b, device)[0]
+            out = backend.run_batch(accel_name, [v], a, b, device)[0]
+            from backends_auto import _ALIAS_OF, _warn_deprecated_alias
+            if op.name in _ALIAS_OF:
+                _warn_deprecated_alias(op.name, stacklevel=2)
+            return out
         if op.in_kind == "volume":
             return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
         template = _ops._MATCH_CTX.get("template")
@@ -3789,7 +3872,8 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
             out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite)
         _warn_call_fallbacks(name, mark, stacklevel=3)
         return out
-    return run(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite)
+    return _with_2_0_notice(on_error, lambda: run(image, name, a, b, coerce, device, policy, template, fast,
+                                                           allow_nonfinite), stacklevel=3)
 
 
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
@@ -3810,7 +3894,9 @@ def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
         device = "cpu"
     shadow = decision.get("path") == "allow_single" and decision["device"] == "cuda"
     if template is None:
-        return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        out = _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        _notice_hidden_template(name)
+        return out
     template = _check_template(template, name, policy, allow_nonfinite)
     prev = _ops._MATCH_CTX.get("template")
     _ops.set_match_template(template)
@@ -3818,6 +3904,25 @@ def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
         return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
     finally:
         _ops.set_match_template(prev)
+
+
+def _notice_hidden_template(name):
+    """``set_match_template`` で先に置いたテンプレートを使った呼び出しに、2.0.0 での書き方を op ごとに 1 回知らせる。
+
+    Say once per operator that 2.0.0 does not read a template left by :func:`set_match_template`.
+    """
+    if _ops._MATCH_CTX.get("template") is None:
+        return
+    op = find_op(name)
+    if op is None or op.name not in ("ncc_locate", "shape_locate"):
+        return
+    with _bs._LEDGER_LOCK:
+        first = (op.name, "template") not in _bs._WARNED
+        _bs._WARNED.add((op.name, "template"))
+    if first and _bs._WARN_ONCE:
+        warnings.warn("fullseye 2.0.0 will not read the template left by set_match_template in this call of apply(image, %r). "
+                      "Pass it with the call: apply(image, %r, template=...). The result is the same."
+                      % (op.name, op.name), FutureWarning, stacklevel=6)
 
 
 def _check_template(template, name, policy, allow_nonfinite=False):
@@ -4050,15 +4155,17 @@ def _cpu_core(op, v, a, b, source):
 
 def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
     a, b = _check_call_args(image, name, a, b, policy)
-    nop = _nary_by_name().get(name) if find_op(name) is None else None
+    known = find_op(name) is not None                     # looked up once: the search walks the registry / 引くのは 1 回
+    nop = None if known else _nary_by_name().get(name)
     if nop is not None and isinstance(image, (list, tuple)):
         # ★2026-11-05(敵対的検証 C12): 単入力の apply / run_pipeline は fullseye.Image を剥がすのに、
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
-    if nop is not None or find_op(name) is not None:
+    known = known or nop is not None
+    if known:
         _refuse_masked(image, name)
-    if not allow_nonfinite and (nop is not None or find_op(name) is not None):
+    if known and not allow_nonfinite:
         _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
         if isinstance(image, np.ndarray) or not isinstance(image, (list, tuple)):
@@ -4157,7 +4264,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     _reject_untyped(image, op)
     v = _coerce_input(image, op) if coerce else image
     v = _contract_dtype(v, op, policy)
-    _guard_input(v, op, policy)
+    held = _guard_input(v, op, policy, defer=True)
     use_fast = _fast_on(fast)
 
     def _call():
@@ -4175,7 +4282,10 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return res
         return _cpu_core(op, v, a, b, image)
 
-    out = _run_guarded(op.name, _call, policy, op.out_kind, v)
+    if held is None and not _misfit(v, op):
+        out = _run_guarded(op.name, _call, policy, op.out_kind, v)
+    else:
+        out = _run_told(op, _call, policy, v, held)
     if op.out_kind == "feature":
         return float(np.asarray(out).reshape(-1)[0])
     return out
@@ -4392,7 +4502,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                     return res
             return _cpu_core(_op, _v, _a, _b, source)
 
-        v = _run_guarded(op.name, _stage, policy, op.out_kind, v)
+        v = _run_told(op, _stage, policy, v) if _misfit(v, op) else _run_guarded(op.name, _stage, policy, op.out_kind, v)
         yield v
 
 
@@ -4478,7 +4588,8 @@ def run_pipeline(image, stages: Iterable, a: float = 0.5, b: float = 0.5,
                 image, prepared["stages"], a, b, coerce, "cpu", "raise", fast, _stage_offset, _course(show)),
             degraded_reader=_bs.fallbacks,
         )
-    return run(image, stages, a, b, coerce, device, on_error, fast, _stage_offset, _course(show))
+    return _with_2_0_notice(on_error, lambda: run(image, stages, a, b, coerce, device, on_error, fast,
+                                                                  _stage_offset, _course(show)), stacklevel=3)
 
 
 def _bridge_steps(norm, course, entry, out, run):

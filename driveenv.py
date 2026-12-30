@@ -301,13 +301,16 @@ def beta_from_mor(mor: float, contrast: float = 0.05) -> float:
 
 
 def road_row_distance(rows, horizon_row: float, focal: float, cam_height: float, pitch: float = 0.0) -> np.ndarray:
-    """平らな路面の上の行 → カメラから路面の点までの水平距離(厳密)。地平線より上の行は ``inf``。
+    """距離の単位はメートル [m]。 平らな路面の上の行 → カメラから路面の点までの水平距離(厳密)。地平線より上の行は ``inf``。
 
     俯角 α(下向き +、ラジアン)のピンホール: 地平線の行 v_h = c_y − f tan α、路面の水平距離 d の点の行は
     v − v_h = f H (1 + tan²α) / (d + H tan α) —— よって d = λ/(v − v_h) − H tan α、λ = f H / cos²α
     (Hautière ら 2006 の λ/(v − v_h) は第 1 項だけの形)。行は下向きが +。
 
     空の入力(``rows`` が 0 件)は ValueError。
+
+
+    Distance is in metres [m].
     """
     if np.asarray(rows).size == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("road_row_distance: rows is empty — pass at least one item")
@@ -465,10 +468,13 @@ def veil_chroma_limit(color, luminance: float, tol: float = 0.15) -> float:
 
 def sight_stop_speed(sight: float, reaction: float, brake: float, theta: float = 0.0, c_rr: float = 0.0,
                      k: float = 0.0, g: float = 9.80665) -> float:
-    """見える距離 ``sight`` の中で止まれる最大の速さ v*: drivelong.stopping_distance_grade(v*) = sight。
+    """速度の単位はメートル毎秒 [m/s]。 見える距離 ``sight`` の中で止まれる最大の速さ v*: drivelong.stopping_distance_grade(v*) = sight。
 
     k = 0 では v ρ + v²/(2A) = D の正の根 v* = A (√(ρ² + 2D/A) − ρ)(A = brake + g sin θ + c_rr g cos θ)。
-    k > 0 は停止距離が v に単調なので二分法(1e-12)。A ≤ 0(下りで制動が負ける)なら 0。"""
+    k > 0 は停止距離が v に単調なので二分法(1e-12)。A ≤ 0(下りで制動が負ける)なら 0。
+
+    Velocity is in metres per second [m/s].
+    """
     op = "sight_stop_speed"
     D = _nonneg(sight, "sight", op)
     rho = _nonneg(reaction, "reaction", op)

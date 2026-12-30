@@ -462,6 +462,7 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
     Notes
     -----
     * ``angle`` は**行列座標系**の傾き(+列 → +行 が正 = 画面では時計回り)。
+      円や正方形では画素の並びや丸めで角度が変わる。For discs and squares the angle can depend on pixel placement or roundoff.
     * ``major`` / ``minor`` は**同じ 2 次モーメントを持つ楕円**の軸長
       (``4 sqrt(lambda)``)。画素の並びの外接ではないので、正方形に対しては
       辺長より少し長く出る —— これは定義どおりで、誤差ではない。

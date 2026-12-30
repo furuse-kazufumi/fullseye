@@ -1040,6 +1040,11 @@ def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     中央値から「雑音の平均 + 6 標準偏差」までを ``n_grid`` 点(対数座標なら等比)。
     各行は ``pod_from_ahat`` と ``pod_false_call`` を同じ閾値で呼んだものと一致する。
 
+    ★``a90_95`` は ``pod_from_ahat`` と同じ Wald の上限で、点が少ないと名目の 95 % に届かない。真の a90 が
+    既知の合成(正規の誤差、各 400 回)で、上限が真の a90 以上だった割合は 12 点で 82.5 %、128 点で 90.8 %。
+    With few parts ``a90_95`` covers the true a90 less often than its nominal 95%: 82.5% of 400
+    simulated fits with 12 parts, 90.8% with 128. ``pod_from_ahat`` also gives ``a90_95_lr``.
+
     返り: 列 ``a_dec`` ``a50`` ``a90`` ``a90_95`` ``pfp_normal`` ``pfp_empirical``
     ``pfp50`` ``pfp95`` ``a_dec_below_floor``(すべて長さ ``n_grid`` か ``len(a_dec_grid)``)。
     ``a_dec_below_floor`` が True の行は、閾値が ``fit`` の ``censor_low`` より下で POD が外挿

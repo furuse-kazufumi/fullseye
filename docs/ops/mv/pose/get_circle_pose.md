@@ -9,7 +9,7 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_stereo_multiscanline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # get_circle_pose — MV `pose` op
@@ -26,6 +26,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 点列に円錐曲線を当てはめ、視線の錐の固有分解から 3-D の円を閉形式で求める。解は鏡像の
 2 つで、1 枚の像からは区別できないので両方を、再投影の誤差つきで返す。正面視では 2 解が
 重なる。歪みは扱わない(歪みのある点列は先に戻す)。
+光軸の正面にある円の輪郭でも、画素化で輪郭がわずかに楕円になると法線が傾いて見える。
+Near a front-facing circle on the optical axis, small sampling errors can tilt the fitted normals.
 空の入力(``contour`` が 0 要素)は ValueError。
 
 Args:

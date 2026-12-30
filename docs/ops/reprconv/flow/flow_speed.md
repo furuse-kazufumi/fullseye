@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_bga_ball_type_roundtrip, representation_conversion, representation_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # flow_speed — REPRCONV `flow` op
@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-散在フロー ``(N,3)`` → 速さの ``signal`` ``(N,)``。散在 ``flow`` の出口。
+フローの各成分と同じ単位の変位量。 散在フロー ``(N,3)`` → 速さの ``signal`` ``(N,)``。散在 ``flow`` の出口。
 
 **一方向**(向きを捨てる)。密フローを渡すと fail-closed —— 同じ ``flow``
 という型名の下に別物が 2 つ入っているため、受け側で必ず選ばせる。
@@ -30,6 +30,9 @@ Returns:
     (N,) float64。
 Raises:
     ValueError: 散在フローでない / 非有限。
+
+
+Displacement magnitude in the units of the flow components.
 
 ## 参考(サンプルデータ・文献)
 

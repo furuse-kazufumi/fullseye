@@ -262,7 +262,9 @@ def region_thickness(X, *, family=None):
     farthest-apart points of the region on that line (holes do not shorten it, as in
     HALCON's ``get_region_thickness``).  Returns ``(thickness, histogram)``: the
     thicknesses in order along the axis, and ``histogram[t]`` the number of them that
-    round to ``t``.  Empty arrays when the region is empty; ``family="each"``: a list of
+    round to ``t``. The profile depends on the sampled axis of a nearly isotropic region.
+    等方に近い領域では、画素化に伴う主軸の変化で厚さの並びが変わる。
+    Empty arrays when the region is empty; ``family="each"``: a list of
     pairs."""
     FM.check_mode(family)
     if FM.is_family(X):

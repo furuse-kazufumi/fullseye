@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_driving_traffic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # occlusion_reveal_distance — DRIVE `traffic` op
@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-路肩駐車車両(向きつきの箱)の陰にある点 ``emerge_xy`` が、自車の目から **初めて見える** ときの縦距離。
+距離の単位はメートル [m]。 路肩駐車車両(向きつきの箱)の陰にある点 ``emerge_xy`` が、自車の目から **初めて見える** ときの縦距離。
 
 自車の目は p(s) = ego_xy + s h(h = (cos ψ, sin ψ)、s ≥ 0 = 前進量)を動く。視線 = 線分 p(s) → e が箱の内部を
 通らなければ見える。箱は凸なので「見えない s」は区間になり、その端は **視線が箱の角をかすめる** か、進路が箱の辺を
@@ -33,6 +33,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 角をかすめる視線は「見える」(箱を 1e-9 相対だけ縮めて判定し、浮動小数の揺れで判定が割れないようにする)。
 
 **Raises** ``ValueError``: 形・非有限・寸法 ≤ 0。
+
+Distance is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

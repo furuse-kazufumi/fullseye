@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.4.1"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,070 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+version = "1.4.2"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,076 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -193,7 +193,7 @@ fullseye-mcp = "fullseye.mcp.server:main"      # cwd-safe MCP stdio server entry
 # 作ったら `fullseye/mcp/*` は 0 エントリだった(2026-09-15 実測)。import は通り、
 # テストは緑、wheel からは丸ごと消える —— root モジュールが落ちた事故 3 回と同じ族。
 # サブパッケージを足したらここにも足す(tests/test_packaging_subpackages.py が数える)。
-packages = ["fullseye", "fullseye.sdk", "fullseye.mcp", "fullseye.evaluation", "fullseye.recipebook", "fullseye.practical", "realrun", "studio_assets", "examples_3d", "examples"]
+packages = ["fullseye", "fullseye.conventions", "fullseye.sdk", "fullseye.mcp", "fullseye.evaluation", "fullseye.recipebook", "fullseye.practical", "realrun", "studio_assets", "examples_3d", "examples"]
 py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", "bridge_result", "bridge_send", "mtmethod", "objtable", "objruns", "objitems", "grouping", "contourfeat", "cloudio", "cloudsel", "gssel", "selectcond", "inspectdrift", "argcheck", "arrayform", "tiled", "tile_data", "tilestat", "numpy_compat", "pharmaparticle", "splinecoef", 
   # `torch_lazy` is the lazy torch/torch.nn.functional shim imported by
   # accel_match / match3d / feat_* — it MUST ship or those modules ImportError
@@ -309,6 +309,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   #   準平坦領域 / 階層分水嶺 / 超画素 / 閾値 4 定理)の実体。opssegmentation 台帳に graph / threshold として載る。
   "seggraph", "normalized_threshold",
   "cropweed",
+  "_sectionwall",
   "backends", "backends_auto", "backends_color", "backends_cv2b", "backends_dl",
   "backends_extra", "backends_kornia", "backends_pil", "backends_r3",
   "backends_scipy", "backends_ski2",
@@ -359,7 +360,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "unified", "sim_source", "oss_adapter", "filters_flow", "matching3d",
   "calib", "matching", "mosaic", "objmodel3d", "pose_quat", "reconstruction", "transforms",
   "pointcloud", "pcseg", "mesh", "meshio_opt", "volio", "raster", "render3d", "camera", "odometry", "grasp", "meshrepair", "labelflatten", "softmesh", "softbody", "softcontact", "softgrip", "softrod", "cadplane", "cadstress", "cadphoto", "volops", "volregion", "volgray", "volxform", "volprobe", "volfreq", "volrestore", "handpose", "complexops", "specops", "flow", "motion", "sceneflow", "features", "events", "video", "videops", "engine", "graphengine", "acquire", "fullseye_comm", "device", "dsp", "funct1d", "mathops", "mathtransforms", "mathnumerics", "mathspectral", "mathestimation", "mathgeometry", "predicates", "precision_union", "geompred", "matappear", "glassmirror", "metalfinish", "surfacelib", "opassist", "ops1d", "opsmath", "optics", "meshunfold",
-  "optscene", "raytrace", "lensopt", "illumdesign", "edgesfr", "sensorchar", "sensorgeneral", "coherent", "lightsection", "hdrfusion", "sfpolar", "lighttransport", "radiosity3d", "raytrace3d", "lensimage", "opsoptics", "visiondesign", "defectgen", "visionlab", "lightfield", "opslightfield", "photoncount", "opsphoton", "specularity", "opsspecular", "motionmag", "opsmotionmag", "gfx2d", "opsgfx2d", "quatimage", "opsquat", "rangedoppler", "opsrangedoppler", "interferometry", "opsinterferometry", "acoustics", "ultrasound", "opsacoustics",
+  "optscene", "raytrace", "lensopt", "illumdesign", "lightplan", "edgesfr", "sensorchar", "sensorgeneral", "coherent", "lightsection", "hdrfusion", "sfpolar", "lighttransport", "radiosity3d", "raytrace3d", "lensimage", "opsoptics", "visiondesign", "defectgen", "visionlab", "lightfield", "opslightfield", "photoncount", "opsphoton", "specularity", "opsspecular", "motionmag", "opsmotionmag", "gfx2d", "opsgfx2d", "quatimage", "opsquat", "rangedoppler", "opsrangedoppler", "interferometry", "opsinterferometry", "acoustics", "ultrasound", "opsacoustics",
   # flyvision: ハエ視葉の視覚処理経路(六角格子・EMD 運動・LGMD looming・水平系読み出し)。
   # 設計側(optics/visiondesign)と処理側(sceneflow)はあったが、複眼の視覚処理経路が
   # 無かった(2026-09-13 追加)。opsflyvision がレジストリ台帳。

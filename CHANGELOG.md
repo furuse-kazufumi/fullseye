@@ -5,6 +5,92 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.2 — 2026-12-31
+
+### New
+
+- `light_plan` ranks lights by how well they show a defect on a height map and says whether first place is certain (`settled`). Give a V groove by its
+  dimensions, and any other shape as a map: a mask with a height change (a dent or bump), an albedo (a stain), or both. The scores come from a
+  reflection model, not from photographs. For dents and shiny surfaces first place often stays open; `best_group` then lists the lights to try.
+  A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
+  around the camera axis. `fullseye.explain_result(result)` says in ja, en, de, hi, ko, zh or tw why first place is open.
+- When an operator cannot use its input because it is a colour picture, or a picture where contours belong, 1.x answers with a stand-in such
+  as 0, which reads like "no defect". This is now said on every call, in plain words and with a line that works; calls from one loop are
+  joined and counted. The MCP answer begins with it, and Studio marks the stage. The values are unchanged.
+- `bent_sheet` reads the drawing dimensions of a round-bent sheet from its section: thickness, legs, bend angles and radii, and the developed length
+  for a given `k_factor`, each with an uncertainty. Plates with sharp corners are not unfolded: measure the straight legs and use the drawing or the
+  CAD flat pattern. With point noise of 0.01 mm or more it declines the developed length more often.
+- `section_wall_thickness` gives the smallest and largest circle that fits between facing walls of a closed section, with intervals and the places. On
+  a shape with sharp corners, noise of 0.002 mm or less can already widen the interval of the smallest thickness down to 0. The largest hardly changes.
+  [Which one to use](docs/SECTION_DIMENSIONS.md).
+- Sound in physical units. `read_wav_channels` reads a WAV with one signed column per channel, its rate and its start time, and `spectrogram_calibrated`
+  gives amplitude, Hz and seconds. `calibrate_sound_pressure` turns samples into pascals with a recorded calibrator tone. It gives no pressure when the
+  tone is missing, clipped or unsteady. `signal_level_intervals` lists when a level was above or below a limit, for how long and how far.
+- `compare_recordings` compares two calibrated recordings of a machine band by band. It says which bands rose or fell, how large a change it could have
+  found, and "cannot tell" when the recordings are too short. "No change found" is not proof of no change. Use at least 6 s per recording when a hum
+  moves slowly. MCP has it as `fullseye_compare_recordings`. The example `machine_sound_changes.py` uses synthetic sound.
+- `fullseye_load_image` opens `.wav`, `.rf64` and `.w64`, and `table_field_signal` runs through MCP, so any channel of a recording can be measured there.
+
+### What 2.0.0 will change
+
+The answers are the same. Three warnings now also say what 2.0.0 does:
+
+- A call of `apply` or `run_pipeline` that goes on after a problem gave `FullseyeFallbackWarning` once per operator. The same warning now adds that
+  2.0.0 raises an error there, and points at your line. `on_error='fallback'` keeps today's result. One call gives at most one such warning.
+- `apply(image, 'ncc_locate')` and `'shape_locate'` with a template left by `set_match_template` give one `FutureWarning` per operator. Pass
+  `template=` with the call. The result is the same.
+- `moments_region_2nd_invar`, the old name of `moments_region_2nd`, also gives its `DeprecationWarning` on the GPU.
+
+`fullseye upgrade-check PATH` finds the following uses and gives the replacement. [The list with the replacements](docs/UPGRADE_2_0.md) also names the
+changes that stay out of 2.0.0 because nothing announces them yet.
+
+- `d4_locate_empty`: Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results.
+- `strict_empty_fallback`: Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results.
+- `sort_names`: Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas.
+- `algo_aliases`: Remove the two deprecated algo aliases after checking generated C aliases.
+- `region_moments_alias`: Remove the old moments alias while preserving its stored genome slot and rewriting saved references.
+- `whole_image_tiling`: Refuse diagnosed whole-image operations through simple tilers.
+- `order_antialiasing`: In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.
+- `unsafe_axes`: Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.
+- `realrun_positions_out`: Return positions and geometry in frame units instead of run coordinates.
+- `realrun_positions_in`: Interpret points, centres, rings and offsets in frame units with a containing-pixel convention where specified. Preserve raw runs.
+- `realrun_centroid_empty`: Return a declared NaN centroid for an empty scalar region. Preserve NaN rows for family results.
+- `realrun_ellipsoid`: Use the 3-D equivalent ellipsoid radius formula sqrt(5 * eigenvalue) for physical covariance.
+- `realrun_records_validation`: Retire the approved spellings, adopt named records and refuse input cases identified by the validation plan.
+
+### Fixed
+
+- `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
+  1e170 and beyond were refused as "zero length" or silently gave a dark result.
+- The help of `orientation_region`, `elliptic_axis` and the contour versions says how far the angle of a nearly round shape can be off, with a
+  measured number. The answers are the same.
+- The help gives the units of contour lengths and other dimensions, and says what the circle results are divided by.
+- `fullseye ops --search "remove noise"` ended with "0 ops match" when no name matched. It now goes on with up to five functions close in meaning and how
+  to call them. The new command `fullseye search <words>` goes there directly, in ja, en, zh, tw, ko, de or hi. Searches that match a name are the same.
+- The result windows show a text with a very long line soon. A line of 1 MB took a minute or more. Copies and saved files hold the line as it was.
+- On a chart whose axis covers a narrow range far from zero, the numbers at the ticks can be told apart. They were all the same.
+- A picture of real numbers shown without limits goes from 0 to 1. It was read as 0 to 255 and looked black.
+- When one cell of a table is marked, the answer to the program says why the cell is not OK.
+- The help of `mc_sequential_mean` and `pod_decision_tradeoff` says with measured numbers where their 95% is not reached: small batches, and few parts.
+  Their answers are the same.
+- The help of `xsk3_corner_moravec` says that it also responds to straight steps, and names `xsk3_corner_fast` for corners only. Its answers are the same.
+- The Python quickstart in `README.md` runs as it is written. It used names that were never defined, and its first line left
+  an 8-bit picture at 0 to 255. A test now runs every Python block of that page.
+
+### Answers that change
+
+These answers were wrong before: each contradicted the help of the function or the mathematics. All other answers were compared with 1.4.1 on the
+same inputs and are the same, up to rounding.
+
+- `effective_bit_depth`: the help gives a formula from the spacing of the grey levels, but a picture with only two levels did not use it. Levels 0.2 and
+  0.4: 0.0625 → 0.1616. Pictures with three or more levels are the same.
+- `rectangularity` in `object_table`: the help says that it also tries the smallest rectangle, but a turned square was measured only along the picture.
+  The old value was too small for every part that lies at an angle and whose smallest rectangle is a square; a square on its corner: 0.599 → 0.995.
+- `elliptic_axis_xld`: points that all lie on one line have no ellipse, yet the half axes came back as numbers that differed from call to call. Now
+  `on_error="raise"` refuses them and the default call returns 0 with a notice. `orientation_xld` still gives the direction of the line.
+- `count_channels`: the help gives 1 for a grey picture, but `on_error="raise"` refused it. Now it is 1 there too. The default call gave 1 before.
+- `distance_line_line`: two lines in 2-D that cross gave an error of numpy. Now the distance is 0. Parallel lines are the same.
+
 ## 1.4.1 — 2026-12-30
 
 ### New

@@ -193,7 +193,8 @@ def r3_runlength_distribution(v, a, b):
     """Region -> feature: summary of the horizontal run-length distribution.
 
     ``a < 0.5`` returns the (population) variance of run lengths; ``a >= 0.5`` returns
-    the Shannon entropy (bits) of the run-length histogram.  Both are genuine scalar
+    the Shannon entropy (bits) of the run-length histogram. Variance is in px².
+    Both are genuine scalar
     summaries of the distribution produced by HALCON runlength_distribution.
     """
     m = _as_mask(v)

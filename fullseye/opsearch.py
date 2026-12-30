@@ -1045,6 +1045,13 @@ def _load_data(name: str) -> dict:
     return obj
 
 
+def _variant_input_key(label: str | None) -> str | None:
+    """Normalize each input in order. / 入力型を順序どおり個別に正規化する。"""
+    if label is None:
+        return None
+    return "×".join(normalize_data_kind(sort.strip()) for sort in label.split("×"))
+
+
 def _variant_key(row: dict) -> tuple[str, str | None, str | None]:
     """Return the public identity of one generated operator variant.
 
@@ -1055,7 +1062,7 @@ def _variant_key(row: dict) -> tuple[str, str | None, str | None]:
     name = row.get("name", row.get("n", row.get("op")))
     in_sort = row.get("in_sort", row.get("i"))
     out_sort = row.get("out_sort", row.get("o"))
-    return str(name), normalize_data_kind(in_sort), normalize_data_kind(out_sort)
+    return str(name), _variant_input_key(in_sort), normalize_data_kind(out_sort)
 
 
 def _variant_rows(rows: list[dict]) -> dict[tuple[str, str | None, str | None], dict]:
@@ -1149,7 +1156,7 @@ def mcp_unavailable(op: str, *, in_kind: str | None = None,
         edges = _graph()["edges"]
     except (FileNotFoundError, ValueError):
         return None
-    edge = next((e for e in edges if e["op"] == op), None)
+    edge = _graph_edge_for_variant(op, in_kind, out_kind)
     if edge is None or edge.get("verified_executable"):
         return None
     reason = edge.get("mcp_probe") or edge.get("not_executable_in_mcp") or edge.get("executable_reason") or "not_verified"
@@ -1201,17 +1208,27 @@ def _input_independent_names() -> frozenset:
 
 def _graph_edge_for_variant(name: str, in_sort: str | None = None,
                             out_sort: str | None = None) -> dict | None:
-    """Return only the graph edge matching a row's typed variant."""
+    """Match the entire ordered signature. / 入力順も含む型の組で実行先を引く。"""
     try:
-        edges = [e for e in _graph()["edges"] if e["op"] == name]
+        graph = _graph()
     except (FileNotFoundError, ValueError):
         return None
-    in_sort, out_sort = normalize_data_kind(in_sort), normalize_data_kind(out_sort)
+    stored, by_name = _CACHE.get("graph_edges_by_name", (None, None))
+    if stored is not graph:
+        by_name = {}
+        for edge in graph["edges"]:
+            by_name.setdefault(edge["op"], []).append(edge)
+        _CACHE["graph_edges_by_name"] = (graph, by_name)
+    in_sort, out_sort = _variant_input_key(in_sort), normalize_data_kind(out_sort)
     matches = []
-    for edge in edges:
-        inputs = [normalize_data_kind(value) for value in edge.get("inputs", ())]
+    for edge in by_name.get(name, ()):
+        inputs = _variant_input_key("×".join(edge.get("inputs", ()))) or None
         output = normalize_data_kind(edge.get("output"))
-        if in_sort is not None and in_sort not in inputs:
+        # These identity edges preserve the incoming sort. / 恒等操作は入力型を保持する。
+        if inputs == output == "poly" and name in ("identity", "show_image") and in_sort == out_sort:
+            matches.append(edge)
+            continue
+        if in_sort is not None and in_sort != inputs:
             continue
         if out_sort is not None and output != out_sort:
             continue
@@ -1219,12 +1236,23 @@ def _graph_edge_for_variant(name: str, in_sort: str | None = None,
     return matches[0] if len(matches) == 1 else None
 
 
+def _mcp_runnable_variants() -> frozenset[tuple[str, str | None, str | None]]:
+    """List public cards with a verified graph edge. / 実行を検証したカードの型一覧を返す。"""
+    graph, cards = _graph(), _load_data(PKG_CARDS)
+    old_graph, old_cards, runnable = _CACHE.get("runnable_variants", (None, None, None))
+    if old_graph is not graph or old_cards is not cards:
+        runnable = frozenset(key for row in cards["ops"]
+                             if (_graph_edge_for_variant(*(key := _variant_key(row))) or {}).get("verified_executable"))
+        _CACHE["runnable_variants"] = (graph, cards, runnable)
+    return runnable
+
+
 def _card_for_variant(name: str, in_sort: str | None = None,
                       out_sort: str | None = None) -> dict | None:
     rows = [row for row in _load_data(PKG_CARDS)["ops"] if row.get("name") == name]
-    in_sort, out_sort = normalize_data_kind(in_sort), normalize_data_kind(out_sort)
+    in_sort, out_sort = _variant_input_key(in_sort), normalize_data_kind(out_sort)
     matches = [row for row in rows
-               if (in_sort is None or normalize_data_kind(row.get("in_sort")) == in_sort)
+               if (in_sort is None or _variant_input_key(row.get("in_sort")) == in_sort)
                and (out_sort is None or normalize_data_kind(row.get("out_sort")) == out_sort)]
     return matches[0] if len(matches) == 1 else None
 
@@ -1275,7 +1303,17 @@ def _next_call_skeleton(row: dict, surface: str = "mcp") -> str:
     if edge is not None and (edge.get("executor") or {}).get("isolation") == "worker":
         # ★2026-11-13: 台帳 op(光学・照明・合成の入口)は pipeline から隔離した子プロセスで走る。実測で通った
         #   見本の段(入力を作る段も含む)をそのまま骨格にする。
+        executor = edge["executor"]
         stages = (edge.get("example") or {}).get("stages") or [{"op": op}]
+        data_names = executor.get("data_names", [])
+        refs = stages[-1].get("inputs", [])
+        if (len(stages) == 1 and len(set(refs)) < len(refs)
+                and len(data_names) == len(edge["inputs"])):
+            params = stages[-1].get("params", {})
+            stage = {"op": op, "inputs": ["<%s_handle>" % name for name in data_names if name not in params]}
+            if params:
+                stage["params"] = params
+            return "fullseye_pipeline(stages=%s)" % json.dumps([stage], ensure_ascii=False)
         needs = sorted({ref for st in stages for ref in st.get("inputs", []) if ref.startswith("have:")})
         body = json.dumps(stages, ensure_ascii=False, separators=(",", ":"))
         if needs:
@@ -2519,52 +2557,119 @@ def plan_chain(query: str, start_kind: str, goal_kind: str, k: int = 5, max_dept
             "depth": len(ops), "stages": stages, "plans": r["plans"]}
 
 
-def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
-    """Return complete short cards without splitting a card at the token budget."""
+_SOUND_EXAMPLE = {"name": "machine_sound_changes", "runner": "python",
+                  "path": "examples/machine_sound_changes.py"}
+_SOUND_EXAMPLE_TOPICS = {
+    "compare_recordings": ({"compare", "machine", "sound"}, {"compare", "calibrated", "recordings"},
+                           {"compare", "machine", "recordings"}),
+    "measure_leak": ({"air", "leak"}, {"leak", "interval"}, {"pneumatic", "hiss", "begin", "end"}),
+}
+
+
+def _sound_examples(query: str) -> list[dict]:
+    """Find the sound example by function, script, or task. / 関数名・スクリプト名・目的で音の実例を探す。"""
+    words = set(re.findall(r"\w+", query.lower()))
+    return [dict(_SOUND_EXAMPLE, function=name) for name, topics in _SOUND_EXAMPLE_TOPICS.items()
+            if words & {name, _SOUND_EXAMPLE["name"]} or any(topic <= words for topic in topics)]
+
+
+_EXTRA_MCP_USAGE = {
+    "calibrate_sound_pressure": "Pass the measurement, then the calibrator tone: same sample units, rate and gain. Output in Pa.\n"
+                                "tone_rms_interval: nominal 95% RMS range. fit_uncertainty_db: much wider fit allowance.",
+    "read_wav_channels": "The output table gives rate in Hz, time_origin in seconds for the first selected frame, "
+                         "and recording_duration in seconds for the whole recording. Channel samples are in FS.",
+    "section_wall_thickness": "On sharp-cornered shapes even tiny noise (0.002 mm or less) can widen the interval of the "
+                              "minimum down to 0. The maximum hardly changes.",
+    "bent_sheet": "Round bends only. With noise of 0.01 mm or more the developed length is declined more often.",
+    "table_field_signal": "Pass the read_wav_channels table (previous stage or its value_handle) and set "
+                          "params.key to the channel name. This also works for channels beyond the preview.",
+}
+
+
+def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") -> dict:
+    """Return complete short cards, with summaries in the requested language when available.
+
+    指定言語に訳があれば使う。予算内に収まるカードだけ返す。
+    """
     if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
         raise ValueError("op_cards: names must be a non-empty list of strings")
     if not isinstance(budget_tokens, int) or budget_tokens < 1:
         raise ValueError("op_cards: budget_tokens must be a positive int")
+    if lang not in LANGS:
+        raise ValueError("op_cards: unsupported language %r" % lang)
+    summaries = {}
+    if lang != "en":
+        summaries = {(r["n"], r.get("i"), r.get("o")): (
+            r.get("ja_summary") if lang == "ja" else (r.get("s") or {}).get(lang))
+                     for r in _load_data(PKG_SEARCH)["ops"] if r["n"] in names}
     table: dict[str, list[dict]] = {}
     for row in _load_data(PKG_CARDS)["ops"]:
         table.setdefault(row["name"], []).append(row)
+    if "compare_recordings" in names:
+        table["compare_recordings"] = [{"name": "compare_recordings", "in_sort": "signal", "out_sort": "table"}]
     try:
         from param_specs import _mcp_physical_param_specs
         physical = _mcp_physical_param_specs()
     except (ImportError, KeyError):
         physical = {}
-    cards, missing, omitted = [], [], []
+    cards, missing, omitted, examples = [], [], [], []
     for n_name, name in enumerate(names):
         variants = table.get(name)
+        is_sound_example = name in {*_SOUND_EXAMPLE_TOPICS, _SOUND_EXAMPLE["name"]}
+        if is_sound_example:
+            examples.extend(example for example in _sound_examples(name) if example not in examples)
         if variants is None:
+            if is_sound_example:
+                continue
             missing.append({"name":name,"reason":"unknown_op",
                             "near":near_names(name, table)})
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
+            translated = summaries.get((name, card.get("in_sort"), card.get("out_sort")))
+            if translated:
+                card["summary"] = translated[:220]
             edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
             # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
             #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
             #   以前の意味は python_executable に残す。型の違う graph edge は混ぜない。
             edge = edge or {}
-            card.update({"inputs": edge.get("inputs") or [card.get("in_sort")],
+            executor = edge.get("executor") or {}
+            parameters = edge.get("parameter_schema", [])
+            if executor.get("kind") == "registry":
+                # Registry knobs take normalized numbers. / registry のノブには正規化した数を渡す。
+                parameters = [{"name": key, "type": "number", "kind": "number", "required": False,
+                               "range": row["normalized"], "unit": "dimensionless", "default": 0.5}
+                              for key, row in edge.get("parameters", {}).items() if row.get("used")]
+            card.update({"inputs": edge.get("inputs", [card.get("in_sort")]),
                          "output": edge.get("output") or card.get("out_sort"),
                          "executable":bool(edge.get("verified_executable")),
                          "python_executable":bool(edge.get("executable")),
                          "executable_reason":edge.get("executable_reason"),
-                         "parameters":edge.get("parameter_schema",[])})
-            if edge.get("mcp_usage"):
-                card["mcp_usage"] = edge["mcp_usage"]
+                         "parameters":parameters})
+            usage = edge.get("mcp_usage") or _EXTRA_MCP_USAGE.get(name)
+            if usage:
+                card["mcp_usage"] = usage
             if not edge.get("verified_executable"):
                 info = mcp_unavailable(name, in_kind=card.get("in_sort"),
                                        out_kind=card.get("out_sort")) or {}
                 card["mcp_unavailable"] = {k: info.get(k) for k in ("reason", "why")}
             if name in physical:
                 card["named_physical_parameters"] = physical[name]
-            executor=edge.get("executor")
-            if executor and executor.get("kind")=="python":
+            if executor.get("kind") == "python":
+                if len(edge.get("inputs", [])) > 1 and executor.get("data_names"):
+                    card["input_names"] = executor["data_names"]
                 card["python_call"]="%s.%s(%s)"%(executor["module"],executor["callable"],
                     ", ".join(edge.get("inputs",[])+[p["name"]+"=..." for p in edge.get("parameter_schema",[])]))
+            if name == "compare_recordings":
+                from acoustics import _RECORDING_COMPARISON_GUIDANCE
+
+                card.pop("mcp_unavailable", None)
+                card.update(inputs=["signal", "signal"], python_executable=True,
+                            executable_reason="dedicated_mcp_tool", mcp_tool="fullseye_compare_recordings",
+                            mcp_profile="full",
+                            mcp_usage="Pass two calibrated mono signal handles in Pa and the band edges in Hz. "
+                            "Read the signed detection limits for each band. " + _RECORDING_COMPARISON_GUIDANCE)
             # The stored estimate predates the execution/type fields added above.
             # Recompute the complete card cost to a fixed point (the token count is
             # itself part of the card), including the JSON list boundary returned by
@@ -2593,7 +2698,8 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
     actual_tokens=(math.ceil(len(json.dumps(cards,ensure_ascii=False,separators=(",",":")))/4)
                    if cards else 0)
     return {"cards": cards, "used_tokens": actual_tokens, "budget_tokens": budget_tokens,
-            "truncated": bool(omitted), "omitted_for_budget": omitted, "missing": missing}
+            "truncated": bool(omitted), "omitted_for_budget": omitted, "missing": missing,
+            **({"examples": examples} if examples else {})}
 
 
 def tuning_cards(query: str, op_names: list[str] | None = None, limit: int = 3) -> list[dict]:

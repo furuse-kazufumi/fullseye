@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(539 例)
+### 2-D 画像/信号/幾何(542 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -28,6 +28,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **検査の判定を PLC の線に出す —— Modbus TCP でも、シリアル(RTU)でも** — 合成の部品を 1 枚検査して ok/ng を決め、内蔵の PLC シミュレータ(Modbus TCP)と 内蔵の装置役(Modbus RTU)の両方へ one-hot コイルで出し、2 つが一致することを assert。さらに**線が嘘をついたとき** —— 1 ビット化けた框と、別の装置の返事 —— が それらしい数を返さずに落ちることまで見せる。ハードは 1 つも要らない。 `py -3.11 examples/line_handshake.py`
 - **型付きの検査結果を Excel(.xlsx)レポートに書き出す** — mdio.report と同じ (見出し, value, data_kind) の列から現場が使う .xlsx を作る。測定表・点群・スカラはセルに、画像はサムネイルを 1 枚埋め込む(openpyxl、optional)。書いて openpyxl で開き直し セル値と埋め込み画像数を assert。jsonio=機械 / mdio=読む / xlsxio=配る の第 3 系統。未知のデータ種は断る。 `py -3.11 examples/xlsx_report.py`
 - **op の返り値(型付き)を JSON に出して bit そのままで戻す** — image / region / points / contour / feature / matrix / table を データ種ごとの一つの JSON 形に。浮動小数は base64 の float64 で往復 bit 一致、region は run-length、非有限値は封筒に印を立てて運ぶ。save_json / load_json でファイル一往復、to_json_lines / from_json_lines で JSONL 台帳。★match は慣例が 2 つ混在するので橋を作らず断る(fail-closed)。 `py -3.11 examples/typed_results_json.py`
+- **V 溝を見せる照明の選択 / Choice of a light for a V groove** — 幅 0.42 mm の V 溝を見せる照明を `light_plan` で選び、溝の斜面の明るさを断面の計算と比べる。 Choose the light that shows a V groove 0.42 mm wide and compare the flank contrast with the cross-section calculation. `py -3.11 examples/light_plan_demo.py`
 - **平らな面の細い傷と測る間隔 / A narrow scratch and the measuring pitch** — 三角溝の傷を粗い間隔と細かい間隔で測り、最初に触れた時のすき間を厳密な溝の形と比べる。粗い間隔では細い傷が点の間に落ちて写らない。 Measure a triangular scratch at a coarse and a fine pitch and compare the gap at first touch with the exact groove. A narrow scratch can fall between the coarse samples. `py -3.11 examples/poc_rough_contact_scratch.py`
 - **精度ユニオン型ストレージ(PrecisionUnion)を N-D の実データ様式で使う** — ラベルボリューム(無損失)と深度ボリューム(atol 量子化)をタイル別最小ビット深さで保持し、メモリ比・save/load のファイル比・遅延アフィン連鎖の一致を数値で確かめる。高エントロピー画像では勝たないことも同じ場で示す(honest な境界)。 `py -3.11 examples/precision_union_volume.py`
 - **imgevolve quickstart — 全ワークフローを 1 ファイルで** — レジストリ→型付き手組みパイプライン→ゲノム復号→タスク採点→進化ドライバ→codegen + 差分テスト(約 1.5 分、repo root から実行)。 `py -3.11 examples/quickstart.py`
@@ -483,6 +484,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **点列の多項式近似・フーリエ・ローパス/ハイパス** — 計測1D列をトレンド抽出(多項式)・周波数分析(FFT)・平滑化(ローパス)・細部抽出(ハイパス)する(signal1d)。各処理に beat-the-null のGT付き。 `py -3.11 examples/signal_filter.py`
 - **減衰振動のセンサー信号を HALCON funct_1d ファミリで解析** — 平滑化→極値で周期→ゼロ交差で半周期→微分/積分往復→包絡線から減衰時定数→相互相関で遅延。各段に beat-the-null の GT 付き。 `py -3.11 examples/signal_funct1d.py`
 - **音だけで回転機械を診断する(acoustics 音響状態監視)** — マイク 1〜2 本の音圧列から、傷んだ部品・dB 値・加振との因果(伝達関数/コヒーレンス)を出す。合成音源の既知パラメータを GT に照合。 `py -3.11 examples/acoustic_condition_monitoring.py`
+- **校正した機械音の変化と空気漏れを測る** — 帯域別の相対変化を広帯域のゲイン変化と区別し、ヒス音の開始・終了を計る。合成したトーン、ゲイン、漏れの真値に照合し、微弱音の検出限界も示す。 `py -3.11 examples/machine_sound_changes.py`
 - **レールの波状摩耗を弦で測る(伝達関数が 0 になる波長は 0 mm と出る)** — 軌道の凹凸を弦(正矢)で測るときの伝達関数 |H(λ)| = |1 - cos(πL/λ)| を、真値を仕込んで実測する。★ゼロ点(正矢をそのまま高さと読む)は波長で 0.0 % 〜 200.0 % に化け、同じ 1 本の弦で過大評価と過小評価が同時に起きる。★死角は幾何で厳密: 10 波長 × 2 弦の 20 通りで予測と実測の差は最大 0.00000、λ=5.00 m の 0.600 mm は 200 m 全長の最大絶対値でも 0.00000 mm。★1/3 オクターブ帯(fullseye.octave_spectrum)でも比は 0.00041 〜 2.000 の 4924 倍。帯の和は全 FFT ビンの和の 0.519 しかなく、欠けた 48 % は λ=30 m が f_min の外に居るため。★逆フィルタは死角で 6.9e7 mm に発散し、正則化を入れると 3 波長が静かに「凹凸なし」になる。★弦 2 本(10 m + 6 m)で 10 中 8 波長が誤差 0.1 % 以内に戻るが、共通の死角 λ=1.000/k は櫛になり波状摩耗帯(0.03–0.30 m)だけで 30 本 —— 予測を 1 つ外し、λ=0.100 m が残ったのは k=10 の歯だった。★0.25 m 標本では 30 mm の波状摩耗が 0.750 m のうねり 0.0528 mm に化ける(対照群 0.00584 mm の 9 倍)。★非対称弦(3.7/6.3 m)は長波長の死角を消すが λ = gcd(a,b)/k = 0.100 m に死角を作る —— 波状摩耗を測るための弦が波状摩耗の帯域に死角を作った。 `py -3.11 examples/poc_rail_corrugation.py`
 - **搬送ロールの傷を周期から名指しする(崖に着く前に何も言えなくなる)** — ロール to ロール連続材の周期欠陥から搬送ロールの周長を逆算し、台帳のどのロールが犯人かを当てる。★★素朴に「スペクトルの最大値」を読むと実在する無実のロールを名指しする: インパルス列の櫛では高調波が基本波と同じ高さなので最大値は C/2 = 235.62 mm を掴み、それが台帳の冷却ロール(314.16 mm)に落ちる。しかもこの誤差は見逃し 0 → 50 % で 235.9 mm のまま動かない —— 誤差が一定なのは頑健さの証拠ではない(同じ間違いを続けているだけ)。対策は k=1..3 の高調波が全部立つ最低周波数を採る fail-closed の櫛法。★ゼロ点(欠陥の MD 間隔)は検出が完璧なら当たる(中央値の誤差 -0.03 mm)が、見逃し 40 % で中央値 472.1 mm・平均 813.5 mm に対し櫛法は 3.2 mm —— 見逃しは位相を飛ばさない。平均は clutter に、中央値は見逃しに弱い。★fs.cepstrum は docstring の警告どおり族の別の線を掴み(見逃し 0 % で 3.50 C)この場面では使えなかった。★対照群(蛇行 25 mm)を補正しないと 1 本のロールの欠陥列が CD で 2 本に割れる(レーンに残る周期欠陥 100 → 44 %)が、MD スペクトルはビット単位で無傷 —— 蛇行が壊すのは CD でレーンを切る手法だけ。★健全ロールだけ 60 試行で偽陽性 1.7 %。床は 0 でなく、単独のしきい値(2.5 倍)は健全側の 3.99 倍に負ける —— 止めているのは高調波の全数要求のほう。★★崖は 2 つ: 予測 L_crit = C²/ΔC = 14137 mm に対し実測の分解の崖 14000 mm(比 0.99)だが、報告率 100 % を保つ検出の崖は 17000 mm と**より長い** —— Rayleigh の崖には辿り着けない。★判定そのものを直した: 24 試行では「隣へ落ちる 0 %」が成立したが 120 試行では最長 20000 mm でも 2 % 残り、0 % は床でなく小標本の産物だった(床の 3 倍で数え直して 14000 mm)。★取り違え先は掃引 9 点中 7 点で冷却ロール、471.24/314.16 = 1.500 の 3:2 —— 台帳に整数比があると櫛法にも固有の取り違えがある。★この PoC が炙り出した道具の穴 2 件を、その場で埋めた: 点列から直接スペクトルを取る `fs.point_spectrum`(ビン幅を選ばない点過程の周期図。分解能 1/記録長 を返り値に持つ)と、1-D の山をサブビンで読む `fs.peak_subbin`(頂点を丸めずに返す —— ±0.5 を超えたら「そこは極大でない」という情報)。PoC 本体もその op を通るようにしたが、櫛の高調波を掴むという中心の所見は変わらない(道具ではなく読み方の問題)。 `py -3.11 examples/poc_web_roll_periodicity.py`
 
@@ -521,6 +523,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **分布の距離・検定・行列の分解と関数を閉形式と往復で確かめる(mathestimation / mathops)** — N(0,1) と N(1,1) の KL = 1/2・Bhattacharyya = 1/8、重ならない分布の JS = log 2、歪対称の e^A = Rodrigues、log(e^X) = X の往復と負の固有値の拒否、χ² 適合度の χ² = 20 と自由度 3 の p の閉形式、KS の D = 1/(2n) と 2 標本の厳密な p = 0.1、対応のある t の t = 2√3 と自由度 2 の p の閉形式、Cholesky が L₀ に戻る、回転の固有値 e^{±iθ} と推移行列の定常分布、LU の PA = LU とピボット無しの古典的失敗(9 op)。 `py -3.11 examples/gallery_math_stats_linalg.py`
 - **特殊関数・求積・NURBS・波源の数・Tustin・Daubechies を閉形式で確かめる** — 半整数次の Bessel の閉形式と Wronskian、Gauss 求積が 2n−1 次まで厳密で 2n 次で外れる、有理 2 次 NURBS が円柱の上に厳密に乗る、MDL が 2 波源・1 波源・雑音だけを数え分ける(seed 固定)、Tustin の係数の閉形式と scipy.signal.bilinear(別実装)・前歪みで f_c の利得 1/√2、Haar と db2 の閉形式・db4 の直交性と消失モーメント(6 op)。 `py -3.11 examples/gallery_math_numerics_filters.py`
 - **音のファイルを読み、特徴量と零交差率を出し、1-D 関数を組み替える(dsp / funct1d)** — 一時ディレクトリに標準ライブラリで書いた 16 bit WAV(モノラル・ステレオ)を read_audio で読み戻して整数 / 32768 と完全一致、零交差率を解析的な交差時刻の個数と、整数周期の余弦の rms・peak・波高率・ピーク周波数・重心・帯域を閉形式と、compose / negate / transform_funct_1d を手計算と照合する(6 op)。 `py -3.11 examples/gallery_oned_audio_funct.py`
+- **ステレオ WAV を開き、波形と周波数別の振幅を見る** — メモリー内で生成した逆相のステレオ WAV を読み、左右の符号つき標本、周波数、フレーム中央時刻、振幅と dB を解析値と照合する。 `py -3.11 examples/inspect_stereo_wav.py`
 - **分割の評価・Chan–Vese のエネルギー・成分木・円の重なり・ボロノイを独立の検算で確かめる** — 分割表と claims、Hausdorff と平均表面距離を cdist の総当たりと、Chan–Vese のエネルギーを式の書き直しと(鋭い版は周長 4s)、max-tree の節と面積を各しきい値の ndimage.label と、円の重なりを閉形式と格子の数え上げと、ボロノイの面積・内部の辺を手計算と照合する(7 op)。 `py -3.11 examples/gallery_seg_measures.py`
 - **結合グラフの 10 op を教科書の閉形式で確かめる(星・道・環・完全グラフ・二つの塊)** — conngraph の 10 op: 無向の星の媒介中心性 (n−1)(n−2)/2・道の i(n−1−i)、完全グラフのクラスタ係数 1・木 0・三角形 + 1 点で 7/12、環のラプラシアン固有値 2 − 2cos(2πk/n)・成分数 = 零固有値の数、道の Fiedler 配置が単調、離れた K4 二つのモジュラリティ 1/2・1 群で 0、有向三角形・FFL・完全 K4 のモチーフ数(6/24/8)、線分の端点 = 配置、隣接画像の log1p 正規化と次数順。 `py -3.11 examples/gallery_conngraph_closed_forms.py`
 - **錯視図 7 op と終わらない絵 2 op を、目でなく数で確かめる** — illusion / perpetual の 9 op: チェッカーシャドウの 2 マスが厳密に同値、同時対比のパッチが厳密に 0.5、ヘルマン格子の交点 = 帯 = 1.0 と帯の幅・間隔、きらめき格子の 81 個の白丸がビット一致で面積 π·6²、フレーザーの環は角度によらず半径一定、カニッツァの錯覚輪郭の上は背景の定数、ポンゾの 2 本の棒が等長、ハーモノグラフは a/b = 3/2 なら周期 2π で閉じ √2 では閉じない、ラングトンの蟻を独立に書いた蟻と照合し周期 104 の高速道路。 `py -3.11 examples/gallery_illusion_invariants.py`
@@ -918,9 +921,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4082 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 8 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(966 ops / 49 categories)
 
@@ -1181,7 +1184,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `hough_circle_trans` (halcon: `hough_circle_trans`) `image → image` GPU: なし — 円検出のための Hough 変換。エッジマスクに対して半径 4〜19(3 刻み)の 円テンプレート群で ``skimage.transform.hough_circle`` を計算し、全半径での 最大応答を [0,1] に正規化して返す。HALCON の ``hough_circle_trans`` （Return the Hough-Transform for circles with a given radius.）に相当 (HALCON は半径を明示指定するが、ここでは固定レンジを総当たりする近似)。 · 例: `gallery2d_features`, `poc_real_coin_metrology`
 - `hough_line_trans` (halcon: `hough_line_trans`) `image → image` GPU: なし — 直線検出のための Hough 変換アキュムレータ。まず Sobel 勾配からエッジ マスクを作り、``skimage.transform.hough_line`` でアキュムレータ空間 (角度×距離)を計算、正規化してから入力と同じ画素形状にリサイズして返す (アキュムレータそのものの座標系ではなく画像として可視化する形)。HALCON の ``hough_line_trans``（Produce the Hough transform for lines within regions.）に相当。 · 例: `gallery2d_features`
 - `intensity` (halcon: `intensity`) `image → feature` GPU: なし — 画像の平均輝度(``x.mean()``)を返す。HALCON の ``intensity`` （Calculate the mean and deviation of gray values.）は平均と標準偏差の 組を返す演算子だが、この代役では平均のみを返す(標準偏差が欲しい場合は ``gray_histo_abs``(標準偏差 std を返す)を併用する)。 · 例: `gallery2d_bridge`, `gallery2d_features`, `poc_multibeam_bathymetry`, `poc_patch_anomaly`, `poc_pocket_interreflection`, `poc_pxrd_phase_peel`, `poc_solder_fillet_aoi`, `poc_video_cube`
-- `length_xld` (halcon: `length_xld`) `contour → feature` GPU: なし — すべての輪郭の線分長(隣接点間のユークリッド距離)を合計した総延長。 複数の輪郭がある場合はまとめて加算する。HALCON の ``length_xld``（Length of contours or polygons.）に相当。 · 例: `gallery2d_features`
+- `length_xld` (halcon: `length_xld`) `contour → feature` GPU: なし — すべての輪郭の線分長(隣接点間のユークリッド距離)を合計した総延長 [px]。 複数の輪郭がある場合はまとめて加算する。HALCON の ``length_xld``（Length of contours or polygons.）に相当。 · 例: `gallery2d_features`
 - `min_max_gray` (halcon: `min_max_gray`) `image → feature` GPU: なし — 画像の最大階調値のみを返す(``x.max()``)。HALCON の ``min_max_gray`` （Determine the minimum and maximum gray values within regions.）は本来 最小値と最大値の**両方**を返す演算子だが、この代役では最大値のみを実装 しており最小値の情報は失われる(データが欠落した近似 ―― 名前が示す 「min_max」の半分しか計算していない点は正直に明記しておく)。 · 例: `gallery2d_features`
 - `moments_region_2nd` (halcon: `moments_region_2nd`) `region → feature` GPU: あり(lbl_moments_region_2nd) — 正規化中心 2 次モーメントの和の絶対値 ``|μ20 + μ02|``(``skimage. measure.moments_normalized`` 由来)。HALCON の ``moments_region_2nd`` （Calculate the geometric moments of regions.）は本来 M20/M02/M11 を それぞれ返すが、この代役では 1 スカラーに単純化するため 2 成分を単純 加算した合成値で近似している(個々の方向成分は失われる)。 · 例: `gallery2d_features`, `scale_law_of_features`
 - `moments_region_2nd_invar` (halcon: `moments_region_2nd_invar`) `region → feature` GPU: あり(lbl_moments_region_2nd_invar) — 非推奨の互換別名。``moments_region_2nd`` をそのまま呼ぶので返り値は同一である。 ``moments_region_2nd_invar`` は 2.0 で削除予定で、呼ぶたびに ``DeprecationWarning`` を出す。移行先は ``moments_region_2nd``。 · 例: `gallery2d_features`, `poc_rotation_invariance_audit`
@@ -1191,7 +1194,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `moments_region_central` (halcon: `moments_region_central`) `region → feature` GPU: 鎖の中だけ(lbl_moments_region_central) — 正規化中心モーメント(2 次まで)の和の絶対値 ``|μ20+μ11+μ02|``。 HALCON の ``moments_region_central``（Geometric moments of regions.）に 相当する、複数成分を 1 スカラーへ合成した近似。 · 例: `gallery2d_features`, `scale_law_of_features`
 - `moments_region_central_invar` (halcon: `moments_region_central_invar`) `region → feature` GPU: 鎖の中だけ(lbl_moments_region_central_invar) — Hu の第 2 不変モーメント(``hu[1]``)の絶対値。HALCON の ``moments_region_central_invar``（Geometric moments of regions.）に相当 する近似(``moments_region_2nd_invar`` が Hu[0] を使うのに対し、こちらは Hu[1] を使う ―― どちらも HALCON 独自の相対不変モーメントの厳密な代用では ない)。 · 例: `gallery2d_features`, `poc_rotation_invariance_audit`
 - `moments_xld` (halcon: `moments_xld`) `contour → feature` GPU: なし — 輪郭の生モーメント(``cv2.moments``)から ``(mu20+mu02)/面積²`` という 単一スカラーを計算する ―― HALCON の ``moments_xld``（Geometric moments M20, M02, and M11 of contours or polygons.）が返す M20/M02/M11 の 3 成分を 1 つに合成した近似(個々の方向成分・M11 は失われる)。 · 例: `gallery2d_features`
-- `orientation_region` (halcon: `orientation_region`) `region → feature` GPU: あり(lbl_orientation_region) — 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は 下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を ``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので 0 に畳む。円や正方形のように主軸の無い形は 0.5)。HALCON の ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。 · 例: `gallery2d_features`
+- `orientation_region` (halcon: `orientation_region`) `region → feature` GPU: あり(lbl_orientation_region) — 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は 下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を ``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので 0 に畳む)。HALCON の ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。 · 例: `gallery2d_features`
 - `orientation_xld` (halcon: `orientation_xld`) `contour → feature` GPU: なし — 楕円フィット(``cv2.fitEllipse``)した最大の輪郭の**主軸の角 θ / 180**(θ は列軸から **画面上で反時計回り**、行は下向き、[0, 180) 度に折り返す)。領域版 ``orientation_region`` と同じ規約(× 180 で度)。HALCON の ``orientation_xld``（Calculate the orientation of contours or polygons.）は同じ向きの角をラジアンで -π..π に返す (最遠点で向きを決める)ので、ここは 180 度で畳んで [0,1) に正規化した版。 · 例: `gallery2d_features`
 - `rectangularity` (halcon: `rectangularity`) `region → feature` GPU: なし — 矩形度。**同じ 1 次・2 次モーメントを持つ矩形**を作り、領域との差の面積を その矩形の面積で正規化する(``1 - |領域 XOR 矩形| / |矩形|``)。矩形なら 1。 HALCON の ``rectangularity``（Shape factor for the rectangularity of a region.）**と同じ定義**。 · 例: `gallery2d_features`, `shape_factors_closed_form`
 - `rectangularity_xld` (halcon: `rectangularity_xld`) `contour → feature` GPU: なし — 矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との 差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の ``rectangularity_xld``（Shape factor for the rectangularity of contours or polygons.）**と同じ定義**。 · 例: `gallery2d_features`
@@ -1199,7 +1202,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `sk_blur_effect` `image → feature` GPU: なし — ぼけ具合の推定(1 スカラー特徴量)。画像を意図的に少し再ぼかしして、元と再ぼかし後でどれだけエッジの鋭さが変わるかを比較する手法で、0(ぼけ無し)〜1(最大限ぼけている)のスコアを返す —— 参照画像なしでピント/ブレを定量化できる。 · 例: `gallery2d_features`, `poc_real_deblur_honesty`
 - `sk_entropy_feat` (halcon: `entropy_gray`) `image → feature` GPU: なし — 画像全体のシャノンエントロピー(1 スカラー特徴量)。輝度ヒストグラムの分布の広がり・情報量を 1 個の数値で要約する —— 値が高いほど輝度分布が均一に散らばっている(情報量が多い/コントラストが豊富)ことを示す。 · 例: `gallery2d_features`
 - `sk_euler` (halcon: `euler_number`) `region → feature` GPU: なし — オイラー数(Euler number)。「連結成分の数 − 穴の数」で定義されるトポロジー的な特徴量で、領域の形そのもの(位置・大きさ)ではなく「繋がり方」だけを表す整数値になる。 · 例: `gallery2d_features`
-- `total_length` (halcon: `length_xld`) `contour → feature` GPU: なし — 全 XLD 輪郭の合計弧長を返す特徴量。HALCON の ``length_xld``（Length of contours or polygons.）に相当。 · 例: `colour_subpixel_edge`, `gallery2d_features`, `poc_solar_el_inspection`
+- `total_length` (halcon: `length_xld`) `contour → feature` GPU: なし — 全 XLD 輪郭の合計弧長 [px] を返す特徴量。HALCON の ``length_xld``（Length of contours or polygons.）に相当。 · 例: `colour_subpixel_edge`, `gallery2d_features`, `poc_solar_el_inspection`
 - `vol_count` `volume → feature` GPU: なし — 3D ボリューム中の連結成分（ブロブ）の個数を返す特徴量。対応する HALCON op は指定されていない。 · 例: `gallery2d_features`
 - `xcv2_fast_count` `image → feature` GPU: なし — FAST コーナー検出器が検出したキーポイントの個数（``cv2.FastFeatureDetector``）。 · 例: `gallery2d_features`
 - `xcv2_lap_var` `image → feature` GPU: なし — ラプラシアン分散によるフォーカス（ボケ）指標（``cv2.Laplacian`` の分散）。 · 例: `gallery2d_features`, `poc_focus_stacking`
@@ -1344,7 +1347,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `hx_dist_rect2_points` (halcon: `dist_rectangle2_contour_points_xld`) `contour → feature` GPU: なし — contour 各点から最小面積外接矩形の辺までの正規化距離の平均(feature)。 · 例: `gallery2d_halcon_ext`
 - `hx_distance_pc` (halcon: `distance_pc`) `contour → feature` GPU: なし — クエリ点(正規化 a,b)から contour までの最小距離を返す(feature)。 · 例: `gallery2d_halcon_ext`
 - `hx_distance_pr` (halcon: `distance_pr`) `region → feature` GPU: なし — クエリ点(正規化 a,b)から region までの最小距離(feature)。距離変換で。 · 例: `gallery2d_halcon_ext`
-- `hx_distance_sc` (halcon: `distance_sc`) `contour → feature` GPU: なし — 水平線分(行 a*H)から contour までの最小距離(feature)。 · 例: `gallery2d_halcon_ext`
+- `hx_distance_sc` (halcon: `distance_sc`) `contour → feature` GPU: なし — 水平線（行 a*H）から輪郭の頂点までの最小縦距離を画像の高さで割り、1 で切る。 · 例: `gallery2d_halcon_ext`
 - `hx_erosion1` (halcon: `erosion1`) `region → region` GPU: 鎖の中だけ(許可リスト) — 円板構造要素で region を収縮(erosion)する。HALCON の ``erosion1`` (region を収縮する)に相当。 · 例: `gallery2d_halcon_ext`
 - `hx_estimate_al_am` (halcon: `estimate_al_am`) `image → feature` GPU: なし — albedo(反射率)と ambient(環境光)の推定: albedo ~ 輝度レンジ、ここでは albedo を返す。 · 例: `gallery2d_halcon_ext`
 - `hx_estimate_sl_al_lr` (halcon: `estimate_sl_al_lr`) `image → feature` GPU: なし — Lee-Rosenfeld: 光源の slant を推定(天頂角、0=正面〜pi/2=真横)。[0,1] 正規化。 · 例: `gallery2d_halcon_ext`
@@ -1353,7 +1356,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `hx_estimate_tilt_zc` (halcon: `estimate_tilt_zc`) `image → feature` GPU: なし — Zheng-Chellappa: 正規化勾配の平均方向で tilt を推定(局所コントラスト非依存)。 · 例: `gallery2d_halcon_ext`
 - `hx_expand_region` (halcon: `expand_region`) `region → region` GPU: なし — 領域間の隙間を埋める(region -> region): 二値領域を dilation で膨張して連結を促す。 · 例: `gallery2d_halcon_ext`
 - `hx_fill_interlace` (halcon: `fill_interlace`) `image → image` GPU: 鎖の中だけ(許可リスト) — 2 枚のビデオ半画像を補間(奇数行を隣接偶数行の平均で置換=デインターレース)。 · 例: `gallery2d_halcon_ext`
-- `hx_fit_circle_contour` (halcon: `fit_circle_contour_xld`) `contour → feature` GPU: なし — Kåsa 代数法で contour 点に円を当て、フィット残差(RMS)を返す(小=円に近い)。 · 例: `gallery2d_halcon_ext`
+- `hx_fit_circle_contour` (halcon: `fit_circle_contour_xld`) `contour → feature` GPU: なし — Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 で切って返す。円の半径は出力しない。 · 例: `gallery2d_halcon_ext`
 - `hx_fit_ellipse_contour` (halcon: `fit_ellipse_contour_xld`) `contour → feature` GPU: なし — 2 次モーメントから楕円を当て、軸比(短/長=真円で 1、細長いほど 0)を返す。 · 例: `gallery2d_halcon_ext`
 - `hx_fit_rectangle2_contour` (halcon: `fit_rectangle2_contour_xld`) `contour → feature` GPU: なし — 最小面積外接矩形を当て、そのアスペクト比(短辺/長辺)を返す(feature)。 · 例: `gallery2d_halcon_ext`
 - `hx_fit_surface1` (halcon: `fit_surface_first_order`) `image → image` GPU: あり(許可リスト) — gray 値を 1 次多項式面(平面)で最小二乗近似する。HALCON の ``fit_surface_first_order``(gray 値モーメントを計算し 1 次曲面で近似する) に相当。 · 例: `gallery2d_halcon_ext`
@@ -1395,7 +1398,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `hx_regress_contours` (halcon: `regress_contours_xld`) `contour → feature` GPU: なし — 各 contour に回帰直線を当て、平均残差(直線からのズレ)を返す(feature)。小=直線的。 · 例: `gallery2d_halcon_ext`
 - `hx_select_xld_point` (halcon: `select_xld_point`) `contour → contour` GPU: なし — クエリ点(正規化 a,b)を外接矩形に含む contour のみ選ぶ(filter)。 · 例: `gallery2d_halcon_ext`
 - `hx_shade_height_field` (halcon: `shade_height_field`) `image → image` GPU: あり(許可リスト) — 高さ場 v を Lambertian 陰影で描画(法線×光源)。方位 a・仰角 b の光源。 · 例: `gallery2d_halcon_ext`
-- `hx_smallest_circle_xld` (halcon: `smallest_circle_xld`) `contour → feature` GPU: なし — 全 contour 点の最小包含円(近似=重心中心)の半径を返す(正規化 feature)。 · 例: `gallery2d_halcon_ext`
+- `hx_smallest_circle_xld` (halcon: `smallest_circle_xld`) `contour → feature` GPU: なし — 輪郭点の重心を中心とする包含円の半径を、画像の長辺で割って返す。 · 例: `gallery2d_halcon_ext`
 - `hx_smallest_rect1_xld` (halcon: `smallest_rectangle1_xld`) `contour → feature` GPU: なし — 全 contour 点の外接軸並行矩形の面積比を返す(feature)。 · 例: `gallery2d_halcon_ext`
 - `hx_smallest_rect2_xld` (halcon: `smallest_rectangle2_xld`) `contour → feature` GPU: なし — 最小面積外接矩形の面積比(矩形面積 / 画像面積)を返す(feature)。 · 例: `gallery2d_halcon_ext`
 - `hx_sort_contours` (halcon: `sort_contours_xld`) `contour → contour` GPU: なし — contour を相対位置(重心 row→col)でソート。 · 例: `gallery2d_halcon_ext`
@@ -1986,7 +1989,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `xg_elliptic_axis` (halcon: `elliptic_axis_points_xld`) `contour → feature` GPU: なし — Major/minor axis ratio sqrt(lambda_max/lambda_min) of the point set. · 例: `gallery2d_geometry`
 - `xg_gen_polygons` (halcon: `gen_polygons_xld`) `contour → contour` GPU: なし — Douglas-Peucker polyline simplification; eps = a * contour bbox diagonal. · 例: `gallery2d_geometry`, `poc_cloth_towel_corners_synth`
 - `xg_height_width_ratio` (halcon: `height_width_ratio_xld`) `contour → feature` GPU: なし — Axis-aligned bounding-box height/width ratio of the point set. · 例: `gallery2d_geometry`
-- `xg_moments` (halcon: `moments_points_xld`) `contour → feature` GPU: なし — Normalized 2nd central moment of the point set: mu20 + mu02. · 例: `gallery2d_geometry`
+- `xg_moments` (halcon: `moments_points_xld`) `contour → feature` GPU: なし — Normalized 2nd central moment of the point set in px²: mu20 + mu02. · 例: `gallery2d_geometry`
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: なし — Principal-axis orientation in degrees, folded to [0,180) and /180 scaled. · 例: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: なし — Total-least-squares line residual RMS = sqrt(minor covariance eigenvalue). · 例: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
@@ -2220,7 +2223,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `ppf_pose_hypotheses` `table × points → table` GPU: なし — Return the top-N PPF poses instead of collapsing the vote to one pose. · 例: `bop_pose_stage1`
 
 #### 3d / medial(13)
-- `distance_ridge` `voxel → voxel` GPU: あり(許可リスト) — EDT のリッジ(距離場の局所極大)を medial として抽出。返り値 (ridge_mask, edt)。 · 例: `pcl_geodesic`
+- `distance_ridge` `voxel → voxel` GPU: あり(許可リスト) — EDT の単位はボクセル間隔。 EDT のリッジ(距離場の局所極大)を medial として抽出。返り値 (ridge_mask, edt)。 · 例: `pcl_geodesic`
 - `medial_axis_points` `voxel → points` GPU: あり(許可リスト) — medial voxel の座標と局所半径(= その点の EDT 値)を点群化。返り値 (points, radius)。 · 例: `medial_topology`
 - `medial_match` `voxel × voxel → measurement` GPU: なし — 2 つの voxel 形状の medial(位相 + 半径分布)による粗照合スコア。返り値 [0,1]。 · 例: `medial_topology`
 - `skeleton_branches3d` `voxel → voxel` GPU: なし — 3D 骨格を分岐点で切って枝(線分)に分割する。2D の `r2_split_skeleton_lines` の 3D 版。 · 例: `medial_topology`
@@ -2869,7 +2872,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `illumination_train` `入力なし → table` GPU: なし — A microscope illumination train (``kohler`` or ``critical``) laid out paraxially (``table``). · 例: `poc_spectrometer_illumination`
 - `illumination_uniformity` `image2d → table` GPU: なし — Uniformity figures of an irradiance map (``table``). · 例: `illumination_design_demo`
 - `irradiance_map` `table → image2d` GPU: なし — Irradiance on the part plane (``image2d``, units of intensity / mm²). · 例: `illumination_design_demo`
-- `light_source` `入力なし → table` GPU: なし — An emitter set for a standard machine-vision light family (``table``). · 例: `illumination_design_demo`, `poc_pocket_interreflection`, `poc_pod_lighting`, `virtual_machine_vision`
+- `light_source` `入力なし → table` GPU: なし — An emitter set for a standard machine-vision light family (``table``). · 例: `illumination_design_demo`, `light_plan_demo`, `poc_pocket_interreflection`, `poc_pod_lighting`, `virtual_machine_vision`
 - `lighting_sweep` `入力なし → pairs` GPU: なし — Defect contrast versus ring-light elevation angle (``pairs``). · 例: `illumination_design_demo`
 - `solid_angle_boundaries` `table → table` GPU: なし — Closed-form slope thresholds of a smooth specular facet (``table``). · 例: `poc_illumination_cone_vs_na`
 - `solid_angle_brightness` `table → table` GPU: なし — Brightness of a smooth or rough specular facet versus its slope (``table``). · 例: `poc_illumination_cone_vs_na`
@@ -2955,7 +2958,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `lens_afocal_report` `table → table` GPU: なし — afocal 系の角倍率・射出瞳・視野ごとの角度の収差(分角)(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_apply_solves` `table → table` GPU: なし — 処方の解(solve)を全部解いた複製を返す: 規則は残り、R / t は解いた値になる(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_image_surface` `table → table` GPU: なし — 像面を曲面にした処方を返す: 光線はこの面と交わり、スポット・OPD・MTF はこの面で測る(``table``)。 · 例: `poc_lens_solves_afocal`
-- `lens_petzval_radius` `table → table` GPU: なし — 像空間のペッツバール半径: 3 次の像面湾曲を消す像面の曲率半径(``table``)。 · 例: `poc_lens_solves_afocal`
+- `lens_petzval_radius` `table → table` GPU: なし — 半径の単位は mm。 像空間のペッツバール半径: 3 次の像面湾曲を消す像面の曲率半径(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_solve_clear` `table → table` GPU: なし — 面の解(solve)の規則を外す: 解いた値は数値として残る(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_solve_set` `table → table` GPU: なし — 面に解(solve)の規則を付け、解いた処方を返す(``table``)。 · 例: `poc_lens_solves_afocal`
 - `lens_solves_list` `table → table` GPU: なし — 付いている解(solve)の一覧: 規則・解いた値・達成した量と誤差(``table``)。 · 例: `poc_lens_solves_afocal`
@@ -3526,7 +3529,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### rangedoppler / simulate(1)
 - `fmcw_beat_simulate` `入力なし → beatcube` GPU: なし — Synthesise the complex ``(A, C, S)`` beat cube for known targets. · 例: `fmcw_range_doppler`
 
-### acoustics(27 ops / 7 categories)
+### acoustics(28 ops / 7 categories)
 
 #### acoustics / bearing(4)
 - `bearing_defect_frequencies` `入力なし → table` GPU: なし — The four characteristic rates of a rolling-element bearing, from geometry. · 例: `acoustic_condition_monitoring`, `poc_bearing_diagnosis`, `poc_machine_condition_fusion`
@@ -3539,8 +3542,9 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `gcc_delay` `signal × signal → measurement` GPU: なし — 2 チャンネルの**到達時間差**を一般化相互相関(GCC)で測る。→ ``(delay, table)``。 · 例: `acoustic_condition_monitoring`
 - `transfer_function` `signal × signal → table` GPU: なし — Estimate ``H(f)`` with ``x`` in and ``y`` out, with its coherence. · 例: `acoustic_condition_monitoring`, `poc_leak_localization`
 
-#### acoustics / level(6)
+#### acoustics / level(7)
 - `apply_weighting` `signal → signal` GPU: あり(許可リスト) — Apply an A / C / Z frequency weighting to a signal, zero-phase. · 例: `acoustic_condition_monitoring`
+- `calibrate_sound_pressure` `signal × signal → table` GPU: なし — Convert recorded samples to pascals using a checked calibrator tone. · 例: `machine_sound_changes`
 - `equivalent_level` `signal → measurement` GPU: なし — The energy-equivalent level of a record, in dB relative to ``ref``. · 例: `acoustic_condition_monitoring`
 - `octave_bands` `入力なし → table` GPU: なし — Fractional-octave band centres and edges, from the defining construction. · 例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
 - `octave_spectrum` `signal → table` GPU: なし — Band levels in dB, summed over fractional-octave bands by Parseval. · 例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
@@ -3778,7 +3782,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### graph / tree(4)
 - `tree_from_swc` `text → table` GPU: なし — Parse an SWC text (or a path to a ``.swc`` file) into a checked tree table. · 例: `poc_skeleton_run_length_vs_voi`, `poc_swc_tree_truth`, `poc_worm_neurites_grow`, `poc_worm_synapses_vs_neurites`
 - `tree_morphometry` `table → table` GPU: なし — Counts and lengths of a tree table (from :func:`tree_from_swc`). · 例: `poc_swc_tree_truth`, `poc_worm_neurites_grow`, `poc_worm_synapses_vs_neurites`
-- `tree_run_length` `table × signal → table` GPU: なし — Expected run length (ERL) of a skeleton under a candidate labelling of its nodes. · 例: `poc_skeleton_run_length_vs_voi`
+- `tree_run_length` `table × signal → table` GPU: なし — Lengths use the tree's coordinate units. Expected run length (ERL) of a skeleton under a candidate labelling of its nodes. · 例: `poc_skeleton_run_length_vs_voi`
 - `tree_sholl` `table → table` GPU: なし — Sholl analysis: segments crossing spheres (3-D) or circles (a projection) around the root. · 例: `poc_swc_tree_truth`, `poc_worm_neurites_grow`
 
 ### text(3 ops / 3 categories)
@@ -4021,8 +4025,8 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `obstruction_decel` `any → table` GPU: なし — 交差道路の車(領域まで dist、速さ speed)が、領域に t_free より前に入らないために要る一定の減速度(閉形式、配列可)。 · 例: `poc_driving_crossing`
 - `parking_position_check` `入力なし → table` GPU: なし — 車体 [rear, front] が駐停車禁止の区間に重なるか。``zones_result`` = ``no_stopping_zones`` の返り値。 · 例: `poc_driving_crossing`
 - `priority_rule` `table → table` GPU: なし — 交通整理の行われていない交差点で、自分(own)が交差道路(cross)の車に譲るか(36 条 1〜3 項)。 · 例: `poc_driving_crossing`
-- `sight_triangle_distance` `入力なし → scalar` GPU: なし — 角の建物があるとき、線路の上でどこまで見えるか(見通しの三角形)。 · 例: `poc_driving_crossing`
-- `track_sight_distance` `any → any` GPU: なし — 渡り切る前に列車が着かないために、線路の上で見えていなければならない距離 = v_train · (clear_time + margin)。 · 例: `poc_driving_crossing`
+- `sight_triangle_distance` `入力なし → scalar` GPU: なし — 距離の単位は入力座標と同じ。 角の建物があるとき、線路の上でどこまで見えるか(見通しの三角形)。 · 例: `poc_driving_crossing`
+- `track_sight_distance` `any → any` GPU: なし — 距離の単位はメートル [m]。 渡り切る前に列車が着かないために、線路の上で見えていなければならない距離 = v_train · (clear_time + margin)。 · 例: `poc_driving_crossing`
 
 #### drive / cutting(16)
 - `cut_depth_from_side` `rgb × table × scalar × scalar → table` GPU: なし — 正面像の食材の上面(彩度の縁、列ごと副画素 → 中央値)と刃先の直線から切り込み深さ(mm)。 · 例: `poc_food_cutting_measure`
@@ -4101,8 +4105,8 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `julian_day` `any → scalar` GPU: なし — ユリウス日(UT)。``when`` = タイムゾーンつきの datetime(UTC に直す)、または数(そのままユリウス日)。 · 例: `gallery_drive_lateral_env`
 - `koschmieder` `any × any × scalar × any → any` GPU: なし — Koschmieder の法則: 距離 d の物体の見かけの輝度 L = L₀ e^{−βd} + L_h (1 − e^{−βd})(配列可)。 · 例: `gallery_drive_lateral_env`
 - `mor_from_beta` `scalar → scalar` GPU: なし — 減衰係数 β [1/m] → 視程 = −ln(contrast)/β。既定 0.05 = WMO の気象光学距離(MOR ≈ 2.996/β)、0.02 = Koschmieder(3.912/β)。 · 例: `gallery_drive_lateral_env`
-- `road_row_distance` `any × scalar × scalar × scalar → any` GPU: なし — 平らな路面の上の行 → カメラから路面の点までの水平距離(厳密)。地平線より上の行は ``inf``。 · 例: `poc_driving_weather`
-- `sight_stop_speed` `scalar × scalar × scalar → scalar` GPU: なし — 見える距離 ``sight`` の中で止まれる最大の速さ v*: drivelong.stopping_distance_grade(v*) = sight。 · 例: `poc_driving_weather`
+- `road_row_distance` `any × scalar × scalar × scalar → any` GPU: なし — 距離の単位はメートル [m]。 平らな路面の上の行 → カメラから路面の点までの水平距離(厳密)。地平線より上の行は ``inf``。 · 例: `poc_driving_weather`
+- `sight_stop_speed` `scalar × scalar × scalar → scalar` GPU: なし — 速度の単位はメートル毎秒 [m/s]。 見える距離 ``sight`` の中で止まれる最大の速さ v*: drivelong.stopping_distance_grade(v*) = sight。 · 例: `poc_driving_weather`
 - `sun_at` `any × scalar × scalar → table` GPU: なし — 日時(タイムゾーンつき datetime かユリウス日)の太陽の高度・方位。式は :func:`geocam.sun_position`(NOAA の太陽位置の式 = Meeus "Astronomical Algorithms" 第 25 章の低精度版、NOAA の大気差)をそのまま使い、日時の受け方と地球–太陽の距離を足す。 · 例: `poc_driving_weather`
 - `sun_events` `scalar × scalar × scalar × scalar × scalar → table` GPU: なし — その日(地方の暦日)の日の出・南中・日の入りの時刻と、日の出入りの方位・南中の高度。 · 例: `poc_driving_weather`
 - `sun_illuminance` `scalar → table` GPU: なし — 晴天(雲量 ``cloud`` ∈ [0, 1])の太陽の照度 [lx]: ``direct_normal``(太陽に正対する面)・``diffuse``(水平面の散乱)・``air_mass``。 · 例: `poc_driving_weather`
@@ -4137,7 +4141,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `spoon_tilt_dispense` `scalar × scalar × scalar × scalar → table` GPU: なし — 傾き θ で出た粉の割合(:func:`spoon_tilt_critical` と同じ 2 次元模型、厳密な ``tan(φ − θ)``)。 · 例: `poc_granular_heap_repose`
 
 #### drive / grind(13)
-- `ae_band_power` `signal × scalar → table` GPU: なし — AE の帯域電力を 2 通りで出す(一方は公開の解析コードの定義、他方は ``acoustics.stft`` の密度スペクトル)。 · 例: `poc_powder_grinding_ae`
+- `ae_band_power` `signal × scalar → table` GPU: なし — AE の帯域電力を 2 通りで出す(一方は公開の解析コードの定義、他方は ``acoustics.stft`` の密度スペクトル)。 · 例: `machine_sound_changes`, `poc_powder_grinding_ae`
 - `ae_read_csv` `any → signal` GPU: なし — AE の生の CSV(ヘッダ ``header_lines`` 行 + 1 行 1 標本の ADC 値)を電圧 [V] の信号にする。 · 例: `poc_powder_grinding_ae`
 - `ae_size_correspondence` `signal × signal → table` GPU: なし — AE の帯域電力と D50 の対応(単調性・相関・log–log の傾き α、``P ∝ D50^α``)。 · 例: `poc_powder_grinding_ae`
 - `breakage_first_order_fit` `signal × signal → table` GPU: なし — 一次の破砕速度 ``w(t) = w₀ exp(−S t)`` を当てる(Deniz 2004 の式 (2)、出典 Austin)。 · 例: `poc_powder_grinding_ae`
@@ -4175,7 +4179,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `tile_height` `any × any × table → any` GPU: なし — 区画 (i, j) の中の点 (x, y) の地面の高さ [m]: 全体の整数格子の Perlin 雑音 × relief、道の周りは平ら (``flat`` m まで 0、``blend`` m で smoothstep)。格子の番号 = 区画の番号 × cells + 升目の番号(整数で厳密)、 補間は升目の中の小数だけ —— 継ぎ目で連続し、遠くでも桁が落ちない。 · 例: `poc_driving_endless_map`
 - `tile_mesh` `table → table` GPU: なし — 区画 (i, j) の地面の格子メッシュ(区画の中の座標)と道の面。返り値 ``{"V" (N, 3), "F" (M, 3), "label" (M,), "color" (M, 3), "roads" (tile_roads の返り値), "ij"}``。地面 = ラベル 0、道 = ラベル 1(道は地面の少し上の帯)。 · 例: `poc_driving_endless_map`
 - `tile_params` `入力なし → table` GPU: なし — 区画の表。``tile`` = 一辺 [m]、``cells`` = 区画あたりの格子の升目数(起伏の波長 ≈ tile/cells)、``relief`` = 起伏の振幅 [m]、 ``road_width`` [m]、道から ``flat`` m は平ら、そこから ``blend`` m で起伏へ戻す(★flat は地面の格子の三角形が道に掛かっても 地面が道より上に出ない幅: 道幅の半分 + 格子の対角 —— 10 m の格子で 3.5 + 14.1 ≈ 18 m。6 m では道が地面に埋もれた)、``p_road`` = 辺を道が横切る確率、 ``jitter`` = 区画の中の分岐点のずらし(区画の一辺に対する割合)、``seed`` = 世界の種。 · 例: `poc_driving_endless_map`
-- `tile_road_distance` `any × any × table → any` GPU: なし — 区画 (i, j) の中の点 (x, y)(区画の中の座標)から最寄りの道の中心線までの距離。★隣の 8 区画の道も見る (隣の道を区画の中の座標へずらして)—— 継ぎ目の近くで両側の区画が同じ距離を出すため。 · 例: `poc_driving_endless_map`
+- `tile_road_distance` `any × any × table → any` GPU: なし — 距離の単位は入力座標と同じ。 区画 (i, j) の中の点 (x, y)(区画の中の座標)から最寄りの道の中心線までの距離。★隣の 8 区画の道も見る (隣の道を区画の中の座標へずらして)—— 継ぎ目の近くで両側の区画が同じ距離を出すため。 · 例: `poc_driving_endless_map`
 - `tile_roads` `table → table` GPU: なし — 区画の中の道: 横切る点(区画の中の座標)と分岐点、分岐点から各点への線分。返り値 ``{"hub" (2,), "ends" [(side, (x, y))], "segments" (K, 2, 2)}``(横切る点が無ければ空)。 · 例: `poc_driving_endless_map`
 - `tile_stream` `table × table → table` GPU: なし — 車のいる区画 (i, j) の周り (2·radius + 1)² 区画を持ち、外れた区画を捨てる(``cache`` をその場で書き換える)。 返り値 ``{"loaded": [(i, j)], "evicted": [(i, j)], "n": 持っている区画の数}``。 · 例: `poc_driving_endless_map`
 - `tile_uniform` `入力なし → scalar` GPU: なし — :func:`tile_hash` の上位 53 ビットを [0, 1) の一様な実数に(倍精度で厳密に表せる)。 · 例: `gallery_drive_world_io`
@@ -4201,7 +4205,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `osm_synthetic` `入力なし → any` GPU: なし — テストと fuzz 用の最小の OSM XML(本物と同じ要素: bounds / node / way / tag)。 · 例: `poc_driving_japan_town`
 - `plateau_lod2_mesh` `any → table` GPU: なし — PLATEAU の CityGML から LOD2 の建物を読み、局所メートル座標の三角形メッシュ (V, F) と建物ごとの属性を返す。 · 例: `poc_plateau_venue_lod2`
 - `plateau_parse` `any → table` GPU: なし — PLATEAU CityGML から建物の足元多角形・高さ・底面標高をストリーム読みする。 · 例: `gallery_drive_city_terrain`, `poc_driving_japan_town`
-- `polygon_area` `any → scalar` GPU: なし — 単純多角形の符号つき面積(靴紐公式)。反時計回りで正。 · 例: `poc_driving_school`, `poc_real_sem_metal_layer`, `poc_thermal_drift_metrology`
+- `polygon_area` `any → scalar` GPU: なし — 面積の単位は入力長さの単位の二乗。 単純多角形の符号つき面積(靴紐公式)。反時計回りで正。 · 例: `poc_driving_school`, `poc_real_sem_metal_layer`, `poc_thermal_drift_metrology`
 - `prism_mesh` `any → any` GPU: なし — 足元多角形を高さ ``height`` の柱に押し出す(底面なし)。 · 例: `poc_print_layer_inspection`
 - `triangulate_polygon` `any → any` GPU: なし — 単純多角形(凸・凹どちらも、自己交差なし)を耳切り法で三角形分割する。 · 例: `gallery_drive_city_terrain`
 
@@ -4252,7 +4256,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `bicycle_model_step` `any → any` GPU: なし — 線形 2 輪等価モデルの 1 刻み(古典的な 4 次 Runge–Kutta、刻みの間 δ と u は一定)。 · 例: `poc_driving_lateral`
 - `clothoid_design` `入力なし → table` GPU: なし — 直線 → 円(半径 R)を長さ L のクロソイドで繋ぐときの量。 · 例: `poc_driving_lateral`
 - `clothoid_points` `入力なし → table` GPU: なし — 曲率が弧長に一次 κ(s) = κ₀ + (κ₁ − κ₀) s / length の曲線(クロソイドの一部。κ₀ = κ₁ なら円弧・直線)の点。 · 例: `heightmap_depth_camera_tour`, `poc_driving_lateral`, `road_surface_tour`
-- `curvature_speed_plan` `any → table` GPU: なし — 曲率の列から速度の上限を作り、前向き・後ろ向きの 2 パスで加減速の上限を守る速度計画(古典的な手法)。 · 例: `poc_driving_lateral`
+- `curvature_speed_plan` `any → table` GPU: なし — 速度の単位はメートル毎秒 [m/s]。 曲率の列から速度の上限を作り、前向き・後ろ向きの 2 パスで加減速の上限を守る速度計画(古典的な手法)。 · 例: `poc_driving_lateral`
 - `curve_speed_limit` `any → any` GPU: なし — 片勾配 i・横すべり摩擦係数 f の曲線(半径 R)で外へ滑らない上限速度 v = √(g R (i + f)/(1 − i f)) [m/s]。 · 例: `gallery_drive_lateral_env`
 - `design_min_radius` `any → any` GPU: なし — 道路構造令の解説 (3) 式の最小曲線半径 R = V² / (127 (i + f)) [m] (V は km/h)。 · 例: `gallery_drive_lateral_env`
 - `fresnel_integrals` `any → any` GPU: なし — フレネル積分 C(x) = ∫₀ˣ cos(π t²/2) dt、S(x) = ∫₀ˣ sin(π t²/2) dt(奇関数)。 · 例: `gallery_drive_lateral_env`
@@ -4309,7 +4313,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `skill_test_score` `table → table` GPU: なし — 技能試験の減点を集計する(警察庁 丙運発第 12 号 令和 4 年の減点細目)。 · 例: `gallery_drive_lateral_env`, `poc_driving_longitudinal`, `poc_driving_weather`
 - `skill_test_thresholds` `入力なし → table` GPU: なし — 採点に使う数字(通達には距離・時間の数字が無い。値ごとに出どころを付ける)。 · 例: `gallery_drive_lateral_env`
 - `stop_line_plan` `scalar × scalar → table` GPU: なし — 知覚した瞬間(時刻 t0、前端から停止線まで ``dist_to_line``、速さ v)から、停止線の ``margin`` 手前に止まる **2 段制動** の計画。 · 例: `poc_driving_longitudinal`, `poc_driving_weather`
-- `stopping_distance_grade` `scalar × scalar × scalar → scalar` GPU: なし — 停止距離の閉形式 = 空走 v ρ + 制動距離 (1/(2k)) ln(1 + k v²/A)、A = brake + g sin θ + c_rr g cos θ(k = 0 で v²/(2A))。 · 例: `poc_driving_longitudinal`, `poc_driving_weather`
+- `stopping_distance_grade` `scalar × scalar × scalar → scalar` GPU: なし — 距離の単位はメートル [m]。 停止距離の閉形式 = 空走 v ρ + 制動距離 (1/(2k)) ln(1 + k v²/A)、A = brake + g sin θ + c_rr g cos θ(k = 0 で v²/(2A))。 · 例: `poc_driving_longitudinal`, `poc_driving_weather`
 
 #### drive / motion_io(3)
 - `events_to_frames` `table → voxel` GPU: なし — イベントを時間で n_frames に等分し、画素ごとに極性を足したコマ (T, H, W) にする(ON = +1、OFF = −1)。 · 例: `gallery_drive_world_io`
@@ -4328,7 +4332,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `convex_mirror_image` `any → table` GPU: なし — 凸面鏡の虚像(近軸、配列可)。場面 S064・S130。 · 例: `poc_driving_pass`
 - `convex_mirror_misjudge` `any × any → table` GPU: なし — 凸面鏡に映った車の距離と速さを平面鏡のつもりで読んだときの見誤り(近軸の閉形式、配列可)。場面 S064・S130。 · 例: `poc_driving_pass`
 - `crest_safe_speed` `any → table` GPU: なし — 見えている距離の中で止まれる上限の速さ(停止距離の逆関数、閉形式、配列可)。場面 S065。 · 例: `poc_driving_pass`
-- `crest_sight_distance` `入力なし → table` GPU: なし — 凸形縦断曲線(放物線)を越える最小の視距(閉形式)。場面 S065・S081(上り坂の頂上付近)。 · 例: `poc_driving_pass`
+- `crest_sight_distance` `入力なし → table` GPU: なし — 距離の単位はメートル [m]。 凸形縦断曲線(放物線)を越える最小の視距(閉形式)。場面 S065・S081(上り坂の頂上付近)。 · 例: `poc_driving_pass`
 - `hill_meeting_yield` `入力なし → table` GPU: なし — 坂道の狭い所での行き違い: どちらが譲るか(教則 6-2-1(6)。**法の明文なし**)。場面 S128。 · 例: `gallery_drive_mirrors_crowds`
 - `lane_change_follower_decel` `any → table` GPU: なし — 進路を変えた先の後続車が、自車に min_gap より近づかないために要る一定の減速度(閉形式、配列可)。場面 S072。 · 例: `poc_driving_pass`
 - `lane_change_permitted` `table → table` GPU: なし — 進路変更をしてよいか(条文の判定)。場面 S067・S072・S073。 · 例: `poc_driving_pass`
@@ -4364,7 +4368,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### drive / pegsim(18)
 - `camera_world_to_cv` `matrix → table` GPU: なし — MuJoCo のカメラ姿勢(``d.cam_xmat`` 3×3 = 世界でのカメラ軸、``d.cam_xpos``)を OpenCV / Fullseye の外部パラメータに: X_cv = R X_w + t、R = diag(1, −1, −1) Rwcᵀ、t = −R p(MuJoCo は −Z を見て +Y が上、OpenCV は +Z 前で +Y 下)。 · 例: `poc_pegsim_insertion`
 - `chamfer_capture` `table → table` GPU: なし — 初期の横ずれ ε₀ [m] を面取りが補正なしで吸収できるか: |ε₀| ≤ W + c_r(先端の縁が面取り面の上に着地する条件、導出)。 · 例: `poc_peg_failure_recovery`, `poc_pegsim_insertion`
-- `circle_fit_known_radius` `matrix → table` GPU: なし — 半径 r が既知の円を 2-D 点列 (row, col) に当てる(中心だけを Gauss-Newton で解く。部分弧でも安定)。 · 例: `poc_pegsim_insertion`
+- `circle_fit_known_radius` `matrix → table` GPU: なし — 中心と残差は入力座標と同じ単位。 半径 r が既知の円を 2-D 点列 (row, col) に当てる(中心だけを Gauss-Newton で解く。部分弧でも安定)。 · 例: `poc_pegsim_insertion`
 - `contact_state_predict` `table → table` GPU: なし — 真のペグ姿勢(先端中心と軸の向き)から、接触点の数と場所を**幾何だけで**予測する(接触計算と独立な第 2 実装)。 · 例: `poc_pegsim_insertion`
 - `coverage_edge_points` `image2d × image2d × image2d → matrix` GPU: あり(許可リスト) — 反エイリアスされた境界の明るさ(被覆率)から副画素の縁の点 (u, v) を返す: inside 側の画素 p と 2 画素先が outside の対で、 縁の位置 = p から (−0.5 + f_p + f_q) 画素(f = その画素の inside 側の被覆率 = (I − I_out) / (I_in − I_out))。 · 例: `gallery_drive_peg`
 - `cylinder_fit_known_radius` `points → table` GPU: なし — 半径 r が既知の円柱を 3-D 点群 (N, 3) に当てる: 軸上の点(軸に垂直な 2 自由度)と軸の向き(2 自由度)を Gauss-Newton で。 · 例: `gallery_drive_peg`
@@ -4431,10 +4435,10 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `preston_pressure_kernel` `scalar × scalar × scalar → image2d` GPU: なし — 工具の下の圧力 [Pa] を画素中心で標本化した窓(奇数 × 奇数、中心の画素が工具の中心)。平板は円の内側で一様 F/(πa²)、 Hertz は p0 √(1 − r²/a²)(``radius`` = 球の半径 R、``estar`` が要る)。``normalize=True`` なら Σ p · res² = F に合わせる (画素で数えた円の面積の誤差を消す。FFT の畳み込みで体積を保つため)。 **Raises** ValueError: 力・半径・画素が正でない、kind が不明、Hertz で estar が無い、接触半径が 1 画素より小さい。 · 例: `poc_polish_wipe_measure`
 - `preston_removal_map` `matrix × scalar × scalar × scalar → image2d` GPU: なし — 軌跡と押す力から、Preston の式 dh/dt = k_p p |v_rel| を積分した除去の深さの地図 [m] (形 ``shape``、画素 ``res``)。 · 例: `poc_polish_wipe_measure`
 - `preston_track_profile` `signal × scalar × scalar × scalar → signal` GPU: なし — 長い直線の一筆(+x へ進む)の断面の除去の深さ h(y) [m] (y = 進む向きの左が正の横ずれ、``y`` と同じ形)。閉形式: 平板 2 k_p p √(a² − y²)、Hertz k_p (E*/R)(a² − y²)(a は力から Hertz で)、回る平板(``spin`` = ω、``speed`` = v が要る) (k_p p / v)[c √(b² + ω²c²) + (b²/ω) asinh(ωc/|b|)] (c = √(a² − y²)、b = v − ωy)。|y| ≥ a は 0。 **Raises** ValueError: 数の検査、回る時に速さが無い、Hertz で回す(閉形式が無い)。 · 例: `poc_polish_wipe_measure`
-- `raster_wipe_area` `scalar × scalar × scalar × scalar → table` GPU: なし — 半径 ``radius`` の工具で、長さ ``length`` の平行な一筆(+x へ、間隔 ``pitch`` で +y へ並べ、一筆ごとに持ち上げて戻る)を ``n_strokes`` 本引いた時、工具が触れた面積の閉形式: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。 返り ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 本の和 − 面積)、``path``((M, 2)、NaN で 区切った軌跡、``step`` があれば各一筆をその刻みの点列に)。**Raises** ValueError: 数の検査、n_strokes < 1、面積が溢れる、 一筆の点が 1e6 を超える。 · 例: `poc_polish_wipe_measure`
+- `raster_wipe_area` `scalar × scalar × scalar × scalar → table` GPU: なし — 面積の単位は入力長さの単位の二乗。 半径 ``radius`` の工具で、長さ ``length`` の平行な一筆(+x へ、間隔 ``pitch`` で +y へ並べ、一筆ごとに持ち上げて戻る)を ``n_strokes`` 本引いた時、工具が触れた面積の閉形式: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。 返り ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 本の和 − 面積)、``path``((M, 2)、NaN で 区切った軌跡、``step`` があれば各一筆をその刻みの点列に)。**Raises** ValueError: 数の検査、n_strokes < 1、面積が溢れる、 一筆の点が 1e6 を超える。 · 例: `poc_polish_wipe_measure`
 - `removal_depth_from_heights` `image2d × image2d → image2d` GPU: あり(許可リスト) — 磨く前と後の高さ図(同じ格子に置かれていること)から削れた深さ [高さの単位、正 = 削れた]。後の図は載せ直しで傾きと高さが 変わるので、差 z_before − z_after から「触れていない所」(``ref_mask``、無ければ外周の ``frame`` の割合の枠)で最小二乗の平面を 引く。**Raises** ValueError: 形が違う・2-D でない・非有限、参照の画素が 3 未満、frame が (0, 0.5) の外。 · 例: `poc_polish_wipe_measure`
 - `winkler_polish_run` `image2d × scalar × scalar × scalar × scalar × scalar → table` GPU: あり(許可リスト) — 弾性床(Winkler)のパッドを平均圧 ``pressure`` で押し、相対速度 ``speed`` で磨いた時の表面の高さ図 ``z`` の時間発展。 各刻みでパッドの面の高さ z_t を Σ k_w max(0, z − z_t) = N p̄ から解き(当たっている所だけが圧を受ける)、Preston の式で z ← z − k_p v k_w max(0, z − z_t) Δt(陽解法、c Δt ≤ 0.01、c = k_p k_w v)。 返り ``z``(最後)、``t``・``rms``(平均からのずれの rms、形の除去なし)・``mean``・``contact``(当たっている割合)を ``n_record`` 点、``rate_full_contact`` = c(全面が当たる間 rms は exp(−c t) で減る —— 導出、この関数は使わない)、``dt``、 ``steps``。**Raises** ValueError: z の検査、数の検査、c Δt > 0.01。 · 例: `poc_polish_wipe_measure`
-- `wipe_band_width` `scalar × scalar × scalar × scalar → table` GPU: なし — 厚さ ``coat`` の膜を回らない工具の直線の一筆で拭いた時、膜が消える帯の幅(閉形式)。返り ``width``(0 なら拭けない)、 ``half_width``、``force_min``(帯ができ始める力)、``centre_depth``(中心の除去の深さ)、``a``(接触半径)。 平板: D = 2 a k_p p、半幅 a √(1 − (h0/D)²)、F_min = π a h0/(2 k_p)。Hertz: D = k_p E* a²/R、半幅 √(a² − h0 R/(k_p E*))、 F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。速さに依らない(回らない時)。**Raises** ValueError: 数の検査。 · 例: `poc_polish_wipe_measure`
+- `wipe_band_width` `scalar × scalar × scalar × scalar → table` GPU: なし — 帯幅と深さ、接触半径の単位は m。 厚さ ``coat`` の膜を回らない工具の直線の一筆で拭いた時、膜が消える帯の幅(閉形式)。返り ``width``(0 なら拭けない)、 ``half_width``、``force_min``(帯ができ始める力)、``centre_depth``(中心の除去の深さ)、``a``(接触半径)。 平板: D = 2 a k_p p、半幅 a √(1 − (h0/D)²)、F_min = π a h0/(2 k_p)。Hertz: D = k_p E* a²/R、半幅 √(a² − h0 R/(k_p E*))、 F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。速さに依らない(回らない時)。**Raises** ValueError: 数の検査。 · 例: `poc_polish_wipe_measure`
 - `wipe_coverage` `image2d × scalar → table` GPU: あり(許可リスト) — 拭けた所(明るい = 膜が消えた所)の面積を画像から読む。2 値化と連結成分は detect.segment_objects(Otsu が既定)。 返り ``area``(拭けた画素 × res² [m²])、``fraction``、``largest_area``、``n_regions``、``mask``、``threshold``(Otsu の しきい値 = 拭けた側の最小と残った側の最大の中点で推定)、``coat`` を渡せば ``residual_at_threshold``(しきい値の明るさが意味する 残った膜の厚さ —— 読んだ帯は「除去 ≥ h0 − この厚さ」の所)。**Raises** ValueError: 画像の検査、res ≤ 0、拭けた所も残った所も 無い(しきい値が決まらない)。 · 例: `poc_polish_wipe_measure`
 
 #### drive / polygrav(2)
@@ -4464,7 +4468,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `puck_synth_frames` `table × table × signal × signal → table` GPU: なし — 合成の連続コマと真値: 閉形式の経路(:func:`puck_slide_predict`)を fps で標本化し :func:`puck_render_frame` で描く。 · 例: `poc_air_hockey_intercept`
 - `puck_table` `入力なし → table` GPU: なし — 台とパックの数(既定は Robot Air Hockey Challenge の ``table.xml`` から読んだ値、MIT、arXiv 2411.05718)。 · 例: `gallery_drive_ballistics`, `poc_air_hockey_intercept`
 - `puck_track` `any × table → table` GPU: なし — コマ列 → コマごとの候補 → :func:`balltrack.ball_track`(等速予測で繋ぐ、``max_jump_px`` 超えは落とす)→ world 座標。 · 例: `poc_air_hockey_intercept`
-- `puck_velocity_estimate` `signal × matrix × table → table` GPU: なし — N 点の位置から速度を最小二乗で: 向き û を固定した等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。 · 例: `poc_air_hockey_intercept`
+- `puck_velocity_estimate` `signal × matrix × table → table` GPU: なし — 速度の単位はメートル毎秒 [m/s]。 N 点の位置から速度を最小二乗で: 向き û を固定した等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。 · 例: `poc_air_hockey_intercept`
 - `puck_wall_bounce` `signal × signal × scalar × scalar → table` GPU: なし — 壁との衝突: 法線成分 vₙ' = −e vₙ、接線成分 vₜ' = kₜ vₜ(e = 法線の反発係数、kₜ = 接線の保持率 = 接線の反発係数)。 · 例: `poc_air_hockey_intercept`
 - `puck_world_to_pixel` `table × matrix → matrix` GPU: なし — world (N,2) → 画素 (col, row) (N,2)(:func:`calib.image_to_world_plane` に H を渡す)。 · 例: `gallery_drive_ballistics`, `poc_air_hockey_intercept`
 - `striker_plan` `any × signal × table → table` GPU: なし — 打点計画(規則): 予測の交点へ IK で関節角を出し、各サーボを一定角速度 ≤ ω_max で動かす。所要 = max|Δq|/ω_max。 交点の到着より先に着けば feasible。返り値 ``{"feasible","reason","q_target","dq","t_move","t_arrive","t_cross","E"}``、 reason ∈ {"ok","no_crossing","unreachable","too_late"}。``crossing`` = :func:`puck_crossing_point` の返り値(None 可)。 ω_max = 6 rad/s の既定は仮定。 · 例: `poc_air_hockey_intercept`
@@ -4486,7 +4490,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `unexplained_peaks` `table → table` GPU: なし — 相分率の当てはめの残差から、辞書のどの相でも説明できない山を取り出す(未知相の手がかり)。 · 例: `poc_pxrd_phase_peel`
 
 #### drive / racket(10)
-- `aim_velocity` `table → table` GPU: なし — 点 p から時間 T で target に届く初速。真空の閉形式 v = (Δxy/T, (Δz + ½gT²)/T) を初期値に、抗力 + マグヌス(ω)の 運動方程式で ``refine`` 回 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到達点のずれ [m])。 · 例: `gallery_drive_kendama_racket`, `poc_table_tennis_rally_loop`
+- `aim_velocity` `table → table` GPU: なし — 速度の単位はメートル毎秒 [m/s]。 点 p から時間 T で target に届く初速。真空の閉形式 v = (Δxy/T, (Δz + ½gT²)/T) を初期値に、抗力 + マグヌス(ω)の 運動方程式で ``refine`` 回 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到達点のずれ [m])。 · 例: `gallery_drive_kendama_racket`, `poc_table_tennis_rally_loop`
 - `racket_hit_check` `table → table` GPU: なし — 球の中心が板の面から ``radius`` 以内で、板の枠(幅 × 高さ + 半径)の中にあるか。``{"hit", "dist", "u", "v"}`` (u = 幅方向、v = 高さ方向の板の中心からのずれ)。 · 例: `gallery_drive_kendama_racket`
 - `racket_impact` `table × table → table` GPU: なし — 動くラケット(法線 n、速度 v_r)に球が当たる: ラケット系の相対速度で :func:`ballistics.bounce` → 戻す。 返り値 = bounce と同じ + ``"v_rel_in"``。n は球の側を向く(球が n と逆向きに近づく)。 · 例: `poc_table_tennis_rally_loop`
 - `racket_move` `table → any` GPU: なし — ラケットを target へ動かす(速さ・加速度の上限つきの bang-bang: 止まれる距離を見て減速)。返り値 (pos, vel)。 · 例: `gallery_drive_kendama_racket`
@@ -4613,8 +4617,8 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### drive / tacsim(15)
 - `combined_modulus` `scalar × scalar → scalar` GPU: なし — 複合弾性率 E*: 1/E* = (1 − ν1²)/E1 + (1 − ν2²)/E2(Johnson 1985 式 4.9)。``E2=None`` は剛体の押し込み子(第 2 項 0)。 · 例: `poc_knife_tactile_toughness`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_tactile_dipole_torque`
-- `contact_radius_fit` `normalmap × matrix × matrix × scalar × scalar → table` GPU: なし — 法線場の**半径方向スロープ分布**に Hertz のスロープ模型 dh/dr(r; a) を 1 パラメータ a で当てて接触半径を読む。 · 例: `poc_peg_insertion_tactile`, `poc_tacsim_elastic_membrane`
-- `contact_radius_fit_pixelwise` `normalmap × matrix × matrix × scalar × scalar → table` GPU: なし — 接触半径を**画素ごと**の半径方向スロープに Hertz のスロープ模型 dh/dr(r; a) を連続の a で当てて読む(:func:`contact_radius_fit` のビンを使わない版。``a0`` はその粗い値)。 · 例: `poc_peg_insertion_tactile`
+- `contact_radius_fit` `normalmap × matrix × matrix × scalar × scalar → table` GPU: なし — 接触半径の単位は m。 法線場の**半径方向スロープ分布**に Hertz のスロープ模型 dh/dr(r; a) を 1 パラメータ a で当てて接触半径を読む。 · 例: `poc_peg_insertion_tactile`, `poc_tacsim_elastic_membrane`
+- `contact_radius_fit_pixelwise` `normalmap × matrix × matrix × scalar × scalar → table` GPU: なし — 接触半径の単位は m。 接触半径を**画素ごと**の半径方向スロープに Hertz のスロープ模型 dh/dr(r; a) を連続の a で当てて読む(:func:`contact_radius_fit` のビンを使わない版。``a0`` はその粗い値)。 · 例: `poc_peg_insertion_tactile`
 - `contact_radius_ring` `image2d × scalar → table` GPU: なし — 高さ場から接触半径 a を**模型なし**で読む: 接触縁 r = a は半径方向の傾き |∂h/∂r| が最大になる輪(Hertz では内側 r/R で 増え、外側は √ で急に落ちるカスプ)。方位角 ``n_az`` 本の半径線に沿って |∇h| を ``step_px`` 刻みで双線形補間し、各線の ピークを放物線補間で副画素化 → 72 点に :func:`measure.fit_circle`(第 2 実装)と半径の中央値。 · 例: `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`
 - `hertz_cylinder` `scalar × scalar × scalar → table` GPU: なし — 円柱(半径 R)を弾性半空間に線荷重 F/L で押す線接触(Johnson 1985 §4.2): 接触半幅 b = √(4(F/L)R/(πE*))、p0 = 2(F/L)/(πb)。 · 例: `poc_tacsim_elastic_membrane`
 - `hertz_force` `scalar × scalar → scalar` GPU: なし — Hertz の逆算: 接触半径 a か押し込み δ のどちらか一方から荷重 F。F = 4E*a³/(3R) = (4/3) E* √R δ^{3/2}。 · 例: `poc_peg_insertion_tactile`, `poc_tacdome_large_deformation`, `poc_tacsim_elastic_membrane`
@@ -4712,8 +4716,8 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `idm_platoon_simulate` `any → table` GPU: なし — 先頭車の速度プロファイルに IDM の追従車列を積分する(車 0 = 先頭、1..n = 追従車)。 · 例: `poc_driving_traffic`
 - `importance_risk_estimate` `any → table` GPU: なし — 出現率を上げた試行(率 λ')で事故を起こしやすくし、尤度比の重みで本来の率 λ の事故確率に戻す。 · 例: `poc_driving_traffic`
 - `lateral_wobble` `入力なし → signal` GPU: なし — Ornstein–Uhlenbeck 過程 dX = −θ X dt + σ dW の厳密離散化(長さ n の列、刻み dt)。 · 例: `poc_driving_traffic`
-- `occlusion_reveal_distance` `any → scalar` GPU: なし — 路肩駐車車両(向きつきの箱)の陰にある点 ``emerge_xy`` が、自車の目から **初めて見える** ときの縦距離。 · 例: `poc_driving_traffic`
-- `occlusion_safe_speed` `any → any` GPU: なし — 見えた瞬間から距離 d 以内に止まれる最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。 · 例: `poc_driving_traffic`
+- `occlusion_reveal_distance` `any → scalar` GPU: なし — 距離の単位はメートル [m]。 路肩駐車車両(向きつきの箱)の陰にある点 ``emerge_xy`` が、自車の目から **初めて見える** ときの縦距離。 · 例: `poc_driving_traffic`
+- `occlusion_safe_speed` `any → any` GPU: なし — 速度の単位はメートル毎秒 [m/s]。 見えた瞬間から距離 d 以内に止まれる最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。 · 例: `poc_driving_traffic`
 - `occlusion_visible_intervals` `any → any` GPU: なし — 自車の目が p(s) = ego_xy + s h を 0 ≤ s ≤ s_max 進む間に、点 ``emerge_xy`` が **見えている** 前進量の区間の列。 · 例: `poc_driving_traffic`
 - `ou_estimate` `signal → table` GPU: なし — 横ふらつき(平均 0 の OU 過程 dX = −θX dt + σ dW)の母数を、等間隔 dt の観測の列から読む。 · 例: `poc_driving_traffic`
 - `passing_decision` `入力なし → any` GPU: なし — 対向車までの距離 ``dist_oncoming``(判断時、自車が x_in にいるとき)で "go" か "wait" を返す。 · 例: `poc_driving_traffic`
@@ -4901,7 +4905,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### reprconv / flow(4)
 - `flow_apply` `points × flow_scattered → points` GPU: なし — 点群 ``(N,3)`` に散在フロー ``(N,3)`` を足す → ``points``。``flow`` の消費側。 · 例: `poc_bga_ball_type_roundtrip`, `representation_conversion`
 - `flow_magnitude` `flow_dense → voxel` GPU: 鎖の中だけ(許可リスト) — 密なシーンフロー ``(3,D,H,W)`` → 速さの体積 ``voxel (D,H,W)``。``flow`` の出口。 · 例: `perception_on_video`, `representation_roundtrip`
-- `flow_speed` `flow_scattered → signal` GPU: なし — 散在フロー ``(N,3)`` → 速さの ``signal`` ``(N,)``。散在 ``flow`` の出口。 · 例: `poc_bga_ball_type_roundtrip`, `representation_conversion`, `representation_roundtrip`
+- `flow_speed` `flow_scattered → signal` GPU: なし — フローの各成分と同じ単位の変位量。 散在フロー ``(N,3)`` → 速さの ``signal`` ``(N,)``。散在 ``flow`` の出口。 · 例: `poc_bga_ball_type_roundtrip`, `representation_conversion`, `representation_roundtrip`
 - `flow_to_rgbimage` `flow_dense → rgbimage` GPU: なし — 密なシーンフローの 1 スライス → 色相=向き・明度=速さの ``rgbimage``。 · 例: `representation_conversion`
 
 #### reprconv / gaussians(3)
@@ -5049,12 +5053,14 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `plane_polygon_to_region` `table → table` GPU: なし — 平面の多角形(穴つき)を、領域の画像にする。
 - `plane_region_to_polygon` `mask → table` GPU: なし — 領域の画像を、画素の縁をたどる穴つきの多角形にする(戻すと 1 画素も違わない)。
 
-### solidconv(6 ops / 2 categories)
+### solidconv(8 ops / 2 categories)
 
-#### solidconv / section(3)
+#### solidconv / section(5)
+- `bent_sheet` `table → table` GPU: なし — 丸い曲げの展開長を測る。鋭角の板は図面・CAD で展開する。 / Unfold round bends. Use drawings or CAD for sharp corners. · 例: `section_dimensions`
 - `mesh_cut_by_plane` `mesh × table → table` GPU: なし — メッシュを好きな平面で切り、閉じた輪(穴つきの多角形)と、閉じない線を分けて返す。 · 例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: なし — メッシュを平面へまっすぐ写した影を、領域の画像にする(平行な光、面の向きは問わない)。
 - `section_holes` `table → table` GPU: なし — 丸穴と長穴の寸法を測る / Measure round bores and rounded-end slots in mm. · 例: `poc_real_stereo_depth`, `section_dimensions`
+- `section_wall_thickness` `table → table` GPU: なし — 断面の対向内接円の最小・最大直径を測る / Measure opposing inscribed disks of a section in mm. 点雑音が標本間隔に近いときは測定精度を上げる。 / Improve point accuracy if jitter is comparable to sample spacing. · 例: `section_dimensions`
 
 #### solidconv / solid(3)
 - `mesh_extrude_polygon` `table × scalar → mesh` GPU: なし — 穴つきの多角形に厚みを付けて、閉じたメッシュにする(押し出し)。 · 例: `section_dimensions`
@@ -5109,7 +5115,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `annotate_angle_layout` `入力なし → table` GPU: なし — table(dict)を返す: 3 点 ``a, vertex, b`` のなす角(小さい方)の弧と文字位置。 · 例: `paper_figure`
 - `annotate_colorbar` `image2d × image2d → image2d` GPU: あり(許可リスト) — 画像(image2d)を返す: スカラ場を LUT で色分けして重ね、カラーバーを添える。 · 例: `paper_figure`, `poc_thin_film_reflectometry`
 - `annotate_dimension` `image2d → image2d` GPU: あり(許可リスト) — 画像(image2d)を返す: 寸法線(両端矢じり + 補助線 + 値と単位)。 · 例: `paper_figure`
-- `annotate_dimension_layout` `入力なし → table` GPU: なし — table(dict)を返す: 寸法線の幾何(寸法線・補助線・文字位置)を閉形式で決める。 · 例: `paper_figure`
+- `annotate_dimension_layout` `入力なし → table` GPU: なし — table(dict)を返す: 寸法線の幾何(寸法線・補助線・文字位置)を閉形式で決める。 · 例: `paper_figure`, `section_dimensions`
 - `annotate_figure_grid` `images → image2d` GPU: あり(許可リスト) — 画像(image2d)を返す: 画像 + 見出しを一枚の図に組む(余白一定・パネル文字つき)。 · 例: `paper_figure`, `poc_compendial_particle_microscopy`, `poc_dic_stress`, `poc_flybrain_pointcloud`, `poc_itof_multifreq`, `poc_pixel_shift`
 - `annotate_figure_grid_layout` `入力なし → table` GPU: なし — table(dict)を返す: 多パネル図の組版(セル・パネル・見出し帯の矩形)を閉形式で。 · 例: `paper_figure`
 - `annotate_inset` `image2d → image2d` GPU: なし — 画像(image2d)を返す: 元枠の拡大を隅に差し込み、対応する角を線で結ぶ。 · 例: `paper_figure`, `poc_real_defect_floor`
@@ -5146,7 +5152,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### annotate / shape(4)
 - `arc` `image2d → image2d` GPU: あり(許可リスト) — 円弧。角度は**画面の x 軸から時計回り**(row が下向きだから)で度。 · 例: `annotate_gallery`, `poc_mixed_case_depalletizing`, `poc_optics_drawings`, `poc_plenoptic_camera`, `poc_polish_wipe_measure`, `poc_real_walnut_cbct`, `poc_weld_radiograph_porosity`
-- `ellipse` `image2d → image2d` GPU: なし — 楕円(``angle_deg`` で回転、``fill=True`` で塗り)。 · 例: `annotate_gallery`, `poc_camera_calibration`, `poc_compendial_particle_microscopy`, `poc_dimensional_inspection`, `poc_driving_crossing`, `poc_driving_lateral`, `poc_driving_pass`, `poc_dual_energy_xray`, `poc_interferometry_step`, `poc_machine_condition_fusion`, `poc_mixed_case_depalletizing`, `poc_peg_insertion_tactile`, `poc_polarization_specular`, `poc_public_camera_heading_real`, `poc_real_bg_kalman_tracking`, `poc_real_chessboard_undistort`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_real_stereo_multiscanline`, `poc_real_tless_6dof`, `shape_match_deform_inspect`
+- `ellipse` `image2d → image2d` GPU: なし — 楕円(``angle_deg`` で回転、``fill=True`` で塗り)。 · 例: `annotate_gallery`, `light_plan_demo`, `poc_camera_calibration`, `poc_compendial_particle_microscopy`, `poc_dimensional_inspection`, `poc_driving_crossing`, `poc_driving_lateral`, `poc_driving_pass`, `poc_dual_energy_xray`, `poc_interferometry_step`, `poc_machine_condition_fusion`, `poc_mixed_case_depalletizing`, `poc_peg_insertion_tactile`, `poc_polarization_specular`, `poc_public_camera_heading_real`, `poc_real_bg_kalman_tracking`, `poc_real_chessboard_undistort`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_real_stereo_multiscanline`, `poc_real_tless_6dof`, `shape_match_deform_inspect`
 - `filled_polygon` `image2d × pairs → image2d` GPU: あり(許可リスト) — 多角形の塗り(偶奇規則の交差判定 ―― :mod:`imagedraw` は輪郭のみ)。 · 例: `annotate_gallery`, `poc_driving_decisions`
 - `rounded_rect` `image2d → image2d` GPU: あり(許可リスト) — 角丸の矩形(``fill=True`` で塗り)。下敷きや囲みに使う。 · 例: `annotate_gallery`, `poc_machine_condition_fusion`
 
@@ -5641,7 +5647,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: なし — **前の測定と厳密に同じ条件で**もう一組を測る。 · 例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: なし — 報告を ``(名前, 値)`` の表にする ―― 条件の行も**必ず一緒に**並べる。 · 例: `image_quality_metrics`
 
-### oned(49 ops / 4 categories)
+### oned(52 ops / 4 categories)
 
 プロファイル/信号の 1-D op。源流は 2-D の measure1d・3-D の probe・音声/センサー系列(dsp)— 取り出した (x, y) 列を funct1d/dsp で加工して測る。
 
@@ -5670,9 +5676,10 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `y_range_funct_1d` (halcon: `y_range_funct_1d`) `signal → pairs` GPU: なし — The value range ``(min(y), max(y))`` (HALCON ``y_range_funct_1d``). · 例: `signal_funct1d`
 - `zero_crossings_funct_1d` (halcon: `zero_crossings_funct_1d`) `signal → indices` GPU: なし — Indices where the function changes sign (HALCON ``zero_crossings_funct_1d``). · 例: `signal_funct1d`
 
-#### oned / io(3)
+#### oned / io(4)
 - `read_audio` `file → signal` GPU: なし — Read any audio format -> ``(x, rate)``. Uses ``soundfile`` if available (mp3/flac/ogg/…), else falls back to the stdlib WAV reader. · 例: `gallery_oned_audio_funct`
 - `read_wav` `file → signal` GPU: なし — Read a WAV file (stdlib) -> ``(x float64 [-1,1], rate)``. Multi-channel is averaged to mono. Handles 8/16/32-bit PCM. · 例: `genspark_external_review`
+- `read_wav_channels` `file → table` GPU: なし — Open a stereo or multichannel WAV recording and keep each signed waveform. · 例: `inspect_stereo_wav`
 - `write_wav` `signal → file` GPU: なし — Write a float ``[-1,1]`` mono signal to a 16-bit PCM WAV (stdlib). Non-finite samples raise (they would become garbage PCM). · 例: `genspark_external_review`
 
 #### oned / matched(7)
@@ -5684,7 +5691,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `psd_welch` `signal → pairs` GPU: あり(許可リスト) — Welch 法の片側 PSD を ``pairs``(周波数 [Hz], S [1/Hz])で返す。 · 例: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: あり(許可リスト) — 雑音の PSD で割って白色化する(``x_w = irfft(rfft(x)·√(2Δt/S(f)))``)。 · 例: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal(16)
+#### oned / signal(18)
 - `bandpass` `signal → signal` GPU: なし — Butterworth band-pass between *low* and *high* Hz. Both edges must be inside ``(0, rate/2)``; same length contract as :func:`lowpass`. · 例: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: なし — mu-law companding — the G.711 curve, used here on any 1-D signal. · 例: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: あり(許可リスト) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · 例: `coherence_scanning`, `poc_beam_modal_video`
@@ -5695,10 +5702,12 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `peak_subbin` `signal × indices → signal` GPU: なし — Peak position **between** samples — the vertex of a fit through 3 points. · 例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: なし — Periodogram of **event positions** — defects, impacts, counts, arrivals. · 例: `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `quantize` `signal → signal` GPU: なし — Scalar quantiser with the error model stated, plus optional dither. · 例: `arm_carries_bar`, `arm_picks_box`, `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
-- `resample` `signal → signal` GPU: あり(許可リスト) — Resample a signal to *new_rate* (Fourier method). · 例: `poc_driving_school`
+- `resample` `signal → signal` GPU: あり(許可リスト) — Resample a signal to *new_rate* (Fourier method). · 例: `machine_sound_changes`, `poc_driving_school`
 - `rms` `signal → measurement` GPU: なし — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · 例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: なし — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · 例: `gallery_oned_audio_funct`
+- `signal_level_intervals` `pairs → table` GPU: なし — Find intervals where a sampled level crosses a lower or upper limit. · 例: `machine_sound_changes`
 - `spectrogram` `signal → image2d` GPU: なし — STFT magnitude spectrogram -> ``(freqs, times, S)`` with ``S`` shape ``(n_freqs, n_frames)``. Hann-windowed; *hop* defaults to ``win//2``. · 例: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
+- `spectrogram_calibrated` `table → table` GPU: なし — Measure how loud each frequency is over time in one WAV channel. · 例: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: あり(許可リスト) — Raw one-sided magnitude spectrum -> ``(freqs, magnitude)`` (``np.fft.rfft``). · 例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: なし — Fraction of adjacent samples that change sign — a cheap pitch/noisiness cue. · 例: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 
@@ -5846,7 +5855,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 ### shapestat(16 ops / 5 categories)
 
 #### shapestat / deviation(1)
-- `signed_surface_distance` `points × points → signal` GPU: なし — 問い合わせ点から面までの**符号つき**距離。→ ``(N,)``。 · 例: `poc_am_thermal_to_ct`, `shapestat_landmark_tour`
+- `signed_surface_distance` `points × points → signal` GPU: なし — 距離の単位は入力座標と同じ。 問い合わせ点から面までの**符号つき**距離。→ ``(N,)``。 · 例: `poc_am_thermal_to_ct`, `shapestat_landmark_tour`
 
 #### shapestat / model(6)
 - `shape_explained_variance` `shapemodel → signal` GPU: なし — 各主成分の寄与率(合計 1)。→ ``(k,)``。 · 例: `shapestat_landmark_tour`
@@ -5859,7 +5868,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### shapestat / procrustes(5)
 - `generalized_procrustes` `shapeset → shapeset` GPU: なし — 一般化 Procrustes(GPA)。全個体を共通の枠へ。→ ``(K, N, 3)``。 · 例: `shapestat_landmark_tour`
 - `procrustes_align` `points × points → points` GPU: なし — *source* を *target* に重ねた点。→ ``(N, 3)``(:func:`procrustes_fit` の適用)。 · 例: `shapestat_landmark_tour`
-- `procrustes_distance` `points × points → measurement` GPU: なし — Procrustes 距離 = 重ねたあとの点ごと RMS。→ float。 · 例: `shapestat_landmark_tour`
+- `procrustes_distance` `points × points → measurement` GPU: なし — 正規化なしの距離の単位は入力座標と同じ。 Procrustes 距離 = 重ねたあとの点ごと RMS。→ float。 · 例: `shapestat_landmark_tour`
 - `procrustes_fit` `points × points → matrix` GPU: なし — *source* を *target* へ重ねる相似変換。→ ``(4, 4)`` の同次行列。 · 例: `poc_change_detection_misreg`, `poc_die_tilt_tsv_overlay`, `shapestat_landmark_tour`
 - `shape_mean` `shapeset → points` GPU: なし — GPA で揃えたあとの平均形状。→ ``(N, 3)``。 · 例: `shapestat_landmark_tour`
 
@@ -5988,7 +5997,7 @@ _計 4076 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `piv_strain_rate` `flow2d → image2d` GPU: なし — ひずみ速度の大きさ ``sqrt(2 e_ij e_ij)``。剛体回転では 0 になる。 · 例: `piv_field_analysis_tour`
 - `piv_swirling_strength` `flow2d → image2d` GPU: なし — 渦回転強度 λ_ci —— 速度勾配テンソルの複素固有値の虚部の大きさ。 · 例: `piv_field_analysis_tour`
 - `piv_to_velocity` `flow2d → flow2d` GPU: なし — 画素/フレーム → m/s。**両方とも必須引数**(既定値を置かない)。 · 例: `piv_flow_from_particles`, `poc_river_surface_velocity`
-- `piv_velocity_gradient` `flow2d → table` GPU: なし — 速度勾配テンソルの成分と、そこから出る量をまとめて返す。 · 例: `piv_field_analysis_tour`
+- `piv_velocity_gradient` `flow2d → table` GPU: なし — 速度勾配の単位はフローの単位を格子間隔の単位で割ったもの。 速度勾配テンソルの成分と、そこから出る量をまとめて返す。 · 例: `piv_field_analysis_tour`
 - `piv_vorticity` `flow2d → image2d` GPU: なし — 渦度 ``d(dx)/dy - d(dy)/dx``。**反時計回りが正**(画像座標での定義)。 · 例: `piv_flow_from_particles`, `poc_tactile_dipole_torque`, `poc_what_a_picture_cannot_check`
 
 #### piv / solid(6)

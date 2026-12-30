@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_one_stroke_epicycles]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # mst_length — PRINTPATH `stroke` op
@@ -20,6 +20,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ## 使い方
 
 最小全域木の長さ(Prim)。**閉じた巡回路はこれより短くなれない**(下界)。
+
+長さの単位は入力座標と同じ。 Length is in the input coordinate units.
 
 ## 詳しい使い方ガイド
 

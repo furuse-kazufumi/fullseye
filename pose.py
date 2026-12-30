@@ -53,7 +53,10 @@ def principal_axis(mask):
     """Principal axis of the figure via PCA of foreground pixels.
 
     Returns (orientation_rad, elongation) where orientation is the angle of the
-    major axis (atan2(dy, dx), image y downward) and elongation = sqrt(λmax/λmin)."""
+    major axis (atan2(dy, dx), image y downward) and elongation = sqrt(λmax/λmin).
+    Disc and square masks can give a sampling-dependent angle.
+    円や正方形のマスクでは、画素の並びにより角度が変わりうる。
+    """
     ys, xs = np.nonzero(np.asarray(mask) > 0.5)
     if len(xs) < 2:
         return 0.0, 1.0
@@ -72,7 +75,10 @@ def pose_descriptor(mask):
 
     Vector: [orientation, elongation, n_endpoints, n_junctions, fill_ratio,
     aspect_ratio] — enough to distinguish gross postures (upright vs crouched,
-    limbs extended vs tucked) and to key a pose-token table."""
+    limbs extended vs tucked) and to key a pose-token table. The orientation inherits
+    the sampling limit of :func:`principal_axis`.
+    等方に近いマスクでは画素の並びで向きが変わりうる。
+    """
     m = np.asarray(mask) > 0.5
     nodes = skeleton_nodes(m)
     orient, elong = principal_axis(m)

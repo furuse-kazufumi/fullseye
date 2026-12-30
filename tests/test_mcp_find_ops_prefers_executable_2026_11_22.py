@@ -26,6 +26,31 @@ _EXHAUSTIVE_LIMIT = 3
 _POOL_EXTRA_ROWS = 3
 
 
+def test_every_verified_operator_has_the_same_typed_card():
+    from fullseye.opsearch import _graph, _load_data, _mcp_runnable_variants, _variant_key, op_cards
+
+    names = list(dict.fromkeys(row["name"] for row in _load_data("OP_CARDS.json")["ops"]))
+    cards = []
+    for first in range(0, len(names), 50):
+        result = op_cards(names[first:first + 50], budget_tokens=100_000)
+        assert not result["missing"]
+        cards.extend(card for card in result["cards"] if card["executable"])
+    assert {_variant_key(card) for card in cards} == _mcp_runnable_variants()
+
+    verified = {(edge["op"], tuple(edge["inputs"]), edge["output"]): edge
+                for edge in _graph()["edges"] if edge["verified_executable"]}
+    actual = {(card["name"], tuple(card["inputs"]), card["output"]): card["parameters"] for card in cards}
+    difference = actual.keys() ^ verified.keys()
+    assert not difference, sorted(difference, key=repr)[:8]
+    for key, edge in verified.items():
+        if edge["executor"]["kind"] == "registry":
+            knobs = {name: row["normalized"] for name, row in edge.get("parameters", {}).items() if row["used"]}
+            assert {row["name"]: row["range"] for row in actual[key]} == knobs, key
+            assert all(row["unit"] == "dimensionless" for row in actual[key]), key
+        else:
+            assert actual[key] == edge["parameter_schema"], key
+
+
 @pytest.fixture(scope="module")
 def cat():
     return Catalog.load()
@@ -114,7 +139,8 @@ def test_find_ops_keeps_a_runnable_op_in_the_mcp_result(monkeypatch, cat, store)
     expected_op_rows = _TOTAL_LIMIT - recipe_limit
     edges = O._graph()["edges"]
     non_runnable = [edge["op"] for edge in edges if not edge.get("verified_executable")][:expected_op_rows]
-    runnable = next(edge["op"] for edge in edges if edge.get("verified_executable"))
+    runner = next(edge for edge in edges if edge.get("verified_executable") and edge["inputs"] != ["poly"])
+    runnable = runner["op"]
     assert len(non_runnable) == expected_op_rows
     ordered_names = non_runnable + [runnable]
     ordered_names += [edge["op"] for edge in edges
@@ -124,6 +150,7 @@ def test_find_ops_keeps_a_runnable_op_in_the_mcp_result(monkeypatch, cat, store)
         rows = [{"name": op, "in_sort": "image", "out_sort": "image", "summary": "summary",
                  "score": float(len(ordered_names) - i), "next_call": "next"}
                 for i, op in enumerate(ordered_names)]
+        rows[len(non_runnable)].update(in_sort=" × ".join(runner["inputs"]), out_sort=runner["output"])
         return {"ok": True, "reason": "ok", "query": query, "lang": lang, "total": len(rows),
                 "ops": rows[:k], "hint": ""}
 
@@ -155,12 +182,14 @@ def test_find_ops_executable_only_caps_retry_ops_at_the_op_rows(monkeypatch, cat
 
     recipe_limit = max(0, min(get_system("find_ops_recipe_max"), _TOTAL_LIMIT - 1))
     expected_op_rows = _TOTAL_LIMIT - recipe_limit
-    runnable = [edge["op"] for edge in O._graph()["edges"] if edge.get("verified_executable")]
+    runnable = [edge for edge in O._graph()["edges"]
+                if edge.get("verified_executable") and edge["inputs"] != ["poly"]]
     assert len(runnable) > expected_op_rows
 
     def fake_search_ops(query, k=None, *, lang=None, **_kwargs):
-        rows = [{"name": op, "in_sort": "image", "out_sort": "image", "summary": "summary",
-                 "score": 1.0, "next_call": "next", "retry_query": "retry"} for op in runnable[:k]]
+        rows = [{"name": edge["op"], "in_sort": " × ".join(edge["inputs"]), "out_sort": edge["output"],
+                 "summary": "summary", "score": 1.0, "next_call": "next", "retry_query": "retry"}
+                for edge in runnable[:k]]
         return {"ok": True, "reason": "operators found by deterministic retry", "query": query, "lang": lang,
                 "total": 0, "ops": [], "hint": "", "retry_ops": rows}
 
@@ -201,3 +230,15 @@ def test_find_ops_executable_only_fails_closed_when_filter_removes_every_candida
     assert structured["retry_ops"] == []
     assert structured["recipes"] == []
     assert structured["proposals"] == []
+
+
+@pytest.mark.parametrize("query, name", [("list the open windows", "windows"), ("display the result", "show_image"),
+                                         ("save an image to a file", "write_image"), ("read an image file", "read_image")])
+def test_names_answered_by_tools_of_the_server_come_first(query, name):
+    """グラフに辺の無い名前でも、サーバーの道具が答える物は「走らない」として後ろへ回さない。"""
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import call_tool
+
+    found = call_tool("fullseye_find_ops", {"query": query}, Catalog.load(), HandleStore([]))["structuredContent"]
+    assert found["ops"][0]["name"] == name

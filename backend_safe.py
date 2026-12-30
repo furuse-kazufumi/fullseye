@@ -19,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 
 import os
+import sys
 import threading
 import warnings
 from collections import deque
@@ -208,6 +209,44 @@ def quiet_warnings():
         _TL.quiet = prev
 
 
+@contextmanager
+def _misfit_scope():
+    """Record without the raw once-per-op warning, and without using it up (``api._run_told`` says it itself)."""
+    prev = getattr(_TL, "slot", "")
+    _TL.slot = "misfit"
+    try:
+        with quiet_warnings():
+            yield
+    finally:
+        _TL.slot = prev
+
+
+def _drop_text(name) -> None:
+    """Take back the collected raw warning of *name*: the user's sentence was given instead."""
+    texts = _held_warnings()
+    if texts:
+        texts[:] = [t for t in texts if not t.startswith("fullseye: %r degraded" % (name,))]
+
+
+def _set_notice(m, notice) -> None:
+    """Attach the user's sentence to this thread's events after mark *m* (the ledger keeps the raw error beside it)."""
+    tid = threading.get_ident()
+    with _LEDGER_LOCK:
+        for e in _EVENTS:
+            if e["seq"] > m and e["thread"] == tid and e["source"] in ("op", "input"):
+                e["notice"] = notice
+
+
+def _held_warnings():
+    """この糸の呼び出しが警告を集めている list。その場で出すなら None。
+
+    The list in which the running call of this thread holds its warnings (``api._with_2_0_notice``), or None where a policy
+    was chosen and they are given on the spot. The environment is read only here, when there is something to say.
+    """
+    texts = getattr(_TL, "texts", None)
+    return None if texts is None or os.environ.get("FULLSEYE_ON_ERROR") else texts
+
+
 def _fmt_exc(exc) -> str:
     """``"Type: message"`` — never raises, even for an exception whose ``__str__`` is broken."""
     try:
@@ -240,6 +279,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
+    slot = slot or getattr(_TL, "slot", "")
     ev = {"name": key, "source": source, "out_sort": out_sort,
           "error": _fmt_exc(exc), "thread": threading.get_ident()}
     with _LEDGER_LOCK:
@@ -261,16 +301,23 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
-            warnings.warn("fullseye: %r input converted (%s). Further conversions of this op "
+            text = ("fullseye: %r input converted (%s). Further conversions of this op "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
-                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key),
-                          FullseyeFallbackWarning, stacklevel=3)
+                          % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key))
         else:
-            warnings.warn("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
+            text = ("fullseye: %r degraded to a fallback (%s; %s). Further fallbacks "
                           "of this op are counted silently - see fullseye.fallbacks() or "
-                          "pass on_error='raise'." % (key, source, ev["error"]),
-                          FullseyeFallbackWarning, stacklevel=3)
+                          "pass on_error='raise'." % (key, source, ev["error"]))
+        texts = _held_warnings()
+        if texts is None:
+            warnings.warn(text, FullseyeFallbackWarning, stacklevel=3)
+        else:
+            # カラー画像の軸(slot)は 2.0.0 の形がまだ決まっていないので、予告を付けない。
+            # No announcement for colour axes (a slot of their own): their 2.0.0 form is not settled.
+            if not slot and not _is_dtype_conversion(ev["error"]):
+                text += " fullseye 2.0.0 will raise an error here; on_error='fallback' keeps today's result."
+            texts.append(text)
     return ev
 
 
@@ -380,6 +427,10 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
         if reset_warnings:
             _WARNED.clear()
             _NOTICED.clear()
+    if reset_warnings:
+        misfit = sys.modules.get("fullseye.misfit")          # its per-line counts belong to the same reset
+        if misfit is not None:
+            misfit._LINES.clear()
 
 
 def mark() -> int:

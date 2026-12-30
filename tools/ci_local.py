@@ -169,6 +169,7 @@ BUILTIN_GATES = [
     "tests/test_release_diff.py",
     "tests/test_review_fixes_lib2_2026_10_07.py",
     "tests/test_ci_untraced_studio_2026_11_23.py",
+    "tests/conv/w0/test_conv_w0a.py", "tests/conv/w0/test_upgrade_check.py",
 ]
 GATES_FILE = "tools/ci_always_run.txt"
 #: 依存の定義を変えたら上げる(venv を作り直す合図)。

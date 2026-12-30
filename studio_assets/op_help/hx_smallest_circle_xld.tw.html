@@ -11,7 +11,7 @@
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_circle_xld.chain.jpg">hx_smallest_circle_xld: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>全部 contour 點最小包圍圓(近似=以重心為心)的半徑,正規化 feature。</p>
+<p>以輪廓點的平均位置為圓心、包住所有輪廓點的圓半徑，除以影像長邊。</p>
 <p>把 contour dict 中全部 contour 的點合併，以點的平均（質心）為中心求到最遠點的距離 <code style="color:#22d3bf">r</code>，以 <code style="color:#22d3bf">np.float64</code> 回傳 <code style="color:#22d3bf">r / max(H, W)</code>。這不是真正的最小包圍圓（中心也被最佳化），而是「以質心為中心的包圍圓」的近似，半徑不小於真值。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 連 1 個點都沒有時為 0.0（與有效值 0 無法區分）。</p>

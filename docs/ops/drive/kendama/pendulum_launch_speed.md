@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_kendama]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # pendulum_launch_speed — DRIVE `kendama` op
@@ -20,6 +20,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ## 使い方
 
 真下でこの速さを与えると振幅 θ₀ になる(エネルギー保存): v₀ = √(2gL(1 − cos θ₀))。θ₀ ∈ [0, π]。
+
+速度の単位はメートル毎秒 [m/s]。 Velocity is in metres per second [m/s].
 
 ## 参考(サンプルデータ・文献)
 

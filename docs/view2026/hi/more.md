@@ -1149,7 +1149,7 @@ li, p, code { overflow-wrap: anywhere; }
 - एक ही beat (membrane modes, fringes, diffraction orders, print moiré, tone से ink): [explanation](../../capabilities/beats-fringes-and-screens.md) _(ja)_ · examples [`poc_beats_fringes_and_screens`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_beats_fringes_and_screens.py)
 - interferometer की cavity, quantum-noise budget और coloured noise में known waveform को closed form में design करना (gravitational-wave detector के समीकरण inspection interferometer, vibrometer और AE के लिए): [explanation](../../capabilities/gw-interferometer-quantum-noise-and-matched-filter.md) _(ja)_ · examples [`poc_gw_detector_pseudo_simulation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gw_detector_pseudo_simulation.py)
 - 1-D signal में periodic defects ढूँढना: [explanation](../../capabilities/periodic-defects-in-1d-signals.md) _(ja)_ · examples [`poc_web_roll_periodicity`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_web_roll_periodicity.py) · [`poc_rail_corrugation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rail_corrugation.py) · [`poc_bearing_diagnosis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py)
-- Vibration और आवाज़ से faults का निदान: [explanation](../../capabilities/vibration-and-acoustics.md) _(ja)_ · examples [`poc_bearing_diagnosis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py) · [`poc_rail_corrugation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rail_corrugation.py)
+- Vibration और आवाज़ से faults का निदान: [explanation](../../capabilities/vibration-and-acoustics.md) _(ja)_ · examples [`poc_bearing_diagnosis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py) · [`poc_rail_corrugation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rail_corrugation.py) · [`machine_sound_changes`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/machine_sound_changes.py)
 
 </details>
 </div>
@@ -1229,7 +1229,7 @@ li, p, code { overflow-wrap: anywhere; }
 </div>
 </div>
 
-[PoC के अलावा 228 usage examples की सूची](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[PoC के अलावा 231 usage examples की सूची](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## चित्रों का लाइसेंस (share-alike)
 

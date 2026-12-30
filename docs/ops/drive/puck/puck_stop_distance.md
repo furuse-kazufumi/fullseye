@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_air_hockey_intercept]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # puck_stop_distance — DRIVE `puck` op
@@ -20,6 +20,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ## 使い方
 
 停止距離 v₀²/(2μg)(:func:`ballistics.slide_stop_distance` と同じ式、こちらは table から μ・g を取る)。
+
+距離の単位はメートル [m]。 Distance is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

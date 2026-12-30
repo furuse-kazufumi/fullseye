@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_driving_crossing]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # track_sight_distance — DRIVE `crossing` op
@@ -19,9 +19,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-渡り切る前に列車が着かないために、線路の上で見えていなければならない距離 = v_train · (clear_time + margin)。
+距離の単位はメートル [m]。 渡り切る前に列車が着かないために、線路の上で見えていなければならない距離 = v_train · (clear_time + margin)。
 
 見える距離がこれ以上なら、見えていない列車は渡り切る前に踏切に着かない(到達時刻 = 距離 / 速さ > 渡り切る時間)。配列可。
+
+Distance is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

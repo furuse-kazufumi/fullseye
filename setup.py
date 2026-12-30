@@ -7,11 +7,11 @@
 設定の本体は pyproject.toml。このファイルは build_py の差し替えだけを持つ。
 """
 import os
+import shutil
 import sys
 
-from setuptools import setup
-import shutil
-
+from setuptools import Extension, setup
+from setuptools.command.build_ext import build_ext as _build_ext
 from setuptools.command.build_py import build_py as _build_py
 from setuptools.command.sdist import sdist as _sdist
 
@@ -27,6 +27,7 @@ _SDK_PAYLOAD = (
      os.path.join("fullseye", "sdk", "src", "fullseye_c_api.cpp")),
 )
 _REL_ABI_HEADER = os.path.join("fullseye", "include", "fullseye_abi.h")
+_CHANGE_LEDGER = os.path.join("docs", "changes_2_0.json")
 
 
 def _has_html(d):
@@ -60,6 +61,10 @@ class build_py(_build_py):
         # compiles the bridge for its own ABI. / SDK はソース同梱だけで、pip
         # 導入時にコンパイルしない。利用者の CMake が自分の ABI 向けに組む。
         root = os.path.dirname(os.path.abspath(__file__))
+        # 正本を wheel に同梱する。Ship the authoritative migration ledger in the wheel.
+        ledger = os.path.join(self.build_lib, "fullseye", "data", "changes_2_0.json")
+        os.makedirs(os.path.dirname(ledger), exist_ok=True)
+        self.copy_file(os.path.join(root, _CHANGE_LEDGER), ledger)
         for source_rel, target_rel in _SDK_PAYLOAD:
             source = os.path.join(root, source_rel)
             target = os.path.join(self.build_lib, target_rel)
@@ -104,4 +109,22 @@ class sdist(_sdist):
         shutil.copyfile(header, header_dst)
 
 
-setup(cmdclass={"build_py": build_py, "sdist": sdist})
+class build_ext(_build_ext):
+    """加算の順序を保つ。 / Keep the NumPy arithmetic order in the optional raster."""
+
+    def build_extensions(self):
+        for ext in self.extensions:
+            if self.compiler.compiler_type == "msvc":
+                ext.extra_compile_args = ["/O2", "/fp:precise"]
+            else:
+                # 演算順序を保つ SIMD。 / Enable SIMD while preserving arithmetic order.
+                ext.extra_compile_args = ["-O3", "-ffp-contract=off", "-fno-math-errno",
+                                          "-fno-trapping-math", "-fno-signed-zeros"]
+        super().build_extensions()
+
+
+extensions = []
+if os.environ.get("FULLSEYE_BUILD_LIGHT_RASTER") == "1":
+    extensions.append(Extension("_lightplan_raster", ["native/lightplan_raster.c"]))
+
+setup(cmdclass={"build_py": build_py, "sdist": sdist, "build_ext": build_ext}, ext_modules=extensions)

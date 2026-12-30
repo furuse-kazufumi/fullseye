@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_edges]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # xsk3_corner_moravec — 2D `edges` op
@@ -40,6 +40,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 Moravec コーナー検出(skimage ``feature.corner_moravec``)。各画素を中心とした小窓を上下左右斜めにずらしたときの画素値差の最小値をコーナー強度とする、最も古典的なコーナー検出の一つ(Harris/Shi-Tomasi の前身)。結果は最大絶対値で正規化。
 
 ``a`` は窓サイズ(``1+2*int(a*2)`` で 1・3・5 のいずれか)を振る。``b`` は未使用。方向依存の格子模様に弱いという Moravec 法自体の既知の弱点を引き継ぐ。
+
+まっすぐな段差(角の無い縁)にも、ほとんどの向きで反応する(四角の辺で角の 0.6〜1.0 倍)。角だけを見たいときは ``xsk3_corner_fast`` を使う(まっすぐな段差では 0。明るさの差が ``b`` のしきい値以下の角は出ない)。
 
 **値の比較可能性(実測)**: 出力を**その画像の最大値で正規化**している(出力の最大が常に 1.0、入力を定数倍しても出力が変わらない)。したがって**画像をまたいで値を比較できない** —— 同じ強さの特徴でも、その画像の中で最も強い特徴が何かによって値が変わる。弱い特徴しか無い画像では雑音が 1.0 まで持ち上がる。画像間で比べたいときは、共通の基準で割り直すこと。
 

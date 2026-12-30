@@ -769,7 +769,7 @@ def test_ledger_is_complete_and_declares_real_types():
     # reshape して使っていた)。
     # 2026-10-13: 20 -> 27(新カテゴリ ultrasonic = ultrasound.py の 7 op。積層のパルスエコーと
     # SAM の C スキャン。門は tests/test_ultrasound.py)。
-    assert len(opsacoustics.OPSACOUSTICS) == 27
+    assert len(opsacoustics.OPSACOUSTICS) == 28
     assert len(opsacoustics.list_ops("ultrasonic")) == 7
     for name in opsacoustics.list_ops():
         m = opsacoustics.info(name)

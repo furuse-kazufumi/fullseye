@@ -8,7 +8,7 @@ gpu: なし
 examples: [oriented_bounding_box]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # fit_box3 — 3D `geometry` op
@@ -27,7 +27,8 @@ directions of the point spread; extents come from the projected span. Returns
 components), sorted half-extents ``l1 >= l2 >= l3``, full ``size``, ``volume``,
 ``corners`` (8, 3), and the RMS point-to-box-surface distance. For the true
 minimum-volume box use ``smallest_box3``. Raises ``ValueError`` on < 4 points
-or a degenerate (flat) set.
+or a degenerate (flat) set. Equal or nearly equal variances leave the PCA frame sensitive to sampling.
+分散が等しいか近い軸の向きは、点の配置で変わりうる。
 
 ## 参考(サンプルデータ・文献)
 

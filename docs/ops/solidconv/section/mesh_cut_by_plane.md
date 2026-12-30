@@ -8,7 +8,7 @@ gpu: なし
 examples: [section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # mesh_cut_by_plane — SOLIDCONV `section` op
@@ -48,11 +48,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mesh_extrude_polygon](../solid/mesh_extrude_polygon.md) · [mesh_revolve_polygon](../solid/mesh_revolve_polygon.md) · [mesh_from_shape](../solid/mesh_from_shape.md) · [mesh_shadow_region](mesh_shadow_region.md) · [section_holes](section_holes.md)
+[mesh_extrude_polygon](../solid/mesh_extrude_polygon.md) · [mesh_revolve_polygon](../solid/mesh_revolve_polygon.md) · [mesh_from_shape](../solid/mesh_from_shape.md) · [mesh_shadow_region](mesh_shadow_region.md) · [section_wall_thickness](section_wall_thickness.md) · [section_holes](section_holes.md) · [bent_sheet](bent_sheet.md)
 
 ## 同カテゴリ(`section`)
 
-[mesh_shadow_region](mesh_shadow_region.md) · [section_holes](section_holes.md)
+[mesh_shadow_region](mesh_shadow_region.md) · [section_wall_thickness](section_wall_thickness.md) · [section_holes](section_holes.md) · [bent_sheet](bent_sheet.md)
 
 ---
 *Provenance: solidconv.py — SOLIDCONV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

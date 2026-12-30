@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 58,902 件** — 1.4.1 に含まれる、commit `dc3677528b`、2026-12-30 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 59,543 件** — 1.4.2 に含まれる、commit `55160964a8`、2026-12-30 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -109,7 +109,7 @@ permalink: /
 
 ### 検証の段
 
-能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.4.1)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
+能力 102 件を、何で確かめたかで分けた数(`docs/maturity.json`。いまのツリー(pyproject の版 1.4.2)から `tools/gen_maturity.py` が作る。段の定義は [MATURITY.md](MATURITY.md))。
 
 | 段 | 意味 | 能力 |
 |---|---|---|
@@ -118,7 +118,7 @@ permalink: /
 | `validated-public-real-data` | 公開の実測データを使う例が門で走る | 9 |
 | `validated-hardware` | 実機で検証(外部の報告を受理したときだけ) | 0 |
 
-例 548 本のうち、門が実際に走らせるもの 543 本。
+例 551 本のうち、門が実際に走らせるもの 546 本。
 
 ### 版ごとの op の数
 
@@ -140,9 +140,9 @@ permalink: /
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
 | 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,902 |
+| 1.4.2 | 2026-12-31 | 4,076 | 3,110 | 1,017 | 320 | 59,543 |
 
 - 0.1.0〜0.1.8 の HALCON 対応 323 は当時の記録値。0.1.9 からは数え方を改めた 979(実装が 656 本増えたのではない)。
 - 0.2.0 で型付き台帳を初めて索引に含めた。918 → 1,942 は数え方の変更で、新しい実装ではない(台帳は 0.1.6 から在ったが索引の外だった)。
@@ -569,11 +569,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,076 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,082 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 949/949、型つき台帳 3104/3104、1 行ファサード `fullseye.<名前>` 872/1777。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 949/949、型つき台帳 3110/3110、1 行ファサード `fullseye.<名前>` 878/1789。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4076 本のうち、実行できる例が付いているのは **3982 本**(94 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3886 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4076 本すべてにある。
+**ノートの中身の実測**: 4082 本のうち、実行できる例が付いているのは **3988 本**(94 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3896 本**(186 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4082 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -586,7 +586,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `spc` | 61 | [INDEX](ops/spc/INDEX.md) |
 | `annotate` — 図注(軸・凡例・注記) | 59 | [INDEX](ops/annotate/INDEX.md) · [ガイド](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [ガイド](ops/segmentation/guides/halcon_segmentation.md) |
-| `oned` | 49 | [INDEX](ops/oned/INDEX.md) |
+| `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [ガイド](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` — 描画 | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` — 断層 | 44 | [INDEX](ops/tomography/INDEX.md) |
@@ -596,9 +596,9 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `calib` | 33 | [INDEX](ops/calib/INDEX.md) · [ガイド](ops/calib/guides/camera_calibration.md) |
 | `symbol` | 33 | [INDEX](ops/symbol/INDEX.md) · [ガイド](ops/symbol/guides/symbol_reading.md) |
 | `piv` — 粒子画像流速測定 + DIC | 32 | [INDEX](ops/piv/INDEX.md) · [ガイド](ops/piv/guides/piv_displacement.md) |
+| `acoustics` — 音響 | 28 | [INDEX](ops/acoustics/INDEX.md) · [ガイド](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `conngraph` | 28 | [INDEX](ops/conngraph/INDEX.md) · [ガイド](ops/conngraph/guides/conngraph.md) |
 | `fileio` | 28 | [INDEX](ops/fileio/INDEX.md) |
-| `acoustics` — 音響 | 27 | [INDEX](ops/acoustics/INDEX.md) · [ガイド](ops/acoustics/guides/acoustic_condition_monitoring.md) |
 | `dem` — 地形 | 25 | [INDEX](ops/dem/INDEX.md) · [ガイド](ops/dem/guides/dem_terrain_analysis.md) |
 | `printpath` | 23 | [INDEX](ops/printpath/INDEX.md) · [ガイド](ops/printpath/guides/printpath.md) |
 | `flyvision` | 22 | [INDEX](ops/flyvision/INDEX.md) · [ガイド](ops/flyvision/guides/fly_vision.md) |
@@ -631,11 +631,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `acceptance` | 8 | [INDEX](ops/acceptance/INDEX.md) · [ガイド](ops/acceptance/guides/optical_3d_acceptance.md) |
 | `aoi` | 8 | [INDEX](ops/aoi/INDEX.md) · [ガイド](ops/aoi/guides/aoi_frontend.md) |
 | `rangedoppler` — FMCW レンジドップラー | 8 | [INDEX](ops/rangedoppler/INDEX.md) · [ガイド](ops/rangedoppler/guides/fmcw_range_doppler.md) |
+| `solidconv` — 平らな形と立体の行き来 | 8 | [INDEX](ops/solidconv/INDEX.md) |
 | `planeconv` — 平面の上の行き来 | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [ガイド](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [ガイド](ops/converge/guides/convergent_computation.md) |
 | `posetree` — 座標の木 | 6 | [INDEX](ops/posetree/INDEX.md) |
-| `solidconv` — 平らな形と立体の行き来 | 6 | [INDEX](ops/solidconv/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [ガイド](ops/videocube/guides/videocube.md) |
 | `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
@@ -886,9 +886,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 371 本
+## ドキュメント地図 — 全 373 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,076 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,082 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 
@@ -1031,7 +1031,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(285)
+**そのほか**(287)
 
 | 文書 | 内容 |
 |---|---|
@@ -1117,6 +1117,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`REGULATED_EXECUTION.md`](REGULATED_EXECUTION.md) | 規制実行記録の保証境界 / Regulated execution-record assurance boundary |
 | [`SAMPLE_IMAGE_REFERENCES.en.md`](SAMPLE_IMAGE_REFERENCES.en.md) | Sample images — provenance, source papers & public repositories |
 | [`SEARCH_TABLES.md`](SEARCH_TABLES.md) | The everyday-word tables of the op search |
+| [`SECTION_DIMENSIONS.md`](SECTION_DIMENSIONS.md) | 断面から肉厚と展開長を測る / Measure wall thickness and developed length |
 | [`SELECT_FAMILY.md`](SELECT_FAMILY.md) | 「選ぶ」op の棚卸し(HALCON 25.05 の `select_…` 27 個) |
 | [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) | Speed-condition guide |
 | [`SPEED_GUIDE.md`](SPEED_GUIDE.md) | 速度条件ガイド |
@@ -1135,6 +1136,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | Windows のトラブルシューティング |
 | [`TYPE_CONNECTIVITY.md`](TYPE_CONNECTIVITY.md) | 型のつながり ―― 全型の役割と処置 |
 | [`UNIFIED_API_REQUIREMENTS.en.md`](UNIFIED_API_REQUIREMENTS.en.md) | Fullseye Unified Interface — Requirements Specification (v0.1, 2026-08-18) |
+| [`UPGRADE_2_0.md`](UPGRADE_2_0.md) | What changes in 2.0.0 |
 | [`VALIDATION_CONTRIBUTING.en.md`](VALIDATION_CONTRIBUTING.en.md) | Reporting validation on real hardware or real data |
 | [`VIEWER_PROTOCOL.md`](VIEWER_PROTOCOL.md) | How one talks to the result windows |
 | [`WINDOW_KINDS.md`](WINDOW_KINDS.md) | The kinds of windows, and how to add one |

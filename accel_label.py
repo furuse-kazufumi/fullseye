@@ -694,7 +694,7 @@ def _moment_feature(metric):
 
 
 class _Props:
-    """regionprops の向き・軸長・面積だけを、外接矩形の局所座標のモーメント(GPU)から作る。"""
+    """外接矩形の GPU モーメントから軸長と面積を得る / Axis lengths and area from the GPU moments."""
 
     def __init__(self, big_i):
         from skimage import measure as skm
@@ -704,20 +704,21 @@ class _Props:
         mu = _moments_raw_central(crop)          # 局所座標・重心は生のモーメントから(regionprops と同じ)
         T = skm.inertia_tensor(np.zeros((2, 2)), mu, spacing=(1.0, 1.0))
         ev = skm.inertia_tensor_eigvals(np.zeros((2, 2)), mu=mu, T=T)
-        self.moments_central = mu
-        self.inertia_tensor = T
         self.axis_major_length = 4 * np.sqrt(ev[0])
         self.axis_minor_length = 4 * np.sqrt(ev[-1])
-        a_, b_, _b, c_ = T.flat
-        if a_ - c_ == 0:
-            self.orientation = np.pi / 4.0 if b_ < 0 else -np.pi / 4.0
-        else:
-            self.orientation = 0.5 * np.arctan2(-2 * b_, c_ - a_)
+
+
+def _axis_props(big_i):
+    """GPU で選んだ成分を CPU と同じ演算順序で測る / Measure the GPU-selected component in CPU order."""
+    from backends_auto import _region_props
+
+    r0, r1, c0, c1 = _bbox(big_i)
+    return _region_props(big_i[r0:r1 + 1, c0:c1 + 1].cpu().numpy())
 
 
 def _orientation(big_i, a, b):
-    from backends_auto import _orientation01     # the CPU op's own rule (1 folds to 0, no axis gives 0.5)
-    return np.float64(_orientation01(_Props(big_i)))
+    from backends_auto import _orientation01
+    return np.float64(_orientation01(_axis_props(big_i)))
 
 
 def _eccentricity(big_i, a, b):
@@ -728,10 +729,11 @@ def _eccentricity(big_i, a, b):
 
 def _elliptic_axis(big_i, a, b):
     import backends_auto as A
-    return A._ellipse_axes(_Props(big_i))
+    return A._ellipse_axes(_axis_props(big_i))
 
 
-#: GPU の上で計算する形の特徴(残り 3 op は凸包・最大弦・モーメント矩形の重ね合わせで、CPU の式のまま)。
+#: GPU で最大成分を選ぶ形の特徴。向きと楕円は CPU と同じ順でモーメントを計算する。
+#: Shape features with GPU component selection. The two angle ops share CPU moment evaluation.
 GPU_SHAPE_FEATURES = {
     "circularity": _circularity, "roundness": _roundness, "contlength": _contlength,
     "compactness": _compactness, "classify_shape": _classify_shape, "height_width_ratio": _height_width_ratio,

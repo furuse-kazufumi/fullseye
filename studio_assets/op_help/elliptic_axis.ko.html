@@ -12,8 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/elliptic_axis.chain.jpg">elliptic_axis: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>영역의 등가 타원(관성 모멘트가 같은 타원)의 <code style="color:#22d3bf">(Ra, Rb, Phi)</code>를 <code style="color:#22d3bf">match</code> 정렬의 3성분 벡터로 반환한다 —— <code style="color:#22d3bf">Ra</code>/<code style="color:#22d3bf">Rb</code>는 장반축과 단반축(<b>화소</b>), <code style="color:#22d3bf">Phi</code>는 주축의 각(라디안, 열 축에서 반시계 방향). HALCON의 <code style="color:#22d3bf">elliptic_axis</code>(Calculate the parameters of the equivalent ellipse.)와 같은 세 값이다.</p>
+<p>Phi는 화소에서 측정한 각도다. 이차 모멘트가 등방성이면 대체값 π/4를 반환한다.</p>
 <p>★2026-09-26까지는 <code style="color:#22d3bf">Ra/Rb</code>(= <b>다른 연산자 <code style="color:#22d3bf">eccentricity</code>의 출력</b> Anisometry)를 10으로 나눈 스칼라 1개를 반환하고 있었다 — 이름이 약속하는 양이 아니었다. docs/hardening/halcon-named-shape-factors.md.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
+<p>정사각형처럼 이차 모멘트가 같은 모양에는 주축이 없다. 원에 가까운 모양의 각도는 화소 배열에 좌우된다. 짧은 반지름 10 px, 축비 1.05인 타원에서는 20번에 1번꼴로 10도 넘게 어긋난다.</p>
 <p><b>같은 어간의 다른 op</b>: <code style="color:#22d3bf">xg_elliptic_axis</code> 는 입출력 타입이 다른 별개의 처리이며, 이름만 비슷하다(<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>

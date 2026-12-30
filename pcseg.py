@@ -651,7 +651,10 @@ def centroid(points) -> np.ndarray:
 @_no_masked
 def principal_axes(points):
     """PCA of the cloud. Returns ``(eigvals (3, descending), eigvecs (3,3 columns))``
-    — the object's principal directions and their spread, e.g. for coarse pose."""
+    — the object's principal directions and their spread, e.g. for coarse pose.
+    Eigenvectors within a repeated eigenspace can have any orthonormal basis.
+    固有値が重複する空間では、固有ベクトルの向きは一意でない。
+    """
     P = _pts3(points)
     if P.shape[0] < 2:
         raise ValueError("need >= 2 points")

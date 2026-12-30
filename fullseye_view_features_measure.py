@@ -39,7 +39,8 @@ COLUMNS = {c.key: c for c in (
     _c("area", "shape", 2, "blob2d.blob_features", "number of pixels", whole=True),
     _c("rect_length", "shape", 1, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box", least=3),
     _c("rect_width", "shape", 1, "realrun.hull.smallest_rectangle2", "short side of the smallest rotated box", least=3),
-    _c("orientation_deg", "shape", 0, "realrun.region.moments", "main axis of the second moments, counter-clockwise from the x axis", "°", least=3),
+    _c("orientation_deg", "shape", 0, "realrun.region.moments", "main axis of the sampled second moments, counter-clockwise from the x axis. "
+       "For nearly equal moments, pixel placement can determine the angle", "°", least=3),
     _c("perimeter", "shape", 1, "blob2d.blob_features", "length of the outline by the formula of Crofton in 4 directions, holes included", least=3),
     _c("circularity", "shape", 0, "blob2d.blob_features", "4 pi area / perimeter^2, at most 1", least=9),
     _c("convexity", "shape", 0, "realrun.hull.convexity", "area / area of the convex hull of the pixel squares"),

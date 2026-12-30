@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # orientation_xld — 2D `features` op
@@ -39,6 +39,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 orientation of contours or polygons.）は同じ向きの角をラジアンで -π..π に返す
 (最遠点で向きを決める)ので、ここは 180 度で畳んで [0,1) に正規化した版。
 
+輪郭点に当てた楕円の両軸が等しいか近いと、点の刻みや丸めで角度が変わる。
+
 ★2026-11-03 まで ``cv2.fitEllipse`` の角をそのまま使っていて、**短軸の、画面上で時計回りの角**
 (= 90 - θ)を返していた(反時計回り 20 度の棒で 0.389 = 70 度、45 度だけ偶然一致)。
 
@@ -46,6 +48,8 @@ orientation of contours or polygons.）は同じ向きの角をラジアンで -
 矩形など)では楕円が決まらないので、囲む面積のモーメントから求める。
 
 ``a``, ``b`` は未使用。
+
+円や正方形の輪郭には主軸が無く、角度は頂点の並びだけで決まる。二つの半径が近い時は角度を使わない。 The outline of a disc or a square has no main axis: its angle comes from the order and position of the vertices alone. Do not use the angle when the two radii are nearly equal.
 
 ## 詳しい使い方ガイド
 

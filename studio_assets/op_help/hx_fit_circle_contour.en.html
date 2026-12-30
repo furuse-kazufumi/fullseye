@@ -11,7 +11,7 @@
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_circle_contour.chain.jpg">hx_fit_circle_contour: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Fit a circle to the contour points by the algebraic (Kåsa) method and return the fit residual (RMS) — small = close to a circle.</p>
+<p>Radial RMS residual of the Kåsa circle fit divided by the longer image side and capped at 1. The output measures fit error.</p>
 <p>Pools the points of all contours, fits a circle with Kåsa&#x27;s algebraic method (solve <code style="color:#22d3bf">[x, y, 1]·sol = x^2 + y^2</code> by least squares; centre <code style="color:#22d3bf">(sol0/2, sol1/2)</code>, radius <code style="color:#22d3bf">sqrt(sol2 + cx^2 + cy^2)</code>), and returns the RMS of the difference between each point&#x27;s distance from the centre and the radius, divided by <code style="color:#22d3bf">max(H, W)</code> and capped at 1, as <code style="color:#22d3bf">np.float64</code>. The circle parameters themselves are not returned.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there are fewer than 3 points (indistinguishable from a perfect circle). If the value under the radius square root is negative, the radius is treated as 0.</p>

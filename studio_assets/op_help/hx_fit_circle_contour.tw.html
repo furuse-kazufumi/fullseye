@@ -11,7 +11,7 @@
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_circle_contour.chain.jpg">hx_fit_circle_contour: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>用 Kåsa 代數法對 contour 點擬合圓,回傳擬合殘差(RMS)(越小越接近圓)。</p>
+<p>Kåsa 圓擬合的徑向 RMS 殘差除以影像長邊，上限為 1。輸出為擬合誤差。</p>
 <p>把全部 contour 的點合在一起,用 Kåsa 代數法(以最小平方求解 <code style="color:#22d3bf">[x, y, 1]·sol = x^2 + y^2</code>,中心 <code style="color:#22d3bf">(sol0/2, sol1/2)</code>,半徑 <code style="color:#22d3bf">sqrt(sol2 + cx^2 + cy^2)</code>)擬合圓,把各點到中心的距離與半徑之差的 RMS 除以 <code style="color:#22d3bf">max(H, W)</code>,以 1 飽和截頂後作為 <code style="color:#22d3bf">np.float64</code> 回傳。不回傳圓的參數本身。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 點少於 3 個時為 0.0(與完美的圓無法區分)。半徑根號內為負時按半徑 0 處理。</p>

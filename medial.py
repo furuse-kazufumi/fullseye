@@ -58,7 +58,7 @@ def _as_binary_volume(vol, name="vol"):
 
 
 def distance_ridge(vol, min_radius=0.0):
-    """EDT のリッジ(距離場の局所極大)を medial として抽出。返り値 (ridge_mask, edt)。
+    """EDT の単位はボクセル間隔。 EDT のリッジ(距離場の局所極大)を medial として抽出。返り値 (ridge_mask, edt)。
 
     各前景 voxel の EDT を計算し、**26 近傍の局所極大**(自分の EDT が周囲 26 voxel の最大以上)を
     medial とみなす。この基準は物体の局所次元に応じて自然に次元を出し分ける:
@@ -76,6 +76,9 @@ def distance_ridge(vol, min_radius=0.0):
         ridge_mask (bool 3D): medial voxel。
         edt (float64 3D): 各 voxel の背景までのユークリッド距離(= 局所半径)。配列外は
             背景として扱う。Outside the array is background for the EDT.
+
+
+    EDT is in voxel spacings.
     """
     mask = _as_binary_volume(vol)
     min_radius = require_positive_finite(min_radius, "min_radius", "distance_ridge", allow_zero=True)

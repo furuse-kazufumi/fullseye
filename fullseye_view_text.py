@@ -31,6 +31,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 from typing import NamedTuple
 
 import numpy as np
@@ -3673,6 +3674,75 @@ def _whole(arrays):
     return True
 
 
+#: Qt lays out a whole line at once, and the time grows faster than its length: 1 MB without a line end took a minute. A longer line than this stands
+#: in pieces, and ``CUT`` (two signs without width that the text itself does not have, see :func:`mark_for`) at the end of a piece says that the line goes on. What is copied or saved has no trace of it.
+PIECE, CUT = 4096, "\u2060\u2060"
+
+
+def mark_for(text):
+    """What says in this text that a line goes on: a sign without width that is not in it. ``""`` = it has them all, and nothing is cut."""
+    if len(text) <= PIECE:
+        return ""
+    whole = html.unescape(text) if "&" in text else text
+    return next((sign * 2 for sign in "\u2060\u2063\u2064\u2062\u2061" if sign not in whole), "")
+
+
+def in_pieces(text, column=0, cut=CUT):
+    """``(text, column)``: *text* with ``CUT`` and a line end wherever a line would be longer than ``PIECE``; *column*: how much of its first
+    line stands there already, and the same for what follows."""
+    if not cut or column + len(text) <= PIECE:
+        end = text.rfind("\n")
+        return text, len(text) - end - 1 if end >= 0 else column + len(text)
+    out = []
+    for i, line in enumerate(text.split("\n")):
+        column, at, parts = 0 if i else column, 0, []
+        while column + len(line) - at > PIECE:
+            end = at + PIECE - column
+            blank = line.rfind(" ", max(at, end - PIECE // 8), end)
+            end = blank + 1 if blank >= 0 else end
+            while end < len(line) and end > at + 1 and (unicodedata.combining(line[end]) or line[end] in "\u200d\ufe0f" or line[end - 1] == "\u200d"):
+                end -= 1
+            parts.append(line[at:end])
+            at, column = end, 0
+        parts.append(line[at:])
+        column += len(line) - at
+        out.append((cut + "\n").join(parts))
+    return "\n".join(out), column
+
+
+def html_in_pieces(page, cut=CUT):
+    """The same for HTML that is only shown: a paragraph longer than ``PIECE`` gets ``CUT`` and a line break; the tags stay as they are."""
+    if not cut or len(page) <= PIECE:
+        return page
+    out, column = [], 0
+    for part in re.split("(<[^>]*>)", page):
+        if part.startswith("<"):
+            column = column if re.match("</?(?:a|b|i|s|u|em|strong|code|span|font|del|sub|sup|img)\\b", part) else 0
+        elif part:
+            made, column = in_pieces(html.unescape(part), column, cut)
+            part = html.escape(made, quote=False).replace(cut + "\n", cut + "<br>") if cut in made else part
+        out.append(part)
+    return "".join(out)
+
+
+def html_whole(page, cut=CUT):
+    """HTML of Qt without the pieces, for the clipboard and for files."""
+    return re.sub(cut + "((?:</span>)?)</p>\\s*<p[^>]*>", "\\1", page.replace(cut + "<br />", "")).replace(cut, "") if cut and cut in page else page
+
+
+def _labels(ticks, low, high):
+    """``(labels, factor)`` for positions on an even axis."""
+    top = max(abs(low), abs(high))
+    power = 0 if 1e-2 <= top < 1e5 else 3 * math.floor(math.log10(top) / 3)
+    values = ticks / 10.0 ** power
+    step = float(np.min(np.diff(values))) if len(values) > 1 else abs(float(values[0])) or 1.0 if len(values) else 1.0
+    digits = max(0, min(9, -math.floor(math.log10(step) + 1e-9)))
+    if digits < 9 and np.any(np.abs(np.round(values, digits) - values) > 1e-6 * step):
+        digits += 1
+    small = str.maketrans("-0123456789", "\u207b\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
+    return [shown_number(float(v), digits) for v in values], "\u00d710" + str(power).translate(small) if power else ""
+
+
 def _axis(low, high, count, log, whole=False):
     """``(positions, labels, factor)`` of the ticks; *factor* is written at the end of the axis when the numbers are long."""
     from annotate import nice_ticks
@@ -3685,15 +3755,15 @@ def _axis(low, high, count, log, whole=False):
     ticks = nice_ticks(low, high, max(2, count))
     if whole and np.count_nonzero(ticks == np.round(ticks)) > 1:
         ticks = ticks[ticks == np.round(ticks)]
-    top = max(abs(low), abs(high))
-    power = 0 if 1e-2 <= top < 1e5 else 3 * math.floor(math.log10(top) / 3)
-    values = ticks / 10.0 ** power
-    step = float(np.min(np.diff(values))) if len(values) > 1 else abs(float(values[0])) or 1.0 if len(values) else 1.0
-    digits = max(0, min(9, -math.floor(math.log10(step) + 1e-9)))
-    if digits < 9 and np.any(np.abs(np.round(values, digits) - values) > 1e-6 * step):
-        digits += 1
-    small = str.maketrans("-0123456789", "\u207b\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079")
-    return ticks, [shown_number(float(v), digits) for v in values], "\u00d710" + str(power).translate(small) if power else ""
+    labels, factor = _labels(ticks, low, high)
+    if len(set(labels)) < len(labels):                           # 1e12 and a little: the same digits everywhere, so a base and the difference
+        unit = 10.0 ** (math.ceil(math.log10(float(ticks[-1] - ticks[0]))) + 1)
+        base = float("%.15g" % (math.floor(low / unit) * unit))
+        rest = np.array([float("%.6g" % (t - base)) for t in ticks])
+        if len(set(rest.tolist())) == len(rest):
+            labels, factor = _labels(rest, float(rest[0]), float(rest[-1]))
+            factor = (factor + " " if factor else "") + ("+" if base >= 0 else "\u2212") + "%.15g" % abs(base)
+    return ticks, labels, factor
 
 
 _SECONDS = (1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800, 1209600)
@@ -4643,6 +4713,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
                 self.stack.addWidget(view)
             box.addWidget(self.stack, 1)
             self.source, self.form, self.end_style, self.blocks, self.resting = "", "", PLAIN, [], 0
+            self.cut = ""                                        # see mark_for
             return self.page
 
         def make_actions(self):
@@ -4667,11 +4738,13 @@ def text_pane(QtWidgets, QtGui, QtCore):
             same = keep and old is not None and form == self.form
             grown = same and bool(self.source) and text.startswith(self.source)
             alike = same and text[:200].split("\n")[0] == self.source[:200].split("\n")[0]
-            if grown and form == "ansi":
-                self.end_style = self.add_lines(self.lines.document(), text[len(self.source):], self.look, self.end_style)
+            cut = mark_for(text)
+            if grown and form == "ansi" and (cut == self.cut or not self.cut and len(self.source) <= PIECE):
+                self.cut = cut
+                self.end_style = self.add_lines(self.lines.document(), text[len(self.source):], self.look, self.end_style, self.cut)
                 self.source = text
             else:
-                self.source, self.form = text, form
+                self.source, self.form, self.cut = text, form, cut
                 self.blocks = markdown_blocks(_with_tags(text)) if form == "markdown" else []
                 self.canvas = self.page if form == "markdown" else self.lines
                 self.setFocusProxy(self.canvas)
@@ -4702,23 +4775,24 @@ def text_pane(QtWidgets, QtGui, QtCore):
             self.lines.clear()
             if self.form == "markdown":
                 self.page.document().setIndentWidth(round(22 * self.zoom))
-                self.page.setHtml(web_text(self.blocks, look))
+                self.page.setHtml(html_in_pieces(web_text(self.blocks, look), self.cut))
             else:
                 self.page.clear()
                 self.lines.setTabStopDistance(8 * QtGui.QFontMetricsF(self.lines.font()).horizontalAdvance("0"))
-                self.end_style = self.add_lines(self.lines.document(), self.source, look, PLAIN)
+                self.end_style = self.add_lines(self.lines.document(), self.source, look, PLAIN, self.cut)
 
         @staticmethod
-        def add_lines(document, text, look, style):
+        def add_lines(document, text, look, style, cut=""):
             """Append the output of a program; returns the colours that stay switched on."""
             runs, style = ansi_runs(text, style)
             cursor = QtGui.QTextCursor(document)
             cursor.movePosition(Move.End)
             cursor.beginEditBlock()
-            formats = {}
+            formats, column = {}, 0
             for piece, one in runs:
                 if one not in formats:
                     formats[one] = _char_format(QtGui, one, look)
+                piece, column = in_pieces(piece, column, cut)
                 cursor.insertText(piece, formats[one])
             cursor.endEditBlock()
             return style
@@ -4740,7 +4814,14 @@ def text_pane(QtWidgets, QtGui, QtCore):
                 bar.setValue(0)
             elif word.isdigit() and int(word) > 0:
                 document = self.canvas.document()
-                self.canvas.setTextCursor(QtGui.QTextCursor(document.findBlockByNumber(min(int(word), document.blockCount()) - 1)))
+                block, left = document.begin(), int(word) - 1    # lines count, not the pieces of a long one
+                if not self.cut or self.cut not in self.source_pieces():
+                    block = document.findBlockByNumber(min(int(word), document.blockCount()) - 1)
+                else:
+                    while left > 0 and block.next().isValid():
+                        left -= not block.text().endswith(self.cut)
+                        block = block.next()
+                self.canvas.setTextCursor(QtGui.QTextCursor(block))
                 self.canvas.ensureCursorVisible()
             else:
                 raise ValueError('at is the number of a line, "start" or "end"')
@@ -4763,7 +4844,14 @@ def text_pane(QtWidgets, QtGui, QtCore):
 
         # -- facts ---------------------------------------------------------------------------- #
         def selected(self):
-            return self.canvas.textCursor().selectedText().replace("\u2029", "\n").replace("\u2028", "\n")
+            return self.without_cuts(self.canvas.textCursor().selectedText().replace("\u2029", "\n").replace("\u2028", "\n"))
+
+        def without_cuts(self, text):
+            return text.replace(self.cut + "\n", "").replace(self.cut, "") if self.cut else text
+
+        def source_pieces(self):
+            """The text as it stands in the window: a very long line in pieces, each but the last with ``CUT`` at its end."""
+            return "" if self.form == "markdown" or len(self.source) <= PIECE else self.lines.toPlainText()
 
         def describe(self):
             if self.item is None:
@@ -4801,9 +4889,9 @@ def text_pane(QtWidgets, QtGui, QtCore):
             document.setDefaultFont(font)
             if web:
                 document.setIndentWidth(round(22 * look.zoom))
-                document.setHtml(web_text(self.blocks, look))
+                document.setHtml(html_in_pieces(web_text(self.blocks, look), self.cut))
             else:
-                self.add_lines(document, self.source if part is None else "\n".join(self.source.split("\n")[part[0]:part[1]]), look, PLAIN)
+                self.add_lines(document, self.source if part is None else "\n".join((self.source_pieces() if self.cut and self.cut in self.source_pieces() else self.source).split("\n")[part[0]:part[1]]), look, PLAIN, self.cut)
                 room = QtGui.QTextBlockFormat()
                 room.setLineHeight(self.lines.airy.air, QtGui.QTextBlockFormat.LineHeightTypes.LineDistanceHeight.value)
                 cursor = QtGui.QTextCursor(document)
@@ -4812,7 +4900,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
             return document
 
         def plain(self):
-            return plain_blocks(self.blocks) if self.form == "markdown" else self.lines.toPlainText()
+            return plain_blocks(self.blocks) if self.form == "markdown" else self.without_cuts(self.lines.toPlainText())
 
         def web(self, everything=False):
             """The selected part, or everything, as HTML for a white page."""
@@ -4824,7 +4912,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
                 cursor.setPosition(min(chosen.position(), last), Mode.KeepAnchor)
             else:
                 cursor.select(QtGui.QTextCursor.SelectionType.Document)
-            return cursor.selection().toHtml()
+            return html_whole(cursor.selection().toHtml(), self.cut)
 
         def fill(self, data, word):
             chosen = self.selected()
@@ -5368,7 +5456,9 @@ def table_pane(QtWidgets, QtGui, QtCore):
             names, count = [table.names[c] if c >= 0 else "result" for c in columns[:12]], len(rows) * len(columns) - len(missing)
             words = "row%s %s, column%s %s%s" % ("" if len(rows) == 1 else "s", ", ".join(str(r + 1) for r in rows[:12].tolist()) + (", ..." if len(rows) > 12 else ""),
                                                  "" if len(columns) == 1 else "s", ", ".join(names), " (%d cells)" % count if count > 1 else ", value %s" % values[0][0])
-            return {"words": words, "rows": [int(r) + 1 for r in rows[:50]], "columns": names, "values": values}
+            found = table.reason(int(rows[0]), columns[0]) if count == 1 and columns[0] >= 0 else None
+            why = {"why": found[0] % found[1:] if "%s" in found[0] else found[0]} if found else {}      # in English: for the program
+            return {"words": words, "rows": [int(r) + 1 for r in rows[:50]], "columns": names, "values": values, **why}
 
         def data(self):
             table = self.table

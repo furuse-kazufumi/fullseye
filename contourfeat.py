@@ -445,7 +445,8 @@ def contour_features(contour: dict, names: Union[str, Iterable[str], None] = Non
     -------
     dict
         Name → array with one entry per contour. A value that does not exist is ``nan``: an open contour has no area,
-        a circle has no direction. ``closed`` and ``crosses_itself`` are yes/no, ``points`` is a whole number.
+        an exact circle has no direction. The outline of a disc or a square on a pixel grid can still have an angle that
+        comes only from the pixels; do not use it when the two axes are almost equally long. ``closed`` and ``crosses_itself`` are yes/no, ``points`` is a whole number.
         No contours in ``cs`` give an empty table.
 
     Examples

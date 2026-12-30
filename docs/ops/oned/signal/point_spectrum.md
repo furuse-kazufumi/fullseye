@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_web_roll_periodicity, type_connectivity_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # point_spectrum — ONED `signal` op
@@ -80,7 +80,7 @@ one point is not a weak measurement, it is not a measurement.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](spectrogram_calibrated.md)
 
 ## 同カテゴリ(`signal`)
 

@@ -652,7 +652,7 @@ def _occlusion_breaks(p0, h, e, corners) -> list:
 
 
 def occlusion_reveal_distance(ego_xy, ego_heading: float, parked_box, emerge_xy) -> float:
-    """路肩駐車車両(向きつきの箱)の陰にある点 ``emerge_xy`` が、自車の目から **初めて見える** ときの縦距離。
+    """距離の単位はメートル [m]。 路肩駐車車両(向きつきの箱)の陰にある点 ``emerge_xy`` が、自車の目から **初めて見える** ときの縦距離。
 
     自車の目は p(s) = ego_xy + s h(h = (cos ψ, sin ψ)、s ≥ 0 = 前進量)を動く。視線 = 線分 p(s) → e が箱の内部を
     通らなければ見える。箱は凸なので「見えない s」は区間になり、その端は **視線が箱の角をかすめる** か、進路が箱の辺を
@@ -665,7 +665,10 @@ def occlusion_reveal_distance(ego_xy, ego_heading: float, parked_box, emerge_xy)
     どこまで進んでも見えない(e が箱の内部)なら ``inf``。d が負(見えた時には既に e を通り過ぎている)もそのまま返す。
     角をかすめる視線は「見える」(箱を 1e-9 相対だけ縮めて判定し、浮動小数の揺れで判定が割れないようにする)。
 
-    **Raises** ``ValueError``: 形・非有限・寸法 ≤ 0。"""
+    **Raises** ``ValueError``: 形・非有限・寸法 ≤ 0。
+
+    Distance is in metres [m].
+    """
     op = "occlusion_reveal_distance"
     p0 = _xy(ego_xy, "ego_xy", op)
     psi = _finite(ego_heading, "ego_heading", op)
@@ -726,7 +729,7 @@ def occlusion_visible_intervals(ego_xy, ego_heading: float, parked_box, emerge_x
 
 
 def occlusion_safe_speed(d, *, reaction: float, brake: float):
-    """見えた瞬間から距離 d 以内に止まれる最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。
+    """速度の単位はメートル毎秒 [m/s]。 見えた瞬間から距離 d 以内に止まれる最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。
 
     v ρ + v²/(2b) = d(空走 + 制動。``rsssafety.rss_stopping_distance(v, ρ, accel=0, brake=b)`` と同じ式)を v について
     解いた正の根。桁落ちを避けて v = 2d / (ρ + sqrt(ρ² + 2d/b)) で計算する(ρ = 0 で sqrt(2 b d))。
@@ -737,6 +740,9 @@ def occlusion_safe_speed(d, *, reaction: float, brake: float):
     **Raises** ``ValueError``: reaction < 0、brake ≤ 0、d が非有限(inf は許して inf を返す)。
 
     空の入力(``d`` が 0 要素)は ValueError。
+
+
+    Velocity is in metres per second [m/s].
     """
     if (len(d) if isinstance(d, (list, tuple)) else np.asarray(d).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("occlusion_safe_speed: d is empty — pass at least one element")

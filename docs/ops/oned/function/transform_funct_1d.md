@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [gallery_oned_audio_funct]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # transform_funct_1d — ONED `function` op
@@ -46,7 +46,7 @@ Empty input (``y`` with 0 elements) returns an empty result (reason: a 1-D funct
 
 ## 型が繋がる次の op(`pairs` を入力に取れる)
 
-[whiten_by_psd](../matched/whiten_by_psd.md) · [chirp_mass_from_track](../matched/chirp_mass_from_track.md) · [matched_filter_snr](../matched/matched_filter_snr.md) · [optimal_snr](../matched/optimal_snr.md)
+[signal_level_intervals](../signal/signal_level_intervals.md) · [whiten_by_psd](../matched/whiten_by_psd.md) · [chirp_mass_from_track](../matched/chirp_mass_from_track.md) · [matched_filter_snr](../matched/matched_filter_snr.md) · [optimal_snr](../matched/optimal_snr.md)
 
 ## 同カテゴリ(`function`)
 

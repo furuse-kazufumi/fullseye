@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_peg_insertion_tactile]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # contact_radius_fit_pixelwise — DRIVE `tacsim` op
@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-接触半径を**画素ごと**の半径方向スロープに Hertz のスロープ模型 dh/dr(r; a) を連続の a で当てて読む(:func:`contact_radius_fit`
+接触半径の単位は m。 接触半径を**画素ごと**の半径方向スロープに Hertz のスロープ模型 dh/dr(r; a) を連続の a で当てて読む(:func:`contact_radius_fit`
 のビンを使わない版。``a0`` はその粗い値)。
 
 :func:`contact_radius_fit` は半径ビン(幅 = 画素ピッチ)の平均に当てるので、a が画素ピッチをまたぐたびに偏りの符号が変わる
@@ -29,6 +29,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 画素と縁の位置関係で値が揺れ、残すと a が画素ピッチの周期で揺れる。SSE(a) を黄金分割(初期区間 [0.8, 1.2]·a0、40 回)で最小化。
 ``centre_xy`` は既知の中心 (x, y)、単位 m。返り ``a``・``delta`` = a²/R・``rms``(スロープの残差)・``n``(使った画素数)。
 **Raises** ``ValueError``: R, a0 ≤ 0、形が合わない、使える画素が 16 未満。
+
+Contact radius is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

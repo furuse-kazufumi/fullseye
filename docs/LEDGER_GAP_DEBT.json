@@ -4,7 +4,7 @@
  "counts": {
   "description": 0,
   "empty_input": 0,
-  "dead_knob": 608
+  "dead_knob": 614
  },
  "debt": {
   "description": {},
@@ -86,6 +86,9 @@
    "bus_departure_yield_check.merge_time": "other",
    "cad_defect_to_cad.min_pixels": "size_or_count",
    "cad_surface_to_pixel.depth_tol": "tolerance_or_iterations",
+   "calibrate_sound_pressure.clip_level": "size_or_count",
+   "calibrate_sound_pressure.min_tone_snr_db": "size_or_count",
+   "calibrate_sound_pressure.max_gain_spread_db": "size_or_count",
    "camera_perceiver.fps": "other",
    "camera_perceiver.pixel_noise": "other",
    "camera_perceiver.slack_margin": "other",
@@ -500,6 +503,8 @@
    "sheen_shade.exponent": "degenerate_output",
    "sight_stop_speed.g": "other",
    "sigma_clip_stack.iters": "tolerance_or_iterations",
+   "signal_level_intervals.min_duration": "size_or_count",
+   "signal_level_intervals.max_gap": "size_or_count",
    "signed_surface_distance.k": "degenerate_output",
    "sinkhorn.n_iter": "tolerance_or_iterations",
    "sinkhorn.tol": "tolerance_or_iterations",
@@ -515,6 +520,7 @@
    "smooth_flow.n_iter": "degenerate_output",
    "snake_evolve.gvf_mu": "other",
    "spectrogram.rate": "other",
+   "spectrogram_calibrated.db_floor": "other",
    "specular_coefficient_map.max_rank_ratio": "size_or_count",
    "specular_coefficient_map.max_negative_frac": "size_or_count",
    "specular_diffuse_split.max_rank_ratio": "size_or_count",

@@ -1070,7 +1070,7 @@ def _all_pts(v):
 
 
 def _smallest_circle_xld(v, a, b):
-    """全 contour 点の最小包含円(近似=重心中心)の半径を返す(正規化 feature)。
+    """輪郭点の重心を中心とする包含円の半径を、画像の長辺で割って返す。
 
     contour dict の全 contour の点をまとめ、点の平均(重心)を中心として最も遠い点までの距離 ``r`` を求め、
     ``r / max(H, W)`` を ``np.float64`` で返す。真の最小包含円(中心も最適化)ではなく「重心を中心とする包含円」の
@@ -1266,7 +1266,7 @@ def _gen_parallel_contour_xld(v, a, b):
 
 # ── 第 9 バッチ: XLD contour への形状フィット(contour -> feature)──────────────── #
 def _fit_circle_contour_xld(v, a, b):
-    """Kåsa 代数法で contour 点に円を当て、フィット残差(RMS)を返す(小=円に近い)。
+    """Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 で切って返す。円の半径は出力しない。
 
     全 contour の点をまとめ、Kåsa の代数法(``[x, y, 1]·sol = x^2 + y^2`` を最小二乗で解き、中心
     ``(sol0/2, sol1/2)``、半径 ``sqrt(sol2 + cx^2 + cy^2)``)で円を当て、各点の中心からの距離と半径の差の RMS を
@@ -1885,7 +1885,7 @@ def _distance_pr(v, a, b):
 
 
 def _distance_sc(v, a, b):
-    """水平線分(行 a*H)から contour までの最小距離(feature)。
+    """水平線（行 a*H）から輪郭の頂点までの最小縦距離を画像の高さで割り、1 で切る。
 
     行 ``a*H`` の水平線から、全 contour の頂点までの縦方向の距離 ``|row - a*H|`` の最小値を ``max(H, 1)`` で割って
     1 で頭打ちした ``np.float64`` で返す。列は見ないので、線分は画像の幅いっぱいに伸びる水平線として扱う。

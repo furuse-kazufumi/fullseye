@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # length_xld — 2D `features` op
@@ -33,11 +33,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-すべての輪郭の線分長(隣接点間のユークリッド距離)を合計した総延長。
+すべての輪郭の線分長(隣接点間のユークリッド距離)を合計した総延長 [px]。
 複数の輪郭がある場合はまとめて加算する。HALCON の ``length_xld``（Length
 of contours or polygons.）に相当。
 
-``a``, ``b`` は未使用。
+``a``, ``b`` は未使用。 The total length is in pixels.
 
 ## 詳しい使い方ガイド
 

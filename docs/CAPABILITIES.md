@@ -1190,7 +1190,7 @@ Si 上の SiO₂・Si₃N₄、コート、AR 膜の膜厚は、反射スペク�
 
 包絡スペクトル・ケプストラム・オクターブ帯域・軸受の特徴周波数など、回転機械の診断に使う量を出します。周波数は幾何から先に計算できるので、**どのピークを見るべきかを測る前に決められます**。
 
-使う op: `signal_features`, `envelope_spectrum`, `bearing_defect_frequencies`, `octave_spectrum`, `spectrum`
+使う op: `signal_features`, `envelope_spectrum`, `bearing_defect_frequencies`, `octave_spectrum`, `spectrum`, `read_wav_channels`, `spectrogram_calibrated`, `calibrate_sound_pressure`, `signal_level_intervals`
 
 推奨パイプライン: [`spectral_kurtosis`](ops/acoustics/bearing/spectral_kurtosis.md) → [`envelope_spectrum`](ops/acoustics/bearing/envelope_spectrum.md) → [`bearing_defect_frequencies`](ops/acoustics/bearing/bearing_defect_frequencies.md)
 
@@ -1200,7 +1200,7 @@ Si 上の SiO₂・Si₃N₄、コート、AR 膜の膜厚は、反射スペク�
 
 実寸校正: サンプル率 `rate` [Hz] を必ず渡す。軸受の特徴周波数は回転数 [rpm] と幾何から `bearing_defect_frequencies` が先に出す。
 
-動く例: `poc_bearing_diagnosis`, `poc_rail_corrugation`
+動く例: `poc_bearing_diagnosis`, `poc_rail_corrugation`, `machine_sound_changes`
 
 ## 組み立てる (11)
 

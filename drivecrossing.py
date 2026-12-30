@@ -505,9 +505,12 @@ def crossing_stop_check(trajectory, *, stop_line: float, crossing_start: float, 
 
 # ───────────────────────────── 4. 線路の見通し ─────────────────────────────
 def track_sight_distance(v_train, clear_time, *, margin: float = 0.0):
-    """渡り切る前に列車が着かないために、線路の上で見えていなければならない距離 = v_train · (clear_time + margin)。
+    """距離の単位はメートル [m]。 渡り切る前に列車が着かないために、線路の上で見えていなければならない距離 = v_train · (clear_time + margin)。
 
-    見える距離がこれ以上なら、見えていない列車は渡り切る前に踏切に着かない(到達時刻 = 距離 / 速さ > 渡り切る時間)。配列可。"""
+    見える距離がこれ以上なら、見えていない列車は渡り切る前に踏切に着かない(到達時刻 = 距離 / 速さ > 渡り切る時間)。配列可。
+
+    Distance is in metres [m].
+    """
     op = "track_sight_distance"
     vt = _array(v_train, "v_train", op)
     tc = _array(clear_time, "clear_time", op)
@@ -518,12 +521,15 @@ def track_sight_distance(v_train, clear_time, *, margin: float = 0.0):
 
 
 def sight_triangle_distance(eye_offset: float, eye_distance: float, corner_offset: float, corner_distance: float) -> float:
-    """角の建物があるとき、線路の上でどこまで見えるか(見通しの三角形)。
+    """距離の単位は入力座標と同じ。 角の建物があるとき、線路の上でどこまで見えるか(見通しの三角形)。
 
     線路 = x 軸(y = 0)、道路の中心 = x = 0。目 = (eye_offset, −eye_distance)、建物の角 = (corner_offset, −corner_distance)、
     建物は x ≥ corner_offset かつ y ≤ −corner_distance を占める(角の向こうの側、corner_offset > eye_offset)。
     返り値 = 見える線路の上の最も遠い点の x(道路の中心から)。corner_distance ≥ eye_distance(建物が目より線路寄りに
-    出ていない)なら遮らず ∞。左側は x を反転して同じ式を使う。"""
+    出ていない)なら遮らず ∞。左側は x を反転して同じ式を使う。
+
+    Distance is in the input coordinate units.
+    """
     op = "sight_triangle_distance"
     xe = _finite(eye_offset, "eye_offset", op)
     de = _positive(eye_distance, "eye_distance", op)

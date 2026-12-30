@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_solves_afocal]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # lens_petzval_radius — OPTICS `lenssolve` op
@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-像空間のペッツバール半径: 3 次の像面湾曲を消す像面の曲率半径(``table``)。
+半径の単位は mm。 像空間のペッツバール半径: 3 次の像面湾曲を消す像面の曲率半径(``table``)。
 
 ``R_p = -1 / (n' P)`` with the Petzval sum ``P = sum c (n' - n) / (n n')`` over the refracting surfaces (an ideal lens adds
 nothing, as in ``seidel_coefficients``); for a thin lens of index ``N`` in air this is ``-N f``: the surface bends
@@ -30,6 +30,9 @@ mirror are refused.
 Example::
 
     lens_petzval_radius(lens)["radius"]        # about -n f for a thin lens
+
+
+The radius is in millimetres [mm].
 
 ## ファミリ共通の入力契約(fail-closed)
 

@@ -983,6 +983,7 @@ class PipelineModel:
         self._ctx = None                      # (image version, error policy, fast flag) the cache was built under
         self._fresh: set = set()              # stage indices computed since acknowledge() (UI marker)
         self._last = (0, -1)                  # (stages served from cache, last index reached) of the last call
+        self._told = {}                       # stage index -> notices of its last computation (fullseye/misfit.py)
         self._fail = None                     # (stage index, stage key, image version, exception) of the last failed run
         self._thumbs: dict = {}               # stage index -> (image version, stage key, small uint8 thumb or None, kind)
         self._image = self._snapshot_image(image)
@@ -1254,6 +1255,7 @@ class PipelineModel:
             j = pos[k]
             steps = api._pipeline_steps(prev, [norm[j]], [ops_[j]], True, policy, fast, entry=(j == 0))
             t0 = time.perf_counter()
+            mark = api._bs.mark()
             try:
                 val = next(steps)
             except StopIteration:
@@ -1262,10 +1264,18 @@ class PipelineModel:
                 self._note_failure(k, e)
                 raise
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            self._told[k] = [e for e in api._bs.events_since(mark) if e.get("notice")]
             self._cache_set(k, _stage_key(stages[k]), val, ms)
             self._fresh.add(k)
             prev = val
         self._cache_evict(protect=idx)
+
+    def stage_notices(self, i, lang="en"):
+        """What stage *i* had to say when it was computed: its value is a stand-in because the input was of the wrong form."""
+        if not self._told.get(i) or not self._key_valid(i) or _is_bypassed(self._stages[i]):
+            return []
+        from fullseye.misfit import notes
+        return notes(self._told[i], lang)
 
     def _first_bad_prefix(self, active, policy, v):
         """Index of the first stage whose prefix the pre-run checks refuse (error path only; runs nothing)."""
@@ -11329,7 +11339,8 @@ def build_window(model=None, start_mode="pipeline"):
             tstr += ("  ·  %.1f MB" % (mem / (1024.0 * 1024.0))) if isinstance(mem, int) else ""
             mk = marks[i] if (i < len(marks) and st) else "pending"
             cstr = {"computed": "  ·  ⟳ calc", "cached": "  ·  ↺ cache"}.get(mk, "")
-            warn = st.get("valid") is False
+            told = model.stage_notices(i, _UI_LANG.get("code", "en")) if st else []
+            warn = st.get("valid") is False or bool(told)
             wstr = "  ·  ⚠" if warn else ""
             it = QtWidgets.QListWidgetItem(
                 f"{i + 1}. {name} ({stage_knob_text(name, a, b)})  ->  {summ}{tstr}{cstr}{wstr}"
@@ -11338,12 +11349,12 @@ def build_window(model=None, start_mode="pipeline"):
             row = _op_row(name)
             it.setToolTip(op_tooltip(row) if row else name)
             if warn:                                  # ran, but the result needs a look (a warning, not an error)
-                why = "; ".join(st.get("reasons", []))
+                why = "; ".join(told + list(st.get("reasons", [])))
                 it.setForeground(QtGui.QColor(_C("warn")))
                 it.setToolTip("⚠ result needs review: %s\n(Studio only reports this; the result is shown as computed.)\n\n%s"
                               % (why, it.toolTip()))
                 validity_rows.append({"index": i, "op": name, "severity": "warning", "glyph": "⚠",
-                                      "message": why})
+                                      "message": why, "limit": 400 if told else 160})
             if st.get("kind") == "error":             # mark a stage that raised at runtime: the ERROR colour
                 it.setForeground(QtGui.QColor(_C("err")))
                 it.setToolTip("runtime error: " + truncate(st.get("message", "")))
@@ -11433,7 +11444,7 @@ def build_window(model=None, start_mode="pipeline"):
             it = QtWidgets.QListWidgetItem("%s stage %d (%s): %s"
                                            % (mark, p["index"] + 1,
                                               truncate(p.get("op", "?"), 40),
-                                              truncate(p["message"])))
+                                              truncate(p["message"], p.get("limit", 160))))
             it.setData(QtCore.Qt.UserRole, p["index"])
             it.setForeground(QtGui.QColor(_C("err") if p["severity"] == "error" else _C("warn")))
             problems_list.addItem(it)
@@ -13359,6 +13370,8 @@ def build_window(model=None, start_mode="pipeline"):
         # Run once すると、ライブラリは台帳に記録して sort の既定値を返すが、GUI は「ran … once」としか
         # 言わなかった。結果の窓には**既定値**が映っているので、それを結果だと思わせてはいけない。
         fell = api._bs.events_since(mark)
+        from fullseye.misfit import notes
+        told = "  ·  ".join(notes(fell, _UI_LANG.get("code", "en")))
         title = "%s (a=%.2f, b=%.2f)" % (name, a, b)
         if fell:
             title += " — FALLBACK"
@@ -13372,7 +13385,9 @@ def build_window(model=None, start_mode="pipeline"):
                 # default (current = the resident main window): open a fresh scratch
                 # window so the single-shot preview never clobbers the pipeline result
                 new_graphics_window(pm, title)
-                if fell:
+                if told:
+                    flash("⚠ " + told)
+                elif fell:
                     flash(tr("⚠ %s used a fallback (%s). The window shows the fallback value for this data kind.")
                           % (name, fell[-1]["error"][:110]))
                 else:
@@ -13382,11 +13397,11 @@ def build_window(model=None, start_mode="pipeline"):
                 # repeated Run-once tuning doesn't spawn a new window every time
                 v = _current_view()
                 v.set_pixmap(pm); v.fit(); v.set_data(out)
-                flash(tr("ran %s once → %s (pipeline unchanged)") %
+                flash("⚠ " + told if told else tr("ran %s once → %s (pipeline unchanged)") %
                       (name, tr("Graphics %d") % _current_handle()))
         else:                                   # scalar feature / contour: no raster preview
             d = inspect_result(out)
-            flash(tr("ran %s once → %s (pipeline unchanged)") % (name, d.get("value", d.get("kind", "result"))))
+            flash("⚠ " + told if told else tr("ran %s once → %s (pipeline unchanged)") % (name, d.get("value", d.get("kind", "result"))))
         win._last_run_once = {"op": name, "a": a, "b": b, "result": out}
     win._run_op_once = run_op_once
     win._op_arg_spins = (op_a_spin, op_b_spin)

@@ -1,12 +1,12 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">table_field_signal — REPRCONV <code style="color:#22d3bf">field</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">signal</code></p>
-<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.table_field_signal(table, key)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import reprconv; reprconv.table_field_signal(table, key)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsreprconv.get(&quot;table_field_signal&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.table_field_signal(table, key: &#x27;str&#x27;)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import reprconv; reprconv.table_field_signal(table, key: &#x27;str&#x27;)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsreprconv.get(&quot;table_field_signal&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>표 <code style="color:#22d3bf">table</code> 의 한 칸 → 1-D 배열 <code style="color:#22d3bf">signal</code>. CSV 의 한 열이나 dict 의 계열을 신호 op 에 넘긴다.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
-<p>1-D の有限な数値列であることを確かめる((n,1) / (1,n) は 1-D に直す。それ以外の 2-D は拒否)。</p>
+<p>1-D の有限な数値列であることを確かめる((n,1) / (1,n) は 1-D に直す。それ以外の 2-D は拒否)。Extract a finite, nonempty numeric field as a float64 signal. Row and column vectors are flattened. Missing fields and other shapes raise ValueError.</p>
 <p>Args:</p>
 <p>table: 欄の名前 → 値の dict(<code style="color:#22d3bf">table_read_csv</code> の返りなら <code style="color:#22d3bf">columns</code> から読む)。</p>
 <p>key: 欄の名前。</p>

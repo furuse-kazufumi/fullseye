@@ -28,7 +28,7 @@
     {
       "module": "backend_safe.py",
       "function": "which_outside_cwd",
-      "line": 107,
+      "line": 108,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -37,7 +37,7 @@
     {
       "module": "backend_safe.py",
       "function": "missing_dependency",
-      "line": 136,
+      "line": 137,
       "exception_types": [
         "Exception"
       ],
@@ -48,7 +48,7 @@
     {
       "module": "backend_safe.py",
       "function": "_fmt_exc",
-      "line": 215,
+      "line": 254,
       "exception_types": [
         "Exception"
       ],
@@ -59,7 +59,7 @@
     {
       "module": "backend_safe.py",
       "function": "_warn_if_0_255",
-      "line": 316,
+      "line": 363,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -68,7 +68,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 420,
+      "line": 471,
       "exception_types": [
         "MissingDependencyError"
       ],
@@ -79,7 +79,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 422,
+      "line": 473,
       "exception_types": [
         "Exception"
       ],
@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 778,
+      "line": 829,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -99,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 812,
+      "line": 863,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -110,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 832,
+      "line": 883,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -121,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 868,
+      "line": 919,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -132,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 882,
+      "line": 933,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -152,7 +152,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 701,
+      "line": 702,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -161,7 +161,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 725,
+      "line": 726,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -351,7 +351,7 @@
     {
       "module": "ops.py",
       "function": "_effective_bit_depth",
-      "line": 1514,
+      "line": 1512,
       "exception_types": [],
       "returned_or_assigned": "1.0 / 16.0",
       "classification": "legitimate_empty",
@@ -360,7 +360,7 @@
     {
       "module": "ops.py",
       "function": "_morph",
-      "line": 1591,
+      "line": 1589,
       "exception_types": [
         "fast.cv2.error"
       ],
@@ -371,7 +371,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 2206,
+      "line": 2207,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -380,7 +380,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2548,
+      "line": 2549,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -389,7 +389,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2555,
+      "line": 2556,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -398,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2980,
+      "line": 2981,
       "exception_types": [
         "Exception"
       ],
@@ -409,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2995,
+      "line": 2996,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -420,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3074,
+      "line": 3075,
       "exception_types": [
         "Exception"
       ],
@@ -431,7 +431,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3082,
+      "line": 3083,
       "exception_types": [
         "Exception"
       ],
@@ -442,7 +442,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3371,
+      "line": 3372,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -453,7 +453,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3434,
+      "line": 3435,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -462,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3494,
+      "line": 3495,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -473,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3496,
+      "line": 3497,
       "exception_types": [
         "Exception"
       ],
@@ -484,7 +484,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3541,
+      "line": 3542,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -495,7 +495,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3570,
+      "line": 3571,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -506,7 +506,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3649,
+      "line": 3650,
       "exception_types": [
         "Exception"
       ],

@@ -194,7 +194,10 @@ def fit_line(points) -> dict:
     isotropic and handles vertical lines). Returns a point on the line ``(cy, cx)``,
     a unit direction ``(dy, dx)``, the image-plane angle in degrees (y downward,
     in (-90, 90]), and the RMS orthogonal residual. Raises ``ValueError`` on < 2
-    points or a coincident cluster with no defined direction."""
+    points or a coincident cluster with no defined direction. Nearly equal point
+    spreads give a sampling-dependent line direction.
+    点の広がりがほぼ等しい場合は点の配置で直線の向きが変わる。
+    """
     p = _as_points(points, 2, "points")
     y, x = p[:, 0], p[:, 1]
     # 一致点の判定は座標の大きさに対する相対量(以前は s[0] <= 1e-12 の絶対量で、
@@ -884,6 +887,8 @@ def fit_ellipse(points) -> dict:
     degrees (y downward, in (-90, 90]), and the RMS algebraic residual of the
     unit-normalised conic. Raises ``ValueError`` on < 5 points or a point set that
     admits no ellipse (collinear / hyperbolic).
+    For a circular fit the angle can depend on point spacing and roundoff.
+    円に近い当てはめでは、点の配置や丸めによって角度が変わる。
 
     点が楕円を一意に決めない場合も拒否する / Reject conic systems with fewer than
     five independent constraints.
@@ -1048,6 +1053,8 @@ def fit_rectangle2(points) -> dict:
     outward — on a 40x20 half-side outline, sigma 0.5 px gives l1/l2 +4.3 %/+7.4 %,
     sigma 1 px +8 %/+15 %, and one far outlier turns l1 = 40 into 170.
     Raises ``ValueError`` on < 3 points, non-finite values or a collinear set.
+    Tied minimum rectangles and equal side lengths make the angle ambiguous.
+    最小面積が同じ矩形が複数ある場合や、辺長が等しい場合は角度が一意に決まらない。
     遠い原点の座標は局所化 / Distant coordinates are projected in a local frame.
     """
     from scipy.spatial import ConvexHull

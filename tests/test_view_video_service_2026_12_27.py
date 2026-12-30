@@ -58,8 +58,14 @@ def test_film_as_a_file_and_the_folder_rule(ai):
             ai.call("fullseye_windows", action="save", window="video", path=name)
     ai.call("fullseye_windows", action="save", window="video", path="part.gif")
     end = time.monotonic() + 20
-    while not (ai.root / "part.gif").exists() and time.monotonic() < end:
-        time.sleep(0.05)
+    while True:                                                  # Windows refuses to open a file for some ms after it got its name
+        try:
+            (ai.root / "part.gif").open("rb").close()
+            break
+        except (FileNotFoundError, PermissionError):
+            if time.monotonic() >= end:
+                raise
+            time.sleep(0.05)
     from PIL import Image
     with Image.open(ai.root / "part.gif") as film:
         assert film.n_frames == 4

@@ -1053,6 +1053,29 @@ def sample_input(op_name: str):
             if value is not None:
                 kwargs[name] = value
     key = _ledger_key(op_name)
+    if key in {"read_wav_channels", "spectrogram_calibrated", "table_field_signal"}:
+        # A deterministic stereo WAV made in memory. / メモリー内で作る決定的なステレオ WAV。
+        import io
+        import wave
+
+        import dsp
+
+        pcm = np.tile(np.array([[8192, -8192], [0, 0], [-8192, 8192], [0, 0]], dtype="<i2"), (128, 1))
+        with io.BytesIO() as buffer:
+            with wave.open(buffer, "wb") as wav:
+                wav.setparams((2, 2, 8000, 0, "NONE", ""))
+                wav.writeframes(pcm.tobytes())
+            recording = np.frombuffer(buffer.getvalue(), dtype=np.uint8)
+        args = [recording if key == "read_wav_channels" else dsp.read_wav_channels(recording)]
+        if key == "table_field_signal":
+            kwargs = {"key": "channel_2"}
+    if key == "calibrate_sound_pressure":
+        tone = np.tile([0.25, 0, -0.25, 0], 64)
+        args = [np.array([-0.125, 0, 0.125]), tone]
+        kwargs = dict(rate=512.0, tone_hz=128.0, level_db_spl=94.0, calibrator_uncertainty_db=0.1)
+    if key == "signal_level_intervals":
+        args = [np.array([[0, -42], [1, -20], [2, -18], [3, -42], [4, -42]], dtype=float)]
+        kwargs = dict(upper=-30.0, min_duration=1.0)
     if key in {"vx_remap", "vx_warp_affine", "vx_warp_perspective"}:
         # 単位逆写像 / Identity inverse map.
         image = np.arange(64, dtype=np.uint8).reshape(8, 8)
@@ -1086,19 +1109,27 @@ def sample_input(op_name: str):
     if key == "blob_select":
         # 見本では最初の領域を除く / The sample excludes the first labelled region.
         kwargs["vmin"] = 2
-    if key == "section_holes":
-        args = [_sample_section_holes()]
+    if key in {"section_wall_thickness", "section_holes", "bent_sheet"}:
+        args = [_sample_section(key)]
         kwargs["noise_mm"] = 0.
+        if key == "bent_sheet":
+            kwargs["k_factor"] = .4
     return args, kwargs
 
 
-def _sample_section_holes():
-    """Closed rings with known bore diameters. / 穴径が既知の閉じた輪郭。"""
+def _sample_section(op):
+    """Closed rings with known drawing dimensions. / 図面寸法が既知の閉じた輪郭。"""
     import numpy as np
 
-    theta = np.linspace(0., 2*np.pi, 64, endpoint=False)
-    circle = np.column_stack([np.cos(theta), np.sin(theta)])
-    return [[[0., 0.], [18., 0.], [18., 12.], [0., 12.]], [4., 5.]+2*circle, [11., 5.]+1.5*circle]
+    if op == "section_wall_thickness":
+        return [[[0., 0.], [18., 0.], [18., 2.], [0., 2.]]]
+    if op == "section_holes":
+        theta = np.linspace(0., 2*np.pi, 64, endpoint=False)
+        circle = np.column_stack([np.cos(theta), np.sin(theta)])
+        return [[[0., 0.], [18., 0.], [18., 12.], [0., 12.]], [4., 5.]+2*circle, [11., 5.]+1.5*circle]
+    theta = np.linspace(0., np.pi/2, 33)
+    arc = np.column_stack([np.cos(theta), np.sin(theta)])
+    return [np.vstack([[5., -12.], 5*arc, [-8., 5.], [-8., 3.], 3*arc[::-1], [3., -12.]])]
 
 
 def _sample_flow2d():

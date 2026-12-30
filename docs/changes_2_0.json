@@ -1,0 +1,598 @@
+{
+  "basis": "Fullseye 1.4.0 at bc6ed2c888 and the Fullseye 2.0.0 release inventory",
+  "target": "2.0.0",
+  "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Every undated row gives its reason in notice.",
+  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
+  "changes": [
+    {
+      "id": "viewer_protocol",
+      "item": "Versioned viewer protocol and external interaction fixtures",
+      "change": "Use the versioned viewer protocol and executable-neutral interaction fixtures as the baseline for native viewers.",
+      "affected": "Viewer implementers and existing protocol clients",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because the protocol and harness are already present and remain the compatibility baseline.",
+      "announced": "additive"
+    },
+    {
+      "id": "viewer_wire_show",
+      "item": "Show pictures, regions and tables from C/C++/Rust/C# over the wire",
+      "change": "Add native clients for the agreed picture, region and table payloads.",
+      "affected": "C, C++, Rust and C# callers",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because native wire clients are additive. The show ABI and payloads still need agreement.",
+      "announced": "additive"
+    },
+    {
+      "id": "viewer_native_work",
+      "item": "Port costly viewer work",
+      "change": "Reuse native raster kernels and move zoom, LUT, histogram and region-table work into the native viewer with parity.",
+      "affected": "Viewer users and native viewer maintainers",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because the internal port is gated on matching results and interactions.",
+      "announced": "additive"
+    },
+    {
+      "id": "viewer_image_preview",
+      "item": "Measure baseline, choose toolkit and preview native image windows",
+      "change": "Measure the existing launcher and preview a native image window after the toolkit and distribution decisions.",
+      "affected": "Users opting into the native image preview",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because the preview is opt-in. The viewer_default row tracks the later default change.",
+      "announced": "additive"
+    },
+    {
+      "id": "viewer_default",
+      "item": "Port remaining windows and switch the default with a legacy viewer for one release",
+      "change": "Make the native result viewer the default after parity across result kinds and supported platforms. Keep a legacy viewer path for one release.",
+      "affected": "Result-window callers using the default launcher and workflows depending on the legacy viewer",
+      "replacement": null,
+      "warn_in": "1.4.2",
+      "notice": "Planned after the preview and publication of the legacy launcher selection.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "standalone_c_sources",
+      "item": "Build and distribute the Python-free C sources, R40",
+      "change": "Distribute the agreed plain C operator sources with a standalone build and reference parity tests.",
+      "affected": "C consumers building without Python and package maintainers",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because this is an additive build target. Coverage and build target names are pending.",
+      "announced": "additive"
+    },
+    {
+      "id": "standalone_c_runtime",
+      "item": "Provide a C-callable runtime on machines without Python",
+      "change": "Expose and package the agreed native operators through a C-callable runtime with explicit unsupported operations.",
+      "affected": "C SDK and other ABI consumers shipping to machines without Python",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because this is a separate additive target with ABI and numeric parity gates.",
+      "announced": "additive"
+    },
+    {
+      "id": "convention_foundation",
+      "item": "Rebase convention helpers and enforce the change ledger",
+      "change": "Adopt the shared helpers, then require result fingerprints and approved ledger entries for convention changes.",
+      "affected": "Operator maintainers and callers of a later, individually scheduled change",
+      "replacement": "Use the preserving call in the affected operator's notice once it has been verified.",
+      "warn_in": "1.4.2",
+      "notice": "Planned per operator and rule, according to the corresponding change.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d1_chain_declarations",
+      "item": "D1 declarations and shared chain checks",
+      "change": "Declare D1 input and output kinds and share chain validation across Python, Studio, MCP, JSON and C. Preserve v1 candidate order for old genomes.",
+      "affected": "Callers selecting kind values or running chains accepted by the v1 validators",
+      "replacement": "Use the declared data_kind values and add an explicit conversion between incompatible stages.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when a consumed kind value retires or the current chain runs and the proposed check refuses it.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d1_scalar_kinds",
+      "item": "D1 scalar names, units and exact encoding",
+      "change": "Use number and cnumber for scalar declarations. Specify exact integers, bool, units and non-finite scalar encoding at each boundary.",
+      "affected": "Scalar-producing pipelines and consumers of Python, JSON, MCP and C scalar values",
+      "replacement": "Planned typed scalar calls with data_kind='number' or data_kind='cnumber' and declared units where supported.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for consumed retired scalar kinds and a measured change in value, wire representation or acceptance. Exact bool, units and non-finite policy still need agreement.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d1_colour_kinds",
+      "item": "D1 colour kind spellings",
+      "change": "Declare colorimage for unspecified encoding, rgbimage for linear RGB, srgbimage for sRGB and colorvolume for colour volumes.",
+      "affected": "Colour callers passing kind values in code, schemas or stored graphs",
+      "replacement": "Planned data_kind='colorimage', 'rgbimage', 'srgbimage', or 'colorvolume' according to the actual encoding and dimensions.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for a retired consumed spelling or an encoding interpretation that changes the call.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d1_volume_labels_points",
+      "item": "D1 volume, labels and point/region spellings",
+      "change": "Split volume/fvolume and labels by dimension. Use volregion for rle_region and points for pointcloud.",
+      "affected": "Volume, label, sparse region and point data boundaries and saved chains",
+      "replacement": "Planned explicit volume/fvolume, labels1d/labelimage/labelvolume, volregion or points declarations based on the value.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when the supplied spelling is consumed and its old dispatch or acceptance changes.",
+      "announced": "needs_replacement"
+    },
+    {
+      "id": "d1_image_sets",
+      "item": "D1 same-shape image sequences",
+      "change": "Use image_set and colorimage_set for same-shape grey and colour sequences. Preserve the supported stack forms.",
+      "affected": "video, seq<image>, images and rgbvideo callers and stored sequence pipelines",
+      "replacement": "Planned data_kind='image_set' or data_kind='colorimage_set' with the appropriate stack shape.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when the consumed spelling retires or the stage output or input scaling changes.",
+      "announced": "needs_replacement"
+    },
+    {
+      "id": "d2_fimage_domain",
+      "item": "D2 float64 fimage default, explicit float32, image types and Domain",
+      "change": "Declare bounded image and unbounded fimage separately, with float64 by default and explicit float32. Share image and Domain contracts.",
+      "affected": "Image filters, signed pipelines, float32 callers and realrun Domain consumers",
+      "replacement": "Planned explicit fimage dtype and Domain calls. Use realrun.DomainImage for the existing realrun Domain route.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for an actual dtype, range or Domain change.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d3_colour_policy",
+      "item": "D3 colour encoding, subtype and per-channel results",
+      "change": "Define per-operator encoding, grey conversion, split channels and multichannel fimage result rules.",
+      "affected": "Colour and alpha inputs through typed, eager and generated pipelines",
+      "replacement": "For a supported split path use fullseye.apply(rgb, name, channel_mode='split'). Use explicit encoding and grey conversion where required.",
+      "warn_in": "1.4.2",
+      "notice": "Extend the 1.4.0 axis diagnostics to changes in acceptance, pixel values or channel/result shape.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d4_locate_empty",
+      "item": "D4 locate threshold, explicit template and no-match result",
+      "change": "Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results.",
+      "affected": "ncc_locate, shape_locate and region/XLD measurement consumers, including positional readers",
+      "replacement": "Use fullseye.apply(image, name, template=template) for explicit templates now. The planned locate result uses found and an explicit min_score.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for calls that rely on the hidden template, cross the agreed score threshold, or expose a changed result or empty sentinel.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "d5_parameters",
+      "item": "D5 named parameters, units and bridge default scaling",
+      "change": "Use per-operator names with units and record the exact old knob mappings, including bridge-centre scaling and rounding.",
+      "affected": "a/b callers, typed bridge defaults and stored pipelines and genomes",
+      "replacement": "Use the operator's named, unit-bearing keyword with the exact mapped v1 value after the mapping is published.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for removed spellings or a different effective argument and observable result.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d6_names_and_ids",
+      "item": "D6 canonical operator names, stable IDs and provisional names",
+      "change": "Publish the canonical data-kind.verb map and stable IDs across entry points. Resolve provisional names and preserve owned aliases per the approved policy.",
+      "affected": "Direct calls, search/Studio/MCP, C callers and saved operator-name references",
+      "replacement": "Use the approved canonical entry for the specific operator once the public map is published.",
+      "warn_in": "1.4.2",
+      "notice": "Planned only for an actual removal or a name whose meaning changes. Retained aliases follow the later notice policy.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d7_halcon_ownership",
+      "item": "D7 HALCON ownership and compatibility namespace",
+      "change": "Use a common owner resolver and expose tested HALCON equivalents in a compatibility namespace.",
+      "affected": "Users invoking a HALCON-like spelling whose owner or contract changes",
+      "replacement": "Planned fullseye.halcon.<verified_equivalent>(...) where parity and units have been established.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for changed name resolution or contracts with a verified migration.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "d8_integer_results",
+      "item": "D8 integer input and per-operator result dtype/range",
+      "change": "Declare whether each operator rejects integer input, preserves its integer type or returns fimage. Make range conversion explicit.",
+      "affected": "Integer and bool image callers and downstream consumers of result dtype/range",
+      "replacement": "For the v1 uint8 scaling path pass image.astype(np.float64) / 255.0 to the bounded float call. Planned input_1x/result_1x cover operator-specific conversions.",
+      "warn_in": "1.4.2",
+      "notice": "The pin diagnoses conversion. The planned notice names the future outcome when acceptance, dtype or values change.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "border_angle_coordinates",
+      "item": "R-A, R-C, R-D borders, angle sign/units and coordinates",
+      "change": "Declare border defaults, CCW radians and pixel-centre anchors for the relevant operator APIs.",
+      "affected": "Boundary-sensitive filters and morphology and callers passing or reading angles and coordinates",
+      "replacement": "Use the mapped legacy border and explicit units or anchor when the named parameters or preserving adapter are available.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when the changed border, unit, sign or anchor produces a different observed result.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "output_range",
+      "item": "R-T2/R-P output clipping, normalization and dtype",
+      "change": "Apply the per-kind clip, normalization and result dtype rules to eager, genome, generated and GPU routes.",
+      "affected": "Pipelines consuming signed, out-of-range, normalized or dtype-sensitive stage outputs",
+      "replacement": "Planned clip01 for intentional clipping and result_1x for an exact legacy stage output.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when a returned value or a consuming stage's observable result changes.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "strict_empty_fallback",
+      "item": "R-E/R-F/R-L strict contracts, empties and default `on_error=\"raise\"`",
+      "change": "Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results.",
+      "affected": "Callers whose current request recovers, coerces or returns a fallback/empty value under the v1 rules",
+      "replacement": "Request fullseye.apply(image, name, on_error='fallback') or fullseye.run_pipeline(image, stages, on_error='fallback') where explicit fallback remains supported.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for an actual fallback/refusal or an altered empty/NaN result.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "argument_spellings",
+      "item": "R-B/R-I old argument names, explicit units and unknown kwargs",
+      "change": "Use explicit parameter names and units, retain verified mappings and fail on unsupported keywords.",
+      "affected": "Direct callers and stored stage definitions passing legacy knobs or accepted extra keywords",
+      "replacement": "Use the verified named keyword or remove the ignored argument once its old use has been checked.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when the particular argument is accepted today and rejected or given a different meaning in the new call.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "seeds_and_determinism",
+      "item": "R-G/R-M explicit seeds and determinism",
+      "change": "Declare deterministic seeds and threading and remove dependence on hidden contexts for the affected operators.",
+      "affected": "Callers omitting a seed, passing None or relying on global RNG state or thread-dependent results",
+      "replacement": "Set the operator's seed explicitly and hold the documented thread count fixed for reproducible runs.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for approved operators where the supplied seed path changes acceptance or the generated stream.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "records_and_mutation",
+      "item": "R-J/R-K named records, stable shape and immutable inputs",
+      "change": "Return declared records with stable fields and shapes and stop mutating caller inputs on affected routes.",
+      "affected": "Positional readers, result consumers across entry points and callers depending on in-place changes or views",
+      "replacement": "Read the named fields or use fullseye.compat.as_tuple(result) for the planned record types. Assign the returned result where the old call modified its input.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for a changed type, field, shape, indexing contract, aliasing or input mutation.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "reference_routes",
+      "item": "R-N reference and fast/GPU routes, core distribution",
+      "change": "Standardize the reference core and define explicit fast/GPU routes, parity and reasons for fallback.",
+      "affected": "Callers using device/fast flags or relying on a displaced default or automatic fallback route",
+      "replacement": "Use fullseye.apply(image, name, device='cpu', fast=False) for the current CPU reference. Use the named route once its migration is published.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for a displaced flag or a route change that alters acceptance or the observable result.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "signed_xld_chain",
+      "item": "Signed derivative → zero crossing → attributed XLD chain",
+      "change": "Provide signed derivative components, unfiltered crossings, XLD attributes and Domain round trips.",
+      "affected": "derivate_gauss and zero_crossing* callers and pipelines relying on normalized magnitude or the internal LoG",
+      "replacement": "Planned signed fimage chain. Preserve the old magnitude with the verified hypot and normalization path, and supply the legacy LoG explicitly where required.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for the affected legacy calls after explicit preserving chains have been verified.",
+      "announced": "needs_replacement"
+    },
+    {
+      "id": "image_conversion_split",
+      "item": "True image type conversion and separate `quantize_levels`",
+      "change": "Make convert_image_type perform actual type conversion and give the existing quantization an explicit entry.",
+      "affected": "convert_image_type and it_convert_image_type callers depending on evenly spaced quantized values",
+      "replacement": "Planned quantize_levels(image, levels=...) with the level count obtained from the legacy a knob.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when conversion changes acceptance, values or dtype for either old spelling.",
+      "announced": "needs_replacement"
+    },
+    {
+      "id": "forward_adapters",
+      "item": "Forward-compatible calls and adapters",
+      "change": "Add explicit clip, greyscale, border, units and legacy input/result adapters with tested parity.",
+      "affected": "Callers migrating ahead of the major release",
+      "replacement": "Planned clip01, named conversions and input_1x/result_1x. Use the published adapter for the affected operator.",
+      "warn_in": null,
+      "notice": "Undated because the adapters are additive remedies. Each affected call has its own notice.",
+      "announced": "additive"
+    },
+    {
+      "id": "saved_v2",
+      "item": "v2 saved definitions, upgrade checker and frozen v1 decoding",
+      "change": "Add v2 writers and migration reports for stored programs. Freeze the v1 ID and genome decoding contracts.",
+      "affected": "Graph, Studio, bundle, champion, macro and codegen users with stored projects or shared save files",
+      "replacement": "Use the planned upgrade checker and keep the v1 export option where a project still needs 1.x readers.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for saves with a changed default format and for loads where migration changes an executable reference or result.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "sort_names",
+      "item": "Retire `sort` family of public names and flags",
+      "change": "Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas.",
+      "affected": "Python, CLI and MCP callers using legacy sort names and readers of old JSON/metadata keys",
+      "replacement": "Use data_kind=, in_kind=, out_kind=, --data-kind, --in-kind or --out-kind on the corresponding boundary. Follow the planned schema migration for saved fields.",
+      "warn_in": "1.4.0",
+      "notice": "Python, CLI and MCP notices already exist for old arguments, flags and tool inputs. Add removal date and schema guidance.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "algo_aliases",
+      "item": "Retire `algo.graph_components` and `algo.convex_hull`",
+      "change": "Remove the two deprecated algo aliases after checking generated C aliases.",
+      "affected": "Python callers of the old algo names and consumers of any emitted aliases",
+      "replacement": "Use algo.graph_component_count(...) and algo.convex_hull_2d(...).",
+      "warn_in": "1.4.0",
+      "notice": "The existing Python notices identify the successor calls. Verify C emission separately.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "region_moments_alias",
+      "item": "Remove `moments_region_2nd_invar`",
+      "change": "Remove the old moments alias while preserving its stored genome slot and rewriting saved references.",
+      "affected": "Calls and stored pipelines resolving moments_region_2nd_invar, including accelerated dispatch",
+      "replacement": "Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available.",
+      "warn_in": "1.4.2",
+      "notice": "Extend the Python notice already present in 1.4.0 to accelerated callers and the saved-name migration.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "consolidation_memo_0012",
+      "item": "Memo 0012 morphology, stack and intensity consolidation",
+      "change": "Register the shared morphology, stack and intensity calls and retire individually approved old names with proven mappings.",
+      "affected": "Users and saved workflows of the approved older morphology, stack or intensity operators",
+      "replacement": "Planned binary_morphology, gray_morphology, structuring_element, flip_region, scale_linear, rescale_range and stretch_percentile. Use mean_n, deviation_n, rank_n or min_max_gray_n for verified stack pairs.",
+      "warn_in": "1.4.2",
+      "notice": "Planned per approved retirement with a pairwise result check.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "region_warp_polar",
+      "item": "Region warp/polar replacements and old-name choices",
+      "change": "Add warp_region and polar_region_to_cartesian. Assess affine_trans_region and zoom_region for parity before retirement. Retain projective_trans_region and polar_trans_region_inv per the later decision.",
+      "affected": "Region geometry and polar callers, especially interpolation-sensitive programs",
+      "replacement": "Planned warp_region(...) or polar_region_to_cartesian(...) with the verified interpolation and coordinate mapping.",
+      "warn_in": "1.4.2",
+      "notice": "Contingent on equivalence and approval of each retirement.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "hide_typed_bridges",
+      "item": "Hide `tb_*` from normal listings",
+      "change": "Hide typed bridge entries in normal discovery while keeping direct and saved calls resolvable.",
+      "affected": "Search and Studio users and tooling that enumerates the normal listing",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because only normal discovery display changes. Direct and saved calls still resolve.",
+      "announced": "additive"
+    },
+    {
+      "id": "whole_image_tiling",
+      "item": "Reject whole-image operators in `process_tiled` variants",
+      "change": "Refuse diagnosed whole-image operations through simple tilers.",
+      "affected": "process_tiled, process_tiled_mt and process_tiled_memmap callers using required whole-image context",
+      "replacement": "Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits.",
+      "warn_in": "1.4.0",
+      "notice": "The plain, MT and memmap guards already warn for measured whole-image requirements. trusted_callable suppresses the 1.x notice. The diagnosed whole-image paths are scheduled for refusal in 2.0.0.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "order_antialiasing",
+      "item": "Prevent spectral folding in angular resampling",
+      "change": "In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle.",
+      "affected": "Order analysis and angular-domain records whose time-domain content folds into the angular passband",
+      "replacement": "In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components.",
+      "warn_in": "1.4.1",
+      "notice": "1.4.1 is scheduled to warn about potential folding and offer the antialias option ahead of the default change. The existing refusal for requesting information above the recording Nyquist concerns a different limit.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "unsafe_axes",
+      "item": "Refuse unsafe RGB/RGBA and 3-D volumes at 2-D entries",
+      "change": "Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.",
+      "affected": "Callers handing RGB/RGBA or a genuine volume to a 2-D operator without explicit routing",
+      "replacement": "Call fullseye.apply(rgb, name, channel_mode='split') where supported, convert explicitly to grey, or use the correct volume operator.",
+      "warn_in": "1.4.2",
+      "notice": "The pin already diagnoses some calls. The planned notice covers accepted, affected input paths that lack a notice.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "realrun_region_carrier",
+      "item": "Canonical realrun region representation",
+      "change": "Finish shared region typing with RunSet and RunFamily and retain parity on the legacy circle boundary rules.",
+      "affected": "Region conversion, measurement and annotation consumers inspecting representation or geometry",
+      "replacement": "Use realrun.RunSet.from_dense(mask) and realrun.RunFamily.from_runsets(regions) for the existing explicit realrun route where its contract fits.",
+      "warn_in": "1.4.2",
+      "notice": "Planned for observable representation or contract changes. Require parity for retained results.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "realrun_distance",
+      "item": "Realrun distance and nearest pixel at non-dyadic pitches",
+      "change": "Correct distances and nearest-site selection at non-dyadic pitches and verify dependent distance and medial operators.",
+      "affected": "distance_transform, signed_distance, hausdorff_distance, inner_circle, split_touching and dependent callers",
+      "replacement": "Recompute with realrun.distance_transform(X, ...) on the corrected contract and revalidate thresholds and seeded sites against the reference.",
+      "warn_in": "1.4.2",
+      "notice": "Changelog notice exists. A call-site notice needs a measured difference in distance, index or the downstream result.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "realrun_positions_out",
+      "item": "Realrun returned positions in frame units",
+      "change": "Return positions and geometry in frame units instead of run coordinates.",
+      "affected": "Centroid, feature, moment, circle, hull, contour, iso-surface and diameter consumers",
+      "replacement": "Use the returned frame coordinates directly in 2.0 and use X.frame.to_run(position) for a consumer that requires run coordinates.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when transforming a returned position changes a coordinate. Remove an existing post-call Frame.to_physical conversion at migration.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "realrun_positions_in",
+      "item": "Realrun input positions in frame units",
+      "change": "Interpret points, centres, rings and offsets in frame units with a containing-pixel convention where specified. Preserve raw runs.",
+      "affected": "contains, select_point, point_distance, mirror, scan_fill, translate and other migrated position inputs",
+      "replacement": "Pass X.frame.to_physical(old_point) to a migrated position argument. Use pitch scaling for offsets and the appropriate axis component for a centre.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when interpreting the supplied argument in frame units changes the returned membership, geometry or value.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "realrun_bbox",
+      "item": "Realrun frame boxes plus `bbox_index`",
+      "change": "Use frame coordinates for outer box edges, extents and public box arguments. Provide the index-space box separately.",
+      "affected": "bbox, extent and box argument consumers including clip, to_dense and rectangle selection",
+      "replacement": "Planned realrun.bbox_index(X) for the index box. Convert old run-space box endpoints to frame units for migrated box arguments.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when a box edge changes or a supplied box would select a different extent or set of pixels.",
+      "announced": "needs_replacement"
+    },
+    {
+      "id": "realrun_centroid_empty",
+      "item": "Realrun NaN centroid for an empty region",
+      "change": "Return a declared NaN centroid for an empty scalar region. Preserve NaN rows for family results.",
+      "affected": "Callers of scalar centroid that handle None or unpack the result",
+      "replacement": "Check np.isnan(center).all() for the planned NaN coordinate result and migrate existing None checks.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when the scalar call currently returns None for an empty region.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "realrun_winding",
+      "item": "Realrun hull and outer contour winding",
+      "change": "Align the hull and outer contour winding with the agreed signed-area convention.",
+      "affected": "Callers consuming hull or contour vertex order, normals or signed areas",
+      "replacement": "Normalize the returned outer ring winding explicitly to the consumer's signed-area convention.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when a nondegenerate output ring would be reversed or reordered by the approved convention.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "realrun_positive_zero",
+      "item": "Realrun canonical positive zero",
+      "change": "Canonicalize negative zero in the affected moments and spectrum results.",
+      "affected": "moments and pattern_spectrum consumers sensitive to signbit, serialization or reciprocals",
+      "replacement": "If a legacy signed zero is required, retain it explicitly from the pre-migration result or use the verified legacy formula.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when a returned zero is negative by signbit and the new contract produces positive zero.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "realrun_measure_units",
+      "item": "Realrun measurements in frame units",
+      "change": "Use frame metrics consistently for area, length, radius, surface and shape descriptors, including anisotropic pitch.",
+      "affected": "moments, hull and diameter measures, circles, Crofton and other mixed-unit results",
+      "replacement": "Consume the new frame-unit quantity and convert legacy index-space thresholds or comparisons using the operator's metric.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when recomputing in the frame metric changes the returned measure.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "realrun_ellipsoid",
+      "item": "Realrun 3-D ellipsoid radii",
+      "change": "Use the 3-D equivalent ellipsoid radius formula sqrt(5 * eigenvalue) for physical covariance.",
+      "affected": "Consumers of the radii field from 3-D realrun.moments",
+      "replacement": "Read the 3-D radii from the corrected realrun.moments(X) and refit limits calculated using the old radius formula.",
+      "warn_in": "1.4.2",
+      "notice": "Planned when a 3-D radius actually changes.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "realrun_records_validation",
+      "item": "Realrun old spellings, records and input validation",
+      "change": "Retire the approved spellings, adopt named records and refuse input cases identified by the validation plan.",
+      "affected": "Legacy realrun spellings, dict/tuple consumers, negative-index selectors and NaN threshold callers",
+      "replacement": "Use named record fields, pass a valid nonnegative index, and replace a NaN bound with the intended explicit selection behavior.",
+      "warn_in": "1.4.2",
+      "notice": "Planned per approved retirement or concrete changed record or validation path.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "common_object_workflows",
+      "item": "Common object measures, selection, conversion and linked views",
+      "change": "Extend the common object tables, selection, linked views and loss reporting with stable IDs across kinds.",
+      "affected": "Users of measurement, point-cloud, camera and mesh object workflows",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because these workflows are additive. Changed units, coordinates and records follow their own rows.",
+      "announced": "additive"
+    },
+    {
+      "id": "data_bridges",
+      "item": "Data-only bridges and remaining format coverage",
+      "change": "Extend data-only interchange after format, unit and recipient validation.",
+      "affected": "Picture, ROI, result data, ROS and 3-D interchange callers",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because these are additional formats and bridges.",
+      "announced": "additive"
+    },
+    {
+      "id": "optional_industrial_bridges",
+      "item": "Industrial and optional bridge follow-ups",
+      "change": "Evaluate register verdict/readback, PLC acknowledgement and optional notebook, ONNX and character interchange work.",
+      "affected": "Industrial device users and optional integration consumers",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated because the candidates are additive and their scope and endpoint decisions are pending.",
+      "announced": "additive"
+    },
+    {
+      "id": "other_numeric_candidates",
+      "item": "Other candidate numeric changes",
+      "change": "Measure proposed abs_diff_image defaults, CT partition changes and knob defaults before choosing what to ship.",
+      "affected": "Callers of a selected operator, including CT workflows and saved programs relying on the old default",
+      "replacement": "For a changed abs_diff_image default, pass abs_diff_image(a, b, mult=1.0) to preserve the current multiplier. Other calls are pending evidence.",
+      "warn_in": null,
+      "notice": "Undated pending approval and evidence of a changed result. Schedule a prior 1.4 notice for each approved change.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "sequential_mean_coverage",
+      "item": "Sequential Monte Carlo mean with small batches",
+      "change": "In 2.0.0, mc_sequential_mean waits for at least 30 samples before the first look, and for at least 10 ones and 10 zeros when the samples are 0 or 1. The limits allow for the repeated looks.",
+      "affected": "Callers of mc_sequential_mean, whose mean, interval and number of samples can change",
+      "replacement": "Use batch of at least 30, or set max_samples when one sample is costly.",
+      "warn_in": null,
+      "notice": "Undated: The 1.4.2 help says with measured numbers how often the interval holds the true mean with small batches. A run of the old rule cannot be recognised as wrong, so another way to announce it is needed.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "pod_small_sample_bound",
+      "item": "a90/95 with few parts",
+      "change": "In 2.0.0, pod_from_ahat and pod_decision_tradeoff change together to an a90/95 bound that holds its confidence with few parts.",
+      "affected": "Callers that read a90_95 from an a-hat fit, whose bound grows",
+      "replacement": "Read a90_95_lr of pod_from_ahat, and test at least 40 parts.",
+      "warn_in": null,
+      "notice": "Undated: The 1.4.2 help says how often the present Wald bound covers the true a90 with 12 and 128 parts.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "table_unresolved_direction",
+      "item": "Table angles of shapes that a pixel grid cannot tell from a disc or a square",
+      "change": "In 2.0.0, object_table and contour_features give NaN and a reason for a direction that comes only from the pixels, as for a disc or a block of 16 by 17 pixels.",
+      "affected": "Callers that read orientation_deg, direction_deg, phi, orientation, rect_angle_deg, rect2_phi, phi_gray or line_angle_deg of nearly round or nearly square parts",
+      "replacement": "Check elongation before using an angle.",
+      "warn_in": null,
+      "notice": "Undated: the tables of 1.4.2 give the number of 1.4.1 without a notice. The help says how far such an angle can be off.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "undefined_measurements",
+      "item": "Measurements that are not defined for the input",
+      "change": "In 2.0.0, a measurement of an empty region, of a contour with too few points or of a shape without area raises an error or gives NaN with a reason, instead of a stand-in such as 0.",
+      "affected": "Callers that measure pictures in which nothing was found, and read the stand-in as a number",
+      "replacement": "Check the number of regions or contour points before measuring.",
+      "warn_in": null,
+      "notice": "Undated: 1.4.2 gives the values and the warnings of 1.4.1. The advance notice comes in 1.4.3 or later: once per process, not in the ledger of fallbacks, and with the number of pictures it concerned.",
+      "announced": "needs_another_way"
+    }
+  ]
+}

@@ -1036,7 +1036,7 @@ def flow_to_rgbimage(flow, index=None, scale=None):
 
 
 def flow_speed(flow):
-    """散在フロー ``(N,3)`` → 速さの ``signal`` ``(N,)``。散在 ``flow`` の出口。
+    """フローの各成分と同じ単位の変位量。 散在フロー ``(N,3)`` → 速さの ``signal`` ``(N,)``。散在 ``flow`` の出口。
 
     **一方向**(向きを捨てる)。密フローを渡すと fail-closed —— 同じ ``flow``
     という型名の下に別物が 2 つ入っているため、受け側で必ず選ばせる。
@@ -1047,6 +1047,9 @@ def flow_speed(flow):
         (N,) float64。
     Raises:
         ValueError: 散在フローでない / 非有限。
+
+
+    Displacement magnitude in the units of the flow components.
     """
     return np.linalg.norm(_scattered_flow(flow), axis=1)
 
@@ -2243,10 +2246,12 @@ def table_field_image2d(table, key):
     return a.copy()
 
 
-def table_field_signal(table, key):
+def table_field_signal(table, key: str):
     """表 ``table`` の 1 欄 → 1-D 配列 ``signal``。CSV の 1 列や dict の系列を信号の op へ渡す。
 
     1-D の有限な数値列であることを確かめる((n,1) / (1,n) は 1-D に直す。それ以外の 2-D は拒否)。
+    Extract a finite, nonempty numeric field as a float64 signal. Row and column
+    vectors are flattened. Missing fields and other shapes raise ValueError.
 
     Args:
         table: 欄の名前 → 値の dict(``table_read_csv`` の返りなら ``columns`` から読む)。

@@ -390,6 +390,22 @@ def test_registry_op_through_fs_apply_is_bit_identical_to_fullseye_apply(s, name
     assert b"a=0.63(float)" in info.message, _msg(info)
 
 
+def test_region_orientation_through_c_abi_keeps_cpu_bits(s):
+    """C ABI と CPU で画素化した円と長い棒を比較 / Compare sampled disc and bar across the C ABI and CPU."""
+    yy, xx = np.ogrid[-32:33, -32:33]
+    y, x = yy - 0.3, xx - 0.6
+    masks = (np.hypot(y, x) <= 21.2, (abs(x + y / 2) <= 4) & (abs(y - x / 2) <= 24))
+    for mask in masks:
+        st, region, info = s.apply("threshold", [s.image(mask)], '{"lo":0.5,"hi":1.0}', ROUTE_NATIVE)
+        assert st == FS_OK, _msg(info)
+        st, angle, info = s.apply("orientation_region", region, "{}", ROUTE_AUTO)
+        assert st == FS_OK and info.route == b"python", _msg(info)
+        want = fullseye.apply(mask, "orientation_region", device="cpu")
+        assert np.asarray(s.tuple(angle[0])).tobytes() == np.float64(want).tobytes()
+        st, _, info = s.apply("orientation_region", region, "{}", ROUTE_NATIVE)
+        assert st == FS_E_UNSUPPORTED, _msg(info)
+
+
 @pytest.mark.parametrize("name,make", [("市松", _checker), ("勾配", _gradient)])
 def test_contract_gauss_through_python_route_is_bit_identical_to_fslib(s, name, make):
     a = make()

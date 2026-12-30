@@ -106,7 +106,10 @@ def _finish(image: np.ndarray, rng: np.random.Generator, noise: float, sigma: fl
 
 # ───────────────────────────── 1. 触れ合う粒 ─────────────────────────────
 def lens_area(r: float, d: float) -> float:
-    """等しい半径 r の 2 円(中心間 d)の重なりの面積(閉形式)。d ≥ 2r なら 0。"""
+    """等しい半径 r の 2 円(中心間 d)の重なりの面積(閉形式)。d ≥ 2r なら 0。
+
+    面積の単位は入力長さの単位の二乗。 Area is in squared input length units.
+    """
     if d >= 2.0 * r * (1.0 - 1e-12):          # 接するだけ(丸めで 2r をわずかに下回っても 0)
         return 0.0
     return max(2.0 * r * r * math.acos(d / (2.0 * r)) - 0.5 * d * math.sqrt(4.0 * r * r - d * d), 0.0)

@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # fit_line3 — 3D `geometry` op
@@ -25,7 +25,8 @@ The line is the largest principal axis through the centroid (orthogonal regressi
 in all three axes). Returns the centroid ``center`` (with ``cd/cr/cc``), a unit
 ``direction`` (depth, row, col), and the RMS orthogonal residual. Raises
 ``ValueError`` on < 2 points or a coincident cluster with no defined
-direction.
+direction. Nearly equal leading variances give a sampling-dependent direction.
+最大の二つの分散が近い点群では、点の配置によって向きが変わる。
 
 $$s = \sqrt{\frac{S}{n}}$$
 

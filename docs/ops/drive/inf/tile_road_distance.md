@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_driving_endless_map]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # tile_road_distance — DRIVE `inf` op
@@ -19,8 +19,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-区画 (i, j) の中の点 (x, y)(区画の中の座標)から最寄りの道の中心線までの距離。★隣の 8 区画の道も見る
+距離の単位は入力座標と同じ。 区画 (i, j) の中の点 (x, y)(区画の中の座標)から最寄りの道の中心線までの距離。★隣の 8 区画の道も見る
 (隣の道を区画の中の座標へずらして)—— 継ぎ目の近くで両側の区画が同じ距離を出すため。
+
+Distance is in the input coordinate units.
 
 ## 参考(サンプルデータ・文献)
 

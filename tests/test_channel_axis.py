@@ -460,8 +460,11 @@ def test_later_ops_only_warn_under_raise(name, channels, monkeypatch):
                 assert np.asarray(got).dtype == np.asarray(expected).dtype
                 assert np.array_equal(got, expected, equal_nan=True)
     notices = [str(w.message) for w in caught if issubclass(w.category, fs.FullseyeFallbackWarning)]
-    assert len(notices) == 1, notices
-    assert "cross colour channels" in notices[0] and "2.0.0 will refuse" in notices[0]
+    if "Not computed" in notices[0]:                      # 代わりの値(0 など)は fullseye/misfit.py の文で、毎回言う
+        assert len(notices) <= 2 and all("colour picture" in n for n in notices), notices
+    else:
+        assert len(notices) == 1 and "cross colour channels" in notices[0], notices
+    assert "2.0.0 will refuse" in notices[0]
     assert "on_error='raise'" not in notices[0]
     with fs.system(extra_checks="on"), pytest.raises(ValueError, match="cross colour channels"):
         fs.apply(x, name)

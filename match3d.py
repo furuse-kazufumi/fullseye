@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import warnings
 
+import math
+
 import numpy as np
 from backend_safe import (_mark_undefined_normals, require_finite,
                           require_int_param, require_positive_finite)
@@ -2845,7 +2847,7 @@ def morph_blackhat3d(vol, r=1, device="cpu", se="cube"):
 def _u(v):
     """単位ベクトル化。正のノルムは実ノルムで割り、零ベクトルは零のまま返す。"""
     v = np.asarray(v, float)
-    norm = np.linalg.norm(v)
+    norm = math.sqrt(v.dot(v)) if v.ndim == 1 else np.linalg.norm(v)      # np.linalg.norm の中身と同じ式 / the same formula
     if norm == 0.0:
         return np.zeros_like(v)
     return v / norm
@@ -3021,15 +3023,25 @@ def distance_line_line(p1, d1, p2, d2):
     :func:`distance_segment_segment` を使うこと —— 安全距離の判定でここを取り違えると
     **危険を過小評価する**側に外れる。
 
-    ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行)なら ``distance_point_line(p2, p1, d1)``、それ
+    3-D では ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行扱い)なら ``distance_point_line(p2, p1, d1)``、それ
     以外は ``|(p2 − p1)·n̂|``(共通垂線の長さ)を float で返す。交わる直線では 0。
     ``p1, d1, p2, d2`` は数値の 2 または 3 ベクトル、次元の混在は ValueError。
-    2-D の非平行な直線は交わるので距離 0 のはずだが、``np.cross`` がスカラーになるため ``@`` が
-    失敗する(2-D は平行な場合しか通らない)。3-D で使うこと。単位は入力座標の単位。
+    2-D でも同じ幅で平行とみなして点と直線の距離を返す。それ以外は交わるため距離は 0。
+    In 2-D the same limit decides: parallel directions give the point-to-line distance, other lines meet and give zero.
+    単位は入力座標の単位。
     用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
     """
     p1, d1, p2, d2 = _vecs("distance_line_line", p1=p1, d1=d1, p2=p2, d2=d2)
-    d1 = _u(d1); d2 = _u(d2); n = np.cross(d1, d2); ln = np.linalg.norm(n)
+    if d1.size == 2:
+        # 丸めた平行(d と 3.7 * d、角度 a と a + 180 度)も平行とみなす。厳密な符号で分けると平行線の距離が 0 になる。
+        # Directions that are parallel up to rounding (d and 3.7 * d) stay parallel: an exact sign test would give 0.
+        d1, d2 = _u(d1), _u(d2)
+        if abs(d1[0] * d2[1] - d1[1] * d2[0]) < 1e-9:
+            return distance_point_line(p2, p1, d1)
+        return 0.0
+    d1, d2 = _u(d1), _u(d2)
+    n = np.cross(d1, d2)
+    ln = np.linalg.norm(n)
     if ln < 1e-9:
         return distance_point_line(p2, p1, d1)
     return float(abs((p2 - p1) @ (n / ln)))

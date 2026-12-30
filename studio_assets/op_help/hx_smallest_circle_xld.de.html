@@ -11,7 +11,7 @@
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_circle_xld.chain.jpg">hx_smallest_circle_xld: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Der Radius des kleinsten umschließenden Kreises aller Konturpunkte (mit dem Schwerpunkt als Mittelpunkt genähert), als normiertes Merkmal.</p>
+<p>Radius des Kreises um den Mittelwert der Konturpunkte, der alle Punkte einschließt, geteilt durch die längere Bildseite.</p>
 <p>Fasst die Punkte aller Konturen eines contour dict zusammen, nimmt den Mittelwert der Punkte (Schwerpunkt) als Mittelpunkt, bestimmt den Abstand <code style="color:#22d3bf">r</code> zum entferntesten Punkt und gibt <code style="color:#22d3bf">r / max(H, W)</code> als <code style="color:#22d3bf">np.float64</code> zurück. Es ist nicht der echte kleinste umschließende Kreis (mit ebenfalls optimiertem Mittelpunkt), sondern eine Näherung durch einen &quot;um den Schwerpunkt zentrierten umschließenden Kreis&quot;, und der Radius ist mindestens der wahre Wert.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
 <p style="margin:2px 0 2px 12px">• 0.0, wenn es nicht einmal 1 Punkt gibt (nicht unterscheidbar vom gültigen Wert 0).</p>

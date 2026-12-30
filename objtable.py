@@ -182,7 +182,7 @@ def _hull_items(j):
 
 
 @_gives("feret_min rect_length rect_width rect_angle_deg rect_row rect_col rect_fill rect2_len1 rect2_len2 rect2_phi", cost=1)
-def _calipers(j):
+def _calipers(j, *, for_overlap=False):
     """The narrowest strip and the smallest rectangle lie along an edge of the hull; the hull of the pixel squares has the edges
     of the hull of the centres and the two axes besides."""
     r = j.r
@@ -229,7 +229,8 @@ def _calipers(j):
         u, v, dr, dc = np.where(turn, v, u), np.where(turn, u, v), np.where(turn, dc, dr), np.where(turn, -dr, dc)
         flip = (dc < 0) | ((dc == 0) & (dr < 0))
         angle = np.arctan2(np.where(flip, -dr, dr), np.where(flip, -dc, dc))
-        angle = np.where(u - v > 1e-9 * u, angle, np.nan)                # a square has no long side
+        if not for_overlap:
+            angle = np.where(u - v > 1e-9 * u, angle, np.nan)  # Equal sides have no long axis / 等辺なら長軸はない。
         if less:
             out.update(rect2_len1=u / 2, rect2_len2=v / 2, rect2_phi=_ccw(angle))
         else:
@@ -332,7 +333,7 @@ def _rectangularity(j):
     r, a = j.r, j.r.area
     m20, m02, m11 = (r.moment(p, q) / a for p, q in ((2, 0), (0, 2), (1, 1)))
     _, _, angle = _axes(m20, m02, m11)
-    box = -_calipers(j)["rect_angle_deg"]
+    box = -_calipers(j, for_overlap=True)["rect_angle_deg"]
     best = np.zeros(r.n)
     for t in (np.nan_to_num(angle), np.radians(np.nan_to_num(box))):
         c, s = np.cos(t), np.sin(t)
@@ -1082,6 +1083,10 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
     and a warning tells the time beforehand when it is more than ten seconds.
 
     ``width``, ``height``, ``ratio``, ``extent`` and some others change when a part is turned: see ``turning`` in :func:`object_items`.
+
+    The angle of a nearly round or nearly square region comes only from its pixels: a disc between two pixel centres and a block of
+    16 by 17 pixels still get a number. Do not use an angle when ``ratio`` or ``elongation`` says that both sides are almost equal.
+    円や正方形に近い領域の角度は画素だけで決まる。縦横がほとんど同じ時は使わない。
 
     ``circularity`` is ``4 pi area / perimeter**2`` as in ``blob_features``. HALCON's quantity of that name is ``circularity_farthest``.
 

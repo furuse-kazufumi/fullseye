@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_pod_lighting]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # pod_decision_tradeoff — SPC `pod` op
@@ -29,6 +29,11 @@ MIL-HDBK-1823A G.3.6.2.4.1(図 G-28)の数表版。閾値を上げれば誤検�
 座標は *fit* の ``log_response`` に従う)。*a_dec_grid* を省略すると、雑音の
 中央値から「雑音の平均 + 6 標準偏差」までを ``n_grid`` 点(対数座標なら等比)。
 各行は ``pod_from_ahat`` と ``pod_false_call`` を同じ閾値で呼んだものと一致する。
+
+★``a90_95`` は ``pod_from_ahat`` と同じ Wald の上限で、点が少ないと名目の 95 % に届かない。真の a90 が
+既知の合成(正規の誤差、各 400 回)で、上限が真の a90 以上だった割合は 12 点で 82.5 %、128 点で 90.8 %。
+With few parts ``a90_95`` covers the true a90 less often than its nominal 95%: 82.5% of 400
+simulated fits with 12 parts, 90.8% with 128. ``pod_from_ahat`` also gives ``a90_95_lr``.
 
 返り: 列 ``a_dec`` ``a50`` ``a90`` ``a90_95`` ``pfp_normal`` ``pfp_empirical``
 ``pfp50`` ``pfp95`` ``a_dec_below_floor``(すべて長さ ``n_grid`` か ``len(a_dec_grid)``)。

@@ -12,7 +12,7 @@
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_distance_sc.chain.jpg">hx_distance_sc: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>The minimum distance from a horizontal segment (row a*H) to the contour (a feature).</p>
+<p>Minimum vertical distance from row a*H to a contour vertex, divided by the image height and capped at 1.</p>
 <p>Returns the minimum vertical distance <code style="color:#22d3bf">|row - a*H|</code> from the horizontal line at row <code style="color:#22d3bf">a*H</code> to the vertices of all contours, divided by <code style="color:#22d3bf">max(H, 1)</code> and capped at 1, as <code style="color:#22d3bf">np.float64</code>. Columns are ignored, so the line is treated as a horizontal line spanning the full image width.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → row position of the horizontal line (0 is the top row, 1 is 1 below the bottom row).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> is unused.</p>

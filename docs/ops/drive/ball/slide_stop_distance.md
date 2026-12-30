@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_ballistics, poc_air_hockey_intercept]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # slide_stop_distance — DRIVE `ball` op
@@ -20,6 +20,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ## 使い方
 
 水平面を初速 v₀ で滑る物の停止距離 = v₀² / (2μg)(μ > 0)。
+
+距離の単位はメートル [m]。 Distance is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

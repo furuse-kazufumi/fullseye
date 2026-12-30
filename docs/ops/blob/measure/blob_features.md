@@ -8,7 +8,7 @@ gpu: なし
 examples: [click_select_region, group_parts, measured_formula_report, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # blob_features — BLOB `measure` op
@@ -46,6 +46,7 @@ dict
 Notes
 -----
 * ``angle`` は**行列座標系**の傾き(+列 → +行 が正 = 画面では時計回り)。
+  円や正方形では画素の並びや丸めで角度が変わる。For discs and squares the angle can depend on pixel placement or roundoff.
 * ``major`` / ``minor`` は**同じ 2 次モーメントを持つ楕円**の軸長
   (``4 sqrt(lambda)``)。画素の並びの外接ではないので、正方形に対しては
   辺長より少し長く出る —— これは定義どおりで、誤差ではない。

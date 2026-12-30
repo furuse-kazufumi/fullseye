@@ -22,21 +22,164 @@ from __future__ import annotations
 
 import math
 import os
+import re
+import struct
 import wave
+from collections import defaultdict, deque
 from functools import lru_cache
 
 import numpy as np
 from backend_safe import require_int_param, require_positive_finite
 
 __all__ = [
-    "read_wav", "write_wav", "read_audio",
-    "spectrum", "spectrogram", "bandpass", "lowpass", "highpass",
+    "read_wav", "write_wav", "read_audio", "read_wav_channels",
+    "spectrum", "spectrogram", "spectrogram_calibrated", "bandpass", "lowpass", "highpass",
     "envelope", "rms", "zero_crossing_rate", "find_peaks", "peak_subbin",
-    "resample", "signal_features", "point_spectrum",
+    "resample", "signal_features", "point_spectrum", "signal_level_intervals",
     # 2-D で入れた族の 1 次元版(局所標準偏差・量子化・圧伸)。
     # mu 則はもともと 1 次元(G.711)の技術なので、次元を揃える意味が大きい。
     "local_std", "quantize", "companding_mu_law",
 ]
+
+
+def signal_level_intervals(pairs, *, lower: float | None = None, upper: float | None = None,
+                           min_duration: float = 0.0, max_gap: float = 0.0,
+                           drop_short_first: bool = False, noise_level_db: float | None = None,
+                           quiet_span_s: tuple[float, float] | None = None):
+    """Find intervals where a sampled level crosses a lower or upper limit.
+
+    時刻とレベルの対から、下限未満・上限超過の区間を測る。
+
+    Pass (seconds, level) pairs in strictly increasing time order. The level
+    at row i holds over [time[i], time[i+1]). The last time closes the record.
+    Use at least one limit. Comparisons are strict; equality is in range.
+    Merge same-direction runs across in-range gaps <= max_gap seconds, then
+    discard runs shorter than min_duration seconds. The inclusive limits allow
+    rounding of decimal timestamps: the tolerance is float64 epsilon times
+    the larger absolute endpoint in seconds. A zero gap allows no bridging.
+    With drop_short_first=True, discard short excursions before merging.
+    Measure the gap between the surviving endpoints, including any discarded
+    excursions inside it. An opposite excursion always breaks the merge.
+    On a slow rise, the start is the timestamp of the first retained sample
+    strictly above the upper threshold. There is no interpolation.
+
+    For dB levels, optionally pass noise_level_db in the same reference or give
+    quiet_span_s=(start, end) inside the record to estimate the noise Leq.
+    These options are mutually exclusive and add above_noise_db (interval Leq
+    minus noise Leq), uncertain (less than 3 dB above noise), and noise_level_db.
+    Leq weights power by time and includes bridged gaps. The flag describes
+    separation from the supplied background, independent of excursion direction.
+
+    Returns parallel columns start, end, duration (seconds), direction
+    (+1 above, -1 below), peak (maximum above or minimum below), and mean
+    (time-weighted arithmetic mean including bridged gaps). Output levels
+    retain input units; averaging dB here does not compute Leq. No events
+    gives empty columns. Raises ValueError for invalid pairs, limits or times.
+    標本値を次の時刻まで保持し、最終時刻を観測終了とする。閾値と同値は範囲内。
+    通常は同方向の区間を結合してから継続時間を判定する。drop_short_first で順序を逆にできる。
+    緩やかな立ち上がりでも、採用された区間で最初に上限を超える標本時刻を開始とする。
+    時間の境界では両端の絶対値の最大値に float64 の機械イプシロンを掛けた許容差を使う。
+    平均には結合した隙間も含む。dB 入力の平均はエネルギー平均ではない。
+    雑音レベルまたは静穏区間を指定した場合は、等価レベルの差が 3 dB 未満なら不確かとする。
+    """
+    from acoustics import _finite_scalar, _nonneg
+    from reprconv import _n2
+
+    columns = pairs if isinstance(pairs, tuple) and len(pairs) == 2 else (pairs,)
+    if any(np.ma.is_masked(column) or np.iscomplexobj(column) for column in columns):
+        raise ValueError("signal_level_intervals: pairs must contain unmasked real values")
+    data = _n2(pairs, "signal_level_intervals pairs")
+    if data.shape[0] < 2:
+        raise ValueError("signal_level_intervals: need at least two finite (time, level) pairs")
+    times = data[:, 0]
+    levels = data[:-1, 1]
+    with np.errstate(over="ignore"):
+        widths = np.diff(times)
+        span = times[-1] - times[0]
+    if not np.isfinite(span) or np.any(widths <= 0):
+        raise ValueError("signal_level_intervals: times must strictly increase over a finite span")
+    minimum = _nonneg(min_duration, "min_duration")
+    gap = _nonneg(max_gap, "max_gap")
+    lo = -np.inf if lower is None else _finite_scalar(lower, "lower")
+    hi = np.inf if upper is None else _finite_scalar(upper, "upper")
+    if (lower is None and upper is None) or lo >= hi:
+        raise ValueError("signal_level_intervals: supply a lower or upper limit with lower < upper")
+    if not isinstance(drop_short_first, (bool, np.bool_)):
+        raise ValueError("drop_short_first must be boolean")
+    if noise_level_db is not None and quiet_span_s is not None:
+        raise ValueError("Supply noise_level_db or quiet_span_s, not both")
+    noise = None if noise_level_db is None else _finite_scalar(noise_level_db, "noise_level_db")
+    if quiet_span_s is not None:
+        try:
+            quiet_start, quiet_end = quiet_span_s
+        except (ValueError, TypeError):
+            raise ValueError("quiet_span_s must contain a start and end time") from None
+        quiet_start = _finite_scalar(quiet_start, "quiet start")
+        quiet_end = _finite_scalar(quiet_end, "quiet end")
+        if not times[0] <= quiet_start < quiet_end <= times[-1]:
+            raise ValueError("quiet_span_s must lie inside the record and have positive duration")
+        first = np.searchsorted(times, quiet_start, side="right") - 1
+        last = np.searchsorted(times, quiet_end)
+        quiet_widths = np.minimum(times[first + 1:last + 1], quiet_end) - np.maximum(
+            times[first:last], quiet_start)
+        noise = _interval_leq(levels[first:last], quiet_widths, quiet_end - quiet_start)
+    states = (levels > hi).astype(np.int8) - (levels < lo).astype(np.int8)
+    edges = np.r_[0, np.flatnonzero(states[1:] != states[:-1]) + 1, states.size]
+    active = states[edges[:-1]] != 0
+    starts, ends = edges[:-1][active], edges[1:][active]
+
+    # Save barriers before dropping short runs. / 短区間を落とす前に逆方向の境界を記録する。
+    directions = states[starts]
+    epsilon = np.finfo(np.float64).eps
+    groups = np.cumsum(np.r_[True, directions[1:] != directions[:-1]])[:starts.size]
+    if drop_short_first:
+        tolerance = epsilon * np.maximum(np.abs(times[starts]), np.abs(times[ends]))
+        keep = minimum - (times[ends] - times[starts]) <= tolerance
+        starts, ends, groups = starts[keep], ends[keep], groups[keep]
+    gap_start, gap_end = times[ends[:-1]], times[starts[1:]]
+    gap_tolerance = epsilon * np.maximum(np.abs(gap_start), np.abs(gap_end)) if gap else 0.0
+    merge = (groups[1:] == groups[:-1]) & (gap_end - gap_start - gap <= gap_tolerance)
+    cuts = np.flatnonzero(~merge) + 1
+    if starts.size:
+        starts, ends = starts[np.r_[0, cuts]], ends[np.r_[cuts - 1, starts.size - 1]]
+    durations = times[ends] - times[starts]
+    duration_tolerance = epsilon * np.maximum(np.abs(times[starts]), np.abs(times[ends]))
+    keep = minimum - durations <= duration_tolerance
+    starts, ends, durations = starts[keep], ends[keep], durations[keep]
+    direction = states[starts]
+    peaks, means = np.empty(starts.size), np.empty(starts.size)
+    above_noise = np.empty(starts.size) if noise is not None else None
+    for i, (start, end, sign, duration) in enumerate(zip(starts, ends, direction, durations, strict=True)):
+        y = levels[start:end]
+        peaks[i] = y.max() if sign > 0 else y.min()
+        scale = float(np.max(np.abs(y)))
+        if scale:
+            normalized = np.dot(y / scale, widths[start:end] / duration)
+            means[i] = np.clip(normalized, -1, 1) * scale
+        else:
+            means[i] = 0.0
+        if above_noise is not None:
+            above_noise[i] = float(_interval_leq(y, widths[start:end], duration)) - noise
+    result = dict(start=times[starts], end=times[ends], duration=durations, direction=direction,
+                  peak=peaks, mean=means)
+    if above_noise is not None:
+        if not np.all(np.isfinite(above_noise)):
+            raise ValueError("Noise separation is outside the numeric range")
+        result.update(above_noise_db=above_noise, uncertain=above_noise < 3.0, noise_level_db=noise)
+    return result
+
+
+def _interval_leq(levels, widths, duration):
+    """Average dB levels in power over time. / dB レベルを時間加重の電力平均にする。"""
+    peak = float(np.max(levels))
+    if levels.min() == peak:
+        return peak
+    with np.errstate(over="ignore", under="ignore", divide="ignore"):
+        # Work in log power to retain very short cells. / 短い区間も対数電力のまま合算する。
+        natural_per_db = np.log(10) / 10
+        relative = (levels - peak) * natural_per_db + np.log(widths)
+        correction = (np.logaddexp.reduce(relative) - np.log(duration)) / natural_per_db
+    return peak + min(0.0, correction)
 
 
 def _require_finite(x, name: str = "signal") -> np.ndarray:
@@ -236,6 +379,369 @@ def read_audio(path):
         return read_wav(path)
 
 
+MAX_WAV_BYTES = 16 << 20
+MAX_WAV_SAMPLES = 4 << 20
+MAX_SPECTROGRAM_CELLS = 4 << 20
+_WAV_GUID_TAIL = bytes.fromhex("00001000800000aa00389b71")
+_WAVE64_RIFF = b"riff" + bytes.fromhex("2e91cf11a5d628db04c10000")
+_WAVE64_GUID_TAIL = bytes.fromhex("f3acd3118cd100c04f8edb8a")
+_RIFF_STREAM_SIZES = (0, 0x7FFFFFFF, 0xFFFFFFFF)
+_RIFF_CHUNK_ID = re.compile(rb"(?=[ -~]{4})")
+
+
+def _read_wav_bytes(stream):
+    """Read a bounded MCP file handle. / MCP ファイルハンドル用に上限内で読む。"""
+    size = os.fstat(stream.fileno()).st_size
+    if size > MAX_WAV_BYTES:
+        head = stream.read(16)
+        container = "RF64" if head[:4] == b"RF64" else "Wave64" if head == _WAVE64_RIFF else "WAV"
+        raise ValueError(f"{container} exceeds the {MAX_WAV_BYTES / (1 << 20):g} MiB MCP file limit."
+                         + _wav_conversion(container))
+    raw = stream.read(size + 1)
+    if len(raw) != size:
+        raise ValueError("read_wav_channels: WAV size changed while reading")
+    return raw
+
+
+def _wav_conversion(container):
+    """Suggest a portable format for large-file containers. / 大容量形式からの変換先を案内する。"""
+    return " Convert to a shorter RIFF/WAVE PCM file." if container in ("RF64", "Wave64") else ""
+
+
+def _rf64_sizes(read_at, end):
+    """Read the mandatory ds64 and its size table. / 必須の ds64 とサイズ表を読む。"""
+    if end < 48:
+        raise ValueError("read_wav_channels: truncated RF64 ds64 chunk")
+    kind, size, riff, data, frames, count = struct.unpack("<4sIQQQI", read_at(12, 36))
+    if kind != b"ds64" or size != 28 + 12 * count or 20 + size > end or riff != end - 8:
+        raise ValueError("read_wav_channels: invalid RF64 ds64 chunk or RIFF size")
+    if size > MAX_WAV_BYTES:
+        raise ValueError("read_wav_channels: RF64 ds64 size table exceeds the byte limit." + _wav_conversion("RF64"))
+    sizes = defaultdict(deque)
+    for chunk, length in struct.iter_unpack("<4sQ", read_at(48, 12 * count)):
+        sizes[chunk].append(length)
+    return 20 + size, data, frames, sizes
+
+
+def _wav_chunks(read_at, end):
+    """Validate the container and locate chunks by offset. / 容器の境界を検査してチャンクの位置を求める。"""
+    head = read_at(0, min(end, 12))
+    frames = None
+    riff_size = None
+    if head[:4] == b"riff" and end >= 40:
+        guid, declared, form = struct.unpack("<16sQ16s", read_at(0, 40))
+        if guid != _WAVE64_RIFF or form != b"wave" + _WAVE64_GUID_TAIL or declared != end:
+            raise ValueError("read_wav_channels: invalid Wave64 header or container size")
+        container, start, header, alignment = "Wave64", 40, 24, 8
+    elif end >= 12 and head[:4] in (b"RIFF", b"RF64") and head[8:] == b"WAVE":
+        riff_size = struct.unpack_from("<I", head, 4)[0]
+        container, start, header, alignment = "RIFF/WAVE", 12, 8, 2
+        if head[:4] == b"RF64":
+            if riff_size != 0xFFFFFFFF:
+                raise ValueError("read_wav_channels: missing RF64 RIFF size marker")
+            container = "RF64"
+            start, rf64_data, frames, sizes = _rf64_sizes(read_at, end)
+    else:
+        raise ValueError("read_wav_channels: expected a little-endian RIFF/WAVE, RF64 or Wave64 header")
+
+    chunks = {}
+    inferred = False
+    cut_data_size = None
+    while start < end:
+        if end - start < header:
+            raise ValueError(f"read_wav_channels: truncated chunk header in {container}")
+        if header == 24:
+            guid, size = struct.unpack("<16sQ", read_at(start, header))
+            if size < header:
+                raise ValueError("read_wav_channels: invalid Wave64 chunk size")
+            size -= header
+            kind = guid[:4] if guid[4:] == _WAVE64_GUID_TAIL else guid
+        else:
+            kind, size = struct.unpack("<4sI", read_at(start, header))
+            if container == "RF64" and size == 0xFFFFFFFF:
+                if kind == b"data":
+                    size = rf64_data
+                elif sizes[kind]:
+                    size = sizes[kind].popleft()
+                else:
+                    raise ValueError("read_wav_channels: RF64 chunk size is missing from ds64")
+        start += header
+        if container == "RIFF/WAVE" and kind == b"data":
+            inferred = (size in _RIFF_STREAM_SIZES or size > end - start) and (size != 0 or start < end)
+            # A recorder can leave the RIFF length of the empty template it started with.
+            # レコーダーが書き始めの空テンプレートの RIFF サイズを残すことがある。
+            if (riff_size not in _RIFF_STREAM_SIZES and riff_size < end - 8
+                    and (not inferred or riff_size + 8 < start)):
+                raise ValueError("read_wav_channels: RIFF size disagrees with actual size")
+            if inferred:
+                # Trust agreeing original sizes only for an apparently final data chunk.
+                # data が末尾にあると両方のサイズ欄から判断できる場合だけ元のサイズを使う。
+                if (size not in _RIFF_STREAM_SIZES and size > end - start
+                        and riff_size + 8 in (start + size, start + size + size % 2)):
+                    cut_data_size = size
+                size = end - start
+        stop = start + size
+        padded = stop + (-size % alignment)
+        # Python wave and libsndfile Wave64 may omit the final data pad.
+        # Python wave と libsndfile の Wave64 は末尾の data パッドを省くことがある。
+        if stop > end or (padded > end and not (kind == b"data" and stop == end)):
+            raise ValueError(f"read_wav_channels: truncated chunk or missing pad in {container}")
+        if kind in (b"fmt ", b"data", b"fact"):
+            if kind in chunks or (kind == b"data" and b"fmt " not in chunks):
+                raise ValueError("read_wav_channels: repeated or out-of-order WAV chunk")
+            chunks[kind] = (start, size)
+        start = padded
+    if container == "RIFF/WAVE" and riff_size != end - 8 and not inferred:
+        raise ValueError("read_wav_channels: RIFF size disagrees with actual size")
+    if container == "RF64" and (any(sizes.values()) or chunks.get(b"data", (0, None))[1] != rf64_data):
+        raise ValueError("read_wav_channels: RF64 chunk sizes disagree with ds64")
+    if b"fmt " not in chunks or b"data" not in chunks:
+        raise ValueError("read_wav_channels: missing format or sample data")
+    return chunks, container, frames, inferred, cut_data_size
+
+
+def _riff_has_trailing_chunks(read_at, start, end):
+    """Look for a final chunk inside inferred data. / 推定した data の内側に別の末尾チャンクがないか調べる。"""
+    # Every trailing chunk chain has a final chunk. Search backwards with bounded reads.
+    # 後続チャンク列には必ず末尾がある。読み取り量を区切って末尾側から探す。
+    block = 1 << 16
+    for base in reversed(range(start, end - 7, block)):
+        region = read_at(base, min(block + 7, end - base))
+        for found in _RIFF_CHUNK_ID.finditer(region, 0, min(block + 3, len(region))):
+            offset = found.start()
+            if offset % 2 or offset + 8 > len(region):
+                continue
+            size = struct.unpack_from("<I", region, offset + 4)[0]
+            stop = base + offset + 8 + size
+            if stop == end or stop + size % 2 == end:
+                return True
+    return False
+
+
+def _wav_format(fmt):
+    """Check the format fields and extensible layout. / 形式と拡張ヘッダーを検査する。"""
+    if len(fmt) < 16:
+        raise ValueError("read_wav_channels: truncated format chunk")
+    tag, channels, rate, byte_rate, align, bits = struct.unpack_from("<HHIIHH", fmt)
+    if not channels or not rate or not byte_rate or not align:
+        raise ValueError("read_wav_channels: zero channel count, rate or block size")
+    extra = 0
+    if len(fmt) != 16:
+        if len(fmt) < 18 or (extra := struct.unpack_from("<H", fmt, 16)[0]) != len(fmt) - 18:
+            raise ValueError("read_wav_channels: format extension size disagrees with its header")
+    valid, mask = bits, 0
+    if tag == 0xFFFE:
+        if extra < 22 or fmt[28:40] != _WAV_GUID_TAIL:
+            raise ValueError("read_wav_channels: invalid extensible format GUID or header")
+        valid, mask, tag = struct.unpack_from("<HII", fmt, 18)
+        if mask and mask.bit_count() != channels:
+            raise ValueError("read_wav_channels: channel mask disagrees with channel count")
+        if tag in (1, 3) and (not 0 < valid <= bits or (tag == 3 and valid != bits)):
+            raise ValueError("read_wav_channels: invalid extensible valid bits")
+    return tag, channels, rate, byte_rate, align, bits, valid, mask
+
+
+def _wav_pcm(data, bits, valid):
+    """Decode signed full-scale amplitudes. / 符号つきのフルスケール振幅に変換する。"""
+    if bits == 24:
+        b = np.frombuffer(data, np.uint8).reshape(-1, 3).astype(np.int32)
+        integers = b[:, 0] | (b[:, 1] << 8) | (b[:, 2] << 16)
+        integers = (integers ^ (1 << 23)) - (1 << 23)
+    elif bits == 8:
+        integers = np.frombuffer(data, np.uint8).astype(np.int16) - 128
+    else:
+        integers = np.frombuffer(data, "<i%d" % (bits // 8))
+    if valid < bits and np.any(integers & ((1 << (bits - valid)) - 1)):
+        raise ValueError("read_wav_channels: nonzero padding bits contradict the extensible header")
+    return integers.astype(np.float64) / (1 << (bits - 1))
+
+
+def _wav_soundfile(raw, channels, rate, frames, first, count):
+    """Decode an additional WAV codec inside the declared bounds. / 別の WAV コーデックを宣言範囲内で復号する。"""
+    import io
+    try:
+        import soundfile as sf
+    except ImportError as exc:
+        raise ValueError("read_wav_channels: this WAV encoding requires SoundFile") from exc
+    try:
+        with sf.SoundFile(io.BytesIO(raw), "r") as handle:
+            if (handle.channels, handle.samplerate, handle.frames) != (channels, rate, frames):
+                raise ValueError("read_wav_channels: decoded dimensions disagree with the WAV header")
+            if first:
+                handle.seek(first)
+            return handle.read(count, always_2d=True), handle.subtype
+    except RuntimeError as exc:
+        raise ValueError("read_wav_channels: SoundFile could not decode the WAV") from exc
+
+
+def read_wav_channels(recording, *, start: float = 0.0, duration: float | None = None):
+    """Open a stereo or multichannel WAV recording and keep each signed waveform.
+
+    WAV を開いて符号つきのチャンネル列を分けて返す。各列は同じ時刻の標本を持つ。
+
+    Pass a seekable path or in-memory WAV bytes (also a 1-D uint8 buffer from MCP).
+    ``start`` and ``duration`` are seconds, each rounded down to whole frames.
+    Omit duration to read through the end. An excerpt stops at the recording end.
+    Returns a table with ``channel_1``, ``channel_2``, … float64 columns in
+    interleave order, ``rate`` [Hz], ``encoding``, ``channel_count``,
+    ``channel_mask`` (0 if unspecified), ``valid_bits``, ``time_origin``
+    (first selected frame / rate) and ``recording_duration`` [s] for the whole
+    recording. PCM is in signed full-scale units (FS).
+    Float values retain their numerical scale, including values beyond ±1 FS.
+
+    Supports RIFF/WAVE, RF64 and Wave64 with PCM 8/16/24/32 and IEEE float32/64,
+    including extensible headers. Only the selected PCM/float frames are
+    decoded. Additional codecs require optional SoundFile and a bounded file.
+    For RIFF data with an unusable size, recovery checks the tail for following
+    chunks and partial frames. A recovered table has ``size_from_file=True`` and
+    a ``notice``. If the original sizes agree, the notice gives the available and
+    declared frame counts. An ambiguous last byte (sample or pad) is refused.
+    Raises ValueError for invalid selections, malformed headers,
+    incomplete frames, non-finite samples, or selections over 16 MiB of payload
+    or 4,194,304 decoded samples.
+    秒で区間を指定できる。先頭標本の時刻は選択した先頭フレーム番号を標本率で割った値。
+    上限は選択区間に適用し、全録音の長さも返す。末尾の完全なフレームだけを復旧する。
+    元のサイズ欄が一致する場合は欠損をフレーム数で示し、末尾のパッドを特定できない場合は拒否する。
+    """
+    try:
+        start = require_positive_finite(start, "start", "read_wav_channels", allow_zero=True)
+        if duration is not None:
+            duration = require_positive_finite(duration, "duration", "read_wav_channels", allow_zero=True)
+    except OverflowError:
+        raise ValueError("read_wav_channels: start and duration must be finite") from None
+    if isinstance(recording, np.ndarray):
+        if recording.ndim != 1 or recording.dtype != np.uint8:
+            raise ValueError("read_wav_channels: a WAV buffer must be one-dimensional uint8")
+    if isinstance(recording, (np.ndarray, bytes)):
+        raw = memoryview(recording)
+
+        def read_at(offset, size):
+            return raw[offset:offset + size].tobytes()
+
+        return _read_wav_selection(read_at, len(raw), start, duration)
+    if isinstance(recording, (str, os.PathLike)) and not os.fspath(recording):
+        raise ValueError("read_wav_channels: the path is empty; give the name of a WAV file")
+    path = _require_path(recording, "read_wav_channels")
+    with open(path, "rb", buffering=0) as stream:
+        size = os.fstat(stream.fileno()).st_size
+
+        def read_at(offset, length):
+            stream.seek(offset)
+            data = stream.read(length)
+            if len(data) != length:
+                raise ValueError("read_wav_channels: WAV size changed while reading")
+            return data
+
+        result = _read_wav_selection(read_at, size, start, duration)
+        if os.fstat(stream.fileno()).st_size != size:
+            raise ValueError("read_wav_channels: WAV size changed while reading")
+        return result
+
+
+def _read_wav_selection(read_at, size, start, duration):
+    """Validate dimensions, then decode the selected frames. / 寸法を検査して選択フレームを復号する。"""
+    chunks, container, ds64_frames, inferred, cut_data_size = _wav_chunks(read_at, size)
+    fmt_offset, fmt_size = chunks[b"fmt "]
+    if fmt_size > 18 + 0xFFFF:
+        raise ValueError("read_wav_channels: format extension size disagrees with its header")
+    tag, channels, rate, byte_rate, align, bits, valid, mask = _wav_format(read_at(fmt_offset, fmt_size))
+    data_offset, data_size = chunks[b"data"]
+    if data_size % align:
+        if inferred:
+            raise ValueError("read_wav_channels: truncated chunk ends inside a sample block (partial frame)")
+        raise ValueError("read_wav_channels: data ends inside a sample block (partial frame)")
+    frames = data_size // align
+    fact_frames = None
+    if b"fact" in chunks:
+        offset, length = chunks[b"fact"]
+        if length < 4:
+            raise ValueError("read_wav_channels: truncated fact chunk")
+        width = 8 if container == "Wave64" and length >= 8 else 4
+        fact_frames = int.from_bytes(read_at(offset, width), "little")
+    if container == "RF64" and fact_frames == 0xFFFFFFFF:
+        fact_frames = ds64_frames or None
+    if inferred and cut_data_size is None and align == 1 and data_size > 0 and data_size % 2 == 0:
+        if fact_frames == frames - 1:
+            frames -= 1
+        elif fact_frames != frames:
+            raise ValueError("read_wav_channels: ambiguous final WAV byte (sample or pad)")
+    expected_frames = frames
+    if cut_data_size is not None:
+        if cut_data_size % align:
+            raise ValueError("read_wav_channels: declared data size ends inside a sample block (partial frame)")
+        expected_frames = cut_data_size // align
+    widths = {1: (8, 16, 24, 32), 3: (32, 64), 6: (8,), 7: (8,)}
+    if tag in widths:
+        if bits not in widths[tag]:
+            raise ValueError("read_wav_channels: invalid sample width for this WAV encoding")
+        if align != channels * (bits // 8) or byte_rate != rate * align:
+            raise ValueError("read_wav_channels: sample width, block size or byte rate disagree")
+        if fact_frames is not None and fact_frames != expected_frames:
+            raise ValueError("read_wav_channels: fact and data frame counts disagree")
+    else:
+        if fact_frames is None:
+            raise ValueError("read_wav_channels: compressed WAV needs a fact frame count")
+        frames = fact_frames
+    if ds64_frames and ds64_frames != frames:
+        raise ValueError("read_wav_channels: RF64 ds64 and data frame counts disagree")
+    if inferred and tag not in (1, 3):
+        raise ValueError("read_wav_channels: cannot infer a data size for this WAV encoding")
+
+    total = frames / rate
+    if start > total:
+        raise ValueError(f"read_wav_channels: start is beyond the recording duration of {total:.9g} s")
+    first = frames if start == total else _wav_frame_floor(start, rate)
+    remaining = frames - first
+    count = remaining if duration is None or duration >= remaining / rate else _wav_frame_floor(duration, rate)
+    frame_limit = MAX_WAV_SAMPLES // channels
+    if tag in widths:
+        frame_limit = min(frame_limit, MAX_WAV_BYTES // align)
+    if count > frame_limit:
+        limit = ("decoded sample limit" if count * channels > MAX_WAV_SAMPLES
+                 else f"{MAX_WAV_BYTES / (1 << 20):g} MiB payload limit")
+        allowed = frame_limit / rate
+        raise ValueError(f"read_wav_channels: {container} recording is {total:.9g} s. Selection exceeds the "
+                         f"{limit}. Longest duration allowed is {allowed:.9g} s ({frame_limit} frames). "
+                         f"Example: read_wav_channels(recording, duration={min(1.0, allowed)!r})."
+                         + _wav_conversion(container))
+    if inferred and _riff_has_trailing_chunks(read_at, data_offset, size):
+        raise ValueError("read_wav_channels: cannot infer data size with possible following chunks")
+
+    if tag in (1, 3):
+        data = read_at(data_offset + first * align, count * align)
+    if tag == 1:
+        samples, encoding = _wav_pcm(data, bits, valid), f"PCM_{bits}"
+    elif tag == 3:
+        samples = np.frombuffer(data, "<f4" if bits == 32 else "<f8").astype(np.float64)
+        encoding = "FLOAT" if bits == 32 else "DOUBLE"
+    else:
+        if size > MAX_WAV_BYTES:
+            raise ValueError(f"read_wav_channels: {container} codec requires a file within the "
+                             f"{MAX_WAV_BYTES / (1 << 20):g} MiB byte limit. Convert to RIFF/WAVE PCM.")
+        samples, encoding = _wav_soundfile(read_at(0, size), channels, rate, frames, first, count)
+    if samples.size != count * channels or not np.isfinite(samples).all():
+        raise ValueError("read_wav_channels: incomplete or non-finite samples")
+    # Contiguous columns are usable as signal inputs. / 各列をそのまま信号入力に渡せる。
+    columns = np.ascontiguousarray(samples.reshape(count, channels).T)
+    result = {"kind": "wav_channels", "rate": rate, "encoding": encoding, "channel_count": channels,
+              "channel_mask": mask, "valid_bits": valid, "time_origin": first / rate, "unit": "FS",
+              "recording_duration": total, "size_from_file": inferred,
+              **{f"channel_{i}": column for i, column in enumerate(columns, 1)}}
+    if cut_data_size is not None:
+        result["notice"] = f"WAV cut short: {frames} of {expected_frames} frames."
+    elif inferred:
+        result["notice"] = "WAV data size inferred from the remaining file bytes."
+    return result
+
+
+def _wav_frame_floor(seconds, rate):
+    """Round down while preserving frame timestamps returned by the reader. / 返した標本時刻は同じフレームに戻す。"""
+    frame = int(seconds * rate)
+    if seconds >= (frame + 1) / rate:
+        return frame + 1
+    return frame - (seconds < frame / rate)
+
+
 # --------------------------------------------------------------------------- #
 # spectral
 # --------------------------------------------------------------------------- #
@@ -324,15 +830,90 @@ def spectrogram(x, rate=1.0, win=256, hop=None):
         x = np.pad(x, (0, win - len(x)))
     window = np.hanning(win)
     starts = np.arange(0, len(x) - win + 1, hop, dtype=np.int64)
-    S = np.empty((win // 2 + 1, starts.size), dtype=np.float64)
-    frames = np.lib.stride_tricks.sliding_window_view(x, win)[::hop]
-    for first in range(0, starts.size, 256):
-        last = min(first + 256, starts.size)
-        S[:, first:last] = np.abs(
-            np.fft.rfft(frames[first:last] * window, axis=1)).T
+    S = _frame_magnitudes(x, window, hop)
     freqs = np.fft.rfftfreq(win, d=1.0 / float(rate))
     times = starts / float(rate)
     return freqs, times, S
+
+
+def _frame_magnitudes(x, window, hop):
+    """Compute FFT magnitudes in bounded batches. / 窓付き FFT 振幅を小分けに求める。"""
+    frames = np.lib.stride_tricks.sliding_window_view(x, len(window))[::hop]
+    S = np.empty((len(window) // 2 + 1, len(frames)), dtype=np.float64)
+    batch = max(1, min(256, (1 << 20) // len(window)))
+    for first in range(0, len(frames), batch):
+        last = min(first + batch, len(frames))
+        S[:, first:last] = np.abs(np.fft.rfft(frames[first:last] * window, axis=1)).T
+    return S
+
+
+def _wav_channel(audio, channel):
+    """Take one channel and its time base. / 1 チャンネルと時刻の基準を取り出す。"""
+    channel = _positive_int(channel, "channel")
+    key = f"channel_{channel}"
+    if not isinstance(audio, dict) or audio.get("kind") != "wav_channels" or key not in audio:
+        raise ValueError("expected a read_wav_channels table with " + key)
+    rate = require_positive_finite(audio.get("rate"), "rate", "WAV channel")
+    origin = float(audio["time_origin"])
+    if not math.isfinite(origin):
+        raise ValueError("WAV channel: time_origin must be finite")
+    return _require_finite(audio[key], key), rate, origin
+
+
+def spectrogram_calibrated(audio, channel=1, win=256, hop: int | None = None, db_ref=0.0, db_floor=-120.0):
+    """Measure how loud each frequency is over time in one WAV channel.
+
+    WAV の 1 チャンネルについて、周波数別の振幅が時間とともにどう変わるかを測る。
+
+    Takes the table from ``read_wav_channels`` and a one-based ``channel``.
+    Returns a table with ``magnitude[freq, frame]`` (one-sided peak amplitude
+    in FS), ``freqs`` [Hz] and ``times`` [s] at the midpoint between the
+    first and last sample of each frame. The even-length periodic Hann is
+    corrected by its sum. Interior bins are doubled, DC and Nyquist are
+    single-sided already. An isolated bin-centred sine reads its peak
+    amplitude. An isolated off-bin tone away from DC and Nyquist can read
+    about 1.4 dB low at a half-bin offset.
+
+    Positive ``db_ref`` [FS] adds ``db`` = 20 log10(magnitude / db_ref)
+    floored at ``db_floor`` (negative dB). Zero reference disables dB.
+    Only complete frames are used. The default hop is half the window.
+    Raises for missing channels, non-finite values, windows below four or
+    odd, windows longer than the record, hops above win or outputs over
+    4,194,304 time-frequency cells. Phase is discarded.
+    偶数長 Hann 窓の和で補正する。ビンの中間にある孤立トーンは約 1.4 dB 低く出ることがある。
+    短すぎる記録や無効な窓は拒否し、位相は返さない。
+    """
+    from acoustics import _window_values
+
+    x, rate, origin = _wav_channel(audio, channel)
+    win = _positive_int(win, "win")
+    hop = win // 2 if hop is None else _positive_int(hop, "hop")
+    if win < 4 or win % 2 or win > len(x) or hop > win:
+        raise ValueError("spectrogram_calibrated: need an even win from 4 to record length and hop <= win")
+    reference, floor = float(db_ref), float(db_floor)
+    if not math.isfinite(reference) or reference < 0 or not math.isfinite(floor) or floor >= 0:
+        raise ValueError("spectrogram_calibrated: db_ref must be nonnegative and db_floor negative, both finite")
+    count = 1 + (len(x) - win) // hop
+    if count * (win // 2 + 1) > MAX_SPECTROGRAM_CELLS:
+        raise ValueError("spectrogram_calibrated: output exceeds the 4,194,304 cell limit")
+    window = _window_values("hann", win, "spectrogram_calibrated")
+    S = _frame_magnitudes(x, window, hop)
+    S /= window.sum()
+    S[1:-1] *= 2
+    df, dt = rate / win, hop / rate
+    times = origin + (np.arange(count) * hop + (win - 1) / 2) / rate
+    freqs = np.arange(win // 2 + 1) * df
+    if not (np.isfinite(S).all() and np.isfinite(times).all() and np.isfinite(dt) and df > 0):
+        raise ValueError("spectrogram_calibrated: magnitude or axes are outside the numeric range")
+    result = {"kind": "spectrogram_calibrated", "channel": int(channel), "unit": "FS", "magnitude": S,
+              "freqs": freqs, "times": times, "freq_step": df, "time_step": dt}
+    if reference:
+        # Work in log space so a small reference cannot overflow the quotient.
+        # 小さい基準値でも商があふれないよう、対数で計算する。
+        db = np.full_like(S, -np.inf)
+        np.log10(S, out=db, where=S > 0)
+        result.update(db=np.maximum(20 * (db - math.log10(reference)), floor), db_ref=reference, db_floor=floor)
+    return result
 
 
 # --------------------------------------------------------------------------- #

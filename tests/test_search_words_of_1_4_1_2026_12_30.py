@@ -1,4 +1,4 @@
-"""The five new operators of 1.4.1 are found by everyday words, and requests for something else keep their answer."""
+"""The new operators of 1.4.1 and 1.4.2 are found by everyday words, and requests for something else keep their answer."""
 import pytest
 
 import fullseye
@@ -22,8 +22,28 @@ FOUND = [
     ("diameter of a bore from a cut mesh", "section_holes"),
     ("show the zone around the robot where people must not stand", "separation_picture"),
     ("メッシュから深度画像を作る", "depth_image"),
+    # 1.4.2
+    ("open a sound recording", "read_wav_channels"),
+    ("録音ファイルを開く", "read_wav_channels"),
+    ("calibrate a microphone recording to pascal", "calibrate_sound_pressure"),
+    ("騒音計の校正", "calibrate_sound_pressure"),
+    ("when was the machine loud", "signal_level_intervals"),
+    ("音がうるさかった時間", "signal_level_intervals"),
+    ("sound spectrogram with a frequency axis", "spectrogram_calibrated"),
+    ("音のスペクトログラム", "spectrogram_calibrated"),
+    ("bend angle of a sheet metal part", "bent_sheet"),
+    ("曲げた板の展開長", "bent_sheet"),
+    ("thinnest wall of a cross section", "section_wall_thickness"),
+    ("断面の一番薄い所の肉厚", "section_wall_thickness"),
 ]
 OTHER = [
+    "calibrate a camera",
+    "unfold a mesh",
+    "remove noise from an image",
+    "wall thickness in a CT volume",
+    "画像の雑音を取り除く",
+    "鋼板の画像の傷",
+    "write a wav file",
     "measure hole diameter in an image",
     "denoise a depth image",
     "depth from stereo images",

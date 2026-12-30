@@ -1149,7 +1149,7 @@ PoC 285 個,另有機器人範例 2 個。點選圖片即可開啟圖或影片�
 - 拍頻只有一個(膜的模態、干涉條紋、繞射級、印刷疊紋、落到墨上): [說明](../../capabilities/beats-fringes-and-screens.md) _(ja)_ · 範例 [`poc_beats_fringes_and_screens`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_beats_fringes_and_screens.py)
 - 用閉式設計干涉儀的腔、量子雜訊預算與有色雜訊中的已知波形（把重力波探測器的公式用於檢測干涉儀、振動計與聲發射）: [說明](../../capabilities/gw-interferometer-quantum-noise-and-matched-filter.md) _(ja)_ · 範例 [`poc_gw_detector_pseudo_simulation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gw_detector_pseudo_simulation.py)
 - 在一維訊號中找出週期性缺陷: [說明](../../capabilities/periodic-defects-in-1d-signals.md) _(ja)_ · 範例 [`poc_web_roll_periodicity`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_web_roll_periodicity.py) · [`poc_rail_corrugation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rail_corrugation.py) · [`poc_bearing_diagnosis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py)
-- 從振動與聲音診斷異常: [說明](../../capabilities/vibration-and-acoustics.md) _(ja)_ · 範例 [`poc_bearing_diagnosis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py) · [`poc_rail_corrugation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rail_corrugation.py)
+- 從振動與聲音診斷異常: [說明](../../capabilities/vibration-and-acoustics.md) _(ja)_ · 範例 [`poc_bearing_diagnosis`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_bearing_diagnosis.py) · [`poc_rail_corrugation`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_rail_corrugation.py) · [`machine_sound_changes`](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/machine_sound_changes.py)
 
 </details>
 </div>
@@ -1229,7 +1229,7 @@ PoC 285 個,另有機器人範例 2 個。點選圖片即可開啟圖或影片�
 </div>
 </div>
 
-[其他 228 個使用範例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[其他 231 個使用範例(非 PoC)的列表](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## 圖的授權(相同方式分享)
 

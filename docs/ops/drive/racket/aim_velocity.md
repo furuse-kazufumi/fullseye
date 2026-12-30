@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_kendama_racket, poc_table_tennis_rally_loop]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # aim_velocity — DRIVE `racket` op
@@ -19,8 +19,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-点 p から時間 T で target に届く初速。真空の閉形式 v = (Δxy/T, (Δz + ½gT²)/T) を初期値に、抗力 + マグヌス(ω)の
+速度の単位はメートル毎秒 [m/s]。 点 p から時間 T で target に届く初速。真空の閉形式 v = (Δxy/T, (Δz + ½gT²)/T) を初期値に、抗力 + マグヌス(ω)の
 運動方程式で ``refine`` 回 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到達点のずれ [m])。
+
+Velocity is in metres per second [m/s].
 
 ## 参考(サンプルデータ・文献)
 

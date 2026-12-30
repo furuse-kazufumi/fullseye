@@ -14,6 +14,7 @@
 <p>dict: <code style="color:#22d3bf">{&quot;center&quot;: (3,), &quot;axes&quot;: (3, 3), &quot;radii&quot;: (3,), &quot;residual&quot;: float}</code>。</p>
 <p><code style="color:#22d3bf">axes</code> の列が主軸(半径の降順)、<code style="color:#22d3bf">radii</code> は半径(降順)、<code style="color:#22d3bf">residual</code> は Taubin 近似の</p>
 <p>点-面距離 RMS。</p>
+<p>半径が等しい軸の向きは一意でない。Repeated radii leave the corresponding axes undetermined.</p>
 <p>Raises:</p>
 <p>ValueError: 形状不正/点数不足/正定値な楕円体解が得られない(平面状の退化・</p>
 <p>非楕円面・被覆不足)など fail-closed。</p>

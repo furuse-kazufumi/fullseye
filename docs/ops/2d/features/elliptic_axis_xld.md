@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # elliptic_axis_xld — 2D `features` op
@@ -35,6 +35,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 最大の点数を持つ輪郭に楕円を当てはめ(``cv2.fitEllipse``)、``(Ra, Rb, Phi)`` を ``match`` データ種の 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径 [px]、``Phi`` は主軸の角(ラジアン、列軸から**画面上で反時計回り**・行は下向き、-π/2 より大きく π/2 以下)。HALCON の ``elliptic_axis_xld``（Parameters of the equivalent ellipse of contours or polygons.）と同じ 3 値。
 
+両軸が等しいか近いと、輪郭点の刻みや丸めで Phi が変わる。
+
 ★2026-11-03 まで Phi の**符号が逆**だった(``cv2.fitEllipse`` の角は画面上で時計回り。反時計回り 20 度の棒で -0.3505 rad)。
 
 領域版 ``elliptic_axis`` と同じ形。輪郭点への最小二乗当てはめなので、領域の
@@ -49,6 +51,8 @@ xld (44.53, 16.99, 0.0018))。
 5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメント(HALCON の定義)から
 求める: 半辺長 l1 の矩形で Ra = 2 l1 / sqrt(3)。
 cv2 が要る。
+
+円や正方形の輪郭には主軸が無く、角度は頂点の並びだけで決まる。二つの半径が近い時は角度を使わない。 The outline of a disc or a square has no main axis: its angle comes from the order and position of the vertices alone. Do not use the angle when the two radii are nearly equal. 一直線上の点は ValueError。 Collinear points raise ValueError.
 
 ## 詳しい使い方ガイド
 

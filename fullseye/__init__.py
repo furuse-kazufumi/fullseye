@@ -646,7 +646,7 @@ with warnings.catch_warnings():
         csi_contrast_map, csi_design, csi_envelope, csi_height_map,
         csi_peak_position, csi_signal_simulate, csi_stack_simulate,
         angular_resample, apply_weighting, bearing_defect_frequencies,
-        cepstrum, coherence, envelope_spectrum, equivalent_level, istft,
+        calibrate_sound_pressure, cepstrum, coherence, compare_recordings, envelope_spectrum, equivalent_level, istft,
         octave_bands, octave_spectrum, order_spectrum, percentile_level,
         spectral_kurtosis, stft, stft_cola_check,
         synthesize_bearing_signal, synthesize_speed_ramp,
@@ -717,6 +717,9 @@ with warnings.catch_warnings():
         solid_angle_light, solid_angle_boundaries, solid_angle_brightness, solid_angle_sweep, solid_angle_render,
         illumination_train, illumination_field, coaxial_illumination,
     )
+    # 高さマップの撮像と傷の照明選定。 / Height rendering and lighting selection for grooves.
+    import lightplan  # noqa: E402,F401
+    from lightplan import groove, height_render, light_plan, turn_light  # noqa: E402,F401
     # 2026-10-15 近赤外の分光撮像: 反射率のキューブ (H, W, L) を撮る。キューブ型が台帳に無いので facade から出す
     #   (曲線・表を返す 5 本は opsoptics の spectral に載る)。
     from spectralrad import hyperspectral_capture_cube  # noqa: E402,F401
@@ -784,7 +787,8 @@ with warnings.catch_warnings():
     )
     import dsp  # noqa: E402,F401  (1-D signal / acoustic / vibration)
     from dsp import (  # noqa: E402,F401  (1-D signal / acoustic / vibration — beyond images)
-        read_wav, write_wav, read_audio, spectrum, spectrogram,
+        read_wav, write_wav, read_audio, read_wav_channels, spectrum, spectrogram, spectrogram_calibrated,
+        signal_level_intervals,
         lowpass, highpass, bandpass, envelope, rms, find_peaks, peak_subbin,
         # ★1-D 版は **signal_ 接頭辞**で出す。素の名前で出すと
         #   `fs.local_std`(1-D)と `fs.ledger.local_std`(2-D)が別物を指す ——
@@ -1333,7 +1337,8 @@ __all__ = [
     "DigitalIO", "pulse", "signal_result", "signal_verdict", "wait_input",
     "open_driver", "drivers", "register_driver", "unregister_driver",
     "DeviceError",
-    "read_wav", "write_wav", "read_audio", "spectrum", "spectrogram",
+    "read_wav", "write_wav", "read_audio", "read_wav_channels", "spectrum", "spectrogram", "spectrogram_calibrated",
+    "signal_level_intervals",
     "lowpass", "highpass", "bandpass", "envelope", "rms", "find_peaks",
     "signal_local_std", "signal_quantize", "signal_companding_mu_law",
     "peak_subbin", "point_spectrum", "signal_features",
@@ -1533,7 +1538,7 @@ __all__ = [
     "csi_contrast_map", "csi_design", "csi_envelope", "csi_height_map",
     "csi_peak_position", "csi_signal_simulate", "csi_stack_simulate",
     "angular_resample", "apply_weighting", "bearing_defect_frequencies",
-    "cepstrum", "coherence", "envelope_spectrum", "equivalent_level",
+    "calibrate_sound_pressure", "cepstrum", "coherence", "compare_recordings", "envelope_spectrum", "equivalent_level",
     "istft", "octave_bands", "octave_spectrum", "order_spectrum",
     "percentile_level", "spectral_kurtosis", "stft", "stft_cola_check",
     "synthesize_bearing_signal", "synthesize_speed_ramp",
@@ -1594,6 +1599,7 @@ __all__ = [
     "defect_contrast", "lighting_sweep", "illumination_design",
     "solid_angle_light", "solid_angle_boundaries", "solid_angle_brightness", "solid_angle_sweep", "solid_angle_render",
     "illumination_train", "illumination_field", "coaxial_illumination",
+    "lightplan", "height_render", "light_plan", "groove", "turn_light",
     "lensimage", "psf_from_opd", "psf_field_grid", "through_focus_mtf", "distortion_map",
     "render_through_lens", "defect_dataset", "calibration_views",
     "anaglyph_preview", "cubemap_to_dir", "dir_to_cubemap", "dir_to_equirect",

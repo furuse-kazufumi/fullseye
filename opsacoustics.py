@@ -23,7 +23,7 @@
   * **その振動はこの加振から来たのか。** 2 チャネル、伝達関数、そして
     その答えをどこまで信じてよいかを言うコヒーレンス。
 
-本レジストリはその台帳(acoustics.py、20 op / 6 カテゴリ)。
+本レジストリはその台帳(acoustics.py、21 op / 6 カテゴリ)。
 
 ultrasonic(ultrasound.py、2026-10-13 追加)— **積層の中のボイドを超音波の位相で見つける**。
 パルスエコーの A スキャン(垂直入射の平面波、層の伝達行列、水の経路と f^n の減衰)と、
@@ -181,6 +181,7 @@ _CATALOG = {
         ("weighting_response", "acoustics", ["signal"], "signal"),
         ("apply_weighting", "acoustics", ["signal"], "signal"),
         ("equivalent_level", "acoustics", ["signal"], "measurement"),
+        ("calibrate_sound_pressure", "acoustics", ["signal", "signal"], "table"),
         ("percentile_level", "acoustics", ["signal"], "table"),
     ],
     "dual": [

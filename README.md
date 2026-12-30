@@ -9,9 +9,9 @@
 It chains typed operators, checks them against ground truth produced by physics simulation,
 and hands them to AI assistants through MCP and RAG.
 
-**Documentation: [furuse.work](https://furuse.work/)** — the operator index (4,070
+**Documentation: [furuse.work](https://furuse.work/)** — the operator index (4,076
 operators in the machine-readable index, `docs/OP_INDEX.json`: 949 single-input 2-D operators +
-17 n-ary + 3,104 in the typed ledgers, each with a per-operator note), the family guides, and the
+17 n-ary + 3,110 in the typed ledgers, each with a per-operator note), the family guides, and the
 release notes.
 
 **Ask an AI: [![?](https://furuse.work/assets/img/ask.svg) which operators fit your problem](https://furuse.work/README.en.html?ask)** —
@@ -111,7 +111,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**58,902 regression tests** — included in 1.4.1, commit `dc3677528b`, counted with `pytest --collect-only` on 2026-12-30. The count depends on which optional backends are installed.
+**59,543 regression tests** — included in 1.4.2, commit `55160964a8`, counted with `pytest --collect-only` on 2026-12-30. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -135,7 +135,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.1); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
+The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.4.2); stage definitions in [MATURITY.md](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -144,7 +144,7 @@ The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebu
 | `validated-public-real-data` | an example on public measured data runs in a gate | 9 |
 | `validated-hardware` | validated on hardware (only from accepted external reports) | 0 |
 
-Of 548 examples, 543 are actually run by a gate.
+Of 551 examples, 546 are actually run by a gate.
 
 ### Operator counts by version
 
@@ -166,9 +166,9 @@ Of 548 examples, 543 are actually run by a gate.
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.12 | 2026-12-29 | 4,052 | 3,088 | 1,017 | 318 | 57,403 |
 | 1.4.0 | 2026-12-30 | 4,065 | 3,099 | 1,017 | 320 | 58,461 |
 | 1.4.1 | 2026-12-30 | 4,070 | 3,104 | 1,017 | 320 | 58,902 |
+| 1.4.2 | 2026-12-31 | 4,076 | 3,110 | 1,017 | 320 | 59,543 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -409,15 +409,19 @@ created. Delete these yourself (whatever exists):
 ```python
 import fullseye, numpy as np
 
-frame = np.asarray(img, np.float64)                 # gray H×W in [0,1] (H×W×3 for color)
+# Your own picture: fullseye.read_image("part.png"), or img / 255.0 for an 8-bit array.
+frame = np.random.default_rng(0).random((96, 128)) * 0.2      # gray H×W in [0,1] (H×W×3 for color)
+frame[30:60, 40:80] += 0.6                                    # a bright part on a dark, noisy ground
+patch = frame[25:65, 35:85]                                   # the part, cut out as a template
+
 edges = fullseye.apply(frame, "sobel_amp")          # numpy in, numpy out
 seg   = fullseye.apply(frame, "otsu")               # image → region (binary {0,1})
 n     = fullseye.apply(seg,   "count_obj")          # region → feature → a float
 out   = fullseye.run_pipeline(frame, ["gaussian", "sobel_amp", "otsu"])          # shared knobs
 out   = fullseye.run_pipeline(frame, [("gaussian",0.3,0.5), ("otsu",0.4,0.5)])   # per-stage knobs
 fullseye.list_ops(data_kind="region"); fullseye.op_names()  # discover
-fullseye.apply([a, b], "add_image")                      # n-ary ops take a LIST of inputs
-fullseye.apply(img, "ncc_locate", template=patch)        # match ops take the template here
+fullseye.apply([frame, edges], "add_image")              # n-ary ops take a LIST of inputs
+fullseye.apply(frame, "ncc_locate", template=patch)      # match ops take the template here
 fullseye.apply(frame, "otsu", on_error="raise")          # fail-closed (default: fallback for the data kind,
 fullseye.fallbacks()                                     #   recorded + one warning per op)
 ```
@@ -443,7 +447,7 @@ cmp = fullseye.params_compare([p, p.with_(**{"camera.fx": 820})])   # bundles si
 
 ## Operator library
 
-**4,070 typed operators** (966 2-D in the registry, 17 of them n-ary, + 3,104 in the typed ledgers,
+**4,076 typed operators** (966 2-D in the registry, 17 of them n-ary, + 3,110 in the typed ledgers,
 the 3-D ledger among them), covering denoising, smoothing, sharpening,
 thresholding/segmentation, morphology, edge/corner/blob detection, distance
 transforms, color-space conversion, texture/shape features, contours, and the 3-D
@@ -475,20 +479,20 @@ when the detailed report is needed.
 Adding one operator makes evolution, code generation, the catalog, and the
 machine-readable index (`docs/OP_INDEX.json`) follow automatically.
 
-**How to call one** — the 4,070 operators are not all reachable the same way. Measured on this
+**How to call one** — the 4,076 operators are not all reachable the same way. Measured on this
 version (`fullseye.list_ops(include_ledger=True)`, then `hasattr` per name):
 
 | way of calling | reaches | what it covers |
 |---|---|---|
 | `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (949 single-input + 17 n-ary, by name) | the evolvable vocabulary |
 | `fullseye.op.<name>(img)` | 949 (937 registry + 12 colour) | the same 2-D ops, by attribute |
-| `fullseye.ledger.<name>(...)` | all 3,104 typed-ledger ops | everything outside the 2-D registry |
-| `fullseye.<name>(...)` directly | only 871 of the 4,070 (868 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
+| `fullseye.ledger.<name>(...)` | all 3,110 typed-ledger ops | everything outside the 2-D registry |
+| `fullseye.<name>(...)` directly | only 871 of the 4,076 (868 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
 
 So `fullseye.<name>` is a convenience for a minority of names; when a name is not an attribute of
 `fullseye`, call it with `fullseye.apply` (2-D ops, `fullseye.op.<name>`) or `fullseye.ledger.<name>` /
 `fullseye.op_run("name")` (ledger ops). `fullseye.list_ops()` lists only the 966 2-D ops by default;
-pass `include_ledger=True` for the full 4,070.
+pass `include_ledger=True` for the full 4,076.
 
 ![Real outputs of classic 2-D vision operators — edges, segmentation, contour measurement](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/vision_ops_montage.png)
 
@@ -593,7 +597,7 @@ Everything below lives in the repo — start at the guide that matches what you 
 | **Read the whole story end to end (long-form)** | [`docs/articles/fullseye_overview_qiita_en.md`](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/articles/fullseye_overview_qiita_en.md) · [日本語](https://github.com/furuse-kazufumi/fullseye/blob/master/docs/articles/fullseye_overview_qiita_ja.md) |
 | See what the operators produce (result gallery) | `docs/GALLERY.en.md` |
 | Browse the paper exhibits (op demos and the PoC museum, en/ja; accession numbers in `exhibit_numbers.json`) | `docs/articles/exhibits/` |
-| Look up any of the 4,070 operators in the machine-readable index | `docs/ops/INDEX.en.md` (full TOC) · `docs/OP_CATALOG.en.md` (one-page catalog) |
+| Look up any of the 4,076 operators in the machine-readable index | `docs/ops/INDEX.en.md` (full TOC) · `docs/OP_CATALOG.en.md` (one-page catalog) |
 | Find real sample data (meshes / volumes / images, with licenses) | `docs/ops/SAMPLES.md` |
 | Use Fullseye as an AI/RAG knowledge base | `docs/AI_RAG_GUIDE.en.md` (+ `fullseye-rag`) |
 | Drive the Studio IDE | `docs/STUDIO_GUIDE.en.md` · `docs/HDEVELOP_DEV_OPS.en.md` (dev_* window ops) |

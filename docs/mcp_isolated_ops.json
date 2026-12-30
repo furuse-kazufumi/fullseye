@@ -18,8 +18,8 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1684,
-  "refused": 1170,
+  "allowed": 1691,
+  "refused": 1169,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
@@ -29,7 +29,7 @@
    "no_sample_input": 32,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 915,
+   "sample_run_failed": 914,
    "time_limit": 9,
    "unsupported_value": 19
   }
@@ -4666,6 +4666,72 @@
    },
    "array_params": []
   },
+  "bent_sheet": {
+   "ledger": [
+    "opssolidconv",
+    "OPSSOLIDCONV"
+   ],
+   "key": "bent_sheet",
+   "data": [
+    {
+     "name": "rings",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "thickness_tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.05
+    },
+    {
+     "name": "k_factor",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "straight_tol_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 0.05
+    },
+    {
+     "name": "noise_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "chord_error_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "bent_sheet",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "noise_mm": 0.0,
+       "k_factor": 0.4
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "bessel": {
    "ledger": [
     "opsmath",
@@ -6782,6 +6848,101 @@
       "inputs": [
        "stage:1"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "calibrate_sound_pressure": {
+   "ledger": [
+    "opsacoustics",
+    "OPSACOUSTICS"
+   ],
+   "key": "calibrate_sound_pressure",
+   "data": [
+    {
+     "name": "x",
+     "sort": "signal",
+     "literal": false
+    },
+    {
+     "name": "calibration",
+     "sort": "signal",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "rate",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tone_hz",
+     "kind": "number",
+     "required": true,
+     "unit": "Hz",
+     "default": null
+    },
+    {
+     "name": "level_db_spl",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "clip_level",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1.0
+    },
+    {
+     "name": "calibrator_uncertainty_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "min_tone_snr_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 20.0
+    },
+    {
+     "name": "max_gain_spread_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "allow_broadband_noise",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "calibrate_sound_pressure",
+      "inputs": [
+       "have:signal",
+       "have:signal"
+      ],
+      "params": {
+       "rate": 512.0,
+       "tone_hz": 128.0,
+       "level_db_spl": 94.0,
+       "calibrator_uncertainty_db": 0.1
+      }
      }
     ]
    },
@@ -65601,6 +65762,47 @@
    },
    "array_params": []
   },
+  "read_wav_channels": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "read_wav_channels",
+   "data": [
+    {
+     "name": "recording",
+     "sort": "file",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "start",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "duration",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "read_wav_channels",
+      "inputs": [
+       "have:file"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "reconstruct": {
    "ledger": [
     "opsshape2d",
@@ -72215,6 +72417,64 @@
    },
    "array_params": []
   },
+  "section_wall_thickness": {
+   "ledger": [
+    "opssolidconv",
+    "OPSSOLIDCONV"
+   ],
+   "key": "section_wall_thickness",
+   "data": [
+    {
+     "name": "rings",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "opposite_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 120.0
+    },
+    {
+     "name": "step_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "noise_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "chord_error_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "section_wall_thickness",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "noise_mm": 0.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "seg_boundary_f": {
    "ledger": [
     "opssegmentation",
@@ -75719,6 +75979,86 @@
     "stages": [
      {
       "op": "signal_jp_mesh"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "signal_level_intervals": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "signal_level_intervals",
+   "data": [
+    {
+     "name": "pairs",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "lower",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "upper",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "min_duration",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "max_gap",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "drop_short_first",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    },
+    {
+     "name": "noise_level_db",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "quiet_span_s",
+     "kind": "number",
+     "required": false,
+     "unit": "s",
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "signal_level_intervals",
+      "inputs": [
+       "have:pairs"
+      ],
+      "params": {
+       "upper": -30.0,
+       "min_duration": 1.0
+      }
      }
     ]
    },
@@ -79382,6 +79722,68 @@
       "op": "spectrogram",
       "inputs": [
        "have:signal"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "spectrogram_calibrated": {
+   "ledger": [
+    "ops1d",
+    "OPS1D"
+   ],
+   "key": "spectrogram_calibrated",
+   "data": [
+    {
+     "name": "audio",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "channel",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 1
+    },
+    {
+     "name": "win",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 256
+    },
+    {
+     "name": "hop",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "db_ref",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    },
+    {
+     "name": "db_floor",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": -120.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "spectrogram_calibrated",
+      "inputs": [
+       "have:table"
       ]
      }
     ]
@@ -84838,6 +85240,44 @@
     "stages": [
      {
       "op": "synthesize_translation"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "table_field_signal": {
+   "ledger": [
+    "opsreprconv",
+    "OPSREPRCONV"
+   ],
+   "key": "table_field_signal",
+   "data": [
+    {
+     "name": "table",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "key",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "欄の名前。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "table_field_signal",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "key": "channel_2"
+      }
      }
     ]
    },
@@ -97407,7 +97847,6 @@
   "table_field_image2d": "sample_run_failed",
   "table_field_matrix": "sample_run_failed",
   "table_field_measurement": "sample_run_failed",
-  "table_field_signal": "sample_run_failed",
   "table_read_csv": "sample_run_failed",
   "table_write_csv": "sample_run_failed",
   "tactile_dipole_moment": "sample_run_failed",
@@ -97857,7 +98296,6 @@
   "region_growing",
   "region_perimeter_estimate",
   "regiongrowing_n",
-  "register_capture_range",
   "retardation_convert",
   "rgb_to_lab",
   "rgb_to_quaternion",

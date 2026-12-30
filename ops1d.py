@@ -73,6 +73,8 @@ _CATALOG = {
         ("resample", "dsp", ["signal"], "signal"),
         ("spectrum", "dsp", ["signal"], "pairs"),
         ("spectrogram", "dsp", ["signal"], "image2d"),
+        ("spectrogram_calibrated", "dsp", ["table"], "table"),
+        ("signal_level_intervals", "dsp", ["pairs"], "table"),
         ("zero_crossing_rate", "dsp", ["signal"], "measurement"),
         ("find_peaks", "dsp", ["signal"], "indices"),
         ("peak_subbin", "dsp", ["signal", "indices"], "signal"),   # indices (k,) → 位置 (k,) float(scalar in scalar out だが台帳は配列経路。fuzz TYPEMISS 2026-09-20)
@@ -92,6 +94,7 @@ _CATALOG = {
         ("read_wav", "dsp", ["file"], "signal"),
         ("write_wav", "dsp", ["signal"], "file"),
         ("read_audio", "dsp", ["file"], "signal"),
+        ("read_wav_channels", "dsp", ["file"], "table"),
     ],
 }
 

@@ -193,9 +193,9 @@ _ANY = "any"
 
 
 def _compatible(out_sort: str, in_sort: str, op_name: str | None = None) -> bool:
-    # Di Zenzo は色画像とグレー画像を受ける。 / Di Zenzo accepts both colour and gray.
+    # 一部の色 op にはグレー画像も渡せる。 / Some color ops also accept grayscale.
     return (out_sort == in_sort or out_sort == _ANY or in_sort == _ANY
-            or (out_sort == "image" and op_name == "edges_color_sub_pix_dizenzo"))
+            or (out_sort == "image" and op_name in api._GREYSCALE_COLOR_OPS))
 
 
 def _chain_remedy(out_sort: str, in_sort: str, name: str) -> str:

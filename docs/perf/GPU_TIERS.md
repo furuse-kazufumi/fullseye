@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2267 |
-| `partial` | 684 |
-| `none` | 1070 |
-| **合計** | **4070** |
+| `suitable` | 2268 |
+| `partial` | 685 |
+| `none` | 1074 |
+| **合計** | **4076** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2316**
-- **GPU 対応率 = 7.0%** (161 / 2316)
+- `required` + `suitable`: **2317**
+- **GPU 対応率 = 6.9%** (161 / 2317)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -107,6 +107,7 @@
 | illumination | 1 | 4 | 1 | 8 | 14 |
 | pxrd | 0 | 6 | 0 | 8 | 14 |
 | restoration | 0 | 14 | 0 | 0 | 14 |
+| signal | 0 | 11 | 2 | 1 | 14 |
 | stats | 0 | 7 | 7 | 0 | 14 |
 | agv | 0 | 5 | 0 | 8 | 13 |
 | course | 0 | 2 | 0 | 11 | 13 |
@@ -135,7 +136,6 @@
 | perpetual | 0 | 11 | 0 | 1 | 12 |
 | photoelastic | 0 | 9 | 0 | 3 | 12 |
 | sdf_csg | 0 | 12 | 0 | 0 | 12 |
-| signal | 0 | 11 | 1 | 0 | 12 |
 | swarmflow | 0 | 5 | 0 | 7 | 12 |
 | symmetry | 0 | 8 | 4 | 0 | 12 |
 | tacdome | 0 | 7 | 0 | 5 | 12 |
@@ -203,6 +203,7 @@
 | feature_register | 1 | 1 | 5 | 0 | 7 |
 | fiber | 0 | 0 | 2 | 5 | 7 |
 | gsplat | 4 | 0 | 0 | 3 | 7 |
+| level | 0 | 6 | 0 | 1 | 7 |
 | match_pose | 0 | 2 | 3 | 2 | 7 |
 | matched | 0 | 6 | 1 | 0 | 7 |
 | perceptual | 0 | 7 | 0 | 0 | 7 |
@@ -236,7 +237,6 @@
 | intensityreg | 0 | 6 | 0 | 0 | 6 |
 | interp_poly | 0 | 5 | 1 | 0 | 6 |
 | lensmerit | 0 | 0 | 0 | 6 | 6 |
-| level | 0 | 5 | 0 | 1 | 6 |
 | linescan | 0 | 1 | 0 | 5 | 6 |
 | match_localize | 0 | 5 | 1 | 0 | 6 |
 | material | 0 | 5 | 0 | 1 | 6 |
@@ -286,6 +286,7 @@
 | report | 0 | 2 | 0 | 3 | 5 |
 | reservoir | 0 | 4 | 1 | 0 | 5 |
 | riesz | 0 | 5 | 0 | 0 | 5 |
+| section | 0 | 0 | 2 | 3 | 5 |
 | shape_descriptor | 0 | 0 | 5 | 0 | 5 |
 | slice | 0 | 3 | 1 | 1 | 5 |
 | spectrometer | 0 | 0 | 1 | 4 | 5 |
@@ -315,6 +316,7 @@
 | humanoid | 0 | 0 | 0 | 4 | 4 |
 | hydrology | 0 | 4 | 0 | 0 | 4 |
 | interface | 0 | 2 | 2 | 0 | 4 |
+| io | 0 | 3 | 0 | 1 | 4 |
 | layout | 0 | 1 | 0 | 3 | 4 |
 | lensfile | 0 | 0 | 0 | 4 | 4 |
 | lidar | 0 | 2 | 1 | 1 | 4 |
@@ -381,7 +383,6 @@
 | gradient | 0 | 3 | 0 | 0 | 3 |
 | index | 0 | 0 | 3 | 0 | 3 |
 | inject | 0 | 0 | 3 | 0 | 3 |
-| io | 0 | 3 | 0 | 0 | 3 |
 | lensglobal | 0 | 0 | 0 | 3 | 3 |
 | lidar_projection | 0 | 3 | 0 | 0 | 3 |
 | looming | 0 | 3 | 0 | 0 | 3 |
@@ -408,7 +409,6 @@
 | scale | 0 | 0 | 2 | 1 | 3 |
 | scene_flow3d | 0 | 0 | 3 | 0 | 3 |
 | schlieren | 0 | 3 | 0 | 0 | 3 |
-| section | 0 | 0 | 2 | 1 | 3 |
 | selfmotion | 0 | 2 | 0 | 1 | 3 |
 | sensor | 0 | 3 | 0 | 0 | 3 |
 | sensorgeneral | 0 | 3 | 0 | 0 | 3 |

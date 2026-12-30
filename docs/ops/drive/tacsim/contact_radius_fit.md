@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_peg_insertion_tactile, poc_tacsim_elastic_membrane]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # contact_radius_fit — DRIVE `tacsim` op
@@ -19,13 +19,15 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-法線場の**半径方向スロープ分布**に Hertz のスロープ模型 dh/dr(r; a) を 1 パラメータ a で当てて接触半径を読む。
+接触半径の単位は m。 法線場の**半径方向スロープ分布**に Hertz のスロープ模型 dh/dr(r; a) を 1 パラメータ a で当てて接触半径を読む。
 
 模型: 内側 r/R、外側 (2/πR)[r arcsin(a/r) − a √(1 − a²/r²)] (導出、r = a で a/R に連続)。高さの積分を通らないので
 FFT 積分の振幅減衰・有限窓の遠方場・高さの基準(オフセット)の影響を受けない。a は [0.2, 3] × 粗い初期値の格子で SSE
 (ビンの個数で重み)を最小化し、放物線で副格子に詰める。``centre_xy`` は (x, y)[m]、省略なら法線から高さを積分して重心。
 返り: ``a``、``delta`` = a²/R、``rms``(スロープの残差)、``r``・``slope``・``model``(分布)、``centre_xy``。
 **Raises** ``ValueError``: R, pitch ≤ 0、形が合わない。
+
+Contact radius is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

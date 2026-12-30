@@ -61,7 +61,7 @@ def _cs(v, *, keep_integers=False):
                 arr = arr.astype(np.float64, copy=False)
         except (ValueError, TypeError):
             continue  # non-numeric element -> skip (fail-soft contract)
-        if arr.ndim == 2 and arr.shape[0] > 0 and arr.shape[1] == 2 and np.all(np.isfinite(arr)):
+        if arr.ndim == 2 and arr.shape[0] > 0 and arr.shape[1] == 2 and np.isfinite(arr).all():
             out.append(arr)
     return out
 
@@ -90,6 +90,10 @@ def _openpts(cs):
     (first == last), so point statistics (moments / PCA / bbox) are not biased by a
     point counted twice.  The shoelace area does not use this (the closing point is
     harmless there), and contour->contour ops keep it."""
+    if len(cs) == 1 and cs[0].flags.c_contiguous:
+        # The point statistics only read the array. / 点の統計量は配列を読み取るだけ。
+        c = cs[0]
+        return c[:-1] if len(c) > 2 and _closing_point_repeated(c) else c
     out = []
     for c in cs:
         if len(c) > 2 and _closing_point_repeated(c):
@@ -141,7 +145,7 @@ def _fin(x, default=0.0):
 # contour -> feature
 # --------------------------------------------------------------------------- #
 def xg_moments(v, a, b):
-    """Normalized 2nd central moment of the point set: mu20 + mu02.
+    """Normalized 2nd central moment of the point set in px²: mu20 + mu02.
 
     Each ``mu`` is the per-point mean of the squared centred coordinate
     (HALCON's moments_points_xld normalizes central moments by point count).
@@ -197,12 +201,10 @@ def xg_eccentricity(v, a, b):
     """
     pts = _openpts(_cs(v))
     r = _pca(pts)
-    if r is None:
+    if r is None or r[0][-1] <= _var_floor(pts):
         return np.float64(0.0)
     w, _ = r
     lo, hi = float(w[0]), float(w[1])
-    if hi <= _var_floor(pts):
-        return np.float64(0.0)
     e = math.sqrt(max(0.0, 1.0 - lo / hi))
     return _fin(min(1.0, e))
 
@@ -231,13 +233,14 @@ def xg_orientation(v, a, b):
     (cos 2*theta, sin 2*theta) or take the difference mod 1. The closing point of a
     closed contour is not double-counted in the PCA.
     """
-    r = _pca(_openpts(_cs(v)))
+    cs = _cs(v)
+    pts = _openpts(cs)
+    r = _pca(pts)
     if r is None:
         return np.float64(0.0)
     _, vecs = r
     vy, vx = float(vecs[0, 1]), float(vecs[1, 1])  # major-axis eigenvector (row,col)
-    ang = math.degrees(math.atan2(vy, vx)) % 180.0
-    return _fin(ang / 180.0)
+    return _fin((math.degrees(math.atan2(vy, vx)) % 180.0) / 180.0)
 
 
 def xg_elliptic_axis(v, a, b):
@@ -257,12 +260,10 @@ def xg_elliptic_axis(v, a, b):
     """
     pts = _openpts(_cs(v))
     r = _pca(pts)
-    if r is None:
+    if r is None or r[0][-1] <= _var_floor(pts):
         return np.float64(1.0)
     w, _ = r
     lo, hi = float(w[0]), float(w[1])
-    if hi <= _var_floor(pts):
-        return np.float64(1.0)
     if lo <= 1e-12 * hi:
         return np.float64(1e6)
     return _fin(min(1e6, math.sqrt(hi / lo)), default=1.0)

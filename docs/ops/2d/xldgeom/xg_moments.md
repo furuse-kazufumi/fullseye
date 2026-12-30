@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # xg_moments — 2D `xldgeom` op
@@ -33,7 +33,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Normalized 2nd central moment of the point set: mu20 + mu02.
+Normalized 2nd central moment of the point set in px²: mu20 + mu02.
 
 Each ``mu`` is the per-point mean of the squared centred coordinate
 (HALCON's moments_points_xld normalizes central moments by point count).

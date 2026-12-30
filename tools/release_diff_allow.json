@@ -1,1 +1,3 @@
-{}
+{
+ "Search \"表面粗さ Ra を測る\" top 3 removed: angular_resample": "profile_params, which gives Ra, stays first, and the two other functions for surface roughness, surface_params and roughness_map, now follow it. angular_resample resamples a vibration signal by shaft angle and does not measure roughness; it is still fourth."
+}

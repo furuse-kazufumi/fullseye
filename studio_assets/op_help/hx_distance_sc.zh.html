@@ -12,7 +12,7 @@
 <p><b>阶段</b>(前置算子 → 本算子，从左到右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_distance_sc.chain.jpg">hx_distance_sc: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>从水平线段(行 a*H)到 contour 的最小距离(feature)。</p>
+<p>从第 a*H 行到轮廓顶点的最小竖直距离除以图像高度，上限为 1。</p>
 <p>返回从行 <code style="color:#22d3bf">a*H</code> 的水平线到全部 contour 顶点的纵向距离 <code style="color:#22d3bf">|row - a*H|</code> 的最小值,除以 <code style="color:#22d3bf">max(H, 1)</code> 并以 1 饱和截顶后的 <code style="color:#22d3bf">np.float64</code>。不看列,因此该线作为横贯图像整个宽度的水平线处理。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 水平线的行位置(0 为最上行,1 为最下行的下 1 行)。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> 未使用。</p>

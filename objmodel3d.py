@@ -135,6 +135,7 @@ def distance_object_model_3d(points_a, points_b) -> float:
     from scipy.spatial import cKDTree
     a, b = _pts(points_a), _pts(points_b)
     if len(a) == 0 or len(b) == 0:          # 0 は「接触」の意味になるので返さない
+
         return float("inf")
     return float(cKDTree(b).query(a, k=1)[0].min())
 
@@ -674,6 +675,8 @@ def find_box_3d(points, min_size=0.05):
     数え方では「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] One PCA box of the whole cloud; no box search in a scene.
+    With similar variances, the axes of the box can depend on point placement.
+    分散が近い場合、点の配置で箱の向きが変わりうる。
     """
     p = _pts(points)
     if len(p) < 4:

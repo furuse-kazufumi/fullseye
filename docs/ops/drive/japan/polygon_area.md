@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_driving_school, poc_real_sem_metal_layer, poc_thermal_drift_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # polygon_area — DRIVE `japan` op
@@ -19,13 +19,16 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-単純多角形の符号つき面積(靴紐公式)。反時計回りで正。
+面積の単位は入力長さの単位の二乗。 単純多角形の符号つき面積(靴紐公式)。反時計回りで正。
 
 Args:
     poly: (k,2) の頂点列。閉じていなくてよい。
 
 Raises:
     ValueError: 形が (k,2) でない、k < 3、非有限値。
+
+
+Area is in squared input length units.
 
 ## 参考(サンプルデータ・文献)
 

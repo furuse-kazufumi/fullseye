@@ -7,7 +7,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>由已知半径圆的图像椭圆点列，在相机坐标系中求圆心与法线。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p>点列に円錐曲線を当てはめ、視線の錐の固有分解から 3-D の円を閉形式で求める。解は鏡像の 2 つで、1 枚の像からは区別できないので両方を、再投影の誤差つきで返す。正面視では 2 解が重なる。歪みは扱わない(歪みのある点列は先に戻す)。空の入力(<code style="color:#22d3bf">contour</code> が 0 要素)は ValueError。</p>
+<p>点列に円錐曲線を当てはめ、視線の錐の固有分解から 3-D の円を閉形式で求める。解は鏡像の 2 つで、1 枚の像からは区別できないので両方を、再投影の誤差つきで返す。正面視では 2 解が重なる。歪みは扱わない(歪みのある点列は先に戻す)。光軸の正面にある円の輪郭でも、画素化で輪郭がわずかに楕円になると法線が傾いて見える。Near a front-facing circle on the optical axis, small sampling errors can tilt the fitted normals. 空の入力(<code style="color:#22d3bf">contour</code> が 0 要素)は ValueError。</p>
 <p>Args:</p>
 <p>contour: (N, 2) の <code style="color:#22d3bf">(row, col)</code>(N &gt;= 5)。</p>
 <p>radius: 円の半径(&gt; 0)。返す中心の単位がこの単位になる。</p>

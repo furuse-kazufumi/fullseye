@@ -86,8 +86,11 @@ def racket_hit_check(p_ball, center, normal, rp: dict, radius: float, up=(0.0, 0
 
 
 def aim_velocity(p, target, T: float, bp: dict, omega=(0.0, 0.0, 0.0), refine: int = 6, dt: float = 1e-3) -> dict:
-    """点 p から時間 T で target に届く初速。真空の閉形式 v = (Δxy/T, (Δz + ½gT²)/T) を初期値に、抗力 + マグヌス(ω)の
-    運動方程式で ``refine`` 回 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到達点のずれ [m])。"""
+    """速度の単位はメートル毎秒 [m/s]。 点 p から時間 T で target に届く初速。真空の閉形式 v = (Δxy/T, (Δz + ½gT²)/T) を初期値に、抗力 + マグヌス(ω)の
+    運動方程式で ``refine`` 回 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到達点のずれ [m])。
+
+    Velocity is in metres per second [m/s].
+    """
     p = _v3(p, "p")
     q = _v3(target, "target")
     if T <= 0:

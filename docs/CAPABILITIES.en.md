@@ -967,13 +967,13 @@ Runnable: `poc_web_roll_periodicity`, `poc_rail_corrugation`, `poc_bearing_diagn
 
 Envelope spectra, cepstra, octave bands and the characteristic frequencies of a rolling-element bearing. The frequencies follow from the geometry, so which peak to look at is decided before measuring, not after.
 
-Operators: `signal_features`, `envelope_spectrum`, `bearing_defect_frequencies`, `octave_spectrum`, `spectrum`
+Operators: `signal_features`, `envelope_spectrum`, `bearing_defect_frequencies`, `octave_spectrum`, `spectrum`, `read_wav_channels`, `spectrogram_calibrated`, `calibrate_sound_pressure`, `signal_level_intervals`
 
 Pipeline: [`spectral_kurtosis`](ops/acoustics/bearing/spectral_kurtosis.md) → [`envelope_spectrum`](ops/acoustics/bearing/envelope_spectrum.md) → [`bearing_defect_frequencies`](ops/acoustics/bearing/bearing_defect_frequencies.md)
 
 Alternatives: [`signal_features`](ops/oned/signal/signal_features.md), [`octave_spectrum`](ops/acoustics/level/octave_spectrum.md), [`spectrum`](ops/oned/signal/spectrum.md), [`cepstrum`](ops/acoustics/bearing/cepstrum.md), [`order_spectrum`](ops/acoustics/order/order_spectrum.md), [`rms`](ops/oned/signal/rms.md)
 
-Runnable: `poc_bearing_diagnosis`, `poc_rail_corrugation`
+Runnable: `poc_bearing_diagnosis`, `poc_rail_corrugation`, `machine_sound_changes`
 
 ## Compose (11)
 

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # hx_smallest_circle_xld — 2D `halcon_ext` op
@@ -33,7 +33,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-全 contour 点の最小包含円(近似=重心中心)の半径を返す(正規化 feature)。
+輪郭点の重心を中心とする包含円の半径を、画像の長辺で割って返す。
 
 contour dict の全 contour の点をまとめ、点の平均(重心)を中心として最も遠い点までの距離 ``r`` を求め、
 ``r / max(H, W)`` を ``np.float64`` で返す。真の最小包含円(中心も最適化)ではなく「重心を中心とする包含円」の

@@ -49,8 +49,9 @@ def test_every_corner_is_free_of_everything_else(person, wide, high):  # noqa: F
 @pytest.mark.parametrize("corner", rows.CORNERS)
 def test_a_hidden_cube_comes_in_its_corner_and_moves_nothing(person, corner):  # noqa: F811
     show(person)
-    pick(person, "cube " + corner, "cube near")
-    assert person.does(SEEN) == [True, False]                    # seen for a moment, so that one knows where it went
+    # Seen for a moment, so that one knows where it went. Chosen and looked at in one request: on a busy computer a second request came after the moment.
+    chosen = "windows[1].choices[('cube', %r)].trigger(), windows[1].choices[('cube', 'near')].trigger(), " % corner
+    assert person.does("[" + chosen + WAIT % 30 + ", " + SEEN + "][-1]") == [True, False]
     person.does(WAIT % 2700 + " and None")
     assert person.does(SEEN) == [False, True]
     # The solid as drawn, to the bit. Not the finished picture: Qt letters the axes on Linux up to 4 of 255 different after it has written other text.
@@ -114,9 +115,11 @@ def test_the_cube_keeps_clear_of_hidden_buttons(person):  # noqa: F811
     show(person)
     for side, corner in (("top", "top_right"), ("top", "top_left"), ("left", "top_left"), ("right", "top_right"), ("bottom", "bottom_left"), ("right", "bottom_right")):
         pick(person, side, "near", "cube " + corner)
-        person.does("windows[1].row.come()")
-        assert person.does("windows[1].bar.isVisible() and not windows[1].place_of(windows[1].row).intersects("
-                           "QtCore.QRect(windows[1].pane._cube.mapTo(windows[1], QtCore.QPoint(0, 0)), windows[1].pane._cube.size()))"), (side, corner)
+        # Come, let the window lay itself out, look: in one request. Between two of them a busy computer can take longer than the buttons stay out (500 ms).
+        seen, covers = person.does("[windows[1].row.come(), QtWidgets.QApplication.processEvents(), [windows[1].bar.isVisible(), windows[1].place_of(windows[1].row).intersects("
+                                   "QtCore.QRect(windows[1].pane._cube.mapTo(windows[1], QtCore.QPoint(0, 0)), windows[1].pane._cube.size()))]][-1]")
+        assert seen, ("the buttons did not come", side, corner)
+        assert not covers, ("the buttons cover the cube", side, corner)
 
 
 def test_the_small_sheet_takes_no_face_and_no_arrow(person):  # noqa: F811

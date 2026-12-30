@@ -4,10 +4,11 @@
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.signed_surface_distance(query, surface, surface_normals=None, k: &#x27;int&#x27; = 1)</code> (die Implementierung direkt: <code style="color:#22d3bf">import shapestats; shapestats.signed_surface_distance(query, surface, surface_normals=None, k: &#x27;int&#x27; = 1)</code>; aus dem Register: <code style="color:#22d3bf">opsshapestat.get(&quot;signed_surface_distance&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p><b>Vorzeichenbehafteter</b> Abstand der Abfragepunkte zur Fläche. → <code style="color:#22d3bf">(N,)</code>.</p>
+<p><b>Vorzeichenbehafteter</b> Abstand der Abfragepunkte zur Fläche. → <code style="color:#22d3bf">(N,)</code>. Einheit der Ausgabe: wie die Eingabekoordinaten.</p>
 <p>Das Vorzeichen wird aus der Flächennormalen bestimmt (außen positiv). Für 1-D-Konturen gibt es <code style="color:#22d3bf">profileops.profile_deviation</code>, aber kein 3-D-Gegenstück -- das war die Lücke, die der PoC am 2026-09-06 aufgedeckt hat.</p>
 <p>Werden die Normalen weggelassen, schätzt <code style="color:#22d3bf">normals_orient.estimate_oriented_normals</code> sie -- <b>ohne Orientierung</b> streut das Vorzeichen von Punkt zu Punkt (einfache PCA-Normalen haben ein beliebiges Vorzeichen, und bei Drehung kippen 4 von 10 davon. Dieselbe Lücke, in die <code style="color:#22d3bf">pointcloud.fpfh</code> getreten ist).</p>
 <p><code style="color:#22d3bf">k</code> ist die Anzahl der nächsten Nachbarn zur Bestimmung des Vorzeichens. Bei 1 setzt man auf die Normale des 1 nächsten Punktes, und auf verrauschten Flächen springt das Vorzeichen. Ab 2 entscheidet die distanzgewichtete mittlere Orientierung (der Abstand selbst bleibt der zum nächsten Nachbarn).</p>
+<p>Einheit der Ausgabe: wie die Eingabekoordinaten.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshapestat:shape_statistics">Leitfaden zur Familie shape_statistics</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

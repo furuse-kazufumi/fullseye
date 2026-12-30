@@ -523,6 +523,12 @@ sets without any change at most 2 were accused. Picture good and bad parts in tu
 
 ## Very small regions
 
+For sampled discs, squares and regular polygons within the axis check's range, `object_table` gives `nan` if the pixels also match
+an outline with no principal direction. This applies to the moment angles and to `phi_gray` when the grey weight is constant
+throughout the region. The smallest-rectangle angles are missing when sampling can account for which side was longer.
+For other grey weights, angle stability depends on the separation between the two sampled weighted moments. In a volume, a
+missing axis indicates equal or nearly equal sampled principal lengths.
+
 A region of one pixel has an area, a place and a box, but no roundness, no direction and no hull worth the name. `object_table` gives `nan` with the
 reason. The older functions keep their answers, which look like measurements and are none:
 

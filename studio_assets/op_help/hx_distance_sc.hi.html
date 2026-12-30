@@ -12,7 +12,7 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_distance_sc.chain.jpg">hx_distance_sc: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Horizontal line segment (row a*H) से contour तक की न्यूनतम दूरी (feature)।</p>
+<p>पंक्ति a*H से किसी कंटूर शीर्ष तक की न्यूनतम ऊर्ध्व दूरी, छवि की ऊँचाई से भाग देकर, अधिकतम 1।</p>
 <p>row <code style="color:#22d3bf">a*H</code> वाली horizontal line से सभी contours के vertices तक की vertical distance <code style="color:#22d3bf">|row - a*H|</code> का minimum <code style="color:#22d3bf">max(H, 1)</code> से भाग देकर 1 पर cap करके <code style="color:#22d3bf">np.float64</code> के रूप में लौटाया जाता है। columns नहीं देखे जाते, इसलिए line को image की पूरी width में फैली horizontal line माना जाता है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → horizontal line की row position (0 पर सबसे ऊपर की row, 1 पर सबसे नीचे की row से 1 नीचे)।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> उपयोग नहीं होता।</p>

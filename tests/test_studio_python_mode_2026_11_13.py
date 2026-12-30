@@ -310,9 +310,13 @@ def test_2_gui_keeps_running_during_a_slow_program(tmp_path, monkeypatch):
     from PySide6 import QtCore
     heartbeat = threading.Event()
     monkeypatch.setattr(builtins, GUI_HEARTBEAT_BUILTIN, heartbeat, raising=False)
+    begun, go = threading.Event(), threading.Event()       # the 2 s of the program count from here, not from F5 / 時間は F5 からでなく開始を見てから
+    monkeypatch.setattr(builtins, GUI_HEARTBEAT_BUILTIN + "_begun", begun, raising=False)
+    monkeypatch.setattr(builtins, GUI_HEARTBEAT_BUILTIN + "_go", go, raising=False)
     win, model = _launch(tmp_path, monkeypatch)
     try:
         _set_text(win, "# python\nimport builtins, time\n"
+                       + "builtins.%s_begun.set()\nbuiltins.%s_go.wait(30)\n" % (GUI_HEARTBEAT_BUILTIN, GUI_HEARTBEAT_BUILTIN) +
                        "deadline = time.perf_counter() + %r\n"
                        "while not getattr(builtins, %r).is_set() "
                        "and time.perf_counter() < deadline:\n"
@@ -321,7 +325,9 @@ def test_2_gui_keeps_running_during_a_slow_program(tmp_path, monkeypatch):
                        "show(img)\n" % (GUI_HEARTBEAT_DEADLINE_S, GUI_HEARTBEAT_BUILTIN,
                                          GUI_HEARTBEAT_BUILTIN))
         _key(win, QtCore.Qt.Key_F5)
+        assert _wait_for(begun.is_set, 30)
         assert win._pymode.running
+        go.set()
         QtCore.QTimer.singleShot(GUI_HEARTBEAT_DELAY_MS, heartbeat.set)
         assert _wait_for(heartbeat.is_set, GUI_HEARTBEAT_DEADLINE_S)
         assert win._pymode.wait_idle(10)

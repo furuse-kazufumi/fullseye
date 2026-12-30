@@ -260,9 +260,9 @@ class Unbound(Exception):
 
 
 def _io_builders():
-    """The 3 ledger ops the chain fuzzer leaves out (``category == "io"``: files).
+    """Fixture builders for WAV I/O and calibrated inspection.
 
-    Probed with a WAV the probe itself writes into the scratch cwd (``_scratch_cwd``).
+    WAV は一時フォルダーまたはメモリー内で合成する。
     """
     def wav(pool, rng):
         import dsp
@@ -272,6 +272,10 @@ def _io_builders():
     return {
         "read_wav": wav,
         "read_audio": wav,
+        "read_wav_channels": wav,
+        "spectrogram_calibrated": lambda pool, rng: __import__("opassist").sample_input("spectrogram_calibrated"),
+        "signal_level_intervals": lambda pool, rng: __import__("opassist").sample_input("signal_level_intervals"),
+        "calibrate_sound_pressure": lambda pool, rng: __import__("opassist").sample_input("calibrate_sound_pressure"),
         "write_wav": lambda pool, rng: (
             ["ledger_contract_probe_out.wav", 0.5 * np.sin(np.linspace(0, 20 * np.pi, 400))], {}),
     }

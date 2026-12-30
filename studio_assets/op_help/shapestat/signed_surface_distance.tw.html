@@ -4,10 +4,11 @@
 <p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.signed_surface_distance(query, surface, surface_normals=None, k: &#x27;int&#x27; = 1)</code>(要直接呼叫實作,<code style="color:#22d3bf">import shapestats; shapestats.signed_surface_distance(query, surface, surface_normals=None, k: &#x27;int&#x27; = 1)</code>;從台帳取用則 <code style="color:#22d3bf">opsshapestat.get(&quot;signed_surface_distance&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>查詢點到曲面的<b>帶正負號</b>距離。→ <code style="color:#22d3bf">(N,)</code>。</p>
+<p>查詢點到曲面的<b>帶正負號</b>距離。→ <code style="color:#22d3bf">(N,)</code>。 輸出單位：與輸入座標相同。</p>
 <p>正負號由面的法線決定(外側為正)。1-D 輪廓有 <code style="color:#22d3bf">profileops.profile_deviation</code>，而 3-D 卻沒有相應的東西 —— 這是 2026-09-06 PoC 暴露出的漏洞。</p>
 <p>省略法線時用 <code style="color:#22d3bf">normals_orient.estimate_oriented_normals</code> 估計 —— <b>若不帶朝向</b>，正負號會逐點散亂(單純的 PCA 法線正負號任意，旋轉後 4 成會翻面。與 <code style="color:#22d3bf">pointcloud.fpfh</code> 踩過的是同一個坑)。</p>
 <p><code style="color:#22d3bf">k</code> 是決定正負號時使用的最近鄰個數。為 1 時就是押注於最近鄰 1 點的法線，在有雜訊的面上正負號會跳變。設為 2 以上時，依距離加權的平均朝向來決定(距離本身仍取最近鄰)。</p>
+<p>輸出單位：與輸入座標相同。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshapestat:shape_statistics">shape_statistics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

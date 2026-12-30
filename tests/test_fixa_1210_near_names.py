@@ -24,6 +24,11 @@ _OP_FIND_129_TOP3 = json.loads(
 # 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
 # 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
 _OP_FIND_129_TOP3.update({
+    # 1.4.2: the help of the new bent_sheet has the word "sharp", with the score of lattice_moire_peak, and the names of one score are in
+    # alphabetical order. read_wav_channels is one more name with "channel", so the word counts a little less for short names.
+    # The exact name is still first. / 1.4.2: 新しい op 2 つ(説明に sharp、名前に channel)で同じ点の並びが動いた。先頭は同じ
+    "cv_sharpen": ["cv_sharpen", "xsitk_laplacian_sharpen", "bent_sheet"],
+    "access_channel": ["access_channel", "dual_kvp_channels", "photon_counting_channels"],
     # 1.3.9: cone_flatten has the word "flatten" in its name; with two more ops named "edges" the edge filters of the same score
     # stand before center_from_symmetric_edges. The exact name is still first.
     # 1.3.9: cone_flatten は名前に flatten を持つ。edges を名に持つ op が 2 本増え、同じ点の縁の op が前に来た。先頭は同じ

@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4070,
- "n_notes": 4076,
+ "n_ops": 4076,
+ "n_notes": 4082,
  "notes": {
   "vol_dilate": [
    {
@@ -17754,6 +17754,16 @@
     "path": "docs/ops/acoustics/level/apply_weighting.md"
    }
   ],
+  "calibrate_sound_pressure": [
+   {
+    "op": "calibrate_sound_pressure",
+    "dim": "acoustics",
+    "category": "level",
+    "in": "signal × signal",
+    "out": "table",
+    "path": "docs/ops/acoustics/level/calibrate_sound_pressure.md"
+   }
+  ],
   "equivalent_level": [
    {
     "op": "equivalent_level",
@@ -34572,6 +34582,16 @@
     "path": "docs/ops/oned/io/read_wav.md"
    }
   ],
+  "read_wav_channels": [
+   {
+    "op": "read_wav_channels",
+    "dim": "oned",
+    "category": "io",
+    "in": "file",
+    "out": "table",
+    "path": "docs/ops/oned/io/read_wav_channels.md"
+   }
+  ],
   "write_wav": [
    {
     "op": "write_wav",
@@ -34741,6 +34761,16 @@
     "path": "docs/ops/oned/signal/signal_features.md"
    }
   ],
+  "signal_level_intervals": [
+   {
+    "op": "signal_level_intervals",
+    "dim": "oned",
+    "category": "signal",
+    "in": "pairs",
+    "out": "table",
+    "path": "docs/ops/oned/signal/signal_level_intervals.md"
+   }
+  ],
   "spectrogram": [
    {
     "op": "spectrogram",
@@ -34749,6 +34779,16 @@
     "in": "signal",
     "out": "image2d",
     "path": "docs/ops/oned/signal/spectrogram.md"
+   }
+  ],
+  "spectrogram_calibrated": [
+   {
+    "op": "spectrogram_calibrated",
+    "dim": "oned",
+    "category": "signal",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/oned/signal/spectrogram_calibrated.md"
    }
   ],
   "spectrum": [
@@ -43009,6 +43049,16 @@
     "path": "docs/ops/simcal/report/simcal_report.md"
    }
   ],
+  "bent_sheet": [
+   {
+    "op": "bent_sheet",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/bent_sheet.md"
+   }
+  ],
   "mesh_cut_by_plane": [
    {
     "op": "mesh_cut_by_plane",
@@ -43037,6 +43087,16 @@
     "in": "table",
     "out": "table",
     "path": "docs/ops/solidconv/section/section_holes.md"
+   }
+  ],
+  "section_wall_thickness": [
+   {
+    "op": "section_wall_thickness",
+    "dim": "solidconv",
+    "category": "section",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/solidconv/section/section_wall_thickness.md"
    }
   ],
   "mesh_extrude_polygon": [

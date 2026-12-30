@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # hx_distance_sc — 2D `halcon_ext` op
@@ -35,7 +35,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-水平線分(行 a*H)から contour までの最小距離(feature)。
+水平線（行 a*H）から輪郭の頂点までの最小縦距離を画像の高さで割り、1 で切る。
 
 行 ``a*H`` の水平線から、全 contour の頂点までの縦方向の距離 ``|row - a*H|`` の最小値を ``max(H, 1)`` で割って
 1 で頭打ちした ``np.float64`` で返す。列は見ないので、線分は画像の幅いっぱいに伸びる水平線として扱う。

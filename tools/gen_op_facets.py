@@ -63,6 +63,27 @@ REF_PARAMETER_OVERRIDES = {
     "deflectometry_phase_to_slope": {"rig": "table"},
     "recover_pose": {"K2": "matrix"},
 }
+# Units fixed by the sound operators' contracts. / 音の演算子で仕様が定める単位。
+MCP_SOUND_PARAM_UNITS = {
+    "read_wav_channels": {"start": "s", "duration": "s"},
+    "spectrum": {"rate": "Hz"},
+    "spectrogram": {"rate": "Hz", "win": "samples", "hop": "samples"},
+    "spectrogram_calibrated": {"channel": "1-based index", "win": "samples", "hop": "samples",
+                               "db_ref": "FS", "db_floor": "dB"},
+    "stft": {"rate": "Hz", "win": "samples", "hop": "samples", "nfft": "samples",
+             "window": "not applicable", "scaling": "not applicable"},
+    "resample": {"rate": "Hz", "new_rate": "Hz"},
+    "rms": {"frame": "samples", "hop": "samples"},
+    "equivalent_level": {"rate": "Hz", "ref": "input sample units", "floor_db": "dB",
+                         "weighting": "not applicable", "window": "not applicable"},
+    "signal_features": {"rate": "Hz"},
+    "signal_level_intervals": {"min_duration": "s", "max_gap": "s", "lower": "input level", "upper": "input level",
+                               "drop_short_first": "not applicable", "noise_level_db": "dB", "quiet_span_s": "s"},
+    "calibrate_sound_pressure": {"rate": "Hz", "tone_hz": "Hz", "level_db_spl": "dB SPL",
+                                 "clip_level": "input sample units", "calibrator_uncertainty_db": "dB",
+                                 "min_tone_snr_db": "dB", "max_gain_spread_db": "dB",
+                                 "allow_broadband_noise": "not applicable"},
+}
 DUPLICATE_EXEMPTIONS = {
     "gaussians_to_voxel": "chain_fuzz compatibility alias; first declaration is the public contract",
 }
@@ -259,7 +280,13 @@ def _warm_registry_verification_dependencies(registry) -> None:
     process-wide な初期化を 1 op の 2 秒門に含めると、Windows の file cache
     によって生成結果が反転する。import 失敗は後段の通常の guarded call
     に記録させ、成功した初期化だけを op ごとの計時外に移す。
+
+    Measurement notices also load the facade on demand. Warm that import before
+    timing so the first ambiguous measurement pays only for its own work.
+    計測の知らせが初めて必要になった op に facade の読み込み時間を加えない。
     """
+    import fullseye.misfit
+
     if not any(op.name in {"dl_aniso_diffusion", "dl_guided_filter"} for op in registry):
         return
     try:
@@ -565,6 +592,10 @@ def build() -> dict[str, object]:
                                     literal_inputs=[d["name"] for d in iso["data"] if d.get("literal")],
                                     array_params=list(iso.get("array_params", [])))
             edge["parameter_schema"] = _isolated_parameter_schema(iso["params"])
+            units = MCP_SOUND_PARAM_UNITS.get(edge["op"], {})
+            for parameter in edge["parameter_schema"]:
+                if parameter["name"] in units:
+                    parameter["unit"] = units[parameter["name"]]
             edge["example"] = iso["example"]
             edge["verification"] = {"source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
                                     "status": "ok", "checks": list(isolated_ledger.get("checks", []))}

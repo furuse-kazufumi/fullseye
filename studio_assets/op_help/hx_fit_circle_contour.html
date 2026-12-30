@@ -11,7 +11,7 @@
 <p><b>段階</b>(前置きの op → この op。左から順):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_circle_contour.chain.jpg">hx_fit_circle_contour: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>Kåsa 代数法で contour 点に円を当て、フィット残差(RMS)を返す(小=円に近い)。</p>
+<p>Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 で切って返す。円の半径は出力しない。</p>
 <p>全 contour の点をまとめ、Kåsa の代数法(<code style="color:#22d3bf">[x, y, 1]·sol = x^2 + y^2</code> を最小二乗で解き、中心 <code style="color:#22d3bf">(sol0/2, sol1/2)</code>、半径 <code style="color:#22d3bf">sqrt(sol2 + cx^2 + cy^2)</code>)で円を当て、各点の中心からの距離と半径の差の RMS を <code style="color:#22d3bf">max(H, W)</code> で割って 1 で頭打ちした <code style="color:#22d3bf">np.float64</code> で返す。円のパラメータ自体は返さない。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
 <p style="margin:2px 0 2px 12px">• 点が 3 個未満なら 0.0(完全な円と区別できない)。半径の根号の中が負になれば半径 0 として扱う。</p>

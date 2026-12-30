@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Moravec 角点检测(skimage <code style="color:#22d3bf">feature.corner_moravec</code>)。将以各像素为中心的小窗口在上下左右及对角方向平移时得到的像素值差异的最小值作为角点强度，是最经典的角点检测方法之一(Harris/Shi-Tomasi 的前身)。结果按最大绝对值归一化。</p>
 <p><code style="color:#22d3bf">a</code> 调节窗口尺寸(通过 <code style="color:#22d3bf">1+2*int(a*2)</code> 取 1、3、5 之一)。<code style="color:#22d3bf">b</code> 未使用。继承了 Moravec 法本身的已知弱点：不擅长依赖方向的网格图案。</p>
+<p>它对笔直的明暗台阶(没有角的边缘)在大多数方向上也有响应(正方形的边上为角点处的 0.6〜1.0 倍)。只想看角点时，请用 <code style="color:#22d3bf">xsk3_corner_fast</code>(在笔直的台阶上为 0；亮度差不超过 <code style="color:#22d3bf">b</code> 所设阈值的角点不会出现)。</p>
 <p><b>数值可比性（实测）</b>：输出按<b>该图自身的最大值归一化</b>（输出最大值恒为 1.0，输入整体缩放不改变输出）。因此<b>不能跨图比较数值</b>——同样强度的特征会因该图中最强特征的不同而取不同的值；在只有弱特征的图中，噪声会被抬升到 1.0。要跨图比较，请以统一基准重新缩放。</p>
 <p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>

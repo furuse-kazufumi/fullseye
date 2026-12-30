@@ -600,6 +600,13 @@ def mc_sequential_mean(sampler="pi", tol=0.01, rel_tol=0.0, confidence=0.95, bat
     small variance (raise ``batch`` to guard more) — the actual coverage is checked by the
     gates, not assumed.
 
+    **Small batches miss more often**, because the look at the data is repeated and the first
+    ones see few samples. Nominal 95% with normal samples, 400 runs each: 94.8% at the default
+    batch of 4096 (tolerance 0.01), but 88% at a batch of 2 (tolerance 0.4). Do not trust a stop
+    before 20 to 30 samples have come together; use ``batch`` of at least 30.
+    小さい ``batch`` では区間が真値を含む割合が名目より下がる(正規標本、各 400 回: 4096 で 94.8 %、2 で 88 %)。
+    20〜30 標本がたまる前の停止は信用せず、``batch`` を 30 以上にする。
+
     Returns ``mean``, ``se``, ``ci`` (lower, upper), ``half_width``, ``n_samples`` (used),
     ``converged`` and ``history`` (n, mean, se per batch). **Refusal**: ``max_samples`` reached
     first raises ``NotConvergedError`` (``on_fail="record"`` returns the record with

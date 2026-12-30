@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_pegsim_insertion]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # circle_fit_known_radius — DRIVE `pegsim` op
@@ -19,11 +19,13 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-半径 r が既知の円を 2-D 点列 (row, col) に当てる(中心だけを Gauss-Newton で解く。部分弧でも安定)。
+中心と残差は入力座標と同じ単位。 半径 r が既知の円を 2-D 点列 (row, col) に当てる(中心だけを Gauss-Newton で解く。部分弧でも安定)。
 
 :func:`measure.fit_circle`(代数的、半径も未知)と同じ入出力の規約(``cy``・``cx``・``rms``)。ペグの断面のように半径が
 図面で分かっている対象は、半径を固定したほうが短い弧でも中心が決まる(自由な当てはめは弧が短いと半径と中心が相殺する)。
 **Raises** ``ValueError``: 点が 2 つ未満、非有限、r ≤ 0。
+
+Centre and residual use the input coordinate units.
 
 ## 参考(サンプルデータ・文献)
 

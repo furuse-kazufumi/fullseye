@@ -201,7 +201,10 @@ def fuzzy_entropy(image, region=None, bins=256):
 
 
 def fuzzy_perimeter(image, region=None):
-    """グレー勾配総和による fuzzy 周長(fuzzy_perimeter)。"""
+    """グレー勾配総和による fuzzy 周長(fuzzy_perimeter)。
+
+    灰色値が無次元なら単位は px。 With dimensionless grey levels the unit is pixels.
+    """
     im = _checked(image, region, "fuzzy_perimeter"); m = _mask(region, im.shape)
     gy, gx = np.gradient(np.where(m, im, 0.0))
     return float(np.hypot(gx, gy)[m].sum())

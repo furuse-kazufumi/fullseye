@@ -37,6 +37,7 @@ rgbvolume        (D, H, W, 3) float                           array
 polsweep         (4, H, W) float                              array
 points,          (N, k) float, k >= 2                         array
 keypoints
+pairs            (N, 2) real coordinate pairs                array
 signal, counts,  (N,) float                                   array
 vector
 matrix           (R, C) float                                 array
@@ -84,7 +85,7 @@ _ARRAY_SORTS = {
     "image": ("array", 2, None), "image2d": ("array", 2, None),
     "color": ("array", 3, 3), "rgb": ("array", 3, 3), "rgbimage": ("array", 3, 3),
     "volume": ("array", 3, None), "rgbvolume": ("array", 4, 3), "polsweep": ("array", 3, None),
-    "points": ("array", 2, None), "keypoints": ("array", 2, None),
+    "points": ("array", 2, None), "keypoints": ("array", 2, None), "pairs": ("array", 2, 2),
     "signal": ("array", 1, None), "counts": ("array", 1, None), "vector": ("array", 1, None),
     "matrix": ("array", 2, None), "stokes": ("array", 1, 4),
 }

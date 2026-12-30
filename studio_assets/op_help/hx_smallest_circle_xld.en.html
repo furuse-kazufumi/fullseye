@@ -11,7 +11,7 @@
 <p><b>Stages</b> (the ops that come before → this op, left to right):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_circle_xld.chain.jpg">hx_smallest_circle_xld: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>The radius of the minimum enclosing circle of all contour points (approximated with the centroid as centre), as a normalised feature.</p>
+<p>Radius of the circle centred at the mean of the contour points and enclosing them all, divided by the longer side of the image.</p>
 <p>Merges the points of all contours of a contour dict, takes the mean of the points (centroid) as the centre, finds the distance <code style="color:#22d3bf">r</code> to the farthest point, and returns <code style="color:#22d3bf">r / max(H, W)</code> as <code style="color:#22d3bf">np.float64</code>. It is not the true minimum enclosing circle (with the centre also optimised) but an approximation by an &quot;enclosing circle centred on the centroid&quot;, and its radius is at least the true value.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there is not even 1 point (indistinguishable from a valid value of 0).</p>

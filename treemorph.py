@@ -235,7 +235,7 @@ def tree_sholl(tree, radii=None, n_radii=50, plane: str | None = None, center=No
 
 
 def tree_run_length(tree, labels, background=0, zero_labels=None):
-    """Expected run length (ERL) of a skeleton under a candidate labelling of its nodes.
+    """Lengths use the tree's coordinate units. Expected run length (ERL) of a skeleton under a candidate labelling of its nodes.
 
     ``labels`` gives, for every node of the tree table, the candidate object it falls in.
     A **run** is a maximal connected piece of the tree whose nodes all carry the same
@@ -259,6 +259,9 @@ def tree_run_length(tree, labels, background=0, zero_labels=None):
 
     **Raises** ``ValueError``: not a tree table; ``labels`` not one integer per node,
     non-finite or non-integer.
+
+
+    長さは木の座標と同じ単位。
     """
     op = "tree_run_length"
     xyz, pidx, _root = _check_tree(tree, op)

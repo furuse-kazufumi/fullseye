@@ -9,7 +9,7 @@ gpu: あり(lbl_elliptic_axis)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # elliptic_axis — 2D `features` op
@@ -35,9 +35,13 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 領域に等価な楕円(equivalent ellipse、慣性モーメントが一致する楕円)の``(Ra, Rb, Phi)`` を ``match`` データ種の 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径(**画素**)、``Phi`` は主軸の角(ラジアン、列軸から反時計回り)。HALCON の ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.)と同じ 3 値。
 
+Phi は画素から計測した角度。二次モーメントが等しく主軸の無い形では π/4 を返す。
+
 ★2026-09-26 まで ``Ra/Rb``(= **別の演算子 `eccentricity` の出力** Anisometry)を 10 で割った 1 スカラーを返していた —— 名前が約束している量ではなかった。docs/hardening/halcon-named-shape-factors.md。
 
 ``a``, ``b`` は未使用。
+
+二次モーメントが等しい形(正方形など)には主軸が無い。円に近い形の角度は画素の並びで決まる。短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。 A shape with equal second moments, such as a square, has no axis. The angle of a nearly round shape depends on the pixels: for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.
 
 **同じ語幹の別の op**: `xg_elliptic_axis` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [genspark_external_review]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # read_wav — ONED `io` op
@@ -42,7 +42,7 @@ Empty input (``path`` an empty string) raises ``ValueError``.
 
 ## 同カテゴリ(`io`)
 
-[write_wav](write_wav.md) · [read_audio](read_audio.md)
+[write_wav](write_wav.md) · [read_audio](read_audio.md) · [read_wav_channels](read_wav_channels.md)
 
 ---
 *Provenance: dsp.py — ONED operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -3067,13 +3067,13 @@
    "hi": "Query point (normalised a,b) से region तक की न्यूनतम दूरी (feature)। Distance transform से।"
   },
   "2d/hx_distance_sc": {
-   "fp": "bbf89b327f06",
-   "en": "The minimum distance from a horizontal segment (row a*H) to the contour (a feature).",
-   "zh": "从水平线段(行 a*H)到 contour 的最小距离(feature)。",
-   "tw": "從水平線段(列 a*H)到 contour 的最小距離(feature)。",
-   "ko": "수평 선분(행 a*H)에서 contour 까지의 최소 거리(feature).",
-   "de": "Der minimale Abstand von einem horizontalen Segment (Zeile a*H) zur Kontur (ein Merkmal).",
-   "hi": "Horizontal line segment (row a*H) से contour तक की न्यूनतम दूरी (feature)।"
+   "fp": "74430b71fe92",
+   "en": "Minimum vertical distance from row a*H to a contour vertex, divided by the image height and capped at 1.",
+   "zh": "从第 a*H 行到轮廓顶点的最小竖直距离除以图像高度，上限为 1。",
+   "tw": "從第 a*H 列到輪廓頂點的最小垂直距離除以影像高度，上限為 1。",
+   "ko": "a*H 행에서 윤곽 꼭짓점까지의 최소 수직거리를 영상 높이로 나눈 뒤 1에서 제한합니다.",
+   "de": "Minimaler vertikaler Abstand von Zeile a*H zu einem Konturpunkt, geteilt durch die Bildhöhe und bei 1 begrenzt.",
+   "hi": "पंक्ति a*H से किसी कंटूर शीर्ष तक की न्यूनतम ऊर्ध्व दूरी, छवि की ऊँचाई से भाग देकर, अधिकतम 1।"
   },
   "2d/hx_erosion1": {
    "fp": "0f0f4f1a5824",
@@ -3148,13 +3148,13 @@
    "hi": "2 video half-images को interpolate करता है (विषम rows को पड़ोसी सम rows के mean से बदलना = deinterlace)।"
   },
   "2d/hx_fit_circle_contour": {
-   "fp": "5c3052939781",
-   "en": "Fit a circle to the contour points by the algebraic (Kåsa) method and return the fit residual (RMS) — small = close to a circle.",
-   "zh": "用 Kåsa 代数法对 contour 点拟合圆,返回拟合残差(RMS)(越小越接近圆)。",
-   "tw": "用 Kåsa 代數法對 contour 點擬合圓,回傳擬合殘差(RMS)(越小越接近圓)。",
-   "ko": "Kåsa 대수법으로 contour 점에 원을 맞추고 적합 잔차(RMS)를 돌려줍니다(작을수록 원에 가까움).",
-   "de": "Passt einen Kreis (algebraisch nach Kåsa) an die Konturpunkte an und liefert das Anpassungsresiduum (RMS) — klein = kreisnah.",
-   "hi": "Kåsa algebraic विधि से contour points पर वृत्त fit करके fit residual (RMS) लौटाता है (छोटा = वृत्त के करीब)।"
+   "fp": "a4676902d3b0",
+   "en": "Radial RMS residual of the Kåsa circle fit divided by the longer image side and capped at 1. The output measures fit error.",
+   "zh": "Kåsa 圆拟合的径向 RMS 残差除以图像长边，上限为 1。输出为拟合误差。",
+   "tw": "Kåsa 圓擬合的徑向 RMS 殘差除以影像長邊，上限為 1。輸出為擬合誤差。",
+   "ko": "Kåsa 원 맞춤의 반경 방향 RMS 잔차를 영상의 긴 변 길이로 나눈 뒤 1에서 제한합니다. 결과는 적합 오차입니다.",
+   "de": "Radiales RMS-Residuum der Kåsa-Kreisanpassung, geteilt durch die längere Bildseite und bei 1 begrenzt. Die Ausgabe misst den Anpassungsfehler.",
+   "hi": "Kåsa वृत्त फ़िट का रेडियल RMS अवशेष छवि की लंबी भुजा से भाग देकर, अधिकतम 1। परिणाम फ़िट की त्रुटि है।"
   },
   "2d/hx_fit_ellipse_contour": {
    "fp": "7bf72a9292ed",
@@ -3526,13 +3526,13 @@
    "hi": "Height field v को Lambertian shading से render करता है (normal × light source)। Azimuth a और elevation b वाला light source।"
   },
   "2d/hx_smallest_circle_xld": {
-   "fp": "38d7411310bf",
-   "en": "The radius of the minimum enclosing circle of all contour points (approximated with the centroid as centre), as a normalised feature.",
-   "zh": "全部 contour 点最小包围圆(近似=以重心为心)的半径,归一化 feature。",
-   "tw": "全部 contour 點最小包圍圓(近似=以重心為心)的半徑,正規化 feature。",
-   "ko": "모든 contour 점의 최소 포함원(근사=무게중심을 중심으로)의 반지름을 정규화 feature 로.",
-   "de": "Der Radius des kleinsten umschließenden Kreises aller Konturpunkte (mit dem Schwerpunkt als Mittelpunkt genähert), als normiertes Merkmal.",
-   "hi": "सभी contour points के minimum enclosing circle (सन्निकटन = centroid केंद्र) की radius लौटाता है (normalised feature)।"
+   "fp": "ecff9fc58921",
+   "en": "Radius of the circle centred at the mean of the contour points and enclosing them all, divided by the longer side of the image.",
+   "zh": "以轮廓点的平均位置为圆心、包住所有轮廓点的圆半径，除以图像长边。",
+   "tw": "以輪廓點的平均位置為圓心、包住所有輪廓點的圓半徑，除以影像長邊。",
+   "ko": "윤곽점의 평균 위치를 중심으로 모든 점을 감싸는 원의 반지름을 영상의 긴 변 길이로 나눕니다.",
+   "de": "Radius des Kreises um den Mittelwert der Konturpunkte, der alle Punkte einschließt, geteilt durch die längere Bildseite.",
+   "hi": "सभी कंटूर बिंदुओं को घेरने वाले वृत्त की त्रिज्या, जिसका केंद्र बिंदुओं का औसत है, छवि की लंबी भुजा से भाग देकर।"
   },
   "2d/hx_smallest_rect1_xld": {
    "fp": "a516748b6ffc",
@@ -4003,13 +4003,13 @@
    "hi": "LoG (Laplacian of Gaussian, Gaussian smoothing के बाद Laplacian लगाने वाला second-order derivative edge detection)। ``signed01`` से signed response को [0,1] में map करता है (0.5 zero crossing के बराबर है), और इसे zero-crossing detection या blob detection के आधार के रूप में इस्तेमाल किया जा सकता है। HALCON के ``laplace_of_gauss`` (LoG-Operator (Laplace of Gaussian).) के समकक्ष है।"
   },
   "2d/length_xld": {
-   "fp": "a1286d713aee",
-   "en": "The total length obtained by summing the segment lengths (Euclidean distance between adjacent points) of all contours. When there are multiple contours, they are all added together. Equivalent to HALCON's ``length_xld`` (Length of contours or polygons.).",
-   "zh": "将所有轮廓的线段长度(相邻点间的欧几里得距离)相加所得的总长。若存在多条轮廓,则统一相加。相当于 HALCON 的 ``length_xld``(Length of contours or polygons.)。",
-   "tw": "將所有輪廓的線段長度(相鄰點間的歐幾里得距離)相加所得的總長。若存在多條輪廓,則統一相加。相當於 HALCON 的 ``length_xld``(Length of contours or polygons.)。",
-   "ko": "모든 윤곽의 선분 길이(인접 점 간의 유클리드 거리)를 합산한 총 길이. 윤곽이 여러 개인 경우 모두 합산한다. HALCON의 ``length_xld``(Length of contours or polygons.)에 해당.",
-   "de": "Die Gesamtlänge, die sich aus der Summe der Segmentlängen (euklidischer Abstand zwischen benachbarten Punkten) aller Konturen ergibt. Bei mehreren Konturen werden diese zusammen addiert. Entspricht HALCONs ``length_xld`` (Length of contours or polygons.).",
-   "hi": "सभी contours के line segments की लंबाई (पड़ोसी points के बीच Euclidean दूरी) का कुल योग। कई contours हों तो सबको एक साथ जोड़ता है। HALCON के ``length_xld`` (Length of contours or polygons.) के समकक्ष है।"
+   "fp": "e5b46b12b7ac",
+   "en": "Total length of the contour segments in pixels (px).",
+   "zh": "所有轮廓线段的总长度，单位为像素 (px)。",
+   "tw": "所有輪廓線段的總長度，單位為像素 (px)。",
+   "ko": "모든 윤곽선 선분의 총길이(픽셀, px)입니다.",
+   "de": "Gesamtlänge aller Kontursegmente in Pixeln (px).",
+   "hi": "सभी कंटूर खंडों की कुल लंबाई पिक्सेल (px) में।"
   },
   "2d/linear_trans_color": {
    "fp": "da7ee6656288",
@@ -4444,13 +4444,13 @@
    "hi": "Square structuring element से binary opening। ``opening_circle`` का आयताकार संस्करण। HALCON के ``opening_rectangle1`` (Open a region with a rectangular structuring element.) के समकक्ष है।"
   },
   "2d/orientation_region": {
-   "fp": "018968a9514f",
-   "en": "Orientation of the region's principal axis as θ / 180 (θ is the angle of the equivalent ellipse's major axis, measured from the column axis **counter-clockwise on screen** with rows pointing down, in [0, 180) degrees; multiply by 180 for degrees; implemented as ``regionprops``'s ``orientation`` mapped by ``(orientation + π/2) / π``). A horizontal region (along the column axis) could be both 0 and 1 and is folded to 0; a shape without a main axis, such as a disc or a square, gives 0.5. The same sense as HALCON's ``orientation_region`` (Orientation of a region.) — HALCON decides the direction by the farthest point and returns radians in -π..π, whereas this op folds to 180 degrees and normalises to [0,1). It agrees with ``elliptic_axis``'s Phi (radians) as θ ≡ Phi (mod π).",
-   "zh": "区域主轴方向 θ / 180(θ 为等效椭圆长轴的角度,从列轴起**在屏幕上逆时针**测量,行向下,范围 [0, 180) 度;乘以 180 即为度;实现为将 ``regionprops`` 的 ``orientation`` 按 ``(orientation + π/2) / π`` 映射)。水平方向(沿列轴)原本可能是 0 也可能是 1,现折叠为 0;圆或正方形这类没有主轴的形状为 0.5。与 HALCON 的 ``orientation_region``(Orientation of a region.)方向相同 —— HALCON 用最远点确定朝向并以 -π..π 弧度返回,这里折叠到 180 度并归一化到 [0,1)。与 ``elliptic_axis`` 的 Phi(弧度)满足 θ ≡ Phi (mod π)。",
-   "tw": "區域主軸方向 θ / 180(θ 為等效橢圓長軸的角度,從欄軸起**在螢幕上逆時針**量測,列向下,範圍 [0, 180) 度;乘以 180 即為度;實作為將 ``regionprops`` 的 ``orientation`` 依 ``(orientation + π/2) / π`` 映射)。水平方向(沿欄軸)原本可能是 0 也可能是 1,現折疊為 0;圓或正方形這類沒有主軸的形狀為 0.5。與 HALCON 的 ``orientation_region``(Orientation of a region.)方向相同 —— HALCON 以最遠點決定朝向並以 -π..π 弧度回傳,這裡折疊到 180 度並正規化到 [0,1)。與 ``elliptic_axis`` 的 Phi(弧度)滿足 θ ≡ Phi (mod π)。",
-   "ko": "영역 주축의 방향 θ / 180(θ는 등가 타원 장축의 각도로, 열 축에서 **화면상 반시계 방향**으로 잼, 행은 아래 방향, [0, 180)도; 180을 곱하면 도; ``regionprops``의 ``orientation``을 ``(orientation + π/2) / π``로 사상하여 구현). 수평 방향(열 축 방향)은 0과 1이 모두 될 수 있었으므로 0으로 접으며, 원이나 정사각형처럼 주축이 없는 형상은 0.5이다. HALCON ``orientation_region``(Orientation of a region.)과 같은 방향 —— HALCON은 가장 먼 점으로 방향을 정하고 -π..π 라디안으로 반환하지만, 여기서는 180도로 접어 [0,1)로 정규화한다. ``elliptic_axis``의 Phi(라디안)와 θ ≡ Phi (mod π)로 일치한다.",
-   "de": "Ausrichtung der Hauptachse der Region als θ / 180 (θ ist der Winkel der großen Achse der äquivalenten Ellipse, von der Spaltenachse **auf dem Bildschirm gegen den Uhrzeigersinn** gemessen, Zeilen nach unten, in [0, 180) Grad; mal 180 ergibt Grad; umgesetzt als ``orientation`` von ``regionprops``, abgebildet mit ``(orientation + π/2) / π``). Eine waagerechte Region (entlang der Spaltenachse) konnte 0 und 1 ergeben und wird auf 0 gefaltet; eine Form ohne Hauptachse wie ein Kreis oder ein Quadrat ergibt 0.5. Derselbe Drehsinn wie HALCONs ``orientation_region`` (Orientation of a region.) — HALCON bestimmt die Richtung über den entferntesten Punkt und liefert Radiant in -π..π, hier wird auf 180 Grad gefaltet und auf [0,1) normiert. Stimmt mit dem Phi (Radiant) von ``elliptic_axis`` als θ ≡ Phi (mod π) überein.",
-   "hi": "क्षेत्र के मुख्य अक्ष की दिशा θ / 180 (θ समतुल्य दीर्घवृत्त के दीर्घ अक्ष का कोण है, स्तंभ अक्ष से **स्क्रीन पर वामावर्त** मापा गया, पंक्तियाँ नीचे की ओर, [0, 180) डिग्री; 180 से गुणा करने पर डिग्री; ``regionprops`` के ``orientation`` को ``(orientation + π/2) / π`` से मैप करके लागू)। क्षैतिज क्षेत्र (स्तंभ अक्ष की दिशा में) 0 और 1 दोनों दे सकता था, अब 0 पर मोड़ा जाता है; वृत्त या वर्ग जैसे बिना मुख्य अक्ष वाले आकार 0.5 देते हैं। HALCON के ``orientation_region`` (Orientation of a region.) जैसी ही दिशा —— HALCON सबसे दूर के बिंदु से दिशा तय करके -π..π रेडियन देता है, यहाँ 180 डिग्री पर मोड़कर [0,1) में सामान्यीकृत है। ``elliptic_axis`` के Phi (रेडियन) से θ ≡ Phi (mod π) के रूप में मेल खाता है।"
+   "fp": "a05f70d74797",
+   "en": "Orientation of the region's principal axis as θ / 180 (θ is the angle of the equivalent ellipse's major axis, measured from the column axis **counter-clockwise on screen** with rows pointing down, in [0, 180) degrees; multiply by 180 for degrees; implemented as ``regionprops``'s ``orientation`` mapped by ``(orientation + π/2) / π``). A horizontal region (along the column axis) could be both 0 and 1 and is folded to 0. The same sense as HALCON's ``orientation_region`` (Orientation of a region.) — HALCON decides the direction by the farthest point and returns radians in -π..π, whereas this op folds to 180 degrees and normalises to [0,1). It agrees with ``elliptic_axis``'s Phi (radians) as θ ≡ Phi (mod π).",
+   "zh": "区域主轴方向 θ / 180(θ 为等效椭圆长轴的角度,从列轴起**在屏幕上逆时针**测量,行向下,范围 [0, 180) 度;乘以 180 即为度;实现为将 ``regionprops`` 的 ``orientation`` 按 ``(orientation + π/2) / π`` 映射)。水平方向(沿列轴)原本可能是 0 也可能是 1,现折叠为 0。与 HALCON 的 ``orientation_region``(Orientation of a region.)方向相同 —— HALCON 用最远点确定朝向并以 -π..π 弧度返回,这里折叠到 180 度并归一化到 [0,1)。与 ``elliptic_axis`` 的 Phi(弧度)满足 θ ≡ Phi (mod π)。",
+   "tw": "區域主軸方向 θ / 180(θ 為等效橢圓長軸的角度,從欄軸起**在螢幕上逆時針**量測,列向下,範圍 [0, 180) 度;乘以 180 即為度;實作為將 ``regionprops`` 的 ``orientation`` 依 ``(orientation + π/2) / π`` 映射)。水平方向(沿欄軸)原本可能是 0 也可能是 1,現折疊為 0。與 HALCON 的 ``orientation_region``(Orientation of a region.)方向相同 —— HALCON 以最遠點決定朝向並以 -π..π 弧度回傳,這裡折疊到 180 度並正規化到 [0,1)。與 ``elliptic_axis`` 的 Phi(弧度)滿足 θ ≡ Phi (mod π)。",
+   "ko": "영역 주축의 방향 θ / 180(θ는 등가 타원 장축의 각도로, 열 축에서 **화면상 반시계 방향**으로 잼, 행은 아래 방향, [0, 180)도; 180을 곱하면 도; ``regionprops``의 ``orientation``을 ``(orientation + π/2) / π``로 사상하여 구현). 수평 방향(열 축 방향)은 0과 1이 모두 될 수 있었으므로 0으로 접으며. HALCON ``orientation_region``(Orientation of a region.)과 같은 방향 —— HALCON은 가장 먼 점으로 방향을 정하고 -π..π 라디안으로 반환하지만, 여기서는 180도로 접어 [0,1)로 정규화한다. ``elliptic_axis``의 Phi(라디안)와 θ ≡ Phi (mod π)로 일치한다.",
+   "de": "Ausrichtung der Hauptachse der Region als θ / 180 (θ ist der Winkel der großen Achse der äquivalenten Ellipse, von der Spaltenachse **auf dem Bildschirm gegen den Uhrzeigersinn** gemessen, Zeilen nach unten, in [0, 180) Grad; mal 180 ergibt Grad; umgesetzt als ``orientation`` von ``regionprops``, abgebildet mit ``(orientation + π/2) / π``). Eine waagerechte Region (entlang der Spaltenachse) konnte 0 und 1 ergeben und wird auf 0 gefaltet. Derselbe Drehsinn wie HALCONs ``orientation_region`` (Orientation of a region.) — HALCON bestimmt die Richtung über den entferntesten Punkt und liefert Radiant in -π..π, hier wird auf 180 Grad gefaltet und auf [0,1) normiert. Stimmt mit dem Phi (Radiant) von ``elliptic_axis`` als θ ≡ Phi (mod π) überein.",
+   "hi": "क्षेत्र के मुख्य अक्ष की दिशा θ / 180 (θ समतुल्य दीर्घवृत्त के दीर्घ अक्ष का कोण है, स्तंभ अक्ष से **स्क्रीन पर वामावर्त** मापा गया, पंक्तियाँ नीचे की ओर, [0, 180) डिग्री; 180 से गुणा करने पर डिग्री; ``regionprops`` के ``orientation`` को ``(orientation + π/2) / π`` से मैप करके लागू)। क्षैतिज क्षेत्र (स्तंभ अक्ष की दिशा में) 0 और 1 दोनों दे सकता था, अब 0 पर मोड़ा जाता है. HALCON के ``orientation_region`` (Orientation of a region.) जैसी ही दिशा —— HALCON सबसे दूर के बिंदु से दिशा तय करके -π..π रेडियन देता है, यहाँ 180 डिग्री पर मोड़कर [0,1) में सामान्यीकृत है। ``elliptic_axis`` के Phi (रेडियन) से θ ≡ Phi (mod π) के रूप में मेल खाता है।"
   },
   "2d/orientation_xld": {
    "fp": "55011ab070d6",
@@ -7495,13 +7495,13 @@
    "hi": "White top-hat (मूल image − opening)। HALCON के ``gray_tophat`` (Perform a gray value top hat transformation on an image.) के समकक्ष है।"
   },
   "2d/total_length": {
-   "fp": "c6ea56590674",
-   "en": "A feature that returns the total arc length of all XLD contours. Equivalent to HALCON's ``length_xld`` (Length of contours or polygons.).",
-   "zh": "返回全部 XLD 轮廓总弧长的特征量。相当于 HALCON 的 ``length_xld``（Length of contours or polygons.）。",
-   "tw": "回傳所有 XLD 輪廓總弧長的特徵量。相當於 HALCON 的 ``length_xld``（Length of contours or polygons.）。",
-   "ko": "모든 XLD 윤곽의 총 호 길이를 반환하는 특징량. HALCON의 ``length_xld``(Length of contours or polygons.)에 해당한다.",
-   "de": "Ein Merkmal, das die gesamte Bogenlänge aller XLD-Konturen zurückgibt. Entspricht HALCONs ``length_xld`` (Length of contours or polygons.).",
-   "hi": "सभी XLD contours की कुल arc length लौटाने वाला feature। HALCON के ``length_xld`` (Length of contours or polygons.) के समकक्ष है।"
+   "fp": "5ce3b730e883",
+   "en": "Total length of the contour segments in pixels (px).",
+   "zh": "所有轮廓线段的总长度，单位为像素 (px)。",
+   "tw": "所有輪廓線段的總長度，單位為像素 (px)。",
+   "ko": "모든 윤곽선 선분의 총길이(픽셀, px)입니다.",
+   "de": "Gesamtlänge aller Kontursegmente in Pixeln (px).",
+   "hi": "सभी कंटूर खंडों की कुल लंबाई पिक्सेल (px) में।"
   },
   "2d/trans_from_rgb": {
    "fp": "8403a88f6317",
@@ -7945,13 +7945,13 @@
    "hi": "Point set के axis-aligned bounding box का height/width अनुपात।"
   },
   "2d/xg_moments": {
-   "fp": "536a79210706",
-   "ja": "点群の正規化 2 次中心モーメント: mu20 + mu02。",
-   "zh": "点集的归一化二阶中心矩:mu20 + mu02。",
-   "tw": "點集的正規化二階中心矩:mu20 + mu02。",
-   "ko": "점군의 정규화 2 차 중심 모멘트: mu20 + mu02.",
-   "de": "Normiertes zentrales Moment zweiter Ordnung der Punktmenge: mu20 + mu02.",
-   "hi": "Point set का normalised 2nd central moment: mu20 + mu02।"
+   "fp": "b0b103d94594",
+   "ja": "点群の正規化 2 次中心モーメント: mu20 + mu02。 出力の単位は px²。",
+   "zh": "点集的归一化二阶中心矩:mu20 + mu02。 输出单位：px²。",
+   "tw": "點集的正規化二階中心矩:mu20 + mu02。 輸出單位：px²。",
+   "ko": "점군의 정규화 2 차 중심 모멘트: mu20 + mu02. 출력 단위는 px²입니다.",
+   "de": "Normiertes zentrales Moment zweiter Ordnung der Punktmenge: mu20 + mu02. Einheit der Ausgabe: px².",
+   "hi": "Point set का normalised 2nd central moment: mu20 + mu02। आउटपुट की इकाई: px²।"
   },
   "2d/xg_orientation": {
    "fp": "0454d607389f",
@@ -9467,13 +9467,13 @@
    "hi": "बिंदु से समतल तक की दूरी लौटाता है (unsigned, input coordinates की इकाई में)।"
   },
   "3d/distance_ridge": {
-   "fp": "b92b96b5f884",
-   "en": "Extract the ridge of the EDT (the local maxima of the distance field) as the medial axis. Returns (ridge_mask, edt).",
-   "zh": "把 EDT 的脊(距离场的局部极大)提取为中轴。返回 (ridge_mask, edt)。",
-   "tw": "把 EDT 的脊(距離場的局部極大)提取為中軸。回傳 (ridge_mask, edt)。",
-   "ko": "EDT 의 능선(거리장의 국소 최대)을 medial 로 추출. 반환값 (ridge_mask, edt).",
-   "de": "Extrahiert den Grat der EDT (die lokalen Maxima des Distanzfeldes) als Medialachse. Liefert (ridge_mask, edt).",
-   "hi": "EDT के ridge (distance field के local maxima) को medial के रूप में निकालता है। return value (ridge_mask, edt)।"
+   "fp": "c02186169e56",
+   "en": "Extract the ridge of the EDT (the local maxima of the distance field) as the medial axis. Returns (ridge_mask, edt). `edt` — Output units: voxel spacings.",
+   "zh": "把 EDT 的脊(距离场的局部极大)提取为中轴。返回 (ridge_mask, edt)。 `edt` — 输出单位：体素间距。",
+   "tw": "把 EDT 的脊(距離場的局部極大)提取為中軸。回傳 (ridge_mask, edt)。 `edt` — 輸出單位：體素間距。",
+   "ko": "EDT 의 능선(거리장의 국소 최대)을 medial 로 추출. 반환값 (ridge_mask, edt). `edt` — 출력 단위는 복셀 간격입니다.",
+   "de": "Extrahiert den Grat der EDT (die lokalen Maxima des Distanzfeldes) als Medialachse. Liefert (ridge_mask, edt). `edt` — Einheit der Ausgabe: Voxelabstände.",
+   "hi": "EDT के ridge (distance field के local maxima) को medial के रूप में निकालता है। return value (ridge_mask, edt)। `edt` — आउटपुट की इकाई: वॉक्सेल के बीच की दूरी।"
   },
   "3d/dlt_pose": {
    "fp": "da5437c866fe",
@@ -12292,6 +12292,15 @@
    "de": "Bandpass, Demodulation, Transformation — dort zeigt sich ein Lagerschaden wirklich.",
    "hi": "band-pass, demodulate, transform — जहाँ bearing defect वास्तव में दिखता है।"
   },
+  "acoustics/calibrate_sound_pressure": {
+   "fp": "2ff20f28642b",
+   "ja": "校正トーンを検証し、録音の標本を Pa に換算する。",
+   "zh": "验证校准音后将录音样本换算为帕斯卡。",
+   "tw": "驗證校正音後將錄音樣本換算為帕斯卡。",
+   "ko": "교정음을 검증한 뒤 녹음 샘플을 파스칼로 변환합니다.",
+   "de": "Rechnet aufgezeichnete Abtastwerte mit einem geprüften Kalibrierton in Pascal um.",
+   "hi": "जाँचे गए अंशांकन टोन से रिकॉर्ड किए गए नमूनों को पास्कल में बदलें।"
+  },
   "acoustics/equivalent_level": {
    "fp": "3937bb3ae909",
    "ja": "記録のエネルギー等価レベル。``ref`` を基準とした dB。",
@@ -13245,6 +13254,25 @@
    "ko": "상자, 구, 원기둥, 평판을 놓인 위치와 방향 그대로 메시로 만듭니다.",
    "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
    "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
+  },
+  "solidconv/bent_sheet": {"fp": "c8f065c3c05d", "en": "Fits straight legs and circular bends of a sheet and measures its developed length.", "zh": "测量折弯板材的直边长度、弯曲半径和展开长度。", "tw": "量測折彎板材的直邊長度、彎曲半徑和展開長度。", "ko": "굽힌 판재의 직선부 길이, 굽힘 반지름과 전개 길이를 측정합니다.", "de": "Misst gerade Schenkel, Biegeradien und Abwicklungslänge eines gebogenen Blechs.", "hi": "मुड़ी हुई शीट के सीधे हिस्सों, मोड़ की त्रिज्याओं और खोलने पर मिलने वाली लंबाई को मापता है।"},
+  "solidconv/section_wall_thickness": {
+   "fp": "73f3e9bc558e",
+   "en": "Measures the smallest and largest diameters of disks inscribed between opposing faces of a section. Improve point accuracy if jitter is comparable to sample spacing.",
+   "zh": "测量截面相对边界之间内切圆的最小和最大直径。当点的抖动与采样间距相近时，请提高点的测量精度。",
+   "tw": "量測截面相對邊界之間內切圓的最小和最大直徑。當點的抖動與取樣間距相近時，請提高點的量測精度。",
+   "ko": "단면에서 마주 보는 경계에 접하는 내접원의 최소 및 최대 지름을 측정합니다. 점의 흔들림이 샘플 간격과 비슷하면 점의 측정 정밀도를 높이세요.",
+   "de": "Misst den kleinsten und größten Durchmesser von Kreisen, die an gegenüberliegenden Rändern eines Querschnitts anliegen. Erhöhen Sie die Messgenauigkeit, wenn das Rauschen etwa so groß wie der Punktabstand ist.",
+   "hi": "अनुप्रस्थ काट की आमने-सामने की सीमाओं को छूने वाले अंतःवृत्तों के न्यूनतम और अधिकतम व्यास मापता है। यदि बिंदुओं में उतार-चढ़ाव नमूना अंतराल के बराबर हो, तो मापन की सटीकता बढ़ाएँ।"
+  },
+  "solidconv/bent_sheet": {
+   "fp": "0f4376e51201",
+   "en": "Measures developed length from round tangent bends. Sharp corners supply no bend arc. Use straight leg dimensions and a drawing or CAD flat pattern for sharp-cornered plates.",
+   "zh": "根据相切圆弧测量展开长度。尖角没有可用于计算的圆弧，请直接测量直边并使用图纸或 CAD 展开图。",
+   "tw": "依相切圓弧量測展開長度。尖角沒有可用於計算的圓弧，請直接量測直邊並使用圖面或 CAD 展開圖。",
+   "ko": "접선으로 연결된 원호에서 전개 길이를 측정합니다. 날카로운 모서리에는 굽힘 원호가 없으므로 직선부를 측정하고 도면이나 CAD 전개도를 사용하세요.",
+   "de": "Misst die Abwicklungslänge anhand tangentialer Rundungen. Scharfe Ecken liefern keinen Biegebogen. Hier die geraden Schenkel messen und die Zeichnung oder CAD-Abwicklung verwenden.",
+   "hi": "स्पर्शरेखीय गोल मोड़ों से विकसित लंबाई मापता है। नुकीले कोनों पर मोड़ का चाप नहीं मिलता। वहाँ सीधे हिस्सों के माप और ड्रॉइंग या CAD का समतल पैटर्न इस्तेमाल करें।"
   },
   "solidconv/section_holes": {
    "fp": "90108970bf25",
@@ -17897,13 +17925,13 @@
    "hi": "dense scene flow ``(3,D,H,W)`` → speed का volume ``voxel (D,H,W)``। ``flow`` से निकास।"
   },
   "reprconv/flow_speed": {
-   "fp": "474044f33c85",
-   "en": "Scattered flow ``(N,3)`` → a speed ``signal (N,)``. The exit from scattered ``flow``.",
-   "zh": "散在流 ``(N,3)`` → 速度 ``signal (N,)``。散在 ``flow`` 的出口。",
-   "tw": "散在流 ``(N,3)`` → 速度 ``signal (N,)``。散在 ``flow`` 的出口。",
-   "ko": "산재 플로 ``(N,3)`` → 속력 ``signal (N,)``. 산재 ``flow`` 의 출구.",
-   "de": "Verstreuter Fluss ``(N,3)`` → ein Geschwindigkeits-``signal (N,)``. Der Ausgang aus verstreutem ``flow``.",
-   "hi": "scattered flow ``(N,3)`` → speed का ``signal`` ``(N,)``। scattered ``flow`` से निकास।"
+   "fp": "5737befebe96",
+   "en": "Scattered flow ``(N,3)`` → a speed ``signal (N,)``. The exit from scattered ``flow``. Output units: input flow units.",
+   "zh": "散在流 ``(N,3)`` → 速度 ``signal (N,)``。散在 ``flow`` 的出口。 输出单位：与输入流场分量相同。",
+   "tw": "散在流 ``(N,3)`` → 速度 ``signal (N,)``。散在 ``flow`` 的出口。 輸出單位：與輸入流場分量相同。",
+   "ko": "산재 플로 ``(N,3)`` → 속력 ``signal (N,)``. 산재 ``flow`` 의 출구. 출력 단위는 입력 흐름 성분과 같은 단위입니다.",
+   "de": "Verstreuter Fluss ``(N,3)`` → ein Geschwindigkeits-``signal (N,)``. Der Ausgang aus verstreutem ``flow``. Einheit der Ausgabe: wie die Komponenten des Eingabeflusses.",
+   "hi": "scattered flow ``(N,3)`` → speed का ``signal`` ``(N,)``। scattered ``flow`` से निकास। आउटपुट की इकाई: इनपुट फ़्लो के घटकों की इकाई।"
   },
   "reprconv/flow_to_rgbimage": {
    "fp": "f86e45738623",
@@ -19247,13 +19275,13 @@
    "hi": "नए synapses कहाँ गए — एक wiring matrix ``a`` (पहले) बनाम ``b`` (बाद में)।"
   },
   "graph/tree_run_length": {
-   "fp": "dd6ce39076f6",
-   "ja": "走行長(ERL): 正解の骨格を候補のラベルで塗ったとき、同じ物体のまま走れるケーブルの期待値。走行ごとの長さ、切れ目と背景で失ったケーブル、融合した走行(0 とみなす)の数。",
-   "zh": "在候选节点标注下骨架的期望行程长度(ERL)。",
-   "tw": "在候選節點標註下骨架的期望行程長度(ERL)。",
-   "ko": "노드에 대한 후보 라벨링 하에서 골격의 기대 주행 길이(ERL).",
-   "de": "Erwartete Lauflänge (ERL) eines Skeletts unter einer Kandidatenbeschriftung seiner Knoten.",
-   "hi": "nodes की किसी candidate labelling के तहत skeleton की expected run length (ERL)।"
+   "fp": "77d57460a009",
+   "ja": "走行長(ERL): 正解の骨格を候補のラベルで塗ったとき、同じ物体のまま走れるケーブルの期待値。走行ごとの長さ、切れ目と背景で失ったケーブル、融合した走行(0 とみなす)の数。 出力の単位は 入力座標と同じ。",
+   "zh": "在候选节点标注下骨架的期望行程长度(ERL)。 输出单位：与输入坐标相同。",
+   "tw": "在候選節點標註下骨架的期望行程長度(ERL)。 輸出單位：與輸入座標相同。",
+   "ko": "노드에 대한 후보 라벨링 하에서 골격의 기대 주행 길이(ERL). 출력 단위는 입력 좌표 단위입니다.",
+   "de": "Erwartete Lauflänge (ERL) eines Skeletts unter einer Kandidatenbeschriftung seiner Knoten. Einheit der Ausgabe: wie die Eingabekoordinaten.",
+   "hi": "nodes की किसी candidate labelling के तहत skeleton की expected run length (ERL)। आउटपुट की इकाई: इनपुट निर्देशांकों की इकाई।"
   },
   "emproof/seg_synapse_nri": {
    "fp": "9bb8c6ef0fef",
@@ -20876,13 +20904,13 @@
    "hi": "क्या गेंद का केंद्र blade की सतह से ``radius`` के भीतर और blade के frame (चौड़ाई × ऊँचाई + radius) के अंदर है। ``{\"hit\", \"dist\", \"u\", \"v\"}`` (u = चौड़ाई दिशा, v = ऊँचाई दिशा में blade के केंद्र से विचलन)।"
   },
   "drive/aim_velocity": {
-   "fp": "4daa393d81fc",
-   "en": "Initial velocity that reaches target from point p in time T. Starting from the vacuum closed form v = (Δxy/T, (Δz + ½gT²)/T), ``refine`` iterations of Gauss–Newton (finite differences) on the equations of motion with drag + Magnus (ω). ``{\"v\", \"residual\"}`` (residual = miss distance at arrival [m]).",
-   "zh": "从点 p 在时间 T 内到达 target 的初速度。以真空闭式 v = (Δxy/T, (Δz + ½gT²)/T) 为初值，在阻力 + 马格努斯(ω)的运动方程上进行 ``refine`` 次 Gauss–Newton(有限差分)。``{\"v\", \"residual\"}``(residual = 到达点的偏差 [m])。",
-   "tw": "從點 p 在時間 T 內到達 target 的初速度。以真空閉合式 v = (Δxy/T, (Δz + ½gT²)/T) 為初值，在阻力 + 馬格努斯(ω)的運動方程上進行 ``refine`` 次 Gauss–Newton(有限差分)。``{\"v\", \"residual\"}``(residual = 到達點的偏差 [m])。",
-   "ko": "점 p에서 시간 T에 target에 도달하는 초속도. 진공의 닫힌 식 v = (Δxy/T, (Δz + ½gT²)/T)를 초기값으로, 항력 + 마그누스(ω)의 운동 방정식으로 ``refine``회 Gauss–Newton(유한 차분). ``{\"v\", \"residual\"}``(residual = 도달점의 어긋남 [m]).",
-   "de": "Anfangsgeschwindigkeit, mit der target von Punkt p aus in der Zeit T erreicht wird. Ausgehend von der geschlossenen Vakuumform v = (Δxy/T, (Δz + ½gT²)/T) ``refine`` Gauss–Newton-Iterationen (finite Differenzen) mit den Bewegungsgleichungen für Luftwiderstand + Magnus (ω). ``{\"v\", \"residual\"}`` (residual = Abweichung des Ankunftspunkts [m]).",
-   "hi": "बिंदु p से समय T में target तक पहुँचने वाली प्रारंभिक velocity। vacuum के closed form v = (Δxy/T, (Δz + ½gT²)/T) को प्रारंभिक मान लेकर, drag + Magnus (ω) के गति समीकरणों पर ``refine`` बार Gauss–Newton (finite differences)। ``{\"v\", \"residual\"}`` (residual = पहुँचने के बिंदु पर विचलन [m])।"
+   "fp": "3a1d943af313",
+   "en": "Initial velocity that reaches target from point p in time T. Starting from the vacuum closed form v = (Δxy/T, (Δz + ½gT²)/T), ``refine`` iterations of Gauss–Newton (finite differences) on the equations of motion with drag + Magnus (ω). ``{\"v\", \"residual\"}`` (residual = miss distance at arrival [m]). `v` — Output units: m/s.",
+   "zh": "从点 p 在时间 T 内到达 target 的初速度。以真空闭式 v = (Δxy/T, (Δz + ½gT²)/T) 为初值，在阻力 + 马格努斯(ω)的运动方程上进行 ``refine`` 次 Gauss–Newton(有限差分)。``{\"v\", \"residual\"}``(residual = 到达点的偏差 [m])。 `v` — 输出单位：m/s。",
+   "tw": "從點 p 在時間 T 內到達 target 的初速度。以真空閉合式 v = (Δxy/T, (Δz + ½gT²)/T) 為初值，在阻力 + 馬格努斯(ω)的運動方程上進行 ``refine`` 次 Gauss–Newton(有限差分)。``{\"v\", \"residual\"}``(residual = 到達點的偏差 [m])。 `v` — 輸出單位：m/s。",
+   "ko": "점 p에서 시간 T에 target에 도달하는 초속도. 진공의 닫힌 식 v = (Δxy/T, (Δz + ½gT²)/T)를 초기값으로, 항력 + 마그누스(ω)의 운동 방정식으로 ``refine``회 Gauss–Newton(유한 차분). ``{\"v\", \"residual\"}``(residual = 도달점의 어긋남 [m]). `v` — 출력 단위는 m/s입니다.",
+   "de": "Anfangsgeschwindigkeit, mit der target von Punkt p aus in der Zeit T erreicht wird. Ausgehend von der geschlossenen Vakuumform v = (Δxy/T, (Δz + ½gT²)/T) ``refine`` Gauss–Newton-Iterationen (finite Differenzen) mit den Bewegungsgleichungen für Luftwiderstand + Magnus (ω). ``{\"v\", \"residual\"}`` (residual = Abweichung des Ankunftspunkts [m]). `v` — Einheit der Ausgabe: m/s.",
+   "hi": "बिंदु p से समय T में target तक पहुँचने वाली प्रारंभिक velocity। vacuum के closed form v = (Δxy/T, (Δz + ½gT²)/T) को प्रारंभिक मान लेकर, drag + Magnus (ω) के गति समीकरणों पर ``refine`` बार Gauss–Newton (finite differences)। ``{\"v\", \"residual\"}`` (residual = पहुँचने के बिंदु पर विचलन [m])। `v` — आउटपुट की इकाई: m/s।"
   },
   "drive/racket_plan": {
    "fp": "7b234636176f",
@@ -22028,13 +22056,13 @@
    "hi": "simple polygon (convex या concave, self-intersection के बिना) को ear clipping से triangles में बाँटता है।"
   },
   "drive/polygon_area": {
-   "fp": "05a9213bdb12",
-   "en": "Signed area of a simple polygon (shoelace formula). Positive for counterclockwise.",
-   "zh": "简单多边形的有符号面积(鞋带公式)。逆时针为正。",
-   "tw": "簡單多邊形的有號面積(鞋帶公式)。逆時針為正。",
-   "ko": "단순 다각형의 부호 있는 면적(신발끈 공식). 반시계 방향이면 양수.",
-   "de": "Vorzeichenbehaftete Fläche eines einfachen Polygons (Gaußsche Trapezformel). Positiv bei Gegenuhrzeigersinn.",
-   "hi": "simple polygon का signed क्षेत्रफल (shoelace formula)। वामावर्त पर धनात्मक।"
+   "fp": "be82e1a48aa1",
+   "en": "Signed area of a simple polygon (shoelace formula). Positive for counterclockwise. Output units: squared input length units.",
+   "zh": "简单多边形的有符号面积(鞋带公式)。逆时针为正。 输出单位：输入长度单位的平方。",
+   "tw": "簡單多邊形的有號面積(鞋帶公式)。逆時針為正。 輸出單位：輸入長度單位的平方。",
+   "ko": "단순 다각형의 부호 있는 면적(신발끈 공식). 반시계 방향이면 양수. 출력 단위는 입력 길이 단위의 제곱입니다.",
+   "de": "Vorzeichenbehaftete Fläche eines einfachen Polygons (Gaußsche Trapezformel). Positiv bei Gegenuhrzeigersinn. Einheit der Ausgabe: Quadrat der Eingabelängeneinheit.",
+   "hi": "simple polygon का signed क्षेत्रफल (shoelace formula)। वामावर्त पर धनात्मक। आउटपुट की इकाई: इनपुट लंबाई इकाई का वर्ग।"
   },
   "drive/cr_synthetic": {
    "fp": "8e94f25498f8",
@@ -22172,13 +22200,13 @@
    "hi": "energy balance का residual (प्रति unit mass [J/kg]): (½ v² + g z) − (½ v₀² + g z₀ + W_drive − W_brake − W_rr − W_drag)।"
   },
   "drive/stopping_distance_grade": {
-   "fp": "f113bdec78c0",
-   "en": "Closed form of the stopping distance = reaction distance v ρ + braking distance (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ (v²/(2A) for k = 0).",
-   "zh": "停车距离的闭式 = 空走距离 v ρ + 制动距离 (1/(2k)) ln(1 + k v²/A)，A = brake + g sin θ + c_rr g cos θ(k = 0 时为 v²/(2A))。",
-   "tw": "停車距離的閉合式 = 空走距離 v ρ + 制動距離 (1/(2k)) ln(1 + k v²/A)，A = brake + g sin θ + c_rr g cos θ(k = 0 時為 v²/(2A))。",
-   "ko": "정지거리의 닫힌 식 = 공주거리 v ρ + 제동거리 (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ(k = 0이면 v²/(2A)).",
-   "de": "Geschlossene Form des Anhaltewegs = Reaktionsweg v ρ + Bremsweg (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ (v²/(2A) für k = 0).",
-   "hi": "रुकने की दूरी का closed form = reaction दूरी v ρ + braking दूरी (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ (k = 0 पर v²/(2A))।"
+   "fp": "8c966d6d8505",
+   "en": "Closed form of the stopping distance = reaction distance v ρ + braking distance (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ (v²/(2A) for k = 0). Output units: m.",
+   "zh": "停车距离的闭式 = 空走距离 v ρ + 制动距离 (1/(2k)) ln(1 + k v²/A)，A = brake + g sin θ + c_rr g cos θ(k = 0 时为 v²/(2A))。 输出单位：m。",
+   "tw": "停車距離的閉合式 = 空走距離 v ρ + 制動距離 (1/(2k)) ln(1 + k v²/A)，A = brake + g sin θ + c_rr g cos θ(k = 0 時為 v²/(2A))。 輸出單位：m。",
+   "ko": "정지거리의 닫힌 식 = 공주거리 v ρ + 제동거리 (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ(k = 0이면 v²/(2A)). 출력 단위는 m입니다.",
+   "de": "Geschlossene Form des Anhaltewegs = Reaktionsweg v ρ + Bremsweg (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ (v²/(2A) für k = 0). Einheit der Ausgabe: m.",
+   "hi": "रुकने की दूरी का closed form = reaction दूरी v ρ + braking दूरी (1/(2k)) ln(1 + k v²/A), A = brake + g sin θ + c_rr g cos θ (k = 0 पर v²/(2A))। आउटपुट की इकाई: m।"
   },
   "drive/stop_line_plan": {
    "fp": "2d8d1aa13b57",
@@ -22316,13 +22344,13 @@
    "hi": "दृश्यता → extinction coefficient β = −ln(contrast)/दृश्यता (:func:`mor_from_beta` का inverse)।"
   },
   "drive/road_row_distance": {
-   "fp": "c6d8da203d7e",
-   "en": "Image row on a flat road surface → horizontal distance from the camera to the road point (exact). Rows above the horizon give ``inf``.",
-   "zh": "平坦路面上的图像行 → 相机到路面点的水平距离(精确)。地平线以上的行为 ``inf``。",
-   "tw": "平坦路面上的影像列 → 相機到路面點的水平距離(精確)。地平線以上的列為 ``inf``。",
-   "ko": "평탄한 노면 위의 행 → 카메라에서 노면 점까지의 수평 거리(엄밀). 지평선보다 위의 행은 ``inf``.",
-   "de": "Bildzeile auf ebener Fahrbahn → horizontaler Abstand von der Kamera zum Fahrbahnpunkt (exakt). Zeilen oberhalb des Horizonts ergeben ``inf``.",
-   "hi": "समतल सड़क की सतह पर image row → camera से सड़क के बिंदु तक क्षैतिज दूरी (सटीक)। क्षितिज से ऊपर की rows ``inf``।"
+   "fp": "fff2e5d235d9",
+   "en": "Image row on a flat road surface → horizontal distance from the camera to the road point (exact). Rows above the horizon give ``inf``. Output units: m.",
+   "zh": "平坦路面上的图像行 → 相机到路面点的水平距离(精确)。地平线以上的行为 ``inf``。 输出单位：m。",
+   "tw": "平坦路面上的影像列 → 相機到路面點的水平距離(精確)。地平線以上的列為 ``inf``。 輸出單位：m。",
+   "ko": "평탄한 노면 위의 행 → 카메라에서 노면 점까지의 수평 거리(엄밀). 지평선보다 위의 행은 ``inf``. 출력 단위는 m입니다.",
+   "de": "Bildzeile auf ebener Fahrbahn → horizontaler Abstand von der Kamera zum Fahrbahnpunkt (exakt). Zeilen oberhalb des Horizonts ergeben ``inf``. Einheit der Ausgabe: m.",
+   "hi": "समतल सड़क की सतह पर image row → camera से सड़क के बिंदु तक क्षैतिज दूरी (सटीक)। क्षितिज से ऊपर की rows ``inf``। आउटपुट की इकाई: m।"
   },
   "drive/fog_beta_from_profile": {
    "fp": "23eed85a6c86",
@@ -22352,13 +22380,13 @@
    "hi": "रंग ``color`` (RGB अनुपात) और luminance ``luminance`` वाली lamp में सफ़ेद प्रकाश (veil, कोहरे का airlight) W जोड़ने पर, वह W* [cd/m²] जिस पर chromaticity की दूरी |(c L + W·1)/|c L + W·1| − c/|c|| (balltrack.ball_detect के chroma जैसी ही मात्रा) ``tol`` तक पहुँचती है।"
   },
   "drive/sight_stop_speed": {
-   "fp": "7cf7fedab8b6",
-   "en": "Maximum speed v* at which the car can stop within the visible distance ``sight``: drivelong.stopping_distance_grade(v*) = sight.",
-   "zh": "能在可见距离 ``sight`` 内停下的最大速度 v*: drivelong.stopping_distance_grade(v*) = sight。",
-   "tw": "能在可見距離 ``sight`` 內停下的最大速度 v*: drivelong.stopping_distance_grade(v*) = sight。",
-   "ko": "보이는 거리 ``sight`` 안에서 멈출 수 있는 최대 속력 v*: drivelong.stopping_distance_grade(v*) = sight.",
-   "de": "Höchstgeschwindigkeit v*, bei der innerhalb der sichtbaren Strecke ``sight`` angehalten werden kann: drivelong.stopping_distance_grade(v*) = sight.",
-   "hi": "दिखने वाली दूरी ``sight`` के भीतर रुक सकने वाली अधिकतम गति v*: drivelong.stopping_distance_grade(v*) = sight।"
+   "fp": "b600d2f5e406",
+   "en": "Maximum speed v* at which the car can stop within the visible distance ``sight``: drivelong.stopping_distance_grade(v*) = sight. Output units: m/s.",
+   "zh": "能在可见距离 ``sight`` 内停下的最大速度 v*: drivelong.stopping_distance_grade(v*) = sight。 输出单位：m/s。",
+   "tw": "能在可見距離 ``sight`` 內停下的最大速度 v*: drivelong.stopping_distance_grade(v*) = sight。 輸出單位：m/s。",
+   "ko": "보이는 거리 ``sight`` 안에서 멈출 수 있는 최대 속력 v*: drivelong.stopping_distance_grade(v*) = sight. 출력 단위는 m/s입니다.",
+   "de": "Höchstgeschwindigkeit v*, bei der innerhalb der sichtbaren Strecke ``sight`` angehalten werden kann: drivelong.stopping_distance_grade(v*) = sight. Einheit der Ausgabe: m/s.",
+   "hi": "दिखने वाली दूरी ``sight`` के भीतर रुक सकने वाली अधिकतम गति v*: drivelong.stopping_distance_grade(v*) = sight। आउटपुट की इकाई: m/s।"
   },
   "drive/env_params": {
    "fp": "fa01283ae2f2",
@@ -22442,13 +22470,13 @@
    "hi": "tile के अंदर की सड़कें: पार करने वाले बिंदु (tile के अंदर के coordinates), junction, और junction से हर बिंदु तक के segments। return value ``{\"hub\" (2,), \"ends\" [(side, (x, y))], \"segments\" (K, 2, 2)}`` (पार करने वाले बिंदु न हों तो खाली)।"
   },
   "drive/tile_road_distance": {
-   "fp": "4cb6640fe53a",
-   "en": "Distance from point (x, y) in tile (i, j) (in-tile coordinates) to the nearest road centerline. ★Also looks at the roads of the 8 neighboring tiles (shifting them into in-tile coordinates) — so that the tiles on both sides of a seam give the same distance near it.",
-   "zh": "区块 (i, j) 内的点 (x, y)(区块内坐标)到最近道路中心线的距离。★也查看相邻 8 个区块的道路 (把相邻道路平移到区块内坐标)—— 使接缝附近两侧区块给出相同的距离。",
-   "tw": "區塊 (i, j) 內的點 (x, y)(區塊內座標)到最近道路中心線的距離。★也查看相鄰 8 個區塊的道路 (把相鄰道路平移到區塊內座標)—— 使接縫附近兩側區塊給出相同的距離。",
-   "ko": "타일 (i, j) 안의 점 (x, y)(타일 내 좌표)에서 가장 가까운 도로 중심선까지의 거리. ★이웃 8개 타일의 도로도 봅니다 (이웃 도로를 타일 내 좌표로 옮겨서) — 이음매 근처에서 양쪽 타일이 같은 거리를 내도록.",
-   "de": "Abstand vom Punkt (x, y) in der Kachel (i, j) (Koordinaten in der Kachel) zur nächsten Straßenmittellinie. ★Berücksichtigt auch die Straßen der 8 Nachbarkacheln (in Koordinaten der Kachel verschoben) — damit die Kacheln auf beiden Seiten einer Naht dort denselben Abstand liefern.",
-   "hi": "tile (i, j) के अंदर बिंदु (x, y) (tile के अंदर के coordinates) से निकटतम सड़क की centerline तक दूरी। ★पड़ोसी 8 tiles की सड़कें भी देखता है (पड़ोसी सड़कों को tile के अंदर के coordinates में खिसकाकर) —— ताकि जोड़ के पास दोनों ओर की tiles एक ही दूरी दें।"
+   "fp": "7940c6bf13f3",
+   "en": "Distance from point (x, y) in tile (i, j) (in-tile coordinates) to the nearest road centerline. ★Also looks at the roads of the 8 neighboring tiles (shifting them into in-tile coordinates) — so that the tiles on both sides of a seam give the same distance near it. Output units: input coordinate units.",
+   "zh": "区块 (i, j) 内的点 (x, y)(区块内坐标)到最近道路中心线的距离。★也查看相邻 8 个区块的道路 (把相邻道路平移到区块内坐标)—— 使接缝附近两侧区块给出相同的距离。 输出单位：与输入坐标相同。",
+   "tw": "區塊 (i, j) 內的點 (x, y)(區塊內座標)到最近道路中心線的距離。★也查看相鄰 8 個區塊的道路 (把相鄰道路平移到區塊內座標)—— 使接縫附近兩側區塊給出相同的距離。 輸出單位：與輸入座標相同。",
+   "ko": "타일 (i, j) 안의 점 (x, y)(타일 내 좌표)에서 가장 가까운 도로 중심선까지의 거리. ★이웃 8개 타일의 도로도 봅니다 (이웃 도로를 타일 내 좌표로 옮겨서) — 이음매 근처에서 양쪽 타일이 같은 거리를 내도록. 출력 단위는 입력 좌표 단위입니다.",
+   "de": "Abstand vom Punkt (x, y) in der Kachel (i, j) (Koordinaten in der Kachel) zur nächsten Straßenmittellinie. ★Berücksichtigt auch die Straßen der 8 Nachbarkacheln (in Koordinaten der Kachel verschoben) — damit die Kacheln auf beiden Seiten einer Naht dort denselben Abstand liefern. Einheit der Ausgabe: wie die Eingabekoordinaten.",
+   "hi": "tile (i, j) के अंदर बिंदु (x, y) (tile के अंदर के coordinates) से निकटतम सड़क की centerline तक दूरी। ★पड़ोसी 8 tiles की सड़कें भी देखता है (पड़ोसी सड़कों को tile के अंदर के coordinates में खिसकाकर) —— ताकि जोड़ के पास दोनों ओर की tiles एक ही दूरी दें। आउटपुट की इकाई: इनपुट निर्देशांकों की इकाई।"
   },
   "drive/tile_height": {
    "fp": "3da2bd33a3a4",
@@ -22568,13 +22596,13 @@
    "hi": "पैदल यात्री की trajectory जिसका सड़क पार करने का इरादा ground truth है (हर खंड के लिए closed form; integration नहीं)।"
   },
   "drive/occlusion_reveal_distance": {
-   "fp": "a447e6ffead2",
-   "en": "Longitudinal distance at which a point ``emerge_xy`` hidden behind a car parked at the roadside (an oriented box) becomes **visible for the first time** from the ego vehicle's eye.",
-   "zh": "路边停放车辆(有朝向的盒子)背后的点 ``emerge_xy`` 从本车视点**首次可见**时的纵向距离。",
-   "tw": "路邊停放車輛(有朝向的盒子)背後的點 ``emerge_xy`` 從本車視點**首次可見**時的縱向距離。",
-   "ko": "갓길 주차 차량(방향이 있는 상자)의 그늘에 있는 점 ``emerge_xy``가 자차의 눈에서 **처음 보이는** 때의 종방향 거리.",
-   "de": "Längsabstand, bei dem ein Punkt ``emerge_xy`` hinter einem am Fahrbahnrand geparkten Fahrzeug (orientierte Box) vom Auge des Ego-Fahrzeugs aus **zum ersten Mal sichtbar** wird.",
-   "hi": "सड़क किनारे खड़े वाहन (दिशा वाला box) के पीछे छिपा बिंदु ``emerge_xy`` अपने वाहन की आँख से **पहली बार दिखने** के समय की longitudinal दूरी।"
+   "fp": "d00f955c85c7",
+   "en": "Longitudinal distance at which a point ``emerge_xy`` hidden behind a car parked at the roadside (an oriented box) becomes **visible for the first time** from the ego vehicle's eye. Output units: m.",
+   "zh": "路边停放车辆(有朝向的盒子)背后的点 ``emerge_xy`` 从本车视点**首次可见**时的纵向距离。 输出单位：m。",
+   "tw": "路邊停放車輛(有朝向的盒子)背後的點 ``emerge_xy`` 從本車視點**首次可見**時的縱向距離。 輸出單位：m。",
+   "ko": "갓길 주차 차량(방향이 있는 상자)의 그늘에 있는 점 ``emerge_xy``가 자차의 눈에서 **처음 보이는** 때의 종방향 거리. 출력 단위는 m입니다.",
+   "de": "Längsabstand, bei dem ein Punkt ``emerge_xy`` hinter einem am Fahrbahnrand geparkten Fahrzeug (orientierte Box) vom Auge des Ego-Fahrzeugs aus **zum ersten Mal sichtbar** wird. Einheit der Ausgabe: m.",
+   "hi": "सड़क किनारे खड़े वाहन (दिशा वाला box) के पीछे छिपा बिंदु ``emerge_xy`` अपने वाहन की आँख से **पहली बार दिखने** के समय की longitudinal दूरी। आउटपुट की इकाई: m।"
   },
   "drive/occlusion_visible_intervals": {
    "fp": "f4555beb8ff6",
@@ -22586,13 +22614,13 @@
    "hi": "अपने वाहन की आँख के p(s) = ego_xy + s h पर 0 ≤ s ≤ s_max आगे बढ़ने के दौरान, आगे बढ़ने के उन अंतरालों का क्रम जिनमें बिंदु ``emerge_xy`` **दिखता है**।"
   },
   "drive/occlusion_safe_speed": {
-   "fp": "efdffe00597d",
-   "en": "Maximum speed at which the car can stop within distance d from the moment of becoming visible: v = b(−ρ + sqrt(ρ² + 2d/b)).",
-   "zh": "从可见瞬间起能在距离 d 内停下的最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。",
-   "tw": "從可見瞬間起能在距離 d 內停下的最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。",
-   "ko": "보인 순간부터 거리 d 이내에 멈출 수 있는 최대 속도 v = b(−ρ + sqrt(ρ² + 2d/b)).",
-   "de": "Höchstgeschwindigkeit, mit der ab dem Moment der Sichtbarkeit innerhalb der Strecke d angehalten werden kann: v = b(−ρ + sqrt(ρ² + 2d/b)).",
-   "hi": "दिखने के क्षण से दूरी d के भीतर रुक सकने वाली अधिकतम गति v = b(−ρ + sqrt(ρ² + 2d/b))।"
+   "fp": "7f9aa9d88119",
+   "en": "Maximum speed at which the car can stop within distance d from the moment of becoming visible: v = b(−ρ + sqrt(ρ² + 2d/b)). Output units: m/s.",
+   "zh": "从可见瞬间起能在距离 d 内停下的最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。 输出单位：m/s。",
+   "tw": "從可見瞬間起能在距離 d 內停下的最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。 輸出單位：m/s。",
+   "ko": "보인 순간부터 거리 d 이내에 멈출 수 있는 최대 속도 v = b(−ρ + sqrt(ρ² + 2d/b)). 출력 단위는 m/s입니다.",
+   "de": "Höchstgeschwindigkeit, mit der ab dem Moment der Sichtbarkeit innerhalb der Strecke d angehalten werden kann: v = b(−ρ + sqrt(ρ² + 2d/b)). Einheit der Ausgabe: m/s.",
+   "hi": "दिखने के क्षण से दूरी d के भीतर रुक सकने वाली अधिकतम गति v = b(−ρ + sqrt(ρ² + 2d/b))। आउटपुट की इकाई: m/s।"
   },
   "drive/passing_gap_required": {
    "fp": "9c1a1c6e2622",
@@ -22964,13 +22992,13 @@
    "hi": "सीधे path पर Stanley (बिना clipping) में अगले axle के lateral offset e(t) का closed form।"
   },
   "drive/curvature_speed_plan": {
-   "fp": "bd86c403fcdf",
-   "en": "Speed planning that builds a speed limit from a curvature sequence and enforces acceleration/deceleration limits with 2 passes, forward and backward (a classical method).",
-   "zh": "由曲率序列构造速度上限，并通过前向、后向 2 遍处理满足加减速上限的速度规划(经典方法)。",
-   "tw": "由曲率序列建構速度上限，並以前向、後向 2 趟處理滿足加減速上限的速度規劃(經典方法)。",
-   "ko": "곡률 열로부터 속도 상한을 만들고, 전방·후방 2패스로 가감속 상한을 지키는 속도 계획(고전적 기법).",
-   "de": "Geschwindigkeitsplanung, die aus einer Krümmungsfolge eine Geschwindigkeitsobergrenze bildet und in 2 Durchläufen (vorwärts und rückwärts) die Beschleunigungs- und Verzögerungsgrenzen einhält (klassisches Verfahren).",
-   "hi": "curvature के क्रम से गति की ऊपरी सीमा बनाकर, आगे और पीछे के 2 passes से acceleration/deceleration सीमाओं का पालन करने वाली speed planning (classical तरीका)।"
+   "fp": "2e2fb321bc98",
+   "en": "Speed planning that builds a speed limit from a curvature sequence and enforces acceleration/deceleration limits with 2 passes, forward and backward (a classical method). `v`, `v_limit` — Output units: m/s.",
+   "zh": "由曲率序列构造速度上限，并通过前向、后向 2 遍处理满足加减速上限的速度规划(经典方法)。 `v`, `v_limit` — 输出单位：m/s。",
+   "tw": "由曲率序列建構速度上限，並以前向、後向 2 趟處理滿足加減速上限的速度規劃(經典方法)。 `v`, `v_limit` — 輸出單位：m/s。",
+   "ko": "곡률 열로부터 속도 상한을 만들고, 전방·후방 2패스로 가감속 상한을 지키는 속도 계획(고전적 기법). `v`, `v_limit` — 출력 단위는 m/s입니다.",
+   "de": "Geschwindigkeitsplanung, die aus einer Krümmungsfolge eine Geschwindigkeitsobergrenze bildet und in 2 Durchläufen (vorwärts und rückwärts) die Beschleunigungs- und Verzögerungsgrenzen einhält (klassisches Verfahren). `v`, `v_limit` — Einheit der Ausgabe: m/s.",
+   "hi": "curvature के क्रम से गति की ऊपरी सीमा बनाकर, आगे और पीछे के 2 passes से acceleration/deceleration सीमाओं का पालन करने वाली speed planning (classical तरीका)। `v`, `v_limit` — आउटपुट की इकाई: m/s।"
   },
   "drive/lateral_offset": {
    "fp": "19b20d41e702",
@@ -23063,22 +23091,22 @@
    "hi": "railway crossing पार करने के तरीके की scoring करता है (धारा 33(1)-(2), धारा 50(2), Kyosoku 6-1-1(1)(3)(4)(5))।"
   },
   "drive/track_sight_distance": {
-   "fp": "4bcefe9d050a",
-   "en": "Distance along the track that must be visible so that no train arrives before the crossing is cleared = v_train · (clear_time + margin).",
-   "zh": "为避免在通过前列车到达，必须在线路上可见的距离 = v_train · (clear_time + margin)。",
-   "tw": "為避免在通過前列車抵達，必須在軌道上可見的距離 = v_train · (clear_time + margin)。",
-   "ko": "건너기 전에 열차가 도착하지 않도록 선로 위에서 보여야 하는 거리 = v_train · (clear_time + margin).",
-   "de": "Strecke auf dem Gleis, die sichtbar sein muss, damit vor dem vollständigen Überqueren kein Zug eintrifft = v_train · (clear_time + margin).",
-   "hi": "पूरा पार करने से पहले train न पहुँचे, इसके लिए track पर दिखनी आवश्यक दूरी = v_train · (clear_time + margin)।"
+   "fp": "76075fdbaf8e",
+   "en": "Distance along the track that must be visible so that no train arrives before the crossing is cleared = v_train · (clear_time + margin). Output units: m.",
+   "zh": "为避免在通过前列车到达，必须在线路上可见的距离 = v_train · (clear_time + margin)。 输出单位：m。",
+   "tw": "為避免在通過前列車抵達，必須在軌道上可見的距離 = v_train · (clear_time + margin)。 輸出單位：m。",
+   "ko": "건너기 전에 열차가 도착하지 않도록 선로 위에서 보여야 하는 거리 = v_train · (clear_time + margin). 출력 단위는 m입니다.",
+   "de": "Strecke auf dem Gleis, die sichtbar sein muss, damit vor dem vollständigen Überqueren kein Zug eintrifft = v_train · (clear_time + margin). Einheit der Ausgabe: m.",
+   "hi": "पूरा पार करने से पहले train न पहुँचे, इसके लिए track पर दिखनी आवश्यक दूरी = v_train · (clear_time + margin)। आउटपुट की इकाई: m।"
   },
   "drive/sight_triangle_distance": {
-   "fp": "f62b032823e9",
-   "en": "How far along the track can be seen when there is a building at the corner (sight triangle).",
-   "zh": "转角有建筑物时，在线路上能看到多远(视距三角形)。",
-   "tw": "轉角有建築物時，在軌道上能看到多遠(視距三角形)。",
-   "ko": "모퉁이에 건물이 있을 때 선로 위에서 어디까지 보이는지(시거 삼각형).",
-   "de": "Wie weit man auf dem Gleis sehen kann, wenn an der Ecke ein Gebäude steht (Sichtdreieck).",
-   "hi": "कोने पर इमारत होने पर track पर कहाँ तक दिखता है (sight triangle)।"
+   "fp": "84981557bb04",
+   "en": "How far along the track can be seen when there is a building at the corner (sight triangle). Output units: input coordinate units.",
+   "zh": "转角有建筑物时，在线路上能看到多远(视距三角形)。 输出单位：与输入坐标相同。",
+   "tw": "轉角有建築物時，在軌道上能看到多遠(視距三角形)。 輸出單位：與輸入座標相同。",
+   "ko": "모퉁이에 건물이 있을 때 선로 위에서 어디까지 보이는지(시거 삼각형). 출력 단위는 입력 좌표 단위입니다.",
+   "de": "Wie weit man auf dem Gleis sehen kann, wenn an der Ecke ein Gebäude steht (Sichtdreieck). Einheit der Ausgabe: wie die Eingabekoordinaten.",
+   "hi": "कोने पर इमारत होने पर track पर कहाँ तक दिखता है (sight triangle)। आउटपुट की इकाई: इनपुट निर्देशांकों की इकाई।"
   },
   "drive/priority_rule": {
    "fp": "54ca2fe8e97c",
@@ -23243,13 +23271,13 @@
    "hi": "roundabout के अंदर संकेतों की scoring करता है (धारा 53(2) और (4), Kyosoku 5-5-1(2))। दृश्य S069।"
   },
   "drive/crest_sight_distance": {
-   "fp": "5bc784dd3f5b",
-   "en": "Minimum sight distance over a crest vertical curve (parabola) (closed form). Scenarios S065, S081 (near the top of an uphill grade).",
-   "zh": "越过凸形竖曲线(抛物线)的最小视距(闭式)。场景 S065、S081(上坡顶点附近)。",
-   "tw": "越過凸形豎曲線(拋物線)的最小視距(閉合式)。場景 S065、S081(上坡頂點附近)。",
-   "ko": "볼록형 종단곡선(포물선)을 넘는 최소 시거(닫힌 식). 장면 S065·S081(오르막 정상 부근).",
-   "de": "Minimale Sichtweite über eine Kuppenausrundung (Parabel) (geschlossene Form). Szenarien S065, S081 (nahe der Kuppe einer Steigung).",
-   "hi": "convex vertical curve (parabola) के ऊपर न्यूनतम दृश्य दूरी (closed form)। दृश्य S065, S081 (चढ़ाई के शिखर के पास)।"
+   "fp": "836347062a73",
+   "en": "Minimum sight distance over a crest vertical curve (parabola) (closed form). Scenarios S065, S081 (near the top of an uphill grade). `sight`, `radius` — Output units: m.",
+   "zh": "越过凸形竖曲线(抛物线)的最小视距(闭式)。场景 S065、S081(上坡顶点附近)。 `sight`, `radius` — 输出单位：m。",
+   "tw": "越過凸形豎曲線(拋物線)的最小視距(閉合式)。場景 S065、S081(上坡頂點附近)。 `sight`, `radius` — 輸出單位：m。",
+   "ko": "볼록형 종단곡선(포물선)을 넘는 최소 시거(닫힌 식). 장면 S065·S081(오르막 정상 부근). `sight`, `radius` — 출력 단위는 m입니다.",
+   "de": "Minimale Sichtweite über eine Kuppenausrundung (Parabel) (geschlossene Form). Szenarien S065, S081 (nahe der Kuppe einer Steigung). `sight`, `radius` — Einheit der Ausgabe: m.",
+   "hi": "convex vertical curve (parabola) के ऊपर न्यूनतम दृश्य दूरी (closed form)। दृश्य S065, S081 (चढ़ाई के शिखर के पास)। `sight`, `radius` — आउटपुट की इकाई: m।"
   },
   "drive/crest_safe_speed": {
    "fp": "79d2436b7449",
@@ -23369,13 +23397,13 @@
    "hi": "असली peg pose (सिरे का केंद्र और axis की दिशा) से contact points की संख्या और स्थान **केवल geometry से** predict करता है (contact गणना से स्वतंत्र 2nd implementation)।"
   },
   "drive/circle_fit_known_radius": {
-   "fp": "7d875a4c59ee",
-   "en": "Fits a circle of known radius r to a 2-D point sequence (row, col) (solves only for the center by Gauss-Newton; stable even on partial arcs).",
-   "zh": "将已知半径 r 的圆拟合到 2-D 点列 (row, col)(只用 Gauss-Newton 求解圆心；部分圆弧也稳定)。",
-   "tw": "將已知半徑 r 的圓擬合到 2-D 點列 (row, col)(僅以 Gauss-Newton 求解圓心；部分圓弧亦穩定)。",
-   "ko": "반경 r이 알려진 원을 2-D 점열 (row, col)에 피팅(중심만 Gauss-Newton으로 풀이. 부분 호에서도 안정).",
-   "de": "Passt einen Kreis mit bekanntem Radius r an eine 2-D-Punktfolge (row, col) an (löst nur nach dem Mittelpunkt per Gauss-Newton; auch bei Teilbögen stabil).",
-   "hi": "ज्ञात त्रिज्या r वाले वृत्त को 2-D बिंदु क्रम (row, col) पर fit करता है (केवल केंद्र को Gauss-Newton से हल करता है; आंशिक arc पर भी स्थिर)।"
+   "fp": "4a98dde71e74",
+   "en": "Fits a circle of known radius r to a 2-D point sequence (row, col) (solves only for the center by Gauss-Newton; stable even on partial arcs). Output units: input coordinate units.",
+   "zh": "将已知半径 r 的圆拟合到 2-D 点列 (row, col)(只用 Gauss-Newton 求解圆心；部分圆弧也稳定)。 输出单位：与输入坐标相同。",
+   "tw": "將已知半徑 r 的圓擬合到 2-D 點列 (row, col)(僅以 Gauss-Newton 求解圓心；部分圓弧亦穩定)。 輸出單位：與輸入座標相同。",
+   "ko": "반경 r이 알려진 원을 2-D 점열 (row, col)에 피팅(중심만 Gauss-Newton으로 풀이. 부분 호에서도 안정). 출력 단위는 입력 좌표 단위입니다.",
+   "de": "Passt einen Kreis mit bekanntem Radius r an eine 2-D-Punktfolge (row, col) an (löst nur nach dem Mittelpunkt per Gauss-Newton; auch bei Teilbögen stabil). Einheit der Ausgabe: wie die Eingabekoordinaten.",
+   "hi": "ज्ञात त्रिज्या r वाले वृत्त को 2-D बिंदु क्रम (row, col) पर fit करता है (केवल केंद्र को Gauss-Newton से हल करता है; आंशिक arc पर भी स्थिर)। आउटपुट की इकाई: इनपुट निर्देशांकों की इकाई।"
   },
   "drive/cylinder_fit_known_radius": {
    "fp": "242a59adee54",
@@ -23576,22 +23604,22 @@
    "hi": "height field से contact radius a **बिना model के** पढ़ता है: contact edge r = a वह ring है जहाँ radial slope |∂h/∂r| अधिकतम है (Hertz में अंदर r/R से बढ़ता है और बाहर √ से तेज़ी से गिरता है, cusp)। azimuth में ``n_az`` radial lines के साथ |∇h| को ``step_px`` steps में bilinear interpolate करता है, हर line के peak को parabolic interpolation से subpixel बनाता है → 72 बिंदुओं पर :func:`measure.fit_circle` (2nd implementation) और त्रिज्याओं का median।"
   },
   "drive/contact_radius_fit": {
-   "fp": "a5b85a67dc92",
-   "en": "Reads the contact radius by fitting the Hertz slope model dh/dr(r; a), with 1 parameter a, to the **radial slope distribution** of the normal field.",
-   "zh": "将 Hertz 斜率模型 dh/dr(r; a) 以 1 个参数 a 拟合到法线场的**径向斜率分布**，读取接触半径。",
-   "tw": "將 Hertz 斜率模型 dh/dr(r; a) 以 1 個參數 a 擬合到法線場的**徑向斜率分布**，讀取接觸半徑。",
-   "ko": "법선장의 **반경 방향 기울기 분포**에 Hertz 기울기 모델 dh/dr(r; a)를 1매개변수 a로 피팅해 접촉 반경을 읽음.",
-   "de": "Liest den Kontaktradius, indem das Hertzsche Steigungsmodell dh/dr(r; a) mit 1 Parameter a an die **radiale Steigungsverteilung** des Normalenfelds angepasst wird.",
-   "hi": "normal field के **radial slope distribution** पर Hertz slope model dh/dr(r; a) को 1 parameter a से fit करके contact radius पढ़ता है।"
+   "fp": "452e402eddf8",
+   "en": "Reads the contact radius by fitting the Hertz slope model dh/dr(r; a), with 1 parameter a, to the **radial slope distribution** of the normal field. `a` — Output units: m.",
+   "zh": "将 Hertz 斜率模型 dh/dr(r; a) 以 1 个参数 a 拟合到法线场的**径向斜率分布**，读取接触半径。 `a` — 输出单位：m。",
+   "tw": "將 Hertz 斜率模型 dh/dr(r; a) 以 1 個參數 a 擬合到法線場的**徑向斜率分布**，讀取接觸半徑。 `a` — 輸出單位：m。",
+   "ko": "법선장의 **반경 방향 기울기 분포**에 Hertz 기울기 모델 dh/dr(r; a)를 1매개변수 a로 피팅해 접촉 반경을 읽음. `a` — 출력 단위는 m입니다.",
+   "de": "Liest den Kontaktradius, indem das Hertzsche Steigungsmodell dh/dr(r; a) mit 1 Parameter a an die **radiale Steigungsverteilung** des Normalenfelds angepasst wird. `a` — Einheit der Ausgabe: m.",
+   "hi": "normal field के **radial slope distribution** पर Hertz slope model dh/dr(r; a) को 1 parameter a से fit करके contact radius पढ़ता है। `a` — आउटपुट की इकाई: m।"
   },
   "drive/contact_radius_fit_pixelwise": {
-   "fp": "8fb647fcee04",
-   "en": "Reads the contact radius by fitting the Hertz slope model dh/dr(r; a), with continuous a, to the **per-pixel** radial slopes (the bin-free version of :func:`contact_radius_fit`; ``a0`` is its coarse value).",
-   "zh": "将 Hertz 斜率模型 dh/dr(r; a) 以连续的 a 拟合到**逐像素**的径向斜率，读取接触半径(不使用分箱的 :func:`contact_radius_fit` 版本；``a0`` 为其粗略值)。",
-   "tw": "將 Hertz 斜率模型 dh/dr(r; a) 以連續的 a 擬合到**逐像素**的徑向斜率，讀取接觸半徑(不使用分箱的 :func:`contact_radius_fit` 版本；``a0`` 為其粗略值)。",
-   "ko": "접촉 반경을 **화소별** 반경 방향 기울기에 Hertz 기울기 모델 dh/dr(r; a)를 연속적인 a로 피팅해 읽음(빈을 쓰지 않는 :func:`contact_radius_fit` 버전. ``a0``는 그 대략값).",
-   "de": "Liest den Kontaktradius, indem das Hertzsche Steigungsmodell dh/dr(r; a) mit kontinuierlichem a an die **pixelweisen** radialen Steigungen angepasst wird (Variante von :func:`contact_radius_fit` ohne Bins; ``a0`` ist deren Grobwert).",
-   "hi": "**हर pixel** के radial slope पर Hertz slope model dh/dr(r; a) को continuous a से fit करके contact radius पढ़ता है (:func:`contact_radius_fit` का bins के बिना वाला रूप; ``a0`` उसका मोटा मान है)।"
+   "fp": "bf583fb4d9f5",
+   "en": "Reads the contact radius by fitting the Hertz slope model dh/dr(r; a), with continuous a, to the **per-pixel** radial slopes (the bin-free version of :func:`contact_radius_fit`; ``a0`` is its coarse value). `a` — Output units: m.",
+   "zh": "将 Hertz 斜率模型 dh/dr(r; a) 以连续的 a 拟合到**逐像素**的径向斜率，读取接触半径(不使用分箱的 :func:`contact_radius_fit` 版本；``a0`` 为其粗略值)。 `a` — 输出单位：m。",
+   "tw": "將 Hertz 斜率模型 dh/dr(r; a) 以連續的 a 擬合到**逐像素**的徑向斜率，讀取接觸半徑(不使用分箱的 :func:`contact_radius_fit` 版本；``a0`` 為其粗略值)。 `a` — 輸出單位：m。",
+   "ko": "접촉 반경을 **화소별** 반경 방향 기울기에 Hertz 기울기 모델 dh/dr(r; a)를 연속적인 a로 피팅해 읽음(빈을 쓰지 않는 :func:`contact_radius_fit` 버전. ``a0``는 그 대략값). `a` — 출력 단위는 m입니다.",
+   "de": "Liest den Kontaktradius, indem das Hertzsche Steigungsmodell dh/dr(r; a) mit kontinuierlichem a an die **pixelweisen** radialen Steigungen angepasst wird (Variante von :func:`contact_radius_fit` ohne Bins; ``a0`` ist deren Grobwert). `a` — Einheit der Ausgabe: m.",
+   "hi": "**हर pixel** के radial slope पर Hertz slope model dh/dr(r; a) को continuous a से fit करके contact radius पढ़ता है (:func:`contact_radius_fit` का bins के बिना वाला रूप; ``a0`` उसका मोटा मान है)। `a` — आउटपुट की इकाई: m।"
   },
   "drive/membrane_delta_from_normals": {
    "fp": "a1b62502ba89",
@@ -24098,13 +24126,13 @@
    "hi": "frame sequence → हर frame के candidates → :func:`balltrack.ball_track` (constant-velocity prediction से जोड़ता है, ``max_jump_px`` से अधिक छलांग हटाता है) → world coordinates।"
   },
   "drive/puck_velocity_estimate": {
-   "fp": "1c675f6877e1",
-   "en": "Least-squares velocity from N positions: uniform-deceleration model with fixed direction û, p(τ) = p_ref + v_ref τ − ½ μg τ² û (τ = t − t_ref).",
-   "zh": "由 N 个点的位置以最小二乘求速度：固定方向 û 的匀减速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。",
-   "tw": "由 N 個點的位置以最小平方求速度：固定方向 û 的等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。",
-   "ko": "N점의 위치로부터 속도를 최소제곱으로 구합니다: 방향 û를 고정한 등감속 모형 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref).",
-   "de": "Geschwindigkeit per kleinster Quadrate aus N Positionen: Modell gleichmäßiger Verzögerung mit fester Richtung û, p(τ) = p_ref + v_ref τ − ½ μg τ² û (τ = t − t_ref).",
-   "hi": "N positions से least squares द्वारा velocity: स्थिर दिशा û वाला uniform-deceleration model p(τ) = p_ref + v_ref τ − ½ μg τ² û (τ = t − t_ref)।"
+   "fp": "b53f99cec245",
+   "en": "Least-squares velocity from N positions: uniform-deceleration model with fixed direction û, p(τ) = p_ref + v_ref τ − ½ μg τ² û (τ = t − t_ref). `v_ref`, `speed` — Output units: m/s.",
+   "zh": "由 N 个点的位置以最小二乘求速度：固定方向 û 的匀减速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。 `v_ref`, `speed` — 输出单位：m/s。",
+   "tw": "由 N 個點的位置以最小平方求速度：固定方向 û 的等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。 `v_ref`, `speed` — 輸出單位：m/s。",
+   "ko": "N점의 위치로부터 속도를 최소제곱으로 구합니다: 방향 û를 고정한 등감속 모형 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref). `v_ref`, `speed` — 출력 단위는 m/s입니다.",
+   "de": "Geschwindigkeit per kleinster Quadrate aus N Positionen: Modell gleichmäßiger Verzögerung mit fester Richtung û, p(τ) = p_ref + v_ref τ − ½ μg τ² û (τ = t − t_ref). `v_ref`, `speed` — Einheit der Ausgabe: m/s.",
+   "hi": "N positions से least squares द्वारा velocity: स्थिर दिशा û वाला uniform-deceleration model p(τ) = p_ref + v_ref τ − ½ μg τ² û (τ = t − t_ref)। `v_ref`, `speed` — आउटपुट की इकाई: m/s।"
   },
   "drive/puck_mu_from_decel": {
    "fp": "312cdbcea101",
@@ -25367,22 +25395,22 @@
    "hi": "लंबे सीधे stroke (+x की ओर बढ़ता) के cross-section में removal गहराई h(y) [m] (y = lateral offset, चलने की दिशा के बाईं ओर धनात्मक; ``y`` जैसा ही shape)। closed form: flat 2 k_p p √(a² − y²); Hertz k_p (E*/R)(a² − y²) (a बल से Hertz द्वारा); घूमता flat (``spin`` = ω और ``speed`` = v आवश्यक) (k_p p / v)[c √(b² + ω²c²) + (b²/ω) asinh(ωc/|b|)] (c = √(a² − y²), b = v − ωy)। |y| ≥ a के लिए 0। **Raises** ValueError: संख्याओं की जाँच, घूमते समय speed नहीं, Hertz के साथ spin (closed form नहीं है)।"
   },
   "drive/wipe_band_width": {
-   "fp": "5db18c33f4a8",
-   "en": "Width of the band where a film of thickness ``coat`` disappears when wiped by one straight stroke of a non-spinning tool (closed form). Returns ``width`` (0 means it cannot be wiped), ``half_width``, ``force_min`` (force at which the band starts to form), ``centre_depth`` (removal depth at the center), ``a`` (contact radius). Flat: D = 2 a k_p p, half width a √(1 − (h0/D)²), F_min = π a h0/(2 k_p). Hertz: D = k_p E* a²/R, half width √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}. Independent of speed (when not spinning). **Raises** ValueError: numeric checks.",
-   "zh": "非旋转工具以一次直线单次行程擦拭厚度为 ``coat`` 的膜时，膜被除净的带宽(闭式)。返回 ``width``(为 0 表示擦不掉)、``half_width``、``force_min``(开始形成带的力)、``centre_depth``(中心的去除深度)、``a``(接触半径)。平板：D = 2 a k_p p，半宽 a √(1 − (h0/D)²)，F_min = π a h0/(2 k_p)。Hertz：D = k_p E* a²/R，半宽 √(a² − h0 R/(k_p E*))，F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。与速度无关(不旋转时)。**Raises** ValueError：数值检查。",
-   "tw": "非旋轉工具以一次直線單次行程擦拭厚度為 ``coat`` 的膜時，膜被除淨的帶寬(閉合式)。回傳 ``width``(為 0 表示擦不掉)、``half_width``、``force_min``(開始形成帶的力)、``centre_depth``(中心的去除深度)、``a``(接觸半徑)。平板：D = 2 a k_p p，半寬 a √(1 − (h0/D)²)，F_min = π a h0/(2 k_p)。Hertz：D = k_p E* a²/R，半寬 √(a² − h0 R/(k_p E*))，F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。與速度無關(不旋轉時)。**Raises** ValueError：數值檢查。",
-   "ko": "회전하지 않는 공구의 직선 스트로크 한 번으로 두께 ``coat``의 막을 닦을 때 막이 사라지는 띠의 폭(닫힌 식). 반환 ``width``(0이면 닦이지 않음), ``half_width``, ``force_min``(띠가 생기기 시작하는 힘), ``centre_depth``(중심의 제거 깊이), ``a``(접촉 반경). 평판: D = 2 a k_p p, 반폭 a √(1 − (h0/D)²), F_min = π a h0/(2 k_p). Hertz: D = k_p E* a²/R, 반폭 √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}. 속도와 무관(회전하지 않을 때). **Raises** ValueError: 수치 검사.",
-   "de": "Breite des Bandes, in dem ein Film der Dicke ``coat`` verschwindet, wenn er mit einem geraden Strich eines nicht rotierenden Werkzeugs gewischt wird (geschlossene Form). Rückgabe ``width`` (0 heißt: nicht abwischbar), ``half_width``, ``force_min`` (Kraft, ab der sich das Band bildet), ``centre_depth`` (Abtragstiefe in der Mitte), ``a`` (Kontaktradius). Flach: D = 2 a k_p p, Halbbreite a √(1 − (h0/D)²), F_min = π a h0/(2 k_p). Hertz: D = k_p E* a²/R, Halbbreite √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}. Unabhängig von der Geschwindigkeit (ohne Rotation). **Raises** ValueError: Zahlenprüfung.",
-   "hi": "मोटाई ``coat`` की film को न घूमने वाले tool के एक सीधे stroke से पोंछने पर film जिस band में गायब होती है उसकी चौड़ाई (closed form)। ``width`` (0 का अर्थ है पोंछा नहीं जा सकता), ``half_width``, ``force_min`` (बल जिस पर band बनना शुरू होता है), ``centre_depth`` (केंद्र पर removal गहराई), ``a`` (contact त्रिज्या) लौटाता है। flat: D = 2 a k_p p, आधी चौड़ाई a √(1 − (h0/D)²), F_min = π a h0/(2 k_p)। Hertz: D = k_p E* a²/R, आधी चौड़ाई √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}। speed पर निर्भर नहीं (न घूमने पर)। **Raises** ValueError: संख्याओं की जाँच।"
+   "fp": "d66ade347b29",
+   "en": "Width of the band where a film of thickness ``coat`` disappears when wiped by one straight stroke of a non-spinning tool (closed form). Returns ``width`` (0 means it cannot be wiped), ``half_width``, ``force_min`` (force at which the band starts to form), ``centre_depth`` (removal depth at the center), ``a`` (contact radius). Flat: D = 2 a k_p p, half width a √(1 − (h0/D)²), F_min = π a h0/(2 k_p). Hertz: D = k_p E* a²/R, half width √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}. Independent of speed (when not spinning). **Raises** ValueError: numeric checks. `width`, `half_width`, `centre_depth`, `a` — Output units: m.",
+   "zh": "非旋转工具以一次直线单次行程擦拭厚度为 ``coat`` 的膜时，膜被除净的带宽(闭式)。返回 ``width``(为 0 表示擦不掉)、``half_width``、``force_min``(开始形成带的力)、``centre_depth``(中心的去除深度)、``a``(接触半径)。平板：D = 2 a k_p p，半宽 a √(1 − (h0/D)²)，F_min = π a h0/(2 k_p)。Hertz：D = k_p E* a²/R，半宽 √(a² − h0 R/(k_p E*))，F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。与速度无关(不旋转时)。**Raises** ValueError：数值检查。 `width`, `half_width`, `centre_depth`, `a` — 输出单位：m。",
+   "tw": "非旋轉工具以一次直線單次行程擦拭厚度為 ``coat`` 的膜時，膜被除淨的帶寬(閉合式)。回傳 ``width``(為 0 表示擦不掉)、``half_width``、``force_min``(開始形成帶的力)、``centre_depth``(中心的去除深度)、``a``(接觸半徑)。平板：D = 2 a k_p p，半寬 a √(1 − (h0/D)²)，F_min = π a h0/(2 k_p)。Hertz：D = k_p E* a²/R，半寬 √(a² − h0 R/(k_p E*))，F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。與速度無關(不旋轉時)。**Raises** ValueError：數值檢查。 `width`, `half_width`, `centre_depth`, `a` — 輸出單位：m。",
+   "ko": "회전하지 않는 공구의 직선 스트로크 한 번으로 두께 ``coat``의 막을 닦을 때 막이 사라지는 띠의 폭(닫힌 식). 반환 ``width``(0이면 닦이지 않음), ``half_width``, ``force_min``(띠가 생기기 시작하는 힘), ``centre_depth``(중심의 제거 깊이), ``a``(접촉 반경). 평판: D = 2 a k_p p, 반폭 a √(1 − (h0/D)²), F_min = π a h0/(2 k_p). Hertz: D = k_p E* a²/R, 반폭 √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}. 속도와 무관(회전하지 않을 때). **Raises** ValueError: 수치 검사. `width`, `half_width`, `centre_depth`, `a` — 출력 단위는 m입니다.",
+   "de": "Breite des Bandes, in dem ein Film der Dicke ``coat`` verschwindet, wenn er mit einem geraden Strich eines nicht rotierenden Werkzeugs gewischt wird (geschlossene Form). Rückgabe ``width`` (0 heißt: nicht abwischbar), ``half_width``, ``force_min`` (Kraft, ab der sich das Band bildet), ``centre_depth`` (Abtragstiefe in der Mitte), ``a`` (Kontaktradius). Flach: D = 2 a k_p p, Halbbreite a √(1 − (h0/D)²), F_min = π a h0/(2 k_p). Hertz: D = k_p E* a²/R, Halbbreite √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}. Unabhängig von der Geschwindigkeit (ohne Rotation). **Raises** ValueError: Zahlenprüfung. `width`, `half_width`, `centre_depth`, `a` — Einheit der Ausgabe: m.",
+   "hi": "मोटाई ``coat`` की film को न घूमने वाले tool के एक सीधे stroke से पोंछने पर film जिस band में गायब होती है उसकी चौड़ाई (closed form)। ``width`` (0 का अर्थ है पोंछा नहीं जा सकता), ``half_width``, ``force_min`` (बल जिस पर band बनना शुरू होता है), ``centre_depth`` (केंद्र पर removal गहराई), ``a`` (contact त्रिज्या) लौटाता है। flat: D = 2 a k_p p, आधी चौड़ाई a √(1 − (h0/D)²), F_min = π a h0/(2 k_p)। Hertz: D = k_p E* a²/R, आधी चौड़ाई √(a² − h0 R/(k_p E*)), F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}। speed पर निर्भर नहीं (न घूमने पर)। **Raises** ValueError: संख्याओं की जाँच। `width`, `half_width`, `centre_depth`, `a` — आउटपुट की इकाई: m।"
   },
   "drive/raster_wipe_area": {
-   "fp": "77ab270e287d",
-   "en": "Closed form of the area touched by a tool of radius ``radius`` when it draws ``n_strokes`` parallel strokes of length ``length`` (toward +x, stacked toward +y at spacing ``pitch``, lifted and returned after each stroke): (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s). Returns ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving`` (sum of the N strokes − area), ``path`` ((M, 2), NaN-separated trajectory; with ``step``, each stroke becomes a point sequence at that step). **Raises** ValueError: numeric checks, n_strokes < 1, area overflow, more than 1e6 points per stroke.",
-   "zh": "半径为 ``radius`` 的工具画 ``n_strokes`` 条长度为 ``length`` 的平行单次行程(朝 +x，以间距 ``pitch`` 向 +y 排列，每次行程后抬起返回)时，工具接触面积的闭式：(2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。返回 ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 条之和 − 面积)、``path``((M, 2)，以 NaN 分隔的轨迹；给出 ``step`` 时每次行程为按该步长排列的点列)。**Raises** ValueError：数值检查，n_strokes < 1，面积溢出，单次行程的点数超过 1e6。",
-   "tw": "半徑為 ``radius`` 的工具畫 ``n_strokes`` 條長度為 ``length`` 的平行單次行程(朝 +x，以間距 ``pitch`` 向 +y 排列，每次行程後抬起返回)時，工具接觸面積的閉合式：(2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。回傳 ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 條之和 − 面積)、``path``((M, 2)，以 NaN 分隔的軌跡；給定 ``step`` 時每次行程為依該步長排列的點列)。**Raises** ValueError：數值檢查、n_strokes < 1、面積溢位、單次行程的點數超過 1e6。",
-   "ko": "반경 ``radius``의 공구로 길이 ``length``의 평행 스트로크(+x 방향, 간격 ``pitch``로 +y 방향으로 배열, 스트로크마다 들어 올려 되돌아감)를 ``n_strokes``개 그었을 때 공구가 닿은 면적의 닫힌 식: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s). 반환 ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving``(N개의 합 − 면적), ``path``((M, 2), NaN으로 구분한 궤적, ``step``이 있으면 각 스트로크를 그 스텝의 점열로). **Raises** ValueError: 수치 검사, n_strokes < 1, 면적 오버플로, 스트로크 하나의 점이 1e6을 초과.",
-   "de": "Geschlossene Form der vom Werkzeug berührten Fläche, wenn ein Werkzeug mit Radius ``radius`` ``n_strokes`` parallele Striche der Länge ``length`` zieht (in +x, im Abstand ``pitch`` in +y aufgereiht, nach jedem Strich angehoben und zurückgeführt): (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s). Rückgabe ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving`` (Summe der N Striche − Fläche), ``path`` ((M, 2), durch NaN getrennte Trajektorie; mit ``step`` wird jeder Strich zu einer Punktfolge in dieser Schrittweite). **Raises** ValueError: Zahlenprüfung, n_strokes < 1, Flächenüberlauf, mehr als 1e6 Punkte pro Strich.",
-   "hi": "त्रिज्या ``radius`` वाला tool जब लंबाई ``length`` के ``n_strokes`` समानांतर stroke खींचता है (+x की ओर, ``pitch`` अंतराल पर +y की ओर सजाए गए, हर stroke के बाद उठाकर वापस लाया जाता है), तब tool द्वारा छुए गए क्षेत्रफल का closed form: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)। ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving`` (N stroke का योग − क्षेत्रफल), ``path`` ((M, 2), NaN से अलग की गई trajectory; ``step`` होने पर हर stroke उस step के point क्रम में बदलता है) लौटाता है। **Raises** ValueError: संख्याओं की जाँच, n_strokes < 1, क्षेत्रफल overflow, एक stroke में 1e6 से अधिक point।"
+   "fp": "232946874d54",
+   "en": "Closed form of the area touched by a tool of radius ``radius`` when it draws ``n_strokes`` parallel strokes of length ``length`` (toward +x, stacked toward +y at spacing ``pitch``, lifted and returned after each stroke): (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s). Returns ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving`` (sum of the N strokes − area), ``path`` ((M, 2), NaN-separated trajectory; with ``step``, each stroke becomes a point sequence at that step). **Raises** ValueError: numeric checks, n_strokes < 1, area overflow, more than 1e6 points per stroke. `area`, `rect_area`, `disc_union_area` — Output units: squared input length units.",
+   "zh": "半径为 ``radius`` 的工具画 ``n_strokes`` 条长度为 ``length`` 的平行单次行程(朝 +x，以间距 ``pitch`` 向 +y 排列，每次行程后抬起返回)时，工具接触面积的闭式：(2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。返回 ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 条之和 − 面积)、``path``((M, 2)，以 NaN 分隔的轨迹；给出 ``step`` 时每次行程为按该步长排列的点列)。**Raises** ValueError：数值检查，n_strokes < 1，面积溢出，单次行程的点数超过 1e6。 `area`, `rect_area`, `disc_union_area` — 输出单位：输入长度单位的平方。",
+   "tw": "半徑為 ``radius`` 的工具畫 ``n_strokes`` 條長度為 ``length`` 的平行單次行程(朝 +x，以間距 ``pitch`` 向 +y 排列，每次行程後抬起返回)時，工具接觸面積的閉合式：(2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。回傳 ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 條之和 − 面積)、``path``((M, 2)，以 NaN 分隔的軌跡；給定 ``step`` 時每次行程為依該步長排列的點列)。**Raises** ValueError：數值檢查、n_strokes < 1、面積溢位、單次行程的點數超過 1e6。 `area`, `rect_area`, `disc_union_area` — 輸出單位：輸入長度單位的平方。",
+   "ko": "반경 ``radius``의 공구로 길이 ``length``의 평행 스트로크(+x 방향, 간격 ``pitch``로 +y 방향으로 배열, 스트로크마다 들어 올려 되돌아감)를 ``n_strokes``개 그었을 때 공구가 닿은 면적의 닫힌 식: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s). 반환 ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving``(N개의 합 − 면적), ``path``((M, 2), NaN으로 구분한 궤적, ``step``이 있으면 각 스트로크를 그 스텝의 점열로). **Raises** ValueError: 수치 검사, n_strokes < 1, 면적 오버플로, 스트로크 하나의 점이 1e6을 초과. `area`, `rect_area`, `disc_union_area` — 출력 단위는 입력 길이 단위의 제곱입니다.",
+   "de": "Geschlossene Form der vom Werkzeug berührten Fläche, wenn ein Werkzeug mit Radius ``radius`` ``n_strokes`` parallele Striche der Länge ``length`` zieht (in +x, im Abstand ``pitch`` in +y aufgereiht, nach jedem Strich angehoben und zurückgeführt): (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s). Rückgabe ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving`` (Summe der N Striche − Fläche), ``path`` ((M, 2), durch NaN getrennte Trajektorie; mit ``step`` wird jeder Strich zu einer Punktfolge in dieser Schrittweite). **Raises** ValueError: Zahlenprüfung, n_strokes < 1, Flächenüberlauf, mehr als 1e6 Punkte pro Strich. `area`, `rect_area`, `disc_union_area` — Einheit der Ausgabe: Quadrat der Eingabelängeneinheit.",
+   "hi": "त्रिज्या ``radius`` वाला tool जब लंबाई ``length`` के ``n_strokes`` समानांतर stroke खींचता है (+x की ओर, ``pitch`` अंतराल पर +y की ओर सजाए गए, हर stroke के बाद उठाकर वापस लाया जाता है), तब tool द्वारा छुए गए क्षेत्रफल का closed form: (2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)। ``area``, ``rect_area``, ``disc_union_area``, ``lens``, ``overlap_saving`` (N stroke का योग − क्षेत्रफल), ``path`` ((M, 2), NaN से अलग की गई trajectory; ``step`` होने पर हर stroke उस step के point क्रम में बदलता है) लौटाता है। **Raises** ValueError: संख्याओं की जाँच, n_strokes < 1, क्षेत्रफल overflow, एक stroke में 1e6 से अधिक point। `area`, `rect_area`, `disc_union_area` — आउटपुट की इकाई: इनपुट लंबाई इकाई का वर्ग।"
   },
   "drive/coat_image": {
    "fp": "fc0f491c63e2",
@@ -28586,13 +28614,13 @@
    "hi": "*target* पर बैठाए गए *source* के point। → ``(N, 3)`` (:func:`procrustes_fit` लागू करता है)।"
   },
   "shapestat/procrustes_distance": {
-   "fp": "45f663068fc1",
-   "en": "Procrustes distance = per-point RMS after superimposition. → float.",
-   "zh": "Procrustes 距离 = 叠合之后逐点的 RMS。→ float。",
-   "tw": "Procrustes 距離 = 疊合之後逐點的 RMS。→ float。",
-   "ko": "Procrustes 거리 = 겹친 뒤의 점별 RMS. → float.",
-   "de": "Procrustes-Distanz = punktweiser RMS nach der Überlagerung. → float.",
-   "hi": "Procrustes दूरी = बैठाने के बाद हर point का RMS। → float।"
+   "fp": "7d7c19229b5f",
+   "en": "Procrustes distance = per-point RMS after superimposition. → float. With normalization off, distance uses input coordinate units.",
+   "zh": "Procrustes 距离 = 叠合之后逐点的 RMS。→ float。 关闭归一化时，距离单位与输入坐标相同。",
+   "tw": "Procrustes 距離 = 疊合之後逐點的 RMS。→ float。 關閉正規化時，距離單位與輸入座標相同。",
+   "ko": "Procrustes 거리 = 겹친 뒤의 점별 RMS. → float. 정규화를 끄면 입력 좌표 단위를 사용합니다.",
+   "de": "Procrustes-Distanz = punktweiser RMS nach der Überlagerung. → float. Ohne Normierung gilt die Einheit der Eingabekoordinaten.",
+   "hi": "Procrustes दूरी = बैठाने के बाद हर point का RMS। → float। सामान्यीकरण बंद हो तो दूरी की इकाई इनपुट निर्देशांकों जैसी होती है।"
   },
   "shapestat/generalized_procrustes": {
    "fp": "22c180456f9d",
@@ -28685,13 +28713,13 @@
    "hi": "हर बाएँ/दाएँ जोड़े के लिए **sign सहित** asymmetry। → ``(M,)``।"
   },
   "shapestat/signed_surface_distance": {
-   "fp": "29415d8ce6f5",
-   "en": "**Signed** distance from the query points to the surface. → ``(N,)``.",
-   "zh": "查询点到曲面的**带符号**距离。→ ``(N,)``。",
-   "tw": "查詢點到曲面的**帶正負號**距離。→ ``(N,)``。",
-   "ko": "질의점에서 면까지의 **부호 있는** 거리. → ``(N,)``.",
-   "de": "**Vorzeichenbehafteter** Abstand der Abfragepunkte zur Fläche. → ``(N,)``.",
-   "hi": "query point से सतह तक **sign सहित** दूरी। → ``(N,)``।"
+   "fp": "552d7912995f",
+   "en": "**Signed** distance from the query points to the surface. → ``(N,)``. Output units: input coordinate units.",
+   "zh": "查询点到曲面的**带符号**距离。→ ``(N,)``。 输出单位：与输入坐标相同。",
+   "tw": "查詢點到曲面的**帶正負號**距離。→ ``(N,)``。 輸出單位：與輸入座標相同。",
+   "ko": "질의점에서 면까지의 **부호 있는** 거리. → ``(N,)``. 출력 단위는 입력 좌표 단위입니다.",
+   "de": "**Vorzeichenbehafteter** Abstand der Abfragepunkte zur Fläche. → ``(N,)``. Einheit der Ausgabe: wie die Eingabekoordinaten.",
+   "hi": "query point से सतह तक **sign सहित** दूरी। → ``(N,)``। आउटपुट की इकाई: इनपुट निर्देशांकों की इकाई।"
   },
   "measure1d/gen_measure_rectangle2": {
    "fp": "a3621036fc7e",
@@ -29153,13 +29181,13 @@
    "hi": "pixel/frame → m/s। **दोनों आवश्यक argument हैं** (कोई default मान नहीं)।"
   },
   "piv/piv_velocity_gradient": {
-   "fp": "b51dde2462c2",
-   "en": "Returns the components of the velocity-gradient tensor together with the quantities derived from it.",
-   "zh": "一并返回速度梯度张量的各分量及由其导出的量。",
-   "tw": "一併回傳速度梯度張量的各分量及由其導出的量。",
-   "ko": "속도 구배 텐서의 성분과 그로부터 나오는 양을 함께 반환한다.",
-   "de": "Gibt die Komponenten des Geschwindigkeitsgradiententensors zusammen mit den daraus abgeleiteten Größen zurück.",
-   "hi": "velocity-gradient tensor के घटक और उनसे निकलने वाली मात्राएँ एक साथ लौटाता है।"
+   "fp": "d1e267c35fc1",
+   "en": "Returns the components of the velocity-gradient tensor together with the quantities derived from it. Output units: flow units divided by the spacing units.",
+   "zh": "一并返回速度梯度张量的各分量及由其导出的量。 输出单位：流场单位除以网格间距单位。",
+   "tw": "一併回傳速度梯度張量的各分量及由其導出的量。 輸出單位：流場單位除以網格間距單位。",
+   "ko": "속도 구배 텐서의 성분과 그로부터 나오는 양을 함께 반환한다. 출력 단위는 흐름 단위를 격자 간격 단위로 나눈 값입니다.",
+   "de": "Gibt die Komponenten des Geschwindigkeitsgradiententensors zusammen mit den daraus abgeleiteten Größen zurück. Einheit der Ausgabe: Flusseinheit geteilt durch Rasterabstandseinheit.",
+   "hi": "velocity-gradient tensor के घटक और उनसे निकलने वाली मात्राएँ एक साथ लौटाता है। आउटपुट की इकाई: फ़्लो की इकाई को ग्रिड अंतराल की इकाई से भाग देकर।"
   },
   "piv/piv_q_criterion": {
    "fp": "4eec7b6e999a",
@@ -33167,13 +33195,13 @@
    "hi": "curved image surface वाली prescription लौटाता है: किरणें इसी सतह से मिलती हैं, और spot, OPD तथा MTF इसी पर मापे जाते हैं (``table``)।"
   },
   "optics/lens_petzval_radius": {
-   "fp": "3ece3cd3bd68",
-   "en": "Petzval radius in image space: the radius of the image surface that removes the third-order field curvature (``table``).",
-   "zh": "像空间的佩茨瓦尔半径:消除三阶场曲的像面曲率半径(``table``)。",
-   "tw": "像空間的佩茨瓦爾半徑:消除三階場曲的像面曲率半徑(``table``)。",
-   "ko": "상 공간의 페츠발 반지름: 3차 상면 만곡을 없애는 상면의 곡률 반지름(``table``).",
-   "de": "Petzval-Radius im Bildraum: der Krümmungsradius der Bildfläche, die die Bildfeldwölbung dritter Ordnung aufhebt (``table``).",
-   "hi": "image space की Petzval त्रिज्या: वह image surface की वक्रता त्रिज्या जो तीसरे क्रम की field curvature मिटा देती है (``table``)।"
+   "fp": "e3cd872aafbc",
+   "en": "Petzval radius in image space: the radius of the image surface that removes the third-order field curvature (``table``). Output units: mm.",
+   "zh": "像空间的佩茨瓦尔半径:消除三阶场曲的像面曲率半径(``table``)。 输出单位：mm。",
+   "tw": "像空間的佩茨瓦爾半徑:消除三階場曲的像面曲率半徑(``table``)。 輸出單位：mm。",
+   "ko": "상 공간의 페츠발 반지름: 3차 상면 만곡을 없애는 상면의 곡률 반지름(``table``). 출력 단위는 mm입니다.",
+   "de": "Petzval-Radius im Bildraum: der Krümmungsradius der Bildfläche, die die Bildfeldwölbung dritter Ordnung aufhebt (``table``). Einheit der Ausgabe: mm.",
+   "hi": "image space की Petzval त्रिज्या: वह image surface की वक्रता त्रिज्या जो तीसरे क्रम की field curvature मिटा देती है (``table``)। आउटपुट की इकाई: mm।"
   },
   "optics/lens_zmx_solves_roundtrip": {
    "fp": "78ee0d1b14a5",
@@ -35428,6 +35456,33 @@
    "ko": "카메라의 장착 위치(핸드아이 보정)를 잔차와 공분산과 함께 구합니다. 손에 단 카메라와 고정 카메라 모두 됩니다.",
    "de": "Bestimmt, wo die Kamera montiert ist (Hand-Auge-Kalibrierung), mit Residuen und Kovarianz, für eine Kamera an der Hand oder eine feste.",
    "hi": "camera कहाँ लगा है (hand-eye calibration) यह residuals और covariance के साथ निकालता है; camera हाथ पर हो या स्थिर, दोनों के लिए।"
+  },
+  "oned/read_wav_channels": {
+   "fp": "cd8aaa610970",
+   "ja": "ステレオや多チャンネルの WAV 録音を開き、符号つき波形をチャンネル別に取り出す。",
+   "zh": "打开立体声或多声道 WAV 录音，分别保留每个声道的有符号波形。",
+   "tw": "開啟立體聲或多聲道 WAV 錄音，分別保留每個聲道的帶符號波形。",
+   "ko": "스테레오 또는 다채널 WAV 녹음을 열고 각 채널의 부호 있는 파형을 따로 보존합니다.",
+   "de": "Öffnet eine Stereo- oder Mehrkanal-WAV-Aufnahme und erhält den vorzeichenbehafteten Signalverlauf je Kanal.",
+   "hi": "स्टीरियो या मल्टीचैनल WAV रिकॉर्डिंग खोलें और हर चैनल का चिह्नित तरंगरूप अलग रखें।"
+  },
+  "oned/signal_level_intervals": {
+   "fp": "18072bc08e64",
+   "ja": "時刻とレベルの対から、下限未満・上限超過の区間を測る。",
+   "zh": "查找采样电平低于下限或高于上限的时间区间。",
+   "tw": "找出取樣音量低於下限或高於上限的時間區間。",
+   "ko": "샘플 수준이 하한보다 낮거나 상한보다 높은 구간을 찾습니다.",
+   "de": "Findet Zeitintervalle, in denen ein abgetasteter Pegel die Unter- oder Obergrenze überschreitet.",
+   "hi": "नमूना स्तर के निचली सीमा से नीचे या ऊपरी सीमा से ऊपर रहने के अंतराल ढूँढ़ें।"
+  },
+  "oned/spectrogram_calibrated": {
+   "fp": "85d006e0c240",
+   "ja": "WAV の一つのチャンネルで、周波数ごとの音の振幅が時間とともにどう変わるかを測る。",
+   "zh": "测量 WAV 单个声道中各个频率的振幅如何随时间变化。",
+   "tw": "量測 WAV 單一聲道中各個頻率的振幅如何隨時間變化。",
+   "ko": "WAV 한 채널에서 주파수별 진폭이 시간에 따라 어떻게 변하는지 측정합니다.",
+   "de": "Misst in einem WAV-Kanal, wie sich die Amplitude jeder Frequenz mit der Zeit ändert.",
+   "hi": "WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।"
   }
  }
 }

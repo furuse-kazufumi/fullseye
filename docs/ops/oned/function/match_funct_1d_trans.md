@@ -9,7 +9,7 @@ gpu: なし
 examples: [signal_funct1d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # match_funct_1d_trans — ONED `function` op
@@ -149,7 +149,7 @@ recovers a 25-sample delay exactly this way.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
 
 ## 同カテゴリ(`function`)
 

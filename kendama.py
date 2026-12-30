@@ -254,7 +254,10 @@ def pendulum_period_exact(L: float, theta0: float, g: float = G) -> float:
 
 
 def pendulum_launch_speed(theta0: float, L: float, g: float = G) -> float:
-    """真下でこの速さを与えると振幅 θ₀ になる(エネルギー保存): v₀ = √(2gL(1 − cos θ₀))。θ₀ ∈ [0, π]。"""
+    """真下でこの速さを与えると振幅 θ₀ になる(エネルギー保存): v₀ = √(2gL(1 − cos θ₀))。θ₀ ∈ [0, π]。
+
+    速度の単位はメートル毎秒 [m/s]。 Velocity is in metres per second [m/s].
+    """
     L = _pos(L, "L")
     g = _pos(g, "g")
     theta0 = float(theta0)

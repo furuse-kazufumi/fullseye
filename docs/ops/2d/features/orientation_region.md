@@ -9,7 +9,7 @@ gpu: あり(lbl_orientation_region)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # orientation_region — 2D `features` op
@@ -36,12 +36,16 @@ version: 1.4.1  # fullseye lib version this note was generated for
 領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は
 下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を
 ``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので
-0 に畳む。円や正方形のように主軸の無い形は 0.5)。HALCON の
+0 に畳む)。HALCON の
 ``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で
 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。
 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。
 
+二次モーメントが等方で角度を求められないときは代わりに 0.5。
+
 ``a``, ``b`` は未使用。
+
+二次モーメントが等しい形(正方形など)には主軸が無い。円に近い形の角度は画素の並びで決まる。短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。 A shape with equal second moments, such as a square, has no axis. The angle of a nearly round shape depends on the pixels: for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.
 
 ## 詳しい使い方ガイド
 

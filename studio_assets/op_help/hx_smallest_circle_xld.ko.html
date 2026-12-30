@@ -11,7 +11,7 @@
 <p><b>단계</b>(앞에 오는 op → 이 op, 왼쪽에서 오른쪽으로):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_smallest_circle_xld.chain.jpg">hx_smallest_circle_xld: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>모든 contour 점의 최소 포함원(근사=무게중심을 중심으로)의 반지름을 정규화 feature 로.</p>
+<p>윤곽점의 평균 위치를 중심으로 모든 점을 감싸는 원의 반지름을 영상의 긴 변 길이로 나눕니다.</p>
 <p>contour dict의 모든 contour의 점을 모아, 점의 평균(무게중심)을 중심으로 하여 가장 먼 점까지의 거리 <code style="color:#22d3bf">r</code>을 구하고, <code style="color:#22d3bf">r / max(H, W)</code>를 <code style="color:#22d3bf">np.float64</code>로 반환한다. 진짜 최소 포함원(중심도 최적화)이 아니라 &quot;무게중심을 중심으로 하는 포함원&quot;의근사이며, 반지름은 참값 이상이 된다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
 <p style="margin:2px 0 2px 12px">• 점이 1개도 없으면 0.0(유효한 값 0과 구별할 수 없다).</p>
