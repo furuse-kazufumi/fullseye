@@ -77,10 +77,12 @@ MCP_SOUND_PARAM_UNITS = {
     "equivalent_level": {"rate": "Hz", "ref": "input sample units", "floor_db": "dB",
                          "weighting": "not applicable", "window": "not applicable"},
     "signal_features": {"rate": "Hz"},
-    "signal_level_intervals": {"min_duration": "s", "max_gap": "s", "lower": "input level", "upper": "input level"},
+    "signal_level_intervals": {"min_duration": "s", "max_gap": "s", "lower": "input level", "upper": "input level",
+                               "drop_short_first": "not applicable", "noise_level_db": "dB", "quiet_span_s": "s"},
     "calibrate_sound_pressure": {"rate": "Hz", "tone_hz": "Hz", "level_db_spl": "dB SPL",
                                  "clip_level": "input sample units", "calibrator_uncertainty_db": "dB",
-                                 "min_tone_snr_db": "dB", "max_gain_spread_db": "dB"},
+                                 "min_tone_snr_db": "dB", "max_gain_spread_db": "dB",
+                                 "allow_broadband_noise": "not applicable"},
 }
 DUPLICATE_EXEMPTIONS = {
     "gaussians_to_voxel": "chain_fuzz compatibility alias; first declaration is the public contract",

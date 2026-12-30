@@ -2574,10 +2574,8 @@ def _sound_examples(query: str) -> list[dict]:
 
 
 _SOUND_MCP_USAGE = {
-    "calibrate_sound_pressure": "Pass the measurement signal handle first, then the calibrator signal handle. "
-                                "Both use the same sample units, rate and gain. Output pressure is in Pa.\n"
-                                "Use tone_rms_interval for the nominal 95% broadband-fit RMS range.\n"
-                                "Use fit_uncertainty_db for the much wider engineering fit allowance.",
+    "calibrate_sound_pressure": "Pass the measurement, then the calibrator tone: same sample units, rate and gain. Output in Pa.\n"
+                                "tone_rms_interval: nominal 95% RMS range. fit_uncertainty_db: much wider fit allowance.",
     "read_wav_channels": "The output table gives rate in Hz, time_origin in seconds for the first selected frame, "
                          "and recording_duration in seconds for the whole recording. Channel samples are in FS.",
     "table_field_signal": "Pass the read_wav_channels table (previous stage or its value_handle) and set "

@@ -346,7 +346,8 @@ TOOLS: dict[str, dict] = {
             "required": ["names"], "additionalProperties": False},
     },
     "fullseye_compare_recordings": {
-        "description": "Compare two calibrated mono recordings in Pa. Report band detection limits and common shift.",
+        "description": "校正済みの 2 録音(Pa、モノラル)を帯域ごとに比べ、検出できる差と共通の変化を返す。 "
+                       "Compare two calibrated mono recordings in Pa. Report band detection limits and common shift.",
         "inputSchema": {"type": "object", "properties": {
             "before": _HANDLE, "after": _HANDLE,
             "rate": {"type": "number", "description": "Sample rate in Hz"},

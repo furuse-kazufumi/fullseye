@@ -266,7 +266,8 @@ def test_every_find_ops_next_call_agrees_with_validate_pipeline():
     n_pipe = n_py = 0
     bad = []
     for e in _graph()["edges"]:
-        nc = _next_call_skeleton({"name": e["op"], "in_sort": (e.get("inputs") or [None])[0]})
+        # 1.4.2: 骨格は入力の型を全部(順番も)見て付く。検索の行と同じ「型×型」の形で聞く。
+        nc = _next_call_skeleton({"name": e["op"], "in_sort": "×".join(e.get("inputs") or ()) or None, "out_sort": e.get("output")})
         if "fullseye_pipeline" in nc:
             n_pipe += 1
             if not e.get("verified_executable"):
