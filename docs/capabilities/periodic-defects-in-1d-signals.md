@@ -61,7 +61,7 @@ s = 0.02 * np.sin(2 * np.pi * x / 37.0) + 0.005 * np.random.default_rng(0).norma
 f, m = fs.ledger.spectrum.raw(s, rate=1.0 / 0.5)       # 空間周波数 [1/mm](台帳経由は (N,2) の pairs)
 i = int(np.argmax(m[1:]) + 1)
 f_hat = f[i] + (fs.ledger.peak_subbin(m, i) - i) * (f[1] - f[0])
-print("周期 [mm]", 1.0 / f_hat)                          # 37.0 に近い
+print("周期 [mm]", round(1.0 / f_hat, 3))  # Output: 周期 [mm] 37.158
 ```
 
 ## 裏づけ

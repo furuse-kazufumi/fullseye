@@ -3,7 +3,7 @@ title: "快速上手（5 分鐘跑起來）"
 description: "本頁說明如何安裝Fullseye，並在五分鐘內執行第一個運算子。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 43cbcef0f6db -->
+<!-- i18n-source-sha: 7693852089ab -->
 # 快速上手（5 分鐘跑起來）
 
 <!-- i18n-switcher -->
@@ -23,9 +23,8 @@ Fullseye 涵蓋範圍很廣，如果不能先決定「第一個要打開哪一�
 
 從 PyPI 安裝後，`python -m examples.<name>` 指令可在任意工作資料夾執行。使用 clone 時，請在 clone 根目錄執行對應的 `py -3.11 examples/<name>.py` 指令。
 
-每個範例都附有**真值**(封閉解或合成資料)。一律並列給出零點(什麼都不做時)的結果，
-所以你可以自行判斷是否真的「有效」。目前驗證到什麼程度的台帳在
-[MATURITY.md](MATURITY.md) —— 這不是手寫的，而是從實際執行的關卡與真實資料的有無統計出來的。
+範例使用合成場景或已知尺寸檢查結果。部分 PoC 也會輸出對照基線。[MATURITY.md](MATURITY.md) 記錄執行的檢查以及何處使用真實資料。
+若只想查看數值而不寫入圖表，請設定環境變數 `FULLSEYE_FIGURES=off`。
 
 ---
 
@@ -54,6 +53,8 @@ python -m studio                           # 標準安裝後即可啟動 Studio
 extras 的清單與說明整理在 [INSTALL.md](INSTALL.tw.md)。`gui` 與 `pil` 是相容舊安裝命令的空別名。
 
 安裝後的步驟也可以在終端機中閱讀。`fullseye guide` 以英文或日文輸出最初的步驟（Studio、尋找運算子、在自己的影像上執行管線、MCP、文件搜尋、`fullseye doctor`）（`--lang en` / `--lang ja`），`fullseye guide --for-llm` 則以給 AI 代理的 Markdown 輸出同樣的步驟。`fullseye guide --mcp-config <client>` 輸出要貼到 MCP 用戶端的伺服器項目（`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`；`codex` 為 TOML，其餘為 JSON）。指令不在 PATH 中時，使用 `python -m fullseye guide`。不帶參數的 `fullseye` 只會輸出一頁簡短的入門指引。
+
+如果 MCP 伺服器會拒絕透過 `PYTHONPATH` 選取的套件，指南會在標準錯誤中提示。用同一個 Python 執行 `pip install -e .` 或安裝 wheel 後再使用設定。
 
 開發Fullseye時，請clone儲存庫並使用editable install：
 
@@ -176,6 +177,14 @@ python -m studio            # 已安裝的模組，可從任何工作資料夾�
 
 在 Studio 中用 `Save pipeline` 儲存的 JSON(或 `--ops` 字串)，可以原封不動對檔案執行。這就是相當於 HDevEngine 的「不需重寫已設計好的內容即可執行」的路徑。
 
+請在空的工作目錄中執行本例。用第一個 Python 範例中的 `frame` 產生輸入影像，並用 Python 將流程儲存成 JSON。
+
+```python
+eng = fullseye.FullseyeEngine.from_ops("gaussian,sobel_amp,otsu")
+eng.save("edge.json")
+fullseye.write_image("in.png", frame)
+```
+
 ```powershell
 # 檢查已儲存 JSON 的 I/O 與各階段（不使用影像，僅做結構檢查）
 python -m fullseye run edge.json --describe
@@ -183,7 +192,7 @@ python -m fullseye run edge.json --describe
 # 套用到影像並儲存結果
 python -m fullseye run edge.json in.png --out result.png
 
-# 逐段儲存結果（result_00.png, result_01.png, ...）
+# 逐段儲存結果（step_00.png, step_01.png, ...）
 python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # 把流水線匯出為獨立的 Python 函式
@@ -214,6 +223,9 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` 在各階段共用相同的 `--a` / `--b`。想在每個階段使用不同旋鈕時，請使用上面的 `run_pipeline`（Python）或 Studio。
+
+`python -m fullseye coverage` 的分章報告需要 `data/halcon_operators.json`。在儲存庫根目錄執行 `python tools/halcon_scrape.py`，需要連線從 MVTec 下載該表。沒有該表時，coverage 會報告隨附的 HALCON 名稱數量，`ops --search`、`has` 和 `doctor` 可離線執行。
+若有需要處理的問題，例如已安裝的發行套件與匯入的原始碼不一致，`python -m fullseye doctor` 會回傳非零結束碼。
 
 ---
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import native_kernels
 import numpy as np
-from backend_safe import require_int_param
+from backend_safe import _clipping_details, _warn_clipping, require_int_param
 from operator_options import rail
 
 
@@ -100,9 +100,13 @@ def _mask(region, shape):
 
 def _require_unit_range(vals, op, slack=0.0):
     """[0, 1] に固定した表へ入れる画素の検査。外の値は捨てられるか端の階級に集まり、別の像の表になる。"""
-    if vals.size and (vals.min() < -slack or vals.max() > 1.0 + slack):
+    if not vals.size:
+        return 0.0, 0.0
+    lo, hi = vals.min(), vals.max()
+    if lo < -slack or hi > 1.0 + slack:
         raise ValueError("%s: gray values must lie in [0, 1], got %.6g .. %.6g"
-                         % (op, vals.min(), vals.max()))
+                         % (op, lo, hi))
+    return lo, hi
 
 
 def area_center_gray(image, region=None, *, full_scale=None):
@@ -231,7 +235,11 @@ def gray_projections(image, region=None):
 
 
 def histo_2dim(image1, image2, region=None, bins=64):
-    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。範囲は ``[0, 1]``、外の画素があれば ValueError。"""
+    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。
+
+    範囲は [0, 1]。許容差内で丸め誤差を超えるクリップは警告する。
+    Inputs use [0, 1]. Accepted values clipped beyond roundoff trigger a warning.
+    """
     a = _checked(image1, region, "histo_2dim")
     b = _checked(image2, None, "histo_2dim")
     if b.shape != a.shape:
@@ -240,9 +248,15 @@ def histo_2dim(image1, image2, region=None, bins=64):
             % (a.shape, b.shape)
         )
     m = _mask(region, a.shape)
-    _require_unit_range(a[m], "histo_2dim", 1e-9); _require_unit_range(b[m], "histo_2dim", 1e-9)
-    a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)          # rounding only
-    H, _, _ = np.histogram2d(a[m], b[m], bins=int(bins), range=[[0, 1], [0, 1]])
+    a, b = a[m], b[m]
+    al, ah = _require_unit_range(a, "histo_2dim", 1e-9)
+    bl, bh = _require_unit_range(b, "histo_2dim", 1e-9)
+    if al < 0 or ah > 1 or bl < 0 or bh > 1:
+        _warn_clipping("histo_2dim", "Scale both inputs to [0, 1] before measuring the histogram.",
+                       (("image1", _clipping_details(a, (al, ah))),
+                        ("image2", _clipping_details(b, (bl, bh)))))
+        a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)
+    H, _, _ = np.histogram2d(a, b, bins=int(bins), range=[[0, 1], [0, 1]])
     return H
 
 

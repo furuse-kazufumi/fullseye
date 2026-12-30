@@ -615,6 +615,66 @@
       "announced": "needs_another_way"
     },
     {
+      "id": "zero_quaternion_rotation",
+      "item": "Zero quaternion passed to point rotation",
+      "change": "Raise ValueError for a zero quaternion in quat_rotate_point_3d.",
+      "affected": "Callers that pass a zero quaternion as a point rotation",
+      "replacement": "Pass a unit quaternion to rotate the point, or return the origin explicitly if the collapse is intentional.",
+      "warn_in": "1.4.3",
+      "notice": "The 1.4.3 call still returns the origin and emits FutureWarning. The upgrade checker finds known zero inputs and flags unresolved inputs for review.",
+      "announced": "upgrade_check"
+    },
+    {
+      "id": "signal_local_std_reflected_edges",
+      "item": "Report rolling noise estimates for complete windows with explicit edge validity",
+      "change": "Define a default edge policy that exposes missing estimates where no complete window exists, and keep reflected estimates as an explicit option.",
+      "affected": "Consumers of the reflected edge values from signal_local_std",
+      "replacement": "Use fullseye.signal_local_std(x, return_mask=True) to distinguish reflected values from complete-window estimates.",
+      "warn_in": null,
+      "notice": "Undated. The 1.4.3 help documents reflected windows and the mask. The 2.0.0 default and migration still require an announcement.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "barcode_count_name_and_contract",
+      "item": "Give the bar counter an explicit name and keep barcode text reading separate",
+      "change": "Rename the dark-bar count to count_barcode_bars, retire decode_barcode and its find_bar_code alias for the count, and give text decoding its own explicit contract through decode_barcode_profile.",
+      "affected": "Callers and saved pipelines using decode_barcode or find_bar_code",
+      "replacement": "Use fullseye.ledger.decode_barcode_profile(profile) for barcode text. The count_barcode_bars name and migration for stored programs are planned.",
+      "warn_in": null,
+      "notice": "Undated. The 1.4.3 help distinguishes count and text. The counter rename requires a working replacement and an announcement.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "local_thickness_voxel_edges",
+      "item": "Measure local thickness to voxel edges",
+      "change": "Evaluate balls inscribed in the union of solid voxel cells using distance to exposed voxel faces and half-grid centre candidates. For a flat axis-aligned face this is half a voxel less on each side. Use the same diameter convention in vol_granulometry.",
+      "affected": "Local thickness maps, thresholded size distributions, mean size and d50",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated. The 1.4.3 help describes the legacy bias. The proposal table in docs/UPGRADE_2_0.md includes shifted shapes. Set acceptance criteria for curved and tilted boundaries before migration.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "coincident_point_angles",
+      "item": "Reject coincident endpoints in direction measurements",
+      "change": "Raise ValueError when measure.angle or geometry2d.angle_lx has coincident endpoints or either line in geometry2d.angle_ll has coincident endpoints.",
+      "affected": "Consumers treating the legacy angle of a zero-length segment as a measured direction",
+      "replacement": "Check that the endpoints differ before calling. Apply the application's missing-direction policy for coincident endpoints.",
+      "warn_in": null,
+      "notice": "Undated. 1.4.3 keeps the values and gives no message. The upgrade checker still needs to identify the uses.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "degenerate_plane_fit",
+      "item": "Give degenerate primitive fits a consistent missing result",
+      "change": "Return None from pcseg.fit_plane and pcseg.fit_plane_ransac when the samples do not identify a plane, matching fit_sphere_ransac when it has no identifiable model.",
+      "affected": "Callers unpacking plane results for coincident or collinear point clouds",
+      "replacement": "Check for a missing model before using the coefficients or unpacking the plane and mask.",
+      "warn_in": null,
+      "notice": "Undated. 1.4.3 keeps the values and gives no message. The upgrade checker and migration for unpacking callers are pending.",
+      "announced": "needs_another_way"
+    },
+    {
       "id": "other_numeric_candidates",
       "item": "Other candidate numeric changes",
       "change": "Measure proposed abs_diff_image defaults, CT partition changes, knob defaults and a perimeter estimator that counts both sides of one-pixel-wide parts in contlength and compactness before choosing what to ship.",

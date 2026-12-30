@@ -117,8 +117,7 @@ def test_documented_choices_across_public_entrances(name, tmp_path, monkeypatch,
             mark = backend_safe.advice_mark()
             _same(run(), expected)
             if wanted:
-                assert any(wanted in event["notice"]["en"] for event in backend_safe.advice_since(mark)
-                           if event.get("notice"))
+                assert wanted in " ".join(event["notice"]["en"] for event in backend_safe.advice_since(mark))
         _same(model.output(), expected)
         assert model.to_dict()["stages"][0]["params"] == params
         if wanted:
@@ -360,8 +359,8 @@ def test_file_sample_units_in_saved_recipe_and_studio(dtype, level, params, stor
                 lambda: recipe.run_cached(image, cache)):
         mark = backend_safe.advice_mark()
         assert run()["mean"] == level / storage_max
-        assert any(f"16 of 16 selected pixels (2% or more) are at full scale {level}" in event["notice"]["en"]
-                   for event in backend_safe.advice_since(mark) if event.get("notice"))
+        told = " ".join(event["notice"]["en"] for event in backend_safe.advice_since(mark))
+        assert f"16 of 16 selected pixels (2% or more) are at full scale {level}" in told
 
     model = PipelineModel()
     win, _ = build_window(model)
@@ -369,7 +368,7 @@ def test_file_sample_units_in_saved_recipe_and_studio(dtype, level, params, stor
         assert win._load_image_path(str(image_path))
         model.load_dict({"stages": [{"op": "invert", "bypass": True}, stage]})
         assert model.output()["mean"] == level / storage_max
-        assert any(str(level) in note for note in model.stage_notices(1))
+        assert str(level) in " ".join(model.stage_notices(1))
         model.stages = model.stages
         model.result_upto(0)
         snapshot = _run_snapshot(model, 1)
@@ -381,7 +380,7 @@ def test_file_sample_units_in_saved_recipe_and_studio(dtype, level, params, stor
         assert error is None
         assert model._apply_worker_result(snapshot, i, value, ms)
         assert value["mean"] == level / storage_max
-        assert any(str(level) in note for note in model.stage_notices(1))
+        assert str(level) in " ".join(model.stage_notices(1))
         model.image = model.image.copy()
         assert model.output()["mean"] == level / storage_max
         assert not model.stage_notices(1)

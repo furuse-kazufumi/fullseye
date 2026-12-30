@@ -63,7 +63,13 @@ def ncc_map_batch(images, template, device="cpu"):
 
 
 def ncc_locate_batch(images, template, device="cpu"):
-    """各画像に対する [max_corr, argmax_row, argmax_col](core _ncc_locate と一致)。"""
+    """各画像に対する [max_corr, argmax_row, argmax_col](core _ncc_locate と一致)。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     if template is None:
         return [np.array([0.0, 0.0, 0.0]) for _ in images]
     out = []
@@ -128,7 +134,14 @@ def _subvoxel_com(m, idx, win=2):
 
 
 def ncc_locate_3d(volumes, template, device="cpu", subvoxel=True, win=2):
-    """各 volume の [max_corr, d, h, w]。subvoxel=True なら重心で連続座標に精密化。"""
+    """各 volume の [max_corr, d, h, w]。subvoxel=True なら重心で連続座標に精密化。
+
+    整数ピークの規約。 / For the integer peak (before optional subvoxel refinement):
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a voxel
+    after the true centre on even axes. Recover the corner with position - n//2
+    and the true centre with corner + (n-1)/2.
+    """
     if template is None:
         return [np.array([0.0, 0.0, 0.0, 0.0]) for _ in volumes]
     out = []
@@ -151,6 +164,12 @@ def ncc_locate_3d_pyramid(volumes, template, device="cpu", levels=2, win=3,
     粗解像度(1/2^levels)で全 NCC → 概略位置 → 全解像度でその周り ±win を局所 NCC で精密化 →
     重心で sub-voxel。HALCON/OpenCV の画像ピラミッドマッチングの voxel 版。全探索 NCC と同じ
     位置を出しつつ、探索コストを「粗全探索(voxel 1/8^levels)+ 微小窓」に落とす。
+
+    最終段の整数ピークの規約。 / For the final integer peak (before optional subvoxel refinement):
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a voxel
+    after the true centre on even axes. Recover the corner with position - n//2
+    and the true centre with corner + (n-1)/2.
     """
     T = np.asarray(template, np.float64)
     vol_arrays = [np.asarray(v, np.float64) for v in volumes]

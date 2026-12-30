@@ -41,6 +41,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 import measure as _fsmeasure
 import photometric as _ph
@@ -198,7 +199,9 @@ def membrane_indent_sphere(hz: dict, n: int = 256, fov: float = 16.0e-3) -> dict
     (−∂h/∂x, −∂h/∂y, 1)/|·|。返り: ``h``(n, n)、``normals``(n, n, 3)、``pitch``、``X``・``Y``・``r``(n, n)、``contact``(r < a の bool)、
     ``hz``。窓は接触半径の 5 倍以上ないと遠方場の裾で高さの基準が沈む(**Raises** ``ValueError``: fov < 5a、hz に a/delta/R が無い)。"""
     if not isinstance(hz, dict) or not all(k in hz for k in ("a", "delta", "R")):
-        raise ValueError("membrane_indent_sphere: hz must be the dict from hertz_sphere()")
+        raise ValueError(result_dict_error(hz,
+            'membrane_indent_sphere: hz must be the dict from hertz_sphere()',
+            unpack="'hertz_sphere', F, R, Estar"))
     a, delta, R = float(hz["a"]), float(hz["delta"]), float(hz["R"])
     X, Y, r, pitch = _grid(n, fov)
     if float(fov) < 5.0 * a:

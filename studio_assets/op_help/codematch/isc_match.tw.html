@@ -9,6 +9,7 @@
 <p><code style="color:#22d3bf">r = (1/n) Σ [b_image == b_template]</code>(<code style="color:#22d3bf">n</code> は増分の数)。乱れた位置での期待値は 0.5、同じものなら 1 に近い。<code style="color:#22d3bf">direction=&quot;h&quot;</code> は論文どおり行に沿った増分、<code style="color:#22d3bf">&quot;hv&quot;</code> は縦の増分も足す 2 次元の拡張。</p>
 <p><b>狭義単調増加の明るさの変換(ガンマ・ゲイン・オフセット・任意の単調な表)で <code style="color:#22d3bf">score_map</code> は 1 ビットも変わらない。</b></p>
 <p>テンプレートの増分のうち <code style="color:#22d3bf">|Δ| &gt; flat_thresh</code> のものが <code style="color:#22d3bf">min_valid</code> に満たなければ ValueError(平坦なテンプレートは符号が雑音で決まり、位置を決めない)。既定の 0.01 は [0, 1] の明るさで 8 ビットの約 2.5 階調 —— これより小さい増分の符号は撮像の雑音と同じ桁で決まる。この判定はテンプレートだけを見るので、上の不変性を壊さない。拒否までの余裕は <code style="color:#22d3bf">refusal_margin</code>。</p>
+<p>軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。For each axis of length n, the returned position is corner + n//2, half a pixel after the true centre on even axes. Recover the corner with position - n//2 (e.g. row - h//2) and the true centre with corner + (n-1)/2.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecodematch:robust_code_matching">robust_code_matching 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -59,7 +59,7 @@ d = np.full((64, 64), 0.4); s = np.zeros((64, 64)); s[24:40, 24:40] = 0.5
 frames = fs.ledger.polarization_render(d, s, (0, 45, 90, 135), azimuth_deg=30.0)
 print("DoLP max", float(np.asarray(fs.ledger.polarization_dolp_map(frames)).max()))
 diffuse, specular = fs.ledger.polarization_separate.raw(frames)
-print("残った鏡面", float(np.abs(diffuse - d).max()))     # 誘電体の仮定どおりなら ~0
+print("残った鏡面", round(float(np.abs(diffuse - d).max()), 12))  # Output: 残った鏡面 0.0
 ```
 
 ## 裏づけ

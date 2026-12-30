@@ -261,6 +261,11 @@ def ocm_match(image, template, n_codes=16, grad_thresh=0.05, min_valid=32,
     ``second_score``・``margin``(最良から離れた次点との差)、``valid_fraction``
     (テンプレートの有効符号の割合)、``valid_required``・``refusal_margin``(拒否まで
     あと何画素の余裕があるか)、``score_map``、``dissimilarity_map``。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2.
     """
     op = "ocm_match"
     img, tpl = _pair(image, template, op)
@@ -354,6 +359,11 @@ def isc_match(image, template, direction="h", flat_thresh=0.01, min_valid=32) ->
     [0, 1] の明るさで 8 ビットの約 2.5 階調 —— これより小さい増分の符号は撮像の雑音と同じ桁で
     決まる。この判定は
     テンプレートだけを見るので、上の不変性を壊さない。拒否までの余裕は ``refusal_margin``。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2.
     """
     op = "isc_match"
     img, tpl = _pair(image, template, op)
@@ -434,6 +444,11 @@ def scc_match(image, template, flat_thresh=0.01, min_valid=32, min_mask_fraction
     返り: ``row`` / ``col``、``score``、``mask_fraction``(最良位置で使った画素の割合)、
     ``mask``(最良位置のマスク、テンプレートと同じ形)、``score_map``、``valid_map``、
     ``mask_fraction_map``、``refusal_margin``(テンプレートの組の余裕)。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2.
     """
     op = "scc_match"
     img, tpl = _pair(image, template, op)

@@ -468,6 +468,12 @@ def match_shape_3d(vol, template, device="cpu", mc=0.05, subvoxel=True):
     不変でない(``match_logpolar_z`` で先に回転を合わせる)。
 
     空の入力(``vol`` が 0 要素)は ValueError。
+
+    整数ピークの規約。 / For the integer peak (before optional subvoxel refinement):
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a voxel
+    after the true centre on even axes. Recover the corner with position - n//2
+    and the true centre with corner + (n-1)/2.
     """
     if (len(vol) if isinstance(vol, (list, tuple)) else vol.numel() if hasattr(vol, "numel") else np.asarray(vol).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("match_shape_3d: vol is empty — pass at least one element")
@@ -616,6 +622,12 @@ def match_mip_2d(scene_vol, model_vol, device="cpu"):
     出ない)。
     - MIP は重なりで奥行き情報を失うので、複数物体・クラッタには弱い。
     後段: この粗位置を ``refine_translation_lk`` / ``refine_lm`` に渡す。
+
+    各投影でこの規約を適用してから平均する。 / Each projected result follows this convention before averaging.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     _require_3d_volume(scene_vol, "match_mip_2d: scene_vol")
     _require_3d_volume(model_vol, "match_mip_2d: model_vol")
@@ -666,6 +678,11 @@ def match_chamfer_3d(scene, template, device="cpu", thr=0.3, edt="scipy"):
     テンプレにエッジが無い場合は score が全 0 になり、有効範囲の先頭 ``(pd, ph, pw)`` を返す。
 
     空の入力(``scene`` が 0 要素)は ValueError。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a voxel
+    after the true centre on even axes. Recover the corner with position - n//2
+    and the true centre with corner + (n-1)/2.
     """
     if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("match_chamfer_3d: scene is empty — pass at least one element")
@@ -974,6 +991,12 @@ def match_hough_3d(scene, template, device="cpu", ndir=26, mc=0.05,
     後段: 各ピークを ``refine_translation_lk`` / ``refine_peak_newton`` で精緻化。
 
     空の入力(``scene`` が 0 要素)は ValueError。
+
+    整数ピークの規約。 / For the integer peak (before optional subvoxel refinement):
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a voxel
+    after the true centre on even axes. Recover the corner with position - n//2
+    and the true centre with corner + (n-1)/2.
     """
     if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("match_hough_3d: scene is empty — pass at least one element")
@@ -1118,6 +1141,12 @@ def match_curvature_3d(scene, template, device="cpu", mc=6.25e-4, subvoxel=True)
     ``subvoxel=True`` で NCC ピークの ±2 近傍重心に精緻化。
 
     空の入力(``scene`` が 0 要素)は ValueError。
+
+    整数ピークでは切り出した領域の寸法を使う。 / Use the cropped template dimensions for the integer peak.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a voxel
+    after the true centre on even axes. Recover the corner with position - n//2
+    and the true centre with corner + (n-1)/2.
     """
     if (len(scene) if isinstance(scene, (list, tuple)) else scene.numel() if hasattr(scene, "numel") else np.asarray(scene).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("match_curvature_3d: scene is empty — pass at least one element")

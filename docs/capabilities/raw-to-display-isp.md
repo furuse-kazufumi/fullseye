@@ -32,16 +32,18 @@ The classic ISP stages, each a closed form you can state: black level, dead-pixe
 import fullseye as fs
 import numpy as np
 
-raw = np.load("frame_rggb.npy")                        # (H, W) in [0, 1]
-flat = np.load("flat_rggb.npy")                        # 白い板を同じレンズで
+row, col = np.ogrid[-1:1:24j, -1:1:32j]
+flat = 0.04 + 0.7 * (1 - 0.2 * (row**2 + col**2))
+raw = 0.04 + (flat - 0.04) * (0.55 + 0.25 * col)
+# 実データは raw と flat を np.load(path) で置換 / Load your own RGGB frame and matching flat with np.load(path).
 x = fs.raw_black_level(raw, 0.04, white=0.92, pattern="RGGB")
 x = fs.raw_dead_pixel_correct(x, 0.15)
 x = fs.lens_shading_correct(x, fs.lens_shading_gain(fs.raw_black_level(flat, 0.04, white=0.92), pattern="RGGB"))
-gains = fs.awb_gains(fs.raw_demosaic_bilinear(x, "RGGB"), "white_patch")   # or "gray_world"
+gains = fs.awb_gains(fs.raw_demosaic_bilinear(x, "RGGB"), "white_patch")
 rgb = fs.raw_demosaic_bilinear(fs.raw_apply_gains(x, gains, "RGGB"), "RGGB")
 rgb = fs.color_correction_matrix(rgb, np.array([[1.5, -0.35, -0.15], [-0.2, 1.4, -0.2], [0.05, -0.45, 1.4]]))
 rgb = fs.brightness_contrast(fs.hue_saturation(rgb, 0.0, 1.1), 0.0, 1.05)
-print(rgb.shape, rgb.min(), rgb.max())                 # (H, W, 3) 0.0 1.0
+print(rgb.shape, round(float(rgb.min()), 3), round(float(rgb.max()), 3))  # Output: (24, 32, 3) 0.186 0.554
 ```
 
 ## 裏づけ

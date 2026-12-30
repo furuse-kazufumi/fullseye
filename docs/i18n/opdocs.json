@@ -346,6 +346,14 @@
    "de": "- **HALCON-Äquivalent**: `{a0}` (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)",
    "hi": "- **HALCON समकक्ष**: `{a0}` (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)"
   },
+  "- **互換の別名**: `find_bar_code` は暗いバーの本数を数える。文字列を読むには `fullseye.ledger.decode_barcode_profile` を使う。": {
+   "en": "- **Compatibility alias**: `find_bar_code` counts dark bars. To read the text, use `fullseye.ledger.decode_barcode_profile`.",
+   "zh": "- **兼容别名**：`find_bar_code` 统计深色条的数量。读取文本请用 `fullseye.ledger.decode_barcode_profile`。",
+   "tw": "- **相容別名**：`find_bar_code` 統計深色條的數量。讀取文字請用 `fullseye.ledger.decode_barcode_profile`。",
+   "ko": "- **호환 별칭**: `find_bar_code`는 어두운 막대 수를 셉니다. 텍스트는 `fullseye.ledger.decode_barcode_profile`로 읽습니다.",
+   "de": "- **Kompatibilitätsalias**: `find_bar_code` zählt dunkle Balken. Den Text liest `fullseye.ledger.decode_barcode_profile`.",
+   "hi": "- **संगत उपनाम**: `find_bar_code` गहरे बार गिनता है। टेक्स्ट पढ़ने के लिए `fullseye.ledger.decode_barcode_profile` का उपयोग करें।"
+  },
   "- **NaN/Inf は全入力で `ValueError`**(件数を明示して拒否 — 結果全体に伝播するため)。": {
    "en": "- **NaN/Inf raises `ValueError` on every input** (refused with the count stated — it propagates through the whole result).",
    "zh": "- **所有输入中的 NaN/Inf 一律 `ValueError`**(明确给出个数后拒绝 —— 它会污染整个结果)。",

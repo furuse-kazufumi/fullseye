@@ -44,6 +44,7 @@ import math
 import xml.etree.ElementTree as ET
 
 import numpy as np
+from argcheck import result_dict_error
 from lazy_scipy import ndimage
 
 __all__ = [
@@ -132,7 +133,9 @@ def diabolo_params(kind: str = "red", **override) -> dict:
 
 def _check_params(params, who):
     if not isinstance(params, dict) or not {"mass", "string_length", "g", "c_l", "c_f"} <= set(params):
-        raise ValueError("%s: params must be the dict from diabolo_params" % who)
+        raise ValueError(result_dict_error(params,
+            '%s: params must be the dict from diabolo_params' % who,
+            unpack="'diabolo_params'"))
     return params
 
 
@@ -227,7 +230,9 @@ def _any_perp(u):
 
 def _check_sph(sph, who):
     if not isinstance(sph, dict) or not {"center", "axis", "a", "b"} <= set(sph):
-        raise ValueError("%s: sph must be the dict from diabolo_spheroid" % who)
+        raise ValueError(result_dict_error(sph,
+            '%s: sph must be the dict from diabolo_spheroid' % who,
+            unpack="'diabolo_spheroid', p_left, p_right, string_length"))
     return sph
 
 
@@ -709,7 +714,9 @@ def diabolo_camera(*, position=(1.4, 0.0, 0.75), look_at=(0.0, 0.0, 0.75), shape
 
 def _check_cam(cam, who):
     if not isinstance(cam, dict) or not {"C", "R", "K", "shape"} <= set(cam):
-        raise ValueError("%s: cam must be the dict from diabolo_camera" % who)
+        raise ValueError(result_dict_error(cam,
+            '%s: cam must be the dict from diabolo_camera' % who,
+            unpack="'diabolo_camera'"))
     return cam
 
 
@@ -828,7 +835,9 @@ def diabolo_render(cam: dict, params: dict, *, center=None, axis=None, phase: fl
     who = "diabolo_render"
     _check_cam(cam, who)
     if not isinstance(params, dict) or "diameter" not in params or "n_slots" not in params:
-        raise ValueError("%s: params must be the dict from diabolo_params" % who)
+        raise ValueError(result_dict_error(params,
+            '%s: params must be the dict from diabolo_params' % who,
+            unpack="'diabolo_params'"))
     if int(ss) < 1 or int(n_sub) < 1 or noise < 0 or blur_sigma < 0 or exposure < 0:
         raise ValueError("%s: need ss >= 1, n_sub >= 1 and non-negative noise / blur_sigma / exposure" % who)
     H, W = cam["shape"]
@@ -1042,7 +1051,9 @@ def diabolo_axis_from_image(img, cam: dict, params: dict, *, refine: bool = True
     im = _check_rgb(img, who)
     _check_cam(cam, who)
     if not isinstance(params, dict) or "diameter" not in params:
-        raise ValueError("%s: params must be the dict from diabolo_params" % who)
+        raise ValueError(result_dict_error(params,
+            '%s: params must be the dict from diabolo_params' % who,
+            unpack="'diabolo_params'"))
     if im.shape[:2] != tuple(cam["shape"]):
         raise ValueError("%s: image %s does not match the camera %s" % (who, im.shape[:2], tuple(cam["shape"])))
     seg = _segment_cup(im)
@@ -1149,7 +1160,9 @@ def diabolo_marker_phase(img, cam: dict, params: dict, pose: dict, *, nbins: int
     im = _check_rgb(img, who)
     _check_cam(cam, who)
     if not isinstance(pose, dict) or not {"axis", "center", "seg"} <= set(pose):
-        raise ValueError("%s: pose must be the dict from diabolo_axis_from_image" % who)
+        raise ValueError(result_dict_error(pose,
+            '%s: pose must be the dict from diabolo_axis_from_image' % who,
+            unpack="'diabolo_axis_from_image', img, cam, params"))
     if int(nbins) < 16:
         raise ValueError("%s: nbins must be >= 16" % who)
     hist = _marker_profile(im, cam, params, pose, int(nbins))

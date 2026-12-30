@@ -290,7 +290,8 @@ def build_search() -> dict:
     unknown = sorted(set(ctx) - {r["n"] for r in rows})
     if unknown:                                        # 表が名指しする op は実在する(gen_literature_notes と同じ規約)
         raise SystemExit("文献層の表に実在しない op: %s" % ", ".join(unknown))
-    return {"generated_by": "tools/gen_mcp_data.py", "languages": list(LANGS), "n_ops": len(rows),
+    return {"generated_by": "tools/gen_mcp_data.py", "languages": list(LANGS),
+            "n_ops": len({r["n"] for r in rows}),
             "summaries_per_language": n_tr,
             "japanese_index_chars": {"total": sum(len(r.get("ja_index") or "") for r in rows),
                                      "with_text": sum(bool(r.get("ja_index")) for r in rows),

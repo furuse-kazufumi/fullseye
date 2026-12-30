@@ -17,9 +17,17 @@ __all__ = ["line_profile", "distance", "angle", "profile_stats",
 
 def line_profile(image, p0, p1, num=None):
     """Intensity along the segment p0 -> p1 (bilinear sampled). Returns a 1-D array
-    (gray) or (N, 3) (color). ``num`` samples defaults to the pixel length."""
+    (gray) or an (N, channels) array (color). ``num`` defaults to the pixel length.
+    An empty image raises ``ValueError``.
+
+    線分上の輝度を双一次補間で返す。空画像は ``ValueError``。
+    """
     from scipy.ndimage import map_coordinates
     img = np.asarray(image, np.float64)
+    if img.size == 0:
+        raise ValueError("line_profile: image is empty — pass at least one pixel")
+    if img.ndim not in (2, 3):
+        raise ValueError("line_profile: image must be a 2-D or channel-last 3-D array")
     (y0, x0), (y1, x1) = p0, p1
     n = int(num) if num else int(np.hypot(_coordinate_delta(y1, y0), _coordinate_delta(x1, x0))) + 1
     ys = np.linspace(float(y0), float(y1), n)
@@ -39,8 +47,15 @@ def angle(p0, p1, ref=None) -> float:
     """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180].
 
     With *ref*, a reference angle in degrees, the same direction is given in ``[ref - 180, ref + 180)`` (``angle_wrap``).
+    Coincident points have no direction. They return the
+    legacy arctangent value, typically 0 degrees (rightward for a real segment),
+    wrapped if requested.
+
+    一致点では方向が定まらず、従来の逆正接の値（通常は右向きの 0 度）を返す。
+    ``ref`` があれば同じ範囲変換を適用する。
     """
-    a = float(np.degrees(np.arctan2(_coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1]))))
+    dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    a = float(np.degrees(np.arctan2(dr, dc)))
     return a if ref is None else angle_wrap(a, ref)
 
 

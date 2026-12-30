@@ -10,6 +10,15 @@ import importlib.util
 from types import ModuleType
 
 
+def mujoco_feature(module, name, op):
+    """Explain compatibility errors for versioned MuJoCo APIs. / MuJoCo の機能不足を通知する。"""
+    feature = getattr(module, name, None)
+    if feature is None:
+        raise ImportError(f"{op}: requires MuJoCo with {name} (tested with MuJoCo 3.2.7 to 3.13.0). "
+                          f"Installed MuJoCo is {module.__version__}.")
+    return feature
+
+
 def module_available(name: str) -> bool:
     """Return whether *name* can be found without importing it.
 

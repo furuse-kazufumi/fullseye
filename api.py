@@ -2037,9 +2037,8 @@ def _resolve(name: str):
             # ★2026-09-20(GenSpark 第 35 報 N124): 台帳 op の名前を apply に渡すと「unknown operator」と言い、
             # op_names() を案内していた(そこにも無い)。索引は tier を知っているので、正しい入口を言う。
             raise UnknownOperatorError(
-                "%r is a typed-ledger operator (ledger %r, module %r), not a single-image op: run it with "
-                "fullseye.op_run(%r, <inputs>) — fullseye.op_assist(%r) shows its inputs and parameters"
-                % (name, row.get("ledger"), row.get("module"), name, name))
+                "%r is a typed-ledger operator (ledger %r, module %r). %s"
+                % (name, row.get("ledger"), row.get("module"), _ledger_run_help(name)))
         raise UnknownOperatorError(
             "unknown operator %r — try the op name or its HALCON alias; search with "
             "fullseye.op_find('<words>'), list with fullseye.op_names(); "
@@ -2058,9 +2057,36 @@ def _refuse_other_op(name, op) -> None:
     """
     if op.name != name and (_shipped_index().get(name) or {}).get("tier") == "ledger":
         raise UnknownOperatorError(
-            "%r is a typed-ledger operator with its own inputs, not an op for apply or a pipeline: fullseye.op_run(%r, <inputs>); "
-            "fullseye.op_assist(%r) shows its inputs. For %s that apply gave under this name up to 1.3.3, write %r"
-            % (name, name, name, "the number" if op.out_kind == "feature" else "the result", op.name))
+            "%r is a typed-ledger operator with its own inputs. %s "
+            "For %s that apply gave under this name up to 1.3.3, write %r"
+            % (name, _ledger_run_help(name), "the number" if op.out_kind == "feature" else "the result", op.name))
+
+
+def _ledger_run_help(name):
+    """Show the call and its value to pass on. / 呼び出しと次に渡す値を示す。"""
+    import inspect
+
+    from opassist import _ledger_entry, param_spec
+
+    args = [repr(name)]
+    try:
+        _, entry = _ledger_entry(name)
+        signature = inspect.signature(entry["func"])
+        specs = param_spec(name)
+    except (KeyError, TypeError, ValueError):
+        args.append("*inputs")
+    else:
+        for spec in specs:
+            param = spec["name"]
+            if spec["kind"] == "data":
+                default = signature.parameters[param].default
+                literal = repr(default) if type(default) in (int, float, bool, str, type(None)) else param
+                args.append(param if literal in ("nan", "inf", "-inf") else literal)
+            elif spec["required"]:
+                args.append(f"{param}={param}")
+    call = f"fullseye.op_run({', '.join(args)})"
+    return (f"Use value, record = {call} and pass value to the next operator. "
+            f"fullseye.op_assist({name!r}) shows its inputs and parameters.")
 
 
 #: 登録はされているが、その環境に無い optional 依存を要する op が投げる(fail-closed)。本体は backend_safe。

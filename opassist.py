@@ -1966,6 +1966,10 @@ def run(op_name: str, *data, preset=None, strict: bool = False, **kwargs):
 
     返り値: ``(result, notes)``。result は**台帳の宣言 out 型**(adapter 適用後)なので、
     そのまま次の op へ渡せる ―― 素の関数のタプル返しを呼び手が剥がす必要が無い。
+
+    ``value, record = fullseye.op_run(name, *inputs)`` と展開し、次の op には value を渡す。
+    Unpack ``value, record = fullseye.op_run(name, *inputs)`` and pass only
+    ``value`` to the next operator. ``record`` is the list of preflight notes.
     """
     # ★2026-09-20(GenSpark 第 55 報 N200): op_run(img, "gaussian") が `unhashable type: 'numpy.ndarray'`、
     #   op_run("gaussian", img) が「not in any ledger」で終わり、registry op は apply で走ることを言わなかった。

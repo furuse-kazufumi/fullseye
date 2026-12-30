@@ -818,10 +818,23 @@ def puck_mujoco_run(xml: str, assets, p0, v0, *, fps: float, duration: float, re
     """MuJoCo でパックを打ち出し、コマの時刻の真値(位置・速度)と(任意で)真上のコマを記録する(第 2 実装、mujoco が要る)。
 
     ``puck_joint`` = "puck_x"(Challenge: slide×2 + hinge)か "puck_free"(自前 :func:`puck_scene_mjcf`: freejoint)。返り値
-    ``{"t" (N,), "xy" (N,2), "v" (N,2), "frames" [N] uint8 RGB or None, "dt_sim", "model"}``。mujoco が無ければ ImportError。"""
+    ``{"t" (N,), "xy" (N,2), "v" (N,2), "frames" [N] uint8 RGB or None, "dt_sim", "model"}``。mujoco が無ければ ImportError。
+    Challenge の XML と assets は ``puck_challenge_mjcf()`` で得る。
+    Use ``puck_challenge_mjcf()`` for the Challenge XML and assets, or
+    ``puck_scene_mjcf()`` with ``puck_joint="puck_free"`` for the free-joint scene.
+    """
     import mujoco
     _choice("puck_joint", puck_joint, ("puck_x", "puck_free"))
     m = mujoco.MjModel.from_xml_string(xml, assets or {})
+    joint = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, puck_joint)
+    source = ('Pass the XML and assets from puck_challenge_mjcf(), or use '
+              'puck_scene_mjcf() with puck_joint="puck_free".')
+    if joint < 0:
+        raise ValueError(f"puck_mujoco_run: scene lacks joint {puck_joint!r}. {source}")
+    if m.nq < 2 or m.nv < 2 or m.jnt_qposadr[joint] != 0 or m.jnt_dofadr[joint] != 0:
+        raise ValueError(f"puck_mujoco_run: joint {puck_joint!r} must start the scene's puck x/y coordinates. {source}")
+    if render and mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_CAMERA, "top") < 0:
+        raise ValueError(f"puck_mujoco_run: scene lacks camera 'top'. {source}")
     d = mujoco.MjData(m)
     p0 = _v2(p0, "p0")
     v0 = _v2(v0, "v0")

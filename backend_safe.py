@@ -329,6 +329,42 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
     return ev
 
 
+_CLIP_ROUNDOFF = 4 * np.finfo(np.float64).eps
+
+
+def _clipping_details(x, limits, *, lo=0.0, hi=1.0, channel_axis=None):
+    """Count material clips only if the known limits require it / 既知の値域から必要な場合にだけ数える。"""
+    low, high = limits
+    tol = _CLIP_ROUNDOFF * max(1.0, abs(lo), abs(hi))
+    if not (low < lo - tol or high > hi + tol):
+        return None
+    changed = (x < lo - tol) | (x > hi + tol)
+    if channel_axis is not None:
+        changed = changed.any(axis=channel_axis)
+    count = np.count_nonzero(changed)
+    return (count, float(low), float(high)) if count else None
+
+
+def _warn_clipping(op, remedy, entries, *, lo=0.0, hi=1.0, stacklevel=3):
+    """Report all clipped inputs together / クリップされた入力を一度に通知する。"""
+    parts = []
+    for name, details in entries:
+        if details is not None:
+            count, low, high = details
+            parts.append(f"{name}: clipped {count} pixel(s) to [{lo:g}, {hi:g}] (input range [{low!r}, {high!r}])")
+    if parts:
+        warnings.warn(f"{op}: {', '.join(parts)}. {remedy}", RuntimeWarning, stacklevel=stacklevel)
+
+
+def _warn_clipped(x, op, remedy, *, channel_axis=None, limits):
+    """Report material input clipping for a single array / 単一配列のクリップを通知する。"""
+    details = _clipping_details(x, limits, channel_axis=channel_axis)
+    if details is not None:
+        count, low, high = details
+        warnings.warn(f"{op}: clipped {count} pixel(s) to [0, 1] (input range [{low!r}, {high!r}]). {remedy}",
+                      RuntimeWarning, stacklevel=3)
+
+
 #: Advice about a measurement that was computed as asked (clipped samples, connectivity). Not a fallback, so not in the
 #: ledger: ``fallbacks()``, ``fallback_counts()`` and strict calls never see it. / 劣化ではない注意。台帳には入れない。
 _ADVICE = deque(maxlen=256)

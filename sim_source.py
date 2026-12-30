@@ -18,6 +18,7 @@ MuJoCo は本環境で headless 描画が動く=実供給。Gazebo/IsaacSim は�
 from __future__ import annotations
 
 import numpy as np
+from lazy_optional import mujoco_feature
 
 
 class MuJoCo:
@@ -530,7 +531,7 @@ def orbit_scene(scene_path: str, *, n_views: int = 24, radius: float = 2.0,
     from_xml_string ではメッシュ参照が壊れるため、MjSpec でカメラ追加 → compile。
     戻り値: (MuJoCo instance, cam_names)。姿勢は検証済み cam_xpos/cam_xmat 経路。"""
     import mujoco
-    spec = mujoco.MjSpec.from_file(scene_path)
+    spec = mujoco_feature(mujoco, "MjSpec", "orbit_scene").from_file(scene_path)
     positions, la = _orbit_positions(n_views, radius, elevation_deg, lookat)
     names = []
     for i, pos in enumerate(positions):

@@ -29,18 +29,24 @@ openpyxl(optional 依存、`pip install "fullseye[xlsx]"`)を使います。無�
 ## 最初の 1 本
 
 ```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import fullseye as fs
 import numpy as np
 
 blobs = [{"id": 1, "area": 12.5, "label": "OK"}, {"id": 2, "area": 3.0, "label": "NG"}]
 pts = np.array([[10.5, 20.0], [30.25, 40.0]])
-preview = fs.read_image("part.png")                    # プレビューに添える画像
-fs.save_xlsx_report(
-    [("欠陥ブロブ", blobs, "table"),
-     ("重心座標", pts, "points"),
-     ("被覆率", 0.42, "feature"),
-     ("プレビュー", preview, "image")],
-    "report.xlsx", title="検査レポート")                # 測定表 + 画像 1 枚の .xlsx
+preview = np.zeros((24, 32))
+preview[4:18, 8:24] = 0.8
+# 自分の画像は preview = fs.read_image(path) / Set preview = fs.read_image(path) for your own file.
+with TemporaryDirectory() as folder:
+    report = Path(folder) / "report.xlsx"
+    fs.save_xlsx_report(
+        [("欠陥ブロブ", blobs, "table"), ("重心座標", pts, "points"),
+         ("被覆率", 0.42, "feature"), ("プレビュー", preview, "image")],
+        str(report), title="検査レポート")
+    print(report.name, report.is_file())  # Output: report.xlsx True
 ```
 
 ## 裏づけ

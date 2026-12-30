@@ -150,7 +150,7 @@ def _distribution_package_roots() -> set[str]:
     return roots
 
 
-def _refuse_untrusted_package_for_mcp_server() -> None:
+def _require_installed_package_for_mcp() -> None:
     """Fail closed when ``-m`` selects a package outside the installed allow-list.
 
     ``python -m fullseye.mcp`` can select a package from cwd or from another
@@ -179,8 +179,6 @@ def _refuse_untrusted_package_for_mcp_server() -> None:
     """
     import os
 
-    if not _mcp_module_invocation():
-        return
     try:
         package_dir = os.path.normcase(os.path.realpath(os.path.dirname(__file__)))
     except (OSError, ValueError):
@@ -208,8 +206,8 @@ def _refuse_untrusted_package_for_mcp_server() -> None:
             "python -P -m fullseye.mcp を使ってください。" % (package_dir, package_dir))
 
 
-_refuse_untrusted_package_for_mcp_server()
-del _refuse_untrusted_package_for_mcp_server
+if _mcp_module_invocation():
+    _require_installed_package_for_mcp()
 
 
 def _drop_the_cwd_entry_for_the_mcp_server() -> None:
@@ -1857,8 +1855,7 @@ def _op_attr_hint(name):
             return hint
         row = _api._shipped_index().get(name) or {}
         if row.get("tier") == "ledger":
-            return ("%r is a typed-ledger operator: run it with fullseye.op_run(%r, <inputs>); "
-                    "fullseye.op_assist(%r) shows its inputs and parameters" % (name, name, name))
+            return "%r is a typed-ledger operator. %s" % (name, _api._ledger_run_help(name))
         near = _api.near_op_names(name)
         if near:
             return "did you mean %s?" % ", ".join(repr(x) for x in near)

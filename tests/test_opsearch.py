@@ -135,21 +135,22 @@ def test_index_has_existing_japanese_help_text_separate_from_display_summary():
     assert row["s"]["ja"]
     assert row["ja_index"]
     assert "画素" in row["ja_index"]
-    assert ix["japanese_index_chars"]["with_text"] / ix["n_ops"] >= 0.90
+    assert ix["japanese_index_chars"]["with_text"] / len(ix["ops"]) >= 0.90
 
 
 def test_index_covers_the_same_ops_as_the_notes():
-    """検索層が自分の範囲を正直に数えること: 索引の op 数 = 出荷ノートの枚数。"""
+    """op 名と族ごとのノートを照合する / Check unique names and per-family notes."""
     with open(os.path.join(ROOT, "fullseye", "data", "OP_NOTES.json"), encoding="utf-8") as f:
         notes = json.load(f)
     with open(os.path.join(ROOT, "fullseye", "data", "OP_SEARCH.json"), encoding="utf-8") as f:
         ix = json.load(f)
-    assert ix["n_ops"] == len(ix["ops"]) == notes["n_notes"]
+    rows = ix["ops"]
+    assert ix["n_ops"] == len({row["n"] for row in rows}) == notes["n_ops"]
+    assert len(rows) == notes["n_notes"]
     per = ix["summaries_per_language"]
-    assert per["ja"] == ix["n_ops"]                                      # 要約の無い op は無い
+    assert per["ja"] == len(rows)  # 全ノートに要約がある / Every note has a summary.
     # 訳の床(下げたら赤): 2026-10-07 の実測
     assert per["en"] >= 2396 and min(per[x] for x in ("zh", "tw", "ko", "de")) >= 2997
-    rows = ix["ops"]
     assert rows
     assert all(r.get("p") for r in rows)                                # 全行がノートを指す
 

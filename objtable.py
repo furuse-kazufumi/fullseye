@@ -130,7 +130,7 @@ def _axes(m20, m02, m11):
     d = np.hypot(m20 - m02, 2 * m11)
     big, small = (m20 + m02 + d) / 2, np.maximum((m20 + m02 - d) / 2, 0.0)
     small = np.where(small < 1e-12 * big, 0.0, small)
-    return big, small, np.where(d > 1e-9 * np.maximum(big, 1e-300), 0.5 * np.arctan2(2 * m11, m02 - m20), np.nan)
+    return big, small, np.where(d > 0, 0.5 * np.arctan2(2 * m11, m02 - m20), np.nan)
 
 
 def _ccw(angle):
@@ -230,7 +230,7 @@ def _calipers(j, *, for_overlap=False):
         flip = (dc < 0) | ((dc == 0) & (dr < 0))
         angle = np.arctan2(np.where(flip, -dr, dr), np.where(flip, -dc, dc))
         if not for_overlap:
-            angle = np.where(u - v > 1e-9 * u, angle, np.nan)  # Equal sides have no long axis / 等辺なら長軸はない。
+            angle = np.where(u > v, angle, np.nan)  # Equal sides have no long axis / 等辺なら長軸はない。
         if less:
             out.update(rect2_len1=u / 2, rect2_len2=v / 2, rect2_phi=_ccw(angle))
         else:
@@ -1082,6 +1082,11 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
     regions : array_like
         A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,
         an ``(N, H, W)`` bool array or a ``realrun.RunFamily``. The number of a region is its label, or its place in the list from 1.
+        Floating-point labels must be finite, exactly whole, nonnegative and within the int32 range.
+        A float array containing only 0 and 1, such as a threshold result, is a mask. Label it with ``blob_label``
+        for an image or ``vol_label`` for a volume. To measure an entire mask as one region, pass ``[mask]``.
+        浮動小数点のラベルは、int32 の範囲の有限な非負整数値に限る。0 と 1 だけの浮動小数点配列はマスク。
+        画像は ``blob_label``、体積は ``vol_label`` でラベル付けする。全体を一領域として測るには ``[mask]`` を渡す。
     image : ndarray, optional
         The picture itself, grey or ``(H, W, 3)``, for the groups ``gray``, ``color`` and ``texture``.
     features : str or list, optional

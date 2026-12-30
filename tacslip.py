@@ -42,6 +42,7 @@ import math
 import os
 
 import numpy as np
+from argcheck import result_dict_error
 from lazy_scipy import ndimage
 
 import blob2d as _blob
@@ -70,7 +71,9 @@ def mindlin_partial_slip(Q: float, hz: dict, mu: float, G: float, nu: float) -> 
     if not (Q >= 0.0) or not (mu > 0.0) or not (G > 0.0) or not (0.0 <= nu <= 0.5):
         raise ValueError("mindlin_partial_slip: need Q >= 0, mu > 0, G > 0, 0 <= nu <= 0.5")
     if not isinstance(hz, dict) or not all(k in hz for k in ("a", "F", "p0")):
-        raise ValueError("mindlin_partial_slip: hz must be the dict from tacsim.hertz_sphere()")
+        raise ValueError(result_dict_error(hz,
+            'mindlin_partial_slip: hz must be the dict from tacsim.hertz_sphere()',
+            unpack="'hertz_sphere', F, R, Estar"))
     a, P = float(hz["a"]), float(hz["F"])
     muP = mu * P
     ratio = Q / muP
@@ -90,7 +93,9 @@ def mindlin_traction(r, mp: dict) -> np.ndarray:
     if (len(r) if isinstance(r, (list, tuple)) else np.asarray(r).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("mindlin_traction: r is empty — pass at least one element")
     if not isinstance(mp, dict) or not all(k in mp for k in ("a", "c", "mu", "p0")):
-        raise ValueError("mindlin_traction: mp must be the dict from mindlin_partial_slip()")
+        raise ValueError(result_dict_error(mp,
+            'mindlin_traction: mp must be the dict from mindlin_partial_slip()',
+            unpack="'mindlin_partial_slip', Q, hz, mu, G, nu"))
     r = np.abs(np.asarray(r, np.float64))
     a, c, mu, p0 = float(mp["a"]), float(mp["c"]), float(mp["mu"]), float(mp["p0"])
     q1 = np.where(r < a, mu * p0 * np.sqrt(np.maximum(0.0, 1.0 - (r / a) ** 2)), 0.0)
@@ -179,7 +184,9 @@ def cerruti_surface_displacement(qx, kern: dict) -> dict:
     """接線トラクション分布 qx (n, n) [Pa] → 表面変位 ``ux``・``uy``(核に ``Kzx`` があれば ``uz``)(n, n) [m]。零詰め 2n の線形畳み込み
     (巻き込みなし)。**Raises** ValueError: qx が (n, n) でない、kern が :func:`cerruti_kernel` の表でない。"""
     if not isinstance(kern, dict) or not all(k in kern for k in ("Kxx", "Kyx", "n")):
-        raise ValueError("cerruti_surface_displacement: kern must be the dict from cerruti_kernel()")
+        raise ValueError(result_dict_error(kern,
+            'cerruti_surface_displacement: kern must be the dict from cerruti_kernel()',
+            unpack="'cerruti_kernel', n, pitch, G, nu"))
     q = np.asarray(qx, np.float64)
     n = int(kern["n"])
     if q.shape != (n, n):

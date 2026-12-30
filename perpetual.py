@@ -45,6 +45,7 @@ from __future__ import annotations
 import numpy as np
 from backend_safe import require_int_param, require_positive_finite
 from arrayform import pixel_centre_grid as _grid
+from argcheck import result_dict_error
 
 __all__ = [
     "perpetual_ten_print",
@@ -782,9 +783,9 @@ def _require_state(state):
     「これは perpetual の状態ではない」と言う(連鎖ファザーの CONTRACT 拒否)。
     """
     if not isinstance(state, dict) or state.get("system") not in PERPETUALS:
-        raise ValueError("not a perpetual state: expected a dict from "
-                         "perpetual_state(name in %s), got %r"
-                         % (sorted(PERPETUALS), type(state).__name__))
+        raise ValueError(result_dict_error(state,
+            'not a perpetual state: expected a dict from perpetual_state(name in %s), got %r' % (sorted(PERPETUALS), type(state).__name__),
+            unpack="'perpetual_state'"))
     return state
 
 

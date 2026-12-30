@@ -62,7 +62,7 @@ import lensfile as LF
 import raytrace as RT
 
 p = LF.lens_file_read()                        # 同梱の三枚玉(ファイルのパスかテキストを渡す)
-print(round(RT.paraxial_trace(p["system"])["efl"], 4), p["report"]["n_unsupported"])   # 50.0213 0
+print(round(RT.paraxial_trace(p["system"])["efl"], 4), p["report"]["n_unsupported"])  # Output: 50.0213 0
 s20 = LF.lens_file_system(p, field_index=2)    # 3 つめの視野(20°)
 print(round(RT.spot_stats(s20, pupil_fill=0.98)["rms_radius"] * 1e3, 1), "um")
 text = LF.lens_file_write(p)["text"]           # 書き戻す(path= で保存)

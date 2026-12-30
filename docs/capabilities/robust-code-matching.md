@@ -81,7 +81,7 @@ tpl = scene[30:62, 40:72].copy()
 lit = scene ** 0.4                       # 露出が変わった
 lit[30:46, 40:56] = 1.0                  # テンプレートの 1/4 が飽和
 r = fs.ledger.isc_match(lit, tpl)
-print(r["row"], r["col"])                # 46 56(テンプレート中心)
+print(r["row"], r["col"])  # Output: 46 56
 ```
 
 ## 裏づけ

@@ -151,10 +151,12 @@ def integrate_gradients(p, q):
     """勾配場 (p,q) → 高さ場 z を Frankot-Chellappa(FFT)で最小二乗積分。→ z HxW(平均0基準)。
 
     Z_hat(wx,wy) = (-j wx P_hat - j wy Q_hat) / (wx^2 + wy^2)、原点=0。周期境界前提ゆえ端に歪み。
-    ★周期境界の解は勾配の平均(直流 = 全体の傾き)を表せず、黙って 0 にする: 傾き 0.2 の平面は
-    水平に戻る。これは素の Frankot-Chellappa の性質としてそのまま残す(周期的な面で厳密に戻ること、
-    鏡像拡張した ``sfpolar.sfp_height`` の土台であることを保つため)。傾きを残したい法線は
-    :func:`integrate_normals`(平均の勾配の一次の項を足し戻す)へ。
+    周期解は平均勾配を落とす。傾きは中心化した座標で一次の項を足せば戻せる。
+
+    The periodic solution drops the mean slope. To restore the plane, add
+    ``p.mean()*(x - x.mean()) + q.mean()*(y - y.mean())``, with
+    column and row coordinates ``x`` and ``y``, respectively. For normal maps,
+    :func:`integrate_normals` adds the plane itself.
     """
     p = np.asarray(p, float)
     q = np.asarray(q, float)

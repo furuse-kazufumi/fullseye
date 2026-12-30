@@ -180,20 +180,33 @@ def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
 
 
 def angle_lx(r1, c1, r2, c2) -> float:
-    """直線と x(列)軸のなす角 [rad](angle_lx)。"""
-    return math.atan2(_coordinate_delta(r2, r1), _coordinate_delta(c2, c1))
+    """直線と x(列)軸の角 [rad] / Angle from the positive column axis in radians.
+
+    一致点には向きが無く、値は意味を持たない / Coincident endpoints have no direction: the value then means nothing.
+    """
+    kind = type(r1)
+    if kind is type(r2) is type(c1) is type(c2) and (kind is float or kind is int):
+        dr, dc = r2 - r1, c2 - c1
+    else:
+        dr, dc = _coordinate_delta(r2, r1), _coordinate_delta(c2, c1)
+    return math.atan2(dr, dc)
 
 
 def angle_ll(ra1, ca1, rb1, cb1, ra2, ca2, rb2, cb2) -> float:
-    """2 直線のなす角 [rad](angle_ll)。"""
-    a1 = angle_lx(ra1, ca1, rb1, cb1)
-    a2 = angle_lx(ra2, ca2, rb2, cb2)
+    """2 直線の鋭角 [rad] / Smaller angle between two lines in radians.
+
+    一致点で定義された直線には向きが無い / A line given by coincident endpoints has no direction.
+    """
+    dr1, dc1 = _coordinate_delta(rb1, ra1), _coordinate_delta(cb1, ca1)
+    dr2, dc2 = _coordinate_delta(rb2, ra2), _coordinate_delta(cb2, ca2)
+    a1 = math.atan2(dr1, dc1)
+    a2 = math.atan2(dr2, dc2)
     d = (a2 - a1) % np.pi
     acute = d if d <= np.pi / 2 else np.pi - d
     if acute < 1e-5:
         # 平行に近いと差の桁が減る / Retain the original arctangent rounding for nearly parallel lines.
-        a1 = float(np.arctan2(_coordinate_delta(rb1, ra1), _coordinate_delta(cb1, ca1)))
-        a2 = float(np.arctan2(_coordinate_delta(rb2, ra2), _coordinate_delta(cb2, ca2)))
+        a1 = float(np.arctan2(dr1, dc1))
+        a2 = float(np.arctan2(dr2, dc2))
         d = (a2 - a1) % np.pi
         acute = d if d <= np.pi / 2 else np.pi - d
     return float(acute)

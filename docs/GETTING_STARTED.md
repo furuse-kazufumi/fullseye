@@ -19,9 +19,8 @@ Fullseye は広いので、**最初に開く 1 本**を決められないと止�
 | **ロボットのための 3-D** | ロボット・3-D 計測 | `python -m examples.perception_pipeline` ステレオ→深度→点群→通行可能性 | `python -m examples.grasp_pose` 点群をモデルに合わせて 6-DoF 姿勢と把持方向 | [EXAMPLES_3D.md](EXAMPLES_3D.md) → 自分の点群・メッシュを入れる |
 | **物理に基づく非破壊検査** | X 線・光学・計測 | `python -m examples.ct_reconstruction` 投影→再構成→寸法 mm と欠陥数 | `python -m examples.poc_ct_void_morphology` 合否 1 個の数字が形に盲目な理由 | [CAPABILITIES.md](CAPABILITIES.md) の「形にする」→ 自分のボリューム |
 
-どの例も**真値を持っています**(閉形式か合成)。ゼロ点(何もしない場合)を必ず併記するので、
-「効いた」と言えるかどうかを自分で確かめられます。どこまで検証できているかの台帳は
-[MATURITY.md](MATURITY.md) —— 手で書かず、走る門と実データの有無から数えて出しています。
+合成シーンや既知寸法を使って結果を確かめます。比較手法を併記する PoC もあります。検証範囲は、実行される試験と実データの有無を集計した [MATURITY.md](MATURITY.md) に載っています。
+図の書き出しを止めて数値だけ確認するには、環境変数 `FULLSEYE_FIGURES=off` を設定します。
 
 上の `python -m examples.<name>` は PyPI からインストールした後、任意の作業フォルダで
 実行できます。clone を使う場合は、対応する `py -3.11 examples/<name>.py` を clone の根から実行してください。
@@ -36,7 +35,7 @@ Fullseye は **numpy 配列を入力・出力とする画像処理オペレー�
 
 ## 1. インストール（1分）
 
-前提: **Python 3.11**（Windows は `py -3.11`、Linux は `python3.11`）。
+前提: **Python 3.11**（Windows は `py -3.11`、Linux は `python3.11`）。以下の `python` はインストールに使った同じ Python を指します。
 
 ```powershell
 py -3.11 -m pip install fullseye
@@ -54,13 +53,15 @@ extras の一覧と意味は [INSTALL.md](INSTALL.md) にまとめてありま�
 
 インストールの後の手順は、端末でも読めます。`fullseye guide` が最初の手順(Studio・op の探し方・自分の画像でのパイプライン・MCP・文書検索・`fullseye doctor`)を英語か日本語で出し(`--lang en` / `--lang ja`)、`fullseye guide --for-llm` は同じ手順を AI エージェント向けの Markdown で出します。`fullseye guide --mcp-config <client>` は MCP クライアントに貼るサーバの項目を出します(`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`。`codex` は TOML、ほかは JSON)。コマンドが PATH に無いときは `python -m fullseye guide`。引数なしの `fullseye` は、どこから始めるかの短い 1 ページを出すだけです。
 
+`PYTHONPATH` だけで読み込んだソースから MCP を起動できない場合は、guide が標準エラーに案内を出します。その Python で `pip install -e .` を行うか wheel からインストールしてから、設定を使ってください。
+
 ### Windows PowerShell でコード例を実行する
 
 複数行の Python を PowerShell に直接貼ると、シェルが引用符を解釈してコードを壊すことがあります。
 次のどちらかを使ってください。
 
 ```powershell
-# いちばん確実: 例を first_run.py として保存
+# 「まず 1 個のオペレータを動かす」の Python 例を first_run.py として保存
 py -3.11 first_run.py
 
 # 保存したくない場合: here-string を Python の標準入力へ渡す
@@ -176,6 +177,14 @@ python -m studio            # インストール先の module なので、作業
 
 Studio で `Save pipeline` した JSON（あるいは `--ops` 文字列）を、そのままファイルに対して実行できます。これが HDevEngine 相当の「設計したものを書き直さずに実行する」経路です。
 
+以下の例は空の作業フォルダで実行します。最初の Python 例の `frame` から入力画像を作り、Studio で保存する代わりに同じパイプラインを JSON に保存します。
+
+```python
+eng = fullseye.FullseyeEngine.from_ops("gaussian,sobel_amp,otsu")
+eng.save("edge.json")
+fullseye.write_image("in.png", frame)
+```
+
 ```powershell
 # 保存した JSON の I/O と各段を確認（画像なしで構造チェック）
 python -m fullseye run edge.json --describe
@@ -183,7 +192,7 @@ python -m fullseye run edge.json --describe
 # 画像に適用して結果を保存
 python -m fullseye run edge.json in.png --out result.png
 
-# 1 段ずつ結果を保存（result_00.png, result_01.png, ...）
+# 1 段ずつ結果を保存（step_00.png, step_01.png, ...）
 python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # パイプラインを単体 Python 関数として書き出す
@@ -214,6 +223,9 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 ```
 
 `apply` / `pipeline` は各段で共通の `--a` / `--b` を取ります。段ごとに違うつまみを使いたいときは、上の `run_pipeline`（Python）か Studio を使ってください。
+
+`python -m fullseye coverage` の章別集計には `data/halcon_operators.json` が必要です。リポジトリのルートで `python tools/halcon_scrape.py` を実行すると、ネットワーク経由で MVTec から取得できます。表がなくても `coverage` は同梱の HALCON 名簿の件数を報告し、`ops --search`、`has`、`doctor` はオフラインで使えます。
+`python -m fullseye doctor` は、インストール先と読み込んだソースの不一致など、要対応の項目があれば終了コードが 0 以外になります。
 
 ---
 

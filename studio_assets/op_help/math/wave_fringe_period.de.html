@@ -4,10 +4,10 @@
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.wave_fringe_period(image, axis=1)</code> (die Implementierung direkt: <code style="color:#22d3bf">import mathops; mathops.wave_fringe_period(image, axis=1)</code>; aus dem Register: <code style="color:#22d3bf">opsmath.get(&quot;wave_fringe_period&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Misst die Periode aus einem gestreiften Bild zurück (Pixel).</p>
+<p>Periode achsenparalleler Streifen in Pixeln. Für schräge Streifen <code style="color:#22d3bf">wave_dominant_frequency</code> verwenden.</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p>Takes the mean profile along *axis*, removes the mean, and reads the dominant frequency from the FFT with a <b>parabolic interpolation</b> on the log spectrum, so the answer is not quantised to the FFT bin.</p>
-<p>★<b>Why this earns its place</b>: it closes the loop on <code style="color:#22d3bf">wave_two_slit</code> and on any halftone or grating image — the period predicted by the closed form and the period measured from the pixels are two different computations.</p>
+<p>Use <code style="color:#22d3bf">axis=1</code> for vertical fringes (average rows, measure along columns) or <code style="color:#22d3bf">axis=0</code> for horizontal fringes (average columns, measure along rows). The average can cancel an oblique grating and leave noise or shading as the strongest peak. For oblique or unknown directions, use the 2-D estimator <code style="color:#22d3bf">wave_dominant_frequency</code> and read <code style="color:#22d3bf">period_px</code> and <code style="color:#22d3bf">angle_deg</code>. The 1-D method removes the profile mean and interpolates the FFT peak with a parabola in the log spectrum.</p>
+<p>軸に平行な縞専用。縦縞は <code style="color:#22d3bf">axis=1</code>、横縞は <code style="color:#22d3bf">axis=0</code>。斜めの縞は平均で打ち消され、むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の <code style="color:#22d3bf">wave_dominant_frequency</code> の <code style="color:#22d3bf">period_px</code> と <code style="color:#22d3bf">angle_deg</code> を読む。</p>
 <p>Returns a <code style="color:#22d3bf">measurement</code>: the period in pixels.</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: not a 2-D array; fewer than 8 samples along *axis*; non-finite values; a profile with no variation (a flat image has no period).</p>
 <p>Empty input (<code style="color:#22d3bf">image</code> with 0 elements) raises <code style="color:#22d3bf">ValueError</code>.</p>

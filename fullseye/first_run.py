@@ -415,6 +415,12 @@ def show(args) -> int:
     if args.mcp_config:
         from pathlib import Path
 
+        from . import _require_installed_package_for_mcp
+
+        try:
+            _require_installed_package_for_mcp()
+        except RuntimeError as exc:
+            print("MCP config notice: " + str(exc).splitlines()[0], file=sys.stderr, flush=True)
         entry = {"command": str(Path(sys.executable).absolute()), "args": ["-P", "-m", "fullseye.mcp"]}
         client = MCP_CLIENTS.get(args.mcp_config)
         if client and client.toml:

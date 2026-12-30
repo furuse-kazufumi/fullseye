@@ -52,7 +52,7 @@ import fullseye as fs
 # 目が「傾いている」と言う図で、目地の傾きを測る
 img = fs.ledger.illusion_cafe_wall(size=40, rows=8, cols=10, shift=0.25)
 gt = fs.ledger.illusion_ground_truth("cafe_wall")
-print(gt["quantity"][0], "の真値は", gt["value"][0])     # mortar_slope の真値は 0.0
+print(gt["quantity"][0], "の真値は", gt["value"][0])  # Output: mortar_slope の真値は 0.0
 
 # 止めどきを決めない 3 本組
 s = fs.ledger.perpetual_state("langtons_ant", size=301)

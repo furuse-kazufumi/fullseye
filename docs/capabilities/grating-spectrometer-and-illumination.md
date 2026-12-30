@@ -43,14 +43,14 @@ import illumdesign as I
 
 D = G.czerny_turner_design()                     # 1200 本/mm、500〜750 nm、検出器 28.7 mm
 B = G.spectrometer_bandpass(D, slit_width_um=25.0, pixel_um=14.0, input_na=0.11)
-print(round(float(B["fwhm_nm"][2]), 3), B["regime"][2])   # 0.397 slit —— 帯域の幅はスリットで決まる
+print(round(float(B["fwhm_nm"][2]), 3), B["regime"][2])  # Output: 0.397 slit
 
 S = G.spectrometer_slit_image(D, slit_height_mm=4.0)
-print(round(float(S["smile_um"][2]), 1))         # 51.4 —— スリットの端の像は長い波長の側へ曲がる
+print(round(float(S["smile_um"][2]), 1))  # Output: 51.4
 
 K = I.illumination_train("kohler")
-print(round(K["field_diameter_mm"], 3), round(K["illumination_na"], 3))   # 1.0 0.2
-print(I.coaxial_illumination()["round_trip"])    # 0.25 —— 50/50 のハーフミラーの往復
+print(round(K["field_diameter_mm"], 3), round(K["illumination_na"], 3))  # Output: 1.0 0.2
+print(I.coaxial_illumination()["round_trip"])  # Output: 0.25
 ```
 
 走らせて見るなら `py -3.11 examples/poc_spectrometer_illumination.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

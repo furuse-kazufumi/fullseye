@@ -48,6 +48,7 @@ import numpy as np
 from lazy_scipy import ndimage
 
 from symrs import DM_FIELD, RSDecodeError, rs_decode, rs_encode
+from argcheck import result_dict_error
 
 __all__ = ["DMDecodeError", "DM_SIZES", "dm_encode", "dm_decode_modules",
            "dm_locate", "dm_sample", "dm_read"]
@@ -1177,7 +1178,9 @@ def dm_sample(image, located=None) -> dict:
     if located is None:
         located = dm_locate(img)
     if not isinstance(located, dict) or "homography" not in located:
-        raise ValueError("dm_sample: located must be a dict from dm_locate")
+        raise ValueError(result_dict_error(located,
+            'dm_sample: located must be a dict from dm_locate',
+            unpack="'dm_locate', image"))
     H = np.asarray(located["homography"], float)
     R, C = int(located["rows"]), int(located["cols"])
     if H.shape != (3, 3) or not np.all(np.isfinite(H)) or (R, C) not in _SPEC:

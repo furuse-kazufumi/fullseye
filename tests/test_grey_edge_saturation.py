@@ -172,7 +172,7 @@ def test_object_table_keeps_notice_after_the_python_warning_budget():
             image = np.array([[255, i], [1, 2]], dtype=np.uint8)
             table = fs.object_table(labels, image, "gray")
             np.testing.assert_array_equal(table["mean_gray"], [(258 + i) / 4])
-            assert any("lower bounds" in note for note in table["notes"])
+            assert "lower bounds" in " ".join(table["notes"])
             assert len(notes) == min(i + 1, 4)
     assert "more pictures of this kind follow" in str(notes[-1].message)
 

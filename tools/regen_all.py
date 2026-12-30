@@ -391,7 +391,7 @@ READS = {
     "tools/gen_doc_counts.py": ["README.md", "docs/README.md", "docs/README.*.md",
                                   "docs/OP_INDEX.json", "fullseye/data/DEVICE_RULES.json",
                                   "fullseye/data/GPU_ACCEL_USE.json"],
-    "tools/gen_first_run.py": ["README.md", "pyproject.toml"],
+    "tools/gen_first_run.py": ["README.md", "pyproject.toml", "fullseye/data/OP_INDEX.json"],
     # registry(api)を組むときに op のつまみ表を読む(書く段 gen_mcp_data は鎖の前にある)
     "tools/gen_device_rules.py": ["fullseye/data/op_knob.json"],
     "tools/gen_gpu_routes.py": ["fullseye/data/DEVICE_RULES.json", "fullseye/data/RECIPE_INDEX.json",

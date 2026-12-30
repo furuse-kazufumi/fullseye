@@ -61,7 +61,7 @@ import raytrace3d as R3
 s = R3.noncoaxial_system([{"R": 51.68, "t": 5.0, "n": "BK7", "ap": 12.5},
                  {"R": float("inf"), "t": 40.0, "n": 1.0},
                  {"type": "fold_mirror", "tilt": (45.0, 0.0), "ap": 30.0, "t": None}], stop=0)
-print(R3.image_orientation(s)["reversed"])          # True(鏡 1 枚で像は裏返る)
+print(R3.image_orientation(s)["reversed"])  # Output: True
 g = R3.ghost_analysis(R3.noncoaxial_example("epi_beamsplitter"))
-print(g["ghosts"][0]["label"], round(g["ghosts"][0]["energy_ratio"], 4))   # BS:front/BS:back 0.0265
+print(g["ghosts"][0]["label"], round(g["ghosts"][0]["energy_ratio"], 4))  # Output: BS:front/BS:back 0.0265
 ```

@@ -41,7 +41,7 @@ led = S.energy_to_photons(S.led_spectrum(1065.0, 50.0, 700.0, 1350.0, 651))
 led[:, 1] /= S.spectral_integral(led)                       # 光子 1 個に規格化
 T = M.material_transmittance("SI", 0.775, 700.0, 1350.0, 651)
 qe = S.silicon_photodiode_qe(3.0, 0.0, None, 700.0, 1350.0, 651)
-print(S.spectral_integral(S.spectral_product(S.spectral_product(led, T), qe)))   # ≈ 3.6e-4
+print("%.3e" % S.spectral_integral(S.spectral_product(S.spectral_product(led, T), qe)))  # Output: 3.553e-04
 ```
 
 走らせて見るなら `py -3.11 examples/poc_nir_silicon_transmission.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

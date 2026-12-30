@@ -60,11 +60,11 @@ Eleven ops in `temsim` (category `tem` of `opsoptics`): relativistic electron wa
 ```python
 import temsim as TM
 
-print(round(TM.tem_wavelength(300.0)["wavelength_pm"], 4))          # 1.9687
+print(round(TM.tem_wavelength(300.0)["wavelength_pm"], 4))  # Output: 1.9687
 film = TM.tem_amorphous_film(512, 1.0, 50.0, seed=1)                  # 非晶質炭素 50 Å の投影ポテンシャル
 img = TM.tem_image_weak_phase(film, 1.0, 300.0, 2.7, 15000.0, dose_e_per_A2=40.0, seed=3)
 r = TM.tem_ctf_estimate(img, 1.0, 300.0, 2.7, 0.07)
-print(round(r["defocus_A"]), round(r["defocus_sigma_A"], 1))         # 15000 前後と、jackknife の σ
+print(round(r["defocus_A"]), round(r["defocus_sigma_A"], 1))  # Output: 15027 14.2
 ```
 
 走らせて見るなら `py -3.11 examples/poc_tem_ctf_thon_rings.py`(実写の章は `FULLSEYE_TEM_DOWNLOAD=1` で取得、図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

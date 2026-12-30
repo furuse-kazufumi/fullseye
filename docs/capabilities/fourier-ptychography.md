@@ -63,12 +63,12 @@ import fourierptycho as FP
 
 d = FP.fp_design(na_obj=0.1, wavelength_um=0.532, led_pitch_mm=4.0, led_distance_mm=70.0, n_side=13,
                  magnification=4.0, camera_pixel_um=5.2)
-print(round(d["na_synthetic"], 3), round(d["overlap_ratio_centre"], 3))       # 0.424 0.642
+print(round(d["na_synthetic"], 3), round(d["overlap_ratio_centre"], 3))  # Output: 0.424 0.642
 
 t = FP.fp_usaf_target(groups=(8, 9), elements=(1, 2, 3), shape=(128, 128))
 st = FP.fp_capture(t["amplitude"], 0.5 * t["coverage"], n_side=5)
 rec = FP.fp_reconstruct(st)                                                     # 収束しなければ FPNotConvergedError
-print(rec["converged"], rec["reason"].split(":")[0], round(rec["na_synthetic_axis"], 3))  # True stalled 0.214
+print(rec["converged"], rec["reason"].split(":")[0], round(rec["na_synthetic_axis"], 3))  # Output: True stalled 0.214
 ```
 
 走らせて見るなら `py -3.11 examples/poc_fourier_ptychography.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

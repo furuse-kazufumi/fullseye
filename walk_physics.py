@@ -17,6 +17,7 @@ import os
 
 import numpy as np
 from video import gif_delay_ms
+from lazy_optional import mujoco_feature
 
 #: Unitree Go2 の scene.xml。**配布物にローカル絶対パスを焼き込まない** ——
 #: `MUJOCO_MENAGERIE` が指す Menagerie の中から組み立てる。
@@ -31,7 +32,7 @@ def _build(terrain="bumps", amp=0.05, n=14, half=2.2, roll_scale=1.0):
     ``'bumps'`` a gentle procedural field, ``'rolling'`` the registry's steep undulating
     terrain (heights scaled by *roll_scale*; the raw amplitude is ~0.3 m = very rough)."""
     import mujoco
-    spec = mujoco.MjSpec.from_file(_GO2)
+    spec = mujoco_feature(mujoco, "MjSpec", "build").from_file(_GO2)
     spec.visual.global_.offwidth = 1280
     spec.visual.global_.offheight = 960
     wb = spec.worldbody
@@ -334,7 +335,7 @@ def run_hurdle_physics(out_gif="out/hurdle_physics.gif", *, barrier_h=0.20, barr
     import matplotlib.pyplot as plt
     from PIL import Image
 
-    spec = mujoco.MjSpec.from_file(_GO2)
+    spec = mujoco_feature(mujoco, "MjSpec", "run_hurdle_physics").from_file(_GO2)
     spec.visual.global_.offwidth = 1280; spec.visual.global_.offheight = 960
     g = spec.worldbody.add_geom(); g.type = mujoco.mjtGeom.mjGEOM_BOX
     g.size = [0.04, 0.6, barrier_h / 2]; g.pos = [barrier_x, 0, barrier_h / 2]
@@ -445,7 +446,7 @@ def run_route_planning(out_gif="out/route_planning.gif", *, max_s=60.0, freq=1.8
     goal = np.array([6.0, 0.0])
     obstacles = [(2.0, 0.4, 0.5), (3.2, -0.9, 0.5), (4.4, 0.7, 0.5), (3.0, 1.4, 0.5),
                  (2.4, -1.6, 0.5), (4.8, -0.6, 0.5)]        # (x, y, radius) pillars to avoid
-    spec = mujoco.MjSpec.from_file(_GO2)
+    spec = mujoco_feature(mujoco, "MjSpec", "run_route_planning").from_file(_GO2)
     spec.visual.global_.offwidth = 1280; spec.visual.global_.offheight = 960
     wb = spec.worldbody
     for (ox, oy, orad) in obstacles:
@@ -625,7 +626,7 @@ def run_long_route(out_gif="out/long_route.gif", *, target_m=100.0, max_s=360.0,
     from PIL import Image
 
     Lx, Wy = 124.0, 6.0
-    spec = mujoco.MjSpec.from_file(_GO2)
+    spec = mujoco_feature(mujoco, "MjSpec", "run_long_route").from_file(_GO2)
     spec.visual.global_.offwidth = 1280; spec.visual.global_.offheight = 960
     NX, NY = 620, 40
     xs = np.linspace(-4, Lx, NX); ys = np.linspace(-Wy, Wy, NY)

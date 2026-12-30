@@ -989,7 +989,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `aug_vignette` `image → image` GPU: yes (allow-list) — Radial lens vignetting following the natural cos^4 falloff law. With ``r`` the normalised distance from the image centre and ``R = 0.35 + 1.15*b`` the falloff radius, the transmission is ``cos(atan(r/R))^4 = 1/(1 + (r/R)^2)^2`` -- the textbook cos^4 law. ``a`` blends it in: ``out = v * (1 - a + a*falloff)``, so a=0 is a no-op and a=1 is full vignetting. Centre stays brightest; strictly darkening, never amplifying. · examples: `gallery2d_color_artistic`, `poc_solar_el_inspection`, `sim2real_and_alife`
 
 #### 2d / barcode (1)
-- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: none — A simplified barcode-like feature that counts the number of light/dark transitions along the central scan line. This resembles but is not the same as HALCON's ``find_bar_code`` (Detect and read bar code symbols in an image.) - it performs no symbology determination or data decoding whatsoever (it only counts the "number" of bars). · examples: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
+- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: none — ``decode_barcode`` and its alias ``find_bar_code`` only count dark bars. Use ``decode_barcode_profile`` to read barcode text. · examples: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
 
 #### 2d / bridge (18)
 - `contour_to_img` `contour → image` GPU: none — **Draws an XLD contour back in the contour's own coordinate system** — 43 ops produce contours, yet not even 1 op could turn one into an image. · examples: `gallery2d_bridge`
@@ -1894,7 +1894,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `tb_lf_subaperture` `lightfield → image` GPU: none — One sub-aperture view — the image seen through one point of the pupil. · examples: none
 - `tb_lf_synthetic_aperture` `lightfield → image` GPU: none — Refocus through a shaped aperture — and, with ``reduce="median"``, through occluders. · examples: none
 - `tb_lf_to_mla` `lightfield → image` GPU: none — Re-interleave a light field into a microlens-array raw frame (exact inverse). · examples: none
-- `tb_local_std` `signal → signal` GPU: none — Rolling standard deviation with a stated error bound. · examples: none
+- `tb_local_std` `signal → signal` GPU: none — Rolling standard deviation with reflected edge windows. · examples: none
 - `tb_lowpass` `signal → signal` GPU: none — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · examples: none
 - `tb_magnus_lift_coefficient` `signal → signal` GPU: inside a chain only (allow-list) — Lift coefficient C_L = 1 / (2 + 1/S) from the spin ratio S = rω/|v| (0 as S → 0, 0.5 as S → ∞; an empirical formula widely used in the literature on spheres). · examples: none
 - `tb_mat_cond` `matrix → feature` GPU: none — Spectral (2-norm) condition number ``s_max / s_min`` — the numerical canary of the whole linalg family. · examples: none
@@ -2121,11 +2121,11 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `vol_euler_number` `voxel → measurement` GPU: none — Euler characteristic of a binary volume, split into its three Betti numbers. · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_frangi` `voxel → voxel` GPU: yes (allow-list) — 3-D Frangi vesselness — multiscale tubular-structure enhancement. · examples: `vessel_metrology`, `volume_downsampling`
 - `vol_gradient_magnitude` `voxel → voxel` GPU: yes (allow-list) — 3-D Sobel gradient magnitude ``sqrt(gz**2 + gy**2 + gx**2)``. · examples: `vessel_metrology`
-- `vol_granulometry` `voxel → measurement` GPU: none — Pore / particle **size distribution** of a binary volume (opening series). · examples: `ct_porosity_and_fibre_morphometry`
+- `vol_granulometry` `voxel → measurement` GPU: none — Pore and particle size distribution from digital local thickness. · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_hessian_blobness` `voxel → voxel` GPU: yes (allow-list) — Blob-like (spherical) response from the Hessian eigenvalues at one *scale*. · examples: `vessel_metrology`
 - `vol_local_maxima` `voxel → points` GPU: yes (allow-list) — 3-D local-maxima (peak) detection. · examples: `molecule_atom_count`, `vessel_metrology`
 - `vol_local_std` `voxel → voxel` GPU: yes (allow-list) — Unbiased local standard deviation inside a cubic window. · examples: `ct_porosity_and_fibre_morphometry`
-- `vol_local_thickness` `voxel → voxel` GPU: none — Local thickness map: the diameter of the largest ball that covers each voxel. · examples: `ct_porosity_and_fibre_morphometry`
+- `vol_local_thickness` `voxel → voxel` GPU: none — Digital local thickness map estimated from inscribed balls. · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_orientation_coherence` `voxel → voxel` GPU: none — How strongly the local structure points **one way** (3-D structure tensor). · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_sato` `voxel → voxel` GPU: yes (allow-list) — 3-D Sato tubeness — the simpler two-eigenvalue line filter. · examples: `vessel_metrology`
 
@@ -2717,7 +2717,7 @@ Math ops that support visual measurement (linear algebra / statistics / interpol
 
 #### math / wave (7)
 - `wave_dominant_frequency` `image2d → table` GPU: none — Return the frequency, period and orientation of the strongest periodicity of an image (the largest non-DC 2-D FFT peak) (``table``). · examples: `wave_dominant_frequency_grating`
-- `wave_fringe_period` `image2d → measurement` GPU: none — The period of a striped image, measured back out of it (pixels). · examples: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
+- `wave_fringe_period` `image2d → measurement` GPU: none — Axis-aligned fringe period in pixels. For oblique fringes use ``wave_dominant_frequency``. · examples: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
 - `wave_grating_orders` `no input → table` GPU: none — Where a grating sends each order: ``d (sin_out - sin_in) = m lambda`` solved for the angle. · examples: `poc_beats_fringes_and_screens`, `poc_spectrometer_illumination`
 - `wave_membrane_mode` `no input → matrix` GPU: none — One eigenmode of a vibrating **membrane** — the shape the sand draws. · examples: `poc_beats_fringes_and_screens`
 - `wave_mode_frequencies` `no input → signal` GPU: none — The eigenvalue ladder of a membrane — a closed form you can check against. · examples: `poc_beats_fringes_and_screens`
@@ -5700,7 +5700,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `envelope` `signal → signal` GPU: yes (allow-list) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · examples: `coherence_scanning`, `poc_beam_modal_video`
 - `find_peaks` `signal → indices` GPU: none — Peak indices (scipy.signal.find_peaks) — impacts / defect echoes. · examples: `poc_multibeam_bathymetry`, `poc_tree_ring_dendro`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `highpass` `signal → signal` GPU: none — Butterworth high-pass. Same Nyquist / length contract as :func:`lowpass`. · examples: `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
-- `local_std` `signal → signal` GPU: none — Rolling standard deviation with a stated error bound. · examples: `gallery2d_texture_freq`
+- `local_std` `signal → signal` GPU: none — Rolling standard deviation with reflected edge windows. · examples: `gallery2d_texture_freq`
 - `lowpass` `signal → signal` GPU: none — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · examples: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: none — Peak position **between** samples — the vertex of a fit through 3 points. · examples: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: none — Periodogram of **event positions** — defects, impacts, counts, arrivals. · examples: `poc_web_roll_periodicity`, `type_connectivity_tour`

@@ -578,11 +578,14 @@ def regions_as_runs(regions: Any, op: str) -> RegionRuns:
         shape = a.shape[1:] if a.ndim == 3 and a.dtype == bool else a.shape
         none = np.zeros(0, np.int64)
         return RegionRuns(len(shape), shape, none, none, none, none, none, none)
-    if a.dtype == bool:
-        if a.ndim == 3:
-            return _from_masks(a, op)
+    if a.dtype == bool and a.ndim == 3:
+        return _from_masks(a, op)
+    if a.dtype == bool or (a.dtype.kind == "f" and ((a == 0) | (a == 1)).all()):
         raise ValueError(f"{op}: this is a mask, not a label image. Call blob_label(mask) first: a mask with several separate "
                          "objects would be measured as one. For one region as a whole pass [mask]")
-    if a.dtype.kind not in "iu":
+    if a.dtype.kind == "f":
+        if not np.isfinite(a).all() or not (a == np.trunc(a)).all():
+            raise ValueError(f"{op}: a label image holds finite whole numbers, got non-finite or fractional values")
+    elif a.dtype.kind not in "iu":
         raise ValueError(f"{op}: a label image holds whole numbers, got {a.dtype} (blob_label and vol_label give int32)")
     return _from_labels(a, op)

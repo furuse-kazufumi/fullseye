@@ -84,6 +84,7 @@ from __future__ import annotations
 import contextlib
 import os
 import math
+import re
 import shutil
 import tempfile
 import gzip
@@ -328,6 +329,33 @@ def _check_nifti_complete(path: str) -> None:
                          "damaged or cut off" % (path, " x ".join(str(n) for n in dims[1:dims[0] + 1]), bits, need, there))
 
 
+_ANALYZE_SIDE_EXTS = (".img", ".IMG", ".img.gz", ".IMG.GZ")
+_DETACHED_DATA_FIELD = re.compile(rb"^(?:ElementDataFile[ \t]*=|data file:)[ \t]*([^\r\n]+)",
+                                  re.MULTILINE | re.IGNORECASE)
+
+
+def _link_or_copy(source, target):
+    """Stage a local file across filesystems / 別のファイルシステムでもファイルを一時配置する。"""
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
+
+
+def _stage_detached_header(path, alone):
+    """Stage the single payload named by a detached header / 分離ヘッダと単一の標本ファイルを一時配置する。"""
+    with open(path, "rb") as fh:
+        header = fh.read()
+    field = _DETACHED_DATA_FIELD.search(header)
+    if field is None:
+        raise ValueError("%s: detached header must name a data file" % path)
+    source = os.path.join(os.path.dirname(path), os.fsdecode(field[1].strip()))
+    payload = "volume.raw"
+    _link_or_copy(source, os.path.join(os.path.dirname(alone), payload))
+    with open(alone, "wb") as fh:
+        fh.write(header[:field.start(1)] + payload.encode("ascii") + header[field.end(1):])
+
+
 @contextlib.contextmanager
 def _file_for_sitk(path: str):
     """The path to give to SimpleITK so that it reads the samples of *path* and of no neighbour.
@@ -335,21 +363,30 @@ def _file_for_sitk(path: str):
     ``a.nii.gz`` を渡すと、背後の NIfTI ライブラリはヘッダだけをそこから読み、標本は拡張子を外した名前で探し直す。
     順番は ``a.nii`` が先なので、隣に ``a.nii`` があるとその中身が黙って返る。その時だけ、隣の無いフォルダに置いて読む。
     ``a.hdr`` の相手の ``a.img`` が無いときも ``a.nii`` / ``a.nii.gz`` に落ちるので、読まずに断る。
+    On Windows, native readers also use ASCII staging for a Unicode volume path.
+    Windows で Unicode 名のボリュームを読むときも ASCII 名で一時配置する。
     """
     low = path.lower()
-    if low.endswith(".hdr"):
+    suf = _suffix(path)
+    side_ext = None
+    if suf == ".hdr":
         stem = path[:-4]
-        if not any(os.path.exists(stem + e) for e in (".img", ".IMG", ".img.gz", ".IMG.GZ")):
+        side_ext = next((ext for ext in _ANALYZE_SIDE_EXTS if os.path.exists(stem + ext)), None)
+        if side_ext is None:
             raise ValueError("%s: the image file %s.img that belongs to this header is missing" % (path, stem))
-    if not (low.endswith(".nii.gz") and any(os.path.exists(path[:-7] + e) for e in (".nii", ".NII", ".Nii"))):
+    has_neighbour = low.endswith(".nii.gz") and any(os.path.exists(path[:-7] + e) for e in (".nii", ".NII", ".Nii"))
+    unicode_path = os.name == "nt" and suf in SITK_FORMATS and not os.path.abspath(path).isascii()
+    if not (has_neighbour or unicode_path):
         yield path
         return
     with tempfile.TemporaryDirectory(prefix="fullseye-read-") as folder:
-        alone = os.path.join(folder, "volume.nii.gz")
-        try:
-            os.link(path, alone)
-        except OSError:                                      # another drive, or no hard links there
-            shutil.copyfile(path, alone)
+        alone = os.path.join(folder, "volume" + suf)
+        if suf in (".mhd", ".nhdr"):
+            _stage_detached_header(path, alone)
+        else:
+            _link_or_copy(path, alone)
+            if side_ext:
+                _link_or_copy(stem + side_ext, os.path.join(folder, "volume" + side_ext.lower()))
         yield alone
 
 
@@ -358,8 +395,11 @@ def _read_single_sitk(path: str, src_fmt: str = "sitk", n_series: Optional[int] 
     decode. Used for NIfTI/NRRD/MetaImage/Analyze and single-file DICOM."""
     sitk = _sitk()
     _check_nifti_complete(str(path))
-    with _file_for_sitk(str(path)) as name:
-        return _read_named_sitk(sitk, name, path, src_fmt, n_series)
+    try:
+        with _file_for_sitk(str(path)) as name:
+            return _read_named_sitk(sitk, name, path, src_fmt, n_series)
+    except OSError as exc:
+        raise _bad_read(str(path), exc) from None
 
 
 def _read_named_sitk(sitk, name: str, path: str, src_fmt: str, n_series: Optional[int]):
@@ -725,6 +765,7 @@ def _checked_geometry(meta: "VolumeMeta", src: str):
 
 def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> None:
     sitk = _sitk()
+    suf = _suffix(path)
     # ITK has no bool, no 16-bit float and no foreign byte order; these conversions are exact
     if vol.dtype.kind == "b":
         vol = vol.astype(np.uint8)
@@ -738,28 +779,45 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
                          "float16, float32 or float64" % (path, vol.dtype)) from None
     if meta is not None:
         sp, o, d = _checked_geometry(meta, str(path))         # sp = (sz, sy, sx)
+        if suf in (".nii", ".nii.gz", ".hdr") and not np.allclose(d.T @ d, np.eye(3), rtol=0, atol=1e-6):
+            raise ValueError("%s: NIfTI/Analyze requires orthonormal direction axes; use .nrrd to preserve the geometry"
+                             % path)
         img.SetSpacing((float(sp[2]), float(sp[1]), float(sp[0])))   # -> ITK (sx, sy, sz)
         img.SetOrigin((float(o[0]), float(o[1]), float(o[2])))
         img.SetDirection(tuple(float(x) for x in d.ravel()))
-    side_suffix = {".hdr": ".img", ".mhd": ".raw", ".nhdr": ".raw"}.get(_suffix(str(path)))
+    side_suffix = {".hdr": ".img", ".mhd": ".raw", ".nhdr": ".raw"}.get(suf)
+    def _write(tmp_main, tmp_side=None):
+        # ネイティブ実装へ ASCII 名を渡す。Give the native writer an ASCII staging name.
+        if os.name == "nt" and not tmp_main.isascii():
+            with tempfile.TemporaryDirectory(prefix="fullseye-volume-") as folder:
+                native_stem = os.path.join(folder, "volume")
+                sitk.WriteImage(img, native_stem + suf)
+                shutil.copyfile(native_stem + suf, tmp_main)
+                if tmp_side is not None:
+                    shutil.copyfile(native_stem + side_suffix, tmp_side)
+                    return b"volume" + side_suffix.encode("ascii")
+        else:
+            sitk.WriteImage(img, str(tmp_main))
+            if tmp_side is not None:
+                return os.fsencode(os.path.basename(tmp_side))
+
     try:
         if side_suffix is None:
-            defs_io.atomic_write(path, lambda tmp: sitk.WriteImage(img, str(tmp)))
+            defs_io.atomic_write(path, _write)
         else:
             stem = os.path.splitext(str(path))[0]
             final_side = stem + side_suffix
             # a.mhd と a.nhdr はどちらも a.raw を使う。相手のヘッダが既にあれば、その標本を上書きしない名前にする。
-            other = {".mhd": ".nhdr", ".nhdr": ".mhd"}.get(_suffix(str(path)))
+            other = {".mhd": ".nhdr", ".nhdr": ".mhd"}.get(suf)
             if other and os.path.exists(stem + other) and os.path.exists(final_side):
                 final_side = str(path) + side_suffix
 
             def _write_pair(tmp_main, tmp_side):
-                sitk.WriteImage(img, str(tmp_main))
+                staged_name = _write(tmp_main, tmp_side)
                 if side_suffix == ".raw":
                     with open(tmp_main, "rb") as fh:
                         header = fh.read()
-                    header = header.replace(os.path.basename(tmp_side).encode("ascii"),
-                                            os.path.basename(final_side).encode("ascii"))
+                    header = header.replace(staged_name, os.fsencode(os.path.basename(final_side)))
                     with open(tmp_main, "wb") as fh:
                         fh.write(header)
                         fh.flush()
@@ -785,6 +843,10 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     carrying ``meta``'s spacing / origin / direction so ``read_volume`` round-trips
     the geometry; ``.tif/.tiff`` write a multi-page TIFF via tifffile; ``.npy`` and
     ``.npz`` save the array with NumPy (the ``.npz`` key is ``"volume"``).
+
+    The SimpleITK NIfTI/Analyze writer requires orthonormal direction axes.
+    Use ``.nrrd`` for a sheared grid. NIfTI/Analyze の方向軸は正規直交が必要。
+    せん断を含む格子は ``.nrrd`` で保存する。
 
     The array is written in its own dtype (RGB / multi-component volumes are not
     supported), except that the SimpleITK formats store ``bool`` as ``uint8`` and ``float16``

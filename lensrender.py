@@ -42,6 +42,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 import raytrace as RT
 
@@ -121,7 +122,9 @@ def _array(value, name, op, shape_tail=None, ndim=None, min_size=1):
 
 def _system(system, op):
     if not isinstance(system, dict) or "surfaces" not in system or "stop" not in system:
-        raise ValueError("%s: expected the table returned by raytrace.lens_system(), got %r" % (op, type(system).__name__))
+        raise ValueError(result_dict_error(system,
+            '%s: expected the dict returned by raytrace.lens_system(), got %r' % (op, type(system).__name__),
+            system=True))
     if system.get("kind") == "noncoaxial_system":
         raise ValueError("%s: a non-coaxial system is not supported (use a raytrace.lens_system prescription)" % op)
     return system

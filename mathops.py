@@ -90,6 +90,7 @@ a silent NaN, a silent clamp, or a silent zero-division.
 from __future__ import annotations
 
 import warnings
+from functools import lru_cache
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
@@ -3302,16 +3303,27 @@ def wave_two_slit(wavelength_nm=550.0, slit_sep_um=20.0, distance_mm=200.0,
     line = line / line.max()
     return np.repeat(line[None, :], h, axis=0)
 
+
+@lru_cache(maxsize=16)
+def _fringe_window(size):
+    """Reuse common Hann windows / よく使う Hann 窓を再利用する."""
+    return np.hanning(size)
+
+
 def wave_fringe_period(image, axis=1):
-    """The period of a striped image, measured back out of it (pixels).
+    """Axis-aligned fringe period in pixels. For oblique fringes use ``wave_dominant_frequency``.
 
-    Takes the mean profile along *axis*, removes the mean, and reads the dominant
-    frequency from the FFT with a **parabolic interpolation** on the log spectrum,
-    so the answer is not quantised to the FFT bin.
+    Use ``axis=1`` for vertical fringes (average rows, measure along columns)
+    or ``axis=0`` for horizontal fringes (average columns, measure along rows).
+    The average can cancel an oblique grating and leave noise or shading as the
+    strongest peak. For oblique or unknown directions, use the 2-D estimator
+    :func:`wave_dominant_frequency` and read ``period_px`` and ``angle_deg``.
+    The 1-D method removes the profile mean and interpolates the FFT peak with
+    a parabola in the log spectrum.
 
-    ★**Why this earns its place**: it closes the loop on :func:`wave_two_slit` and
-    on any halftone or grating image — the period predicted by the closed form and
-    the period measured from the pixels are two different computations.
+    軸に平行な縞専用。縦縞は ``axis=1``、横縞は ``axis=0``。斜めの縞は平均で打ち消され、
+    むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の
+    ``wave_dominant_frequency`` の ``period_px`` と ``angle_deg`` を読む。
 
     Returns a ``measurement``: the period in pixels.
 
@@ -3320,13 +3332,13 @@ def wave_fringe_period(image, axis=1):
 
     Empty input (``image`` with 0 elements) raises ``ValueError``.
     """
-    if (len(image) if isinstance(image, (list, tuple)) else np.asarray(image).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("wave_fringe_period: image is empty — pass at least one element")
     op = "wave_fringe_period"
     im = np.asarray(image)
+    if (len(image) if isinstance(image, (list, tuple)) else im.size) == 0:
+        raise ValueError("wave_fringe_period: image is empty — pass at least one element")
     if im.ndim != 2:
         raise ValueError("%s: image must be 2-D, got %s" % (op, (im.shape,)))
-    if not np.all(np.isfinite(im)):
+    if not np.isfinite(im).all():
         raise ValueError("%s: image contains a non-finite value" % op)
     a = int(axis)
     if a not in (0, 1):
@@ -3338,7 +3350,8 @@ def wave_fringe_period(image, axis=1):
     prof = prof - prof.mean()
     if float(np.ptp(prof)) <= 0:
         raise ValueError("%s: the profile is flat — there is no period to measure" % op)
-    spec = np.abs(np.fft.rfft(prof * np.hanning(prof.size))) ** 2
+    window = _fringe_window(prof.size) if prof.size <= 4096 else np.hanning(prof.size)
+    spec = np.abs(np.fft.rfft(prof * window)) ** 2
     spec[0] = 0.0
     i = int(np.argmax(spec))
     if i <= 0 or i >= spec.size - 1:

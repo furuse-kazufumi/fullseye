@@ -1607,7 +1607,9 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
         lines.append(_base.format(a0=name, a1=out, a2=name, a3=rec["module"], a4=name))
         if rec["adapter"]:
             lines.append(T('  - 本体の返り: `{a0}`', lang).format(a0=rec["adapter"]))
-    if rec["halcon"]:
+    if dim == "2d" and name == "decode_barcode":
+        lines.append(T('- **互換の別名**: `find_bar_code` は暗いバーの本数を数える。文字列を読むには `fullseye.ledger.decode_barcode_profile` を使う。', lang))
+    elif rec["halcon"]:
         lines.append(T('- **HALCON 相当**: `{a0}`(意味・パラメータは HALCON リファレンスが参考になる)', lang).format(a0=rec['halcon']))
     # 枠の文は 2 本とも対訳表に載せる(値だけ差し込むと「あり/なし」が全言語で日本語になる)
     gl = gpu_line(rec.get("gpu_route"))

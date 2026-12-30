@@ -2012,7 +2012,8 @@ def load_index(path: str | None = None) -> dict:
              "ja_detail_avg": sum(sum(x.values()) for x in ja_detail_docs) / n,
              "ja_detail_idf": ja_detail_idf,
              "aliases": aliases,
-             "n_ops": n + len(unranked), "languages": raw.get("languages") or list(LANGS)}
+             # 同名の別ファミリーも検索するが件数は名前で数える。 / Search every family row and count unique names.
+             "n_ops": len({r["n"] for r in rows + unranked}), "languages": raw.get("languages") or list(LANGS)}
     for _row in unranked:
         for field in ("docs", "ja_docs", "ja_summary_docs", "ja_detail_docs"):
             built[field].append(Counter())

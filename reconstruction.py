@@ -139,6 +139,9 @@ def match_essential_matrix_ransac(points1, points2, K, thresh: float = 1.0, iter
 
     返り値のキーは ``E`` / ``inliers`` / ``num_inliers``(:func:`match_fundamental_matrix_ransac`
     と同じ内れ値)。8 組未満などは ``match_fundamental_matrix_ransac`` と同じく ``ValueError``。
+
+    A planar scene or pure rotation can give many inliers with an ambiguous relative pose.
+    :func:`twoview.recover_pose` checks for that geometry. 平面・純回転では内れ値が多くても相対姿勢が定まらない。
     """
     r = match_fundamental_matrix_ransac(points1, points2, thresh, iters, seed)
     K = np.asarray(K, float)
@@ -297,7 +300,14 @@ def rel_pose_to_fundamental_matrix(R, t, K1, K2=None):
 
 
 def triangulate_points(P1, P2, pts1, pts2):
-    """2 台のカメラ行列 (3x4) と対応点から 3D 点を DLT 三角測量(triangulate_points)。"""
+    """2 台のカメラ行列 (3x4) と対応点から 3D 点を DLT 三角測量(triangulate_points)。
+
+    Coincident camera centres, including identical cameras, leave depth undefined.
+    This DLT routine can return NaN, infinity or arbitrary finite coordinates in that case.
+    Use :func:`camera.triangulate` or :func:`twoview.triangulate` for NaN rows and an optional degeneracy mask.
+    同じカメラなど射影中心が一致する場合は奥行きが定まらず、NaN、無限大、または任意の有限値を返し得る。
+    確実に NaN の行で退化を示すには :func:`camera.triangulate` または :func:`twoview.triangulate` を使う。
+    """
     P1 = np.asarray(P1, float); P2 = np.asarray(P2, float)
     pts1 = np.asarray(pts1, float); pts2 = np.asarray(pts2, float)
     if pts1.ndim != 2 or pts1.shape[1] != 2 or pts2.ndim != 2 or pts2.shape[1] != 2:

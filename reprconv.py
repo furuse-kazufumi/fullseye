@@ -94,6 +94,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
+from argcheck import result_dict_error
 
 
 def _fssystem():
@@ -1578,8 +1579,9 @@ def deformation_to_points(deformation):
         ValueError: dict でない / ``ctrl`` が無い / 形状不正 / 非有限。
     """
     if not isinstance(deformation, dict):
-        raise ValueError(f"deformation: must be a dict from `tps_fit`; "
-                         f"got {type(deformation).__name__}")
+        raise ValueError(result_dict_error(deformation,
+            f'deformation: must be a dict from `tps_fit`; got {type(deformation).__name__}',
+            unpack="'tps_fit', src_ctrl, dst_ctrl"))
     if "ctrl" not in deformation:
         raise ValueError(f"deformation: missing 'ctrl' (keys: {sorted(deformation)})")
     return _n3(deformation["ctrl"], "deformation['ctrl']").copy()

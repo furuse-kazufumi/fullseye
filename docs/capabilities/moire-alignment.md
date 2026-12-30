@@ -60,13 +60,13 @@ Eight ops in `moirealign` (category `moire_align` of `opsoptics`) for alignment 
 import moirealign as MA
 
 # マスク 2.00 µm・ウェハ 2.04 µm: 縞の周期と拡大率
-print(round(MA.moire_magnification(2.0, 2.04)["magnification"], 3))  # 50.0(ウェハが動く)
+print(round(MA.moire_magnification(2.0, 2.04)["magnification"], 3))  # Output: 50.0
 
 # 差動のマーク(上 = 対 A、下 = 対 B)を撮って、25 nm のずれを読む。マーク全体が 300 nm 流れても消える
 ref = MA.moire_overlay_image(layout="differential", noise_sigma=0.01, seed=1)
 img = MA.moire_overlay_image(layout="differential", shift_nm=25.0, drift_nm=300.0, noise_sigma=0.01, seed=2)
 r = MA.moire_mark_read(img, ref, 0.5, 2.0, 2.04, "differential")
-print(round(r["shift_x_nm"], 2), round(r["single_x_nm"], 2))        # 25.16 と 19.16(差動は雑音 0.1 nm 級、単一の対は 300/M = 6 nm ずれる)
+print(round(r["shift_x_nm"], 2), round(r["single_x_nm"], 2))  # Output: 25.16 19.16
 ```
 
 走らせて見るなら `py -3.11 examples/poc_moire_alignment.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

@@ -71,5 +71,5 @@ light = ID.light_source(kind="dome", radius_mm=60.0, n=48)
 r = R.render_optscene_gi(scene, cam, light, bounces=None, patch_mm=2.0, outer_mm=4.0, study_bounces=8)
 print(r["converged"], r["n_patches"], round(float(r["indirect_share"].max()), 2))   # True、相互反射の割合の最大
 print(r["bounces_needed"])                                                            # 像の 1 % まで何回反射を数えるか
-print(round(R.form_factor_perpendicular_rects(), 6))                                  # 0.200044(Howell C-14)
+print(round(R.form_factor_perpendicular_rects(), 6))  # Output: 0.200044
 ```

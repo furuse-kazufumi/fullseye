@@ -8,6 +8,7 @@
 <p>由 4 个以上对应求射影变换(单应, DLT)3x3(hom_vector_to_proj_hom_mat2d)。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
 <p>本モジュールの契約どおり点は <code style="color:#22d3bf">(row, col)</code>: 返る <code style="color:#22d3bf">H</code> は <code style="color:#22d3bf">(row, col, 1)</code> の同次ベクトルに左から掛けて <code style="color:#22d3bf">(row&#x27;, col&#x27;, w)</code> を与える(<code style="color:#22d3bf">transforms.projective_trans_point_2d(H, row, col)</code> と整合)。数値安定化のため両点集合を Hartley 正規化してから DLT を解き <code style="color:#22d3bf">H = T_dst⁻¹ · H_n · T_src</code> で戻す。</p>
+<p>Collinear pairs leave the projective map undetermined. This routine can still return a matrix in that case. Pairs confined to a narrow strip can fit there while giving poor predictions elsewhere. Use pairs spread across the plane. 一直線上の対応では射影変換が一意に定まらないまま行列が返り得る。細い帯に集中する対応では帯の外でずれやすい。</p>
 <p>(旧実装は DLT 行を <code style="color:#22d3bf">(col, row)</code> 順で組んでいたため、<code style="color:#22d3bf">(row, col, 1)</code> に適用すると 2 座標を取り違えた行列を返していた — 2026-09-02 実測 max err 27 px。)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecalib:camera_calibration">camera_calibration 族使用指南</a></p>
