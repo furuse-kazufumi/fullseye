@@ -258,7 +258,7 @@ _INTERNAL = {
     "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
     # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
     #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
-    "fullseye_view_text": 53, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
+    "fullseye_view_text": 54, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
     "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_conditions": 36, "fullseye_view_features_board": 2, "fullseye_view_spoken": 5, "fullseye_view_pattern": 4, "fullseye_view_mt": 6, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 2,
     "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
     "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
@@ -684,8 +684,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
 # 2026-12-30 1.4.0: 2450 → 2451(+1)。examplefig.WorkLimit(例の計算量の上限。例が import examplefig で使う道具で、op ではない)。
 # 2026-12-30 1.4.1: 2451 → 2465(+14)。STEP を読む内側の層 stepmesh 7・_stepmesh_spline 5 と、arrayform の byte_table・foreground_box。どれも op ではない。
-# 2026-12-30 1.4.2: 2465 → 2472(+7)。主軸の判定の内側の層 region_axis 4 と、窓の長い行を分ける部品 3(in_pieces・html_in_pieces・html_whole)。どれも op ではない。
-_HIDDEN_FUNCTIONS_TODAY = 2472
+# 2026-12-30 1.4.2: 2465 → 2475(+10)。主軸の判定の内側の層 region_axis 4 と、窓の長い行を分ける部品 4(in_pieces・html_in_pieces・html_whole・mark_for)と、測れない時に知らせる backend_safe 2(empty_region_notice・measurement_notice)。どれも op ではない。
+_HIDDEN_FUNCTIONS_TODAY = 2475
 
 
 def _hidden_total():
