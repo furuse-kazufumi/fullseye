@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import math
 from collections import deque
-from fractions import Fraction
 from typing import Literal
 
 import numpy as np
@@ -14,6 +13,18 @@ from backend_safe import require_int_param, require_positive_finite
 from reprconv import _n2
 
 __all__ = ["waveform_envelope_check", "scale_sensor_signal", "align_signals"]
+
+
+def _same_time(a, b, period):
+    """Compare timestamps within a millionth of a tick plus rounding. / 刻みの百万分の一と丸め幅で時刻を比較する。"""
+    rounding = np.abs(np.spacing(a)) / 2 + np.abs(np.spacing(b)) / 2
+    return (a == b) | (np.abs(a - b) < period * 1e-6 + rounding)
+
+
+def _neighbor_indices(x, query):
+    """Find the two neighbors, clamped at support ends. / 両隣の標本を取得し、端では範囲内に収める。"""
+    right = np.searchsorted(x, query)
+    return np.maximum(right - 1, 0), np.minimum(right, x.size - 1)
 
 
 def _pairs(value, name):
@@ -74,16 +85,41 @@ def _shifted_trace(x, y, grid, template, limit):
     return shift, np.interp(grid + shift, x, y)
 
 
-def _inspection_samples(x, y, grid, sampled, shift):
+def _inspection_samples(x, y, grid, sampled, shift, period):
     """Include interior knots of both piecewise-linear traces. / 両方の区分線形波形の内側の節点を含める。"""
     knots = x - shift
-    inside = (knots > grid[0]) & (knots < grid[-1])
+    left, right = _neighbor_indices(grid, knots)
+    nearest = np.where(knots - grid[left] <= grid[right] - knots, left, right)
+    matches = _same_time(knots, grid[nearest], period)
+    off_grid = ~matches
+    inside = off_grid & (knots > grid[0]) & (knots < grid[-1])
     axis = np.union1d(grid, knots[inside])
     if axis.size == grid.size:
-        return grid, sampled
-    measured = np.interp(axis + shift, x, y)
+        axis, measured = grid, sampled.copy()
+    else:
+        measured = np.interp(axis + shift, x, y)
+    measured[np.searchsorted(axis, grid[nearest[matches]])] = y[matches]
     measured[np.searchsorted(axis, knots[inside])] = y[inside]
     return axis, measured
+
+
+def _envelope_curvature(grid, template):
+    """Estimate local quadratic coefficients and their roundoff. / 局所二次係数と丸め幅を推定する。"""
+    steps = np.diff(grid)
+    slope = np.diff(template) / steps
+    curvature = np.abs(np.diff(slope)) / (steps[:-1] + steps[1:])
+    ulp = np.abs(np.spacing(template))
+    rounding = (ulp[:-2] + ulp[1:-1] + ulp[2:]) / (steps[:-1] * steps[1:])
+    curved = np.where(curvature > rounding, curvature + rounding, 0.0)
+    return np.maximum(np.r_[curved[0], curved], np.r_[curved, curved[-1]])
+
+
+def _chord_weight(knots, axis, period):
+    """Return the quadratic chord-error multiplier. / 二次曲線の弦誤差の係数を返す。"""
+    lo, hi = _neighbor_indices(knots, axis)
+    weight = np.maximum(0.0, (axis - knots[lo]) * (knots[hi] - axis))
+    coincident = _same_time(axis, knots[lo], period) | _same_time(axis, knots[hi], period)
+    return np.where(coincident, 0.0, weight), lo
 
 
 def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shift: float = 0.0,
@@ -101,11 +137,15 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     the band half-width using the split-conformal rank ceil((m+1)*(1-alpha))
     of their maximum absolute residuals. For every record, score both the
     reference grid and the aligned record's interior sample positions against
-    the interpolated template. The right endpoint closes the last hold
+    the interpolated template. Match the acquisition grids for the rank
+    bound. Between different grids the band includes a local chord-error
+    allowance estimated from the reference's quadratic curvature.
+    The right endpoint closes the last hold
     interval. Returns pass, fail, or cannot_tell, with signed sides and positive
     peak excess for sampled intervals outside the band.
     Candidate and reference coverage must be continuous over the shift search.
-    A sample interval exceeding max_gap (default 1.5 times the median
+    Timestamps within one millionth of the median reference tick plus their
+    rounding are treated as equal. A sample interval exceeding max_gap (default 1.5 times the median
     reference spacing, in axis units) is treated as missing support.
     A nonzero max_shift can absorb a timing fault. Keep it at zero for
     absolute timing. unaligned_peak_excess compares the raw trace with the
@@ -120,7 +160,9 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
     一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
     仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
+    順位の保証には取得格子をそろえる。異なる格子では基準の局所二次曲率から弦誤差を見込む。
     基準格子に加え、各記録の格子間の標本も検査する。右端は最後の保持区間を閉じる。
+    時刻は基準の刻みの百万分の一と丸め幅の範囲で一致とみなす。
     参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
     最大間隔を超す欠測を拒否する。絶対時刻を検査する場合は max_shift をゼロにする。
     """
@@ -137,7 +179,8 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     if not isinstance(axis_key, str) or axis_key not in columns:
         raise ValueError(f"{op}: axis_key must name the reference axis column")
     x, _ = _pairs((columns[axis_key], columns[axis_key]), op)
-    gap = 1.5 * np.median(np.diff(x)) if max_gap is None else _positive(max_gap, "max_gap", op)
+    period = np.median(np.diff(x))
+    gap = 1.5 * period if max_gap is None else _positive(max_gap, "max_gap", op)
     traces = [_pairs((x, y), op)[1] for key, y in columns.items() if key != axis_key]
     cx, cy = _pairs(candidate, op)
     n = len(traces)
@@ -148,54 +191,71 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     if m < 1 or rank > m:
         return dict(status="cannot_tell", reason="Too few independent good traces for the requested rank",
                     good_count=n, false_alarm_target=alpha, min_false_alarm_bound=min_bound)
-    keep = (x >= x[0] + limit) & (x <= x[-1] - limit)
+    left, right = x[0] + limit, x[-1] - limit
+    keep = ((x >= left) | _same_time(x, left, period)) & ((x <= right) | _same_time(x, right, period))
     grid = x[keep]
     if limit > (x[-1] - x[0]) / 4 or grid.size < 3:
         return dict(status="cannot_tell", reason="Insufficient interior axis for the allowed shift")
     start, end = grid[0] - limit, grid[-1] + limit
-    if cx[0] > start or cx[-1] < end:
-        return dict(status="cannot_tell", reason="Candidate does not cover the full shift search on the inspection axis")
+    if ((cx[0] > start and not _same_time(cx[0], start, period))
+            or (cx[-1] < end and not _same_time(cx[-1], end, period))):
+        return dict(status="cannot_tell", reason="Candidate has incomplete coverage; reacquire across the full shift range")
     for name, coords in (("Reference", x), ("Candidate", cx)):
-        inside = (coords[:-1] < end) & (coords[1:] > start)
-        if np.any(np.diff(coords)[inside] > gap):
-            return dict(status="cannot_tell", reason=f"{name} has a gap in the inspection axis")
+        before, after = coords[:-1], coords[1:]
+        inside = ((before < end) & ~_same_time(before, end, period)
+                  & (after > start) & ~_same_time(after, start, period))
+        too_wide = (after - before > gap) & ~_same_time(after, before + gap, period)
+        if np.any(inside & too_wide):
+            return dict(status="cannot_tell", reason=f"{name} has a gap; reacquire on a continuous grid covering the inspection axis")
     initial = np.median(np.asarray(traces[:fit_n])[:, keep], axis=0)
     template = np.median([_shifted_trace(x, row, grid, initial, limit)[1]
                           for row in traces[:fit_n]], axis=0)
+    curvature = _envelope_curvature(grid, template)
+
     def inspect(coords, row, sampled, shift):
-        axis, measured = _inspection_samples(coords, row, grid, sampled, shift)
+        if shift == 0 and coords.shape == x.shape and np.array_equal(coords, x):
+            return grid, sampled, template, 0.0
+        axis, measured = _inspection_samples(coords, row, grid, sampled, shift, period)
         expected = template if axis is grid else np.interp(axis, grid, template)
-        return axis, measured, expected
+        reference_weight, left = _chord_weight(grid, axis, period)
+        measured_weight, _ = _chord_weight(coords - shift, axis, period)
+        allowance = curvature[np.minimum(left, curvature.size - 1)] * (reference_weight + measured_weight)
+        # Round the estimated chord allowance outward, keeping zero exactly zero. / 弦誤差の見積もりを広げ、ゼロ幅は保つ。
+        allowance *= 1 + 64 * math.sqrt(np.finfo(float).eps)
+        if shift:
+            # Transport clock roundoff by the local slope during registration. / 位置合わせによる時刻の丸め幅を局所勾配で伝播する。
+            slopes = np.abs(np.diff(template) / np.diff(grid))
+            right = np.searchsorted(grid, axis, side="right") - 1
+            slope = np.maximum(slopes[np.minimum(left, slopes.size - 1)], slopes[np.minimum(right, slopes.size - 1)])
+            allowance += slope * (np.abs(np.spacing(axis + shift)) + np.abs(np.spacing(axis)) + abs(np.spacing(shift)))
+        return axis, measured, expected, allowance
 
     scores = []
     for row in traces[fit_n:]:
         shift, sampled = _shifted_trace(x, row, grid, template, limit)
-        _, measured, expected = inspect(x, row, sampled, shift)
-        scores.append(np.max(np.abs(measured[:-1] - expected[:-1])))
+        _, measured, expected, allowance = inspect(x, row, sampled, shift)
+        scores.append(max(0.0, np.max((np.abs(measured - expected) - allowance)[:-1])))
     if not np.isfinite(scores).all():
         raise ValueError(f"{op}: values exceed the supported numeric range")
     radius = float(np.partition(scores, rank - 1)[rank - 1])
     shift, sampled = _shifted_trace(cx, cy, grid, template, limit)
-    axis, measured, expected = inspect(cx, cy, sampled, shift)
-    lower, upper = expected - radius, expected + radius
+    axis, measured, expected, allowance = inspect(cx, cy, sampled, shift)
+    lower, upper = expected - (radius + allowance), expected + (radius + allowance)
     if not np.isfinite([lower, upper, measured - upper, measured - lower]).all():
         raise ValueError(f"{op}: values exceed the supported numeric range")
     intervals = []
-    rounding = 8 * np.finfo(float).eps * np.max(np.abs(template))
     for sign, boundary in ((1, upper), (-1, lower)):
         excess = (measured - boundary) * sign
-        excess[np.abs(excess) <= rounding] = 0
         runs = signal_level_intervals((axis, excess), upper=0)
         intervals.extend(dict(start=float(start), end=float(end), side=sign, peak_excess=float(peak))
                          for start, end, peak in zip(runs["start"], runs["end"], runs["peak"], strict=True))
     if limit:
-        _, raw, raw_template = inspect(cx, cy, np.interp(grid, cx, cy), 0.0)
-        unaligned_peak = float(max(0, np.max(raw[:-1] - (raw_template[:-1] + radius)),
-                                   np.max((raw_template[:-1] - radius) - raw[:-1])))
+        _, raw, raw_template, raw_allowance = inspect(cx, cy, np.interp(grid, cx, cy), 0.0)
+        raw_width = radius + raw_allowance
+        unaligned_peak = float(max(0, np.max(raw[:-1] - (raw_template + raw_width)[:-1]),
+                                   np.max((raw_template - raw_width)[:-1] - raw[:-1])))
         if not math.isfinite(unaligned_peak):
             raise ValueError(f"{op}: unaligned values exceed the supported numeric range")
-        if unaligned_peak <= rounding:
-            unaligned_peak = 0.0
     else:
         unaligned_peak = max((event["peak_excess"] for event in intervals), default=0.0)
     return dict(status="fail" if intervals else "pass", intervals=sorted(intervals, key=lambda row: row["start"]),
@@ -208,10 +268,8 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
 def _stuck_mask(t, x, in_range, duration, tolerance):
     """Flag all samples in any qualifying flat window. / 平坦な窓に含まれる標本を全て示す。"""
     low, high = deque(), deque()
-    changes = np.zeros(x.size + 1, dtype=int)
+    left_edges = np.arange(x.size)
     left = 0
-    eps = np.finfo(float).eps if tolerance else 0.0
-    decimal_duration = Fraction(str(duration))
     for right, value in enumerate(x):
         if not in_range[right]:
             low.clear()
@@ -226,25 +284,25 @@ def _stuck_mask(t, x, in_range, duration, tolerance):
         high.append(right)
         while True:
             bottom, top = x[low[0]], x[high[0]]
-            # Allow endpoint rounding for a positive ADC tolerance. / 正の ADC 許容幅には端点の丸め誤差を許す。
-            rounding = eps * max(abs(bottom), abs(top))
-            if (top - bottom) - tolerance <= rounding:
+            if top - bottom <= tolerance:
                 break
             left = min(low[0], high[0]) + 1
             if low[0] < left:
                 low.popleft()
             if high[0] < left:
                 high.popleft()
-        elapsed = t[right] - t[left]
-        start, end = float(t[left]), float(t[right])
-        # Resolve sub-ULP ties on the round-trip decimal clock. / 丸め幅内の境界は往復変換できる十進時刻で比較する。
-        clock_rounding = (math.ulp(start) + math.ulp(end) + math.ulp(elapsed) + math.ulp(duration)) / 2
-        qualifies = elapsed >= duration
-        if abs(elapsed - duration) <= clock_rounding:
-            qualifies = Fraction(str(end)) - Fraction(str(start)) >= decimal_duration
-        if qualifies:
-            changes[left] += 1
-            changes[right + 1] -= 1
+        left_edges[right] = left
+    starts = t[left_edges]
+    ending = np.flatnonzero(left_edges < np.arange(t.size))
+    elapsed = t[ending] - starts[ending]
+    with np.errstate(over="ignore"):
+        deadline = starts[ending] + duration
+    qualifies = (elapsed >= duration) | (np.isfinite(deadline)
+                                          & _same_time(t[ending], deadline, np.median(np.diff(t))))
+    ending = ending[qualifies]
+    changes = np.zeros(x.size + 1, dtype=int)
+    np.add.at(changes, left_edges[ending], 1)
+    changes[ending + 1] -= 1
     return np.cumsum(changes[:-1]) > 0
 
 
@@ -262,9 +320,11 @@ def scale_sensor_signal(pairs, *, unit: str, output_low: float, output_high: flo
     explicit threshold to diagnose a break. Equality is below_range at that
     threshold, and in range at calibration endpoints. A stuck window is
     in range throughout, spans at least stuck_duration seconds and has
-    peak-to-peak input <= stuck_tolerance. Resolve duration ties within
-    floating-point clock rounding on the round-trip decimal timestamps.
-    It requires an operating condition
+    peak-to-peak input <= stuck_tolerance on the supplied readings. The
+    timer treats timestamps within one millionth of the median sample
+    period plus their rounding as equal. Use well-conditioned calibration
+    endpoints so their output span retains the precision you need.
+    Stuck detection requires an operating condition
     in which a flat trace is abnormal. Disable it with duration=None.
     Returns values (out-of-range extrapolations, broken wires null), status
     per row, and lower/upper limits propagating a symmetric input error
@@ -275,7 +335,8 @@ def scale_sensor_signal(pairs, *, unit: str, output_low: float, output_high: flo
     断線しきい値、範囲外、指定時間以上の平坦な区間を区別する。電圧と任意の二点
     校正では断線しきい値が必要。断線の換算値は null、範囲外は外挿する。
     平坦が異常な工程でのみ固着判定を有効にする。誤差幅は入力の誤差を線形に伝播する。
-    丸め幅内の継続時間は往復変換できる十進時刻で比較する。
+    時刻は標本の中央値の刻みの百万分の一と丸め幅の範囲で一致とみなす。
+    必要な精度を保てる校正端点を使う。
     入力が範囲内に浮いた断線はこの判定では検出できない。
     """
     op = "scale_sensor_signal"
@@ -324,16 +385,22 @@ def scale_sensor_signal(pairs, *, unit: str, output_low: float, output_high: flo
 def _check_clock(x, rate, allow_all_gaps):
     """Validate the sample steps before allocating a grid. / 格子を確保する前に標本間隔を検査する。"""
     steps = np.diff(x) * rate
-    adjacent = (steps >= 0.99) & (steps <= 1.01)
-    if not np.isfinite(steps).all() or np.any(steps < 0.99):
+    if not np.isfinite(steps).all():
+        raise ValueError("align_signals: coordinates must lie on the declared sample clock")
+    period = 1 / rate
+    before, after = x[:-1], x[1:]
+    adjacent = ((steps >= 0.99) & (steps <= 1.01)) | _same_time(after, before + period, period)
+    if np.any((steps < 0.99) & ~adjacent):
         raise ValueError("align_signals: coordinates must lie on the declared sample clock")
     if not adjacent.any() and not allow_all_gaps:
         raise ValueError("align_signals: no adjacent samples on declared sample clock; check seconds and rates")
     # Retain actual timestamps, including a small clock rate offset across gaps. / 欠測の前後も微小なずれを含む実時刻を保つ。
     relative_cadence = np.median(steps[adjacent]) if adjacent.any() else 1.0
     corrected = steps / relative_cadence
-    if np.any((np.abs(steps - np.rint(steps)) > 0.01)
-              & (np.abs(corrected - np.rint(corrected)) > 0.01)):
+    nominal = np.rint(steps)
+    if np.any((np.abs(steps - nominal) > 0.01)
+              & (np.abs(corrected - np.rint(corrected)) > 0.01)
+              & ~_same_time(after, before + nominal * period, period)):
         raise ValueError("align_signals: coordinates must lie on the declared sample clock")
 
 
@@ -344,6 +411,10 @@ def _align_channel(x, y, grid, rate):
     valid = ((x[hi] == grid)
              | ((right > 0) & (right < x.size) & (x[hi] - x[lo] < 1.5 / rate)))
     measured = np.interp(grid, x, y)
+    nearest = np.where(np.abs(grid - x[lo]) <= np.abs(x[hi] - grid), lo, hi)
+    snap = ~valid & _same_time(x[nearest], grid, 1 / rate)
+    measured[snap] = y[nearest[snap]]
+    valid |= snap
     if not np.isfinite(measured[valid]).all():
         raise ValueError("align_signals: interpolation exceeds the supported numeric range")
     return [float(v) if keep else None for v, keep in zip(measured, valid, strict=True)], valid
@@ -358,12 +429,14 @@ def align_signals(a, b, *, rate_a: float, rate_b: float, target_rate_hz: float |
     samples so gaps appear as integer steps on that clock. Rates are in Hz.
     Each channel needs an adjacent pair to check the units. Only set
     allow_all_gaps when the units and clock are independently verified.
-    Use timestamps in the same physical clock to account for clock drift.
+    Use shared seconds from the same physical clock to account for drift.
     The grid starts at the earlier first sample and uses target_rate_hz
     (default the faster input rate). It stops at or before the latest input.
     a_end_offset_s and b_end_offset_s report source time beyond the grid.
     Interpolate linearly only between
-    adjacent input samples; outside the supplied timestamps and inside gaps
+    adjacent input samples. At a gap or support boundary, a sample within
+    one millionth of the channel's sample period plus timestamp rounding
+    supplies the value. Other points outside support and inside gaps
     return null plus a false validity flag. This interpolation approximates intersample
     values and performs no anti-alias filtering. For each lowered rate,
     Nyquist risk is reported as alias_risk, band_within_nyquist or unknown
@@ -372,7 +445,8 @@ def align_signals(a, b, *, rate_a: float, rate_b: float, target_rate_hz: float |
     欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
     低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
     補間はアンチエイリアス処理を行わず、標本間の値は近似である。
-    共通時計の秒単位の時刻を使う。各入力の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
+    共通時計の秒単位の時刻を使う。欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
+    時刻を一致とみなす。それ以外の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
     """
     op = "align_signals"
     xa, ya = _pairs(a, op)

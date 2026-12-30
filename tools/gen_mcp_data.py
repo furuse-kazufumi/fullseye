@@ -47,7 +47,7 @@ SPEED_SOURCE = os.path.join(DATA_DIR, "SPEED_RULES.json")
 
 # Operational limits kept short for tool clients. / ツールの短いカードに載せる動作上の制約。
 CARD_SUMMARIES = {
-    "scale_sensor_signal": "Open wires floating in range can read ok. Stuck needs gap-free timestamps.",
+    "scale_sensor_signal": "Use well-conditioned calibration endpoints. In-range open wires can read ok.",
 }
 
 CARD_CAUTIONS = {
@@ -65,12 +65,12 @@ CARD_CAUTIONS = {
         "Missing coverage or too few good records gives cannot_tell. min_false_alarm_bound is a marginal rank limit. "
         "Measure the actual rate on unseen good records.",
         "For absolute timing keep max_shift=0. Shifts can hide a timing fault; see unaligned_peak_excess.",
-        "Checks interior samples between grid points. Match capture conditions for the rank bound. The right endpoint closes the last hold.",
+        "Use matching acquisition grids for the rank bound. Off-grid checks allow for local reference curvature.",
     ],
     "align_signals": [
-        "Use a shared clock in seconds, rates in Hz. Drift hidden by local clocks stays hidden.",
+        "Use shared seconds and rates in Hz. Drift hidden by local clocks stays hidden.",
         "Check a_end_offset_s and b_end_offset_s for off-grid tails. Gaps stay missing. No anti-alias filter.",
-        "Support uses the supplied timestamps. The clock origin must resolve the target grid spacing.",
+        "A gap-edge sample within timestamp rounding and a millionth of its clock tick is retained.",
     ],
     "table_read_csv": [
         "Use plain=true for a UTF-8 header like time,volts followed by data rows. Units and metadata will be empty.",

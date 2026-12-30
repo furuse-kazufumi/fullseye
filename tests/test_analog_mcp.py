@@ -77,7 +77,9 @@ def test_sensor_card_reports_floating_open_wire_limit_at_default_budget(mcp):
     rpc, _ = mcp
     result = rpc("fullseye_op_cards", names=["scale_sensor_signal"])
     assert not result["missing"]
-    assert "Open wires floating in range can read ok." in result["cards"][0]["summary"]
+    summary = result["cards"][0]["summary"]
+    assert "In-range open wires can read ok." in summary
+    assert "well-conditioned calibration endpoints" in summary
 
 
 @pytest.mark.parametrize("plain", [False, True])

@@ -28,9 +28,11 @@ allowed. A reading below broken_below is broken_wire (default below
 explicit threshold to diagnose a break. Equality is below_range at that
 threshold, and in range at calibration endpoints. A stuck window is
 in range throughout, spans at least stuck_duration seconds and has
-peak-to-peak input <= stuck_tolerance. Resolve duration ties within
-floating-point clock rounding on the round-trip decimal timestamps.
-It requires an operating condition
+peak-to-peak input <= stuck_tolerance on the supplied readings. The
+timer treats timestamps within one millionth of the median sample
+period plus their rounding as equal. Use well-conditioned calibration
+endpoints so their output span retains the precision you need.
+Stuck detection requires an operating condition
 in which a flat trace is abnormal. Disable it with duration=None.
 Returns values (out-of-range extrapolations, broken wires null), status
 per row, and lower/upper limits propagating a symmetric input error
@@ -41,7 +43,8 @@ hardware open-wire diagnostics for that failure mode.
 断線しきい値、範囲外、指定時間以上の平坦な区間を区別する。電圧と任意の二点
 校正では断線しきい値が必要。断線の換算値は null、範囲外は外挿する。
 平坦が異常な工程でのみ固着判定を有効にする。誤差幅は入力の誤差を線形に伝播する。
-丸め幅内の継続時間は往復変換できる十進時刻で比較する。
+時刻は標本の中央値の刻みの百万分の一と丸め幅の範囲で一致とみなす。
+必要な精度を保てる校正端点を使う。
 入力が範囲内に浮いた断線はこの判定では検出できない。
 
 ## 参考(サンプルデータ・文献)

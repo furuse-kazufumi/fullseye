@@ -156,11 +156,13 @@ def test_sensor_faults_precedence_and_zero_volts():
 @pytest.mark.parametrize("count", [0.01, 0.125])
 def test_sensor_stuck_at_one_count_and_floating_wire_limit(count):
     t = np.arange(10)
-    params = dict(unit="bar", output_low=-20, output_high=60, input_uncertainty=0.1,
-                  stuck_duration=2, stuck_tolerance=count)
     x = np.tile([12.04, round(12.04 + count, 3)], 5)
+    spread = x[1] - x[0]
+    params = dict(unit="bar", output_low=-20, output_high=60, input_uncertainty=0.1,
+                  stuck_duration=2, stuck_tolerance=spread)
     assert fs.scale_sensor_signal((t, x), **params)["status"] == ["stuck"] * 10
-    assert fs.scale_sensor_signal((t, x), **dict(params, stuck_tolerance=0))["status"] == ["ok"] * 10
+    below_count = dict(params, stuck_tolerance=np.nextafter(spread, 0))
+    assert fs.scale_sensor_signal((t, x), **below_count)["status"] == ["ok"] * 10
     floating = 11.5 + 0.8 * np.sin(t)
     assert fs.scale_sensor_signal((t, floating), **params)["status"] == ["ok"] * 10
     result = fs.scale_sensor_signal((t[:3], [3.6, 4, 20]), **params)

@@ -31,11 +31,15 @@ align each remaining trace by bounded mean absolute error and calibrate
 the band half-width using the split-conformal rank ceil((m+1)*(1-alpha))
 of their maximum absolute residuals. For every record, score both the
 reference grid and the aligned record's interior sample positions against
-the interpolated template. The right endpoint closes the last hold
+the interpolated template. Match the acquisition grids for the rank
+bound. Between different grids the band includes a local chord-error
+allowance estimated from the reference's quadratic curvature.
+The right endpoint closes the last hold
 interval. Returns pass, fail, or cannot_tell, with signed sides and positive
 peak excess for sampled intervals outside the band.
 Candidate and reference coverage must be continuous over the shift search.
-A sample interval exceeding max_gap (default 1.5 times the median
+Timestamps within one millionth of the median reference tick plus their
+rounding are treated as equal. A sample interval exceeding max_gap (default 1.5 times the median
 reference spacing, in axis units) is treated as missing support.
 A nonzero max_shift can absorb a timing fault. Keep it at zero for
 absolute timing. unaligned_peak_excess compares the raw trace with the
@@ -50,7 +54,9 @@ rank bound attainable with the available calibration traces, or null.
 同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
 一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
 仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
+順位の保証には取得格子をそろえる。異なる格子では基準の局所二次曲率から弦誤差を見込む。
 基準格子に加え、各記録の格子間の標本も検査する。右端は最後の保持区間を閉じる。
+時刻は基準の刻みの百万分の一と丸め幅の範囲で一致とみなす。
 参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
 最大間隔を超す欠測を拒否する。絶対時刻を検査する場合は max_shift をゼロにする。
 

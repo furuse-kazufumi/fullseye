@@ -148,15 +148,15 @@ def _sensor(rng, kind):
     if kind == "ordinary":
         y = np.linspace(4, 20, y.size)
     elif kind == "meter-short-of-timer":
-        t[6] = np.nextafter(t[6], -np.inf)
+        t[6] -= tick / 1000 * 1e-4
     elif kind == "load-cell-interrupted-hold":
         y[4] = 3.6
         truth[4] = "below_range"
     else:
         truth[2:7] = ["stuck"] * 5
         if kind == "reversing-pressure-count":
-            options.update(output_low=45, output_high=-35, stuck_tolerance=0.025)
-            y[3:6:2] = [plateau + 0.025, plateau + 0.025]
+            options.update(output_low=45, output_high=-35, stuck_tolerance=0.125)
+            y[3:6:2] = plateau + 0.125
     result = fs.scale_sensor_signal((t, y), **options)
     values = options["output_low"] + (options["output_high"] - options["output_low"]) * (y - 4) / 16
     return True, result["status"] != truth or not np.allclose(result["value"], values, atol=1e-12, rtol=0)
@@ -168,7 +168,7 @@ def _alignment(rng, kind):
     if kind == "negative-clock-origin":
         epoch = -epoch
     xa = epoch + np.arange(35) / rate
-    off = rng.choice([1, 2, 3]) * np.spacing(abs(epoch))
+    off = rng.choice([2, 3, 4]) * np.spacing(abs(epoch))
     xb = xa + off
     ordinary = kind == "ordinary"
     if kind == "late-scan-support":

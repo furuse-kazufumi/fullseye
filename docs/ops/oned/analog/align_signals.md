@@ -25,12 +25,14 @@ Each input is (seconds, value) pairs on its declared clock. Omit missing
 samples so gaps appear as integer steps on that clock. Rates are in Hz.
 Each channel needs an adjacent pair to check the units. Only set
 allow_all_gaps when the units and clock are independently verified.
-Use timestamps in the same physical clock to account for clock drift.
+Use shared seconds from the same physical clock to account for drift.
 The grid starts at the earlier first sample and uses target_rate_hz
 (default the faster input rate). It stops at or before the latest input.
 a_end_offset_s and b_end_offset_s report source time beyond the grid.
 Interpolate linearly only between
-adjacent input samples; outside the supplied timestamps and inside gaps
+adjacent input samples. At a gap or support boundary, a sample within
+one millionth of the channel's sample period plus timestamp rounding
+supplies the value. Other points outside support and inside gaps
 return null plus a false validity flag. This interpolation approximates intersample
 values and performs no anti-alias filtering. For each lowered rate,
 Nyquist risk is reported as alias_risk, band_within_nyquist or unknown
@@ -39,7 +41,8 @@ anti-alias filtering before relying on a downsampled trace.
 欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
 低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
 補間はアンチエイリアス処理を行わず、標本間の値は近似である。
-共通時計の秒単位の時刻を使う。各入力の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
+共通時計の秒単位の時刻を使う。欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
+時刻を一致とみなす。それ以外の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
 
 ## 参考(サンプルデータ・文献)
 
