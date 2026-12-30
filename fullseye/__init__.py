@@ -1832,6 +1832,8 @@ def _namespace_attr_hint(name, namespace):
         hint += " — did you mean " + ", ".join(here) + "?"
     if elsewhere:
         hint += (" Try " if here else " — try ") + ", ".join(elsewhere) + "."
+    if not near:
+        hint += "."
     return hint + f" Search with fullseye.op_find({name!r})."
 
 

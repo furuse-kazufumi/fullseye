@@ -137,9 +137,8 @@ def quat_rotate_point_3d(q, px, py, pz):
     q = _q(q)
     w, x, y, z = q
     if not (w or x or y or z):
-        warnings.warn("quat_rotate_point_3d: a zero quaternion maps the point to the origin in 1.x. "
-                      "2.0.0 will raise ValueError. Pass a unit quaternion for a rotation or return "
-                      "the origin explicitly if that is intended", FutureWarning, stacklevel=2)
+        warnings.warn("quat_rotate_point_3d: a zero quaternion changes in 2.0.0: it will raise ValueError "
+                      "(until then it gives the origin). Pass a unit quaternion.", FutureWarning, stacklevel=2)
     qp = np.array([0.0, px, py, pz])
     r = quat_compose(quat_compose(q, qp), quat_conjugate(q))
     return r[1:]
