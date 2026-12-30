@@ -98130,6 +98130,7 @@
   "extent_signature",
   "false_color_metric",
   "feat_image_vector",
+  "features_accuracy_table",
   "features_orb",
   "features_sift",
   "find_caltab",
