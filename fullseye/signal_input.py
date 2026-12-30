@@ -9,6 +9,7 @@ from importlib.util import find_spec
 import math
 from numbers import Integral, Real
 import re
+from sys import platform
 from threading import TIMEOUT_MAX, Condition, Event, Lock, Thread
 from time import monotonic
 
@@ -271,6 +272,8 @@ class SignalSource:
             if driver is not None:
                 try:
                     driver.close()
+                except SignalInputError as exc:
+                    self._close_error = exc
                 except Exception as exc:
                     self._close_error = SignalInputError(
                         f"signal source {self._source} could not close: {type(exc).__name__}")
@@ -421,6 +424,7 @@ class _Backend:
     opener: str | None
     packages: tuple[tuple[str, str], ...] = ()
     driver: str | None = None
+    platforms: tuple[str, ...] = ()
 
 
 _BACKENDS = {
@@ -430,6 +434,9 @@ _BACKENDS = {
     "modbus": _Backend("modbus"),
     "sound": _Backend("sound", (("sounddevice", "sounddevice"),), "PortAudio"),
     "ni-daqmx": _Backend("ni_daqmx", (("nidaqmx", "nidaqmx"),), "NI-DAQmx driver"),
+    "contec": _Backend("contec", (("caio", "caio.py"),),
+                       "CONTEC API-AIO(WDM) or API-AIO(LNX)", ("win32", "linux")),
+    "interface": _Backend(None, driver="Interface Corporation GPC-3100 (Windows) or GPG-3100 (Linux)"),
     "picoscope": _Backend(None, (("picosdk", "picosdk"),), "PicoSDK driver"),
     "mcc": _Backend(None, (("mcculw", "mcculw"), ("uldaq", "uldaq")), "MCC Universal Library"),
     "labjack": _Backend(None, (("labjack.ljm", "labjack-ljm"),), "LabJack LJM"),
@@ -453,7 +460,8 @@ def capabilities() -> list[dict]:
             return False
 
     return [dict(name=name, implemented=backend.opener is not None,
-                 available=not backend.packages or any(installed(m) for m, _ in backend.packages),
+                 available=(not backend.platforms or platform in backend.platforms) and (
+                     any(installed(m) for m, _ in backend.packages) if backend.packages else backend.driver is None),
                  tested_on_real_hardware=False, packages=[p for _, p in backend.packages],
                  driver=backend.driver) for name, backend in _BACKENDS.items()]
 
@@ -479,7 +487,10 @@ def open_source(name: str, *, block_samples=128, ring_blocks=8, open_timeout=2.0
     backend = _BACKENDS[name]
     if backend.opener is None:
         packages = " or ".join(p for _, p in backend.packages)
-        raise SignalInputError(f"signal source {name} is not implemented. Use {packages} with {backend.driver}")
+        sdk = f"{packages} with {backend.driver}" if packages else backend.driver
+        raise SignalInputError(f"signal source {name} is not implemented. Use {sdk}")
+    if backend.platforms and platform not in backend.platforms:
+        raise SignalInputError(f"signal source {name} requires {backend.driver} on Windows or Linux")
     block_samples = _integer(block_samples, "block_samples", 1, _MAX_RING_BYTES // _BYTES_PER_VALUE)
     ring_blocks = _integer(ring_blocks, "ring_blocks", 1, 1024)
     open_timeout = _timeout(open_timeout, "open_timeout")

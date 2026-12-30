@@ -38,6 +38,12 @@ class _Driver:
         self.rails = rails
 
 
+def contec(size, **options):
+    from ._contec_signal import open_contec
+
+    return open_contec(size, **options)
+
+
 class _RecordingClock:
     def __init__(self, rate, start, realtime):
         if not isinstance(realtime, bool):

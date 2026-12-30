@@ -23,6 +23,8 @@ with open_source("simulated", rate_hz=8, samples=8, block_samples=4,
 | `modbus` | Yes | Built-in TCP client. A physical RTU port also needs `pyserial` | No |
 | `sound` | Yes | `sounddevice` Python package. Requires PortAudio at runtime | No |
 | `ni-daqmx` | Yes | `nidaqmx` Python package. Requires the separate NI-DAQmx driver at runtime | No |
+| `contec` | Yes | Vendor `caio.py` on Windows or Linux. Requires CONTEC API-AIO(WDM) or API-AIO(LNX) at runtime | No |
+| `interface` | No | Interface Corporation [GPC-3100 for Windows][interface-windows] or [GPG-3100 for Linux][interface-linux] | No |
 | `picoscope` | No | `picosdk` | No |
 | `mcc` | No | `mcculw` on Windows or `uldaq` on Linux | No |
 | `labjack` | No | `labjack-ljm` | No |
@@ -36,9 +38,39 @@ The catalogue checks package discovery without opening a device. Driver installa
 - `modbus` takes `address` (zero-based), `rate_hz`, `channels` in contiguous register order and `host` for TCP or a serial `port` and `baudrate` for RTU. Select `kind="input"` or `"holding"`, `unit`, and `signed=True` for signed register words. Every poll is a one-sample block. The rate is the requested polling rate. Device register refresh and host latency can differ from it. For RTU, verify the line configuration and the device's behavior when the port opens.
 - `sound` requires an explicit `device` name or index, `rate_hz` and `channel_count`. Values are normalized full scale. A voltage reading requires a measured calibration. Sound inputs may be AC-coupled and unsuitable for DC measurements.
 - `ni-daqmx` takes `physical_channels` such as `["Dev1/ai0"]`, `rate_hz`, and matching `channels` with raw units `V` or `A`. It configures an analog-input task with those channels, ranges and rate. Check the terminal wiring and current-input mode against the device manual.
+- `contec` takes the registered `device` name, `rate_hz`, `channels` in physical order from `ai0`, and `input_method` (`single-ended`, the default, or `differential`). See the board checklist below.
 
 `raw`, `values` and `overrange` have shape `(samples, channels)`. `SignalChannel` stores raw and converted units and ranges. The shunt uses `I = V/R` and the clamp uses `I = V/(V/A)`. The current loop uses `y = y4 + (I − 4 mA) × (y20 − y4) / (20 mA − 4 mA)`. Values outside its current span are extrapolated and marked. For digitizer backends, a sample at a range endpoint is marked as possible clipping. For CSV, serial and Modbus, a sample strictly outside the declared range is marked. Within-range sensor or ADC faults require independent checks.
 
-Each block identifies its source, rate, first-sample time in seconds and clock source. Replay times are relative to the recording origin unless supplied. Audio, serial and NI timestamps are host monotonic estimates. Modbus timestamps are host receipt times. Cross-device clock synchronization requires an independent reference.
+Each block identifies its source, rate, first-sample time in seconds and clock source. Replay times are relative to the recording origin unless supplied. Audio, serial, NI and CONTEC timestamps are host monotonic estimates. Modbus timestamps are host receipt times. Cross-device clock synchronization requires an independent reference.
 
 `lost_samples` records source gaps or missed polls. `None` marks an unknown count. `dropped_samples` counts additional samples evicted from the ring since the last delivered block. The ring keeps the newest `ring_blocks` up to its fixed sample-memory ceiling. Unpaced replay and simulation run on demand, so a slow consumer can keep every available sample. End of input returns `None`. An explicit device failure can return a terminal empty block with `detail`, and `disconnected` is set when the backend detects loss of the device. Malformed data raises an error. Acquisition is exposed through Python and CLI, with no hardware-source tool registered in MCP. Any future AI opening tool requires a user-configured allowlist of specific sources.
+
+## CONTEC board checklist
+
+1. Install CONTEC's driver and development environment for your board under the vendor terms supplied with that release. Use API-AIO(WDM) on Windows or API-AIO(LNX) on Linux. Put the directory of the installed `caio.py` on `PYTHONPATH`. Find the registered board name in Windows Device Manager, the vendor setting tool, or Linux `config`. Close other applications using the board before opening it. [CONTEC Windows Python module][contec-windows] · [CONTEC Linux Python setup][contec-linux]
+2. Find the analog input pins and the allowed input and common-mode limits in the manual for the exact model. With the signal disconnected, match the board's switches or jumpers to voltage input and choose the correct single-ended or differential wiring. For single-ended input, use the specified analog input and analog common. For differential input, use the manual's positive and negative input pair and follow its reference wiring for a floating source. **Never connect mains directly. Use an isolated sensor rated for the measurement.**
+3. Start with an isolated battery on a voltage input. Measure its voltage with a meter first. Choose a supported voltage range that contains the measured value with headroom and includes both signs if you plan to reverse the battery. Connect the positive lead to the positive signal terminal and the negative lead to the return specified by the manual. Compare the reading and sign with the meter. Use the board's current-input wiring and an appropriate current source when validating current mode. [CAIO range table and per-board jumper settings][contec-range]
+4. Save a JSON config like the example below, replacing the device name, method, range and rate to match the board. Run `python -m fullseye.signal_input_cli read contec --config battery.json`. A channel label names the output column. The list position selects the physical channel, starting at `ai0`. All requested inputs share the same raw range and unit. The driver's converted input values are retained in `raw` in `V` or `mA`.
+5. Send the Fullseye revision, OS, board model, driver version, registered name, wiring/pin list, switch or jumper settings, meter reading, JSON config and the CLI output or full error. For timing or overflow checks, include the requested rate, reported `rate_hz`, `lost_samples`, `dropped_samples` and `detail`.
+
+```json
+{
+  "device": "AIO000",
+  "rate_hz": 100,
+  "input_method": "single-ended",
+  "channels": [{"name": "battery", "raw_unit": "V", "raw_range": [-5, 5]}]
+}
+```
+
+The adapter uses an internal clock, software start and device FIFO with command stop. It returns the rate derived from the driver's sampling-period readback. Each first-sample time is estimated from the host clock at start and the number of scans read. Blocks can contain fewer scans than `block_samples`. A FIFO overflow or other driver status fault ends the stream with a diagnostic and `lost_samples: null`. FIFO overflow concerns missing data. `overrange` concerns the nominal analog range and is evaluated independently. An unsupported range reports the board's current per-channel ranges. For the full set available with your switches or jumpers, see your board manual or the per-model table in CAIO Help. [Windows FIFO example][contec-fifo-win] · [Linux FIFO example][contec-fifo-lnx] · [CAIO status flags][contec-status] · [CAIO error codes][contec-errors]
+
+[contec-windows]: https://help.contec.com/pc-helper/api-tool-wdm/en/mergedProjects/CAIO/tutorial/common/note/Note_Python.htm
+[contec-linux]: https://help.contec.com/pc-helper/api-tool-lnx/en/mergedProjects/CAIO/Tutorial/Creating_Project/create_application.htm
+[contec-range]: https://help.contec.com/pc-helper/api-tool-wdm/en/mergedProjects/CAIO/reference/function_reference/analog_input/range/AioSetAiRangeAll.htm
+[contec-fifo-win]: https://help.contec.com/pc-helper/api-tool-wdm/en/mergedProjects/CAIO/sample_program/VC/Ai/AiSamplingInfiniteDev.htm
+[contec-fifo-lnx]: https://help.contec.com/pc-helper/api-tool-lnx/en/mergedProjects/CAIO/Sample_Program/cpp_cui/ai/ai_sampling_infinite_dev.htm
+[contec-status]: https://help.contec.com/pc-helper/api-tool-wdm/en/mergedProjects/CAIO/reference/function_reference/analog_input/status/AioGetAiStatus.htm
+[contec-errors]: https://help.contec.com/pc-helper/api-tool-wdm/en/mergedProjects/CAIO/reference/Error_code_details.htm
+[interface-windows]: https://www.interface.co.jp/pub/prdc/soft/GPC-3100.htm
+[interface-linux]: https://www5.interface.co.jp/pub/prdc/soft/GPG-3100.htm
