@@ -115,9 +115,11 @@ def test_the_cube_keeps_clear_of_hidden_buttons(person):  # noqa: F811
     show(person)
     for side, corner in (("top", "top_right"), ("top", "top_left"), ("left", "top_left"), ("right", "top_right"), ("bottom", "bottom_left"), ("right", "bottom_right")):
         pick(person, side, "near", "cube " + corner)
-        person.does("windows[1].row.come()")
-        assert person.does("windows[1].bar.isVisible() and not windows[1].place_of(windows[1].row).intersects("
-                           "QtCore.QRect(windows[1].pane._cube.mapTo(windows[1], QtCore.QPoint(0, 0)), windows[1].pane._cube.size()))"), (side, corner)
+        # Come, let the window lay itself out, look: in one request. Between two of them a busy computer can take longer than the buttons stay out (500 ms).
+        seen, covers = person.does("[windows[1].row.come(), QtWidgets.QApplication.processEvents(), [windows[1].bar.isVisible(), windows[1].place_of(windows[1].row).intersects("
+                                   "QtCore.QRect(windows[1].pane._cube.mapTo(windows[1], QtCore.QPoint(0, 0)), windows[1].pane._cube.size()))]][-1]")
+        assert seen, ("the buttons did not come", side, corner)
+        assert not covers, ("the buttons cover the cube", side, corner)
 
 
 def test_the_small_sheet_takes_no_face_and_no_arrow(person):  # noqa: F811
