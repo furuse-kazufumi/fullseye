@@ -1028,8 +1028,9 @@ def _own_otsu(v, a, b):
 def _own_cv_filters(norm, binm):
     """Fullseye implementations of the matching wrapper formulas / 互換演算の自前実装。"""
     from scipy import ndimage as ndi
-
     from gausskern import _gaussian_filter
+
+    connectivity = np.ones((3, 3), dtype=bool)
 
     def side(a):
         return 3 + 2 * int(a * 3)
@@ -1042,10 +1043,17 @@ def _own_cv_filters(norm, binm):
     def gaussian(v, a, b):
         sigma = 0.3 + 2.7 * a
         radius = (round(8 * sigma + 1) | 1) // 2
-        return _gaussian_filter(v, sigma, mode="mirror", radius=radius)
+        return _bs.opencv_spatial_filter(v, _gaussian_filter, sigma, mode="mirror", radius=radius)
+
+    def spatial_laplace(v):
+        return _bs.opencv_spatial_filter(v, ndi.laplace, mode="mirror")
+
+    def laplace_row_order(v):
+        p = np.pad(v, 1, mode="reflect")
+        return p[:-2, 1:-1] + p[1:-1, :-2] - 4 * v + p[1:-1, 2:] + p[2:, 1:-1]
 
     def laplacian(v, a, b):
-        response = np.abs(ndi.laplace(v, mode="mirror"))
+        response = np.abs(spatial_laplace(v))
         if response.size == 0:
             return response
         # Only near norm's floor can summation roundoff change the scaling decision.
@@ -1054,8 +1062,7 @@ def _own_cv_filters(norm, binm):
         if abs(response.max() - 1e-8) <= roundoff:
             # OpenCV's four-neighbour stencil accumulates in row order.
             # OpenCV の四近傍カーネルは行順に加算する。
-            p = np.pad(v, 1, mode="reflect")
-            response = np.abs(p[:-2, 1:-1] + p[1:-1, :-2] - 4 * v + p[1:-1, 2:] + p[2:, 1:-1])
+            response = np.abs(_bs.opencv_spatial_filter(v, laplace_row_order))
         return norm(response)
 
     def scharr(v, a, b):
@@ -1067,16 +1074,22 @@ def _own_cv_filters(norm, binm):
         dy = ndi.correlate1d(dy, (3., 10., 3.), axis=1, mode="mirror")
         return norm(np.abs(dx) + np.abs(dy))
 
+    def median(v, a, b):
+        k = side(a)
+        if v.ndim == 3 and k > 5:
+            v = _bs.opencv_fallback_raster(v, channels=(1, 3, 4))
+        return _bs.opencv_spatial_filter(_u8(v), ndi.median_filter, size=k, mode="nearest").astype(np.float64) / 255
+
     return {
         "cv_adaptive_mean": adaptive_mean,
-        "cv_box": lambda v, a, b: ndi.uniform_filter(v, size=side(a), mode="mirror"),
-        "cv_cc_count": lambda v, a, b: np.float64(ndi.label(binm(v), structure=np.ones((3, 3)))[1]),
+        "cv_box": lambda v, a, b: _bs.opencv_spatial_filter(v, ndi.uniform_filter, size=side(a), mode="mirror"),
+        "cv_cc_count": lambda v, a, b: np.float64(ndi.label(binm(v), structure=connectivity)[1]),
         "cv_gaussian": gaussian,
         "cv_laplacian": laplacian,
-        "cv_median": lambda v, a, b: ndi.median_filter(_u8(v), size=side(a), mode="nearest").astype(np.float64) / 255,
+        "cv_median": median,
         "cv_otsu": _own_otsu,
         "cv_scharr": scharr,
-        "cv_sharpen": lambda v, a, b: np.clip(v - a * ndi.laplace(v, mode="mirror"), 0, 1),
+        "cv_sharpen": lambda v, a, b: np.clip(v - a * spatial_laplace(v), 0, 1),
         "cv_trunc": lambda v, a, b: np.minimum(v, a),
     }
 
@@ -1357,10 +1370,22 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 return _f(np.asarray(v, np.float64), a, b)
             _g.__doc__ = getattr(f, "__doc__", None)
             return _g
-        if not has_cv:
+        if has_cv:
+            ops_out += [Op(n, c, h, i, o, _safe(_f64_first(f), o)) for (n, c, h, i, o, f) in cv]
+        else:
             own = _own_cv_filters(norm, binm)
-            cv = [(n, c, h, i, o, own[n]) for n, c, h, i, o, _ in cv if n in own]
-        ops_out += [Op(n, c, h, i, o, _safe(_f64_first(f), o)) for (n, c, h, i, o, f) in cv]
+
+            def _fallback_first(fn, channels):
+                def run(v, a, b):
+                    v = np.asarray(v, np.float64)
+                    if v.ndim != 2:
+                        v = _bs.opencv_fallback_raster(v, channels=channels)
+                    return fn(v, a, b)
+                run.__doc__ = fn.__doc__
+                return run
+
+            ops_out += [Op(n, c, h, i, o, _safe(_fallback_first(own[n], (1,) if REGION in (i, o) else None), o))
+                        for n, c, h, i, o, _ in cv if n in own]
     except ImportError:
         pass                                              # cv2 absent: documented optional
     except Exception as _e:                               # noqa: BLE001

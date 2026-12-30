@@ -16,7 +16,7 @@ import sys
 
 import numpy as np
 import tilestat as _tilestat
-from backend_safe import _at_least_3, _inpaint_u8
+from backend_safe import _at_least_3, _inpaint_u8, opencv_fallback_raster
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
@@ -1018,7 +1018,10 @@ def _probe_cache_write(key, passed):
 
 def _own_gray_hu1(v, a, b):
     """First intensity-weighted Hu moment, capped at one / 濃淡重み付き第1 Hu モーメントを1で制限する。"""
-    image = np.clip(np.asarray(v, np.float64), 0, 1)
+    image = np.asarray(v, np.float64)
+    if image.ndim != 2:
+        image = opencv_fallback_raster(image, channels=(1,))
+    image = np.clip(image, 0, 1)
     mass = image.sum()
     if mass <= np.finfo(np.float64).eps:
         return 0.0

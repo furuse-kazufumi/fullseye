@@ -582,12 +582,14 @@ def _bilateral(v, a, b):
 
 def _bilateral_tiles(v, ss, sr, radius, *, mode="edge", disk=False):
     """近傍の加算順を保って行帯ごとに処理。 / Filter row bands in the original tap order."""
-    height, width = v.shape
-    padded = np.pad(v, radius, mode=mode)
+    height, width = v.shape[:2]
+    color = v.ndim == 3
+    pad = ((radius, radius), (radius, radius), (0, 0)) if color else radius
+    padded = np.pad(v, pad, mode=mode)
     out = np.empty_like(v)
     rows = min(64, max(1, 131072 // width))
     weight = np.empty((rows, width))
-    product = np.empty_like(weight)
+    product = np.empty((rows, width, v.shape[-1])) if color else np.empty_like(weight)
     total = np.empty_like(weight)
     taps = [(dy, dx, np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)))
             for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)
@@ -603,17 +605,24 @@ def _bilateral_tiles(v, ss, sr, radius, *, mode="edge", disk=False):
         for dy, dx, spatial in taps:
             col = radius - dx
             neighbor = padded[start + radius - dy:end + radius - dy, col:col + width]
-            np.subtract(neighbor, center, out=w)
+            if color:
+                # OpenCV uses one weight based on the sum of channel differences.
+                # OpenCV はチャンネルごとの絶対差の和から一つの重みを求める。
+                np.subtract(neighbor, center, out=p)
+                np.abs(p, out=p)
+                np.sum(p, axis=-1, out=w)
+            else:
+                np.subtract(neighbor, center, out=w)
             np.square(w, out=w)
             np.negative(w, out=w)
             np.divide(w, denom, out=w)
             np.exp(w, out=w)
             np.multiply(w, spatial, out=w)
-            np.multiply(w, neighbor, out=p)
+            np.multiply(w[..., None] if color else w, neighbor, out=p)
             np.add(result, p, out=result)
             np.add(t, w, out=t)
         np.maximum(t, 1e-8, out=t)
-        np.divide(result, t, out=result)
+        np.divide(result, t[..., None] if color else t, out=result)
     return out
 
 

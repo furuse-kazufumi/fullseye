@@ -39,6 +39,7 @@ from fslib import FsValueError
 
 from backend_safe import current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from backend_safe import measurement_notice as measurement
+from backend_safe import opencv_fallback_raster
 from lazy_scipy import ndimage, special
 import gausskern
 from region_axis import binary_contour_mask, isotropic_outline
@@ -782,6 +783,8 @@ def _sh_hough(p):
         x = np.asarray(v, np.float64)
         if kind == "line" and not (_HAS_CV and _HAS_SK):
             _require_finite_image(x, "hough_line_trans")
+            if not _HAS_CV and x.ndim != 2:
+                raise ValueError("The input image `image` must be 2D.")
         edges = _norm(np.hypot(ndimage.sobel(x, 1), ndimage.sobel(x, 0))) > (0.2 + 0.4 * a)
         if kind == "line":
             if _HAS_CV and _HAS_SK:
@@ -802,6 +805,7 @@ def _sh_hough(p):
             radii = np.arange(4, hi, 3)
             return _norm(sktrans.hough_circle(edges, radii).max(0))    # (R,H,W) -> (H,W)
         raise ValueError(kind)
+    fn.opencv_fallback = kind == "line"
     return fn
 
 
@@ -877,9 +881,11 @@ def _sh_diffusion(p):
                 return cv2.bilateralFilter(x.astype(np.float32), 5, sr, ss).astype(np.float64)
             from ops import _bilateral_tiles
 
+            x = opencv_fallback_raster(x, channels=(1, 3))
             _require_finite_image(x, "bilateral_filter")
             return _bilateral_tiles(x, ss, sr, 2, mode="reflect", disk=True)
         raise ValueError(kind)
+    fn.opencv_fallback = kind == "bilateral"
     return fn
 
 
@@ -1261,6 +1267,7 @@ def _sh_geom(p, *, region=False):
             out = cv2.warpPerspective(x.astype(np.float32), M, (w, h), borderMode=cv2.BORDER_REFLECT)
             return np.clip(out.astype(np.float64), 0, 1)
         raise ValueError(kind)
+    fn.opencv_fallback = kind in ("polar", "polar_inv", "projective")
     return fn
 
 
@@ -3717,6 +3724,7 @@ def _deprecated_alias(target, alias, canonical):
         with current_op(alias):
             return target(v, a, b)
     fn.__name__ = alias
+    fn.opencv_fallback = getattr(target, "opencv_fallback", False)
     return fn
 
 
@@ -3744,6 +3752,7 @@ def _rebinarise(fn):
         if isinstance(out, np.ndarray) and out.dtype.kind in "fc":
             return (np.real(out) > 0.5).astype(np.float64)
         return out
+    w.opencv_fallback = getattr(fn, "opencv_fallback", False)
     return w
 
 

@@ -524,6 +524,29 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     return w
 
 
+def opencv_fallback_raster(v, *, channels=None):
+    """Match OpenCV's raster layout / OpenCV と同じ画像の軸構成に揃える。
+
+    OpenCV presents an H×W×1 raster as H×W, and single-channel kernels
+    reject other channel counts. / 1 チャンネル軸は取り除き、単チャンネル
+    専用の演算では他のチャンネル数を受け付けない。
+    """
+    if v.ndim == 2:
+        return v
+    if v.ndim == 3 and v.shape[-1] == 1:
+        return v[..., 0]
+    if v.ndim != 3 or v.shape[-1] == 0 or (channels and v.shape[-1] not in channels):
+        expected = f"an image with channel count in {channels}" if channels else "an HxW or HxWxC image"
+        raise ValueError(f"Expected {expected}, got shape {v.shape}")
+    return v
+
+
+def opencv_spatial_filter(v, fn, *args, **kwargs):
+    """Apply a spatial kernel to each channel / 空間フィルターをチャンネルごとに適用する。"""
+    if v.ndim == 2:
+        return fn(v, *args, **kwargs)
+    return np.stack([fn(plane, *args, **kwargs) for plane in np.moveaxis(v, -1, 0)], axis=-1)
+
 
 def _inpaint_u8(image, mask, method):
     """``cv2.inpaint`` (半径 3) の入口。1 画素幅の画像は 3 本に並べて真ん中を返す。

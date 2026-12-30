@@ -7,6 +7,7 @@ morphology, the Laplacian-variance focus measure, and a FAST keypoint count.
 from __future__ import annotations
 
 import numpy as np
+from backend_safe import opencv_fallback_raster, opencv_spatial_filter
 from lazy_optional import lazy_module, module_available
 
 # This backend is the OpenCV operator family.
@@ -78,6 +79,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         if not has_cv:
             from scipy.ndimage import binary_hit_or_miss
 
+            if m.ndim != 2:
+                m = opencv_fallback_raster(m, channels=(1,))
             return binary_hit_or_miss(m, ker == 1, ker == -1).astype(np.float64)
         return (
             cv2.morphologyEx(
@@ -102,7 +105,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         if not has_cv:
             from scipy.ndimage import laplace
 
-            lv = float(laplace(np.clip(np.asarray(v, np.float64), 0, 1), mode="mirror").var())
+            x = np.clip(np.asarray(v, np.float64), 0, 1)
+            response = (laplace(x, mode="mirror") if x.ndim == 2
+                        else opencv_spatial_filter(opencv_fallback_raster(x), laplace, mode="mirror"))
+            lv = float(response.var())
         else:
             lv = float(cv2.Laplacian(np.clip(np.asarray(v, np.float64), 0, 1), cv2.CV_64F).var())
         return np.float64(min(1.0, lv * 20))          # focus / blur measure

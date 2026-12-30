@@ -31,6 +31,7 @@ import os
 import numpy as np
 from lazy_scipy import ndimage
 import tilestat as _tilestat
+from backend_safe import opencv_fallback_raster
 from lazy_optional import lazy_module, module_available
 
 # OpenCV is optional for this backend. / この backend の OpenCV は任意依存。
@@ -160,8 +161,8 @@ def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demos
     if not _HAS_CV:
         from gfx2d import raw_demosaic_bilinear
 
-        raw = np.asarray(v, dtype=np.float64)
-        if raw.ndim != 2 or not raw.size or not np.isfinite(raw).all():
+        raw = opencv_fallback_raster(np.asarray(v, dtype=np.float64), channels=(1,))
+        if not raw.size or not np.isfinite(raw).all():
             raise ValueError("cfa_to_rgb: expected a nonempty finite 2-D Bayer frame")
         h, w = raw.shape
         if min(h, w) < 3:
@@ -244,6 +245,11 @@ def _trans_to_rgb(v, a, b):                       # color -> color : HSV -> RGB 
     c = _rgb_u8(v)
     out = cv2.cvtColor(c, cv2.COLOR_HSV2RGB) if _HAS_CV else _hsv_u8_to_rgb_numpy(c)
     return out.astype(np.float64) / 255.0
+
+
+_cfa_to_rgb.opencv_fallback = True
+_trans_from_rgb.opencv_fallback = True
+_trans_to_rgb.opencv_fallback = True
 
 
 def _linear_trans_color(v, a, b):                 # color -> color : 3x3 channel mixing matrix
