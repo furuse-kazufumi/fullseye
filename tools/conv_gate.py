@@ -1,7 +1,7 @@
 """出荷演算子の網羅と結果の指紋を検査する。Check shipped operator coverage and results.
 
---check-call-contracts は 1.4.0 の呼び出し契約を調べる。全演算の答えは別の門で照合する。
-The fast call-contract gate checks the 1.4.0 signatures and a small set of calls.
+--check-call-contracts は 1.4.2 の呼び出し契約を調べる。全演算の答えは別の門で照合する。
+The fast call-contract gate checks the 1.4.2 signatures and a small set of calls.
 Use tools.conv_answers for the release answer comparison.
 
 全件の計測は別途実行して照合する。Compare full capture pairs separately with
@@ -254,7 +254,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Check shipped operator coverage and fingerprints.")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--check-call-contracts", "--check-fast", dest="check_contracts", action="store_true",
-                       help="check 1.4.0 call contracts only (answer gate: tools.conv_answers)")
+                       help="check 1.4.2 call contracts only (answer gate: tools.conv_answers)")
     modes.add_argument("--capture-call-contracts", "--capture-fast", dest="capture_contracts", type=Path,
                        metavar="OUTPUT", help="capture the small call-contract corpus from this checkout")
     modes.add_argument("--silent-diff", type=Path, nargs=2, metavar=("BASE", "HEAD"), help="compare full JSONL captures")

@@ -680,7 +680,7 @@ jobs:
           pip uninstall -y opencv-python
           pip install "opencv-contrib-python>=4.8.1.78"
           python -c "import torch, kornia, mahotas, cv2; print(torch.__version__, cv2.__version__); assert hasattr(cv2, 'xfeatures2d')"
-      - name: Check 1.4.0 call contracts
+      - name: Check 1.4.2 call contracts
         timeout-minutes: 1
         env:
           FULLSEYE_NO_SHORTCUTS: "1"

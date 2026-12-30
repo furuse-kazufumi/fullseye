@@ -4,7 +4,7 @@ Use the resolved operator, bindings and effective policy. A runtime notice uses 
 
 ## Call contracts and release answers
 
-`python -m tools.conv_gate --check-call-contracts` checks call contracts against the 1.4.0 pin. It reports the number and share of shipped IDs whose Python bodies execute during the small call corpus. The denominator includes registry, n-ary, typed ledger, algorithm, fslib and realrun IDs. Aliases sharing an executed body count separately. Use the release gate for answer changes.
+`python -m tools.conv_gate --check-call-contracts` checks call contracts against the 1.4.2 pin. It reports the number and share of shipped IDs whose Python bodies execute during the small call corpus. The denominator includes registry, n-ary, typed ledger, algorithm, fslib and realrun IDs. Aliases sharing an executed body count separately. Use the release gate for answer changes.
 
 Master CI runs the answer gate before tagging. It checks out the highest reachable stable release tag from a prior commit and compares two trusted source trees in the same Python environment. The gate builds inputs in a fresh case folder and replays the same bytes in the other tree's case folder. It compares values, dtypes, shapes, fields, refusals and generated file contents. Integer and label values are exact. Float and complex components use a relative tolerance of `2.3e-10` with zero absolute tolerance, preserving NaN locations, infinity and signed zero. Documented wall-clock fields in `inspection_dataset` retain their field and type checks. The `select_rows` snapshot uses the public selection and its explanations.
 
