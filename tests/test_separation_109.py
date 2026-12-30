@@ -1,4 +1,5 @@
 """Robot-to-person distance from depth cameras, never calling hidden space free (R109 I)."""
+import inspect
 import json
 import textwrap
 import math
@@ -748,7 +749,8 @@ def test_advice_against_filling():
 
 
 def test_example_in_the_help_runs_and_draws(capsys):
-    text = separation.separation_check.__doc__.split("Example / 最初の例:")[1].split("    Pass raw depth.")[0]
+    # Python 3.13 and later take the common indent out of __doc__; inspect.getdoc gives the same text in every version.
+    text = inspect.getdoc(separation.separation_check).split("Example / 最初の例:")[1].split("\nPass raw depth.")[0]
     space = {}
     exec(textwrap.dedent(text.strip("\n")), space)
     assert space["result"]["status"] == "nothing_found_nearer" and "nearer than S" in capsys.readouterr().out

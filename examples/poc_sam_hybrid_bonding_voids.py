@@ -90,7 +90,7 @@ F_POD = (150e6, 200e6, 300e6)
 LABELS = ("誘電体", "Cu パッド", "ボイド(誘電体)", "ボイド(パッドの上)")
 
 
-WORK = figs.WorkLimit(typical=272, like="spectra")      # 所要の門(手元の実測。基準の計算の何回分か)
+WORK = figs.WorkLimit(typical=492, like="spectra")      # 所要の門。Linux の実測 492。Windows は 272
 
 
 def check(ok, label, detail=""):
