@@ -407,6 +407,8 @@ SCALAR_CONTAINER = {"form": "scalar", "shape": (), "elem": None, "role": "scalar
 
 #: 署名の既定値から形を推定できない配列引数 / Array parameters whose shape cannot be inferred from their defaults.
 _ARRAY_PARAM_CONTAINERS = {
+    ("waveform_edges", "clip_limits"): dict(
+        SCALAR_CONTAINER, form="vector", shape=(2,), elem="number", role="range", labels=["lower", "upper"]),
     ("measure_curved_width", "centerline"): dict(
         SCALAR_CONTAINER, form="matrix", shape=(None, 2), elem="number", role="points"),
     ("measure_curved_width", "mask"): dict(

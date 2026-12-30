@@ -10,6 +10,22 @@
   "hi": "हिन्दी"
  },
  "strings": {
+  "雑音は区間を広げる。一致する遷移は平均し、不一致の遷移は repeatability の個別結果を読む。ADC の飽和端が既知なら clip_limits で指定する。": {
+   "en": "Noise widens intervals. Agreeing edges are averaged. Read individual results in repeatability when edges disagree. Specify known ADC saturation limits with clip_limits.",
+   "zh": "噪声会扩大区间。相符的边沿取平均，边沿不一致时查看 repeatability 中的各项结果。用 clip_limits 指定已知的 ADC 饱和上下限。",
+   "tw": "雜訊會擴大區間。相符的邊緣取平均，邊緣不一致時請查看 repeatability 中的個別結果。用 clip_limits 指定已知的 ADC 飽和上下限。",
+   "ko": "잡음은 구간을 넓힙니다. 일치하는 에지는 평균을 내고, 일치하지 않으면 repeatability에서 개별 결과를 확인하세요. 알려진 ADC 포화 한계는 clip_limits로 지정하세요.",
+   "de": "Rauschen verbreitert die Intervalle. Übereinstimmende Flanken werden gemittelt. Bei abweichenden Flanken stehen die Einzelergebnisse in repeatability. Geben Sie bekannte ADC-Sättigungsgrenzen mit clip_limits an.",
+   "hi": "शोर से अंतराल चौड़े होते हैं। मेल खाने वाले किनारों का औसत लिया जाता है। अलग-अलग किनारों के परिणाम repeatability में देखें। ADC की ज्ञात संतृप्ति सीमाएँ clip_limits से दें।"
+  },
+  "周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。": {
+   "en": "The approximate joint 95% bounds for frequency and fundamental amplitude account for residual degrees of freedom, lag-one correlation and detectable quantization. Assess sample clock error separately.",
+   "zh": "频率和基波幅度的近似联合 95% 区间考虑残差自由度、一阶自相关和可识别的量化误差。请另行评估采样时钟误差。",
+   "tw": "頻率與基波振幅的近似聯合 95% 區間納入殘差自由度、一階自相關及可辨識的量化誤差。請另外評估取樣時脈誤差。",
+   "ko": "주파수와 기본파 진폭의 근사 동시 95% 구간은 잔차 자유도, 시차 1의 자기상관, 식별 가능한 양자화 오차를 반영합니다. 샘플링 클록 오차는 별도로 평가하세요.",
+   "de": "Die gemeinsamen 95-%-Näherungsintervalle für Frequenz und Grundtonamplitude berücksichtigen die Freiheitsgrade der Residuen, deren Korrelation bei Verzögerung eins und erkennbare Quantisierung. Bewerten Sie den Fehler des Abtasttakts separat.",
+   "hi": "आवृत्ति और मूल आयाम के संयुक्त अनुमानित 95% अंतराल में अवशेष की स्वतंत्रता की कोटियाँ, एक नमूना पीछे का सहसंबंध और पहचानी गई क्वांटीकरण त्रुटि शामिल हैं। नमूनाकरण घड़ी की त्रुटि अलग से आँकें।"
+  },
   "ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。": {
    "en": "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, where separate grids can turn quantization differences into false alarms.",
    "zh": "在 ADC 计数分辨率下进行合格判定时，请使用一致的采样网格。使用不同的采样网格时，量化差异可能引发误报。",

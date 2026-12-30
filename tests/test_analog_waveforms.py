@@ -97,8 +97,10 @@ def test_edges_slow_ramp_irregular_clock_and_short_pulses():
             assert result[name]["value"] == pytest.approx(expected, abs=1e-12)
     short = np.r_[np.zeros(8), np.ones(3), np.zeros(8)]
     assert fs.waveform_edges((t[:short.size], short))["width"]["value"] == pytest.approx(0.003)
+    rare = np.pad(short, 90)
+    assert fs.waveform_edges((t[:rare.size], rare))["width"]["value"] == pytest.approx(0.003)
     for bad in (np.delete(short, 8), np.delete(short, [8, 9]),
-                np.pad(short, 90), y + np.linspace(0, 1, y.size), np.r_[short, np.nan]):
+                y + np.linspace(0, 1, y.size), np.r_[short, np.nan]):
         with pytest.raises(ValueError, match="state|plateau|non-finite"):
             fs.waveform_edges((t[:bad.size], bad))
 

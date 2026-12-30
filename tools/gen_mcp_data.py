@@ -53,13 +53,12 @@ CARD_SUMMARIES = {
 CARD_CAUTIONS = {
     "waveform_edges": [
         "Requires two sustained plateaus. Short ringing excursions do not count as edges.",
-        "Capture longer, quieter dwells or isolate transitions if the states are unclear.",
-        "Ramp retreats widen crossing bounds. Resolved ADC codes contribute their step to level uncertainty.",
+        "Capture both levels through the full transition. A precursor can widen crossing bounds.",
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
         "Competing bases and strong nonstationary residuals can cause refusal. Weak interference can still bias the fit.",
-        "Near Nyquist the interval includes numerical uncertainty. If it reaches Nyquist, sample faster or capture longer.",
+        "Near Nyquist the interval includes numerical uncertainty and can reach the sampling boundary.",
         "Collisions at aliases, DC or Nyquist have null amplitudes.",
         "THD needs a measurable fundamental. Supply fundamental_hz for subperiod records or a weaker fundamental.",
     ],

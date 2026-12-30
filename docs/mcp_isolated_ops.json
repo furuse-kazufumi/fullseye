@@ -94516,6 +94516,13 @@
      "required": false,
      "unit": null,
      "default": 0.05
+    },
+    {
+     "name": "clip_limits",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
     }
    ],
    "example": {

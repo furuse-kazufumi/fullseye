@@ -19,6 +19,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
+周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。
+
 Fit sampled harmonics and distortion for fractional periods. / 非整数周期の高調波とひずみを測る。
 
 Pass a finite uniformly sampled signal and its rate in Hz. By default
@@ -40,21 +42,26 @@ fitted sinusoids. SINAD uses harmonic power plus residual power.
 ENOB is sine-referred (SINAD_dB - 1.7609) / 6.0206. DC is excluded.
 A fundamental indistinguishable from residual noise or numerical
 roundoff raises ValueError. Infinite ratios are returned as null.
-Frequency and amplitude intervals
-are approximate 95% bounds under independent, constant-variance
-Gaussian residual noise. Near Nyquist the intervals also allow for
-numerical phase error amplified by conditioning. An estimated interval
-reaching Nyquist is refused. A prominent coherent residual unexplained
-by higher integer orders raises ValueError. This diagnostic can miss
-weak interharmonics, slow chirps, close tones, transients and aliases.
-Truncated harmonic fits can leave higher-order power in the residual.
+The frequency and fundamental amplitude have approximate joint 95%
+bounds for a stationary harmonic with white or approximately AR(1)
+Gaussian residuals. Other amplitude bounds are pointwise. The
+intervals use the residual degrees of freedom and measured lag-one
+correlation. Resolved ADC quantization can add uncertainty for
+undithered data. Near Nyquist the bounds include numerical phase
+error and can reach the sampling boundary. They are conditional on
+the supplied sample rate, which does not measure clock error.
+A prominent coherent residual after accounting for residual colour
+and higher integer orders indicates that the stationary model
+cannot describe the record. The check can miss weak interference,
+slow chirps, close tones, transients and aliases.
 最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
 最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
 全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
 帯域端や折り返しの近くでは探索域を広げ、同程度に適合する異なる基本波があれば拒否する。
-ナイキスト付近では位相計算の丸め誤差も含め、推定範囲がナイキストに達した場合は拒否する。
-折り返し先が衝突する成分は識別できない。区間は独立な等分散ガウス雑音での近似。
-定常な整数次で説明できない強い残差は拒否するが、弱い妨害でも推定は偏りうる。
+周波数と基本波振幅は、定常な白色または近似的な AR(1) 残差の下で同時95%の近似区間。
+残差の自由度、隣接相関、残る量子化誤差を区間に含める。時刻基準の誤差は別途評価する。
+ナイキスト付近の区間には位相の丸め誤差も含める。折り返し先が衝突する成分は識別できない。
+整数次と残差相関で説明できない強い成分は定常モデルの範囲外。弱い妨害でも推定は偏りうる。
 
 ## 参考(サンプルデータ・文献)
 

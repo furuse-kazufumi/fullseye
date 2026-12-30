@@ -57,6 +57,10 @@ def test_cards_agree_with_executed_measurements(mcp, tmp_path):
         samples, params = opassist.sample_input(name)
         if name == "waveform_envelope_check":
             params["adc_step"] = 0.125
+        if name == "waveform_edges":
+            params["clip_limits"] = [-100, 100]
+            spec = next(p for p in opassist.param_spec(name) if p["name"] == "clip_limits")
+            assert spec["container"]["shape"] == (2,)
         assert params.keys() <= {parameter["name"] for parameter in card["parameters"]}
         handles = []
         for sample, kind in zip(samples, kinds, strict=True):
@@ -88,6 +92,12 @@ def test_sensor_card_reports_floating_open_wire_limit_at_default_budget(mcp):
 
 
 @pytest.mark.parametrize(("name", "review_sentence"), [
+    ("waveform_edges",
+     "Noise widens intervals. Agreeing edges are averaged. Read individual results in repeatability when edges disagree. "
+     "Specify known ADC saturation limits with clip_limits."),
+    ("waveform_harmonics",
+     "The approximate joint 95% bounds for frequency and fundamental amplitude account for residual degrees of freedom, "
+     "lag-one correlation and detectable quantization. Assess sample clock error separately."),
     ("waveform_envelope_check",
      "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, "
      "where separate grids can turn quantization differences into false alarms."),

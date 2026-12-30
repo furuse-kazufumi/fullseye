@@ -4,11 +4,11 @@
 from __future__ import annotations
 
 import math
-from statistics import NormalDist
+from typing import NamedTuple
 
 import numpy as np
 
-from analog_records import _CLOCK_PRECISION_REASON, _axis_steps, _bounded_minimum, _clock_is_coarse, _pairs, _positive
+from analog_records import _CLOCK_PRECISION_REASON, _axis_steps, _bounded_minimum, _clock_is_coarse, _pairs, _positive, _scalar
 from backend_safe import require_int_param
 
 __all__ = ["waveform_edges", "waveform_harmonics"]
@@ -20,14 +20,39 @@ def _estimate(value, error):
     return dict(value=float(value), lower=float(value - error), upper=float(value + error))
 
 
-def _summarize(items):
-    if not items:
-        return None
-    return dict(zip(("value", "lower", "upper"), np.median(items, axis=0).tolist(), strict=True))
+class _Timing(NamedTuple):
+    value: float
+    se: float
+    early: float
+    late: float
 
 
 def _distance(later, earlier):
-    return (later[0] - earlier[0], later[1] - earlier[2], later[2] - earlier[1])
+    return _Timing(later.value - earlier.value, math.hypot(later.se, earlier.se),
+                   later.early + earlier.late, later.late + earlier.early)
+
+
+def _timing_bounds(value, se, early, late, limit):
+    return dict(value=float(value), lower=float(max(0, value - 3 * se - early)),
+                upper=float(min(limit, value + 3 * se + late)))
+
+
+def _combine_events(items, limit):
+    """Pool agreeing events and retain the between-event spread. / 一致する事象を統合し、事象間のばらつきも残す。"""
+    if not items:
+        return None, None
+    starts, timings = zip(*items, strict=True)
+    values, errors, early, late = np.asarray(timings).T
+    count = len(items)
+    events = [dict(time=float(start), **_timing_bounds(*timing, limit))
+              for start, timing in items]
+    spread = float(np.std(values, ddof=1)) if count > 1 else None
+    se = max(float(np.linalg.norm(errors) / count), (spread or 0) / math.sqrt(count))
+    agreement = np.max(values - 3.5 * errors - early) <= np.min(values + 3.5 * errors + late)
+    stats = dict(events=events, spread=spread, standard_error=se if agreement else None,
+                 reason=None if agreement else "The observed edges disagree beyond their timing uncertainties.")
+    summary = _timing_bounds(values.mean(), se, early.mean(), late.mean(), limit) if agreement else None
+    return summary, stats
 
 
 def _cross(t, y, i, threshold, noise):
@@ -39,107 +64,227 @@ def _cross(t, y, i, threshold, noise):
     return when, t[i] - delta, t[i + 1] + delta
 
 
-def _levels(y):
-    """Require two narrow, repeatedly sampled plateaus. / 二つの狭い安定領域を要求する。"""
-    low, high = np.quantile(y, [0.1, 0.9])
-    span = high - low
-    if not np.isfinite(span) or span <= 0:
-        raise ValueError("waveform_edges: no two clear states; record both levels of the pulse")
-    states, noise = [], []
-    for seed in (low, high):
-        mask = np.abs(y - seed) <= 0.12 * span
-        if mask.sum() < max(3, 0.08 * y.size) or not np.any(mask[:-2] & mask[1:-1] & mask[2:]):
-            raise ValueError("waveform_edges: no well-sampled plateaus; capture longer dwells or sample faster")
-        values = y[mask]
-        centre = np.median(values)
-        spread = 1.4826 * np.median(np.abs(values - centre))
-        if spread > 0.018 * span:
-            raise ValueError("waveform_edges: no two clear states above the plateau noise; reacquire with less noise")
-        states.append(centre)
-        noise.append(spread)
-    return (*states, *noise)
+def _lag1(residual, adjacent=None):
+    """Estimate correlation on adjacent samples only. / 隣り合う標本だけで相関を推定する。"""
+    left, right = residual[:-1], residual[1:]
+    if adjacent is not None:
+        left, right = left[adjacent], right[adjacent]
+    energy = (left @ left + right @ right) / 2
+    return float(np.clip((left @ right) / energy, -.99, .99)) if energy > 0 else 0.0
 
 
-def _code_step(y, swing):
+def _code_step(y, swing, minimum=0.0):
     """Detect a shared lattice in several ADC codes. / 複数の ADC コードに共通する刻みを検出する。"""
     values = np.unique(y)
-    if not 4 <= values.size <= 129:
+    if not 4 <= values.size:
         return 0.0
     offsets = values - values[0]
     smallest = np.min(np.diff(values))
     rounding = 8 * np.finfo(float).eps * np.max(np.abs(values))
-    for divisor in range(1, int(min(128, 128 * (smallest / swing))) + 1):
-        codes = np.rint(offsets / (smallest / divisor))
-        step = offsets[-1] / codes[-1]
-        if step > rounding and np.all(np.abs(offsets - codes * step) <= rounding):
+    if not np.isfinite(offsets[-1]) or smallest < max(minimum, swing / 65536):
+        return 0.0
+    divisors = np.arange(1, int(min(128, 65536 * (smallest / swing))) + 1)
+    steps = offsets[-1] / np.rint(offsets[-1] / smallest * divisors)
+    probe = offsets[[1, values.size // 2, -2], None]
+    possible = np.all(np.abs(probe - np.rint(probe / steps) * steps) <= rounding, axis=0)
+    for step in steps[possible & (steps > rounding) & (steps >= minimum)]:
+        if np.all(np.abs(offsets - np.rint(offsets / step) * step) <= rounding):
             return step
     return 0.0
 
 
-def _plateau_anchors(normalized, sigma):
-    """Confirm sustained states and reject ambiguous dwell levels. / 持続する状態を確認し曖昧な台地を拒否する。"""
-    high = normalized >= 0.5
-    near_low = np.abs(normalized) <= 0.08
-    near_high = np.abs(normalized - 1) <= 0.08
-    if (3 * np.count_nonzero(near_low) < 2 * np.count_nonzero(~high)
-            or 3 * np.count_nonzero(near_high) < 2 * np.count_nonzero(high)):
-        raise ValueError("waveform_edges: too much of either state lies outside its plateau; record longer stable dwells")
-    if normalized.size >= 4:
-        windows = np.lib.stride_tricks.sliding_window_view(normalized, 4)
-        middle = np.all((windows > 0.12) & (windows < 0.88), axis=1)
-        if np.any(np.ptp(windows[middle], axis=1) <= max(0.005, 2 * sigma)):
-            raise ValueError("waveform_edges: an intermediate plateau makes the states ambiguous; capture each transition separately")
-    confirmed = np.zeros(normalized.size, dtype=bool)
-    for mask in (near_low, near_high):
-        centers = mask[:-2] & mask[1:-1] & mask[2:]
-        confirmed[:-2] |= centers
-        confirmed[1:-1] |= centers
-        confirmed[2:] |= centers
-    return np.flatnonzero(confirmed)
+def _plateau_anchors(z):
+    """Bracket transitions by runs at each end of the swing. / 振幅の両端で連続する標本から遷移を挟む。"""
+    confirmed = np.zeros(z.size, dtype=bool)
+    for mask in (z < .23, z > .77):
+        runs = mask[:-2] & mask[1:-1] & mask[2:]
+        confirmed[:-2] |= runs
+        confirmed[1:-1] |= runs
+        confirmed[2:] |= runs
+    anchors = np.flatnonzero(confirmed)
+    states = z[anchors] > .5
+    changes = np.flatnonzero(states[:-1] != states[1:])
+    if not changes.size:
+        raise ValueError("waveform_edges: no transition between sampled plateau states; capture both levels of the full pulse")
+    return anchors, states, changes
 
 
-def waveform_edges(pairs, *, settling_fraction: float = 0.05):
+def _ramp(t, z, start, end, noise, code):
+    """Fit a locally linear ramp clipped at its two plateau levels. / 両台地で区切った局所直線ランプを当てはめる。"""
+    stop = end + 1
+    time = t[start:stop] - t[start]
+    y = z[start:stop]
+    duration = time[-1] / .6
+    midpoint = time[-1] / 2
+    for _ in range(5):
+        # Select samples predicted to be inside the ramp, independent of their measured values.
+        # 観測値によらずモデル上でランプ内にある標本を選ぶ。
+        inside = np.abs(time - midpoint) < duration * .5
+        x, v = time[inside], y[inside]
+        if x.size < 2:
+            return None
+        centre = x.mean()
+        dx = x - centre
+        sxx = dx @ dx
+        slope = (dx @ v) / sxx
+        if slope <= 0:
+            return None
+        duration = 1 / slope
+        mean = v.mean()
+        midpoint = centre + (.5 - mean) * duration
+        model = (time - midpoint) * slope + .5
+        if np.array_equal(inside, (model > 0) & (model < 1)):
+            break
+    residual = y - np.clip(model, 0, 1)
+    if (np.max(np.abs(residual)) > 4 * noise + code + .01
+            or not -.35 * duration <= midpoint <= time[-1] + .35 * duration):
+        return None
+    return t[start] + centre, mean, duration, x.size, sxx
+
+
+def _plateau_stats(z, indices):
+    """Measure the state and its effective number of samples. / 状態と実効標本数を求める。"""
+    values = z[indices]
+    centre = np.median(values)
+    mad = np.median(np.abs(values - centre))
+    # Discard ramp remnants and resolved ringing, keeping the body of each dwell.
+    # ランプの端と明瞭なリンギングを除き、台地の本体を残す。
+    keep = np.abs(values - centre) <= max(.025, 7 * mad)
+    indices, values = indices[keep], values[keep]
+    level = values.mean()
+    residual = values - level
+    noise = math.sqrt(float(residual @ residual) / max(1, values.size - 1))
+    rho = _lag1(residual, np.diff(indices) == 1)
+    effective = max(1., values.size * (1 - max(rho, 0)) / (1 + max(rho, 0)))
+    return level, noise, dict(samples=int(values.size), lag1_correlation=rho, effective_samples=effective), indices
+
+
+def _has_flat_dwell(z, starts, stops):
+    """Look for a flat dwell when the record is smooth enough to resolve curvature. / 曲率を識別できる滑らかな記録で平坦な滞留を探す。"""
+    for start, stop in zip(starts, stops, strict=True):
+        values = z[start:stop]
+        if values.size < 7:
+            return True
+        curvature = np.median(np.abs(np.diff(values, n=2)))
+        windows = np.lib.stride_tricks.sliding_window_view(values, 7)
+        if np.any(np.ptp(windows, axis=1) <= max(.005, 4 * curvature)):
+            return True
+    return False
+
+
+def _edge_crossings(t, z, start, end, right_anchor, dwell_start, dwell_stop, noise, rho, level_error, adc):
+    """Estimate edge crossings and preserve unresolved shape or precursor uncertainty. / 交点を推定し形状や先行波の不確かさを残す。"""
+    model = _ramp(t, z, start, end, noise, adc)
+    if model is not None:
+        centre, mean, duration, count, sxx = model
+        inflated = noise * math.sqrt((1 + rho) / (1 - rho))
+        fixed = duration * (level_error + adc / 2) + 8 * math.ulp(float(centre))
+        crossings = []
+        for q in (.1, .5, .9):
+            offset = (q - mean) * duration
+            se = inflated * duration * math.sqrt(1 / count + offset ** 2 / sxx)
+            crossings.append(_Timing(centre + offset, se, fixed, fixed))
+        duration_se = inflated * duration ** 2 * .8 / math.sqrt(sxx)
+        transition = _Timing(.8 * duration, duration_se, 1.6 * fixed, 1.6 * fixed)
+    else:
+        start = min(start, dwell_start)
+        section = z[start:max(end + 1, dwell_stop)]
+        origins = np.flatnonzero(section[:right_anchor - start] <= .1)
+        entry = int(origins[-1]) if origins.size else 0
+        crossings = []
+        for q in (.1, .5, .9):
+            across = np.flatnonzero((section[entry:-1] <= q) & (section[entry + 1:] >= q)
+                                    & (section[entry + 1:] > section[entry:-1]))
+            if not across.size:
+                return None
+            k = start + entry + across[0]
+            value, lower, upper = _cross(t, z, k, q, 3 * noise + level_error + adc / 2)
+            crossings.append(_Timing(value, 0., value - lower, upper - value))
+        transition = _distance(crossings[-1], crossings[0])
+    # An excursion must clear the noise band and retreat before the selected start.
+    # 先行波は雑音幅を超えた後、選んだ開始点の前までに戻る必要がある。
+    before = np.searchsorted(t, crossings[0].value)
+    history = z[dwell_start:before]
+    peaks = np.flatnonzero(history > .1 + 3 * noise + adc)
+    if peaks.size and np.min(history[peaks[0]:], initial=1.) < .1 - 3 * noise - adc:
+        below = np.flatnonzero(z[dwell_start:dwell_start + peaks[0]] < .1)
+        earlier = dwell_start + (below[-1] if below.size else 0)
+        transition = transition._replace(late=max(transition.late, crossings[0].value - t[earlier]))
+        if np.max(history) > .9 + 3 * noise + adc:
+            # A precursor that reached both thresholds is also a possible width boundary.
+            # 両しきい値に達した先行波は幅の境界候補にもなる。
+            mid = crossings[1]
+            crossings[1] = mid._replace(early=max(mid.early, mid.value - t[earlier]))
+    return (*crossings, transition)
+
+
+def _settling(t, z, start, stop, band, noise_radius):
+    """Bound the final observed entry into the settling band. / 整定帯への最後の進入時刻を囲む。"""
+    start = max(0, start)
+    if stop - start < 4:
+        return None
+    deviation = np.abs(z[start:stop] - 1)
+    certain_out = np.flatnonzero(deviation > band + noise_radius)
+    last_out = start + (certain_out[-1] if certain_out.size else 0)
+    if last_out + 3 >= stop:
+        return None
+    nominal_out = np.flatnonzero(deviation > band)
+    j = start + (nominal_out[-1] if nominal_out.size else 0)
+    if j + 3 < stop and nominal_out.size:
+        threshold = 1 + math.copysign(band, z[j] - 1)
+        value, lower, upper = _cross(t, z, j, threshold, noise_radius)
+        uncertain = np.flatnonzero(deviation + noise_radius > band)
+        if uncertain.size:
+            upper = max(upper, t[min(stop - 1, start + uncertain[-1] + 1)])
+        return _Timing(value, 0., value - min(t[last_out], lower), upper - value)
+    return _Timing(t[last_out + 1], 0., t[last_out + 1] - t[last_out], t[stop - 1] - t[last_out + 1])
+
+
+def waveform_edges(pairs, *, settling_fraction: float = 0.05,
+                   clip_limits: tuple[float, float] | None = None):
     """Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
-    Use increasing (seconds, level) pairs and sampled, quiet low/high
-    plateaus. Level estimates are medians near the outer deciles. Each
-    plateau must dominate its half of the signal and an edge must connect
-    runs of at least three plateau samples. Short ringing excursions do
-    not count as edges. Four near-level samples away from either state
-    can indicate an ambiguous intermediate plateau. Shorter dwells can
-    remain unresolved. If a ramp retreats below 10% before reaching 90%,
-    the transition bounds include the earlier start.
-    Rise and fall are the 10–90% and 90–10% transition durations. High width is
-    rising-to-falling 50%, period is rising-to-rising 50%, and duty is width
-    divided by the enclosing period. Positive overshoot and undershoot are
-    peak excess fractions of the state swing. Settling is from 50% to final
-    entry into the destination level ± settling_fraction of the swing.
-    Peak and settling searches stop halfway to the following 50% edge or
-    at the record end. Settling requires at least three in-band samples
-    after entry and a tolerance above the estimated noise.
+    Pass increasing (seconds, level) pairs. An edge connects runs of at
+    least three samples at each plateau. Pool plateau samples across the
+    record after identifying ramps and ringing. Adjacent noise correlation
+    sets the effective sample count in plateau_noise. Fit the nearby ramp
+    samples where locally linear and retain the crossing brackets when
+    the shape cannot be fit. An earlier ramp attempt can widen the bounds.
 
-    Returns medians of observed events, with value/lower/upper per quantity.
-    Null means the record does not support that quantity. Bounds use local
-    sample brackets, slopes and three robust plateau noise deviations.
-    For a resolved ADC lattice the level bounds include half a code step
-    on either side, and crossings allow for level and sample quantization.
-    A trace with only two observed levels cannot identify a code step.
-    peak bounds allow a half-sample at the adjacent slope. These are
-    approximate uncertainty bounds for resolved, locally smooth edges,
-    not confidence intervals or a standards-conformity measurement.
-    Ambiguous or absent states raise ValueError. Narrow or clipped peaks,
-    ringing outside the observation window, and gaps can defeat measurement.
-    Timestamp rounding larger than one thirty-second of the shortest
-    sample spacing raises ValueError. Subtract the starting tick from
-    integer device ticks, then convert elapsed ticks to seconds.
-    入力は時刻とレベル。立上りと立下りは振幅の10–90%間、幅と周期は50%交点間。
-    デューティは同一周期の幅の比。行き過ぎは振幅に対する比。整定は50%交点から
-    許容帯への最終進入までで、次の遷移との中点までを見る。標本間隔と台地の雑音から
-    近似範囲を求め、測れない量は null、明瞭な二状態がなければ例外とする。
-    短いリンギングは遷移に数えず、中間の台地や大きい雑音で状態が曖昧なら拒否する。
-    90% に達する前に 10% を下回るランプでは、以前の開始候補も区間に含める。
-    複数の ADC コードから刻みを識別できる場合は量子化幅を範囲に加える。
-    時刻の丸めの刻みが最短標本間隔の32分の1を超えると拒む。整数の機器ティックから開始値を引き、経過秒に換算する。
+    Rise and fall span 10–90% and 90–10% of the swing. Width and period
+    use the 50% rising-to-falling and rising-to-rising crossings. Duty
+    is width over the enclosing period. Overshoot and undershoot are
+    observed peak excess fractions of the swing. Settling spans the
+    50% crossing to final entry into ± settling_fraction of the swing
+    about the destination level. Peak and settling searches stop halfway
+    to the next 50% crossing or at the end of the record. A noisy
+    settling interval can span the remaining observed dwell.
+
+    Measurements contain value, lower and upper. Agreeing events are
+    averaged. repeatability carries the individual events with their
+    50% crossing times, their sample standard deviation (spread), and
+    the standard error of the mean (standard_error). A disagreeing group
+    has a null summary with its individual results retained. Noise,
+    fit shape and quantization can widen the approximate bounds.
+    ADC quantization enters the bounds when a code step can be resolved.
+    Supply clip_limits=(lower, upper) in level units when the ADC rails
+    are known. Clipped plateaus raise ValueError and clipped peaks are
+    unavailable. Saturation cannot be inferred from an ordinary
+    flat plateau without rail information. Absent or ambiguous states
+    also raise ValueError. The unavailable mapping explains missing
+    observations. Gaps and unobserved narrow peaks limit the method.
+    If timestamps are too coarse, subtract the start tick in integer
+    device ticks and convert elapsed ticks to seconds.
+
+    入力は増加する時刻（秒）とレベル。両台地に連続する標本が最低三つずつ必要。
+    ランプとリンギングを分けて全台地の標本を集め、隣接雑音の相関で実効標本数を求める。
+    遷移を局所直線で当てはめ、適合しない形状では交点を標本間で囲む。先行波も区間に含める。
+    立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
+    行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
+    一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
+    雑音・形状・量子化は近似区間を広げる。ADC 飽和端が既知なら clip_limits で指定する。
+    飽和した台地や識別できない状態は例外、欠けた観測量は unavailable で理由を返す。
+    時刻の丸めが粗い場合は整数の機器ティックで経過時間を求めて秒に換算する。
     """
     t, y = _pairs(pairs, "waveform_edges")
     if _clock_is_coarse(t[0], t[-1], _axis_steps(t, "waveform_edges").min()):
@@ -147,87 +292,177 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05):
     band = _positive(settling_fraction, "settling_fraction", "waveform_edges")
     if band >= 0.5:
         raise ValueError("waveform_edges: settling_fraction must be less than one half")
-    low, high, low_noise, high_noise = _levels(y)
-    swing = high - low
-    with np.errstate(over="ignore"):
-        normalized = (y - low) / swing
-    if not np.isfinite(normalized).all():
+    if t.size < 6:
+        raise ValueError("waveform_edges: too few samples for two dwells; capture at least three samples per level")
+    clipped = None
+    if clip_limits is not None:
+        try:
+            if isinstance(clip_limits, (str, bytes, dict)) or np.ma.is_masked(clip_limits):
+                raise TypeError
+            rail_low, rail_high = clip_limits
+        except (TypeError, ValueError):
+            raise ValueError("waveform_edges: clip_limits must contain the lower and upper ADC rails") from None
+        rail_low = _scalar(rail_low, "lower ADC rail", "waveform_edges")
+        rail_high = _scalar(rail_high, "upper ADC rail", "waveform_edges")
+        if rail_low >= rail_high:
+            raise ValueError("waveform_edges: ADC rails must be in increasing order")
+        clipped = (y <= rail_low) | (y >= rail_high)
+    origin, top = np.quantile(y, [.1, .9])
+    scale = top - origin
+    # Sparse duty cycles can hide a long enough dwell from both deciles.
+    # デューティが小さいと十分な滞留が両分位点に現れない場合がある。
+    if scale == 0 or y.min() < origin - scale or y.max() > top + scale:
+        triplets = np.lib.stride_tricks.sliding_window_view(y, 3)
+        origin, top = triplets.max(axis=1).min(), triplets.min(axis=1).max()
+        scale = top - origin
+    if scale == 0:
+        raise ValueError("waveform_edges: no two sampled plateau states; capture longer dwells at both levels")
+    with np.errstate(over="ignore", invalid="ignore"):
+        z = (y - origin) / scale
+    if not np.isfinite(scale) or not np.isfinite(z).all():
         raise ValueError("waveform_edges: levels exceed the supported numeric range")
-    sigma = 3 * max(low_noise, high_noise) / swing
-    outer = _plateau_anchors(normalized, sigma)
-    code = _code_step(y, swing) if min(low_noise, high_noise) == 0 else 0.0
-    sigma += code / swing
-    state = normalized[outer] >= 0.9
-    indices = np.flatnonzero(state[1:] != state[:-1])
-    edges = []
-    for i, j in enumerate(indices):
-        start, end = outer[j], outer[j + 1]
-        rise = bool(state[j + 1])
-        direction = 1 if rise else -1
-        z = normalized if rise else 1 - normalized
-        section = z[start:end + 1]
-        rising = np.diff(section) > 0
-        first_destination = np.flatnonzero((section[:-1] <= 0.9) & (section[1:] >= 0.9) & rising)[0]
-        # Use the final attempt for the point estimate. / 点推定には最後の遷移を用いる。
-        origin = np.flatnonzero(section[:first_destination + 1] < 0.1)[-1]
-        history_start = outer[indices[i - 1] + 1] if i else outer[0]
-        history = z[history_start:start + origin + 1]
-        early_entries = np.flatnonzero((history[:-1] <= 0.1)
-                                       & (history[1:] >= 0.1) & (np.diff(history) > 0))
-        section_tail = section[origin:]
-        crossings = []
-        for q in (0.1, 0.5, 0.9):
-            k = start + origin + np.flatnonzero(
-                (section_tail[:-1] <= q) & (section_tail[1:] >= q) & rising[origin:]
-            )[0]
-            crossings.append(_cross(t, z, k, q, sigma))
-        if early_entries.size:
-            earlier = _cross(t, z, history_start + early_entries[0], 0.1, sigma)
-            when, lower, upper = crossings[0]
-            crossings[0] = when, min(lower, earlier[1]), upper
-        edges.append((direction, crossings))
-    if not edges:
-        raise ValueError("waveform_edges: no complete transition between two clear states; capture the full pulse")
-
+    anchors, states, changes = _plateau_anchors(z)
+    left, right = anchors[changes], anchors[changes + 1]
+    directions = states[changes + 1]
+    starts, stops = np.r_[0, right], np.r_[left + 1, t.size]
+    dwell_states = np.r_[states[0], directions]
+    if not all(_has_flat_dwell(z, starts[dwell_states == high], stops[dwell_states == high])
+               for high in (False, True)):
+        raise ValueError("waveform_edges: continuous shape without two plateau states; record the full pulse dwells")
+    dwells = [np.concatenate([np.arange(a, b) for a, b in zip(starts[dwell_states == high],
+                                                              stops[dwell_states == high], strict=True)])
+              for high in (False, True)]
+    rough = [_plateau_stats(z, dwell) for dwell in dwells]
+    noise = max(state[1] for state in rough)
+    code = _code_step(y, scale)
+    # Reject a resolved third state, even when its dwell is shorter than the end states.
+    # 両端より短い滞留でも、識別できる第三の状態は拒否する。
+    tolerance = max(.005, min(.02, 4.5 * noise))
+    inner = min(.30, max(.12, 4 * noise))
+    windows = np.lib.stride_tricks.sliding_window_view(z, 6)
+    interior = windows[:, 1:-1]
+    midpoint = interior.mean(axis=1)
+    jump = max(.1, 5 * noise)
+    isolated = ((np.minimum(windows[:, 0], windows[:, -1]) < midpoint - jump)
+                & (np.maximum(windows[:, 0], windows[:, -1]) > midpoint + jump))
+    long_dwells = np.lib.stride_tricks.sliding_window_view(z, min(8, z.size))
+    middle = z[(z > inner) & (z < 1 - inner)]
+    # A heavily occupied intermediate code band can recur inside both apparent dwells.
+    # 中間コード帯に標本が集中すると、両方の見かけの台地に現れることがある。
+    occupied_middle = (code > 0 and middle.size > z.size / 4
+                       and np.count_nonzero(np.abs(middle - np.median(middle)) <= 1.1 * code / scale) > z.size / 4)
+    if (occupied_middle or np.any(isolated & (midpoint > inner) & (midpoint < 1 - inner)
+               & (np.ptp(interior, axis=1) <= tolerance))
+            or np.any((long_dwells.min(axis=1) > inner) & (long_dwells.max(axis=1) < 1 - inner)
+                      & (np.ptp(long_dwells, axis=1) <= max(tolerance, 1.1 * code / scale)))):
+        raise ValueError("waveform_edges: an intermediate plateau makes the states ambiguous; isolate the transition")
+    pad = np.maximum(2, (right - left + 1) // 2)
+    first = np.maximum(starts[:-1], left - pad)
+    last = np.minimum(stops[1:] - 1, right + pad)
+    coarse = (z - rough[0][0]) / (rough[1][0] - rough[0][0])
+    for i, (a, b, rise) in enumerate(zip(first, last, directions, strict=True)):
+        model = _ramp(t, coarse if rise else 1 - coarse, a, b, noise, code / scale)
+        if model is None:
+            continue
+        centre, mean, duration, *_ = model
+        # Keep all dwell samples beyond the fitted ramp and its boundary uncertainty.
+        # 当てはめたランプと境界の不確かさの外側にある台地標本を全て使う。
+        guard = duration * min(.2, 2.5 * noise)
+        stops[i] = max(starts[i] + 3, min(stops[i], np.searchsorted(t, centre - mean * duration - guard,
+                                                                 side="right")))
+        starts[i + 1] = min(stops[i + 1] - 3, max(starts[i + 1], np.searchsorted(
+            t, centre + (1 - mean) * duration + guard, side="left")))
+    plateau = [_plateau_stats(z, np.concatenate([np.arange(a, b) for a, b in
+                zip(starts[dwell_states == high], stops[dwell_states == high], strict=True)]))
+               for high in (False, True)]
+    if clipped is not None and any(clipped[state[3]].any() for state in plateau):
+        raise ValueError("waveform_edges: an ADC rail clips a plateau; reacquire with a wider input range")
+    low, high = (state[0] for state in plateau)
+    swing = high - low
+    if swing <= 0:
+        raise ValueError("waveform_edges: both plateau levels are unresolved; capture longer dwells")
+    level_se = [state[1] / math.sqrt(state[2]["effective_samples"]) for state in plateau]
+    normalized = (z - low) / swing
+    noise = max(state[1] for state in plateau) / swing
+    rho = max(0., *(state[2]["lag1_correlation"] for state in plateau))
+    adc = code / (scale * swing)
+    common = (3 * max(level_se) + code / scale / 2) / swing
+    sigma = 3 * noise + common + adc / 2
+    falling = 1 - normalized
+    edges = [_edge_crossings(t, normalized if rise else falling, a, b, right[i], starts[i], stops[i + 1],
+                             noise, rho, common, adc)
+             for i, (a, b, rise) in enumerate(zip(first, last, directions, strict=True))]
+    count = sum(edge is not None for edge in edges)
+    if not count:
+        raise ValueError("waveform_edges: no complete crossings; capture both levels through the full transition")
     names = ("rise_time", "fall_time", "width", "period", "duty", "overshoot", "undershoot",
              "rise_settling_time", "fall_settling_time")
     metrics = {name: [] for name in names}
-    for i, (direction, (entry, mid, exit_)) in enumerate(edges):
-        rise = direction > 0
-        metrics["rise_time" if rise else "fall_time"].append(_distance(exit_, entry))
-        next_mid = edges[i + 1][1][1] if i + 1 < len(edges) else None
+    unavailable = {}
+    if count < len(edges):
+        unavailable["edges"] = "Some thresholds lack a crossing bracket. Capture the full transition at a higher sample rate."
+    for i, (rise, edge) in enumerate(zip(directions, edges, strict=True)):
+        if edge is None:
+            continue
+        _, mid, exit_, transition = edge
+
+        def add(key, timing):
+            metrics[key].append((mid.value, timing))
+
+        add("rise_time" if rise else "fall_time", transition)
+        following = edges[i + 1] if i + 1 < len(edges) else None
+        next_mid = following[1] if following is not None else None
         if rise and next_mid is not None:
             width = _distance(next_mid, mid)
-            metrics["width"].append(width)
-            if i + 2 < len(edges):
-                period = _distance(edges[i + 2][1][1], mid)
-                metrics["period"].append(period)
-                if period[1] > 0:
-                    metrics["duty"].append((width[0] / period[0], max(0.0, width[1] / period[2]),
-                                            min(1.0, width[2] / period[1])))
-        z = normalized if rise else 1 - normalized
-        stop_time = t[-1] if next_mid is None else mid[0] + (next_mid[0] - mid[0]) / 2
+            add("width", width)
+            if i + 2 < len(edges) and edges[i + 2] is not None:
+                period = _distance(edges[i + 2][1], mid)
+                add("period", period)
+                ratio = width.value / period.value
+                lo = max(0., width.value - width.early) / (period.value + period.late)
+                hi = min(1., (width.value + width.late) / max(width.value, period.value - period.early))
+                se = math.hypot(width.se, period.se * ratio) / period.value
+                add("duty", _Timing(ratio, se, ratio - lo, hi - ratio))
+        z = normalized if rise else falling
+        end_of_dwell = (next_mid.value if next_mid is not None else t[left[i + 1]]
+                        if i + 1 < len(edges) else None)
+        stop_time = t[-1] if end_of_dwell is None else mid.value + (end_of_dwell - mid.value) / 2
         stop = np.searchsorted(t, stop_time, side="right")
-        start = np.searchsorted(t, exit_[0], side="left")
+        start = np.searchsorted(t, min(exit_.value, mid.value - mid.early), side="left")
         if start >= stop:
             continue
         peak = start + np.argmax(z[start:stop])
         excess = max(0.0, z[peak] - 1)
         increments = np.abs(np.diff(z[max(0, peak - 1):peak + 2]))
         error = 2 * sigma + np.max(increments, initial=0) / 2
-        metrics["overshoot" if rise else "undershoot"].append((excess, max(0.0, excess - error), excess + error))
-        if band <= sigma:
-            continue
-        start = max(0, np.searchsorted(t, mid[0], side="right") - 1)
-        departures = np.flatnonzero(np.abs(z[start:stop] - 1) > band)
-        if departures.size and departures[-1] + start + 3 < stop:
-            j = departures[-1] + start
-            threshold = 1 + math.copysign(band, z[j] - 1)
-            settling = _cross(t, z, j, threshold, sigma)
-            key = "rise_settling_time" if rise else "fall_settling_time"
-            metrics[key].append(_distance(settling, mid))
-    return dict(low=_estimate(low, 3 * low_noise + code / 2), high=_estimate(high, 3 * high_noise + code / 2),
-                transitions=len(edges), **{name: _summarize(items) for name, items in metrics.items()})
+        peak_key = "overshoot" if rise else "undershoot"
+        if clipped is not None and clipped[start:stop].any():
+            unavailable[peak_key] = "An ADC rail clips the peak. Reacquire with a wider input range."
+        else:
+            add(peak_key, _Timing(excess, 0., error, error))
+        start = np.searchsorted(t, mid.value, side="left") - 1
+        settling = _settling(t, z, start, stop, band, sigma)
+        if settling is not None:
+            add("rise_settling_time" if rise else "fall_settling_time", _distance(settling, mid))
+    results = {name: _combine_events(items, 1. if name == "duty" else math.inf) for name, items in metrics.items()}
+    for name, (estimate, stats) in results.items():
+        if estimate is None and stats is None and name not in unavailable:
+            unavailable[name] = ("The record ends before settling can be bounded. Capture a longer destination dwell."
+                                 if name.endswith("settling_time") else
+                                 "The required transitions are missing. Capture a complete pulse cycle.")
+    for name in unavailable.keys() & results.keys():
+        if results[name][1] is not None:
+            results[name] = None, results[name][1]
+    level_bounds = [_estimate(origin + scale * value, 3 * scale * se + code / 2)
+                    for value, se in zip((low, high), level_se, strict=True)]
+    reason = ("Correlated plateau noise reduces the number of independent samples."
+              if rho > .25 else "Plateau noise widens the crossing and settling intervals."
+              if band <= sigma else "Sample spacing and the observed edge shape limit timing precision.")
+    return dict(low=level_bounds[0], high=level_bounds[1], transitions=count, reason=reason,
+                unavailable=unavailable,
+                plateau_noise={key: state[2] for key, state in zip(("low", "high"), plateau, strict=True)},
+                repeatability={name: stats for name, (_, stats) in results.items() if stats is not None},
+                **{name: estimate for name, (estimate, _) in results.items()})
 
 
 def _sinusoid_design(order, f, t):
@@ -310,7 +545,7 @@ def _frequency_search(cost, single_cost, seed, rate, size, step, order_count):
     return float(f)
 
 
-def _check_stationary_model(residual, design, f, rate, orders, samples, amplitude):
+def _check_stationary_model(residual, design, f, rate, orders, samples, amplitude, rho):
     """Reject prominent coherent residuals outside the integer-order model. / 整数次で説明できない強い残差を拒否する。"""
     power = residual @ residual
     numerical = samples.size * (1e-8 * amplitude) ** 2
@@ -336,7 +571,13 @@ def _check_stationary_model(residual, design, f, rate, orders, samples, amplitud
     spectral_scale = math.log(100 * nfft) * (window @ window) / samples.size
 
     def coherent(error, reference_power):
-        return float(np.max(np.abs(np.fft.rfft(error * window, n=nfft)))) ** 2 > spectral_scale * reference_power
+        # Remove broadband AR(1) colour before testing for a spectral line.
+        # スペクトル線の検査前に AR(1) 型の広帯域成分を除く。
+        innovations = error
+        if rho:
+            innovations = np.r_[error[0] * math.sqrt(1 - rho ** 2), error[1:] - rho * error[:-1]]
+        return (float(np.max(np.abs(np.fft.rfft(innovations * window, n=nfft)))) ** 2
+                > spectral_scale * reference_power * (1 - rho ** 2))
 
     if not coherent(residual, power):
         return
@@ -361,7 +602,31 @@ def _check_stationary_model(residual, design, f, rate, orders, samples, amplitud
                 raise ValueError("waveform_harmonics: coherent residual remains too large after fitting higher orders")
             reference_power = remaining_power
     if residual @ residual > numerical and coherent(residual, reference_power):
-        raise ValueError("waveform_harmonics: coherent residual violates the stationary harmonic model")
+        raise ValueError("waveform_harmonics: coherent residual violates the stationary harmonic model; isolate a stationary tone")
+
+
+def _harmonic_covariance(u, singular, vectors, noise_power, interval_power, rho, code_radius):
+    """Project white or AR(1) residual covariance through the fitted Jacobian. / 残差共分散を当てはめのヤコビ行列で伝播する。"""
+    covariance = (vectors.T * (interval_power / singular ** 2)) @ vectors
+    if rho:
+        from scipy.signal import lfilter
+
+        coloured = lfilter([1], [1, -rho], u[::-1], axis=0)
+        coloured[-1] /= math.sqrt(1 - rho ** 2)
+        coloured *= math.sqrt(1 - rho ** 2)
+        # Fitted sinusoids remove correlated power according to their leverage on the noise.
+        # 当てはめた正弦波が除く相関雑音のパワーをレバレッジで補正する。
+        effective_df = u.shape[0] - np.sum(coloured ** 2)
+        marginal_power = noise_power * (u.shape[0] - u.shape[1]) / effective_df
+        projected = (coloured / singular) @ vectors
+        coloured_covariance = projected.T @ projected * marginal_power
+        # Keep the white-noise bound in directions where estimating colour would shrink it.
+        # 雑音の色を推定しても、白色雑音より狭い方向には縮めない。
+        correction = coloured_covariance - (vectors.T * (noise_power / singular ** 2)) @ vectors
+        eig, basis = np.linalg.eigh(correction)
+        covariance += (basis * np.maximum(0, eig)) @ basis.T
+    influence = code_radius * ((u / singular) @ vectors) if code_radius else None
+    return covariance, influence
 
 
 def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamental_hz: float | None = None):
@@ -386,22 +651,29 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
     ENOB is sine-referred (SINAD_dB - 1.7609) / 6.0206. DC is excluded.
     A fundamental indistinguishable from residual noise or numerical
     roundoff raises ValueError. Infinite ratios are returned as null.
-    Frequency and amplitude intervals
-    are approximate 95% bounds under independent, constant-variance
-    Gaussian residual noise. Near Nyquist the intervals also allow for
-    numerical phase error amplified by conditioning. An estimated interval
-    reaching Nyquist is refused. A prominent coherent residual unexplained
-    by higher integer orders raises ValueError. This diagnostic can miss
-    weak interharmonics, slow chirps, close tones, transients and aliases.
-    Truncated harmonic fits can leave higher-order power in the residual.
+    The frequency and fundamental amplitude have approximate joint 95%
+    bounds for a stationary harmonic with white or approximately AR(1)
+    Gaussian residuals. Other amplitude bounds are pointwise. The
+    intervals use the residual degrees of freedom and measured lag-one
+    correlation. Resolved ADC quantization can add uncertainty for
+    undithered data. Near Nyquist the bounds include numerical phase
+    error and can reach the sampling boundary. They are conditional on
+    the supplied sample rate, which does not measure clock error.
+    A prominent coherent residual after accounting for residual colour
+    and higher integer orders indicates that the stationary model
+    cannot describe the record. The check can miss weak interference,
+    slow chirps, close tones, transients and aliases.
     最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
     最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
     全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
     帯域端や折り返しの近くでは探索域を広げ、同程度に適合する異なる基本波があれば拒否する。
-    ナイキスト付近では位相計算の丸め誤差も含め、推定範囲がナイキストに達した場合は拒否する。
-    折り返し先が衝突する成分は識別できない。区間は独立な等分散ガウス雑音での近似。
-    定常な整数次で説明できない強い残差は拒否するが、弱い妨害でも推定は偏りうる。
+    周波数と基本波振幅は、定常な白色または近似的な AR(1) 残差の下で同時95%の近似区間。
+    残差の自由度、隣接相関、残る量子化誤差を区間に含める。時刻基準の誤差は別途評価する。
+    ナイキスト付近の区間には位相の丸め誤差も含める。折り返し先が衝突する成分は識別できない。
+    整数次と残差相関で説明できない強い成分は定常モデルの範囲外。弱い妨害でも推定は偏りうる。
     """
+    from scipy.special import stdtrit
+
     from dsp import _require_finite
 
     op = "waveform_harmonics"
@@ -416,7 +688,7 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
         raise ValueError(f"{op}: rate exceeds the supported numeric range")
     scale = float(np.max(np.abs(y)))
     if scale == 0 or np.ptp(y / scale) <= 16 * np.finfo(float).eps:
-        raise ValueError(f"{op}: no measurable tone")
+        raise ValueError(f"{op}: no measurable tone; capture a changing signal")
     samples = np.arange(y.size)
     y = y / scale
     estimate_frequency = fundamental_hz is None
@@ -450,7 +722,7 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
         design = np.column_stack((design, (-1.0) ** np.arange(y.size)))
     weights, _, _, singular = np.linalg.lstsq(design, y, rcond=None)
     if singular[-1] <= 1e-5 * singular[0]:
-        raise ValueError(f"{op}: unresolved tones or insufficient observation length")
+        raise ValueError(f"{op}: unresolved tones or insufficient observation length; capture more periods")
     k = leaders.size
     c, s = weights[1:k + 1], weights[k + 1:2 * k + 1]
     amp = np.hypot(c, s)
@@ -459,41 +731,55 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
             and (abs(f - seed) > width or strongest_harmonic > 2 * amp[0])):
         raise ValueError("waveform_harmonics: dominant tone may be a higher order; supply fundamental_hz")
     residual = y - design @ weights
-    _check_stationary_model(residual, design, f, rate, orders, samples, amp[0])
+    rho = _lag1(residual)
+    # Residual fitting consumes degrees of freedom and slightly attenuates measured correlation.
+    # 残差の当てはめは自由度を消費し、測定される相関を少し弱める。
+    colour = rho if abs(rho) > 2 / math.sqrt(y.size) else 0.
+    _check_stationary_model(residual, design, f, rate, orders, samples, amp[0], colour)
     jacobian = design
     if estimate_frequency:
         derivative = (2 * np.pi * samples) * ((-sin * c + cos * s) @ orders[leaders])
         jacobian = np.column_stack((design, derivative))
-    _, singular, vectors = np.linalg.svd(jacobian, full_matrices=False)
+    u, singular, vectors = np.linalg.svd(jacobian, full_matrices=False)
     if singular[-1] <= 1e-10 * singular[0]:
-        raise ValueError(f"{op}: fundamental frequency is not identifiable")
+        raise ValueError(f"{op}: fundamental frequency is not identifiable; capture more periods or supply fundamental_hz")
     freedom = y.size - jacobian.shape[1]
     noise_power = float((residual @ residual) / freedom)
     # Project a numerical phase-error floor through the design's conditioning. / 位相丸めの下限を設計行列の条件数で伝播する。
     phase_error = 8 * np.finfo(float).eps * (2 * np.pi * f / rate) * samples[-1] * count
     numerical_floor = phase_error * np.sqrt(y.size) / singular[-1]
     if amp[0] <= max(numerical_floor, math.sqrt(32 * noise_power / y.size)):
-        raise ValueError(f"{op}: no measurable fundamental")
+        raise ValueError(f"{op}: no measurable fundamental; capture a longer record of the tone")
     interval_power = noise_power
     if rate / 2 - f < rate / y.size:
         # Bound coherent roundoff as a perturbation of the whole record. / 相関する丸め誤差を記録全体の摂動として見込む。
         model_roundoff = phase_error * np.sqrt(y.size) * max(1.0, np.linalg.norm(weights, ord=1))
         interval_power += model_roundoff ** 2
-    covariance = (vectors.T * (interval_power / singular ** 2)) @ vectors
+    # An undithered ADC may have coherent, bounded error across the fitted tone.
+    # ディザなしの ADC では量子化誤差が当てはめ成分と相関しうる。
+    code_radius = _code_step(y, float(np.ptp(y)), minimum=math.sqrt(noise_power)) / 2
+    covariance, quantization = _harmonic_covariance(u, singular, vectors, noise_power, interval_power, colour, code_radius)
     df = 0.0
     if estimate_frequency:
-        df = max(NormalDist().inv_cdf(0.975) * np.sqrt(covariance[-1, -1]) * rate,
+        # Allocate the error probability to frequency and fundamental amplitude.
+        # 誤差確率を周波数と基本波振幅に配分する。
+        df = max(float(stdtrit(freedom, .9875)) * np.sqrt(covariance[-1, -1]) * rate,
                  step * 1e-12, 16 * np.spacing(f))
-        if f + df >= rate / 2:
-            raise ValueError("waveform_harmonics: frequency interval reaches Nyquist; capture a longer record or sample faster")
+        if quantization is not None:
+            df += np.sum(np.abs(quantization[:, -1])) * rate
     # Use the coefficient ellipse to bound a norm, including zero amplitude. / ゼロ振幅も含め係数楕円でノルムを囲む。
     amps = {}
     for i, index in enumerate(leaders):
         if identifiable[index]:
             cols = [i + 1, i + 1 + k]
             var = np.linalg.eigvalsh(covariance[np.ix_(cols, cols)])[-1]
-            error = np.sqrt(-2 * math.log(0.05) * var) * scale
-            amps[index] = _estimate(amp[i] * scale, error)
+            # The finite-sample two-coefficient F radius reduces to the chi-square radius at large n.
+            # 有限標本の二係数 F 半径は標本が多いとカイ二乗半径に近づく。
+            tail = .025 if estimate_frequency and index == 0 else .05
+            error = math.sqrt(freedom * math.expm1(-2 * math.log(tail) / freedom) * var)
+            if quantization is not None:
+                error += np.sum(np.linalg.norm(quantization[:, cols], axis=1))
+            amps[index] = _estimate(amp[i] * scale, error * scale)
             amps[index]["lower"] = max(0.0, amps[index]["lower"])
     fundamental_power = amp[0] ** 2 / 2
     harmonic_power = float(amp[1:] @ amp[1:] / 2)
@@ -503,7 +789,12 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
         return 10 * math.log10(fundamental_power / power) if resolved and power > 0 else None
 
     sinad = db_ratio(noise_power + harmonic_power)
-    return dict(fundamental=_estimate(f, df),
+    frequency = _estimate(f, df)
+    reason = ("The fit interval reaches Nyquist at this sample rate." if f + df >= rate / 2 else
+              "Residual correlation widens the fit intervals." if colour else
+              "ADC quantization can move the fitted tone within the interval." if code_radius else
+              "Residual noise and the observation length set the fit interval widths.")
+    return dict(fundamental=frequency, reason=reason, residual_lag1_correlation=rho,
                 harmonics=[dict(order=int(i + 1), frequency_hz=float((i + 1) * f), folded_hz=float(hz),
                                 above_nyquist=bool((i + 1) * f > rate / 2), amplitude=amps.get(i))
                            for i, hz in enumerate(folded)],

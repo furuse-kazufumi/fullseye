@@ -551,6 +551,8 @@ def T(s, lang="ja"):
 
 # The same acquisition guidance appears in help and short cards. / ヘルプと短いカードで同じ取得上の注意を使う。
 OP_CAUTIONS = {
+    "waveform_edges": "雑音は区間を広げる。一致する遷移は平均し、不一致の遷移は repeatability の個別結果を読む。ADC の飽和端が既知なら clip_limits で指定する。",
+    "waveform_harmonics": "周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。",
     "waveform_envelope_check": "ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。",
     "scale_sensor_signal": "時刻の丸め幅が標本周期に近い場合は、整数の機器ティックで経過時間を求め、秒に換算してから浮動小数点にする。",
 }
