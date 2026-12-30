@@ -61,7 +61,7 @@ def shown(place, desk):  # noqa: F811
     here = {}
     for name, value, options in (
             ("picture", picture, {}), ("features", labels, {"kind": "features"}), ("chart", picture, {"kind": "chart"}), ("video", np.stack([picture] * 4), {"kind": "video"}),
-            ("formula", "y = a x + b", {"kind": "formula"}), ("diagram", demo.flow(demo.FLOW, "how it goes"), {}),
+            ("formula", "y = a x + b", {"kind": "formula"}), ("waveform", np.sin(np.arange(300) / 9), {"kind": "waveform", "rate": 1000}), ("diagram", demo.flow(demo.FLOW, "how it goes"), {}),
             ("lens", LensModel(), {}), ("table", [["a", "b"], [1, 2]], {"kind": "table"}), ("graph", [1, 2, 4], {"kind": "graph"}),
             ("plot", [1.0, 2.0, 4.0, 3.0], {"kind": "individuals"}), ("timing", made(), {})):
         try:
@@ -187,7 +187,7 @@ def _verbs(known):
     return sorted(set(re.findall(r"[a-z_]{3,}", text)))
 
 
-@pytest.mark.parametrize("kind", ["picture", "features", "chart", "video", "formula", "diagram", "lens", "table", "graph", "plot", "timing"])
+@pytest.mark.parametrize("kind", ["picture", "features", "chart", "video", "formula", "diagram", "lens", "table", "graph", "plot", "timing", "waveform"])
 def test_no_command_of_any_window_opens_a_file_outside(place, shown, kind):
     """All words of the help, also those that come later, are tried with a file outside / 命令の一覧の語を全部、外の名前つきで送る。"""
     assert shown[kind] is True
@@ -220,7 +220,7 @@ def test_every_window_with_commands_is_tried():
     found = {f[:-3] for f in os.listdir(folder) if re.match(r"fullseye_\w+(_pane|_widget)\.py$", f)
              and re.search(r"^        def command\(", open(os.path.join(folder, f), encoding="utf-8").read(), re.M)}
     assert found == {"fullseye_view_widget", "fullseye_plot_pane", "fullseye_time_pane", "fullseye_diagram_pane",
-                     *("fullseye_view_%s_pane" % k for k in ("features", "chart", "video", "formula", "lens"))}
+                     *("fullseye_view_%s_pane" % k for k in ("features", "chart", "video", "formula", "lens", "waveform"))}
 
 
 def test_the_one_place_that_runs_commands_is_guarded():

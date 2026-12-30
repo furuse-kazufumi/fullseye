@@ -155,6 +155,7 @@ KINDS = {
     "features": Kind("fullseye_view_features_model", "fullseye_view_features_pane", asked=False),
     "formula": Kind("fullseye_view_formula_model", "fullseye_view_formula_pane", asked=False),
     "plot": Kind("fullseye_plot", "fullseye_plot_pane"),
+    "waveform": Kind("fullseye_view_waveform_model", "fullseye_view_waveform_pane", asked=False),
     "picture": Kind("fullseye_view_source", "fullseye_view_widget"),
 }
 #: Other words for a kind. The word itself is handed to ``pack``, so that "mesh" and "height" can mean different things in one kind.
@@ -184,7 +185,10 @@ def _wrong(name, option):
 def _own(name, options):
     """Is one of the *options* known to the kind *name* alone?"""
     # "plot" is shown only when it is asked for (or for a finished Plot): its many words take nothing away from the others
-    others = {o for other in KINDS if other not in (name, "plot") for o in options_of(other)}
+    # ("waveform" too: its window opens only when it is named)
+    if name == "waveform":
+        return False
+    others = {o for other in KINDS if other not in (name, "plot", "waveform") for o in options_of(other)}
     return any(o in options_of(name) and o not in others for o in options)
 
 

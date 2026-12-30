@@ -42,6 +42,8 @@
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要です。",
   "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "立上り・立下り時間の合計がパルス幅の半分以上です。幅・デューティの点推定値の誤差が5%を超えることがあります。判定には区間を使ってください。",
   "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "中間台地の候補は{value}標本続いています。遅い遷移と区別するため、標本化周波数を上げてください。",
+  "The record has {levels} levels. Use the reported levels and signed edges.": "{levels} つのレベルがあります。報告されたレベルと符号付きの遷移を参照してください。",
+  "The period interval includes zero, so the frequency has no upper bound. Sample faster.": "周期の範囲が 0 を含むため、周波数の上限が決まりません。標本化を速くしてください。",
   "The record has three levels. Use the reported levels and signed edges.": "記録には3つのレベルがあります。報告されたレベルと符号付きの遷移を参照してください。",
   "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "最短の平坦部は{value}標本です。各平坦部を少なくとも{limit}標本で記録してください。",
   "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "遷移時間は前後の短い方の平坦部の{value:.3g}倍です。各レベルの滞留時間を延ばしてください。",

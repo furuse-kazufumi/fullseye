@@ -31,6 +31,10 @@ class Scene(list):
     def area(self, points, fill, alpha=1.0):
         self.append(("area", np.asarray(points, np.float64).reshape(-1, 2), fill, alpha))
 
+    def columns(self, x, width, upper, lower, fill):
+        """Many upright bars of one *width* and one colour, for lines with more samples than pixels: arrays of left edges, upper and lower ends."""
+        self.append(("columns", np.asarray(x, np.float64), float(width), np.asarray(upper, np.float64), np.asarray(lower, np.float64), fill))
+
     def dot(self, x, y, r, fill=None, stroke=None, width=1.5):
         self.append(("dot", float(x), float(y), float(r), fill, stroke, width))
 
@@ -67,6 +71,9 @@ class Scene(list):
             elif kind == "area" and len(shape[1]) > 2:
                 elements.append(Shape(name("area"), form="polygon", points=shape[1].tolist(), fill=shape[2], alpha=float(shape[3]), stroke="none", width=0,
                                       role="plain"))
+            elif kind == "columns":
+                _k, xs, wide, upper, lower, fill = shape
+                elements += [Shape(name("box"), x, y, wide, z - y, fill=fill, stroke="none", width=0, role="plain") for x, y, z in zip(xs.tolist(), upper.tolist(), lower.tolist())]
             elif kind == "dot":
                 _k, x, y, r, fill, stroke, thick = shape
                 elements.append(Shape(name("dot"), x - r, y - r, 2 * r, 2 * r, form="ellipse", fill=fill or "none", stroke=stroke or "none",
@@ -235,6 +242,11 @@ def to_pillow(scene, scale=1.0, lang="en"):
             layer(box, lambda pen, dx, dy: pen.rectangle(
                 [box[0] - dx, box[1] - dy, box[2] - dx, box[3] - dy], fill=_rgb(fill) + (round(255 * alpha),) if fill else None,
                 outline=_rgb(stroke) + (255,) if stroke else None, width=max(1, round(thick * fine))))
+        elif kind == "columns":
+            _k, xs, wide, upper, lower, fill = shape
+            pen, ink = ImageDraw.Draw(ground), _rgb(fill) + (255,)
+            for x, y, z in zip((xs * fine).tolist(), (upper * fine).tolist(), (lower * fine).tolist()):
+                pen.rectangle([round(x), round(y), max(round(x), round(x + wide * fine) - 1), max(round(y), round(z) - 1)], fill=ink)
         elif kind in ("line", "area"):
             points = shape[1] * fine
             if len(points) < 2:
@@ -329,6 +341,10 @@ def to_svg(scene, lang="en", families="Segoe UI, Noto Sans, Helvetica, Arial, sa
                 path(points), colour, n(thick), n(alpha), ' stroke-dasharray="%s"' % " ".join(map(n, dash)) if dash else ""))
         elif kind == "area":
             out.append('<polygon points="%s" fill="%s" fill-opacity="%s"/>' % (path(shape[1]), shape[2], n(shape[3])))
+        elif kind == "columns":
+            _k, xs, wide, upper, lower, fill = shape
+            if len(xs):
+                out.append('<path d="%s" fill="%s"/>' % ("".join("M%s %sh%sV%sh-%sz" % (n(x), n(y), n(wide), n(z), n(wide)) for x, y, z in zip(xs, upper, lower)), fill))
         elif kind == "dot":
             _k, x, y, r, fill, stroke, thick = shape
             out.append('<circle cx="%s" cy="%s" r="%s" fill="%s"%s/>' % (
@@ -393,6 +409,13 @@ def paint(scene, painter, QtGui, QtCore, base_font):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(colour)
             painter.drawPolygon([QtCore.QPointF(x, y) for x, y in shape[1].tolist()])
+        elif kind == "columns":
+            _k, xs, wide, upper, lower, fill = shape
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QtGui.QColor(fill))
+            ratio = painter.device().devicePixelRatioF() * wide
+            wide += 0.0 if ratio == round(ratio) else 0.3        # columns that end inside of a pixel would leave pale seams
+            painter.drawRects([QtCore.QRectF(x, y, wide, z - y) for x, y, z in zip(xs.tolist(), upper.tolist(), lower.tolist())])
         elif kind == "dot":
             _k, x, y, r, fill, stroke, thick = shape
             painter.setPen(QtGui.QPen(QtGui.QColor(stroke), thick) if stroke else Qt.PenStyle.NoPen)

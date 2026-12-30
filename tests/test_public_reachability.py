@@ -269,6 +269,8 @@ _INTERNAL = {
     "fullseye_view_tips": 14, "fullseye_view_guide": 12,
     # 2026-12-29 1.3.12 窓の案内(順に指して見せる)と「AI に聞く」の内部の部品。入口は窓の道具で、op ではない。
     "fullseye_view_ask": 3, "fullseye_view_tour": 7,
+    # 2026-12-31 1.4.4 波形の窓の内側(線・トリガ・カーソル・字・窓)。入口は fullseye.show(kind="waveform")、測定は waveform_edges。
+    "fullseye_view_waveform_model": 11, "fullseye_view_waveform_pane": 1, "fullseye_view_waveform_words": 1,
     "fullseye_plot_draw": 5, "fullseye_plot_groups": 10, "fullseye_plot_more": 8, "fullseye_plot_office": 1, "fullseye_plot_pane": 2, "fullseye_plot_words": 1,
 }
 
@@ -676,7 +678,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-29 1.3.12 を合わせた木で数え直した値: 2428 → 2450(+22)。窓の部品だけで、fullseye_plot_more 8・fullseye_view_tour 7・
 #   fullseye_view_ask 3・fullseye_view_guide 3(sentence・table・title)・fullseye_view_chart_draw 1(axis_fraction)。
 # 2026-12-30 1.4.0: 2450 → 2451(+1)。examplefig.WorkLimit(例の計算量の上限。例が import examplefig で使う道具で、op ではない)。
-_HIDDEN_FUNCTIONS_TODAY = 2451
+#   (波形の窓の前の値) _HIDDEN_FUNCTIONS_TODAY = 2451
+# 2026-12-31 1.4.4 feat/scope-window: 2451 → 2464(+13)。上の _INTERNAL の fullseye_view_waveform_* 3 モジュール(窓の内側)。
+_HIDDEN_FUNCTIONS_TODAY = 2464
 
 
 def _hidden_total():

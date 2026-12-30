@@ -14,6 +14,7 @@
 | timing | `fullseye.Cycles`, `.timing.json` | `timing` | `fullseye show live.timing.json --set limit=20ms --set rule=every` |
 | chart | never by itself | `histogram` `profile` `joint` `scatter` | `fullseye show coins.png --kind histogram` |
 | plot | a chart made by `fullseye.plot` | `individuals` `xbar_r` `ewma` `cusum` `capability`; `box` `errorbar`; `pareto`; `bar` `area` `radar` `pie` `treemap` `waterfall`; `combo`; `bubble`; `heatmap` `contour` | `fullseye.show(values, kind="individuals")` |
+| waveform | never by itself | `waveform` | `fullseye show record.npy --kind waveform --set rate=1e6 --set unit=V` |
 | formula | never by itself | `formula` | `fullseye show "E = mc^2" --kind formula` |
 | features | never by itself | `features` | `fullseye show mask.png --kind features` |
 
@@ -39,6 +40,22 @@ has selected something, `select` needs `anyway` at its end: ask first.
 
 A picture window is linked with the table when it shows the same file (`image=`), or when it is named with `source="window:NAME"`, and
 only while its picture has the size of the regions.
+
+## Recorded waveforms
+
+`fullseye.show(volts, kind="waveform", rate=1e6, unit="V")` shows up to four lines over time: one row, a list, a dictionary with names, a 2-D array (its short
+side counts the lines), a `.npy` or a `.wav` file. Only arrays and files are read; no instrument, sound device or port is opened.
+
+| What | In the window | Command (`windows("do", NAME, what=...)`) |
+|---|---|---|
+| time, height, move, everything | wheel, Ctrl + wheel, drag, double click | `view 0.001 0.002`, `all` |
+| the line whose values are shown | click it, or 1 to 4 | `channel 2` |
+| trigger: passes laid over each other, the latest is the brightest | T, drag the small triangle | `trigger rising 2.5`, `trigger off` |
+| cursors for time and level, with their difference | V, H, drag | `cursors 0.001 0.002`, `levels 0 5`, `cursors off` |
+
+At most 8 passes are laid over each other, the latest ones; the line at the foot says how many there are. After a trigger the signal must go back by 5 % of its span
+before the next one counts. Where a pixel holds many samples its lowest and highest are drawn, so a peak of one sample stays. The values, their bounds and the
+sentence below them are those of `waveform_edges` for the whole line; levels are listed for the visible time. `.png` and `.svg` save what is seen, `.csv` the values.
 
 ## Add a kind
 

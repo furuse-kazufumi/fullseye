@@ -3,6 +3,8 @@
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "주기 측정에는 주기당 샘플이 최소 8개, 두 레벨의 평탄부에 각각 샘플이 최소 3개 필요합니다.",
   "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "상승과 하강 시간의 합이 펄스 폭의 절반 이상입니다. 펄스 폭과 듀티비의 점 추정 오차가 5%를 넘을 수 있습니다. 판단에는 구간을 사용하세요.",
   "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "중간 평탄부로 보이는 구간에 샘플이 {value}개 있습니다. 느린 에지와 구분하려면 샘플링 속도를 높이세요.",
+  "The record has {levels} levels. Use the reported levels and signed edges.": "기록에 레벨이 {levels}개 있습니다. 보고된 레벨과 부호가 있는 에지를 확인하세요.",
+  "The period interval includes zero, so the frequency has no upper bound. Sample faster.": "주기 범위에 0이 포함되어 주파수의 상한이 없습니다. 샘플링 속도를 높이세요.",
   "The record has three levels. Use the reported levels and signed edges.": "기록에 세 개의 레벨이 있습니다. 보고된 레벨과 부호가 있는 에지를 확인하세요.",
   "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "가장 짧은 평탄 구간에 샘플이 {value}개 있습니다. 각 평탄 구간에서 샘플을 {limit}개 이상 수집하세요.",
   "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "에지 길이가 인접한 짧은 평탄 구간의 {value:.3g}배입니다. 각 레벨의 유지 시간을 늘리세요.",

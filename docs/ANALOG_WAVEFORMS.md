@@ -30,6 +30,9 @@ larger than the greater of the noise and 5% of the step. ADC quantization,
 noise up to 5% of the step, unequal rise and fall times, unequal flat lengths, and edges
 shorter than one sample interval are supported.
 
+An intermediate shelf shorter than 6 samples, or a third level closer than 8% of the step to a neighboring level, may be measured as two levels without a notice. `frequency` is the reciprocal of
+`period`; its bounds are the reciprocals of the period bounds.
+
 Read `within_contract` and `notice` first. The notice gives a measured value when available
 and one next step. Each entry in `conditions` gives `met`, the sampled
 `value`, the `limit` and `unit`. The flat length and edge ratio can have sampling allowances.
@@ -42,6 +45,8 @@ intervals for the available quantities. A lone pulse has no repeat period in the
 時間計測は持続する二状態が対象。各平坦部に10標本以上あり、各遷移は前後の短い方の平坦部以下で、
 遷移後のリンギングと基線変動は、それぞれ雑音と段差の5%の大きい方以下であること。ADC の量子化、段差の5%までの雑音、
 立上りと立下りや平坦部の長さの違い、1標本間隔未満の遷移も対象。
+6標本未満の中間の棚と、隣のレベルとの差が段差の8%未満の第三のレベルは、知らせが出ないまま2段として測ることがある。
+`frequency` は `period` の逆数で、下限と上限は周期の上限と下限の逆数。
 
 まず `within_contract` と `notice` を確認する。`notice` には測定できた値と次の手順を一つ示す。
 `conditions` は条件ごとの判定 `met`、測定値、

@@ -60,6 +60,7 @@ WORDS = {
     "picture": ("画像", "图像", "影像", "이미지", "Bild", "चित्र"), "chart": ("明るさなどのグラフ", "亮度等图表", "亮度等圖表", "밝기 등의 그래프", "Diagramm der Helligkeit", "चमक आदि का चार्ट"),
     "plot": ("点のグラフ", "数据图", "資料圖", "데이터 그래프", "Datendiagramm", "डेटा का चार्ट"), "features": ("領域と特徴の表", "区域与特征表", "區域與特徵表", "영역과 특징 표", "Regionen mit Merkmalstabelle", "क्षेत्र और गुणों की तालिका"),
     "video": ("動画", "视频", "影片", "동영상", "Film", "वीडियो"), "3d": ("3-D の表示", "3-D 显示", "3-D 顯示", "3-D 보기", "3-D-Ansicht", "3-D दृश्य"),
+    "waveform": ("波形", "波形", "波形", "파형", "Signalverlauf", "तरंगरूप"),
     "text": ("文字の窓", "文本窗口", "文字視窗", "텍스트 창", "Textfenster", "पाठ"), "lens": ("レンズ", "镜头", "鏡頭", "렌즈", "Objektiv", "लेंस"), "formula": ("数式", "公式", "公式", "수식", "Formel", "सूत्र"),
 }
 #: Facts of a window that say what it is. Every other fact is a value or may hold one, also one that somebody adds later.

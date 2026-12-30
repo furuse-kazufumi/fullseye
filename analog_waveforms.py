@@ -563,6 +563,11 @@ def _wave_notice(conditions, count_range, within):
             and not shelf["ambiguous_with_slow_edge"]):
         detail = msg("The record has three levels. Use the reported levels and signed edges.")
         return f"{prefix} {detail}"
+    if (conditions["two_levels"]["value"] in (4, 5) and shelf["value"] >= _MIN_FLAT_SAMPLES
+            and not shelf["ambiguous_with_slow_edge"]):
+        detail = msg("The record has {levels} levels. Use the reported levels and signed edges.",
+                     levels=conditions["two_levels"]["value"])
+        return f"{prefix} {detail}"
     for key, template in _CONDITION_NOTICES.items():
         item = conditions[key]
         if item["met"] is False:
@@ -1219,6 +1224,21 @@ def _ring_settling(t, z, start, stop, band, noise, band_error):
                    dt * (grid[hi] - grid[mid]) + dt / 8)
 
 
+def _with_frequency(result):
+    """Add the frequency that follows from the period; nothing else changes. / 周期から決まる周波数だけを足す。"""
+    period = result["period"]
+    if period is None:
+        result["frequency"] = None
+        result["unavailable"].setdefault("frequency", result["unavailable"].get("period", result["reason"]))
+    elif period["lower"] > 0 and math.isfinite(1 / period["lower"]):
+        result["frequency"] = dict(value=1 / period["value"], lower=1 / period["upper"], upper=1 / period["lower"])
+    else:
+        result["frequency"] = None
+        result["unavailable"]["frequency"] = msg(
+            "The period interval includes zero, so the frequency has no upper bound. Sample faster.")
+    return result
+
+
 def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                    clip_limits: tuple[float, float] | None = None, adc_step: float | None = None):
     """Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
@@ -1231,7 +1251,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     times, unequal dwell lengths and edges shorter than a sample interval.
 
     Rise and fall are measured at 10–90% and 90–10% of the step. Width and period use the 50%
-    crossings. Duty divides width by period. An unresolved positive duration has a zero lower
+    crossings. Duty divides width by period. Frequency is the reciprocal of the period, and its
+    bounds are the reciprocals of the period bounds. An unresolved positive duration has a zero lower
     bound. A single complete low-going pulse gives width but cannot give a repeat period.
     Supply adc_step and clip_limits in the input's value units when known.
 
@@ -1246,11 +1267,14 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     An aliased repeat can give samples_per_period and minimum_sample_rate_hz as acquisition guidance.
     The pulse presence test has a 1% false-alarm bound for independent Gaussian white noise.
     A record without two supported levels can raise ValueError.
+    An intermediate shelf shorter than 6 samples, or a third level closer than 8% of the step to a
+    neighboring level, may be measured as two levels without a notice.
 
     入力は増加する時刻（秒）とレベル。時間計測の対象は持続する二つのレベル。各平坦部に10標本以上あり、
     各遷移は前後の短い方の平坦部以下。遷移後のリンギングと基線変動は、それぞれ雑音と段差の5%の大きい方以下。
     ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。
     立上りと立下りは段差の10–90%と90–10%、幅と周期は50%交点で測り、デューティは幅と周期の比。
+    周波数 frequency は周期の逆数で、下限と上限は周期の上限と下限の逆数。
     正の遷移時間を識別できない場合は区間の下限をゼロとする。完全な単発負パルスでも幅を測れるが周期は未取得。
     既知の ADC 刻みと飽和端は入力と同じ単位で adc_step と clip_limits に指定する。
     within_contract、conditions、notice を参照する。各条件には判定 met、測定値、基準値、単位を返す。
@@ -1261,6 +1285,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     未取得の量は unavailable に示す。行き過ぎ・行き不足と整定は暫定値で、repeatability に各事象を残す。
     未解像の反復では samples_per_period と minimum_sample_rate_hz を取得の目安にできる。
     独立なガウス白色雑音でパルス検定の誤報上限は1%。二つのレベルを支持する証拠がなければ ValueError を返すことがある。
+    6標本未満の中間の棚と、隣のレベルとの差が段差の8%未満の第三のレベルは、知らせが出ないまま2段として測ることがある。
     """
     t, y = _pairs(pairs, "waveform_edges")
     steps = _axis_steps(t, "waveform_edges")
@@ -1313,7 +1338,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
              and np.count_nonzero(np.diff(probe > (qlow + qhigh) / 2)) < t.size / 8)
     fast_background = _continuous_background(probe, rough) if fast is not None else None
     if fast is not None and fast_background is None and (clipped is None or not clipped.any()):
-        return _unresolved_cycle(sampling=fast)
+        return _with_frequency(_unresolved_cycle(sampling=fast))
     exact_two = clean and rough == 0 and np.all((probe == qlow) | (probe == qhigh))
     simple_edges = False
     if clean and not code_width and .008 * trip < rough < .023 * trip:
@@ -1330,7 +1355,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     split_modes = state_count >= 3 and _split_plateau_modes(probe, dwells)
     if (fast is None and len(strong_states) >= 3 and not spike and not split_modes
             and sum(d.stop - d.start for d in certain) >= .6 * t.size):
-        return _level_only(t, y, clipped, dwells, certain, penalty, code, rough)
+        return _with_frequency(_level_only(t, y, clipped, dwells, certain, penalty, code, rough))
     if fast is None and not clean and not changes_only and _continuous_ramp(t, probe, rough, code_width):
         raise ValueError("waveform_edges: pulse timing does not apply to continuous ramps without sustained plateau states. "
                          "Measure the ramps' slopes or repeat period.")
@@ -1340,7 +1365,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         sampling = fast
         if sampling is None and lag < _MIN_PERIOD_SAMPLES:
             sampling = lag, period["value"] / lag
-        return _unresolved_cycle(sampling=sampling)
+        return _with_frequency(_unresolved_cycle(sampling=sampling))
 
     present, sensitivity = _scan_dwells(probe, 2, alpha=.006) if clean else (False, math.inf)
     if not present:
@@ -1353,7 +1378,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     if state_count >= 3 and present and not spike and background is None and not split_modes:
         # The two-state pulse screens below do not describe a staircase.
         # 以下の二状態パルスの検査は多段波形には適用しない。
-        return _level_only(t, y, clipped, dwells, certain, penalty, code, rough)
+        return _with_frequency(_level_only(t, y, clipped, dwells, certain, penalty, code, rough))
     cycle = None
     if not clean and not changes_only and not spike:
         white = present or _scan_dwells(probe, 2, alpha=.006)[0]
@@ -1428,7 +1453,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
 
         guide = median_filter(z, size=3, mode="nearest")
     if state_count >= 3 and not split_modes:
-        return _level_only(t, y, clipped, dwells, certain, penalty, code, rough)
+        return _with_frequency(_level_only(t, y, clipped, dwells, certain, penalty, code, rough))
     left, right = _plateau_anchors(guide)
     if len(dwells) >= 2 and not left.size:
         left = np.array([d.stop - 1 for d in dwells[:-1]])
@@ -1465,7 +1490,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                 stops[i] = starts[i] + extent
     if not retained.any():
         if split_modes:
-            return _level_only(t, y, clipped, dwells, certain, penalty, code, rough)
+            return _with_frequency(_level_only(t, y, clipped, dwells, certain, penalty, code, rough))
         raise ValueError("waveform_edges: the baseline changes without sustained plateau states. Remove baseline drift.")
     confirmed_levels = exact_two or simple_edges or len(strong_states) >= 2
     for state in state_ids:
@@ -1490,7 +1515,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     if clipped is not None and any(clipped[v[3]].any() for v in levels.values()):
         raise ValueError("waveform_edges: an ADC rail clips a plateau; reacquire with a wider input range")
     if fast is not None:
-        return _unresolved_cycle(sampling=fast)
+        return _with_frequency(_unresolved_cycle(sampling=fast))
     wandering = any(noise > .055 and stats["lag1_correlation"] > max(.27, 2.5 / math.sqrt(stats["samples"]))
                     for _, noise, stats, _ in levels.values())
     if not clean and rough_noise > .018 and len(levels) >= 2:
@@ -1669,7 +1694,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     if period is not None:
         step = float(np.median(steps))
         if period["upper"] / step < _MIN_PERIOD_SAMPLES:
-            return _unresolved_cycle(sampling=(period["value"] / step, step))
+            return _with_frequency(_unresolved_cycle(sampling=(period["value"] / step, step)))
     for name, (estimate, stats) in results.items():
         if estimate is None and stats is None and name not in unavailable:
             if name.endswith("settling_time"):
@@ -1730,13 +1755,14 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                 factor = math.sqrt(len(stats["events"])) if not (ambiguity or ringing) else 1.
                 _pad_bounds(estimate, margin / factor, limit)
     level_list = sorted(bounds.values(), key=lambda item: item["value"])
-    return dict(low=low, high=high, transitions=count, reason=reason, shape=shape, levels=level_list,
+    result = dict(low=low, high=high, transitions=count, reason=reason, shape=shape, levels=level_list,
                 edges=observed_edges, unavailable=unavailable, provisional=list(_PROVISIONAL),
                 cautions={"width_and_duty": msg(_EDGE_WIDTH_GUIDANCE)} if long_edges else {},
                 plateau_noise={label: levels[state][2] for label, state in
                                zip(("low", "high"), (state_ids[0], state_ids[-1]), strict=True) if state in levels},
                 repeatability={name: stats for name, (_, stats) in results.items() if stats is not None},
                 **{name: estimate for name, (estimate, _) in results.items()}, **assessment)
+    return _with_frequency(result)
 
 
 def _sinusoid_design(order, f, t):
