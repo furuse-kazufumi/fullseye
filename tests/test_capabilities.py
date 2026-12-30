@@ -20,7 +20,9 @@ import importlib.util
 import re
 import subprocess
 import sys
+import wave
 
+import numpy as np
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -232,6 +234,10 @@ def _missing_optional_dependency(exc):
 def test_every_capability_sample_actually_runs(tmp_path, monkeypatch):
     """能力ノートの python ブロックを全部実行する。"""
     monkeypatch.chdir(tmp_path)          # 書き出す例があっても repo を汚さない
+    monkeypatch.setenv("FULLSEYE_VIEW_OFFSCREEN", "1")
+    with wave.open("recording.wav", "wb") as wav:      # the recording that the sound note opens / 音のノートが開く録音
+        wav.setparams((2, 2, 8000, 0, "NONE", ""))
+        wav.writeframes((np.sin(np.arange(48000) / 3) * 9000).astype("<i2").tobytes())
     samples = _capability_samples()
     assert len(samples) >= 30, "能力ノートの例が極端に少ない: %d" % len(samples)
 

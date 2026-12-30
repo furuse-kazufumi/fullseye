@@ -78,6 +78,7 @@ def test_a_template_left_by_set_match_template_is_announced_once_and_the_new_cal
 
 
 def test_the_old_moments_name_is_announced_on_the_gpu_route_too(monkeypatch):
+    pytest.importorskip("torch")          # the table of GPU routes needs it / GPU の経路の表に要る
     import accel
     import api
     monkeypatch.setattr(accel, "run_batch", lambda name, batch, a, b, device: [0.5])

@@ -619,6 +619,8 @@ def read_wav_channels(recording, *, start: float = 0.0, duration: float | None =
             return raw[offset:offset + size].tobytes()
 
         return _read_wav_selection(read_at, len(raw), start, duration)
+    if isinstance(recording, (str, os.PathLike)) and not os.fspath(recording):
+        raise ValueError("read_wav_channels: the path is empty; give the name of a WAV file")
     path = _require_path(recording, "read_wav_channels")
     with open(path, "rb", buffering=0) as stream:
         size = os.fstat(stream.fileno()).st_size

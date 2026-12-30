@@ -368,3 +368,17 @@ def test_find_sound_worked_example(query, function, tmp_path):
         assert "6 s" in card["mcp_usage"] and "100 bands" in named["content"][0]["text"]
         help_reply = call_tool("fullseye_op_help", {"name": function}, catalog, store)
         assert "8.4%" in help_reply["content"][0]["text"]
+
+
+def test_a_tone_that_drifts_is_refused_beyond_the_allowed_spread():
+    """The level of the tone rises by 0.6 dB. / 校正音の大きさが 0.6 dB 上がる。"""
+    t = np.arange(48000 * 4) / 48000
+    tone = 0.1 * np.sin(2 * np.pi * 1000 * t) * (1 + (10 ** (0.6 / 20) - 1) * t / 4)
+    for allowed, valid in ((0.2, False), (1.0, True)):
+        result = fs.calibrate_sound_pressure(tone, tone, 48000, 1000, 94, max_gain_spread_db=allowed)
+        assert result["valid"] is valid and ("pressure_pa" in result and result["pressure_pa"] is not None) is valid
+
+
+def test_an_empty_path_is_named():
+    with pytest.raises(ValueError, match="path is empty"):
+        fs.read_wav_channels("")
