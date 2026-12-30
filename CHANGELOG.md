@@ -12,11 +12,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `light_plan` ranks lights by how well they show a defect on a height map and says whether first place is certain (`settled`). Give a V groove by its
   dimensions, and any other shape as a map: a mask with a height change (a dent or bump), an albedo (a stain), or both. The scores come from a
   reflection model, not from photographs. For dents and shiny surfaces first place often stays open; `best_group` then lists the lights to try.
+  A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
+  around the camera axis. `fullseye.explain_result(result)` says in ja, en, de, hi, ko, zh or tw why first place is open.
 - When an operator cannot use its input because it is a colour picture, or a picture where contours belong, 1.x answers with a stand-in such
   as 0, which reads like "no defect". This is now said on every call, in plain words and with a line that works; calls from one loop are
   joined and counted. The MCP answer begins with it, and Studio marks the stage. The values are unchanged.
-  A call takes 7 to 10 s, and a groove can take about 40 s. `height_render` makes the picture, `groove` cuts the groove and `turn_light` turns a light
-  around the camera axis. `fullseye.explain_result(result)` says in ja, en, de, hi, ko, zh or tw why first place is open.
 
 ### What 2.0.0 will change
 
