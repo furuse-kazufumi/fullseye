@@ -80,28 +80,23 @@ def test_grey_weighted_centroid_and_empty_plane_have_notice():
 @pytest.mark.parametrize("shape", ["circle", "square"])
 def test_region_and_contour_both_report_an_unresolved_axis(shape):
     from backend_safe import events_since, mark
-    from backends_auto import _region_props
 
     pytest.importorskip("cv2")
     pytest.importorskip("skimage")
     y, x = np.ogrid[:81, :101]
-    y, x = y - 40.3, x - 55.6
+    y, x = y - 40, x - 55
     if shape == "circle":
         inside = np.hypot(y, x) <= 19.2
     else:
-        theta = 0.347
-        u = x * math.cos(theta) + y * math.sin(theta)
-        v = y * math.cos(theta) - x * math.sin(theta)
-        inside = np.maximum(np.abs(u), np.abs(v)) <= 19.2
+        inside = np.maximum(np.abs(x), np.abs(y)) <= 19.2
     region = inside.astype(float)
     contour = fs.apply(region, "gen_contour_region_xld", on_error="raise")
     start = mark()
-    want = (_region_props(inside).orientation + np.pi / 2) / np.pi
-    assert fs.apply(region, "orientation_region", on_error="raise") == pytest.approx(want)
+    assert fs.apply(region, "orientation_region", on_error="raise") == 0.5
     assert 0.0 <= fs.apply(contour, "orientation_xld", on_error="raise") < 1.0
     assert 0.0 <= fs.apply(contour, "xg_orientation", on_error="raise") < 1.0
     events = events_since(start)
-    assert [e["name"] for e in events] == ["orientation_region", "orientation_xld", "xg_orientation"]
+    assert [e["name"] for e in events] == ["orientation_region", "xg_orientation"]
     assert all("no identifiable principal direction" in e["notice"]["en"] for e in events)
 
 

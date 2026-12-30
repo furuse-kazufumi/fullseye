@@ -62,8 +62,8 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 
 - `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
   1e170 and beyond were refused as "zero length" or silently gave a dark result.
-- `orientation_region`, `elliptic_axis` and the contour versions warn when the outline leaves the main direction open, as for a disc or a square, and say
-  which angle they returned. **The values are the same as in 1.4.1.**
+- `orientation_region`, `elliptic_axis` and `xg_orientation` warn when the shape has no main direction, as for a square, and say which
+  angle they returned. The help says how far the angle of a nearly round shape can be off. **The values are the same as in 1.4.1.**
 - A measurement of an empty region, or one that is not defined, says so once per line of your program and names what to check. The stand-in values are
   the same. The [known issues](docs/KNOWN_ISSUES.md) list them; 2.0.0 is planned to raise an error there.
 - The help gives the units of contour lengths and other dimensions, and says what the circle results are divided by.

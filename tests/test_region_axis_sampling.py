@@ -8,26 +8,33 @@ import ops
 from backend_safe import events_since, mark
 
 
-def _polygon(y, x, sides, radius, phase):
-    """Regular polygon of given circumradius / 外接円半径から正多角形を作る。"""
-    normals = phase + np.arange(sides) * (2 * np.pi / sides)
-    return np.logical_and.reduce([
-        y * np.sin(a) + x * np.cos(a) <= radius * np.cos(np.pi / sides)
-        for a in normals
-    ])
-
-
-@pytest.mark.parametrize("sides", [0, 4, 5, 7, 12])
-def test_isotropic_outlines_at_subpixel_centres(sides):
+def test_only_a_shape_without_an_axis_is_reported():
+    """Equal second moments leave no axis; a disc between the pixels keeps its measured angle. / 等方な形だけを知らせる。"""
     yy, xx = np.ogrid[:100, :140]
-    y, x = yy - 47.3, xx - 88.6
-    region = np.hypot(y, x) <= 21.2 if sides == 0 else _polygon(y, x, sides, 21.2, 0.347)
-    measured = auto._region_props(region).orientation + np.pi / 2
+    centred, between = np.hypot(yy - 47, xx - 88) <= 21.2, np.hypot(yy - 47.3, xx - 88.6) <= 21.2
     start = mark()
-    assert ops.RT["orientation_region"](region, 0.5, 0.5) == pytest.approx(measured / np.pi)
-    axes = ops.RT["elliptic_axis"](region, 0.5, 0.5)
-    assert axes[2] == pytest.approx(measured - np.pi if measured > np.pi / 2 else measured)
+    assert ops.RT["orientation_region"](centred, 0.5, 0.5) == 0.5
+    assert ops.RT["elliptic_axis"](centred, 0.5, 0.5)[2] == pytest.approx(np.pi / 4)
     assert [e["name"] for e in events_since(start)] == ["orientation_region", "elliptic_axis"]
+    start = mark()
+    measured = auto._region_props(between).orientation + np.pi / 2
+    assert ops.RT["orientation_region"](between, 0.5, 0.5) == pytest.approx(measured / np.pi)
+    assert ops.RT["elliptic_axis"](between, 0.5, 0.5)[2] == pytest.approx(measured - np.pi if measured > np.pi / 2 else measured)
+    assert events_since(start) == []
+
+
+def test_the_help_states_how_far_the_angle_of_a_nearly_round_shape_can_be_off():
+    """Half axes 10 and 10.5 px: about one angle in 20 is off by more than 10 degrees. / help の数を確かめる。"""
+    rng = np.random.default_rng(0)
+    yy, xx = np.mgrid[:40, :40]
+    off = []
+    for _ in range(400):
+        turn, (y0, x0) = rng.uniform(0, np.pi), rng.uniform(19, 21, 2)
+        u = (xx - x0) * np.cos(turn) + (yy - y0) * np.sin(turn)
+        v = (yy - y0) * np.cos(turn) - (xx - x0) * np.sin(turn)
+        got = ops.RT["orientation_region"]((u / 10.5) ** 2 + (v / 10) ** 2 <= 1, 0.5, 0.5) * np.pi
+        off.append(abs((-turn - got + np.pi / 2) % np.pi - np.pi / 2))
+    assert 0.02 < np.mean(np.degrees(off) > 10) < 0.1
 
 
 @pytest.mark.parametrize("ratio", [1.01, 1.03, 1.3])

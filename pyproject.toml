@@ -310,7 +310,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "seggraph", "normalized_threshold",
   "cropweed",
   "_sectionwall",
-  "backends", "backends_auto", "region_axis", "backends_color", "backends_cv2b", "backends_dl",
+  "backends", "backends_auto", "backends_color", "backends_cv2b", "backends_dl",
   "backends_extra", "backends_kornia", "backends_pil", "backends_r3",
   "backends_scipy", "backends_ski2",
   # ★2026-09-14: この 12 本が py-modules に無く、**wheel から落ちていた**。

@@ -41,7 +41,6 @@ from backend_safe import current_op, empty_region_notice, is_plain, gradient_nor
 from backend_safe import measurement_notice as measurement
 from lazy_scipy import ndimage, special
 import gausskern
-from region_axis import binary_contour_mask, isotropic_outline
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
 import splinecoef
@@ -376,10 +375,7 @@ def _moment_rectangle(mask):
     if float(w.sum()) <= 0:
         return np.zeros_like(m)
     if abs(w[1] - w[0]) / float(w.sum()) >= _ISOTROPIC_TOL:
-        crop = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        area = len(ys)
-        if not isotropic_outline(crop, area, cov[0, 0] * area, cov[1, 1] * area, cov[0, 1] * area):
-            return _rect_mask(m, cy, cx, V, half)
+        return _rect_mask(m, cy, cx, V, half)
     best, best_ov = None, -1.0
     for deg in range(0, 90, 3):
         t = np.deg2rad(deg)
@@ -1106,36 +1102,37 @@ def _sh_threshold(p):
     return fn
 
 
-def _region_outline_uncertain(pr):
-    """Check near-equal axes against binary sampling. / 近い二軸について二値サンプリングの影響を調べる。"""
-    mu = pr.moments_central
-    if min(pr.image.shape) == 1:
-        # A horizontal or vertical pair can come from a subpixel disc. / 縦横に並ぶ二画素は小円でも生じる。
-        return mu[0, 0] <= 2
-    return isotropic_outline(pr.image, mu[0, 0], mu[2, 0], mu[0, 2], mu[1, 1], allow_triangle=True)
-
-
-def _sampled_contour_no_axis(points):
-    """Recognize symmetry in a binary outline. / 二値輪郭から主軸の有無を認識する。"""
-    mask = binary_contour_mask(points)
-    return mask is not None and bool(mask.any()) and _region_outline_uncertain(_region_props(mask))
+#: 向きの op の説明に足す文(領域、輪郭) / Added to the help of the operators that give a direction (regions, contours).
+_NEARLY_ROUND = (" 二次モーメントが等しく主軸の無い形(正方形など)では知らせを出す。円に近い形の角度は画素の並びで決まる。"
+                 "短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。"
+                 " A shape without an axis, such as a square, triggers a warning. The angle of a nearly round shape depends on the pixels:"
+                 " for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.")
+_NEARLY_ROUND_XLD = (" 円や正方形の輪郭には主軸が無く、角度は頂点の並びだけで決まる。二つの半径が近い時は角度を使わない。"
+                     " The outline of a disc or a square has no main axis: its angle comes from the order and position of the vertices alone."
+                     " Do not use the angle when the two radii are nearly equal.")
 
 
 def _region_angle(pr, name, *, radians=False):
-    """Keep the measured angle and report ambiguity. / 計測角を保ち、曖昧さを知らせる。"""
-    tensor = pr.inertia_tensor
-    rr, cc = tensor[0, 0], tensor[1, 1]
-    gap = math.hypot(rr - cc, 2 * tensor[0, 1])
-    placeholder = gap == 0
-    # 主軸の無い形の値は 1.4.1 と同じ: 角度は skimage の値(45 度)、割合は 0.5。 / Without an axis both keep the 1.4.1 value.
-    phi = np.pi / 2 if placeholder and not radians else float(pr.orientation + np.pi / 2)
-    value = _signed_axis(phi) if radians else (0.0 if phi >= np.pi else phi / np.pi)
-    # Tiny discs can cover just two centres along one axis. / 微小な円は一軸上の二画素だけを覆うことがある。
-    if placeholder or ((gap <= 0.2 * (rr + cc) or max(pr.image.shape) <= 5)
-                       and _region_outline_uncertain(pr)):
+    """Principal angle, with a notice when the shape has none. / 主軸の角度。主軸の無い形では知らせる。
+
+    A square, a cross and other shapes with equal second moments have no axis: the value is then the one of 1.4.x, 45 degrees
+    for ``elliptic_axis`` and 0.5 for ``orientation_region``. 二次モーメントが等しい形の値は 1.4.x の決まりのまま。
+    """
+    mu = pr.moments_central
+    m20, m02, m11 = float(mu[2, 0]), float(mu[0, 2]), float(mu[1, 1])
+    total = m20 + m02
+    even = total > 0 and abs(m20 - m02) <= 1e-12 * total and abs(m11) <= 1e-12 * total
+    if radians:
+        value = _signed_axis(float(pr.orientation + np.pi / 2.0))
+    elif even:
+        value = 0.5
+    else:
+        value = (pr.orientation + np.pi / 2) / np.pi
+        value = 0.0 if value >= 1.0 else float(value)      # 0 と 1 は同じ横向き / 0 and 1 are the same direction
+    if even:
         from fullseye.misfit import uncertain_axis
 
-        uncertain_axis(name, "region", "領域", value, radians=radians, placeholder=placeholder)
+        uncertain_axis(name, "region", "領域", value, radians=radians, placeholder=True)
     return value
 
 
@@ -2660,7 +2657,7 @@ def _sh_xld(p, name=None):
                 phi = -0.5 * float(np.arctan2(2.0 * c11, c20 - c02))     # 画面上で反時計回り
                 radians = kind == "elliptic_axis"
                 angle = _signed_axis(phi) if radians else np.float64((phi / np.pi) % 1.0)
-                if root <= np.finfo(pts.dtype).eps * (c20 + c02) or _sampled_contour_no_axis(c):
+                if root <= np.finfo(pts.dtype).eps * (c20 + c02):
                     from fullseye.misfit import uncertain_axis
 
                     uncertain_axis(name, "contour", "輪郭", angle, radians=radians)
@@ -2697,8 +2694,7 @@ def _sh_xld(p, name=None):
             angle = (_signed_axis(np.deg2rad(deg) % np.pi) if radians
                      else np.float64((deg % 180.0) / 180.0))
             gap = abs(d1 - d2)
-            if (gap <= np.finfo(pts.dtype).eps * major
-                    or ((gap <= 0.125 * (d1 + d2) or len(c) <= 25) and _sampled_contour_no_axis(c))):
+            if gap <= np.finfo(pts.dtype).eps * major:
                 from fullseye.misfit import uncertain_axis
 
                 uncertain_axis(name, "contour", "輪郭", angle, radians=radians)
@@ -3056,7 +3052,7 @@ SEED: list[tuple] = [
     ("eccentricity", "features", REG, MAT, "region_feat", {"metric": "eccentricity"},
      '楕円パラメータ由来の 3 つの形状指標 ``(Anisometry, Bulkiness, StructureFactor)``\nを、``match`` データ種の 3 成分ベクトルで返す(1 スカラーでは 3 値を表せないため、\n``area_center`` と同じ形)。\n\n``Ra``/``Rb`` を同じモーメントを持つ楕円の半径、``A`` を面積として\n\n  ``Anisometry = Ra/Rb``(細長さ。円で 1、下限 1)\n  ``Bulkiness = π·Ra·Rb / A``(楕円をどれだけ埋めていないか。円で 1)\n  ``StructureFactor = Anisometry·Bulkiness - 1``(円で 0)\n\nHALCON の ``eccentricity``（Shape features derived from the ellipse\nparameters.）**と同じ 3 値・同じ式**。3 つとも無次元なので正規化していない。\n\n★2026-09-26 まで skimage の離心率 ``sqrt(1-(b/a)²)`` という**3 つのどれでもない\n量**を 1 スカラーで返していた(円で 0.0 対 HALCON の 1.0、4x80 の棒で 0.999 対\n20.65)。1 スカラーでは 3 値を表せないため、``area_center`` と同じ ``match``\nソートに変えた。``docs/hardening/halcon-named-shape-factors.md``。\n\n領域が空のときは円の値 ``(1, 1, 0)`` を返す fail-soft 仕様(成分数は入力で\n変わらない)。``a``, ``b`` は未使用。'),
     ("orientation_region", "features", REG, FEA, "region_feat", {"metric": "orientation"},
-     '領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は\n下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を\n``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので\n0 に畳む)。HALCON の\n``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で\n向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。\n``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。\n\n二次モーメントが等方で角度を求められないときは代わりに 0.5。長軸と短軸が近い場合や微小な形状では、観測画素が円や正多角形からも生じるか調べ、主軸を区別できなければ計測角に知らせを添える。\n\n``a``, ``b`` は未使用。'),
+     '領域の主軸の向き θ / 180(θ は等価楕円の長軸の角、列軸から**画面上で反時計回り**・行は\n下向き、[0, 180) 度。× 180 で度。実装は ``regionprops`` の ``orientation`` を\n``(orientation + π/2) / π`` で写したもの。横向き(列軸の方向)は 0 と 1 の両方になりえたので\n0 に畳む)。HALCON の\n``orientation_region``（Orientation of a region.）と同じ向きの角 —— HALCON は最遠点で\n向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。\n``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。\n\n二次モーメントが等方で角度を求められないときは代わりに 0.5。\n\n``a``, ``b`` は未使用。'),
     ("roundness", "features", REG, FEA, "region_feat", {"metric": "roundness"},
      '真円度 ``1 - σ/μ``。``μ`` と ``σ`` は**重心から輪郭画素までの距離**の平均と\n標準偏差で、距離が一様なほど(= 真円に近いほど)1 に近い。HALCON の\n``roundness``（Shape factors from contour.）**と同じ式**。\n\n★2026-09-26 まで ``4・面積/(π・長軸長²)`` という別の量を返していた\n(16x64 の矩形で 0.239 対 0.577)。``circularity`` が「面積が最大距離の円を\nどれだけ埋めるか」を見るのに対し、こちらは**縁の凸凹**を見る。\n\n``a``, ``b`` は未使用。'),
     ("diameter_region", "features", REG, FEA, "region_feat", {"metric": "diameter"},
@@ -3377,19 +3373,16 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             _op.doc += ("\n\n空の領域では知らせを出し、従来の代替値を返す。"
                         " An empty region triggers a warning and returns the legacy placeholder.")
             if metric in ("orientation", "anisometry"):
-                _op.doc += (" 主軸を区別できないときは計測角に知らせを添える。角度が求まらないときだけ代替値を使う。"
-                            " An unresolved principal direction warns alongside the measured angle."
-                            " A placeholder is used only when the angle is undefined.")
+                _op.doc += _NEARLY_ROUND
             if metric == "eccentricity":
                 _op.doc += " 短軸がゼロの場合も知らせを出す。 A zero minor axis also triggers a warning."
         if shape == "xld" and out_sort in (FEATURE, "match") and kind != "length":
             _op.doc += ("\n\n空または点数不足なら知らせを出し、従来の代替値を返す。"
                         " An empty contour or too few points triggers a warning and returns the legacy placeholder.")
             if kind in ("orientation", "elliptic_axis"):
-                line = kind == "elliptic_axis"
-                _op.doc += (" " + ("一直線上の点は ValueError。" if line else "") + "主軸を区別できないときは角度に知らせを添える。"
-                            + (" Collinear points raise ValueError." if line else "")
-                            + " An unresolved principal direction warns alongside the measured angle.")
+                if kind == "elliptic_axis":
+                    _op.doc += " 一直線上の点は ValueError。 Collinear points raise ValueError."
+                _op.doc += _NEARLY_ROUND_XLD
             elif kind not in ("diameter", "num_points"):
                 _op.doc += " 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning."
         ops_out.append(_op)

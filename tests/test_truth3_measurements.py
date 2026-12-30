@@ -25,32 +25,10 @@ def test_sampled_ellipse_retains_the_measured_angle():
         (math.sin(angle) * x + math.cos(angle) * y) / 7.4051904869326055) ** 2 <= 1
     expected = _region_props(mask).orientation + math.pi / 2
     assert math.degrees(expected) == pytest.approx(62.8, abs=0.05)
-    with pytest.warns(FullseyeFallbackWarning, match="Returned the measured angle"):
-        measured = fs.apply(mask.astype(float), "orientation_region", on_error="raise")
-    with pytest.warns(FullseyeFallbackWarning, match="Returned the measured angle"):
-        axes = fs.apply(mask.astype(float), "elliptic_axis", on_error="raise")
+    measured = fs.apply(mask.astype(float), "orientation_region", on_error="raise")
+    axes = fs.apply(mask.astype(float), "elliptic_axis", on_error="raise")
     assert measured == pytest.approx(expected / math.pi, rel=2.3e-10)
     assert axes[2] == pytest.approx(expected, rel=2.3e-10)
-
-
-@pytest.mark.parametrize("shape", ["tiny disc", "equilateral triangle"])
-def test_sampled_isotropic_shapes_warn(shape):
-    row, col = np.ogrid[:39, :63]
-    if shape == "tiny disc":
-        mask = np.hypot(row - 19.883624927412626, col - 30.49268138557853) <= 0.6921567896808518
-    else:
-        mask = np.logical_and.reduce([
-            (col - 30.26446456547463) * np.cos(t) + (row - 19.52392677532833) * np.sin(t)
-            <= 6.251398321740607 / 2 for t in 0.6616850689660683 + np.arange(3) * 2 * np.pi / 3
-        ])
-    image = mask.astype(float)
-    contour = fs.apply(image, "gen_contour_region_xld", on_error="raise")
-    start = mark()
-    fs.apply(image, "orientation_region", on_error="raise")
-    fs.apply(contour, "xg_orientation", on_error="raise")
-    events = events_since(start)
-    assert [e["name"] for e in events] == ["orientation_region", "xg_orientation"]
-    assert all("no identifiable principal direction" in e["notice"]["en"] for e in events)
 
 
 def test_xld_disc_notice_gives_returned_angle_and_recovery():
