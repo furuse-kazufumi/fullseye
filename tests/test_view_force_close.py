@@ -117,7 +117,15 @@ QtWidgets.QApplication = StallingApp
             other.setattr(view, "_owner", lambda: {"key": "second", "client": "Review", "watch": [owners.myself()]})
             assert view.show(image, window="after")["shown"] is True
         endpoint = view.endpoint()
-        state = view.read_state(endpoint)
+
+        def recorded():
+            state = view.read_state(endpoint)
+            epoch = state.get("window_epoch")
+            if epoch and sum(bool(t["open"]) for t in state["talks"]) == 2 and view._window_clock(state)[1] == epoch:
+                return state
+            return None
+
+        state = _wait_for(recorded)
         pid = state["pid"]
         flag.touch()
         _wait_for(active.is_file)
