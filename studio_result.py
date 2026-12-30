@@ -160,6 +160,9 @@ def input_reference(path, image=None):
 
     ``size`` はファイルのバイト長(idea 145 "入力ファイルの指紋")。sha256 と合わせて、
     開き直したときに「同じファイルか / 中身が変わったか」を安く見分ける第一の手掛かりになる。"""
+    from argcheck import check_path_order
+
+    check_path_order("input_reference", path, image, "image")
     ref = {"path": str(path), "sha256": file_sha256(path)}
     try:
         ref["size"] = int(os.path.getsize(path))

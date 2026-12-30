@@ -9,7 +9,8 @@
 <p>cloud : dict or array (N, 3)</p>
 <p>The cloud.</p>
 <p>path : str</p>
-<p><code style="color:#22d3bf">.ply</code> (binary), <code style="color:#22d3bf">.pcd</code> (binary) or <code style="color:#22d3bf">.npz</code> (everything exactly as it is).</p>
+<p><code style="color:#22d3bf">.ply</code> (binary), <code style="color:#22d3bf">.pcd</code> (binary) or <code style="color:#22d3bf">.npz</code> (preserves the cloud fields; coordinates retain float64 by default).</p>
+<p>NPZ はクラウドの各フィールドを保存する。座標は既定で float64、<code style="color:#22d3bf">double=False</code> なら float32。</p>
 <p>double : bool, optional</p>
 <p>Coordinates, and in <code style="color:#22d3bf">.pcd</code> the normals, as float64 (<code style="color:#22d3bf">True</code>) or float32 (<code style="color:#22d3bf">False</code>). Without it <code style="color:#22d3bf">.ply</code> and <code style="color:#22d3bf">.npz</code> get float64 and</p>
 <p><code style="color:#22d3bf">.pcd</code> float32, which is what programs built on PCL expect. Rounding that moves a coordinate by more than a</p>

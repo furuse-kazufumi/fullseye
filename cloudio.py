@@ -1036,7 +1036,8 @@ def cloud_write(cloud: Any, path: str, *, double: Optional[bool] = None) -> dict
     cloud : dict or array (N, 3)
         The cloud.
     path : str
-        ``.ply`` (binary), ``.pcd`` (binary) or ``.npz`` (everything exactly as it is).
+        ``.ply`` (binary), ``.pcd`` (binary) or ``.npz`` (preserves the cloud fields; coordinates retain float64 by default).
+        NPZ はクラウドの各フィールドを保存する。座標は既定で float64、``double=False`` なら float32。
     double : bool, optional
         Coordinates, and in ``.pcd`` the normals, as float64 (``True``) or float32 (``False``). Without it ``.ply`` and ``.npz`` get float64 and
         ``.pcd`` float32, which is what programs built on PCL expect. Rounding that moves a coordinate by more than a
@@ -1056,6 +1057,9 @@ def cloud_write(cloud: Any, path: str, *, double: Optional[bool] = None) -> dict
         >>> r["points"], r["columns"]
         (1, ['points', 'normals'])
     """
+    from argcheck import check_path_order
+
+    check_path_order("cloud_write", path, cloud, "cloud", path_first=False, error=ValueError)
     op = "cloud_write"
     if not isinstance(path, (str, os.PathLike)):
         raise ValueError("%s: path must be a file name; the order is (cloud, path)" % op)

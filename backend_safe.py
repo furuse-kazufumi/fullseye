@@ -276,7 +276,7 @@ def current_op(name):
 
 
 def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None,
-           conditions=()) -> dict:
+           conditions=(), notify=True) -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -313,12 +313,12 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
         if first:
             _WARNED.add(once)
             _WARNED.update(condition_keys)
-    if (notice is None or conversion) and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
+    if notify and (notice is None or conversion) and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
         if conversion:
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
-            text = ("fullseye: %r input converted (%s). Further conversions of this type for this op "
+            text = ("fullseye: %r input converted (%s). Repeated conversions under the same conditions "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
                           % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key))
@@ -382,10 +382,18 @@ def _picture_0_1(img):
     return img
 
 
+def _possible_sensor_ceiling(array, peak):
+    """Look for a sensor-shaped range, beyond darkness alone / 暗さだけでなくセンサーらしい値域を調べる。"""
+    if array is None or peak not in (1023, 4095, 8191):
+        return False
+    sample = array.flat[::max(1, array.size // 4096)]
+    return np.unique(sample).size >= 16
+
+
 def integer_picture_notice(dtype, lo, hi, divisor, *, offset=0):
     """Describe a narrow integer range or remaining negative pixels / 狭い整数範囲や残る負画素を通知する。"""
     peak = max(abs(lo), hi) if offset else hi
-    small = 0 < peak <= divisor / 8 and divisor > 1
+    small = 0 < peak <= divisor / 8 and divisor > 1 and dtype.itemsize > 1
     negative = lo < 0 and offset == 0
     if not small and not negative:
         return None, ()

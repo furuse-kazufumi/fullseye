@@ -5253,8 +5253,12 @@ def _run_tiled(a: dict, store: HandleStore) -> dict:
     out = _save_path(a["out"], store, _TILED_EXT)
     stages = [(s["op"], s.get("a", 0.5), s.get("b", 0.5)) for s in a["stages"]]
     try:
+        _check_cancelled()
         fullseye.run_tiled(source, stages, out=out, channel_mode=a.get("channel_mode"),
-                           memory_limit=a.get("memory_mib", 256) * 2 ** 20)
+                           memory_limit=a.get("memory_mib", 256) * 2 ** 20,
+                           _before_publish=_check_cancelled)
+    except ProtocolRequestError:
+        raise
     except (ValueError, TypeError, KeyError, RuntimeError, OSError) as exc:
         return _tool_error("not done, nothing was written: %s" % store.safe_exception_detail(exc))
     store.saved.add(os.path.normcase(out))
@@ -5296,6 +5300,8 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     if not roots:
         raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "
                        "The person can press Save in the window, or the shell can run: fullseye windows save main result.png")
+    if os.name == "nt" and os.path.basename(path).endswith((".", " ")):
+        raise ArgError("a file name for saving must end with its extension, without a trailing dot or space")
     try:
         name = path if os.path.isabs(path) else os.path.join(roots[0], path)
         real = os.path.realpath(files.locate(name, store.roots, store._spelled))

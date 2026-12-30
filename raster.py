@@ -478,7 +478,9 @@ def read_raster(path, keep_dtype: bool = True):
     unsupported extension, an undecodable file, or a pixel count over
     :data:`MAX_PIXELS`.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_raster")
     ext = _ext(p)
     if ext not in RASTER_FORMATS:
         raise ValueError("unsupported raster format %r for %s — read_raster handles %s"
@@ -520,7 +522,9 @@ def read_depth(path, scale: float = 0.001, invalid_value=0):
     Non-finite samples and samples equal to *invalid_value* are always marked
     invalid. A multi-channel source uses channel 0.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_depth")
     ext = _ext(p)
     if ext not in DEPTH_FORMATS:
         raise ValueError("unsupported depth format %r for %s — read_depth handles %s"
@@ -564,7 +568,9 @@ def read_pfm(path):
     size larger than the bytes actually present all raise ``ValueError``. A
     missing file raises ``FileNotFoundError``.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_pfm")
     if not os.path.isfile(p):
         raise FileNotFoundError(p)
     size = os.path.getsize(p)
@@ -627,6 +633,9 @@ def write_pfm(path, arr, scale: float = 1.0) -> None:
     magnitude is the scale factor recorded in the header. Rows are written
     bottom-first, so :func:`read_pfm` restores the original orientation exactly.
     """
+    from argcheck import check_path_order
+
+    check_path_order("write_pfm", path, arr, "arr")
     a = np.asarray(arr)
     if a.dtype != np.float32:
         a = a.astype(np.float32)
@@ -667,7 +676,10 @@ def save16(path, arr) -> None:
     32-bit-float PNG is not a standard PNG sample format and is not produced —
     use a ``.tif`` to keep float precision.
     """
-    p = str(path)
+    from argcheck import check_path, check_path_order
+
+    check_path_order("save16", path, arr, "arr")
+    p = check_path(path, "save16")
     ext = _ext(p)
     a = np.asarray(arr)
     if ext == ".png":

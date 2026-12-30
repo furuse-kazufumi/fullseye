@@ -7,9 +7,44 @@ Internal: not part of the public interface.
 from __future__ import annotations
 
 import math
+import os
 import re
 
 import numpy as np
+
+
+def describe_argument(value):
+    """Summarize an invalid argument without dumping its contents / 不正な引数の中身を表示せず要約する。"""
+    name = type(value).__name__
+    if isinstance(value, np.ndarray):
+        return f"{name} (shape {value.shape}, dtype {value.dtype})"
+    if isinstance(value, (list, tuple, dict, set, frozenset)):
+        return f"{name} (length {len(value)})"
+    return name
+
+
+def argument_repr(value):
+    """Show scalar values or container metadata in an error / エラーにはスカラー値か容器の情報だけを表示する。"""
+    if isinstance(value, (str, bytes, int, float, complex, np.generic)) or value is None:
+        return repr(value)
+    return describe_argument(value)
+
+
+def check_path(path, function):
+    """Require a nonempty text path / 空でないテキストのパスを要求する。"""
+    value = os.fspath(path) if isinstance(path, (str, os.PathLike)) else None
+    if not isinstance(value, str) or not value:
+        raise TypeError(f"{function}: path must be a non-empty str or os.PathLike, got {describe_argument(path)}")
+    return value
+
+
+def check_path_order(function, path, data, field, *, path_first=True, more="", between="", error=TypeError):
+    """Explain a swapped path and data argument / パスとデータが逆順の場合に正しい呼び出しを示す。"""
+    if isinstance(data, (str, os.PathLike)) and isinstance(path, (np.ndarray, list, tuple, dict)):
+        name = os.fspath(data)
+        args = f"{name!r}, <{field}>" if path_first else f"<{field}>{between}, {name!r}"
+        raise error(f"{function}: arguments look swapped (got {describe_argument(path)} as the path). "
+                    f"Here the order is {function}({args}{more}).")
 
 
 def seed_int(v, name: str = "seed") -> int:
@@ -27,7 +62,7 @@ def seed_int(v, name: str = "seed") -> int:
 
 def number_in(x, op: str, name: str, lo=None, hi=None) -> float:
     if isinstance(x, (bool, np.bool_, str)) or x is None:
-        raise ValueError(f"{op}: {name} must be a number, got {x!r}")
+        raise ValueError(f"{op}: {name} must be a number, got {argument_repr(x)}")
     v = float(x)
     if not np.isfinite(v):
         raise ValueError(f"{op}: {name} must be finite, got {v}")
@@ -40,7 +75,7 @@ def number_in(x, op: str, name: str, lo=None, hi=None) -> float:
 
 def real_number(v, name, op, positive=False, nonneg=False, lo=None, hi=None):
     if isinstance(v, (bool, np.bool_)) or isinstance(v, (str, bytes)) or v is None:
-        raise ValueError("%s: %s must be a real number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a real number, got %s" % (op, name, argument_repr(v)))
     if isinstance(v, (complex, np.complexfloating)):
         raise ValueError("%s: %s is complex — a real quantity was expected" % (op, name))
     try:
@@ -48,15 +83,15 @@ def real_number(v, name, op, positive=False, nonneg=False, lo=None, hi=None):
     except (TypeError, ValueError):
         raise ValueError("%s: %s must be a real number, got %r" % (op, name, type(v).__name__)) from None
     if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be finite, got %s" % (op, name, argument_repr(v)))
     if positive and f <= 0.0:
-        raise ValueError("%s: %s must be > 0, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be > 0, got %s" % (op, name, argument_repr(v)))
     if nonneg and f < 0.0:
-        raise ValueError("%s: %s must be >= 0, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be >= 0, got %s" % (op, name, argument_repr(v)))
     if lo is not None and f < lo:
-        raise ValueError("%s: %s must be >= %g, got %r" % (op, name, lo, v))
+        raise ValueError("%s: %s must be >= %g, got %s" % (op, name, lo, argument_repr(v)))
     if hi is not None and f > hi:
-        raise ValueError("%s: %s must be <= %g, got %r" % (op, name, hi, v))
+        raise ValueError("%s: %s must be <= %g, got %s" % (op, name, hi, argument_repr(v)))
     return f
 
 
@@ -84,7 +119,7 @@ def count_in(v, name: str, lo: int, hi: int) -> int:
 
 def integer_in(v, name, op, lo, hi):
     if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s: %s must be an integer, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be an integer, got %s" % (op, name, argument_repr(v)))
     v = int(v)
     if not lo <= v <= hi:
         raise ValueError("%s: %s must lie in [%d, %d], got %d" % (op, name, lo, hi, v))
@@ -93,7 +128,7 @@ def integer_in(v, name, op, lo, hi):
 
 def integer_in_open(x, op: str, name: str, lo: int, hi: int | None = None) -> int:
     if isinstance(x, (bool, np.bool_)) or not isinstance(x, (int, np.integer)):
-        raise ValueError(f"{op}: {name} must be an integer, got {x!r}")
+        raise ValueError(f"{op}: {name} must be an integer, got {argument_repr(x)}")
     v = int(x)
     if v < lo or (hi is not None and v > hi):
         raise ValueError(f"{op}: {name} must be in [{lo}, {hi if hi is not None else 'inf'}], got {v}")
@@ -104,9 +139,9 @@ def finite_must_be(v, name: str, op: str) -> float:
     try:
         x = float(v)
     except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
+        raise ValueError("%s: %s must be a number (got %s)" % (op, name, argument_repr(v))) from None
     if not math.isfinite(x):
-        raise ValueError("%s: %s must be finite (got %r)" % (op, name, v))
+        raise ValueError("%s: %s must be finite (got %s)" % (op, name, argument_repr(v)))
     return x
 
 
@@ -114,9 +149,9 @@ def finite_number_loose(v, name: str, op: str) -> float:
     try:
         v = float(v)
     except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a finite number, got %s" % (op, name, argument_repr(v)))
     if not math.isfinite(v):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a finite number, got %s" % (op, name, argument_repr(v)))
     return v
 
 
@@ -124,23 +159,23 @@ def finite_or_not_number(v, name: str, op: str) -> float:
     try:
         f = float(v)
     except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a finite number, got %s" % (op, name, argument_repr(v)))
     if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be finite, got %s" % (op, name, argument_repr(v)))
     return f
 
 
 def positive_finite(v, name: str, op: str) -> float:
     f = float(v)
     if not np.isfinite(f) or f <= 0.0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a positive finite number, got %s" % (op, name, argument_repr(v)))
     return f
 
 
 def nonneg_finite(v, name: str, op: str) -> float:
     f = float(v)
     if not np.isfinite(f) or f < 0.0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a non-negative finite number, got %s" % (op, name, argument_repr(v)))
     return f
 
 
@@ -151,38 +186,38 @@ def number_in_interval(v, name: str, op: str, lo: float = -math.inf, hi: float =
     try:
         f = float(v)
     except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
+        raise ValueError("%s: %s must be a number (got %s)" % (op, name, argument_repr(v))) from None
     if not math.isfinite(f) or f < lo or f > hi or (lo_open and f == lo):
-        raise ValueError("%s: %s must be finite and in %s%g, %g] (got %r)"
-                         % (op, name, "(" if lo_open else "[", lo, hi, v))
+        raise ValueError("%s: %s must be finite and in %s%g, %g] (got %s)"
+                         % (op, name, "(" if lo_open else "[", lo, hi, argument_repr(v)))
     return f
 
 
 def positive_loose(v, name: str, op: str) -> float:
     v = finite_number_loose(v, name, op)
     if not v > 0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a positive finite number, got %s" % (op, name, argument_repr(v)))
     return v
 
 
 def nonneg_loose(v, name: str, op: str) -> float:
     v = finite_number_loose(v, name, op)
     if not v >= 0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a non-negative finite number, got %s" % (op, name, argument_repr(v)))
     return v
 
 
 def positive_must_be(v, name: str, op: str) -> float:
     x = finite_must_be(v, name, op)
     if x <= 0:
-        raise ValueError("%s: %s must be > 0 (got %r)" % (op, name, v))
+        raise ValueError("%s: %s must be > 0 (got %s)" % (op, name, argument_repr(v)))
     return x
 
 
 def nonneg_must_be(v, name: str, op: str) -> float:
     x = finite_must_be(v, name, op)
     if x < 0:
-        raise ValueError("%s: %s must be >= 0 (got %r)" % (op, name, v))
+        raise ValueError("%s: %s must be >= 0 (got %s)" % (op, name, argument_repr(v)))
     return x
 
 
@@ -216,13 +251,13 @@ def mode_in(mode, allowed, name: str, op: str) -> str:
 
 def choice_in(v, name, allowed):
     if v not in allowed:
-        raise ValueError(f"{name} must be one of {allowed}, got {v!r}")
+        raise ValueError(f"{name} must be one of {allowed}, got {argument_repr(v)}")
     return v
 
 
 def choice_text(v, name, allowed):
     if not isinstance(v, str) or v not in allowed:
-        raise ValueError("%s must be one of %r, got %r" % (name, tuple(allowed), v))
+        raise ValueError("%s must be one of %r, got %s" % (name, tuple(allowed), argument_repr(v)))
     return v
 
 
@@ -237,7 +272,7 @@ def bool_flag(v, name: str) -> bool:
 def positive_as_float(v, name: str, op: str) -> float:
     v = float(v)
     if not (np.isfinite(v) and v > 0):
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
+        raise ValueError("%s: %s must be a positive finite number, got %s" % (op, name, argument_repr(v)))
     return v
 
 

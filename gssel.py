@@ -300,6 +300,9 @@ def gs_write(gs: Mapping[str, Any], path: str) -> dict:
         >>> gs_write(gs, os.path.join(tempfile.mkdtemp(), "a.splat"))["gaussians"]
         3
     """
+    from argcheck import check_path_order
+
+    check_path_order("gs_write", path, gs, "gs", path_first=False)
     op = "gs_write"
     if not isinstance(path, (str, os.PathLike)):
         raise ValueError("%s: path must be a file name; the order is (gs, path)" % op)

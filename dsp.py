@@ -342,6 +342,9 @@ def write_wav(path, x, rate=44100):
 
     Empty input (``path`` an empty string) raises ``ValueError``.
     """
+    from argcheck import check_path_order
+
+    check_path_order("write_wav", path, x, "x")
     if isinstance(path, (str, bytes)) and len(path) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("write_wav: path is empty — pass a file path")
     path = _require_path(path, "write_wav")

@@ -663,7 +663,9 @@ def read_volume(path: str, series_id: Optional[str] = None,
     unsupported extension, an over-budget size, a raw size mismatch, a 2-D "not a
     volume" input, or a non-finite voxel — never a partially decoded volume.
     """
-    p = str(path)
+    from argcheck import check_path
+
+    p = check_path(path, "read_volume")
     if os.path.isdir(p):
         return _read_dicom_dir(p, series_id)
     if not os.path.exists(p):
@@ -792,7 +794,10 @@ def write_volume(path: str, vol, meta: Optional["VolumeMeta"] = None) -> None:
     finite positive values, whose origin is not three finite values or whose direction is not a
     finite non-singular 3x3 matrix (checked for every format, before anything is written).
     """
-    p = str(path)
+    from argcheck import check_path, check_path_order
+
+    check_path_order("write_volume", path, vol, "vol")
+    p = check_path(path, "write_volume")
     v = np.asarray(vol)
     if v.ndim != 3:
         raise ValueError("%s: write_volume needs a 3-D (D, H, W) array, got a %d-D array"

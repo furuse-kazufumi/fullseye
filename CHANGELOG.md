@@ -9,10 +9,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Image-file commands accept Unicode Windows paths. Saved pipelines and Studio exports preserve RGB when the chain takes colour.
 - Stepwise runs honour the requested prefix. CLI pipelines print scalar results.
-- CLI apply and pipeline report the number of samples clipped or quantized by the legacy output conversion. Use a `.npy` output for exact arrays,
-  `--output-depth float` with TIFF for float32 samples or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples.
+- CLI image exports report clipping once. Use a `.npy` output for exact arrays, `--output-depth float` with TIFF for float32 samples,
+  or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples. Explicit float exports retain out-of-range float TIFF inputs.
+- Image and array writers explain swapped path arguments. Mistyped names under `fullseye.op` and `fullseye.ledger` show callable spellings.
+- Missing standard dependencies are named by their pip package. Compatibility extras still resolve as aliases.
 - Output creation reports permission errors promptly. Studio help verifies complete pipelines before linking them.
-- MCP pipeline cancellation stops at a stage boundary.
+- MCP pipeline cancellation stops at a stage boundary. Tiled cancellation checks again before publishing the file.
 - Integer picture conversion warns per operator and dtype. A narrow range reports the observed maximum and divisor, with advice to use a fixed
   sensor full scale. Negative signed pixels are reported. See the [planned 2.0.0 rules](docs/UPGRADE_2_0.md#integer-pictures-and-image-exports).
 - Integer-depth image saves report false colour for out-of-range grey and clipping for RGB(A), with affected pixel counts and finite ranges.

@@ -664,6 +664,9 @@ def read_def(path: str, kind: str | None = None, search_dirs=None):
 
 def write_def(obj, path: str, kind: str | None = None) -> str:
     """種類ごとの書き手で辞書にし、印を付けて原子的に書く(``fullseye.write_def``)。書いた kind を返す。"""
+    from argcheck import check_path_order
+
+    check_path_order("write_def", path, obj, "obj", path_first=False)
     if kind is None:
         for k in KINDS.values():
             if k.python_type and isinstance(obj, _fn(k.python_type)):

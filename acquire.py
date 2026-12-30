@@ -187,9 +187,9 @@ def axes() -> dict:
 
 #: UVC 1.5 controls -- the vocabulary of the devices the ``opencv`` backend opens.
 #:
-#: A webcam is a USB Video Class device, and UVC names and (sometimes) dimensions its
-#: controls exactly as SFNC does for GenICam cameras. Carrying the names means a
-#: webcam's exposure can be read by its standard name instead of an integer index.
+#: USB Video Class names its own controls and specifies units for some of them.
+#: The available UVC-to-SFNC mappings below translate selected names and units.
+#: UVC は独自の制御名と一部の単位を定める。対応が分かる項目だけを下の表で SFNC に変換する。
 #:
 #: Value is ``(interface, unit)``. ``interface`` is the standard's own grouping:
 #: ``CT`` camera terminal, ``PU`` processing unit, ``VS`` video streaming.

@@ -183,7 +183,8 @@ def test_legacy_output_reports_loss_and_offers_precise_files(tmp_path, monkeypat
         return capsys.readouterr().err
 
     tif = tmp_path / "距離 📏.tif"
-    assert "clipped 9 values" in cmd("dist_transform_abs", src, tif)
+    with pytest.warns(UserWarning, match=r"9 pixels outside.*clipped"):
+        assert cmd("dist_transform_abs", src, tif) == ""
     pixels = np.asarray(Image.open(tif))
     assert (pixels[2, 2], pixels[4, 4]) == (255, 255)
     cmd("dist_transform_abs", src, tif, "--output-depth", "float")
@@ -197,7 +198,7 @@ def test_legacy_output_reports_loss_and_offers_precise_files(tmp_path, monkeypat
     Image.fromarray(np.full((8, 8), 38, np.uint16)).save(deep)
     png = tmp_path / "out.png"
     notice = cmd("identity", deep, png)
-    assert "clipped 0 values and quantized 64 more" in notice
+    assert notice == ""
     np.testing.assert_array_equal(np.asarray(Image.open(png)), 0)
     cmd("identity", deep, png, "--output-depth", 16)
     np.testing.assert_array_equal(np.asarray(Image.open(png)), 38)

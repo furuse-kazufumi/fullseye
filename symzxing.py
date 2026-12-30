@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """zxing-cpp を仲介する記号の読み取り(optional extra ``symbols``、Apache-2.0)。
 
-Bridge to zxing-cpp (``pip install "fullseye[symbols]"`` = ``zxing-cpp``, Apache-2.0)
+Bridge to zxing-cpp (``pip install zxing-cpp``, Apache-2.0)
 as a second, independent reader for the symbol-reading family. Fullseye's own readers
 (``barcode1d`` / ``qrsym`` / ``dmsym``) are the ones that expose decode margins and
 corrected-codeword counts for print-quality grading; zxing-cpp covers many more
@@ -62,7 +62,7 @@ def read_symbols_zxing(image, formats: str | list[str] | None = None, *, try_rot
         import zxingcpp
     except ImportError as exc:
         raise ImportError("%s: needs the optional dependency zxing-cpp "
-                          "(pip install zxing-cpp, or fullseye[symbols])" % op) from exc
+                          "(pip install zxing-cpp)" % op) from exc
     fmt = None
     if formats is not None:
         names = [formats] if isinstance(formats, str) else list(formats)

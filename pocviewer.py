@@ -3118,6 +3118,9 @@ def write_viewer(spec: dict, path, lang="ja", detect_lang: bool = False) -> str:
     zh → zh、ko / de / hi / fr / ja、それ以外は en)。展示会の入口のように、外国の来場者が
     URL を直接開く場面向け。既定の False は従来どおり(先頭の言語)。
     """
+    from argcheck import check_path_order
+
+    check_path_order("write_viewer", path, spec, "spec", path_first=False)
     text = _build_html(spec, lang, detect_lang)         # 検査はここで終わる(書く前に落とす)
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)

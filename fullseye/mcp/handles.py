@@ -718,7 +718,8 @@ class HandleStore:
                     if arr.ndim == 3:
                         arr = arr[..., 0]
                     sort = "image"
-                    note = "ファイルは灰色なので image で読んだ"
+                    if color:
+                        note = "ファイルは灰色なので image で読んだ"
                 else:
                     sort = "color" if arr.ndim == 3 and arr.shape[-1] == 3 else "image"
                     note = None

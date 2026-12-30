@@ -295,9 +295,11 @@ class _Output:
             os.unlink(self.temp)
             raise
 
-    def finish(self):
+    def finish(self, before_publish=None):
         self.sink.close()
         if self.temp is not None:
+            if before_publish is not None:
+                before_publish()
             os.replace(self.temp, self.path)
 
     def discard(self):
@@ -696,7 +698,8 @@ def _geometry(run, per_pixel, budget, memory_limit, threads, tile):
 
 # ---- public entry ------------------------------------------------------------------------------------ #
 def run_tiled(source, stages, a: float = 0.5, b: float = 0.5, *, out=None, memory_limit: int = 256 * 2**20,
-              channel_mode: str | None = None, threads: int = 1, tile=None, coerce: bool = True, scratch_dir=None):
+              channel_mode: str | None = None, threads: int = 1, tile=None, coerce: bool = True, scratch_dir=None,
+              _before_publish=None):
     """Run one operator or a pipeline on an image that does not fit in memory, tile by tile.
 
     Use it when the image, or the 8 bytes per pixel and stage of the ordinary call, do not fit. When they fit,
@@ -744,13 +747,13 @@ def run_tiled(source, stages, a: float = 0.5, b: float = 0.5, *, out=None, memor
     _check_output(source, out)
     src = _open_source(source)
     try:
-        return _run(src, _is_path(source), chain, out, memory_limit, split, threads, tile, coerce, scratch_dir)
+        return _run(src, _is_path(source), chain, out, memory_limit, split, threads, tile, coerce, scratch_dir, _before_publish)
     finally:
         if _is_path(source):
             src.close()
 
 
-def _run(src, from_file, chain, out, memory_limit, split, threads, tile, coerce, scratch_dir):
+def _run(src, from_file, chain, out, memory_limit, split, threads, tile, coerce, scratch_dir, before_publish):
     import api
     shape, ops_ = src.shape, [op for op, _, _ in chain]
     if src.dtype.kind not in "buif":
@@ -822,7 +825,7 @@ def _run(src, from_file, chain, out, memory_limit, split, threads, tile, coerce,
             output.sink.write(core[0], core[2], part)
 
         _for_each(cores, write, threads)
-        output.finish()
+        output.finish(before_publish)
         return output.result
     except BaseException:
         if output is not None:

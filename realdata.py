@@ -211,7 +211,7 @@ def _data():
         import skimage.data as _d
     except Exception as exc:                                    # pragma: no cover
         raise RealDataError(
-            "実データが引けない: scikit-image が入っていない (%s)。pip install \"fullseye[skimage]\" で入る。"
+            "Cannot read real data: scikit-image is missing (%s). Run pip install scikit-image."
             "この PoC は実写でしか意味が無いので、黙って通さずここで止める。" % type(exc).__name__) from exc
     return _d
 

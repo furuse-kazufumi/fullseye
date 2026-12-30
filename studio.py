@@ -1766,8 +1766,9 @@ class PerceptionModel:
         and optical flow / stereo depth came back silently different (max colour difference 1.0 /
         0.96 against the same frames as float), and a NaN frame gave a NaN picture. The integer
         rule is :func:`api._contract_dtype` under the process policy (``FULLSEYE_ON_ERROR`` /
-        strict: ``"raise"`` refuses, otherwise ``/255`` for uint8 and a ledger record), exactly as
-        ``fullseye.apply`` treats every input of an n-ary op.
+        strict: ``"raise"`` refuses, otherwise ``/255`` for uint8 and a ledger record).
+        This matches image operands in n-ary ``fullseye.apply``; convolution kernels have a separate contract.
+        画像入力は複数入力の apply と同じ変換を使う。畳み込みのカーネルには別の契約がある。
         """
         v = np.asarray(arr)
         if v.dtype.kind not in "biuf":
