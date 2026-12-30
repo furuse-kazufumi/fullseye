@@ -44337,7 +44337,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": null
         },
         {
@@ -44346,7 +44346,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": null
         }
       ],
@@ -44710,7 +44710,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -44719,7 +44719,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         }
       ],
@@ -44805,7 +44805,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": 1.0
         }
       ],
@@ -44887,7 +44887,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": 1.0
         },
         {
@@ -44896,7 +44896,7 @@
           "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": 256
         },
         {
@@ -44905,7 +44905,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": null
         }
       ],
@@ -44987,7 +44987,7 @@
           "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "1-based index",
           "default": 1
         },
         {
@@ -44996,7 +44996,7 @@
           "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": 256
         },
         {
@@ -45005,7 +45005,7 @@
           "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": null
         },
         {
@@ -45014,7 +45014,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "FS",
           "default": 0.0
         },
         {
@@ -45023,7 +45023,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB",
           "default": -120.0
         }
       ],
@@ -45636,7 +45636,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": 1.0
         }
       ],
@@ -119152,7 +119152,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -119161,7 +119161,7 @@
           "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": 256
         },
         {
@@ -119170,7 +119170,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": null
         },
         {
@@ -119179,7 +119179,7 @@
           "kind": "text",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "not applicable",
           "default": "hann"
         },
         {
@@ -119188,7 +119188,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "samples",
           "default": null
         },
         {
@@ -119197,7 +119197,7 @@
           "kind": "text",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "not applicable",
           "default": "none"
         }
       ],
@@ -120703,7 +120703,7 @@
           "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
@@ -120712,7 +120712,7 @@
           "kind": "text",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "not applicable",
           "default": "A"
         },
         {
@@ -120721,7 +120721,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "input sample units",
           "default": 1.0
         },
         {
@@ -120730,7 +120730,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB",
           "default": -200.0
         },
         {
@@ -120739,7 +120739,7 @@
           "kind": "text",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "not applicable",
           "default": "none"
         }
       ],
@@ -230898,20 +230898,57 @@
       "executor": {
         "kind": "python",
         "module": "reprconv",
-        "callable": "table_field_signal"
+        "callable": "table_field_signal",
+        "isolation": "worker",
+        "ledger_module": "opsreprconv",
+        "ledger_table": "OPSREPRCONV",
+        "key": "table_field_signal",
+        "data_names": [
+          "table"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "key",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null,
+          "doc": "欄の名前。"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "table_field_signal",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "key": "channel_2"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00037"
     },

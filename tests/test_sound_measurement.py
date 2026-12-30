@@ -187,9 +187,32 @@ def test_comparison_reports_tail_and_refuses_a_different_sample_rate():
         compare_recordings(before, after, after_rate=12000, **MACHINE_BANDS)
 
 
+@pytest.mark.parametrize(("seconds", "hint"), [(5, "sample counts"), (4, "Two strong bands")])
+def test_comparison_warns_about_an_unreported_rate_without_changing_values(seconds, hint, recwarn):
+    from examples.machine_sound_changes import MACHINE_BANDS, RATE, compare_recordings
+
+    rng = np.random.default_rng(8)
+
+    def recording(n, rate):
+        t = np.arange(n) / rate
+        return 0.25 * np.cos(2 * np.pi * 400 * t) + 0.3 * np.cos(2 * np.pi * 1000 * t) + rng.normal(0, 0.03, n)
+
+    before = recording(4 * RATE, RATE)
+    after = recording(seconds * RATE, 10000)
+    with pytest.warns(UserWarning, match=hint + ".*Possible sample rate mismatch"):
+        result = compare_recordings(before, after, **MACHINE_BANDS)
+    declared_same_rate = compare_recordings(before, after, after_rate=RATE, **MACHINE_BANDS)
+    np.testing.assert_equal(result, declared_same_rate)
+    gain = compare_recordings(before, before * 1.25, **MACHINE_BANDS)
+    assert not gain["changed"].any()
+    assert not recwarn
+
+
 @pytest.mark.parametrize(("query", "function"), [
     ("compare two calibrated machine sound recordings", "compare_recordings"),
     ("measure an air leak interval from a recording", "measure_leak"),
+    ("when does a pneumatic hiss begin and end", "measure_leak"),
+    ("compare a machine's recordings", "compare_recordings"),
 ])
 def test_find_sound_worked_example(query, function, tmp_path):
     from fullseye.mcp.catalog import Catalog

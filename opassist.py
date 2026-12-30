@@ -1053,7 +1053,7 @@ def sample_input(op_name: str):
             if value is not None:
                 kwargs[name] = value
     key = _ledger_key(op_name)
-    if key in {"read_wav_channels", "spectrogram_calibrated"}:
+    if key in {"read_wav_channels", "spectrogram_calibrated", "table_field_signal"}:
         # A deterministic stereo WAV made in memory. / メモリー内で作る決定的なステレオ WAV。
         import io
         import wave
@@ -1067,6 +1067,8 @@ def sample_input(op_name: str):
                 wav.writeframes(pcm.tobytes())
             recording = np.frombuffer(buffer.getvalue(), dtype=np.uint8)
         args = [recording if key == "read_wav_channels" else dsp.read_wav_channels(recording)]
+        if key == "table_field_signal":
+            kwargs = {"key": "channel_2"}
     if key == "calibrate_sound_pressure":
         tone = np.tile([0.25, 0, -0.25, 0], 64)
         args = [np.array([-0.125, 0, 0.125]), tone]

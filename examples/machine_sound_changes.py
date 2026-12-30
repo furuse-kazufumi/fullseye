@@ -2,6 +2,7 @@
 """Compare a machine's recordings and measure an air leak. / 機械音を比較し、空気漏れを測る。"""
 
 import argparse
+import warnings
 from pathlib import Path
 from time import perf_counter
 
@@ -28,6 +29,27 @@ def _db(power):
     return 10 * np.log10(np.maximum(power / REF_PA**2, 1e-12))
 
 
+def _bands_suggest_rate_mismatch(before_db, after_db, edges):
+    """Check for a shared shift in prominent bands. / 目立つ帯域が同じ周波数比でずれたか調べる。"""
+    peaks = []
+    for levels in (before_db, after_db):
+        # Use interior peaks above the band median. / 帯域レベルの中央値を超える内側のピークを使う。
+        indices = 1 + np.flatnonzero(
+            (levels[1:-1] > levels[:-2]) & (levels[1:-1] > levels[2:])
+            & (levels[1:-1] > np.median(levels) + 6.0)
+        )
+        if indices.size < 2:
+            return False
+        peaks.append(np.sort(indices[np.argsort(levels[indices])[-2:]]))
+    before, after = peaks
+    if not (np.all(after > before) or np.all(after < before)):
+        return False
+    # Each band gives a range of possible frequency ratios. / 帯域端から周波数比の範囲を求める。
+    lower = edges[after] / edges[before + 1]
+    upper = edges[after + 1] / edges[before]
+    return bool(lower.max() <= upper.min())
+
+
 def compare_recordings(before, after, *, rate, edges_hz, after_rate=None):
     """Compare calibrated signals in matched bands. / 校正済み録音を共通の帯域で比較する。
 
@@ -38,7 +60,11 @@ def compare_recordings(before, after, *, rate, edges_hz, after_rate=None):
     Relative change of the band; a common shift can be gain or broadband noise.
     Each recording contributes its complete frames. The analyzed span and
     omitted tail are reported separately for each recording, in seconds.
+    Without after_rate, warn if lengths differ by a full analysis frame or two
+    prominent bands shift by a consistent ratio. Different durations or machine
+    speeds can also trigger the warning. Check the recording metadata.
     共通の標本率・運転条件を使用する。帯域の相対変化と、録音ごとの解析範囲・未解析の末尾を返す。
+    後者の標本率が不明で長さや帯域のずれが疑わしい場合は警告する。録音のメタデータで確認する。
     """
     if isinstance(rate, (bool, np.bool_)) or not np.isfinite(rate) or rate < 16:
         raise ValueError("Comparison needs a finite rate of at least 16 Hz.")
@@ -74,6 +100,19 @@ def compare_recordings(before, after, *, rate, edges_hz, after_rate=None):
     usable = (np.min(p_a, axis=1) > REF_PA**2 * 1e-12) & (np.min(p_b, axis=1) > REF_PA**2 * 1e-12)
     if np.count_nonzero(usable) < 3:
         raise ValueError("Comparison needs at least three bands above the measurement floor.")
+    if after_rate is None:
+        if abs(n_b - n_a) >= win:
+            reason = "The sample counts differ by at least one analysis frame."
+        elif _bands_suggest_rate_mismatch(a, b, edges):
+            reason = "Two strong bands shifted by a consistent frequency ratio."
+        else:
+            reason = None
+        if reason:
+            warnings.warn(
+                f"{reason} Possible sample rate mismatch: after_rate is missing. "
+                "Check the recording metadata and use fullseye.resample if the rates differ.",
+                stacklevel=2,
+            )
     delta = b - a
     common = float(np.median(delta[usable]))
     # Require a gap between the two central spreads plus the margin.

@@ -2560,8 +2560,9 @@ def plan_chain(query: str, start_kind: str, goal_kind: str, k: int = 5, max_dept
 _SOUND_EXAMPLE = {"name": "machine_sound_changes", "runner": "python",
                   "path": "examples/machine_sound_changes.py"}
 _SOUND_EXAMPLE_TOPICS = {
-    "compare_recordings": ({"compare", "machine", "sound"}, {"compare", "calibrated", "recordings"}),
-    "measure_leak": ({"air", "leak"}, {"leak", "interval"}),
+    "compare_recordings": ({"compare", "machine", "sound"}, {"compare", "calibrated", "recordings"},
+                           {"compare", "machine", "recordings"}),
+    "measure_leak": ({"air", "leak"}, {"leak", "interval"}, {"pneumatic", "hiss", "begin", "end"}),
 }
 
 
@@ -2575,10 +2576,10 @@ def _sound_examples(query: str) -> list[dict]:
 _SOUND_MCP_USAGE = {
     "calibrate_sound_pressure": "Pass the measurement signal handle first, then the calibrator signal handle. "
                                 "Both use the same sample units, rate and gain. Output pressure is in Pa.",
-    "table_field_signal": "For a read_wav_channels result, use the selected channel's signal handle in field_handles. "
-                          "If the samples are inline in value.channel_2 (or another channel), use fullseye_import_json "
-                          "with a signal envelope and pass the returned handle to the next op. "
-                          "For a field beyond the preview, use fullseye_export_json on value_handle first.",
+    "read_wav_channels": "The output table gives rate in Hz, time_origin in seconds for the first selected frame, "
+                         "and recording_duration in seconds for the whole recording. Channel samples are in FS.",
+    "table_field_signal": "Pass the read_wav_channels table (previous stage or its value_handle) and set "
+                          "params.key to the channel name. This also works for channels beyond the preview.",
 }
 
 

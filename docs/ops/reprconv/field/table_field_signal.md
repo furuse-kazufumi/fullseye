@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # table_field_signal — REPRCONV `field` op
 
 - **データ種**: `table` → `signal`
-- **呼び出し**: `import fullseye as fs; fs.ledger.table_field_signal(table, key)` (実装を直接呼ぶなら `import reprconv; reprconv.table_field_signal(table, key)`、台帳から引くなら `opsreprconv.get("table_field_signal")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.table_field_signal(table, key: 'str')` (実装を直接呼ぶなら `import reprconv; reprconv.table_field_signal(table, key: 'str')`、台帳から引くなら `opsreprconv.get("table_field_signal")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -22,6 +22,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 表 ``table`` の 1 欄 → 1-D 配列 ``signal``。CSV の 1 列や dict の系列を信号の op へ渡す。
 
 1-D の有限な数値列であることを確かめる((n,1) / (1,n) は 1-D に直す。それ以外の 2-D は拒否)。
+Extract a finite, nonempty numeric field as a float64 signal. Row and column
+vectors are flattened. Missing fields and other shapes raise ValueError.
 
 Args:
     table: 欄の名前 → 値の dict(``table_read_csv`` の返りなら ``columns`` から読む)。

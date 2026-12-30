@@ -497,9 +497,8 @@ def test_mcp_wav_refusals_are_argument_errors(tmp_path):
     stage = excerpt["result"]["structuredContent"]["stages"][0]
     audio = store.get(stage["value_handle"])[1]
     assert audio["time_origin"] == 2 / 8000
+    assert stage["units"] == {"rate": "Hz", "time_origin": "s", "recording_duration": "s"}
     np.testing.assert_array_equal(audio["channel_1"], [-0.25, 0.0])
-    card, = rpc("fullseye_op_cards", names=["table_field_signal"])["result"]["structuredContent"]["cards"]
-    assert "fullseye_import_json" in card["mcp_usage"] and "field_handles" in card["mcp_usage"]
     imported = rpc("fullseye_import_json", envelope=fs.to_jsonable(stage["value"]["channel_2"], "signal"))
     signal = imported["result"]["structuredContent"]["handle"]
     np.testing.assert_array_equal(store.get(signal)[1], [0.25, 0.0])
@@ -510,3 +509,66 @@ def test_mcp_wav_refusals_are_argument_errors(tmp_path):
     assert reply["content"][0]["text"].startswith("WAV cut short: 3 of 4 frames.")
     error = rpc("fullseye_apply", op="read_wav_channels", handle=handle, params={"start": 1.0})["error"]
     assert error["code"] == -32602 and "beyond the recording duration" in error["message"]
+
+
+def test_mcp_extracts_last_wav_channel_beyond_preview(tmp_path):
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import dispatch
+
+    catalog = Catalog.load()
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=str(tmp_path))
+
+    def rpc(name, **arguments):
+        reply = dispatch({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                          "params": {"name": name, "arguments": arguments}}, catalog, store)
+        assert "result" in reply, reply
+        return reply["result"]
+
+    pcm = np.zeros((2048, 48), dtype="<i2")
+    pcm[:, -2] = 12345
+    pcm[:, -1] = np.arange(pcm.shape[0]) * 31 - 32768
+    expected = pcm[:, -1] / 32768
+    path = tmp_path / "many.wav"
+    path.write_bytes(_riff(_chunk(b"fmt ", _fmt(channels=48)), _chunk(b"data", pcm.tobytes())))
+    handle = rpc("fullseye_load_image", path=path.name)["structuredContent"]["handle"]
+    card, = rpc("fullseye_op_cards", names=["table_field_signal"])["structuredContent"]["cards"]
+    assert card["executable"] and "params.key" in card["mcp_usage"] and "value_handle" in card["mcp_usage"]
+    pick = {"op": "table_field_signal", "params": {"key": "channel_48"}}
+    reply = rpc("fullseye_pipeline", handle=handle, vision="none", stages=[{"op": "read_wav_channels"}, pick])
+    assert not reply["isError"], reply
+    wav, signal = reply["structuredContent"]["stages"]
+    assert "channel_48" not in wav["value"]
+    assert "channel_48" not in {field["key"] for field in wav["field_handles"]}
+    assert signal["out_sort"] == "signal"
+    np.testing.assert_array_equal(store.get(signal["handle"])[1], expected)
+    reply = rpc("fullseye_pipeline", handle=wav["value_handle"], vision="none", stages=[pick])
+    assert not reply["isError"], reply
+    signal, = reply["structuredContent"]["stages"]
+    np.testing.assert_array_equal(store.get(signal["handle"])[1], expected)
+    missing = {"op": "table_field_signal", "params": {"key": "channel_49"}}
+    reply = rpc("fullseye_pipeline", handle=wav["value_handle"], vision="none", stages=[missing])
+    assert reply["isError"]
+    stage, = reply["structuredContent"]["stages"]
+    assert stage["error"]["type"] == "ValueError" and "channel_49" in stage["error"]["message"]
+
+
+def test_mcp_sound_card_parameter_units():
+    from fullseye.opsearch import op_cards
+
+    expected = {
+        "spectrum": {"rate": "Hz"},
+        "stft": {"rate": "Hz", "win": "samples", "hop": "samples", "nfft": "samples"},
+        "resample": {"rate": "Hz", "new_rate": "Hz"},
+        "rms": {"frame": "samples", "hop": "samples"},
+        "equivalent_level": {"rate": "Hz", "ref": "input sample units", "floor_db": "dB"},
+        "signal_features": {"rate": "Hz"},
+        "spectrogram": {"rate": "Hz", "win": "samples", "hop": "samples"},
+        "spectrogram_calibrated": {"channel": "1-based index", "win": "samples", "hop": "samples",
+                                   "db_ref": "FS", "db_floor": "dB"},
+    }
+    cards = op_cards(list(expected), budget_tokens=6000)
+    assert {row["name"] for row in cards["cards"]} == expected.keys()
+    for card in cards["cards"]:
+        units = {row["name"]: row["unit"] for row in card["parameters"]}
+        assert {name: units[name] for name in expected[card["name"]]} == expected[card["name"]]

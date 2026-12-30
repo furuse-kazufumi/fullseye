@@ -4220,8 +4220,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         warnings.insert(0, "Calibration invalid: " + out["reason"])
                     if warnings:
                         rec.setdefault("notices", []).extend(warnings)
-                if edge["op"] == "read_wav_channels" and out.get("notice"):
-                    rec.setdefault("notices", []).append(out["notice"])
+                if edge["op"] == "read_wav_channels":
+                    summary["units"].update(rate="Hz", time_origin="s", recording_duration="s")
+                    if out.get("notice"):
+                        rec.setdefault("notices", []).append(out["notice"])
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
                 if edge["op"] == "mesh_volume" and coordinates and coordinates["unit"] != "unknown":

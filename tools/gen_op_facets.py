@@ -66,6 +66,17 @@ REF_PARAMETER_OVERRIDES = {
 # Units fixed by the sound operators' contracts. / 音の演算子で仕様が定める単位。
 MCP_SOUND_PARAM_UNITS = {
     "read_wav_channels": {"start": "s", "duration": "s"},
+    "spectrum": {"rate": "Hz"},
+    "spectrogram": {"rate": "Hz", "win": "samples", "hop": "samples"},
+    "spectrogram_calibrated": {"channel": "1-based index", "win": "samples", "hop": "samples",
+                               "db_ref": "FS", "db_floor": "dB"},
+    "stft": {"rate": "Hz", "win": "samples", "hop": "samples", "nfft": "samples",
+             "window": "not applicable", "scaling": "not applicable"},
+    "resample": {"rate": "Hz", "new_rate": "Hz"},
+    "rms": {"frame": "samples", "hop": "samples"},
+    "equivalent_level": {"rate": "Hz", "ref": "input sample units", "floor_db": "dB",
+                         "weighting": "not applicable", "window": "not applicable"},
+    "signal_features": {"rate": "Hz"},
     "signal_level_intervals": {"min_duration": "s", "max_gap": "s", "lower": "input level", "upper": "input level"},
     "calibrate_sound_pressure": {"rate": "Hz", "tone_hz": "Hz", "level_db_spl": "dB SPL",
                                  "clip_level": "input sample units", "calibrator_uncertainty_db": "dB",

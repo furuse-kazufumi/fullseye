@@ -85,7 +85,9 @@ For a local recording, give the loader a `.wav`, `.rf64` or `.w64` path under an
 
 Pass this to `fullseye_pipeline`, then give the desired stage's `value_handle` to `fullseye_show` as `handle`.
 
-To use a WAV channel in another MCP signal operation, take its signal handle from the WAV stage's `field_handles`. A short channel can be inline in `value.channel_2` instead. Wrap those samples as a `signal` envelope and call `fullseye_import_json`. If the channel is outside the preview, export the WAV table using its `value_handle` before selecting the channel. The `table_field_signal` card describes this path.
+MCP のパイプラインでは、`read_wav_channels` の次に `table_field_signal` を置き、`params.key` に `channel_2` などの列名を指定します。別の呼び出しでは WAV ステージの `value_handle` を入力に指定します。
+
+To use one WAV channel as a signal, follow `read_wav_channels` with `{"op": "table_field_signal", "params": {"key": "channel_2"}}`. Choose the field by name, including channels beyond the preview. In a separate pipeline call, use the WAV stage's `value_handle` as the input. The WAV stage reports `rate` in Hz and `time_origin` and `recording_duration` in seconds.
 
 ## 校正して録音を比較する / Calibrate and compare recordings
 
@@ -111,7 +113,7 @@ $env:QT_QPA_PLATFORM = 'offscreen'
 py -3.11 examples/machine_sound_changes.py --trials --export output-directory
 ```
 
-The worked example uses the density STFT for both recordings on the same 10 Hz bands. It reports each recording's analyzed span and omitted tail in seconds. The comparison uses complete frames. Use `fullseye.resample(x, rate, new_rate)` to bring differing rates to a common one before comparing. Pass `after_rate` when you have the second rate separately so the example can check for a mismatch. [Worked example](../../examples/machine_sound_changes.py)
+The worked example uses the density STFT for both recordings on the same 10 Hz bands. It reports each recording's analyzed span and omitted tail in seconds. The comparison uses complete frames. Use `fullseye.resample(x, rate, new_rate)` to bring differing rates to a common one before comparing. Pass `after_rate` when you have the second rate separately so the example can check for a mismatch. If it is missing and the sample counts or prominent bands suggest a mismatch, the example warns and keeps the comparison values. Check the recording metadata, since differing durations or machine speeds can also trigger the warning. [Worked example](../../examples/machine_sound_changes.py)
 
 A band rises when the comparison's 10th–90th percentile frame range clears the baseline range by 0.75 dB after subtracting the median shift over usable bands. Read this as the relative change of the band. A common shift can be gain or broadband noise. Match speed and load. The median describes the majority of usable bands, and a tone can move within a band without triggering it.
 

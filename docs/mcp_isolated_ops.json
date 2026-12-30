@@ -18,8 +18,8 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1680,
-  "refused": 1177,
+  "allowed": 1681,
+  "refused": 1176,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
@@ -29,7 +29,7 @@
    "no_sample_input": 33,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 919,
+   "sample_run_failed": 918,
    "time_limit": 9,
    "unsupported_value": 21
   }
@@ -84491,6 +84491,44 @@
    },
    "array_params": []
   },
+  "table_field_signal": {
+   "ledger": [
+    "opsreprconv",
+    "OPSREPRCONV"
+   ],
+   "key": "table_field_signal",
+   "data": [
+    {
+     "name": "table",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "key",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "欄の名前。"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "table_field_signal",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "key": "channel_2"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "table_params": {
    "ledger": [
     "opsdrive",
@@ -96729,7 +96767,6 @@
   "table_field_image2d": "sample_run_failed",
   "table_field_matrix": "sample_run_failed",
   "table_field_measurement": "sample_run_failed",
-  "table_field_signal": "sample_run_failed",
   "table_read_csv": "sample_run_failed",
   "table_write_csv": "sample_run_failed",
   "tactile_dipole_moment": "sample_run_failed",
