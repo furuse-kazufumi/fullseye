@@ -37,5 +37,8 @@
   "number": "数",
   "stages": "段",
   "items": "個",
-  "; close names: {names}": "。近い名前: {names}"
+  "; close names: {names}": "。近い名前: {names}",
+  "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使います。ADC 飽和端の電圧を clip_limits で指定してください。",
+  "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要です。",
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "立上り・立下り時間の合計がパルス幅の半分以上です。幅・デューティの点推定値の誤差が5%を超えることがあります。判定には区間を使ってください。"
 }

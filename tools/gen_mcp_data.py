@@ -52,10 +52,8 @@ CARD_SUMMARIES = {
 
 CARD_CAUTIONS = {
     "waveform_edges": [
-        "Pulse presence is screened first at a 1% false-alarm bound under independent Gaussian white noise.",
         "Read shape, levels, and edges for truncated, unequal-height, or three-level records.",
         "Crossing bounds use local averages and slopes. A precursor can widen them.",
-        "A wandering baseline can mimic a pulse. Overshoot, undershoot and settling are provisional.",
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",

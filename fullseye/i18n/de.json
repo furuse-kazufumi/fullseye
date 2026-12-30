@@ -1,0 +1,5 @@
+{
+  "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "Bei Sättigung außerhalb des ADC-Bereichs ergibt sich die Höhe aus dem aufgezeichneten Plateau. Geben Sie die Grenzspannungen als clip_limits an.",
+  "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "Eine Periodenmessung braucht mindestens 8 Abtastwerte pro Periode und 3 auf dem Plateau jedes Pegels.",
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "Anstiegs- und Abfallzeit zusammen beanspruchen mindestens die halbe Pulsbreite. Die Punktschätzungen für Pulsbreite und Tastgrad können um mehr als 5 % abweichen. Verwenden Sie die Intervalle für die Entscheidung."
+}

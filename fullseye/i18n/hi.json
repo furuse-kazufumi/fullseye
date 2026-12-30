@@ -1,0 +1,5 @@
+{
+  "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "ADC की सीमा से बाहर तरंग कटकर समतल हो जाए तो ऊँचाई रिकॉर्ड के उस समतल भाग से मापी जाती है। सीमा के वोल्टेज clip_limits में दें।",
+  "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "आवर्तकाल मापने के लिए हर आवर्त में कम से कम 8 नमूने और दोनों स्तरों के समतल भागों में कम से कम 3 नमूने चाहिए।",
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "चढ़ने और गिरने का कुल समय पल्स की चौड़ाई का कम से कम आधा है। चौड़ाई और ड्यूटी अनुपात के बिंदु अनुमानों में 5% से अधिक त्रुटि हो सकती है। निर्णय के लिए अंतराल देखें।"
+}

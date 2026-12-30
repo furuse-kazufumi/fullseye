@@ -11,12 +11,26 @@ import numpy as np
 
 from analog_records import _CLOCK_PRECISION_REASON, _axis_steps, _bounded_minimum, _clock_is_coarse, _pairs, _positive, _scalar
 from backend_safe import require_int_param
+from fsi18n import msg
 
 __all__ = ["waveform_edges", "waveform_harmonics"]
 
 _PRESENCE_ALPHA = .01
 _PROVISIONAL = ("overshoot", "undershoot", "rise_settling_time", "fall_settling_time")
 _MIN_PERIOD_SAMPLES = 8
+_EDGE_HEIGHT_GUIDANCE = ("Clipping outside the ADC range gives the recorded plateau height. "
+                         "Pass the rail voltages as clip_limits.")
+_EDGE_PERIOD_GUIDANCE = "Period measurement needs at least 8 samples per period and 3 flat samples at each level."
+_EDGE_WIDTH_GUIDANCE = ("The edges take at least half the pulse width. The width and duty point estimates can "
+                        "be off by more than 5%. Use their intervals to decide.")
+
+
+def _edge_cautions(long_edges=False):
+    """Return acquisition and interpretation notes. / 取得と解釈の注意事項を返す。"""
+    cautions = dict(height=msg(_EDGE_HEIGHT_GUIDANCE), period=msg(_EDGE_PERIOD_GUIDANCE))
+    if long_edges:
+        cautions["width_and_duty"] = msg(_EDGE_WIDTH_GUIDANCE)
+    return cautions
 
 
 @lru_cache(maxsize=256)
@@ -440,6 +454,7 @@ def _unresolved_cycle(period, *, sampling=None):
         diagnostics["period"] = period
     return dict(shape="unresolved periodic waveform", reason=reason, transitions=0,
                 levels=[], edges=[], plateau_noise={}, repeatability={}, provisional=list(_PROVISIONAL),
+                cautions=_edge_cautions(),
                 unavailable={name: reason for name in fields}, **dict.fromkeys(fields), **diagnostics)
 
 
@@ -550,15 +565,17 @@ def _middle_dwells(z, noise):
 def _slow_ramps_explain_middle(z, guide, middle, noise):
     """Test whether slow ramps explain the middle samples. / 中間の標本を緩やかな遷移で説明できるか検査する。"""
     anchors, _, changes = _plateau_anchors(guide)
-    if changes.size < 4:
+    if changes.size != 1 and changes.size < 4:
         return False
     left, right = anchors[changes], anchors[changes + 1]
-    starts, stops = np.r_[0, right], np.r_[left + 1, z.size]
-    levels = [np.median(z[_dwell_indices(a, b)]) for a, b in zip(starts, stops, strict=True)]
     # Average only for the shape test. Crossings and uncertainty use the raw record.
     # 平均は形状判定だけに使う。交点と不確かさには元の標本を用いる。
     averaged = np.lib.stride_tricks.sliding_window_view(z, 4).mean(axis=1)
     clock = np.arange(averaged.size) + 1.5
+    starts, stops = np.r_[0, right], np.r_[left + 1, z.size]
+    levels = [np.median(z[_dwell_indices(a, b)]) for a, b in zip(starts, stops, strict=True)]
+    if changes.size == 1:
+        return _lone_ramp_explains_middle(clock, averaged, left[0], right[0], levels, middle, noise)
     found = False
     previous = 0
     for i, (a, b) in enumerate(zip(left, right, strict=True)):
@@ -579,6 +596,36 @@ def _slow_ramps_explain_middle(z, guide, middle, noise):
             return False
         found = True
     return found and not middle[previous:].any()
+
+
+def _lone_ramp_explains_middle(clock, averaged, left, right, levels, middle, noise):
+    """Confirm a slow isolated edge on averaged samples. / 平均した標本で単独の緩やかな遷移を確認する。"""
+    span = right - left
+    swing = levels[1] - levels[0]
+    if span < 12 or abs(swing) < .5:
+        return False
+    start = max(0, left - span)
+    stop = min(averaged.size, right + span + 1)
+    time = clock[start:stop]
+    ramp = (averaged[start:stop] - levels[0]) / swing
+    relative_noise = noise / abs(swing)
+    fit = _ramp(time, ramp, 0, ramp.size - 1, .65 * relative_noise, 0.)
+    if fit is None or fit[2] < 23:
+        return False
+    centre, level, duration, _, _ = fit
+    midpoint = centre + (.5 - level) * duration
+    if np.any(np.abs(np.flatnonzero(middle) - midpoint) >= .43 * duration):
+        return False
+    # Preserve a shelf that produces a sustained drop in slope within the ramp.
+    # ランプ内部で勾配が持続的に低下する場合は中間台地を残す。
+    residual = ramp - np.clip((time - midpoint) / duration + .5, 0., 1.)
+    for width in (4, 6, 8, 10):
+        means = np.lib.stride_tricks.sliding_window_view(residual, width).mean(axis=1)
+        change = means[:-width] - means[width:]
+        inside = np.abs(time[:change.size] + width - .5 - midpoint) <= .28 * duration
+        if change[inside].max(initial=0.) > 4 * relative_noise / math.sqrt(width):
+            return False
+    return True
 
 
 def _moving_end(z, noise):
@@ -886,8 +933,9 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     threshold in input units for the most sensitive window. That threshold
     depends on dwell length and is not a guarantee of detection. Dwell-like
     interference or a wandering baseline can be indistinguishable from a
-    true pulse in one record. Period requires at least eight samples per
-    repeat. A shorter apparent repeat reports samples_per_period and
+    true pulse in one record. Pulse period measurement needs at least eight
+    samples per repeat and at least three flat samples at each level.
+    A shorter apparent repeat reports samples_per_period and
     minimum_sample_rate_hz as acquisition guidance, with period,
     frequency, width and duty unavailable. A sufficiently sampled repeat
     can retain its spacing when the state levels or edge shape are unresolved.
@@ -902,9 +950,10 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
 
     Rise and fall span 10–90% and 90–10% of the swing. Width and period
     use the 50% rising-to-falling and rising-to-rising crossings. Duty
-    is width over the enclosing period. For width and duty, average at
-    least four neighboring samples first when edges span 25 samples or
-    more and noise exceeds 5% of the pulse height. Rise and fall can
+    is width over the enclosing period. If the combined rise and fall time
+    takes at least half the width, the width and duty point values can be off
+    by more than 5%. The cautions mapping flags those pulses. Decide using
+    the intervals. Rise and fall can
     miss a middle step when its plateau is shorter than 16 edge durations.
     Overshoot and undershoot are observed peak excess fractions of the
     swing. Settling spans the
@@ -931,9 +980,10 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     ADC quantization enters the bounds when a code step can be resolved.
     A flat recorded level with unresolved resolution uses the smallest
     observed code gap as an upper bound on a shared ADC step.
-    Supply clip_limits=(lower, upper) in level units when the ADC rails
-    are known. Clipped plateaus raise ValueError and clipped peaks are
-    unavailable. Saturation cannot be inferred from an ordinary
+    If the ADC flattens a waveform at a rail, the reported height uses the
+    recorded plateau. Supply the rail voltages as clip_limits=(lower, upper)
+    in level units. With rail information, clipped plateaus raise ValueError
+    and clipped peaks are unavailable. Saturation cannot be inferred from an ordinary
     flat plateau without rail information. Absent or ambiguous states
     without detection evidence raise ValueError. The unavailable mapping explains missing
     observations. Gaps and unobserved narrow peaks limit the method.
@@ -944,13 +994,15 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     円環ガウス 1/f 雑音、ガウス増分のランダムウォーク、ドリフト、ハム、単発スパイクも検査する。
     不検出時は背景と最も感度の高い窓の入力単位での推定しきい値を返す。
     しきい値は滞留長に依存する。単一記録では基線変動とパルスが識別できないことがある。
-    周期には1周期あたり最低8標本が必要。短い反復では samples_per_period と minimum_sample_rate_hz を取得目安として返し、
+    パルスの周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要。
+    短い反復では samples_per_period と minimum_sample_rate_hz を取得目安として返し、
     周期・周波数・幅・デューティは未取得とする。標本数が足りれば台地や遷移の形が未解像でも反復間隔を返せる。
     完全な遷移には両台地に連続する標本が最低三つずつ必要。
     共通レベルでは台地の内側の標本を集め、隣接雑音の相関で実効標本数を求める。
     局所平均の交点と勾配から時間の区間を求め、局所直線も適合する場合は推定値の差を含める。先行波も区間に含める。
     立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
-    幅・デューティを求める際、遷移が25標本以上で雑音がパルス高さの5%を超える場合は、先に隣接する4標本以上を平均する。
+    立上り時間と立下り時間の合計が幅の半分以上を占めると、幅・デューティの点推定値の誤差が5%を超えることがある。
+    該当する場合は cautions に注意を示す。判定には区間を使う。
     中間台地が遷移時間の16倍より短いと、立上り・立下りで中間段を見落とすことがある。
     行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
     整定区間は減衰振動が識別できるときは当てはめから、他の場合は観測滞留中の逸脱から求める。
@@ -960,7 +1012,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     途中で切れたパルス、高さの異なるパルス、三段の波形は shape で示し、levels と edges で個別の推定を返す。
     高さが異なる場合の周期は各パルスの中点の間隔。三段波形に共通の幅・周期・デューティはない。
     雑音・形状・量子化は近似区間を広げる。平坦な台地で ADC 刻みが不明なら、観測した最小の値の差を刻みの上限とする。
-    ADC 飽和端が既知なら clip_limits で指定する。
+    ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使う。ADC 飽和端の電圧を clip_limits で指定する。
     飽和した台地や識別できない状態は例外、欠けた観測量は unavailable で理由を返す。
     時刻の丸めが粗い場合は整数の機器ティックで経過時間を求めて秒に換算する。
     """
@@ -1242,6 +1294,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     metrics = {name: [] for name in names}
     unavailable = {}
     alternate_spacing = []
+    long_edges = False
     if count < len(edges):
         unavailable["edges"] = "Some thresholds lack a crossing bracket. Capture the full transition at a higher sample rate."
     observed_edges = []
@@ -1266,6 +1319,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         if not three_levels and rise and next_mid is not None and not directions[i + 1]:
             width = _distance(next_mid, mid)
             add("width", width)
+            edge_span = sum(item.value for item in (transition, following[-1]) if item is not None)
+            long_edges |= edge_span >= width.value / 2
             if i + 2 < len(edges) and edges[i + 2] is not None and directions[i + 2]:
                 period = _distance(edges[i + 2][1], mid)
                 add("period", period)
@@ -1380,6 +1435,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
             high = level_list[-1]
     return dict(low=low, high=high, transitions=count, reason=reason, shape=shape, levels=level_list,
                 edges=observed_edges, unavailable=unavailable, provisional=list(_PROVISIONAL),
+                cautions=_edge_cautions(long_edges),
                 plateau_noise={label: levels[state][2] for label, state in
                                zip(("low", "high"), (state_ids[0], state_ids[-1]), strict=True) if state in levels},
                 repeatability={name: stats for name, (_, stats) in results.items() if stats is not None},

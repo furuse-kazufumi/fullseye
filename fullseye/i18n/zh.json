@@ -1,0 +1,5 @@
+{
+  "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "波形超出 ADC 量程而被削平时，测得的高度取自记录中的平台。请用 clip_limits 指定饱和上下限电压。",
+  "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "测量周期时，每周期至少需要 8 个采样点，且两个电平的平台各至少需要 3 个采样点。",
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "上升和下降时间之和至少占脉宽的一半。脉宽和占空比的点估计误差可能超过 5%。请依据区间作判断。"
+}
