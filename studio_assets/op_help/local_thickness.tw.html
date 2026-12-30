@@ -13,14 +13,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/local_thickness.inputs.jpg">local_thickness: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>為每個前景像素填入「能覆蓋該處的<b>最大圓的直徑</b>」並回傳(局部厚度)。</p>
-<p><code style="color:#22d3bf">b</code> 是將亮側視為前景的閾值(0.1~0.9)。<code style="color:#22d3bf">a</code> 是量測的半徑上限(1~12 像素)，輸出除以該上限後收進 <code style="color:#22d3bf">[0,1]</code> —— <b>需要絕對值時，請由 <code style="color:#22d3bf">a</code> 反推上限再乘回去</b>。</p>
-<p>這是把粒徑、孔徑、壁厚作為「1 張地圖」給出的經典量，與形態學的粒度量測(granulometry)相同：若某像素的值為 <code style="color:#22d3bf">r</code>，則該像素能在半徑 <code style="color:#22d3bf">r</code> 的</p>
-<p>圓的開運算中存活。實作很直接：用距離轉換求出內切圓半徑，再依半徑由大到小把該圓覆蓋的範圍寫入。</p>
+<p>實心軸對齊矩形傳回短邊的像素數，包括貼到邊框時。</p>
+<p>b 設定前景閾值。半徑上限 r 由 a 設定，正規化結果乘以 2r 可還原為像素。影像框外視為背景。其他形狀以整數半徑的最大覆蓋圓近似，步長為 2 像素。</p>
 <p><b>適用條件</b>：(1) 前景由單一閾值決定，因此存在照明不均時，厚度會因位置而偏差 —— 請先用 <code style="color:#22d3bf">local_threshold</code> 等進行平坦化。(2) 比上限 <code style="color:#22d3bf">a</code> 更粗的結構 <b>會在上限處飽和</b>(是否飽和可從輸出最大值是否貼在 1.0 判斷)。</p>
-<p style="margin:2px 0 2px 12px">(3) 這是以像素為單位的量，因此直徑低於 3 像素時量化步長會超過 30%。</p>
-<p style="margin:2px 0 2px 12px">(4) 數值以 2 像素為步長(半徑為整數),<b>奇數寬度的帶會偏粗 1 像素</b>(寬 1 → 2、3 → 4、9 → 10)。</p>
-<p>偶數寬度正確(4 → 4)。</p>
 <p><b>用途</b>：鑄件氣孔、發泡體的孔徑分布，粉體的粒徑，薄壁部位的偵測，纖維的粗細。3-D 版是 <code style="color:#22d3bf">ops3d</code> 中的 <code style="color:#22d3bf">vol_wall_thickness</code>。HALCON 中沒有對應的單一 op。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 族使用指南</a></p>

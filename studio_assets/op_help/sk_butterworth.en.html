@@ -7,7 +7,7 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_butterworth.a.jpg">sk_butterworth: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_butterworth.inputs.jpg">sk_butterworth: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*No colour (H,W,3) input is shown: this op treats the colour channel as a third spatial axis (it crosses channels). Call it per channel.*</p>
@@ -15,7 +15,7 @@
 <p>Butterworth filter (frequency domain). Applies an FFT to the image and acts as a high-pass filter that passes only components above a specified cutoff frequency (called with the default <code style="color:#22d3bf">high_pass=True</code>). Emphasizes high-frequency components of contours and texture.</p>
 <p>HALCON has no direct counterpart (left blank). The implementation just clips <code style="color:#22d3bf">filters.butterworth(v, cutoff_frequency_ratio=0.05+0.3*a)</code> to <code style="color:#22d3bf">[0,1]</code> — a sweeps the cutoff ratio over 0.05-0.35 (the smaller, the further down into low frequencies it cuts, and the stronger/wider the response). b is unused. Because it is a high-pass, low-contrast flat regions fall near 0, and the information of the DC component (mean luminance) is lost.</p>
 <p><b>Border handling</b>: wrap around to the opposite side (periodic) (measured; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every output pixel&#x27;s value is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

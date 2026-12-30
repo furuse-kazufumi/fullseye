@@ -18,7 +18,7 @@
 <p>用於圓偵測的 Hough 變換。對邊緣遮罩使用半徑 4〜19（步長 3）的一組圓模板計算 <code style="color:#22d3bf">skimage.transform.hough_circle</code>，並把所有半徑中的最大響應歸一化到 [0,1] 後回傳。相當於 HALCON 的 <code style="color:#22d3bf">hough_circle_trans</code>（Return the Hough-Transform for circles with a given radius.）（HALCON 會明確指定半徑，此處則以固定範圍做窮舉的近似）。</p>
 <p><code style="color:#22d3bf">a</code> 調整邊緣擷取的閾值,<code style="color:#22d3bf">b</code> 決定搜尋半徑的上限(<code style="color:#22d3bf">radii = arange(4, max(7, round(4 + 32*b)), 3)</code>。預設 <code style="color:#22d3bf">b=0.5</code> 與以往相同, 半徑為 4～19)。★<b>如果只搜尋比目標小的半徑,此 op 不會報錯,而是回傳無意義的累加器</b>。對實拍的 24 枚硬幣(半徑 19～31 px) 做非極大值抑制後計數,<code style="color:#22d3bf">b=0.5</code> 時為 13 個峰,即使擴大到上限的 <code style="color:#22d3bf">b=1.0</code> 也只有 19 個峰 —— 因為半徑步長為 3,而且壓縮成了所有半徑中的最大值。<b>它無法取代可以明確指定半徑的 HALCON 同名 op</b> (<code style="color:#22d3bf">examples/poc_real_coin_metrology.py</code> 用數字展示了這一點)。</p>
 <p><b>數值可比性（實測）</b>：輸出以<b>該影像自身的最大值正規化</b>（輸出最大值恆為 1.0，輸入整體縮放不改變輸出）。因此<b>不能跨影像比較數值</b>——同樣強度的特徵會因該影像中最強特徵的不同而取不同的值；在只有弱特徵的影像中，雜訊會被抬升到 1.0。要跨影像比較，請以統一基準重新縮放。</p>
-<p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

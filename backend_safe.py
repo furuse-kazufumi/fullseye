@@ -711,8 +711,35 @@ def gradient_normals(x):
     x = np.asarray(x, np.float64)
     gy, gx = _nd.sobel(x, 0), _nd.sobel(x, 1)
     g = np.hypot(gx, gy)
-    gs = np.where(g < 1e-12, 1e-12, g)
+    gs = np.maximum(g, 1e-12)
     return g, gy / gs, gx / gs
+
+
+def _gradient_2d(image):
+    """A singleton axis has zero slope. / 長さ 1 の軸の勾配はゼロとする。"""
+    if image.ndim != 2 or 1 not in image.shape:
+        return np.gradient(image)
+    return tuple(np.gradient(image, axis=axis) if length > 1 else np.zeros_like(image)
+                 for axis, length in enumerate(image.shape))
+
+
+_AFFINE_RTOL = 16 * np.finfo(float).eps
+
+
+def _affine_image(image):
+    """Check a gray plane to floating-point accuracy. / グレー画像の平面性を丸め精度で調べる。"""
+    h, w = image.shape
+    base, east, south, corner = (float(image[0, 0]), float(image[0, -1]),
+                                  float(image[-1, 0]), float(image[-1, -1]))
+    dy, dx = south - base, east - base
+    tol = _AFFINE_RTOL * max(abs(base), abs(east), abs(south), abs(corner))
+    if abs((corner - base) - (dy + dx)) > tol:
+        return False
+    cy, cx = h // 2, w // 2
+    if abs((image[cy, cx] - base) - (dy * (cy / max(h - 1, 1)) + dx * (cx / max(w - 1, 1)))) > tol:
+        return False
+    plane = base + np.linspace(0, dy, h)[:, None] + np.linspace(0, dx, w)
+    return bool(np.all(np.abs(image - plane) <= tol))
 
 
 def _as_arr(v):

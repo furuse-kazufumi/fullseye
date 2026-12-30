@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/xmh_pftas.png" alt="xmh_pftas: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>PFTAS（parameter-free threshold adjacency statistics、<code style="color:#22d3bf">mahotas.features.pftas</code>）54維特徵向量的變異數。這是一種紋理特徵，彙整以無參數閾值統計相鄰像素灰階關係所得的多組直方圖。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。2026-09-02 實測：若使用 54 維的平均，由於正規化直方圖的性質，幾乎只取 整數/54 的值，在 12 種影像(4 種尺寸 x 3 種內容)上相異的值僅有 2 個(實質上是常數)。改用變異數後，分佈的離散程度得以保留並隨影像變化，因此這裡採用變異數。</p>

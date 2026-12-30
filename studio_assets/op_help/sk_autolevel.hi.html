@@ -8,7 +8,7 @@
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
 <p><b>Knob a को बदलकर</b> (0.1 / 0.5 / 0.9, दूसरा knob default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_autolevel.a.jpg">sk_autolevel: knob a को बदलने का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_autolevel.inputs.jpg">sk_autolevel: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
@@ -16,7 +16,7 @@
 <p>Local auto-level। हर pixel के आसपास के local histogram के न्यूनतम से अधिकतम तक के मानों को पूरे 0 से 255 तक फैलाता है —— global tone के बजाय हर जगह के लिए contrast को अधिकतम करने वाला adaptive level correction।</p>
 <p>HALCON के <code style="color:#22d3bf">scale_image_max</code>(Maximum gray value spreading in the value range 0 to 255.) के बराबर (approximation; HALCON version पूरी image पर, यह हर local window पर)। implementation <code style="color:#22d3bf">filters.rank.autolevel(_u8s(v), disk(1+int(a*3)))</code> को 255 से भाग देता है — a disk की radius को 1-4 पर बदलता है। b उपयोग नहीं होता। ध्यान दें कि लगभग uniform क्षेत्रों में noise भी तेज़ी से खिंच जाता है।</p>
 <p><b>Precision (मापा गया)</b>: अंदर <b>8 bit (256 levels) में quantise</b> किया जाता है (output ठीक k/255 के grid पर आता है)। float64 देने पर भी <b>वह precision नहीं बचती</b> — 16-bit camera का step (लगभग 1.5e-5) 1/255 = लगभग 3.9e-3 तक round हो जाता है, और 1/255 से कम अंतर वाली 2 images एक ही उत्तर देती हैं। बहुत छोटे intensity अंतर मापने में, या output को आगे differentiation या regression में देने पर quantisation के steps दिखते हैं, इसलिए ऐसा op चुनें जो 8 bit से होकर न गुज़रे।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी आउटपुट पिक्सेल का मान <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

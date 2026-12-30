@@ -2491,13 +2491,13 @@
    "hi": "Region के अंदर के छेद (background से पूरी तरह घिरे हिस्से) भरता है (``ndimage.binary_fill_holes``)। केवल बाहरी सीमा से न जुड़े background के छेद भरते हैं, बाहरी सीमा से जुड़े गड्ढे नहीं भरते। HALCON के ``fill_up`` (Fill up holes in regions.) के समकक्ष है।"
   },
   "2d/fill_up_shape": {
-   "fp": "304fbf7ddd27",
-   "en": "Fills small holes inside the region. Only fills holes with an area of ``area_threshold = 16+200a`` pixels or fewer (skimage's ``remove_small_holes``). b is unused.",
-   "zh": "填补区域内的小孔。仅填补面积在 ``area_threshold = 16+200a`` 像素以下的孔（skimage 的 ``remove_small_holes``）。b 未使用。",
-   "tw": "填補區域內的小孔洞。僅填補面積在 ``area_threshold = 16+200a`` 像素以下的孔洞（skimage 的 ``remove_small_holes``）。b 未使用。",
-   "ko": "영역 내부의 작은 구멍을 메운다. ``area_threshold = 16+200a`` 픽셀 이하의 구멍만 메운다(skimage의 ``remove_small_holes``). b는 사용되지 않는다.",
-   "de": "Füllt kleine Löcher innerhalb der Region auf. Füllt nur Löcher mit einer Fläche von ``area_threshold = 16+200a`` Pixeln oder weniger (skimage ``remove_small_holes``). b wird nicht verwendet.",
-   "hi": "Region के अंदर के छोटे छेद भरता है। केवल ``area_threshold = 16+200a`` pixels या उससे छोटे छेद भरता है (skimage का ``remove_small_holes``)। b इस्तेमाल नहीं होता।"
+   "fp": "778c644ba54f",
+   "en": "Small 4-connected background components are filled even when they touch the frame. The area limit is ``int(16+200a)``. With scikit-image 0.25 or earlier, components exactly at the limit stay open. b is unused.",
+   "zh": "按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。",
+   "tw": "依面積填補四連通的小背景成分，包括接觸影像邊框的成分。 面積上限為 ``int(16+200a)``。在 scikit-image 0.25 或更早版本中，恰好等於上限的成分會保留。b 未使用。",
+   "ko": "영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다. 면적 상한은 ``int(16+200a)``이다. scikit-image 0.25 이하에서는 상한과 같은 성분을 남긴다. b는 사용하지 않는다.",
+   "de": "Kleine 4-zusammenhängende Hintergrundkomponenten werden auch am Bildrand gefüllt. Die Flächengrenze beträgt ``int(16+200a)``. Bei scikit-image bis Version 0.25 bleiben Komponenten genau an der Grenze offen. b bleibt ungenutzt.",
+   "hi": "छोटे 4-संयोजित पृष्ठभूमि घटक भरते हैं, चाहे वे इमेज की सीमा को छूते हों। क्षेत्रफल की सीमा ``int(16+200a)`` है। scikit-image 0.25 या उससे पुराने संस्करणों में ठीक सीमा वाले घटक खुले रहते हैं। b इस्तेमाल नहीं होता।"
   },
   "2d/fit_line_contours": {
    "fp": "5779f9ce1b6e",
@@ -5677,13 +5677,13 @@
    "hi": "Otsu की discriminant analysis method (Otsu's method) से global threshold binarisation। Class के बीच variance को अधिकतम करने वाला threshold अपने आप चुनता है और पूरी image को foreground/background में बाँटता है।"
   },
   "2d/sk_remove_holes": {
-   "fp": "240578b24cee",
-   "en": "Small hole filling. Fills only the background holes inside the foreground region whose area is at most a threshold (the threshold itself included) -- larger holes (intentional openings) are left as is.",
-   "zh": "小孔洞填充。仅将前景区域内部背景孔(洞)中面积不大于阈值(含等于)的部分填平 —— 较大的孔洞(有意的开口)则保留。",
-   "tw": "小孔洞填補。僅將前景區域內部背景孔(洞)中面積不大於閾值(含等於)的部分填滿 —— 較大的孔洞(有意的開口)則予以保留。",
-   "ko": "작은 구멍 메우기. 전경 영역 내부에 있는 배경 구멍(홀) 중 면적이 임계값 이하(같은 것 포함)인 것만 채운다 —— 큰 구멍(의도된 개구부)은 남겨둔다.",
-   "de": "Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche höchstens einen Schwellenwert erreicht (der Wert selbst eingeschlossen) -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.",
-   "hi": "छोटे छेद भरता है। Foreground region के अंदर background के छेदों में से केवल उन्हें भरता है जिनका क्षेत्रफल threshold के बराबर या कम है —— बड़े छेद (जानबूझकर बनाए गए खुले हिस्से) बने रहते हैं।"
+   "fp": "979eab28522b",
+   "en": "Fills small 4-connected background components by area, including those touching the frame.",
+   "zh": "按面积填补四连通的小背景成分，包括接触图像边框的成分。",
+   "tw": "依面積填補四連通的小背景成分，包括接觸影像邊框的成分。",
+   "ko": "영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다.",
+   "de": "Füllt kleine 4-zusammenhängende Hintergrundkomponenten nach Fläche, auch am Bildrand.",
+   "hi": "छोटे 4-संयोजित पृष्ठभूमि घटक क्षेत्रफल के आधार पर भरते हैं, सीमा से जुड़े घटक भी।"
   },
   "2d/sk_rolling_ball": {
    "fp": "1e1e21ea1e7b",
@@ -26562,13 +26562,13 @@
    "hi": "Local **दिशा कितनी एकरूप है** (structure tensor की anisotropy) को ``[0,1]`` में लौटाता है।"
   },
   "2d/local_thickness": {
-   "fp": "bd301b93b434",
-   "en": "Returns each foreground pixel filled with \"the **diameter of the largest circle** that can cover it\" (local thickness).",
-   "zh": "为每个前景像素填入“能覆盖该处的**最大圆的直径**”并返回(局部厚度)。",
-   "tw": "為每個前景像素填入「能覆蓋該處的**最大圓的直徑**」並回傳(局部厚度)。",
-   "ko": "각 전경 화소에 '그곳을 덮을 수 있는 **최대 원의 지름**'을 넣어 반환한다(국소 두께).",
-   "de": "Liefert für jedes Vordergrundpixel „den **Durchmesser des größten Kreises**, der es überdecken kann“ (lokale Dicke).",
-   "hi": "हर foreground pixel में \"उसे ढक सकने वाले **सबसे बड़े वृत्त का व्यास**\" भरकर लौटाता है (local thickness)।"
+   "fp": "9087de3266d7",
+   "en": "A solid axis-aligned rectangle returns its shorter side in pixels, including at the frame.",
+   "zh": "实心轴对齐矩形返回短边的像素数，包括贴到边框时。",
+   "tw": "實心軸對齊矩形傳回短邊的像素數，包括貼到邊框時。",
+   "ko": "채워진 축 평행 직사각형은 영상 경계에서도 짧은 변의 픽셀 수를 반환한다.",
+   "de": "Ein gefülltes achsenparalleles Rechteck liefert auch am Bildrand seine kürzere Seitenlänge in Pixeln.",
+   "hi": "अक्षों के समानांतर भरे आयत की छोटी भुजा पिक्सेल में मिलती है, इमेज की सीमा पर भी।"
   },
   "2d/deskew": {
    "fp": "b0b3a5aa938b",

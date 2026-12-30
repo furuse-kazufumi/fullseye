@@ -28,6 +28,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   NaN and infinity as float32 at the original channel count.
 - `cv_min_eigen` zeroes negative rounding artifacts in the structure-tensor response. Positive responses retain their previous values.
   `it_change_format` documents its square padding and the width and height arguments of HALCON's operator.
+- Region rectangularity includes the part of its comparison rectangle outside the frame. Local thickness measures the exterior as background.
+- Uniform frames yield empty segmentations or zero noise in the affected operators. MSER uses the existing byte conversion for nonuniform images.
+- Subpixel edge operators reject globally affine ramps and keep the existing detector on other inputs. Smooth nonlinear gradients can still produce contours.
+- `sk_medial`, `sk_find_boundaries`, `xmh_bwperim` and `xsitk_signed_maurer_dist` use the finite-image convention documented in their help.
+- Structure tensors and height-field shading accept singleton axes. XLD point selection skips zero-point contours.
+- Operator help reports blank-frame behavior at measured brightness levels and scopes knob observations to the tested inputs.
+- `contlength` and `compactness` document the one-pixel-wide limit of their perimeter estimator. A different estimator is a candidate for 2.0.0.
 
 ## 1.4.2 — 2026-12-31
 

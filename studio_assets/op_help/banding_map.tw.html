@@ -7,7 +7,6 @@
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
 <p><b>掃描旋鈕 a</b>(0.1 / 0.5 / 0.9，另一旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/banding_map.a.jpg">banding_map: 旋鈕 a 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/banding_map.inputs.jpg">banding_map: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
@@ -20,6 +19,7 @@
 <p><code style="color:#22d3bf">a</code> 是量化的位元數 1〜8（若輸入已量化，則指定其階數）。<code style="color:#22d3bf">b</code> 是視窗的大小（3〜9 像素）。</p>
 <p><b>做成這 3 級的理由（實測）</b>：只用 peak-to-peak 判定時，白雜訊中 <b>41.7 %</b> 的像素、有序抖動後的影像中 <b>97.7 %</b> 的像素被判為「階躍」—— 因為局部 ptp 只要碰巧等於 <code style="color:#22d3bf">Δ</code> 就滿足條件。條件 1 去除雜訊，條件 3 去除抖動。在量化到 3-bit 的斜坡上，<b>7.0 %</b>（即階躍線本身）被保留下來。</p>
 <p><b>適用條件</b>：(1) 輸入的位元數弄錯就完全不起作用 —— 不清楚時先用 <code style="color:#22d3bf">effective_bit_depth</code> 量測。(2) 輸入只要經過一次平滑內插、重新取樣，條件 1 就會失效（偏離網格）。若要量測階躍，<b>應套用於剛量化後的影像</b>。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

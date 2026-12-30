@@ -5496,8 +5496,8 @@
     "Show the line of the selected stage's implementation that uses a and b": {
      "ja": "選んだ段の実装のうち、a と b を使う行を見せます"
     },
-    "the output did not change at 0.1 / 0.5 / 0.9 on the sample input (measured)": {
-     "ja": "見本の入力では 0.1 / 0.5 / 0.9 で出力が変わらなかった(実測)"
+    "No output change on the tested inputs across the 0–1 knob sweep": {
+     "ja": "複数の入力でつまみを 0〜1 に振り、検査した点で出力の変化は観測されなかった"
     },
     "Nothing to run yet: add an operator first (type in the operator search box and press Enter, or select one and press +)": {
      "ja": "まだ実行する物がありません。先に op を入れてください(op の検索欄に打って Enter、または選んで +)"

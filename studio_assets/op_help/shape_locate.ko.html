@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <p><img src="fig/shape_locate.png" alt="shape_locate: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 a는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>회전을 고려한 템플릿 매칭(shape-based matching). HALCON의 <code style="color:#22d3bf">find_shape_model</code>(Find the best matches of a shape model in an image.)에 해당한다.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다 —— 템플릿은 <code style="color:#22d3bf">_ncc_locate</code>와 마찬가지로 <code style="color:#22d3bf">set_match_template</code>로 미리 등록한다. 템플릿을 <code style="color:#22d3bf">0°〜330°</code>까지 <code style="color:#22d3bf">30°</code> 스텝으로 회전시키면서 각각 <code style="color:#22d3bf">_ncc_map</code>(NCC)을 계산하고, 모든 위치·모든 각도를 통틀어 최선의 상관을 <code style="color:#22d3bf">[상관값, y, x, 각도]</code>로 반환한다. 각도 스텝이 거친(30°) 만큼, HALCON의 <code style="color:#22d3bf">find_shape_model</code> 같은 연속적인 각도 정밀도는 나오지 않는다 —— 대략적인 방향 검출용(스텝을 지정하고 스텝 이하까지 좁히려면 <code style="color:#22d3bf">matching.shape_locate_fine</code>). 템플릿 미설정 시에는 <code style="color:#22d3bf">[0,0,0,0]</code>.</p>

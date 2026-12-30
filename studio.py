@@ -3801,24 +3801,10 @@ def op_arg_roles(name):
     return _ARG_ROLES.get(name, ("", ""))
 
 
-_KNOB_DEAD = {}
-
-
 def knob_dead_measured(name):
-    """``docs/ops/_fig/figures.json`` の実測で、0.1 / 0.5 / 0.9 と振っても出力が同じだったつまみ(``{"a", "b"}`` の部分集合)。
-
-    図を作った 1 枚の入力での実測なので、ほかの入力では効く事がある(2026-11-13 に 2 つの入力で確かめ直すと 769 件中
-    11 件が動いた)。だから**無効にする根拠には使わず**、文の言い方にだけ使う。docs の無い環境では空。"""
-    if "_all" not in _KNOB_DEAD:
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "ops", "_fig", "figures.json")
-        try:
-            with open(path, encoding="utf-8") as f:
-                ops_ = _loads_limited(f.read(), label="operator figures JSON").get("ops", {})
-            _KNOB_DEAD["_all"] = {n: frozenset(m.get("knob_dead") or ()) for n, m in ops_.items()
-                                  if isinstance(m, dict) and m.get("status") == "ok"}
-        except (OSError, ValueError, AttributeError):
-            _KNOB_DEAD["_all"] = {}
-    return _KNOB_DEAD["_all"].get(name, frozenset())
+    """Controls that stayed constant on the measured inputs. / 実測の複数入力で変化が無かったつまみ。"""
+    sweep = api._shipped_knobs().get(name, {}).get("help_sweep", {})
+    return frozenset(k for k, status in sweep.get("controls", {}).items() if status == "same")
 
 
 def knob_use(name, letter):
@@ -3828,7 +3814,7 @@ def knob_use(name, letter):
       unused. Both are checked against the implementation by a test (test_knobs_shown_as_unused_really_do_nothing),
       so only these grey the knob out.
     * ``("used", ...)`` — a curated role or a spec label names what it does.
-    * ``("unknown", "measured")`` — nothing names it, and the figure run measured no change (wording only).
+    * ``("unknown", "measured")`` — no role was found and the sweep observed no change (wording only).
     * ``("unknown", "")`` — nothing tells. ★2026-11-13(初回起動の点検 M3): 以前はこの場合も「(未使用)」と書いていた
       (xkor_bilateral・sk_rolling_ball は a を使うのに「未使用」)。"""
     if name in _ARG_ROLES:
@@ -3862,7 +3848,7 @@ def knob_role_text(name, letter, role=None):
     if lab:
         return tr(lab)
     if why == "measured":
-        return tr("the output did not change at 0.1 / 0.5 / 0.9 on the sample input (measured)")
+        return tr("No output change on the tested inputs across the 0–1 knob sweep")
     return tr("see impl")
 
 

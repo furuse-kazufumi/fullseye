@@ -8,13 +8,13 @@
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
 <p><b>掃描旋鈕 a</b>(0.1 / 0.5 / 0.9，另一旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.a.jpg">sk_hysteresis: 旋鈕 a 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.inputs.jpg">sk_hysteresis: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>遲滯閾值處理。使用兩級閾值,先確定超過高閾值的像素,再追加採用超過低閾值且與已確定像素相連通的像素 —— 這是將 Canny 邊緣連接步驟的相同概念套用於通用響應影像的方法。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">hysteresis_threshold</code>(Perform a hysteresis threshold operation on an image.)。實作為 <code style="color:#22d3bf">filters.apply_hysteresis_threshold(v, 0.2+0.3*a, 0.5+0.3*b)</code> —— a 將較低的閾值在 0.2～0.5 範圍內、b 將較高的閾值在 0.5～0.8 範圍內調整。注意 a 調大、b 調小時 2 者可能逆轉(low &gt; high)，因此極端組合下的行為取決於 skimage 一側。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 <code style="color:#22d3bf">0–0.65</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.66–1</code> → <code style="color:#22d3bf">1</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

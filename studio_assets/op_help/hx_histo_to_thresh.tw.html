@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:僅在鏈中(許可清單中的機械式 GPU 路徑,CuPy)。僅當相鄰階段也在許可清單中時才留在 GPU 上執行。單獨呼叫在 CPU 上執行</p>
 <p><img src="fig/hx_histo_to_thresh.png" alt="hx_histo_to_thresh: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_histo_to_thresh.inputs.jpg">hx_histo_to_thresh: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
@@ -18,6 +18,7 @@
 <p style="margin:2px 0 2px 12px">• 找不到 <code style="color:#22d3bf">p2</code>（沒有相距 5 bin 以上的 bin）時 <code style="color:#22d3bf">lo == hi</code>，谷固定為 bin 32，亦即</p>
 <p><code style="color:#22d3bf">thr = 0.5</code>。</p>
 <p>注意：<code style="color:#22d3bf">p2</code> 不是「第 2 個眾數」，而是「與 p1 相距 5 bin 以上的第 2 高的 bin」，因此在單峰的尾部也會被選中。此時的谷是峰與尾部之間的最小值，會在與意圖不同的位置切開（有單峰高斯雜訊影像大半變成前景的實測）。適用於雙峰性明確的影像。想依變異數準則決定時用 <code style="color:#22d3bf">otsu</code>，局部的則用 <code style="color:#22d3bf">dyn_threshold</code>。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 <code style="color:#22d3bf">0–0.07</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.08–0.09</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.1</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.11–0.14</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.15–0.2</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.21–0.23</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.24–0.26</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.27–0.29</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.3–0.35</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.36–0.39</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.4–0.45</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.46–0.48</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.49–0.51</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.52–0.54</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.55–0.6</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.61–0.64</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.65–0.7</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.71–0.73</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.74–0.76</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.77–0.79</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.8–0.85</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.86–0.89</code> → <code style="color:#22d3bf">1</code>, <code style="color:#22d3bf">0.9–0.92</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.93–1</code> → <code style="color:#22d3bf">1</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

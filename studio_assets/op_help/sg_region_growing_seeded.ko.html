@@ -7,14 +7,13 @@
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
 <p><b>노브 a 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_region_growing_seeded.a.jpg">sg_region_growing_seeded: 노브 a 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sg_region_growing_seeded.inputs.jpg">sg_region_growing_seeded: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>이미지 중심을 씨앗(seed)으로 하여 밝기가 비슷한 픽셀들을 연결해 나가는 씨앗 영역 확장(region growing)(HALCON <code style="color:#22d3bf">regiongrowing</code>은 이미 다른 op에서 다루고 있으므로, 중복 보고를 피하기 위해 여기서는 <code style="color:#22d3bf">halcon=&quot;&quot;</code>로 설정함).</p>
 <p>시드는 영상 중심의 1화소. <code style="color:#22d3bf">a</code>(0~1)가 동질성의 허용차(시드의 휘도 ±a 이내면 이어진다), <code style="color:#22d3bf">b</code>가 연결성을 전환한다(<code style="color:#22d3bf">b &gt; 0.5</code>이면 8연결, 그 밖에는 4연결). 결과는 시드를 포함하는 연결 성분뿐이다.</p>
-<p><b>아무것도 찍히지 않은 프레임(실측)</b>: 밝기가 균일한 이미지를 넣으면 <b>밝기와 무관하게 모든 화소가 전경(1)</b>이 된다. 조명이 날아갔거나 가려졌거나 피사체가 없는 프레임이 “<b>결함 100%</b>”로 돌아오므로, 상류에서 균일한지 판정해 걸러낼 것.</p>
+<p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 픽셀 값(0 배경, 1 전경)은 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

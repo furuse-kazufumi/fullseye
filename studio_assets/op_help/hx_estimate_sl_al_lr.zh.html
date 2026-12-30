@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <p><img src="fig/hx_estimate_sl_al_lr.png" alt="hx_estimate_sl_al_lr: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*旋钮 a 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 a，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Lee-Rosenfeld:估计光源的 slant(天顶角,0=正面 ~ pi/2=侧向)。归一化到 [0,1]。</p>
 <p>把图像的平均亮度 <code style="color:#22d3bf">&lt;I&gt;</code> 套入反射率为 1 的 Lambertian 面的关系 <code style="color:#22d3bf">&lt;I&gt; = albedo * cos(slant)</code>,把 <code style="color:#22d3bf">slant = arccos(&lt;I&gt;)</code> 除以 <code style="color:#22d3bf">pi/2</code> 后以 <code style="color:#22d3bf">np.float64</code>(0〜1)返回。0 是正面光(平均 1.0),1 是正侧面(平均 0)。</p>

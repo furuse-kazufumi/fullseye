@@ -20,7 +20,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 光源方位角 <code style="color:#22d3bf">az = a*2*pi</code>（<code style="color:#22d3bf">lx = cos(az)</code> 是行方向分量，<code style="color:#22d3bf">ly = sin(az)</code> 是列方向分量）。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 光源仰角 <code style="color:#22d3bf">el = (0.2 + 0.7*b) * pi/2</code>（約 18°〜81°。1 時接近正上方）。</p>
 <p>注意：沒有高度的尺度係數，而且是對 [0,1] 的值在數百像素範圍內求導，因此梯度極小。照原樣的話陰影幾乎沒有差別，但最後的 min-max 正規化使其可見。因此輸出的絕對亮度沒有意義，輸入平坦時全部像素為 0。適合用肉眼確認深度影像或以 <code style="color:#22d3bf">hx_fit_surface2</code> 估計的背景面的凹凸。</p>
-<p><b>空影格（實測）</b>：輸入亮度均勻的影像時，<b>無論亮度為何，結果都為空（全部像素為背景 0）</b>。純白與純黑表現相同；僅憑亮度偵測不到任何東西。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的輸出值為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -16,7 +16,6 @@
 <p>Motion blur। <code style="color:#22d3bf">kornia.filters.motion_blur</code> को call करता है।</p>
 <p>a kernel की लंबाई और blur के कोण <b>दोनों</b> को sweep करता है (kernel size <code style="color:#22d3bf">2*int(2+a*6)+1</code> = 5–17, कोण <code style="color:#22d3bf">360*a</code> degrees), इसलिए इन 2 को स्वतंत्र रूप से नियंत्रित नहीं किया जा सकता। b blur दिशा का offset sweep करता है (<code style="color:#22d3bf">2*b-1</code>, range -1–1)। kornia float32 में convolve करता है, इसलिए weight के योग की rounding से आउटपुट 1 से थोड़ा अधिक हो सकता है (मापा गया max=1+2e-7)। <code style="color:#22d3bf">image</code> का [0,1] contract है, इसलिए निकास पर clip किया जाता है (वही clip जो <code style="color:#22d3bf">ops._apply</code> stages के बीच लगाता है, इसलिए पूरी pipeline का परिणाम नहीं बदलता)।</p>
 <p><b>Border handling</b>: image के बाहर की हर चीज़ को background (0) माना जाता है (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

@@ -14,6 +14,11 @@ import numpy as np
 
 RECORD = Path(__file__).parent / "fixtures" / "undefined_measurements_1_4_2.json"
 
+#: answers that 1.4.3 changes on purpose: name/input -> (the new answer, why) / 1.4.3 でわざと変えた答えと理由
+CHANGED = {
+    "xsk3_estimate_sigma | empty": (0.0, "the noise of a picture of one value is 0; 1.4.2 gave 1.0, the top of the scale"),
+}
+
 
 def _inputs():
     def mask(*boxes):
@@ -87,6 +92,9 @@ def test_degenerate_shapes_answer_as_in_1_4_2():
     old = json.loads(RECORD.read_text(encoding="utf-8"))
     now = json.loads(json.dumps(measure()))
     assert len(old) > 800
+    for key, (answer, why) in CHANGED.items():
+        assert why and old[key][0] != answer, key
+        old[key] = [answer, *old[key][1:3], answer, *old[key][4:]]
     gone = sorted(old.keys() - now.keys())
     changed = {k: (old[k], now[k]) for k in old if k in now and not _same(old[k], now[k])}
     assert not gone and not changed, "%d changed, %d gone: %s" % (len(changed), len(gone), (list(changed.items())[:6], gone[:6]))

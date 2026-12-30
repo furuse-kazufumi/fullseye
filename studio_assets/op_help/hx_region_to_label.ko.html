@@ -8,7 +8,7 @@
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
 <p><b>노브 a 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_region_to_label.a.jpg">hx_region_to_label: 노브 a 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_region_to_label.inputs.jpg">hx_region_to_label: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
@@ -18,6 +18,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 이진화 임계값(region을 넘길 때는 0.5로 한다).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
 <p>라벨 번호는 주사 순(왼쪽 위부터)으로 매겨지므로, 같은 성분이라도 영상 내 다른 성분 수 <code style="color:#22d3bf">n</code>이 바뀌면 값이 바뀐다. 값으로 성분을 식별하는 용도에만 적합하며, 값의 대소에는 의미가 없다. 성분별 통계가 필요하면 <code style="color:#22d3bf">hx_region_to_mean</code> (평균 gray 값으로 칠한다)을 쓴다. 라벨 영상에서 1성분만 꺼내려면 <code style="color:#22d3bf">threshold</code> 계열로 값의 범위를 자른다.</p>
+<p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 출력 픽셀 값은 <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

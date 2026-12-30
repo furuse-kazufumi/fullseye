@@ -8,7 +8,7 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_region_to_label.a.jpg">hx_region_to_label: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_region_to_label.inputs.jpg">hx_region_to_label: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
@@ -18,6 +18,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → binarisation threshold (set it to 0.5 when passing a region).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> is unused.</p>
 <p>Label numbers are assigned in scan order (from the top left), so even the same component changes value when the number <code style="color:#22d3bf">n</code> of other components in the image changes. It is suited only to identifying components by value; the magnitude of the values has no meaning. For per-component statistics, use <code style="color:#22d3bf">hx_region_to_mean</code> (fills with the mean gray value). To extract 1 component from a label image, cut a value range with a <code style="color:#22d3bf">threshold</code>-family op.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every output pixel&#x27;s value is <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

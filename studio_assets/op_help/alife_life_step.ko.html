@@ -17,6 +17,7 @@
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>The image is thresholded at 0.5 to obtain the initial live/dead lattice, then a totalistic outer-neighbourhood rule is applied on the torus: a dead cell is born when its live Moore-neighbour count lies in the birth set B, a live cell survives when its count lies in the survival set S. <code style="color:#22d3bf">a</code> picks the rule preset -- Conway B3/S23, HighLife B36/S23, Day&amp;Night B3678/S34678, Seeds B2/S -- and <code style="color:#22d3bf">b</code> sets the generation count 1 + int(9b). Returns the live-cell field as 0.0/1.0.</p>
 <p><b>가장자리 처리</b>: 반대쪽으로 감싼다(주기적)(실측. <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
+<p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 출력 픽셀 값은 <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

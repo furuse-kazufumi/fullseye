@@ -7,13 +7,15 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_chan_vese.a.jpg">sk_chan_vese: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_chan_vese.inputs.jpg">sk_chan_vese: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Chan-Vese 分割。这是一种反复移动水平集(等值集合)以使区域内亮度方差最小化的主动轮廓模型,即使目标边缘不清晰也能检测出区域。</p>
 <p>HALCON 中没有直接对应的算子。实现为 <code style="color:#22d3bf">segmentation.chan_vese(v, mu=0.1+0.4*a, max_num_iter=60)</code> —— a 将 &#x27;edge length&#x27; 权重 mu 在 0.1～0.5 范围内调节(越大轮廓越圆、越平滑，越容易忽略细节)。迭代次数固定为 60。b 未使用。初始水平集为默认的 &#x27;checkerboard&#x27;(棋盘格状)。</p>
+<p>亮度范围不超过最大绝对亮度的 <code style="color:#22d3bf">1e-9</code> 倍时返回空区域。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的值（0 背景，1 前景）为 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

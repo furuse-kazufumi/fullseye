@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/sk_entropy_feat.png" alt="sk_entropy_feat: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Shannon entropy of the whole image (a single scalar feature). Summarizes the spread/information content of the brightness histogram in one number -- a higher value indicates the brightness distribution is more evenly spread out (more information / richer contrast).</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">entropy_gray</code>(Determine the entropy and anisotropy of images.) (approximation; anisotropy is not computed). The implementation is <code style="color:#22d3bf">measure.shannon_entropy</code> of the picture brought to 256 grey levels (8 bit) (base 2, in bits, 0 to 8). <code style="color:#22d3bf">entropy_gray</code> uses 64 levels and divides by the largest value, 6 bits. a, b are unused.</p>

@@ -8,14 +8,14 @@
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
 <p><b>つまみ a を振る</b>(0.1 / 0.5 / 0.9、もう一方は既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/segment_image_mser.a.jpg">segment_image_mser: つまみ a を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
-<p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
+<p>*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*</p>
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/segment_image_mser.inputs.jpg">segment_image_mser: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出(<code style="color:#22d3bf">cv2.MSER_create</code>)。しきい値を連続的に変化させても形が安定して残る領域を検出し、入れ子の領域もそれぞれの境界線を返す(文字・ロゴなど照明変化に頑健な領域検出に使われる)。HALCON の <code style="color:#22d3bf">segment_image_mser</code>（Segment image using Maximally Stable Extremal Regions (MSER).）に相当。</p>
-<p><code style="color:#22d3bf">a</code> が MSER の安定性パラメータ(delta、3〜11)を振る。<code style="color:#22d3bf">b</code> は未使用。cv2 が無い環境では <code style="color:#22d3bf">MissingDependencyError</code>(何を入れればよいかを言う)で止まる —— 別の答えは返さない。</p>
-<p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく空(全画素が背景 0)</b>になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。</p>
+<p><code style="color:#22d3bf">a</code> が MSER の安定性パラメータ(delta、3〜11)を振る。<code style="color:#22d3bf">b</code> は未使用。元画像が一様なら空を返す。それ以外は輝度を伸張せず 8 bit に変換するため、1 階調内の差は分離できない。 / Uniform input returns an empty region. Other images use the original unstretched 8-bit conversion, so differences within one code cannot be resolved. cv2 が無い環境では <code style="color:#22d3bf">MissingDependencyError</code>(何を入れればよいかを言う)で止まる —— 別の答えは返さない。</p>
+<p><b>一様な画像(実測)</b>: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

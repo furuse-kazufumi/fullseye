@@ -5,8 +5,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <p><img src="fig/xcv3_sift_count.png" alt="xcv3_sift_count: input → output"></p>
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
-<p>*노브 a 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 a는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>SIFT 특징점 수(OpenCV <code style="color:#22d3bf">cv2.SIFT_create().detect</code>). 이미지에서 검출된 스케일 불변 특징점(SIFT keypoints)의 개수를 feature로 반환한다 —— 텍스처의 복잡함/매칭에 쓸 수 있는 특징점의 풍부함을 나타내는 지표가 된다.</p>
 <p><code style="color:#22d3bf">a</code>는 검출 상한 수 <code style="color:#22d3bf">nfeatures</code>(<code style="color:#22d3bf">int(50+450*a)</code>로 50~500)를 바꾼다 — 상한에 도달하기 전까지는 실제 검출 수가 그대로 반환되므로, 상한에 붙어 있지 않은지 확인이 필요하다. <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>

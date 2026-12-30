@@ -20,7 +20,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 保留的最小像素数 <code style="color:#22d3bf">min_len = 2 + int(b*20)</code>（2〜22）。</p>
 <p style="margin:2px 0 2px 12px">• 连 1 个分量都没有时，原样返回闭运算结果。</p>
 <p>注意：闭运算的结构元素固定为 3×3，没有 <code style="color:#22d3bf">hx_close_edges</code> 那样的宽度调节。“长度”是分量的像素数，而不是几何线长（块状物也会被算作长）。2026-11-05（对抗性验证 第 2 轮 P1/P3）之前，标记采用 4 邻域，把斜向相连的 1 像素宽线分成不同分量而删除，闭运算把图像外视为 0，使边缘 1 像素的带总是 0。现在按 8 邻域计数，闭运算在延伸到图像之外的平面上进行后裁剪回来（边缘处的边缘也会保留）。</p>
-<p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
+<p><b>均匀图像（实测）</b>：默认旋钮下，输入亮度 → 所有像素的输出值为 <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>。测试尺寸为 24×24, 64×80，亮度步长为 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

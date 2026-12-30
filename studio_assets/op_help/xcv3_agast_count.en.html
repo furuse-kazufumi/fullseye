@@ -7,7 +7,7 @@
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
 <p><b>Sweeping knob a</b> (0.1 / 0.5 / 0.9, the other knob at its default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv3_agast_count.a.jpg">xcv3_agast_count: knob a sweep</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>AGAST keypoint count (OpenCV AGAST detector, an adaptive tree-structure version of FAST). Returns the number of detected keypoints as a feature.</p>
 <p><code style="color:#22d3bf">a</code> sweeps the detection threshold (5-45 via <code style="color:#22d3bf">int(5+40*a)</code>; the higher, the fewer detections). <code style="color:#22d3bf">b</code> is unused. Implementation note: because <code style="color:#22d3bf">AgastFeatureDetector_create</code> moved to <code style="color:#22d3bf">cv2.xfeatures2d</code> in cv2 5.0.0, the code is compatibility code that tries both locations with <code style="color:#22d3bf">getattr</code> (the same situation as xcv3_brisk_count).</p>

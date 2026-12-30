@@ -7,7 +7,7 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv3_agast_count.a.jpg">xcv3_agast_count: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>AGAST 特征点数(OpenCV AGAST 检测器，FAST 的自适应树结构版本)。将检测到的关键点数量作为 feature 返回。</p>
 <p><code style="color:#22d3bf">a</code> 调节检测阈值(由 <code style="color:#22d3bf">int(5+40*a)</code> 得到 5~45。越高检测数越少)。<code style="color:#22d3bf">b</code> 未使用。实现注记：由于 cv2 5.0.0 中 <code style="color:#22d3bf">AgastFeatureDetector_create</code> 移到了 <code style="color:#22d3bf">cv2.xfeatures2d</code>，因此代码是用 <code style="color:#22d3bf">getattr</code> 尝试两个位置的兼容代码(与 xcv3_brisk_count 情况相同)。</p>

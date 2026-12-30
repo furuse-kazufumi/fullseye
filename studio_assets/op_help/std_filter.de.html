@@ -9,7 +9,7 @@
 <p>*Die Ausgabe ist in einer viridis-artigen Falschfarbe dargestellt (dunkles Violett = klein, Gelb = groß), damit ein Feld von Größen — Abstand, Phase, Orientierung, Tiefe — lesbar ist.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/std_filter.a.jpg">std_filter: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/std_filter.inputs.jpg">std_filter: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
@@ -17,7 +17,7 @@
 <p>Standardabweichung innerhalb eines lokalen Fensters (ein Maß für die Texturrauheit). Entspricht HALCONs <code style="color:#22d3bf">deviation_image</code> (Calculate the standard deviation of gray values within rectangular windows.).</p>
 <p><code style="color:#22d3bf">a</code> variiert die Fenstergröße über <code style="color:#22d3bf">3,5,7,9</code> (<code style="color:#22d3bf">_k(a)</code>). <code style="color:#22d3bf">b</code> wird nicht verwendet. Es berechnet <code style="color:#22d3bf">E[v²]-E[v]²</code> pro Fenster, zieht die Wurzel (negative Rundungsfehler werden auf 0 geklemmt) und normiert mit <code style="color:#22d3bf">_norm</code>. Je größer der Wert, desto stärker ändern sich die Graustufen in diesem Fenster (es gibt Textur / viele Kanten).</p>
 <p><b>Vergleichbarkeit der Werte (gemessen)</b>: Die Ausgabe wird <b>auf das Maximum des jeweiligen Bildes normiert</b> (das Ausgabemaximum ist stets 1.0, und eine Skalierung der Eingabe lässt die Ausgabe unverändert). Werte sind daher <b>nicht bildübergreifend vergleichbar</b> — ein Merkmal gleicher Stärke erhält je nach dem stärksten Merkmal im Bild einen anderen Wert, und in einem Bild mit nur schwachen Merkmalen wird das Rauschen auf 1.0 angehoben. Für einen Vergleich über Bilder hinweg auf eine gemeinsame Referenz umskalieren.</p>
-<p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit liefert <b>unabhängig von der Helligkeit ein leeres Ergebnis (jedes Pixel ist Hintergrund 0)</b>. Reinweiß und Reinschwarz verhalten sich gleich; Helligkeit allein detektiert nichts.</p>
+<p><b>Gleichmäßiges Bild (gemessen)</b>: Bei Standardeinstellungen gilt Eingabehelligkeit → Wert aller Ausgabepixel <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. Die Größen waren 24×24, 64×80 und die Helligkeitsschrittweite war 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">Leitfaden zur Familie gallery2d_texture_freq</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -20,7 +20,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → elongation threshold <code style="color:#22d3bf">min_ratio = 3 + b*12</code> (3 to 15). The larger, the more only straight fragments remain.</p>
 <p style="margin:2px 0 2px 12px">• Components with fewer than 5 pixels are discarded unconditionally. If <code style="color:#22d3bf">λmin</code> is nearly 0 (a perfect line), the ratio is taken as infinite and the component is adopted.</p>
 <p>Caution: the linearity test is &quot;whether the spread of the point cloud is biased toward 1 axis&quot;, so even curves pass if they are elongated enough. Since it works per connected component, crossing lines form 1 component and the ratio drops. To handle each line segment downstream, use <code style="color:#22d3bf">hx_region_to_label</code> or <code style="color:#22d3bf">hough_line_trans</code>.</p>
-<p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every pixel&#x27;s value (0 background, 1 foreground) is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

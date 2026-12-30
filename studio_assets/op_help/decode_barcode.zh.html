@@ -8,7 +8,7 @@
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
 <p><b>扫描旋钮 a</b>(0.1 / 0.5 / 0.9，另一旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/decode_barcode.a.jpg">decode_barcode: 旋钮 a 扫描</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>统计中央扫描线上明暗切换次数的简易条码风格特征量。它与 HALCON 的 <code style="color:#22d3bf">find_bar_code</code>（Detect and read bar code symbols in an image.）貌似而实不同，完全不进行符号体系判定或数据解码(只是数条码的「数量」)。</p>
 <p><code style="color:#22d3bf">a</code> 将视为“暗”的阈值在 <code style="color:#22d3bf">0.3〜0.7</code> 之间调节。<code style="color:#22d3bf">b</code> 未使用。只看图像中央的一行（<code style="color:#22d3bf">v.shape[0]//2</code>），对把 <code style="color:#22d3bf">v &lt; 阈值</code> 的像素设为 1 的序列，计数 0→1 上升的次数（暗条的条数）。得不到实际条码的数据（数字、字符串）。</p>

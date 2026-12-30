@@ -19,6 +19,8 @@
 <p><b><code style="color:#22d3bf">structure_tensor_orientation</code>과 짝으로 쓴다</b>: 방향 그림은 모든 화소에 값이 들어가므로방향이 의미를 갖지 않는 곳에도 색이 칠해진다. 이 op를 가중치로 삼아야 비로소 &quot;어디의 방향을 믿어도 되는가&quot; 를 알 수 있다.</p>
 <p><b>적용 조건과 알려진 함정</b>: (1) <code style="color:#22d3bf">b</code>(적분 창)가 너무 작으면 텐서의 계수가 1로떨어져 <b>어디서나 1에 달라붙는다</b> —— 가지런한 것이 아니라 측정되지 않은 것이다. (2) 2 방향이같은 세기로 교차하는 곳(직물의 교점, 격자)에서는 <code style="color:#22d3bf">0</code>으로 떨어진다 —— &quot;구조가 없다&quot;는 것이아니라 &quot;방향이 1개로 정해지지 않는다&quot;는 것이며, 평탄면과 구별할 수 없다. 구별하고 싶을 때는 <code style="color:#22d3bf">local_std</code>를 함께 적는다.</p>
 <p>대각합이 전체 영상 최대의 <code style="color:#22d3bf">1e-6</code>을 밑도는 화소는 <code style="color:#22d3bf">0</code>을 반환한다(평탄면). HALCON에 대응하는단독 op는 없다.</p>
+<p>길이가 1인 축의 기울기는 0이다.</p>
+<p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 출력 픽셀 값은 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

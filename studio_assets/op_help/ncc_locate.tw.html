@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(<code style="color:#22d3bf">ncc_locate</code>,<code style="color:#22d3bf">device=&quot;cuda&quot;</code> 走快速路徑)</p>
 <p><img src="fig/ncc_locate.png" alt="ncc_locate: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>透過基於正規化互相關（NCC）的樣板匹配尋找最佳位置。相當於 HALCON 的 <code style="color:#22d3bf">find_ncc_model</code>（Find the best matches of an NCC model in an image.）。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用——樣板不是參數，而是以 <code style="color:#22d3bf">set_match_template</code> 預先登錄到執行緒區域的 <code style="color:#22d3bf">_MATCH_CTX</code> 中（比對類 op 共同的做法，參見 <code style="color:#22d3bf">_MatchCtx</code> 的 docstring）。計算 <code style="color:#22d3bf">_ncc_map</code>（NCC 相關圖，按 Lewis 1995 的定義取值 <code style="color:#22d3bf">[-1,1]</code>），並以 <code style="color:#22d3bf">[相關值, y, x]</code> 回傳其最大值的位置。未設定樣板或輸入不是 2 維影像時回傳 <code style="color:#22d3bf">[0,0,0]</code>（no-match）——fail-closed。不支援旋轉和尺度變化（<code style="color:#22d3bf">_shape_locate</code> 處理旋轉）。</p>

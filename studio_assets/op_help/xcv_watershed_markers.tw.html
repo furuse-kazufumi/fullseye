@@ -8,7 +8,7 @@
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
 <p><b>掃描旋鈕 a</b>(0.1 / 0.5 / 0.9，另一旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_watershed_markers.a.jpg">xcv_watershed_markers: 旋鈕 a 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_watershed_markers.inputs.jpg">xcv_watershed_markers: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
@@ -17,6 +17,7 @@
 <p>相當於 HALCON 的 <code style="color:#22d3bf">watersheds</code>(擷取分水嶺與分水嶺盆地)，但這裡回傳的不是盆地的標籤，而是只將 <b>分水嶺的邊界線</b> 作為 region 回傳(近似)。</p>
 <p>步驟是經典的 OpenCV 做法：大津法(Otsu)二值化 -&gt; 以膨脹估計「確定背景」-&gt; 以距離轉換的閾值估計「確定前景」 -&gt; 將兩者之差作為「未知」區域，以確定前景的連通元件為標記執行 <code style="color:#22d3bf">cv2.watershed</code>。</p>
 <p><code style="color:#22d3bf">a</code> 將決定確定前景的閾值在距離轉換最大值的 30%～70% 範圍內調整(越大前景標記越小、越保守，過分割/過合併的傾向會改變)。<code style="color:#22d3bf">b</code> 未使用。</p>
+<p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

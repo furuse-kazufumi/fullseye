@@ -8,7 +8,7 @@
 <p>*Die Ausgabe ist in einer viridis-artigen Falschfarbe dargestellt (dunkles Violett = klein, Gelb = groß), damit ein Feld von Größen — Abstand, Phase, Orientierung, Tiefe — lesbar ist.*</p>
 <p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.a.jpg">xsitk_signed_maurer_dist: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
+<p>*Für Regler b wurde bei 3 Eingaben an den geprüften Einstellungen beider Regler im Bereich 0–1 keine Ausgabeänderung beobachtet.*</p>
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xsitk_signed_maurer_dist.chain.jpg">xsitk_signed_maurer_dist: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
@@ -16,6 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Die vorzeichenbehaftete Distanzkarte (SimpleITK <code style="color:#22d3bf">SignedMaurerDistanceMap</code>), mittels tanh auf [0,1] komprimiert. Stellt den Abstand zur Grenze eines binären Bereichs (sowohl innen als auch außen) als Bild kontinuierlicher Werte dar, das auf der Grenze 0,5 ist und sich mit dem Abstand von 0,5 entfernt (innen dunkler, außen heller).</p>
 <p><code style="color:#22d3bf">a</code> variiert die tanh-Skala (1-10 über <code style="color:#22d3bf">1.0+9.0*a</code>; je größer, desto sanfter der Übergang und desto breiter der grau werdende Bereich). <code style="color:#22d3bf">b</code> wird nicht verwendet. Beachten Sie, dass die Distanz im Maßstab der Pixelkoordinaten interpretiert wird und das Vorzeichen (ob innen oder außen positiv ist) der Standardkonvention von SimpleITK folgt.</p>
+<p>Gemessen wird der Abstand zur Regionsgrenze innerhalb des Eingabebildes.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">Leitfaden zur Familie gallery2d_color_artistic</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

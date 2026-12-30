@@ -684,14 +684,12 @@ def _catslug(cat: str) -> str:
     return re.sub(r"[^0-9a-zA-Z]+", "_", cat).strip("_").lower() or "misc"
 
 
-def _family_map():
+def _family_map(idx2d):
     """2-D op -> primary family (a gallery2d_* example id), and family -> [ops].
 
     Families are the coverage galleries (``examples/gallery2d_*.py``); each op is
     assigned to the gallery that exercises it (deterministic tie-break: the gallery
     covering the fewest ops, i.e. the most specific, then lexicographic)."""
-    from op_example_index import build_index
-    _, idx2d = build_index(split=True)
     fam_ops = {}
     for op, exs in idx2d.items():
         for e in exs:
@@ -704,7 +702,7 @@ def _family_map():
                       key=lambda e: (size.get(e, 1 << 30), e))
         if fams:
             op_fam[op] = fams[0]
-    return op_fam, fam_ops, idx2d
+    return op_fam, fam_ops
 
 
 #: 台帳経由(``fs.ledger.<名>`` / ``<族>.call``)は**宣言 out 型の値だけ**を返す。
@@ -856,26 +854,26 @@ def _blank_map() -> dict:
         if os.path.exists(_BLANK_JSON):
             with open(_BLANK_JSON, encoding="utf-8") as _f:
                 for r in json.load(_f):
-                    # **二値の答えが出たものだけ**。連続値の op に「一様なら v を返す」と
-                    # 書いても中身が無いし、跳ぶ op に一つの答えを書くのは嘘になる。
-                    if r.get("constant_in_c") and r.get("value") in (0.0, 1.0):
-                        _BLANK_CACHE[r["op"]] = r["value"]
+                    # Publish only uniform binary runs confirmed at both sizes.
+                    # 両方の画像寸法で確認した一様な二値出力の区間だけ載せる。
+                    if r.get("binary_runs"):
+                        _BLANK_CACHE[r["op"]] = r
     return _BLANK_CACHE
 
 
 def _fact_blank_frame(name: str, doc: str):
     """何も写っていないフレームでの答え。**現場で必ず来る入力**である。"""
-    v = _blank_map().get(name)
-    if v is None or (doc and _SAYS_BLANK.search(doc)):
+    row = _blank_map().get(name)
+    if row is None or (doc and _SAYS_BLANK.search(doc)):
         return None
-    if v == 1.0:
-        return ("**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、"
-                "**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・"
-                "被写体が無いフレームは「**欠陥 100%**」として返るので、"
-                "上流で「一様かどうか」を判定して弾くこと。", {})
-    return ("**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、"
-            "**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも"
-            "同じで、明るさそのものでは何も検出しない。", {})
+    runs = [f"`{lo:g}{f'–{hi:g}' if hi != lo else ''}` → `{value:g}`" for lo, hi, value in row["binary_runs"]]
+    params = {"a0": ", ".join(runs), "a1": ", ".join(f"{h}×{w}" for h, w in row["shapes"]),
+              "a2": f"{1 / (row['steps'] - 1):g}"}
+    if row.get("out_sort") == "region":
+        return ("**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は {a0}。"
+                "測定寸法は {a1}、輝度の刻みは {a2}。", params)
+    return ("**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は {a0}。"
+            "測定寸法は {a1}、輝度の刻みは {a2}。", params)
 
 
 #: **同じ処理の別実装との突き合わせ**の実測(`tools/impl_differential.py --measure`、2026-11-03)。
@@ -981,7 +979,6 @@ def _fact_quantisation(name: str, doc: str):
 
 _KNOB_JSON = os.path.join(_ROOT, "docs", "op_knob.json")
 _KNOB_CACHE = None
-_SAYS_A_UNUSED = re.compile(r"``a``, ``b`` は未使用|``a`` は未使用|a は未使用|a, b は未使用|つまみは未使用")
 _SAYS_STEPS = re.compile(r"int\(|floor|round|丸め|切り捨て|段階|閾値|以上|未満")
 
 
@@ -992,7 +989,7 @@ def _knob_map() -> dict:
         if os.path.exists(_KNOB_JSON):
             with open(_KNOB_JSON, encoding="utf-8") as _f:
                 for r in json.load(_f):
-                    if r.get("status") == "determined":
+                    if r.get("status") == "determined" or r.get("help_sweep"):
                         _KNOB_CACHE[r["op"]] = r
     return _KNOB_CACHE
 
@@ -1002,9 +999,6 @@ def _fact_knob(name: str, doc: str):
     r = _knob_map().get(name)
     if not r:
         return None
-    if r.get("a_kind") == "unused" and not _SAYS_A_UNUSED.search(doc or ""):
-        return ("**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**"
-                "(実測。5 種類の入力で確認)。", {})
     if r.get("a_kind") == "discrete" and r.get("breakpoints") and not _SAYS_STEPS.search(doc or ""):
         return ("**つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ {a0}"
                 "(実測。刻み {a1} の掃きで測った位置)。",
@@ -1084,12 +1078,10 @@ def _records():
 def _records_uncached():
     """記憶を使わずに組み直す(`_records` の実体)。"""
     import ops
-    op_fam, fam_ops, idx2d = _family_map()
-    try:
-        from op_example_index import build_index
-        idx3d, _ = build_index(split=True)
-    except Exception:
-        idx3d = {}
+    from op_example_index import build_index
+
+    idx3d, idx2d = build_index(split=True)
+    op_fam, fam_ops = _family_map(idx2d)
 
     recs = []
     for o in ops.REGISTRY:
@@ -1412,14 +1404,16 @@ def _figure_lines(rec, path, lang):
             out.append(T("*出力は viridis 風の疑似カラー(暗い紫 = 小、黄 = 大)。距離・位相・向き・深度のような「量の場」を読むため。*", lang))
         extra = m.get("extra") or {}
         dead = m.get("knob_dead") or []
+        sweep = _knob_map().get(rec["name"], {}).get("help_sweep", {})
         for knob in ("a", "b"):
             out.append("")
             if knob in extra:
                 out.append(T("**つまみ %s を振る**(0.1 / 0.5 / 0.9、もう一方は既定):", lang) % knob)
                 out.append("")
                 out.append("![%s: knob %s sweep](%s)" % (rec["name"], knob, _rel(path, os.path.join(FIG_DIR, extra[knob]))))
-            elif knob in dead:
-                out.append(T("*つまみ %s は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*", lang) % knob)
+            elif knob in dead and sweep.get("controls", {}).get(knob) == "same":
+                out.append(T("*つまみ %s は %d 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*", lang)
+                           % (knob, sweep["tested"]))
         if "chain" in extra:
             out.append("")
             out.append(T("**段階**(前置きの op → この op。左から順):", lang))

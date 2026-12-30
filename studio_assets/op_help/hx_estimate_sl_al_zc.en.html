@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <p><img src="fig/hx_estimate_sl_al_zc.png" alt="hx_estimate_sl_al_zc: input → output"></p>
 <p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
+<p>*No output change from knob a was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
+<p>*No output change from knob b was observed on 3 inputs at the tested settings across 0–1 for both knobs.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Zheng-Chellappa: estimate the slant, corrected by the gradient energy.</p>
 <p>Multiplies the same <code style="color:#22d3bf">arccos(&lt;I&gt;)</code> slant as <code style="color:#22d3bf">hx_estimate_sl_al_lr</code> by a factor <code style="color:#22d3bf">(1 + min(e, 1))</code> based on the mean Sobel gradient magnitude <code style="color:#22d3bf">e</code> (capped at 1), divides by <code style="color:#22d3bf">pi/2</code>, caps at 1 and returns <code style="color:#22d3bf">np.float64</code>. A correction in the direction of &quot;strong gradient = oblique light = large slant&quot;.</p>

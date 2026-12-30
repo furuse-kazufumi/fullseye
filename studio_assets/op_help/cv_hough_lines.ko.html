@@ -8,7 +8,7 @@
 <p>*그림은 128×128 합성 입력에서 실제로 실행한 출력. 왼쪽이 입력, 오른쪽이 출력. 점군은 위에서 본 산점도(밝기 = z), 1-D 열은 꺾은선, 볼륨은 z 방향 최대값 투영, 동영상은 가운데 프레임, 복소 영상은 진폭이며, 그림이 되지 않는 반환값은 값 자체를 표시한다.*</p>
 <p><b>노브 a 를 훑기</b>(0.1 / 0.5 / 0.9, 다른 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_hough_lines.a.jpg">cv_hough_lines: 노브 a 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
+<p>*노브 b는 3가지 입력에서 두 노브를 0–1 범위로 검사한 지점에서 출력 변화가 관측되지 않았다.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>확률적 허프 변환에 의한 직선(선분) 검출(단일 스칼라 특징량, OpenCV 구현). 먼저 Canny로 에지 이미지를 만들고, 거기서 직선 형태로 늘어선 에지 화소 집합을 투표 방식으로 찾아 선분으로 검출한다 —— 여기서는 검출된 선분의 개수만을 반환한다(0개면 0).</p>
 <p>HALCON의 <code style="color:#22d3bf">hough_lines</code>(Detect lines in edge images with the help of the Hough transform and returns it in HNF.)에 해당한다(근사. 직선 파라미터가 아니라 개수만). 구현은 <code style="color:#22d3bf">cv2.HoughLinesP(Canny(_u8(v),50,150), 1, pi/180, threshold=int(20+40*a), minLineLength=int(10+20*b), maxLineGap=5)</code> —— a는 투표 수 임계값(직선으로 인정하는 최소 득표 수)을 20~60으로, b는 최소 선분 길이를 10~30으로 바꾼다. Canny의 내부 임계값(50, 150)과 maxLineGap(5)은 고정이다.</p>

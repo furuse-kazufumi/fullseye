@@ -38,7 +38,7 @@ import splinecoef
 
 from _data_kind import _kind_fields
 from fslib import FsValueError
-from backend_safe import PLAIN_RANGE
+from backend_safe import PLAIN_RANGE, _gradient_2d
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -889,7 +889,7 @@ def _structure_tensor(x, sigma, rho):
     テンソルの階数が 1 に落ちて向きしか残らない(異方度が常に 1 になる)。
     """
     g = ndimage.gaussian_filter(np.asarray(x, np.float64), sigma)
-    gy, gx = np.gradient(g)
+    gy, gx = _gradient_2d(g)
     return (ndimage.gaussian_filter(gx * gx, rho),
             ndimage.gaussian_filter(gy * gy, rho),
             ndimage.gaussian_filter(gx * gy, rho))
@@ -931,6 +931,7 @@ def _st_orientation(v, a, b):
 ``0.5`` を返す —— ここで床を置かないと、一様な面で丸め屑が ``arctan2`` に増幅されて
 **明るさを 0.01 変えただけで向きが一斉に反転する**。向きの確からしさは
 ``structure_tensor_coherence`` で別に測ること。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **用途**: 繊維強化材の繊維配向、圧延・研磨の条痕方向、木目、結晶粒の伸長方向。
 HALCON に対応する単体 op は無い。"""
@@ -953,6 +954,7 @@ def _st_coherence(v, a, b):
 ``(lambda1 - lambda2) / (lambda1 + lambda2)`` そのもの。``1`` は完全に一方向(理想的な縞)、
 ``0`` は等方(平坦面・白色雑音・十字の交点)。``a``/``b`` は
 ``structure_tensor_orientation`` と同じ 2 つのスケール。
+1 画素しかない軸の勾配はゼロとする。 / A singleton axis has zero gradient.
 
 **``structure_tensor_orientation`` と対で使う**: 向きの図は全画素に値が入るので、
 向きが意味を持たない所も色がつく。この op を重みにして初めて「どこの向きを信じてよいか」
@@ -978,11 +980,10 @@ def _st_coherence(v, a, b):
 
 
 def _local_thickness(v, a, b):
-    """各前景画素に「そこを覆える**最大の円の直径**」を入れて返す(局所肉厚)。
+    """前景の局所肉厚。塗りつぶされた軸平行な長方形では短辺の画素数を返す。
 
 明るい側を前景とみなす閾値が ``b``(0.1〜0.9)。``a`` が測る上限の半径(1〜12 画素)で、
-出力はその上限で割って ``[0,1]`` に収めてある —— **絶対値が要るときは ``a`` から
-上限を逆算して掛け戻すこと**。
+出力は直径の上限で割って ``[0,1]`` に収める。画素数に戻すには半径上限の 2 倍を掛ける。
 
 粒径・気孔径・肉厚を「1 枚の地図」として出す古典的な量で、モルフォロジーの
 粒度測定(granulometry)と同じもの: ある画素の値が ``r`` なら、その画素は半径 ``r`` の
@@ -992,9 +993,13 @@ def _local_thickness(v, a, b):
 **適用条件**: (1) 前景を 1 つの閾値で決めるので、照明むらがあると太さが場所によって
 偏る —— 先に ``local_threshold`` などで平坦化すること。(2) 上限 ``a`` より太い構造は
 **上限で頭打ちになる**(飽和しているかは出力の最大値が 1.0 に貼りついているかで分かる)。
-(3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
-(4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
-偶数の幅はそのまま(4 → 4)。
+(3) 長方形の場合は、枠に接していても全前景画素に短辺の幅を割り当てる。
+その他の形ではその画素を覆える最大の円の直径を整数半径で近似するため、2 画素刻みになる。
+画像枠の外は背景とする。
+
+A solid axis-aligned foreground rectangle returns its shorter side in pixels everywhere,
+including at the frame. Other shapes use the largest covering disc with integer radius.
+The exterior is background. Multiply the output by twice the radius limit to get pixels.
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。"""
@@ -1002,24 +1007,35 @@ def _local_thickness(v, a, b):
     rmax = 1 + int(round(float(np.clip(a, 0.0, 1.0)) * 11))       # 1..12
     thr = 0.1 + 0.8 * float(np.clip(b, 0.0, 1.0))
     mask = x > thr
-    if not mask.any():
+    box = foreground_box(mask)
+    if box is None:
         return np.zeros_like(x)
-    d = ndimage.distance_transform_edt(mask)
-    out = np.zeros_like(x)
-    yy, xx = np.mgrid[-rmax:rmax + 1, -rmax:rmax + 1]
+    part = mask[box]
+    result = np.zeros_like(x)
+    # Count the visible width of a solid rectangle. / 塗りつぶされた長方形の見えている幅を数える。
+    if part.all():
+        diameter_limit = 2 * rmax
+        result[box] = min(min(part.shape), diameter_limit) / diameter_limit
+        return result
+    # The object ends at the frame. / 画像枠の外を背景として測る。
+    d = ndimage.distance_transform_edt(np.pad(part, 1))[1:-1, 1:-1]
+    out = np.zeros(part.shape, dtype=np.float64)
+    offsets_squared = np.arange(-rmax, rmax + 1) ** 2
+    squared_distance = offsets_squared[:, None] + offsets_squared
     for r in range(rmax, 0, -1):
         centres = d >= r
         if not centres.any():
             continue
-        disc = (yy * yy + xx * xx) <= r * r
+        span = slice(rmax - r, rmax + r + 1)
+        disc = squared_distance[span, span] <= r * r
         covered = ndimage.binary_dilation(centres, structure=disc)
         out = np.where(covered & (out == 0.0), 2.0 * r, out)
     # ★膨張は前景をはみ出す。連続の世界では半径 r の円は収まっているが、**離散の
     #   円板**で膨らませると境界の外の画素まで塗る —— 実測で前景 197 画素の円に
     #   対し外へ 48 画素(24%)漏れ、そのせいで粒度分布の生存率が 1.0 を超えた。
     #   太さは前景の量なので、必ず前景で切る。
-    out = np.where(mask, out, 0.0)
-    return np.clip(out / (2.0 * rmax), 0.0, 1.0)
+    result[box] = np.where(part, out / (2.0 * rmax), 0.0)
+    return result
 
 
 # -------------------------------------------------------------------------- #

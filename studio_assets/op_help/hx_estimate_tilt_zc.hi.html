@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/hx_estimate_tilt_zc.png" alt="hx_estimate_tilt_zc: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Zheng-Chellappa: normalised gradients की औसत दिशा से tilt का अनुमान लगाता है (local contrast पर निर्भर नहीं)।</p>
 <p>हर pixel पर Sobel gradient <code style="color:#22d3bf">(Ex, Ey)</code> को उसके magnitude <code style="color:#22d3bf">hypot(Ex, Ey) + 1e-9</code> से भाग देकर unit vectors बनाए जाते हैं, उनका औसत लिया जाता है, और <code style="color:#22d3bf">tilt = arctan2(&lt;Ey/|E|&gt;, &lt;Ex/|E|&gt;)</code> को <code style="color:#22d3bf">(tilt / 2π) mod 1</code> से [0,1) में map करके <code style="color:#22d3bf">np.float64</code> लौटाया जाता है (Zheng-Chellappa का tilt estimate)।</p>

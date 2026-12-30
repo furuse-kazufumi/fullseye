@@ -6,16 +6,14 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:仅在链中(<code style="color:#22d3bf">lbl_fill_up_shape</code>)。相邻阶段也在 GPU 上的流水线中,数据留在 GPU 上运行。单独调用即使 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 也在 CPU 上运行(实测:单独运行赢不了 CPU)</p>
 <p><img src="fig/fill_up_shape.png" alt="fill_up_shape: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*旋钮 a 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 b，用 4 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <p><b>阶段</b>(前置算子 → 本算子，从左到右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.chain.jpg">fill_up_shape: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>填补区域内的小孔。仅填补面积在 <code style="color:#22d3bf">area_threshold = 16+200a</code> 像素以下的孔（skimage 的 <code style="color:#22d3bf">remove_small_holes</code>）。b 未使用。</p>
+<p>按面积填补四连通的小背景成分，包括接触图像边框的成分。 面积上限为 <code style="color:#22d3bf">int(16+200a)</code>。在 scikit-image 0.25 或更早版本中，恰好等于上限的成分会保留。b 未使用。</p>
 <p>与 HALCON 的 <code style="color:#22d3bf">fill_up_shape</code>（只填充按面积、圆形度等形状特征选出的孔的运算）不同，该实现是仅按面积上限筛选孔的简化近似 —— 无法按圆形度、凸性等其他形状特征进行过滤。</p>
-<p><b>旋钮（实测）</b>：<code style="color:#22d3bf">a</code> 以<b>离散档位</b>生效，切换点在 a ≈ 0.29、0.65（以步长 0.02 扫描实测）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

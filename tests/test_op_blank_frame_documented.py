@@ -27,11 +27,11 @@ ROOT = os.path.dirname(HERE)
 BLANK_JSON = os.path.join(ROOT, "docs", "op_blank_frame.json")
 OPS_DIR = os.path.join(ROOT, "docs", "ops")
 
-#: 2026-09-16 の実測値。**下振れしたら知らせる**ための床であって、上げるのは自由。
-MEASURED = 168
-FLOOR = 140
-#: 空フレームが「全部前景」になる op(いちばん危ない側)。
-MEASURED_FOREGROUND = 20
+# Two-size sweep: count only exact binary runs spanning all tested levels.
+# 2 寸法で、全測定輝度を覆う厳密な二値出力だけ数える。
+MEASURED = 126
+FLOOR = 126
+MEASURED_FOREGROUND = 17
 FOREGROUND_FLOOR = 15
 
 _MENTIONS_BLANK = re.compile(r"一様な画像|定数画像|何も写っていない|空フレーム|全体が平坦")
@@ -45,8 +45,7 @@ def _rows():
 
 
 def _binary_verdicts():
-    return [r for r in _rows()
-            if r.get("constant_in_c") and r.get("value") in (0.0, 1.0)]
+    return [r for r in _rows() if len(r.get("binary_runs", ())) == 1]
 
 
 def _note_path(op: str) -> str | None:
@@ -76,7 +75,7 @@ def test_the_blank_frame_ledger_is_not_empty():
     rows = _binary_verdicts()
     assert len(rows) >= FLOOR, (
         f"空フレームの答えが確定している op が {len(rows)} 本しかない"
-        f"(2026-09-16 の実測は {MEASURED} 本)。測定が壊れたか台帳が古い")
+        f"(2 寸法の実測は {MEASURED} 本)。測定が壊れたか台帳が古い")
 
 
 def test_the_dangerous_side_is_still_counted():
@@ -85,13 +84,13 @@ def test_the_dangerous_side_is_still_counted():
     fg = [r for r in _binary_verdicts() if r["value"] == 1.0]
     assert len(fg) >= FOREGROUND_FLOOR, (
         f"空フレームが全部前景になる op が {len(fg)} 本しかない"
-        f"(2026-09-16 の実測は {MEASURED_FOREGROUND} 本)")
+        f"(2 寸法の実測は {MEASURED_FOREGROUND} 本)")
 
 
 def test_every_measured_op_says_what_a_blank_frame_gives():
     """実測した答えが**ノートに載っている**こと。生成器の差し込みが消えたら落ちる。"""
     missing = []
-    for r in _binary_verdicts():
+    for r in (row for row in _rows() if row.get("binary_runs")):
         p = _note_path(r["op"])
         if p is None:
             missing.append(f"{r['op']}: ノートが無い")
@@ -124,3 +123,26 @@ def test_the_ledger_only_names_ops_that_exist():
         known = {o["name"] for o in json.load(f)["ops"]}
     gone = [r["op"] for r in _rows() if r["op"] not in known]
     assert not gone, f"台帳が存在しない op を指している(古い): {gone[:10]}"
+
+
+@pytest.mark.parametrize("name", [
+    "auto_threshold", "bin_threshold", "binary_threshold", "hx_close_edges", "hx_close_edges_length",
+    "xmh_bernsen", "xsitk_maxentropy_thresh", "xsitk_moments_thresh",
+])
+def test_measured_brightness_intervals_match_the_public_answer(name):
+    """Both constant and switching outputs are measured. / 一定の出力と反転する出力を確かめる。"""
+    import numpy as np
+
+    import fullseye as fs
+
+    if name.startswith("xmh_"):
+        pytest.importorskip("mahotas")
+    if name.startswith("xsitk_"):
+        pytest.importorskip("SimpleITK")
+    entry = next(r for r in _rows() if r["op"] == name)
+    for shape in entry["shapes"]:
+        for low, high, expected in entry["binary_runs"]:
+            for level in (low, high):
+                image = np.full(shape, level)
+                answer = fs.apply(image, name, device="cpu", on_error="raise")
+                np.testing.assert_equal(answer, np.full(shape, expected))

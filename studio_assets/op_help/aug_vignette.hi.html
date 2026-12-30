@@ -14,7 +14,6 @@
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>प्राकृतिक cos^4 falloff नियम के अनुसार radial lens vignetting। <code style="color:#22d3bf">r</code> को image के केंद्र से normalised दूरी और <code style="color:#22d3bf">R = 0.35 + 1.15*b</code> को falloff radius मानने पर transmission <code style="color:#22d3bf">cos(atan(r/R))^4 = 1/(1 + (r/R)^2)^2</code> है -- पाठ्यपुस्तक वाला cos^4 नियम। <code style="color:#22d3bf">a</code> इसे मिलाता है: <code style="color:#22d3bf">out = v * (1 - a + a*falloff)</code>, इसलिए a=0 कोई बदलाव नहीं और a=1 पूरा vignetting है। केंद्र सबसे चमकीला रहता है; यह केवल अँधेरा करता है, कभी amplify नहीं करता।</p>
-<p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

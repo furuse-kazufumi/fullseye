@@ -207,8 +207,8 @@
     {
       "id": "border_angle_coordinates",
       "item": "R-A, R-C, R-D borders, angle sign/units and coordinates",
-      "change": "Declare border defaults, CCW radians and pixel-centre anchors for the relevant operator APIs.",
-      "affected": "Boundary-sensitive filters and morphology and callers passing or reading angles and coordinates",
+      "change": "Declare border defaults, CCW radians and pixel-centre anchors. Evaluate an explicit exterior-background mode for sk_medial, sk_find_boundaries, xmh_bwperim and xsitk_signed_maurer_dist; 1.4.3 keeps their finite-image behavior.",
+      "affected": "Boundary-sensitive filters and morphology, measurements of regions touching the image frame, and callers passing or reading angles and coordinates",
       "replacement": "Use the mapped legacy border and explicit units or anchor when the named parameters or preserving adapter are available.",
       "warn_in": "1.4.2",
       "notice": "Planned when the changed border, unit, sign or anchor produces a different observed result.",
@@ -253,6 +253,16 @@
       "warn_in": "1.4.3",
       "notice": "Each out-of-range save reports the affected pixel count and finite range, the choice of rendering, and how to prepare a grayscale image.",
       "announced": "runtime_warning"
+    },
+    {
+      "id": "holes_open_to_frame",
+      "item": "Holes open to the frame",
+      "change": "Evaluate a shared rule that leaves frame-connected background open in fill_up_shape and sk_remove_holes, matching fill_up.",
+      "affected": "Callers using area-based hole filling on background components that touch the image frame",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated pending a preserving call and notice. In 1.4.3, fill_up_shape and sk_remove_holes fill small frame-connected components using their area thresholds, and fill_up leaves them open.",
+      "announced": "needs_another_way"
     },
     {
       "id": "output_range",
@@ -587,7 +597,7 @@
     {
       "id": "other_numeric_candidates",
       "item": "Other candidate numeric changes",
-      "change": "Measure proposed abs_diff_image defaults, CT partition changes and knob defaults before choosing what to ship.",
+      "change": "Measure proposed abs_diff_image defaults, CT partition changes, knob defaults and a perimeter estimator that counts both sides of one-pixel-wide parts in contlength and compactness before choosing what to ship.",
       "affected": "Callers of a selected operator, including CT workflows and saved programs relying on the old default",
       "replacement": "For a changed abs_diff_image default, pass abs_diff_image(a, b, mult=1.0) to preserve the current multiplier. Other calls are pending evidence.",
       "warn_in": null,

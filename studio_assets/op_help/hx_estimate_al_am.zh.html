@@ -6,8 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <p><img src="fig/hx_estimate_al_am.png" alt="hx_estimate_al_am: input → output"></p>
 <p>*图为在 128×128 合成输入上实际运行的输出。左为输入，右为输出。点云以俯视散点显示(亮度 = z)，一维序列为折线，体数据为沿 z 的最大值投影，视频为中间帧，复数图像为幅值；无法成像的返回值直接显示数值。*</p>
-<p>*旋钮 a 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*对旋钮 a，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
+<p>*对旋钮 b，用 3 种输入在两旋钮 0–1 范围内测试，采样点上未观察到输出变化。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>估计 albedo(反射率)与 ambient(环境光):albedo ~ 亮度范围,这里返回 albedo。</p>
 <p>返回图像最大值与最小值之差 <code style="color:#22d3bf">max(v) - min(v)</code> clip 到 [0,1] 后的 <code style="color:#22d3bf">np.float64</code>。这是用亮度的动态范围代替“反射率(albedo)越高阴影的明暗差越大”这一关系的估计。ambient(环境光)不计算也不返回。</p>

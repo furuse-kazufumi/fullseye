@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 import tilestat as _tilestat
-from backend_safe import PLAIN_RANGE, is_plain
+from backend_safe import PLAIN_RANGE, _gradient_2d, is_plain
 from lazy_scipy import ndimage
 
 
@@ -776,7 +776,7 @@ def _shade_height_field(v, a, b):
     陰影の差がほとんど無いが、最後の min-max 正規化で見える化している。したがって出力の絶対的な明るさに意味は
     無く、入力が平坦だと全画素 0 になる。深度画像や ``hx_fit_surface2`` で推定した背景面の凹凸を目で確かめる用途向け。
     """
-    gy, gx = np.gradient(v)
+    gy, gx = _gradient_2d(v)
     nz = np.ones_like(v)
     norm = np.sqrt(gx * gx + gy * gy + 1.0)
     az, el = a * 2 * np.pi, (0.2 + 0.7 * b) * (np.pi / 2)
@@ -1529,12 +1529,13 @@ def _select_xld_point(v, a, b):
     判定は外接矩形であって contour の内側(多角形の内外)ではないので、L 字や環状の contour では contour の外の
     点でも選ばれる。厳密な内外判定が要るなら ``contours_to_region`` で region 化して ``hx_test_region_point``。
     点に最も近い contour までの距離は ``hx_distance_pc``。該当が無ければ空の contour 集合。
+    点を持たない輪郭は選ばない。 / Contours with zero points are skipped.
     """
     h, w = _c_shape(v)
     qy, qx = a * h, b * w
     out = []
     for c in _c_cs(v):
-        if c[:, 0].min() <= qy <= c[:, 0].max() and c[:, 1].min() <= qx <= c[:, 1].max():
+        if len(c) and c[:, 0].min() <= qy <= c[:, 0].max() and c[:, 1].min() <= qx <= c[:, 1].max():
             out.append(c)
     return _c_mk((h, w), out)
 

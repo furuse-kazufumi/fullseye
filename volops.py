@@ -1283,6 +1283,7 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     result is in **millimetres**; otherwise in voxels.  *max_radius* caps the
     search (in the same units); leave it ``None`` to derive it from the largest
     distance actually present, which costs one pass more but never saturates.
+    The exterior of the volume is background. / 体積の外は背景とする。
 
     **Applicability.** (1) The foreground comes from a single threshold, so
     beam hardening or a brightness gradient biases the thickness across the
@@ -1301,9 +1302,19 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     _check_voxels(m, MAX_VOXELS, "vol_local_thickness", "MAX_VOXELS")
     sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
     dt = ndimage.distance_transform_edt(m, sampling=sp)
-    if not dt.any():
+    # An in-frame background face already dominates the corresponding exterior face.
+    # 面全体が背景なら、その外側の面までの距離は使わない。
+    for axis, (length, pitch) in enumerate(zip(m.shape, sp)):
+        axis_mask = np.swapaxes(m, 0, axis)
+        if axis_mask[0].any() or axis_mask[-1].any():
+            indices = np.arange(length)
+            face = np.sqrt(np.square(np.minimum(indices + 1, length - indices) * pitch))
+            axis_distances = np.swapaxes(dt, 0, axis)
+            np.minimum(axis_distances, face[:, None, None], out=axis_distances)
+    largest = float(dt.max())
+    if largest == 0.0:
         return np.zeros(m.shape, dtype=np.float64)
-    r_top = float(dt.max()) if max_radius is None else float(max_radius)
+    r_top = largest if max_radius is None else float(max_radius)
     if r_top <= 0.0:
         return np.zeros(m.shape, dtype=np.float64)
     # 半径の刻みは「一番細かい軸の 1 ボクセル」。これより細かく刻んでも情報は増えない。
@@ -1316,15 +1327,15 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
         centres = dt >= r
         if not centres.any():
             continue
-        nz = [max(1, int(np.ceil(r / s))) for s in sp]
-        zz, yy, xx = np.mgrid[-nz[0]:nz[0] + 1, -nz[1]:nz[1] + 1, -nz[2]:nz[2] + 1]
-        ball = ((zz * sp[0]) ** 2 + (yy * sp[1]) ** 2 + (xx * sp[2]) ** 2) <= r * r
+        extent = [max(1, int(np.ceil(r / pitch))) for pitch in sp]
+        z, y, x = [(np.arange(-n, n + 1) * pitch) ** 2 for n, pitch in zip(extent, sp)]
+        ball = z[:, None, None] + y[None, :, None] + x <= r * r
         covered = ndimage.binary_dilation(centres, structure=ball)
-        out = np.where(covered & (out == 0.0), 2.0 * r, out)
+        out[covered & (out == 0.0)] = 2.0 * r
     # ★膨張は前景をはみ出す(離散の球で膨らませるため)。実測で 24% 漏れ、粒度分布の
     #   生存率が 1.0 を超えた。太さは前景の量なので必ず前景で切る。
-    out = np.where(m, out, 0.0)
-    return np.ascontiguousarray(out, dtype=np.float64)
+    out[~m] = 0.0
+    return out
 
 
 def _euler_number_18(mask):

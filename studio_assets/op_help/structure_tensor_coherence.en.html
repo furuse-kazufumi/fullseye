@@ -19,6 +19,8 @@
 <p><b>Use it as a pair with <code style="color:#22d3bf">structure_tensor_orientation</code></b>: the orientation map has a value at every pixel, so places where orientation has no meaning are coloured too. Only with this op as a weight do you know &quot;where the orientation can be trusted&quot;.</p>
 <p><b>Conditions of use and known pitfalls</b>: (1) If <code style="color:#22d3bf">b</code> (the integration window) is too small, the tensor&#x27;s rank drops to 1 and <b>it sticks at 1 everywhere</b> — not aligned, but not measured. (2) Where 2 directions cross with equal strength (crossing points of woven fabric, grids) it drops to <code style="color:#22d3bf">0</code> — this is not &quot;no structure&quot; but &quot;orientation cannot be pinned to 1&quot;, and it cannot be distinguished from a flat surface. To distinguish them, report <code style="color:#22d3bf">local_std</code> alongside.</p>
 <p>Pixels whose trace is below <code style="color:#22d3bf">1e-6</code> of the whole-image maximum return <code style="color:#22d3bf">0</code> (flat surface). HALCON has no corresponding standalone op.</p>
+<p>A singleton axis has zero gradient.</p>
+<p><b>Uniform image (measured)</b>: at default settings, input brightness → every output pixel&#x27;s value is <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code>. The sizes were 24×24, 64×80 and the brightness step was 0.01.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

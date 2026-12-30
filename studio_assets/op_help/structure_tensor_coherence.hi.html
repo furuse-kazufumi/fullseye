@@ -19,6 +19,8 @@
 <p><b><code style="color:#22d3bf">structure_tensor_orientation</code> के साथ जोड़ी में उपयोग करें</b>: orientation के चित्र में हर pixel पर value होती है, इसलिए जहाँ orientation का कोई अर्थ नहीं वहाँ भी रंग आ जाता है। इस op को weight बनाने पर ही पता चलता है कि &quot;कहाँ के orientation पर भरोसा किया जाए&quot;।</p>
 <p><b>लागू होने की शर्तें और ज्ञात जाल</b>: (1) यदि <code style="color:#22d3bf">b</code> (integration window) बहुत छोटा हो तो tensor का rank 1 पर गिर जाता है और <b>हर जगह 1 पर चिपक जाता है</b> — यह एक सीध में होना नहीं, बल्कि माप न पाना है। (2) जहाँ 2 दिशाएँ समान ताकत से एक-दूसरे को काटती हैं (बुने कपड़े के प्रतिच्छेद, grid), वहाँ यह <code style="color:#22d3bf">0</code> पर गिरता है — यह &quot;संरचना नहीं है&quot; नहीं, बल्कि &quot;orientation 1 पर तय नहीं होता&quot; है, और इसे flat सतह से अलग नहीं किया जा सकता। अलग करना हो तो <code style="color:#22d3bf">local_std</code> साथ में दें।</p>
 <p>जिन pixel का trace पूरी image के maximum के <code style="color:#22d3bf">1e-6</code> से कम हो वे <code style="color:#22d3bf">0</code> लौटाते हैं (flat सतह)। HALCON में इसका कोई अलग single op नहीं है।</p>
+<p>लंबाई एक वाले अक्ष का ग्रेडिएंट शून्य है।</p>
+<p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी आउटपुट पिक्सेल का मान <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

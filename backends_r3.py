@@ -13,10 +13,11 @@ import io
 import importlib.metadata
 import os
 import sys
+from math import isnan
 
 import numpy as np
 import tilestat as _tilestat
-from backend_safe import _at_least_3, _inpaint_u8
+from backend_safe import PLAIN_RANGE, _at_least_3, _inpaint_u8, is_plain
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
@@ -25,7 +26,21 @@ OPTIONAL_DEPENDENCIES = ("skimage",)
 
 from backend_safe import _zero_if_plain  # noqa: E402  (the recipes use it)
 
+
+def _estimate_sigma(restoration, v):
+    """Wavelet noise scale, zero without detail. / ウェーブレット雑音推定。細部が無ければゼロ。"""
+    x = np.clip(v, 0, 1)
+    # The clipped samples have peak at most one. / クリップ後の最大値は 1 以下。
+    if not x.size or ((abs(x.flat[0] - x.flat[-1]) <= PLAIN_RANGE or _tilestat.in_tile()) and is_plain(x)):
+        return np.float64(0.0)
+    sigma = float(restoration.estimate_sigma(x))
+    # The detail estimator returns NaN when it has no nonzero coefficients.
+    # 非ゼロの細部係数が無ければ推定器は NaN を返す。
+    return np.float64(0.0 if isnan(sigma) else min(1.0, sigma * 5))
+
+
 _NS = {"np": np, "_at_least_3": _at_least_3, "_inpaint_u8": _inpaint_u8, "_tilestat": _tilestat, "_zero_if_plain": _zero_if_plain}
+_NS["_estimate_sigma"] = _estimate_sigma
 for _m, _a in (("mahotas", "mahotas"), ("mahotas.features", None), ("mahotas.thresholding", None),
                ("pywt", "pywt"), ("SimpleITK", "SimpleITK"), ("SimpleITK", "sitk"), ("cv2", "cv2")):
     if _a and module_available(_m):
@@ -387,7 +402,7 @@ RECIPES = {
  "xsk3_estimate_sigma": {
   "in": "image",
   "out": "feature",
-  "recipe": "np.float64(min(1.0, float(restoration.estimate_sigma(np.clip(v,0,1)))*5))",
+  "recipe": "_estimate_sigma(restoration, v)",
   "cat": "features"
  },
  "xsk3_peak_local_max": {
@@ -553,6 +568,7 @@ DOCS = {
  "xmh_bwperim": (
      "領域の輪郭抽出(``mahotas.bwperim``)。二値領域から、背景と接する境界画素"
      "だけを残した 1 画素幅の輪郭を作る。\n\n"
+     "画像内で背景に接する前景画素を求め、枠の外に背景を補わない。 / Perimeter pixels are adjacent to in-frame background.\n\n"
      "``b`` が 0.5 より大きいと 8 連結、そうでなければ 4 連結で境界を判定する。"
      "``a`` は未使用。"
  ),
@@ -707,7 +723,7 @@ DOCS = {
      "``a`` は tanh のスケール(``1.0+9.0*a`` で 1〜10。大きいほど遷移が緩やかで"
      "広い範囲がグレーになる)を振る。``b`` は未使用。距離を画素座標のスケール"
      "で解釈する点、符号(内側/外側どちらが正か)は SimpleITK のデフォルト規約に"
-     "従う点に注意。"
+     "従う点に注意。外側に背景を足さず、画像内の領域境界までの距離を測る。 / Measure to the region boundary inside the supplied image."
  ),
  "xsitk_connected_threshold": (
      "連結閾値領域拡張(SimpleITK ``ConnectedThreshold``、region growing)。画像"
@@ -852,6 +868,9 @@ DOCS = {
      "ノイズ標準偏差の推定(skimage ``restoration.estimate_sigma``、ウェーブレット"
      "係数の中央絶対偏差(MAD)に基づく Donoho の推定量)。推定値を 5 倍したのち "
      "1.0 で頭打ちにして feature として返す。\n\n"
+     "輝度幅が最大絶対輝度の ``1e-9`` 以下、または非ゼロの細部係数が無ければ 0。"
+     "Return zero if the intensity span is at most ``1e-9`` times the maximum absolute intensity, "
+     "or if there are no nonzero detail coefficients.\n\n"
      "``a``, ``b`` は未使用。デノイズ強度(例えば閾値処理のパラメータ)を画像"
      "ごとに自動決定したい場合の目安に使える。"
  ),
