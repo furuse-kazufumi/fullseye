@@ -14,6 +14,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # thinning — 2D `region` op
 
+- `thinning` の互換別名は `sk_thin`。
+- `thinning` の互換別名は `thinning_golay`。
+- `thinning` の互換別名は `thinning_seq`。
+
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "thinning", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `thinning`(意味・パラメータは HALCON リファレンスが参考になる)

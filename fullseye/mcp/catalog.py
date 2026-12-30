@@ -589,7 +589,8 @@ class Catalog:
         )
         if not other_variant:
             name = canonical(name)
-        e = self.entries.get(source_name(name))
+        entry_name = source_name(name)
+        e = self.entries.get(entry_name)
         if e is None:
             return {"found": False, "name": name,
                     "reason": "どの層にも無い op 名(%s)" % " / ".join(SOURCES),
@@ -625,6 +626,8 @@ class Catalog:
             with open(p, encoding="utf-8") as f:
                 text = f.read()
             fm = _frontmatter(text)
+            if entry_name != name and "op" in fm:
+                fm["op"] = name
             body = _FM_RE.sub("", text, count=1)
             fmt, src = "markdown", os.path.relpath(p, ROOT).replace(os.sep, "/")
             out["frontmatter"] = fm
@@ -636,9 +639,9 @@ class Catalog:
             # 台帳族は op_help/<dim>/)に落ち、**落ちたことと本文の在り処**を書く。
             # 2026-10-01: wheel の HTML は固め書きの書庫(helpstore)。報告する在り処はパッケージ内の論理的な場所のまま。
             hroot = _help_html_root()
-            html = os.path.join(hroot, name + ".html")
+            html = os.path.join(hroot, entry_name + ".html")
             if not os.path.exists(html) and variant.dim:
-                html = os.path.join(hroot, variant.dim, name + ".html")
+                html = os.path.join(hroot, variant.dim, entry_name + ".html")
             if os.path.exists(html):
                 with open(html, encoding="utf-8") as f:
                     body = f.read()

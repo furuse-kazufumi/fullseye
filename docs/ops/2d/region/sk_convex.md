@@ -12,10 +12,14 @@ license: Apache-2.0
 version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
-# sk_convex — 2D `region` op
+# convex_fill_mask — 2D `region` op
+
+- `convex_fill_mask` の互換別名は `get_region_convex`。
+- `convex_fill_mask` の互換別名は `shape_trans`。
+- `convex_fill_mask` の互換別名は `sk_convex`。
 
 - **データ種**: `region` → `region`
-- **呼び出し**: `fullseye.apply(img, "sk_convex", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **呼び出し**: `fullseye.apply(img, "convex_fill_mask", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `shape_trans`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

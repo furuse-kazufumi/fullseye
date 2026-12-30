@@ -202,14 +202,33 @@ def test_shipped_table_gate():
             upgrade.Finding(2, old, route.keep or "-", "sure" if route.rewriteable else "look yourself")]
 
 
+def test_permanent_alias_keeps_the_callers_diagnostics():
+    import ops
+    from fullseye.mcp.catalog import Catalog
+
+    public = {row["name"] for row in fs.list_ops()}
+    assert "boundary" in public and "region_boundary" not in public
+    assert Catalog.load().help("region_boundary")["name"] == "boundary"
+    assert ops.RT["region_boundary"].__wrapped__ is ops.RT["boundary"].__wrapped__
+    assert "fullseye.apply(image, 'boundary')" in fs.op.region_boundary.__doc__
+
+    empty = np.empty((0, 4))
+    for name in ("region_boundary", "boundary"):
+        with pytest.raises(ValueError, match=rf"op '{name}': empty input"):
+            fs.apply(empty, name, on_error="raise")
+
+    with pytest.raises(ValueError, match="op 'band_threshold'.*got dtype uint16"):
+        fs.apply(np.ones((4, 4), dtype=np.uint16), "band_threshold", on_error="raise")
+
+
 def test_reviewed_names_keep_their_own_entries():
     from fullseye.mcp.catalog import Catalog
     from fullseye.opsearch import op_cards
 
     rows, _ = names.shipped()
-    assert not any(route.same_answer for route in names.routes().values())
     retained = {row["name"] for row in fs.list_ops()}
-    for old in ("blob_count", "cv_cc_count", "dist_transform", "select_shape_std", "moments_region_2nd_invar"):
+    for old in ("blob_count", "cv_cc_count", "dist_transform", "select_shape_std", "cv_bilateral",
+                "moments_region_2nd_invar"):
         assert names.canonical(old) == old
         assert next(row for row in rows if row.old == old).status == "proposed"
         if api._find_original_op(old):
@@ -369,7 +388,7 @@ def test_meijering_help_and_connection_discovery(capsys):
 
     assert cmd_has(SimpleNamespace(op="sk_meijering")) == 0
     help_text = capsys.readouterr().out
-    assert "apply sk_meijering" in help_text and "apply lines_gauss" not in help_text
+    assert "apply meijering" in help_text and "apply sk_meijering" not in help_text
     assert not fs.list_ops(search="connection")
     assert any(row["name"] == "blob_label" for row in fs.list_ops(search="connection", include_ledger=True))
     assert Catalog.load().search("connection", limit=1)["ops"][0]["name"] == "blob_label"

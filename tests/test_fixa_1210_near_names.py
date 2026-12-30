@@ -255,7 +255,9 @@ def test_established_prefix_forms_use_the_shared_candidate_gate():
 _CURRENT_TOP3 = {
     "sk_butterworth": ["sk_butterworth", "bandpass", "highpass"],
     "sk_remove_holes": ["sk_remove_holes", "fill_holes", "section_holes"],
-    "area_holes": ["area_holes", "connect_and_holes", "fill_holes"],
+    # 3-D の fill_holes は独立した演算子。 / The 3-D fill_holes is a separate operator.
+    "fill_holes": ["fill_up", "fill_holes", "mesh_fill_holes"],
+    "area_holes": ["area_holes", "count_obj", "fill_holes"],
     "tb_highpass": ["tb_highpass", "emva_highpass", "highpass"],
     # UPG1 の基準コミットでも確認した順位。 / These rankings also occur at the pinned UPG1 baseline.
     "cv_sharpen": ["cv_sharpen", "xsitk_laplacian_sharpen", "bent_sheet"],

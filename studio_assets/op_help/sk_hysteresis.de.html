@@ -1,35 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">sk_hysteresis — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">region</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;sk_hysteresis&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">hysteresis_threshold</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
-<p><img src="fig/sk_hysteresis.png" alt="sk_hysteresis: input → output"></p>
-<p>*Die Abbildung ist die tatsächliche Ausgabe auf einer synthetischen 128×128-Eingabe. Links Eingabe, rechts Ausgabe. Punktwolken als Draufsicht-Streudiagramm (Helligkeit = z), 1-D-Reihen als Linie, Volumen als Maximum-Projektion entlang z, Videos als mittleres Bild, komplexe Bilder als Betrag; Rückgabewerte, die kein Bild ergeben, werden als Werte gezeigt.*</p>
-<p><b>Regler a durchfahren</b> (0,1 / 0,5 / 0,9, der andere Regler auf Standard):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.a.jpg">sk_hysteresis: Regler a durchfahren</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
-<p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_hysteresis.inputs.jpg">sk_hysteresis: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
-<p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">hysteresis_threshold — 2D <code style="color:#22d3bf">segmentation</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">hysteresis_threshold</code>, auch bekannt als <code style="color:#22d3bf">sk_hysteresis</code>.</p>
+<p><a style="color:#22d3bf" href="op:hysteresis_threshold"><code style="color:#22d3bf">hysteresis_threshold</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Hysterese-Schwellenwertbildung. Verwendet zwei Schwellenwerte: Pixel oberhalb des höheren werden zuerst bestätigt, dann werden auch Pixel oberhalb des niedrigeren, die mit einem bestätigten Pixel verbunden sind, übernommen -- dieselbe Idee wie beim Kantenverknüpfungsschritt von Canny, angewandt auf allgemeine Antwortbilder.</p>
-<p>Entspricht HALCONs <code style="color:#22d3bf">hysteresis_threshold</code> (Perform a hysteresis threshold operation on an image.). Die Implementierung ist <code style="color:#22d3bf">filters.apply_hysteresis_threshold(v, 0.2+0.3*a, 0.5+0.3*b)</code> —— a variiert den unteren Schwellwert über 0.2–0.5, b den oberen über 0.5–0.8. Achtung: Ist a groß und b klein, können sich die 2 umkehren (low &gt; high), sodass das Verhalten bei extremen Kombinationen skimage überlassen bleibt.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">Leitfaden zur Familie gallery2d_segmentation</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
-<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
-<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">In Studio ausprobieren</h3>
-<p>Das Programm unten ist nachweislich lauffähig (gleiche Eingabe wie die Abbildung). In der Studio-Hilfe wird dieser Block zu Schaltflächen, die es sofort laden und ausführen.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">sk_hysteresis 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:sk_hysteresis%200.50%200.50">▸ Diese Pipeline laden</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:sk_hysteresis%200.50%200.50">Laden &amp; ausführen</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_segmentation">gallery2d_segmentation</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_segmentation.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">region</code> als Eingabe)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:reg_erode">reg_erode</a> · <a style="color:#22d3bf" href="op:reg_dilate">reg_dilate</a> · <a style="color:#22d3bf" href="op:reg_open">reg_open</a> · <a style="color:#22d3bf" href="op:reg_close">reg_close</a> · <a style="color:#22d3bf" href="op:fill_holes">fill_holes</a> · <a style="color:#22d3bf" href="op:select_largest">select_largest</a> · <a style="color:#22d3bf" href="op:remove_small">remove_small</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">segmentation</code>)</h3>
-<p><a style="color:#22d3bf" href="op:threshold">threshold</a> · <a style="color:#22d3bf" href="op:ptile_threshold">ptile_threshold</a> · <a style="color:#22d3bf" href="op:sigma_threshold">sigma_threshold</a> · <a style="color:#22d3bf" href="op:otsu">otsu</a> · <a style="color:#22d3bf" href="op:canny">canny</a> · <a style="color:#22d3bf" href="op:adaptive_gauss_thresh">adaptive_gauss_thresh</a> · <a style="color:#22d3bf" href="op:sk_otsu">sk_otsu</a> · <a style="color:#22d3bf" href="op:sk_li">sk_li</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

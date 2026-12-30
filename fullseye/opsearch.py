@@ -489,10 +489,10 @@ def _plan_dag(root: dict) -> tuple[list[dict], list[str]]:
 def _hypergraph_plans(starts: list[str], want: str, query: str, *, executable_only: bool,
                       k: int, max_depth: int, max_expansions: int, max_generated: int,
                       timeout_ms: int,
-                      allow_sources: bool) -> tuple[list[dict], dict]:
+                      allow_sources: bool, legacy_spellings: bool = False) -> tuple[list[dict], dict]:
     """Knuth-style relaxation: retain bounded derivations per type, never type sets."""
     graph = _graph()
-    score_rows = search_ops(query, k=len(graph["edges"]))["ops"]
+    score_rows = search_ops(query, k=len(graph["edges"]), _legacy_spellings=legacy_spellings)["ops"]
     scores = {r["name"]: r["score"] for r in score_rows}
     semantic = _goal_evidence(query)
     for op, rows in semantic.items():
@@ -623,7 +623,7 @@ def _hypergraph_plans(starts: list[str], want: str, query: str, *, executable_on
 
 def plan(have, want: str, direction: str = "forward", pattern: str | None = None,
          constraints: dict | None = None, goal: str | None = None, *, _surface: str = "python",
-         _validate_vocab: bool = True) -> dict:
+         _validate_vocab: bool = True, _legacy_spellings: bool = False) -> dict:
     """Find minimum-cost typed hypergraph derivations and return dependency DAGs."""
     constraints = constraints or {}
     from fssystem import PLAN_MAX_GENERATED_DEFAULT, get_system
@@ -656,7 +656,7 @@ def plan(have, want: str, direction: str = "forward", pattern: str | None = None
                                             PLAN_MAX_GENERATED_DEFAULT,
                                         )),
                                         timeout_ms=int(constraints.get("timeout_ms", get_system("plan_timeout_ms"))),
-                                        allow_sources=direction == "backward")
+                                        allow_sources=direction == "backward", legacy_spellings=_legacy_spellings)
     if not solutions:
         return _result(False, "no executable typed path", hint="inspect blocked_at or broaden have",
                        next_tool="find_ops", surface=_surface,
@@ -1938,12 +1938,12 @@ def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
     return best
 
 
-def load_index(path: str | None = None) -> dict:
+def load_index(path: str | None = None, *, _legacy_spellings: bool = False) -> dict:
     """同梱の索引を読んで BM25 の表を組む(1 プロセスで 1 回)。
 
     無ければ ``FileNotFoundError`` —— 空の索引で「該当なし」を返すと、検索層が自分の
     範囲について嘘をつく(``docs/AI_RAG_GUIDE.md`` の教訓)。"""
-    key = path or "<package>"
+    key = (path or "<package>", _legacy_spellings)
     if key in _CACHE:
         return _CACHE[key]
     if path is None:
@@ -1961,7 +1961,8 @@ def load_index(path: str | None = None) -> dict:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
     from fullseye._name_upgrades import discovery_rows
 
-    rows = list(discovery_rows(rows, "n"))
+    if not _legacy_spellings:
+        rows = list(discovery_rows(rows, "n"))
     # 画面に見せる op は、問い全体がそう読める時だけ先頭に置く(fullseye_view_words)。その語(画像・窓・結果・picture)は
     # ほかの多くの問いの語でもあるので、順位の計算には入れない: ほかの問いの答えは、この op が無い時と同じ。
     import fullseye_view_words
@@ -2296,7 +2297,7 @@ _EVERYDAY_TOOLS = {"show_image": "fullseye_show", "show": "fullseye_show", "wind
 @_kind_keywords(in_sort="in_kind", out_sort="out_kind")
 def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_kind: str | None = None,
                out_kind: str | None = None, dim: str | None = None, index_path: str | None = None,
-               _rescue: bool = True, _surface: str = "python") -> dict:
+               _rescue: bool = True, _surface: str = "python", _legacy_spellings: bool = False) -> dict:
     """``query``(:data:`LANGS` のどの言語でも)に合う op を順位つきで返す。
 
     Rank operators by purpose and optionally filter by input and output data kind.
@@ -2329,7 +2330,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
                   "n_ops_indexed": load_index(index_path)["n_ops"], "ops": [], "hint": hint,
                   "next_tool": "fullseye_find_ops"}
         return result
-    ix = load_index(index_path)
+    ix = load_index(index_path, _legacy_spellings=_legacy_spellings)
     q, extra = _query_tokens(query)
     base_q, base_extra = _query_tokens(query, tokenizer=_legacy_tokenize)
     rows = ix["rows"]
@@ -2351,7 +2352,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     use_ja_index = (lang == "ja" or
                     (lang is None and (inferred_lang == "ja" or ja_cjk_evidence)))
     key = _norm(query.strip()).replace(" ", "_")
-    alias = canonical(key)
+    alias = key if _legacy_spellings else canonical(key)
     migrated = ix["names"].get(alias) if alias != key else None
     if migrated is not None and not _filtered_order({migrated: 1.0}, rows, in_kind, out_kind, dim):
         migrated = None

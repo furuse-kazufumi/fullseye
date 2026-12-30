@@ -12,68 +12,12 @@ license: Apache-2.0
 version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
-# nonmax_suppression_amp — 2D `segmentation` op
+# local_max — 2D `segmentation` op
 
-- **データ種**: `image` → `region`
-- **呼び出し**: `fullseye.apply(img, "nonmax_suppression_amp", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
-- **HALCON 相当**: `nonmax_suppression_amp`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: なし(CPU 参照実装のみ)
+- `local_max` の互換別名は `nonmax_suppression_amp`。
 
-![nonmax_suppression_amp: input → output](../../_fig/nonmax_suppression_amp.png)
-
-*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
-
-**つまみ a を振る**(0.1 / 0.5 / 0.9、もう一方は既定):
-
-![nonmax_suppression_amp: knob a sweep](../../_fig/nonmax_suppression_amp.a.jpg)
-
-**つまみ b を振る**(0.1 / 0.5 / 0.9、もう一方は既定):
-
-![nonmax_suppression_amp: knob b sweep](../../_fig/nonmax_suppression_amp.b.jpg)
-
-**別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
-
-![nonmax_suppression_amp: other inputs](../../_fig/nonmax_suppression_amp.inputs.jpg)
-
-*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*
+[`local_max`](local_max.md)
 
 ## 使い方
 
 極大点（ローカルマキシマム）を抽出する非極大値抑制。窓内最大値と一致し、かつ閾値 ``0.3+0.4b`` を超える画素だけを前景として残す。a が窓サイズを 3/5/7/9 に振る。
-
-HALCON の ``nonmax_suppression_amp``（エッジ振幅画像上で法線方向に非極大点を抑制し、稜線を 1 画素幅に絞る演算）とは異なり、この実装は方向を考慮しない単純な局所最大値判定で、エッジ法線方向のサブピクセル抑制は行わない近似。
-
-## 詳しい使い方ガイド
-
-- [gallery2d_segmentation ファミリ ガイド](../guides/gallery2d_segmentation.md)
-
-## 参考(サンプルデータ・文献)
-
-- [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
-- [演算子の来歴・参考文献](../../../REFERENCES.md) — この op 族の元になった研究/手法の出典。
-- アルゴリズムの正典(著者・年)と用途は上記**ファミリ使い方ガイド**に記載。
-
-## Studio で試す
-
-下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
-
-```program
-nonmax_suppression_amp 0.50 0.50
-```
-
-## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
-
-- [gallery2d_segmentation](../../../../examples/gallery2d_segmentation.py) — `py -3.11 examples/gallery2d_segmentation.py`
-
-## 型が繋がる次の op(`region` を入力に取れる)
-
-[identity](../misc/identity.md) · [reg_erode](../region/reg_erode.md) · [reg_dilate](../region/reg_dilate.md) · [reg_open](../region/reg_open.md) · [reg_close](../region/reg_close.md) · [fill_holes](../region/fill_holes.md) · [select_largest](../region/select_largest.md) · [remove_small](../region/remove_small.md)
-
-## 同カテゴリ(`segmentation`)
-
-[threshold](threshold.md) · [ptile_threshold](ptile_threshold.md) · [sigma_threshold](sigma_threshold.md) · [otsu](otsu.md) · [canny](canny.md) · [adaptive_gauss_thresh](adaptive_gauss_thresh.md) · [sk_otsu](sk_otsu.md) · [sk_li](sk_li.md)
-
----
-*Provenance: ops.py — 2D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
-
-© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.

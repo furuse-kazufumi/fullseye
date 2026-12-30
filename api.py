@@ -1836,13 +1836,14 @@ def _upgrade_registry_call(name, a, b):
         return name, a, b
     key = normalize(name)
     route = routes().get(key)
-    if route and (route.future or not route.same_answer or _find_original_op(key) is None):
-        op, swap = resolve(key, lambda n: _find_original_op(n) or _nary_by_name().get(n))
-        if op is not None:
-            notice(key)
-            if swap:
-                return op.name, b, a
-    return (key if route else name), a, b
+    if route is None or (route.same_answer and not route.future and key in _ops._BY_NAME):
+        return name, a, b
+    op, swap = resolve(key, lambda n: _find_original_op(n) or _nary_by_name().get(n))
+    if op is not None:
+        notice(key)
+        if swap:
+            return op.name, b, a
+    return key, a, b
 
 
 def _find_original_op(name: str):
@@ -2070,7 +2071,7 @@ def _resolve(name: str):
             % (name, name, name) + _did_you_mean(name)
         )
     _refuse_other_op(name, op)
-    return op
+    return _ops._with_diagnostic_name(op, name)
 
 
 def _refuse_other_op(name, op) -> None:
@@ -2797,9 +2798,9 @@ def _check_channel_axis(v, op):
         "operation cross colour channels. Process each channel separately %s, or convert the image "
         "to grayscale before calling this op; see docs/KNOWN_ISSUES.md §34. "
         "%s"
-        % (op.name, op.in_kind, arr.shape[-1],
+        % (op.diagnostic_name, op.in_kind, arr.shape[-1],
            "(fullseye.apply(image[..., c], %r) for c in 0, 1, 2; channel_mode=\"split\" does it for a chain that ends in "
-           "an image or a number, not for a mask)" % op.name if op.out_kind == "region" else
+           "an image or a number, not for a mask)" % op.diagnostic_name if op.out_kind == "region" else
            "with channel_mode=\"split\" (in fullseye.apply and run_pipeline)",
            "The default policy preserves the historical numeric result but warns once per op; "
            "extra_checks='on' or on_error='raise' refuses this input."
@@ -2817,12 +2818,12 @@ def _check_input_sort(v, op):
     try:
         arr = v if isinstance(v, np.ndarray) else np.asarray(v)
     except Exception as e:               # noqa: BLE001
-        return TypeError("op %r expects a %s array, got %r (%s)" % (op.name, op.in_kind, type(v).__name__, e))
+        return TypeError("op %r expects a %s array, got %r (%s)" % (op.diagnostic_name, op.in_kind, type(v).__name__, e))
     if arr.dtype.kind not in "biufc":
-        return TypeError("op %r expects a numeric %s array, got dtype %s" % (op.name, op.in_kind, arr.dtype))
+        return TypeError("op %r expects a numeric %s array, got dtype %s" % (op.diagnostic_name, op.in_kind, arr.dtype))
     if arr.ndim not in ok:
         return ValueError("op %r expects a %s (%s-D array), got shape %s"
-                          % (op.name, op.in_kind, "/".join(map(str, ok)), arr.shape))
+                          % (op.diagnostic_name, op.in_kind, "/".join(map(str, ok)), arr.shape))
     return None
 
 
@@ -2872,7 +2873,7 @@ def _check_input_range(v, op, *, in_sort=None):
         "[%.6g, %.6g]. Absolute thresholds inside the op then cut in the wrong "
         "place with no error (measured: a height field in um gave 387 blobs "
         "against a true 256). Normalise first, or drop extra_checks='on' if the "
-        "range is deliberate" % (op.name, in_sort, lo, hi))
+        "range is deliberate" % (op.diagnostic_name, in_sort, lo, hi))
 
 
 #: 2-D 画像として読める 3-D 配列の最終軸の長さ(グレー 1 / RGB 3 / RGBA 4)。これ以外は体積。
@@ -2911,7 +2912,7 @@ def _check_image_volume_axis(v, op):
         "colour image). A volume needs a volume op (see fullseye.op_find); to run the 2-D op per slice, "
         "loop over the first axis. The default policy preserves the historical numeric result but warns "
         "once per op; extra_checks='on' or on_error='raise' refuses this input."
-        % (op.name, op.in_kind, arr.shape, arr.shape[-1]))
+        % (op.diagnostic_name, op.in_kind, arr.shape, arr.shape[-1]))
 
 
 def _check_color_channel_axis(v, op):
@@ -2961,7 +2962,7 @@ def _check_input_empty(v, op):
         return ValueError(
             "op %r: empty input (shape %s) — nothing to process. An empty frame usually means a failed "
             "read or an ROI that lies off the image; check the step upstream (read_image / crop)"
-            % (op.name, arr.shape))
+            % (op.diagnostic_name, arr.shape))
     return None
 
 
@@ -3021,7 +3022,7 @@ def _guard_input(v, op, policy, defer=False):
     err = err or range_error or volume_axis or color_axis
     if err is None:
         if op.in_kind in ("image", "color") and op.name != "abs_image" and op.name not in _SCALE_INVARIANT_EDGE_OPS:
-            _bs._warn_if_0_255(op.name, v)
+            _bs._warn_if_0_255(op.diagnostic_name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
     # Ops found later only warn, also under "raise"; an empty or mistyped input is still refused.
@@ -3036,10 +3037,10 @@ def _guard_input(v, op, policy, defer=False):
         # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
         if defer:
             return str(err)
-        _bs._notice(op.name, str(err))
+        _bs._notice(op.diagnostic_name, str(err))
         return
     # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
-    _bs.record(op.name, err, op.out_kind, source="input",
+    _bs.record(op.diagnostic_name, err, op.out_kind, source="input",
                slot="channel_axis" if err is channel_axis else "")
 
 
@@ -3114,7 +3115,7 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     refusal as the dense rule, so an integer input is never silently accepted.
     """
     in_sort = op.in_kind if in_sort is None else in_sort      # NaryOp has in_sorts[i]
-    name = op.name if name is None else name
+    name = op.diagnostic_name if name is None else name
     if np.issubdtype(pu.dtype, np.floating):
         range_error = _check_input_range(pu, op, in_sort=in_sort)
         if range_error is not None:
@@ -3236,7 +3237,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
     n-ary op (``NaryOp`` has ``in_sorts[i]``), exactly as in :func:`_pu_contract`.
     """
     in_sort = op.in_kind if in_sort is None else in_sort
-    name = op.name if name is None else name
+    name = op.diagnostic_name if name is None else name
     _refuse_masked(v, name)
     v = _plain_layout(v)
     if in_sort not in _DTYPE_CONTRACT_SORTS:
@@ -3373,15 +3374,15 @@ def _run_told(op, fn, policy, v, held=None):
     The value returned (and what ``on_error="raise"`` raises) is the same as without it.
     """
     if held is None and not _misfit(v, op):
-        return _run_guarded(op.name, fn, policy, op.out_kind, v)
+        return _run_guarded(op.diagnostic_name, fn, policy, op.out_kind, v)
     from fullseye import misfit
     mark = _bs.mark()
     try:
         with _bs._misfit_scope():
-            out = _run_guarded(op.name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
+            out = _run_guarded(op.diagnostic_name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
     except Exception as e:                     # noqa: BLE001 - the same exception, with the sentence as a note
         if held is not None:
-            _bs._notice(op.name, held)
+            _bs._notice(op.diagnostic_name, held)
         e._fullseye_misfit = misfit.sentence(op, v, refused=True)
         if hasattr(e, "add_note"):
             e.add_note("fullseye: " + e._fullseye_misfit["en"])
@@ -3391,14 +3392,14 @@ def _run_told(op, fn, policy, v, held=None):
         empty = (not out.get("cs") if isinstance(out, dict) else not np.any(out))
         if not empty or not (op.name in misfit.SILENT_ZERO or op.name in _CHANNEL_UNSAFE_OPS or op.in_kind == "contour"):
             if held is not None:
-                _bs._notice(op.name, held)
+                _bs._notice(op.diagnostic_name, held)
             return out
         with _bs._misfit_scope():
-            _bs.record(op.name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
+            _bs.record(op.diagnostic_name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
     notice = misfit.sentence(op, v, out)
     _bs._set_notice(mark, notice)
-    misfit.tell(op.name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
-    _bs._drop_text(op.name)
+    misfit.tell(op.diagnostic_name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
+    _bs._drop_text(op.diagnostic_name)
     return out
 
 
@@ -4171,6 +4172,10 @@ class _NaryInput(NamedTuple):
     in_kind: str
     out_kind: str
 
+    @property
+    def diagnostic_name(self):
+        return self.name
+
 
 _BYTE_CPU = {
     "median": _ops._median,
@@ -4190,7 +4195,8 @@ def _cpu_core(op, v, a, b, source):
         if out is not None:
             _bs._note_nonfinite(out, v, op.out_kind, op.name)
             return _bs.sanitize(out, v, op.out_kind)
-    return _ops.RT[op.name](v, a, b)
+    fn = op.fn if op._call_name else _ops.RT[op.name]
+    return fn(v, a, b)
 
 
 def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
@@ -4203,8 +4209,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         image = [_unwrap_image(x) for x in image]
     if nop is not None or find_op(name) is not None:
         _refuse_masked(image, name)
-    if not allow_nonfinite and (nop is not None or find_op(name) is not None):
-        _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
+        if not allow_nonfinite:
+            _refuse_nonfinite(image, name)
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
         if isinstance(image, np.ndarray) or not isinstance(image, (list, tuple)):
             raise TypeError(

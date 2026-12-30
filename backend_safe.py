@@ -521,6 +521,8 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     # op that way, and `__fullseye_guarded__` is the structured form of the same fact.
     w.__qualname__ = "_safe(%s)" % getattr(fn, "__qualname__", w.__name__)
     w.__fullseye_guarded__ = True
+    # 別名のガードも計算本体と出力契約を共有する。 / Alias guards share the body and output contract.
+    w.__fullseye_bind_name__ = lambda alias: guard(fn, out_sort, name=alias, on_fail=on_fail, finish=finish)
     return w
 
 

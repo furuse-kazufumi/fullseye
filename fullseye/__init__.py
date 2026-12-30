@@ -890,6 +890,11 @@ class _OpNamespace:
 
         _call.__name__ = name
         _call.__qualname__ = "fullseye.op." + name
+        from fullseye._name_upgrades import canonical, notes
+
+        shown = canonical(name)
+        if shown != name:
+            op = find_op(shown) or op
         body = op.doc or ""
         if not body:
             runtime = RT.get(op.name)
@@ -907,8 +912,7 @@ class _OpNamespace:
         parts = [body.strip()] if body and body.strip() else []
         parts.extend(param_lines)
         parts.append("(%s: %s -> %s. Same operation as fullseye.apply(image, %r)." %
-                     (op.category, op.in_kind, op.out_kind, name))
-        from fullseye._name_upgrades import notes
+                     (op.category, op.in_kind, op.out_kind, shown))
 
         parts.extend(notes(name, "ja", mark=""))
         parts.extend(notes(name, "en", mark=""))
@@ -1876,9 +1880,11 @@ def __getattr__(name):
 
 
 from fullseye._name_upgrades import install_facade as _install_name_upgrades  # noqa: E402
+from ops import _bind_permanent_aliases  # noqa: E402
 
+_bind_permanent_aliases()
 _install_name_upgrades(globals())
-del _install_name_upgrades
+del _bind_permanent_aliases, _install_name_upgrades
 
 
 # ★2026-09-20(GenSpark 第 50 報 N175 / N176): `import fullseye; fullseye.os` が通っていた —— import に使った

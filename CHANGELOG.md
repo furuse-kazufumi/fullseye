@@ -8,7 +8,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## 1.4.4 — planned operator-name updates
 
 - `fullseye upgrade PATH` lists migration candidates and their confidence. The scan is read-only.
-- Operator pairs with different answers, refusals or notices retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.
+- Equivalent operators now share an implementation and a public name. Existing spellings remain permanent aliases.
+- Operator pairs with different answers, refusal types or diagnostic wording retain their separate behavior. Existing batch calls use their original CPU cores, and champion export retains existing encodings.
 
 ## 1.4.2 — unreleased
 

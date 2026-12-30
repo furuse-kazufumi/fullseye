@@ -3,13 +3,14 @@
 import copy
 import itertools
 import random
+import re
 import warnings
 
 import numpy as np
 import pytest
 
 import fullseye as fs
-from fullseye._name_upgrades import routes
+from fullseye._name_upgrades import routes, source_name
 from precision_union import PrecisionUnion
 
 
@@ -79,18 +80,26 @@ def value_signature(value):
 
 
 
-def _observe(image, name, a, b, policy, mode):
+def _observe(image, name, a, b, policy, mode, allow_nonfinite):
     random.seed(56323)
     np.random.seed(79611)
     fs.clear_fallbacks(reset_warnings=True)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    labels = "|".join(map(re.escape, sorted({name, source_name(name)}, key=len, reverse=True)))
+
+    def diagnostic(text):
+        text = re.sub(r"(?<!\w)(?:" + labels + r")(?!\w)", "<operator>", str(text))
+        return re.sub(r"(did you mean )(?:'[^']+'(?:, | or )?)+", r"\1<suggestions>", text)
+
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
         try:
             output = fs.apply(copy.deepcopy(image), name, a, b, on_error=policy,
-                              device="cpu", fast=False, channel_mode=mode)
-        except Exception:  # noqa: BLE001 - 同時拒否も比較する。 / Compare whether either call refuses.
-            return False, None
-    return True, value_signature(output)
+                              device="cpu", fast=False, channel_mode=mode, allow_nonfinite=allow_nonfinite)
+        except Exception as exc:  # noqa: BLE001 - 拒否の型と文面を比較する。 / Compare refusal type and text.
+            result = type(exc), diagnostic(exc)
+        else:
+            result = None, value_signature(output)
+        return result, [(warning.category, diagnostic(warning.message)) for warning in seen]
 
 
 @pytest.mark.parametrize("old", [old for old, route in routes().items() if route.same_answer])
@@ -105,13 +114,16 @@ def test_same_answer_profiles(old, monkeypatch):
     corners = tuple(itertools.product((0., .5, 1.), repeat=2))
     for profile, image in inputs.items():
         levels = (0., .25, .5, .75, 1.) if profile in {"gray", "mask", "rgb"} else (0., .5, 1.)
-        calls = [(a, b, "raise", None) for a, b in itertools.product(levels, repeat=2)]
-        calls.extend((a, b, "fallback", None) for a, b in ((.23, .78), (1., 0.), (0., 1.)))
+        calls = [(a, b, "raise", None, False) for a, b in itertools.product(levels, repeat=2)]
+        calls.extend((a, b, "fallback", None, False) for a, b in ((.23, .78), (1., 0.), (0., 1.)))
         if profile in {"rgb", "rgba"}:
-            calls.extend((a, b, "raise", "split") for a, b in corners)
-        for a, b, policy, mode in calls:
-            left = _observe(image, old, a, b, policy, mode)
+            calls.extend((a, b, "raise", "split", False) for a, b in corners)
+        if profile in {"nan", "all_nan", "inf"}:
+            calls.extend((.23, .78, policy, None, True) for policy in ("raise", "fallback"))
+        for a, b, policy, mode, allow_nonfinite in calls:
+            left = _observe(image, old, a, b, policy, mode, allow_nonfinite)
             ka, kb = (b, a) if route.swap else (a, b)
-            right = _observe(image, route.keep, ka, kb, policy, mode)
+            right = _observe(image, route.keep, ka, kb, policy, mode, allow_nonfinite)
             if left != right:
-                pytest.fail(f"{old} -> {route.keep} differs for {profile}, a={a}, b={b}, {policy}, {mode}")
+                pytest.fail(f"{old} -> {route.keep} differs for {profile}, a={a}, b={b}, {policy}, {mode}, "
+                            f"allow_nonfinite={allow_nonfinite}")

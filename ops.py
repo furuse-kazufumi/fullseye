@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import threading
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable, Optional
 
 import native_kernels
@@ -2730,6 +2730,12 @@ class Op:
     #: (op 名 -> 説明)を出すと、下の登録ループがここへ入れる。
     #: 読む側(``tools/opdocs.py`` / Studio ヘルプ)は ``fn.__doc__ or op.doc``。
     doc: str = ""
+    _call_name: str | None = None
+
+    @property
+    def diagnostic_name(self):
+        """診断に載せる呼び出し名。 / Spelling to show in diagnostics."""
+        return self._call_name or self.name
 
     def __reduce__(self):
         # ★pickle は**名前で**(2026-09-19 外部レビュー N5): ``fn`` は ``backend_safe._safe``
@@ -3389,6 +3395,42 @@ def _label_guarded_functions_with_their_op_name() -> int:
 NATIVE_CRASH_GUARDS = _wrap_native_crash_guards()
 #: 記録名を本名にした関数の数(潰れたキーの再発をここで数える)。
 OP_NAME_LABELS = _label_guarded_functions_with_their_op_name()
+
+
+def _bind_permanent_aliases():
+    """互換名の保存スロットと診断名を保ち、本体を共有する。 / Share bodies while preserving saved slots and diagnostic names."""
+    from fullseye._name_upgrades import routes, source_name
+
+    global OPS
+    for name, route in routes().items():
+        if not route.same_answer or route.future:
+            continue
+        old, kept = _BY_NAME.get(name), _BY_NAME.get(source_name(route.keep))
+        if old is None or kept is None or old is kept:
+            continue
+        if route.swap or (old.in_kind, old.out_kind) != (kept.in_kind, kept.out_kind):
+            raise ValueError(f"Incompatible registered operator alias {name!r} for {route.keep!r}")
+        fn = kept.fn.__fullseye_bind_name__(name)
+        fn.__doc__ = old.fn.__doc__
+        fn.__module__ = old.fn.__module__
+        fn.__name__ = old.fn.__name__
+        fn.__qualname__ = old.fn.__qualname__
+        old.fn = RT[name] = fn
+    OPS = tuple((op.name, op.fn) for op in REGISTRY)
+
+
+def _with_diagnostic_name(op, name):
+    """新しい公開名を診断に使う。 / Use a newly exposed spelling in diagnostics."""
+    if name == op.name:
+        return op
+    from fullseye._name_upgrades import normalize, source_name
+
+    spelling = normalize(name)
+    if spelling != op.name and source_name(spelling) == op.name:
+        return replace(op, _call_name=name, fn=op.fn.__fullseye_bind_name__(name))
+    return op
+
+
 RT = {op.name: op.fn for op in REGISTRY}
 _BY_NAME = {op.name: op for op in REGISTRY}
 OPS = tuple((op.name, op.fn) for op in REGISTRY)

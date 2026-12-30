@@ -1939,7 +1939,7 @@ def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
         where = "stage %d: " % stage if stage else ""
         reason = (edge or {}).get("not_executable_in_mcp", "not verified")
         raise ArgError("%sop is not verified for MCP execution: %r (%s)" % (where, name, reason))
-    return op
+    return ops._with_diagnostic_name(op, name)
 
 
 def _check_sort(op, cur_sort: str, *, stage: int | None = None, prev: str = "ハンドル") -> None:
@@ -1956,7 +1956,7 @@ def _check_sort(op, cur_sort: str, *, stage: int | None = None, prev: str = "ハ
         "Repair candidates: {candidates}", candidates=" / ".join(dict.fromkeys(candidates)))) if candidates else ""
     raise ArgError(
         "型の不一致%s: %s は %s を受けるが、%s は %s(変換 op を先に挟むこと)%s"
-        % (where, op.name, op.in_kind, prev, cur_sort, detail),
+        % (where, op.diagnostic_name, op.in_kind, prev, cur_sort, detail),
         data={"reason": "sort_mismatch", "actual": [cur_sort], "expected": [op.in_kind],
               "fixes": fixes},
     )
@@ -2643,8 +2643,9 @@ def _sort_mismatch_fixes(actual: str, expected: str) -> list[dict]:
                       "call":"fullseye_load_stack(paths=[...], data_kind=%r)" % expected})
     try:
         from fullseye.opsearch import plan
+        # 拒否文は従来の候補名で組み立てる。 / Keep the spelling and ranking of repair suggestions in refusals.
         route = plan(actual, expected, constraints={"k":3, "max_depth":3,
-                     "max_expansions":1000})
+                     "max_expansions":1000}, _legacy_spellings=True)
         if route.get("ok") and route.get("plans"):
             for proposal in route["plans"][:3]:
                 ops = proposal["ops"]
@@ -2845,16 +2846,18 @@ def _template_gate(stages: list[dict], template_handle: str | None, store: Handl
 
 def _op_card_knobs(op_name: str) -> dict:
     """Read the generated op-card knob declarations without duplicating them here."""
+    from fullseye._name_upgrades import source_name
+
     cache = _op_card_knobs.__dict__
     cards = cache.get("cards")
     if cards is None:
         from fullseye.opsearch import PKG_CARDS, _load_data
         cards = {row["name"]: row.get("knobs", {}) for row in _load_data(PKG_CARDS)["ops"]}
         cache["cards"] = cards
-    return cards.get(op_name, {})
+    return cards.get(source_name(op_name), {})
 
 
-def _unused_knob_cautions(op_name: str, a: object = 0.5, b: object = 0.5) -> list[str]:
+def _unused_knob_cautions(op_name: str, a: object = 0.5, b: object = 0.5, *, call_name=None) -> list[str]:
     """Warn only when a generated card marks a supplied knob unused and non-default."""
     cautions = []
     for knob, value in (("a", a), ("b", b)):
@@ -2865,7 +2868,7 @@ def _unused_knob_cautions(op_name: str, a: object = 0.5, b: object = 0.5) -> lis
         except (TypeError, ValueError):
             continue
         if non_default:
-            cautions.append(_schema_message(_UNUSED_KNOB_CAUTION, knob=knob, op=op_name))
+            cautions.append(_schema_message(_UNUSED_KNOB_CAUTION, knob=knob, op=call_name or op_name))
     return cautions
 
 
@@ -3422,7 +3425,7 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
                                 channel_mode=channel_mode, call_name=call_name)
     split = channel_mode is not None and meta.get("sort") in _COLOUR_SORTS
     out_sort = meta["sort"] if split and op.out_kind == "image" else _out_sort(op, meta.get("sort"))
-    rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
+    rec: dict = {"op": op.diagnostic_name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
                  "in_sort": op.in_kind, "out_sort": out_sort,
                  "degraded": degraded, "strict": not allow}
     if err is not None:
@@ -3765,12 +3768,12 @@ def _check_split(op, meta) -> None:
         return _check_sort(op, meta["sort"], prev="ハンドル %s" % meta["handle"])
     if op.in_kind in _COLOUR_SORTS:
         raise ArgError("channel_mode=split: %s is meant for colour and needs all channels together; call it without "
-                       "channel_mode" % op.name)
+                       "channel_mode" % op.diagnostic_name)
     if op.in_kind not in ("image", "region", "any") or op.out_kind not in ("image", "any", "feature"):
         raise ArgError("channel_mode=split: %s (%s -> %s) does not give one picture or one number per channel. For one channel "
                        "at a time: fullseye_apply(op=\"access_channel\", handle=..., a=0 / 0.5 / 1) gives R / G / B as an image, "
                        "then %s on it"
-                       % (op.name, op.in_kind, op.out_kind, op.name))
+                       % (op.diagnostic_name, op.in_kind, op.out_kind, op.diagnostic_name))
 
 
 def _apply(a: dict, cat: Catalog, store: HandleStore, *,
@@ -3797,7 +3800,7 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
         raise ArgError(text, data=data) from None
     if "handle" not in a:
         raise ArgError("fullseye_apply.handle が要る: %s は画像のハンドルを取る(fullseye_load_image などで作る。"
-                       "入力の無い台帳 op だけ handle を省ける)" % op.name)
+                       "入力の無い台帳 op だけ handle を省ける)" % op.diagnostic_name)
     meta, arr = store.get(a["handle"])
     channel_mode = a.get("channel_mode")
     if channel_mode is None:
@@ -3808,7 +3811,7 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     conflicts = sorted(name for name, spec in physical.items()
                        if name in a.get("params", {}) and spec["knob"] in a)
     if conflicts:
-        text = "%s: use named params or a/b, not both (%s)" % (op.name, conflicts)
+        text = "%s: use named params or a/b, not both (%s)" % (op.diagnostic_name, conflicts)
         raise ArgError(text, data={"reason": "conflicting_parameter_forms",
                                    "errors": [{"reason": "conflicting_parameter_forms", "detail": text}],
                                    "conflicts": conflicts})
@@ -3840,12 +3843,12 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
             rec["acceleration"]["max_abs_diff_vs_cpu"] = float(
                 np.max(np.abs(np.asarray(out, np.float64) - np.asarray(cpu, np.float64))))
     text = _stage_text(rec)
-    cautions = _unused_knob_cautions(op.name, ka, kb)
+    cautions = _unused_knob_cautions(op.name, ka, kb, call_name=op.diagnostic_name)
     if channel_mode is not None:
         import api
         rec["channel_mode"] = channel_mode
         if meta["sort"] in _COLOUR_SORTS and op.name in api._LEVEL_BLIND_OPS:
-            cautions.append(_SPLIT_LOSES_BALANCE % op.name)
+            cautions.append(_SPLIT_LOSES_BALANCE % op.diagnostic_name)
     if cautions:
         rec["cautions"] = cautions
         text += "\n" + "\n".join(_caution_line(caution) for caution in cautions)

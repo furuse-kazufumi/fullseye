@@ -12,70 +12,12 @@ license: Apache-2.0
 version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
-# gen_region_polygon_xld — 2D `contour` op
+# gen_region_contour_xld — 2D `contour` op
 
-- **データ種**: `contour` → `region`
-- **呼び出し**: `fullseye.apply(img, "gen_region_polygon_xld", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
-- **HALCON 相当**: `gen_region_polygon_xld`(意味・パラメータは HALCON リファレンスが参考になる)
-- **GPU**: なし(CPU 参照実装のみ)
+- `gen_region_contour_xld` の互換別名は `gen_region_polygon_xld`。
 
-![gen_region_polygon_xld: input → output](../../_fig/gen_region_polygon_xld.png)
-
-*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
-
-**つまみ a を振る**(0.1 / 0.5 / 0.9、もう一方は既定):
-
-![gen_region_polygon_xld: knob a sweep](../../_fig/gen_region_polygon_xld.a.jpg)
-
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
-
-**段階**(前置きの op → この op。左から順):
-
-![gen_region_polygon_xld: stages](../../_fig/gen_region_polygon_xld.chain.jpg)
-
-**別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
-
-![gen_region_polygon_xld: other inputs](../../_fig/gen_region_polygon_xld.inputs.jpg)
+[`gen_region_contour_xld`](gen_region_contour_xld.md)
 
 ## 使い方
 
 XLD 輪郭（多角形の頂点列）を region（画素マスク）へ変換する。輪郭点を最近傍画素に打点したのち、``1+2a`` 回の二値膨張（dilation）で線を太らせて連結させる。b は未使用。
-
-HALCON の ``gen_region_polygon_xld``（XLD 多角形の内部を塗りつぶした region を生成する演算）とは異なり、この実装は多角形の内部を塗りつぶすのではなく、輪郭線そのものを膨張させて太らせるだけの近似 —— 閉じていない輪郭や自己交差する輪郭では本来の内部塗りつぶしと結果が食い違う。
-
-## 詳しい使い方ガイド
-
-- [gallery2d_contour_measure ファミリ ガイド](../guides/gallery2d_contour_measure.md)
-
-## 参考(サンプルデータ・文献)
-
-- [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
-- [演算子の来歴・参考文献](../../../REFERENCES.md) — この op 族の元になった研究/手法の出典。
-- アルゴリズムの正典(著者・年)と用途は上記**ファミリ使い方ガイド**に記載。
-
-## Studio で試す
-
-下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。
-
-```program
-threshold 0.50 0.50
-sk_find_contours 0.50 0.50
-gen_region_polygon_xld 0.50 0.50
-```
-
-## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
-
-- [gallery2d_contour_measure](../../../../examples/gallery2d_contour_measure.py) — `py -3.11 examples/gallery2d_contour_measure.py`
-
-## 型が繋がる次の op(`region` を入力に取れる)
-
-[identity](../misc/identity.md) · [reg_erode](../region/reg_erode.md) · [reg_dilate](../region/reg_dilate.md) · [reg_open](../region/reg_open.md) · [reg_close](../region/reg_close.md) · [fill_holes](../region/fill_holes.md) · [select_largest](../region/select_largest.md) · [remove_small](../region/remove_small.md)
-
-## 同カテゴリ(`contour`)
-
-[select_contours](select_contours.md) · [smooth_contours](smooth_contours.md) · [fit_line_contours](fit_line_contours.md) · [contours_to_region](contours_to_region.md) · [sk_find_contours](sk_find_contours.md) · [edges_sub_pix](edges_sub_pix.md) · [lines_gauss](lines_gauss.md) · [select_contours_xld](select_contours_xld.md)
-
----
-*Provenance: ops.py — 2D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
-
-© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.

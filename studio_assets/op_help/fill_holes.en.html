@@ -1,47 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
-<h2 style="color:#f5a524;margin:0 0 4px 0">fill_holes — 2D <code style="color:#22d3bf">region</code> op</h2>
-<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">region</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;fill_holes&quot;, a=0.5, b=0.5)</code> (the 2-D model is one image plus two scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">fill_up</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
-<p style="margin:2px 0 2px 12px">• <b>GPU</b>: yes (<code style="color:#22d3bf">fill_holes</code>, fast path with <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
-<p><img src="fig/fill_holes.png" alt="fill_holes: input → output"></p>
-<p>*The figure is the actual output on a synthetic 128×128 input. Left: input, right: output. Point clouds are drawn as a top-down scatter (brightness = z), 1-D series as a line plot, volumes as the maximum-intensity projection along z, videos as the middle frame, complex images as magnitude; return values that are not pictures are shown as the values themselves.*</p>
-<p>*Knob a does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p>*Knob b does not change the output (measured: identical at 0.1 / 0.5 / 0.9).*</p>
-<p><b>Stages</b> (the ops that come before → this op, left to right):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_holes.chain.jpg">fill_holes: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
-<p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_holes.inputs.jpg">fill_holes: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
+<h2 style="color:#f5a524;margin:0 0 4px 0">fill_up — 2D <code style="color:#22d3bf">region</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">fill_up</code>, also known as <code style="color:#22d3bf">fill_holes</code>.</p>
+<p><a style="color:#22d3bf" href="op:fill_up"><code style="color:#22d3bf">fill_up</code></a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Fills holes within a region. Equivalent to HALCON&#x27;s <code style="color:#22d3bf">fill_up</code> (Fill up holes in regions.).</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. Turns every background pixel completely enclosed by foreground (a hole) into foreground (<code style="color:#22d3bf">scipy.ndimage.binary_fill_holes</code>). Background touching the image border is not regarded as a hole and is not filled.</p>
-<p><b>Connectivity</b>: the <b>background used to decide holes is 4-connected</b> (the default of <code style="color:#22d3bf">scipy.ndimage.binary_fill_holes</code>). Background connected only diagonally is not regarded as connected, so in a checkerboard every inner background pixel is filled as a hole (8x8: 32 -&gt; 50 pixels; measured, it matches scipy&#x27;s 4-connected reference down to the positions and does not match 8-connectivity). The 2nd implementation chose a different connectivity here, and this surfaced in a differential check.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
-<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
-<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
-<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Try it in Studio</h3>
-<p>The program below has been verified to run (same input as the figure). In Studio&#x27;s help this block becomes buttons that load and run it on the spot.</p>
-<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">threshold 0.50 0.50
-fill_holes 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:threshold%200.50%200.50%0Afill_holes%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:threshold%200.50%200.50%0Afill_holes%200.50%200.50">Load &amp; run</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_region">gallery2d_region</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_region.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:object_table_select">object_table_select</a> — <code style="color:#22d3bf">py -3.11 examples/object_table_select.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_cell_counting">poc_cell_counting</a> — <code style="color:#22d3bf">py -3.11 examples/poc_cell_counting.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_document_scan">poc_document_scan</a> — <code style="color:#22d3bf">py -3.11 examples/poc_document_scan.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_leaf_disease_area">poc_leaf_disease_area</a> — <code style="color:#22d3bf">py -3.11 examples/poc_leaf_disease_area.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_mesh_quality_repair">poc_mesh_quality_repair</a> — <code style="color:#22d3bf">py -3.11 examples/poc_mesh_quality_repair.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_mixed_case_depalletizing">poc_mixed_case_depalletizing</a> — <code style="color:#22d3bf">py -3.11 examples/poc_mixed_case_depalletizing.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_real_coin_metrology">poc_real_coin_metrology</a> — <code style="color:#22d3bf">py -3.11 examples/poc_real_coin_metrology.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_real_sem_metal_layer">poc_real_sem_metal_layer</a> — <code style="color:#22d3bf">py -3.11 examples/poc_real_sem_metal_layer.py</code></p>
-<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_symmetry_restoration">poc_symmetry_restoration</a> — <code style="color:#22d3bf">py -3.11 examples/poc_symmetry_restoration.py</code></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">region</code> as input)</h3>
-<p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:reg_erode">reg_erode</a> · <a style="color:#22d3bf" href="op:reg_dilate">reg_dilate</a> · <a style="color:#22d3bf" href="op:reg_open">reg_open</a> · <a style="color:#22d3bf" href="op:reg_close">reg_close</a> · <a style="color:#22d3bf" href="op:select_largest">select_largest</a> · <a style="color:#22d3bf" href="op:remove_small">remove_small</a> · <a style="color:#22d3bf" href="op:invert_region">invert_region</a></p>
-<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">region</code>)</h3>
-<p><a style="color:#22d3bf" href="op:reg_erode">reg_erode</a> · <a style="color:#22d3bf" href="op:reg_dilate">reg_dilate</a> · <a style="color:#22d3bf" href="op:reg_open">reg_open</a> · <a style="color:#22d3bf" href="op:reg_close">reg_close</a> · <a style="color:#22d3bf" href="op:select_largest">select_largest</a> · <a style="color:#22d3bf" href="op:remove_small">remove_small</a> · <a style="color:#22d3bf" href="op:invert_region">invert_region</a> · <a style="color:#22d3bf" href="op:dist_transform">dist_transform</a></p>
-<hr style="border:0;border-top:1px solid #2c313f">
-<p>*Provenance: ops.py — 2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
-<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

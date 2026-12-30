@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # affine_trans_image — 2D `geometry` op
 
+- `affine_trans_image` の互換別名は `affine_trans_image_size`。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "affine_trans_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `affine_trans_image`(意味・パラメータは HALCON リファレンスが参考になる)

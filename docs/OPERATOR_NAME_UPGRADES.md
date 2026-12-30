@@ -24,10 +24,10 @@ notebooks and saved JSON. A dash marks a missing suggested name.
 `keep`, `same_answer`, `arguments`, `since`, and `status`. Use `proposed` until
 the name and result parity are confirmed. `approved` activates compatibility,
 discovery and migration help. Chains must end at a current operator and may
-only pass through approved rows. Equivalent names are permanent, silent aliases.
-Existing registered names keep their execution paths and saved identifiers.
-Set `source` when a newly exposed spelling uses an existing implementation.
-This leaves the existing spelling and its registry entry available.
+only pass through approved rows. Equivalent names are permanent aliases and
+share an implementation. Search, lists and help use the kept name. Saved
+identifiers and legacy diagnostics still work under the original spelling.
+Set `source` when a newly exposed spelling uses an existing registry slot.
 Use `rewrite: false` to require manual review of a candidate.
 
 A `future` row announces an operator whose behavior will follow its name in
@@ -40,32 +40,34 @@ review. Every shipped notice has an entry in [the 2.0.0 ledger](changes_2_0.json
 pipeline knobs `a` and `b`. For a direct facade call it requires the signature
 `(input, a=0.5, b=0.5)` on both sides so omitted arguments retain their meaning.
 Approve a row only after checking the old and new calls with signed or otherwise
-distinguishable values, including defaults. The answers, refusals and notices
-must agree on the supported execution routes with and without OpenCV.
+distinguishable values, including defaults. Check the stored bits, dtype, shape,
+exception type and diagnostic text on the supported routes with and without
+OpenCV. In the text comparison, substitute placeholders for the operator's own
+name and its suggestion list.
 Regenerate with `tools/regen_all.py` and run the name-upgrade gate.
 
 正本は `fullseye/data/OP_NAME_UPGRADES.json` です。各行には旧名、残す名、結果の
 同一性、引数変換、適用開始版、状態を記載します。採否の確定までは `proposed`、
 利用者向けの互換入口と案内を有効にするには `approved` を使います。連鎖には承認
-済みの行だけを使います。同じ結果の互換別名は恒久的に使え、警告は出ません。
-登録済みの名前での実行経路と保存 ID は維持します。新しい推奨名を追加する場合は、
-実装元の行に `source` を設定します。既存の名前と登録項目も維持します。
+済みの行だけを使います。同じ結果の互換別名は実装を共有し、恒久的に使えます。
+検索・一覧・ヘルプは残す名前を表示します。保存 ID と既存の診断は元の綴りで維持します。
+新しい推奨名が既存の登録枠を使う場合は、実装元の行に `source` を設定します。
 `rewrite: false` は手動確認を指定します。`future` は名前どおりの処理に変わる 2.0.0 の予告です。
 1.4 系では現在の処理を維持し、プロセス内の初回呼び出しで予告します。現在の結果を
 保つ別名が確認できない場合は `keep: null` とし、手動で確認します。
 `swap_ab` はつまみを交換します。承認には、対応する実行経路について OpenCV の
-有無の両方で、結果・拒否・通知が一致することを確認します。
+有無の両方で、値のビット列・データ型・形状・例外型・診断文の一致を確認します。
+診断文の比較では演算子自身の名前と候補一覧を置き換えます。
 
 ## Open pairs / 保留中の組
 
-The compatibility review found differences for every reviewed pair, including
-differences in the spelling used in diagnostic text. The release approves no
-pairwise merges. See the proposed rows in the [name table](../fullseye/data/OP_NAME_UPGRADES.json).
-The earlier input-profile review also found the differences below.
+The [name table](../fullseye/data/OP_NAME_UPGRADES.json) records the held pairs.
+Batch execution keeps the existing Gaussian border behavior and the existing
+availability of Otsu under each spelling. The table below records additional
+input-profile differences.
 
-互換性の調査では、診断文中の名前表記の違いも含め、調査したすべての組で違いが
-見つかりました。このリリースで統合を承認した組はありません。候補は移行表に記録
-しています。前回の入力プロファイルの比較でも次の差が見つかりました。
+保留した組は移行表に記録しています。バッチ実行では既存のガウス処理の境界条件と、
+大津法を呼べる各綴りの既存の範囲を維持します。入力条件による追加の差を以下に示します。
 
 | Old name | Candidate | Reason |
 | --- | --- | --- |

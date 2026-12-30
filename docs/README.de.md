@@ -570,7 +570,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 **Gemessene Abdeckung**: evolvierbare Ops 949/949, typisiertes Ledger 3110/3110, Fassade `fullseye.<name>` 878/1789 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4082 Notizen verweisen **3988** auf mindestens ein lauffähiges Beispiel (94 ohne), **3896** haben einen Nutzungsabschnitt ab 120 Zeichen (186 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4082.
+**Gemessener Inhalt**: von 4082 Notizen verweisen **3945** auf mindestens ein lauffähiges Beispiel (137 ohne), **3873** haben einen Nutzungsabschnitt ab 120 Zeichen (209 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4082.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|
