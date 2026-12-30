@@ -1170,7 +1170,10 @@ def _load_via_fallback(path: str, color: bool, scale_notice=None, sample_info=No
         _note_raster_scale(arr, scale_notice)
         f = raster.to01(arr, meta)
         _remember_sample_format(sample_info, arr.dtype)
-    except (FileNotFoundError, PermissionError, IsADirectoryError):
+    except PermissionError as exc:
+        raise PermissionError("load: permission denied for %r; check file permissions and "
+                              "run `fullseye doctor`" % path) from exc
+    except (FileNotFoundError, IsADirectoryError):
         raise
     except Exception:
         f = None
@@ -1201,7 +1204,10 @@ def _file_is_color(path: str) -> bool:
             bands = {"P": ("R", "G", "B"), "PA": ("R", "G", "B", "A")}.get(im.mode, im.getbands())
             alpha = "A" in bands or "a" in bands or "transparency" in im.info
             channels = len(bands)
-    except (FileNotFoundError, PermissionError, IsADirectoryError):
+    except PermissionError as exc:
+        raise PermissionError("load: permission denied for %r; check file permissions and "
+                              "run `fullseye doctor`" % path) from exc
+    except (FileNotFoundError, IsADirectoryError):
         raise
     except Exception:  # noqa: BLE001 - no Pillow, or not one of its formats: ask OpenCV
         from pathlib import Path
@@ -1266,8 +1272,11 @@ def load(path: str, color: bool = False, *, method=None, weights=None, _sample_i
     if not os.path.exists(path):
         raise FileNotFoundError(f"{_caller}: no such image file: {path!r}; check the path and current directory, "
                                 "then run `fullseye doctor`")
-    with open(path, "rb") as fh:
-        data = fh.read()
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except PermissionError as exc:
+        raise PermissionError(f"{_caller}: permission denied for {path!r}; check file permissions and run `fullseye doctor`") from exc
     options = {"_scale_notice": _scale_notice} if _scale_notice is not None else {}
     if _exact_float:
         options["_exact_float"] = True

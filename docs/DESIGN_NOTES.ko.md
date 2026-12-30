@@ -2041,7 +2041,7 @@
 - **L101** — ★**판정은 2 개**(2026-09-08, 같은 날 안에 고쳤다). 처음에는 'CIE L* 의 되돌아옴이 0 회'만으로 골랐지만, ``poc_colormap_readability`` 가 **``cividis`` 는 되돌아옴 0 회인데도 색차의 능선을 세운다**는 것을 실측했다. 명도가 단조로워도, 색차의 간격이 불균일하면 매끄러운 장에 **없는 경계**가 보인다 -- 한쪽 기준으로 '안전'을 자처하고 있었다. 실측(512 단, 인접 색차의 max / median 과, 중앙값의 1.6 배를 넘는 국소 최대의 수): ========== ========== ============== ========== 맵 / L* 되돌아옴 / dE max/median / 능선 개수 ========== ========== ============== ========== ``gray`` 0 1.33 0 ``viridis`` 0 1.38 0 ``plasma`` 0 1.38 0 ``magma`` 0 1.48 0 ``inferno`` 0 1.50 0 ``cividis`` 0 **2.23** **1** ``turbo`` 1 1.78 1 ========== ========== ============== ========== ``cividis`` 를 뺀 것은 **이 repo 의 근사 LUT 가 거칠기 때문**이며, 공개된 cividis 자체의 문제가 아니다(제어점 6 개는 순차 맵 중에서 최소). 색각 특성을 배려하여 고르고 싶은 사람에게는 :data:`CVD_SAFE` 를 준비했다. ``tests/test_pseudocolour_family.py`` 가 두 기준을 매번 측정한다.
 - **L126** — 색각 특성(P/D 형)에서도 순서를 읽을 수 있다고 하는 맵. ★``cividis`` 의 근사 LUT 는 제어점이 6 개로 색차의 간격이 거칠어, :data:`PERCEPTUAL_SAFE` 의 기준을 만족하지 못한다(실측 dE max/median 2.23). 제어점을 늘리면 양쪽에 넣을 수 있다 -- 일차 정보의 값을 손으로 옮기면 오기의 전과가 있으므로, 출처를 확인할 수 있을 때까지 보류.
 - **L816** _(ja)_ — ★2026-09-20(GenSpark 第 34 報 N120): PFM は float 専用の形式なのに、既定の 8 bit 経路が 0..255 の 値を float32 として書き、読むと 0..1 に clip されて別画像になっていた(往復 max|Δ| 0.98)。 PFM の既定は float(無損失)。
-- **L1288** _(ja)_ — ★2026-11-05 redteam I23: coordinates were "%g" (6 significant digits) under "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
+- **L1294** _(ja)_ — ★2026-11-05 redteam I23: coordinates were "%g" (6 significant digits) under "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
 
 ## `imgmetrics.py`
 

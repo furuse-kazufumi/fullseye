@@ -2041,7 +2041,7 @@
 - **L101** — ★**判定有两个**(2026-09-08，当天内已修正)。最初只用「CIE L* 的折返为 0 次」来选,但 ``poc_colormap_readability`` 实测到 **``cividis`` 折返 0 次却立起了色差的脊**。即便明度单调,若色差步进不均匀,平滑的场中也会看见**不存在的分界** -- 它以片面的基准自称「安全」。实测(512 级,相邻色差的 max / median，以及超过中位数 1.6 倍的局部最大的个数): ========== ========== ============== ========== 映射 / L* 折返 / dE max/median / 脊的条数 ========== ========== ============== ========== ``gray`` 0 1.33 0 ``viridis`` 0 1.38 0 ``plasma`` 0 1.38 0 ``magma`` 0 1.48 0 ``inferno`` 0 1.50 0 ``cividis`` 0 **2.23** **1** ``turbo`` 1 1.78 1 ========== ========== ============== ========== 剔除 ``cividis`` 是**因为本 repo 的近似 LUT 过粗**,而非公开的 cividis 本身的问题(其 6 个控制点在逐次映射中最少)。为希望顾及色觉特性来选择的人,准备了 :data:`CVD_SAFE`。``tests/test_pseudocolour_family.py`` 每次都测量两个基准。
 - **L126** — 据称即便有色觉特性(P/D 型)也能读出顺序的映射。★``cividis`` 的近似 LUT 只有 6 个控制点,色差步进过粗,不满足 :data:`PERCEPTUAL_SAFE` 的基准(实测 dE max/median 2.23)。增加控制点即可同时进入两者 -- 由于手抄一手资料的数值有笔误的前科,故在能核实出处前暂缓。
 - **L816** _(ja)_ — ★2026-09-20(GenSpark 第 34 報 N120): PFM は float 専用の形式なのに、既定の 8 bit 経路が 0..255 の 値を float32 として書き、読むと 0..1 に clip されて別画像になっていた(往復 max|Δ| 0.98)。 PFM の既定は float(無損失)。
-- **L1288** _(ja)_ — ★2026-11-05 redteam I23: coordinates were "%g" (6 significant digits) under "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
+- **L1294** _(ja)_ — ★2026-11-05 redteam I23: coordinates were "%g" (6 significant digits) under "property float": a UTM easting 352145.12 came back 352145 (errors of metres).
 
 ## `imgmetrics.py`
 

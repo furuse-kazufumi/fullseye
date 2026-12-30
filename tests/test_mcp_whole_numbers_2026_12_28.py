@@ -89,7 +89,7 @@ def test_a_matrix_written_in_whole_numbers_is_still_decimal(monkeypatch):
     points = np.array([[1.0, 2.0, 4.0], [3.0, 1.0, 5.0]])
     seen = []
     real = server._run_isolated_stage
-    monkeypatch.setattr(server, "_run_isolated_stage", lambda e, d, p: (seen.append(p["K"].dtype), real(e, d, p))[1])
+    monkeypatch.setattr(server, "_run_isolated_stage", lambda e, d, p, **kw: (seen.append(p["K"].dtype), real(e, d, p, **kw))[1])
     got = []
     for K in ([[3, 0, 1], [0, 3, 1], [0, 0, 1]], [[3.0, 0.0, 1.0], [0.0, 3.0, 1.0], [0.0, 0.0, 1.0]]):
         store = HandleStore()
