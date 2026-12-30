@@ -432,7 +432,7 @@
   },
   {
    "family": "solidconv",
-   "ops": 6,
+   "ops": 8,
    "recipes": 1,
    "ops_used": 2
   },

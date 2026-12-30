@@ -566,11 +566,11 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **4,080 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **4,082 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 949/949、类型化台账 3108/3108、单行门面 `fullseye.<名称>` 876/1787 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 949/949、类型化台账 3110/3110、单行门面 `fullseye.<名称>` 878/1789 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 4080 篇中，附有可运行示例的 **3986** 篇(94 篇没有)，用法说明 120 字以上的 **3890** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)4080 篇全有。
+**内容实测**: 4082 篇中，附有可运行示例的 **3988** 篇(94 篇没有)，用法说明 120 字以上的 **3896** 篇(186 篇仅一行)。结构(调用形式、类型、可衔接算子)4082 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
@@ -628,11 +628,11 @@ lang: zh-CN
 | `acceptance` | 8 | [INDEX](ops/acceptance/INDEX.md) · [guide](ops/acceptance/guides/optical_3d_acceptance.md) |
 | `aoi` | 8 | [INDEX](ops/aoi/INDEX.md) · [guide](ops/aoi/guides/aoi_frontend.md) |
 | `rangedoppler` | 8 | [INDEX](ops/rangedoppler/INDEX.md) · [guide](ops/rangedoppler/guides/fmcw_range_doppler.md) |
+| `solidconv` | 8 | [INDEX](ops/solidconv/INDEX.md) |
 | `planeconv` | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [guide](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
 | `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
-| `solidconv` | 6 | [INDEX](ops/solidconv/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
 | `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
@@ -897,9 +897,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文档地图 — 共 373 篇
+## 文档地图 — 共 374 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,080 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,082 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 
@@ -1042,7 +1042,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(287)
+**Other**(288)
 
 | 文档 | 内容 |
 |---|---|

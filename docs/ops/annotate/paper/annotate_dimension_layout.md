@@ -5,7 +5,7 @@ category: paper
 in: 
 out: table
 gpu: なし
-examples: [paper_figure]
+examples: [paper_figure, section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.4.1  # fullseye lib version this note was generated for
@@ -53,6 +53,7 @@ ValueError
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [paper_figure](../../../../examples/paper_figure.py) — `py -3.11 examples/paper_figure.py`
+- [section_dimensions](../../../../examples/section_dimensions.py) — `py -3.11 examples/section_dimensions.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

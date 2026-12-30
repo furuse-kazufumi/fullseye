@@ -8,7 +8,7 @@ gpu: なし
 examples: [section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # mesh_cut_by_plane — SOLIDCONV `section` op

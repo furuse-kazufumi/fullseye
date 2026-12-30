@@ -569,11 +569,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 ## オペレータを探す
 
-**4,080 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
+**4,082 本の op ノート**(呼び出し方・型の契約・HALCON 対応・文献・来歴)と **73 本の族ガイド**があります。次元ごとの入口:
 
-**網羅の実測**: 進化 op 949/949、型つき台帳 3108/3108、1 行ファサード `fullseye.<名前>` 876/1787。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
+**網羅の実測**: 進化 op 949/949、型つき台帳 3110/3110、1 行ファサード `fullseye.<名前>` 878/1789。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4080 本のうち、実行できる例が付いているのは **3986 本**(94 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3890 本**(190 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4080 本すべてにある。
+**ノートの中身の実測**: 4082 本のうち、実行できる例が付いているのは **3988 本**(94 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3896 本**(186 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4082 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|
@@ -631,11 +631,11 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 | `acceptance` | 8 | [INDEX](ops/acceptance/INDEX.md) · [ガイド](ops/acceptance/guides/optical_3d_acceptance.md) |
 | `aoi` | 8 | [INDEX](ops/aoi/INDEX.md) · [ガイド](ops/aoi/guides/aoi_frontend.md) |
 | `rangedoppler` — FMCW レンジドップラー | 8 | [INDEX](ops/rangedoppler/INDEX.md) · [ガイド](ops/rangedoppler/guides/fmcw_range_doppler.md) |
+| `solidconv` — 平らな形と立体の行き来 | 8 | [INDEX](ops/solidconv/INDEX.md) |
 | `planeconv` — 平面の上の行き来 | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [ガイド](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [ガイド](ops/converge/guides/convergent_computation.md) |
 | `posetree` — 座標の木 | 6 | [INDEX](ops/posetree/INDEX.md) |
-| `solidconv` — 平らな形と立体の行き来 | 6 | [INDEX](ops/solidconv/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [ガイド](ops/videocube/guides/videocube.md) |
 | `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
@@ -886,9 +886,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## ドキュメント地図 — 全 373 本
+## ドキュメント地図 — 全 374 本
 
-**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,080 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
+**索引から 1 本も辿れない文書を作らない**ための全体地図です(`docs/ops/` の op ノート 4,082 本と族ガイド 73 本は上の「オペレータを探す」から、記事は [articles/](articles/README.md) から辿れます)。到達できない文書が 1 本でもあれば `tests/test_docs_index_reachable.py` が落ちます。**本文はほとんどが日本語**です。
 
 **はじめに・使い方**(13)
 
@@ -1031,7 +1031,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) |
 
-**そのほか**(287)
+**そのほか**(288)
 
 | 文書 | 内容 |
 |---|---|

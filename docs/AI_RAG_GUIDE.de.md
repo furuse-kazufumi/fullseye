@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 1c720e75d672 -->
+<!-- i18n-source-sha: 51fcc7aaee86 -->
 # Fullseye als RAG eines KI-Assistenten nutzen (für Claude Code)
 
 <!-- i18n-switcher -->
@@ -95,7 +95,7 @@ Von da an ruft Claude Code bei Themen aus Bildverarbeitung und geometrischem Seh
 
 ## Tier 2 (optional): geclusterter Korpus — eine erweiterte Form mit externen Werkzeugen
 
-Man kann außerdem einen "navigierbaren Korpus" erstellen, der die **4.080 Notizen** hierarchisch in thematische Cluster gliedert und jedem Cluster eine LLM-Zusammenfassung beigibt. Intern verwenden wir dafür `corpus2skill` aus einem Fork von [RAPTOR](https://github.com/gadievron/raptor) (TF-IDF + k-means + LLM-Zusammenfassung), aber **das ist eine optionale Optimierung, keine Voraussetzung**. Die einzige Anforderung lautet: "`docs/ops` als Eingabe nehmen und eine SKILL.md-Hierarchie pro Cluster ausgeben" — jedes gleichwertige Werkzeug kann also einspringen.
+Man kann außerdem einen "navigierbaren Korpus" erstellen, der die **4.082 Notizen** hierarchisch in thematische Cluster gliedert und jedem Cluster eine LLM-Zusammenfassung beigibt. Intern verwenden wir dafür `corpus2skill` aus einem Fork von [RAPTOR](https://github.com/gadievron/raptor) (TF-IDF + k-means + LLM-Zusammenfassung), aber **das ist eine optionale Optimierung, keine Voraussetzung**. Die einzige Anforderung lautet: "`docs/ops` als Eingabe nehmen und eine SKILL.md-Hierarchie pro Cluster ausgeben" — jedes gleichwertige Werkzeug kann also einspringen.
 
 Beispiel für die erneute Aufnahme (nach einer Aktualisierung der Notizen) — ehrlich genau so dokumentiert, wie wir es intern betreiben:
 

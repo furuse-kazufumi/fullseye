@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3837,
+    "executable": 3839,
     "reasons": {
-      "python_signature": 2870,
+      "python_signature": 2872,
       "registry": 966
     },
     "not_executable_reasons": {
@@ -415,7 +415,7 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4078,
+    "edges": 4080,
     "conversion_pairs": 447,
     "conversion_edge_incidence": 2796
   },
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1458,
-      "consumed_by": 706,
+      "produced_by": 1460,
+      "consumed_by": 708,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -45184,7 +45184,7 @@
           "kind": "bool",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "not applicable",
           "default": false
         },
         {
@@ -45193,7 +45193,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB",
           "default": null
         },
         {
@@ -121069,7 +121069,7 @@
           "kind": "bool",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "not applicable",
           "default": false
         }
       ],
@@ -231370,20 +231370,57 @@
       "executor": {
         "kind": "python",
         "module": "reprconv",
-        "callable": "table_field_signal"
+        "callable": "table_field_signal",
+        "isolation": "worker",
+        "ledger_module": "opsreprconv",
+        "ledger_table": "OPSREPRCONV",
+        "key": "table_field_signal",
+        "data_names": [
+          "table"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "key",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null,
+          "doc": "欄の名前。"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "table_field_signal",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "key": "channel_2"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00037"
     },
@@ -255475,6 +255512,118 @@
       "source_ref": "S00048"
     },
     {
+      "op": "section_wall_thickness",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "solidconv",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00048"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00048"
+        }
+      ],
+      "runtime_target": {
+        "module": "sectiondims",
+        "callable": "section_wall_thickness"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "sectiondims",
+        "callable": "section_wall_thickness",
+        "isolation": "worker",
+        "ledger_module": "opssolidconv",
+        "ledger_table": "OPSSOLIDCONV",
+        "key": "section_wall_thickness",
+        "data_names": [
+          "rings"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "opposite_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 120.0
+        },
+        {
+          "name": "step_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "noise_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "chord_error_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "section_wall_thickness",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "noise_mm": 0.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00048"
+    },
+    {
       "op": "section_holes",
       "inputs": [
         "table"
@@ -255556,6 +255705,128 @@
             ],
             "params": {
               "noise_mm": 0.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00048"
+    },
+    {
+      "op": "bent_sheet",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "solidconv",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00048"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00048"
+        }
+      ],
+      "runtime_target": {
+        "module": "sectiondims",
+        "callable": "bent_sheet"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "sectiondims",
+        "callable": "bent_sheet",
+        "isolation": "worker",
+        "ledger_module": "opssolidconv",
+        "ledger_table": "OPSSOLIDCONV",
+        "key": "bent_sheet",
+        "data_names": [
+          "rings"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "thickness_tol",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
+        },
+        {
+          "name": "k_factor",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "straight_tol_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 0.05
+        },
+        {
+          "name": "noise_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "chord_error_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "bent_sheet",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "noise_mm": 0.0,
+              "k_factor": 0.4
             }
           }
         ]

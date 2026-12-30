@@ -8,7 +8,7 @@ gpu: なし
 examples: [section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # section_wall_thickness — SOLIDCONV `section` op
@@ -67,7 +67,9 @@ to zero when the flanks of a possible burr are unresolved.
 Wide clipped corners require samples on both adjoining flats. An uncertain
 corner that supports a minimum or maximum contact raises ``ValueError``.
 It presumes the same opposing features and topology on the underlying
-surfaces. Unbounded corners, invalid cuts and walls within uncertainty raise
+surfaces. On a shape with sharp corners, very small noise (0.002 mm or less) can
+widen the interval of the minimum down to zero. The maximum hardly changes.
+Unbounded corners, invalid cuts and walls within uncertainty raise
 ``ValueError``. Large searches can refuse within the 5 s work limit. A cut
 cannot reveal features entirely between samples.
 
@@ -85,6 +87,7 @@ cannot reveal features entirely between samples.
 点雑音と、外周・穴・島・丸い端部の円弧から得た弦の矢高を、成分ごとの誤差幅に別々に含める。
 円弧の間隔を解像できない場合や小円弧の仮定が使えない場合は ``chord_error_mm`` を指定する。
 バリの側面が解像しない場合は最小値の下限にゼロを含める。
+角の立った形では、ごく小さな雑音(0.002 mm 以下)でも最小の厚さの幅がゼロまで広がる事がある。最大の厚さはほぼ変わらない。
 解像した平板では独立な点雑音を平均する。バリ、相関する誤差、未解像の角は精度を制限する。
 長く欠けた角の推定には隣接する両方の平面の標本が必要。最小・最大の接点を支える角が未確定なら
 ``ValueError``。対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。

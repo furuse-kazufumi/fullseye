@@ -85,7 +85,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | shape2d | 38 | 2 | 5 |
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
-| solidconv | 6 | 1 | 2 |
+| solidconv | 8 | 1 | 2 |
 | spc | 61 | 4 | 6 |
 | specular | 20 | 6 | 6 |
 | symbol | 33 | 1 | 1 |

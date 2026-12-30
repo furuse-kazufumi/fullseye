@@ -8,7 +8,7 @@ gpu: なし
 examples: [section_dimensions]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.11  # fullseye lib version this note was generated for
+version: 1.4.1  # fullseye lib version this note was generated for
 ---
 
 # bent_sheet — SOLIDCONV `section` op
@@ -50,6 +50,7 @@ Thickness remains available for a resolved outline. Invalid or ambiguous
 geometry, including an unresolved sharp bend or a 180-degree return, raises
 ``ValueError``. Sample opposing leg faces over a shared span and the curved
 face away from both flats.
+With point noise of 0.01 mm or more the developed length is declined more often.
 Large searches can refuse within the 5 s work limit.
 
 一定厚の曲げ板を二つの直角な端面、両側の直線、接線連続の円弧で当てはめる。角の点は不要。
@@ -63,6 +64,7 @@ Large searches can refuse within the 5 s work limit.
 丸みや不確かな閉鎖があれば、その脚長と展開長は ``None`` とする。
 同じ形の直角な切り抜きと端面は区別できないため、切り抜きのない輪郭を使うか切り抜き部を閉じない。
 向かい合う平面の観測区間が重ならない場合や、鋭い角と円弧を区別できない場合は ``ValueError``。
+点雑音が 0.01 mm 以上では、展開長を断る割合が増える。
 雑音は ``noise_mm``、弦の最大矢高は ``chord_error_mm``。探索時間は最大 5 秒。
 
 ## 参考(サンプルデータ・文献)

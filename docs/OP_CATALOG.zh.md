@@ -146,7 +146,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_thermal_radiometry` — op: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — op: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope`(另有 3 个) `py -3.11 examples/poc_geodetic_height_frames.py`
 - `drop_contact_angle` — op: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
-- `section_dimensions` — op: `mesh_cut_by_plane`, `mesh_extrude_polygon`, `plane_frame`, `section_holes` `py -3.11 examples/section_dimensions.py`
+- `section_dimensions` — op: `annotate_dimension_layout`, `bent_sheet`, `mesh_cut_by_plane`, `mesh_extrude_polygon`, `plane_frame`, `section_holes`, `section_wall_thickness` `py -3.11 examples/section_dimensions.py`
 
 **morphing**
 - `image_morph` — op: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
@@ -923,9 +923,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4080 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 8 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -5055,12 +5055,14 @@ _共 4080 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `plane_polygon_to_region` `table → table` GPU: 无 — 把平面上的多边形(可带孔)变为区域图像。
 - `plane_region_to_polygon` `mask → table` GPU: 无 — 沿像素边缘把区域图像变为带孔多边形(还原时一个像素也不变)。
 
-### solidconv (6 ops / 2 categories)
+### solidconv (8 ops / 2 categories)
 
-#### solidconv / section (3)
+#### solidconv / section (5)
+- `bent_sheet` `table → table` GPU: 无 — 根据相切圆弧测量展开长度。尖角没有可用于计算的圆弧，请直接测量直边并使用图纸或 CAD 展开图。 · 示例: `section_dimensions`
 - `mesh_cut_by_plane` `mesh × table → table` GPU: 无 — 用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。 · 示例: `section_dimensions`
 - `mesh_shadow_region` `mesh × table × scalar → table` GPU: 无 — 把网格的影子垂直投到平面上,得到区域图像(平行光,不论面的朝向)。
 - `section_holes` `table → table` GPU: 无 — 测量平面截面中的圆孔和圆头长孔。 · 示例: `poc_real_stereo_depth`, `section_dimensions`
+- `section_wall_thickness` `table → table` GPU: 无 — 测量截面相对边界之间内切圆的最小和最大直径。当点的抖动与采样间距相近时，请提高点的测量精度。 · 示例: `section_dimensions`
 
 #### solidconv / solid (3)
 - `mesh_extrude_polygon` `table × scalar → mesh` GPU: 无 — 给带孔多边形加上厚度,得到封闭网格(拉伸)。 · 示例: `section_dimensions`
@@ -5115,7 +5117,7 @@ _共 4080 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `annotate_angle_layout` `无输入 → table` GPU: 无 — 返回表(dict):``a, vertex, b`` 三点所成(较小)角的圆弧与文字位置。 · 示例: `paper_figure`
 - `annotate_colorbar` `image2d × image2d → image2d` GPU: 有(许可列表) — 返回图像(image2d):用 LUT 给标量场上色并叠加,附上色条。 · 示例: `paper_figure`, `poc_thin_film_reflectometry`
 - `annotate_dimension` `image2d → image2d` GPU: 有(许可列表) — 返回图像(image2d):尺寸线(两端箭头 + 尺寸界线 + 数值与单位)。 · 示例: `paper_figure`
-- `annotate_dimension_layout` `无输入 → table` GPU: 无 — 返回表(dict):以闭式确定尺寸线的几何(尺寸线、界线、文字位置)。 · 示例: `paper_figure`
+- `annotate_dimension_layout` `无输入 → table` GPU: 无 — 返回表(dict):以闭式确定尺寸线的几何(尺寸线、界线、文字位置)。 · 示例: `paper_figure`, `section_dimensions`
 - `annotate_figure_grid` `images → image2d` GPU: 有(许可列表) — 返回图像(image2d):把图像 + 标题排成一张图(边距一致,带面板字母)。 · 示例: `paper_figure`, `poc_compendial_particle_microscopy`, `poc_dic_stress`, `poc_flybrain_pointcloud`, `poc_itof_multifreq`, `poc_pixel_shift`
 - `annotate_figure_grid_layout` `无输入 → table` GPU: 无 — 返回表(dict):以闭式给出多面板图的排版(单元格、面板、标题带的矩形)。 · 示例: `paper_figure`
 - `annotate_inset` `image2d → image2d` GPU: 无 — 返回图像(image2d):在角落嵌入原框的放大图,并用线连接对应的角。 · 示例: `paper_figure`, `poc_real_defect_floor`
