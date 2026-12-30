@@ -806,12 +806,35 @@ def _viewer_endpoints(key, everyone=False):
                 yield name[:-6]
 
 
+def _missed_since(state):
+    """GUI が止まった時の単調時計の値。 / Last monotonic GUI timestamp if the viewer is stalled."""
+    beat = state.get("heartbeat")
+    if os.name == "nt":
+        import struct
+        clock = _heartbeat_map(state.get("instance"))
+        if clock is None:
+            return None
+        with clock:
+            beat = struct.unpack_from("<d", clock)[0]
+    if type(beat) in (int, float) and 0 < beat <= time.monotonic() - UNRESPONSIVE_SECONDS:
+        return beat
+    return None
+
+
 def _stalled(state):
     """GUI が最後に応答した時刻からの秒数。 / Seconds since the GUI last serviced its timer."""
-    beat = state.get("heartbeat")
-    now = time.monotonic()
-    if type(beat) in (int, float) and 0 < beat <= now - UNRESPONSIVE_SECONDS:
-        return int(now - beat)
+    beat = _missed_since(state)
+    return None if beat is None else int(time.monotonic() - beat)
+
+
+def _heartbeat_map(instance, *, write=False):
+    """Windows の GUI 生存時刻をディスクやパイプから独立させる。 / Use a Windows GUI clock independent of disk and pipes."""
+    if os.name == "nt" and isinstance(instance, str) and re.fullmatch(r"[0-9a-f]{32}", instance):
+        import mmap
+        try:
+            return mmap.mmap(-1, 8, tagname="Local\\Fullseye.View." + instance, access=mmap.ACCESS_WRITE if write else mmap.ACCESS_READ)
+        except OSError:
+            pass
     return None
 
 
@@ -858,19 +881,22 @@ def _force_close(pid, confirm, owner, server):
     key = owner["key"]
     for name in _viewer_endpoints(key, everyone=server is None):
         state = read_state(name)
-        if state.get("pid") != pid or _stalled(state) is None:
+        if state.get("pid") != pid:
             continue
         if server is not None and not _remembered_talks(state, key, include_empty=True):
             continue
         with _viewer_target(name, state) as terminate:
-            if terminate is None or read_state(name) != state:
+            if terminate is None:
+                continue
+            since = _missed_since(state)
+            if since is None or read_state(name) != state:
                 continue
             clients = _remembered_talks(state)
-            token = hashlib.sha256(json.dumps(state, sort_keys=True).encode("ascii")).hexdigest()
+            token = hashlib.sha256(json.dumps([state, since], sort_keys=True).encode("ascii")).hexdigest()
             if confirm is not None:
                 if not isinstance(confirm, str) or re.fullmatch(r"[0-9a-f]{64}", confirm) is None or not hmac.compare_digest(token, confirm):
                     raise ViewError("the viewer or its windows changed. Preview force-close again")
-                if read_state(name) != state or not terminate():
+                if _missed_since(state) != since or read_state(name) != state or not terminate():
                     raise ViewError("the viewer could not be closed. List the windows again")
             return Answer(force_close={"pid": pid, "clients": clients, "closed": confirm is not None,
                                        **({"confirm": token} if confirm is None else {})})

@@ -2,9 +2,11 @@
 """応答停止と安全な終了の回帰試験。 / Regression tests for stalls and verified viewer termination."""
 import json
 import os
+import struct
 import subprocess
 import tempfile
 import time
+import uuid
 
 import numpy as np
 import pytest
@@ -37,6 +39,19 @@ def _wait_for(read, seconds=20):
             return value
         time.sleep(0.03)
     pytest.fail("the child did not publish its state")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the named memory mapping belongs to Windows")
+def test_a_delayed_file_write_is_not_a_stalled_gui(monkeypatch):
+    instance = uuid.uuid4().hex
+    monkeypatch.setattr(view.time, "monotonic", lambda: 30.0)
+    snapshot = {"instance": instance, "heartbeat": 10.0}
+    with view._heartbeat_map(instance, write=True) as clock:
+        struct.pack_into("<d", clock, 0, 27.0)
+        assert view._stalled(snapshot) is None
+        struct.pack_into("<d", clock, 0, 19.0)
+        assert view._stalled(snapshot) == 11
+    assert view._stalled(snapshot) is None
 
 
 @pytest.mark.skipif(os.name != "nt", reason="exercise the Windows process handle and interpreter")
@@ -126,7 +141,7 @@ QtWidgets.QApplication = StallingApp
             assert view.cli_windows(["force-close", str(pid), "--json"]) == 0
             preview = json.loads(capsys.readouterr().out)["force_close"]
             assert [(c["client"], c["windows"][0]["name"]) for c in preview["clients"]] == [("Inspection", "before"), ("Review", "after")]
-            with pytest.raises(view.ViewError, match="preview force-close again"):
+            with pytest.raises(view.ViewError, match="Preview force-close again"):
                 view.windows("force-close", pid=pid, confirm="a" * 64)
             from fullseye.mcp import server
             from fullseye.mcp.handles import HandleStore

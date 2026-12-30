@@ -16,6 +16,7 @@ import html
 import json
 import math
 import os
+import struct
 import sys
 import threading
 import time
@@ -2363,6 +2364,7 @@ def serve(endpoint, instance=None):
             self.unhidden = self.edges["list"]["show"] if self.edges["list"]["show"] != "near" else "auto"
             self.past, self.noted, self.started = {}, None, time.monotonic()     # past: conversations that go on, but have no window
             self.identity = owners._viewer_identity(instance)
+            self.heartbeat = fullseye_view._heartbeat_map(instance, write=True)
             self.notes = _StateNotes(fullseye_view.state_file(endpoint), self.saved.emit)
             self.remove_notes = False
             self.saved.connect(self.answer_waiting, Qt.ConnectionType.QueuedConnection)
@@ -2408,13 +2410,16 @@ def serve(endpoint, instance=None):
 
         def note(self, heartbeat=False):
             """Write down numbers and names when they have changed. Never a reason to fail: without notes only a crash is not explained."""
+            now = time.monotonic()
+            if self.heartbeat is not None:
+                struct.pack_into("<d", self.heartbeat, 0, now)
             state = {"pid": os.getpid(), **self.identity, "v": 1,
                      "talks": [c.state() for c in self.conversations.values()] + list(self.past.values())}
             snapshot = json.dumps(state)
             if not heartbeat and snapshot == self.noted:
                 return
             self.noted = snapshot
-            state["heartbeat"] = time.monotonic()
+            state["heartbeat"] = now
             self.notes.write(state)
 
         def forget(self):
@@ -3239,6 +3244,8 @@ def serve(endpoint, instance=None):
         code = app.exec()
     loader.shutdown()
     service.notes.close(service.remove_notes)
+    if service.heartbeat is not None:
+        service.heartbeat.close()
     if offscreen:                                                # this clipboard belongs to the process alone, and Qt deletes its content only after
         QtGui.QGuiApplication.clipboard().clear()                # the end of Python: a QMimeData made in Python crashes there. Never on a real desktop
     release(lock)
