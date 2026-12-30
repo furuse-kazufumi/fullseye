@@ -35,6 +35,7 @@ are NOT overwritten by ``md``. They come in two kinds (see :func:`knowledge_guid
 """
 from __future__ import annotations
 
+import functools
 import glob
 import hashlib
 import html as _html
@@ -1452,16 +1453,38 @@ def _figure_lines(rec, path, lang):
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def _verified_studio_program(program):
+    """Verify shipped program text for all translations / 全訳共通で、同梱するプログラム本文を検証する。"""
+    import warnings
+
+    from tools.gen_op_figures import canonical_image, verify_program
+
+    # The archived figures used a threshold in a separate call. Spell the same binary
+    # image as an image-valued stage when putting it in a single Studio pipeline.
+    # 保存済みの図と同じ二値画像を、連続実行できる画像出力の段で作る。
+    old_prefix = "threshold 0.50 0.50\nsk_find_contours "
+    if program.startswith(old_prefix):
+        program = "it_region_to_bin 0.50 1.00\nsk_find_contours " + program[len(old_prefix):]
+    try:
+        with warnings.catch_warnings(record=True):
+            verify_program(program, canonical_image())
+    except Exception as exc:
+        print("Studio sample refused %r: %s" % (program, exc), file=sys.stderr)
+        return None
+    return program
+
+
 def _studio_lines(rec, lang):
     """`## Studio で試す` —— ヘルプでは「読み込む / 読み込んで実行」のボタンになる。"""
     if rec["dim"] != "2d":
         return []
     m = fig_manifest().get(rec["name"])
-    if not m or m["status"] != "ok":
+    if not m or m["status"] != "ok" or not (program := _verified_studio_program(m["program"])):
         return []
     return [T("## Studio で試す", lang), "",
             T("下のプログラムは実際に走ることを確かめてある(図と同じ入力)。Studio のヘルプではこのブロックがボタンになり、その場で読み込んで実行できる。", lang),
-            "", "```program", m["program"], "```", ""]
+            "", "```program", program, "```", ""]
 
 
 def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):

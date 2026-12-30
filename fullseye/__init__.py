@@ -1785,35 +1785,52 @@ def _lazy_namespace_attribute_error(name, namespace):
     return _LazyNamespaceAttributeError(name, namespace)
 
 
+_NAMESPACE_HINT_NAMES = None
+
+
+def _namespace_hint_names():
+    """Index live attribute names for both namespaces / 両方の名前空間で実際に引ける名前を索引化する。"""
+    global _NAMESPACE_HINT_NAMES
+    if _NAMESPACE_HINT_NAMES is None or _NAMESPACE_HINT_NAMES[0] != len(REGISTRY):
+        registry = {name for op in REGISTRY for name in (op.name, op.halcon) if name and not name.startswith("_")}
+        registry.update(name for name in _opnames.REGISTRY_ALIASES if find_op(name) is not None)
+        tables = ledger._tables()
+        entries = {mod.__name__: table for mod, table in tables}
+        typed = {name for table in entries.values() for name, row in table.items()
+                 if not name.startswith("_") and callable(row.get("func"))}
+        typed.update(alias for alias, (module, key) in _opnames.LEDGER_ALIASES.items()
+                     if callable(entries.get(module, {}).get(key, {}).get("func")))
+        _NAMESPACE_HINT_NAMES = (len(REGISTRY), registry, typed, tuple(sorted(registry | typed)))
+    return _NAMESPACE_HINT_NAMES[1:]
+
+
 def _namespace_attr_hint(name, namespace):
-    """Explain a missing ``op``/``ledger`` attribute in English. / 名前空間別の案内を英語で返す。"""
+    """Explain a missing namespace attribute and show callable names / 呼べる名前で候補を案内する。"""
     import api as _api
 
+    registry, typed, pool = _namespace_hint_names()
     if namespace == "op":
+        if name in typed:
+            return f"{name!r} is a typed-ledger operator: use fullseye.ledger.{name}(<inputs>)"
         backend = _api._explain_unregistered(name)
         if backend:
             return backend
-        row = _api._shipped_index().get(name) or {}
-        if row.get("tier") == "ledger":
-            return ("%r is a typed-ledger operator, not a 2-D operator: use "
-                    "fullseye.ledger.%s or fullseye.op_run(%r, <inputs>); "
-                    "search with fullseye.op_find(%r)" % (name, name, name, name))
-        near = _api.near_op_names(name)
-        suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
-        return ("%r is not a 2-D operator; search with fullseye.op_find(%r)%s" %
-                (name, name, suffix))
-
-    if _api.find_op(name) is not None:
-        return ("%r is a 2-D registry operator, not a typed-ledger operator: use "
-                "fullseye.op.%s(image) or fullseye.apply(image, %r)" % (name, name, name))
-    row = _api._shipped_index().get(name) or {}
-    if row.get("tier") == "registry":
-        return ("%r is a 2-D registry operator, not a typed-ledger operator: use "
-                "fullseye.op.%s(image) or fullseye.apply(image, %r)" % (name, name, name))
-    near = _api.near_op_names(name)
-    suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
-    return ("%r is not a typed-ledger operator; search with fullseye.op_find(%r)%s" %
-            (name, name, suffix))
+        primary, other = registry, "ledger"
+    else:
+        if _api.find_op(name) is not None:
+            return f"{name!r} is a 2-D registry operator: use fullseye.op.{name}(image)"
+        primary, other = typed, "op"
+    near = _api.near_op_names(name, candidates=pool)
+    here = [f"fullseye.{namespace}.{candidate}({'image' if namespace == 'op' else '<inputs>'})"
+            for candidate in near if candidate in primary]
+    elsewhere = [f"fullseye.{other}.{candidate}({'image' if other == 'op' else '<inputs>'})"
+                 for candidate in near if candidate not in primary]
+    hint = f"{name!r} has no callable here"
+    if here:
+        hint += " — did you mean " + ", ".join(here) + "?"
+    if elsewhere:
+        hint += (" Try " if here else " — try ") + ", ".join(elsewhere) + "."
+    return hint + f" Search with fullseye.op_find({name!r})."
 
 
 def _op_attr_hint(name):

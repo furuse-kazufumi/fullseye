@@ -26,6 +26,8 @@ Discover ops with :func:`list_ops` / :func:`op_names`, or the CLI
 """
 from __future__ import annotations
 
+from argcheck import argument_repr
+
 from _data_kind import _kind_keywords, _with_kind_keys
 
 import os
@@ -2067,7 +2069,7 @@ class MissingBackendError(KeyError):
         try:
             fullseye.apply(img, "sk_canny")
         except fullseye.MissingBackendError as e:
-            print(e)      # operator 'sk_canny' exists but ... pip install "fullseye[skimage]"
+            print(e)      # operator 'sk_canny' exists but ... pip install scikit-image
 
     ★2026-09-19 の外部レビュー #1 / #2: core install で ``sk_canny`` が「存在しない」と
     案内され、しかも存在しない CLI(``imgevolve.py``)を勧めていた。
@@ -2181,7 +2183,7 @@ def _explain_unregistered(name: str) -> str | None:
         pips = ", ".join(deps.get(m, (m, None))[0] for m in missing)
         extras = sorted({deps[m][1] for m in missing if m in deps and deps[m][1]})
         standard = [m for m in missing if m in deps and deps[m][1] is None]
-        lines = (["pip install --upgrade fullseye"] if standard else [])
+        lines = [f"pip install {deps[m][0]}" for m in standard]
         lines += ['pip install "fullseye[%s]"' % e for e in extras]
         lines += ["pip install %s" % m for m in missing if m not in deps]   # 語彙に無い依存も置き去りにしない
         pip_line = " or ".join(lines)
@@ -2344,9 +2346,10 @@ def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
     *assume_cuda* = CUDA と CuPy が在り、空き VRAM も足りる機械として**経路表だけで**決める
     (:func:`explain_pipeline` が GPU の無い機械でも段の並びを検査するため)。
     """
-    requested = os.environ.get("FULLSEYE_DEVICE", device).strip().lower()
-    if requested not in ("auto", "cpu", "cuda"):
-        raise ValueError("device must be 'auto', 'cpu', or 'cuda'; got %r" % requested)
+    requested = os.environ.get("FULLSEYE_DEVICE", device)
+    if not isinstance(requested, str) or requested.strip().lower() not in ("auto", "cpu", "cuda"):
+        raise ValueError("device must be 'auto', 'cpu', or 'cuda'; got %s" % argument_repr(requested))
+    requested = requested.strip().lower()
     source = "FULLSEYE_DEVICE" if "FULLSEYE_DEVICE" in os.environ else "argument"
     dec = {"requested": str(device), "source": source}
     names = None
@@ -2614,9 +2617,9 @@ def _policy(on_error):
     if on_error is None and _bs.is_strict():
         return "raise"
     p = on_error if on_error is not None else os.environ.get("FULLSEYE_ON_ERROR", "fallback")
-    if p not in _ON_ERROR_CHOICES:
-        raise ValueError("on_error must be one of %s, or None (= FULLSEYE_ON_ERROR, default 'fallback'); got %r"
-                         % (_ON_ERROR_CHOICES, p))
+    if not isinstance(p, str) or p not in _ON_ERROR_CHOICES:
+        raise ValueError("on_error must be one of %s, or None (= FULLSEYE_ON_ERROR, default 'fallback'); got %s"
+                         % (_ON_ERROR_CHOICES, argument_repr(p)))
     return p
 
 
@@ -3043,25 +3046,37 @@ _DTYPE_CONTRACT_SORTS = frozenset({"image", "color", "volume",
 _DTYPE_FULL_SCALE = {"uint8": 255.0, "uint16": 65535.0}
 
 
-def _dtype_scale(a):
+def _dtype_scale(dtype, lo, hi):
     """Divisor mapping *a*'s integer dtype onto the float64 [0,1] contract.
 
     uint8 / uint16 are the documented sensor dtypes and get their full scale. Any
     other integer dtype has no agreed full scale, so an array that is already inside
     [0,1] (an int mask) is only re-typed, and anything wider is divided by the
     dtype's maximum. Whichever branch runs, the conversion is recorded.
+    既知のセンサー型は型の最大値で割り、それ以外の 0 / 1 は型だけ変える。
     """
-    s = _DTYPE_FULL_SCALE.get(a.dtype.name)
+    s = _DTYPE_FULL_SCALE.get(dtype.name)
     if s is not None:
         return s
-    if a.size == 0:
-        return 1.0
-    if float(a.min()) >= 0.0 and float(a.max()) <= 1.0:
+    if lo >= 0 and hi <= 1:
         return 1.0                                   # already contract-valued; only the dtype is off
-    try:
-        return float(np.iinfo(a.dtype).max)
-    except ValueError:                               # not an integer dtype after all
-        return 1.0
+    return float(np.iinfo(dtype).max)
+
+
+def _record_picture_conversion(name, dtype, out_kind, scale, lo=0, hi=0, *, array=None):
+    """Record the conversion and tell its scale / 写真の型変換とその尺度を記録する。"""
+    ordinary_16bit = dtype == np.uint16 and not _bs._possible_sensor_ceiling(array, hi)
+    if dtype.kind == "b":
+        how, notice, conditions = "bool -> float64 {0,1}", None, ()
+    else:
+        divisor = int(np.iinfo(dtype).max) if scale != 1 else 1
+        how = f"{dtype} -> float64 (/{divisor})"
+        notice, conditions = (None, ()) if ordinary_16bit else _bs.integer_picture_notice(dtype, lo, hi, divisor)
+    details = f"dtype_converted: {how}; the contract is float64 in [0,1]"
+    if notice:
+        details += ". " + notice["en"]
+    _bs.record(name, ValueError(details), out_kind, source="input", slot=f"dtype:{dtype.name}",
+               notice=notice, conditions=conditions, notify=not ordinary_16bit)
 
 
 def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
@@ -3088,20 +3103,18 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     if kind not in "bui":
         return pu                                    # complex etc.: unchanged, as dense
     if kind == "b":
-        s, how = 1.0, "bool -> float64 {0,1}"
+        s = 1.0
     else:
         s = _DTYPE_FULL_SCALE.get(pu.dtype.name)
         if s is None:
             return None                              # data-dependent divisor: materialise
-        how = "%s -> float64 (/%g)" % (pu.dtype, s)
     if policy == "raise":
         raise ValueError(
             "op %r expects a %s of float64 in [0,1] (the fullseye contract), got a "
             "PrecisionUnion of dtype %s. Convert explicitly (e.g. pu.scale_shift(1/255, 0) "
             "for uint8) or build the union from a float array." % (name, in_sort, pu.dtype))
-    _bs.record(name,
-               ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_kind, source="input")
+    hi = int(pu.max()) if kind == "u" and all(pu.shape) else 0
+    _record_picture_conversion(name, pu.dtype, op.out_kind, s, hi=hi)
     return pu.scale_shift(1.0 / s, 0.0)
 
 
@@ -3218,16 +3231,11 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
             "operators run scipy.ndimage with no dtype argument, so an integer image is "
             "filtered as an integer and the result is a different image, not a slower one."
             % (name, in_sort, a.dtype))
-    if a.dtype.kind == "b":
-        out = a.astype(np.float64)
-        how = "bool -> float64 {0,1}"
-    else:
-        s = _dtype_scale(a)
-        out = a.astype(np.float64) if s == 1.0 else a.astype(np.float64) / s
-        how = "%s -> float64 (/%g)" % (a.dtype, s)
-    _bs.record(name,
-               ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_kind, source="input")
+    hi = int(a.max()) if a.size and a.dtype.kind != "b" else 0
+    lo = int(a.min()) if a.size and a.dtype.kind == "i" else 0
+    s = 1.0 if a.dtype.kind == "b" else _dtype_scale(a.dtype, lo, hi)
+    out = a.astype(np.float64) if s == 1.0 else a.astype(np.float64) / s
+    _record_picture_conversion(name, a.dtype, op.out_kind, s, lo, hi, array=a)
     return out
 
 
@@ -3634,7 +3642,7 @@ def _check_channel_mode(channel_mode) -> bool:
     if isinstance(channel_mode, str) and channel_mode == "split":
         return True
     raise ChannelModeError("channel_mode must be None (default: the array goes to the operator as it is) or "
-                           "'split' (one grey call per colour channel); got %r" % (channel_mode,))
+                           "'split' (one grey call per colour channel); got %s" % argument_repr(channel_mode))
 
 
 def _split_out_sort(ops_) -> str:
@@ -4331,8 +4339,8 @@ def _stage_knob(i, name, label, x) -> float:
         return float(x)
     if not isinstance(x, _KNOB_NUMERIC):
         raise TypeError("stage %d (%r): expected numbers in 0..1; knobs a and b must be numbers "
-                        "(the rule of fullseye.apply), got %s=%r (%s)" %
-                        (i, name, label, x, type(x).__name__))
+                        "(the rule of fullseye.apply), got %s=%s (%s)" %
+                        (i, name, label, argument_repr(x), type(x).__name__))
     return float(x)
 
 
@@ -4343,12 +4351,14 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
     if isinstance(st, str):
         name, sa, sb = st, a, b
     elif isinstance(st, dict):
-        if "op" in st and "name" in st and st["op"] != st["name"]:
+        if "op" in st and "name" in st and (
+                not isinstance(st["op"], str) or not isinstance(st["name"], str) or st["op"] != st["name"]):
             raise TypeError(
-                "stage %d: 'op' is %r but 'name' is %r. It is refused because one stage must name exactly one "
-                "operator. Keep one key, or give both the same operator name. / stage %d: 'op' は %r、'name' は %r "
+                "stage %d: 'op' is %s but 'name' is %s. It is refused because one stage must name exactly one "
+                "operator. Keep one key, or give both the same operator name. / stage %d: 'op' は %s、'name' は %s "
                 "です。1 段が指せる operator は 1 つだけなので拒否します。片方の key を残すか、両方を同じ operator 名にしてください。"
-                % (i, st["op"], st["name"], i, st["op"], st["name"]))
+                % (i, argument_repr(st["op"]), argument_repr(st["name"]),
+                   i, argument_repr(st["op"]), argument_repr(st["name"])))
         name = st.get("op", st.get("name"))
         if not isinstance(name, str):
             raise TypeError("stage %d: a dict stage needs 'op' (or 'name'), got keys %s"
@@ -4360,7 +4370,7 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
         sa, sb = st.get("a", a), st.get("b", b)
     elif isinstance(st, (tuple, list)):
         if not st or not isinstance(st[0], str):
-            raise TypeError("stage %d: a tuple stage starts with the op name, got %r" % (i, st))
+            raise TypeError("stage %d: a tuple stage starts with the op name, got %s" % (i, argument_repr(st)))
         name, rest = st[0], list(st[1:])
         if len(rest) == 1 and isinstance(rest[0], dict):
             bad = set(rest[0]) - {"a", "b"}
@@ -4376,8 +4386,8 @@ def _normalise_stage(i, st, a=0.5, b=0.5) -> tuple:
             sa, sb = (rest + [a, b][len(rest):])
         else:
             raise TypeError(
-                "stage %d (%r): expected (name), (name, a), (name, a, b) or (name, {'a': .., 'b': ..}), got %r"
-                % (i, name, st))
+                "stage %d (%r): expected (name), (name, a), (name, a, b) or (name, {'a': .., 'b': ..}), got %s"
+                % (i, name, argument_repr(st)))
     else:
         raise TypeError("stage %d: expected an op name, a (name, a, b) tuple or a dict, got %s"
                         % (i, type(st).__name__))
@@ -4851,7 +4861,7 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
         if raw_key not in {_fold(k) for k in known} and sort_key not in {_fold(k) for k in known} \
                 and normalize_data_kind(requested_sort) not in {normalize_data_kind(k) for k in known}:
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
-            raise ValueError("list_ops: unknown data kind %r; choose from: %s" % (data_kind, ", ".join(known)))
+            raise ValueError("list_ops: unknown data kind %s; choose from: %s" % (argument_repr(data_kind), ", ".join(known)))
     out = []
     for r in rows:
         if sort_key:
@@ -4915,7 +4925,11 @@ def read_image(path: str, data_kind: str = "image"):
         from fullseye_view import source_window, window_image
         g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
     else:
-        g = imgio.load(path, color=(data_kind == "color"))
+        def report_scale(dtype, notice):
+            _bs._notice("read_image", notice["en"], slot=f"file:{dtype}")
+
+        g = imgio.load(path, color=(data_kind == "color"), _caller="read_image",
+                       _scale_notice=report_scale if data_kind in ("image", "color") else None)
     if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)
@@ -4924,8 +4938,16 @@ def read_image(path: str, data_kind: str = "image"):
 def write_image(path: str, v, depth=None) -> None:
     """Save an image/region array to *path* through :func:`imgio.save`.
 
-    float は **[0,1]** として書く(既定 8 bit = 256 段階、``depth=16`` で PNG / TIFF に 16 bit、
-    ``depth="float"`` で PFM / TIFF に float32)。整数型はそのまま画素値: ``uint8`` は 8 bit、
+    For integer-depth files, grey samples outside [0, 1] or non-finite samples
+    trigger false colour and RGB(A) samples are clipped. Each such save reports
+    the affected pixel count and finite range. Use ``np.clip(v, 0, 1)`` and
+    replace NaN first for grayscale display. See :func:`imgio.save` for the
+    rounding margin. ``depth="float"`` (PFM or TIFF) keeps float32 samples
+    including NaN, infinity and values outside [0, 1].
+
+    整数深度の範囲外・非有限の濃淡画像は疑似カラー、RGB(A) はクリップし、毎回件数と範囲を通知する。
+    濃淡表示には先に ``np.clip(v, 0, 1)`` を使い、NaN を置き換える。値の保存には ``depth="float"``。
+    既定は 8 bit、``depth=16`` で PNG / TIFF に 16 bit。整数型は画素値として扱い、``uint8`` は 8 bit、
     ``uint16`` は **16 bit のまま**(以前は上位 8 bit に潰していた)。
 
     ★2026-09-06 に踏んだ不具合: 以前は型を見ずに ``v * 255`` していたので、
@@ -4936,10 +4958,7 @@ def write_image(path: str, v, depth=None) -> None:
     いまは imgio.save が書く前に 1 文で止める(ディレクトリは作らない)。
     """
     import imgio
-    v = np.asarray(v)
-    if np.issubdtype(v.dtype, np.integer) and v.dtype not in (np.uint8, np.uint16):
-        v = np.clip(v, 0, 255).astype(np.uint8)
-    imgio.save(path, v, depth=depth)
+    imgio.save(path, v, depth=depth, _caller="write_image")
 
 
 # convenience re-exports

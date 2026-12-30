@@ -1393,13 +1393,13 @@
    "hi": "HALCON के `points_harris` के समकक्ष है (लगभग)। Implementation ``cv2.cornerHarris(v, blockSize=3, ksize=3, k=0.04)`` है जिसे ``signed01`` से ``[0,1]`` पर map किया जाता है —— blockSize (पड़ोस का आकार), ksize (Sobel aperture) और k (Harris का मुक्त parameter) सभी स्थिर हैं। a, b उपयोग नहीं होते —— skimage संस्करण के विपरीत scale sweep करने की कोई व्यवस्था नहीं है; यह सादा Harris response है। 2026-11-05 (adversarial verification, दौर 2, P11) तक blockSize=2 था, जिससे सम आकार की window का केंद्र आधा pixel खिसका हुआ था और response नीचे-दाईं ओर 0.5 px झुका हुआ था।"
   },
   "2d/cv_min_eigen": {
-   "fp": "59a551658dec",
-   "en": "Corresponds to HALCON's `points_harris` (approximately; the algorithm is a different one). The implementation is the normalised ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` —— a sweeps the neighbourhood size used for evaluation (blockSize) over 3, 5, 7. b is unused.",
-   "zh": "相当于 HALCON 的 `points_harris`(近似。算法完全不同)。实现为将 ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` 归一化后的结果 —— a 将评估所用的邻域尺寸(blockSize)在 3、5、7 中切换。b 未使用。",
-   "tw": "相當於 HALCON 的 `points_harris`(近似。演算法完全不同)。實作為將 ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` 正規化後的結果 —— a 將評估所用的鄰域尺寸(blockSize)在 3、5、7 中切換。b 未使用。",
-   "ko": "HALCON의 `points_harris`에 해당한다(근사. 알고리즘은 별개). 구현은 ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))``를 정규화한 것 —— a는 평가에 쓰는 근방 크기(blockSize)를 3, 5, 7로 바꾼다. b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `points_harris` (Näherung; der Algorithmus ist ein anderer). Die Implementierung ist ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))``, normiert —— a variiert die für die Bewertung verwendete Nachbarschaftsgröße (blockSize) über 3, 5, 7. b wird nicht verwendet.",
-   "hi": "HALCON के `points_harris` के समकक्ष है (लगभग; algorithm अलग है)। Implementation normalised ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` है —— a मूल्यांकन में उपयोग होने वाले पड़ोस के आकार (blockSize) को 3, 5, 7 पर sweep करता है। b उपयोग नहीं होता।"
+   "fp": "70840552faf2",
+   "en": "Corresponds to HALCON's `points_harris` (approximately; the algorithm is a different one). The implementation is the normalised ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` —— a sweeps the neighbourhood size used for evaluation (blockSize) over 3, 5, 7. b is unused. Negative eigenvalues caused by rounding are set to zero. Positive responses retain their existing normalization.",
+   "zh": "相当于 HALCON 的 `points_harris`(近似。算法完全不同)。实现为将 ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` 归一化后的结果 —— a 将评估所用的邻域尺寸(blockSize)在 3、5、7 中切换。b 未使用。 将舍入导致的负特征值置零，正响应保留原有的归一化。",
+   "tw": "相當於 HALCON 的 `points_harris`(近似。演算法完全不同)。實作為將 ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` 正規化後的結果 —— a 將評估所用的鄰域尺寸(blockSize)在 3、5、7 中切換。b 未使用。 將捨入造成的負特徵值設為零，正響應保留原有的正規化。",
+   "ko": "HALCON의 `points_harris`에 해당한다(근사. 알고리즘은 별개). 구현은 ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))``를 정규화한 것 —— a는 평가에 쓰는 근방 크기(blockSize)를 3, 5, 7로 바꾼다. b는 사용하지 않는다. 반올림 오차로 생긴 음의 고유값은 0으로 설정한다. 양의 응답은 기존 정규화를 유지한다.",
+   "de": "Entspricht HALCONs `points_harris` (Näherung; der Algorithmus ist ein anderer). Die Implementierung ist ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))``, normiert —— a variiert die für die Bewertung verwendete Nachbarschaftsgröße (blockSize) über 3, 5, 7. b wird nicht verwendet. Durch Rundung entstandene negative Eigenwerte werden auf null gesetzt. Positive Antworten behalten ihre bisherige Normierung.",
+   "hi": "HALCON के `points_harris` के समकक्ष है (लगभग; algorithm अलग है)। Implementation normalised ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` है —— a मूल्यांकन में उपयोग होने वाले पड़ोस के आकार (blockSize) को 3, 5, 7 पर sweep करता है। b उपयोग नहीं होता। राउंडिंग से आए ऋणात्मक eigenvalue शून्य किए जाते हैं। धनात्मक प्रतिक्रिया का मौजूदा सामान्यीकरण बना रहता है।"
   },
   "2d/cv_precorner": {
    "fp": "fb7cec88f55b",

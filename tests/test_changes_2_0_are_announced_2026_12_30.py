@@ -27,5 +27,8 @@ def test_a_candidate_is_found_by_the_checker_and_written_in_both_texts():
             assert "- %s: %s" % (name, row["item"]) in waiting and name not in decided, name
         elif row["announced"] == "needs_another_way":
             assert "- %s: %s" % (name, row["item"]) in open_ and name not in decided, name
+        elif row["announced"] == "runtime_warning":
+            assert row["warn_in"] and row["replacement"] and row["notice"], name
+            assert name in decided, name
         else:
             assert row["announced"] == "additive" and row["warn_in"] is None, name

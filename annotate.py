@@ -429,7 +429,7 @@ def _pil():
         from PIL import Image, ImageDraw, ImageFont
     except ImportError as exc:                                   # pragma: no cover
         raise ImportError(
-            "drawing text needs Pillow (pip install 'fullseye[pil]'); the non-text "
+            "drawing text needs Pillow (pip install Pillow); the non-text "
             "annotate ops (arrow / overlay_mask / plot_series / shapes) work without it"
         ) from exc
     return Image, ImageDraw, ImageFont

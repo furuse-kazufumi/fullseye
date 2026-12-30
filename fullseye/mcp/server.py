@@ -28,11 +28,13 @@ import json
 import math
 import os
 import pathlib
+import queue
 import re
 import sys
 import threading
 import time
 import warnings
+from contextvars import ContextVar
 from typing import Any
 
 import numpy as np
@@ -1669,6 +1671,8 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
     if meta.get("note"):
         structured["note"] = meta["note"]
     text = "%s  sort=%s\n%s" % (meta["handle"], meta["sort"], _stats_line(st, vd))
+    if meta.get("note"):
+        text = _told_first(text, [meta["note"]])
     return tool_result(text, structured, links=links)
 
 
@@ -3946,11 +3950,23 @@ def _pipeline_dry_run(a: dict, cat: Catalog, store: HandleStore, max_structured_
     return tool_result("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
 
 
+_CANCELLATION = ContextVar("mcp_cancellation", default=None)
+
+
+def _check_cancelled():
+    """Stop at a stage boundary / 段の境界で中止する。"""
+    event = _CANCELLATION.get()
+    if event is not None and event.is_set():
+        raise ProtocolRequestError(-32800, "Request cancelled")
+
+
 def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int, course=None) -> dict:
     """Run a pipeline transactionally / 失敗時は生成物と追い出しを元に戻す。"""
     checkpoint = store.begin_transaction()
     try:
+        _check_cancelled()
         result = _pipeline_dag_impl(a, cat, store, max_structured_bytes=max_structured_bytes, course=course)
+        _check_cancelled()
     except BaseException:
         store.restore(checkpoint)
         raise
@@ -4051,6 +4067,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
 
     normalized_by_stage={s["stage"]:s for s in checked["stages"]}
     for i in checked["execution_order"]:
+        _check_cancelled()
         normalized_spec=normalized_by_stage[i]
         spec=normalized_spec
         edge=edges[spec["op"]]; args=[]; metas=[]
@@ -5244,8 +5261,12 @@ def _run_tiled(a: dict, store: HandleStore) -> dict:
     out = _save_path(a["out"], store, _TILED_EXT)
     stages = [(s["op"], s.get("a", 0.5), s.get("b", 0.5)) for s in a["stages"]]
     try:
+        _check_cancelled()
         fullseye.run_tiled(source, stages, out=out, channel_mode=a.get("channel_mode"),
-                           memory_limit=a.get("memory_mib", 256) * 2 ** 20)
+                           memory_limit=a.get("memory_mib", 256) * 2 ** 20,
+                           _before_publish=_check_cancelled)
+    except ProtocolRequestError:
+        raise
     except (ValueError, TypeError, KeyError, RuntimeError, OSError) as exc:
         return _tool_error("not done, nothing was written: %s" % store.safe_exception_detail(exc))
     store.saved.add(os.path.normcase(out))
@@ -5287,6 +5308,8 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     if not roots:
         raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "
                        "The person can press Save in the window, or the shell can run: fullseye windows save main result.png")
+    if os.name == "nt" and os.path.basename(path).endswith((".", " ")):
+        raise ArgError("a file name for saving must end with its extension, without a trailing dot or space")
     try:
         name = path if os.path.isabs(path) else os.path.join(roots[0], path)
         real = os.path.realpath(files.locate(name, store.roots, store._spelled))
@@ -6665,30 +6688,71 @@ def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
     # ★2026-09-20(GenSpark 第 38 報 N135): 「2390 names」が op 数と読まれた —— 数えているのは op 名 + HALCON 別名。
     _log("ready: %d catalog names (op names + HALCON aliases; ops = fullseye_catalog_coverage), %d data kinds, roots=%s"
          % (len(cat.entries), len(cat.data_kinds), store.roots))
-    framing = FRAMING_HEADERS            # 相手が最後に使った枠で返す(最初の 1 通が来るまでは従来の形)
-    while True:
+    incoming = queue.SimpleQueue()
+    pending = {}
+    lock = threading.Lock()
+
+    def receive():
+        # Keep reading cancellations while execution owns the store.
+        # 処理側がストアを使っている間も受信側で中止を受け付ける。
+        framing = FRAMING_HEADERS
         try:
-            got = read_framed(stdin)
-        except FramingError as exc:
-            # ★2026-11-15(外部レビューの直しの検証): 最初の 1 通が読めない時、-32700 を Content-Length 枠で返していた
-            #   (枠が決まるのは読めた 1 通から)。改行区切りの公式のクライアントはその返事を読めない。NaN・重複した鍵を
-            #   断るようにしたので、起き得る場面が増えた。壊れた 1 通の枠が分かれば、その枠で返す。
-            framing = exc.framing or framing
-            write_message(stdout, _err(None, -32700, str(exc)), framing=framing)
-            continue
-        if got is None:
-            _close_windows()
-            return 0
-        msg, framing = got
-        if not isinstance(msg, dict):
-            # ★2026-11-13: 本文が null の 1 通で黙って終了していた。要求の形でない本文は -32600 を返して続ける
-            # (配列 = JSON-RPC のバッチは受け付けない)。
-            write_message(stdout, _err(None, -32600, "要求は JSON のオブジェクトで送る(受け取った型: %s)"
-                                       % type(msg).__name__), framing=framing)
-            continue
-        resp = dispatch(msg, cat, store)
-        if resp is not None:
-            write_message(stdout, resp, framing=framing)
+            while True:
+                try:
+                    got = read_framed(stdin)
+                except FramingError as exc:
+                    framing = exc.framing or framing
+                    incoming.put((framing, None, exc))
+                    continue
+                if got is None:
+                    return
+                msg, framing = got
+                event = None
+                if isinstance(msg, dict) and msg.get("jsonrpc") == "2.0":
+                    req_id = msg.get("id")
+                    if msg.get("method") == "notifications/cancelled" and "id" not in msg:
+                        params = msg.get("params")
+                        if isinstance(params, dict) and "requestId" in params and _valid_id(params["requestId"]):
+                            with lock:
+                                for waiting in pending.get(params["requestId"], ()):
+                                    waiting.set()
+                        continue
+                    if msg.get("method") == "tools/call" and "id" in msg and _valid_id(req_id):
+                        event = threading.Event()
+                        with lock:
+                            pending.setdefault(req_id, set()).add(event)
+                incoming.put((framing, event, msg))
+        finally:
+            incoming.put(None)
+
+    reader = threading.Thread(target=receive, name="fullseye-mcp-input", daemon=True)
+    reader.start()
+    try:
+        while (item := incoming.get()) is not None:
+            framing, event, msg = item
+            if isinstance(msg, FramingError):
+                write_message(stdout, _err(None, -32700, str(msg)), framing=framing)
+                continue
+            if not isinstance(msg, dict):
+                write_message(stdout, _err(None, -32600, "要求は JSON のオブジェクトで送る(受け取った型: %s)"
+                                           % type(msg).__name__), framing=framing)
+                continue
+            token = _CANCELLATION.set(event)
+            try:
+                resp = dispatch(msg, cat, store)
+            finally:
+                _CANCELLATION.reset(token)
+                if event is not None:
+                    with lock:
+                        events = pending[msg["id"]]
+                        events.remove(event)
+                        if not events:
+                            del pending[msg["id"]]
+            if resp is not None:
+                write_message(stdout, resp, framing=framing)
+    finally:
+        _close_windows()
+    return 0
 
 
 def demo() -> int:

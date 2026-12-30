@@ -871,7 +871,7 @@ def write(r: dict, folder: Path, lang: str = "ja") -> dict:
                           (("決めた値", "settings")[k], decided, "table")], str(files["xlsx"]), title=title, max_rows=10 ** 6)
     except ImportError:
         files.pop("xlsx", None)
-        print(("Excel は書いていません: pip install \"fullseye[xlsx]\"", "no Excel file: pip install \"fullseye[xlsx]\"")[k], file=sys.stderr)
+        print(("Excel は書いていません: pip install openpyxl", "no Excel file: pip install openpyxl")[k], file=sys.stderr)
     return {n: str(p) for n, p in files.items()}
 
 

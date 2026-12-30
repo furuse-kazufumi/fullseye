@@ -12,7 +12,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/it_change_format.inputs.jpg">it_change_format: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>change_format: Ändert die Größe der Bildmatrix durch Zuschneiden/Auffüllen am Ursprung auf ein Quadrat der maximalen Abmessung (KEIN Resampling, genau wie bei HALCONs change_format). Ein quadratisches Bild wird unverändert zurückgegeben; ein nicht-quadratisches Bild wird mit Nullen zum Quadrat erweitert. <code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> werden ignoriert.</p>
+<p>Füllt unten oder rechts mit Nullen auf ein Quadrat mit der längsten Bildseite als Kantenlänge auf. Das Original bleibt ohne Neuberechnung der Pixel oben links. Ein quadratisches Bild bleibt unverändert. a und b werden ignoriert. HALCONs change_format nimmt Breite und Höhe entgegen.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Pad the image with zeros on the bottom or right to a square of its longest side. The image stays at the top left without resampling. A square input is returned as-is. <code style="color:#22d3bf">a</code> and <code style="color:#22d3bf">b</code> are ignored. HALCON change_format takes a width and height.</p>
 <p><b>Regler (gemessen)</b>: <code style="color:#22d3bf">a</code> von 0 bis 1 zu variieren <b>ändert die Ausgabe nicht</b> (an fünf verschiedenen Eingaben gemessen).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>

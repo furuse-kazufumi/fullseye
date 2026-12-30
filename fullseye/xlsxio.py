@@ -6,7 +6,7 @@ jsonio が「機械が bit で戻せる JSON」、mdio が「人が読む Markdo
 検査レポートを Excel で配る/貼る用途に直結する。``sections`` は mdio.report と同じ
 ``(見出し, value, sort)`` の列なので、同じ材料から Markdown も JSON も Excel も出せる。
 
-openpyxl(optional 依存: ``pip install "fullseye[xlsx]"``)を使う。無い環境では明示的に
+openpyxl(optional 依存: ``pip install openpyxl``)を使う。無い環境では明示的に
 ImportError にする(黙って別形式にしない)。画像の埋め込みに失敗しても**レポート自体は
 壊さない**(その節は形・値域の 1 行要約セルに落とす、fail-soft)。
 """
@@ -33,7 +33,7 @@ def _require_openpyxl():
         from openpyxl.styles import Font                       # noqa: F401
     except Exception as exc:                                    # noqa: BLE001
         raise ImportError(
-            "xlsxio needs openpyxl — install with: pip install \"fullseye[xlsx]\" "
+            "xlsxio needs openpyxl — install with: pip install openpyxl "
             "(or `pip install openpyxl`)") from exc
     return openpyxl
 
@@ -147,14 +147,17 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
     形・値域の 1 行要約に落とす=fail-soft)。書き出した ``path`` を返す。
 
     文字列は常に文字列型で書く(``=`` 始まりでも数式にしない、CWE-1236)。
-    openpyxl が要る(``pip install "fullseye[xlsx]"``)。未知 sort は ``ValueError``。"""
+    openpyxl が要る(``pip install openpyxl``)。未知 sort は ``ValueError``。"""
+    from argcheck import check_path_order, describe_argument
+
+    check_path_order("save_xlsx_report", path, sections, "sections", path_first=False)
     openpyxl = _require_openpyxl()
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Font
 
     for s in sections:
         if len(s) != 3:
-            raise ValueError("each section must be (heading, value, sort), got %r" % (s,))
+            raise ValueError(f"each section must be (heading, value, sort), got {describe_argument(s)}")
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Report"

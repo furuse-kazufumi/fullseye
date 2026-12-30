@@ -2,7 +2,7 @@
   "basis": "Fullseye 1.4.0 at bc6ed2c888 and the Fullseye 2.0.0 release inventory",
   "target": "2.0.0",
   "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Every undated row gives its reason in notice.",
-  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
+  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. runtime_warning: the affected command reports the loss and its replacement. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
   "changes": [
     {
       "id": "viewer_protocol",
@@ -213,6 +213,46 @@
       "warn_in": "1.4.2",
       "notice": "Planned when the changed border, unit, sign or anchor produces a different observed result.",
       "announced": "needs_another_way"
+    },
+    {
+      "id": "cli_output_depth",
+      "item": "Protect the values of CLI apply and pipeline output files",
+      "change": "Refuse implicit 8-bit output when it would clip or quantize values. Keep explicit --output-depth 8 for the legacy rendering.",
+      "affected": "CLI apply and pipeline writing raster results outside the exact normalized 8-bit levels",
+      "replacement": "Write .npy for exact values, use --output-depth float with TIFF, or use --output-depth 16 with PNG or TIFF for normalized samples.",
+      "warn_in": "1.4.3",
+      "notice": "The commands report clipped and quantized counts while writing the legacy output in 1.4.3.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "wide_integer_picture_scale",
+      "item": "Explicit full scale for wide integer pictures",
+      "change": "Require explicit full scale for wide integer pictures outside the documented sensor formats. Keep the scale fixed across pictures.",
+      "affected": "Operators receiving wide integer pictures, including sensor values held in a wider type",
+      "replacement": "Convert to float64 and divide by the actual sensor full scale, such as 4095 for 12-bit samples.",
+      "warn_in": "1.4.3",
+      "notice": "Conversion warnings identify the dtype and divisor and explain when the largest picture value uses very little of that scale.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "signed_integer_picture_range",
+      "item": "Explicit mapping for signed pictures containing negative pixels",
+      "change": "Refuse implicit conversion of negative signed integer pictures to the normalized picture contract.",
+      "affected": "Operators receiving signed integer pictures with negative samples",
+      "replacement": "Map the real signed sensor range to [0, 1] explicitly before calling the operator.",
+      "warn_in": "1.4.3",
+      "notice": "The conversion warning identifies the negative pixels, the smallest input value and the divisor.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "grey_image_save_range",
+      "item": "Keep grayscale on integer-depth image export",
+      "change": "Clip out-of-range grayscale on integer-depth export and report affected pixels, taking the rounding tolerance from the input dtype. Make false colour explicit and report non-finite samples.",
+      "affected": "Grayscale image exports through imgio.save and write_image, including saved CLI runs and Studio results",
+      "replacement": "Use apply_cmap for intentional false colour, np.clip and explicit NaN handling for grayscale display, or float output for raw samples.",
+      "warn_in": "1.4.3",
+      "notice": "Each out-of-range save reports the affected pixel count and finite range, the choice of rendering, and how to prepare a grayscale image.",
+      "announced": "runtime_warning"
     },
     {
       "id": "output_range",

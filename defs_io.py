@@ -37,7 +37,6 @@ import shutil
 import stat
 import stat as _stat
 import sys
-import tempfile
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -276,31 +275,47 @@ def to_jsonable(v, where: str = "$") -> Any:
     raise DefinitionError("%s: a %s cannot be written to a definition file" % (where, type(v).__name__))
 
 
+def _open_temporary(*, prefix="", suffix="", dir="."):
+    """Create a temporary file and retry only name collisions / 同名の衝突だけ再試行する。"""
+    from uuid import uuid4
+
+    while True:
+        path = os.path.join(os.path.abspath(dir or "."), prefix + uuid4().hex + suffix)
+        sys.audit("tempfile.mkstemp", path)
+        try:
+            return os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600), path
+        except FileExistsError:
+            continue
+
+
 def atomic_write(path: str | os.PathLike, writer: Callable[[str], object], *, suffix: str | None = None,
-                 reject_links_under: str | os.PathLike | None = None):
+                 reject_links_under: str | os.PathLike | None = None, durable: bool = True,
+                 follow_symlinks: bool = True):
     """原子的に保存する唯一の共通入口 / The shared atomic-write primitive.
 
     ``writer`` は同じフォルダの一時パスへ書き込み、閉じてから戻る。
-    The temporary file is fsynced before ``os.replace``; a writer, fsync, or
+    With ``durable=True`` the temporary file is fsynced before ``os.replace``. A writer, fsync, or
     replace failure removes only the temporary file and leaves the old target
-    untouched.  A top-level symlink is resolved so the link itself remains.
+    untouched. A top-level symlink is resolved when ``follow_symlinks`` is true.
     """
     requested = os.fspath(path)
     if reject_links_under is not None:
         _reject_linked_path(requested, reject_links_under)
         target = os.path.abspath(requested)
-    else:
+    elif follow_symlinks:
         target = os.path.realpath(requested)
+    else:
+        target = os.path.abspath(requested)
     folder = os.path.dirname(target)
     # Keep compound formats such as ``.nii.gz`` recognizable by the backend.
     temp_suffix = suffix if suffix is not None else (os.path.basename(target) or ".tmp")
-    fd, temporary = tempfile.mkstemp(prefix=".fullseye-write-", suffix=temp_suffix, dir=folder)
+    fd, temporary = _open_temporary(prefix=".fullseye-write-", suffix=temp_suffix, dir=folder)
     os.close(fd)
     try:
         writer(temporary)
-        with open(temporary, "r+b") as handle:
-            handle.flush()
-            os.fsync(handle.fileno())
+        if durable:
+            with open(temporary, "r+b") as handle:
+                os.fsync(handle.fileno())
         if reject_links_under is not None:
             _reject_linked_path(requested, reject_links_under)
         os.replace(temporary, target)
@@ -379,7 +394,7 @@ def _atomic_create(path: str | os.PathLike, writer: Callable[[str], object], *, 
     if os.path.lexists(target):
         raise FileExistsError(17, "file already exists", target)
     temp_suffix = suffix if suffix is not None else (os.path.basename(target) or ".tmp")
-    fd, temporary = tempfile.mkstemp(prefix=".fullseye-create-", suffix=temp_suffix, dir=folder)
+    fd, temporary = _open_temporary(prefix=".fullseye-create-", suffix=temp_suffix, dir=folder)
     os.close(fd)
     try:
         writer(temporary)
@@ -502,14 +517,14 @@ def atomic_write_pair(path_a: str | os.PathLike, path_b: str | os.PathLike,
     installed = []
 
     def _new_backup_name(target):
-        fd, backup = tempfile.mkstemp(prefix=".fullseye-backup-",
+        fd, backup = _open_temporary(prefix=".fullseye-backup-",
                                       suffix=os.path.basename(target), dir=folder)
         os.close(fd)
         os.unlink(backup)
         return backup
 
     try:
-        fd, first = tempfile.mkstemp(prefix=".fullseye-write-",
+        fd, first = _open_temporary(prefix=".fullseye-write-",
                                      suffix=os.path.basename(targets[0]), dir=folder)
         os.close(fd)
         temporary.append(first)
@@ -649,6 +664,9 @@ def read_def(path: str, kind: str | None = None, search_dirs=None):
 
 def write_def(obj, path: str, kind: str | None = None) -> str:
     """種類ごとの書き手で辞書にし、印を付けて原子的に書く(``fullseye.write_def``)。書いた kind を返す。"""
+    from argcheck import check_path_order
+
+    check_path_order("write_def", path, obj, "obj", path_first=False)
     if kind is None:
         for k in KINDS.values():
             if k.python_type and isinstance(obj, _fn(k.python_type)):

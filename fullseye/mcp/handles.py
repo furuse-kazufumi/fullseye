@@ -22,6 +22,7 @@ import os
 import re
 import stat
 import tempfile
+from defs_io import _open_temporary
 from contextlib import contextmanager
 from collections import OrderedDict
 
@@ -705,8 +706,10 @@ class HandleStore:
                     note = "ファイルは灰色なので image で読んだ"
             else:
                 import imgio
+                scale_notes = []
                 with self._same_file(real) as name:
-                    arr = imgio.load(name, color=(color or force_color))
+                    arr = imgio.load(name, color=(color or force_color),
+                                     _scale_notice=lambda dtype, text: scale_notes.append(text["en"]))
                 is_gray = (arr.ndim == 2 or
                            (arr.ndim == 3 and arr.shape[-1] == 3 and
                             np.array_equal(arr[..., 0], arr[..., 1]) and
@@ -715,10 +718,13 @@ class HandleStore:
                     if arr.ndim == 3:
                         arr = arr[..., 0]
                     sort = "image"
-                    note = "ファイルは灰色なので image で読んだ"
+                    if color:
+                        note = "ファイルは灰色なので image で読んだ"
                 else:
                     sort = "color" if arr.ndim == 3 and arr.shape[-1] == 3 else "image"
                     note = None
+                if scale_notes:
+                    note = " ".join(scale_notes + ([note] if note else []))
         except HandleError:
             raise
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted
@@ -807,7 +813,7 @@ class HandleStore:
         # ★2026-11-22(独立レビュー): Windows で大文字小文字だけ違う名前を別の台帳行にし、
         #   古い行を追い出す時に新しい行と同じ実体を消した。normcase した鍵で書き換えにする。
         key = os.path.normcase(path)
-        fd, temporary = tempfile.mkstemp(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
+        fd, temporary = _open_temporary(prefix=".%s-" % name, suffix=".tmp", dir=self.thumb_dir)
         os.close(fd)
         try:
             with open(temporary, "wb") as fh:

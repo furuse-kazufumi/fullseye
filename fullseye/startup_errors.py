@@ -37,7 +37,7 @@ def explain(exc: BaseException, entrypoint: str, *, lang: Optional[str] = None) 
     elif "dll load failed" in low or "winerror 126" in low or "winerror 193" in low or "qt platform plugin" in low:
         cause = ("ネイティブ DLL または Qt platform plugin を読み込めませんでした。" if language == "ja"
                  else "A native DLL or Qt platform plugin could not be loaded.")
-        repair = "py -3.11 -m pip install --upgrade fullseye[gui]"
+        repair = "py -3.11 -m pip install --upgrade PySide6-Essentials Pillow"
     elif isinstance(exc, ImportError) or "no module named" in low:
         cause = ("Python パッケージが不足しているか、pip が別の Python へ導入しました。" if language == "ja"
                  else "A Python package is missing, or pip installed it into a different Python.")

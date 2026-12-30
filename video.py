@@ -377,7 +377,7 @@ def frame_pairs(frames):
         yield seq[i], seq[i + 1]
 
 
-def _to_uint8_frame(f) -> np.ndarray:
+def _to_uint8_frame(f, *, report=None) -> np.ndarray:
     """A gray/RGB/RGBA frame → uint8 for encoding.
 
     受け付ける形は gray ``(H, W)``、単一チャネル ``(H, W, 1)``、RGB
@@ -396,6 +396,12 @@ def _to_uint8_frame(f) -> np.ndarray:
         raise ValueError("video frames must contain only finite values")
     if a.dtype == np.uint8:
         return a
+    if report is not None and a.dtype.kind == "f" and a.size:
+        from imgio import _save_tolerance
+
+        tolerance = _save_tolerance(a.dtype)
+        if a.min() < -tolerance or a.max() > 1 + tolerance:
+            report()
     a01 = _to01(a) if np.issubdtype(a.dtype, np.integer) else np.clip(
         np.asarray(a, np.float64), 0.0, 1.0)
     return np.round(a01 * 255.0).astype(np.uint8)
@@ -540,25 +546,35 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
     Raises ``RuntimeError`` if imageio is unavailable and ``ValueError`` for an
     empty sequence.
     """
+    from argcheck import argument_repr, check_path_order
+
+    check_path_order("write_video", path, frames, "frames")
     if isinstance(fps, (bool, np.bool_)):
-        raise ValueError("fps must be a finite positive number, got %r" % (fps,))
+        raise ValueError("fps must be a finite positive number, got %s" % argument_repr(fps))
     try:
         fps = float(fps)
     except (TypeError, ValueError, OverflowError):
-        raise ValueError("fps must be a finite positive number, got %r" % (fps,)) from None
+        raise ValueError("fps must be a finite positive number, got %s" % argument_repr(fps)) from None
     if not np.isfinite(fps) or fps <= 0.0:
-        raise ValueError("fps must be a finite positive number, got %r" % (fps,))
+        raise ValueError("fps must be a finite positive number, got %s" % argument_repr(fps))
     path = os.fspath(path)
     imageio = _imageio()
     if imageio is None:
         raise RuntimeError("write_video needs imageio (with imageio-ffmpeg for mp4)")
+    from imgio import _warn_image_save
+
+    affected = 0
+    def report():
+        nonlocal affected
+        affected += 1
+
     if path.lower().endswith(_VIDEO_EXTS):
         writer = imageio.get_writer(path, fps=fps, macro_block_size=1)
         n_written = 0
         expected_shape = None
         try:
             for frame in frames:
-                a = _to_uint8_frame(frame)
+                a = _to_uint8_frame(frame, report=report)
                 if expected_shape is None:
                     expected_shape = a.shape[:2]
                 elif a.shape[:2] != expected_shape:
@@ -579,7 +595,7 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
         if not n_written:
             raise ValueError("no frames to write")
     else:
-        seq = [_to_uint8_frame(f) for f in frames]
+        seq = [_to_uint8_frame(f, report=report) for f in frames]
         if not seq:
             raise ValueError("no frames to write")
         n_written = len(seq)
@@ -594,6 +610,9 @@ def write_video(path: str, frames, fps: float = 30.0, verify: bool = True) -> No
         except ImportError:                          # no Pillow: imageio's own path
             imageio.mimsave(path, seq, duration=duration_ms)
 
+    if affected:
+        _warn_image_save(path, f"write_video: clipped samples outside [0, 1] in {affected} of {n_written} frames. "
+                         "Use np.clip(frames, 0, 1) first for display.")
     if not verify:
         return
     n_stored = _count_stored_frames(path)

@@ -11,7 +11,7 @@ import json
 import math
 import os
 import re
-import tempfile
+from defs_io import _open_temporary
 import time
 from pathlib import Path
 
@@ -1798,7 +1798,7 @@ def save_picture(array, meta, path):
     folder = os.path.dirname(path)
     if not os.path.isdir(folder):
         raise FileNotFoundError("no folder %s" % folder)
-    handle, temporary = tempfile.mkstemp(suffix=ext or ".png", prefix=".fullseye-", dir=folder)
+    handle, temporary = _open_temporary(suffix=ext or ".png", prefix=".fullseye-", dir=folder)
     try:
         with os.fdopen(handle, "wb") as fh:
             if ext == ".npy":

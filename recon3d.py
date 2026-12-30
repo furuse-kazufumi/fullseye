@@ -41,7 +41,7 @@ except ImportError:                       # scikit-image は optional(skimage/th
     def marching_cubes(*a, **k):
         raise ImportError(
             "this operator needs the optional 'scikit-image' backend — "
-            "install with: pip install \"fullseye[skimage]\"")
+            "install with: pip install scikit-image")
 
 
 # ═══════════════════════════════════════════════════════════════════════════

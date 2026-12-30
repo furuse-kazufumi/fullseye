@@ -3841,13 +3841,13 @@
    "hi": "bit_rshift: 8-bit quantise करके हर pixel को round(a*7) से right-shift करता है (2**shift से integer division -> ज़्यादा मोटी, ज़्यादा अँधेरी image)। ``b`` अनदेखा।"
   },
   "2d/it_change_format": {
-   "fp": "67e001ab5ece",
-   "ja": "change_format: （HALCON の change_format と全く同様に、再サンプリングは行わず）原点を基準にクロップ／パディングして、画像行列のサイズを最大寸法の正方形に変更する。正方形の画像はそのまま返され、正方形でない画像はゼロ拡張されて正方形になる。``a``/``b`` は無視される。",
-   "zh": "change_format:通过在原点处裁剪/填充,将图像矩阵尺寸改为最大边长的正方形(不做重采样,与 HALCON 的 change_format 完全一致)。正方形图像原样返回;非正方形图像会以零值扩展为正方形。``a``/``b`` 被忽略。",
-   "tw": "change_format:透過在原點處裁剪/填補,將影像矩陣尺寸改為最大邊長的正方形(不做重新取樣,與 HALCON 的 change_format 完全一致)。正方形影像原樣傳回;非正方形影像會以零值擴展為正方形。``a``/``b`` 被忽略。",
-   "ko": "change_format: 원점에서 자르거나 채워서 이미지 행렬 크기를 최대 치수의 정사각형으로 바꾼다(HALCON의 change_format과 정확히 동일하게 리샘플링을 하지 않는다). 정사각형 이미지는 그대로 반환되며, 정사각형이 아닌 이미지는 0으로 채워 정사각형으로 확장된다. ``a``/``b``는 무시된다.",
-   "de": "change_format: Ändert die Größe der Bildmatrix durch Zuschneiden/Auffüllen am Ursprung auf ein Quadrat der maximalen Abmessung (KEIN Resampling, genau wie bei HALCONs change_format). Ein quadratisches Bild wird unverändert zurückgegeben; ein nicht-quadratisches Bild wird mit Nullen zum Quadrat erweitert. ``a``/``b`` werden ignoriert.",
-   "hi": "change_format: image matrix के आकार को origin पर crop/pad करके अधिकतम dimension वाले square में बदलता है (resampling बिल्कुल नहीं, ठीक वैसे ही जैसे HALCON change_format करता है)। Square image बिना बदलाव लौटाई जाती है; non-square image को square तक zero से फैलाया जाता है। ``a``/``b`` अनदेखे किए जाते हैं।"
+   "fp": "693e634edb80",
+   "en": "Pad the image with zeros on the bottom or right to a square of its longest side. The image stays at the top left without resampling. A square input is returned as-is. ``a`` and ``b`` are ignored. HALCON change_format takes a width and height.",
+   "zh": "在图像的下方或右侧以零填充，得到边长等于图像最长边的正方形。原图留在左上角，不做重新采样。正方形图像原样返回。忽略 a 和 b。HALCON 的 change_format 需要指定宽度和高度。",
+   "tw": "在影像的下方或右側以零填補，得到邊長等於影像最長邊的正方形。原圖留在左上角，不做重新取樣。正方形影像原樣傳回。忽略 a 和 b。HALCON 的 change_format 需要指定寬度和高度。",
+   "ko": "영상의 아래쪽 또는 오른쪽을 0으로 채워 가장 긴 변을 한 변으로 하는 정사각형을 만든다. 원본은 왼쪽 위에 놓이며 재표본화하지 않는다. 정사각형 입력은 그대로 반환한다. a와 b는 사용하지 않는다. HALCON의 change_format은 너비와 높이를 지정한다.",
+   "de": "Füllt unten oder rechts mit Nullen auf ein Quadrat mit der längsten Bildseite als Kantenlänge auf. Das Original bleibt ohne Neuberechnung der Pixel oben links. Ein quadratisches Bild bleibt unverändert. a und b werden ignoriert. HALCONs change_format nimmt Breite und Höhe entgegen.",
+   "hi": "चित्र के नीचे या दाईं ओर शून्य भरकर उसकी सबसे लंबी भुजा के बराबर वर्ग बनाएँ। मूल चित्र ऊपर बाईं ओर रहता है और पुनः नमूना नहीं लिया जाता। वर्गाकार चित्र वैसा ही लौटता है। a और b इस्तेमाल नहीं होते। HALCON के change_format में चौड़ाई और ऊँचाई दी जाती है।"
   },
   "2d/it_convert_image_type": {
    "fp": "72ce5c7534dd",

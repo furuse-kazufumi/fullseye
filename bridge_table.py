@@ -469,6 +469,9 @@ def table_save(table: Any, path: str) -> dict:
         >>> table_save({"width": [3.0, 4.5]}, "widths.csv")["notes"]
         ['no unit given for: width']
     """
+    from argcheck import check_path_order
+
+    check_path_order("table_save", path, table, "table", path_first=False)
     op = "table_save"
     path = os.fspath(path)
     cols, units, missing, spacing, notes = _parts(table, op)

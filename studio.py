@@ -1697,17 +1697,26 @@ class PipelineModel:
             out_arg, usage = "args[0] if args else", "[OUTPUT_IMAGE]"
         else:
             note = ("   # Studio had: %s" % os.path.basename(str(input_path))) if input_path else ""
+            from engine import _file_input_kind
+            kind = _file_input_kind(api.find_op(st[0]) for st in self.stages if not _is_bypassed(st))
+            read = ("    img = fullseye.read_image(args[0], data_kind='color')" if kind == "color"
+                    else "    img = fullseye.read_image(args[0])")
             load = ["    if not args:",
                     "        print('usage: %s INPUT_IMAGE [OUTPUT_IMAGE]' % os.path.basename(sys.argv[0]), file=sys.stderr)",
                     "        return 2",
-                    "    img = fullseye.read_image(args[0])" + note]
+                    read + note]
             out_arg, usage = "args[1] if len(args) > 1 else", "INPUT_IMAGE [OUTPUT_IMAGE]"
-        body = ["", "", "def main(args):", *load,
+        body = ["", "", "def main(args):",
+                "    if args and args[0] in ('-h', '--help'):",
+                f"        print('usage: %s %s' % (os.path.basename(sys.argv[0]), {usage!r}))",
+                "        print('Integer-depth output reports the affected pixel count and finite range when grey "
+                "becomes false colour or RGB(A) is clipped. For display, use np.clip(image, 0, 1) and replace NaN first.')",
+                "        return 0", *load,
                 "    result = pipeline(img)",
                 "    out = %s 'pipeline_result.png'" % out_arg,
                 "    try:",
                 "        fullseye.write_image(out, result)",
-                "    except Exception:   # not image-shaped (e.g. a region list): keep the numbers instead",
+                "    except (TypeError, ValueError):   # not image-shaped (e.g. a region list): keep the numbers instead",
                 "        out = os.path.splitext(out)[0] + '.npy'",
                 "        np.save(out, np.asarray(result))",
                 "    print(out)",
@@ -1781,8 +1790,9 @@ class PerceptionModel:
         and optical flow / stereo depth came back silently different (max colour difference 1.0 /
         0.96 against the same frames as float), and a NaN frame gave a NaN picture. The integer
         rule is :func:`api._contract_dtype` under the process policy (``FULLSEYE_ON_ERROR`` /
-        strict: ``"raise"`` refuses, otherwise ``/255`` for uint8 and a ledger record), exactly as
-        ``fullseye.apply`` treats every input of an n-ary op.
+        strict: ``"raise"`` refuses, otherwise ``/255`` for uint8 and a ledger record).
+        This matches image operands in n-ary ``fullseye.apply``; convolution kernels have a separate contract.
+        画像入力は複数入力の apply と同じ変換を使う。畳み込みのカーネルには別の契約がある。
         """
         v = np.asarray(arr)
         if v.dtype.kind not in "biuf":
@@ -5627,7 +5637,8 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
                 "actual_size": _a("Actual size (1:1)", "Reset zoom to 1:1", self.reset_zoom, "actual"),
                 "zoom_in": _a("Zoom in", "Zoom this window in", lambda: self.zoom(1.25), "zin"),
                 "zoom_out": _a("Zoom out", "Zoom this window out", lambda: self.zoom(0.8), "zout"),
-                "save": _a("Save image…", "Save this window's image as a PNG", self.save_image, "save"),
+                "save": _a("Save image…", "Save this window's image as a PNG and report any false colour or clipping",
+                           self.save_image, "save"),
                 "copy": _a("Copy image", "Copy this window's image to the clipboard", self.copy_image),
             }
             self.set_context_actions(lambda: [self.actions["fit"], self.actions["actual_size"],
@@ -5688,15 +5699,19 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
                                                             "PNG (*.png);;All files (*)")
             if not path:
                 return
+            notices = []
             try:
                 def write(temporary):
                     if self._data is not None and np.asarray(self._data).ndim in (2, 3):
-                        imgio.save(temporary, self._data)
+                        imgio.save(temporary, self._data, _report=notices.append)
                     elif not pm.save(temporary):
                         raise OSError("image encoder refused the temporary output")
                 atomic_write(path, write, suffix=os.path.splitext(path)[1] or ".tmp")
             except Exception as e:
                 ERROR_HOOK(self, "Could not save image", "%s\n\n%s" % (path, e))
+                return
+            if notices:
+                QtWidgets.QMessageBox.information(self, tr("Save image"), notices[0])
 
         def copy_image(self):
             pm = self._item.pixmap()
@@ -8199,8 +8214,10 @@ def build_window(model=None, start_mode="pipeline"):
 
     act_open_img = _act("Open image…", "Ctrl+O", "Load an image file as the base frame")
     act_demo = _act("Synthetic demo", None, "Load the built-in synthetic demo scene")
-    _save_result_tip = ("Save the pipeline OUTPUT (the raw array, not the LUT/overlay view) "
-                        "as a PNG (Ctrl+S); use ▼ to save the displayed view")
+    _save_result_tip = ("Save the pipeline output as a PNG (Ctrl+S). Grey outside [0, 1] or non-finite grey "
+                        "becomes false colour and RGB(A) clips. The save reports the affected pixel count "
+                        "and range. Use np.clip(image, 0, 1) and replace NaN first for display, "
+                        "or use ▼ to save raw values (.npy) or the displayed image.")
     act_save_res = _act("Save result…", "Ctrl+S", _save_result_tip)
     act_save_view = _act("Save view as shown…", None,
                          "Save the graphics window exactly as displayed (LUT / overlay applied)")
@@ -10526,6 +10543,7 @@ def build_window(model=None, start_mode="pipeline"):
         notes = state.get("input_notes") or []
         for msg in notes:                                       # saved-input reference could not be matched cleanly
             it = QtWidgets.QListWidgetItem("⚠ input: %s" % truncate(msg, 160))
+            it.setToolTip(msg)
             it.setData(QtCore.Qt.UserRole, -1)
             it.setForeground(QtGui.QColor(_C("warn")))
             problems_list.addItem(it)
@@ -12640,8 +12658,10 @@ def build_window(model=None, start_mode="pipeline"):
     win._file_has_colour = _file_has_colour
 
     def _load_image_path(path):
+        scale_notes = []
         try:
-            arr = imgio.load(path)                # missing / undecodable / permission
+            lang = "ja" if _UI_LANG.get("code") == "ja" else "en"
+            arr = imgio.load(path, _scale_notice=lambda dtype, note: scale_notes.append(note[lang]))
         except Exception as e:
             report_error("Could not open image", e, open_path=path); return False
         model.set_image(arr)
@@ -12651,7 +12671,7 @@ def build_window(model=None, start_mode="pipeline"):
         state["input_sample"] = None
         model.input_path = state["image_path"]        # snapshots (A / B) compare the input by file
         model.kept_input_ref = None
-        state["input_notes"] = []                     # notes belong to the previously opened project's input
+        state["input_notes"] = scale_notes
         state["input_pending"] = None                 # an explicitly opened image resolves saved-input choice
         view.set_notice(None)
         state["fit_next"] = True                      # a new image should fit the view
@@ -12758,15 +12778,18 @@ def build_window(model=None, start_mode="pipeline"):
         if not path:
             return
         _remember_dialog_path("result", path)
+        notices = []
         try:
-            atomic_write(path, lambda temporary: imgio.save(temporary, arr),
+            atomic_write(path, lambda temporary: imgio.save(temporary, arr, _report=notices.append),
                          suffix=os.path.splitext(path)[1] or ".tmp")
         except Exception as e:
             title_key = "Could not save view as shown" if what == "view" else "Could not save result"
             report_error(tr(title_key), e, save_path=path, file_kind="result"); return
         # Ctrl+S saves a PNG of the RESULT; the dirty '*' tracks the PIPELINE. If the
         # pipeline has unsaved edits, say which key saves it so the star isn't a mystery.
-        if state.get("dirty") and model.stages:
+        if notices:
+            QtWidgets.QMessageBox.information(win, tr("saved %s") % os.path.basename(path), notices[0])
+        elif state.get("dirty") and model.stages:
             flash(tr("saved %s  ·  (Ctrl+Shift+S saves the pipeline itself)") % os.path.basename(path))
         else:
             flash(tr("saved %s") % os.path.basename(path))

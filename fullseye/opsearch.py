@@ -171,14 +171,15 @@ def near_names(value: str, choices, limit: int = 3) -> list[str]:
         return []
     pool = tuple(sorted({str(item) for item in choices if item is not None}))
     normalized = {candidate: candidate.casefold().replace("_", "") for candidate in pool}
+    normalized_pool = sorted(set(normalized.values()))
     query_fold = value.casefold()
     query = query_fold.replace("_", "")
     query_tokens = tuple(token for token in query_fold.split("_") if len(token) >= 4)
     quick_names = set(get_close_matches(
-        query, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+        query, normalized_pool, n=max(20, int(limit) * 8), cutoff=0.45))
     for token in query_tokens:
         quick_names.update(get_close_matches(
-            token, sorted(set(normalized.values())), n=max(20, int(limit) * 8), cutoff=0.45))
+            token, normalized_pool, n=max(20, int(limit) * 8), cutoff=0.45))
     quick_names.update(right for right in normalized.values()
                        if query.startswith(right) or right.startswith(query))
     quick_names.update(normalized[candidate] for candidate in pool

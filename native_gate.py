@@ -99,7 +99,7 @@ def _load_native():
                 _native_result = (None, f"native unavailable: {type(error).__name__}: {error}")
             if _native_result[0] is None:
                 warnings.warn("The compiled core fullseye_native is installed but not used, so the slower Python code runs (%s). "
-                              "Install the versions that belong together: python -m pip install --upgrade \"fullseye[native]\". "
+                              "Install the versions that belong together: python -m pip install --upgrade fullseye pybind11==2.13.6. "
                               "FULLSEYE_KERNELS_BACKEND=python silences this." % _native_result[1], RuntimeWarning, stacklevel=2)
         return _native_result
 

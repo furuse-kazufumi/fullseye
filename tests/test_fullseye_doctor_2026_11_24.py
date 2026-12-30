@@ -89,11 +89,11 @@ def test_missing_pyside6_is_an_action_with_a_repair_and_nonzero_exit(monkeypatch
             assert bad["status"] == "warning"
             assert bad["checked"] == "PySide6=not installed; stale QT_PLUGIN_PATH entries=none"
             assert bad["commands"][0] == doctor._render_command(doctor._argv(
-                sys.executable, "-m", "pip", "install", "--upgrade", "fullseye[gui]"))
+                sys.executable, "-m", "pip", "install", "--upgrade", "PySide6-Essentials", "Pillow"))
         else:
             assert "[OK] native_dll" in present_out.getvalue()
             assert "[ACTION] native_dll" in missing_out.getvalue()
-            assert "  Fix: <python> -m pip install --upgrade fullseye[gui]" in missing_out.getvalue()
+            assert "  Fix: <python> -m pip install --upgrade PySide6-Essentials Pillow" in missing_out.getvalue()
     assert sum(f["status"] == "warning" for f in missing["findings"]) == (
         sum(f["status"] == "warning" for f in healthy["findings"]) + 1)
 
@@ -205,7 +205,7 @@ def test_python_missing_from_path_has_cause_and_explicit_python_repair():
 
 def test_dll_import_error_keeps_original_exception_and_doctor_route():
     text = startup_errors.explain(OSError("DLL load failed while importing QtCore"), "Studio", lang="en")
-    assert "native DLL" in text and "fullseye[gui]" in text
+    assert "native DLL" in text and "PySide6-Essentials Pillow" in text
     assert "fullseye doctor" in text and "Original exception: OSError" in text
 
 

@@ -36,7 +36,6 @@ import argparse
 import json
 import os
 import sys
-import tempfile
 
 import numpy as np
 
@@ -76,20 +75,9 @@ def _all_ops():
 
 
 # ---- image I/O ------------------------------------------------------------- #
-def _to01_by_dtype(im):
-    """Integer samples / their dtype max (uint8 /255, uint16 /65535); float as is."""
-    im = np.asarray(im)
-    if im.dtype.kind == "i":                                   # signed: the whole range of the type -> [0, 1], as read_image does
-        import imgio
-        return imgio._to01_by_depth(im)
-    if im.dtype.kind == "u":
-        return im.astype(np.float64) / float(np.iinfo(im.dtype).max)
-    return im.astype(np.float64)
-
-
 #: 復号器が 1 つも無い時の 1 行(%s = 呼ばれ方に合わせた CLI 名)。ASCII だけで書く(cp932 の端末でも同じ文で出る)。
 _NO_IMAGE_CODEC = ("%s: reading and writing image files needs OpenCV or Pillow, and neither is installed here. "
-                   'Install one:  pip install "fullseye[opencv]"   (or:  pip install "fullseye[pil]")')
+                   'Install one:  pip install "fullseye[opencv]"   (or:  pip install Pillow)')
 
 _SUPPORTED_IMAGE_FORMATS = "PNG, JPEG, BMP, TIFF (and formats supported by the installed reader)"
 
@@ -141,18 +129,6 @@ def _image_codec() -> str:
         raise SystemExit(_NO_IMAGE_CODEC % _prog()) from None
 
 
-def _imread_pil(path, sort):
-    """cv2 の無い環境の読み込み(Pillow)。約束は cv2 の経路と同じ: color は RGB、灰は 16 bit の標本を保って
-    dtype の最大値で割る、region は 0.5 で 2 値、EXIF の向きを守る(``cv2.imread`` と同じ)。"""
-    import imgio
-    _check_cli_input_readable(path)
-    try:
-        g = imgio._pil_read01(path, sort == "color")
-    except (OSError, ValueError) as e:              # 壊れた・画像でない(UnidentifiedImageError も OSError)
-        _cli_decode_error(path, e)
-    return _as_mask(g, path) if sort == "region" else g
-
-
 def _as_mask(g, path):
     """The picture as a mask (above 0.5); a label picture that would lose labels is named with its file."""
     import api as _api
@@ -176,35 +152,32 @@ def _from_window(path, sort):
     return v
 
 
-def _imread(path, sort):
+def _imread(path, sort, *, legacy_float=True, scale_op=None, exact_float=False):
+    """Read a file or window with the requested channels / ファイル・窓を指定の色数で読む。"""
     shown = _from_window(path, sort)
     if shown is not None:
         return shown
-    _check_cli_input_readable(path)
+    _image_codec()
     import imgio
+    options = {}
+    if scale_op and sort in ("image", "color"):
+        from backend_safe import _notice
+        options["_scale_notice"] = lambda dtype, note: _notice(scale_op, note["en"], slot=f"file:{dtype}")
     try:
-        planar = imgio._deep_planar_file(path)
-    except (OSError, ValueError) as e:
-        _cli_decode_error(path, e)
-    if planar is not None:                                     # OpenCV returns memory it never wrote for these
-        g = imgio._as_gray_or_color(planar, sort == "color")
-        return (g > 0.5).astype(np.float64) if sort == "region" else g
-    if _image_codec() == "pil":
-        return _imread_pil(path, sort)
-    # ★2026-10-24: IMREAD_COLOR / IMREAD_GRAYSCALE alone demote a 16-bit file to
-    #   8 bits (cv2 drops the low byte) and the result was then divided by 255.
-    #   IMREAD_ANYDEPTH keeps the samples; scaling follows the decoded dtype.
-    import cv2
-    if sort == "color":
-        im = cv2.imread(path, cv2.IMREAD_COLOR | cv2.IMREAD_ANYDEPTH)
-        if im is None:
-            _cli_decode_error(path)
-        return _to01_by_dtype(im[:, :, ::-1])                  # BGR->RGB
-    im = cv2.imread(path, cv2.IMREAD_GRAYSCALE | cv2.IMREAD_ANYDEPTH)
-    if im is None:
-        _cli_decode_error(path)
-    g = _to01_by_dtype(im)
-    return _as_mask(g, path) if sort == "region" else g
+        image = imgio.load(path, color=sort == "color", _legacy_float=legacy_float, _exact_float=exact_float, **options)
+    except FileNotFoundError:
+        raise SystemExit("cannot read %s: the path does not exist; check the path and current directory, "
+                         "then run %s doctor." % (path, _prog())) from None
+    except OSError as exc:
+        raise SystemExit("cannot read %s (%s)" % (path, exc)) from None
+    except ValueError as exc:
+        _cli_decode_error(path, exc)
+    return _as_mask(image, path) if sort == "region" else image
+
+
+def _exact_output(args):
+    """Whether output requests float samples / 出力が浮動小数標本を要求するか。"""
+    return bool(args.out and (args.output_depth == "float" or args.out.lower().endswith(".npy")))
 
 
 def _input_sort(a, sort):
@@ -229,46 +202,25 @@ def _channel_values(values) -> str:
     return "%d x %s, one per channel" % (len(values), type(values[0]).__name__)
 
 
-def _imwrite(path, v):
-    path = os.fspath(path)
-    parent = os.path.dirname(os.path.abspath(path)) or "."
-    ext = os.path.splitext(path)[1].lower()
-    if not ext:
-        raise SystemExit("cannot write %s (output path has no image extension)" % path)
-    if not os.path.isdir(parent):
-        raise SystemExit("cannot write %s (parent directory does not exist)" % path)
-    codec = _image_codec()
-    v = np.asarray(v)
-    fd, tmp = tempfile.mkstemp(prefix=".%s." % os.path.basename(path), suffix=ext, dir=parent)
-    os.close(fd)
+def _imwrite(path, v, depth=None, *, report=None):
+    """Save CLI output and tell the caller about clipping / CLI 出力を保存しクリップを伝える。"""
+    import imgio
     try:
-        if codec == "pil":
-            if v.ndim == 3 and v.shape[-1] == 1:
-                v = v[:, :, 0]
-            out = np.clip(np.asarray(v, np.float64) * 255, 0, 255).astype(np.uint8)    # RGB のまま(Pillow は RGB)
-            from PIL import Image
-            Image.fromarray(out).save(tmp)
-        else:
-            import cv2
-            if v.ndim == 3 and v.shape[-1] == 3:
-                out = np.clip(v * 255, 0, 255).astype(np.uint8)[:, :, ::-1]     # RGB->BGR
-            else:
-                out = np.clip(np.asarray(v, np.float64) * 255, 0, 255).astype(np.uint8)
-            try:
-                ok, encoded = cv2.imencode(ext, out)
-            except cv2.error as e:
-                raise OSError(str(e).strip().splitlines()[-1][:160]) from None
-            if not ok:
-                raise OSError("encoder returned false")
-            with open(tmp, "wb") as fh:
-                fh.write(np.asarray(encoded, np.uint8).tobytes())
-        os.replace(tmp, path)
-    except (OSError, ValueError, KeyError, TypeError) as e:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise SystemExit("cannot write %s (%s)" % (path, e)) from None
+        imgio._save_cli(path, v, depth, report=report or imgio._warn_image_save)
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
+        raise SystemExit("cannot write %s (%s)" % (path, exc)) from None
+
+
+def _add_output_depth(p, *, false_colour_default=False):
+    """Describe this command's save modes / このコマンドの保存方式を案内する。"""
+    default_help = ("omitted: grey outside [0, 1] or non-finite grey becomes false colour "
+                    "and RGB(A) clips, with affected pixel count and range; "
+                    "use np.clip(image, 0, 1) and replace NaN first for display; 8: clip to [0, 1]"
+                    if false_colour_default else
+                    "omitted or 8: clip to [0, 1], reporting affected pixels and range")
+    p.add_argument("--output-depth", choices=("8", "16", "float"),
+                   help=default_help + "; 16: normalized PNG/TIFF; float: float32 TIFF keeps samples "
+                        "outside [0, 1], NaN and infinity; use .npy to keep the exact array")
 
 
 # ---- the result: a file, a window, or both ---------------------------------- #
@@ -632,10 +584,12 @@ def _apply_nary(a, nop):
     course = _course(a)
     if course is None and not a.out:
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    xs = [_imread(a.inp, nop.in_kinds[0]), _imread(a.input2, nop.in_kinds[1])]
+    xs = [_imread(a.inp, nop.in_kinds[0], scale_op=nop.name, exact_float=_exact_output(a)),
+          _imread(a.input2, nop.in_kinds[1], scale_op=None if nop.name in _api._NARY_KERNEL_SECOND else nop.name,
+                  exact_float=_exact_output(a))]
     out = _in_one_line(nop.name, _api.apply, xs, nop.name, a.a, a.b, on_error="raise", show=course)
     if a.out:
-        _imwrite(a.out, out)
+        _imwrite(a.out, out, a.output_depth)
     print("applied %s (%s -> %s)%s" % (nop.name, " + ".join(nop.in_kinds), nop.out_kind, _where(a)))
     _tell(course, a)
     return 0
@@ -666,6 +620,8 @@ def _run_tiled(a, stages):
     """``--memory-limit``: a file in, a file out, never the whole picture in memory."""
     import api as _api
     import fullseye_time_cli
+    if a.output_depth is not None:
+        raise SystemExit("--memory-limit chooses its own output depth")
     if not a.out:
         a.usage_error("--memory-limit needs an output file (.tif or .npy)")
     if a.show is not None:
@@ -706,7 +662,8 @@ def cmd_apply(a):
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
     clock = _clock(a)
     with clock.step("read", "read"):
-        v = _imread(a.inp, _input_sort(a, op.in_kind))
+        v = _imread(a.inp, _input_sort(a, op.in_kind),
+                    scale_op=op.name if op.in_kind in ("image", "color") else None, exact_float=_exact_output(a))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 以前は生の ops.RT を呼び、apply の入口の契約(ノブの有限性・
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
@@ -736,13 +693,13 @@ def cmd_apply(a):
             mask[idx[:, 0], idx[:, 1]] = 1.0
         if a.out:
             with clock.step("write", "write"):
-                _imwrite(a.out, mask)
+                _imwrite(a.out, mask, a.output_depth)
         print("contour %s: %d contours%s (rasterised)" % (op.halcon or op.name, len(out["cs"]), _where(a)))
         _tell(course, a)
         return 0
     if a.out:
         with clock.step("write", "write"):
-            _imwrite(a.out, out)
+            _imwrite(a.out, out, a.output_depth)
     print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_kind, op.out_kind, _where(a)))
     _tell(course, a)
     return 0
@@ -771,8 +728,12 @@ def cmd_pipeline(a):
     clock = _clock(a)
     if clock and len(computing) < len(resolved):
         raise SystemExit("times are measured without show_image in the chain: use --show steps")
+    from engine import _file_input_kind
     with clock.step("read", "read"):
-        v = _imread(a.inp, _input_sort(a, computing[0].in_kind if computing else "color"))
+        kind = _file_input_kind(computing) if computing else "color"
+        scale_op = next((op.name for op in computing if op.in_kind == kind), None)
+        v = _imread(a.inp, _input_sort(a, kind), scale_op=scale_op if kind in ("image", "color") else None,
+                    exact_float=_exact_output(a))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
@@ -784,10 +745,13 @@ def cmd_pipeline(a):
             "this pipeline", _api.run_pipeline, picture, stages, on_error="raise", channel_mode=a.channel_mode))
     else:
         v = _in_one_line("this pipeline", _api.run_pipeline, v, stages, on_error="raise", show=course, channel_mode=a.channel_mode)
-    if isinstance(v, np.ndarray):
+    if isinstance(v, (int, float, np.number)):
+        print("pipeline %s = %s" % (" -> ".join(names), v))
+        a.out = None
+    elif isinstance(v, np.ndarray):
         if a.out:
             with clock.step("write", "write"):
-                _imwrite(a.out, v)
+                _imwrite(a.out, v, a.output_depth)
         print("pipeline %s%s %s" % (" -> ".join(names), _where(a), getattr(v, "shape", "")))
     else:
         print("pipeline %s -> %s" % (" -> ".join(names), _channel_values(v) if a.channel_mode and isinstance(v, list)
@@ -797,10 +761,21 @@ def cmd_pipeline(a):
     return 0
 
 
+def _save_run_image(path, value, depth, *, report):
+    """Keep the saved-run image style unless a depth is requested / 指定がなければ従来の保存方式。"""
+    if depth is not None or str(path).lower().endswith(".npy"):
+        _imwrite(path, value, depth, report=report)
+        return
+    import imgio
+    try:
+        imgio.save(path, value, _report=lambda note: report(path, note))
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise SystemExit("cannot write %s (%s)" % (path, exc)) from None
+
+
 def cmd_run(a):
     """Run a saved pipeline (Studio JSON or an ops string) via FullseyeEngine."""
     import engine
-    import imgio
     if str(a.pipeline).lower().endswith(".json"):
         eng = engine.load_pipeline(a.pipeline)
     else:
@@ -828,27 +803,40 @@ def cmd_run(a):
                     raise SystemExit("pipeline has errors: " + "; ".join(p["message"] for p in errors))
             return 0
 
-    errors = [p for p in eng.validate() if p["severity"] == "error"]
+    stages = _in_one_line("this pipeline", eng._stage_tuples, a.upto)
+    errors = [p for p in engine.diagnose_stages(stages) if p["severity"] == "error"]
     if errors:
         raise SystemExit("pipeline has errors: " + "; ".join(p["message"] for p in errors))
     if a.inp is None:
         raise SystemExit("need an input image (or use --describe / --to-python)")
 
-    _image_codec()                  # 読み書きの部品が 1 つも無ければ 1 行で止める(imgio の ValueError の traceback にしない)
-    img = imgio.load(a.inp, color=_input_sort(a, "image") == "color")
+    operators = [engine.api.find_op(stage[0]) for stage in stages]
+    kind = engine._file_input_kind(operators)
+    scale_op = next((op.name for op in operators if op is not None and op.in_kind == kind), None)
+    img = _imread(a.inp, _input_sort(a, "color" if kind == "color" else "image"), legacy_float=False,
+                  scale_op=scale_op if kind in ("image", "color") else None, exact_float=_exact_output(a))
+    from imgio import _warn_image_save
+
+    reported = set()
+
+    def report(path, note):
+        if note not in reported:
+            reported.add(note)
+            _warn_image_save(path, note)
+
     if a.stepwise:
-        for i, s in enumerate(eng.run_stepwise(img)):
+        for i, s in enumerate(eng.run_stepwise(img, upto=a.upto)):
             shp = getattr(s, "shape", type(s).__name__)
             if a.out and isinstance(s, np.ndarray) and s.ndim in (2, 3):
                 base, ext = os.path.splitext(a.out)
-                imgio.save("%s_%02d%s" % (base, i, ext or ".png"), s)
+                _save_run_image("%s_%02d%s" % (base, i, ext or ".png"), s, a.output_depth, report=report)
             print("  step %2d  %-24s -> %s" % (i, eng.stages[i][0], shp))
         return 0
 
     result = _in_one_line("this pipeline", eng.run, img, upto=a.upto, channel_mode=a.channel_mode)
     if isinstance(result, np.ndarray) and result.ndim in (2, 3):
         if a.out:
-            imgio.save(a.out, result)
+            _save_run_image(a.out, result, a.output_depth, report=report)
             print("run %s -> %s %s" % (eng.name, a.out, result.shape))
         else:
             print("run %s -> result %s (pass --out to save)" % (eng.name, result.shape))
@@ -1326,6 +1314,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_show(p)
     _add_channel_mode(p)
     _add_memory_limit(p)
+    _add_output_depth(p)
     fullseye_time_cli.add_time_options(p)
     p.set_defaults(fn=cmd_apply)
 
@@ -1337,6 +1326,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_show(p)
     _add_channel_mode(p)
     _add_memory_limit(p)
+    _add_output_depth(p)
     fullseye_time_cli.add_time_options(p)
     p.set_defaults(fn=cmd_pipeline)
 
@@ -1364,6 +1354,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--to-python", action="store_true", dest="to_python", help="print the pipeline as a Python function")
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
     _add_channel_mode(p)
+    _add_output_depth(p, false_colour_default=True)
     p.set_defaults(fn=cmd_run)
 
     sub.add_parser("upgrade-check", add_help=False, help="inspect Python and saved programs for 2.0.0 changes")
