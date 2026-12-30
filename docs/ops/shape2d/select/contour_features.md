@@ -42,6 +42,9 @@ dict
     a circle has no direction. ``closed`` and ``crosses_itself`` are yes/no, ``points`` is a whole number.
     No contours in ``cs`` give an empty table.
 
+    For a closed binary marching-squares outline, the angle checks use the recovered centre samples.
+    二値マーチングスクエアの閉輪郭では、元の画素中心で向きの有無を判定する。
+
 Examples
 --------
     >>> square = {"shape": (50, 50), "cs": [[(10, 10), (10, 30), (20, 30), (20, 10), (10, 10)], [(0, 0), (3, 4)]]}

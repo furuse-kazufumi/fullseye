@@ -35,6 +35,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 領域に等価な楕円(equivalent ellipse、慣性モーメントが一致する楕円)の``(Ra, Rb, Phi)`` を ``match`` データ種の 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径(**画素**)、``Phi`` は主軸の角(ラジアン、列軸から反時計回り)。HALCON の ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.)と同じ 3 値。
 
+領域の画素中心が円や四〜十二辺の正多角形の描画と一致する場合、角度 Phi は orientation_region の 0.5 に対応する π/2。Ra と Rb は画素から測った値。
+
 ★2026-09-26 まで ``Ra/Rb``(= **別の演算子 `eccentricity` の出力** Anisometry)を 10 で割った 1 スカラーを返していた —— 名前が約束している量ではなかった。docs/hardening/halcon-named-shape-factors.md。
 
 ``a``, ``b`` は未使用。

@@ -38,8 +38,8 @@ class Item(NamedTuple):
 
 
 _LINE = "all pixels lie on one line"
-_EVEN = "the region is as wide in every direction: it has no axis"
-_SQUARE = "the smallest rectangle is a square: it has no long side"
+_EVEN = "the samples do not resolve a main axis"
+_SQUARE = "the samples do not resolve a long side of the smallest rectangle"
 _FLAT = "the grey values are all equal"
 
 # name | group | unit | range | least | halcon | flags (p place, n only by name) | why

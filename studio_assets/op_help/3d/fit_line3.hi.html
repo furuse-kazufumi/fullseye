@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p><code style="color:#22d3bf">(depth, row, col)</code> points पर total-least-squares 3-D line fit।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
-<p>The line is the largest principal axis through the centroid (orthogonal regression, isotropic in all three axes). Returns the centroid <code style="color:#22d3bf">center</code> (with <code style="color:#22d3bf">cd/cr/cc</code>), a unit <code style="color:#22d3bf">direction</code> (depth, row, col), and the RMS orthogonal residual. Raises <code style="color:#22d3bf">ValueError</code> on &lt; 2 points or a coincident cluster with no defined direction.</p>
+<p>The line is the largest principal axis through the centroid (orthogonal regression, isotropic in all three axes). Returns the centroid <code style="color:#22d3bf">center</code> (with <code style="color:#22d3bf">cd/cr/cc</code>), a unit <code style="color:#22d3bf">direction</code> (depth, row, col), and the RMS orthogonal residual. Raises <code style="color:#22d3bf">ValueError</code> on &lt; 2 points or a coincident cluster with no defined direction. Nearly equal leading variances give a sampling-dependent direction. 最大の二つの分散が近い点群では、点の配置によって向きが変わる。</p>
 <p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
 <p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum(cross(points - return[&#x27;center&#x27;], return[&#x27;direction&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
 <p>पाठ्यपुस्तक का रूप (यह op अलग गणना करता है):</p>

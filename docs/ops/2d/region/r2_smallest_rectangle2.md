@@ -55,6 +55,8 @@ Minimum-area ORIENTED bounding rectangle as a mask (rotating calipers).
 一直線上の場合は退化(点・線分)し、描画は 1 画素幅程度の細い帯になる。
 軸並行でよければ ``r2_smallest_rectangle1`` の方が軽い。細長い部品の向きを
 見る前処理や、``r2_inner_rectangle1`` との面積比で矩形らしさを見る用途に。
+円や正方形の外接矩形では、輪郭の画素化や同値の候補の順で描画方向が決まる。
+For discs or square bounds, pixel placement and ties can determine the drawn angle.
 
 **端の扱い**: 画像の外側は背景(0)とみなす(実測。`tools/impl2/border_probe.py`)。
 

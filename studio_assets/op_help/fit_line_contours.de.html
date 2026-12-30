@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Approximiert jede XLD-Kontur durch eine einzelne Gerade. Entspricht HALCONs <code style="color:#22d3bf">fit_line_contour_xld</code> (Approximate XLD contours by line segments.).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet. Als Geradenrichtung wird die per SVD (Singulärwertzerlegung) bestimmte erste Hauptkomponentenrichtung durch den Schwerpunkt der Konturpunkte übernommen (die Gerade, die die Summe der quadrierten Abstände zu allen Punkten minimiert), und die Kontur wird durch eine Punktfolge ersetzt, die gleichabständig über den Projektionsbereich der ursprünglichen Punkte neu gesetzt wird. Der Unterschied: Die HALCON-Version kann in einen Polygonzug (mehrere Segmente) zerlegen, diese Implementierung macht die gesamte Kontur zu 1 Geraden. Konturen mit weniger als 2 Punkten werden unverändert zurückgegeben.</p>
+<p>Bei ähnlich großer Punktstreuung in beiden Richtungen hängt der Winkel der angepassten Geraden von Punktabständen und Rundung ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">Leitfaden zur Familie gallery2d_contour_measure</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

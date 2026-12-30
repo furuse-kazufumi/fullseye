@@ -5,6 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Measure every contour of an XLD contour list: a table with one value per contour for each feature name.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>contour : dict</p>
 <p>XLD contours <code style="color:#22d3bf">{&quot;shape&quot;: (H, W), &quot;cs&quot;: [(N, 2) arrays of (row, col), ...]}</code>, for example from</p>
@@ -22,6 +23,8 @@
 <p>Name → array with one entry per contour. A value that does not exist is <code style="color:#22d3bf">nan</code>: an open contour has no area,</p>
 <p>a circle has no direction. <code style="color:#22d3bf">closed</code> and <code style="color:#22d3bf">crosses_itself</code> are yes/no, <code style="color:#22d3bf">points</code> is a whole number.</p>
 <p>No contours in <code style="color:#22d3bf">cs</code> give an empty table.</p>
+<p>For a closed binary marching-squares outline, the angle checks use the recovered centre samples.</p>
+<p>二値マーチングスクエアの閉輪郭では、元の画素中心で向きの有無を判定する。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; square = {&quot;shape&quot;: (50, 50), &quot;cs&quot;: [[(10, 10), (10, 30), (20, 30), (20, 10), (10, 10)], [(0, 0), (3, 4)]]}</p>
 <p>&gt;&gt;&gt; t = contour_features(square, [&quot;length&quot;, &quot;area&quot;, &quot;closed&quot;])</p>

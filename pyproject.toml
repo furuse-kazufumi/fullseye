@@ -309,7 +309,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   #   準平坦領域 / 階層分水嶺 / 超画素 / 閾値 4 定理)の実体。opssegmentation 台帳に graph / threshold として載る。
   "seggraph", "normalized_threshold",
   "cropweed",
-  "backends", "backends_auto", "backends_color", "backends_cv2b", "backends_dl",
+  "backends", "backends_auto", "region_axis", "backends_color", "backends_cv2b", "backends_dl",
   "backends_extra", "backends_kornia", "backends_pil", "backends_r3",
   "backends_scipy", "backends_ski2",
   # ★2026-09-14: この 12 本が py-modules に無く、**wheel から落ちていた**。

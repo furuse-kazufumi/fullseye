@@ -131,7 +131,9 @@ def fit_line3(points) -> dict:
     in all three axes). Returns the centroid ``center`` (with ``cd/cr/cc``), a unit
     ``direction`` (depth, row, col), and the RMS orthogonal residual. Raises
     ``ValueError`` on < 2 points or a coincident cluster with no defined
-    direction."""
+    direction. Nearly equal leading variances give a sampling-dependent direction.
+    最大の二つの分散が近い点群では、点の配置によって向きが変わる。
+    """
     p = _as_points3(points, 2, "points")
     c = p.mean(0)
     u, s, vt = np.linalg.svd(p - c, full_matrices=False)
@@ -297,7 +299,9 @@ def fit_box3(points) -> dict:
     components), sorted half-extents ``l1 >= l2 >= l3``, full ``size``, ``volume``,
     ``corners`` (8, 3), and the RMS point-to-box-surface distance. For the true
     minimum-volume box use ``smallest_box3``. Raises ``ValueError`` on < 4 points
-    or a degenerate (flat) set."""
+    or a degenerate (flat) set. Equal or nearly equal variances leave the PCA frame sensitive to sampling.
+    分散が等しいか近い軸の向きは、点の配置で変わりうる。
+    """
     p = _as_points3(points, 4, "points")
     c0 = p.mean(0)
     _, s, vt = np.linalg.svd(p - c0, full_matrices=False)
@@ -389,7 +393,10 @@ def smallest_box3(points) -> dict:
     Returns ``center`` (``cd/cr/cc``), ``axes`` (3, 3 — unit ROW vectors), sorted
     half-extents ``l1 >= l2 >= l3``, full ``size``, ``volume``, and ``corners``
     (8, 3). Deterministic (fixed random seeds). Raises ``ValueError`` on < 4 points
-    or a coplanar/degenerate set (no 3-D hull)."""
+    or a coplanar/degenerate set (no 3-D hull). Several directions can give
+    equal volumes on a symmetric hull. The returned frame is one of the candidates.
+    対称な凸包では同じ体積を持つ箱の向きが複数あり、候補の一つを返す。
+    """
     from scipy.spatial import ConvexHull
     p = _as_points3(points, 4, "points")
     try:

@@ -72,7 +72,11 @@ def moments_gray_plane(image, region=None):
 
 
 def elliptic_axis_gray(image, region=None):
-    """グレー値重み 2 次モーメントの等価楕円 (ra, rb, phi)(elliptic_axis_gray)。"""
+    """グレー値重み 2 次モーメントの等価楕円 (ra, rb, phi)(elliptic_axis_gray)。
+
+    固有値がほぼ等しい場合、画素化や丸めで phi が変わる。
+    Equal or nearly equal weighted moments leave phi sensitive to sampling and roundoff.
+    """
     im = _checked(image, region, "elliptic_axis_gray"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0); s = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]

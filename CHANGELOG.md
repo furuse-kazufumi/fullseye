@@ -38,6 +38,8 @@ zooms (1, 2, 3 ...) on a screen at 100 % were right and are unchanged. These num
 
 ### Corrected
 
+- `orientation_region` gives its documented fallback for a disc or square sampled between pixels. It also checks regular polygons. `elliptic_axis` uses
+  the corresponding angle, and the object and contour tables mark directions they cannot resolve as missing.
 - The guide to vibration took the envelope of a bearing signal twice, which showed a wrong frequency. It now gives the raw signal and the band to
   `envelope_spectrum`.
 - Content that a result window refuses leaves nothing behind. A text or a table without its `content` left a window in which every later list of the

@@ -35,6 +35,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 最大の点数を持つ輪郭に楕円を当てはめ(``cv2.fitEllipse``)、``(Ra, Rb, Phi)`` を ``match`` データ種の 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径 [px]、``Phi`` は主軸の角(ラジアン、列軸から**画面上で反時計回り**・行は下向き、-π/2 より大きく π/2 以下)。HALCON の ``elliptic_axis_xld``（Parameters of the equivalent ellipse of contours or polygons.）と同じ 3 値。
 
+両軸が等しいか近いと、輪郭点の刻みや丸めで Phi が変わる。
+
 ★2026-11-03 まで Phi の**符号が逆**だった(``cv2.fitEllipse`` の角は画面上で時計回り。反時計回り 20 度の棒で -0.3505 rad)。
 
 領域版 ``elliptic_axis`` と同じ形。輪郭点への最小二乗当てはめなので、領域の
