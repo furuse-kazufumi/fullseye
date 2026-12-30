@@ -13246,6 +13246,7 @@
    "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
    "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
   },
+  "solidconv/bent_sheet": {"fp": "c8f065c3c05d", "en": "Fits straight legs and circular bends of a sheet and measures its developed length.", "zh": "测量折弯板材的直边长度、弯曲半径和展开长度。", "tw": "量測折彎板材的直邊長度、彎曲半徑和展開長度。", "ko": "굽힌 판재의 직선부 길이, 굽힘 반지름과 전개 길이를 측정합니다.", "de": "Misst gerade Schenkel, Biegeradien und Abwicklungslänge eines gebogenen Blechs.", "hi": "मुड़ी हुई शीट के सीधे हिस्सों, मोड़ की त्रिज्याओं और खोलने पर मिलने वाली लंबाई को मापता है।"},
   "solidconv/section_holes": {
    "fp": "90108970bf25",
    "en": "Measures round bores and rounded-end slots in a planar section.",
