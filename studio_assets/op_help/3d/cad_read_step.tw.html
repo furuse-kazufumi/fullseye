@@ -5,33 +5,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>從 STEP 檔讀取零件,得到以 mm 為單位的三角形形狀,並附上檔案宣告的單位與外形尺寸。</p>
-<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.</p>
-<p>Uses <code style="color:#22d3bf">cascadio</code> when installed (<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>), otherwise the built-in <code style="color:#22d3bf">stepmesh</code> reader. <code style="color:#22d3bf">tolerance_mm</code> is a tessellation target. The real distance from the CAD surface to the mesh can exceed it. With cascadio that distance is unmeasured. Compare <code style="color:#22d3bf">size_mm</code> with the drawing before using the mesh. オプションの cascadio を優先し、なければ内蔵リーダーを使う。実際の曲面からメッシュまでの距離は目標値を超える場合がある。cascadio ではその距離を計測しない。使用前に <code style="color:#22d3bf">size_mm</code> を図面と照合する。</p>
+<p>從 STEP 檔案讀取零件,得到以 mm 為單位的三角形網格,以及檔案宣告的單位和外形尺寸。</p>
+<p>安裝了 <code style="color:#22d3bf">cascadio</code>(<code style="color:#22d3bf">pip install &quot;fullseye[step]&quot;</code>)時使用它,否則使用內建的 <code style="color:#22d3bf">stepmesh</code> 讀取器。<code style="color:#22d3bf">tolerance_mm</code> 是目標值:CAD 曲面到網格的實際距離可能超過它,而使用 cascadio 時不量測該距離。使用網格前請將 <code style="color:#22d3bf">size_mm</code> 與圖面核對。</p>
 <p>Args:</p>
-<p>path: a <code style="color:#22d3bf">.step</code> or <code style="color:#22d3bf">.stp</code> file.</p>
-<p>tolerance_mm: requested tessellation tolerance in mm.</p>
+<p>path: <code style="color:#22d3bf">.step</code> 或 <code style="color:#22d3bf">.stp</code> 檔案。</p>
+<p>tolerance_mm: 要求的三角形分割公差(mm)。</p>
 <p>Returns:</p>
-<p><code style="color:#22d3bf">vertices_mm (N,3)</code>, <code style="color:#22d3bf">faces (M,3)</code>, <code style="color:#22d3bf">size_mm</code> (x, y, z), <code style="color:#22d3bf">volume_mm3</code>, <code style="color:#22d3bf">centroid_mm</code>, <code style="color:#22d3bf">unit_in_file</code></p>
-<p>(<code style="color:#22d3bf">None</code> when the file names none; mm is then assumed), <code style="color:#22d3bf">backend</code>, <code style="color:#22d3bf">warnings</code> and <code style="color:#22d3bf">source</code>.</p>
-<p><code style="color:#22d3bf">part_count</code> (also <code style="color:#22d3bf">bodies</code> for compatibility) counts the entries in <code style="color:#22d3bf">parts</code>. <code style="color:#22d3bf">solids</code> counts solid</p>
-<p>occurrences and is <code style="color:#22d3bf">None</code> when the reader cannot determine the count. A part can contain several solids.</p>
-<p><code style="color:#22d3bf">parts</code> lists named mesh occurrences with half-open vertex and triangle ranges and</p>
-<p>column-vector transforms from local mm to world mm. <code style="color:#22d3bf">surfaces</code> lists independent construction surfaces.</p>
-<p>Their ranges are <code style="color:#22d3bf">None</code> when the reader cannot isolate their triangles. The mesh includes all returned ranges.</p>
-<p><code style="color:#22d3bf">sampled_chord_error_mm</code> is only available with stepmesh. <code style="color:#22d3bf">tolerance_mm</code> records the target.</p>
-<p>Volume and centroid combine the individually checked solid parts and are <code style="color:#22d3bf">None</code> for open, inverted or ambiguous geometry.</p>
-<p><code style="color:#22d3bf">mass_properties_reason</code> explains unavailable volume and centroid.</p>
-<p>Parts that overlap are counted twice: two copies in the same place give twice the volume.</p>
-<p><code style="color:#22d3bf">cad_solve_stress</code> takes the table as its shape.</p>
-<p>部品と構築面は別々に名前と範囲を返す。体積と重心は部品別の検証結果から求め、検証できない場合は <code style="color:#22d3bf">None</code>。</p>
-<p>部品数とソリッドの配置数は別に返し、ソリッド数が不明の場合は <code style="color:#22d3bf">None</code>。体積と重心を返せない理由も添える。</p>
+<p><code style="color:#22d3bf">vertices_mm (N,3)</code>、<code style="color:#22d3bf">faces (M,3)</code>、<code style="color:#22d3bf">size_mm</code>(x, y, z)、<code style="color:#22d3bf">volume_mm3</code>、<code style="color:#22d3bf">centroid_mm</code>、<code style="color:#22d3bf">unit_in_file</code>(檔案未寫明單位時為 <code style="color:#22d3bf">None</code>,此時按 mm 處理)、<code style="color:#22d3bf">backend</code>、<code style="color:#22d3bf">warnings</code> 和 <code style="color:#22d3bf">source</code>。<code style="color:#22d3bf">bodies</code> 是網格中彼此分離的塊數:共用頂點的三角形屬於同一塊。<code style="color:#22d3bf">part_count</code> 是有名稱的零件數,即 <code style="color:#22d3bf">parts</code> 的項目數。一個零件可以包含多個塊。<code style="color:#22d3bf">solids</code> 是檔案所放置的實體數,無論是否接觸都分別計數;讀取器無法判斷時為 <code style="color:#22d3bf">None</code>。<code style="color:#22d3bf">parts</code> 列出有名稱的已放置網格,包括頂點和三角形的半開區間,以及從局部 mm 到世界 mm 的行向量(column vector)變換。<code style="color:#22d3bf">surfaces</code> 列出獨立的構造曲面;無法分離其三角形時區間為 <code style="color:#22d3bf">None</code>。網格包含所有傳回的區間。<code style="color:#22d3bf">sampled_chord_error_mm</code> 僅在使用 stepmesh 時提供。<code style="color:#22d3bf">tolerance_mm</code> 記錄目標值。體積和重心由逐一檢查過的實體零件合成;幾何開口、反向或有歧義時為 <code style="color:#22d3bf">None</code>,<code style="color:#22d3bf">mass_properties_reason</code> 說明原因。重疊的零件會重複計算。<code style="color:#22d3bf">cad_solve_stress</code> 可直接以此表作為形狀。</p>
 <p>Raises:</p>
-<p>ValueError: the file is missing or invalid, the reader refuses it, or it holds no usable triangles.</p>
-<p>呼び出し例 / call example::</p>
-<p>import cadstress</p>
-<p>part = cadstress.cad_read_step(&quot;bracket.step&quot;)</p>
-<p>print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
+<p>ValueError: 檔案不存在或無效、讀取器拒絕該檔案,或檔案中沒有可用的三角形。</p>
+<p>::</p>
+<p>import cadstress part = cadstress.cad_read_step(&quot;bracket.step&quot;) print(part[&quot;backend&quot;], part[&quot;unit_in_file&quot;], part[&quot;size_mm&quot;])</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

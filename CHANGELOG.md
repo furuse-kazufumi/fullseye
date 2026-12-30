@@ -16,7 +16,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `section_holes` measures the bores and slots of a part from a cut through its mesh: diameters, widths, lengths and the wall left between holes, each
   with its uncertainty.
 - `cad_read_step` keeps the placed parts of an assembly apart. Each entry of `parts` now has its place, its ranges of points and triangles and its
-  solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result.
+  solids. `solids`, `part_count`, `surfaces` and `mass_properties_reason` are new in the result. `bodies` still counts the separate pieces. In files
+  with several parts the points and triangles can come in another order than in 1.4.0; the shape is the same.
 - `angular_resample` and `order_spectrum` warn when content above order `samples_per_rev / 2` would appear at a wrong lower order, and name the
   `samples_per_rev` to use. `antialias=True` takes that content out first. Values without it are as before; it becomes the default in 2.0.0.
 - `apply_metrology_model_select`, `bandpass`, `envelope_spectrum`, `measure_curved_width` and `order_spectrum` can be run through MCP.
