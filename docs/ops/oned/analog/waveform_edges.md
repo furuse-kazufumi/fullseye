@@ -19,13 +19,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-時間計測の適用条件は持続する二つのレベル、各平坦部に10標本以上、各遷移は前後の短い方の平坦部以下、遷移後のリンギングなし、基線変動は雑音以下。ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。conditions に記録から測った値と条件の判定、notice に短い説明を返す。条件外でも測れる値は広い区間で返す。途中の台地と遅い遷移を区別できない場合にその旨を示し、遷移数が不確かなら transition_count に範囲を返す。
+時間計測の適用条件は持続する二つのレベル、各平坦部に10標本以上、各遷移は前後の短い方の平坦部以下、遷移後のリンギングは雑音と段差の5%の大きい方以下、基線変動は雑音以下。ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。conditions に記録から測った値と条件の判定、notice に短い説明を返す。条件外でも測れる値は広い区間で返す。途中の台地と遅い遷移を区別できない場合にその旨を示し、遷移数が不確かなら transition_count に範囲を返す。
 
 Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
 Pass increasing (seconds, level) pairs. The timing conditions require two sustained levels.
 Each flat part has at least 10 samples. Each edge is no longer than the shorter neighboring
-flat part. The destination does not ring and baseline drift is no larger than the noise.
+flat part. Ringing after the edge must be no larger than the greater of the noise and
+5% of the step. Baseline drift must be no larger than the noise.
 ADC quantization and noise up to 5% of the step are supported, as are unequal rise and fall
 times, unequal dwell lengths and edges shorter than a sample interval.
 
@@ -35,7 +36,8 @@ bound. A single complete low-going pulse gives width but cannot give a repeat pe
 Supply adc_step and clip_limits in the input's value units when known.
 
 Read within_contract, conditions and notice. Each condition lists met, the measured value,
-limit and unit. A null met means the check lacks evidence. These are checks on the sampled
+limit and unit. The notice gives a measured value when available and one next step.
+A null met means the check lacks evidence. These are checks on the sampled
 trace. Ringing, small shelves and drift can be hidden by noise or sampling. A possible shelf
 can be indistinguishable from a slow edge. Read transition_count for the count and range.
 Outside the timing conditions, read the wider intervals and any candidate_details. Ordered
@@ -46,12 +48,13 @@ The pulse presence test has a 1% false-alarm bound for independent Gaussian whit
 A record without two supported levels can raise ValueError.
 
 入力は増加する時刻（秒）とレベル。時間計測の対象は持続する二つのレベル。各平坦部に10標本以上あり、
-各遷移は前後の短い方の平坦部以下で、遷移後のリンギングがなく、基線変動は雑音以下。
+各遷移は前後の短い方の平坦部以下。遷移後のリンギングは雑音と段差の5%の大きい方以下で、基線変動は雑音以下。
 ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。
 立上りと立下りは段差の10–90%と90–10%、幅と周期は50%交点で測り、デューティは幅と周期の比。
 正の遷移時間を識別できない場合は区間の下限をゼロとする。完全な単発負パルスでも幅を測れるが周期は未取得。
 既知の ADC 刻みと飽和端は入力と同じ単位で adc_step と clip_limits に指定する。
 within_contract、conditions、notice を参照する。各条件には判定 met、測定値、基準値、単位を返す。
+notice には測定できた値と次の手順を一つ示す。
 証拠が不足する条件では met は null。リンギング、途中の台地、基線変動は雑音や標本化で識別できないことがある。
 途中の台地と遅い遷移を区別できない場合も示す。transition_count に遷移数と範囲を返す。
 条件外では広い区間と候補 candidate_details を参照する。多段波形は出現順のレベルと符号付き段差を返す。

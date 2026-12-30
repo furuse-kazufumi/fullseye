@@ -1,5 +1,17 @@
 {
   "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "波形超出 ADC 量程而被削平時，量得的高度取自紀錄中的平臺。請用 clip_limits 指定飽和上下限電壓。",
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "量測週期時，每週期至少需要 8 個取樣點，且兩個位準的平臺各至少需要 3 個取樣點。",
-  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "上升和下降時間合計至少占脈寬的一半。脈寬和占空比的點估計誤差可能超過 5%。請依區間判斷。"
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "上升和下降時間合計至少占脈寬的一半。脈寬和占空比的點估計誤差可能超過 5%。請依區間判斷。",
+  "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "疑似中間平台持續了 {value} 個取樣點。請提高取樣率以區分中間平台和慢邊緣。",
+  "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "最短平坦區段有 {value} 個取樣點。請在每個平坦區段至少擷取 {limit} 個點。",
+  "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "某個邊緣的時間是相鄰較短平坦區段的 {value:.3g} 倍。請延長每個位準的維持時間。",
+  "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.": "量得的振鈴為階躍幅度的 {value:.3%}。請將振鈴降至 {limit:.3%} 或更低。",
+  "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.": "量得的基線漂移為階躍幅度的 {value:.3%}。請獨立量測基線。",
+  "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.": "量得的平坦區段雜訊為階躍幅度的 {value:.3%}。請將雜訊降至 {limit:.3%} 或更低。",
+  "The record supports {lower} to {upper} transitions. Sample faster to resolve the count.": "這筆記錄支持 {lower} 至 {upper} 次轉換。請提高取樣率以確定轉換次數。",
+  "Within the two-level measurement conditions. The shortest flat part has {value} samples. Use the reported intervals.": "這筆記錄符合雙位準量測條件。最短平坦區段有 {value} 個取樣點。請使用回傳的區間。",
+  "The evidence for two sustained levels is incomplete. Capture both flat parts of a complete pulse.": "證據不足以確認兩個持續位準。請擷取包含兩個平坦區段的完整脈衝。",
+  "The record has about {value:.3g} samples per period. Capture at least {limit} samples per period.": "這筆記錄每週期約有 {value:.3g} 個取樣點。請在每個週期至少擷取 {limit} 個點。",
+  "The number of sustained levels found is {value}. Capture a complete two-level pulse.": "這筆記錄確認了 {value} 個持續位準。請擷取一個完整的雙位準脈衝。",
+  "Outside the two-level measurement conditions.": "這筆記錄超出雙位準量測條件。"
 }

@@ -20,10 +20,12 @@ _PROVISIONAL = ("overshoot", "undershoot", "rise_settling_time", "fall_settling_
 _MIN_PERIOD_SAMPLES = 8
 _MIN_FLAT_SAMPLES = 10
 _MAX_PLATEAU_NOISE = .05
+_MIN_NORMALIZED_STEP = 1e-12
 _DWELL_CONFIDENCE_MULTIPLIER = 2.7
 _EDGE_PERIOD_GUIDANCE = "Period measurement needs at least 8 samples per period and 3 flat samples at each level."
 _EDGE_WIDTH_GUIDANCE = ("The edges take at least half the pulse width. The width and duty point estimates can "
                         "be off by more than 5%. Use their intervals to decide.")
+_OUTSIDE_CONDITIONS = "Outside the two-level measurement conditions."
 
 
 @lru_cache(maxsize=256)
@@ -457,11 +459,16 @@ def _unresolved_cycle(*, sampling=None):
                   f"Capture at least {_MIN_PERIOD_SAMPLES} samples per period at about {minimum_rate:.5g} Hz or higher.")
         fields += ("frequency",)
         diagnostics = dict(samples_per_period=float(samples), minimum_sample_rate_hz=float(minimum_rate))
+    assessment = _wave_assessment(None, None, None, None, None, None, None, None)
+    if sampling is not None:
+        detail = msg("The record has about {value:.3g} samples per period. Capture at least "
+                     "{limit} samples per period.", value=samples, limit=_MIN_PERIOD_SAMPLES)
+        assessment["notice"] = f"{msg(_OUTSIDE_CONDITIONS)} {detail}"
     return dict(shape="unresolved periodic waveform", reason=reason, transitions=0,
                 levels=[], edges=[], plateau_noise={}, repeatability={}, provisional=list(_PROVISIONAL),
                 cautions=dict(period=msg(_EDGE_PERIOD_GUIDANCE)),
                 unavailable={name: reason for name in fields}, **dict.fromkeys(fields), **diagnostics,
-                **_wave_assessment(None, None, None, None, None, None, None, None, measured=False))
+                **assessment)
 
 
 def _ramp(t, z, start, end, noise, code):
@@ -532,37 +539,62 @@ def _runs(mask):
     return zip(changes[::2], changes[1::2], strict=True)
 
 
+_CONDITION_NOTICES = {
+    "shelf": "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.",
+    "two_levels": "The number of sustained levels found is {value}. Capture a complete two-level pulse.",
+    "short_flat": "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.",
+    "ringing": "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.",
+    "slow_edge": "An edge longer than its shorter flat part measures {value:.3g} times that part. "
+                 "Increase the time spent at each level.",
+    "baseline_drift": "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.",
+    "noise": "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.",
+}
+
+
+def _wave_notice(conditions, count_range, within):
+    """Give one action for the observed record. / 観測した記録に対して次の操作を一つ示す。"""
+    if within:
+        return msg("Within the two-level measurement conditions. The shortest flat part has {value} samples. "
+                   "Use the reported intervals.", value=conditions["short_flat"]["value"])
+    prefix = msg(_OUTSIDE_CONDITIONS)
+    for key, template in _CONDITION_NOTICES.items():
+        item = conditions[key]
+        if item["met"] is False:
+            return f'{prefix} {msg(template, value=item["value"], limit=item["limit"])}'
+    if count_range["lower"] != count_range["upper"]:
+        detail = msg("The record supports {lower} to {upper} transitions. Sample faster to resolve the count.", **count_range)
+    else:
+        detail = msg("The evidence for two sustained levels is incomplete. Capture both flat parts of a complete pulse.")
+    return f"{prefix} {detail}"
+
+
 def _wave_assessment(count, levels, flat, edge_ratio, ringing, drift, noise, shelf, *,
-                     measured=True, ambiguous_shelf=False, upper=None, lower=None, drift_limit=None):
+                     ambiguous_shelf=False, upper=None, lower=None, drift_limit=None,
+                     flat_uncertainty=0., edge_lower=None):
     """Describe the observed limits and the plausible count. / 観測した限界と遷移数の範囲を記す。"""
     drift_limit = noise if drift_limit is None else drift_limit
+    ring_limit = max(noise, _MAX_PLATEAU_NOISE) if noise is not None else None
     conditions = {
         "two_levels": dict(met=None if levels is None else levels == 2, value=levels, limit=2, unit="levels"),
-        "short_flat": dict(met=None if flat is None else bool(flat >= _MIN_FLAT_SAMPLES),
+        "short_flat": dict(met=None if flat is None else bool(flat + flat_uncertainty >= _MIN_FLAT_SAMPLES),
                            value=flat, limit=_MIN_FLAT_SAMPLES, unit="samples"),
-        "slow_edge": dict(met=None if edge_ratio is None else bool(edge_ratio <= 1),
+        "slow_edge": dict(met=None if edge_ratio is None else bool((edge_ratio if edge_lower is None else edge_lower) <= 1),
                           value=edge_ratio, limit=1., unit="edge/shorter flat"),
-        "ringing": dict(met=bool(ringing == 0) if measured else None, value=ringing,
-                        limit=0., unit="fraction of step"),
-        "baseline_drift": dict(met=bool(drift <= drift_limit) if measured else None, value=drift,
+        "ringing": dict(met=None if ringing is None else bool(ringing <= ring_limit), value=ringing,
+                        limit=ring_limit, unit="fraction of step"),
+        "baseline_drift": dict(met=None if drift is None else bool(drift <= drift_limit), value=drift,
                                limit=drift_limit, unit="fraction of step"),
         "noise": dict(met=None if noise is None else bool(noise <= _MAX_PLATEAU_NOISE),
                       value=noise, limit=_MAX_PLATEAU_NOISE, unit="fraction of step"),
-        "shelf": dict(met=not shelf if measured else None, value=shelf, limit=0, unit="samples",
+        "shelf": dict(met=None if shelf is None else not shelf, value=shelf, limit=0, unit="samples",
                       ambiguous_with_slow_edge=ambiguous_shelf),
     }
+    if edge_lower is not None:
+        conditions["short_flat"]["uncertainty"] = flat_uncertainty
+        conditions["slow_edge"]["lower"] = edge_lower
     count_range = dict(value=count, lower=count if lower is None else int(lower), upper=count if upper is None else int(upper))
-    findings = [label for key, label in (
-        ("two_levels", "two sustained levels are not established"), ("short_flat", "short flat part"),
-        ("slow_edge", "edge longer than its shorter flat part"), ("ringing", "ringing"),
-        ("baseline_drift", "baseline drift"), ("noise", "plateau noise above the limit"),
-        ("shelf", "possible shelf or slow edge" if ambiguous_shelf else "intermediate shelf"),
-    ) if conditions[key]["met"] is False]
-    if count_range["lower"] != count_range["upper"]:
-        findings.append("uncertain transition count")
-    within = not findings and all(item["met"] is True for item in conditions.values())
-    notice = ("Within the two-level measurement conditions." if within else
-              "Outside the two-level measurement conditions: " + ", ".join(findings or ["incomplete evidence"]) + ".")
+    within = count_range["lower"] == count_range["upper"] and all(item["met"] is True for item in conditions.values())
+    notice = _wave_notice(conditions, count_range, within)
     return dict(within_contract=within, conditions=conditions, notice=notice, transition_count=count_range)
 
 
@@ -600,7 +632,7 @@ def _short_shelf(z, low, high, noise, adc):
     return shelf, count
 
 
-def _two_level_assessment(t, z, starts, stops, left, right, edges, centres, noise, rough, adc, ringing):
+def _two_level_assessment(t, z, starts, stops, left, right, edges, centres, noise, rough, adc, ringing, *, step_supported):
     """Measure each limit on the sampled plateaus and transitions. / 標本化された台地と遷移で各限界を測る。"""
     sample = np.arange(z.size)
     usable = np.array([edge is not None and edge[0] is not None and edge[2] is not None for edge in edges])
@@ -618,7 +650,8 @@ def _two_level_assessment(t, z, starts, stops, left, right, edges, centres, nois
     flat = np.maximum(0, flat_stop - flat_start)
     # The thresholds leave roughly a sample of endpoint ambiguity at a noisy or quantized edge.
     # 雑音や量子化がある遷移では台地端に約一標本の曖昧さがある。
-    slack = min(2, 15 * max(noise, adc))
+    slack = min(2, 15 * max(noise, adc)) if step_supported else (
+        min(2 * _MIN_NORMALIZED_STEP, 15 * max(noise, adc)) / _MIN_NORMALIZED_STEP)
     shortest = np.minimum(flat[:-1], flat[1:])
     ratio = (last - first) / np.maximum(1, shortest)
     slow = float(np.max(np.maximum(0., last - first - slack) / np.maximum(1, shortest + slack), initial=0.))
@@ -631,22 +664,20 @@ def _two_level_assessment(t, z, starts, stops, left, right, edges, centres, nois
     count = sum(edge is not None for edge in edges)
     # An extra excursion must reach across the midpoint band to compete with a full transition.
     # 余分な逸脱を遷移の候補とするには、中点の帯域を越える必要がある。
-    extreme = np.abs(z - midpoint) > (max(.10, adc) if ringing else min(.29, max(.18, 3 * noise, adc)))
+    count_unit = 1. if step_supported else _MIN_NORMALIZED_STEP
+    count_band = max(.10 * count_unit, adc) if ringing else min(.29 * count_unit, max(.18 * count_unit, 3 * noise, adc))
+    extreme = np.abs(z - midpoint) > count_band
     states = z[extreme] > midpoint
     extra = max(0, np.count_nonzero(states[1:] != states[:-1]) - count)
-    short_returns = np.count_nonzero(flat[1:-1] < _MIN_FLAT_SAMPLES) if ringing or noise > .07 else 0
+    short_returns = np.count_nonzero(flat[1:-1] < _MIN_FLAT_SAMPLES) if ringing or noise > .07 * count_unit else 0
     lower = count - 2 * min(count // 2, short_returns)
-    measured_flat = int(flat.min())
-    assessment = _wave_assessment(count, 1 + int(low != high),
-                                  measured_flat + slack,
-                                  slow, float(ringing), drift, float(noise), shelf, ambiguous_shelf=bool(shelf),
+    assessment = _wave_assessment(count, 1 + int(low != high), int(flat.min()), float(ratio.max(initial=0.)),
+                                  float(ringing) if step_supported else None, drift if step_supported else None,
+                                  float(noise) if step_supported else None, shelf, ambiguous_shelf=bool(shelf),
                                   lower=lower, upper=max(len(edges), count + extra) + shelves,
-                                  drift_limit=float(drift_noise))
-    assessment["conditions"]["short_flat"]["value"] = measured_flat
-    assessment["conditions"]["short_flat"]["uncertainty"] = float(slack)
-    assessment["conditions"]["slow_edge"]["value"] = float(ratio.max(initial=0.))
-    assessment["conditions"]["slow_edge"]["lower"] = slow
-    return assessment
+                                  drift_limit=float(drift_noise) if step_supported else None,
+                                  flat_uncertainty=float(slack), edge_lower=slow)
+    return assessment, drift
 
 
 class _Dwell(NamedTuple):
@@ -1187,7 +1218,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
 
     Pass increasing (seconds, level) pairs. The timing conditions require two sustained levels.
     Each flat part has at least 10 samples. Each edge is no longer than the shorter neighboring
-    flat part. The destination does not ring and baseline drift is no larger than the noise.
+    flat part. Ringing after the edge must be no larger than the greater of the noise and
+    5% of the step. Baseline drift must be no larger than the noise.
     ADC quantization and noise up to 5% of the step are supported, as are unequal rise and fall
     times, unequal dwell lengths and edges shorter than a sample interval.
 
@@ -1197,7 +1229,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     Supply adc_step and clip_limits in the input's value units when known.
 
     Read within_contract, conditions and notice. Each condition lists met, the measured value,
-    limit and unit. A null met means the check lacks evidence. These are checks on the sampled
+    limit and unit. The notice gives a measured value when available and one next step.
+    A null met means the check lacks evidence. These are checks on the sampled
     trace. Ringing, small shelves and drift can be hidden by noise or sampling. A possible shelf
     can be indistinguishable from a slow edge. Read transition_count for the count and range.
     Outside the timing conditions, read the wider intervals and any candidate_details. Ordered
@@ -1208,12 +1241,13 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     A record without two supported levels can raise ValueError.
 
     入力は増加する時刻（秒）とレベル。時間計測の対象は持続する二つのレベル。各平坦部に10標本以上あり、
-    各遷移は前後の短い方の平坦部以下で、遷移後のリンギングがなく、基線変動は雑音以下。
+    各遷移は前後の短い方の平坦部以下。遷移後のリンギングは雑音と段差の5%の大きい方以下で、基線変動は雑音以下。
     ADC の量子化、段差の5%までの雑音、立上りと立下りや滞留長の違い、1標本間隔未満の遷移も対象。
     立上りと立下りは段差の10–90%と90–10%、幅と周期は50%交点で測り、デューティは幅と周期の比。
     正の遷移時間を識別できない場合は区間の下限をゼロとする。完全な単発負パルスでも幅を測れるが周期は未取得。
     既知の ADC 刻みと飽和端は入力と同じ単位で adc_step と clip_limits に指定する。
     within_contract、conditions、notice を参照する。各条件には判定 met、測定値、基準値、単位を返す。
+    notice には測定できた値と次の手順を一つ示す。
     証拠が不足する条件では met は null。リンギング、途中の台地、基線変動は雑音や標本化で識別できないことがある。
     途中の台地と遅い遷移を区別できない場合も示す。transition_count に遷移数と範囲を返す。
     条件外では広い区間と候補 candidate_details を参照する。多段波形は出現順のレベルと符号付き段差を返す。
@@ -1493,7 +1527,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
             edge_data.append(None)
             continue
         swing = after[0] - before[0]
-        if abs(swing) <= max(3 * rough_noise, 1e-12):
+        if abs(swing) <= max(3 * rough_noise, _MIN_NORMALIZED_STEP):
             edges.append(None)
             edge_data.append(None)
             continue
@@ -1652,13 +1686,18 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     if low is None or high is None:
         unavailable["levels"] = "The record ends during a transition. Capture the missing destination dwell."
     centres = np.array([item[0] if item is not None else np.nan for item in per_dwell])
-    swing = max(float(np.ptp([item[0] for item in levels.values()])), 1e-12)
+    swing = float(np.ptp([item[0] for item in levels.values()]))
+    step_supported = swing > _MIN_NORMALIZED_STEP
+    # Keep sample-count checks in the working scale when the step is unresolved.
+    # 段差が未解像なら標本数の検査は作業スケールで行う。
+    swing = swing if step_supported else 1.
     plateau_noise = max(rough_noise, *(item[1] for item in levels.values())) / swing
-    assessment = _two_level_assessment(t, z / swing, starts, stops, left, right, edges, centres / swing,
-                                       plateau_noise, rough_noise / swing, code / (scale * swing), ringing)
+    assessment, drift = _two_level_assessment(t, z / swing, starts, stops, left, right, edges, centres / swing,
+                                              plateau_noise, rough_noise / swing, code / (scale * swing), ringing,
+                                              step_supported=step_supported)
     if not assessment["within_contract"]:
         conditions = assessment["conditions"]
-        error = float(scale * swing * (plateau_noise + conditions["baseline_drift"]["value"] + ringing) + code / 2)
+        error = float(scale * swing * (plateau_noise + drift + ringing) + code / 2)
         for level in (*bounds.values(), *(edge[key] for edge in observed_edges for key in ("from_level", "to_level"))):
             level["lower"] -= error
             level["upper"] += error

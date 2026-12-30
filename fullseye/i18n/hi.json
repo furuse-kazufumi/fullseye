@@ -1,5 +1,17 @@
 {
   "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "ADC की सीमा से बाहर तरंग कटकर समतल हो जाए तो ऊँचाई रिकॉर्ड के उस समतल भाग से मापी जाती है। सीमा के वोल्टेज clip_limits में दें।",
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "आवर्तकाल मापने के लिए हर आवर्त में कम से कम 8 नमूने और दोनों स्तरों के समतल भागों में कम से कम 3 नमूने चाहिए।",
-  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "चढ़ने और गिरने का कुल समय पल्स की चौड़ाई का कम से कम आधा है। चौड़ाई और ड्यूटी अनुपात के बिंदु अनुमानों में 5% से अधिक त्रुटि हो सकती है। निर्णय के लिए अंतराल देखें।"
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "चढ़ने और गिरने का कुल समय पल्स की चौड़ाई का कम से कम आधा है। चौड़ाई और ड्यूटी अनुपात के बिंदु अनुमानों में 5% से अधिक त्रुटि हो सकती है। निर्णय के लिए अंतराल देखें।",
+  "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "संभावित मध्य समतल भाग में {value} नमूने हैं। इसे धीमे किनारे से अलग पहचानने के लिए नमूनाकरण दर बढ़ाएँ।",
+  "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "सबसे छोटे समतल भाग में {value} नमूने हैं। हर समतल भाग में कम से कम {limit} नमूने लें।",
+  "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "एक किनारे की अवधि उसके बगल के छोटे समतल भाग की अवधि की {value:.3g} गुनी है। हर स्तर पर ठहराव का समय बढ़ाएँ।",
+  "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.": "मापी गई रिंगिंग स्तरांतर की {value:.3%} है। रिंगिंग को {limit:.3%} या उससे कम करें।",
+  "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.": "आधाररेखा का मापा गया बहाव स्तरांतर का {value:.3%} है। आधाररेखा का अलग से मापन करें।",
+  "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.": "समतल भाग में मापा गया शोर स्तरांतर का {value:.3%} है। शोर को {limit:.3%} या उससे कम करें।",
+  "The record supports {lower} to {upper} transitions. Sample faster to resolve the count.": "रिकॉर्ड में {lower} से {upper} संक्रमण संभव हैं। सही संख्या जानने के लिए नमूनाकरण दर बढ़ाएँ।",
+  "Within the two-level measurement conditions. The shortest flat part has {value} samples. Use the reported intervals.": "दो स्तरों के मापन की शर्तें पूरी हैं। सबसे छोटे समतल भाग में {value} नमूने हैं। दिए गए अंतरालों का उपयोग करें।",
+  "The evidence for two sustained levels is incomplete. Capture both flat parts of a complete pulse.": "दो स्थिर स्तरों की पुष्टि के लिए पर्याप्त साक्ष्य नहीं हैं। दोनों समतल भागों वाला पूरा पल्स रिकॉर्ड करें।",
+  "The record has about {value:.3g} samples per period. Capture at least {limit} samples per period.": "रिकॉर्ड में प्रति आवर्त लगभग {value:.3g} नमूने हैं। प्रति आवर्त कम से कम {limit} नमूने लें।",
+  "The number of sustained levels found is {value}. Capture a complete two-level pulse.": "रिकॉर्ड में {value} स्थिर स्तरों की पुष्टि हुई है। दो स्तरों वाला पूरा पल्स रिकॉर्ड करें।",
+  "Outside the two-level measurement conditions.": "रिकॉर्ड दो स्तरों के मापन की शर्तों के बाहर है।"
 }

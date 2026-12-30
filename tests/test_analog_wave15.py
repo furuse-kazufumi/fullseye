@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import fullseye as fs
+from fsi18n import get_language
 
 
 @pytest.mark.parametrize("samples", [9, 10])
@@ -63,6 +64,76 @@ def test_ringing_reports_noise_and_ambiguous_crossing_count():
     assert interval["lower"] < interval["upper"]
 
 
+def test_weak_ringing_keeps_normal_width_interval():
+    time = np.arange(195.)
+    level = np.interp(time, [34, 38, 127, 133], [-1., 2., 2., -1.])
+    age = np.maximum(0., time - 38)
+    code = .01
+    signal = np.rint((level + .08 * np.exp(-age / 13) * np.sin(2 * np.pi * age / 8)) / code) * code
+    result = fs.waveform_edges((time, signal), adc_step=code)
+    ringing = result["conditions"]["ringing"]
+    assert 0 < ringing["value"] < ringing["limit"] == .05
+    assert ringing["met"] is True
+    assert result["within_contract"] is True
+    width = result["width"]
+    assert width["lower"] <= 94 <= width["upper"]
+    assert width["upper"] - width["lower"] < .6
+
+
+@pytest.mark.parametrize(("gain", "offset"), [(1., 0.), (1., 1e12), (1e-16, 0.), (1e-320, 0.)])
+def test_condition_fractions_use_the_resolved_step(gain, offset):
+    time = np.arange(150.)
+    signal = np.interp(time, [26.2, 29.8, 86.9, 91.1], [-1., 1., 1., -1.])
+    result = fs.waveform_edges((time, offset + gain * signal))
+    assert result["within_contract"] is True
+    assert result["low"]["value"] == offset - gain
+    assert result["high"]["value"] == offset + gain
+    for key in ("noise", "ringing"):
+        assert result["conditions"][key]["value"] == 0.
+        assert result["conditions"][key]["limit"] == .05
+
+
+@pytest.mark.parametrize(("gain", "offset"), [(1., 0.), (1., 1e12), (1e-250, 0.)])
+def test_truncated_record_with_one_plateau_has_no_step_fractions(gain, offset):
+    time = np.arange(70.)
+    signal = np.clip((time - 30) / 31, 0, 1) + np.random.default_rng(29).normal(0, .02, time.size)
+    result = fs.waveform_edges((time, offset + gain * signal))
+    assert result["shape"] == "truncated pulse"
+    assert result["transitions"] == 0
+    assert not result["within_contract"]
+    assert result["conditions"]["two_levels"]["value"] == 1
+    for key in ("noise", "ringing", "baseline_drift"):
+        assert result["conditions"][key]["met"] is None
+        assert result["conditions"][key]["value"] is None
+
+
+@pytest.mark.parametrize("step", [0., np.spacing(1.)])
+def test_no_resolvable_step_is_refused(step):
+    time = np.arange(200.)
+    with pytest.raises(ValueError, match="constant record"):
+        fs.waveform_edges((time, 1 + step * (time >= 70)))
+
+
+@pytest.mark.parametrize(("lang", "action"), [
+    ("en", "Capture at least 10 samples"),
+    ("ja", "少なくとも10標本"),
+    ("zh", "至少采集 10 个点"),
+    ("tw", "至少擷取 10 個點"),
+    ("ko", "샘플을 10개 이상 수집"),
+    ("de", "mindestens 10 Abtastwerte"),
+    ("hi", "कम से कम 10 नमूने"),
+])
+def test_short_flat_notice_gives_measured_length_and_action(monkeypatch, lang, action):
+    monkeypatch.setenv("FULLSEYE_LANG", lang)
+    assert get_language() == lang
+    time = np.arange(71.)
+    signal = np.where((time >= 27) & (time < 33), 1.25, -2.25)
+    result = fs.waveform_edges((time, signal))
+    assert result["conditions"]["short_flat"]["value"] == 6
+    assert not result["within_contract"]
+    assert "6" in result["notice"] and action in result["notice"]
+
+
 def test_drift_and_high_noise_keep_a_complete_pulse():
     time = np.arange(450.)
     truth = np.interp(time, [125, 129, 306, 313], [-3., -1., -1., -3.])
@@ -75,4 +146,5 @@ def test_drift_and_high_noise_keep_a_complete_pulse():
     loud = truth + np.random.default_rng(74103).normal(0, .16, time.size)
     result = fs.waveform_edges((time, loud))
     assert result["conditions"]["noise"]["met"] is False
+    assert result["conditions"]["ringing"]["limit"] == result["conditions"]["noise"]["value"] > .05
     assert result["width"]["lower"] <= 182.5 <= result["width"]["upper"]

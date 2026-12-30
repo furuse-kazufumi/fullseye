@@ -24,12 +24,14 @@ Supply `adc_step` in the trace's value units when the resolution is known. Other
 ADC の刻みが既知なら測定値と同じ単位で `adc_step` を指定する。省略時は観測した ADC コードに共通する刻みを探す。近接するコードは同じレベルに属し得る。別のレベルには遷移で説明できない持続的な滞留が必要。正の立上り・立下り時間を識別できない場合、区間の下限はゼロになる。完全な単発負パルスの幅は立下りと立上りの中点間で測る。持続レベルのない三角波や鋸歯状波には適用できない。
 
 Timing is supported for two sustained levels with at least 10 samples in each flat part.
-Each edge must be no longer than the shorter of its neighboring flats. The destination must
-have no ringing, and baseline drift must be no larger than the noise. ADC quantization,
+Each edge must be no longer than the shorter of its neighboring flats. Ringing after the edge
+must be no larger than the greater of the noise and 5% of the step. Baseline drift must be no
+larger than the noise. ADC quantization,
 noise up to 5% of the step, unequal rise and fall times, unequal flat lengths, and edges
 shorter than one sample interval are supported.
 
-Read `within_contract` and `notice` first. Each entry in `conditions` gives `met`, the sampled
+Read `within_contract` and `notice` first. The notice gives a measured value when available
+and one next step. Each entry in `conditions` gives `met`, the sampled
 `value`, the `limit` and `unit`. The flat length and edge ratio can have sampling allowances.
 A null `met` means the check lacks evidence. A short intermediate shelf can be indistinguishable
 from a slow edge. `transition_count` reports the estimated count and its plausible lower and
@@ -38,10 +40,11 @@ and `edges`, including any fits in `candidate_details`. Outside the conditions, 
 intervals for the available quantities. A lone pulse has no repeat period in the record.
 
 時間計測は持続する二状態が対象。各平坦部に10標本以上あり、各遷移は前後の短い方の平坦部以下で、
-遷移後のリンギングがなく、基線変動は雑音以下であること。ADC の量子化、段差の5%までの雑音、
+遷移後のリンギングは雑音と段差の5%の大きい方以下で、基線変動は雑音以下であること。ADC の量子化、段差の5%までの雑音、
 立上りと立下りや平坦部の長さの違い、1標本間隔未満の遷移も対象。
 
-まず `within_contract` と `notice` を確認する。`conditions` は条件ごとの判定 `met`、測定値、
+まず `within_contract` と `notice` を確認する。`notice` には測定できた値と次の手順を一つ示す。
+`conditions` は条件ごとの判定 `met`、測定値、
 基準値と単位を返す。平坦部の長さと遷移長の比には標本化の幅を見込む。証拠不足の場合は `met` が null。
 短い中間台地は緩やかな遷移と区別できないことがある。`transition_count` は推定数とその範囲を示す。
 多段波形は `levels` と `edges` に出現順のレベルと符号付き段差を返し、競合する候補は `candidate_details`

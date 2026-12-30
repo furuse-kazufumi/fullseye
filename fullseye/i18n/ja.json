@@ -40,5 +40,17 @@
   "; close names: {names}": "。近い名前: {names}",
   "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使います。ADC 飽和端の電圧を clip_limits で指定してください。",
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要です。",
-  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "立上り・立下り時間の合計がパルス幅の半分以上です。幅・デューティの点推定値の誤差が5%を超えることがあります。判定には区間を使ってください。"
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "立上り・立下り時間の合計がパルス幅の半分以上です。幅・デューティの点推定値の誤差が5%を超えることがあります。判定には区間を使ってください。",
+  "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "中間台地の候補は{value}標本続いています。遅い遷移と区別するため、標本化周波数を上げてください。",
+  "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "最短の平坦部は{value}標本です。各平坦部を少なくとも{limit}標本で記録してください。",
+  "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "遷移時間は前後の短い方の平坦部の{value:.3g}倍です。各レベルの滞留時間を延ばしてください。",
+  "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.": "測定したリンギングは段差の{value:.3%}です。リンギングを{limit:.3%}以下に抑えてください。",
+  "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.": "測定した基線変動は段差の{value:.3%}です。基線を別途測定してください。",
+  "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.": "測定した平坦部の雑音は段差の{value:.3%}です。雑音を{limit:.3%}以下に抑えてください。",
+  "The record supports {lower} to {upper} transitions. Sample faster to resolve the count.": "遷移数は{lower}回から{upper}回の範囲です。回数を確かめるため、標本化周波数を上げてください。",
+  "Within the two-level measurement conditions. The shortest flat part has {value} samples. Use the reported intervals.": "二状態の計測条件を満たしています。最短の平坦部は{value}標本です。報告された区間を参照してください。",
+  "The evidence for two sustained levels is incomplete. Capture both flat parts of a complete pulse.": "持続する二つのレベルを確認するには証拠が不足しています。両方の平坦部を含むパルス全体を記録してください。",
+  "The record has about {value:.3g} samples per period. Capture at least {limit} samples per period.": "この記録は1周期あたり約{value:.3g}標本です。1周期あたり少なくとも{limit}標本で記録してください。",
+  "The number of sustained levels found is {value}. Capture a complete two-level pulse.": "この記録で確認できた持続レベルは{value}個です。二つのレベルを含むパルス全体を記録してください。",
+  "Outside the two-level measurement conditions.": "二状態の計測条件から外れています。"
 }

@@ -1,5 +1,17 @@
 {
   "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "파형이 ADC 입력 범위를 벗어나 잘리면 기록에 남은 평탄부를 기준으로 높이를 구합니다. 포화 한계 전압은 clip_limits로 지정하세요.",
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "주기 측정에는 주기당 샘플이 최소 8개, 두 레벨의 평탄부에 각각 샘플이 최소 3개 필요합니다.",
-  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "상승과 하강 시간의 합이 펄스 폭의 절반 이상입니다. 펄스 폭과 듀티비의 점 추정 오차가 5%를 넘을 수 있습니다. 판단에는 구간을 사용하세요."
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "상승과 하강 시간의 합이 펄스 폭의 절반 이상입니다. 펄스 폭과 듀티비의 점 추정 오차가 5%를 넘을 수 있습니다. 판단에는 구간을 사용하세요.",
+  "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "중간 평탄부로 보이는 구간에 샘플이 {value}개 있습니다. 느린 에지와 구분하려면 샘플링 속도를 높이세요.",
+  "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "가장 짧은 평탄 구간에 샘플이 {value}개 있습니다. 각 평탄 구간에서 샘플을 {limit}개 이상 수집하세요.",
+  "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "에지 길이가 인접한 짧은 평탄 구간의 {value:.3g}배입니다. 각 레벨의 유지 시간을 늘리세요.",
+  "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.": "측정된 링잉이 계단 높이의 {value:.3%}입니다. 링잉을 {limit:.3%} 이하로 줄이세요.",
+  "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.": "측정된 기준선 드리프트가 계단 높이의 {value:.3%}입니다. 기준선을 별도로 측정하세요.",
+  "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.": "측정된 평탄 구간의 잡음이 계단 높이의 {value:.3%}입니다. 잡음을 {limit:.3%} 이하로 줄이세요.",
+  "The record supports {lower} to {upper} transitions. Sample faster to resolve the count.": "기록에서 가능한 전이 횟수는 {lower}~{upper}회입니다. 전이 횟수를 확인하려면 샘플링 속도를 높이세요.",
+  "Within the two-level measurement conditions. The shortest flat part has {value} samples. Use the reported intervals.": "두 레벨 측정 조건을 충족합니다. 가장 짧은 평탄 구간에 샘플이 {value}개 있습니다. 보고된 구간을 사용하세요.",
+  "The evidence for two sustained levels is incomplete. Capture both flat parts of a complete pulse.": "두 개의 유지 레벨을 확인할 근거가 부족합니다. 양쪽 평탄 구간을 포함한 펄스 전체를 기록하세요.",
+  "The record has about {value:.3g} samples per period. Capture at least {limit} samples per period.": "이 기록에는 주기당 샘플이 약 {value:.3g}개 있습니다. 주기당 샘플을 {limit}개 이상 수집하세요.",
+  "The number of sustained levels found is {value}. Capture a complete two-level pulse.": "기록에서 유지되는 레벨이 {value}개 확인되었습니다. 두 레벨이 모두 포함된 펄스 전체를 기록하세요.",
+  "Outside the two-level measurement conditions.": "두 레벨 측정 조건을 벗어났습니다."
 }

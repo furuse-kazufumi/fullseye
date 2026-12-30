@@ -1,5 +1,17 @@
 {
   "Clipping outside the ADC range gives the recorded plateau height. Pass the rail voltages as clip_limits.": "波形超出 ADC 量程而被削平时，测得的高度取自记录中的平台。请用 clip_limits 指定饱和上下限电压。",
   "Period measurement needs at least 8 samples per period and 3 flat samples at each level.": "测量周期时，每周期至少需要 8 个采样点，且两个电平的平台各至少需要 3 个采样点。",
-  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "上升和下降时间之和至少占脉宽的一半。脉宽和占空比的点估计误差可能超过 5%。请依据区间作判断。"
+  "The edges take at least half the pulse width. The width and duty point estimates can be off by more than 5%. Use their intervals to decide.": "上升和下降时间之和至少占脉宽的一半。脉宽和占空比的点估计误差可能超过 5%。请依据区间作判断。",
+  "A possible shelf spans {value} samples. Sample faster to distinguish it from a slow edge.": "疑似中间平台持续了 {value} 个采样点。请提高采样率以区分中间平台和慢边沿。",
+  "The shortest flat part has {value} samples. Capture at least {limit} samples on each flat part.": "最短平坦段有 {value} 个采样点。请在每个平坦段至少采集 {limit} 个点。",
+  "An edge longer than its shorter flat part measures {value:.3g} times that part. Increase the time spent at each level.": "一个边沿的时长是相邻较短平坦段的 {value:.3g} 倍。请延长每个电平的保持时间。",
+  "Measured ringing is {value:.3%} of the step. Reduce ringing to {limit:.3%} or less.": "测得振铃为阶跃幅度的 {value:.3%}。请将振铃降至 {limit:.3%} 或更低。",
+  "Measured baseline drift is {value:.3%} of the step. Measure the baseline independently.": "测得基线漂移为阶跃幅度的 {value:.3%}。请单独测量基线。",
+  "Measured plateau noise is {value:.3%} of the step. Reduce noise to {limit:.3%} or less.": "测得平坦段噪声为阶跃幅度的 {value:.3%}。请将噪声降至 {limit:.3%} 或更低。",
+  "The record supports {lower} to {upper} transitions. Sample faster to resolve the count.": "记录支持 {lower} 至 {upper} 次跳变。请提高采样率以确定跳变次数。",
+  "Within the two-level measurement conditions. The shortest flat part has {value} samples. Use the reported intervals.": "记录符合双电平测量条件。最短平坦段有 {value} 个采样点。请使用报告的区间。",
+  "The evidence for two sustained levels is incomplete. Capture both flat parts of a complete pulse.": "证据不足以确认两个持续电平。请采集包含两个平坦段的完整脉冲。",
+  "The record has about {value:.3g} samples per period. Capture at least {limit} samples per period.": "这条记录每周期约有 {value:.3g} 个采样点。请在每个周期至少采集 {limit} 个点。",
+  "The number of sustained levels found is {value}. Capture a complete two-level pulse.": "这条记录确认了 {value} 个持续电平。请采集一个完整的双电平脉冲。",
+  "Outside the two-level measurement conditions.": "记录超出双电平测量条件。"
 }
