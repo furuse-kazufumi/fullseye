@@ -36,7 +36,7 @@ TROUBLESHOOTING_IDS = (
     "console_encoding", "long_path", "unicode_space_path", "onedrive_known_folders",
     "store_python", "conda_pythonw", "python_path", "multiple_python", "pip_target",
     "native_dll", "antivirus_lock", "powershell_policy", "proxy_certificate",
-    "write_permission", "high_dpi", "cuda_driver", "smartscreen",
+    "write_permission", "high_dpi", "cuda_driver", "smartscreen", "read_image_grey",
 )
 
 
@@ -399,6 +399,14 @@ def collect(*, env: Optional[dict[str, str]] = None, executable: Optional[str] =
         "Verify the download's source and hash, then use Properties > Unblock for that file only; do not disable SmartScreen.",
         commands["smartscreen"] if windows else (),
     ))
+    findings.append(_item(
+        "read_image_grey", "info", "read_image colour-to-grey rounding",
+        "For 8-bit RGB PNG, OpenCV truncates and Pillow rounds. They can differ by one level (1/255). "
+        "For YCbCr JPEG, OpenCV reads decoded Y directly while Pillow converts clipped RGB after chroma "
+        "reconstruction. The observed gap was 25 levels on RGB noise and 42 on a saturated palette. "
+        "Direct Y was closer to the original grey on the palette and colour swatches.",
+        _EN_FIX["read_image_grey"],
+    ))
     result: dict[str, Any] = {"schema": 1, "python": {"executable": exe, "version": sys.version.split()[0]},
                               "findings": findings, "setup_environment": _setup_environment()}
     if include_sdk:
@@ -411,6 +419,7 @@ def _has_failures(report: dict[str, Any]) -> bool:
 
 
 _EN_FIX = {
+    "read_image_grey": "Pass method='bt601' to read_image for floating-point grey conversion on both backends.",
     "console_encoding": "chcp 65001; $env:PYTHONUTF8='1' in the same PowerShell",
     "long_path": "Enable Windows long paths as Administrator and reboot; meanwhile use a short root such as $env:SystemDrive\\src",
     "unicode_space_path": "Quote paths as \"...\"; for an old DLL that still fails, make the venv at $env:USERPROFILE\\fullseye-venv",
@@ -432,6 +441,8 @@ _EN_FIX = {
 
 
 _JA_TEXT = {
+    "read_image_grey": ("read_image の濃淡変換での丸め",
+                        "read_image に method='bt601' を渡すと、両方の経路で浮動小数の濃淡変換を使います。"),
     "console_encoding": ("コンソールの文字エンコーディング", "chcp 65001; $env:PYTHONUTF8='1' を同じ PowerShell で実行"),
     "long_path": ("Windows の長いパスの対応", "管理者で Windows の「長いパスを有効にする」を有効化して再起動。急ぎなら $env:SystemDrive\\src のような短い場所へ置く"),
     "unicode_space_path": ("パス中の日本語または空白", "パスを常に \"...\" で引用。直らない古い DLL は $env:USERPROFILE\\fullseye-venv に venv を作る"),
@@ -464,6 +475,11 @@ def _checked_text(finding: dict[str, Any], lang: str) -> str:
         return finding["checked"]
     value = finding["checked"]
     ident = finding["id"]
+    if ident == "read_image_grey":
+        return ("8 bit の RGB PNG では OpenCV が切り捨て、Pillow が丸めるため、最大 1 階調 (1/255) ずれます。"
+                "YCbCr の JPEG では OpenCV は復号した輝度 Y を読み、Pillow は色差を復元して RGB を"
+                "クリップした後に濃淡へ変換します。合成 RGB ノイズで 25 階調、飽和色パレットで"
+                "42 階調の差が出ました。飽和色パレットと色票では Y が元の濃淡値に近くなりました。")
     prefix = {
         "console_encoding": "標準出力の文字エンコーディング: ",
         "long_path": "LongPathsEnabled=",

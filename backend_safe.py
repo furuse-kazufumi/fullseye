@@ -329,6 +329,103 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
     return ev
 
 
+#: Advice about a measurement that was computed as asked (clipped samples, connectivity). Not a fallback, so not in the
+#: ledger: ``fallbacks()``, ``fallback_counts()`` and strict calls never see it. / 劣化ではない注意。台帳には入れない。
+_ADVICE = deque(maxlen=256)
+_ADVICE_SEQ = 0
+
+
+def advice_mark() -> int:
+    """Position in the list of advice, for :func:`advice_since`. / 注意の一覧の現在位置。"""
+    return _ADVICE_SEQ
+
+
+def advice_since(mark: int) -> list:
+    """Advice of this thread after *mark*, as ``{"name", "kind", "notice"}``. / 印の後にこの糸で出た注意。"""
+    me = threading.get_ident()
+    with _LEDGER_LOCK:
+        return [dict(row) for seq, thread, row in _ADVICE if seq > mark and thread == me]
+
+
+def advise(name, kind, notice) -> None:
+    """Keep one advice row outside the ledger. / 注意を 1 件、台帳の外に残す。"""
+    global _ADVICE_SEQ
+    with _LEDGER_LOCK:
+        _ADVICE_SEQ += 1
+        _ADVICE.append((_ADVICE_SEQ, threading.get_ident(), {"name": name, "kind": kind, "notice": notice}))
+
+
+_COUNT_OPS = frozenset(("blob_count", "connect_and_holes", "count_obj", "cv_cc_count"))
+_CONNECTIVITY_8 = np.ones((3, 3), dtype=bool)
+_CONNECTIVITY_8.flags.writeable = False
+_CHECK_CONNECTIVITY_DOC = (
+    "既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、"
+    "4 連結と 8 連結の個数が異なる場合に両方を知らせる。"
+    " The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to"
+    " ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree."
+)
+
+
+@contextmanager
+def component_count_record(min_area=0):
+    """連結性の比較結果を受け取る。 / Collect both counts with an optional minimum area for notices."""
+    previous = getattr(_TL, "component_check", None)
+    counts = {}
+    _TL.component_check = (counts, min_area)
+    try:
+        yield counts
+    finally:
+        _TL.component_check = previous
+
+
+def _has_corner_contact(mask):
+    """辺でつながらない角接触を探す。 / Find opposing run ends that touch only at a corner."""
+    # 行の帯を順に調べ、最初の接触で止める。 / Scan successive row strips and stop at the first hit.
+    rows = mask.shape[0]
+    for start in range(0, rows - 1, 16):
+        end = min(start + 16, rows - 1)
+        upper, lower = mask[start:end], mask[start + 1:end + 1]
+        top_only, bottom_only = upper & ~lower, lower & ~upper
+        if ((top_only[:, :-1] & bottom_only[:, 1:]).any()
+                or (bottom_only[:, :-1] & top_only[:, 1:]).any()):
+            return True
+    return False
+
+
+def _check_component_count(mask, count, connectivity, name, *, labels=None):
+    """必要な場合だけ別の連結性で数える。 / Label with the other connectivity only if a corner can change the count."""
+    capture = getattr(_TL, "component_check", None)
+    if not _has_corner_contact(mask):
+        if capture is not None:
+            capture[0].update(count4=count, count8=count)
+        return
+    from scipy.ndimage import label
+
+    other_labels, other = label(mask, structure=None if connectivity == 8 else _CONNECTIVITY_8)
+    count4, count8 = (other, count) if connectivity == 8 else (count, other)
+    if capture is not None:
+        counts, min_area = capture
+        counts.update(count4=count4, count8=count8)
+    else:
+        min_area = 0
+    if count4 == count8:
+        return
+    if min_area:
+        other_kept = np.count_nonzero(np.bincount(other_labels.ravel())[1:] >= min_area)
+        del other_labels
+        if labels is None:
+            labels = label(mask, structure=_CONNECTIVITY_8 if connectivity == 8 else None)[0]
+        if np.count_nonzero(np.bincount(labels.ravel())[1:] >= min_area) == other_kept:
+            return
+    from fullseye.misfit import advise
+
+    advise(name, f"4-connected count is {count4}, 8-connected count is {count8}",
+                f"4 連結は {count4} 個、8 連結は {count8} 個です",
+                picture=mask, kind="connectivity",
+                returned=("The result uses the selected connectivity.", "指定の連結性で計測しています。"),
+                recovery=("Check how corner-touching parts should be counted.", "角で接する部品の数え方を確認してください。"))
+
+
 def _notice(name, text, *, slot="") -> None:
     """Warn once per *name* about an input whose result is NOT a fallback.
 
@@ -464,8 +561,10 @@ def last_fallback():
 
 
 def clear_fallbacks(reset_warnings: bool = False) -> None:
-    """Drop the ledger (call before a probe run). ``reset_warnings=True`` also lets
-    every op warn again once."""
+    """台帳を空にし、指定時は警告回数も初期化する。
+
+    Drop the ledger. ``reset_warnings=True`` also re-arms fallback and picture warnings.
+    """
     global _DROPPED
     with _LEDGER_LOCK:
         _EVENTS.clear()
@@ -475,9 +574,9 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
             _WARNED.clear()
             _NOTICED.clear()
     if reset_warnings:
-        misfit = sys.modules.get("fullseye.misfit")          # its per-line counts belong to the same reset
+        misfit = sys.modules.get("fullseye.misfit")
         if misfit is not None:
-            misfit._LINES.clear()
+            misfit._reset_warning_counts()
 
 
 def mark() -> int:
@@ -512,9 +611,9 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     The recorded name is *name* if given, else the op the facade is running
     (``current_op``), else the function's qualname.
     """
-    def w(v, a, b):
+    def w(v, a, b, **options):
         try:
-            out = fn(v, a, b)
+            out = fn(v, a, b, **options)
         except MissingDependencyError:   # fail-closed: no sort-valid stand-in for a missing library
             raise
         except Exception as e:           # noqa: BLE001 - the whole point is to record it

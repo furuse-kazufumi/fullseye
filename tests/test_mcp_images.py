@@ -406,6 +406,8 @@ def test_mcp_doc_token_counts_and_4k_scope_come_from_benchmark():
 # 5. パイプライン(段ごとの記録、失敗した段で止まる、型連鎖)                        #
 # --------------------------------------------------------------------------- #
 def test_pipeline_records_every_stage_and_returns_the_final_handle(cat, store):
+    from scipy.ndimage import label
+
     h = call_tool("fullseye_load_image", {"path": _sample()}, cat, store)["structuredContent"]["handle"]
     res = call_tool("fullseye_pipeline", {
         "handle": h,
@@ -416,7 +418,21 @@ def test_pipeline_records_every_stage_and_returns_the_final_handle(cat, store):
     assert [s["op"] for s in sc["stages"]] == ["gaussian", "otsu", "count_obj"]
     assert sc["completed"] == 3 and sc["stopped_at"] is None
     for s in sc["stages"]:
-        assert "verdict" in s and "stats" in s and s["degraded"] == []
+        assert "verdict" in s and "stats" in s
+    gaussian, threshold, count = sc["stages"]
+    assert gaussian["degraded"] == threshold["degraded"] == []
+    region = store.get(threshold["handle"])[1] > .5
+    labels4, count4 = label(region)
+    labels8, count8 = label(region, structure=np.ones((3, 3), bool))
+    assert count["connectivity"] == {"count4": count4, "count8": count8}
+    kept4 = np.count_nonzero(np.bincount(labels4.ravel())[1:] >= 20)
+    kept8 = np.count_nonzero(np.bincount(labels8.ravel())[1:] >= 20)
+    if kept4 == kept8:
+        assert count["degraded"] == []
+    else:
+        (event,) = count["degraded"]
+        assert event["source"] == "measurement"
+        assert f"4-connected count is {count4}, 8-connected count is {count8}" in event["notice"]["en"]
     assert sc["stages"][0]["out_sort"] == "image" and sc["stages"][1]["out_sort"] == "region"
     assert sc["stages"][2]["handle"] is None and sc["stages"][2]["value"] > 0
     # 1.3.6: handle は out_sort・output_ref・value と同じ出力(数えた数)。最後の配列は last_array_handle

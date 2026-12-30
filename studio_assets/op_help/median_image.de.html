@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">median_image — 2D <code style="color:#22d3bf">rank</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;median_image&quot;, a=0.5, b=0.5)</code> (das 2-D-Modell ist ein Bild plus zwei skalare Regler <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Benannte Optionen</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). Das Ausführungsprotokoll zeigt die Grauwertformel und die Randregel. <code style="color:#22d3bf">fullseye.apply(image, &quot;median_image&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;median_image&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">median_image</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: ja (<code style="color:#22d3bf">median_image@twin</code>, schneller Pfad mit <code style="color:#22d3bf">device=&quot;cuda&quot;</code>)</p>
 <p><img src="fig/median_image.png" alt="median_image: input → output"></p>
@@ -13,9 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/median_image.inputs.jpg">median_image: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Medianfilter (<code style="color:#22d3bf">ndimage.median_filter</code>, quadratisches Fenster). Eine Rauschunterdrückung, die durch den Median innerhalb des Fensters ersetzt; im Gegensatz zum Mittelwertfilter kann sie Salz-und-Pfeffer-Rauschen entfernen, während Kanten erhalten bleiben. Entspricht HALCONs <code style="color:#22d3bf">median_image</code> (Compute a median filter with various masks.) (HALCON erlaubt beliebige Masken wie kreis- oder achteckig, hier ist sie jedoch auf eine quadratische Maske fixiert).</p>
+<p>Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Medianfilter (<code style="color:#22d3bf">ndimage.median_filter</code>, quadratisches Fenster). Eine Rauschunterdrückung, die durch den Median innerhalb des Fensters ersetzt; im Gegensatz zum Mittelwertfilter kann sie Salz-und-Pfeffer-Rauschen entfernen, während Kanten erhalten bleiben. Entspricht HALCONs <code style="color:#22d3bf">median_image</code> (Compute a median filter with various masks.) (HALCON erlaubt beliebige Masken wie kreis- oder achteckig, hier ist sie jedoch auf eine quadratische Maske fixiert).</p>
 <p><code style="color:#22d3bf">a</code> variiert die Seitenlänge des Fensters über <code style="color:#22d3bf">{3,5,7,9}</code> (<code style="color:#22d3bf">_k(a)</code>). <code style="color:#22d3bf">b</code> wird nicht verwendet.</p>
-<p><b>Randbehandlung</b>: mit Wiederholung des Randpixels spiegeln (d c b a | a b c d — scipys Standard <code style="color:#22d3bf">reflect</code>) (gemessen; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
+<p>border=&#x27;constant&#x27; füllt mit Null, &#x27;nearest&#x27; wiederholt den Rand, &#x27;reflect&#x27; spiegelt mit und &#x27;mirror&#x27; ohne Randpixel.</p>
 <p><b>Regler (gemessen)</b>: <code style="color:#22d3bf">a</code> wirkt <b>stufenweise</b>; die Umschaltpunkte liegen bei a ≈ 0.25、0.49、0.75 (gemessen mit Schrittweite 0.02).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">Leitfaden zur Familie gallery2d_smoothing_rank</a></p>

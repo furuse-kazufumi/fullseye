@@ -85,7 +85,7 @@ from functools import lru_cache
 from typing import Any, Optional
 
 import numpy as np
-from backend_safe import require_int_param
+from backend_safe import _CONNECTIVITY_8, require_int_param
 from geompred import _area_ring, _clicked, _finite, _how, _is_box, _pick, points_in_polygon
 from lazy_scipy import ndimage
 
@@ -241,7 +241,7 @@ def _positive_float(value: Any, op: str, name: str) -> float:
 # --------------------------------------------------------------------------- #
 # 1. 切る                                                                      #
 # --------------------------------------------------------------------------- #
-def blob_label(region: Any, connectivity: int = 8) -> np.ndarray:
+def blob_label(region: Any, connectivity: int = 8, *, check_connectivity: bool = False) -> np.ndarray:
     """二値領域を連結成分に分け、``int32`` のラベル画像(背景 0、物体 1..n)を返す。
 
     Parameters
@@ -252,6 +252,10 @@ def blob_label(region: Any, connectivity: int = 8) -> np.ndarray:
         斜めに触れる 2 画素をつなぐか。既定 8 は対角接続も同じ成分にする。
         ``ndimage.label`` の既定は 4 連結なので異なる。**4 にすると斜めに接した塊が
         別々に数えられる**。
+    check_connectivity : bool
+        個数が異なる場合に両方を知らせる。既定では選んだ連結性だけでラベル付けする。
+        Report both counts if they differ. By default, only the chosen connectivity is labeled.
+        Use these labels with ``object_table`` for per-part measurements.
 
     Returns
     -------
@@ -265,13 +269,18 @@ def blob_label(region: Any, connectivity: int = 8) -> np.ndarray:
     >>> int(blob_label(m).max())
     2
     """
-    if connectivity not in CONNECTIVITIES:
+    if not isinstance(connectivity, (int, np.integer)) or connectivity not in CONNECTIVITIES:
         raise ValueError(
             f"blob_label: connectivity must be 4 or 8, got {connectivity!r}")
     m = _as_binary(region, "blob_label")
-    st = (np.ones((3, 3), bool) if connectivity == 8
-          else ndimage.generate_binary_structure(2, 1))
-    lab, _ = ndimage.label(m, structure=st)
+    st = _CONNECTIVITY_8 if connectivity == 8 else None
+    if not isinstance(check_connectivity, (bool, np.bool_)):
+        raise ValueError("blob_label: check_connectivity must be a boolean")
+    lab, count = ndimage.label(m, structure=st)
+    if check_connectivity:
+        from backend_safe import _check_component_count
+
+        _check_component_count(m, count, connectivity, "blob_label")
     return np.asarray(lab, np.int32)
 
 

@@ -37,6 +37,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `contlength` and `compactness` document the one-pixel-wide limit of their perimeter estimator. A different estimator is a candidate for 2.0.0.
 - Contour measurements, image warps, Hough lines, demosaicing, bilateral smoothing and other operators run without OpenCV. Their answers were compared with OpenCV.
   The check for OpenCV happens at import: blocking it afterwards gives no message.
+- Region grey measurements warn when 2% or more of the samples are at the top of the scale, and accept a sensor `full_scale`. The warning is
+  not a fallback: it is not in `fullseye.fallbacks()`, and strict calls still answer. Use `check_connectivity=True` to compare component counts. MCP checks connectivity automatically and reports both counts when they differ.
+- RGB-to-grey conversion accepts named formulas or RGB weights. Smoothing accepts an explicit border rule.
+- `read_image_grey_rounding`: Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly.
+  This change is planned for 2.0.0. The 1.4.3 help and doctor explain the decoder-dependent defaults.
 
 ## 1.4.2 — 2026-12-31
 

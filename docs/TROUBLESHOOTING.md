@@ -37,3 +37,9 @@ Studio、CLI、MCP が起動時に失敗した場合も、元の例外を詳細�
 `ImportError`、DLL 読み込み、Unicode、パス、権限エラーでは、入口は「何が起きたか」「考えられる理由」「貼り付ける修復コマンド」「`fullseye doctor`」を表示します。最後の「元の例外」は消していないため、報告にはその部分と `fullseye doctor --json` の出力を添えてください。
 
 Studio が Qt を読めた場合は同じ文をエラーダイアログにも表示します。Qt 自体を読めない場合や `pythonw.exe` でコンソールがない場合は、Windows のメッセージボックスを使い、利用できなければ標準エラーへ出します。
+<!-- doctor: read_image_grey -->
+
+`read_image_grey` は、8 bit RGB PNG の濃淡変換で OpenCV が切り捨て、Pillow が丸めることを示します。
+YCbCr の JPEG では OpenCV が輝度 Y を直接読み、Pillow は色差を復元して RGB をクリップした後に濃淡値へ変換します。
+飽和色の合成パレットで差は 42 階調に達しました。
+read_image に method='bt601' を渡すと、両方の経路で浮動小数の濃淡変換を使います。

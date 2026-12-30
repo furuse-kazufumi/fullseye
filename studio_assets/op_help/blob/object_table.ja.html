@@ -1,7 +1,8 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">object_table — BLOB <code style="color:#22d3bf">measure</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_table(regions: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import objtable; objtable.object_table(regions: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsblob.get(&quot;object_table&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_table(regions: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None, *, full_scale: &#x27;float | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import objtable; objtable.object_table(regions: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None, *, full_scale: &#x27;float | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsblob.get(&quot;object_table&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">full_scale</code>. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。<code style="color:#22d3bf">fullseye.apply(image, &quot;object_table&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;object_table&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>画像や立体の全部の領域を測る: 1 行に 1 領域、1 列に 1 項目、面積からテクスチャまで。</p>
@@ -25,6 +26,11 @@
 <p>Order of the rows: <code style="color:#22d3bf">&quot;area&quot;</code> rising, <code style="color:#22d3bf">&quot;-area&quot;</code> falling. Default by number.</p>
 <p>pattern : ndarray, optional</p>
 <p>A sample region (mask of the same size) for the group <code style="color:#22d3bf">pattern</code>: distance, overlap, does it fit in.</p>
+<p>full_scale : float, optional</p>
+<p>灰色原画像の上限。上限に達した部品と超過を <code style="color:#22d3bf">saturation</code> に記録する。</p>
+<p>White level in stored grayscale sample units. Defaults to the integer type&#x27;s ceiling.</p>
+<p>The table reports the labels and pixel shares of clipped parts when measuring grey</p>
+<p>means or sums, and reports samples above a declared full scale. RGB grey items use BT.601.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>dict</p>
 <p><code style="color:#22d3bf">label</code> and one array per item, all of length <code style="color:#22d3bf">n</code>; <code style="color:#22d3bf">columns</code> (their order), <code style="color:#22d3bf">units</code>, <code style="color:#22d3bf">spacing</code>, <code style="color:#22d3bf">notes</code> and</p>

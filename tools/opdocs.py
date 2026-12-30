@@ -1484,6 +1484,49 @@ def _studio_lines(rec, lang):
             "", "```program", program, "```", ""]
 
 
+# 選択肢の名前は呼び出し元と共有する。 / Share option names with the callers.
+_OPTION_HELP = {
+    "ja": ("名前付き選択肢", "実行記録には使用した濃淡変換式と境界規則を表示する。",
+           "格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。",
+           "対角の接触で個数が変わる場合に両方の個数を知らせる。"),
+    "en": ("Named choices", "Execution records show the grey formula and border rule used.",
+           "Set the white level in stored sample units. Use object_table for per-part means and sums.",
+           "Report both counts when corner contacts change them."),
+    "zh": ("命名选项", "执行记录显示实际使用的灰度公式和边界规则。",
+           "指定存储像素值的上限。用 object_table 测量各部件的均值和总和。",
+           "角接触改变数量时报告两种计数。"),
+    "tw": ("命名選項", "執行記錄顯示實際使用的灰階公式和邊界規則。",
+           "指定儲存像素值的上限。用 object_table 量測各零件的平均與總和。",
+           "角接觸改變數量時報告兩種計數。"),
+    "ko": ("이름 있는 선택 항목", "실행 기록에 사용된 회색조 변환식과 경계 규칙이 표시된다.",
+           "저장된 화소 단위의 상한을 지정한다. 부품별 평균과 합계는 object_table을 사용한다.",
+           "모서리 접촉으로 개수가 달라질 때 두 결과를 보고한다."),
+    "de": ("Benannte Optionen", "Das Ausführungsprotokoll zeigt die Grauwertformel und die Randregel.",
+           "Gibt den Weißpegel in gespeicherten Einheiten an. object_table misst Mittelwert und Summe pro Teil.",
+           "Meldet beide Anzahlen, wenn Eckkontakte sie verändern."),
+    "hi": ("नामित विकल्प", "रन रिकॉर्ड ग्रेस्केल सूत्र और सीमा नियम दिखाता है।",
+           "संग्रहित नमूनों की सफ़ेद सीमा तय करें। हर भाग का माध्य और योग object_table से मापें।",
+           "कोनों के संपर्क से गिनती बदले तो दोनों गिनतियाँ बताता है।"),
+}
+
+
+def _public_option_lines(name, lang):
+    from operator_options import schema
+
+    params = schema(name)
+    if not params:
+        return []
+    title, recorded, saturation, connectivity = _OPTION_HELP[lang]
+    details = saturation if "full_scale" in params else connectivity if "check_connectivity" in params else recorded
+    labels = []
+    for key, row in params.items():
+        choices = " (" + ", ".join(str(x) for x in row["choices"]) + ")" if "choices" in row else ""
+        labels.append(f"`{key}`{choices}")
+    return [f"- **{title}**  " + ", ".join(labels) + ". " + details,
+            f'  `fullseye.apply(image, "{name}", params={{...}})` · '
+            f'`{{"op": "{name}", "params": {{...}}}}` · `--params`']
+
+
 def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     """1 op 分のノート(Markdown)。``lang`` は**枠**の言語。
 
@@ -1530,19 +1573,17 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '画像やデータの入力を取らない)', lang)
                      .format(a0=T("なし", lang), a1=out))
     if dim == "2d" and rec.get("arity"):
-        # ★n-ary(多入力)op は `fullseye.apply` では呼べない —— あれは 1 画像
-        # モデル。ここに 1 画像の呼び方を書くと、**ノートが嘘をつく**(この
-        # ノートの唯一の仕事は「どう呼ぶか」なので、それは無いより悪い)。
-        # 公開経路は `fullseye.FullseyeGraph`。
+        # 多入力はリストで渡す。 / Pass n-ary inputs as a list.
         _n = int(rec["arity"])
         _ins = ", ".join('"$in%d"' % (i + 1) for i in range(_n))
         _bind = ", ".join('"$in%d": img%d' % (i + 1, i + 1) for i in range(_n))
-        lines.append(T('- **呼び出し**: 入力 {a1} 枚の op なので `fullseye.apply` では'
-                       '呼べない(あれは 1 画像モデル)。'
+        _args = "image, kernel" if name == "convol_image" else ", ".join(f"img{i + 1}" for i in range(_n))
+        lines.append(T('- **呼び出し**: 入力 {a1} 個をリストで渡す。'
+                       '`fullseye.apply([{a4}], "{a0}")`。グラフでは '
                        '`g = fullseye.FullseyeGraph(); g.add("out", "{a0}", [{a2}], '
                        'a=0.5, b=0.5); g.run({{{a3}}}, terminal="out")` '
                        '(`$` 始まりが外から渡す入力)',
-                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind))
+                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind, a4=_args))
     elif dim == "2d":
         lines.append(T('- **呼び出し**: `fullseye.apply(img, "{a0}", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)', lang).format(a0=name))
     else:
@@ -1558,6 +1599,7 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '台帳から引くなら `{a6}.get("{a7}")`)', lang)
                      .format(a0=name, a1=rec['sig'], a2=rec['module'], a3=rec['module'],
                              a4=name, a5=rec['sig'], a6=reg_mod, a7=name))
+    lines.extend(_public_option_lines(name, lang))
     if rec.get("adapter") is not None:
         _base = T('- **台帳経由の戻り値**: `fullseye.ledger.{a0}(...)` は**宣言 out 型 '
                   '`{a1}` の値だけ**を返す(本体は補助情報も返す)。捨てられた側が'

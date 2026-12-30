@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "smooth_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "smooth_image", params={...})` · `{"op": "smooth_image", "params": {...}}` · `--params`
 - **HALCON 相当**: `smooth_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
@@ -37,14 +39,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-ガウシアンぼかし(シグマ ``0.5+2.0*a``)一本で近似した汎用スムージング。
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。ガウシアンぼかし(シグマ ``0.5+2.0*a``)一本で近似した汎用スムージング。
 HALCON の ``smooth_image``（Smooth an image using various filters.）は
 Deriche/Gauss/Mean など複数のフィルタ種別を選べる万能演算子だが、ここでは
 ガウシアン 1 種類に単純化している(近似の限界)。
 
 ``a`` がシグマを 0.5〜2.5 の範囲で振る。``b`` は未使用。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 ## 詳しい使い方ガイド
 

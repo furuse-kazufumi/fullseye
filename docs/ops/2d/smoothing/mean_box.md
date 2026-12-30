@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "mean_box", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "mean_box", params={...})` · `{"op": "mean_box", "params": {...}}` · `--params`
 - **HALCON 相当**: `mean_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`mean_image`、`device="cuda"` で高速経路)
 
@@ -39,7 +41,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-矩形窓の単純平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
+既定は境界 ``reflect``。矩形窓の単純平均（box）フィルタ。
+
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
 
 ``a`` が窓の一辺を ``3,5,7,9`` の4段階（``_k(a)``、``a`` を4分割して丸める）に切り替える。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。ガウシアンより計算は軽いがリンギングが出やすく、エッジがぼやける。
 

@@ -19,6 +19,7 @@ import html as _html
 import hashlib
 import math
 import shutil
+import copy
 import os
 import tempfile
 import re
@@ -112,6 +113,9 @@ def validate_pipeline_dict(d):
         raise ValueError(engine.pipeline_stage_limit_message(len(raw)))
     out = []
     for i, s in enumerate(raw):
+        if isinstance(s, dict):
+            out.append(_normalise_stage(engine._canonical_stage(i + 1, s, "pipeline file")))
+            continue
         if isinstance(s, str) or not isinstance(s, (list, tuple)) or len(s) not in (3, 4):
             raise ValueError("stage %d must be [op, a, b], got %r" % (i + 1, truncate(s, 60)))
         if len(s) == 4 and not isinstance(s[3], bool):
@@ -247,6 +251,7 @@ class _Stage(list):
     plus a ``bypass`` flag (Studio slice 2). A bypassed stage passes its input through unchanged;
     the flag is an attribute, not a 4th element, so ``name, a, b = stage`` keeps working."""
     bypass = False
+    params = None
 
 
 def _is_bypassed(s):
@@ -261,16 +266,33 @@ def _normalise_stage(s):
     so ``set_knobs`` can never meet a tuple again (F1 review finding). The result is a
     :class:`_Stage`; the ``bypass`` flag of a stage given in is kept (a saved file may carry it
     as a 4th boolean element), so a copy made through here does not drop it."""
-    if isinstance(s, str) or not isinstance(s, (list, tuple)) or len(s) not in (3, 4):
+    if isinstance(s, dict):
+        s = engine._canonical_stage(1, s, "pipeline")
+    if not isinstance(s, (list, tuple)) or len(s) not in (3, 4, 5):
         raise ValueError("stage must be [op, a, b], got %r" % (truncate(s, 60),))
-    byp = _is_bypassed(s)
-    if len(s) == 4:
-        if not isinstance(s[3], (bool, np.bool_)):
-            raise ValueError("stage bypass flag must be true or false, got %r" % (truncate(s[3], 40),))
-        byp = byp or bool(s[3])
+    byp, params = _is_bypassed(s), getattr(s, "params", None)
+    extra = s[3:]
+    if extra and isinstance(extra[0], dict):
+        params = api._merge_operator_options(s[0], extra[0])
+        extra = extra[1:]
+    if extra:
+        if len(extra) != 1 or not isinstance(extra[0], (bool, np.bool_)):
+            raise ValueError("stage bypass flag must be true or false, got %r" % (truncate(extra, 40),))
+        byp = byp or bool(extra[0])
     out = _Stage([str(s[0]), float(s[1]), float(s[2])])
     out.bypass = byp
+    out.params = copy.deepcopy(params) if params else None
     return out
+
+
+def _stage_spec(stage):
+    """計算に渡す段。 / A stage for the shared pipeline runner."""
+    params = getattr(stage, "params", None)
+    return (*stage[:3], params) if params else tuple(stage[:3])
+
+
+def _saved_stage(stage):
+    return engine._saved_stage([*_stage_spec(stage), *([True] if _is_bypassed(stage) else [])])
 
 
 def _copy_stage(s):
@@ -641,8 +663,10 @@ def _run_snapshot(model, generation):
     image = None if model.image is None else np.array(model.image, copy=True)
     if image is not None:
         image.flags.writeable = False
+        api._op_options.remember_samples(image, api._op_options.file_samples(model.image))
     stages = tuple((str(s[0]), float(s[1]), float(s[2]), bool(_is_bypassed(s)))
                    for s in model.stages)
+    params = tuple(copy.deepcopy(s.params) for s in model.stages)
     cached_prefix = []
     cached_prefix_len = 0
     for i in range(len(stages)):
@@ -653,7 +677,12 @@ def _run_snapshot(model, generation):
         # The worker only needs the value at the end of the valid prefix.  Keep
         # that value, not every intermediate stage output, in the frozen run.
         # worker が使うのは有効接頭辞の末尾だけなので、中間配列は写さない。
-        cached_prefix = [np.array(value, copy=True) if isinstance(value, np.ndarray) else value]
+        if isinstance(value, np.ndarray):
+            copied = np.array(value, copy=True)
+            copied = api._op_options.remember_samples(copied, api._op_options.file_samples(value))
+        else:
+            copied = value
+        cached_prefix = [copied]
     # Keep a fully cached Run observable as a worker execution.  Partial-prefix
     # reuse is the important cache case; an all-cached run still needs the normal
     # worker lifecycle for gate/teardown callers and completion reporting.
@@ -661,7 +690,7 @@ def _run_snapshot(model, generation):
     if cached_prefix and cached_prefix_len == len(stages):
         cached_prefix = []
         cached_prefix_len = 0
-    return {"generation": int(generation), "image": image, "stages": stages,
+    return {"generation": int(generation), "image": image, "stages": stages, "params": params, "notices": {},
             "cached_prefix": tuple(cached_prefix), "cached_prefix_len": cached_prefix_len,
             "image_version": model._img_ver, "input_ref": dict(model.input_ref or {}),
             "token": (model._img_ver, tuple(_stage_key(s) for s in model.stages))}
@@ -694,8 +723,14 @@ def _run_worker_class(QtCore):
                 self.started.emit(gen, i, len(stages), name)
                 t0 = time.perf_counter()
                 try:
-                    result = value if bypass else api.run_pipeline(
-                        value, [(name, a, b)], coerce=(i == 0))
+                    mark, advice = api._bs.mark(), api._bs.advice_mark()
+                    params = snap.get("params")
+                    stage = (name, a, b, params[i]) if params and params[i] else (name, a, b)
+                    result = value if bypass else api.run_pipeline(value, [stage], coerce=(i == 0))
+                    if not bypass:
+                        snap.setdefault("notices", {})[i] = [
+                            *(event for event in api._bs.events_since(mark) if event.get("notice")), *api._bs.advice_since(advice)]
+
                 except Exception as exc:  # transported to the GUI thread as data
                     self.finished.emit(gen, i, None, exc, (time.perf_counter() - t0) * 1000.0)
                     self.run_done.emit(gen, False)
@@ -742,6 +777,8 @@ def _stage_key(s):
     """The cache key of one stage: (op, a, b) as plain values; a bypassed stage adds a 4th part,
     so toggling bypass changes the key and drops the cache from that stage on."""
     k = (str(s[0]), float(s[1]), float(s[2]))
+    if options := getattr(s, "params", None):
+        k += (engine._input_hash(options),)
     return k + ("bypass",) if _is_bypassed(s) else k
 
 
@@ -981,7 +1018,7 @@ class PinnedSnapshot:
         self.error = None
 
     def to_dict(self):
-        return {"stages": [[st[0], st[1], st[2]] + ([True] if _is_bypassed(st) else []) for st in self.stages],
+        return {"stages": [_saved_stage(st) for st in self.stages],
                 "input": dict(self.input) if self.input else None,
                 "display": dict(self.display), "note": self.note}
 
@@ -1044,6 +1081,7 @@ class PipelineModel:
         if stage_index == 0:
             self._cache_clear()
         if stage_index == len(self._cache):
+            self._told[stage_index] = snapshot.get("notices", {}).get(stage_index, [])
             self._cache_set(stage_index, _stage_key(self.stages[stage_index]), value, ms)
             self._fresh.add(stage_index)
             self._ctx = self._context()
@@ -1057,7 +1095,7 @@ class PipelineModel:
             return None
         owned = np.array(value, dtype=np.float64, copy=True, order="K")
         owned.setflags(write=False)
-        return owned.view()
+        return api._op_options.remember_samples(owned.view(), api._op_options.file_samples(value))
 
     @property
     def image(self):
@@ -1257,7 +1295,7 @@ class PipelineModel:
         norm = ops_ = ()
         if active:
             try:
-                base, norm, ops_ = api._prepare_pipeline(self._image, [tuple(stages[k][:3]) for k in active],
+                base, norm, ops_ = api._prepare_pipeline(self._image, [_stage_spec(stages[k]) for k in active],
                                                          0.5, 0.5, policy)
             except Exception as e:
                 self._note_failure(self._first_bad_prefix(active, policy, v), e)
@@ -1279,7 +1317,7 @@ class PipelineModel:
             j = pos[k]
             steps = api._pipeline_steps(prev, [norm[j]], [ops_[j]], True, policy, fast, entry=(j == 0))
             t0 = time.perf_counter()
-            mark = api._bs.mark()
+            mark, advice = api._bs.mark(), api._bs.advice_mark()
             try:
                 val = next(steps)
             except StopIteration:
@@ -1288,11 +1326,18 @@ class PipelineModel:
                 self._note_failure(k, e)
                 raise
             ms = round((time.perf_counter() - t0) * 1000.0, 1)
-            self._told[k] = [e for e in api._bs.events_since(mark) if e.get("notice")]
+            self._told[k] = [*(e for e in api._bs.events_since(mark) if e.get("notice")), *api._bs.advice_since(advice)]
             self._cache_set(k, _stage_key(stages[k]), val, ms)
             self._fresh.add(k)
             prev = val
         self._cache_evict(protect=idx)
+
+    def stage_choices(self, i):
+        """計算した段の選択。 / Choices used by a computed stage."""
+        if not self._key_valid(i) or _is_bypassed(self._stages[i]):
+            return {}
+        stage = self._stages[i]
+        return api._op_options.choice_record(stage[0], stage[2], stage.params)
 
     def stage_notices(self, i, lang="en"):
         """What stage *i* had to say when it was computed: its value is a stand-in because the input was of the wrong form."""
@@ -1305,7 +1350,7 @@ class PipelineModel:
         """Index of the first stage whose prefix the pre-run checks refuse (error path only; runs nothing)."""
         for j in range(len(active)):
             try:
-                api._prepare_pipeline(self._image, [tuple(self._stages[k][:3]) for k in active[:j + 1]],
+                api._prepare_pipeline(self._image, [_stage_spec(self._stages[k]) for k in active[:j + 1]],
                                       0.5, 0.5, policy)
             except Exception:
                 return active[j]
@@ -1568,7 +1613,8 @@ class PipelineModel:
             else:
                 b = float(kn)
             try:
-                base, norm, ops_ = api._prepare_pipeline(self._image, [(stages[i][0], a, b)], 0.5, 0.5, policy)
+                variant = (stages[i][0], a, b, *_stage_spec(stages[i])[3:])
+                base, norm, ops_ = api._prepare_pipeline(self._image, [variant], 0.5, 0.5, policy)
                 start = prefix if active_before else base
                 steps = api._pipeline_steps(start, norm, ops_, True, policy, fast, entry=not active_before)
                 out.append((next(steps), None))
@@ -1668,7 +1714,7 @@ class PipelineModel:
                 continue
             # full precision (repr), not %.3f: the exported script must run the SAME
             # pipeline as the editor (a 0.12345 knob used to become 0.123 silently)
-            lines.append(f"        ({name!r}, {a!r}, {b!r}),")
+            lines.append(f"        {_stage_spec(st)!r},")
         lines += ["    ])"]
         return "\n".join(lines) + "\n"
 
@@ -1730,7 +1776,7 @@ class PipelineModel:
         # a stage is [op, a, b]; a bypassed one adds a 4th element true (key written only when on,
         # so a file without bypass is byte-identical to what older versions wrote)
         d = {"fullseye_pipeline": 1,
-             "stages": [[st[0], st[1], st[2]] + ([True] if _is_bypassed(st) else []) for st in self.stages]}
+             "stages": [_saved_stage(st) for st in self.stages]}
         if self.directives:                          # key only when used: old files stay byte-identical
             d["directives"] = list(self.directives)
         if self.kept_input_ref is not None:          # Keep は全キーを原文どおり保持する。Preserve every key exactly.
@@ -3449,7 +3495,7 @@ def report_snapshot(model, *, output=None, displayed=None, problems=None,
             # A partial/failing state is still useful in a report; do not let a
             # missing optional statistic hide the stage row. / 欠けた統計値で段を隠さない。
             summary = str(result_state.get("kind", "")) if result_state else ""
-        rows.append({
+        row = {
             "stage": i + 1,
             "name": str(name),
             "arg_a": a,
@@ -3461,7 +3507,14 @@ def report_snapshot(model, *, output=None, displayed=None, problems=None,
             "state": result_state,
             "summary": summary,
             "time_ms": times[i] if i < len(times) else None,
-        })
+        }
+        if isinstance(model, PipelineModel):
+            choices, notices = model.stage_choices(i), model.stage_notices(i)
+            if choices:
+                row["choices"] = choices
+            if notices:
+                row["notices"] = notices
+        rows.append(row)
     if problems is None:
         problems = []
         try:
@@ -3529,8 +3582,11 @@ def _report_stage_rows(snapshot):
     headers = ["stage", "name", "arg_a", "arg_b", "bypass", "status", "time_ms", "state"]
     rows = []
     for row in snapshot.get("stages", ()):
+        detail = [row.get("summary", "")]
+        detail.extend(f"{k}={v}" for k, v in row.get("choices", {}).items())
+        detail.extend(row.get("notices", ()))
         rows.append([row.get("stage"), row.get("name"), row.get("arg_a"), row.get("arg_b"),
-                     row.get("bypass"), row.get("status"), row.get("time_ms"), row.get("summary", "")])
+                     row.get("bypass"), row.get("status"), row.get("time_ms"), " · ".join(filter(None, detail))])
     return headers, rows
 
 
@@ -4499,6 +4555,17 @@ def parse_hdev_program_lines(text, names):
                 parse_block(("endwhile",)); expect("endwhile", n)
             elif kind in ("endfor", "endif", "endwhile", "else", "elseif"):
                 _hdev_error(errs, n, tr("line %d: unexpected '%s'") % (n, kind))
+            elif line.startswith("{"):
+                # 保存形式と同じ型付き段。 / A typed stage in the saved-pipeline form.
+                try:
+                    entry = _loads_limited(line, label="pipeline stage")
+                    st = _normalise_stage(entry)
+                    if st[0] not in names and st[0] not in api._op_options.LEDGER:
+                        raise ValueError(f"unknown pipeline operator {st[0]!r}")
+                except (TypeError, ValueError) as exc:
+                    _hdev_error(errs, n, f"line {n}: {exc}")
+                else:
+                    append_stages(out, [(st, n)], n)
             else:  # op — or a dev_*/set_system directive, which is not a pipeline stage
                 head = _dev_op_head(line)
                 if (head.startswith("dev_") or head in _CONFIG_DIRECTIVES
@@ -10138,7 +10205,7 @@ def build_window(model=None, start_mode="pipeline"):
     def _pipeline_saved_form():
         """処理手順のうち、ファイルに保存され、利用者が変えられる物: 段(名前・a・b・バイパス)・dev_* / set_system
         の行・固定した結果(``model.to_dict()`` の stages / directives / pinned と同じ中身。入力の参照は含めない)。"""
-        return ([[st[0], st[1], st[2], _is_bypassed(st)] for st in model.stages],
+        return ([_saved_stage(st) for st in model.stages],
                 list(model.directives), [p.to_dict() for p in model.pins])
 
     def _pipeline_unsaved():
@@ -10404,6 +10471,8 @@ def build_window(model=None, start_mode="pipeline"):
             tstr += ("  ·  %.1f MB" % (mem / (1024.0 * 1024.0))) if isinstance(mem, int) else ""
             mk = marks[i] if (i < len(marks) and st) else "pending"
             cstr = {"computed": "  ·  ⟳ calc", "cached": "  ·  ↺ cache"}.get(mk, "")
+            if choices := model.stage_choices(i):
+                summ += " · " + ", ".join(f"{key}={value}" for key, value in choices.items())
             told = model.stage_notices(i, _UI_LANG.get("code", "en")) if st else []
             warn = st.get("valid") is False or bool(told)
             wstr = "  ·  ⚠" if warn else ""
@@ -11083,7 +11152,9 @@ def build_window(model=None, start_mode="pipeline"):
     def _run_batch_value(snapshot, path):
         value = imgio.load(str(path))
         for i, (name, a, b, bypass) in enumerate(snapshot["stages"]):
-            value = value if bypass else api.run_pipeline(value, [(name, a, b)], coerce=(i == 0))
+            params = snapshot.get("params")
+            stage = (name, a, b, params[i]) if params and params[i] else (name, a, b)
+            value = value if bypass else api.run_pipeline(value, [stage], coerce=(i == 0))
         numeric = {}
         array = np.asarray(value)
         if array.size == 1 and array.dtype.kind in "biufc":
@@ -12644,13 +12715,13 @@ def build_window(model=None, start_mode="pipeline"):
     win._file_has_colour = _file_has_colour
 
     def _load_image_path(path):
-        scale_notes = []
+        scale_notes, samples = [], {}
         try:
             lang = "ja" if _UI_LANG.get("code") == "ja" else "en"
-            arr = imgio.load(path, _scale_notice=lambda dtype, note: scale_notes.append(note[lang]))
+            arr = imgio.load(path, _scale_notice=lambda dtype, note: scale_notes.append(note[lang]), _sample_info=samples)
         except Exception as e:
             report_error("Could not open image", e, open_path=path); return False
-        model.set_image(arr)
+        model.set_image(api._op_options.remember_samples(arr, samples))
         _clear_input_file_errors()
         _remember_dialog_path("image", path)
         state["image_path"] = os.path.abspath(path)
@@ -15147,7 +15218,8 @@ def build_window(model=None, start_mode="pipeline"):
             return _empty_program_text()
         # repr = full precision: the program must run the SAME pipeline as the model
         # (a 0.12345 knob used to come back as 0.123 after Sync/Apply)
-        return "\n".join(("# bypassed: %s (%r, %r)" if _is_bypassed(st) else "%s (%r, %r)") % tuple(st[:3])
+        return "\n".join(json.dumps(_saved_stage(st), ensure_ascii=False) if st.params else
+                         ("# bypassed: %s (%r, %r)" if _is_bypassed(st) else "%s (%r, %r)") % tuple(st[:3])
                          for st in model.stages)
 
     # ---- stage <-> editor line map (F2 review finding) ------------------------- #
@@ -15207,7 +15279,9 @@ def build_window(model=None, start_mode="pipeline"):
         if 0 <= i < len(model.stages) and _is_bypassed(model.stages[i]):
             result = v                                  # switched off: the value passes through
         else:
-            result = api.run_pipeline(v, [(name, a, b)], coerce=(i == 0))
+            params = getattr(model.stages[i], "params", None) if 0 <= i < len(model.stages) else None
+            stage = (name, a, b, params) if params else (name, a, b)
+            result = api.run_pipeline(v, [stage], coerce=(i == 0))
         _clear_stage_errors(i)
         return result
 
@@ -18085,23 +18159,25 @@ def build_window(model=None, start_mode="pipeline"):
     def _decode_confirmed_input(held):
         """保持済みの同じバイト列を復号する。Decode the same bytes already held after confirmation."""
         message = ""
+        samples = {}
         try:
-            arr = imgio._load_bytes(held["data"], source=held["path"])
+            arr = imgio._load_bytes(held["data"], source=held["path"], _sample_info=samples)
         except Exception as exc:                            # noqa: BLE001
             arr = None
             message = "input could not be decoded after confirmation: %s" % exc
         if arr is not None:
-            return arr, message
+            return api._op_options.remember_samples(arr, samples), message
         # バイト列から復号できない形式はパスの予備 reader を使うが、保持時と同じファイルだけを採用する。
         # For path-only formats, require the path to retain the digest of the held bytes.
         try:
-            arr = imgio.load(held["path"])
+            samples.clear()
+            arr = imgio.load(held["path"], _sample_info=samples)
             same_bytes = file_sha256(held["path"]) == held["sha256"]
         except Exception as exc:                            # noqa: BLE001
             return None, "input could not be decoded after confirmation: %s" % exc
         if not same_bytes:
             return None, "input file changed while it was being read: %s" % held["path"]
-        return arr, message
+        return api._op_options.remember_samples(arr, samples), message
 
     def _finish_confirmed_input(arr, path, note=""):
         """確認した入力を現在画像にする。Make the confirmed input the current image."""

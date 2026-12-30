@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "blob_count", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `check_connectivity`. 対角の接触で個数が変わる場合に両方の個数を知らせる。
+  `fullseye.apply(image, "blob_count", params={...})` · `{"op": "blob_count", "params": {...}}` · `--params`
 - **HALCON 相当**: `count_obj`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: 鎖の中だけ(`lbl_blob_count`)。隣の段も GPU のパイプラインでは GPU に載せたまま走る。単独の呼び出しは `device="cuda"` でも CPU(単独では CPU に勝たないと実測した)
 
@@ -37,6 +39,8 @@ Number of connected components in the region (HALCON `count_obj`).
 
 ``v > 0.5`` を前景として連結成分にラベルを付け、その個数を ``np.float64`` で返す
 (前景が無ければ 0)。``a``, ``b`` は未使用。
+既定では連結性の差を調べない。Check only with ``fullseye.apply(..., check_connectivity=True)``.
+4 連結と 8 連結の個数が異なると両方を知らせる。 The check reports both counts when they differ.
 
 2026-08-30: 8 連結既定に修正(HALCON パリティ — `connection`/計数の既定は
 8 連結。従来は scipy.ndimage.label の既定 = 4 連結で、対角接触した 2 画素を

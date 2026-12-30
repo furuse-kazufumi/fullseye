@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "mean_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "mean_image", params={...})` · `{"op": "mean_image", "params": {...}}` · `--params`
 - **HALCON 相当**: `mean_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`mean_image@twin`、`device="cuda"` で高速経路)
 
@@ -37,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-矩形平均フィルタ(box filter)。HALCON の ``mean_image``（Smooth by
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。矩形平均フィルタ(box filter)。HALCON の ``mean_image``（Smooth by
 averaging.）に相当する近似で、注目画素を一辺 k の窓の平均で置き換える。
 
 ``a`` が窓の一辺 k を ``{3,5,7,9}`` の 4 段階(``_k(a)``)で振る。``b`` は
@@ -46,7 +48,10 @@ averaging.）に相当する近似で、注目画素を一辺 k の窓の平均�
 
 NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
+
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
 
 ## 詳しい使い方ガイド
 

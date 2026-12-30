@@ -550,6 +550,17 @@ def _from_masks(masks: Any, op: str) -> RegionRuns:
     return _packed(len(shape), shape, place, z, y, start, end)
 
 
+def _integral_labels(value):
+    """MCP の handle に実数で入ったラベル(``fullseye_import_json`` などは実数で持つ)を整数にする。
+
+    全部が有限の整数値のときだけ写す。小数を含む配列はそのまま渡し、op 自身の検査に断らせる(丸めない)。"""
+    if isinstance(value, np.ndarray) and value.dtype.kind == "f" and value.size and np.isfinite(value).all():
+        rounded = np.rint(value)
+        if np.array_equal(rounded, value) and np.abs(rounded).max() < 2 ** 31:
+            return rounded.astype(np.int32)
+    return value
+
+
 def regions_as_runs(regions: Any, op: str) -> RegionRuns:
     """A label image, a label volume, a list of masks or a ``realrun`` family as :class:`RegionRuns`."""
     if hasattr(regions, "elem_ptr") and hasattr(regions, "ustarts"):           # realrun.RunFamily, without importing it

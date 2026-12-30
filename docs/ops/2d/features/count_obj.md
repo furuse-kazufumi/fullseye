@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "count_obj", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `check_connectivity`. 対角の接触で個数が変わる場合に両方の個数を知らせる。
+  `fullseye.apply(image, "count_obj", params={...})` · `{"op": "count_obj", "params": {...}}` · `--params`
 - **HALCON 相当**: `count_obj`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: 鎖の中だけ(`lbl_count_obj`)。隣の段も GPU のパイプラインでは GPU に載せたまま走る。単独の呼び出しは `device="cuda"` でも CPU(単独では CPU に勝たないと実測した)
 
@@ -33,13 +35,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-連結成分の個数を数える(``ndimage.label``、既定 8 連結)。HALCON の
-``count_obj``/``connection`` の既定と同じ 8 連結を採用しており、斜めに
-接する 2 つの塊は 1 個として数える(4 連結にすると過剰カウントになる例
-=セルカウントで実測 342 個 vs 327 個、コード内コメント参照)。HALCON の
-``count_obj``（Number of objects in a tuple.）に相当。
+8 連結の前景成分を数える。a と b は未使用。 Count 8-connected foreground parts.
 
-``a``, ``b`` は未使用。
+既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree.
+
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
+
+MCP は両方の個数を記録し、既定では 20 画素未満の成分を除いても差がある場合に知らせる。 MCP records both counts and, by default, warns if they still differ after excluding parts under 20 pixels.
 
 ## 詳しい使い方ガイド
 

@@ -41,9 +41,11 @@ def convol_fft(image, filter_mask):
 
 
 def convol_image(image, filter_mask):
-    """空間畳み込み(convol_image)。画像の外は鏡映、偶数 n のカーネルの原点は添字 n/2。
+    """境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。カーネルを使う空間畳み込み。
 
     :func:`convol_fft` とは縁の扱いと偶数カーネルの原点が違う。
+    Spatial convolution uses ``reflect``, mirroring with the edge sample repeated.
+    The origin index for an even kernel of length n is n/2.
     """
     from scipy.ndimage import convolve
     return convolve(_img(image), _img(filter_mask), mode="reflect")

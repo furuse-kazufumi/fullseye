@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "gauss_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "gauss_image", params={...})` · `{"op": "gauss_image", "params": {...}}` · `--params`
 - **HALCON 相当**: `gauss_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`gauss_image`、`device="cuda"` で高速経路)
 
@@ -37,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-実装は ``gauss_filter`` と同一(同じ ``kind: "gauss"`` 分岐、シグマ
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。実装は ``gauss_filter`` と同一(同じ ``kind: "gauss"`` 分岐、シグマ
 ``0.3+2.7*a`` のガウシアンぼかし)。HALCON では ``gauss_filter``(離散近似)
 と ``gauss_image``(周波数領域/連続ガウス)は別演算子だが、この代役では
 区別せず同じ関数を指す。HALCON の ``gauss_image``（Smooth an image using
@@ -45,7 +47,7 @@ discrete Gaussian functions.）の代役。
 
 ``a`` がシグマを 0.3〜3.0 の範囲で振る。``b`` は未使用。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 ## 詳しい使い方ガイド
 

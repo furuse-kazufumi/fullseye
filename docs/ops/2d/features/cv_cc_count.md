@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "cv_cc_count", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `check_connectivity`. 対角の接触で個数が変わる場合に両方の個数を知らせる。
+  `fullseye.apply(image, "cv_cc_count", params={...})` · `{"op": "cv_cc_count", "params": {...}}` · `--params`
 - **HALCON 相当**: `connection`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: 鎖の中だけ(`lbl_cv_cc_count`)。隣の段も GPU のパイプラインでは GPU に載せたまま走る。単独の呼び出しは `device="cuda"` でも CPU(単独では CPU に勝たないと実測した)
 
@@ -35,7 +37,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 連結成分数のカウント(1 スカラー特徴量、OpenCV 実装)。二値領域中の連結成分(前景の塊)の個数を数える —— 背景ラベル分の 1 を引いてから返す。
 
-HALCON の `connection`(Compute connected components of a region.)に相当(近似。分割結果ではなく個数のみを返す)。実装は ``cv2.connectedComponents(_u8(binm(v)))[0] - 1``。a, b は未使用。connectivity は OpenCV の既定(8 連結)のまま。
+HALCON の `connection`(Compute connected components of a region.)に相当(近似。分割結果ではなく個数のみを返す)。実装は ``cv2.connectedComponents`` で 8 連結の個数を求める。a, b は未使用。
+
+既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree.
 
 ## 詳しい使い方ガイド
 

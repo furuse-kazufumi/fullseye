@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">count_obj — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼叫</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;count_obj&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一張圖 + 兩個純量旋鈕 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>命名選項</b>  <code style="color:#22d3bf">check_connectivity</code>. 角接觸改變數量時報告兩種計數。<code style="color:#22d3bf">fullseye.apply(image, &quot;count_obj&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;count_obj&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 對應</b>:<code style="color:#22d3bf">count_obj</code>(其含義與參數可參考 HALCON 手冊)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:僅在鏈中(<code style="color:#22d3bf">lbl_count_obj</code>)。相鄰階段也在 GPU 上的管線中,資料留在 GPU 上執行。單獨呼叫即使 <code style="color:#22d3bf">device=&quot;cuda&quot;</code> 也在 CPU 上執行(實測:單獨執行贏不了 CPU)</p>
 <p><img src="fig/count_obj.png" alt="count_obj: input → output"></p>
@@ -11,8 +12,11 @@
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/count_obj.chain.jpg">count_obj: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>統計連通成分的個數(<code style="color:#22d3bf">ndimage.label</code>,預設 8 連通)。採用與 HALCON 的 <code style="color:#22d3bf">count_obj</code>/<code style="color:#22d3bf">connection</code> 預設相同的 8 連通,因此對角相接的兩個團塊會被算成 1 個(若改為 4 連通會導致計數過多的例子——細胞計數實測為 342 個 vs 327 個,參見程式碼內註解)。相當於 HALCON 的 <code style="color:#22d3bf">count_obj</code>(Number of objects in a tuple.)。</p>
-<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>統計前景的 8 連通元件。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>既定では連結性の差を調べない。<code style="color:#22d3bf">fullseye.apply(..., check_connectivity=True)</code> を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity disagree.</p>
+<p>濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.</p>
+<p>MCP は両方の個数を記録し、既定では 20 画素未満の成分を除いても差がある場合に知らせる。 MCP records both counts and, by default, warns if they still differ after excluding parts under 20 pixels.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

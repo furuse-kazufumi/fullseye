@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">count_obj — 2D <code style="color:#22d3bf">features</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;count_obj&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>नामित विकल्प</b>  <code style="color:#22d3bf">check_connectivity</code>. कोनों के संपर्क से गिनती बदले तो दोनों गिनतियाँ बताता है। <code style="color:#22d3bf">fullseye.apply(image, &quot;count_obj&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;count_obj&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">count_obj</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (<code style="color:#22d3bf">lbl_count_obj</code>)। जिस pipeline में पड़ोसी stage भी GPU पर हो, वहाँ GPU पर resident रहता है। अकेली call <code style="color:#22d3bf">device=&quot;cuda&quot;</code> होने पर भी CPU पर चलती है (मापा गया: अकेले यह CPU से तेज़ नहीं)</p>
 <p><img src="fig/count_obj.png" alt="count_obj: input → output"></p>
@@ -11,8 +12,11 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/count_obj.chain.jpg">count_obj: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Connected components की संख्या गिनता है (<code style="color:#22d3bf">ndimage.label</code>, default 8-connectivity)। HALCON के <code style="color:#22d3bf">count_obj</code>/<code style="color:#22d3bf">connection</code> के default जैसी ही 8-connectivity अपनाई गई है, इसलिए तिरछे छूने वाले 2 टुकड़ों को 1 गिना जाता है (4-connectivity से ज़्यादा गिनती हो जाती है, उदाहरण = cell count में मापा गया 342 बनाम 327, code के अंदर का comment देखें)। HALCON के <code style="color:#22d3bf">count_obj</code> (Number of objects in a tuple.) के समकक्ष है।</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p>अग्रभूमि के 8-संयोजित घटकों की गिनती करता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>既定では連結性の差を調べない。<code style="color:#22d3bf">fullseye.apply(..., check_connectivity=True)</code> を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity disagree.</p>
+<p>濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.</p>
+<p>MCP は両方の個数を記録し、既定では 20 画素未満の成分を除いても差がある場合に知らせる。 MCP records both counts and, by default, warns if they still differ after excluding parts under 20 pixels.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

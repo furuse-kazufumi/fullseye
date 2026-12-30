@@ -636,6 +636,50 @@ def _run_tiled(a, stages):
     return 0
 
 
+def _add_operator_params(parser, *, pipeline=False):
+    """CLI から渡す公開の選択。 / Named operator choices on the CLI."""
+    parser.add_argument("--params", type=json.loads, default={},
+                        help=("JSON object keyed by operator name" if pipeline else "JSON object of operator options"))
+    if not pipeline:
+        parser.add_argument("--method", help="RGB to grey formula: bt601, bt709, mean or custom")
+        parser.add_argument("--weights", type=float, nargs=3, metavar=("R", "G", "B"))
+        parser.add_argument("--border", help="smoothing border: constant, nearest, reflect, mirror or wrap")
+        parser.add_argument("--full-scale", type=float, help="grey sensor white level in stored sample units")
+        parser.add_argument("--connectivity", type=int, choices=(4, 8), help="the neighborhood used by blob_label")
+        parser.add_argument("--check-connectivity", action="store_true", default=None,
+                            help="report the two counts when corner contacts change them")
+
+
+def _measurement_input(path, sort, sample_info):
+    """表とラベルの入力単位を保つ。 / Retain sample units for tables and labels."""
+    if str(path).lower().endswith(".npy"):
+        return np.load(path, allow_pickle=False)
+    if sort == "labels2d":
+        raise ValueError("Pass a .npy file containing integer labels for object_table")
+    if sort == "region":
+        return _imread(path, sort)
+    import imgio
+
+    return imgio.load(path, color=sort == "color", _sample_info=sample_info)
+
+
+def _print_typed_result(out, sort, path):
+    if sort == "table":
+        rendered = json.dumps(out, ensure_ascii=False, default=lambda value: value.tolist())
+        if path:
+            from pathlib import Path
+
+            Path(path).write_text(rendered + "\n", encoding="utf-8")
+        print(rendered)
+    elif path:
+        if not path.lower().endswith(".npy"):
+            raise ValueError("Save labels to a .npy file to retain their integer IDs")
+        np.save(path, out, allow_pickle=False)
+    else:
+        print(json.dumps(out.tolist()))
+    return 0
+
+
 def cmd_apply(a):
     import fullseye_time_cli
     if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
@@ -643,19 +687,40 @@ def cmd_apply(a):
     if a.op == "show_image":                       # shows its picture; with a file name it also hands it on unchanged
         return _apply_show(a)
     ops = _load_registry()
+    import api as _api
+
     op = _find_op(ops, a.op)
+    typed = a.op in _api._op_options.LEDGER
+    if typed:
+        op = _api.find_op(a.op)
+    options = _in_one_line(a.op, _api._merge_operator_options, a.op, a.params, method=a.method,
+                           weights=a.weights, border=a.border, full_scale=a.full_scale,
+                           check_connectivity=a.check_connectivity, connectivity=a.connectivity)
     if op is None:
-        import api as _api
         nop = _api._nary_by_name().get(a.op)
         if nop is not None:
             if a.channel_mode is not None:
                 raise SystemExit("--channel-mode split is for operators with one input; %r takes %d" % (nop.name, nop.arity))
             return _apply_nary(a, nop)
         raise SystemExit("unknown op %r (try: %s has %s)" % (a.op, _prog(), a.op))
-    if a.input2:
+    if a.input2 and a.op != "object_table":
         raise SystemExit("%r takes one input; --input2 is for the n-ary ops (see: %s ops --search nary)"
                          % (op.name, _prog()))
+    if typed:
+        if a.channel_mode is not None or a.memory_limit is not None or fullseye_time_cli.asked(a):
+            raise SystemExit("Use the ordinary apply command for typed measurement operators.")
+        samples = {}
+        v = _in_one_line(a.op, _measurement_input, a.inp, op.in_kind, samples)
+        if a.input2:
+            if "image" in options:
+                raise SystemExit("Pass the object_table image once, using --input2 or --params.")
+            options["image"] = _in_one_line(a.op, _measurement_input, a.input2, "image", samples)
+        with _api._op_options.sample_units(samples):
+            out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", params=options)
+        return _in_one_line(a.op, _print_typed_result, out, op.out_kind, a.out)
     if a.memory_limit is not None:
+        if options:
+            raise SystemExit("Use the ordinary apply command for named operator options.")
         return _run_tiled(a, [(op.name, a.a, a.b)])
     course = _course(a)
     if course is None and not a.out and op.out_kind != "feature":
@@ -672,9 +737,9 @@ def cmd_apply(a):
     if clock:
         import fullseye_time_cli
         out = fullseye_time_cli.run(a, clock, v, [(op.name, a.a, a.b)], course=course, compute=lambda: _in_one_line(
-            a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode))
+            a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode, params=options))
     else:
-        out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
+        out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode, params=options)
     if a.channel_mode is not None and isinstance(out, list):
         print("%s %s = %s" % (op.out_kind, op.halcon or op.name, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
@@ -713,38 +778,53 @@ def cmd_pipeline(a):
     resolved = []
     import api as _api
     for nm in names:
-        op = _api._SHOW_OP if nm == _api._SHOW else _find_op(ops, nm)      # show_image shows the picture at its place in the chain
+        op = _api._SHOW_OP if nm == _api._SHOW else (_find_op(ops, nm) or _api.find_op(nm))      # show_image shows the picture at its place in the chain
         if op is None:
             raise SystemExit("unknown op in pipeline: %r" % nm)
         if op is not _api._SHOW_OP:
             _refuse_other_op(nm, op)
         resolved.append(op)
+    if not isinstance(a.params, dict) or a.params.keys() - set(names):
+        raise SystemExit("--params must be a JSON object keyed by operators in --ops")
     if a.memory_limit is not None:
+        if a.params:
+            raise SystemExit("Use the ordinary pipeline command for named operator options.")
         return _run_tiled(a, [(op.name, a.a, a.b) for op in resolved])
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)
-    if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_kind != "feature":
+    if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_kind not in ("feature", "table", "labels2d"):
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
     clock = _clock(a)
     if clock and len(computing) < len(resolved):
         raise SystemExit("times are measured without show_image in the chain: use --show steps")
     from engine import _file_input_kind
+    samples = {}
     with clock.step("read", "read"):
         kind = _file_input_kind(computing) if computing else "color"
-        scale_op = next((op.name for op in computing if op.in_kind == kind), None)
-        v = _imread(a.inp, _input_sort(a, kind), scale_op=scale_op if kind in ("image", "color") else None,
-                    exact_float=_exact_output(a))
+        if computing and computing[0].name in _api._op_options.LEDGER:
+            v = _in_one_line("input", _measurement_input, a.inp, _input_sort(a, kind), samples)
+        else:
+            scale_op = next((op.name for op in computing if op.in_kind == kind), None)
+            v = _imread(a.inp, _input_sort(a, kind), scale_op=scale_op if kind in ("image", "color") else None,
+                        exact_float=_exact_output(a))
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    stages = [(op.name, a.a, a.b) for op in resolved]
+    stages = [{"op": op.name, "a": a.a, "b": a.b, "params": a.params.get(name)}
+              if name in a.params else (op.name, a.a, a.b)
+              for name, op in zip(names, resolved)]
+    if clock and a.params:
+        raise SystemExit("Run the pipeline with named operator options without timing flags.")
     if clock:
         import fullseye_time_cli
         picture = v
         v = fullseye_time_cli.run(a, clock, picture, stages, course=course, single=a.channel_mode is not None, compute=lambda: _in_one_line(
             "this pipeline", _api.run_pipeline, picture, stages, on_error="raise", channel_mode=a.channel_mode))
     else:
-        v = _in_one_line("this pipeline", _api.run_pipeline, v, stages, on_error="raise", show=course, channel_mode=a.channel_mode)
+        with _api._op_options.sample_units(samples):
+            v = _in_one_line("this pipeline", _api.run_pipeline, v, stages, on_error="raise", show=course, channel_mode=a.channel_mode)
+    if computing and computing[-1].out_kind in ("table", "labels2d"):
+        return _in_one_line(computing[-1].name, _print_typed_result, v, computing[-1].out_kind, a.out)
     if isinstance(v, (int, float, np.number)):
         print("pipeline %s = %s" % (" -> ".join(names), v))
         a.out = None
@@ -813,8 +893,14 @@ def cmd_run(a):
     operators = [engine.api.find_op(stage[0]) for stage in stages]
     kind = engine._file_input_kind(operators)
     scale_op = next((op.name for op in operators if op is not None and op.in_kind == kind), None)
-    img = _imread(a.inp, _input_sort(a, "color" if kind == "color" else "image"), legacy_float=False,
-                  scale_op=scale_op if kind in ("image", "color") else None, exact_float=_exact_output(a))
+    import api as _api
+
+    samples = {}
+    if stages and stages[0][0] in _api._op_options.LEDGER:
+        img = _in_one_line("input", _measurement_input, a.inp, _input_sort(a, eng.input_kind()), samples)
+    else:
+        img = _imread(a.inp, _input_sort(a, "color" if kind == "color" else "image"), legacy_float=False,
+                      scale_op=scale_op if kind in ("image", "color") else None, exact_float=_exact_output(a))
     from imgio import _warn_image_save
 
     reported = set()
@@ -825,7 +911,9 @@ def cmd_run(a):
             _warn_image_save(path, note)
 
     if a.stepwise:
-        for i, s in enumerate(eng.run_stepwise(img, upto=a.upto)):
+        with _api._op_options.sample_units(samples):
+            values = eng.run_stepwise(img, upto=a.upto)
+        for i, s in enumerate(values):
             shp = getattr(s, "shape", type(s).__name__)
             if a.out and isinstance(s, np.ndarray) and s.ndim in (2, 3):
                 base, ext = os.path.splitext(a.out)
@@ -833,7 +921,13 @@ def cmd_run(a):
             print("  step %2d  %-24s -> %s" % (i, eng.stages[i][0], shp))
         return 0
 
-    result = _in_one_line("this pipeline", eng.run, img, upto=a.upto, channel_mode=a.channel_mode)
+    with _api._op_options.sample_units(samples):
+        result = _in_one_line("this pipeline", eng.run, img, upto=a.upto, channel_mode=a.channel_mode)
+    if eng.stages:
+        last = eng.stages[a.upto if a.upto is not None else -1][0]
+        sort = _api.find_op(last).out_kind
+        if sort in ("table", "labels2d"):
+            return _in_one_line(last, _print_typed_result, result, sort, a.out)
     if isinstance(result, np.ndarray) and result.ndim in (2, 3):
         if a.out:
             _save_run_image(a.out, result, a.output_depth, report=report)
@@ -1316,6 +1410,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_memory_limit(p)
     _add_output_depth(p)
     fullseye_time_cli.add_time_options(p)
+    _add_operator_params(p)
     p.set_defaults(fn=cmd_apply)
 
     p = sub.add_parser("pipeline", help="apply a comma-separated op sequence")
@@ -1328,6 +1423,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_memory_limit(p)
     _add_output_depth(p)
     fullseye_time_cli.add_time_options(p)
+    _add_operator_params(p, pipeline=True)
     p.set_defaults(fn=cmd_pipeline)
 
     # `show`, `view` and `windows` are answered in main() before the operators are loaded; here they are listed for --help.

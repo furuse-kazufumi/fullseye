@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3839,
+    "executable": 3840,
     "reasons": {
-      "python_signature": 2872,
+      "python_signature": 2873,
       "registry": 966
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4080,
+    "edges": 4081,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2796
+    "conversion_edge_incidence": 2797
   },
   "nodes": [
     {
@@ -843,7 +843,7 @@
       "container": "dense_array",
       "size_hint": "input-dependent",
       "produced_by": 743,
-      "consumed_by": 1144,
+      "consumed_by": 1145,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,7 +1480,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1460,
+      "produced_by": 1461,
       "consumed_by": 708,
       "generator": true,
       "type_check": true,
@@ -212760,6 +212760,9 @@
           "source_ref": "S00032"
         }
       ],
+      "ref_parameters": {
+        "region": "region"
+      },
       "runtime_target": {
         "module": "image_gray",
         "callable": "area_center_gray"
@@ -212787,6 +212790,11 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "full_scale",
+          "required": false,
+          "kind": "number"
         }
       ],
       "verified_executable": true,
@@ -212801,17 +212809,86 @@
         ]
       },
       "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "source": "tests/test_grey_public_choices.py",
         "status": "ok",
         "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
+          "executed",
+          "typed",
+          "meaningful_synthetic_input"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00032"
+    },
+    {
+      "op": "gray_features",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "mv",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00032"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00032"
+        }
+      ],
+      "ref_parameters": {
+        "region": "region"
+      },
+      "runtime_target": {
+        "module": "image_gray",
+        "callable": "gray_features"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "image_gray",
+        "callable": "gray_features",
+        "isolation": "worker",
+        "ledger_module": "opsmv",
+        "ledger_table": "OPSMV",
+        "key": "gray_features",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "region",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "full_scale",
+          "required": false,
+          "kind": "number"
+        }
+      ],
+      "verified_executable": true,
+      "verification": {
+        "source": "tests/test_grey_public_choices.py",
+        "status": "ok",
+        "checks": [
+          "executed",
+          "typed",
+          "meaningful_synthetic_input"
         ]
       },
       "bundle_semantics": "unknown",
@@ -270839,13 +270916,18 @@
       "parameter_schema": [
         {
           "name": "connectivity",
-          "type": "int",
-          "kind": "int",
           "required": false,
-          "range": "undocumented",
-          "unit": "undocumented",
-          "default": 8,
-          "doc": "{4, 8}"
+          "kind": "int",
+          "choices": [
+            4,
+            8
+          ],
+          "default": 8
+        },
+        {
+          "name": "check_connectivity",
+          "required": false,
+          "kind": "bool"
         }
       ],
       "verified_executable": true,
@@ -270860,17 +270942,12 @@
         ]
       },
       "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "source": "tests/test_grey_public_choices.py",
         "status": "ok",
         "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
+          "executed",
+          "typed",
+          "meaningful_synthetic_input"
         ]
       },
       "bundle_semantics": "unknown",
@@ -270994,6 +271071,10 @@
           "source_ref": "S00056"
         }
       ],
+      "ref_parameters": {
+        "image": "image",
+        "pattern": "region"
+      },
       "runtime_target": {
         "module": "objtable",
         "callable": "object_table"
@@ -271072,6 +271153,11 @@
           "unit": "undocumented",
           "default": null,
           "doc": "ndarray, optional"
+        },
+        {
+          "name": "full_scale",
+          "required": false,
+          "kind": "number"
         }
       ],
       "verified_executable": true,
@@ -271095,17 +271181,12 @@
         ]
       },
       "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "source": "tests/test_grey_public_choices.py",
         "status": "ok",
         "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
+          "executed",
+          "typed",
+          "meaningful_synthetic_input"
         ]
       },
       "bundle_semantics": "unknown",
@@ -289102,6 +289183,25 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "method",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "bt601",
+            "bt709",
+            "mean",
+            "custom"
+          ]
+        },
+        {
+          "name": "weights",
+          "required": false,
+          "kind": "list[number]",
+          "length": 3
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -289169,6 +289269,25 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "method",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "bt601",
+            "bt709",
+            "mean",
+            "custom"
+          ]
+        },
+        {
+          "name": "weights",
+          "required": false,
+          "kind": "list[number]",
+          "length": 3
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -295437,6 +295556,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -295571,6 +295704,13 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "check_connectivity",
+          "required": false,
+          "kind": "bool"
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -296800,6 +296940,13 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "check_connectivity",
+          "required": false,
+          "kind": "bool"
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -297619,6 +297766,13 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "check_connectivity",
+          "required": false,
+          "kind": "bool"
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -298231,6 +298385,13 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "check_connectivity",
+          "required": false,
+          "kind": "bool"
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -298735,6 +298896,19 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -305850,6 +306024,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -305922,6 +306110,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -306004,6 +306206,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319029,6 +319245,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319106,6 +319336,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319263,6 +319507,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319429,6 +319687,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319506,6 +319778,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319588,6 +319874,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -319665,6 +319965,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },
@@ -332777,6 +333091,20 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect",
+            "wrap"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

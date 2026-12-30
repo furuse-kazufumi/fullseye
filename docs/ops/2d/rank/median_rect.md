@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "median_rect", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "median_rect", params={...})` · `{"op": "median_rect", "params": {...}}` · `--params`
 - **HALCON 相当**: `median_rect`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`median_rect`、`device="cuda"` で高速経路)
 
@@ -39,14 +41,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-矩形メディアンフィルタ。``median_image`` と同じ ``scipy`` 実装だが、
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。矩形メディアンフィルタ。``median_image`` と同じ ``scipy`` 実装だが、
 高さと幅を独立に指定できる(``size=(k_a, k_b)``)。HALCON の ``median_rect``
 （Compute a median filter with rectangular masks.）に相当。
 
 ``a`` が窓の高さ、``b`` が窓の幅を、それぞれ ``{3,5,7,9}``(``_k``)の 4 段階
 で振る。両方が使われる。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 ## 詳しい使い方ガイド
 

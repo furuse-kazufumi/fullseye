@@ -14,7 +14,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # object_table — BLOB `measure` op
 
 - **データ種**: `labels2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None) -> 'dict'`、台帳から引くなら `opsblob.get("object_table")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None, *, full_scale: 'float | None' = None) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None, *, full_scale: 'float | None' = None) -> 'dict'`、台帳から引くなら `opsblob.get("object_table")`)
+- **名前付き選択肢**  `full_scale`. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。
+  `fullseye.apply(image, "object_table", params={...})` · `{"op": "object_table", "params": {...}}` · `--params`
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -43,6 +45,11 @@ sort : str, optional
     Order of the rows: ``"area"`` rising, ``"-area"`` falling. Default by number.
 pattern : ndarray, optional
     A sample region (mask of the same size) for the group ``pattern``: distance, overlap, does it fit in.
+full_scale : float, optional
+    灰色原画像の上限。上限に達した部品と超過を ``saturation`` に記録する。
+    White level in stored grayscale sample units. Defaults to the integer type's ceiling.
+    The table reports the labels and pixel shares of clipped parts when measuring grey
+    means or sums, and reports samples above a declared full scale. RGB grey items use BT.601.
 
 Returns
 -------

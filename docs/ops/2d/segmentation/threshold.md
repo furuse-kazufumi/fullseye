@@ -41,6 +41,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ``a`` がしきい値そのもの（``0〜1``）で、``v > a`` を満たす画素を前景（1）とする region を返す。``b`` は未使用。HALCON の ``threshold`` は下限・上限の 2 値を取れる帯域しきい値だが、この実装は下限のみの片側しきい値。
 
+前処理の濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the upstream grey formula and smoothing border rule without a warning.
+
 Raises:
     FsValueError: NaN / inf を含む画像。
 

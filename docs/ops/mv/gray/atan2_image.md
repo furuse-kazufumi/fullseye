@@ -47,7 +47,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 同カテゴリ(`gray`)
 
-[area_center_gray](area_center_gray.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md) · [get_grayval_contour_xld](get_grayval_contour_xld.md)
+[area_center_gray](area_center_gray.md) · [gray_features](gray_features.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md) · [get_grayval_contour_xld](get_grayval_contour_xld.md)
 
 ---
 *Provenance: filters_arith.py — MV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

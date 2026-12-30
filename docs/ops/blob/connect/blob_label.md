@@ -14,7 +14,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # blob_label — BLOB `connect` op
 
 - **データ種**: `mask` → `labels2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.blob_label(region: 'Any', connectivity: 'int' = 8) -> 'np.ndarray'` (実装を直接呼ぶなら `import blob2d; blob2d.blob_label(region: 'Any', connectivity: 'int' = 8) -> 'np.ndarray'`、台帳から引くなら `opsblob.get("blob_label")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.blob_label(region: 'Any', connectivity: 'int' = 8, *, check_connectivity: 'bool' = False) -> 'np.ndarray'` (実装を直接呼ぶなら `import blob2d; blob2d.blob_label(region: 'Any', connectivity: 'int' = 8, *, check_connectivity: 'bool' = False) -> 'np.ndarray'`、台帳から引くなら `opsblob.get("blob_label")`)
+- **名前付き選択肢**  `connectivity` (4, 8), `check_connectivity`. 対角の接触で個数が変わる場合に両方の個数を知らせる。
+  `fullseye.apply(image, "blob_label", params={...})` · `{"op": "blob_label", "params": {...}}` · `--params`
 - **GPU**: 鎖の中だけ(許可リストの機械的 GPU 経路、CuPy)。隣の段も許可リストのときだけGPU に載せたまま走る。単独の呼び出しは CPU
 
 ## 使い方
@@ -29,6 +31,10 @@ connectivity : {4, 8}
     斜めに触れる 2 画素をつなぐか。既定 8 は対角接続も同じ成分にする。
     ``ndimage.label`` の既定は 4 連結なので異なる。**4 にすると斜めに接した塊が
     別々に数えられる**。
+check_connectivity : bool
+    個数が異なる場合に両方を知らせる。既定では選んだ連結性だけでラベル付けする。
+    Report both counts if they differ. By default, only the chosen connectivity is labeled.
+    Use these labels with ``object_table`` for per-part measurements.
 
 Returns
 -------

@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `color` → `image`
 - **呼び出し**: `fullseye.apply(img, "rgb3_to_gray", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `method` (bt601, bt709, mean, custom), `weights`. 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "rgb3_to_gray", params={...})` · `{"op": "rgb3_to_gray", "params": {...}}` · `--params`
 - **HALCON 相当**: `rgb3_to_gray`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: 鎖の中だけ(許可リストの機械的 GPU 経路、CuPy)。隣の段も許可リストのときだけGPU に載せたまま走る。単独の呼び出しは CPU
 
@@ -37,12 +39,12 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-RGB 画像を輝度（グレースケール）に変換する。HALCON の ``rgb1_to_gray`` /
-``rgb3_to_gray``（RGB 画像をグレースケール画像に変換する）の両方が、
-このひとつの実装に割り当てられている。
+BT.601: 0.299 R + 0.587 G + 0.114 B（既定の濃淡変換）。
 
-ITU-R BT.601 系の重み ``0.299 R + 0.587 G + 0.114 B`` で輝度を計算する
-固定式。a, b は未使用。
+``fullseye.apply(rgb, name, method="bt709")`` は RGB 順に (0.2126, 0.7152, 0.0722)、
+``method="mean"`` は各 1/3。RGB 係数 ``weights`` を指定するときは非負で合計 1。
+Set ``method="bt709"`` for (0.2126, 0.7152, 0.0722), ``method="mean"`` for
+1/3 each, or pass three nonnegative RGB ``weights`` summing to 1. a and b are unused.
 
 ## 詳しい使い方ガイド
 

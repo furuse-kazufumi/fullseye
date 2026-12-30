@@ -566,11 +566,11 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 ## Find an operator
 
-**4,082 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
+**4,083 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
 
-**Measured coverage**: evolvable ops 949/949, typed ledger 3110/3110, one-line facade `fullseye.<name>` 878/1789 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
+**Measured coverage**: evolvable ops 949/949, typed ledger 3111/3111, one-line facade `fullseye.<name>` 881/1792 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 4082 notes, **3988** link at least one runnable example (94 have none) and **3896** have a usage section of 120+ characters (186 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4082.
+**Measured substance**: of 4083 notes, **3988** link at least one runnable example (95 have none) and **3897** have a usage section of 120+ characters (186 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4083.
 
 | dimension | ops | entry |
 |---|---:|---|
@@ -584,7 +584,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 | `annotate` | 59 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `segmentation` | 59 | [INDEX](ops/segmentation/INDEX.md) · [guide](ops/segmentation/guides/halcon_segmentation.md) |
 | `oned` | 52 | [INDEX](ops/oned/INDEX.md) |
-| `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
+| `mv` | 48 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
 | `generative` | 42 | [INDEX](ops/generative/INDEX.md) · [guide](ops/generative/guides/generative_art.md) |
@@ -891,7 +891,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## Document map — all 373
 
-The complete map, so that **no document is unreachable from this index** (the 4,082 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
+The complete map, so that **no document is unreachable from this index** (the 4,083 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
 
 **Getting started**(13)
 

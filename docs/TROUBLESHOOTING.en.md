@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 7b8e76645291 -->
+<!-- i18n-source-sha: 10543e2c60bd -->
 # Windows troubleshooting
 
 <!-- i18n-switcher -->
@@ -38,3 +38,9 @@ CLI, Studio, and MCP startup errors keep the original exception as detail and po
 For import, DLL-load, encoding, path, and permission errors, every entry point states what happened, the likely cause, copyable repairs, and `fullseye doctor`. `Original exception` is retained. Include it and `fullseye doctor --json` in a report.
 
 If Qt loaded, Studio also shows the text in a dialog. If Qt itself cannot load, or `pythonw.exe` has no console, it uses a Windows message box and falls back to standard error when that is unavailable.
+<!-- doctor: read_image_grey -->
+
+`read_image_grey` reports that OpenCV truncates and Pillow rounds 8-bit RGB PNG grey levels.
+For YCbCr JPEG, OpenCV reads luma directly. Pillow reconstructs chroma and clips the decoded RGB before converting it to grey.
+The gap reached 42 levels on a synthetic saturated palette.
+Pass method='bt601' to read_image for floating-point grey conversion on both backends.

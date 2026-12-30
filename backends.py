@@ -667,12 +667,18 @@ DOCS: dict[str, str] = {
         "3, 5, 7, 9 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_gaussian": (
-        "ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、"
+        "既定の境界は端画素を重ねない ``mirror``。ガウス平滑化(OpenCV 実装)。"
+        "ガウスカーネルによる標準的なぼかしで、"
         "box filter よりリンギングが出にくい。\n\n"
         "HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。"
         "実装は ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— カーネルサイズを"
         "指定せず ``(0,0)`` にすることで OpenCV に σ から自動算出させている。a は σ を"
-        "0.3〜3.0 に振る。b は未使用。" + _CV_CUT_NOTE
+        "0.3〜3.0 に振る。b は未使用。\n\n"
+        "境界の既定は端画素を重ねない ``mirror``。``border`` には ``constant`` (ゼロ)、"
+        "``nearest``、``reflect``、``mirror`` を指定できる。``wrap`` には ``gaussian`` を使う。\n"
+        "The default border is ``mirror`` (without repeating the edge). "
+        "Supported borders are ``constant`` (zero), ``nearest``, ``reflect`` and ``mirror``. "
+        "Use ``gaussian`` for ``wrap``." + _CV_CUT_NOTE
     ),
     "cv_scharr": (
         "Scharr 勾配の大きさ(OpenCV 実装)。水平・垂直それぞれの Scharr 微分の"
@@ -830,11 +836,15 @@ DOCS: dict[str, str] = {
         "を 3〜9 に振る。b は未使用。"
     ),
     "cv_erode": (
+        "境界は範囲内の最小値（この楕円窓では ``reflect`` と同じ）。"
+        "例 `2 1 | 1 2 3 4 5 | 5 4`。\n\n"
         "グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換え"
         "る操作で、明るい領域を縮小・暗い領域を拡大する。\n\n"
         "HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に"
         "相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ "
         "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。"
+        " OpenCV uses its neutral erosion padding. For this centred ellipse, "
+        "reflected samples repeat values already in the window and preserve its minimum."
     ),
     "cv_dilate": (
         "グレー値モルフォロジー膨張(dilation、OpenCV 実装)。近傍の最大値へ置き"
@@ -877,8 +887,8 @@ DOCS: dict[str, str] = {
         "\n\n"
         "HALCON の `connection`(Compute connected components of a region.)に相当"
         "(近似。分割結果ではなく個数のみを返す)。実装は "
-        "``cv2.connectedComponents(_u8(binm(v)))[0] - 1``。a, b は未使用。"
-        "connectivity は OpenCV の既定(8 連結)のまま。"
+        "``cv2.connectedComponents`` で 8 連結の個数を求める。a, b は未使用。\n\n"
+        + _bs._CHECK_CONNECTIVITY_DOC
     ),
     "cv_hough_lines": (
         "確率的 Hough 変換による直線(線分)検出(1 スカラー特徴量、OpenCV 実装)。"
@@ -1314,6 +1324,22 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             k = 3 + 2 * int(a * 3)
             return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
 
+        def _cc_count(v, a, b, *, check_connectivity=False):
+            mask = binm(v)
+            count = cv2.connectedComponents(mask.astype(np.uint8))[0] - 1
+            if check_connectivity:
+                _bs._check_component_count(mask, count, 8, "cv_cc_count")
+            return np.float64(count)
+
+        def _cv_gaussian(v, a, b, *, border=None):
+            sigma = 0.3 + 2.7 * a
+            if border is None:
+                return cv2.GaussianBlur(v, (0, 0), sigma)
+            from fullseye.conventions.border import fs_border, validate_cv_gaussian_border
+
+            validate_cv_gaussian_border(border)
+            return cv2.GaussianBlur(v, (0, 0), sigma, borderType=fs_border(border, "cv2"))
+
         cv = [
             ("cv_bilateral", "smoothing", "bilateral_filter", IMAGE, IMAGE,
              lambda v, a, b: cv2.bilateralFilter(v.astype(np.float32), 5, 0.05 + 0.4 * b, 1.0 + 3.0 * a).astype(np.float64)),
@@ -1321,8 +1347,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              lambda v, a, b: _BYTE_TO_FLOAT[cv2.medianBlur(_u8(v), 3 + 2 * int(a * 3))]),
             ("cv_box", "smoothing", "mean_image", IMAGE, IMAGE,
              lambda v, a, b: cv2.blur(v, (3 + 2 * int(a * 3),) * 2)),
-            ("cv_gaussian", "smoothing", "gauss_filter", IMAGE, IMAGE,
-             lambda v, a, b: cv2.GaussianBlur(v, (0, 0), 0.3 + 2.7 * a)),
+            ("cv_gaussian", "smoothing", "gauss_filter", IMAGE, IMAGE, _cv_gaussian),
             ("cv_scharr", "edges", "edges_image", IMAGE, IMAGE,
              lambda v, a, b: norm(np.abs(cv2.Scharr(v, cv2.CV_64F, 1, 0)) + np.abs(cv2.Scharr(v, cv2.CV_64F, 0, 1)))),
             ("cv_laplacian", "edges", "laplace", IMAGE, IMAGE,
@@ -1375,7 +1400,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("cv_dist", "region", "distance_transform", REGION, IMAGE,
              lambda v, a, b: norm(cv2.distanceTransform(_u8(binm(v).astype(np.float64)), cv2.DIST_L2, 3).astype(np.float64))),  # cv2 returns float32; contract is float64 (bench 2026-09-03)
             ("cv_cc_count", "features", "connection", REGION, FEATURE,
-             lambda v, a, b: np.float64(cv2.connectedComponents(_u8(binm(v).astype(np.float64)))[0] - 1)),
+             _cc_count),
             # image->feature (Hough / features)
             ("cv_hough_lines", "features", "hough_lines", IMAGE, FEATURE,
              lambda v, a, b: np.float64(0 if (ll := cv2.HoughLinesP(
@@ -1394,8 +1419,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         # 自分でも再現、exit 127)。facade は dtype を契約に揃えるが、`op.fn` 直接経路
         # (テスト・coverage・進化ループ)は素通しだった。族の入口で float64 に揃える。
         def _f64_first(f):
-            def _g(v, a, b, _f=f):
-                return _f(np.asarray(v, np.float64), a, b)
+            def _g(v, a, b, _f=f, **options):
+                return _f(np.asarray(v, np.float64), a, b, **options)
             _g.__doc__ = getattr(f, "__doc__", None)
             return _g
         if has_cv:

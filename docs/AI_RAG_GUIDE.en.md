@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 51fcc7aaee86 -->
+<!-- i18n-source-sha: 9141b1ff49d6 -->
 # Using Fullseye as an AI assistant's RAG (for Claude Code)
 
 <!-- i18n-switcher -->
@@ -115,7 +115,7 @@ instructions for the AI". To install it by hand, just copy `skills/fullseye-ops`
 
 ## Tier 2 (optional): a clustered corpus — an advanced form with external tools
 
-You can also build a "navigable corpus" that hierarchically clusters the **4,082 notes** into topic
+You can also build a "navigable corpus" that hierarchically clusters the **4,083 notes** into topic
 clusters with an LLM summary per cluster. Internally we use the `corpus2skill` of a
 [RAPTOR](https://github.com/gadievron/raptor) fork (TF-IDF + k-means + LLM summary), but **this is
 an optional optimization, not a requirement**. The only requirement is "take `docs/ops` as input and

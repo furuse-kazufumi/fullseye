@@ -38,7 +38,7 @@ import splinecoef
 
 from _data_kind import _kind_fields
 from fslib import FsValueError
-from backend_safe import PLAIN_RANGE, _gradient_2d
+from backend_safe import PLAIN_RANGE, _CONNECTIVITY_8, _check_component_count, _gradient_2d
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -211,49 +211,59 @@ def _identity(v, a, b):
 
 ``a``, ``b`` は未使用。データ種が ``ANY``（image/region/feature いずれの入力にも一致）なのはこの op だけの特別扱いで、パイプラインの型を変えずに「何もしない」スロットを置くために使う（進化がスロット数を埋めたいだけのとき等）。値を作り直さず入力をそのまま返すため、呼び出し側で戻り値を書き換えると入力の配列も一緒に変わる点に注意。"""
     return v
-def _gaussian(v, a, b):
-    """等方ガウシアン平滑化。HALCON の ``gauss_filter``（Smooth using discrete Gauss functions.）に相当。
+def _gaussian(v, a, b, *, border=None):
+    """既定は境界 ``reflect``。等方ガウシアン平滑化（σ = 0.3 + 2.7a）。
 
 ``a`` が標準偏差 σ を ``0.3〜3.0`` に線形に振る（``σ = 0.3 + 2.7a``）。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**σ が 0.375 未満(``a`` が約 0.028 未満)だと ``reflect`` と ``nearest`` が原理的に一致する**(``scipy`` の窓の半径は ``int(4σ + 0.5)`` で、ここでは 1 画素。はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず σ の小ささを疑うこと(σ = 1 では最大 0.05 程度変わる)。実装は ``scipy.ndimage.gaussian_filter``。ノイズ除去や後段のエッジ検出前のぼかしに使う。σ が大きいほど細部が失われる。"""
-    native = _try_native_filter("gauss_filter", v, a, b)
+    native = _try_native_filter("gauss_filter", v, a, b) if border is None else None
     if native is not None:
         return native
-    return ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b))
-def _mean_box(v, a, b):
-    """矩形窓の単純平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
+    return ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b) if border is None else border)
+def _mean_box(v, a, b, *, border=None):
+    """既定は境界 ``reflect``。矩形窓の単純平均（box）フィルタ。
+
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
 
 ``a`` が窓の一辺を ``3,5,7,9`` の4段階（``_k(a)``、``a`` を4分割して丸める）に切り替える。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。ガウシアンより計算は軽いがリンギングが出やすく、エッジがぼやける。
 
 **端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(2026-09-16 に実測して記録)。"""
-    native = _try_native_filter("mean_box", v, a, b)
+    native = _try_native_filter("mean_box", v, a, b) if border is None else None
     if native is not None:
         return native
-    return _tilestat.uniform_filter(v, size=_k(a), mode=_border(b))
+    return _tilestat.uniform_filter(v, size=_k(a), mode=_border(b) if border is None else border)
 
 
-def _mean_box_wh(v, a, b):
-    """幅と高さを独立に選ぶ平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
+def _mean_box_wh(v, a, b, *, border="reflect"):
+    """既定は境界 ``reflect``。幅と高さを独立に選ぶ平均（box）フィルタ。
+
+濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.
 
 ``a`` が窓の幅、``b`` が窓の高さで、各ノブは ``1 + 2 * min(7, int(8 * clip(knob, 0, 1)))`` で
-奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界は常に
+奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界の既定は
 ``reflect``。幅と高さが同じなら、同じ窓・``reflect`` の ``mean_box`` とビット一致する。
 例: ``_mean_box_wh(np.eye(5), 0.2, 0.4)``。
 
-NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。
+通常の ``fullseye.apply`` は NaN を拒否する。累積和のため、NaN をそのまま渡すと窓の届く範囲を越えて伝播し得る。
+``allow_nonfinite=True`` で既定のエラー方針を使うと、非有限の出力は記録され、有限化した入力の対応画素で埋められる。
+By default ``fullseye.apply`` rejects NaN. A NaN passed into the running sum can spread beyond
+the windows that contain that pixel. With ``allow_nonfinite=True`` and the default error policy,
+non-finite outputs are recorded and filled from the corresponding pixels of the sanitized input.
     """
     width = 1 + 2 * min(7, int(8 * np.clip(a, 0.0, 1.0)))
     height = 1 + 2 * min(7, int(8 * np.clip(b, 0.0, 1.0)))
-    return _tilestat.uniform_filter(v, size=(height, width), mode="reflect")
-def _median(v, a, b, *, byte_samples=None):
-    """メディアン（中央値）フィルタ。HALCON の ``median_image``（Compute a median filter with various masks.）に相当。
+    return _tilestat.uniform_filter(v, size=(height, width), mode=border)
+def _median(v, a, b, *, byte_samples=None, border=None):
+    """既定は境界 ``reflect``。メディアン（中央値）フィルタ。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に振る。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。塩胡椒ノイズなど外れ値に強く、ガウシアン平滑よりエッジを保ちやすい。
 
 NaN を含む画像では scipy の中央値選択により NaN が一部の窓の出力へ伝播する。"""
-    native = _try_native_filter("median", v, a, b)
+    native = _try_native_filter("median", v, a, b) if border is None else None
     if native is not None:
         return native
-    k, mode = _k(a), _border(b)
+    k, mode = _k(a), _border(b) if border is None else border
     if byte_samples is not None:
         from fast import _HAS_CV2, _median_bytes_cv, cv2
 
@@ -1656,6 +1666,9 @@ def _threshold(v, a, b):
 
 ``a`` がしきい値そのもの（``0〜1``）で、``v > a`` を満たす画素を前景（1）とする region を返す。``b`` は未使用。HALCON の ``threshold`` は下限・上限の 2 値を取れる帯域しきい値だが、この実装は下限のみの片側しきい値。
 
+前処理の濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。
+Stage records show the upstream grey formula and smoothing border rule without a warning.
+
 Raises:
     FsValueError: NaN / inf を含む画像。"""
     _require_finite_image(v, "threshold")
@@ -1867,11 +1880,13 @@ def _invert_region(v, a, b):
 
 
 # --- region -> feature (measurement) ----------------------------------------- #
-def _blob_count(v, a, b, connectivity=8):
+def _blob_count(v, a, b, connectivity=8, *, check_connectivity=False):
     """Number of connected components in the region (HALCON `count_obj`).
 
     ``v > 0.5`` を前景として連結成分にラベルを付け、その個数を ``np.float64`` で返す
     (前景が無ければ 0)。``a``, ``b`` は未使用。
+    既定では連結性の差を調べない。Check only with ``fullseye.apply(..., check_connectivity=True)``.
+    4 連結と 8 連結の個数が異なると両方を知らせる。 The check reports both counts when they differ.
 
     2026-08-30: 8 連結既定に修正(HALCON パリティ — `connection`/計数の既定は
     8 連結。従来は scipy.ndimage.label の既定 = 4 連結で、対角接触した 2 画素を
@@ -1881,9 +1896,13 @@ def _blob_count(v, a, b, connectivity=8):
         FsValueError: NaN / inf を含む画像。
     """
     _require_finite_image(v, "blob_count")
-    st = ndimage.generate_binary_structure(2, 2 if int(connectivity) == 8 else 1)
-    _, n = ndimage.label(_bin(v), structure=st)
-    return np.float64(n)
+    mask = _bin(v)
+    connectivity = 8 if int(connectivity) == 8 else 4
+    st = _CONNECTIVITY_8 if connectivity == 8 else None
+    count = ndimage.label(mask, structure=st)[1]
+    if check_connectivity:
+        _check_component_count(mask, count, connectivity, "blob_count")
+    return np.float64(count)
 
 
 def _area_frac(v, a, b):
@@ -3352,14 +3371,14 @@ def _wrap_native_crash_guards() -> int:
         if not why:
             continue
 
-        def _pre(v, a, b, _inner=_op.fn, _name=_op.name, _why=why):
+        def _pre(v, a, b, _inner=_op.fn, _name=_op.name, _why=why, **options):
             arr = None if isinstance(v, dict) else np.asarray(v)
             if arr is not None:
                 if arr.size == 0:
                     raise ValueError("%s: 0 サイズ入力は拒否(%s)" % (_name, _why))
                 if arr.dtype.kind in "fc" and not np.all(np.isfinite(arr)):
                     raise ValueError("%s: 非有限を含む入力は拒否(%s)" % (_name, _why))
-            return _inner(v, a, b)
+            return _inner(v, a, b, **options)
 
         _pre.__doc__ = getattr(_op.fn, "__doc__", None)
         _op.fn = _bs.guard(_pre, _op.out_kind, name=_op.name)

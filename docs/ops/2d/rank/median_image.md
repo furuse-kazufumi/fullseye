@@ -16,6 +16,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "median_image", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "median_image", params={...})` · `{"op": "median_image", "params": {...}}` · `--params`
 - **HALCON 相当**: `median_image`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: あり(`median_image@twin`、`device="cuda"` で高速経路)
 
@@ -37,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-メディアンフィルタ(``ndimage.median_filter``、正方窓)。窓内の中央値で
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。メディアンフィルタ(``ndimage.median_filter``、正方窓)。窓内の中央値で
 置き換えるノイズ除去で、平均フィルタと違いエッジを保ったまま塩胡椒ノイズを
 除去できる。HALCON の ``median_image``（Compute a median filter with
 various masks.）に相当(HALCON は円形・八角形等の任意マスクを選べるが、
@@ -45,7 +47,7 @@ various masks.）に相当(HALCON は円形・八角形等の任意マスクを�
 
 ``a`` が窓の一辺を ``{3,5,7,9}``(``_k(a)``)で振る。``b`` は未使用。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 **つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ 0.25、0.49、0.75(実測。刻み 0.02 の掃きで測った位置)。
 

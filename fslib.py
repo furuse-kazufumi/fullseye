@@ -668,14 +668,15 @@ def _order_ids(lbl: np.ndarray, k: int) -> np.ndarray:
     """
     if k <= 0:
         return np.zeros(0, dtype=np.int32)
-    ids = np.arange(1, k + 1, dtype=np.int32)
-    # 各ラベルの「最初の画素」= 行優先で最小の平坦添字。run の先頭と一致する。
     flat = lbl.reshape(-1)
+    # 最初の画素はラベルが切り替わる位置にある。 / Only label transitions can introduce a new first pixel.
+    changes = np.empty(flat.shape, dtype=bool)
+    changes[0] = True
+    np.not_equal(flat[:-1], flat[1:], out=changes[1:])
+    starts = np.flatnonzero(changes)
     first = np.full(k + 1, flat.size, dtype=np.int64)
-    nz = np.nonzero(flat)[0]
-    # 後ろから代入すると、同じラベルについて最小の添字が最後に残る
-    first[flat[nz[::-1]]] = nz[::-1]
-    return ids[np.argsort(first[1:], kind="stable")]
+    np.minimum.at(first, flat[starts], starts)
+    return (np.argsort(first[1:], kind="stable") + 1).astype(np.int32)
 
 
 @op("connection", "numpy")
@@ -690,7 +691,7 @@ def _connection_numpy(reg: Region, neighborhood: int = 8) -> ObjectSet:
     structure = (np.ones((3, 3), dtype=bool) if neighborhood == 8
                  else ndi.generate_binary_structure(2, 1))
     lbl, k = ndi.label(reg._mask, structure=structure)
-    return ObjectSet(lbl.astype(np.int32), _order_ids(lbl, k))
+    return ObjectSet(lbl.astype(np.int32, copy=False), _order_ids(lbl, k))
 
 
 @op("connection", "cv2")
@@ -859,7 +860,7 @@ def _validate_finite_relative(value: float, name: str) -> float:
 
 
 def _connection_core(reg: Region, neighborhood: int,
-                     max_connection: int | None) -> ObjectSet:
+                     max_connection: int | None, check_connectivity: bool) -> ObjectSet:
     _require(reg, Region, "connection")
     if isinstance(neighborhood, (bool, np.bool_)) or neighborhood not in (4, 8):
         raise FsValueError("connection: neighborhood must be 4 or 8, got %r"
@@ -869,33 +870,43 @@ def _connection_core(reg: Region, neighborhood: int,
                 not isinstance(max_connection, (int, np.integer)) or
                 max_connection < 0):
             raise FsValueError("connection: max_connection must be a non-negative int or None")
+    if check_connectivity is not False and not isinstance(check_connectivity, (bool, np.bool_)):
+        raise FsValueError("connection: check_connectivity must be a boolean")
     result = _dispatch("connection", reg, neighborhood)
     count = len(result.ids)
     if max_connection is not None and count > max_connection:
         raise FsValueError("connection: component count %d exceeds max_connection limit %d"
                            % (count, max_connection))
+    if check_connectivity:
+        from backend_safe import _check_component_count
+
+        _check_component_count(reg._mask, count, neighborhood, "connection")
     return result
 
 
-def connection(reg: Region) -> ObjectSet:
+def connection(reg: Region, *, check_connectivity: bool = False) -> ObjectSet:
     """Split a region into components using 8-neighborhood connectivity.
+
+    既定では連結性による個数の差を調べない。 ``check_connectivity=True`` compares both
+    connectivities and reports their counts if they differ.
 
     Args:
         reg: Region to split.
     """
-    return _connection_core(reg, 8, None)
+    return _connection_core(reg, 8, None, check_connectivity)
 
 
 def connection_opts(reg: Region, *, neighborhood: int = 8,
-                    max_connection: int | None = None) -> ObjectSet:
+                    max_connection: int | None = None, check_connectivity: bool = False) -> ObjectSet:
     """Split a region with configurable connectivity and a fail-closed limit.
 
     Args:
         reg: Region to split.
         neighborhood: Pixel connectivity, either 4 or 8.
         max_connection: Maximum allowed component count. ``None`` has no limit.
+        check_connectivity: 既定では比較しない。 Compare both counts if true and report a difference.
     """
-    return _connection_core(reg, neighborhood, max_connection)
+    return _connection_core(reg, neighborhood, max_connection, check_connectivity)
 
 
 def select_shape(objs: ObjectSet, feature: str, vmin: float, vmax: float) -> ObjectSet:

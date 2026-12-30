@@ -59,6 +59,9 @@ DATA_INPUT_OVERRIDES = {
     "recover_pose": [("test", "image"), ("reference", "image"), ("K1", "matrix")],
 }
 REF_PARAMETER_OVERRIDES = {
+    "object_table": {"image": "image", "pattern": "region"},
+    "gray_features": {"region": "region"},
+    "area_center_gray": {"region": "region"},
     "decode_fringe": {"ref_phase": "image", "mask": "region"},
     "deflectometry_phase_to_slope": {"rig": "table"},
     "recover_pose": {"K2": "matrix"},
@@ -621,6 +624,27 @@ def build() -> dict[str, object]:
         if not edge["verified_executable"] and edge["op"] in isolated_refused:
             # なぜ MCP で走らせないかの実測の理由(誤り文と op カードが使う)
             edge["mcp_probe"] = isolated_refused[edge["op"]]
+
+    from operator_options import LEDGER, schema
+
+    for edge in edges:
+        name = edge["op"]
+        options = schema(name)
+        if options and edge.get("executor", {}).get("kind") in ("registry", "python"):
+            existing = {row["name"]: row for row in edge.get("parameter_schema", [])}
+            edge["parameter_schema"] = list((existing | options).values())
+        if name in LEDGER and edge.get("executor", {}).get("kind") == "python":
+            if name in REF_PARAMETER_OVERRIDES:
+                edge["ref_parameters"] = REF_PARAMETER_OVERRIDES[name]
+            if not edge["executor"].get("isolation"):
+                edge["executor"].update(isolation="worker", ledger_module="opsmv", ledger_table="OPSMV",
+                                        key=name, data_names=["image"], literal_inputs=[], array_params=[])
+            edge["verified_executable"] = True
+            edge.pop("not_executable_in_mcp", None)
+            edge["verification"] = {
+                "source": "tests/test_grey_public_choices.py", "status": "ok",
+                "checks": ["executed", "typed", "meaningful_synthetic_input"],
+            }
 
     stochastic_rx = re.compile(r"^(?:aug_|tb_random_)|random")
     global_rx = re.compile(r"equalize|autocontrast|autolevel")

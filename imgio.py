@@ -197,17 +197,49 @@ def normalize(x, vmin=None, vmax=None):
     return (a - lo) / (hi - lo)
 
 
-def ensure_gray(x):
+_GREY_WEIGHTS = {"bt601": (0.299, 0.587, 0.114), "bt709": (0.2126, 0.7152, 0.0722),
+                 "mean": (1 / 3,) * 3}
+_BT601 = np.asarray(_GREY_WEIGHTS["bt601"])
+_BT601.flags.writeable = False
+
+
+def _grey_weights(method, weights):
+    """RGB 係数を検証する。 / Validate the RGB coefficients."""
+    if method is None:
+        method = "bt601" if weights is None else "custom"
+    if not isinstance(method, str) or (method not in _GREY_WEIGHTS and method != "custom"):
+        raise ValueError("grey method must be 'bt601', 'bt709', 'mean' or 'custom'")
+    if method != "custom":
+        if weights is not None:
+            raise ValueError("grey weights require method='custom'")
+        return _GREY_WEIGHTS[method]
+    w = np.asarray(weights)
+    if (w.dtype.kind not in "iuf" or (isinstance(weights, (tuple, list))
+                                    and any(isinstance(x, (bool, np.bool_)) for x in weights))):
+        raise ValueError("grey weights must be three real, finite, nonnegative RGB coefficients summing to 1")
+    w = w.astype(np.float64, copy=False)
+    if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or not np.isclose(
+            w.sum(), 1.0, rtol=0.0, atol=1e-12):
+        raise ValueError("grey weights must be three real, finite, nonnegative RGB coefficients summing to 1")
+    return w
+
+
+def ensure_gray(x, *, method=None, weights=None):
     """Collapse an ``(H, W, 3)`` RGB array to one channel (Rec.601 weights); anything else passes through.
 
     **Channels only — no rescaling**: a ``uint8`` image comes back as float64 in 0..255, a ``uint16``
     one in 0..65535. Bring the *values* onto [0, 1] with :func:`to_float01` (dtype-aware) or
     :func:`normalize` (min/max) — the two are different contracts on purpose (2026-09-20,
     GenSpark 第 34 報 N121: the three names looked interchangeable and were not).
+
+    RGB 順の実数係数を選べる。Select RGB coefficients: ``bt601`` (default: .299, .587, .114),
+    ``bt709`` (.2126, .7152, .0722), ``mean`` (1/3 each), or ``custom`` with three nonnegative
+    real ``weights`` summing to 1. Supplying only ``weights`` selects the custom formula.
     """
+    w = _BT601 if method is None and weights is None else np.asarray(_grey_weights(method, weights))
     a = np.asarray(x, np.float64)
     if a.ndim == 3 and a.shape[-1] == 3:
-        return a @ np.array([0.299, 0.587, 0.114])
+        return a @ w
     return a
 
 
@@ -1019,17 +1051,24 @@ def _note_raster_scale(a, report, bits=None):
     })
 
 
-def _pil_read01(source, color: bool, scale_notice=None):
+def _remember_sample_format(info, dtype):
+    if info is not None:
+        from operator_options import sample_format
+
+        info.update(sample_format(dtype, normalized=True))
+
+
+def _pil_read01(source, color: bool, scale_notice=None, sample_info=None):
     """Open *source* (a path or a binary file) with Pillow, honour the EXIF orientation, return float64 [0, 1]."""
     from PIL import Image, ImageOps
     with Image.open(source) as im:
         tags = getattr(im, "tag_v2", None) or {}
         bits, kind = (int((*np.ravel(tags.get(tag, default)), 0)[0]) for tag, default in ((258, 0), (339, 1)))
         return _pil_to01(ImageOps.exif_transpose(im), color,
-                         {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)), scale_notice)
+                         {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)), scale_notice, sample_info)
 
 
-def _pil_to01(im, color: bool, stored=None, scale_notice=None):
+def _pil_to01(im, color: bool, stored=None, scale_notice=None, sample_info=None):
     """A picture opened by Pillow as float64 [0, 1], with the rules of the OpenCV path.
 
     ``convert("L")`` and ``convert("RGB")`` clip samples above 255, so without OpenCV a 16-bit picture was read as solid white.
@@ -1043,13 +1082,17 @@ def _pil_to01(im, color: bool, stored=None, scale_notice=None):
         elif a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
             a = a.astype(np.uint16)                 # 16-bit samples in a 32-bit box (mode "I" of older Pillow)
         _note_raster_scale(a, scale_notice)
+        _remember_sample_format(sample_info, a.dtype)
         grey = _to01_by_depth(a)
         return np.repeat(grey[:, :, None], 3, axis=2) if color else grey
+    _remember_sample_format(sample_info, np.uint8)
+    if sample_info is not None and not color and im.mode not in ("L", "1"):
+        sample_info["grey_method"] = "bt601_pillow"
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
 def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *,
-                _legacy_float=False, _scale_notice=None, _exact_float=False):
+                _legacy_float=False, _scale_notice=None, _exact_float=False, _sample_info=None):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
     This is the consent path used by Studio: the caller hashes and passes the
@@ -1080,8 +1123,10 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         float_tiff = _exact_float and raster._tiff_first_page(data).get(339) == 3
         planar = raster._deep_planar_tiff(data, source, report=(
             None if _scale_notice is None else lambda a, bits: _note_raster_scale(a, _scale_notice, bits)),
-            normalize=not float_tiff)
+            normalize=not float_tiff, sample_info=_sample_info)
         if planar is not None:
+            if _sample_info is not None and not color:
+                _sample_info["grey_method"] = "bt601"
             return _as_gray_or_color(planar, color)
     cv2 = _cv2()
     if cv2 is not None:
@@ -1090,6 +1135,10 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         if im is not None and (not float_tiff or im.dtype.kind == "f"):
             if color:
                 im = im[:, :, ::-1]
+            if _sample_info is not None:
+                _remember_sample_format(_sample_info, im.dtype)
+                if not color:
+                    _sample_info["grey_method"] = "decoder_luma" if data.startswith(_JPEG_MAGIC) else "bt601_opencv"
             if (_legacy_float or float_tiff) and im.dtype.kind == "f":
                 return im.astype(np.float64)
             _note_raster_scale(im, _scale_notice)
@@ -1100,7 +1149,7 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
         samples, _ = raster._read_tiff(io.BytesIO(data))
         return _as_gray_or_color(samples.astype(np.float64), color)
     try:
-        return _pil_read01(io.BytesIO(data), color, _scale_notice)
+        return _pil_read01(io.BytesIO(data), color, _scale_notice, _sample_info)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
@@ -1110,7 +1159,7 @@ def _decode_cv(data, flags, cv2):
     return cv2.imdecode(np.frombuffer(data, dtype=np.uint8), flags) if data else None
 
 
-def _load_via_fallback(path: str, color: bool, scale_notice=None):
+def _load_via_fallback(path: str, color: bool, scale_notice=None, sample_info=None):
     """Decode a file OpenCV could *see* but not decode (a 16-bit / float TIFF, a
     PFM, ...) via the bit-depth-preserving `raster` reader, then Pillow. Returns
     float64 [0, 1]. Raises a clear ValueError if no backend can decode it."""
@@ -1120,6 +1169,7 @@ def _load_via_fallback(path: str, color: bool, scale_notice=None):
         arr, meta = raster.read_raster(path, keep_dtype=True)
         _note_raster_scale(arr, scale_notice)
         f = raster.to01(arr, meta)
+        _remember_sample_format(sample_info, arr.dtype)
     except (FileNotFoundError, PermissionError, IsADirectoryError):
         raise
     except Exception:
@@ -1127,7 +1177,7 @@ def _load_via_fallback(path: str, color: bool, scale_notice=None):
     if f is None:
         try:
             from PIL import Image, ImageOps
-            return _pil_read01(path, color, scale_notice)   # honour EXIF orientation / EXIF の向きを適用
+            return _pil_read01(path, color, scale_notice, sample_info)   # honour EXIF orientation / EXIF の向きを適用
         except FileNotFoundError:
             raise
         except Exception:
@@ -1167,7 +1217,7 @@ def _file_is_color(path: str) -> bool:
     return channels >= 3
 
 
-def load(path: str, color: bool = False, *, _legacy_float=False, _scale_notice=None, _caller="load",
+def load(path: str, color: bool = False, *, method=None, weights=None, _sample_info=None, _legacy_float=False, _scale_notice=None, _caller="load",
          _exact_float=False):
     """Load *path* as float64 [0, 1] (grayscale by default).
 
@@ -1186,11 +1236,31 @@ def load(path: str, color: bool = False, *, _legacy_float=False, _scale_notice=N
     ``cv2.imread``), so non-ASCII paths work on Windows too. EXIF orientation is
     honoured on every path (``imdecode`` applies it like ``imread``; the Pillow
     branches use ``ImageOps.exif_transpose``).
+
+    8-bit RGB PNG の既定の灰色化は OpenCV で切り捨て、Pillow で丸める。
+    For 8-bit RGB PNG, the default OpenCV conversion truncates, and Pillow
+    rounds to the nearest level. They can differ by one level (1/255).
+    YCbCr の JPEG は Y の直接復号と RGB 経由で差が出る（飽和色の合成画像で 42 階調）。
+    For YCbCr JPEG, direct Y decoding with OpenCV and RGB-to-grey after chroma
+    reconstruction and RGB clipping with Pillow differed by 25 levels on RGB
+    noise and 42 on a synthetic saturated palette.
+    An explicit ``method`` or ``weights`` uses :func:`ensure_gray` on the decoded
+    RGB data in floating point. Choose ``bt601`` (.299, .587, .114), ``bt709``
+    (.2126, .7152, .0722), ``mean`` (1/3 each) or supply custom RGB weights.
     """
     import os
     from argcheck import check_path
 
     path = check_path(path, _caller)
+    if method is not None or weights is not None:
+        if color:
+            raise ValueError("load: grey method and weights require a grayscale result")
+        w = _grey_weights(method, weights)
+        result = ensure_gray(load(path, color=True, _sample_info=_sample_info, _caller=_caller), weights=w)
+        if _sample_info is not None:
+            _sample_info["grey_method"] = method or ("custom" if weights is not None else "bt601")
+            _sample_info["grey_weights"] = list(w)
+        return result
     if os.path.isdir(path):
         raise IsADirectoryError(f"{_caller}: {path!r} is a directory, not an image file")
     if not os.path.exists(path):
@@ -1202,11 +1272,11 @@ def load(path: str, color: bool = False, *, _legacy_float=False, _scale_notice=N
     if _exact_float:
         options["_exact_float"] = True
     try:
-        return _load_bytes(data, color, path, _legacy_float=_legacy_float, **options)
+        return _load_bytes(data, color, path, _legacy_float=_legacy_float, _sample_info=_sample_info, **options)
     except ValueError:
         if (_exact_float and data[:2] in (b"II", b"MM")) or data.startswith(_JPEG_MAGIC) or _cv2() is None:
             raise
-        return _load_via_fallback(path, color, _scale_notice)
+        return _load_via_fallback(path, color, _scale_notice, _sample_info)
 
 
 def save_ply(path: str, points, colors=None) -> None:

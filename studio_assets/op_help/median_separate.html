@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">median_separate — 2D <code style="color:#22d3bf">rank</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;median_separate&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect, wrap). 実行記録には使用した濃淡変換式と境界規則を表示する。<code style="color:#22d3bf">fullseye.apply(image, &quot;median_separate&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;median_separate&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">median_separate</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: あり(<code style="color:#22d3bf">median_separate</code>、<code style="color:#22d3bf">device=&quot;cuda&quot;</code> で高速経路)</p>
 <p><img src="fig/median_separate.png" alt="median_separate: input → output"></p>
@@ -13,9 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/median_separate.inputs.jpg">median_separate: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>実装は <code style="color:#22d3bf">median_image</code> と同じ(<code style="color:#22d3bf">kind: &quot;median&quot;</code>、正方窓の 2 次元メディアン)。HALCON の <code style="color:#22d3bf">median_separate</code>（Separated median filtering with rectangle masks.）は行方向・列方向に分離した 1 次元メディアンを 2 パス掛ける高速近似演算子だが、この代役では区別せず通常の 2 次元メディアンを返す(結果は近い場合が多いが厳密には別アルゴリズム ―― 近似の限界)。</p>
+<p>既定の境界は <code style="color:#22d3bf">reflect</code> (2 1 | 1 2 3 4 5 | 5 4)。実装は <code style="color:#22d3bf">median_image</code> と同じ(<code style="color:#22d3bf">kind: &quot;median&quot;</code>、正方窓の 2 次元メディアン)。HALCON の <code style="color:#22d3bf">median_separate</code>（Separated median filtering with rectangle masks.）は行方向・列方向に分離した 1 次元メディアンを 2 パス掛ける高速近似演算子だが、この代役では区別せず通常の 2 次元メディアンを返す(結果は近い場合が多いが厳密には別アルゴリズム ―― 近似の限界)。</p>
 <p><code style="color:#22d3bf">a</code> が窓の一辺を <code style="color:#22d3bf">{3,5,7,9}</code> で振る。<code style="color:#22d3bf">b</code> は未使用。</p>
-<p><b>端の扱い</b>: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 <code style="color:#22d3bf">reflect</code>)(実測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>)。</p>
+<p><code style="color:#22d3bf">border</code> で <code style="color:#22d3bf">constant</code> (0)、<code style="color:#22d3bf">nearest</code> (端の繰り返し)、<code style="color:#22d3bf">reflect</code> (端を含む鏡映)、<code style="color:#22d3bf">mirror</code> (端を含まない鏡映) を指定できる。 Set <code style="color:#22d3bf">border</code> to choose zero fill, repetition, or reflection with or without the edge sample.</p>
 <p><b>つまみ(実測)</b>: <code style="color:#22d3bf">a</code> は<b>段階的</b>に効き、切り替わるのは a ≈ 0.25、0.49、0.75(実測。刻み 0.02 の掃きで測った位置)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank ファミリ ガイド</a></p>

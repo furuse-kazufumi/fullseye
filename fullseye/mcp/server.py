@@ -38,6 +38,8 @@ from contextvars import ContextVar
 from typing import Any
 
 import numpy as np
+import operator_options
+from objruns import _integral_labels
 
 from json_safety import MAX_JSON_DEPTH, _json_depth as json_depth, reject_duplicate_keys
 from _data_kind import _AliasConflict, _kind_keywords
@@ -437,6 +439,10 @@ TOOLS: dict[str, dict] = {
                 "vision": _VISION,
                 "color": {"type": "boolean", "description": "true なら (H,W,3) の color として読む"},
                 "force_color": {"type": "boolean", "description": "灰色ファイルも明示的に3チャンネル color として読む"},
+                "method": {"type": "string", "enum": ["bt601", "bt709", "mean", "custom"],
+                           "description": "Convert decoded RGB to grey with this formula."},
+                "weights": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3,
+                            "description": "Custom RGB weights summing to 1."},
                 **_SHOW_ARGS,
             },
             "required": ["path"],
@@ -1645,7 +1651,8 @@ def _maybe_thumb(store: HandleStore, meta: dict, inp, out, *, vision: str, escal
 def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
     """Read and describe an image without changing the handle store / 登録前に読み、記述する。"""
     loaded = store.load(a["path"], color=bool(a.get("color", False)),
-                        force_color=bool(a.get("force_color", False)), _register=False)
+                        force_color=bool(a.get("force_color", False)), _register=False,
+                        method=a.get("method"), weights=a.get("weights"))
     arr = loaded["_value"]
     _enforce_pixel_limit(arr, "load_image")
     st, vd = _describe(loaded, arr)
@@ -1654,7 +1661,8 @@ def _read_image(a: dict, store: HandleStore) -> tuple[dict, object, dict, dict]:
 
 def _commit_loaded(store: HandleStore, loaded: dict) -> dict:
     """Register a successfully validated read / 検証済みの読み込みだけを登録する。"""
-    meta = store.put(loaded["_value"], data_kind=loaded["sort"], provenance=loaded["provenance"])
+    meta = store.put(loaded["_value"], data_kind=loaded["sort"], provenance=loaded["provenance"],
+                     sample_info=loaded.get("sample_info"))
     store.remember_source(meta["handle"], loaded)
     if loaded.get("note"):
         meta["note"] = loaded["note"]
@@ -1668,6 +1676,8 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
     structured = {"handle": meta["handle"], "sort": meta["sort"], "shape": meta["shape"],
                   "dtype": meta["dtype"], "provenance": meta["provenance"],
                   "stats": st, **vd, "dedup": bool(meta.get("dedup", False))}
+    if meta.get("sample_info"):
+        structured["sample_info"] = meta["sample_info"]
     if meta.get("note"):
         structured["note"] = meta["note"]
     text = "%s  sort=%s\n%s" % (meta["handle"], meta["sort"], _stats_line(st, vd))
@@ -1692,7 +1702,7 @@ _GREY_NOTE = ("the file is in colour; this handle is its grey version, with whic
 
 def _load_data(a: dict, store: HandleStore) -> dict:
     """Register numeric file contents together / 数値ファイルの中身をまとめて登録する。"""
-    if a.get("color") or a.get("force_color") or a.get("show"):
+    if a.get("color") or a.get("force_color") or a.get("show") or "method" in a or "weights" in a:
         raise ArgError("Color and show options are for pictures. Load a table or geometry file without them.")
     path, kind = a["path"], a.get("kind")
     ext = os.path.splitext(path)[1].lower()
@@ -1768,6 +1778,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     said = []
     handle = _window_handle(a["path"], store, "color" if a.get("color") or a.get("force_color") else "image", said)
     if handle != a["path"]:                                      # path="window:before": その窓の絵
+        if "method" in a or "weights" in a:
+            raise ArgError("Load the window in color and apply rgb1_to_gray to choose a grey formula.")
         meta, arr = store.get(handle)
         if meta["sort"] in ("signal", "matrix") or meta["sort"] in _WINDOW_3D:
             size = " and ".join(" x ".join(map(str, np.shape(part))) for part in (arr if isinstance(arr, tuple) else (arr,)))
@@ -2034,7 +2046,7 @@ def _physical_value_to_knob(op: str, name: str, value: Any, spec: dict) -> float
 def _named_knobs(op: str, params: dict | None, a: float = 0.5,
                  b: float = 0.5) -> tuple[float, float, dict]:
     """Resolve named physical params to knobs; unknown/conflicting values fail closed."""
-    params = dict(params or {})
+    params = {key: value for key, value in (params or {}).items() if key not in operator_options.schema(op)}
     catalog = physical_parameter_catalog()
     declared = catalog.get(op, {})
     named = {key: value for key, value in params.items() if key in declared}
@@ -2055,6 +2067,28 @@ def _named_knobs(op: str, params: dict | None, a: float = 0.5,
     return knobs["a"], knobs["b"], used
 
 
+def _public_options(op, params):
+    options = {k: v for k, v in (params or {}).items() if k in operator_options.schema(op)}
+    return operator_options.validate(op, options) if options else {}
+
+
+def _check_by_default(op, options):
+    from backend_safe import _COUNT_OPS
+
+    if op in _COUNT_OPS:
+        options.setdefault("check_connectivity", True)
+    return options
+
+
+def _count_obj_record(op, options):
+    """MCP の個数を記録する。 / Collect MCP counts and apply the area cutoff to automatic notices."""
+    if op != "count_obj" or options.get("check_connectivity") is False:
+        return contextlib.nullcontext()
+    from backend_safe import component_count_record
+
+    return component_count_record(min_area=0 if options.get("check_connectivity") else 20)
+
+
 #: 数 1 個を受ける入力(``measurement``)に繋げる型。registry の計測 op は ``feature`` で数を返す。
 _SCALAR_INPUT_SORTS = frozenset({"measurement", "scalar"})
 _SCALAR_COMPATIBLE_SORTS = frozenset({"measurement", "scalar", "feature"})
@@ -2066,17 +2100,6 @@ _ISOLATED_MAX_DEPTH = 4
 _SEQUENCE_SORTS = frozenset({"seq<image>", "images"})
 #: ラベルの型。台帳 op は整数の配列だけを受ける(実数のラベルは閾値の前の画像の取り違えとして断る)。
 _LABEL_SORTS = frozenset({"labels", "labels2d"})
-
-
-def _integral_labels(value):
-    """MCP の handle に実数で入ったラベル(``fullseye_import_json`` などは実数で持つ)を整数にする。
-
-    全部が有限の整数値のときだけ写す。小数を含む配列はそのまま渡し、op 自身の検査に断らせる(丸めない)。"""
-    if isinstance(value, np.ndarray) and value.dtype.kind == "f" and value.size and np.isfinite(value).all():
-        rounded = np.rint(value)
-        if np.array_equal(rounded, value) and np.abs(rounded).max() < 2 ** 31:
-            return rounded.astype(np.int32)
-    return value
 
 
 def _stack_sequence(value, op: str):
@@ -2602,7 +2625,7 @@ def _op_summary(name: str) -> str | None:
         return None
 
 
-def _run_isolated_stage(edge: dict, args: list, params: dict):
+def _run_isolated_stage(edge: dict, args: list, params: dict, *, sample_info=None):
     """隔離した子プロセスで台帳 op を 1 つ走らせる。``(値, 情報)`` を返す。上限と失敗は例外で返す。"""
     from .opworker import OpWorkerError, run_isolated
     executor = edge["executor"]
@@ -2614,6 +2637,8 @@ def _run_isolated_stage(edge: dict, args: list, params: dict):
     job = {"ledger_module": executor["ledger_module"], "ledger_table": executor["ledger_table"],
            "key": executor["key"], "data_names": list(executor.get("data_names") or []),
            "max_elements": limits["max_pixels"], "max_result_bytes": limits["max_result_bytes"]}
+    if edge["op"] in operator_options.LEDGER:
+        job.update(measurement_notices=True, sample_info=sample_info)
     _log("isolated", edge["op"], "start", "time<=%.0fs" % limits["time_limit_s"],
          "memory<=%dMiB" % (limits["memory_limit_bytes"] >> 20))
     try:
@@ -3134,7 +3159,13 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
                                "value":list(zip(roles,refs)),"candidates":[]})
             schema={p["name"]:p for p in edge.get("parameter_schema",[])}
             physical = physical_catalog.get(name, {})
-            schema_names = set(schema) | set(physical)
+            public = operator_options.schema(name)
+            schema_names = set(schema) | set(physical) | set(public)
+            try:
+                _public_options(name, spec.get("params"))
+            except (TypeError, ValueError) as exc:
+                errors.append({"layer": "stage", "stage": i, "reason": "parameter_type_mismatch",
+                               "detail": str(exc), "candidates": sorted(public)})
             if isolated:
                 schema_names |= set(edge["executor"].get("literal_inputs", []))
             unknown_params=sorted(set(spec.get("params",{}))-schema_names)
@@ -3152,7 +3183,7 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
             if missing:
                 errors.append({"layer":"stage","stage":i,"reason":"missing_parameter","value":missing,"candidates":[]})
             for pname,pvalue in spec.get("params",{}).items():
-                if pname in physical:
+                if pname in physical or pname in public:
                     continue
                 if isolated and pname in literal_names and not edge["executor"].get("mesh_parts"):
                     # 数 1 個の入力: 有限の数か、数を返した段への参照
@@ -3224,7 +3255,7 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
                     if expected is None:
                         errors.append({"layer":"stage","stage":i,"reason":"parameter_ref_not_declared",
                                        "value":pname,"candidates":sorted(edge.get("ref_parameters",{}))})
-                    elif actual_sort not in (expected,None):
+                    elif actual_sort not in (expected, None) and not (name == "object_table" and pname == "image" and actual_sort == "color"):
                         errors.append({"layer":"stage","stage":i,"reason":"parameter_ref_sort_mismatch",
                                        "value":actual_sort,"expected":expected,"candidates":[]})
                 elif isinstance(pvalue,dict) and "profile" in pvalue:
@@ -3379,7 +3410,8 @@ def _told_first(text: str, notices) -> str:
     return "".join("注意: %s\n" % n for n in dict.fromkeys(notices)) + text
 
 
-def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None):
+def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *,
+            roots=(), channel_mode=None, options=None, connectivity=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
     import fullseye
@@ -3389,6 +3421,7 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
     #   印(mark)からこのスレッドの記録だけを読む(台帳は消さない)。
     mark = backend_safe.mark()
     warning_records = []
+    options = dict(options or {})
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("always", fullseye.FullseyeFallbackWarning)
@@ -3403,9 +3436,10 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
                     original_showwarning(message, category, filename, lineno, file, line)
 
             warnings.showwarning = capture_warning
-            with fullseye_time.step(op.name):
+            with fullseye_time.step(op.name), _count_obj_record(op.name, options) as counts:
                 out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                                     on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
+                                     on_error=("fallback" if allow else "raise"), channel_mode=channel_mode,
+                                     params=_check_by_default(op.name, options))
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -3416,21 +3450,35 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
         }
     _reemit_redacted_fallback_warnings(warning_records, roots)
     degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
+    if connectivity is not None and counts:
+        connectivity.update(counts)
     return out, degraded, None
 
 
 def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow: bool, *,
-           vision: str, thumb_allowed: bool, tag: str, device: str = "cpu", channel_mode: str | None = None):
+           vision: str, thumb_allowed: bool, tag: str, device: str = "cpu", channel_mode: str | None = None, options=None):
     """apply 1 段ぶん: 記録(数値 + 判定 + 劣化台帳)と、必要なら小図。
     返り値 = (record, links, out_meta | None, out_value)。out_meta は配列のときだけ。"""
     import numpy as np
     import ops
-    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots, channel_mode=channel_mode)
+    counts = {} if op.name == "count_obj" else None
+    import backend_safe
+
+    advice_mark = backend_safe.advice_mark()
+    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots,
+                                 channel_mode=channel_mode, options=options, connectivity=counts)
     split = channel_mode is not None and meta.get("sort") in _COLOUR_SORTS
     out_sort = meta["sort"] if split and op.out_kind == "image" else _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
                  "in_sort": op.in_kind, "out_sort": out_sort,
                  "degraded": degraded, "strict": not allow}
+    if counts:
+        rec["connectivity"] = counts
+    choices = operator_options.choice_record(op.name, kb, options)
+    if choices:
+        rec["choices"] = choices
+    if options:
+        rec["params"] = options
     if err is not None:
         rec["error"] = err
         return rec, [], None, None
@@ -3441,12 +3489,15 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
         vd = dict(vd, escalate=True,
                   reasons=vd["reasons"] + ["劣化 %d 件(degraded を見ること)" % len(degraded)])
     rec.update({"stats": st, **vd})
+    if advice := backend_safe.advice_since(advice_mark):          # computed as asked: no escalation / 値は計算どおり
+        rec["advice"] = advice
     prov = list(meta.get("provenance", [])) + [
         {"apply": op.name, "a": ka, "b": kb, **({"channel_mode": channel_mode} if channel_mode else {})}]
     links: list[dict] = []
     m2 = None
     if isinstance(out, np.ndarray):
-        m2 = store.put(out, data_kind=out_sort, provenance=prov)
+        m2 = store.put(out, data_kind=out_sort, provenance=prov,
+                       sample_info=meta.get("sample_info") if out is arr else None)
         rec["handle"] = m2["handle"]
         if thumb_allowed:
             links = _maybe_thumb(store, m2, arr, out, vision=vision, escalate=vd["escalate"],
@@ -3470,6 +3521,8 @@ def _stage_text(rec: dict) -> str:
         rec["op"], rec["a"], rec["b"],
         rec.get("handle") or ("value=%s" % rec.get("value") if "value" in rec else "contour"))
     text = head + "\n" + _stats_line(rec["stats"], rec)
+    if rec.get("choices"):
+        text += "\n" + json.dumps(rec["choices"], ensure_ascii=False)
     if rec["degraded"]:
         from fullseye.misfit import notes
 
@@ -3479,7 +3532,7 @@ def _stage_text(rec: dict) -> str:
         text += "\n劣化 %d 件: " % len(rec["degraded"]) + "; ".join(
             "%s@%s: %s" % (d["name"], d["source"], d["error"][:80]) for d in rec["degraded"][:5])
     from fullseye.misfit import notes
-    return _told_first(text, notes(rec["degraded"]))
+    return _told_first(text, notes([*rec["degraded"], *rec.get("advice", ())]))
 
 
 #: JSON 添付を**しない** sort。画素・場・ボリューム系は大きく、ハンドル/小図で扱う
@@ -3741,7 +3794,7 @@ def _apply_isolated(a: dict, edge: dict, cat: Catalog, store: HandleStore, *,
                 edge["op"], ", ".join(r["name"] for r in edge.get("parameter_schema", [])) or "none", key))
     executor = edge["executor"]
     params = dict(a.get("params") or {})
-    data_inputs = [n for n in executor.get("data_names", []) if n not in params]
+    data_inputs = [n for n in executor.get("data_names", edge["inputs"]) if n not in params]
     if len(data_inputs) > 1:
         raise ArgError("%s takes %d inputs (%s); fullseye_apply carries one handle. Use fullseye_pipeline with "
                        "stages=[{\"op\":%r,\"inputs\":[<handle>, ...]}]" % (
@@ -3790,7 +3843,7 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     if a["op"] not in ops._BY_NAME:
         from fullseye.opsearch import _graph
         edge = next((e for e in _graph()["edges"] if e["op"] == a["op"]), None)
-        if _is_isolated(edge) and edge.get("verified_executable"):
+        if edge and (_is_isolated(edge) or a["op"] in operator_options.LEDGER) and edge.get("verified_executable"):
             # ★2026-11-13: 台帳 op(光学・照明・合成の入口 …)も fullseye_apply から呼べる(pipeline と同じ経路)
             return _apply_isolated(a, edge, cat, store, max_structured_bytes=max_structured_bytes, course=course)
     try:
@@ -3820,10 +3873,14 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
                                    "conflicts": conflicts})
     ka, kb, named = _named_knobs(op.name, a.get("params"),
                                   float(a.get("a", 0.5)), float(a.get("b", 0.5)))
+    try:
+        options = _public_options(op.name, a.get("params"))
+    except (TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from exc
     allow = bool(a.get("allow_degraded", False))
     rec, links, _, out = _stage(store, meta, arr, op, ka, kb, allow, vision=a.get("vision", "auto"),
                                 thumb_allowed=True, tag=op.name, device=a.get("device", "cpu"),
-                                channel_mode=channel_mode)
+                                channel_mode=channel_mode, options=options)
     if "error" in rec:
         rec["reason"] = "execution_failed"
         rec["errors"] = [{"reason": "execution_failed", "detail": rec["error"].get("message", "")}]
@@ -3841,7 +3898,8 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     effective = rec["acceleration"]["device"]
     # CPU 参照との照合は求められた時だけ(既定で毎回 2 回走らせると GPU の意味が無い)
     if effective == "cuda" and bool(a.get("parity_check", False)) and isinstance(out, np.ndarray):
-        cpu = fullseye.apply(arr, op.name, ka, kb, device="cpu", on_error="raise", channel_mode=channel_mode)
+        cpu = fullseye.apply(arr, op.name, ka, kb, device="cpu", on_error="raise",
+                             channel_mode=channel_mode, params=options)
         if isinstance(cpu, np.ndarray) and cpu.shape == out.shape:
             rec["acceleration"]["max_abs_diff_vs_cpu"] = float(
                 np.max(np.abs(np.asarray(out, np.float64) - np.asarray(cpu, np.float64))))
@@ -3996,6 +4054,7 @@ _NARROW_WEDGE_RETRY_OPS = frozenset({
 def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int, course=None) -> dict:
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
+    import backend_safe
     import fullseye
     if a.get("dry_run"):
         return _pipeline_dry_run(a, cat, store, max_structured_bytes)
@@ -4086,11 +4145,14 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             values.setdefault(ref,(meta,value))
             metas.append(meta); args.append(value)
         params=dict(spec.get("params",{}))
+        sample_info = metas[0].get("sample_info") if metas else None
         for pname,pvalue in list(params.items()):
             if (i, pname) in table_values:
                 continue
             if isinstance(pvalue,dict) and "ref" in pvalue:
-                params[pname]=_resolve_pipeline_ref(pvalue["ref"],values,store)[1]
+                source, params[pname] = _resolve_pipeline_ref(pvalue["ref"], values, store)
+                if edge["op"] == "object_table" and pname == "image":
+                    sample_info = source.get("sample_info")
             elif isinstance(pvalue,dict) and "profile" in pvalue:
                 from fssystem import resolve_profile
                 try: params[pname]=resolve_profile(pvalue["profile"])
@@ -4099,6 +4161,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         isolated_info = None
         coordinates = metas[0].get("coordinates") if metas else None
         told = []
+        advice_mark, advice = backend_safe.advice_mark(), []
+        counts = None
+        options = _public_options(edge["op"], params)
+        count_record = _count_obj_record(edge["op"], options)
+        _check_by_default(edge["op"], options)
         try:
             executor=edge["executor"]
             if edge["op"] == "mesh_unfold_raster" and coordinates and coordinates["unit"] not in ("mm", "unknown"):
@@ -4108,7 +4175,13 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 #   引数は validate_pipeline が台帳の仕様で検査済み。ここでは境界を越える直前にもう一度見る。
                 call_params = {}
                 literal = {}
+                public = operator_options.schema(edge["op"])
+                params.update(options)
                 for pname, pvalue in params.items():
+                    if pname in public or (pname in edge.get("ref_parameters", {})
+                                           and isinstance(pvalue, np.ndarray)):
+                        call_params[pname] = pvalue
+                        continue
                     if (i, pname) in table_values:
                         call_params[pname] = table_values.pop((i, pname))
                         continue
@@ -4156,7 +4229,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                     data_args = [vertices]
                     call_params["faces"] = faces
                 with fullseye_time.step(edge["op"]):
-                    out, isolated_info = _run_isolated_stage(edge, data_args, call_params)
+                    out, isolated_info = _run_isolated_stage(edge, data_args, call_params, sample_info=sample_info)
+                advice = isolated_info.pop("measurement_notices", [])
                 if edge["output"] in _SEQUENCE_SORTS:
                     out = _stack_sequence(out, edge["op"])
             elif executor["kind"]=="identity":                      # show_image: the picture goes on unchanged
@@ -4166,7 +4240,6 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                labels=metas[0]["sort"] in _LABEL_SORTS)
             elif executor["kind"]=="registry":
                 import ops as runtime_ops
-                import backend_safe
                 incoming=args if len(args)>1 else args[0]
                 registered=runtime_ops._BY_NAME[executor["alias"]]
                 actual=(registered.fn.__module__,registered.fn.__qualname__)
@@ -4189,16 +4262,20 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                         "reason":(pipeline_decision.get("reason") if device != "cuda"
                                                   else "multi_input")}
                         stage_device=device if len(args) == 1 else "cpu"
+                    if options:
+                        stage_decision = {"device": "cpu", "resolved": "cpu", "path": "cpu", "reason": "explicit_options"}
+                        stage_device = "cpu"
                     stage_devices.append({"stage":i,"op":edge["op"],
                                           "device":stage_decision["device"] if stage_device == "cuda" else "cpu",
                                           "path":stage_decision.get("path") if stage_device == "cuda" else "cpu",
                                           "reason":stage_decision.get("reason")})
                     stage_mark = backend_safe.mark()
-                    with fullseye_time.step(edge["op"]):
+                    with fullseye_time.step(edge["op"]), count_record as counts:
                         out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
                                            float(normalized_spec["b"]),
                                            device=(stage_device if len(args) == 1 else "cpu"),
-                                           on_error="raise", template=stage_template)
+                                           on_error="raise", template=stage_template,
+                                           params=options)
                     told = [e for e in _redact_backend_events(backend_safe.events_since(stage_mark), store.roots)
                             if e.get("notice")]
                     if gpu_effective and stage_device == "cuda" and parity_check and len(args) == 1 \
@@ -4212,7 +4289,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             else:
                 fn=getattr(importlib.import_module(executor["module"]),executor["callable"])
                 args=_python_stage_inputs(args, normalized_spec.get("in_sorts") or edge["inputs"], edge["op"])
-                with fullseye_time.step(edge["op"]):
+                with fullseye_time.step(edge["op"]), operator_options.sample_units(sample_info):
+                    if edge["op"] == "blob_label":
+                        params.update(options)
                     out=fn(*args,**params)
         except Exception as exc:  # noqa: BLE001
             if edge["op"] == "read_wav_channels" and isinstance(exc, ArgError):
@@ -4286,8 +4365,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         output_coordinates = coordinates if edge["op"] in ("mesh_cut_open", "mesh_unfold") else None
         if output_coordinates is not None and edge["op"] == "mesh_unfold":
             output_coordinates = dict(output_coordinates, up="z")
+        unchanged_samples = metas[0].get("sample_info") if args and out is args[0] else None
         meta=store.put(out,data_kind=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}],
-                       coordinates=output_coordinates)
+                       coordinates=output_coordinates, sample_info=unchanged_samples)
         values[ref]=(meta,out); handle=meta["handle"]
         st=stats_of(out) if isinstance(out,np.ndarray) else {"kind":type(out).__name__}
         vd=verdict_of(st,op_name=edge["op"],out_sort=out_sort) if isinstance(out,np.ndarray) else {
@@ -4296,8 +4376,16 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
              "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
              "status":"ok",
              "params":spec.get("params",{}),"out_sort":out_sort,"handle":handle,"stats":st,**vd,"degraded":told}
+        if advice := [*advice, *backend_safe.advice_since(advice_mark)]:
+            rec["advice"] = advice
+        if counts:
+            rec["connectivity"] = counts
+        choices = operator_options.choice_record(edge["op"], normalized_spec.get("b", 0.5), options)
+        if choices:
+            rec["choices"] = choices
         if told:
-            rec.update(escalate=True, reasons=list(vd["reasons"]) + ["入力の形が合わず、値は計算結果ではない"])
+            reason = "入力の形が合わず、値は計算結果ではない"
+            rec.update(escalate=True, reasons=list(vd["reasons"]) + [reason])
         if parity_meta is not None:
             rec["parity"] = parity_meta
         if isinstance(out, np.ndarray) and out_sort not in _BULKY_SORTS and out.size <= 256:
@@ -4529,7 +4617,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             text += "".join("\n" + _caution_line(c) for c in cautions)
     text += "".join("\n" + _caution_line(message) for message in stage_warnings)
     from fullseye.misfit import notes
-    text = _told_first("\n".join([*notices, text]), [n for r in records for n in notes(r.get("degraded") or ())])
+    text = _told_first("\n".join([*notices, text]), [n for r in records for n in notes([*(r.get("degraded") or ()), *r.get("advice", ())])])
     return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
 
 

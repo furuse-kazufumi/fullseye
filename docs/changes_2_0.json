@@ -445,6 +445,16 @@
       "announced": "upgrade_check"
     },
     {
+      "id": "read_image_grey_rounding",
+      "item": "Unify colour-to-grey conversion in read_image",
+      "change": "Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly.",
+      "affected": "Calls to read_image or imgio.load that leave the colour-to-grey formula implicit, including thresholded regions read from colour JPEG",
+      "replacement": "Pass method='bt601' to use the 2.0.0 formula in 1.4.3. Review thresholds calibrated on quantized grey levels or on JPEG's directly decoded luma.",
+      "warn_in": "1.4.3",
+      "notice": "The 1.4.3 help and doctor describe the OpenCV and Pillow defaults. The upgrade checker finds implicit calls.",
+      "announced": "upgrade_check"
+    },
+    {
       "id": "unsafe_axes",
       "item": "Refuse unsafe RGB/RGBA and 3-D volumes at 2-D entries",
       "change": "Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.",
@@ -601,7 +611,7 @@
       "affected": "moments_xld and eccentricity_xld on small contours, with and without OpenCV",
       "replacement": null,
       "warn_in": null,
-      "notice": "The 1.4 help documents the current formulas. A result-dependent notice or migration is pending.",
+      "notice": "Undated pending a result-dependent notice or migration. The 1.4 help documents the current formulas.",
       "announced": "needs_another_way"
     },
     {

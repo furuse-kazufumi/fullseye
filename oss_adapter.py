@@ -39,7 +39,7 @@ def _to_u8(img):
 # ── stereo: 視差(OpenCV StereoBM/SGBM ↔ numpy fallback)────────────────────────── #
 @dataclass
 class BlockMatching:
-    """ブロックマッチング視差(cv2.StereoBM、不在時 fullseye numpy)(stereo.BlockMatching)。"""
+    """ブロックマッチング視差。OpenCV と NumPy の差は合成試験で最大 3 px。 Block-matching disparity differed by up to 3 px between OpenCV and NumPy on the synthetic stereo pair."""
     max_disp: int = 64
     window: int = 15
     prefer: str = "auto"           # auto / opencv / numpy
@@ -63,7 +63,7 @@ class BlockMatching:
 
 @dataclass
 class SGBM:
-    """Semi-Global BM 視差(cv2.StereoSGBM、不在時 fullseye SGM numpy)(stereo.SGBM)。"""
+    """Semi-Global BM 視差。OpenCV と NumPy の差は合成試験で最大 3 px。 Semi-global disparity differed by up to 3 px between OpenCV and NumPy on the synthetic stereo pair."""
     max_disp: int = 64
     window: int = 5
     prefer: str = "auto"
@@ -122,7 +122,7 @@ class Bilateral:
 # ── features: ORB / corners(cv2 ↔ Harris numpy)───────────────────────────────── #
 @dataclass
 class ORB:
-    """ORB キーポイント(cv2.ORB、不在時 Harris コーナー numpy)(features.ORB)。"""
+    """OpenCV の ORB と NumPy の Harris で検出点が異なる（合成試験で 59 点対 56 点）。 OpenCV ORB and NumPy Harris returned 59 and 56 points on the synthetic image, a difference of 3 points without pointwise correspondence."""
     n: int = 200
     prefer: str = "auto"
 
@@ -143,8 +143,10 @@ class ORB:
 # ── contour: 輪郭抽出(cv2.findContours ↔ skimage/numpy)───────────────────────── #
 @dataclass
 class FindContours:
-    """2 値/レベルからの輪郭抽出(cv2.findContours、不在時 skimage、なければ numpy)
-    (contour.FindContours)。戻り値 = fullseye contour dict {shape, cs}。"""
+    """OpenCV と代替経路で輪郭が異なる（合成試験で輪郭数は最大 3 本、総頂点数は最大 237 点の差）。 On the synthetic mask, OpenCV and the fallback routes differed by up to 3 contours and 237 total vertices.
+
+    Returns a fullseye contour dict ``{shape, cs}``. 代替経路は scikit-image または NumPy。
+    """
     level: float = 0.5
     prefer: str = "auto"
 
@@ -187,8 +189,10 @@ class FindContours:
 # ── segment: watershed(cv2 ↔ skimage/numpy)────────────────────────────────────── #
 @dataclass
 class Watershed:
-    """マーカー制御 watershed 分割(cv2.watershed、不在時 skimage、なければ numpy)
-    (segment.Watershed)。markers=int ラベル画像(0=未割当)。ラベル画像を返す。"""
+    """OpenCV と代替経路で分水嶺の結果が異なる（合成試験でラベル番号の差は最大 3）。 OpenCV and the fallback routes differed on the synthetic image by up to 3 in stored label IDs.
+
+    ``markers`` は整数ラベル画像(0=未割当)。 Returns a label raster. The label IDs denote regions or boundaries.
+    """
     prefer: str = "auto"
 
     @property
@@ -251,8 +255,10 @@ class SolvePnP:
 # ── flow: Farneback 密オプティカルフロー(cv2 ↔ Horn-Schunck numpy)─────────────── #
 @dataclass
 class Farneback:
-    """密オプティカルフロー(cv2.calcOpticalFlowFarneback、不在時 Horn-Schunck numpy)
-    (flow.Farneback)。(row_flow, col_flow) を返す。"""
+    """OpenCV の Farneback と NumPy の Horn–Schunck の成分差は合成試験で最大 4.3 px。 OpenCV Farneback and NumPy Horn–Schunck differed by up to 4.3 px per component on the synthetic image pair.
+
+    行・列方向の流れを返す。 Returns ``(row_flow, col_flow)`` components.
+    """
     prefer: str = "auto"
 
     @property

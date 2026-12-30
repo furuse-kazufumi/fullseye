@@ -129,7 +129,7 @@ _OP_CHANGES = {
 _RULES = frozenset({"sort_names", "algo_aliases", "strict_empty_fallback", "whole_image_tiling",
                     "realrun_centroid_empty", "realrun_positions_out", "realrun_bbox", "realrun_ellipsoid",
                     "order_antialiasing", "unsafe_axes", "realrun_positions_in", "d4_locate_empty",
-                    "realrun_records_validation",
+                    "realrun_records_validation", "read_image_grey_rounding",
                     *{rule for rule, _ in _KINDS.values()},
                     *(rule for rule, _, _ in _OP_CHANGES.values())})
 
@@ -852,6 +852,15 @@ class _PythonScan(ast.NodeVisitor):
 
     def _call_notes(self, node, path):
         module, _, name = path.rpartition(".")
+        if path in {"fullseye.read_image", "api.read_image", "imgio.load"}:
+            is_load = path == "imgio.load"
+            kind = _argument(node, 1, "color" if is_load else "data_kind")
+            choice = self._literal(kind)
+            explicit = any(kw.arg in {"method", "weights"} and not self._is_none(kw.value) for kw in node.keywords)
+            if not explicit and choice not in (("color",) if not is_load else (True,)):
+                self._add(node, name, "read_image_grey_rounding",
+                          "The default colour-to-grey conversion may depend on the installed decoder, including JPEG's luma path.",
+                          "Pass method='bt601' for floating-point RGB conversion on both decoders.")
         if path in {"fullseye.show", "fullseye_view.show", "imgevolve.show"}:
             self._look(node, name, "viewer_default", "Check the visible behavior of the planned default viewer.")
         if path in {"fullseye.search_ops", "fullseye.op_find", "fullseye.list_ops", "api.list_ops",
