@@ -185,8 +185,10 @@ def angle_lx(r1, c1, r2, c2) -> float:
     一致点には向きが無く、値は意味を持たない / Coincident endpoints have no direction: the value then means nothing.
     """
     kind = type(r1)
-    if kind is type(r2) is type(c1) is type(c2) and (kind is float or kind is int):
+    if (kind is float or kind is int) and kind is type(r2) is type(c1) is type(c2):
         dr, dc = r2 - r1, c2 - c1
+    elif kind is np.float64 and kind is type(r2) is type(c1) is type(c2):
+        dr, dc = float(r2) - float(r1), float(c2) - float(c1)
     else:
         dr, dc = _coordinate_delta(r2, r1), _coordinate_delta(c2, c1)
     return math.atan2(dr, dc)

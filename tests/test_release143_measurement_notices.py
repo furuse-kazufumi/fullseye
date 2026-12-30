@@ -5,11 +5,46 @@ import warnings
 import numpy as np
 import pytest
 
+import final_genuine2
+import fullseye as fs
 import geometry2d
 import mathops
 import measure
 import pcseg
 import volops
+from backend_safe import FullseyeFallbackWarning
+
+
+def test_xld_orientation_wrong_kind_warns_once_and_keeps_angle():
+    with pytest.warns(FullseyeFallbackWarning, match="needs contours") as seen:
+        assert fs.apply(np.full((6, 8), 0.5), "xg_orientation") == 0.0
+    assert len(seen) == 1
+
+
+def test_xld_orientation_empty_contour_is_quiet_and_zero():
+    """An undefined measurement answers as in 1.4.2. / 定義できない測定は 1.4.2 と同じ答えで、知らせない。"""
+    fs.clear_fallbacks(reset_warnings=True)
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        assert fs.apply({"shape": (6, 8), "cs": []}, "xg_orientation", on_error="raise") == 0.0
+    assert not seen and not fs.fallbacks()
+
+
+@pytest.mark.parametrize("exposures", [[0., 1.], [0., 0.]])
+def test_radiometric_zero_exposure_obeys_error_policy(exposures):
+    image = np.linspace(0.125, 0.75, 48).reshape(6, 8)
+    images = [image, image * 1.25]
+    with fs.strict_mode(), warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ValueError, match="zero exposure") as exc:
+            final_genuine2.radiometric_self_calibration(images, exposures)
+    assert type(exc.value) is ValueError
+
+    with pytest.warns(FullseyeFallbackWarning, match="zero exposure") as seen:
+        response = final_genuine2.radiometric_self_calibration(images, exposures, on_error="fallback")["response"]
+    assert len(seen) == 1
+    assert response.shape == (256,)
+    assert np.isnan(response).all()
 
 
 def test_granulometry_reports_diameter_uncertainty_with_legacy_values():
