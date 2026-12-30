@@ -238,7 +238,10 @@ def test_roundness_profile_scales_before_fitting(radius):
     assert profile["peak_to_valley_px"] == pytest.approx(2 * amplitude, rel=1e-4, abs=0)
     assert profile["rms_px"] == pytest.approx(amplitude / np.sqrt(2), rel=1e-10, abs=0)
     expected = amplitude * np.cos(5 * np.deg2rad(profile["angle_deg"]) + .54)
-    np.testing.assert_allclose(profile["deviation_px"] / amplitude, expected / amplitude, atol=1e-9, rtol=0)
+    # The deviation is a difference of two lengths of the size of the radius, and the fit stops at a finite step: its error is a part of the
+    # radius (1e-13 of it was measured), not of the amplitude, which is only 1e-4 of the radius here. 1e-12 of the radius is 1e-8 of the amplitude.
+    # 偏差は半径ほどの長さどうしの差で、当てはめも有限の歩みで止まる。誤差は振幅でなく半径に対して決まる(実測で半径の 1e-13)。
+    np.testing.assert_allclose(profile["deviation_px"] / radius, expected / radius, atol=1e-12, rtol=0)
 
 
 def test_roundness_profile_reports_unavailable_harmonics_for_weak_coverage():
