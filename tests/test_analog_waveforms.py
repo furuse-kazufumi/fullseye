@@ -73,7 +73,8 @@ def test_edges_refuse_outlier_states_and_measure_observed_third_level():
               np.r_[np.zeros(50), np.full(8, 0.4), np.ones(45), np.zeros(49)]):
         result = fs.waveform_edges((np.arange(y.size) / 1000, y))
         assert result["shape"] == "three-level waveform"
-        assert [level["value"] for level in result["levels"]] == pytest.approx(np.unique(y))
+        visits = np.r_[True, np.diff(y) != 0]
+        assert [level["value"] for level in result["levels"]] == pytest.approx(y[visits])
         assert result["transitions"] == np.count_nonzero(np.diff(y))
         assert result["period"] is result["duty"] is result["width"] is None
 

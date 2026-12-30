@@ -23,15 +23,15 @@ def test_noise_has_no_pulse_or_harmonic_to_measure():
         fs.waveform_harmonics(white, rate=1., harmonic_count=3)
 
 
-def test_alternating_heights_keep_adjacent_pulse_spacing():
+def test_alternating_heights_report_ordered_levels():
     t = np.arange(350.)
     y = np.interp(t, [36, 44, 87, 95, 136, 144, 187, 195, 236, 244, 287, 295],
                   [-2, 2, 2, -2, -2, .2, .2, -2, -2, 2, 2, -2])
     result = fs.waveform_edges((t, y))
-    assert "alternating" in result["shape"]
-    assert [item["value"] for item in result["levels"]] == pytest.approx([-2, .2, 2])
+    assert result["levels_seen"] == 3
+    assert [item["value"] for item in result["levels"]] == pytest.approx([-2, 2, -2, .2, -2, 2, -2])
     assert [edge["time"] for edge in result["edges"]] == pytest.approx([40, 91, 140, 191, 240, 291])
-    assert result["period"]["value"] == pytest.approx(100)
+    assert result["period"] is result["width"] is result["duty"] is None
 
 
 def test_truncated_edge_keeps_only_the_reached_plateau():

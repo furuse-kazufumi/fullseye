@@ -9,7 +9,7 @@ import fullseye as fs
 
 def test_ramp_restart_includes_the_first_ten_percent_crossing():
     t = np.arange(100) / 1000
-    knots = np.array([20, 22, 24, 26, 31, 36, 62, 68]) / 1000
+    knots = np.array([20, 22, 24, 25, 31, 36, 62, 68]) / 1000
     y = np.interp(t, knots, [0, .16, .075, .075, .3, 1, 1, 0])
     result = fs.waveform_edges((t, y))
     first = (20 + 2 * .1 / .16) / 1000

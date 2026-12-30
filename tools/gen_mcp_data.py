@@ -52,7 +52,7 @@ CARD_SUMMARIES = {
 
 CARD_CAUTIONS = {
     "waveform_edges": [
-        "Read shape, levels, and edges for truncated, unequal-height, or three-level records.",
+        "Timing needs two sustained levels. Read ordered levels and signed changes for multilevel records.",
         "Crossing bounds use local averages and slopes. A precursor can widen them.",
     ],
     "waveform_harmonics": [

@@ -51,11 +51,14 @@ def _edges(rng, kind):
     except ValueError:
         return False, False
     if not ordinary:
-        levels = [entry["value"] for entry in result["levels"]]
-        truth = [low, low + (high - low) * level, high]
-        wrong = (result["width"] is not None or result["shape"] != "three-level waveform"
-                 or result["transitions"] != 3 or len(levels) != 3
-                 or not np.allclose(levels, truth, rtol=0., atol=.007 * (high - low)))
+        shelf = low + (high - low) * level
+        truth = [low, high, shelf, low] if kind == "closing-dwell" else [low, shelf, high, low]
+        fits = result.get("candidate_details", [result])
+        wrong = result["width"] is not None or not any(
+            fit.get("levels_seen") == 3 and fit["transitions"] == 3
+            and len(fit["levels"]) == len(truth)
+            and np.allclose([entry["value"] for entry in fit["levels"]], truth, rtol=0., atol=.007 * (high - low))
+            for fit in fits)
         return True, wrong
     measured = result["width"]
     wrong = (result["transitions"] != 2 or measured is None

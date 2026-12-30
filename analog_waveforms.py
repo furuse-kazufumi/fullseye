@@ -18,6 +18,7 @@ __all__ = ["waveform_edges", "waveform_harmonics"]
 _PRESENCE_ALPHA = .01
 _PROVISIONAL = ("overshoot", "undershoot", "rise_settling_time", "fall_settling_time")
 _MIN_PERIOD_SAMPLES = 8
+_DWELL_CONFIDENCE_MULTIPLIER = 2.7
 _EDGE_HEIGHT_GUIDANCE = ("Clipping outside the ADC range gives the recorded plateau height. "
                          "Pass the rail voltages as clip_limits.")
 _EDGE_PERIOD_GUIDANCE = "Period measurement needs at least 8 samples per period and 3 flat samples at each level."
@@ -314,6 +315,9 @@ def _lag1(residual, adjacent=None):
 def _code_step(y, swing):
     """Detect a shared lattice in several ADC codes. / 複数の ADC コードに共通する刻みを検出する。"""
     if y.size > 4096:
+        adjacent = np.abs(np.diff(y))
+        if np.any((adjacent > 0) & (adjacent < swing / 65536)):
+            return 0.0
         probe = np.unique(y[::y.size // 4096])
         if np.any(np.diff(probe) < swing / 65536):
             return 0.0
@@ -335,23 +339,19 @@ def _code_step(y, swing):
     return 0.0
 
 
-def _plateau_anchors(z, middle=None):
-    """Bracket transitions by runs at each end of the swing. / 振幅の両端で連続する標本から遷移を挟む。"""
+def _plateau_anchors(z):
+    """Bracket two-state crossings for timing. / 二状態の時間計測で交点を挟む。"""
+    low, high = z < .23, z > .66
     confirmed = np.zeros(z.size, dtype=bool)
-    masks = [z < .23, z > .66]
-    if middle is not None:
-        level, selected = middle
-        masks = [z < min(.23, .6 * level), selected, z > max(.66, level + .4 * (1 - level))]
-    states = np.zeros(z.size, dtype=int)
-    for state, mask in enumerate(masks):
+    for mask in (low, high):
         runs = mask[:-2] & mask[1:-1] & mask[2:]
-        selected = np.r_[runs, False, False] | np.r_[False, runs, False] | np.r_[False, False, runs]
-        states[selected] = state
-        confirmed |= selected
+        confirmed[:-2] |= runs
+        confirmed[1:-1] |= runs
+        confirmed[2:] |= runs
     anchors = np.flatnonzero(confirmed)
-    states = states[anchors]
+    states = high[anchors]
     changes = np.flatnonzero(states[:-1] != states[1:])
-    return anchors, states, changes
+    return anchors[changes], anchors[changes + 1]
 
 
 def _short_cycle(t, z):
@@ -436,10 +436,10 @@ def _fast_repeat(t, y, midpoint):
     return samples, step
 
 
-def _unresolved_cycle(period, *, sampling=None):
-    """Keep the repeat spacing when several shapes fit. / 複数の形状が適合するとき反復間隔を残す。"""
+def _unresolved_cycle(*, sampling=None):
+    """Return acquisition guidance for an unresolved repeat. / 未解像の反復では取得の目安を返す。"""
     reason = "Several shapes fit these samples. Increase the sample rate to resolve the plateau levels and edges."
-    fields = ("low", "high", "rise_time", "fall_time", "width", "duty", *_PROVISIONAL)
+    fields = ("low", "high", "rise_time", "fall_time", "width", "duty", "period", *_PROVISIONAL)
     diagnostics = {}
     if sampling is not None:
         samples, step = map(float, sampling)
@@ -448,24 +448,12 @@ def _unresolved_cycle(period, *, sampling=None):
             raise ValueError("waveform_edges: the required sample rate exceeds the supported numeric range")
         reason = (f"Observed about {samples:.5g} samples per period. "
                   f"Capture at least {_MIN_PERIOD_SAMPLES} samples per period at about {minimum_rate:.5g} Hz or higher.")
-        fields += ("period", "frequency")
+        fields += ("frequency",)
         diagnostics = dict(samples_per_period=float(samples), minimum_sample_rate_hz=float(minimum_rate))
-    else:
-        diagnostics["period"] = period
     return dict(shape="unresolved periodic waveform", reason=reason, transitions=0,
                 levels=[], edges=[], plateau_noise={}, repeatability={}, provisional=list(_PROVISIONAL),
                 cautions=_edge_cautions(),
                 unavailable={name: reason for name in fields}, **dict.fromkeys(fields), **diagnostics)
-
-
-def _undecided_edges(*counts):
-    """Withhold timings when competing counts fit. / 遷移数が決まらないときは時間量を保留する。"""
-    reason = "Several transition counts fit the sampled dwells. Capture more samples across each level."
-    fields = ("low", "high", "rise_time", "fall_time", "width", "period", "duty", *_PROVISIONAL)
-    return dict(shape="undecided", status="undecided", reason=reason, transitions=None, candidates=sorted(set(counts)),
-                levels=[], edges=[], plateau_noise={}, repeatability={}, provisional=list(_PROVISIONAL),
-                cautions=_edge_cautions(), unavailable=dict.fromkeys((*fields, "transitions"), reason),
-                **dict.fromkeys(fields))
 
 
 def _ramp(t, z, start, end, noise, code):
@@ -475,11 +463,12 @@ def _ramp(t, z, start, end, noise, code):
     y = z[start:stop]
     duration = time[-1] / .6
     midpoint = time[-1] / 2
+    lo = time.searchsorted(midpoint - duration / 2, side="right")
+    hi = time.searchsorted(midpoint + duration / 2)
     for _ in range(5):
         # Select samples predicted to be inside the ramp, independent of their measured values.
         # 観測値によらずモデル上でランプ内にある標本を選ぶ。
-        inside = np.abs(time - midpoint) < duration * .5
-        x, v = time[inside], y[inside]
+        x, v = time[lo:hi], y[lo:hi]
         if x.size < 2:
             return None
         centre = x.mean()
@@ -491,9 +480,12 @@ def _ramp(t, z, start, end, noise, code):
         duration = 1 / slope
         mean = v.mean()
         midpoint = centre + (.5 - mean) * duration
-        model = (time - midpoint) * slope + .5
-        if np.array_equal(inside, (model > 0) & (model < 1)):
+        left = time.searchsorted(midpoint - duration / 2, side="right")
+        right = time.searchsorted(midpoint + duration / 2)
+        if (left, right) == (lo, hi):
             break
+        lo, hi = left, right
+    model = (time - midpoint) * slope + .5
     residual = y - np.clip(model, 0, 1)
     if (np.max(np.abs(residual)) > 4 * noise + code + .01
             or np.sqrt(np.mean(residual ** 2)) > max(.008, 1.3 * noise + code / 2)
@@ -532,375 +524,166 @@ def _runs(mask):
     return zip(changes[::2], changes[1::2], strict=True)
 
 
-def _middle_dwells(z, noise):
-    """Look for a quiet shelf between two steeper shoulders. / 二つの急な遷移の間にある中間台地を探す。"""
-    from scipy.signal import find_peaks
-
-    size = z.size
-    middle = np.zeros(size, dtype=bool)
-    total = np.r_[0., z.cumsum()]
-    for w in (3, 6, 12):
-        if size < 4 * w:
-            break
-        means = (total[w:] - total[:-w]) / w
-        shift = means[w:] - means[:-w]
-        strength = np.abs(shift)
-        threshold = max(.105, 4.4 * noise * math.sqrt(2 / w))
-        peaks = find_peaks(strength, height=threshold, distance=w)[0]
-        if peaks.size < 2:
-            continue
-        i, j = peaks[:-1], peaks[1:]
-        length = j - i
-        first, last = i + w, j + w
-        level = (total[last] - total[first]) / length
-        before, after = means[i], means[j + w]
-        shoulder = np.minimum(np.abs(level - before), np.abs(after - level))
-        half = length // 2
-        slope = np.abs((total[first + half] - total[first]) - (total[last] - total[last - half]))
-        eligible = ((length >= max(8 if noise > .025 else 4, w)) & (length <= size // 2)
-                    & (level > max(.15, 2.75 * noise)) & (level < 1 - max(.14, 2.75 * noise))
-                    & (shoulder >= threshold)
-                    & (((before - level) * (after - level) <= 0) | ((length >= 7) & (shoulder >= .25)))
-                    & (slope <= np.maximum(.018 * half, 2.8 * noise * np.sqrt(2 * half))))
-        for a, b, centre, contrast in zip(first[eligible], last[eligible], level[eligible], shoulder[eligible],
-                                             strict=True):
-            section = z[a:b]
-            if section.std() > max(.016, 1.45 * noise, .20 * contrast):
-                continue
-            within = np.abs(section - centre) <= max(.05, 2.8 * noise)
-            if np.count_nonzero(within) >= .75 * section.size:
-                kept = np.flatnonzero(within)
-                middle[a + kept[0]:a + kept[-1] + 1] = True
-    return middle
+class _Dwell(NamedTuple):
+    start: int
+    stop: int
+    state: int
 
 
-def _single_edge_section(z, low, high, noise):
-    """Check a clipped linear or smooth edge between known dwells. / 既知の台地間で直線または滑らかな遷移を検査する。"""
-    swing = high - low
-    if z.size < 5:
-        return abs(swing) > 0
-    if not swing:
-        return False
-    raw = (z - low) / swing
-    sigma = noise / abs(swing)
-    if raw.min() < -.28 - 3 * sigma or raw.max() > 1.28 + 3 * sigma:
-        return False
-    clock = np.arange(raw.size)
-    fit_values = raw
-    if sigma > .003 and raw.size >= 9:
-        from scipy.ndimage import uniform_filter1d
-
-        fit_values = uniform_filter1d(raw, 5)
-    interior = (fit_values > .12) & (fit_values < .88)
-    if np.count_nonzero(interior) < 3:
-        return np.max(np.diff(np.clip(raw, 0., 1.))) > .45
-    time, values = clock[interior], fit_values[interior]
-    centre = time.mean()
-    dx = time - centre
-    sxx = dx @ dx
-    for model_kind, phase in enumerate((values, np.arccos(1 - 2 * values) / np.pi, -np.log1p(-values))):
-        slope = (dx @ phase) / sxx
-        if slope <= 0:
-            continue
-        prediction = (clock - centre) * slope + phase.mean()
-        for refine in (False, True):
-            if refine:
-                if model_kind == 2 or sigma <= .003:
-                    break
-                # Refit on the predicted interior so noise cannot select the samples.
-                # 雑音で標本が選別されないよう、予測した遷移内部で再推定する。
-                inside = (prediction > .13) & (prediction < .87)
-                if np.count_nonzero(inside) < 4:
-                    break
-                centre_of_fit = clock[inside].mean()
-                axis = clock[inside] - centre_of_fit
-                target = raw[inside]
-                if model_kind == 1:
-                    target = np.arccos(np.clip(1 - 2 * target, -1., 1.)) / np.pi
-                fitted_slope = axis @ target / (axis @ axis)
-                if fitted_slope <= 0:
-                    break
-                prediction = (clock - centre_of_fit) * fitted_slope + target.mean()
-            phase = np.maximum(0., prediction)
-            if model_kind == 2:
-                model = -np.expm1(-phase)
-            else:
-                phase = np.minimum(phase, 1.)
-                model = (1 - np.cos(np.pi * phase)) / 2 if model_kind == 1 else phase
-            residual = raw - model
-            end = np.searchsorted(prediction, 1.) if model_kind < 2 else raw.size
-            # After the ramp, a return to the plateau may include bounded ringing.
-            # ランプ後に台地へ戻るまで、有界のリンギングを許す。
-            if np.max(np.abs(residual[end:]), initial=0.) < .22 + 3 * sigma:
-                residual = residual[:end + 2]
-            total = np.r_[0., residual.cumsum()]
-            if all(np.max(np.abs(total[w:] - total[:-w]), initial=0.) <= max(.008 * w, 4 * sigma * math.sqrt(w))
-                   for w in (3, 5, 9, 16)):
-                return True
-    return False
+class _SupportedDwell(NamedTuple):
+    start: int
+    stop: int
+    state: int
+    score: float
 
 
-def _ordered_dwells(z, noise):
-    """Find stable windows in time order, and flag unresolved shelves. / 時系列順の安定窓を求め、未解像の台地を示す。"""
-    size = z.size
-    if size < 15:
-        return [], 0
-    total = np.r_[0., z.cumsum()]
-    squares = np.r_[0., (z * z).cumsum()]
-    gap = max(6.5 * noise, .055)
-    windows = []
-    for width in (3, 5, 8, 12, 15, 18, 27, 40, 60, 90, 135, 200, 300):
-        if width > size:
-            break
-        means = (total[width:] - total[:-width]) / width
-        variance = (squares[width:] - squares[:-width] - width * means ** 2) / (width - 1)
-        part = max(1, width // 3)
-        split = size - width + 1
-        drift = (total[width:] - total[width-part:size-part+1] - total[part:split+part] + total[:split]) / part
-        spread = max(1.65 * noise, .004)
-        flat = (variance <= spread ** 2) & (np.abs(drift) <= max(.006, 2.25 * noise * math.sqrt(2 / part)))
-        windows.append((width, means, variance, flat))
-    pending = [(0, size, None, None)]
-    chosen = []
-    unresolved = 0
-    while pending:
-        start, stop, left, right = pending.pop()
-        between = left is not None and right is not None
-        simple = None
-        for width, means, variance, flat in reversed(windows):
-            end = stop - width + 1
-            if end <= start:
-                continue
-            values = means[start:end]
-            eligible = flat[start:end].copy()
-            if left is not None:
-                eligible &= np.abs(values - left) >= gap
-            if right is not None:
-                eligible &= np.abs(values - right) >= gap
-            if not eligible.any():
-                continue
-            if between:
-                if simple is None:
-                    simple = _single_edge_section(z[start:stop], left, right, noise)
-                if simple:
-                    if width < 12:
-                        break
-                    # A well-supported constant can outweigh an approximate ramp fit.
-                    # 十分に支持された平坦区間は近似的な遷移モデルより優先する。
-                    eligible &= variance[start:end] <= max(.002, 1.12 * noise) ** 2
-                    part = width // 3
-                    leading = total[start+part:end+part] - total[start:end]
-                    trailing = total[start+width:end+width] - total[start+width-part:end+width-part]
-                    eligible &= np.abs(trailing - leading) <= max(.003 * part, 1.3 * noise * math.sqrt(2 * part))
-                    if not eligible.any():
-                        continue
-                # Test a short dwell against the samples immediately outside it.
-                # 短い台地をその直前直後の標本と比較する。
-                if width < 15:
-                    indices = np.arange(start, end)
-                    before = np.maximum(0, indices - 3)
-                    after = np.minimum(size, indices + width + 3)
-                    low = (total[indices] - total[before]) / np.maximum(1, indices - before)
-                    high = (total[after] - total[indices + width]) / np.maximum(1, after - indices - width)
-                    shoulder = np.minimum(np.abs(values - low), np.abs(values - high))
-                    threshold = max((7 if width == 5 else 4.2) * noise, .035)
-                    strong = (indices > 0) & (indices + width < size) & (shoulder > threshold)
-                    if width >= 12:
-                        before = np.maximum(start, indices - width)
-                        after = np.minimum(stop, indices + 2 * width)
-                        leading = (total[indices] - total[before]) / np.maximum(1, indices - before)
-                        trailing = (total[after] - total[indices + width]) / np.maximum(1, after - indices - width)
-                        contrast = np.minimum(np.abs(values - leading), np.abs(values - trailing))
-                        strong |= (indices > before) & (indices + width < after) & (contrast > max(.075, 4.2 * noise))
-                    quiet = (noise <= .004) & (variance[start:end] <= .0015 ** 2)
-                    eligible &= strong | quiet
-                    if not eligible.any():
-                        continue
-            if width < 5:
-                if noise <= .002 and between and abs(right - left) > gap:
-                    interior = eligible & ((values - left) * (right - values) > 0)
-                    unresolved += int(interior.any())
-                break
-            index = start + np.argmin(np.where(eligible, variance[start:end], np.inf))
-            level = means[index]
-            chosen.append((index, index + width, level))
-            pending.extend(((start, index, left, level), (index + width, stop, level, right)))
-            break
-    return sorted(chosen), unresolved
-
-
-def _sharp_dwells(z, noise):
-    """Bracket compact level changes with five flat samples. / 急なレベル差を五つの平坦標本で挟む。"""
-    from scipy.signal import find_peaks
-
-    means = (z[:-2] + z[1:-1] + z[2:]) / 3
-    shifts = means[3:] - means[:-3]
-    peaks = find_peaks(np.abs(shifts), height=max(.055, 5.5 * noise), distance=5)[0] + 3
-    if peaks.size < 2:
+def _mode_dwells(z, centres, radius):
+    """Segment runs close to level modes, retaining the longest core per visit. / レベルの近傍を分割し各滞在の最長区間を残す。"""
+    if not centres.size:
         return []
+    first, middle, last = z[:-2], z[1:-1], z[2:]
+    smooth = np.r_[z[0], np.clip(middle, np.minimum(first, last), np.maximum(first, last)), z[-1]]
+    states = np.searchsorted((centres[:-1] + centres[1:]) / 2, smooth)
+    states[np.abs(smooth - centres[states]) > radius] = -1
+    cuts = np.r_[0, np.flatnonzero(states[1:] != states[:-1]) + 1, z.size]
+    starts, stops = cuts[:-1], cuts[1:]
+    keep = (stops - starts >= 3) & (states[starts] >= 0)
     dwells = []
-    for start, stop in zip(np.r_[0, peaks], np.r_[peaks, z.size], strict=True):
-        if stop - start < 5:
-            return []
-        windows = np.lib.stride_tricks.sliding_window_view(z[start:stop], 5)
-        spread = np.ptp(windows, axis=1)
-        pick = np.argmin(spread)
-        if spread[pick] > max(5.6 * noise, .018):
-            return []
-        level = windows[pick].mean()
-        if stop - start > 14:
-            center = start + pick
-            # Pool samples inside the same local band. / 同じ局所レベル帯にある標本をまとめる。
-            near = np.abs(z[start:stop] - level) <= max(2.8 * noise, .013)
-            first = np.flatnonzero(~near[:pick])
-            last = np.flatnonzero(~near[pick+5:])
-            start = start + first[-1] + 1 if first.size else start
-            stop = center + 5 + last[0] if last.size else stop
-            dwells.append((start, stop, z[start:stop].mean()))
-        else:
-            dwells.append((start + pick, start + pick + 5, level))
-    steps = np.diff([level for _, _, level in dwells])
-    if np.any(np.abs(steps) < max(6.5 * noise, .045)):
-        return []
-    return dwells if np.all(shifts[peaks - 3] / steps >= .53) else []
+    for a, b, state in zip(starts[keep], stops[keep], states[starts[keep]], strict=True):
+        if not dwells or dwells[-1].state != state:
+            dwells.append(_Dwell(a, b, state))
+        elif b - a > dwells[-1].stop - dwells[-1].start:
+            dwells[-1] = _Dwell(a, b, state)
+    return dwells
 
 
-def _needs_dwell_search(z, anchors, states, changes, noise):
-    """Screen for a missed shelf or sparse excursion. / 見落とした台地や短い逸脱の可能性を検査する。"""
-    if not changes.size:
-        return True
-    if _moving_end(z, noise) or _moving_end(z[::-1], noise):
-        return False
-    direction = np.diff(np.r_[states[0], states[changes + 1]]) > 0
-    if np.any(direction[:-1] != direction[1:]):
-        if np.count_nonzero(np.diff(direction)) > 1:
-            return False
-        if changes.size > 2:
-            return True
-        sums = z[:-4] + z[1:-3] + z[2:-2] + z[3:-1] + z[4:]
-        return np.max(sums) > 5.8 + 6 * noise or np.min(sums) < -.8 - 6 * noise
-    if changes.size > 1:
-        return True
-    left, right = anchors[changes[0]:changes[0] + 2]
-    section = z[left:right + 1]
-    # A short gap between extreme anchors cannot contain a separated shelf.
-    # 両端のアンカーの間が短ければ、独立した中間台地は入らない。
-    if section.size < 5:
-        return np.max(z) > 1.16 + 2.5 * noise or np.min(z) < -.16 - 2.5 * noise
-    if noise >= .015 and left >= 20 and z.size - right >= 20:
-        width = min(left, z.size - right - 1, 40)
-        low, high = z[left-width:left].mean(), z[right+1:right+width+1].mean()
-        if _single_edge_section(z[left-width:right+width+1], low, high, noise):
-            return False
-    return True
+def _level_paths(z, noise):
+    """Score sustained modes against the local density of transitions. / 局所的な遷移の密度と比較して台地を採点する。"""
+    from scipy.ndimage import gaussian_filter1d
+    from scipy.signal import find_peaks
+
+    lower, upper = z.min(), z.max()
+    span = upper - lower
+    # A longer contrast also picks up sample-and-hold noise. / 長い間隔の差分は保持された雑音も捉える。
+    if z.size > 8:
+        contrast = np.abs(z[8:] - z[:-8])
+        quartile = contrast.size // 4
+        contrast.partition(quartile)
+        noise = max(noise, contrast[quartile] / .7)
+    bandwidth = max(.67 * noise, .00075 * span)
+    step = bandwidth / 4
+    means = (z[:-2] + z[1:-1] + z[2:]) / 3
+    # Give quiet runs their boundary samples back. / 静かな区間では両端の標本も数える。
+    flat = np.abs(z[1:] - z[:-1]) <= bandwidth
+    interior = flat[:-1] & flat[1:]
+    boundary = (np.r_[False, interior, False] | np.r_[interior, False, False] | np.r_[False, False, interior])
+    inner = np.r_[False, interior, False]
+    votes = np.r_[means, z[boundary & ~inner]]
+    bins = np.rint((votes - lower) / step).astype(int) + 16
+    histogram = np.bincount(bins, minlength=int(span / step) + 34)
+    density = gaussian_filter1d(histogram.astype(float), 4., mode="constant")
+    peaks, properties = find_peaks(density, prominence=0, distance=8)
+    centres = lower + step * (peaks - 16)
+    kernel_area = 4 * math.sqrt(2 * math.pi)
+    excess = properties["prominences"] * kernel_area
+    background = density[peaks] * kernel_area - excess
+    scores = excess**2 / (np.maximum(0., background) + excess / 4)
+    penalty = math.log(z.size)
+    radius = max(.0025 * span, 2.8 * noise)
+    plausible = scores >= penalty
+    dwells = _mode_dwells(z, centres[plausible], radius)
+    # Preserve mode IDs when comparing hypotheses. / 仮説を比較するときにモード番号を保持する。
+    mode_ids = np.flatnonzero(plausible)
+    weak = []
+    for dwell in dwells:
+        a, b, index = dwell
+        state = mode_ids[index]
+        segment = z[a:b]
+        length = b - a
+        sigma = max(noise, bandwidth)
+        # Charge excess within-dwell variation to the constant-level fit.
+        # 定数レベルの当てはめに、雑音を超える区間内変動を加算する。
+        residual = (segment - segment.mean()) / sigma
+        axis = np.arange(length) - (length - 1) / 2
+        slope_gain = (residual @ axis)**2 / (axis @ axis)
+        # Repeated visits can locate a mode, but their mass cannot establish this dwell's duration.
+        # 別の滞留を集めるとレベルを特定しやすいが、各滞留の長さの証拠は当該標本に限る。
+        score = min(scores[state], 4 * length) - max(
+            0., slope_gain - 1., residual @ residual - (length + 2 * math.sqrt(length)))
+        if score >= penalty:
+            weak.append(_SupportedDwell(a, b, state, score))
+    # A reversal adds an edge and a change of direction. Charge for both in the same score.
+    # 折り返しで遷移と方向の変更が増えるため、両方を同じ得点で評価する。
+    states = np.array([dwell.state for dwell in weak])
+    slopes = np.diff(states)
+    turns = np.zeros(states.size, dtype=bool)
+    turns[1:-1] = slopes[1:] * slopes[:-1] < 0
+    weak = [dwell._replace(score=dwell.score - 2 * penalty) if turn else dwell
+            for dwell, turn in zip(weak, turns, strict=True)]
+    weak = [dwell for dwell in weak if dwell.score >= penalty]
+    strong = _distinct_visits(dwell for dwell in weak if dwell.score >= _DWELL_CONFIDENCE_MULTIPLIER * penalty)
+    return _distinct_visits(weak), strong, penalty
 
 
-def _dwell_brackets(z, dwells, noise):
-    """Convert stable cores to state IDs and crossing brackets. / 安定した台地の中心から状態と交点の範囲を求める。"""
-    left, right = [], []
-    levels = np.array([level for _, _, level in dwells])
-    order = np.argsort(levels, kind="stable")
-    states = np.empty(order.size, dtype=int)
-    threshold = max(.035, 3 * noise) if noise else 32 * np.finfo(float).eps
-    states[order] = np.r_[0, (np.diff(levels[order]) > threshold).cumsum()]
-    for (_, stop, before), (start, _, after) in zip(dwells[:-1], dwells[1:], strict=True):
-        segment = (z[stop-1:start+1] - before) / (after - before)
-        midpoint = np.flatnonzero(segment >= .5)
-        middle = midpoint[0] if midpoint.size else segment.size - 1
-        a = np.flatnonzero(segment[:middle] <= .18)
-        b = np.flatnonzero(segment[middle:] >= .82)
-        left.append(stop - 1 + (a[-1] if a.size else 0))
-        right.append(stop - 1 + (middle + b[0] if b.size else segment.size - 1))
-    return np.asarray(left), np.asarray(right), states
+def _distinct_visits(dwells):
+    """Keep the best core for each successive state. / 状態ごとに最も確かな滞留を残す。"""
+    chosen = []
+    for dwell in dwells:
+        if not chosen or chosen[-1].state != dwell.state:
+            chosen.append(dwell)
+        elif dwell.score > chosen[-1].score:
+            chosen[-1] = dwell
+    return chosen
 
 
-def _middle_follows_edges(z, guide, middle, noise):
-    """Check whether the proposed shelves fit continuous edges. / 台地の候補が連続した遷移で説明できるか調べる。"""
-    anchors, _, changes = _plateau_anchors(guide)
-    if not changes.size:
-        return False
-    left, right = anchors[changes], anchors[changes + 1]
-    starts, stops = np.r_[0, right], np.r_[left + 1, z.size]
-    explained = np.zeros(z.size, dtype=bool)
-    for i, (a, b) in enumerate(zip(left, right, strict=True)):
-        if b - a < 6:
-            continue
-        pad = b - a
-        lo = max(starts[i], a - pad)
-        hi = min(stops[i + 1], b + pad + 1)
-        if not middle[lo:hi].any():
-            continue
-        low = np.median(z[_dwell_indices(starts[i], stops[i])])
-        high = np.median(z[_dwell_indices(starts[i + 1], stops[i + 1])])
-        if abs(high - low) > .5 and _single_edge_section(z[lo:hi], low, high, noise):
-            explained[lo:hi] = True
-    return bool(explained[middle].all())
+def _level_result(t, y, clipped, dwells, penalty):
+    """Describe one ordered hypothesis with signed steps. / 順序付きの仮説と符号付きの段差を記述する。"""
+    levels, edges, evidence = [], [], []
+    for start, stop, _, score in dwells:
+        a, b = int(start), int(stop)
+        if clipped is not None and clipped[a:b].any():
+            raise ValueError("waveform_edges: an ADC rail clips a plateau; reacquire with a wider input range")
+        segment = y[a:b]
+        magnitude = np.max(np.abs(segment))
+        scaled = segment / magnitude if magnitude else segment
+        level = _estimate(float(scaled.mean() * magnitude), float(3.75 * scaled.std() / math.sqrt(b - a) * magnitude))
+        evidence.append(dict(start=a, stop=b, score=float(score)))
+        levels.append(level)
+    for i, (before, after) in enumerate(zip(levels[:-1], levels[1:], strict=True)):
+        step = after["value"] - before["value"]
+        a, b = dwells[i].stop - 1, dwells[i + 1].start
+        if not step or not math.isfinite(step):
+            raise ValueError("waveform_edges: a level change exceeds the supported numeric resolution")
+        portion = (y[a:b + 1] - before["value"]) / step
+        hits = np.flatnonzero(portion >= .5)
+        j = a + max(1, hits[0]) if hits.size else b
+        gap = portion[j - a] - portion[j - a - 1]
+        fraction = np.clip((.5 - portion[j - a - 1]) / gap, 0., 1.) if gap else .5
+        time = float(t[j - 1] + fraction * (t[j] - t[j - 1]))
+        change = dict(value=step, lower=after["lower"] - before["upper"], upper=after["upper"] - before["lower"])
+        if not all(map(math.isfinite, change.values())):
+            raise ValueError("waveform_edges: level change bounds exceed the supported numeric range")
+        edges.append(dict(direction="rise" if step > 0 else "fall", time=time,
+                          from_level=before, to_level=after, change=change))
+    return dict(levels=levels, edges=edges, transitions=len(edges), levels_seen=len({d.state for d in dwells}),
+                evidence=dict(dwells=evidence, penalty=penalty))
 
 
-def _slow_ramps_explain_middle(z, guide, middle, noise):
-    """Test whether slow ramps explain the middle samples. / 中間の標本を緩やかな遷移で説明できるか検査する。"""
-    anchors, _, changes = _plateau_anchors(guide)
-    if changes.size != 1 and changes.size < 4:
-        return False
-    left, right = anchors[changes], anchors[changes + 1]
-    # Average only for the shape test. Crossings and uncertainty use the raw record.
-    # 平均は形状判定だけに使う。交点と不確かさには元の標本を用いる。
-    averaged = np.lib.stride_tricks.sliding_window_view(z, 4).mean(axis=1)
-    clock = np.arange(averaged.size) + 1.5
-    starts, stops = np.r_[0, right], np.r_[left + 1, z.size]
-    levels = [np.median(z[_dwell_indices(a, b)]) for a, b in zip(starts, stops, strict=True)]
-    if changes.size == 1:
-        return _lone_ramp_explains_middle(clock, averaged, left[0], right[0], levels, middle, noise)
-    found = False
-    previous = 0
-    for i, (a, b) in enumerate(zip(left, right, strict=True)):
-        if middle[previous:a].any():
-            return False
-        previous = b + 1
-        if not middle[a:b + 1].any():
-            continue
-        swing = levels[i + 1] - levels[i]
-        if abs(swing) < .5 or b - a < 8:
-            return False
-        pad = (b - a) // 2
-        start = max(starts[i], a - pad)
-        stop = min(stops[i + 1] - 3, b + pad + 1)
-        ramp = (averaged[start:stop] - levels[i]) / swing
-        fit = _ramp(clock[start:stop], ramp, 0, ramp.size - 1, .55 * noise / abs(swing), 0.)
-        if fit is None or fit[2] < 23:
-            return False
-        found = True
-    return found and not middle[previous:].any()
-
-
-def _lone_ramp_explains_middle(clock, averaged, left, right, levels, middle, noise):
-    """Confirm a slow isolated edge on averaged samples. / 平均した標本で単独の緩やかな遷移を確認する。"""
-    span = right - left
-    swing = levels[1] - levels[0]
-    if span < 12 or abs(swing) < .5:
-        return False
-    start = max(0, left - span)
-    stop = min(averaged.size, right + span + 1)
-    time = clock[start:stop]
-    ramp = (averaged[start:stop] - levels[0]) / swing
-    relative_noise = noise / abs(swing)
-    fit = _ramp(time, ramp, 0, ramp.size - 1, .65 * relative_noise, 0.)
-    if fit is None or fit[2] < 23:
-        return False
-    centre, level, duration, _, _ = fit
-    midpoint = centre + (.5 - level) * duration
-    if np.any(np.abs(np.flatnonzero(middle) - midpoint) >= .43 * duration):
-        return False
-    # Preserve a shelf that produces a sustained drop in slope within the ramp.
-    # ランプ内部で勾配が持続的に低下する場合は中間台地を残す。
-    residual = ramp - np.clip((time - midpoint) / duration + .5, 0., 1.)
-    for width in (4, 6, 8, 10):
-        means = np.lib.stride_tricks.sliding_window_view(residual, width).mean(axis=1)
-        change = means[:-width] - means[width:]
-        inside = np.abs(time[:change.size] + width - .5 - midpoint) <= .28 * duration
-        if change[inside].max(initial=0.) > 4 * relative_noise / math.sqrt(width):
-            return False
-    return True
+def _level_only(t, y, clipped, dwells, certain, penalty):
+    """Return values for both counts when the mode evidence competes. / レベル数が競合する場合は両仮説の値を返す。"""
+    fit = _level_result(t, y, clipped, dwells, penalty)
+    fields = ("low", "high", "rise_time", "fall_time", "width", "period", "duty", *_PROVISIONAL)
+    if len(certain) >= 2 and len(certain) != len(dwells):
+        alternate = _level_result(t, y, clipped, certain, _DWELL_CONFIDENCE_MULTIPLIER * penalty)
+        reason = "Several transition counts fit the sampled dwells. Compare their levels and evidence."
+        fit = dict(shape="undecided", status="undecided", transitions=None, levels=[], edges=[],
+                   candidates=[alternate["transitions"], fit["transitions"]], candidate_details=[alternate, fit])
+        fields = (*fields, "transitions")
+    else:
+        reason = f"levels seen: {fit['levels_seen']}"
+        fit["shape"] = "three-level waveform" if fit["levels_seen"] == 3 else "multilevel waveform"
+    return dict(fit, reason=reason, plateau_noise={}, repeatability={}, provisional=[], cautions={},
+                unavailable=dict.fromkeys(fields, reason), **dict.fromkeys(name for name in fields if name != "transitions"))
 
 
 def _moving_end(z, noise):
@@ -977,7 +760,7 @@ def _edge_crossings(t, z, start, end, left, right, dwell_start, dwell_stop, nois
         width = t[end] - t[start]
         if count >= 3 and duration >= .35 * width:
             enter, mid, exit_ = (centre + (q - mean) * duration for q in (.1, .5, .9))
-            previous = np.searchsorted(t, enter - duration * .12)
+            previous = t.searchsorted(enter - duration * .12)
             if (t[start] <= enter < exit_ <= t[end]
                     and np.max(z[dwell_start:previous], initial=0.) <= .1 + 4 * noise + adc):
                 fixed = duration * (level_error + adc / 2) + 8 * math.ulp(float(centre))
@@ -1048,7 +831,7 @@ def _edge_crossings(t, z, start, end, left, right, dwell_start, dwell_stop, nois
                                  1.6 * fixed + adjust, 1.6 * fixed + adjust)
     # An excursion must clear the noise band and retreat before the selected start.
     # 先行波は雑音幅を超えた後、選んだ開始点の前までに戻る必要がある。
-    before = np.searchsorted(t, crossings[0].value)
+    before = t.searchsorted(crossings[0].value)
     history = z[dwell_start:before]
     below = np.flatnonzero(history < .1 - 4 * noise - adc)
     peaks = np.flatnonzero(history > .1 + 4 * noise + adc)
@@ -1081,10 +864,10 @@ def _settling(t, z, start, stop, band, noise_radius, *, white_noise, band_error)
 
         avg = convolve1d(section, [.25, .5, .25], mode="nearest")
         deviation = np.abs(avg - 1)
-        entry = np.flatnonzero(deviation <= .45 * band)
+        in_band = deviation <= .45 * band
+        entry = int(np.argmax(in_band))
         turns = (deviation[1:-1] >= deviation[:-2]) & (deviation[1:-1] > deviation[2:])
-        if entry.size and np.max(deviation[1:-1][turns & (np.arange(1, avg.size - 1) > entry[0])],
-                                 initial=0.) < .6 * band:
+        if in_band[entry] and np.max(deviation[entry + 1:-1][turns[entry:]], initial=0.) < .6 * band:
             section = avg
             noise_radius = 3.3 * math.sqrt(.375) * white_noise + band_error
             averaged = True
@@ -1200,101 +983,54 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                    clip_limits: tuple[float, float] | None = None):
     """Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
-    Pass increasing (seconds, level) pairs. First test for sustained states
-    with window and frequency tests at a familywise 1% false-alarm bound
-    under independent Gaussian noise. Additional screens test circular Gaussian 1/f noise,
-    Gaussian random-walk increments, continuous drift, hum and isolated
-    spikes. A failed scan names the background and reports an estimated
-    threshold in input units for the most sensitive window. That threshold
-    depends on dwell length and is not a guarantee of detection. Dwell-like
-    interference or a wandering baseline can be indistinguishable from a
-    true pulse in one record. Pulse period measurement needs at least eight
-    samples per repeat and at least three flat samples at each level.
-    A shorter apparent repeat reports samples_per_period and
-    minimum_sample_rate_hz as acquisition guidance, with period,
-    frequency, width and duty unavailable. A sufficiently sampled repeat
-    can retain its spacing when the state levels or edge shape are unresolved.
+    Pass increasing (seconds, level) pairs. Segment consecutive samples around peaks in the
+    smoothed distribution of three-sample means, scoring each dwell by peak prominence and
+    flatness with penalties growing as log(sample count) for changes in direction. Use log(sample count)
+    as the inclusion cutoff and return both fits when extra dwells clear it but fall below 2.7 times that cutoff.
 
-    A complete edge connects at least three samples at each plateau.
-    Pool the interior samples of matching dwells and use adjacent noise
-    correlation to determine effective sample counts in plateau_noise.
-    Interpolate threshold crossings on a locally averaged waveform and
-    convert level uncertainty to time using the local slope. Where a
-    linear fit agrees, include the difference between the two estimates.
-    Earlier ramp attempts can widen the bounds.
+    With two sustained levels, measure single edges, pulses and trains. Rise and fall
+    span 10–90% and 90–10% of the swing. Width and period use the 50% crossings, and
+    duty divides width by the enclosing period. Period needs at least eight samples per
+    repeat and three flat samples at each level. A shorter repeat can provide
+    samples_per_period and minimum_sample_rate_hz as acquisition guidance.
+    Slow edges relative to the dwell bias width and rise time. On synthetic slow-edge trains,
+    the mean signed error was +6.6% for width and duty and −4.8% for rise time. The largest
+    absolute relative errors were about 10% for width, 11% for duty and 12% for rise time.
+    A combined rise and fall span of at least half the width can give width and duty
+    errors above 5%. Read cautions and use the measurement intervals.
 
-    Rise and fall span 10–90% and 90–10% of the swing. Width and period
-    use the 50% rising-to-falling and rising-to-rising crossings. Duty
-    is width over the enclosing period. If the combined rise and fall time
-    takes at least half the width, the width and duty point values can be off
-    by more than 5%. The cautions mapping flags those pulses. Decide using
-    the intervals. Stable windows can resolve a middle plateau between
-    same-direction edges. When competing edge counts fit sampled dwells,
-    shape and status are "undecided", transitions is None and candidates
-    gives the competing counts. Short dwells, noise and ringing can leave
-    the count unresolved.
-    Overshoot and undershoot are observed peak excess fractions of the
-    swing. Settling spans the
-    50% crossing to final entry into ± settling_fraction of the swing
-    about the destination level. Peak and settling searches stop halfway
-    to the next 50% crossing or at the end of the record. The settling
-    bounds fit a damped oscillation where resolved and otherwise cover
-    plausible sampled excursions over the observed dwell. The provisional
-    list marks overshoot, undershoot and both settling measurements.
-    Their intervals can be wide. Use them for inspection and keep them
-    out of pass/fail decisions.
+    For three or more levels, reason gives "levels seen: N" and levels lists dwell
+    estimates in acquisition order, including revisits. Edges give signed change and
+    the observed midpoint time. Pulse timing and the two-level summary are unavailable.
+    If counts compete, shape and status are "undecided", transitions is None, and
+    candidate_details carries each count's levels, changes, sample spans and scores.
+    Short shelves, ringing and overlapping level bands can make counts unresolved.
 
-    Measurements contain value, lower and upper. Agreeing events are
-    averaged. repeatability carries the individual events with their
-    50% crossing times, their sample standard deviation (spread), and
-    the standard error of the mean (standard_error). A disagreeing group
-    has a null summary with its individual results retained. The shape
-    names truncated pulses, unequal heights and multilevel waveforms.
-    Read levels and edges for their individual plateau and transition
-    estimates. For unequal heights, period is the spacing of consecutive
-    pulses measured at their own midpoints. Multilevel stairs have no
-    shared pulse width, period or duty. Noise,
-    fit shape and quantization can widen the approximate bounds.
-    ADC quantization enters the bounds when a code step can be resolved.
-    A flat recorded level with unresolved resolution uses the smallest
-    observed code gap as an upper bound on a shared ADC step.
-    If the ADC flattens a waveform at a rail, the reported height uses the
-    recorded plateau. Supply the rail voltages as clip_limits=(lower, upper)
-    in level units. With rail information, clipped plateaus raise ValueError
-    and clipped peaks are unavailable. Saturation cannot be inferred from an ordinary
-    flat plateau without rail information. Absent or ambiguous states
-    without detection evidence raise ValueError. The unavailable mapping explains missing
-    observations. Gaps and unobserved narrow peaks limit the method.
-    If timestamps are too coarse, subtract the start tick in integer
-    device ticks and convert elapsed ticks to seconds.
+    Two-level intervals retain level noise, adjacent correlation, local slopes and
+    detectable ADC steps. Crossing uncertainty includes differences between local fits
+    and can widen for a precursor. Repeatability retains individual events, spread and
+    standard error. Overshoot, undershoot and settling are provisional observations with
+    wide intervals. Use them for inspection. Read unavailable for missing observations.
+    The pulse presence test uses a 1% false-alarm bound for independent Gaussian white
+    noise. A wandering baseline can resemble a pulse. Supply clip_limits=(lower, upper)
+    in input units to detect clipped plateaus and peaks. If timestamps are coarse,
+    subtract the start tick in integer device ticks before conversion to seconds.
 
-    入力は増加する時刻（秒）とレベル。窓と周波数の検定を行い、独立なガウス白色雑音で全体の誤報上限は1%。
-    円環ガウス 1/f 雑音、ガウス増分のランダムウォーク、ドリフト、ハム、単発スパイクも検査する。
-    不検出時は背景と最も感度の高い窓の入力単位での推定しきい値を返す。
-    しきい値は滞留長に依存する。単一記録では基線変動とパルスが識別できないことがある。
-    パルスの周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要。
-    短い反復では samples_per_period と minimum_sample_rate_hz を取得目安として返し、
-    周期・周波数・幅・デューティは未取得とする。標本数が足りれば台地や遷移の形が未解像でも反復間隔を返せる。
-    完全な遷移には両台地に連続する標本が最低三つずつ必要。
-    共通レベルでは台地の内側の標本を集め、隣接雑音の相関で実効標本数を求める。
-    局所平均の交点と勾配から時間の区間を求め、局所直線も適合する場合は推定値の差を含める。先行波も区間に含める。
-    立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
-    立上り時間と立下り時間の合計が幅の半分以上を占めると、幅・デューティの点推定値の誤差が5%を超えることがある。
-    該当する場合は cautions に注意を示す。判定には区間を使う。
-    同方向の遷移の間に安定窓があれば、中間台地を識別できる。短い台地、雑音、リンギングによって
-    遷移数を決められない場合は shape と status が undecided、transitions が None となり、
-    candidates に遷移数の候補を返す。
-    行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
-    整定区間は減衰振動が識別できるときは当てはめから、他の場合は観測滞留中の逸脱から求める。
-    provisional は行き過ぎ、行き不足、立上りと立下りの整定時間を暫定値として示す。
-    これらの区間は広くなることがあるため、確認用とし合否判定には使わない。
-    一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
-    途中で切れたパルス、高さの異なるパルス、多段波形は shape で示し、levels と edges で個別の推定を返す。
-    高さが異なる場合の周期は各パルスの中点の間隔。多段波形に共通の幅・周期・デューティはない。
-    雑音・形状・量子化は近似区間を広げる。平坦な台地で ADC 刻みが不明なら、観測した最小の値の差を刻みの上限とする。
-    ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使う。ADC 飽和端の電圧を clip_limits で指定する。
-    飽和した台地や識別できない状態は例外、欠けた観測量は unavailable で理由を返す。
-    時刻の丸めが粗い場合は整数の機器ティックで経過時間を求めて秒に換算する。
+    入力は増加する時刻（秒）とレベル。3標本平均の平滑化分布のピーク付近で連続標本を区分し、
+    ピークの突出度と平坦度から得点を求め、折り返しには標本数の対数で増える罰則を課す。
+    同じ罰則を採用のしきい値とし、追加の滞留が採用のしきい値を超えその2.7倍に届かないときは両候補を返す。
+    二状態の単一遷移、パルス、パルス列が時間計測の対象。立上りと立下りは振幅の10–90%と90–10%、
+    幅と周期は50%交点で測り、デューティは幅と周期の比。周期には1周期につき8標本以上、両台地に各3標本以上が必要。
+    滞留に比べ遷移が遅いと幅と立上り時間に偏りが出る。遷移の遅い合成パルス列では符号付き相対誤差の平均が
+    幅とデューティで +6.6%、立上り時間で −4.8%。最大絶対相対誤差は幅で約10%、デューティで約11%、
+    立上り時間で約12%。幅の半分以上を遷移が占める場合は cautions と測定区間を参照する。
+    三段以上では reason に levels seen: N を示し、levels は再訪を含む出現順、edges は符号付き段差と中点時刻を返す。
+    パルス時間量と二状態の要約は未取得。遷移数が競合するときは shape と status が undecided となり、
+    candidate_details に候補ごとのレベル、段差、標本区間、得点を返す。
+    二状態の区間には台地の雑音、隣接相関、局所勾配、ADC 刻み、先行波の影響を見込む。
+    repeatability に事象ごとの値、ばらつきと平均の標準誤差を返す。行き過ぎ・行き不足と整定は暫定値で確認用。
+    独立なガウス白色雑音でパルス検定の誤報上限は1%。単一記録では基線変動とパルスが識別できないことがある。
+    ADC 飽和の検出には入力と同じ単位で clip_limits を指定する。時刻の刻みが粗い場合は端末の整数ティックで経過時間を求める。
     """
     t, y = _pairs(pairs, "waveform_edges")
     steps = _axis_steps(t, "waveform_edges")
@@ -1334,14 +1070,14 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     fast = _fast_repeat(t, probe, (qlow + qhigh) / 2)
     fast_background = _continuous_background(probe, rough) if fast is not None else None
     if fast is not None and fast_background is None and (clipped is None or not clipped.any()):
-        return _unresolved_cycle(None, sampling=fast)
+        return _unresolved_cycle(sampling=fast)
 
     def unresolved_cycle(cycle):
         period, lag = cycle
         sampling = fast
         if sampling is None and lag < _MIN_PERIOD_SAMPLES:
             sampling = lag, period["value"] / lag
-        return _unresolved_cycle(period, sampling=sampling)
+        return _unresolved_cycle(sampling=sampling)
 
     low_band, high_band = np.abs(probe - qlow) <= .07 * trip, np.abs(probe - qhigh) <= .07 * trip
     clean = (trip > 35 * rough and np.count_nonzero(low_band | high_band) >= .89 * t.size
@@ -1349,12 +1085,23 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     present, sensitivity = _scan_dwells(probe, 2, alpha=.006) if clean else (False, math.inf)
     if not present:
         present, sensitivity = _pulse_evidence(probe)
+    dwells, certain, penalty = _level_paths(probe, rough)
+    state_count = len({d.state for d in dwells})
+    background = fast_background
+    check_background = fast is None and not clean and not changes_only and not spike
+    background_checked = check_background and present
+    if background_checked:
+        background = _continuous_background(probe, rough)
+    if state_count >= 3 and present and not spike and background is None:
+        # The two-state pulse screens below do not describe a staircase.
+        # 以下の二状態パルスの検査は多段波形には適用しない。
+        return _level_only(t, y, clipped, dwells, certain, penalty)
     cycle = None
     if not clean and not changes_only and not spike:
         white = present or _scan_dwells(probe, 2, alpha=.006)[0]
         if white:
             abrupt = present and _localized_change(probe)
-            if _separated_dwells(probe, rough):
+            if not abrupt and _separated_dwells(probe, rough):
                 margin = max(.10 * trip, 2.3 * rough)
                 occupied = (np.abs(probe - qlow) <= margin) | (np.abs(probe - qhigh) <= margin)
                 separated = present or np.mean(occupied) >= .81 or _reject_mixed_walk(probe)
@@ -1378,13 +1125,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         if np.count_nonzero(flat) >= 2:
             supported = np.ptp(windows[flat, 0])
             present = supported > max(12 * rough, 2.25 * trip)
-        if not present and trip > 24 * rough and trip > 0:
-            supported, _ = _ordered_dwells((probe - qlow) / trip, rough / trip)
-            levels = np.asarray([level for _, _, level in supported])
-            delta = np.diff(levels)
-            present = levels.size >= 3 and (np.all(delta > 8 * rough / trip) or np.all(delta < -8 * rough / trip))
-    background = fast_background
-    if fast is None and present and not clean and not changes_only and not spike:
+    if check_background and present and not background_checked:
         background = _continuous_background(probe, rough)
     if background and background[1] is not None:
         if cycle is None:
@@ -1420,70 +1161,24 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         from scipy.ndimage import median_filter
 
         guide = median_filter(z, size=3, mode="nearest")
-    middle = _middle_dwells(z, rough_noise)
-    intermediate = None
-    if middle.any():
-        mid = np.median(z[middle])
-        near = np.abs(guide - mid) <= min(.20, max(.045, 2.8 * rough_noise))
-        intermediate = mid, middle & near
-    anchors, states, changes = _plateau_anchors(guide, intermediate)
-    if intermediate is not None and rough_noise >= .015 and np.unique(states).size == 3:
-        selected = intermediate[1]
-        support = np.count_nonzero(selected)
-        first = anchors[changes[0]]
-        last = anchors[changes[-1] + 1]
-        truncated = (_moving_end(guide[max(0, last - 8):], rough_noise)
-                     or _moving_end(guide[:first + 9][::-1], rough_noise))
-        weak_shelf = (not truncated
-                      and (support < 5 or _middle_follows_edges(z, guide, selected, rough_noise)))
-        if weak_shelf or _slow_ramps_explain_middle(z, guide, selected, rough_noise):
-            anchors, states, changes = _plateau_anchors(guide)
-    ordered = []
-    undecided = 0
-    exact = []
-    if not rough_noise and 1 < sample_changes < t.size // 5:
-        ends = np.r_[np.flatnonzero(np.diff(z)) + 1, z.size]
-        beginnings = np.r_[0, ends[:-1]]
-        if np.all(ends - beginnings >= 5):
-            exact = [(a, b, z[a]) for a, b in zip(beginnings, ends, strict=True)]
-    if exact or (sample_changes > 1 and _needs_dwell_search(z, anchors, states, changes, rough_noise)):
-        ordered = exact or _sharp_dwells(z, rough_noise)
-        if not ordered:
-            ordered, undecided = _ordered_dwells(z, rough_noise)
-        sequence = np.sign(np.diff([level for _, _, level in ordered]))
-        turn_count = np.count_nonzero(np.diff(sequence))
-        measured_shelf = sequence.size >= 2 and turn_count == 0
-        sparse = any(level < -.18 or level > 1.18 for _, _, level in ordered)
-        endpoints = bool(ordered) and max(abs(z[:5].mean() - ordered[0][2]),
-                                          abs(z[-5:].mean() - ordered[-1][2])) <= max(.075, 3 * rough_noise)
-        returning = bool(ordered) and abs(ordered[0][2] - ordered[-1][2]) <= max(.075, 3 * rough_noise)
-        merged = (sequence.size == 2 and turn_count == 1 and changes.size > 2 and intermediate is not None
-                  and rough_noise >= .015
-                  and all(_single_edge_section(z[b:c], level, next_level, rough_noise)
-                          for (_, b, level), (c, _, next_level) in zip(ordered[:-1], ordered[1:], strict=True)))
-        unsupported_middle = (sequence.size == 1 and changes.size > 1 and intermediate is not None
-                              and rough_noise >= .015 and np.count_nonzero(intermediate[1]) < 8
-                              and all(b - a >= 15 for a, b, _ in ordered))
-        if (not endpoints or len(ordered) < 2 or turn_count > 1 or (turn_count and not returning)
-                or (measured_shelf and sequence.size < changes.size)
-                or (not measured_shelf and not sparse and not merged and not unsupported_middle
-                    and sequence.size <= changes.size)):
-            ordered = []
-    if undecided and changes.size == 1 and len(ordered) <= 2 and clipped is None:
-        return _undecided_edges(1, 1 + undecided)
-    if not changes.size and not ordered:
-        cycle = _short_cycle(t, z)
+    if state_count >= 3:
+        return _level_only(t, y, clipped, dwells, certain, penalty)
+    left, right = _plateau_anchors(guide)
+    if len(dwells) >= 2 and not left.size:
+        left = np.array([d.stop - 1 for d in dwells[:-1]])
+        right = np.array([d.start for d in dwells[1:]])
+        dwell_states = np.array([d.state for d in dwells])
+        directions = np.diff(dwell_states) > 0
+    elif left.size:
+        sampled = guide[right] > .5
+        dwell_states = np.r_[not sampled[0], sampled]
+        directions = sampled
+    else:
+        cycle = _short_cycle(t, z) if cycle is None else cycle
         if cycle is not None:
             return unresolved_cycle(cycle)
         raise ValueError("waveform_edges: no transition between sampled plateau states. Several shapes fit; "
                          "capture both levels of the full pulse.")
-    if ordered:
-        left, right, dwell_states = _dwell_brackets(guide, ordered, rough_noise)
-        directions = np.diff([level for _, _, level in ordered]) > 0
-    else:
-        left, right = anchors[changes], anchors[changes + 1]
-        directions = states[changes + 1] > states[changes]
-        dwell_states = np.r_[states[0], states[changes + 1]]
     starts, stops = np.r_[0, right], np.r_[left + 1, t.size]
     state_ids = np.unique(dwell_states)
     code = _code_step(y, scale)
@@ -1505,55 +1200,30 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                 stops[i] = starts[i] + extent
     if not retained.any():
         raise ValueError("waveform_edges: the baseline changes without sustained plateau states. Remove baseline drift.")
+    confirmed_levels = len({d.state for d in certain}) >= 2
     for state in state_ids:
         mask = (dwell_states == state) & retained
-        if mask.any() and not _has_flat_dwell(z, starts[mask], stops[mask]):
+        if not confirmed_levels and mask.any() and not _has_flat_dwell(z, starts[mask], stops[mask]):
             if cycle is None:
                 cycle = _short_cycle(t, z)
             if cycle is not None:
                 return unresolved_cycle(cycle)
             raise ValueError("waveform_edges: the signal changes continuously without two flat plateau states. "
                              "Capture both pulse dwells.")
-    cores = ([_dwell_indices(a, b) for a, b, _ in ordered] if ordered else
-             [_dwell_indices(a, b) for a, b in zip(starts, stops, strict=True)])
+    cores = [_dwell_indices(a, b) for a, b in zip(starts, stops, strict=True)]
     levels = {}
     per_dwell = [None] * len(cores)
-    varying = False
     for state in state_ids:
         members = np.flatnonzero((dwell_states == state) & retained)
-        if not members.size:
-            continue
-        pool = _plateau_stats(z, np.concatenate([cores[i] for i in members]))
-        levels[state] = pool
-        if members.size >= 4:
-            odd, even = (np.concatenate([cores[i] for i in members[j::2]]) for j in (0, 1))
-            gap = abs(z[odd].mean() - z[even].mean())
-            error = max(pool[1], rough_noise) * math.sqrt(1 / odd.size + 1 / even.size)
-            if gap > max(.035, 4.5 * error):
-                groups = [_plateau_stats(z, indices) for indices in (odd, even)]
-                alternating = all(abs(z[cores[i]].mean() - groups[j % 2][0]) <= max(.045, 4 * error)
-                                  for j, i in enumerate(members))
-                if alternating:
-                    varying = True
-                    for j, i in enumerate(members):
-                        per_dwell[i] = groups[j % 2]
-                    continue
-        for i in members:
-            pooled_error = 4 * pool[1] / math.sqrt(pool[2]["effective_samples"])
-            per_dwell[i] = pool
-            approximate = z[cores[i]].mean()
-            if abs(approximate - pool[0]) <= max(.018, pooled_error):
-                continue
-            local = _plateau_stats(z, cores[i])
-            centre, noise, stats, _ = local
-            local_error = 3.2 * noise / math.sqrt(stats["effective_samples"])
-            if abs(centre - pool[0]) > max(.024, local_error + pooled_error, 2 * code / scale):
-                varying = True
-                per_dwell[i] = local
+        if members.size:
+            pool = _plateau_stats(z, np.concatenate([cores[i] for i in members]))
+            levels[state] = pool
+            for i in members:
+                per_dwell[i] = pool
     if clipped is not None and any(clipped[v[3]].any() for v in levels.values()):
         raise ValueError("waveform_edges: an ADC rail clips a plateau; reacquire with a wider input range")
     if fast is not None:
-        return _unresolved_cycle(None, sampling=fast)
+        return _unresolved_cycle(sampling=fast)
     wandering = any(noise > .055 and stats["lag1_correlation"] > max(.27, 2.5 / math.sqrt(stats["samples"]))
                     for _, noise, stats, _ in levels.values())
     if not clean and rough_noise > .018 and len(levels) >= 2:
@@ -1564,8 +1234,6 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         if cycle is None:
             cycle = _short_cycle(t, probe)
         if cycle is None and not _reject_mixed_walk(probe):
-            if len(ordered) >= 3:
-                return _undecided_edges(0, len(ordered) - 1)
             raise ValueError("waveform_edges: several shapes fit the observed levels. "
                              "A wandering baseline and a pulse can be indistinguishable in one record; "
                              "capture another cycle or independently measure the baseline.")
@@ -1589,14 +1257,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         if item is not None and id(item) not in errors:
             errors[id(item)] = level_error(item)
     dwell_errors = [errors.get(id(item), 0.) for item in per_dwell]
-    multilevel = state_ids.size >= 3 and np.any(directions[:-1] == directions[1:])
-    three_levels = multilevel and state_ids.size == 3
-    varying |= state_ids.size == 3 and not three_levels
-    shape = ", ".join(label for condition, label in (
-        (cut_start or cut_end, "truncated pulse"),
-        (varying, "alternating or unequal pulse heights"),
-        (three_levels, "three-level waveform"),
-        (multilevel and not three_levels, "multilevel waveform")) if condition) or "two-level pulse"
+    shape = "truncated pulse" if cut_start or cut_end else "two-level pulse"
     pad = np.maximum(2, right - left)
     first = np.maximum(starts[:-1], left - pad)
     last = np.minimum(stops[1:] - 1, right + pad)
@@ -1628,9 +1289,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                                      noise, rho, common, adc))
         edge_data.append((noise, adc, common, swing))
     complete = sum(edge is not None and edge[-1] is not None for edge in edges)
-    count = sum(edge is not None for edge in edges) if ordered else complete
-    if ordered and count != len(edges) and not (cut_start or cut_end):
-        return _undecided_edges(count, len(edges))
+    count = sum(edge is not None for edge in edges)
     if not any(edge is not None for edge in edges) and not (cut_start or cut_end):
         cycle = _short_cycle(t, z)
         if cycle is not None:
@@ -1640,7 +1299,6 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     names = ("rise_time", "fall_time", "width", "period", "duty", *_PROVISIONAL)
     metrics = {name: [] for name in names}
     unavailable = {}
-    alternate_spacing = []
     long_edges = False
     if complete < len(edges):
         unavailable["edges"] = "Some thresholds lack a crossing bracket. Capture the full transition at a higher sample rate."
@@ -1663,7 +1321,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                                    duration=_timing_bounds(*transition, math.inf) if transition is not None else None))
         following = edges[i + 1] if i + 1 < len(edges) else None
         next_mid = following[1] if following is not None else None
-        if not multilevel and rise and next_mid is not None and not directions[i + 1]:
+        if rise and next_mid is not None and not directions[i + 1]:
             width = _distance(next_mid, mid)
             add("width", width)
             edge_span = sum(item.value for item in (transition, following[-1]) if item is not None)
@@ -1676,21 +1334,19 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
                 hi = min(1., (width.value + width.late) / max(width.value, period.value - period.early))
                 se = math.hypot(width.se, period.se * ratio) / period.value
                 add("duty", _Timing(ratio, se, ratio - lo, hi - ratio))
-        if (varying and not multilevel and not rise and next_mid is not None and directions[i + 1]
-                and i + 2 < len(edges) and edges[i + 2] is not None and not directions[i + 2]):
-            alternate_spacing.append((mid.value, _distance(edges[i + 2][1], mid)))
         if exit_ is None:
             continue
         noise, adc, common, swing = edge_data[i]
         end_of_dwell = (next_mid.value if next_mid is not None else t[left[i + 1]]
                         if i + 1 < len(edges) else None)
         stop_time = t[-1] if end_of_dwell is None else mid.value + (end_of_dwell - mid.value) / 2
-        stop = min(stops[i + 1], np.searchsorted(t, stop_time, side="right")) if cut_end else (
-            np.searchsorted(t, stop_time, side="right"))
-        start = np.searchsorted(t, min(exit_.value, mid.value - mid.early), side="left")
+        stop = t.searchsorted(stop_time, side="right")
+        if cut_end:
+            stop = min(stops[i + 1], stop)
+        start = t.searchsorted(min(exit_.value, mid.value - mid.early))
         if start >= stop:
             continue
-        settle_start = np.searchsorted(t, mid.value, side="left") - 1
+        settle_start = t.searchsorted(mid.value) - 1
         offset = max(0, min(start, settle_start) - 1)
         times = t[offset:min(t.size, stop + 1)]
         trace = (z[offset:offset + times.size] - per_dwell[i][0]) / swing
@@ -1722,7 +1378,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
             if per_dwell[i + 1][1] == 0.:
                 band_error = band * source_error if per_dwell[i][1] else 0.
         ringing_noise = rough_noise / local_swing
-        settling = _ring_settling(times, trace, max(start, np.searchsorted(times, exit_.value) - 1), stop,
+        settling = _ring_settling(times, trace, max(start, times.searchsorted(exit_.value) - 1), stop,
                                   band, ringing_noise, band_error + adc / 2)
         if settling is None:
             target = per_dwell[i + 1]
@@ -1734,18 +1390,11 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
         if settling is not None:
             add("rise_settling_time" if rise else "fall_settling_time", _distance(settling, mid))
     results = {name: _combine_events(items, 1. if name == "duty" else math.inf) for name, items in metrics.items()}
-    if varying and results["period"][0] is None and alternate_spacing:
-        alternate = _combine_events(alternate_spacing, math.inf)
-        if alternate[0] is not None:
-            results["period"] = alternate
     period = results["period"][0]
     if period is not None:
         step = float(np.median(steps))
         if period["upper"] / step < _MIN_PERIOD_SAMPLES:
-            return _unresolved_cycle(None, sampling=(period["value"] / step, step))
-    if multilevel:
-        for name in ("width", "period", "duty"):
-            unavailable[name] = f"The {'three-level' if three_levels else 'multilevel'} waveform has no common two-state pulse timing."
+            return _unresolved_cycle(sampling=(period["value"] / step, step))
     for name, (estimate, stats) in results.items():
         if estimate is None and stats is None and name not in unavailable:
             unavailable[name] = ("The record ends before settling can be bounded. Capture a longer destination dwell."
@@ -1766,20 +1415,6 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     if low is None or high is None:
         unavailable["levels"] = "The record ends during a transition. Capture the missing destination dwell."
     level_list = sorted(bounds.values(), key=lambda item: item["value"])
-    if varying:
-        ordered = sorted((v for v, keep in zip(per_dwell, retained, strict=True) if keep), key=lambda v: v[0])
-        local_errors = np.asarray([v[1] / math.sqrt(v[2]["effective_samples"]) for v in ordered])
-        splits = np.flatnonzero(np.diff([v[0] for v in ordered]) > np.maximum(
-            .025, 3 * np.hypot(local_errors[:-1], local_errors[1:]))) + 1
-        groups = np.split(np.arange(len(ordered)), splits)
-        level_list = []
-        for group in groups:
-            combined = _plateau_stats(z, np.unique(np.concatenate([ordered[i][3] for i in group])))
-            level_list.append(_estimate(origin + scale * combined[0], level_error(combined)))
-        if low is not None:
-            low = level_list[0]
-        if high is not None:
-            high = level_list[-1]
     return dict(low=low, high=high, transitions=count, reason=reason, shape=shape, levels=level_list,
                 edges=observed_edges, unavailable=unavailable, provisional=list(_PROVISIONAL),
                 cautions=_edge_cautions(long_edges),
