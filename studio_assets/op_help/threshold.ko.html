@@ -17,6 +17,7 @@
 <p><code style="color:#22d3bf">a</code>가 임계값 그 자체(<code style="color:#22d3bf">0〜1</code>)이며, <code style="color:#22d3bf">v &gt; a</code>를 만족하는 화소를 전경(1)으로 하는 region을 반환한다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. HALCON의 <code style="color:#22d3bf">threshold</code>는 하한·상한 2개 값을 취할 수 있는 대역 임계값이지만, 이 구현은 하한만 있는 단측 임계값이다.</p>
 <p>??:</p>
 <p>FsValueError: ???? NaN / inf? ???? ??.</p>
+<p>각 처리 단계의 기록에 컬러 영상의 회색 변환식과 평활화의 경계 규칙이 남으며, 경고는 나오지 않는다.</p>
 <p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 픽셀 값(0 배경, 1 전경)은 <code style="color:#22d3bf">0–0.5</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.51–1</code> → <code style="color:#22d3bf">1</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 패밀리 가이드</a></p>

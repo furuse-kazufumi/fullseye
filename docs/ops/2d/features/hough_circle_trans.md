@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features, poc_real_coin_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hough_circle_trans — 2D `features` op
@@ -58,7 +58,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 **値の比較可能性(実測)**: 出力を**その画像の最大値で正規化**している(出力の最大が常に 1.0、入力を定数倍しても出力が変わらない)。したがって**画像をまたいで値を比較できない** —— 同じ強さの特徴でも、その画像の中で最も強い特徴が何かによって値が変わる。弱い特徴しか無い画像では雑音が 1.0 まで持ち上がる。画像間で比べたいときは、共通の基準で割り直すこと。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

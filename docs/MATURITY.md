@@ -143,9 +143,9 @@
 | 2-D 台帳の例 | 542 |
 | `tests/test_poc_scripts_run.py` が走らせる | 320 |
 | `tests/test_example_scripts_run.py` が走らせる | 222 |
-| ディスク上の例のスクリプト(`examples/*.py`) | 551 |
-| うち 2-D 台帳の外(`examples2d.EXCLUDED`) | 9 |
-| 台帳の外だが、名指しの試験が走らせる | 4 |
+| ディスク上の例のスクリプト(`examples/*.py`) | 552 |
+| うち 2-D 台帳の外(`examples2d.EXCLUDED`) | 10 |
+| 台帳の外だが、名指しの試験が走らせる | 5 |
 | **どの門も走らせていない** | **5** |
 
 - `g1_policy_staged` —— needs a trained G1 walking checkpoint (REF) + MuJoCo; no checkpoint ships with the repo, so it cannot self-run

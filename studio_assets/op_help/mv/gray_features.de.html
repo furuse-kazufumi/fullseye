@@ -6,8 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Misst Mittelwert, Standardabweichung, Minimum, Maximum, Median und Pixelanzahl einer Grauwertregion.</p>
-<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p>面積は画素数。空の領域では知らせを出して全て 0 を返す。Area is the pixel count. An empty region returns zeros with a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。At 2% or more at the upper rail, warn that the mean may be clipped. See <code style="color:#22d3bf">area_center_gray</code> for the synthetic bias behind this threshold. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale. 部品ごとの表には <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code> を使う。For multiple labeled parts, use <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>.</p>
+<p>full_scale ist der Weißpegel in den gespeicherten Einheiten. Hinweise nennen Anzahl und Anteil an der Obergrenze sowie Überschreitungen. object_table ergibt Mittelwert und Summe pro Teil.</p>
+<p>Liegen 2 % oder mehr der Pixel bei <code style="color:#22d3bf">full_scale</code> oder beim größten Wert des Ganzzahltyps, warnt die Funktion, dass der Mittelwert abgeschnitten sein kann. Für einen Sensor mit kleinerem Bereich <code style="color:#22d3bf">full_scale</code> in gespeicherten Einheiten angeben. Werte darüber werden ebenfalls gemeldet. Gleitkomma-Arrays brauchen ein ausdrückliches <code style="color:#22d3bf">full_scale</code>.</p>
+<p><code style="color:#22d3bf">area</code> ist die Zahl der Pixel; ein leerer Bereich ergibt überall 0. Für eine Tabelle mehrerer Teile dient <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])</p>
 <p>&gt;&gt;&gt; assert result[&quot;mean&quot;] == 3.0 and result[&quot;area&quot;] == 2.0</p>

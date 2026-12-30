@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_contour_measure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # lines_color — 2D `contour` op
@@ -51,6 +51,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 ``0.2 + 0.4 * b`` でしきい値二値化して 8 連結ラベリングする。
 a はリッジの太さ（LoG のスケール）、b は検出しきい値を振る。
 3 画素未満の成分は捨てる。
+
+輝度幅が最大絶対輝度の ``1e-9`` 以下なら空。応答が全面を選ぶ場合は輝度の直流分を引いて再計算する。
+Return no lines if the luminance span is at most ``1e-9`` times its maximum absolute value.
+Recompute without the luminance offset when the response covers the entire frame or is too weak for the initial normalization.
 
 ## 詳しい使い方ガイド
 

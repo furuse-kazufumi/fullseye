@@ -1,13 +1,17 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">area_center_gray — MV <code style="color:#22d3bf">gray</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None)</code> (to call the implementation directly, <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None)</code>; from the registry, <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)</code> (to call the implementation directly, <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)</code>; from the registry, <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Named choices</b>  <code style="color:#22d3bf">full_scale</code>. Set the white level in stored sample units. Use object_table for per-part means and sums. <code style="color:#22d3bf">fullseye.apply(image, &quot;area_center_gray&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;area_center_gray&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON equivalent</b>: <code style="color:#22d3bf">area_center_gray</code> (the HALCON reference is a useful guide to its meaning and parameters)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Return the gray-weighted mass and centroid <code style="color:#22d3bf">(row, col)</code>.</p>
-<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p><code style="color:#22d3bf">region</code> を渡すとその画素だけを数える。質量が 0 なら <code style="color:#22d3bf">area</code> が 0.0 で重心は原点を返す(理由: 重みが無いと重心が定義できない)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
+<p>When 2% or more of the selected samples reach the upper rail, the measured sum may be clipped and is a lower bound under saturation. full_scale sets the rail in sample units. Values above it trigger a warning.</p>
+<p>On the synthetic part, samples 25% of full scale over the rail cause a bias of 0.5% of full scale in the mean when 2% of the samples clip.</p>
+<p>Zero total weight returns the origin. Check the selection and pass foreground pixels with positive total intensity.</p>
+<p>A warning says that the sum may be clipped when 2% or more of the pixels are at <code style="color:#22d3bf">full_scale</code> or at the largest value of the integer type. Set <code style="color:#22d3bf">full_scale</code>, in stored sample units, for a sensor with a smaller range. Values above it are reported too. An array of floating-point numbers needs an explicit <code style="color:#22d3bf">full_scale</code>.</p>
+<p>On a synthetic part whose clipped samples were 25% of the scale above the limit, 2% of such pixels lowered the mean by 0.5% of the scale.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
@@ -20,7 +24,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
 <p><a style="color:#22d3bf" href="opmv:map_image">map_image</a> · <a style="color:#22d3bf" href="opmv:rectify_to_world_plane">rectify_to_world_plane</a> · <a style="color:#22d3bf" href="opmv:change_radial_distortion_image">change_radial_distortion_image</a> · <a style="color:#22d3bf" href="opmv:find_ncc_models">find_ncc_models</a> · <a style="color:#22d3bf" href="opmv:run_bg_esti">run_bg_esti</a> · <a style="color:#22d3bf" href="opmv:give_bg_esti">give_bg_esti</a> · <a style="color:#22d3bf" href="opmv:update_bg_esti">update_bg_esti</a> · <a style="color:#22d3bf" href="opmv:classify_class_gmm">classify_class_gmm</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">gray</code>)</h3>
-<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
+<p><a style="color:#22d3bf" href="opmv:atan2_image">atan2_image</a> · <a style="color:#22d3bf" href="opmv:gray_features">gray_features</a> · <a style="color:#22d3bf" href="opmv:gray_histo">gray_histo</a> · <a style="color:#22d3bf" href="opmv:gray_projections">gray_projections</a> · <a style="color:#22d3bf" href="opmv:get_grayval_contour_xld">get_grayval_contour_xld</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: image_gray.py — MV operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

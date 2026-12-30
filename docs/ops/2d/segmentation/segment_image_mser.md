@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # segment_image_mser — 2D `segmentation` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![segment_image_mser: knob a sweep](../../_fig/segment_image_mser.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -44,9 +44,10 @@ MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出
 Maximally Stable Extremal Regions (MSER).）に相当。
 
 ``a`` が MSER の安定性パラメータ(delta、3〜11)を振る。``b`` は未使用。
+元画像が一様なら空を返す。それ以外は輝度を伸張せず 8 bit に変換するため、1 階調内の差は分離できない。 / Uniform input returns an empty region. Other images use the original unstretched 8-bit conversion, so differences within one code cannot be resolved.
 cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

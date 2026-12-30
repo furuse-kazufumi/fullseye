@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_compactness)
 examples: [gallery2d_features, shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # compactness — 2D `features` op
@@ -23,9 +23,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -64,6 +64,8 @@ clipped to 1.0」、返り値の表明 ``Compactness >= 1.0 || Compactness == 0`
 ★2026-11-05(敵対的検証 第 2 巡 P2)まで、この説明は「ここでは切らない」と
 書いていた —— 実装は 2026-09-26 から HALCON の ``max(1, C)`` で、説明文だけが
 その前の方針のまま残っていた。
+
+幅 1 画素の筋ではこの推定量は両側を別々に数えない。幅 2 画素の筋からの連続性や、細くするほど compactness が増えることは保証しない。 / For one-pixel-wide structures this estimator counts the two sides together. Compactness need not increase as the width drops to one pixel.
 
 ``a``, ``b`` は未使用。
 

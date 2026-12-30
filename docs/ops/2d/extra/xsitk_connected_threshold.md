@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_color_artistic]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xsitk_connected_threshold — 2D `extra` op
@@ -41,7 +41,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ``a`` は下限マージン(``0.1+0.3*a``)、``b`` は上限マージン(``0.1+0.3*b``)を振る —— 区間は [中心値-下限, 中心値+上限]。画像中心付近に対象があることを前提とした op。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・被写体が無いフレームは「**欠陥 100%**」として返るので、上流で「一様かどうか」を判定して弾くこと。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

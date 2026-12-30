@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_edges]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xsk2_inv_gauss_grad — 2D `edges` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![xsk2_inv_gauss_grad: knob a sweep](../../_fig/xsk2_inv_gauss_grad.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -41,7 +41,7 @@ a がエッジ感度 alpha（``50 + 150*a``、範囲 50〜200。大きいほど�
 
 **端の扱い**: 端の画素を複製する(最近傍)(実測。`tools/impl2/border_probe.py`)。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・被写体が無いフレームは「**欠陥 100%**」として返るので、上流で「一様かどうか」を判定して弾くこと。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

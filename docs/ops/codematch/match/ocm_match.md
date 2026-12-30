@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_code_matching_breakdown]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # ocm_match — CODEMATCH `match` op
@@ -35,6 +35,11 @@ version: 1.4.2  # fullseye lib version this note was generated for
 ``second_score``・``margin``(最良から離れた次点との差)、``valid_fraction``
 (テンプレートの有効符号の割合)、``valid_required``・``refusal_margin``(拒否まで
 あと何画素の余裕があるか)、``score_map``、``dissimilarity_map``。
+
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+For each axis of length n, the returned position is corner + n//2, half a pixel
+after the true centre on even axes. Recover the corner with position - n//2
+(e.g. row - h//2) and the true centre with corner + (n-1)/2.
 
 ## 詳しい使い方ガイド
 

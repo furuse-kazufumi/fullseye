@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">cv_gaussian — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>डेटा प्रकार</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;cv_gaussian&quot;, a=0.5, b=0.5)</code> (2-D model = एक image + दो scalar knobs <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>नामित विकल्प</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect). रन रिकॉर्ड ग्रेस्केल सूत्र और सीमा नियम दिखाता है। <code style="color:#22d3bf">fullseye.apply(image, &quot;cv_gaussian&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;cv_gaussian&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON समकक्ष</b>: <code style="color:#22d3bf">gauss_filter</code> (अर्थ और parameters समझने के लिए HALCON reference उपयोगी है)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/cv_gaussian.png" alt="cv_gaussian: input → output"></p>
@@ -13,10 +14,11 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_gaussian.inputs.jpg">cv_gaussian: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Gaussian smoothing (OpenCV implementation)। Gaussian kernel से मानक blur, जिसमें box filter की तुलना में ringing कम आती है।</p>
+<p>डिफ़ॉल्ट सीमा <code style="color:#22d3bf">mirror</code> है (किनारे का पिक्सेल दोहराए बिना)। Gaussian smoothing (OpenCV implementation)। Gaussian kernel से मानक blur, जिसमें box filter की तुलना में ringing कम आती है।</p>
 <p>HALCON के <code style="color:#22d3bf">gauss_filter</code> (Smooth using discrete Gauss functions.) के समकक्ष है। Implementation <code style="color:#22d3bf">cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)</code> है —— kernel size निर्दिष्ट न करके उसकी जगह <code style="color:#22d3bf">(0,0)</code> देने से OpenCV उसे σ से स्वतः निकालता है। a σ को 0.3–3.0 पर sweep करता है। b उपयोग नहीं होता।</p>
-<p>फ़्लोटिंग-पॉइंट राउंडिंग के कारण ठीक कट पर स्थित पिक्सेल OpenCV के साथ और उसके बिना कट के अलग-अलग ओर पड़ सकते हैं।</p>
-<p><b>Border handling</b>: किनारे के pixel को दोहराए बिना mirror होता है (d c b | a b c d, OpenCV का <code style="color:#22d3bf">BORDER_REFLECT_101</code>) (मापा गया; <code style="color:#22d3bf">tools/impl2/border_probe.py</code>)।</p>
+<p>डिफ़ॉल्ट सीमा <code style="color:#22d3bf">mirror</code> है (किनारे का पिक्सेल दोहराए बिना)। <code style="color:#22d3bf">constant</code> (शून्य), <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">reflect</code> और <code style="color:#22d3bf">mirror</code> उपलब्ध हैं। <code style="color:#22d3bf">wrap</code> के लिए <code style="color:#22d3bf">gaussian</code> इस्तेमाल करें।</p>
+<p>डिफ़ॉल्ट किनारा <code style="color:#22d3bf">mirror</code> है, जो किनारे का पिक्सेल नहीं दोहराता। <code style="color:#22d3bf">border</code> में <code style="color:#22d3bf">constant</code> (शून्य), <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">reflect</code>, <code style="color:#22d3bf">mirror</code> दे सकते हैं। <code style="color:#22d3bf">wrap</code> के लिए <code style="color:#22d3bf">gaussian</code> लें।</p>
+<p>थ्रेशोल्ड के बराबर पिक्सेल राउंडिंग के कारण OpenCV होने या न होने पर अलग-अलग ओर जा सकता है।</p>
 <p><b>उसी operation के दूसरे implementation (मापा गया; <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: एक ही input और एक ही a, b पर भीतरी अंतर (value range के अनुपात में; 5e-3 से कम = मेल) <code style="color:#22d3bf">gaussian</code> 7.3e-05, <code style="color:#22d3bf">xkor_gaussian</code> 7.3e-05 है। जो मेल नहीं खाते उनका कारण (knob mapping, window, border, quantisation, अलग परिभाषा) table में लिखा है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>

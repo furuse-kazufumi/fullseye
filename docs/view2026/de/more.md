@@ -1229,7 +1229,7 @@ In diesem Abschnitt sind Titel und Zusammenfassungen übersetzt; die ausführlic
 </div>
 </div>
 
-[Alle 231 Anwendungsbeispiele, die keine PoCs sind](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
+[Alle 232 Anwendungsbeispiele, die keine PoCs sind](https://github.com/furuse-kazufumi/fullseye/blob/master/examples/README.md)
 
 ## Lizenzen der Abbildungen (Weitergabe unter gleichen Bedingungen)
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [pnp_pose_outliers, pose_estimation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # dlt_pose — 3D `pose_estimation` op
@@ -33,6 +33,9 @@ RMS も要るなら :func:`pnp_pose` を使う。共平面入力(チェッカー
 返り値: ``R`` (3,3) 回転(det=+1)、``t`` (3,)(世界座標と同じ単位)。規約 ``Xc = R X + t``、``x ≅ K Xc``。
 
 Raises ``ValueError``: ``points_2d`` が (N,2) でない(画像を渡した場合は名指しで拒否)/ ``points_3d`` が (N,3) でない / 非有限 / 6 点未満 / 点数不一致 / 全点が一直線か一点。
+
+ほぼ一直線上の点では軸まわりの回転の拘束が弱い。 / Pose resection from nearly collinear
+points can leave the turn about their line poorly determined even with a small pixel residual.
 
 注意: 外れ値には無防備(全点を等しく使う)。誤対応があるなら ``pnp_ransac``。決定論的(乱数なし)。評価は ``reprojection_error``、GT との比較は ``pose_error``。
 

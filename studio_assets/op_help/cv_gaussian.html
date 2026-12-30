@@ -2,6 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">cv_gaussian — 2D <code style="color:#22d3bf">smoothing</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">image</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;cv_gaussian&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
+<p style="margin:2px 0 2px 12px">• <b>名前付き選択肢</b>  <code style="color:#22d3bf">border</code> (constant, mirror, nearest, reflect). 実行記録には使用した濃淡変換式と境界規則を表示する。<code style="color:#22d3bf">fullseye.apply(image, &quot;cv_gaussian&quot;, params={...})</code> · <code style="color:#22d3bf">{&quot;op&quot;: &quot;cv_gaussian&quot;, &quot;params&quot;: {...}}</code> · <code style="color:#22d3bf">--params</code></p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">gauss_filter</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <p><img src="fig/cv_gaussian.png" alt="cv_gaussian: input → output"></p>
@@ -13,10 +14,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_gaussian.inputs.jpg">cv_gaussian: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、box filter よりリンギングが出にくい。</p>
+<p>既定の境界は端画素を重ねない <code style="color:#22d3bf">mirror</code>。ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、box filter よりリンギングが出にくい。</p>
 <p>HALCON の <code style="color:#22d3bf">gauss_filter</code>(Smooth using discrete Gauss functions.)に相当。実装は <code style="color:#22d3bf">cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)</code> —— カーネルサイズを指定せず <code style="color:#22d3bf">(0,0)</code> にすることで OpenCV に σ から自動算出させている。a は σ を0.3〜3.0 に振る。b は未使用。</p>
+<p>境界の既定は端画素を重ねない <code style="color:#22d3bf">mirror</code>。<code style="color:#22d3bf">border</code> には <code style="color:#22d3bf">constant</code> (ゼロ)、<code style="color:#22d3bf">nearest</code>、<code style="color:#22d3bf">reflect</code>、<code style="color:#22d3bf">mirror</code> を指定できる。<code style="color:#22d3bf">wrap</code> には <code style="color:#22d3bf">gaussian</code> を使う。The default border is <code style="color:#22d3bf">mirror</code> (without repeating the edge). Supported borders are <code style="color:#22d3bf">constant</code> (zero), <code style="color:#22d3bf">nearest</code>, <code style="color:#22d3bf">reflect</code> and <code style="color:#22d3bf">mirror</code>. Use <code style="color:#22d3bf">gaussian</code> for <code style="color:#22d3bf">wrap</code>.</p>
 <p>しきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。</p>
-<p><b>端の扱い</b>: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の <code style="color:#22d3bf">BORDER_REFLECT_101</code>)(実測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>)。</p>
 <p><b>同じ処理の別実装(実測、<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は <code style="color:#22d3bf">gaussian</code> 7.3e-05, <code style="color:#22d3bf">xkor_gaussian</code> 7.3e-05。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank ファミリ ガイド</a></p>

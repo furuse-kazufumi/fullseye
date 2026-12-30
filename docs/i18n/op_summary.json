@@ -26562,13 +26562,13 @@
    "hi": "Local **दिशा कितनी एकरूप है** (structure tensor की anisotropy) को ``[0,1]`` में लौटाता है।"
   },
   "2d/local_thickness": {
-   "fp": "9087de3266d7",
-   "en": "A solid axis-aligned rectangle returns its shorter side in pixels, including at the frame.",
-   "zh": "实心轴对齐矩形返回短边的像素数，包括贴到边框时。",
-   "tw": "實心軸對齊矩形傳回短邊的像素數，包括貼到邊框時。",
-   "ko": "채워진 축 평행 직사각형은 영상 경계에서도 짧은 변의 픽셀 수를 반환한다.",
-   "de": "Ein gefülltes achsenparalleles Rechteck liefert auch am Bildrand seine kürzere Seitenlänge in Pixeln.",
-   "hi": "अक्षों के समानांतर भरे आयत की छोटी भुजा पिक्सेल में मिलती है, इमेज की सीमा पर भी।"
+   "fp": "bd301b93b434",
+   "en": "Returns each foreground pixel filled with \"the **diameter of the largest circle** that can cover it\" (local thickness).",
+   "zh": "为每个前景像素填入“能覆盖该处的**最大圆的直径**”并返回(局部厚度)。",
+   "tw": "為每個前景像素填入「能覆蓋該處的**最大圓的直徑**」並回傳(局部厚度)。",
+   "ko": "각 전경 화소에 '그곳을 덮을 수 있는 **최대 원의 지름**'을 넣어 반환한다(국소 두께).",
+   "de": "Liefert für jedes Vordergrundpixel „den **Durchmesser des größten Kreises**, der es überdecken kann“ (lokale Dicke).",
+   "hi": "हर foreground pixel में \"उसे ढक सकने वाले **सबसे बड़े वृत्त का व्यास**\" भरकर लौटाता है (local thickness)।"
   },
   "2d/deskew": {
    "fp": "b0b3a5aa938b",

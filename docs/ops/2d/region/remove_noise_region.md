@@ -9,7 +9,7 @@ gpu: あり(remove_noise_region)
 examples: [find_ops_by_meaning, gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # remove_noise_region — 2D `region` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![remove_noise_region: knob a sweep](../../_fig/remove_noise_region.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 

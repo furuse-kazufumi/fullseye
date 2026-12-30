@@ -106,7 +106,7 @@ lang: zh-CN
 
 ### 验证阶段
 
-102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.4.2)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.4.3)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: zh-CN
 | `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 9 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-551 个示例中,检查实际运行的有 546 个。
+552 个示例中,检查实际运行的有 547 个。
 
 ### 各版本的算子数
 
@@ -568,7 +568,7 @@ lang: zh-CN
 
 共有 **4,083 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 949/949、类型化台账 3111/3111、单行门面 `fullseye.<名称>` 881/1792 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 949/949、类型化台账 3111/3111、单行门面 `fullseye.<名称>` 881/1793 —— **门面侧仅覆盖一半**。
 
 **内容实测**: 4083 篇中，附有可运行示例的 **3988** 篇(95 篇没有)，用法说明 120 字以上的 **3897** 篇(186 篇仅一行)。结构(调用形式、类型、可衔接算子)4083 篇全有。
 
@@ -897,7 +897,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文档地图 — 共 373 篇
+## 文档地图 — 共 374 篇
 
 完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 4,083 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
@@ -1042,7 +1042,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(287)
+**Other**(288)
 
 | 文档 | 内容 |
 |---|---|
@@ -1130,6 +1130,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`SEARCH_TABLES.md`](SEARCH_TABLES.md) | The everyday-word tables of the op search |
 | [`SECTION_DIMENSIONS.md`](SECTION_DIMENSIONS.md) | 断面から肉厚と展開長を測る / Measure wall thickness and developed length _(ja)_ |
 | [`SELECT_FAMILY.md`](SELECT_FAMILY.md) | 「選ぶ」op の棚卸し(HALCON 25.05 の `select_…` 27 個) _(ja)_ |
+| [`SIGNAL_INPUT.md`](SIGNAL_INPUT.md) | Read-only signal input |
 | [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) | Speed-condition guide |
 | [`SPEED_GUIDE.md`](SPEED_GUIDE.md) | Speed-condition guide → [`SPEED_GUIDE.en.md`](SPEED_GUIDE.en.md) · 原文 _(ja)_ |
 | [`STUDIO_EDITOR_KEYS.md`](STUDIO_EDITOR_KEYS.md) | Studio のコードエディタ: 編集の操作とキー _(ja)_ |

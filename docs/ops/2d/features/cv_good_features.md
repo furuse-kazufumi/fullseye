@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cv_good_features — 2D `features` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![cv_good_features: knob a sweep](../../_fig/cv_good_features.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 ## 使い方
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_porosity_and_fibre_morphometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # vol_local_thickness — 3D `feature` op
@@ -19,15 +19,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Local thickness map: the diameter of the largest ball that covers each voxel.
+Digital local thickness map estimated from inscribed balls.
 
-For every foreground voxel this is ``max{ 2r : the voxel lies inside some ball
-of radius r that fits entirely in the foreground }`` — the classical
-granulometric size, and the quantity trabecular-bone and industrial-CT work
-calls *local thickness* (a pore's local thickness is its diameter; a wall's is
-its thickness).  Computed from the exact distance transform: take the voxels
-whose distance is at least ``r`` as ball centres and paint the balls they
-cover, largest radius first.
+The ideal local thickness is the diameter of the largest inscribed ball
+covering a foreground voxel. This implementation measures EDT distances to
+background voxel centres and uses radius steps of ``min(spacing)``. It
+paints the discrete balls largest first and clips to the foreground.
+真の局所肉厚はその点を覆う最大内接球の直径。この実装では背景ボクセルの中心までの
+距離を使い、最小ピッチ刻みの離散球で近似する。
 
 ★**Distinct from ``vol_wall_thickness``**, which walks a single probe segment
 ``p0 -> p1`` and returns a list of crossings.  This one is a *volume*, so the
@@ -37,13 +36,30 @@ Pass *spacing* ``(sz, sy, sx)`` (or a :class:`volio.VolumeMeta`) and the
 result is in **millimetres**; otherwise in voxels.  *max_radius* caps the
 search (in the same units); leave it ``None`` to derive it from the largest
 distance actually present, which costs one pass more but never saturates.
+The border of the volume is not background: a feature that touches it reads thicker than it is, and the
+values of a volume without background mean nothing. Pad with one voxel of 0 to measure with a background
+outside. / 体積の端は背景とみなさない。端に触れる形は太く出る。外を背景とするには 0 を 1 ボクセル足す。
 
-**Applicability.** (1) The foreground comes from a single threshold, so
-beam hardening or a brightness gradient biases the thickness across the
-volume — flatten first.  (2) With anisotropic voxels the ball is a ball in
-millimetres, not in voxels, so *spacing* is not cosmetic.  (3) A feature
-three voxels across is quantised at better than 30% only if you say so:
-report the voxel size next to any thickness number.
+**Sampling bias / 標本化の偏り.** Measured peak diameters for isolated masks
+in the 1.4.x convention (ball centres shifted by half a voxel on each axis
+for the between-voxel cases) / 単独マスクの最大径の実測値（中間は各軸を半ボクセルずらした）:
+
+| Geometry / 形状 | Nominal / 公称 | Measured / 実測 |
+| --- | --- | --- |
+| Odd cubes and flat slabs / 奇数の立方体・平板 | 1, 3, 5, 9, 15 | 2, 4, 6, 10, 16 voxels |
+| Even cubes and slabs / 偶数の立方体・平板 | 4 | 4 voxels |
+| Ball, on voxel / 球、格子中心 | 3, 5, 9 | 2, 4, 8 voxels |
+| Ball, on voxel / 球、格子中心 | 10, 11, 16 | 10, 10, 16 voxels |
+| Ball, between voxels / 球、格子中間 | 10, 11, 16 | 8, 8, 14 voxels |
+| Slab, 2 mm thin-axis pitch / 平板 | 6, 8 | 8, 8 mm |
+| Cube, (2, 1, 1) mm pitch / 立方体 | 3 | 4 mm |
+
+Odd axis-aligned widths gain one voxel of the thin axis in these examples;
+even widths are unchanged. Use one voxel as a nominal uncertainty and report
+the pitch. Curved, shifted or tilted features can miss by more. Threshold
+bias, a cropped feature and a radius cap can introduce additional error.
+軸に平行な奇数幅は薄い方向に 1 ボクセル太く出て、偶数幅は上の例では変わらない。
+1 ボクセルは不確かさの目安であり、曲面・位置ずれ・傾斜では差がさらに大きくなる。
 
 Returns a ``(D, H, W)`` float64 volume, 0 on the background.
 

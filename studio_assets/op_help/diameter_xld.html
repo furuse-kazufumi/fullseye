@@ -14,7 +14,7 @@
 <p>最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の <code style="color:#22d3bf">diameter_xld</code>（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。</p>
 <p>領域版 <code style="color:#22d3bf">diameter_region</code> と同じ量(30x70 の矩形で 75.77 対 74.85)。</p>
 <p>★2026-09-26 まで最小外接円(<code style="color:#22d3bf">cv2.minEnclosingCircle</code>)の直径を画像の最大辺長で割った値を返していた(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。cv2 が要る。</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。OpenCV の有無によらず同じ計算を使う。 / Both installations use the same chord calculation.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [colour_subpixel_edge, gallery2d_contour_measure, quickstart]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # edges_sub_pix — 2D `contour` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![edges_sub_pix: knob a sweep](../../_fig/edges_sub_pix.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -56,6 +56,8 @@ Deriche, Lanser, Shen, or Canny filters.）に相当。
 点の向きに依らない量(直線当てはめ ``fit_line_contour_xld`` など)は以前と同じ値に近い。
 
 ``a`` がエッジ強度のしきい値を振る。``b`` は未使用。
+
+画像全体の輝度勾配が一定なら空の輪郭を返す。非線形の滑らかな勾配は検出されることがある。 / A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.
 
 どちらを使うか: 物の形をたどる時や模様のある写真はこの op。飽和していない段差の位置を、点ごとの標準誤差つきで
 求める時は ``edges_sub_pix_step``(時間は長くかかる)。

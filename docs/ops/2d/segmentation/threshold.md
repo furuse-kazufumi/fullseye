@@ -9,7 +9,7 @@ gpu: あり(threshold)
 examples: [gallery2d_segmentation, poc_ai_built_inspection_scored, poc_bone_trabecular_thickness, poc_change_detection_misreg, poc_compendial_particle_microscopy, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_metal_grain_size, poc_real_bg_kalman_tracking, poc_real_sem_metal_layer, poc_real_walnut_cbct, poc_screw_thread_metrology, poc_tof_camera, poc_traffic_counting, poc_virtual_sem_kv_cd_bse, poc_water_level, tof_realdata, video_streaming]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # threshold — 2D `segmentation` op
@@ -27,7 +27,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![threshold: knob a sweep](../../_fig/threshold.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -46,6 +46,8 @@ Stage records show the upstream grey formula and smoothing border rule without a
 
 Raises:
     FsValueError: NaN / inf を含む画像。
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–0.5` → `0`, `0.51–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

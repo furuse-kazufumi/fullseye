@@ -8,7 +8,7 @@ gpu: なし
 examples: [select_points_by_condition]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # cloud_write — 3D `cloud` op
@@ -26,7 +26,8 @@ Parameters
 cloud : dict or array (N, 3)
     The cloud.
 path : str
-    ``.ply`` (binary), ``.pcd`` (binary) or ``.npz`` (everything exactly as it is).
+    ``.ply`` (binary), ``.pcd`` (binary) or ``.npz`` (preserves the cloud fields; coordinates retain float64 by default).
+    NPZ はクラウドの各フィールドを保存する。座標は既定で float64、``double=False`` なら float32。
 double : bool, optional
     Coordinates, and in ``.pcd`` the normals, as float64 (``True``) or float32 (``False``). Without it ``.ply`` and ``.npz`` get float64 and
     ``.pcd`` float32, which is what programs built on PCL expect. Rounding that moves a coordinate by more than a

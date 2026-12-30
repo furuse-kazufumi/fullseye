@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # tb_local_std — 2D `typed` op
@@ -25,7 +25,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![tb_local_std: knob a sweep](../../_fig/tb_local_std.a.jpg)
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 4 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -37,29 +37,27 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Rolling standard deviation with a stated error bound.
+Rolling standard deviation with reflected edge windows.
 
-The 1-D counterpart of the image operator ``local_std`` (HALCON's
-``deviation_image``): the variance is taken after subtracting the mean
-(``E[x^2] - E[x]^2`` loses its significant digits on a signal that sits far
-from zero), unbiased by ``n/(n-1)``, and the residual bias of the square root
-removed by ``c4(n)``, so the estimate of ``sigma`` itself is unbiased.
+The integer window length ``n`` is rounded up to an odd number for centring.
+The estimate uses sample variance (``ddof=1``) and divides the sample
+standard deviation by ``c4(n)``. For independent Gaussian samples of
+the same positive variance in a complete window, this estimates sigma without bias.
+The exact relative standard error there is ``sqrt(1/c4(n)**2 - 1)``;
+``1/sqrt(2*(n-1))`` is an approximation, not a bound.
+Reflection repeats observations in the first and last ``n//2`` windows,
+where neither the unbiasedness nor the stated error applies.
 
-*window* is the number of samples in the sliding window, **rounded up to the
-next odd number** so the window can be centred (10 becomes 11). The error
-bound below is computed from the window actually used, so the number quoted
-stays true. The 2-D side does the same thing — ``_k(a)`` snaps the knob to
-3/5/7/9 — and the typed bridge that exposes this op as ``tb_local_std``
-scales the knob continuously, so an even value arrives whenever the knob
-lands between two odd ones.
-**The relative standard error of each estimate is ``1/sqrt(2(n-1))``** —
-35 % for a 5-sample window, 11 % for 41. Quote it next to any noise figure:
-a rolling sigma over 9 samples is +- 25 %, which is wider than most of the
-changes people try to read off it.
+Returns an array the same length as ``x``. With ``return_mask=True``,
+returns ``(values, reflected)``, with a Boolean mask true at every
+reflected window. A window shorter than three samples or longer than
+the signal after centring raises ``ValueError``.
 
-Returns an array the same length as *x* (the ends are reflected).
+移動窓は次の奇数長に切り上げ、端では反射する。独立で同じ分散の正規標本がそろう
+窓では ``c4(n)`` 補正後の標準偏差推定量は不偏。反射窓では標本を重複して使うため、
+不偏性や上記の相対標準誤差は適用できない。``return_mask=True`` で反射窓の位置も返す。
 
-Typed bridge of the 1d op ``local_std`` into the 2-D evolution registry: the same implementation, called under the ``op(v, a, b)`` convention. ``a`` drives ``window`` (default 9); ``b`` is unused.
+2-D 進化レジストリへ橋渡しした 1d の op ``local_std``。実装は同じで、呼び出し規約だけ ``op(v, a, b)`` に合わせてある。``a`` が ``window``(既定 9)を振る。``b`` は未使用。
 
 ## 参考(サンプルデータ・文献)
 

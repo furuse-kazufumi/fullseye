@@ -13,10 +13,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/count_obj.chain.jpg">count_obj: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>统计前景的 8 连通分量。</p>
-<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p>既定では連結性の差を調べない。<code style="color:#22d3bf">fullseye.apply(..., check_connectivity=True)</code> を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity disagree.</p>
-<p>濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.</p>
-<p>MCP は両方の個数を記録し、既定では 20 画素未満の成分を除いても差がある場合に知らせる。 MCP records both counts and, by default, warns if they still differ after excluding parts under 20 pixels.</p>
+<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>默认只计数 8 连通分量。向 <code style="color:#22d3bf">fullseye.apply</code> 传入 <code style="color:#22d3bf">check_connectivity=True</code>，可在 4 连通与 8 连通计数不同时提示两个值。</p>
+<p>各处理阶段的记录会保留彩色图像所用的灰度公式和平滑的边界规则，不会给出警告。</p>
+<p>MCP 会记录两个计数；默认在排除小于 20 像素的部分后仍不同时给出提示。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

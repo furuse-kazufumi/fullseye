@@ -8,7 +8,7 @@ gpu: なし
 examples: [matching_localize]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # match_curvature_3d — 3D `match_localize` op
@@ -39,6 +39,12 @@ bbox のオフセット分ずれる(元テンプレ座標に戻すには bbox �
 ``subvoxel=True`` で NCC ピークの ±2 近傍重心に精緻化。
 
 空の入力(``scene`` が 0 要素)は ValueError。
+
+整数ピークでは切り出した領域の寸法を使う。 / Use the cropped template dimensions for the integer peak.
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+For each axis of length n, the returned position is corner + n//2, half a voxel
+after the true centre on even axes. Recover the corner with position - n//2
+and the true centre with corner + (n-1)/2.
 
 ## 参考(サンプルデータ・文献)
 

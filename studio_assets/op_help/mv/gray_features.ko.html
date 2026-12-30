@@ -6,8 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>한 회색조 영역의 평균, 표준편차, 최솟값, 최댓값, 중앙값, 화소 수를 측정한다.</p>
-<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
-<p>面積は画素数。空の領域では知らせを出して全て 0 を返す。Area is the pixel count. An empty region returns zeros with a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。At 2% or more at the upper rail, warn that the mean may be clipped. See <code style="color:#22d3bf">area_center_gray</code> for the synthetic bias behind this threshold. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale. 部品ごとの表には <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code> を使う。For multiple labeled parts, use <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>.</p>
+<p>full_scale은 저장된 화소 단위의 백색 레벨이다. 알림은 상한의 화소 수와 비율 및 초과 화소를 보고한다. 부품별 평균과 합계에는 object_table을 사용한다.</p>
+<p>화소의 2% 이상이 <code style="color:#22d3bf">full_scale</code> 또는 정수형의 최댓값에 있으면 평균 값이 잘렸을 수 있다고 경고한다. 범위가 더 작은 센서는 저장된 값의 단위로 <code style="color:#22d3bf">full_scale</code>을 준다. 그보다 큰 값도 알린다. 부동소수점 배열에는 <code style="color:#22d3bf">full_scale</code>을 명시해야 한다.</p>
+<p><code style="color:#22d3bf">area</code>는 화소 수이며, 빈 영역은 모두 0을 준다. 여러 부품의 표에는 <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>를 쓴다.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])</p>
 <p>&gt;&gt;&gt; assert result[&quot;mean&quot;] == 3.0 and result[&quot;area&quot;] == 2.0</p>

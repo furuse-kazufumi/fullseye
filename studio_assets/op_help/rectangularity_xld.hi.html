@@ -6,14 +6,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
 <p><img src="fig/rectangularity_xld.png" alt="rectangularity_xld: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
-<p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
+<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rectangularity_xld.chain.jpg">rectangularity_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Rectangularity का contour संस्करण। Contour को भरकर, <b>क्रम 1 और क्रम 2 के वही moments रखने वाले आयत</b> से अंतर वाले क्षेत्रफल को उस आयत के क्षेत्रफल से normalise करता है। आयत के लिए 1। HALCON के <code style="color:#22d3bf">rectangularity_xld</code> (Shape factor for the rectangularity of contours or polygons.) <b>वाली ही परिभाषा</b>।</p>
 <p>★2026-09-26 तक यह <b>न्यूनतम घूमे हुए bounding rectangle</b> (<code style="color:#22d3bf">cv2.minAreaRect</code>) के साथ अनुपात था -- मिलता-जुलता लेकिन अलग माप, जो concave आकारों में व्यवस्थित रूप से भटकता है।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
+<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। घिरा हुआ क्षेत्रफल शून्य होने पर भी चेतावनी मिलती है।</p>
+<p>स्थानांतरण के बाद रास्टराइज़ेशन आधे पिक्सेल वाले किनारों को अलग तरह से राउंड कर सकता है, जिससे मान बदल सकता है।</p>
+<p>कंटूर खिसकाने पर मान थोड़ा बदल सकता है, क्योंकि आधे पिक्सेल पर पड़ने वाला किनारा अलग तरह से राउंड होता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

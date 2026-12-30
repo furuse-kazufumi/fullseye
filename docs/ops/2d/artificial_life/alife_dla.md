@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_physics_alife_3d, sim2real_and_alife]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # alife_dla — 2D `artificial-life` op
@@ -51,6 +51,8 @@ pixel) are the seed. ``a`` sets the number of growth generations
 1 + int(11a), ``b`` the stickiness: high b selects only the highest-
 concentration tips (dendritic, screened growth), low b attaches nearly the
 whole boundary (compact, Eden-like growth). Returns the 0/1 cluster.
+
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0` → `0`, `0.01–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

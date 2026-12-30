@@ -15,11 +15,11 @@
 <p>*Keine Farb-Eingabe (H,W,3) gezeigt: dieser Op behandelt den Farbkanal als dritte Raumachse (vermischt Kanäle). Pro Kanal aufrufen.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Rechteckiger Mittelwertfilter (Box-Filter). Eine Näherung, die HALCONs <code style="color:#22d3bf">mean_image</code> (Smooth by averaging.) entspricht und den betrachteten Pixel durch den Mittelwert eines Fensters der Seitenlänge k ersetzt.</p>
-<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p><code style="color:#22d3bf">a</code> が窓の一辺 k を <code style="color:#22d3bf">{3,5,7,9}</code> の 4 段階(<code style="color:#22d3bf">_k(a)</code>)で振る。<code style="color:#22d3bf">b</code> は未使用。ガウシアンより速いが、エッジがぼやけずに角ばったブロック状のアーティファクトを残しやすい。</p>
-<p>NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。</p>
-<p><code style="color:#22d3bf">border</code> で <code style="color:#22d3bf">constant</code> (0)、<code style="color:#22d3bf">nearest</code> (端の繰り返し)、<code style="color:#22d3bf">reflect</code> (端を含む鏡映)、<code style="color:#22d3bf">mirror</code> (端を含まない鏡映) を指定できる。 Set <code style="color:#22d3bf">border</code> to choose zero fill, repetition, or reflection with or without the edge sample.</p>
-<p>濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.</p>
+<p><code style="color:#22d3bf">a</code> variiert die Fensterseitenlänge k in den 4 Stufen <code style="color:#22d3bf">{3,5,7,9}</code> (<code style="color:#22d3bf">_k(a)</code>). <code style="color:#22d3bf">b</code> wird nicht verwendet. Schneller als ein Gauß, doch statt Kanten zu verwischen, hinterlässt es leicht kantige, blockartige Artefakte.</p>
+<p>Bei einem Bild mit NaN breitet sich NaN auf die Ausgabe der Mittelwertfenster aus, die dieses Pixel einbeziehen.</p>
+<p>border=&#x27;constant&#x27; füllt mit Null, &#x27;nearest&#x27; wiederholt den Rand, &#x27;reflect&#x27; spiegelt mit und &#x27;mirror&#x27; ohne Randpixel.</p>
+<p><code style="color:#22d3bf">border</code> wählt <code style="color:#22d3bf">constant</code> (0), <code style="color:#22d3bf">nearest</code> (Rand wiederholen), <code style="color:#22d3bf">reflect</code> (Spiegelung mit Randpixel) oder <code style="color:#22d3bf">mirror</code> (ohne Randpixel).</p>
+<p>Das Protokoll jeder Stufe hält die Grauformel für ein Farbbild und die Randregel einer Glättung fest. Eine Warnung erscheint dafür nicht.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">Leitfaden zur Familie gallery2d_smoothing_rank</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_hessian — 2D `texture` op
@@ -25,9 +25,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *出力は viridis 風の疑似カラー(暗い紫 = 小、黄 = 大)。距離・位相・向き・深度のような「量の場」を読むため。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -43,7 +43,7 @@ HALCON の `lines_gauss` に相当(近似)。a, b は未使用 —— スケー�
 
 暗い線(``black_ridges=True``)に反応する。明るい線を探すときは先に ``invert`` で反転する。線の無い所は 0。skimage の ``filters.hessian`` はそこを 1 で返すので、そのまま表示すると線が黒、地が白になる。ここではその 1 を 0 に置き換えてから正規化する(1.3.3 までは置き換えていなかった)。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `xkor_hessian` 1。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

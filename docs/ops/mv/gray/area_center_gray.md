@@ -9,13 +9,15 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_typewritten_ocr]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # area_center_gray — MV `gray` op
 
 - **データ種**: `image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.area_center_gray(image, region=None)` (実装を直接呼ぶなら `import image_gray; image_gray.area_center_gray(image, region=None)`、台帳から引くなら `opsmv.get("area_center_gray")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)` (実装を直接呼ぶなら `import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)`、台帳から引くなら `opsmv.get("area_center_gray")`)
+- **名前付き選択肢**  `full_scale`. 格納画素値の上限を指定する。部品ごとの平均と合計は object_table で測る。
+  `fullseye.apply(image, "area_center_gray", params={...})` · `{"op": "area_center_gray", "params": {...}}` · `--params`
 - **HALCON 相当**: `area_center_gray`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 
@@ -25,6 +27,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
 (理由: 重みが無いと重心が定義できない)。空の入力(``image`` が 0 要素)は ValueError。
+
+指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。
+At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part
+with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale
+bias in the mean. Actual bias depends on the unknown values above the rail.
+Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
+above it also trigger a warning. Floating-point arrays without stored integer
+sample information need an explicit full scale.
 
 ## 詳しい使い方ガイド
 
@@ -47,7 +57,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 同カテゴリ(`gray`)
 
-[atan2_image](atan2_image.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md) · [get_grayval_contour_xld](get_grayval_contour_xld.md)
+[atan2_image](atan2_image.md) · [gray_features](gray_features.md) · [gray_histo](gray_histo.md) · [gray_projections](gray_projections.md) · [get_grayval_contour_xld](get_grayval_contour_xld.md)
 
 ---
 *Provenance: image_gray.py — MV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

@@ -13,7 +13,7 @@
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>基於大津判別分析法的全域閾值二值化（OpenCV 實作）。演算法與 sk_otsu 相同，但內部會先量化為 8 位元再計算，因此結果可能略有偏差。</p>
-<p>相當於 HALCON 的 <code style="color:#22d3bf">binary_threshold</code>。實作為將 <code style="color:#22d3bf">cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)</code> 的結果轉為布林值。a、b 未使用。</p>
+<p>以 Otsu 閾值將 8 位元影像二值化。a 和 b 未使用。缺少 OpenCV 時，若不同遮罩的類間變異數並列最高，則回報相依性錯誤，因為捨入可能改變所選的遮罩。</p>
 <p><b>均勻影像（實測）</b>：預設旋鈕下，輸入亮度 → 所有像素的值（0 背景，1 前景）為 <code style="color:#22d3bf">0</code> → <code style="color:#22d3bf">0</code>, <code style="color:#22d3bf">0.01–1</code> → <code style="color:#22d3bf">1</code>。測試尺寸為 24×24, 64×80，亮度步長為 0.01。</p>
 <p><b>同一處理的其他實作（實測，<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>）</b>：在相同輸入、相同 a、b 下，內部差（相對於值域之比；小於 5e-3 視為一致）為 <code style="color:#22d3bf">otsu</code> 0.007, <code style="color:#22d3bf">sk_otsu</code> 0.012。不一致的原因（旋鈕對應、視窗、邊界、量化、定義不同）寫在表中。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

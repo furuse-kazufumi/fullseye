@@ -8,7 +8,7 @@ gpu: なし
 examples: [air_density_and_vessels]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # tank_drain — DRIVE `liquid_vessel` op

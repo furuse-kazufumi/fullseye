@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_edges]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # xsk3_corner_fast — 2D `edges` op
@@ -43,7 +43,7 @@ FAST コーナー検出(skimage ``feature.corner_fast``)。中心画素の周囲
 
 ``a`` は連続画素数のしきい値 ``n``(``9+int(a*3)`` で 9〜12)、``b`` は輝度差のしきい値(``0.05+0.2*b`` で 0.05〜0.25)を振る。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 詳しい使い方ガイド
 

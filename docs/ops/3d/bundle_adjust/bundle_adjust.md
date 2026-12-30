@@ -8,7 +8,7 @@ gpu: なし
 examples: [bundle_adjust]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # bundle_adjust — 3D `bundle_adjust` op
@@ -25,6 +25,10 @@ cameras (nc,6)=[rvec(3)|t(3)] の初期値、points (m,3) の初期値、観測 
 fix_first=True で先頭カメラを [I|0] 相当(初期値のまま)に固定し gauge を除く。
 遠い原点では局所座標で解き、姿勢と点は入力座標系へ戻す。
 Distant scenes are solved in local coordinates and returned in the supplied frame.
+
+A small reprojection RMSE measures the fit to pixels. Camera poses and structure can
+still be ambiguous with little parallax or disconnected groups of observations.
+再投影 RMSE が小さくても、視差が乏しい場合や観測の接続が途切れる場合は姿勢や点の位置が不定になり得る。
 
 **scale gauge**: 再投影誤差は「カメラ 0 の中心を基準にシーン全体を相似拡大」しても
 厳密に変わらないので、それだけでは解の scale が定まらず LM が任意の倍率へ滑る

@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # gray_features — MV `gray` op
@@ -23,8 +23,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。
 
-面積は画素数。空の領域では知らせを出して全て 0 を返す。
-Area is the pixel count. An empty region returns zeros with a warning.
+面積は画素数。空の領域では全て 0 を返す。
+Area is the pixel count. An empty region returns zeros.
 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。
 At 2% or more at the upper rail, warn that the mean may be clipped. See
 :func:`area_center_gray` for the synthetic bias behind this threshold.

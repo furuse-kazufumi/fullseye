@@ -8,7 +8,7 @@ gpu: なし
 examples: [motion_scene]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # fit_rigid — 3D `motion_segment` op
@@ -23,7 +23,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 行 i どうしが対応する (N, 3) 2 点集合から、``|| (R·p + t) - q ||`` を最小化する
 proper rotation(det = +1, 反射なし)と並進を返す。:func:`registration.kabsch` の
-薄いラッパで、入力検証を付す(N >= 3 で回転が一意)。
+薄いラッパで、入力検証を付す。全点が一直線上にあると軸まわりの回転は定まらない。
+At least three pairs are required. Collinear points can fit exactly while
+leaving the rotation about the line undetermined.
 
 Args:
     pts_from: (N, 3) 変換元(対応順)。

@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # it_change_format — 2D `geometry` op
@@ -23,9 +23,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):
 
@@ -35,12 +35,13 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-change_format: change the image matrix size to a square of the maximum
-dimension by cropping/padding at the origin (NO resampling, exactly as
-HALCON change_format does). A square image is returned unchanged; a
-non-square image is zero-expanded to the square. ``a``/``b`` are ignored.
+元画像を左上に置き、長辺を一辺とする正方形まで下側または右側にゼロを足す。
+再標本化せず、正方形の入力はそのまま返す。a と b は使わない。
+HALCON の change_format は出力の幅と高さを指定する。
 
-**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
+Pad the image with zeros on the bottom or right to a square of its longest side.
+The image stays at the top left without resampling. A square input is returned
+as-is. ``a`` and ``b`` are ignored. HALCON change_format takes a width and height.
 
 ## 詳しい使い方ガイド
 

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_region]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # sk_find_boundaries — 2D `region` op
@@ -23,9 +23,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 *図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*
 
-*つまみ a は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ a は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
-*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*
+*つまみ b は 3 種類の入力で両つまみの 0〜1 を調べ、検査した点で出力の変化は観測されなかった。*
 
 **段階**(前置きの op → この op。左から順):
 
@@ -39,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 領域境界の抽出。ラベル画像(ここでは真偽値領域)の中で、異なるラベル同士(前景/背景)が接する画素だけを True にした境界マスクを返す。
 
-HALCON の `boundary`(Reduce a region to its boundary.)に相当。実装は ``segmentation.find_boundaries(binm(v))``。a, b は未使用 —— connectivity は既定の 1、mode は既定の 'thick'(境界の両側 1 画素ずつを含む太めの境界)。
+HALCON の `boundary`(Reduce a region to its boundary.)に相当。実装は ``segmentation.find_boundaries(binm(v))``。a, b は未使用 —— connectivity は既定の 1、mode は既定の 'thick'(境界の両側 1 画素ずつを含む太めの境界)。画像内の画素同士の境界を求め、画像枠そのものは境界にしない。 / Only transitions between in-frame pixels count.
 
 ## 詳しい使い方ガイド
 

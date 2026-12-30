@@ -120,7 +120,7 @@
       "judge": "judge_feature_count",
       "top_2": [
         "Inspect — count corners of rectangular parts",
-        "Preprocess — segment dark characters on shaded paper for OCR"
+        "FA — scratch on hairline metal"
       ],
       "hit": true
     },
@@ -128,8 +128,8 @@
       "id": "po_grasp_corners",
       "judge": "judge_feature_count",
       "top_2": [
-        "Inspect — count the arms of a branched part (skeleton end points)",
-        "Measure — count all edges along a caliper line"
+        "Measure — count all edges along a caliper line",
+        "Inspect — count the arms of a branched part (skeleton end points)"
       ],
       "hit": false
     },
@@ -156,7 +156,7 @@
       "judge": "judge_feature_count",
       "top_2": [
         "Inspect — count corners of rectangular parts",
-        "Inspect — bright spots on a vignetted background (white top-hat)"
+        "FA — weld porosity (X-ray)"
       ],
       "hit": true
     },
@@ -164,8 +164,8 @@
       "id": "mv_common_corners_6",
       "judge": "judge_feature_count",
       "top_2": [
-        "FA — count holes in a back-lit plate",
-        "Inspect — count parts under strongly uneven illumination (local threshold)"
+        "Inspect — particle count with an honest lower/upper interval",
+        "Inspect — count circular holes with the Hough circle transform"
       ],
       "hit": false
     },
@@ -338,8 +338,8 @@
       "query": "Count pellets on a conveyor image and separate the ones that are stuck together, then measure each one",
       "top_3": [
         "Inspect — count touching parts as watershed basins (one label per object)",
-        "Inspect — split touching round parts and count them (distance-transform peaks)",
-        "Inspect — count bright particles and their total area"
+        "Inspect — count bright particles and their total area",
+        "Inspect — split touching round parts and count them (distance-transform peaks)"
       ],
       "family_hit": true,
       "op_hit": true
@@ -669,7 +669,7 @@
       "top_3": [
         "Optics — object-side telecentric lens: magnification and telecentricity error",
         "Inspect — magnify a small vibration in video (motion magnification)",
-        "Measure — height with a chromatic confocal probe (designed lens, calibration table)"
+        "Inspect — detect a scene cut in a noisy video stream"
       ],
       "family_hit": true,
       "op_hit": true
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4711,
+      "found": 4713,
       "included": 0,
-      "excluded": 4711,
+      "excluded": 4713,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

@@ -9,7 +9,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # hand_eye_calibration — CALIB `calibrate` op
@@ -36,6 +36,11 @@ With the camera on the gripper: ``poses_a`` = gripper to base, ``poses_b`` = cam
 
 AX=XB の回転の残差が運動の回転の 10 % を超えると ``RuntimeWarning`` を出す(X は返す)。
 向きの取り違え・組の順番違い・大きな雑音のどれか。
+
+Nearly parallel motion axes can leave the solution weakly constrained even with
+a small AX=XB residual. Use motions about well separated axes. :func:`posefit.frame_hand_eye`
+also checks weak directions against the residual noise.
+運動の回転軸がほぼ平行だと、残差が小さくても解の拘束が弱い。離れた向きの軸を使う。
 
 ## 詳しい使い方ガイド
 

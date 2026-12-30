@@ -6,8 +6,9 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>测量单个灰度区域的均值、标准差、最小值、最大值、中位数与像素数。</p>
-<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p>面積は画素数。空の領域では知らせを出して全て 0 を返す。Area is the pixel count. An empty region returns zeros with a warning. 指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。At 2% or more at the upper rail, warn that the mean may be clipped. See <code style="color:#22d3bf">area_center_gray</code> for the synthetic bias behind this threshold. Set <code style="color:#22d3bf">full_scale</code> in stored sample units for a sensor with a smaller range. Values above it also trigger a warning. Floating-point arrays without stored integer sample information need an explicit full scale. 部品ごとの表には <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code> を使う。For multiple labeled parts, use <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>.</p>
+<p>full_scale 是以存储像素值表示的白电平。通知给出达到上限的数量和比例，并报告超限值。各部件的均值和总和使用 object_table。</p>
+<p>当 2% 以上的像素达到 <code style="color:#22d3bf">full_scale</code> 或整数类型的最大值时，会警告均值可能被截断。量程较小的传感器请以存储值的单位设置 <code style="color:#22d3bf">full_scale</code>。超过它的值也会提示。浮点数组需要明确给出 <code style="color:#22d3bf">full_scale</code>。</p>
+<p><code style="color:#22d3bf">area</code> 是像素数；空区域的所有值都为 0。多个部件的表请用 <code style="color:#22d3bf">object_table(..., features=&quot;gray&quot;)</code>。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; result = gray_features([[0, 2], [4, 6]], [[False, True], [True, False]])</p>
 <p>&gt;&gt;&gt; assert result[&quot;mean&quot;] == 3.0 and result[&quot;area&quot;] == 2.0</p>

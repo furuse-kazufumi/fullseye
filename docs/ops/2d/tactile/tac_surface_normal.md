@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [sim2real_and_alife]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # tac_surface_normal — 2D `tactile` op
@@ -46,7 +46,7 @@ indentation walls tend to 0, so the map is already a valid [0,1] encoding.
 ``b`` = pre-smoothing sigma of the image (0..3) to tame sensor noise.
 Constant input -> all-ones (perfectly flat gel).
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく全画素が前景(1)**になる。照明が飛んだ・遮られた・被写体が無いフレームは「**欠陥 100%**」として返るので、上流で「一様かどうか」を判定して弾くこと。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の出力値は `0–1` → `1`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 ## 参考(サンプルデータ・文献)
 

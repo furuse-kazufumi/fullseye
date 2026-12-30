@@ -16,11 +16,10 @@
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 寬度與高度獨立選擇的平均（box）濾波。相當於 HALCON 的 <code style="color:#22d3bf">mean_image</code>（Smooth by averaging.）。</p>
-<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p>濃淡変換式と平滑化の境界規則は各処理段の記録に残り、警告は出ない。Stage records show the grey formula for colour conversion and the border rule for smoothing without a warning.</p>
-<p><code style="color:#22d3bf">a</code> が窓の幅、<code style="color:#22d3bf">b</code> が窓の高さで、各ノブは <code style="color:#22d3bf">1 + 2 * min(7, int(8 * clip(knob, 0, 1)))</code> で奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界の既定は <code style="color:#22d3bf">reflect</code>。幅と高さが同じなら、同じ窓・<code style="color:#22d3bf">reflect</code> の <code style="color:#22d3bf">mean_box</code> とビット一致する。</p>
-<p>例: <code style="color:#22d3bf">_mean_box_wh(np.eye(5), 0.2, 0.4)</code>。</p>
-<p>通常の <code style="color:#22d3bf">fullseye.apply</code> は NaN を拒否する。累積和のため、NaN をそのまま渡すと窓の届く範囲を越えて伝播し得る。<code style="color:#22d3bf">allow_nonfinite=True</code> で既定のエラー方針を使うと、非有限の出力は記録され、有限化した入力の対応画素で埋められる。By default <code style="color:#22d3bf">fullseye.apply</code> rejects NaN. A NaN passed into the running sum can spread beyond the windows that contain that pixel. With <code style="color:#22d3bf">allow_nonfinite=True</code> and the default error policy, non-finite outputs are recorded and filled from the corresponding pixels of the sanitized input.</p>
+<p><code style="color:#22d3bf">a</code> 為視窗寬度，<code style="color:#22d3bf">b</code> 為視窗高度；每個旋鈕透過 <code style="color:#22d3bf">1 + 2 * min(7, int(8 * clip(knob, 0, 1)))</code> 映射到奇數 1, 3, …, 15（等同於把偶數的寬或高向上取到下一個奇數）。預設邊界為 <code style="color:#22d3bf">reflect</code>。寬高相同時，結果與同一視窗、<code style="color:#22d3bf">reflect</code> 的 <code style="color:#22d3bf">mean_box</code> 逐位元一致。例：<code style="color:#22d3bf">_mean_box_wh(np.eye(5), 0.2, 0.4)</code>。</p>
+<p><code style="color:#22d3bf">fullseye.apply</code> 預設拒絕 NaN。滑動累加中的 NaN 可能傳播到包含該像素的視窗之外。設定 <code style="color:#22d3bf">allow_nonfinite=True</code> 並使用預設錯誤策略時，非有限輸出會被記錄，並以清理後的輸入影像對應像素填補。</p>
+<p>border=&#x27;constant&#x27; 補零，&#x27;nearest&#x27; 重複邊緣，&#x27;reflect&#x27; 鏡射包含邊緣，&#x27;mirror&#x27; 鏡射不包含邊緣。</p>
+<p>各處理階段的紀錄會保留彩色影像所用的灰階公式和平滑的邊界規則，不會給出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

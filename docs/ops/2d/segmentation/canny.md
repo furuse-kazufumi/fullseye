@@ -9,7 +9,7 @@ gpu: あり(canny)
 examples: [gallery2d_segmentation, poc_real_coin_metrology, poc_water_inspection_images]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # canny — 2D `segmentation` op
@@ -45,7 +45,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 線の太さの目安: 既定の引数で、まっすぐな段のエッジ 1 本が 1 行あたり 4〜5 画素、円の縁は周の 1 画素あたり約 4 画素になる（R087 の 11 件の 01）。**1 画素の線が要るときは** ``edges_image`` か ``sk_canny`` を使う（どちらも非極大抑制とヒステリシスがあり、段のエッジは 1 行あたり 1 画素）。
 
-**何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
+**一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `cv_canny` 0.8, `sk_canny` 0.77, `xkor_canny` 0.78。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

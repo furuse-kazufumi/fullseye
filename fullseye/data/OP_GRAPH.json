@@ -212869,7 +212869,8 @@
       "parameter_schema": [
         {
           "name": "region",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -212882,6 +212883,16 @@
         }
       ],
       "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "gray_features",
+            "inputs": [
+              "have:image"
+            ]
+          }
+        ]
+      },
       "verification": {
         "source": "tests/test_grey_public_choices.py",
         "status": "ok",

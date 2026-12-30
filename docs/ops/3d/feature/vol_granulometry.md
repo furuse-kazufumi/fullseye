@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_porosity_and_fibre_morphometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.2  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # vol_granulometry — 3D `feature` op
@@ -21,19 +21,31 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Pore / particle **size distribution** of a binary volume (opening series).
+Pore and particle size distribution from digital local thickness.
 
-Opening by a ball of radius ``r`` deletes every feature narrower than ``2r``.
-Tracking the surviving volume fraction as ``r`` grows gives the cumulative
-size distribution ``F(r)``; its negative increment is the size density — the
-fraction of material that sits in features of that size.  This is Matheron's
-granulometry, the measurement behind every "pore size distribution" plot in
-casting, foam and powder work.
+This approximation to opening granulometry thresholds the
+:func:`vol_local_thickness` map at each diameter ``2r``. The fraction of
+foreground at or above that diameter gives the size distribution; its
+negative increment gives the mass in each interval. Discrete openings can
+give different values. For a 3-voxel cube at radii 1, 1.5, 2, this function
+gives 1, 1, 1 and discrete ball openings give 0.259, 0.704, 0.
 
-Computed from the local-thickness volume rather than by repeated openings:
-the two agree exactly (a voxel survives the opening of radius ``r`` iff its
-local thickness is at least ``2r``) and one distance transform replaces N
-morphological passes.
+局所肉厚を直径 ``2r`` でしきい値処理し、残る前景の割合を求める。離散球による開処理
+とは値が異なり、幅 3 の立方体で半径 1, 1.5, 2 の場合は 1, 1, 1 に対して
+開処理では 0.259, 0.704, 0 となる。
+
+**Sampling bias / 標本化の偏り.** Nominal → measured diameter at the
+thickest voxel / 最大肉厚の公称値 → 実測値:
+
+| Geometry / 形状 | Nominal / 公称 | Measured / 実測 |
+| --- | --- | --- |
+| Odd cubes and flat slabs / 奇数の立方体・平板 | 1, 3, 5, 9, 15 | 2, 4, 6, 10, 16 voxels |
+| Even cubes and slabs / 偶数の立方体・平板 | 4 | 4 voxels |
+| Ball, on voxel / 球、格子中心 | 3, 5, 9 | 2, 4, 8 voxels |
+| Ball, on voxel / 球、格子中心 | 10, 11, 16 | 10, 10, 16 voxels |
+| Ball, half-voxel shift on all axes / 球、全軸を半ボクセルずらす場合 | 10, 11, 16 | 8, 8, 14 voxels |
+| Slab, 2 mm thin-axis pitch / 平板 | 6, 8 | 8, 8 mm |
+| Cube, (2, 1, 1) mm pitch / 立方体 | 3 | 4 mm |
 
 *radii* are in the units of *spacing* (millimetres when *spacing* is given,
 voxels otherwise); when provided, they must be one-dimensional, finite and
@@ -41,9 +53,14 @@ non-negative. Their order and duplicate values are retained for compatibility
 with the 1.2.5 result contract.
 Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
 present.  Returns ``{"sizes": [...], "surviving_fraction":
-[...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
-where sizes are **diameters** (``2r``), because that is what a pore diameter
-means.
+[...], "density": [...], "mean_size": float, "d50": float,
+"units": "mm"|"voxel", "diameter_uncertainty": float}``.
+Sizes are **diameters** (``2r``). ``diameter_uncertainty`` gives the nominal
+one-voxel diameter uncertainty in the same units, using the coarsest pitch
+when spacing is anisotropic. Geometry and sampling phase can cause larger
+errors, as the shifted balls illustrate.
+``diameter_uncertainty`` は直径の不確かさの目安で、同じ単位で 1 ボクセル分
+（異方性では最大ピッチ）を返す。形状や標本化の位相によって差はさらに大きくなる。
 
 **Applicability.** (1) A distribution is only as good as the threshold that
 made the binary volume — report it.  (2) Features touching the volume border

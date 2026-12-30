@@ -6,14 +6,17 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/rectangularity_xld.png" alt="rectangularity_xld: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
-<p>*旋鈕 a 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
-<p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
+<p>*對旋鈕 a，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
+<p>*對旋鈕 b，用 3 種輸入在兩旋鈕 0–1 範圍內測試，取樣點上未觀察到輸出變化。*</p>
 <p><b>階段</b>(前置運算子 → 本運算子，由左至右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rectangularity_xld.chain.jpg">rectangularity_xld: 處理階段</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>矩形度的輪廓版。將輪廓填滿後,用與其具有<b>相同一階、二階矩</b>的矩形之差的面積除以該矩形的面積;矩形時為 1。與 HALCON 的 <code style="color:#22d3bf">rectangularity_xld</code>(Shape factor for the rectangularity of contours or polygons.)<b>定義相同</b>。</p>
 <p>★2026-09-26 之前是與<b>最小外接旋轉矩形</b>(<code style="color:#22d3bf">cv2.minAreaRect</code>)之比 —— 相似但是另一種量測方式,在凹形狀上會系統性地偏離。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 包圍面積為零時也發出警告。</p>
+<p>點陣化時，平移前後半像素邊緣的取整可能不同，因此矩形度可能改變。</p>
+<p>平移輪廓後數值可能略有變化，因為位於半像素處的邊的捨入方式不同。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
