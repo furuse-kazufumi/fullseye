@@ -866,8 +866,9 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     # 一度の SVD で共線性と平面性を調べる。 / Use one SVD for the line and plane tests.
     spread = np.linalg.svd(X - X.mean(0), compute_uv=False)
     if spread[1] <= np.finfo(X.dtype).eps * max(X.shape) * spread[0]:
-        raise ValueError("solve_pnp: 3D model points are collinear or coincident, leaving rotation about the line "
-                         "undetermined. Use points spanning at least a plane")
+        raise ValueError("solve_pnp: the 3-D model points are collinear or coincident, which leaves the rotation about "
+                         "that line undetermined. Add points that are not on the line, for example a corner of the part, "
+                         "and call it again")
     best = None
     for R0, t0 in _pnp_candidates(X, uv, K, coplanar=spread[-1] <= 1e-6 * spread[0]):
         if refine:

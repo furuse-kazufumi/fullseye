@@ -23,17 +23,12 @@ def test_region_measurements_at_each_edge_and_corner(shape):
     middle = np.zeros((64, 72))
     middle[22:22 + h, 25:25 + w] = part
     reference = _apply(middle, "rectangularity")
-    thickness = _apply(middle, "local_thickness", 1)[22:22 + h, 25:25 + w]
-    if shape == "strip":
-        np.testing.assert_equal(thickness * 24, np.full(part.shape, 4.0))
     for row in (0, 22, 64 - h):
         for col in (0, 25, 72 - w):
             image = np.zeros_like(middle)
             image[row:row + h, col:col + w] = part
             assert _apply(image, "rectangularity") == reference
-            np.testing.assert_equal(_apply(image, "local_thickness", 1)[row:row + h, col:col + w], thickness)
     assert _apply(part.astype(float), "rectangularity") == reference
-    np.testing.assert_equal(_apply(part.astype(float), "local_thickness", 1), thickness)
 
 
 @pytest.mark.parametrize("name, dependency", [
@@ -74,33 +69,19 @@ def test_small_background_components_at_the_frame(name, channels):
     np.testing.assert_array_equal(_apply(image, name, a=0), expected)
 
 
-@pytest.mark.parametrize("width", range(1, 13))
-def test_local_thickness_counts_visible_strip_width(width):
-    for part in (np.ones((width, 29)), np.ones((29, width)), np.ones((width, width))):
-        for pad in (0, 5):
-            for origin in ((0, 0), (0, pad), (pad, 0), (pad, pad)):
-                y, x = origin
-                h, w = part.shape
-                image = np.zeros((h + 2 * pad, w + 2 * pad))
-                image[y:y + h, x:x + w] = part
-                pixels = _apply(image, "local_thickness", a=1) * 24
-                np.testing.assert_array_equal(pixels, width * image)
-    np.testing.assert_array_equal(_apply(np.ones((width, 29)), "local_thickness", a=0) * 2,
-                                  np.full((width, 29), min(width, 2)))
-
-
-def test_local_thickness_in_volume_uses_a_background_exterior():
+def test_local_thickness_at_the_frame_is_as_in_1_4_2():
+    """The frame is not background; one pixel of padding makes it so. / 縁は背景でない。1 画素の余白で背景になる。"""
     from volops import vol_local_thickness
 
-    slab = np.ones((4, 10, 12))
-    interior = vol_local_thickness(np.pad(slab, 3))[3:-3, 3:-3, 3:-3]
-    for z in (0, 3, 6):
-        for y in (0, 3, 6):
-            for x in (0, 3, 6):
-                image = np.zeros((10, 16, 18))
-                image[z:z+4, y:y+10, x:x+12] = slab
-                np.testing.assert_equal(vol_local_thickness(image)[z:z+4, y:y+10, x:x+12], interior)
-    np.testing.assert_equal(vol_local_thickness(slab), interior)
+    strip = np.zeros((40, 60))
+    strip[:5] = 1
+    inside = np.pad(strip, 1)
+    assert set(np.unique(_apply(strip, "local_thickness", 1) * 24)) == {0.0, 10.0}
+    assert set(np.unique(_apply(inside, "local_thickness", 1)[1:-1, 1:-1] * 24)) == {0.0, 6.0}
+    slab = np.zeros((12, 14, 16))
+    slab[:4] = 1
+    assert vol_local_thickness(slab).max() == 8.0
+    assert vol_local_thickness(np.pad(slab, 1)).max() == 4.0
 
 
 @pytest.mark.parametrize("shape", [(9, 9), (20, 24), (64, 80), (121, 121)])

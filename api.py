@@ -3117,6 +3117,8 @@ def _dtype_scale(dtype, lo, hi):
 
 def _record_picture_conversion(name, dtype, out_kind, scale, lo=0, hi=0, *, array=None):
     """Record the conversion and tell its scale / 写真の型変換とその尺度を記録する。"""
+    # A 16-bit picture without a sensor-shaped range gets the plain text of 1.4.2, not the advice about its scale.
+    # センサーらしい値域でない 16-bit の絵には、尺度の助言でなく 1.4.2 と同じ文を出す。
     ordinary_16bit = dtype == np.uint16 and not _bs._possible_sensor_ceiling(array, hi)
     if dtype.kind == "b":
         how, notice, conditions = "bool -> float64 {0,1}", None, ()
@@ -3128,7 +3130,7 @@ def _record_picture_conversion(name, dtype, out_kind, scale, lo=0, hi=0, *, arra
     if notice:
         details += ". " + notice["en"]
     _bs.record(name, ValueError(details), out_kind, source="input", slot=f"dtype:{dtype.name}",
-               notice=notice, conditions=conditions, notify=not ordinary_16bit)
+               notice=notice, conditions=conditions)
 
 
 def _pu_contract(pu, op, policy, *, in_sort=None, name=None):

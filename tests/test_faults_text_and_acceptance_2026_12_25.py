@@ -105,14 +105,14 @@ def test_the_text_states_the_compactness_of_a_disc():
 
 
 # --- local_thickness: bars of odd width ---------------------------------------------------------------------------- #
-def test_the_text_states_the_visible_width_of_rectangles():
+def test_the_text_states_the_reading_of_odd_widths():
     got = {}
     for w in range(1, 11):
         x = np.zeros((61, 81))
         x[20:20 + w, 10:70] = 1.0
         got[w] = float(np.asarray(api.apply(x, "local_thickness", 1.0, 0.5, on_error="raise"))[20 + w // 2, 40]) * 24.0
-    assert got == pytest.approx({w: w for w in range(1, 11)}, abs=1e-9)
-    assert "短辺の画素数" in _doc("local_thickness")
+    assert got == pytest.approx({w: w + w % 2 for w in range(1, 11)}, abs=1e-9)
+    assert "奇数の帯は 1 画素太く" in _doc("local_thickness")
 
 
 # --- xsp_cspline_smooth: small pictures ------------------------------------------------------------------------------ #

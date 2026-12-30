@@ -20,6 +20,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   lost. The viewer ends when you repeat it with the token from that preview. MCP has it as `fullseye_windows(action="force-close")`.
 - The first 3-D view no longer blocks the other open windows while it loads.
 
+- `median`, `median_image`, `median_rect`, `median_separate`, `median_weighted`, `percentile`, `rank_image`, `rank_rect`, `eliminate_min_max` and
+  `trimmed_mean` are faster on pictures of decimal numbers, with the same bits as before: 5 to 8 times for windows of 3 and 5 on 256x256 and larger.
+- `fullseye.ImageSaveWarning` is the type of the warning about values changed on saving, for `warnings.filterwarnings`.
+
 ### New parameters
 
 Leave them out and nothing changes.
@@ -40,19 +44,20 @@ Leave them out and nothing changes.
 These answers were wrong before. Everything else that was compared with 1.4.2 is the same.
 
 - `xsk3_estimate_sigma` gives a noise of 0.0 for an empty (all zero) picture. It gave 1.0, the top of the scale.
-- `rectangularity` and `rectangularity_xld` count the part of the comparison rectangle that lies outside the picture, and `local_thickness` treats the
-  outside as background. Only regions that touch the edge of the picture change.
+- `rectangularity` and `rectangularity_xld` count the part of the comparison rectangle that lies outside the picture. Until now that part was left
+  out, so the same region gave another value when it touched the edge of the picture. Other regions keep their value.
 - `lines_color` finds no line in a picture of one colour. It returned a contour through every pixel.
 - `edges_sub_pix`, `edges_sub_pix_step` and `edges_color_sub_pix_dizenzo` find no edge in an even ramp of brightness. A curved change of
   brightness can still give contours.
 - `cv_min_eigen` no longer gives tiny negative values.
 - `hx_select_xld_point` skips contours without points and keeps the size of the picture.
-- `solve_pnp` refuses points on one line. It returned a pose, although the turn about that line is not determined.
+- `solve_pnp` refuses points on one line. It returned a pose, although the turn about that line is not determined. Add a point off the line.
 - `triangulate` gives a point where it gave NaN: a very short baseline seen from far away from the origin, for example 0.001 at a distance of 1e8.
   Such a point can be far off. Two cameras at one place and parallel rays still give NaN.
 
 ### Fixed
 
+- `rank_image` with a window larger than the picture no longer reads memory outside the picture.
 - The command line opens and saves pictures under Windows paths with Japanese and other characters. So does the export of volumes.
 - Saved pipelines and programs exported from Studio keep the colours when the chain works on colour.
 - `fullseye run --stepwise` stops at the stage you ask for, and a pipeline that ends in a number prints it.
@@ -79,9 +84,9 @@ These are Python warnings only. None of them is in `fullseye.fallbacks()`, and s
 
 The warning about converting whole-number pictures changed. It is still in `fullseye.fallbacks()`.
 
-- `uint16`: the warning now comes only when the brightest pixel is exactly 1023, 4095 or 8191, and it says to divide by the real full scale.
-  Any other 16-bit picture is divided by 65535 without a warning. For a 12-bit camera, divide by 4095 yourself.
-- Other whole-number types say which number they were divided by and name negative pixels.
+- Each operator still warns once. It warns once more for another number type, or when negative pixels appear for the first time.
+- A 16-bit picture whose brightest pixel is 1023, 4095 or 8191 is told to divide by that number. Fullseye divides by 65535 in every case, so
+  divide the pictures of a 10-, 12- or 13-bit camera yourself.
 
 ### What stays quiet
 

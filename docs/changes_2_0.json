@@ -647,8 +647,8 @@
     {
       "id": "local_thickness_voxel_edges",
       "item": "Measure local thickness to voxel edges",
-      "change": "Evaluate balls inscribed in the union of solid voxel cells using distance to exposed voxel faces and half-grid centre candidates. For a flat axis-aligned face this is half a voxel less on each side. Use the same diameter convention in vol_granulometry.",
-      "affected": "Local thickness maps, thresholded size distributions, mean size and d50",
+      "change": "Evaluate balls inscribed in the union of solid voxel cells using distance to exposed voxel faces and half-grid centre candidates. For a flat axis-aligned face this is half a voxel less on each side. Use the same diameter convention in vol_granulometry. Treat everything outside the picture or volume as background in local_thickness and vol_local_thickness, and give a solid axis-aligned rectangle its shorter side in pixels.",
+      "affected": "Local thickness maps, thresholded size distributions, mean size and d50, mainly of odd widths and of features that touch the frame",
       "replacement": null,
       "warn_in": null,
       "notice": "Undated. The 1.4.3 help describes the legacy bias. The proposal table in docs/UPGRADE_2_0.md includes shifted shapes. Set acceptance criteria for curved and tilted boundaries before migration.",

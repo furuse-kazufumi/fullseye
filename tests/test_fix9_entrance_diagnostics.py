@@ -103,19 +103,23 @@ def test_cli_exact_outputs_preserve_float_tiff_samples(tmp_path, monkeypatch, co
         np.testing.assert_array_equal(actual, image)
 
 
-def test_dark_and_label_rasters_stay_quiet(tmp_path):
+def test_dark_and_label_rasters_get_no_advice_about_their_scale(tmp_path):
+    """Reading is silent; the first call of an operator names the divisor once, as in 1.4.2. / 読むだけなら無言、op は初回だけ。"""
     from PIL import Image
 
     dark = np.tile(np.arange(175, 240, dtype=np.uint16), (12, 1))
     labels = np.tile(np.array([0, 1, 2, 4095], np.uint16), (12, 1))
     for stem, raw in (("dark", dark), ("labels", labels)):
+        fs.clear_fallbacks(reset_warnings=True)
         path = tmp_path / f"{stem}.png"
         Image.fromarray(raw).save(path)
         with warnings.catch_warnings(record=True) as seen:
             warnings.simplefilter("always")
             np.testing.assert_array_equal(fs.read_image(path), raw / 65535.0)
-            np.testing.assert_array_equal(fs.apply(raw, "gauss_filter"), fs.apply(raw / 65535.0, "gauss_filter"))
-        assert not seen
+            assert not seen
+            for _ in range(3):
+                np.testing.assert_array_equal(fs.apply(raw, "gauss_filter"), fs.apply(raw / 65535.0, "gauss_filter"))
+        assert len(seen) == 1 and "/65535" in str(seen[0].message) and "full scale" not in str(seen[0].message)
 
 
 def test_generic_gif_reports_clipping_once(tmp_path):

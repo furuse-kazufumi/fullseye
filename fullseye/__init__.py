@@ -744,7 +744,7 @@ with warnings.catch_warnings():
     from filters_arith import min_max_gray_n  # noqa: E402,F401
     from filters_flow import gen_gauss_bandpass, apply_bandpass  # noqa: E402,F401
     from gsplat_sugar import gaussians_to_mesh  # noqa: E402,F401  (open3d は呼んだときだけ要る)
-    from imgio import ensure_gray, ensure_color  # noqa: E402,F401
+    from imgio import ImageSaveWarning, ensure_gray, ensure_color  # noqa: E402,F401
     from normalized_threshold import image_standardize_raw  # noqa: E402,F401
     from morph_minkowski import dilation2  # noqa: E402,F401
     from objmodel3d import get_bounding_box_object_model_3d  # noqa: E402,F401
@@ -1196,7 +1196,7 @@ __all__ = [
     "ValidationProfile", "AuditSink", "AuditCheckpoint", "AuditVerification",
     "ValidationProfileError", "SoftwareProvenanceError", "AuditWriteError", "AuditIntegrityError",
     "canonical_json", "canonical_json_bytes", "artifact_ref", "verify_audit_file",
-    "fallbacks", "fallback_counts", "fallback_overflow", "clear_fallbacks", "FullseyeFallbackWarning",
+    "fallbacks", "fallback_counts", "fallback_overflow", "clear_fallbacks", "FullseyeFallbackWarning", "ImageSaveWarning",
     "strict_mode", "set_match_template", "FAILED_BACKENDS", "ambiguous_aliases", "reset_gpu", "gpu_open_ops",
     "reset_fast", "fast_open_ops", "MissingBackendError", "UnknownOperatorError", "MissingDependencyError", "near_op_names",
     "read_image", "write_image", "image_standardize_raw", "RT", "REGISTRY", "__version__", "version",

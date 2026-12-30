@@ -1282,7 +1282,9 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     result is in **millimetres**; otherwise in voxels.  *max_radius* caps the
     search (in the same units); leave it ``None`` to derive it from the largest
     distance actually present, which costs one pass more but never saturates.
-    The exterior of the volume is background. / 体積の外は背景とする。
+    The border of the volume is not background: a feature that touches it reads thicker than it is, and the
+    values of a volume without background mean nothing. Pad with one voxel of 0 to measure with a background
+    outside. / 体積の端は背景とみなさない。端に触れる形は太く出る。外を背景とするには 0 を 1 ボクセル足す。
 
     **Sampling bias / 標本化の偏り.** Measured peak diameters for isolated masks
     in the 1.4.x convention (ball centres shifted by half a voxel on each axis
@@ -1315,19 +1317,9 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     _check_voxels(m, MAX_VOXELS, "vol_local_thickness", "MAX_VOXELS")
     sp = _spacing_tuple(spacing) or (1.0, 1.0, 1.0)
     dt = ndimage.distance_transform_edt(m, sampling=sp)
-    # An in-frame background face already dominates the corresponding exterior face.
-    # 面全体が背景なら、その外側の面までの距離は使わない。
-    for axis, (length, pitch) in enumerate(zip(m.shape, sp)):
-        axis_mask = np.swapaxes(m, 0, axis)
-        if axis_mask[0].any() or axis_mask[-1].any():
-            indices = np.arange(length)
-            face = np.sqrt(np.square(np.minimum(indices + 1, length - indices) * pitch))
-            axis_distances = np.swapaxes(dt, 0, axis)
-            np.minimum(axis_distances, face[:, None, None], out=axis_distances)
-    largest = float(dt.max())
-    if largest == 0.0:
+    if not dt.any():
         return np.zeros(m.shape, dtype=np.float64)
-    r_top = largest if max_radius is None else float(max_radius)
+    r_top = float(dt.max()) if max_radius is None else float(max_radius)
     if r_top <= 0.0:
         return np.zeros(m.shape, dtype=np.float64)
     # 半径の刻みは最小ピッチ / Keep the legacy radius step of one voxel on the finest axis.

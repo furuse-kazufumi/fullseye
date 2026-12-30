@@ -1148,6 +1148,18 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         def _disk(a):
             return morphology.disk(1 + int(a * 3))
 
+        def _median_disk(v, a, b):
+            from rank_window import disk_spans, select
+
+            radius = 1 + int(a * 3)
+            selected = None
+            if 1 <= radius <= 4:
+                side = 2 * radius + 1
+                spans = disk_spans(radius)
+                selected = select(v, (side, side), (sum(hi - lo for lo, hi in spans) // 2,),
+                                  mode="nearest", spans=spans)
+            return filters.median(v, footprint=_disk(a)) if selected is None else selected.images[0]
+
         def _denoise_wavelet(v):
             """``denoise_wavelet``。雑音の推定に使う最も細かい対角成分が全部 0 なら、除く雑音が無いので入力を返す。
 
@@ -1209,7 +1221,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_adapthist", "gray", "", IMAGE, IMAGE,
              lambda v, a, b: exposure.equalize_adapthist(np.clip(v, 0, 1), clip_limit=0.01 + 0.05 * a)),
             ("sk_median_disk", "rank", "median_image", IMAGE, IMAGE,
-             lambda v, a, b: filters.median(v, footprint=_disk(a))),
+             _median_disk),
             ("sk_otsu", "segmentation", "binary_threshold", IMAGE, REGION,
              lambda v, a, b: (v > _tilestat.histogram_threshold(filters.threshold_otsu, v)).astype(np.float64)),
             ("sk_li", "segmentation", "binary_threshold", IMAGE, REGION,

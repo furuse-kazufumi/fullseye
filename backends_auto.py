@@ -45,6 +45,7 @@ from lazy_scipy import ndimage, special
 import gausskern
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
+import rank_window
 import splinecoef
 import tilestat as _tilestat
 
@@ -584,15 +585,15 @@ def _sh_rank(p):
         x = np.asarray(v, np.float64)
         k = _k(a)
         if kind == "median":
-            return ndimage.median_filter(x, size=k, mode=border)
+            return rank_window.median_filter(x, k, mode=border)
         if kind == "median_rect":
-            return ndimage.median_filter(x, size=(k, _k(b)), mode=border)
+            return rank_window.median_filter(x, (k, _k(b)), mode=border)
         if kind == "min":
             return ndimage.minimum_filter(x, size=k)
         if kind == "max":
             return ndimage.maximum_filter(x, size=k)
         if kind == "rank":
-            return ndimage.percentile_filter(x, int(5 + 90 * b), size=k)
+            return rank_window.percentile_filter(x, k, int(5 + 90 * b))
         if kind == "range":
             return _norm(ndimage.maximum_filter(x, k) - ndimage.minimum_filter(x, k))
         if kind in ("sigma", "sigma_mean"):          # sigma_mean = eliminate_sp: 窓の平均から外れた画素を除いて平均
@@ -625,9 +626,7 @@ def _sh_rank(p):
                 lee[top:top + rows] = np.where(count > 0, total / np.maximum(count, 1.0), centre)
             return np.where(np.abs(out - lee) <= 1e-12 * _tilestat.absmax(x), out, lee)      # 同じ値の画素は従来のビット列のまま
         if kind == "trimmed_mean":
-            lo = ndimage.percentile_filter(x, 20, size=k)
-            hi = ndimage.percentile_filter(x, 80, size=k)
-            return (lo + hi) / 2
+            return rank_window.trimmed_mean(x, k)
         raise ValueError(kind)
     return fn
 

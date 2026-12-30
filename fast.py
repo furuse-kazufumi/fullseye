@@ -142,8 +142,8 @@ def t_median(v, a, b):
     """``ndimage.median_filter(size=k)`` の twin。
 
     ★honest: ``cv2.medianBlur`` は **float では ksize 3 と 5 しか受け付けない**
-    (それ以上は uint8 専用)。``a >= 0.5`` は k=7/9 になるので **core の
-    scipy をそのまま呼ぶ**(= 速くならないが、答えは 1 ビットも変わらない)。
+    (それ以上は uint8 専用)。``a >= 0.5`` の k=7/9 は厳密な順位フィルタを使う。
+    For k=7/9 use the exact rank filter with the twin's original reflect border.
     uint8 なら全 k で cv2 が使えるので :func:`apply_uint8` 側は全域を覆う。
 
     ``medianBlur`` の境界規約は BORDER_REPLICATE で scipy の reflect と違うため、
@@ -153,8 +153,8 @@ def t_median(v, a, b):
     x = _f64(v)
     k = _k(a)
     if k > 5:
-        from scipy import ndimage          # 遅い方(= core と同一実装)に素直に落ちる
-        return ndimage.median_filter(x, size=k)
+        from rank_window import median_filter
+        return median_filter(x, k)
     p = k // 2
     pad = np.pad(x, p, mode="symmetric").astype(np.float32)
     return cv2.medianBlur(pad, k).astype(np.float64)[p:-p, p:-p]
@@ -306,7 +306,7 @@ _SPEC: tuple = (
     ("mean_box", t_mean_box, _F64U8,
      "cv2.blur + BORDER_REFLECT。full-image 一致(2e-15)。2048² 53.1→11.2 ms(4.7x)"),
     ("median", t_median, _F64U8,
-     "cv2.medianBlur(float32、symmetric pad で端も一致)。★float は k<=5 のみ = a<0.5。k=7/9 は core の scipy に落ちる(答えは不変・速度は不変)"),
+     "cv2.medianBlur(float32、symmetric pad で端も一致)。★float は k<=5 のみ = a<0.5。k=7/9 は厳密な順位フィルタ(exact rank filter)"),
     ("min_filter", t_min_filter, _F64U8, "cv2.erode(矩形 k×k)。bit 一致(0.0)"),
     ("max_filter", t_max_filter, _F64U8, "cv2.dilate(矩形 k×k)。bit 一致(0.0)"),
     ("gerode", t_min_filter, _F64U8, "grey_erosion(size=k) = cv2.erode。bit 一致(0.0)"),

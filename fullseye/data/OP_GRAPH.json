@@ -331517,11 +331517,11 @@
         "kind": "registry",
         "alias": "sk_median_disk",
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._median_disk)"
       },
       "runtime_target": {
         "module": "backend_safe",
-        "callable": "_safe(build.<locals>.<lambda>)"
+        "callable": "_safe(build.<locals>._median_disk)"
       },
       "verified_executable": true,
       "verification": {

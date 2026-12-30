@@ -130,19 +130,54 @@ def rank_n(images, rank=None):
     return s[r]
 
 
+def _rank_image_numpy(image, size, index):
+    """Select a rank in reflected windows / 反射境界の窓から指定順位を選ぶ。"""
+    pad = (size // 2, (size - 1) // 2)
+    padded = np.pad(image, (pad, pad), mode="symmetric")
+    windows = np.lib.stride_tricks.sliding_window_view(padded, (size, size))
+    result = np.empty(image.shape, dtype=image.dtype)
+    for row, band in enumerate(windows):
+        samples = band.reshape(image.shape[1], size * size)
+        result[row] = np.partition(samples, index, axis=-1)[:, index]
+    return result
+
+
 def rank_image(image, mask_size=3, rank=None):
     """局所ウィンドウの順位統計フィルタ(rank_image)。既定は中央値。
 
-    mask_size は 1 以上の整数。
+    mask_size は 1 以上の整数。境界は反射。負の rank は末尾から数える。
+    Select a local rank with reflected borders and a positive square window size.
+    The default is the upper median. Negative ranks count from the end.
     """
-    from scipy.ndimage import rank_filter, median_filter
     im = _img(image)
     k = int(require_positive_finite(mask_size, "mask_size", "rank_image"))
     if k < 1:
         raise ValueError("rank_image: mask_size must be at least 1")
+    if im.ndim == 2 and k > min(im.shape) and im.size:
+        # SciPy can read outside the image when the window exceeds an axis.
+        # 窓が画像の一辺を超えると SciPy が画像範囲外を読むことがある。
+        count = k * k
+        index = count // 2 if rank is None else int(rank)
+        if not -count <= index < count:
+            raise RuntimeError("rank not within filter footprint size")
+        return _rank_image_numpy(im, k, index % count)
+
+    from scipy.ndimage import median_filter as scipy_median_filter, rank_filter
+
+    if im.size <= 1024:
+        # Small images already fall through to SciPy. Skip the kernel dispatch.
+        # 小さい画像は SciPy にフォールバックするため、カーネル選択を省く。
+        if rank is None:
+            return scipy_median_filter(im, size=k)
+        return rank_filter(im, rank=int(rank), size=k)
+
+    from rank_window import median_filter, select
+
     if rank is None:
-        return median_filter(im, size=k)
-    return rank_filter(im, rank=int(rank), size=k)
+        return median_filter(im, k)
+    index = int(rank)
+    selected = select(im, (k, k), (index % (k * k),)) if -k * k <= index < k * k else None
+    return rank_filter(im, rank=index, size=k) if selected is None else selected.images[0]
 
 
 def scale_image(image, mult=1.0, add=0.0):

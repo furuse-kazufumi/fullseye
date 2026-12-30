@@ -267,7 +267,7 @@ def current_op(name):
 
 
 def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None,
-           conditions=(), notify=True) -> dict:
+           conditions=()) -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -304,7 +304,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
         if first:
             _WARNED.add(once)
             _WARNED.update(condition_keys)
-    if notify and (notice is None or conversion) and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
+    if (notice is None or conversion) and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
         if conversion:
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
