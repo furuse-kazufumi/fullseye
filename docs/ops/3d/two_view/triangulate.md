@@ -21,9 +21,9 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 DLT 三角測量: 2 視点の対応点 + 射影行列 → 3D 点。→ (N,3)。
 
-**無限遠・数値的に退化した点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の
+**無限遠・不定な点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の
 第 4 成分が 0 = 2 本の視線が平行で、その対応は有限の 3-D 点を決めない。
-DLT の有効特異値による条件数も検査する。以前はそのまま割って ``±inf`` を出していたが、
+平行に近い有限点は返すが、入力誤差に敏感になる。以前はそのまま割って ``±inf`` を出していたが、
 それだと下流の cheirality 判定 ``depth > 0`` が **``inf`` を「カメラ前方」として数える**
 (``inf > 0`` は ``True``)。
 :func:`recover_pose` は 4 つの (R, t) 候補のうち前方点が最多のものを選ぶので、
@@ -31,6 +31,7 @@ DLT の有効特異値による条件数も検査する。以前はそのまま�
 数えられずに済む(2026-09-02、chain_fuzz が到達して発覚)。
 同じカメラなど射影中心が一致する場合も全行が NaN になる。
 Identical cameras or cameras with coincident centres return NaN in every row because depth is undefined.
+Near-parallel rays can yield poorly conditioned finite points.
 
 ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
 NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。

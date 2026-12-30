@@ -484,7 +484,7 @@ version (`fullseye.list_ops(include_ledger=True)`, then `hasattr` per name):
 | `fullseye.apply(img, "name")` / `fullseye.run_pipeline` | the 2-D registry (949 single-input + 17 n-ary, by name) | the evolvable vocabulary |
 | `fullseye.op.<name>(img)` | 949 (937 registry + 12 colour) | the same 2-D ops, by attribute |
 | `fullseye.ledger.<name>(...)` | all 3,110 typed-ledger ops | everything outside the 2-D registry |
-| `fullseye.<name>(...)` directly | only 871 of the 4,076 (868 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
+| `fullseye.<name>(...)` directly | only 878 of the 4,076 (875 ledger + 3 registry) | the rest raise `AttributeError` with a pointer to the right entry |
 
 So `fullseye.<name>` is a convenience for a minority of names; when a name is not an attribute of
 `fullseye`, call it with `fullseye.apply` (2-D ops, `fullseye.op.<name>`) or `fullseye.ledger.<name>` /

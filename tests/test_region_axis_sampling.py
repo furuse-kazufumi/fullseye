@@ -18,7 +18,7 @@ def _polygon(y, x, sides, radius, phase):
 
 
 @pytest.mark.parametrize("sides", [0, 4, 5, 7, 12])
-def test_isotropic_outlines_at_subpixel_centres(sides):
+def test_sampled_outlines_keep_their_measured_axes_without_notices(sides):
     yy, xx = np.ogrid[:100, :140]
     y, x = yy - 47.3, xx - 88.6
     region = np.hypot(y, x) <= 21.2 if sides == 0 else _polygon(y, x, sides, 21.2, 0.347)
@@ -27,7 +27,7 @@ def test_isotropic_outlines_at_subpixel_centres(sides):
     assert ops.RT["orientation_region"](region, 0.5, 0.5) == pytest.approx(measured / np.pi)
     axes = ops.RT["elliptic_axis"](region, 0.5, 0.5)
     assert axes[2] == pytest.approx(measured - np.pi if measured > np.pi / 2 else measured)
-    assert [e["name"] for e in events_since(start)] == ["orientation_region", "elliptic_axis"]
+    assert not events_since(start)
 
 
 @pytest.mark.parametrize("ratio", [1.01, 1.03, 1.3])
@@ -43,7 +43,7 @@ def test_resolved_ellipse_keeps_the_old_angle_bits(ratio):
     assert np.float64(ops.RT["orientation_region"](region, 0.5, 0.5)).tobytes() == old.tobytes()
 
 
-def test_tables_report_missing_directions_for_a_sampled_disc():
+def test_table_reports_measurable_angles_for_a_sampled_disc():
     from contourfeat import contour_features
     from objtable import object_table
 
@@ -53,10 +53,9 @@ def test_tables_report_missing_directions_for_a_sampled_disc():
     table = object_table(mask.astype(np.int32), image=mask.astype(float), features=names)
     contour = ops.RT["gen_contour_region_xld"](mask, 0.5, 0.5)
     xld = contour_features(contour, ["orientation_deg", "rect_angle_deg", "line_angle_deg"])
-    assert np.isnan(table["phi"][0])
-    for name in names:
-        assert np.isnan(table[name][0]), name
-        assert table["missing"][name][0]["labels"].tolist() == [1]
+    assert np.isfinite(table["phi"][0])
+    assert table["phi_gray"][0] == pytest.approx(table["phi"][0])
+    assert table["orientation_deg"][0] == pytest.approx(np.degrees(table["phi"][0]))
     assert all(np.isnan(xld[k][0]) for k in xld)
 
 

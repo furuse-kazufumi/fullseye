@@ -44,12 +44,13 @@ References (all public literature — reimplemented, not derived from any produc
 """
 from __future__ import annotations
 
+import math
 import warnings
 
 import numpy as np
 
 from geometry_validation import check_rotation, integral_value
-from arrayform import distant_origin, no_masked as _no_masked, points_n3 as _pts3
+from arrayform import distant_origin, no_masked as _no_masked, points_n3 as _pts3, refuse_masked
 
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
@@ -420,11 +421,64 @@ def normals_from_depth_edgeaware(depth, K, max_jump_rel: float = 0.02) -> np.nda
 _TRIANGULATION_REL_TOL = 1e-12
 
 
+def _exact_echelon(rows, columns):
+    """Eliminate the specified columns exactly / 指定列を有理数で消去する。"""
+    pivots = []
+    for col in range(columns):
+        pivot = next((row for row in rows if row[col]), None)
+        if pivot is None:
+            continue
+        rows.remove(pivot)
+        pivot = [value / pivot[col] for value in pivot]
+        for row in rows:
+            factor = row[col]
+            if factor:
+                row[col:] = [a - factor * b for a, b in zip(row[col:], pivot[col:])]
+        pivots.append((col, pivot))
+    return pivots
+
+
 def _shared_camera_centre(P1, P2):
     """Both projections annihilate a common homogeneous point / 2 台の射影中心が一致する。"""
+    if np.array_equal(P1[:, :3], P2[:, :3]):
+        if np.array_equal(P1[:, 3], P2[:, 3]):
+            return True
+        # A shared invertible left block makes distinct offsets sufficient, even far from the origin.
+        # 左ブロックが共通で可逆なら、原点から遠くても並進項の差で中心を区別できる。
+        if np.linalg.matrix_rank(P1[:, :3]) == 3:
+            return False
     stacked = np.concatenate((P1, P2))
-    row_scale = np.max(np.abs(stacked), axis=1, keepdims=True)
-    return np.linalg.matrix_rank(stacked / np.where(row_scale > 0, row_scale, 1)) < 4
+    if np.linalg.matrix_rank(stacked) == 4:
+        return False
+    from fractions import Fraction
+
+    return len(_exact_echelon([[Fraction(x) for x in row] for row in stacked], 4)) < 4
+
+
+def _triangulation_limit(a, b, P1, P2, X):
+    """Resolve a weak DLT system / 条件の悪い DLT 系で平行かを厳密に判定する。"""
+    from fractions import Fraction
+
+    rows = []
+    for uv, P in ((a, P1), (b, P2)):
+        last = list(map(Fraction, P[2]))
+        for px, row in zip(uv, P[:2]):
+            px = Fraction(px)
+            rows.append([px * z - Fraction(v) for z, v in zip(last, row)])
+    pivots = _exact_echelon(rows, 3)
+    if len(pivots) < 3:
+        return None
+    if X[3]:
+        with np.errstate(over="ignore"):
+            return X[:3] / X[3]
+    # The homogeneous weight rounded to zero / 丸めで同次座標の分母がゼロになった。
+    xyz = [Fraction(0)] * 3
+    for col, row in reversed(pivots):
+        xyz[col] = -row[3] - sum(row[j] * xyz[j] for j in range(col + 1, 3))
+    try:
+        return np.array(xyz, dtype=float)
+    except OverflowError:
+        return None
 
 
 @_no_masked
@@ -433,18 +487,15 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
 
     ``uv1``/``uv2`` are (N, 2) corresponding pixels; ``P1``/``P2`` the 3x4
     projection matrices (see :func:`projection_matrix`). Returns the reconstructed
-    world points (N, 3). A near-parallel but finite correspondence remains finite
-    when its effective condition test passes. Identical cameras, or cameras
+    world points (N, 3). Near-parallel rays can yield poorly conditioned finite points.
+    Identical cameras, or cameras
     with the same centre, return NaN in every row because depth is undefined.
-    Individual rows become NaN when the homogeneous result is non-finite, at infinity, or
-    fails that test. If ``return_mask=True``, it
+    Individual rows become NaN when the point is at infinity, indeterminate, or
+    outside the finite output range. If ``return_mask=True``, it
     returns ``(points, degenerate_mask)`` where true marks those rows.
 
-    The conditioning test uses the non-null DLT singular values: ``s[0] / s[-2]``
-    is the effective condition number because the final singular value is the
-    homogeneous solution and is zero for every exact correspondence.
-
     射影中心が一致するカメラでは奥行きが求まらず、全点を NaN として退化を示す。
+    平行に近い有限点は返すが、その位置は誤差に敏感になる。
     Raises ``ValueError`` for malformed or non-finite points/projection matrices.
     """
     a = _pts2(uv1)
@@ -459,6 +510,11 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
         raise ValueError("P1/P2 must be 3x4 projection matrices")
     if not np.isfinite(P1).all() or not np.isfinite(P2).all():
         raise ValueError("P1/P2 must contain only finite values")
+    return _triangulate_dlt(a, b, P1, P2, return_mask)
+
+
+def _triangulate_dlt(a, b, P1, P2, return_mask):
+    """Triangulate checked inputs / 検査済みの入力を三角測量する。"""
     N = a.shape[0]
     out = np.full((N, 3), np.nan)
     if N and _shared_camera_centre(P1, P2):
@@ -473,16 +529,11 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
         ])
         _, s, Vt = np.linalg.svd(A, full_matrices=True)
         X = Vt[-1]
-        effective_condition = (s[0] / s[-2]
-                               if s[0] > 0.0 and s[-2] > 0.0 else np.inf)
-        at_infinity = abs(X[3]) <= _TRIANGULATION_REL_TOL * max(
-            np.linalg.norm(X[:3]), np.finfo(float).tiny)
-        ill_conditioned = effective_condition >= 1.0 / _TRIANGULATION_REL_TOL
-        if (not np.isfinite(X).all() or at_infinity or ill_conditioned):
-            degenerate[i] = True
-            continue
-        point = X[:3] / X[3]
-        if np.isfinite(point).all():
+        if abs(X[3]) <= _TRIANGULATION_REL_TOL or s[-2] <= s[0] * _TRIANGULATION_REL_TOL:
+            point = _triangulation_limit(a[i], b[i], P1, P2, X)
+        else:
+            point = X[:3] / X[3]
+        if point is not None and np.isfinite(point).all():
             out[i] = point
         else:
             degenerate[i] = True
@@ -514,11 +565,10 @@ def _pnp_dlt(X: np.ndarray, uv: np.ndarray, K: np.ndarray):
     N = X.shape[0]
     A = np.zeros((2 * N, 12))
     Xh = np.hstack([X, np.ones((N, 1))])
-    for i in range(N):
-        A[2 * i, 0:4] = Xh[i]
-        A[2 * i, 8:12] = -m[i, 0] * Xh[i]
-        A[2 * i + 1, 4:8] = Xh[i]
-        A[2 * i + 1, 8:12] = -m[i, 1] * Xh[i]
+    A[0::2, :4] = Xh
+    A[1::2, 4:8] = Xh
+    A[0::2, 8:] = -m[:, 0, None] * Xh
+    A[1::2, 8:] = -m[:, 1, None] * Xh
     _, _, Vt = np.linalg.svd(A, full_matrices=False)
     M = Vt[-1].reshape(3, 4)
 
@@ -631,12 +681,12 @@ def _pnp_init(X: np.ndarray, uv: np.ndarray, K: np.ndarray):
     return _pnp_dlt(X, uv, K)
 
 
-def _pnp_candidates(X: np.ndarray, uv: np.ndarray, K: np.ndarray):
+def _pnp_candidates(X: np.ndarray, uv: np.ndarray, K: np.ndarray, *, coplanar: bool):
     """Initial poses to refine. Exactly coplanar -> planar only; otherwise both the
     DLT start and the planar (best-fit plane homography) start, whatever the
     thickness — the caller keeps the refined pose with the lower cost, so there is
     no switch point at which the accuracy steps."""
-    if _coplanar(X):
+    if coplanar:
         return [_pnp_planar(X, uv, K)]
     cands = []
     try:
@@ -813,12 +863,13 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
         world = X
         X = (X - origin) / span
         span = 1.0
-    offsets = (X - X[0]) / span if span > 0.0 else np.zeros_like(X)
-    if np.linalg.matrix_rank(offsets) < 2:
+    # 一度の SVD で共線性と平面性を調べる。 / Use one SVD for the line and plane tests.
+    spread = np.linalg.svd(X - X.mean(0), compute_uv=False)
+    if spread[1] <= np.finfo(X.dtype).eps * max(X.shape) * spread[0]:
         raise ValueError("solve_pnp: 3D model points are collinear or coincident, leaving rotation about the line "
                          "undetermined. Use points spanning at least a plane")
     best = None
-    for R0, t0 in _pnp_candidates(X, uv, K):
+    for R0, t0 in _pnp_candidates(X, uv, K, coplanar=spread[-1] <= 1e-6 * spread[0]):
         if refine:
             R, t, cost = _pnp_refine(X, uv, K, R0, t0, iters)
         else:
@@ -850,7 +901,7 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
         image, depth = _project_points_impl(X, K, R, t)
         residual = image - uv
     rms = float(np.sqrt(np.mean(np.linalg.norm(residual, axis=1) ** 2)))
-    normal_ratio = _pnp_normal_ratio(offsets, R, image, depth, K)
+    normal_ratio = _pnp_normal_ratio((X - X[0]) / span, R, image, depth, K)
     if normal_ratio <= 1e-12:
         warnings.warn(f"solve_pnp: rotation is poorly determined for a nearly collinear model. "
                       f"The fit has an ill-conditioned reprojection normal matrix (eigenvalue ratio {normal_ratio:.2g}). "
@@ -1070,7 +1121,6 @@ def recover_pose(E, uv1, uv2, K, K2=None):
     return best[1], best[2], best[3]
 
 
-@_no_masked
 def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
     """Epipolar lines induced by points through a fundamental matrix.
 
@@ -1083,42 +1133,72 @@ def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
 
     基礎行列の尺度にかかわらず法線を単位長にする。エピポールや無限遠直線の行は NaN。
     """
-    try:
-        which = integral_value(which, "epipolar_lines which")
-    except ValueError:
-        raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
+    if type(which) is not int:
+        refuse_masked(which, "epipolar_lines: which")
+        try:
+            which = integral_value(which, "epipolar_lines which")
+        except ValueError:
+            raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,)) from None
     if which not in (1, 2):
         raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
+    if type(F) is not np.ndarray:
+        refuse_masked(F, "epipolar_lines: F")
+    if type(uv) is not np.ndarray:
+        refuse_masked(uv, "epipolar_lines: uv")
     F = np.asarray(F, np.float64)
     p = _pts2(uv)
-    if F.shape != (3, 3) or not np.isfinite(F).all() or not np.isfinite(p).all():
-        raise ValueError("epipolar_lines: F must be a finite 3x3 matrix and uv must be finite")
-    xh = np.hstack([p, np.ones((p.shape[0], 1))])
+    if F.shape != (3, 3):
+        raise ValueError("epipolar_lines: F must be a finite 3x3 matrix")
+    if p.flags.c_contiguous:
+        xh = np.empty((len(p), 3))
+        xh[:, :2], xh[:, 2] = p, 1.0
+    else:
+        # 保持した配列順序で従来と同じ行列積を使う。 / Keep the original layout for the matrix product.
+        xh = np.hstack([p, np.ones((len(p), 1))])
     M = F if which == 2 else F.T
-    scale = np.max(np.abs(M))
-    if scale == 0:
-        return np.full((len(p), 3), np.nan)
 
-    # 相殺の丸め誤差と F の尺度を区別する。Test cancellation in scale-free products.
-    unit_m = M / scale
-    unit_xh = xh / np.max(np.abs(xh), axis=1, keepdims=True)
-    scaled = unit_xh @ unit_m.T
-    normal = scaled[:, :2]
-    error = (4 * np.finfo(float).eps) * (np.abs(unit_xh) @ np.abs(unit_m[:2]).T)
-    defined = np.any(np.abs(normal) > error, axis=1)
-
-    # 通常の行は従来と同じ演算順序。Keep the historical arithmetic for ordinary rows.
     with np.errstate(over="ignore", invalid="ignore", under="ignore", divide="ignore"):
         lines = xh @ M.T
         nrm = np.sqrt(lines[:, 0] ** 2 + lines[:, 1] ** 2)
-        ordinary = defined & (nrm >= 1e-12) & np.isfinite(nrm) & np.isfinite(lines).all(axis=1)
-        result = np.full_like(lines, np.nan)
-        result[ordinary] = lines[ordinary] / nrm[ordinary, None]
-        rescale = defined & ~ordinary
-        stable_nrm = np.hypot(normal[rescale, 0], normal[rescale, 1])
-        result[rescale] = scaled[rescale] / stable_nrm[:, None]
-    result[~np.isfinite(result).all(axis=1)] = np.nan
+        # 通常の行は従来と同じ除算。 / Keep the historical division for ordinary rows.
+        result = lines / nrm[:, None]
+    if (len(p) and nrm.min() >= 1e-12 and math.isfinite(nrm.max()) and np.isfinite(result[:, 2]).all()):
+        return result
+    if not np.isfinite(F).all() or not np.isfinite(p).all():
+        raise ValueError("epipolar_lines: F and uv must be finite")
+    fragile = (nrm < 1e-12) | ~np.isfinite(nrm) | ~np.isfinite(result[:, 2])
+    if fragile.any():
+        # 行列を一度だけ換算し、残った相殺だけを厳密に確かめる。 / Rescale once; resolve remaining cancellation exactly.
+        scale = np.max(np.abs(M))
+        if not scale:
+            return np.full_like(lines, np.nan)
+        for i in np.flatnonzero(fragile):
+            result[i] = _normalize_weak_epipolar_line(xh[i], M, scale)
     return result
+
+
+def _normalize_weak_epipolar_line(point, matrix, scale):
+    """Distinguish exact cancellation from a short normal / 真の相殺を短い法線と区別する。"""
+    p = point / max(abs(point[0]), abs(point[1]), 1.0)
+    unit = matrix / scale
+    a, b, c = unit @ p
+    n = math.hypot(a, b)
+    if n > 1e-12:
+        return a / n, b / n, c / n
+
+    from fractions import Fraction
+
+    p = list(map(Fraction, point))
+    line = [sum(Fraction(x) * y for x, y in zip(row, p)) for row in matrix]
+    m = max(abs(line[0]), abs(line[1]))
+    if m:
+        try:
+            a, b, c = (float(value / m) for value in line)
+            n = math.hypot(a, b)
+            return a / n, b / n, c / n
+        except OverflowError:
+            pass
+    return np.nan
 
 
 # --- lens distortion (Brown-Conrady) ---------------------------------------- #

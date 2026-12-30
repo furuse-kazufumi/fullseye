@@ -43,7 +43,6 @@ import numpy as np
 from contours_xld import _closing_point_repeated, _polygon_terms
 
 CATEGORY = "xldgeom"
-_AXIS_EPS = 8 * np.finfo(np.float64).eps
 
 
 # --------------------------------------------------------------------------- #
@@ -258,17 +257,10 @@ def xg_orientation(v, a, b):
     w, vecs = r
     vy, vx = float(vecs[0, 1]), float(vecs[1, 1])  # major-axis eigenvector (row,col)
     angle = _fin((math.degrees(math.atan2(vy, vx)) % 180.0) / 180.0)
-    lo, hi = float(w[0]), float(w[1])
-    gap = hi - lo
-    unresolved = gap <= _AXIS_EPS * hi
-    if not unresolved and len(cs) == 1 and (gap <= 0.2 * (lo + hi) or len(pts) <= 24):
-        from backends_auto import _sampled_contour_no_axis
-
-        unresolved = _sampled_contour_no_axis(cs[0])
-    if unresolved:
+    if w[0] == w[1]:
         from fullseye.misfit import uncertain_axis
 
-        uncertain_axis("xg_orientation", "point set", "点の集合", angle, placeholder=hi == 0)
+        uncertain_axis("xg_orientation", "point set", "点の集合", angle, placeholder=w[1] == 0)
     return angle
 
 

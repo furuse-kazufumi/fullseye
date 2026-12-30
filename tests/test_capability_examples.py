@@ -1,6 +1,7 @@
 """能力ページの Python をそのまま実行する / Run the Python blocks from capability pages as written."""
 from pathlib import Path
 import re
+import warnings
 
 import pytest
 
@@ -33,7 +34,9 @@ def test_capability_block(page, block, tmp_path, monkeypatch, capsys):
             pytest.skip(OPTIONAL[page])
 
     monkeypatch.chdir(tmp_path)
-    exec(compile(block, f"{page}.md", "exec"), {"__name__": "__main__"})
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=r"fullseye 2\.0\.0 will not read the template", category=FutureWarning)
+        exec(compile(block, f"{page}.md", "exec"), {"__name__": "__main__"})
     stdout = capsys.readouterr().out
 
     # 出力の順番と符号も照合し、配列表示の空白だけを無視する。

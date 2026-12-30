@@ -23,7 +23,6 @@ import numpy as np
 import selectcond
 from objitems import GROUPS, ITEMS, LANGUAGES, WOBBLE, WOBBLE_SIZES, _wobble, item_text
 from objruns import RegionRuns, _next, regions_as_runs
-from region_axis import gap_within_sampling_bound, isotropic_outline
 
 __all__ = ["object_table", "object_select", "object_items", "object_suggest"]
 
@@ -131,7 +130,7 @@ def _axes(m20, m02, m11):
     d = np.hypot(m20 - m02, 2 * m11)
     big, small = (m20 + m02 + d) / 2, np.maximum((m20 + m02 - d) / 2, 0.0)
     small = np.where(small < 1e-12 * big, 0.0, small)
-    return big, small, np.where(d > 1e-9 * np.maximum(big, 1e-300), 0.5 * np.arctan2(2 * m11, m02 - m20), np.nan)
+    return big, small, np.where(d > 0, 0.5 * np.arctan2(2 * m11, m02 - m20), np.nan)
 
 
 def _ccw(angle):
@@ -231,7 +230,7 @@ def _calipers(j, *, for_overlap=False):
         flip = (dc < 0) | ((dc == 0) & (dr < 0))
         angle = np.arctan2(np.where(flip, -dr, dr), np.where(flip, -dc, dc))
         if not for_overlap:
-            angle = np.where(u - v > 1e-9 * u, angle, np.nan)  # Equal sides have no long axis / 等辺なら長軸はない。
+            angle = np.where(u > v, angle, np.nan)  # Equal sides have no long axis / 等辺なら長軸はない。
         if less:
             out.update(rect2_len1=u / 2, rect2_len2=v / 2, rect2_phi=_ccw(angle))
         else:
@@ -899,45 +898,6 @@ def _nothing(job: _Job) -> _Job:
     return _Job(regions_as_runs(one, job.op), image, job.spacing, None if job.pattern is None else one.astype(bool), job.op)
 
 
-def _missing_sampled_axes(job, raw):
-    """Remove unsupported directions from the requested columns / 求めた列のうち、画素で区別できない向きを欠測にする。"""
-    axes = raw.keys() & {"orientation_deg", "phi", "orientation", "direction_deg", "phi_gray"}
-    boxes = raw.keys() & {"rect_angle_deg", "rect2_phi"}
-    if job.r.ndim != 2 or not (axes or boxes):
-        return
-    r = job.r
-    large = r.area >= 3
-    if not large.any():
-        return
-    b = r.box
-    rr, cc, rc = r.moment(2, 0), r.moment(0, 2), r.moment(1, 1)
-    width = np.minimum(b["x1"] - b["x0"], b["y1"] - b["y0"])
-    possible = gap_within_sampling_bound(width, r.area, np.hypot(rr - cc, 2 * rc))
-    present = np.logical_or.reduce([np.isfinite(raw[name]) for name in axes | boxes])
-    ends = np.append(r.first[1:], len(r.elem))
-    grey = job.grey() if "phi_gray" in axes else None
-    for i in np.flatnonzero(possible & present & large):
-        size = (b["y1"][i] - b["y0"][i], b["x1"][i] - b["x0"][i])
-        steps = np.zeros((size[0], size[1] + 1), np.int32)
-        run = slice(r.first[i], ends[i])
-        row, left = r.y[run] - b["y0"][i], b["x0"][i]
-        np.add.at(steps, (row, r.start[run] - left), 1)
-        np.add.at(steps, (row, r.end[run] - left), -1)
-        mask = np.cumsum(steps[:, :-1], axis=1) > 0
-        if axes and isotropic_outline(mask, r.area[i], rr[i], cc[i], rc[i]):
-            for name in axes - {"phi_gray"}:
-                raw[name][i] = np.nan
-            if grey is not None and np.isfinite(raw["phi_gray"][i]):
-                part = grey[b["y0"][i]:b["y1"][i], left:b["x1"][i]][mask]
-                if np.all(part == part[0]):
-                    raw["phi_gray"][i] = np.nan
-        if any(np.isfinite(raw[name][i]) for name in boxes) and isotropic_outline(
-            mask, r.area[i], rr[i], cc[i], rc[i], square_box=True
-        ):
-            for name in boxes:
-                raw[name][i] = np.nan
-
-
 def _measure_raw(job: _Job, names: list) -> dict:
     if not job.r.n:
         return {n: np.asarray(v)[:0] for n, v in _measure_raw(_nothing(job), names).items()}
@@ -945,7 +905,6 @@ def _measure_raw(job: _Job, names: list) -> dict:
     for fn, _ in dict.fromkeys(_GIVES[n, job.r.ndim] for n in names):
         found = fn(job)
         raw.update({n: found[n] for n in names if n in found})
-    _missing_sampled_axes(job, raw)
     return raw
 
 

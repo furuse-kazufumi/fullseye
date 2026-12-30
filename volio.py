@@ -784,11 +784,9 @@ def _write_sitk(path: str, vol: np.ndarray, meta: Optional["VolumeMeta"]) -> Non
         img.SetOrigin((float(o[0]), float(o[1]), float(o[2])))
         img.SetDirection(tuple(float(x) for x in d.ravel()))
     side_suffix = {".hdr": ".img", ".mhd": ".raw", ".nhdr": ".raw"}.get(suf)
-    unicode_path = os.name == "nt" and not os.path.realpath(path).isascii()
-
     def _write(tmp_main, tmp_side=None):
         # ネイティブ実装へ ASCII 名を渡す。Give the native writer an ASCII staging name.
-        if unicode_path:
+        if os.name == "nt" and not tmp_main.isascii():
             with tempfile.TemporaryDirectory(prefix="fullseye-volume-") as folder:
                 native_stem = os.path.join(folder, "volume")
                 sitk.WriteImage(img, native_stem + suf)

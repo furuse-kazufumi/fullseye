@@ -113,7 +113,7 @@ def test_grey_weighted_centroid_and_empty_plane_have_notice():
 
 
 @pytest.mark.parametrize("shape", ["circle", "square"])
-def test_region_and_contour_both_report_an_unresolved_axis(shape):
+def test_sampled_region_and_contour_with_distinct_axes_are_quiet(shape):
     from backend_safe import events_since, mark
     from backends_auto import _region_props
 
@@ -135,9 +135,7 @@ def test_region_and_contour_both_report_an_unresolved_axis(shape):
     assert fs.apply(region, "orientation_region", on_error="raise") == pytest.approx(want)
     assert 0.0 <= fs.apply(contour, "orientation_xld", on_error="raise") < 1.0
     assert 0.0 <= fs.apply(contour, "xg_orientation", on_error="raise") < 1.0
-    events = events_since(start)
-    assert [e["name"] for e in events] == ["orientation_region", "orientation_xld", "xg_orientation"]
-    assert all("no identifiable principal direction" in e["notice"]["en"] for e in events)
+    assert not events_since(start)
 
 
 def test_length_and_circle_help_match_the_measurements():

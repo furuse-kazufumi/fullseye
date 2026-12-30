@@ -13,10 +13,9 @@ GT 検証 = 合成 2 カメラで投影 → F 拘束残差 ~0・R 誤差<1°・t
 """
 import numpy as np
 
-from camera import _shared_camera_centre
+from camera import _triangulate_dlt
 
 #: 有限点にするには精度が足りない DLT の相対条件数しきい値(:func:`triangulate`)。
-_TRIANGULATION_REL_TOL = 1e-12
 
 
 def _to_homog(pts):
@@ -173,9 +172,9 @@ def decompose_essential(E):
 def triangulate(pts1, pts2, P1, P2, return_mask=False):
     """DLT 三角測量: 2 視点の対応点 + 射影行列 → 3D 点。→ (N,3)。
 
-    **無限遠・数値的に退化した点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の
+    **無限遠・不定な点は ``NaN`` で返す**(``±inf`` にはしない)。同次座標の
     第 4 成分が 0 = 2 本の視線が平行で、その対応は有限の 3-D 点を決めない。
-    DLT の有効特異値による条件数も検査する。以前はそのまま割って ``±inf`` を出していたが、
+    平行に近い有限点は返すが、入力誤差に敏感になる。以前はそのまま割って ``±inf`` を出していたが、
     それだと下流の cheirality 判定 ``depth > 0`` が **``inf`` を「カメラ前方」として数える**
     (``inf > 0`` は ``True``)。
     :func:`recover_pose` は 4 つの (R, t) 候補のうち前方点が最多のものを選ぶので、
@@ -183,6 +182,7 @@ def triangulate(pts1, pts2, P1, P2, return_mask=False):
     数えられずに済む(2026-09-02、chain_fuzz が到達して発覚)。
     同じカメラなど射影中心が一致する場合も全行が NaN になる。
     Identical cameras or cameras with coincident centres return NaN in every row because depth is undefined.
+    Near-parallel rays can yield poorly conditioned finite points.
 
     ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
     NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。
@@ -206,34 +206,7 @@ def triangulate(pts1, pts2, P1, P2, return_mask=False):
         raise ValueError("P1/P2 must be 3x4 projection matrices")
     if not np.isfinite(P1).all() or not np.isfinite(P2).all():
         raise ValueError("P1/P2 must contain only finite values")
-    out = np.full((len(p1), 3), np.nan)
-    if len(p1) and _shared_camera_centre(P1, P2):
-        return (out, np.ones(len(p1), dtype=bool)) if return_mask else out
-    degenerate = np.zeros(len(p1), dtype=bool)
-    for i in range(len(p1)):
-        x1, y1 = p1[i]
-        x2, y2 = p2[i]
-        A = np.stack([x1 * P1[2] - P1[0],
-                      y1 * P1[2] - P1[1],
-                      x2 * P2[2] - P2[0],
-                      y2 * P2[2] - P2[1]])
-        _, s, Vt = np.linalg.svd(A, full_matrices=True)
-        X = Vt[-1]
-        w = X[3]
-        effective_condition = (s[0] / s[-2]
-                               if s[0] > 0.0 and s[-2] > 0.0 else np.inf)
-        at_infinity = abs(w) <= _TRIANGULATION_REL_TOL * max(
-            np.linalg.norm(X[:3]), np.finfo(float).tiny)
-        ill_conditioned = effective_condition >= 1.0 / _TRIANGULATION_REL_TOL
-        if (not np.isfinite(X).all() or at_infinity or ill_conditioned):
-            degenerate[i] = True
-            continue
-        point = X[:3] / w
-        if np.isfinite(point).all():
-            out[i] = point
-        else:
-            degenerate[i] = True
-    return (out, degenerate) if return_mask else out
+    return _triangulate_dlt(p1, p2, P1, P2, return_mask)
 
 
 def _projection_matrices(R, t, K1, K2):

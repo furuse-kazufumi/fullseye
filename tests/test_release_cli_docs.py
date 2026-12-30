@@ -1,4 +1,5 @@
 """CLI の案内と配布索引の回帰 / Regression tests for CLI guidance and the shipped index."""
+from collections import Counter
 import json
 import os
 from pathlib import Path
@@ -75,3 +76,29 @@ def test_readme_and_rag_search_report_the_same_operator_count(capsys):
     count = re.search(r"\(index (\d+) ops,", text).group(1)
     assert int(count) == len(names) == index["n_ops"] == search_index["n_ops"]
     assert int(headline.replace(",", "")) == int(intro.replace(",", "")) == int(count)
+
+
+def test_readme_direct_operator_count_matches_the_package():
+    import fullseye
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    rows = json.loads((ROOT / "docs/OP_INDEX.json").read_text(encoding="utf-8"))["ops"]
+    direct = [row for row in rows if row["name"] in dir(fullseye)]
+    tiers = Counter(row["tier"] for row in direct)
+    found = re.search(r"directly \| only ([\d,]+) of the ([\d,]+) \(([\d,]+) ledger \+ ([\d,]+) registry\)", readme)
+    assert found and tuple(int(number.replace(",", "")) for number in found.groups()) == (
+        len(direct), len(rows), tiers["ledger"], tiers["registry"])
+
+
+def test_mcp_example_reports_the_live_legacy_tool_count(capsys):
+    from types import SimpleNamespace
+
+    from fullseye.mcp.server import TOOLS, dispatch
+
+    guide = (ROOT / "docs/MCP.md").read_text(encoding="utf-8")
+    listing = dispatch({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, None)["result"]["tools"]
+    assert {tool["name"] for tool in listing} == set(TOOLS)
+    line = re.search(r'^\s*(print\(len\(tools\.tools\), "tools"\))$', guide, re.M)
+    assert line and not re.search(r"tools/list\(\d+ 道具\)", guide)
+    exec(line[1], {"tools": SimpleNamespace(tools=listing)})
+    assert capsys.readouterr().out == f"{len(TOOLS)} tools\n"

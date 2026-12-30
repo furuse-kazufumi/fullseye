@@ -185,8 +185,12 @@ def angle_lx(r1, c1, r2, c2) -> float:
 
     一致点では警告して従来の数値を返す / Coincident endpoints warn and retain the legacy angle.
     """
-    dr, dc = _coordinate_delta(r2, r1), _coordinate_delta(c2, c1)
-    if dr == dc == 0.0:
+    kind = type(r1)
+    if kind is type(r2) is type(c1) is type(c2) and (kind is float or kind is int):
+        dr, dc = r2 - r1, c2 - c1
+    else:
+        dr, dc = _coordinate_delta(r2, r1), _coordinate_delta(c2, c1)
+    if not (dr or dc):
         warnings.warn("angle_lx: coincident endpoints have no direction. The angle is a "
                       "compatibility value.", FutureWarning, stacklevel=2)
     return math.atan2(dr, dc)

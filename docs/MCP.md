@@ -157,7 +157,7 @@ JSON Schema object で、2020-12 の既定 dialect を使う。このため tool
 id は UTF-8 で表せる文字列・数・null だけ(他は -32600)。文字列と dict の鍵の対になっていないサロゲートも -32700。
 Content-Length が分かる枠を断る時は、その本文を小さな塊で読み捨ててから次の枠を読む。1 行目が JSON object / array でも
 「名前: 値」の見出しでもなければ、その 1 行だけを -32700 にして次の行を新しい 1 通として読む。公式の `mcp` Python クライアント(1.23.3 で確認)で、
-次の例は明示的に legacy の initialize → tools/list(26 道具)→ tools/call(照明の設計)を通す。
+次の例は明示的に legacy の initialize → tools/list → tools/call(照明の設計)を通し、サーバが返した道具の数を表示する。
 modern 対応クライアントは先に `server/discover` を送り、成功すれば initialize 無しで進める:
 
 ```python

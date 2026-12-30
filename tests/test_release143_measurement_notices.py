@@ -51,12 +51,12 @@ def test_sampling_warns_only_if_the_count_is_clamped():
 
 
 @pytest.mark.parametrize("axis", [0, 1])
-def test_fringe_period_warns_for_the_reported_oblique_grating(axis):
+def test_fringe_period_retains_the_projected_period_of_an_oblique_grating(axis):
     y, x = np.mgrid[:64, :64]
     image = 0.5 + 0.28 * np.cos(2 * np.pi * (4 * x + 3 * y) / 64) + 0.035 * x / 63
-    with pytest.warns(RuntimeWarning, match="wave_dominant_frequency") as seen:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
         assert mathops.wave_fringe_period(image if axis == 1 else image.T, axis) == pytest.approx(42.782, abs=0.001)
-    assert seen[0].filename == __file__
 
 
 @pytest.mark.parametrize("points", [

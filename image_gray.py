@@ -7,8 +7,7 @@ from __future__ import annotations
 
 import native_kernels
 import numpy as np
-from backend_safe import empty_region_notice, measurement_notice, require_int_param
-from backend_safe import _warn_clipped
+from backend_safe import _clipping_details, _warn_clipping, empty_region_notice, measurement_notice, require_int_param
 
 
 def _img(a):
@@ -40,9 +39,13 @@ def _mask(region, shape):
 
 def _require_unit_range(vals, op, slack=0.0):
     """[0, 1] に固定した表へ入れる画素の検査。外の値は捨てられるか端の階級に集まり、別の像の表になる。"""
-    if vals.size and (vals.min() < -slack or vals.max() > 1.0 + slack):
+    if not vals.size:
+        return 0.0, 0.0
+    lo, hi = vals.min(), vals.max()
+    if lo < -slack or hi > 1.0 + slack:
         raise ValueError("%s: gray values must lie in [0, 1], got %.6g .. %.6g"
-                         % (op, vals.min(), vals.max()))
+                         % (op, lo, hi))
+    return lo, hi
 
 
 def area_center_gray(image, region=None):
@@ -172,16 +175,13 @@ def gray_projections(image, region=None):
     ``horizontal`` は長さ H(各行の平均)、``vertical`` は長さ W(各列の平均)。``region`` の
     画素だけで平均し、領域の画素が 1 つも無い行と列は 0.0 を返す(理由: 平均する画素が無い)。
     空の入力(``image`` が 0 要素)は ValueError。
-    該当する行や列があれば知らせを出す。 Rows or columns with no selected pixels trigger a warning.
+    領域が空のときは知らせを出す。 An empty region triggers a warning.
     """
     im = _checked(image, region, "gray_projections"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0)
     rows, cols = m.sum(axis=1), m.sum(axis=0)
     if not rows.any():
         empty_region_notice("gray_projections")
-    elif not rows.all() or not cols.all():
-        measurement_notice("gray_projections", "some rows or columns have no selected pixels to average",
-                           "平均を求める画素が無い行または列があります")
     return {"horizontal": g.sum(axis=1) / np.maximum(rows, 1),
             "vertical": g.sum(axis=0) / np.maximum(cols, 1)}
 
@@ -201,12 +201,13 @@ def histo_2dim(image1, image2, region=None, bins=64):
         )
     m = _mask(region, a.shape)
     a, b = a[m], b[m]
-    _require_unit_range(a, "histo_2dim", 1e-9)
-    _require_unit_range(b, "histo_2dim", 1e-9)
-    remedy = "Scale both inputs to [0, 1] before measuring the histogram."
-    _warn_clipped(a, "histo_2dim (image1)", remedy)
-    _warn_clipped(b, "histo_2dim (image2)", remedy)
-    a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)
+    al, ah = _require_unit_range(a, "histo_2dim", 1e-9)
+    bl, bh = _require_unit_range(b, "histo_2dim", 1e-9)
+    if al < 0 or ah > 1 or bl < 0 or bh > 1:
+        _warn_clipping("histo_2dim", "Scale both inputs to [0, 1] before measuring the histogram.",
+                       (("image1", _clipping_details(a, (al, ah))),
+                        ("image2", _clipping_details(b, (bl, bh)))))
+        a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)
     H, _, _ = np.histogram2d(a, b, bins=int(bins), range=[[0, 1], [0, 1]])
     return H
 

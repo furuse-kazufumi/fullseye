@@ -59,7 +59,7 @@
     {
       "module": "backend_safe.py",
       "function": "_warn_if_0_255",
-      "line": 406,
+      "line": 424,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -68,7 +68,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 514,
+      "line": 532,
       "exception_types": [
         "MissingDependencyError"
       ],
@@ -79,7 +79,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 516,
+      "line": 534,
       "exception_types": [
         "Exception"
       ],
@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 872,
+      "line": 890,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -99,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 906,
+      "line": 924,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -110,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 926,
+      "line": 944,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -121,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 962,
+      "line": 980,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -132,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 976,
+      "line": 994,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -256,7 +256,7 @@
     {
       "module": "geometry2d.py",
       "function": "intersection_lines",
-      "line": 223,
+      "line": 227,
       "exception_types": [
         "ValueError"
       ],
@@ -267,7 +267,7 @@
     {
       "module": "geometry2d.py",
       "function": "_cs_pts",
-      "line": 279,
+      "line": 283,
       "exception_types": [],
       "returned_or_assigned": "np.concatenate([np.asarray(c, float) for c in cs], 0) if cs else np.zeros((0, 2))",
       "classification": "legitimate_empty",
@@ -276,7 +276,7 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 628,
+      "line": 632,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -287,7 +287,7 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 631,
+      "line": 635,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",

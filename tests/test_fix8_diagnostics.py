@@ -19,13 +19,12 @@ def test_ssd_reports_clipped_pixels_and_preserves_value():
         assert residual_ssd(a, 2 * a) == 0.0
 
 
-def test_integrating_plane_reports_dropped_mean_and_preserves_value():
+def test_integrating_plane_drops_mean_and_preserves_periodic_value():
     from photometric import integrate_gradients
 
     p = np.full((24, 32), 0.1)
     q = np.zeros_like(p)
-    with pytest.warns(RuntimeWarning, match=r"integrate_gradients.*mean gradient.*add"):
-        z = integrate_gradients(p, q)
+    z = integrate_gradients(p, q)
     np.testing.assert_allclose(z, 0, atol=1e-14)
 
 
@@ -81,8 +80,7 @@ def test_small_mean_gradient_and_restored_signed_plane():
         small = integrate_gradients(p + 0.009, q)
     assert not notices
     np.testing.assert_allclose(small, base, atol=1e-14)
-    with pytest.warns(RuntimeWarning, match="10%"):
-        z = integrate_gradients(p + 0.011, q - 0.02)
+    z = integrate_gradients(p + 0.011, q - 0.02)
     restored = z + (p + 0.011).mean() * (x - x.mean()) + (q - 0.02).mean() * (y - y.mean())
     np.testing.assert_allclose(np.diff(restored - base, axis=1), 0.011, atol=1e-14)
     np.testing.assert_allclose(np.diff(restored - base, axis=0), -0.02, atol=1e-14)

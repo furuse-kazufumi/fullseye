@@ -73,8 +73,13 @@ def moments_object_model_3d(points):
     if len(p) < 2:
         from fullseye.misfit import measurement
 
-        measurement("moments_object_model_3d", "there are fewer than two points for sample covariance",
-                    "標本共分散を求める点が二つ未満です")
+        if not len(p):
+            measurement("moments_object_model_3d", "an empty point set has no centroid or sample covariance",
+                        "空の点群には重心も標本共分散もありません")
+            return {"centroid": np.full(3, np.nan), "covariance": np.full((3, 3), np.nan)}
+        measurement("moments_object_model_3d", "one point has no sample covariance",
+                    "一点では標本共分散を求められません")
+        return {"centroid": p.mean(0), "covariance": np.full((3, 3), np.nan)}
     c = p.mean(0)
     cov = np.cov((p - c).T)
     return {"centroid": c, "covariance": cov}

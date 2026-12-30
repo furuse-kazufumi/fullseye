@@ -25,16 +25,16 @@ def test_sampled_ellipse_retains_the_measured_angle():
         (math.sin(angle) * x + math.cos(angle) * y) / 7.4051904869326055) ** 2 <= 1
     expected = _region_props(mask).orientation + math.pi / 2
     assert math.degrees(expected) == pytest.approx(62.8, abs=0.05)
-    with pytest.warns(FullseyeFallbackWarning, match="Returned the measured angle"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FullseyeFallbackWarning)
         measured = fs.apply(mask.astype(float), "orientation_region", on_error="raise")
-    with pytest.warns(FullseyeFallbackWarning, match="Returned the measured angle"):
         axes = fs.apply(mask.astype(float), "elliptic_axis", on_error="raise")
     assert measured == pytest.approx(expected / math.pi, rel=2.3e-10)
     assert axes[2] == pytest.approx(expected, rel=2.3e-10)
 
 
 @pytest.mark.parametrize("shape", ["tiny disc", "equilateral triangle"])
-def test_sampled_isotropic_shapes_warn(shape):
+def test_sampled_shapes_with_unequal_moments_are_quiet(shape):
     row, col = np.ogrid[:39, :63]
     if shape == "tiny disc":
         mask = np.hypot(row - 19.883624927412626, col - 30.49268138557853) <= 0.6921567896808518
@@ -48,14 +48,11 @@ def test_sampled_isotropic_shapes_warn(shape):
     start = mark()
     fs.apply(image, "orientation_region", on_error="raise")
     fs.apply(contour, "xg_orientation", on_error="raise")
-    events = events_since(start)
-    assert [e["name"] for e in events] == ["orientation_region", "xg_orientation"]
-    assert all("no identifiable principal direction" in e["notice"]["en"] for e in events)
+    assert not events_since(start)
 
 
-def test_xld_disc_notice_gives_returned_angle_and_recovery():
-    t = np.arange(64) * np.pi / 32
-    contour = {"shape": (19, 31), "cs": [np.column_stack((2 * np.sin(t) + 8, 2 * np.cos(t) + 12))]}
+def test_xld_equal_moments_notice_gives_returned_angle_and_recovery():
+    contour = {"shape": (19, 31), "cs": [np.array([[7., 11.], [7., 13.], [9., 13.], [9., 11.]])]}
     start = mark()
     with pytest.warns(FullseyeFallbackWarning, match="no identifiable principal direction"):
         measured = fs.apply(contour, "xg_orientation", on_error="raise")

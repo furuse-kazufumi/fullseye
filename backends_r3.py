@@ -52,10 +52,10 @@ def _plain(v):
     return np.asarray(v) if isinstance(v, np.ndarray) else v
 
 
-def _make(recipe, out_sort=None, clip_notice=None):
+def _make(recipe, out_sort=None):
     # Vetted, agent-verified one-line recipes over our own libraries. Compiled once;
     # everything lives in `globals` so nested lambdas/comprehensions resolve np/v/a/b.
-    from backend_safe import _warn_clipped, sanitize
+    from backend_safe import sanitize
     code = compile(recipe, "<recipe>", "eval")
     simpleitk = "sitk." in recipe
 
@@ -70,10 +70,7 @@ def _make(recipe, out_sort=None, clip_notice=None):
             raise ValueError("empty input (shape %s): SimpleITK filters read outside an empty picture, which can end the "
                              "process; check the step upstream (read_image / crop)" % (np.shape(v),))
         g = dict(_NS)
-        image = _plain(v)
-        if clip_notice:
-            _warn_clipped(np.asarray(image), clip_notice, "Scale the image to [0, 1] before measuring.")
-        g.update(v=image, a=float(a), b=float(b))
+        g.update(v=_plain(v), a=float(a), b=float(b))
         return sanitize(eval(code, g), v, out_sort)
     return fn
 
@@ -1025,10 +1022,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     out, probed = [], False
     for name, r in RECIPES.items():
         try:
-            recipe = r["recipe"]
-            measures = r["out"] in (FEATURE, CONTOUR) or r.get("cat") in ("matching", "self-similarity", "features")
-            clip_notice = name if measures and "np.clip(v,0,1)" in recipe else None
-            fn = _make(recipe, r.get("out"), clip_notice)
+            fn = _make(r["recipe"], r.get("out"))
             raw = _make_raw(r["recipe"])
         except Exception:
             continue

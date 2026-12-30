@@ -28,16 +28,10 @@ strongest peak. For oblique or unknown directions, use the 2-D estimator
 :func:`wave_dominant_frequency` and read ``period_px`` and ``angle_deg``.
 The 1-D method removes the profile mean and interpolates the FFT peak with
 a parabola in the log spectrum.
-When projection strongly reduces the fringe contrast, a 2-D cross-check
-warns if it finds a well-resolved, off-axis peak at a different period.
-The returned period still comes from the 1-D profile. The check is a
-heuristic, so use the 2-D estimator directly for unknown directions.
 
 軸に平行な縞専用。縦縞は ``axis=1``、横縞は ``axis=0``。斜めの縞は平均で打ち消され、
 むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の
 ``wave_dominant_frequency`` の ``period_px`` と ``angle_deg`` を読む。
-投影でコントラストが大きく落ち、2-D の軸外ピークが異なる周期を示すと警告する。
-戻り値は従来の 1-D 周期。向きが不明なら 2-D 推定を直接使う。
 
 Returns a ``measurement``: the period in pixels.
 

@@ -33,7 +33,7 @@ def test_csv_hash_cells_round_trip(tmp_path):
 @pytest.mark.parametrize("triangulate", [fs.camera_triangulate, twoview.triangulate])
 def test_triangulate_with_coincident_camera_centres(triangulate):
     K = np.diag([500.0, 500.0, 1.0])
-    R = fs.rodrigues([0.2, -0.3, 0.4])
+    R = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
     centre = np.array([1.0, 2.0, 3.0])
     P = fs.projection_matrix(K, np.eye(3), -centre)
     Q = fs.projection_matrix(K, R, -R @ centre)
@@ -49,10 +49,10 @@ def test_triangulate_with_coincident_camera_centres(triangulate):
 @pytest.mark.parametrize("scale", [1.0, 1e-250, -1e-13, 1e250])
 @pytest.mark.parametrize("which", [1, 2])
 def test_epipolar_undefined_row_and_scale(scale, which):
-    F = np.array([[0., -1., 3.], [1., 0., -2.], [-3., 2., 0.]])
-    lines = fs.epipolar_lines(scale * F, [[2., 3.], [3., 3.]], which)
+    F = np.array([[0., -1., 2.], [1., 0., -2.], [-2., 2., 0.]])
+    lines = fs.epipolar_lines(scale * F, [[2., 2.], [3., 2.]], which)
     assert np.isnan(lines[0]).all()
-    expected = np.array([0., 1., -3.]) * np.sign(scale) * (1 if which == 2 else -1)
+    expected = np.array([0., 1., -2.]) * np.sign(scale) * (1 if which == 2 else -1)
     np.testing.assert_allclose(lines[1], expected, atol=1e-14)
 
 

@@ -83,7 +83,7 @@ import numpy as np
 from lazy_scipy import ndimage
 
 from arrayform import byte_table
-from backend_safe import _warn_clipped
+from backend_safe import _clipping_details, _warn_clipped, _warn_clipping
 from metriccontract import MetricContractError
 
 
@@ -1161,13 +1161,21 @@ def ncd(a, b, compressor="lzma", levels=None, data_range=None, symmetric=True):
         scale = (int(levels) - 1) / dr
         dt = np.uint8 if levels <= 256 else np.uint16
 
-        def quantize(image, name):
-            q = np.round((image.astype(np.float64) - lo) * scale)
-            _warn_clipped(q, f"ncd (quantized {name})", "Use a data_range at least as wide as the joint input span.",
-                          hi=float(levels - 1))
-            return np.clip(q, 0, levels - 1).astype(dt)
-
-        a, b = quantize(a, "a"), quantize(b, "b")
+        qa = (np.asarray(a, dtype=np.float64) - lo) * scale
+        qb = (np.asarray(b, dtype=np.float64) - lo) * scale
+        np.round(qa, out=qa)
+        np.round(qb, out=qb)
+        hi = levels - 1
+        if data_range is not None:
+            ah, bh = qa.max(), qb.max()
+            if ah > hi or bh > hi:
+                entries = (("quantized a", _clipping_details(qa, (qa.min(), ah), hi=hi)),
+                           ("quantized b", _clipping_details(qb, (qb.min(), bh), hi=hi)))
+                _warn_clipping("ncd", "Use a data_range at least as wide as the joint input span.", entries, hi=hi)
+        if data_range is not None and ah <= hi and bh <= hi:
+            a, b = qa.astype(dt), qb.astype(dt)
+        else:
+            a, b = np.clip(qa, 0, hi).astype(dt), np.clip(qb, 0, hi).astype(dt)
     elif levels is not None:
         raise MetricContractError(
             f"levels= only applies to float input; {a.dtype} is already quantised"

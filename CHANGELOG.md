@@ -10,14 +10,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### Fixed
 
 - CSV export quotes data cells containing `#`, so lot and part IDs round-trip with comment-aware readers.
-- Triangulation flags coincident camera centres as degenerate. Epipolar lines have unit normals regardless of the matrix scale, with NaN rows at undefined lines.
+- Triangulation preserves finite reconstructions with weak baselines or distant world origins. Coincident centres and parallel rays give NaN. Epipolar lines have unit normals, including for points close to the epipole.
 - A line profile of an empty image raises a named error.
 - Volume export supports Japanese paths. NIfTI/Analyze rejects non-orthonormal direction axes and directs callers to `.nrrd` to preserve the geometry.
-- `wave_fringe_period` warns when the projection loses contrast and a 2-D peak gives a different off-axis period. The warning points to `wave_dominant_frequency`.
+- The `wave_fringe_period` help explains the axis-aligned projection and points to `wave_dominant_frequency` for oblique or unknown orientations.
 - `signal_local_std(..., return_mask=True)` identifies reflected windows. Its uncertainty formula applies to full windows of independent Gaussian samples.
 - Multi-input operator notes show how to pass a list to `apply`. `decode_barcode` and `find_bar_code` document their bar count and point to `decode_barcode_profile` for reading text.
 - `solve_pnp` refuses collinear targets and warns when an ill-conditioned fit leaves the rotation poorly determined.
 - `object_table` and its selection functions give threshold masks the same labeling hint as Boolean masks and accept exact whole-number float labels in the int32 range.
+- Region angles use the measured pixel moments, and gray projections accept rectangular regions without notices for unselected rows and columns.
+- SSD, demons registration, joint histograms, NCD and radiometric calibration report clipping across their inputs together. Undefined sample covariance returns NaN with one measurement notice.
 - The volume thickness and granulometry help gives measured sampling biases. `vol_granulometry` reports nominal diameter uncertainty alongside the existing values.
 - Coincident endpoints in direction measurements and coincident or collinear samples in point-cloud plane fits warn and retain their legacy results.
 - `pcseg.farthest_point_sampling` warns when it returns all indices because the requested count exceeds the cloud size.

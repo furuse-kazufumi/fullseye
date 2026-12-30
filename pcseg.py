@@ -23,6 +23,7 @@ References (public literature — reimplemented, not derived from any product):
 """
 from __future__ import annotations
 
+import math
 import warnings
 
 import numpy as np
@@ -100,9 +101,9 @@ def _fit_plane(P, op):
     # 長軸に対する幅を丸め誤差と最小軸のノイズに照らす。
     # Compare transverse spread relative to the long axis with roundoff and
     # the smallest-axis noise, allowing for sampling variation at small N.
-    roundoff = np.finfo(s.dtype).eps * max(P.shape) * s[0]
-    noise = (1.0 + 3.0 / np.sqrt(len(P) - 2)) * s[2]
-    if s[1] <= roundoff or (s[1] <= 0.1 * s[0] and s[1] <= noise):
+    if s[1] <= 0.1 * s[0] and s[1] <= max(
+        np.finfo(s.dtype).eps * max(P.shape) * s[0], (1.0 + 3.0 / math.sqrt(len(P) - 2)) * s[2]
+    ):
         warnings.warn(f"{op}: coincident or nearly collinear points do not determine a unique "
                       "plane. The returned normal is an arbitrary compatibility choice.",
                       FutureWarning, stacklevel=4)

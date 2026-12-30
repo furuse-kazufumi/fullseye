@@ -41,7 +41,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 向きを決めて -π..π のラジアンで返すが、ここは 180 度で畳んで [0,1) に正規化している。
 ``elliptic_axis`` の Phi(ラジアン)とは θ ≡ Phi (mod π) で一致する。
 
-二次モーメントが等方で角度を求められないときは代わりに 0.5。長軸と短軸が近い場合や微小な形状では、観測画素が円や正多角形からも生じるか調べ、主軸を区別できなければ計測角に知らせを添える。
+二次モーメントが等方で角度を求められないときは代わりに 0.5。長軸と短軸が近い場合、画素の並びが計測角に強く影響する。 The measured angle is sensitive to sampling when the two axes are nearly equal.
 
 ``a``, ``b`` は未使用。
 

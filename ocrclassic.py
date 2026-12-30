@@ -76,7 +76,6 @@ import math
 
 import numpy as np
 from lazy_scipy import ndimage
-from backend_safe import _warn_clipped
 
 __all__ = [
     "CHARSET", "FONT_NAMES", "FEATURE_GRID", "FEATURE_LENGTH", "REJECT_FACTOR",
@@ -910,7 +909,6 @@ def ocr_features(glyph_image) -> np.ndarray:
     a = a.astype(np.float64)
     if not np.isfinite(a).all():
         raise ValueError("glyph_image contains NaN or inf")
-    _warn_clipped(a, "ocr_features", "Scale the glyph image to [0, 1] before measuring.")
     a = np.clip(a, 0.0, 1.0)
     tot = float(a.sum())
     if tot <= 1e-9:

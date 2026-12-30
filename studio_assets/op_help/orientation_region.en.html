@@ -12,9 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_region.chain.jpg">orientation_region: stages</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Orientation of the region&#x27;s principal axis as θ / 180 (θ is the angle of the equivalent ellipse&#x27;s major axis, measured from the column axis <b>counter-clockwise on screen</b> with rows pointing down, in [0, 180) degrees; multiply by 180 for degrees; implemented as <code style="color:#22d3bf">regionprops</code>&#x27;s <code style="color:#22d3bf">orientation</code> mapped by <code style="color:#22d3bf">(orientation + π/2) / π</code>). A horizontal region (along the column axis) could be both 0 and 1 and is folded to 0. The same sense as HALCON&#x27;s <code style="color:#22d3bf">orientation_region</code> (Orientation of a region.) — HALCON decides the direction by the farthest point and returns radians in -π..π, whereas this op folds to 180 degrees and normalises to [0,1). It agrees with <code style="color:#22d3bf">elliptic_axis</code>&#x27;s Phi (radians) as θ ≡ Phi (mod π).</p>
-<p>When the second moments are isotropic, 0.5 is the placeholder. For near-equal axes or tiny shapes, the operator checks whether a disc or a regular polygon could produce the same pixels.</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
-<p>An empty region returns the legacy placeholder with a warning. When the outline leaves the principal direction ambiguous, the warning accompanies the measured angle.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>二次モーメントが等方で角度を求められないときは代わりに 0.5。長軸と短軸が近い場合、画素の並びが計測角に強く影響する。 The measured angle is sensitive to sampling when the two axes are nearly equal.</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p>空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 主軸を区別できないときは計測角に知らせを添える。角度が求まらないときだけ代替値を使う。 An unresolved principal direction warns alongside the measured angle. A placeholder is used only when the angle is undefined.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
