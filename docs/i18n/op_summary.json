@@ -12292,6 +12292,15 @@
    "de": "Bandpass, Demodulation, Transformation — dort zeigt sich ein Lagerschaden wirklich.",
    "hi": "band-pass, demodulate, transform — जहाँ bearing defect वास्तव में दिखता है।"
   },
+  "acoustics/calibrate_sound_pressure": {
+   "fp": "2ff20f28642b",
+   "ja": "校正トーンを検証し、録音の標本を Pa に換算する。",
+   "zh": "验证校准音后将录音样本换算为帕斯卡。",
+   "tw": "驗證校正音後將錄音樣本換算為帕斯卡。",
+   "ko": "교정음을 검증한 뒤 녹음 샘플을 파스칼로 변환합니다.",
+   "de": "Rechnet aufgezeichnete Abtastwerte mit einem geprüften Kalibrierton in Pascal um.",
+   "hi": "जाँचे गए अंशांकन टोन से रिकॉर्ड किए गए नमूनों को पास्कल में बदलें।"
+  },
   "acoustics/equivalent_level": {
    "fp": "3937bb3ae909",
    "ja": "記録のエネルギー等価レベル。``ref`` を基準とした dB。",
@@ -35428,6 +35437,33 @@
    "ko": "카메라의 장착 위치(핸드아이 보정)를 잔차와 공분산과 함께 구합니다. 손에 단 카메라와 고정 카메라 모두 됩니다.",
    "de": "Bestimmt, wo die Kamera montiert ist (Hand-Auge-Kalibrierung), mit Residuen und Kovarianz, für eine Kamera an der Hand oder eine feste.",
    "hi": "camera कहाँ लगा है (hand-eye calibration) यह residuals और covariance के साथ निकालता है; camera हाथ पर हो या स्थिर, दोनों के लिए।"
+  },
+  "oned/read_wav_channels": {
+   "fp": "cd8aaa610970",
+   "ja": "ステレオや多チャンネルの WAV 録音を開き、符号つき波形をチャンネル別に取り出す。",
+   "zh": "打开立体声或多声道 WAV 录音，分别保留每个声道的有符号波形。",
+   "tw": "開啟立體聲或多聲道 WAV 錄音，分別保留每個聲道的帶符號波形。",
+   "ko": "스테레오 또는 다채널 WAV 녹음을 열고 각 채널의 부호 있는 파형을 따로 보존합니다.",
+   "de": "Öffnet eine Stereo- oder Mehrkanal-WAV-Aufnahme und erhält den vorzeichenbehafteten Signalverlauf je Kanal.",
+   "hi": "स्टीरियो या मल्टीचैनल WAV रिकॉर्डिंग खोलें और हर चैनल का चिह्नित तरंगरूप अलग रखें।"
+  },
+  "oned/signal_level_intervals": {
+   "fp": "18072bc08e64",
+   "ja": "時刻とレベルの対から、下限未満・上限超過の区間を測る。",
+   "zh": "查找采样电平低于下限或高于上限的时间区间。",
+   "tw": "找出取樣音量低於下限或高於上限的時間區間。",
+   "ko": "샘플 수준이 하한보다 낮거나 상한보다 높은 구간을 찾습니다.",
+   "de": "Findet Zeitintervalle, in denen ein abgetasteter Pegel die Unter- oder Obergrenze überschreitet.",
+   "hi": "नमूना स्तर के निचली सीमा से नीचे या ऊपरी सीमा से ऊपर रहने के अंतराल ढूँढ़ें।"
+  },
+  "oned/spectrogram_calibrated": {
+   "fp": "85d006e0c240",
+   "ja": "WAV の一つのチャンネルで、周波数ごとの音の振幅が時間とともにどう変わるかを測る。",
+   "zh": "测量 WAV 单个声道中各个频率的振幅如何随时间变化。",
+   "tw": "量測 WAV 單一聲道中各個頻率的振幅如何隨時間變化。",
+   "ko": "WAV 한 채널에서 주파수별 진폭이 시간에 따라 어떻게 변하는지 측정합니다.",
+   "de": "Misst in einem WAV-Kanal, wie sich die Amplitude jeder Frequenz mit der Zeit ändert.",
+   "hi": "WAV के एक चैनल में मापें कि हर आवृत्ति का आयाम समय के साथ कैसे बदलता है।"
   }
  }
 }

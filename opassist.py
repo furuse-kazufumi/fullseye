@@ -1053,6 +1053,29 @@ def sample_input(op_name: str):
             if value is not None:
                 kwargs[name] = value
     key = _ledger_key(op_name)
+    if key in {"read_wav_channels", "spectrogram_calibrated", "table_field_signal"}:
+        # A deterministic stereo WAV made in memory. / メモリー内で作る決定的なステレオ WAV。
+        import io
+        import wave
+
+        import dsp
+
+        pcm = np.tile(np.array([[8192, -8192], [0, 0], [-8192, 8192], [0, 0]], dtype="<i2"), (128, 1))
+        with io.BytesIO() as buffer:
+            with wave.open(buffer, "wb") as wav:
+                wav.setparams((2, 2, 8000, 0, "NONE", ""))
+                wav.writeframes(pcm.tobytes())
+            recording = np.frombuffer(buffer.getvalue(), dtype=np.uint8)
+        args = [recording if key == "read_wav_channels" else dsp.read_wav_channels(recording)]
+        if key == "table_field_signal":
+            kwargs = {"key": "channel_2"}
+    if key == "calibrate_sound_pressure":
+        tone = np.tile([0.25, 0, -0.25, 0], 64)
+        args = [np.array([-0.125, 0, 0.125]), tone]
+        kwargs = dict(rate=512.0, tone_hz=128.0, level_db_spl=94.0, calibrator_uncertainty_db=0.1)
+    if key == "signal_level_intervals":
+        args = [np.array([[0, -42], [1, -20], [2, -18], [3, -42], [4, -42]], dtype=float)]
+        kwargs = dict(upper=-30.0, min_duration=1.0)
     if key in {"vx_remap", "vx_warp_affine", "vx_warp_perspective"}:
         # 単位逆写像 / Identity inverse map.
         image = np.arange(64, dtype=np.uint8).reshape(8, 8)

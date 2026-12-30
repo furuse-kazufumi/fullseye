@@ -1426,6 +1426,10 @@ EXAMPLES = [
      "name": "音だけで回転機械を診断する(acoustics 音響状態監視)",
      "summary": "マイク 1〜2 本の音圧列から、傷んだ部品・dB 値・加振との因果(伝達関数/コヒーレンス)を"
                 "出す。合成音源の既知パラメータを GT に照合。"},
+    {"id": "machine_sound_changes", "task": "signal_processing", "data": "synthetic",
+     "name": "校正した機械音の変化と空気漏れを測る",
+     "summary": "帯域別の相対変化を広帯域のゲイン変化と区別し、ヒス音の開始・終了を計る。"
+                "合成したトーン、ゲイン、漏れの真値に照合し、微弱音の検出限界も示す。"},
     # -- math for metrology ------------------------------------------------------- #
     {"id": "math_metrology", "task": "math", "data": "synthetic",
      "name": "視覚計測を支える数学 op(mathops)を計測ワークフローで一巡",
@@ -2354,6 +2358,9 @@ EXAMPLES = [
     {"id": "gallery_oned_audio_funct", "task": "family_coverage", "data": "synthetic",
      "name": "音のファイルを読み、特徴量と零交差率を出し、1-D 関数を組み替える(dsp / funct1d)",
      "summary": "一時ディレクトリに標準ライブラリで書いた 16 bit WAV(モノラル・ステレオ)を read_audio で読み戻して整数 / 32768 と完全一致、零交差率を解析的な交差時刻の個数と、整数周期の余弦の rms・peak・波高率・ピーク周波数・重心・帯域を閉形式と、compose / negate / transform_funct_1d を手計算と照合する(6 op)。"},
+    {"id": "inspect_stereo_wav", "task": "family_coverage", "data": "synthetic",
+     "name": "ステレオ WAV を開き、波形と周波数別の振幅を見る",
+     "summary": "メモリー内で生成した逆相のステレオ WAV を読み、左右の符号つき標本、周波数、フレーム中央時刻、振幅と dB を解析値と照合する。"},
     {"id": "gallery_seg_measures", "task": "family_coverage", "data": "synthetic",
      "name": "分割の評価・Chan–Vese のエネルギー・成分木・円の重なり・ボロノイを独立の検算で確かめる",
      "summary": "分割表と claims、Hausdorff と平均表面距離を cdist の総当たりと、Chan–Vese のエネルギーを式の書き直しと(鋭い版は周長 4s)、max-tree の節と面積を各しきい値の ndimage.label と、円の重なりを閉形式と格子の数え上げと、ボロノイの面積・内部の辺を手計算と照合する(7 op)。"},

@@ -17,6 +17,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - When an operator cannot use its input because it is a colour picture, or a picture where contours belong, 1.x answers with a stand-in such
   as 0, which reads like "no defect". This is now said on every call, in plain words and with a line that works; calls from one loop are
   joined and counted. The MCP answer begins with it, and Studio marks the stage. The values are unchanged.
+- Sound in physical units. `read_wav_channels` reads a WAV with one signed column per channel, its rate and its start time, and `spectrogram_calibrated`
+  gives amplitude, Hz and seconds. `calibrate_sound_pressure` turns samples into pascals with a recorded calibrator tone. It gives no pressure when the
+  tone is missing, clipped or unsteady. `signal_level_intervals` lists when a level was above or below a limit, for how long and how far.
+- `compare_recordings` compares two calibrated recordings of a machine band by band. It says which bands rose or fell, how large a change it could have
+  found, and "cannot tell" when the recordings are too short. "No change found" is not proof of no change. Use at least 6 s per recording when a hum
+  moves slowly. MCP has it as `fullseye_compare_recordings`. The example `machine_sound_changes.py` uses synthetic sound.
+- `fullseye_load_image` opens `.wav`, `.rf64` and `.w64`, and `table_field_signal` runs through MCP, so any channel of a recording can be measured there.
 
 ### What 2.0.0 will change
 
@@ -52,6 +59,11 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - `orientation_region` and `elliptic_axis` no longer state an angle for a shape without a main axis. **The answer changes for these shapes**: a
   disc, a square or another regular polygon used to get an angle that came only from how its edge fell on the pixels, and now gets the
   documented fallback. The object and contour tables mark such a direction as missing. Elongated shapes keep their angle.
+- The result windows show a text with a very long line soon. A line of 1 MB took a minute or more. Copies and saved files hold the line as it was.
+- On a chart whose axis covers a narrow range far from zero, the numbers at the ticks can be told apart. They were all the same.
+- A picture of real numbers shown without limits goes from 0 to 1. It was read as 0 to 255 and looked black.
+- When one cell of a table is marked, the answer to the program says why the cell is not OK.
+- The help of `xsk3_corner_moravec` says that it also responds to straight steps, and names `xsk3_corner_fast` for corners only. Its answers are the same.
 
 ## 1.4.1 — 2026-12-30
 

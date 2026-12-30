@@ -156,6 +156,7 @@ python -m fullseye guide --for-llm
 - `fullseye_apply`
 - `fullseye_catalog_coverage`
 - `fullseye_choose`
+- `fullseye_compare_recordings`
 - `fullseye_describe`
 - `fullseye_estimate_distortion`
 - `fullseye_export_json`

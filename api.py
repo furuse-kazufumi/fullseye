@@ -579,7 +579,8 @@ from pose_quat import (  # noqa: E402,F401
 # (2026-09-01 実測: api.__all__ に bandpass が無く fullseye にはあった)。
 import dsp  # noqa: E402  (1-D signal / acoustic / vibration)
 from dsp import (  # noqa: E402,F401
-    read_wav, write_wav, read_audio, spectrum, spectrogram, lowpass,
+    read_wav, write_wav, read_audio, read_wav_channels, spectrum, spectrogram, spectrogram_calibrated, lowpass,
+    signal_level_intervals,
     highpass, bandpass, envelope, rms, find_peaks, peak_subbin,
     local_std as signal_local_std, quantize as signal_quantize,
     companding_mu_law as signal_companding_mu_law,
@@ -1065,7 +1066,7 @@ from volcolor import (  # noqa: E402,F401
 import acoustics  # noqa: E402  (STFT / bearing envelope / order tracking / sound level)
 from acoustics import (  # noqa: E402,F401
     angular_resample, apply_weighting, bearing_defect_frequencies,
-    cepstrum, coherence, envelope_spectrum, equivalent_level, istft,
+    calibrate_sound_pressure, cepstrum, coherence, compare_recordings, envelope_spectrum, equivalent_level, istft,
     octave_bands, octave_spectrum, order_spectrum, percentile_level,
     spectral_kurtosis, stft, stft_cola_check, synthesize_bearing_signal,
     synthesize_speed_ramp, transfer_function, weighting_response,
@@ -1532,7 +1533,8 @@ __all__ = [
     "tcspc_stats", "dtof_depth", "dtof_cube_simulate", "dtof_cube_depth",
     "lifetime_fit", "lifetime_phasor",
     "dsp",
-    "read_wav", "write_wav", "read_audio", "spectrum", "spectrogram",
+    "read_wav", "write_wav", "read_audio", "read_wav_channels", "spectrum", "spectrogram", "spectrogram_calibrated",
+    "signal_level_intervals",
     "lowpass", "highpass", "bandpass", "envelope", "rms", "find_peaks",
     "signal_local_std", "signal_quantize", "signal_companding_mu_law",
     "peak_subbin", "point_spectrum",
@@ -1644,7 +1646,7 @@ __all__ = [
     "csi_contrast_map", "csi_design", "csi_envelope", "csi_height_map",
     "csi_peak_position", "csi_signal_simulate", "csi_stack_simulate",
     "angular_resample", "apply_weighting", "bearing_defect_frequencies",
-    "cepstrum", "coherence", "envelope_spectrum", "equivalent_level",
+    "calibrate_sound_pressure", "cepstrum", "coherence", "compare_recordings", "envelope_spectrum", "equivalent_level",
     "istft", "octave_bands", "octave_spectrum", "order_spectrum",
     "percentile_level", "spectral_kurtosis", "stft", "stft_cola_check",
     "synthesize_bearing_signal", "synthesize_speed_ramp",

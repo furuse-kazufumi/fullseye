@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">spectrogram_calibrated — ONED <code style="color:#22d3bf">signal</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.spectrogram_calibrated(audio, channel=1, win=256, hop: &#x27;int | None&#x27; = None, db_ref=0.0, db_floor=-120.0)</code>(要直接调用实现,<code style="color:#22d3bf">import dsp; dsp.spectrogram_calibrated(audio, channel=1, win=256, hop: &#x27;int | None&#x27; = None, db_ref=0.0, db_floor=-120.0)</code>;从台账取用则 <code style="color:#22d3bf">ops1d.get(&quot;spectrogram_calibrated&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>测量 WAV 单个声道中各个频率的振幅如何随时间变化。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>WAV の 1 チャンネルについて、周波数別の振幅が時間とともにどう変わるかを測る。</p>
+<p>Takes the table from <code style="color:#22d3bf">read_wav_channels</code> and a one-based <code style="color:#22d3bf">channel</code>. Returns a table with <code style="color:#22d3bf">magnitude[freq, frame]</code> (one-sided peak amplitude in FS), <code style="color:#22d3bf">freqs</code> [Hz] and <code style="color:#22d3bf">times</code> [s] at the midpoint between the first and last sample of each frame. The even-length periodic Hann is corrected by its sum. Interior bins are doubled, DC and Nyquist are single-sided already. An isolated bin-centred sine reads its peak amplitude. An isolated off-bin tone away from DC and Nyquist can read about 1.4 dB low at a half-bin offset.</p>
+<p>Positive <code style="color:#22d3bf">db_ref</code> [FS] adds <code style="color:#22d3bf">db</code> = 20 log10(magnitude / db_ref) floored at <code style="color:#22d3bf">db_floor</code> (negative dB). Zero reference disables dB. Only complete frames are used. The default hop is half the window. Raises for missing channels, non-finite values, windows below four or odd, windows longer than the record, hops above win or outputs over 4,194,304 time-frequency cells. Phase is discarded. 偶数長 Hann 窓の和で補正する。ビンの中間にある孤立トーンは約 1.4 dB 低く出ることがある。短すぎる記録や無効な窓は拒否し、位相は返さない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:inspect_stereo_wav">inspect_stereo_wav</a> — <code style="color:#22d3bf">py -3.11 examples/inspect_stereo_wav.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">signal</code>)</h3>
+<p><a style="color:#22d3bf" href="oponed:lowpass">lowpass</a> · <a style="color:#22d3bf" href="oponed:highpass">highpass</a> · <a style="color:#22d3bf" href="oponed:bandpass">bandpass</a> · <a style="color:#22d3bf" href="oponed:envelope">envelope</a> · <a style="color:#22d3bf" href="oponed:rms">rms</a> · <a style="color:#22d3bf" href="oponed:local_std">local_std</a> · <a style="color:#22d3bf" href="oponed:quantize">quantize</a> · <a style="color:#22d3bf" href="oponed:companding_mu_law">companding_mu_law</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dsp.py — ONED 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

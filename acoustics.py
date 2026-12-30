@@ -142,6 +142,10 @@ Where this sits next to what already exists
 """
 from __future__ import annotations
 
+import warnings
+from functools import lru_cache
+from math import comb
+
 import numpy as np
 
 __all__ = [
@@ -156,7 +160,7 @@ __all__ = [
     "angular_resample", "order_spectrum",
     # acoustic metrics
     "octave_bands", "octave_spectrum", "weighting_response", "apply_weighting",
-    "equivalent_level", "percentile_level",
+    "equivalent_level", "percentile_level", "calibrate_sound_pressure", "compare_recordings",
     # two-channel
     "coherence", "transfer_function", "gcc_delay",
     # limits
@@ -2363,6 +2367,468 @@ def apply_weighting(x, rate, kind="A"):
     r0 = float(_weighting_ratio(np.array([F_REF_HZ]), kind_s)[0])
     gain = r / r0
     return np.ascontiguousarray(np.fft.irfft(np.fft.rfft(arr) * gain, n=arr.size))
+
+
+_RANK_MAX_FRAMES = 32
+_PRESSURE_FLOOR = (20e-6) ** 2 * 1e-12
+
+
+@lru_cache(maxsize=64)
+def _recording_rank_counts(n):
+    """Count balanced rank allocations by U statistic. / 同数標本の順位割当を U 統計量別に数える。"""
+    # Coefficients of the Gaussian binomial [2n choose n]_q.
+    # ガウス二項係数 [2n choose n]_q の係数を求める。
+    counts = [1]
+    for i in range(1, n + 1):
+        previous = counts
+        counts = [0] * (i * n + 1)
+        for u in range(len(counts)):
+            counts[u] = ((previous[u] if u < len(previous) else 0)
+                         - (previous[u - n - i] if n + i <= u < n + i + len(previous) else 0)
+                         + (counts[u - i] if u >= i else 0))
+    return tuple(counts)
+
+
+@lru_cache(maxsize=128)
+def _recording_rank_tail(n, tail):
+    """Find the outermost accepted starting index for the interval. / 許容尾確率の順位を求める。"""
+    if n > _RANK_MAX_FRAMES:
+        from scipy.stats import binom
+
+        # Use independent paired differences when all cross differences would be large.
+        # 総当たり差分が大きい場合は、独立な標本対の差分を使う。
+        k = int(binom.ppf(tail, n, 0.5))
+        return k if binom.cdf(k, n, 0.5) <= tail else k - 1
+    cutoff = tail * comb(2 * n, n)
+    total = 0
+    for u, count in enumerate(_recording_rank_counts(n)):
+        total += count
+        if total > cutoff:
+            return u - 1
+    raise ValueError("Unsupported recording comparison tail probability")
+
+
+def _recording_shift(before, after, tail):
+    """Invert rank tests for a signed level shift. / 順位検定を反転して符号付きレベル差を求める。"""
+    n = before.shape[-1]
+    k = _recording_rank_tail(n, tail)
+    if n <= _RANK_MAX_FRAMES:
+        differences = (after[..., :, None] - before[..., None, :]).reshape(*before.shape[:-1], -1)
+    else:
+        differences = after - before
+    ordered = np.sort(differences, axis=-1)
+    return np.median(ordered, axis=-1), ordered[..., [k, -1 - k]]
+
+
+def _bands_suggest_rate_mismatch(before_db, after_db, edges):
+    """Check two prominent lines for a common ratio. / 強い二つの線の周波数比を調べる。"""
+    peaks = []
+    for levels in (before_db, after_db):
+        indices = 1 + np.flatnonzero(
+            (levels[1:-1] > levels[:-2]) & (levels[1:-1] > levels[2:])
+            & (levels[1:-1] > np.median(levels) + 6.0)
+        )
+        if indices.size < 2:
+            return False
+        peaks.append(np.sort(indices[np.argsort(levels[indices])[-2:]]))
+    before, after = peaks
+    if not (np.all(after > before) or np.all(after < before)):
+        return False
+    lower = edges[after] / edges[before + 1]
+    upper = edges[after + 1] / edges[before]
+    return bool(lower.max() <= upper.min())
+
+
+def _bands_suggest_hum_drift(levels, usable):
+    """Flag sustained level movement at a prominent band or its neighbors.
+
+    強い帯域やその隣でレベルが持続的に変動していれば注意を出す。
+    """
+    if levels.shape[1] < 6 or np.count_nonzero(usable) < 3:
+        return False
+    relative = levels - np.median(levels[usable], axis=0)
+    centers = np.median(relative, axis=1)
+    left = np.r_[-np.inf, centers[:-1]]
+    right = np.r_[centers[1:], -np.inf]
+    peaks = usable & (centers > 6) & (centers > left) & (centers > right)
+    adjacent = peaks | np.r_[False, peaks[:-1]] | np.r_[peaks[1:], False]
+    early, middle, late = np.array_split(relative[usable & adjacent], 3, axis=1)
+    midpoint = np.median(middle, axis=1)
+    for first, last in ((early, late), (late, early)):
+        lower, upper = first.max(axis=1), last.min(axis=1)
+        if np.any((lower < midpoint) & (midpoint < upper) & (upper - lower >= 3)):
+            return True
+    return False
+
+
+_RECORDING_COMPARISON_GUIDANCE = (
+    "Use at least 6 s per recording for a slowly moving hum, and longer if levels remain correlated. The review measured "
+    "8.4% of pairs at 4 s, 4.8% at 5 s and 2% at 6 s, with a 5% band target. "
+    "A new tone is reliably detected from about 10 dB above its band noise in synthetic trials. "
+    "About 100 bands is the practical limit for 4 s at the default false-alarm rate. "
+    "common_changed has its own 5% false-alarm allowance at the default, separate from the bands."
+)
+_CALIBRATION_INTERVAL_USE = (
+    "When present, use tone_rms_interval for the nominal 95% range of the fitted tone RMS in input units "
+    "under the broadband model, before screening."
+)
+_CALIBRATION_FIT_USE = (
+    "Use fit_uncertainty_db as the typically much wider engineering allowance for calibration, "
+    "including residual noise and block variation. Use uncertainty_db to include the certificate."
+)
+
+
+def compare_recordings(before, after, *, rate, edges_hz, after_rate=None,
+                       false_alarm_rate=0.05, min_change_db=0.75, frame_stride=1):
+    """Compare sound levels and band shape between two calibrated recordings.
+
+    校正済み録音のレベル差と帯域ごとの相対変化を比較する。
+
+    Supply mono samples in Pa at a common rate in Hz and contiguous edges_hz
+    defining at least three bands with two FFT bins each. Use matched speed
+    and load. Explicitly different sample rates raise ValueError. If after_rate
+    is omitted, length or peak shifts can warn of a possible rate mismatch.
+    Other invalid inputs raise ValueError.
+
+    Use complete, nonoverlapping half-second density-STFT frames. If frames
+    remain dependent, set frame_stride to space them out by a known correlation
+    time. Analyzed spans and omitted tails are in seconds. Frame independence
+    is an assumption, not inferred from a short recording. Recordings must
+    have exchangeable frame distributions under the relevant null hypothesis.
+    For relative changes, subtract the median usable band level in each frame.
+    This cancels a common per-frame scaling; band-specific modulation can break
+    exchangeability. Usable bands stay above the display floor in both records.
+
+    The level shifts delta_db and common_db compare raw band levels and the
+    frame medians respectively. excess_db compares median-referenced bands.
+    Each shift has a corresponding *_interval_db [low, high] (delta, common,
+    excess). Intervals estimate a location shift between distributions. They
+    invert exact two-sample rank tests for short records and paired sign tests
+    for long records, using balanced frame counts selected across each record.
+    The excess intervals control family-wise false alarms at false_alarm_rate
+    across all requested bands; raw and common intervals are pointwise. A
+    band changes only if its full excess interval is beyond ±min_change_db.
+    common_changed indicates a resolved common shift, which can be gain or
+    broadband sound. new_tone_db is a descriptive excess-power SPL estimate.
+
+    status is "cannot_tell" if the independent frame count cannot resolve the
+    stated rate or fewer than three bands are usable. No change decisions or
+    intervals are available then (flags are false and intervals are NaN).
+    required_duration_s gives the minimum duration per recording for the
+    requested statistical resolution, given the bands and stride. An "ok"
+    result may still have wide intervals. Unusable bands have NaN intervals.
+
+    Read summary before interpreting status. "No change found" in the bands
+    is not proof of no change. For each band, rise_limit_db and fall_limit_db
+    give the signed thresholds that this pair's relative change estimate must
+    cross, strictly, to flag a rise or fall. These reflect this pair's spread.
+    The common_changed test has its own 5% false-alarm allowance at the
+    default, separate from the bands. At that setting, allow about 100 bands
+    at most for 4 s. Use at least 6 s per recording for a slowly moving hum,
+    and longer if levels remain correlated. In the review, false band changes
+    occurred in 8.4%, 4.8% and 2% of pairs at 4, 5 and 6 s, against a 5% target.
+    A new tone is reliably detected from about 10 dB above its band noise in
+    synthetic trials. A notice flags possible sustained band-level drift.
+
+    運転条件と標本率をそろえる。各フレームの帯域中央値で共通変動を除き、順位で差と区間を求める。
+    独立なフレームが不足する場合は cannot_tell と必要な録音時間を返す。相対変化では全帯域の誤警報率を制御する。
+    共通シフトはゲインや広帯域音の変化を表し、相対区間が判定幅を超えた帯域だけを変化とする。
+    変化未検出は変化がない証明ではない。帯域ごとの検出に必要な上昇・下降量を参照する。
+    ゆっくり変動するハム音は各録音を 6 秒以上とし、4 秒では約 100 帯域までを目安にする。
+    合成試験では帯域雑音より約 10 dB 高い新規トーンから安定して検出した。共通変化には別枠の誤警報率 5% がある。
+    """
+    op = "compare_recordings"
+    rate = _rate(rate)
+    if rate < 16:
+        raise ValueError("Comparison needs a finite rate of at least 16 Hz.")
+    if after_rate is not None and _rate(after_rate) != rate:
+        raise ValueError("Comparison requires equal sample rates. Use fullseye.resample(x, rate, new_rate) first.")
+    win = _count(int(rate / 2), "analysis window", 8, MAX_WINDOW)
+    alpha = _positive(false_alarm_rate, "false_alarm_rate")
+    margin = _nonneg(min_change_db, "min_change_db")
+    stride = _count(frame_stride, "frame_stride", 1, MAX_SAMPLES)
+    if np.iscomplexobj(edges_hz) or np.ma.is_masked(edges_hz):
+        raise ValueError("Comparison needs real, unmasked band edges.")
+    edges = np.asarray(edges_hz, dtype=np.float64)
+    if (edges.ndim != 1 or edges.size < 4 or not np.all(np.isfinite(edges))
+            or edges[0] < 0 or edges[-1] > rate / 2 or np.any(np.diff(edges) <= 0)):
+        raise ValueError("Comparison needs at least three contiguous bands within Nyquist.")
+    bands = edges.size - 1
+    tail = alpha / (2 * bands)
+    if tail <= 0 or alpha >= 1:
+        raise ValueError("false_alarm_rate must be a representable probability between zero and one")
+    freqs = np.fft.rfftfreq(win, 1 / rate)
+    cuts = np.searchsorted(freqs, edges)
+    cuts[-1] = np.searchsorted(freqs, edges[-1], side="right" if edges[-1] == rate / 2 else "left")
+    if np.any(np.diff(cuts) < 2):
+        raise ValueError("Comparison needs at least two FFT bins per band.")
+
+    def band_powers(x, name):
+        # Integrate existing STFT density in each band. / 密度 STFT を各帯域で積分する。
+        x = _as_signal(x, name, op, min_len=1)
+        if x.size < win:
+            return np.empty((bands, 0)), x.size
+        transform = stft(x, rate, win=win, hop=win, window="boxcar", scaling="density")
+        density = np.abs(transform["spectra"][cuts[0]:cuts[-1], transform["interior"]]) ** 2
+        power = np.add.reduceat(density, cuts[:-1] - cuts[0], axis=0) * (rate / win)
+        if not np.all(np.isfinite(power)):
+            raise ValueError("Band power is outside the numeric range.")
+        return power, x.size
+
+    def db(power):
+        """Use a finite pressure display floor. / 音圧表示の有限下限を用いる。"""
+        return 10 * (np.log10(np.maximum(power, _PRESSURE_FLOOR)) - 2 * np.log10(20e-6))
+
+    p_a, n_a = band_powers(before, "before")
+    p_b, n_b = band_powers(after, "after")
+    a_frames, b_frames = db(p_a), db(p_b)
+    selected_a, selected_b = a_frames[:, ::stride], b_frames[:, ::stride]
+    counts = {"before": selected_a.shape[1], "after": selected_b.shape[1]}
+    n = min(counts.values())
+    required = next((i for i in range(4, _RANK_MAX_FRAMES + 1) if 1 / comb(2 * i, i) <= tail), None)
+    if required is None:
+        required = int(np.ceil(-np.log2(tail)))
+    if n >= required and n > _RANK_MAX_FRAMES and _recording_rank_tail(n, tail) < 0:
+        n = _RANK_MAX_FRAMES
+    a, b = (db(np.sum(p / p.shape[1], axis=1)) if p.shape[1] else np.full(bands, np.nan) for p in (p_a, p_b))
+    if after_rate is None:
+        reason = None
+        if abs(n_b - n_a) >= win:
+            reason = "The sample counts differ by at least one analysis frame."
+        elif _bands_suggest_rate_mismatch(a, b, edges):
+            reason = "Two strong bands shifted by a consistent frequency ratio."
+        if reason:
+            warnings.warn(f"{reason} Possible sample rate mismatch: after_rate is missing. "
+                          "Check the recording metadata and use fullseye.resample if the rates differ.",
+                          stacklevel=2)
+    usable = (p_a > _PRESSURE_FLOOR).all(axis=1) & (p_b > _PRESSURE_FLOOR).all(axis=1) & (n > 0)
+    analyzed = {"before": p_a.shape[1] * win, "after": p_b.shape[1] * win}
+    result = dict(
+        status="cannot_tell", reason="Too few independent frames.", false_alarm_rate=alpha,
+        independent_frames=counts, frames_used_per_recording=0,
+        required_duration_s=(1 + (required - 1) * stride) * (win / rate),
+        freq_hz=edges[:-1] + np.diff(edges) / 2, before_db=a, after_db=b, usable=usable,
+        analyzed_span_s={name: (0.0, count / rate) for name, count in analyzed.items()},
+        omitted_tail_s={name: (total - analyzed[name]) / rate for name, total in (("before", n_a), ("after", n_b))},
+        after_frame_edges_s=np.arange(p_b.shape[1] + 1) * (win / rate), after_frame_db=b_frames,
+        before_high_db=np.quantile(a_frames, 0.9, axis=1) if p_a.shape[1] else a.copy(),
+        delta_db=np.full(bands, np.nan), excess_db=np.full(bands, np.nan), common_db=np.nan,
+        delta_interval_db=np.full((bands, 2), np.nan), excess_interval_db=np.full((bands, 2), np.nan),
+        common_interval_db=np.full(2, np.nan), common_changed=False,
+        rise_limit_db=np.full(bands, np.nan), fall_limit_db=np.full(bands, np.nan),
+        rise=np.zeros(bands, dtype=bool), changed=np.zeros(bands, dtype=bool), new_tone_db=np.full(bands, np.nan),
+        meaning="Relative change of the band; a common shift can be gain or broadband noise.",
+    )
+    if any(_bands_suggest_hum_drift(levels, usable) for levels in (a_frames, b_frames)):
+        result["notice"] = ("Possible slowly moving hum: sustained band-level drift. "
+                            "Use at least 6 s per recording and check speed and load.")
+    if n < required:
+        return result
+    if np.count_nonzero(usable) < 3:
+        return dict(result, reason="Fewer than three bands above the measurement floor.")
+
+    # Select balanced samples by time, independent of the observed levels. / レベルによらず時間で均等に間引く。
+    l_a, l_b = (levels[usable][:, np.linspace(0, levels.shape[1] - 1, n, dtype=int)]
+                for levels in (selected_a, selected_b))
+    ref_a, ref_b = np.median(l_a, axis=0), np.median(l_b, axis=0)
+    raw, raw_ci = _recording_shift(l_a, l_b, alpha / 2)
+    common, common_ci = _recording_shift(ref_a, ref_b, alpha / 2)
+    excess, excess_ci = _recording_shift(l_a - ref_a, l_b - ref_b, tail)
+    result["delta_db"][usable], result["delta_interval_db"][usable] = raw, raw_ci
+    result["excess_db"][usable], result["excess_interval_db"][usable] = excess, excess_ci
+    result["rise_limit_db"][usable] = excess - excess_ci[:, 0] + margin
+    result["fall_limit_db"][usable] = excess - excess_ci[:, 1] - margin
+    result["rise"][usable] = excess_ci[:, 0] > margin
+    result["changed"][usable] = result["rise"][usable] | (excess_ci[:, 1] < -margin)
+    result["summary"] = ("Band change found." if result["changed"].any() else
+                         "No change found in the monitored bands. This is not proof of no change.")
+    # Form excess power in the log domain before flooring. / 超過電力は下限処理まで対数領域で扱う。
+    with np.errstate(divide="ignore", under="ignore", invalid="ignore"):
+        fraction = -np.expm1(np.minimum(0, (a[usable] + common - b[usable]) * (np.log(10) / 10)))
+        result["new_tone_db"][usable] = np.maximum(-120, b[usable] + 10 * np.log10(fraction))
+    return dict(result, status="ok", reason="", frames_used_per_recording=n, common_db=float(common),
+                common_interval_db=common_ci, common_changed=bool(common_ci[0] > 0 or common_ci[1] < 0))
+
+
+def _broadband_tone_interval(residual, tone_rms, phase_angles, n_disjoint):
+    """Bound the fitted phasor under a broadband noise model. / 広帯域雑音モデルで複素振幅を区間推定する。"""
+    from scipy.stats import t
+
+    # Reject concentrated residual lines, including harmonics. / 倍音を含む残差の強い線を除外する。
+    power = np.abs(np.fft.rfft(residual * np.hanning(residual.shape[1]), axis=1)) ** 2
+    if np.any(power.max(axis=1) > 0.15 * power.sum(axis=1)):
+        return None
+    rms, angles = tone_rms[:n_disjoint], phase_angles[:n_disjoint]
+    phasors = rms[:, None] * np.column_stack((np.cos(angles), np.sin(angles)))
+    mean = phasors.mean(axis=0)
+    # Simultaneous 95% rectangle for both components. / 直交する二成分の同時 95% 区間。
+    half_width = t.ppf(0.9875, n_disjoint - 1) * phasors.std(axis=0, ddof=1) / np.sqrt(n_disjoint)
+    low = float(np.linalg.norm(np.maximum(np.abs(mean) - half_width, 0)))
+    high = float(np.linalg.norm(np.abs(mean) + half_width))
+    return (low, high) if low > 0 else None
+
+
+def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_db_spl: float, *,
+                             clip_level: float = 1.0, calibrator_uncertainty_db: float | None = None,
+                             min_tone_snr_db: float = 20.0, max_gain_spread_db: float = 0.5,
+                             allow_broadband_noise: bool = False):
+    """Convert recorded samples to pascals using a checked calibrator tone.
+
+    校正トーンを検証し、録音の標本を Pa に換算する。
+
+    Supply two finite mono signals at the same rate [Hz] and recording gain,
+    measurement samples first (x), then the calibrator recording (calibration).
+    Fit sine, cosine and DC at tone_hz in blocks of at least 16 cycles and
+    0.125 s (at least four blocks). This avoids FFT-bin leakage even when the
+    tone is between bins. The last block also checks any trailing samples.
+    Require the fitted tone to exceed the residual RMS by min_tone_snr_db
+    in every block, with phase drift at most 0.20 rad relative to the first.
+    The spread of the fitted block levels must be <= max_gain_spread_db.
+    Supply the smaller absolute clipping rail as clip_level, in sample
+    units. A sample at or beyond that rail invalidates either recording.
+
+    Returns valid, reason, tone_found, clipped, recording_clipped and
+    steady_gain, plus available fit diagnostics. Only a valid result includes
+    pressure_pa (signed), pa_per_unit, tone_rms and uncertainty_db. The fit
+    uncertainty (fit_uncertainty_db) combines the largest departure from
+    the median tone level and the worst residual-to-tone amplitude ratio
+    expressed in dB. It is an engineering estimate, not a coverage bound.
+    uncertainty_db combines the fit estimate and the calibrator's one-standard-
+    deviation uncertainty by root-sum-square. It is a standard uncertainty
+    estimate, with no promised coverage. It is None if the certificate
+    uncertainty is unknown.
+
+    With allow_broadband_noise=True, a fit failing only the residual limit can
+    use a broadband fallback. This requires independent, approximately normal
+    phasor errors in the disjoint blocks, no concentrated line in the residual,
+    and a positive lower tone bound. The same phase, gain and clipping checks
+    apply. The fallback adds tone_rms_interval (sample units), a nominal 95%
+    fit-only interval under that model before screening. Use it for the
+    statistical precision of tone RMS. Use fit_uncertainty_db for the typically
+    much wider engineering fit allowance, which uses the full residual and is
+    at least the maximum dB departure to either bound. Use uncertainty_db when
+    the certificate uncertainty should also be included.
+    Fits already accepted by the ordinary checks return the ordinary result.
+
+    Raises ValueError for invalid settings or unrepresentable scales.
+    The uncertainty does not cover interference at the tone frequency,
+    clipping below an unknown rail, or a gain difference between recordings.
+    A warning flags many samples at an extreme below clip_level, which can
+    indicate clipping or quantization. Supply the true rail to check clipping. Confirm
+    settings and chain independently. No standards conformity is implied.
+    周波数を指定して正弦波を当てはめ、位相・残差・振幅の安定性と飽和を検査する。
+    不合格なら Pa と換算係数を返さない。校正器の不確かさが未知なら合成値も未知。
+    合成値は標準偏差一つ分の推定で、被覆率は保証しない。同一周波数の干渉や未知の飽和は対象外。
+    極値の繰り返しは飽和や量子化の可能性を警告する。
+    allow_broadband_noise では位相・ゲイン・飽和の判定を維持し、広帯域雑音の仮定のもとで
+    トーン実効値の 95% 区間を追加する。校正器の証明書に由来する不確かさは区間に含めない。
+    トーン実効値の統計精度には区間を、残差とブロック間変動を含む通常ははるかに広い工学的な
+    見積もりには fit_uncertainty_db を使う。証明書の不確かさも含める場合は uncertainty_db を使う。
+    2 録音のゲイン一致は利用者が確認する。規格適合を主張しない。
+    """
+    op = "calibrate_sound_pressure"
+    signal = _as_signal(x, "x", op, min_len=1)
+    cal = _as_signal(calibration, "calibration", op, min_len=1)
+    fs, hz = _rate(rate), _positive(tone_hz, "tone_hz")
+    level = _finite_scalar(level_db_spl, "level_db_spl")
+    rail = _positive(clip_level, "clip_level")
+    snr_limit = _positive(min_tone_snr_db, "min_tone_snr_db")
+    spread_limit = _nonneg(max_gain_spread_db, "max_gain_spread_db")
+    if not isinstance(allow_broadband_noise, (bool, np.bool_)):
+        raise ValueError("allow_broadband_noise must be boolean")
+    stated = None if calibrator_uncertainty_db is None else _nonneg(
+        calibrator_uncertainty_db, "calibrator_uncertainty_db")
+    if hz >= fs / 2:
+        raise ValueError(f"{op}: tone_hz must be below Nyquist")
+    cycles_per_sample = hz / fs
+    cal_peak = float(np.max(np.abs(cal)))
+    clipped = cal_peak >= rail
+    recording_clipped = bool(np.any(np.abs(signal) >= rail))
+    result = dict(valid=False, reason="", tone_found=False, steady_gain=False,
+                  clipped=clipped, recording_clipped=recording_clipped)
+    if clipped or recording_clipped:
+        return dict(result, reason="calibration clipped" if clipped else "recording clipped")
+    for name, samples in (("Calibration", cal), ("Recording", signal)):
+        low, high = samples.min(), samples.max()
+        if low == high:
+            continue
+        # Count exact ties at each rail independently. / 上側と下側の極値の一致を別々に数える。
+        repeated = max(np.count_nonzero(samples == low), np.count_nonzero(samples == high))
+        if repeated >= 4 and 100 * repeated >= samples.size:
+            result.setdefault("warnings", []).append(
+                f"{name}: {repeated} samples share an extreme value. Possible clipping below clip_level or quantization.")
+    if cal_peak == 0:
+        return dict(result, reason="tone not found")
+    if cycles_per_sample == 0:
+        return dict(result, reason="calibration too short")
+    block_size = max(0.125 * fs, 16 / cycles_per_sample)
+    if block_size > cal.size // 4:
+        return dict(result, reason="calibration too short")
+    n = int(np.ceil(block_size))
+    starts = np.arange(0, cal.size - n + 1, n)
+    if starts[-1] != cal.size - n:
+        starts = np.append(starts, cal.size - n)
+    blocks = np.lib.stride_tricks.sliding_window_view(cal / cal_peak, n)[starts]
+
+    # Fit at the supplied frequency with a free offset. / 指定周波数で直流成分も同時に推定する。
+    phase = 2 * np.pi * (np.arange(n) * cycles_per_sample)
+    basis = np.column_stack([np.cos(phase), np.sin(phase), np.ones(n)])
+    inverse = np.linalg.pinv(basis)
+    if np.linalg.cond(basis) > 100:
+        return dict(result, reason="tone fit is ill-conditioned")
+    coefficients = blocks @ inverse.T
+    in_phase, quadrature = coefficients[:, :2].T
+    tone_rms = np.hypot(in_phase, quadrature) / np.sqrt(2)
+    residual = blocks - coefficients @ basis.T
+    residual_rms = np.sqrt(np.mean(residual ** 2, axis=1))
+    if np.any(tone_rms <= np.finfo(float).eps):
+        return dict(result, reason="tone not found")
+    noise_ratio = float(np.max(residual_rms / tone_rms))
+    phase_angles = np.arctan2(-quadrature, in_phase) - 2 * np.pi * np.remainder(starts * cycles_per_sample, 1)
+    phase_drift = float(np.max(np.abs(np.angle(np.exp(1j * (phase_angles - phase_angles[0]))))))
+    result.update(tone_residual_ratio=noise_ratio, phase_drift_rad=phase_drift)
+    noisy = noise_ratio > 10 ** (-snr_limit / 20)
+    if phase_drift > 0.20 or (noisy and (not allow_broadband_noise or "warnings" in result)):
+        return dict(result, reason="tone not found at the supplied frequency")
+
+    db = 20 * np.log10(tone_rms)
+    spread = float(np.ptp(db))
+    tone_interval = None
+    if noisy and spread <= spread_limit:
+        tone_interval = _broadband_tone_interval(residual, tone_rms, phase_angles, cal.size // n)
+    if noisy and tone_interval is None:
+        return dict(result, reason="tone not found at the supplied frequency")
+    result.update(tone_found=True, gain_spread_db=spread)
+    if spread > spread_limit:
+        return dict(result, reason="calibration gain is not steady")
+    rms = float(np.median(tone_rms)) * cal_peak
+    if rms <= 0:
+        raise ValueError(f"{op}: tone RMS is outside the numeric range")
+    gain_db = level + 20 * (np.log10(20e-6) - np.log10(rms))
+    with np.errstate(over="ignore", under="ignore"):
+        gain = float(np.power(10.0, gain_db / 20))
+    if not np.isfinite(gain) or gain <= 0:
+        raise ValueError(f"{op}: pressure scale is outside the numeric range")
+    with np.errstate(over="ignore", under="ignore"):
+        pressure = signal * gain
+    if not np.all(np.isfinite(pressure)):
+        raise ValueError(f"{op}: pressure scale is outside the numeric range")
+    if np.any((signal != 0) & (pressure == 0)):
+        raise ValueError(f"{op}: pressure is outside the numeric range")
+    repeat = float(np.max(np.abs(db - np.median(db))))
+    fit = float(np.hypot(repeat, (20 / np.log(10)) * np.log1p(noise_ratio)))
+    if tone_interval is not None:
+        low, high = tone_interval
+        interval = low * cal_peak, high * cal_peak
+        if interval[0] <= 0 or not np.isfinite(interval[1]):
+            raise ValueError(f"{op}: tone interval is outside the numeric range")
+        result["tone_rms_interval"] = interval
+        fit = max(fit, float(np.max(np.abs(20 * np.log10(tone_interval) - np.median(db)))))
+    uncertainty = None if stated is None else float(np.hypot(fit, stated))
+    if uncertainty is not None and not np.isfinite(uncertainty):
+        raise ValueError(f"{op}: uncertainty is outside the numeric range")
+    return dict(result, valid=True, steady_gain=True, pa_per_unit=gain, pressure_pa=pressure,
+                tone_rms=rms, fit_uncertainty_db=fit, uncertainty_db=uncertainty)
 
 
 def equivalent_level(x, rate, weighting="A", ref=1.0, floor_db=FLOOR_DB,

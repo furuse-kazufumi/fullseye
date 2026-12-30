@@ -500,7 +500,7 @@ class HandleStore:
                                      if is_folder and not name.startswith(".")]
             for prefix, rows in folders:
                 for name, _real, is_folder in rows:
-                    if not is_folder and not name.startswith(".") and os.path.splitext(name)[1].lower() in IMAGE_EXT:
+                    if not is_folder and not name.startswith(".") and os.path.splitext(name)[1].lower() in (*IMAGE_EXT, ".wav"):
                         out.append(prefix + name)
                         if len(out) >= limit:
                             return out

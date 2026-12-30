@@ -354,7 +354,7 @@ def test_every_declared_tool_has_a_body(cat, tmp_path):
     from fullseye.mcp.handles import HandleStore
     store = HandleStore()
     order = ["fullseye_search_ops", "fullseye_find_ops", "fullseye_op_cards",
-             "fullseye_suggest_pipeline",
+             "fullseye_compare_recordings", "fullseye_suggest_pipeline",
              "fullseye_plan", "fullseye_describe", "fullseye_choose",
              "fullseye_validate_pipeline", "fullseye_op_help", "fullseye_catalog_coverage",
              "fullseye_list_samples", "fullseye_load_image", "fullseye_load_template",
@@ -374,6 +374,12 @@ def test_every_declared_tool_has_a_body(cat, tmp_path):
             a = {"query": "count objects", "start_sort": "image", "goal_sort": "feature"}
         elif n == "fullseye_op_cards":
             a = {"names": ["gaussian", "otsu"]}
+        elif n == "fullseye_compare_recordings":
+            import numpy as np
+
+            recording = np.random.default_rng(112).normal(0, 0.03, 4000)
+            handle = store.put(recording, data_kind="signal", provenance=[])["handle"]
+            a = {"before": handle, "after": handle, "rate": 1000, "edges_hz": [0, 10, 20, 30]}
         elif n == "fullseye_suggest_pipeline":
             a = {"query": "gaussian", "start_sort": "image", "goal_sort": "image"}
         elif n == "fullseye_plan":

@@ -345,6 +345,18 @@ TOOLS: dict[str, dict] = {
                               "description": "token budget for all cards; names that do not fit are listed in missing"}},
             "required": ["names"], "additionalProperties": False},
     },
+    "fullseye_compare_recordings": {
+        "description": "Compare two calibrated mono recordings in Pa. Report band detection limits and common shift.",
+        "inputSchema": {"type": "object", "properties": {
+            "before": _HANDLE, "after": _HANDLE,
+            "rate": {"type": "number", "description": "Sample rate in Hz"},
+            "after_rate": {"type": "number", "description": "Second recording's declared sample rate in Hz"},
+            "edges_hz": {"type": "array", "minItems": 4, "items": {"type": "number"}},
+            "false_alarm_rate": {"type": "number", "default": 0.05},
+            "min_change_db": {"type": "number", "default": 0.75},
+            "frame_stride": {"type": "integer", "default": 1},
+        }, "required": ["before", "after", "rate", "edges_hz"], "additionalProperties": False},
+    },
     "fullseye_suggest_pipeline": {
         "description": (
             "検索候補が一意なときだけ、その op のカードと fail-closed 検証済み一段 pipeline 案を"
@@ -396,6 +408,7 @@ TOOLS: dict[str, dict] = {
         "description": (
             "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
             ".npy の数表は kind=table、点群は kind=points。 "
+            "Load .wav, .rf64 or .w64 (or sample:stereo.wav) as a file handle for read_wav_channels. "
             "Load STL, OBJ, OFF, PLY, self-contained GLB or STEP (.step/.stp). STEP reports its reader and a tessellation target "
             "that the real surface deviation can exceed. STEP part transforms use mm in the source coordinate frame. "
             "STEP also reports part and solid counts, volume in mm³ and centroid in source mm, or why volume and centroid are unavailable. "
@@ -1723,6 +1736,9 @@ def _load_data(a: dict, store: HandleStore) -> dict:
     return tool_result(text, {**structured, **geometry})
 
 
+_WAV_SUFFIXES = (".wav", ".rf64", ".w64")
+
+
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     path = a["path"]
     import fullseye_view
@@ -1731,6 +1747,8 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     if fullseye_view.source_window(path) is not None:
         if data_options:
             raise ArgError("The kind, unit and up-axis options are for files. Load a window without them.")
+    elif not data_options and path.lower().endswith(_WAV_SUFFIXES):
+        return _load_wav(a, store)
     elif data_options or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS:
         return _load_data(a, store)
     said = []
@@ -1767,6 +1785,35 @@ def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     if course is not None:
         course.add(view, _provenance_label(meta) if handle != a["path"] else os.path.basename(str(a["path"])), source=meta["handle"])
     return result
+
+
+def _load_wav(a: dict, store: HandleStore) -> dict:
+    """Load WAV bytes under the checked roots. / 検査済みの根の下から WAV のバイト列を読む。"""
+    import dsp
+
+    if a.get("color") or a.get("force_color") or a.get("show"):
+        raise ArgError("Load WAV without picture options, then apply read_wav_channels to the returned handle.")
+    path = a["path"]
+    if path == "sample:stereo.wav":
+        import opassist
+
+        recording = opassist.sample_input("read_wav_channels")[0][0]
+        label = path
+    else:
+        try:
+            stream, real = store.open_file(path)
+        except files.Refused as exc:
+            raise ArgError("Cannot open WAV: " + str(exc)) from None
+        with stream:
+            if not real.lower().endswith(_WAV_SUFFIXES):
+                raise ArgError("The checked WAV path must end in .wav, .rf64 or .w64.")
+            try:
+                recording = np.frombuffer(dsp._read_wav_bytes(stream), dtype=np.uint8)
+            except (OSError, ValueError) as exc:
+                raise ArgError(safe_exception_detail(exc, roots=store.roots, include_type=False)) from None
+        label = store.display_path(real)
+    meta = store.put(recording, data_kind="file", provenance=[{"load": label}])
+    return tool_result("WAV %s: pass this file handle to read_wav_channels." % meta["handle"], meta)
 
 
 def _load_template(a: dict, store: HandleStore) -> dict:
@@ -2324,6 +2371,53 @@ def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: 
     return out
 
 
+def _compare_recordings(a: dict, store: HandleStore, max_structured_bytes: int) -> dict:
+    """Lead with the comparison decision and sensitivity. / 比較結果と検出限界を先に示す。"""
+    from acoustics import compare_recordings
+
+    before, after = (store.get(a[key]) for key in ("before", "after"))
+    if before[0]["sort"] != "signal" or after[0]["sort"] != "signal":
+        raise ArgError("Pass two signal handles containing calibrated mono samples in Pa.")
+    params = {key: a[key] for key in a.keys() - {"before", "after"}}
+    try:
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always", UserWarning)
+            out = compare_recordings(before[1], after[1], **params)
+    except (ValueError, OverflowError) as exc:
+        raise ArgError(str(exc)) from exc
+
+    if out["status"] == "ok":
+        common = "Common shift found." if out["common_changed"] else "No common shift found."
+        lines = [out["summary"], common]
+    else:
+        lines = [f"Cannot tell. {out['reason']} Statistical minimum per recording: {out['required_duration_s']:g} s."]
+    if "notice" in out:
+        lines.append(out["notice"])
+    lines.extend(str(warning.message) for warning in captured)
+    lines.append("Each band in Hz | smallest resolvable rise / fall in dB (strict thresholds):")
+    omitted = 0
+    limit = max_structured_bytes - sum(len(line) + 1 for line in lines)
+    for low, high, rise, fall in zip(a["edges_hz"][:-1], a["edges_hz"][1:], out["rise_limit_db"],
+                                     out["fall_limit_db"], strict=True):
+        thresholds = f"> {rise:+.9g} / < {fall:+.9g}" if np.isfinite(rise) else "unavailable"
+        row = f"{low:.9g}–{high:.9g} | {thresholds}"
+        if limit < len(row.encode("utf-8")) + 1:
+            omitted += 1
+            continue
+        limit -= len(row.encode("utf-8")) + 1
+        lines.append(row)
+
+    with store.transaction():
+        provenance = [{"tool": "fullseye_compare_recordings", "inputs": [a["before"], a["after"]]}]
+        handle = store.put(out, data_kind="table", provenance=provenance)["handle"]
+        summary = _summarize_value(out, store, provenance=provenance, preserve_handle=handle)
+        if omitted:
+            lines.append(f"{omitted} more bands in the complete result.")
+        lines.append(f"Complete result: {handle}")
+        structured = {"status": out["status"], "value_handle": handle, **summary}
+        return tool_result("\n".join(lines), structured, max_structured_bytes=max_structured_bytes)
+
+
 def _summary_lines(summary: dict, limit: int = 40) -> list[str]:
     """:func:`_summarize_value` の要約を、人と文字だけのクライアントが読める行にする(単位つき)。"""
     units = summary.get("units", {})
@@ -2494,7 +2588,7 @@ def _op_summary(name: str) -> str | None:
 
 def _run_isolated_stage(edge: dict, args: list, params: dict):
     """隔離した子プロセスで台帳 op を 1 つ走らせる。``(値, 情報)`` を返す。上限と失敗は例外で返す。"""
-    from .opworker import run_isolated
+    from .opworker import OpWorkerError, run_isolated
     executor = edge["executor"]
     limits = _isolated_limits()
     for arg in args:
@@ -2506,8 +2600,13 @@ def _run_isolated_stage(edge: dict, args: list, params: dict):
            "max_elements": limits["max_pixels"], "max_result_bytes": limits["max_result_bytes"]}
     _log("isolated", edge["op"], "start", "time<=%.0fs" % limits["time_limit_s"],
          "memory<=%dMiB" % (limits["memory_limit_bytes"] >> 20))
-    value, info = run_isolated(job, args, params, time_limit_s=limits["time_limit_s"],
-                               max_rss=limits["memory_limit_bytes"])
+    try:
+        value, info = run_isolated(job, args, params, time_limit_s=limits["time_limit_s"],
+                                   max_rss=limits["memory_limit_bytes"])
+    except OpWorkerError as exc:
+        if edge["op"] == "read_wav_channels" and exc.reason == "op_error" and exc.error_type == "ValueError":
+            raise ArgError(str(exc)) from None
+        raise
     _log("isolated", edge["op"], "done", "%.2fs" % info.get("elapsed_s", 0.0))
     return value, dict(info, **limits)
 
@@ -3999,7 +4098,12 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         data_args.append(call_params.pop(dname))
                     else:
                         item = next(supplied)
-                        if dsort in _SCALAR_INPUT_SORTS:
+                        if dsort == "file":
+                            # A file handle carries checked bytes, never a path to open in the worker.
+                            # ワーカーには検査済みのバイト列を渡し、パスを開かせない。
+                            if not isinstance(item, np.ndarray) or item.ndim != 1 or item.dtype != np.uint8:
+                                raise ArgError("Use a WAV file handle from fullseye_load_image.")
+                        elif dsort in _SCALAR_INPUT_SORTS:
                             item = _scalar_of(item, "%s.%s" % (edge["op"], dname))
                         elif dsort in _SEQUENCE_SORTS and isinstance(item, np.ndarray) and item.ndim == 3:
                             # MCP の handle は (T,H,W) の配列。台帳 op は 2-D の list を受ける(3-D は意味が曖昧なので断る)
@@ -4074,6 +4178,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 with fullseye_time.step(edge["op"]):
                     out=fn(*args,**params)
         except Exception as exc:  # noqa: BLE001
+            if edge["op"] == "read_wav_channels" and isinstance(exc, ArgError):
+                raise
             failed.add("stage:%d"%i)
             reason = "execution_failed"
             error = {"type": type(exc).__name__,
@@ -4191,6 +4297,27 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             if isolated_info is not None:
                 summary=_summarize_value(out,store,provenance=[{"pipeline_value":edge["op"],"stage":i}],
                                           preserve_handle=handle)
+                if edge["op"] == "signal_level_intervals":
+                    summary["units"].update(start="s", end="s", duration="s",
+                                            peak="input level", mean="input level")
+                if edge["op"] == "calibrate_sound_pressure":
+                    summary["units"].update({key: unit for key, unit in {
+                        "pressure_pa": "Pa", "pa_per_unit": "Pa per input unit", "tone_rms": "input sample units",
+                        "fit_uncertainty_db": "dB", "uncertainty_db": "dB", "gain_spread_db": "dB",
+                    }.items() if key in out})
+                    warnings = list(out.get("warnings", []))
+                    if not out["valid"]:
+                        warnings.insert(0, "Calibration invalid: " + out["reason"])
+                    else:
+                        from acoustics import _CALIBRATION_FIT_USE, _CALIBRATION_INTERVAL_USE
+
+                        warnings.extend((_CALIBRATION_INTERVAL_USE, _CALIBRATION_FIT_USE))
+                    if warnings:
+                        rec.setdefault("notices", []).extend(warnings)
+                if edge["op"] == "read_wav_channels":
+                    summary["units"].update(rate="Hz", time_origin="s", recording_duration="s")
+                    if out.get("notice"):
+                        rec.setdefault("notices", []).append(out["notice"])
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
                 if edge["op"] == "mesh_volume" and coordinates and coordinates["unit"] != "unknown":
@@ -4256,6 +4383,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             "intermediate_bytes":intermediate_bytes,"intermediate_byte_limit":intermediate_limit,
             "system_policy":policy,"acceleration":acceleration}
     stage_warnings = [message for record in records for message in record.get("warnings", [])]
+    notices = [message for record in records for message in record.get("notices", [])]
+    if notices:
+        result["notices"] = notices
     if stage_warnings:
         result["warnings"] = stage_warnings
     missing_outputs=[ref for ref in outputs if ref not in values]
@@ -4319,7 +4449,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
         lines.extend(_caution_line(message) for message in stage_warnings)
         said = [r["error"]["notice"]["ja"] for r in records if "notice" in (r.get("error") or {})]
-        return _tool_error(_told_first("\n".join(lines), said), result, max_structured_bytes=max_structured_bytes)
+        return _tool_error(_told_first("\n".join(notices + lines), said), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
     table_lines = []
@@ -4362,7 +4492,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             text += "".join("\n" + _caution_line(c) for c in cautions)
     text += "".join("\n" + _caution_line(message) for message in stage_warnings)
     from fullseye.misfit import notes
-    text = _told_first(text, [n for r in records for n in notes(r.get("degraded") or ())])
+    text = _told_first("\n".join([*notices, text]), [n for r in records for n in notes(r.get("degraded") or ())])
     return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
 
 
@@ -6082,32 +6212,15 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
             r["truncated"] = r["total"] > r["returned"]
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
-        from collections import Counter
-        from fullseye.opsearch import (_format, _graph, _load_data, mcp_search_pool, normalize_data_kind,
+        from fullseye.opsearch import (_format, _mcp_runnable_variants, _sound_examples, _variant_key, mcp_search_pool,
                                       prefer_mcp_executable, search_ops, tuning_cards)
         # 走る op の集合は try の外で読む(グラフの読み込みの ValueError を引数違反 -32602 にしない)。
-        card_counts = Counter(row["name"] for row in _load_data("OP_CARDS.json")["ops"])
-        overloaded = {name for name, count in card_counts.items() if count > 1}
-        runnable = set()
-        for edge in _graph()["edges"]:
-            if not edge.get("verified_executable"):
-                continue
-            inputs = [normalize_data_kind(value) for value in edge.get("inputs", ())]
-            output = normalize_data_kind(edge.get("output"))
-            # Keep both the one-input public key and the complete n-ary key.
-            # A name alone is deliberately not runnable: overloaded names may
-            # have a Python-only sibling with no MCP graph edge.
-            if len(inputs) == 1:
-                runnable.add((edge["op"], inputs[0], output))
-            runnable.add((edge["op"], "×".join(inputs), output))
-            if edge["op"] not in overloaded:
-                runnable.add(edge["op"])
-        runnable.update(("show_image", "show", "windows", "read_image", "write_image"))     # answered by tools of this server, see next_call
+        # The five names are answered by tools of this server, see next_call.
+        runnable = _mcp_runnable_variants() | {"show_image", "show", "windows", "read_image", "write_image"}
 
         def row_runnable(row):
-            return row["name"] in runnable or (row["name"], row.get("in_sort"), row.get("out_sort")) in runnable
+            return row["name"] in runnable or _variant_key(row) in runnable
         try:
-            from fssystem import get_system
             total_limit = int(a.get("limit", get_system("find_ops_k")))
             # limit = the total number of proposals (ops + recipes) for every value,
             # not only the default.  Recipes take at most find_ops_recipe_max slots
@@ -6149,6 +6262,9 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         # ★2026-11-03: 索引に Python で呼ぶレシピ(台帳 op、kw 引数つき)が入った。MCP の pipeline で
         #   走らないレシピを出すと、組めない手順を勧めることになるので runner="mcp" だけを返す。
         r["recipes"] = recipes
+        examples = _sound_examples(a["query"])
+        if examples:
+            r["examples"] = examples
         r["tuning_cards"] = tuning_cards(a["query"], [row["name"] for row in r["ops"]], limit=3)
         if executable_only:
             # 索引検索の total はフィルタ前の件数。MCP の実行可能フィルタ後は、次のツールへ渡せる候補だけを報告する。
@@ -6201,6 +6317,11 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
                            for row in r.get("retry_ops", [])] +
                           [{"kind": "recipe", "name": row["name"], "executable": row.get("runner", "mcp") == "mcp"}
                            for row in r["recipes"]])[:total_limit]
+        if examples:
+            text = "\n".join(["Python example: {path} ({function})".format(**row) for row in examples] + [text])
+            if profile == "full" and any(row["function"] == "compare_recordings" for row in examples):
+                r["next_tool"] = "fullseye_compare_recordings"
+                text = "Compare signal handles with fullseye_compare_recordings.\n" + text
         return tool_result(text, r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_suggest_pipeline":
         from fullseye.opsearch import search_ops, op_cards
@@ -6296,7 +6417,12 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
                     return "%s(budget_tokens=%d に収まらない。上げるか、名前を減らす)" % (m["name"], r["budget_tokens"])
                 return "%s(知らない op%s)" % (m["name"], ("。近い名前: " + ", ".join(m["near"])) if m.get("near") else "")
             text = "落とした名前: " + " / ".join(_why(m) for m in r["missing"]) + "\n" + text
-        return tool_result(text, r, max_structured_bytes=max_structured_bytes)
+        reply = tool_result(text, r, max_structured_bytes=max_structured_bytes)
+        if get_system("mcp_body_mode") == "compact":
+            for card in r["cards"]:
+                if card["name"] == "compare_recordings":
+                    reply["content"][0]["text"] += "\n" + card["mcp_tool"] + "\n" + card["mcp_usage"]
+        return reply
     if name == "fullseye_validate_pipeline":
         # ★2026-11-05(敵対的検証 第 2 巡 T3): 上限 64 を固定で渡しており(schema に max_stages は無い)、
         #   pipeline_max_stages=16 の下で validate tool は 40 段を valid、pipeline tool は拒否と割れた。
@@ -6308,6 +6434,13 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         return (tool_result(text, r, max_structured_bytes=max_structured_bytes) if r["valid"]
                 else _tool_error(text, r))
     if name == "fullseye_op_help":
+        if a["name"] == "compare_recordings":
+            from acoustics import compare_recordings
+
+            help_text = "Use fullseye_compare_recordings with two calibrated signal handles.\n\n" + (
+                compare_recordings.__doc__ or "")
+            return tool_result(help_text, {"found": True, "name": a["name"], "tool": "fullseye_compare_recordings"},
+                               max_structured_bytes=max_structured_bytes)
         h = cat.help(a["name"])
         if not h["found"] and h.get("variants"):
             return _help_of_every_variant(h, cat, max_structured_bytes)
@@ -6348,6 +6481,8 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         return tool_result(text, {"files": files, "samples": names, "sample_details": details},
                            max_structured_bytes=max_structured_bytes)
     try:
+        if name == "fullseye_compare_recordings":
+            return _compare_recordings(a, store, max_structured_bytes)
         if name == "fullseye_apply" and a.get("op") == "show_image":
             return _show({k: a[k] for k in ("handle", "window", "place") if k in a}, store, max_structured_bytes)
         if name in _SHOWING_TOOLS:
