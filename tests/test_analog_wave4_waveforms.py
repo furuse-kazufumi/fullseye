@@ -41,7 +41,7 @@ def test_drifting_record_does_not_report_the_third_subharmonic():
     try:
         result = fs.waveform_harmonics(y, rate=rate, harmonic_count=3)
     except ValueError as error:
-        assert "fundamental" in str(error) or "coherent residual" in str(error)
+        assert "fundamental" in str(error) or "baseline slope" in str(error)
     else:
         bound = result["fundamental"]
         assert bound["lower"] <= f <= bound["upper"]
@@ -61,5 +61,5 @@ def test_phase_reversal_refuses_a_stationary_harmonic_fit():
     t = np.arange(127) / 1024
     y = np.sin(2 * np.pi * 114.7 * t + .37)
     y[63:] *= -1
-    with pytest.raises(ValueError, match="coherent residual|competing fundamental"):
+    with pytest.raises(ValueError, match="amplitude or phase|extra tone or changing frequency|competing fundamental"):
         fs.waveform_harmonics(y, rate=1024, harmonic_count=3)

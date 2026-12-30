@@ -57,19 +57,19 @@ CARD_CAUTIONS = {
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
-        "Competing bases and strong nonstationary residuals can cause refusal. Weak interference can still bias the fit.",
+        "Competing bases and strong departures from a stable tone can cause refusal. Weak interference can still bias the fit.",
         "Near Nyquist the interval includes numerical uncertainty and can reach the sampling boundary.",
         "Collisions at aliases, DC or Nyquist have null amplitudes.",
         "THD needs a measurable fundamental. Supply fundamental_hz for subperiod records or a weaker fundamental.",
     ],
     "waveform_envelope_check": [
-        "Missing coverage or too few good records gives cannot_tell. min_false_alarm_bound is a marginal rank limit. "
-        "Measure the actual rate on unseen good records.",
+        "With limited calibration traces, check target_met and the reachable false_alarm_bound. "
+        "Without independent calibration or continuous coverage, status is cannot_tell.",
         "For absolute timing keep max_shift=0. Shifts can hide a timing fault; see unaligned_peak_excess.",
         "For separate grids with zero calibrated half-width, adc_step adds one ADC count in the input value units.",
     ],
     "align_signals": [
-        "Use shared seconds and rates in Hz. Drift hidden by local clocks stays hidden.",
+        "Use shared seconds and rates in Hz.",
         "Check a_end_offset_s and b_end_offset_s for off-grid tails. Gaps stay missing. No anti-alias filter.",
         "A gap-edge sample within timestamp rounding and a millionth of its clock tick is retained.",
     ],

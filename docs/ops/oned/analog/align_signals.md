@@ -19,6 +19,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
+入力時刻を事前に共通の秒時刻にそろえる。二つの時計間のオフセットと相対速度は推定しない。
+
 Place two sampled records on a shared seconds grid. / 二つの記録を共通の時刻格子に置く。
 
 Each input is (seconds, value) pairs on its declared clock. Omit missing
@@ -30,7 +32,8 @@ spans within 1% of one tick of a whole multiple of the declared or
 median observed adjacent period, plus timestamp rounding.
 Each channel needs an adjacent pair to check the units. Only set
 allow_all_gaps when the units and clock are independently verified.
-Use shared seconds from the same physical clock to account for drift.
+Supply timestamps already expressed in shared seconds. The operator
+does not estimate the offset or relative rate between two clocks.
 The grid starts at the earlier first sample and uses target_rate_hz
 (default the faster input rate). It stops at or before the latest input.
 If rounding exceeds one thirty-second of an input or output sample
@@ -49,7 +52,8 @@ anti-alias filtering before relying on a downsampled trace.
 欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
 低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
 補間はアンチエイリアス処理を行わず、標本間の値は近似である。
-共通時計の秒単位の時刻を使う。欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
+共通の秒時刻を使う。二つの時計間のオフセットと相対速度は推定しない。
+欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
 時刻を一致とみなす。それ以外の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
 隣接標本は指定周期の1%と丸め幅まで許容する。欠測区間は同じ刻みごとの許容幅で
 回数が一意の場合、または指定・観測周期の整数倍から1周期の1%と丸め幅以内なら受け付ける。

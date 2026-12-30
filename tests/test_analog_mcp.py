@@ -96,20 +96,19 @@ def test_sensor_card_reports_floating_open_wire_limit_at_default_budget(mcp):
      "Noise widens intervals. Agreeing edges are averaged. Read individual results in repeatability when edges disagree. "
      "Specify known ADC saturation limits with clip_limits."),
     ("waveform_harmonics",
-     "The approximate joint 95% bounds for frequency and fundamental amplitude account for residual degrees of freedom, "
-     "lag-one correlation and detectable quantization. Assess sample clock error separately."),
+     "Baseline slope, amplitude flutter of 2% or more, and 1/f noise can widen or invalidate the intervals."),
     ("waveform_envelope_check",
-     "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, "
-     "where separate grids can turn quantization differences into false alarms."),
+     "Use at least nine good calibration curves for 10% (fit_count=1 with ten total)."),
     ("scale_sensor_signal",
      "When timestamp rounding approaches the sample period, convert integer device ticks "
      "to elapsed seconds before converting them to floating point."),
+    ("align_signals", "The operator does not estimate the offset or relative rate between two clocks."),
 ])
 def test_acquisition_caution_in_help_and_card_in_each_language(mcp, name, review_sentence):
     rpc, _ = mcp
     help_dir = Path(__file__).resolve().parents[1] / "studio_assets" / "op_help" / "oned"
     english = rpc("fullseye_op_cards", names=[name])["cards"][0]
-    assert review_sentence in english["cautions"]
+    assert any(review_sentence in note for note in english["cautions"])
     translations = set()
     for lang in ("ja", "en", "zh", "tw", "ko", "de", "hi"):
         card, = rpc("fullseye_op_cards", names=[name], lang=lang)["cards"]

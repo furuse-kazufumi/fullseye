@@ -19,7 +19,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。
+周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。基線の傾きは先に除く。傾き、2%以上の振幅変動、1/f 雑音で区間が広がったり妥当性を失ったりする。
 
 Fit sampled harmonics and distortion for fractional periods. / 非整数周期の高調波とひずみを測る。
 
@@ -50,10 +50,12 @@ correlation. Resolved ADC quantization can add uncertainty for
 undithered data. Near Nyquist the bounds include numerical phase
 error and can reach the sampling boundary. They are conditional on
 the supplied sample rate, which does not measure clock error.
-A prominent coherent residual after accounting for residual colour
-and higher integer orders indicates that the stationary model
-cannot describe the record. The check can miss weak interference,
-slow chirps, close tones, transients and aliases.
+Remove baseline slope before fitting. Baseline slope, amplitude
+flutter of 2% or more, and 1/f noise can widen or invalidate the
+intervals. Strong structure beyond ADC quantization, residual colour
+and higher integer orders can make the stationary fit unresolved.
+The check can miss weak interference, slow chirps, close tones,
+transients and aliases.
 最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
 最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
 全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
@@ -61,7 +63,8 @@ slow chirps, close tones, transients and aliases.
 周波数と基本波振幅は、定常な白色または近似的な AR(1) 残差の下で同時95%の近似区間。
 残差の自由度、隣接相関、残る量子化誤差を区間に含める。時刻基準の誤差は別途評価する。
 ナイキスト付近の区間には位相の丸め誤差も含める。折り返し先が衝突する成分は識別できない。
-整数次と残差相関で説明できない強い成分は定常モデルの範囲外。弱い妨害でも推定は偏りうる。
+基線の傾きは先に除く。傾き、2%以上の振幅変動、1/f 雑音で区間が広がったり妥当性を失ったりする。
+量子化・整数次・残差相関で説明できない強い成分は定常モデルの範囲外。弱い妨害でも推定は偏りうる。
 
 ## 参考(サンプルデータ・文献)
 

@@ -41,7 +41,10 @@ def test_envelope_held_out_false_alarm_and_shifted_defect():
     assert excursion["start"] == pytest.approx(0.58, abs=0.011)
     assert excursion["end"] == pytest.approx(0.68, abs=0.011)
     assert excursion["peak_excess"] == pytest.approx(10 - result["half_width"], abs=0.25)
-    assert fs.waveform_envelope_check({"time": x, "one": model}, (x, model))["status"] == "cannot_tell"
+    descriptive = fs.waveform_envelope_check({"time": x, "one": model}, (x, model - 2))
+    assert descriptive["status"] == "cannot_tell" and descriptive["false_alarm_bound"] is None
+    assert descriptive["max_abs_deviation"] == pytest.approx(2)
+    np.testing.assert_array_equal(descriptive["template"], model)
     assert fs.waveform_envelope_check(references, (x[3:], model[3:]), **options)["status"] == "cannot_tell"
 
 
@@ -87,13 +90,18 @@ def test_envelope_on_unseen_coloured_and_shifted_parts():
                     bad = fs.waveform_envelope_check(refs, (axis, defect), **options)
                     hits[widths] += bad["status"] == "fail"
         print(f"Envelope {count} references: refits {refits}, fixed {fixed}, defects {hits} of {eligible}")
+        assert refits["cannot_tell"] == fixed["cannot_tell"] == 0
         if count < 20:
-            assert refits["cannot_tell"] == 192 and fixed["cannot_tell"] == 200
-            assert result["min_false_alarm_bound"] == {5: 1 / 4, 10: 1 / 6}[count]
+            reachable = {5: 1 / 4, 10: 1 / 6}[count]
+            assert not result["target_met"]
+            assert result["false_alarm_bound"] == result["min_false_alarm_bound"] == reachable
+            assert 0 < refits["fail"] <= 192 * reachable + 20
             if count == 10:
-                assert fs.waveform_envelope_check(refs, (axis, row), fit_count=1, **options)["status"] in {"pass", "fail"}
+                calibrated = fs.waveform_envelope_check(refs, (axis, row), fit_count=1, **options)
+                assert calibrated["target_met"] and calibrated["false_alarm_bound"] == 0.1
+                assert calibrated["calibration_count"] == 9
         else:
-            assert refits["cannot_tell"] == fixed["cannot_tell"] == 0
+            assert result["target_met"]
             assert 0 < refits["fail"] < 40 and 0 < fixed["fail"] < 40
             assert 0 < hits[0.5] < hits[1] and hits[1] >= 0.95 * eligible
             assert hits[2] == hits[3] == eligible

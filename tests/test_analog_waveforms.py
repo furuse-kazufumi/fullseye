@@ -179,7 +179,7 @@ def test_chirp_interharmonic_and_close_tones_refuse_stationary_model():
         np.sin(2 * np.pi * 80.125 * t) + np.sin(2 * np.pi * 81.05 * t),
     ]
     for signal in signals:
-        with pytest.raises(ValueError, match="coherent residual"):
+        with pytest.raises(ValueError, match="amplitude or phase|extra tone or changing frequency"):
             fs.waveform_harmonics(signal, rate=1000, harmonic_count=3)
 
 

@@ -185,21 +185,28 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     absolute timing. unaligned_peak_excess compares the raw trace with the
     same band for diagnosis, in the input unit. It has no separate calibration.
 
-    The target is a marginal record-level false alarm bound for exchangeable
-    good records. Verify on independent parts from the same process. It is
-    neither a measured rate nor a per-coordinate error rate. Too few reference
-    traces, too little interior support, or insufficient candidate coverage
-    gives cannot_tell. min_false_alarm_bound reports the smallest finite
-    rank bound attainable with the available calibration traces, or null.
+    The false alarm target applies on average over calibration sets and
+    exchangeable good candidates. A particular band can have a different
+    rate, for example 2% to 24% for a 10% target. Check the band on unseen
+    good parts. A 10% target needs at least nine independent calibration
+    curves after fitting (use fit_count=1 with ten total). If the target
+    is out of reach, use the widest finite calibrated band and return its
+    reachable false_alarm_bound with target_met=False. With no calibration
+    traces, return the template and observed deviation if possible, with
+    status=cannot_tell and a null rate. Too little interior support or
+    insufficient candidate coverage also gives cannot_tell.
     同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
     一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
-    仮定した記録単位の誤報上限であり、実測誤報率は別の良品で検証する。
+    仮定した校正セット全体での平均的な誤報上限。目標10%でも個々の帯では例えば2〜24%になりうる。
+    別の良品で帯ごとの誤報率を検証する。10%には適合用とは別に校正用が9本以上必要（全10本なら fit_count=1）。
+    本数不足時は有限な最大幅と到達可能な false_alarm_bound、target_met=False を返す。
+    校正用がなければ可能な範囲で基準波形と観測偏差を返し、判定不能・誤報上限は null とする。
     順位の保証には取得格子をそろえる。異なる格子では基準の局所二次曲率から弦誤差を見込む。
     格子が異なり校正半幅がゼロの場合、adc_step で指定した1カウント分を入力値の単位で加える。既定値はゼロ。
     基準格子に加え、各記録の格子間の標本も検査する。右端は最後の保持区間を閉じる。
     時刻は基準の刻みの百万分の一と丸め幅の範囲で一致とみなす。
     丸めの刻みが標本間隔の32分の1を超えると判定不能。整数の機器ティックから開始値を引き、経過秒に換算する。
-    参照数不足や軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
+    軸の不足では判定不能。欠測の補間や軸の局所的な伸縮は扱わない。
     最大間隔を超す欠測を拒否する。絶対時刻を検査する場合は max_shift をゼロにする。
     """
     from dsp import signal_level_intervals
@@ -230,12 +237,16 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
             return dict(status="cannot_tell", reason=_CLOCK_PRECISION_REASON)
     n = len(traces)
     fit_n = max(1, n // 2) if fit_count is None else require_int_param(fit_count, "fit_count", op, minimum=1)
+    if not n:
+        return dict(status="cannot_tell", reason="No good traces for a template. Supply independent good traces.",
+                    good_count=0, calibration_count=0, false_alarm_target=alpha, target_met=False,
+                    false_alarm_bound=None, min_false_alarm_bound=None)
+    fit_n = min(fit_n, n)
     m = n - fit_n
-    rank = m + 1 - math.floor((m + 1) * alpha)
+    requested_rank = m + 1 - math.floor((m + 1) * alpha)
+    rank = min(m, requested_rank)
+    target_met = requested_rank <= m
     min_bound = 1 / (m + 1) if m >= 1 else None
-    if m < 1 or rank > m:
-        return dict(status="cannot_tell", reason="Too few independent good traces for the requested rank",
-                    good_count=n, false_alarm_target=alpha, min_false_alarm_bound=min_bound)
     keep, grid = slice(None), x
     if limit:
         left, right = x[0] + limit, x[-1] - limit
@@ -288,12 +299,20 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
         scores.append(max(0.0, np.max((np.abs(measured - expected) - allowance)[:-1])))
     if not np.isfinite(scores).all():
         raise ValueError(f"{op}: values exceed the supported numeric range")
-    radius = float(np.partition(scores, rank - 1)[rank - 1])
     axis, measured, expected, allowance, shift = grid, cy, template, 0.0, 0.0
     if limit or separate_grids:
         shift, measured = _shifted_trace(cx, cy, grid, template, limit)
         if shift or separate_grids:
             axis, measured, expected, allowance = inspect(cx, cy, measured, shift)
+    if not m:
+        deviation = measured - expected
+        if not np.isfinite(deviation).all():
+            raise ValueError(f"{op}: values exceed the supported numeric range")
+        return dict(status="cannot_tell", reason="No independent calibration traces. Reserve good traces for calibration.",
+                    good_count=n, fit_count=fit_n, calibration_count=0, false_alarm_target=alpha, target_met=False,
+                    false_alarm_bound=None, min_false_alarm_bound=None, axis=axis.copy(), aligned=measured.copy(),
+                    template=expected, shift=shift, max_abs_deviation=float(np.max(np.abs(deviation[:-1]))))
+    radius = float(np.partition(scores, rank - 1)[rank - 1])
     adc_allowance = adc_step if separate_grids and radius == 0 else 0.0
     allowance = allowance + adc_allowance
     lower, upper = expected - (radius + allowance), expected + (radius + allowance)
@@ -326,7 +345,8 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
                 template=expected, lower=lower, upper=upper, shift=shift,
                 unaligned_peak_excess=unaligned_peak, min_false_alarm_bound=min_bound,
                 half_width=radius, fit_count=fit_n, calibration_count=m, false_alarm_target=alpha,
-                false_alarm_bound=(m + 1 - rank) / (m + 1))
+                false_alarm_bound=(m + 1 - rank) / (m + 1), target_met=target_met,
+                reason=None if target_met else "Too few independent calibration traces for the target. Use the reported reachable rate.")
 
 
 def _stuck_mask(t, x, in_range, duration, tolerance, period):
@@ -522,7 +542,8 @@ def align_signals(a, b, *, rate_a: float, rate_b: float, target_rate_hz: float |
     median observed adjacent period, plus timestamp rounding.
     Each channel needs an adjacent pair to check the units. Only set
     allow_all_gaps when the units and clock are independently verified.
-    Use shared seconds from the same physical clock to account for drift.
+    Supply timestamps already expressed in shared seconds. The operator
+    does not estimate the offset or relative rate between two clocks.
     The grid starts at the earlier first sample and uses target_rate_hz
     (default the faster input rate). It stops at or before the latest input.
     If rounding exceeds one thirty-second of an input or output sample
@@ -541,7 +562,8 @@ def align_signals(a, b, *, rate_a: float, rate_b: float, target_rate_hz: float |
     欠測の行は省き、隣接した標本間だけ補間する。欠測は null と無効フラグで表す。
     低い標本化周波数では入力帯域の申告値から折り返しの危険を返す。
     補間はアンチエイリアス処理を行わず、標本間の値は近似である。
-    共通時計の秒単位の時刻を使う。欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
+    共通の秒時刻を使う。二つの時計間のオフセットと相対速度は推定しない。
+    欠測と軸の端では、刻みの百万分の一と丸め幅の範囲で
     時刻を一致とみなす。それ以外の時刻範囲外は無効とし、格子の末尾を越えた時間を返す。
     隣接標本は指定周期の1%と丸め幅まで許容する。欠測区間は同じ刻みごとの許容幅で
     回数が一意の場合、または指定・観測周期の整数倍から1周期の1%と丸め幅以内なら受け付ける。

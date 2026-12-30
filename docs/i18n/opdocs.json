@@ -18,21 +18,29 @@
    "de": "Rauschen verbreitert die Intervalle. Übereinstimmende Flanken werden gemittelt. Bei abweichenden Flanken stehen die Einzelergebnisse in repeatability. Geben Sie bekannte ADC-Sättigungsgrenzen mit clip_limits an.",
    "hi": "शोर से अंतराल चौड़े होते हैं। मेल खाने वाले किनारों का औसत लिया जाता है। अलग-अलग किनारों के परिणाम repeatability में देखें। ADC की ज्ञात संतृप्ति सीमाएँ clip_limits से दें।"
   },
-  "周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。": {
-   "en": "The approximate joint 95% bounds for frequency and fundamental amplitude account for residual degrees of freedom, lag-one correlation and detectable quantization. Assess sample clock error separately.",
-   "zh": "频率和基波幅度的近似联合 95% 区间考虑残差自由度、一阶自相关和可识别的量化误差。请另行评估采样时钟误差。",
-   "tw": "頻率與基波振幅的近似聯合 95% 區間納入殘差自由度、一階自相關及可辨識的量化誤差。請另外評估取樣時脈誤差。",
-   "ko": "주파수와 기본파 진폭의 근사 동시 95% 구간은 잔차 자유도, 시차 1의 자기상관, 식별 가능한 양자화 오차를 반영합니다. 샘플링 클록 오차는 별도로 평가하세요.",
-   "de": "Die gemeinsamen 95-%-Näherungsintervalle für Frequenz und Grundtonamplitude berücksichtigen die Freiheitsgrade der Residuen, deren Korrelation bei Verzögerung eins und erkennbare Quantisierung. Bewerten Sie den Fehler des Abtasttakts separat.",
-   "hi": "आवृत्ति और मूल आयाम के संयुक्त अनुमानित 95% अंतराल में अवशेष की स्वतंत्रता की कोटियाँ, एक नमूना पीछे का सहसंबंध और पहचानी गई क्वांटीकरण त्रुटि शामिल हैं। नमूनाकरण घड़ी की त्रुटि अलग से आँकें।"
+  "周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。基線の傾きは先に除く。傾き、2%以上の振幅変動、1/f 雑音で区間が広がったり妥当性を失ったりする。": {
+   "en": "The approximate joint 95% bounds for frequency and fundamental amplitude account for residual degrees of freedom, lag-one correlation and detectable quantization. Assess sample clock error separately. Remove baseline slope before fitting. Baseline slope, amplitude flutter of 2% or more, and 1/f noise can widen or invalidate the intervals.",
+   "zh": "频率和基波幅度的近似联合 95% 区间考虑残差自由度、一阶自相关和可识别的量化误差。请另行评估采样时钟误差。拟合前请去除基线斜率。基线斜率、2% 或更大的幅度波动以及 1/f 噪声可能扩大区间或使其失效。",
+   "tw": "頻率與基波振幅的近似聯合 95% 區間納入殘差自由度、一階自相關及可辨識的量化誤差。請另外評估取樣時脈誤差。擬合前請移除基線斜率。基線斜率、2% 或更大的振幅波動及 1/f 雜訊可能擴大區間或使其失效。",
+   "ko": "주파수와 기본파 진폭의 근사 동시 95% 구간은 잔차 자유도, 시차 1의 자기상관, 식별 가능한 양자화 오차를 반영합니다. 샘플링 클록 오차는 별도로 평가하세요. 피팅 전에 기준선 기울기를 제거하세요. 기준선 기울기, 2% 이상의 진폭 변동, 1/f 잡음은 구간을 넓히거나 무효화할 수 있습니다.",
+   "de": "Die gemeinsamen 95-%-Näherungsintervalle für Frequenz und Grundtonamplitude berücksichtigen die Freiheitsgrade der Residuen, deren Korrelation bei Verzögerung eins und erkennbare Quantisierung. Bewerten Sie den Fehler des Abtasttakts separat. Entfernen Sie vor der Anpassung die Neigung der Grundlinie. Eine geneigte Grundlinie, Amplitudenschwankungen ab 2 % und 1/f-Rauschen können die Intervalle verbreitern oder ungültig machen.",
+   "hi": "आवृत्ति और मूल आयाम के संयुक्त अनुमानित 95% अंतराल में अवशेष की स्वतंत्रता की कोटियाँ, एक नमूना पीछे का सहसंबंध और पहचानी गई क्वांटीकरण त्रुटि शामिल हैं। नमूनाकरण घड़ी की त्रुटि अलग से आँकें। फ़िट करने से पहले आधार रेखा का ढलान हटाएँ। यह ढलान, आयाम में 2% या अधिक का उतार-चढ़ाव और 1/f शोर अंतराल को चौड़ा या अमान्य कर सकते हैं।"
   },
-  "ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。": {
-   "en": "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, where separate grids can turn quantization differences into false alarms.",
-   "zh": "在 ADC 计数分辨率下进行合格判定时，请使用一致的采样网格。使用不同的采样网格时，量化差异可能引发误报。",
-   "tw": "以 ADC 計數解析度判定合格與否時，請使用一致的取樣網格。取樣網格不同時，量化差異可能引發誤報。",
-   "ko": "ADC 카운트 단위로 합격 여부를 판단할 때는 동일한 취득 격자를 사용하세요. 격자가 다르면 양자화 차이로 오경보가 발생할 수 있습니다.",
-   "de": "Verwenden Sie für Gut-/Schlecht-Entscheidungen mit der Auflösung eines ADC-Schritts übereinstimmende Abtastraster. Bei verschiedenen Rastern können Quantisierungsunterschiede Fehlalarme auslösen.",
-   "hi": "ADC की एक गिनती के स्तर पर पास या फ़ेल तय करने के लिए एक ही नमूनाकरण ग्रिड का इस्तेमाल करें। अलग-अलग ग्रिड में क्वांटीकरण का अंतर झूठी चेतावनी दे सकता है।"
+  "ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。誤報目標10%は校正セット全体での平均の上限で、個々の帯では例えば2〜24%になりうる。10%には校正用の良品が9本以上必要（全10本なら fit_count=1）。不足時は到達可能な誤報上限を返す。": {
+   "en": "Use matching acquisition grids for pass/fail decisions at ADC-count resolution, where separate grids can turn quantization differences into false alarms. A 10% target bounds the average across calibration sets. One band may yield 2% to 24%, for example. Use at least nine good calibration curves for 10% (fit_count=1 with ten total). With fewer calibration curves, read the reachable false alarm bound.",
+   "zh": "在 ADC 计数分辨率下进行合格判定时，请使用一致的采样网格。不同网格间的量化差异可能引发误报。10% 是跨校准集的平均误报率上限，单个容许带的误报率可能为 2% 至 24%。达到 10% 至少需要九条合格校准曲线（总共十条时设 fit_count=1）。曲线不足时请查看可达到的误报率上限。",
+   "tw": "以 ADC 計數解析度判定合格與否時，請使用一致的取樣網格。不同網格之間的量化差異可能引發誤報。10% 是跨校正集的平均誤報率上限，單一容許帶的誤報率可能為 2% 至 24%。達到 10% 至少需要九條良品校正曲線（總共十條時設 fit_count=1）。曲線不足時請查看可達到的誤報率上限。",
+   "ko": "ADC 카운트 단위로 합격 여부를 판단할 때는 동일한 취득 격자를 사용하세요. 격자가 다르면 양자화 차이로 오경보가 발생할 수 있습니다. 10% 목표는 보정 집합 전체의 평균 상한입니다. 개별 허용 대역에서는 예를 들어 2%에서 24%가 나올 수 있습니다. 10%에 도달하려면 양품 보정 곡선이 최소 아홉 개 필요합니다(전체 열 개이면 fit_count=1). 곡선이 부족하면 달성 가능한 오경보율 상한을 확인하세요.",
+   "de": "Verwenden Sie für Gut-/Schlecht-Entscheidungen mit der Auflösung eines ADC-Schritts übereinstimmende Abtastraster. Bei verschiedenen Rastern können Quantisierungsunterschiede Fehlalarme auslösen. Das Ziel von 10 % begrenzt den Mittelwert über Kalibriersätze. Ein einzelnes Band kann beispielsweise 2 % bis 24 % ergeben. Für 10 % sind mindestens neun Gutteilkurven zur Kalibrierung nötig (bei insgesamt zehn fit_count=1 setzen). Bei weniger Kurven gibt die Funktion die erreichbare Fehlalarmgrenze aus.",
+   "hi": "ADC की एक गिनती के स्तर पर पास या फ़ेल तय करने के लिए एक ही नमूनाकरण ग्रिड का इस्तेमाल करें। अलग-अलग ग्रिड में क्वांटीकरण का अंतर झूठी चेतावनी दे सकता है। 10% का लक्ष्य कैलिब्रेशन समूहों में औसत की ऊपरी सीमा है। किसी एक बैंड की दर, उदाहरण के लिए, 2% से 24% हो सकती है। 10% के लिए कैलिब्रेशन में कम से कम नौ अच्छे वक्र चाहिए (कुल दस हों तो fit_count=1 रखें)। कम वक्र होने पर उपलब्ध झूठी चेतावनी दर की ऊपरी सीमा देखें।"
+  },
+  "入力時刻を事前に共通の秒時刻にそろえる。二つの時計間のオフセットと相対速度は推定しない。": {
+   "en": "Supply timestamps already expressed in shared seconds. The operator does not estimate the offset or relative rate between two clocks.",
+   "zh": "请先将输入时间戳换算到共同的秒时间轴。此算子不会估计两个时钟之间的偏移或相对速率。",
+   "tw": "請先將輸入時間戳記換算到共同的秒時間軸。此運算子不估計兩個時鐘之間的偏移或相對速率。",
+   "ko": "입력 타임스탬프를 사전에 공통 초 단위 시간축으로 변환하세요. 두 클록 사이의 오프셋과 상대 속도는 추정하지 않습니다.",
+   "de": "Geben Sie Zeitstempel auf einer gemeinsamen Sekundenachse an. Der Operator schätzt weder den Zeitversatz noch das relative Gangverhältnis zweier Uhren.",
+   "hi": "इनपुट टाइमस्टैम्प पहले से एक साझा समय-अक्ष पर सेकंड में दें। यह ऑपरेटर दो घड़ियों के बीच समय का अंतर या उनकी सापेक्ष चाल नहीं आँकता।"
   },
   "時刻の丸め幅が標本周期に近い場合は、整数の機器ティックで経過時間を求め、秒に換算してから浮動小数点にする。": {
    "en": "When timestamp rounding approaches the sample period, convert integer device ticks to elapsed seconds before converting them to floating point.",

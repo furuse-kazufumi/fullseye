@@ -36,8 +36,9 @@ is width over the enclosing period. Overshoot and undershoot are
 observed peak excess fractions of the swing. Settling spans the
 50% crossing to final entry into ± settling_fraction of the swing
 about the destination level. Peak and settling searches stop halfway
-to the next 50% crossing or at the end of the record. A noisy
-settling interval can span the remaining observed dwell.
+to the next 50% crossing or at the end of the record. The settling
+bounds cover all sampled excursions consistent with the estimated
+noise and can span the remaining observed dwell.
 
 Measurements contain value, lower and upper. Agreeing events are
 averaged. repeatability carries the individual events with their
@@ -46,6 +47,8 @@ the standard error of the mean (standard_error). A disagreeing group
 has a null summary with its individual results retained. Noise,
 fit shape and quantization can widen the approximate bounds.
 ADC quantization enters the bounds when a code step can be resolved.
+A flat recorded level with unresolved resolution uses the smallest
+observed code gap as an upper bound on a shared ADC step.
 Supply clip_limits=(lower, upper) in level units when the ADC rails
 are known. Clipped plateaus raise ValueError and clipped peaks are
 unavailable. Saturation cannot be inferred from an ordinary
@@ -60,8 +63,10 @@ device ticks and convert elapsed ticks to seconds.
 遷移を局所直線で当てはめ、適合しない形状では交点を標本間で囲む。先行波も区間に含める。
 立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
 行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
+整定区間は推定した雑音の範囲で最後になりうる逸脱をすべて含む。
 一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
-雑音・形状・量子化は近似区間を広げる。ADC 飽和端が既知なら clip_limits で指定する。
+雑音・形状・量子化は近似区間を広げる。平坦な台地で ADC 刻みが不明なら、観測した最小の値の差を刻みの上限とする。
+ADC 飽和端が既知なら clip_limits で指定する。
 飽和した台地や識別できない状態は例外、欠けた観測量は unavailable で理由を返す。
 時刻の丸めが粗い場合は整数の機器ティックで経過時間を求めて秒に換算する。
 
