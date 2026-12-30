@@ -27,7 +27,8 @@ plateau must dominate its half of the signal and an edge must connect
 runs of at least three plateau samples. Short ringing excursions do
 not count as edges. Four near-level samples away from either state
 can indicate an ambiguous intermediate plateau. Shorter dwells can
-remain unresolved.
+remain unresolved. If a ramp retreats below 10% before reaching 90%,
+the transition bounds include the earlier start.
 Rise and fall are the 10–90% and 90–10% transition durations. High width is
 rising-to-falling 50%, period is rising-to-rising 50%, and duty is width
 divided by the enclosing period. Positive overshoot and undershoot are
@@ -39,7 +40,10 @@ after entry and a tolerance above the estimated noise.
 
 Returns medians of observed events, with value/lower/upper per quantity.
 Null means the record does not support that quantity. Bounds use local
-sample brackets, slopes and three robust plateau noise deviations;
+sample brackets, slopes and three robust plateau noise deviations.
+For a resolved ADC lattice the level bounds include half a code step
+on either side, and crossings allow for level and sample quantization.
+A trace with only two observed levels cannot identify a code step.
 peak bounds allow a half-sample at the adjacent slope. These are
 approximate uncertainty bounds for resolved, locally smooth edges,
 not confidence intervals or a standards-conformity measurement.
@@ -50,6 +54,8 @@ ringing outside the observation window, and gaps can defeat measurement.
 許容帯への最終進入までで、次の遷移との中点までを見る。標本間隔と台地の雑音から
 近似範囲を求め、測れない量は null、明瞭な二状態がなければ例外とする。
 短いリンギングは遷移に数えず、中間の台地や大きい雑音で状態が曖昧なら拒否する。
+90% に達する前に 10% を下回るランプでは、以前の開始候補も区間に含める。
+複数の ADC コードから刻みを識別できる場合は量子化幅を範囲に加える。
 
 ## 参考(サンプルデータ・文献)
 

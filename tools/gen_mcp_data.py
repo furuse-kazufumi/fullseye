@@ -53,12 +53,14 @@ CARD_SUMMARIES = {
 CARD_CAUTIONS = {
     "waveform_edges": [
         "Requires two sustained plateaus. Short ringing excursions do not count as edges.",
-        "Short or noisy intermediate dwells can remain unresolved.",
+        "Capture longer, quieter dwells or isolate transitions if the states are unclear.",
+        "Ramp retreats widen crossing bounds. Resolved ADC codes contribute their step to level uncertainty.",
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
-        "Stationary integer-order model. Strong coherent residuals (chirps, interharmonics, close tones) can cause refusal. "
-        "Weak interference can still bias the fit. Collisions at aliases, DC or Nyquist have null amplitudes.",
+        "Competing bases and strong nonstationary residuals can cause refusal. Weak interference can still bias the fit.",
+        "Near Nyquist the interval includes numerical uncertainty. If it reaches Nyquist, sample faster or capture longer.",
+        "Collisions at aliases, DC or Nyquist have null amplitudes.",
         "THD needs a measurable fundamental. Supply fundamental_hz for subperiod records or a weaker fundamental.",
     ],
     "waveform_envelope_check": [

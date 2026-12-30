@@ -24,7 +24,8 @@ Fit sampled harmonics and distortion for fractional periods. / 非整数周期�
 Pass a finite uniformly sampled signal and its rate in Hz. By default
 a Hann-windowed FFT locates the strongest tone, refined by a continuous
 frequency fit to DC and sinusoids on the unwindowed samples. Near a band
-edge or a fold, check a wider residual search for competing minima. Supply
+edge or a fold, check a wider residual search for competing minima.
+Comparable fits at distinct bases cause refusal. Supply
 fundamental_hz when the strongest tone is not the fundamental or the
 record is shorter than one period. A short record still needs a
 well-conditioned fit. Returns peak amplitudes and each order's nominal
@@ -41,14 +42,17 @@ A fundamental indistinguishable from residual noise or numerical
 roundoff raises ValueError. Infinite ratios are returned as null.
 Frequency and amplitude intervals
 are approximate 95% bounds under independent, constant-variance
-Gaussian residual noise. A prominent coherent residual unexplained
+Gaussian residual noise. Near Nyquist the intervals also allow for
+numerical phase error amplified by conditioning. An estimated interval
+reaching Nyquist is refused. A prominent coherent residual unexplained
 by higher integer orders raises ValueError. This diagnostic can miss
 weak interharmonics, slow chirps, close tones, transients and aliases.
 Truncated harmonic fits can leave higher-order power in the residual.
 最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
 最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
 全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
-帯域端や折り返しの近くでは探索域を広げ、基本波を雑音や丸め誤差から分離できなければ拒否する。
+帯域端や折り返しの近くでは探索域を広げ、同程度に適合する異なる基本波があれば拒否する。
+ナイキスト付近では位相計算の丸め誤差も含め、推定範囲がナイキストに達した場合は拒否する。
 折り返し先が衝突する成分は識別できない。区間は独立な等分散ガウス雑音での近似。
 定常な整数次で説明できない強い残差は拒否するが、弱い妨害でも推定は偏りうる。
 
