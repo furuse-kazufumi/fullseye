@@ -51,3 +51,23 @@ def test_a_working_recipe_is_untouched():
     inner = r3._make("float(v.mean())", "feature")
     v = np.linspace(0, 1, 64).reshape(8, 8)
     assert float(inner(v, 0.5, 0.5)) == pytest.approx(float(v.mean()))
+
+
+@pytest.mark.parametrize("angle", [0, 10, 22.5, 30, 45, 60, 77, 90])
+@pytest.mark.parametrize("soft", [False, True])
+def test_the_corner_help_is_true_on_a_straight_step(angle, soft):
+    """説明の約束: Moravec はまっすぐな段差にもほとんどの向きで反応し、案内先の ``xsk3_corner_fast`` は 0、どちらも本物の角には反応する。"""
+    import fullseye
+    y, x = np.mgrid[:64, :64].astype(float)
+    across = (x - 31.3) * np.cos(np.deg2rad(angle)) + (y - 31.3) * np.sin(np.deg2rad(angle))
+    step = 0.2 + 0.6 * (np.clip(across + 0.5, 0, 1) if soft else across > 0)
+    square = np.full((64, 64), 0.2)
+    square[20:44, 20:44] = 0.8
+
+    def strongest(image, name):
+        return float(np.abs(np.asarray(fullseye.apply(image, name))[12:-12, 12:-12]).max())
+
+    if soft or angle != 45:                  # a sharp step at exactly 45 degrees looks the same one diagonal pixel further
+        assert strongest(step, "xsk3_corner_moravec") > 0
+    assert strongest(step, "xsk3_corner_fast") == 0
+    assert strongest(square, "xsk3_corner_moravec") > 0 and strongest(square, "xsk3_corner_fast") > 0

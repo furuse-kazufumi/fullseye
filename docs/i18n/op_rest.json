@@ -2374,13 +2374,13 @@
    "hi": "``a`` व्यास threshold (``4+int(a*30)`` से 4–34 pixels; इससे छोटे गड्ढे भरे जाते हैं) sweep करता है। ``b`` उपयोग नहीं होता।"
   },
   "2d/xsk3_corner_moravec": {
-   "fp": "173cd0e9943c",
-   "en": "``a`` sweeps the window size (one of 1, 3, 5 via ``1+2*int(a*2)``). ``b`` is unused. It inherits the known weakness of the Moravec method itself: vulnerability to direction-dependent grid patterns.",
-   "zh": "``a`` 调节窗口尺寸(通过 ``1+2*int(a*2)`` 取 1、3、5 之一)。``b`` 未使用。继承了 Moravec 法本身的已知弱点：不擅长依赖方向的网格图案。",
-   "tw": "``a`` 調節視窗尺寸(透過 ``1+2*int(a*2)`` 取 1、3、5 之一)。``b`` 未使用。繼承了 Moravec 法本身的已知弱點：不擅長依賴方向的網格圖案。",
-   "ko": "``a``는 창 크기(``1+2*int(a*2)``로 1·3·5 중 하나)를 바꾼다. ``b``는 사용하지 않는다. 방향 의존적인 격자 무늬에 약하다는 Moravec 법 자체의 알려진 약점을 이어받는다.",
-   "de": "``a`` variiert die Fenstergröße (1, 3 oder 5 über ``1+2*int(a*2)``). ``b`` wird nicht verwendet. Übernimmt die bekannte Schwäche des Moravec-Verfahrens selbst: Anfälligkeit für richtungsabhängige Gittermuster.",
-   "hi": "``a`` window का आकार (``1+2*int(a*2)`` से 1, 3, 5 में से एक) sweep करता है। ``b`` उपयोग नहीं होता। Moravec विधि की ज्ञात कमज़ोरी इसमें भी आती है: दिशा पर निर्भर grid patterns के प्रति संवेदनशीलता।"
+   "fp": "c135ee8f1388",
+   "en": "``a`` sweeps the window size (one of 1, 3, 5 via ``1+2*int(a*2)``). ``b`` is unused. It inherits the known weakness of the Moravec method itself: vulnerability to direction-dependent grid patterns.\n\nIt also responds to a straight step (an edge without a corner) in most directions: on the sides of a square, 0.6 to 1.0 times the value at its corners. To see corners only, use ``xsk3_corner_fast`` (0 on a straight step; it leaves out corners whose brightness difference is not above the threshold set by ``b``).",
+   "zh": "``a`` 调节窗口尺寸(通过 ``1+2*int(a*2)`` 取 1、3、5 之一)。``b`` 未使用。继承了 Moravec 法本身的已知弱点：不擅长依赖方向的网格图案。\n\n它对笔直的明暗台阶(没有角的边缘)在大多数方向上也有响应(正方形的边上为角点处的 0.6〜1.0 倍)。只想看角点时，请用 ``xsk3_corner_fast``(在笔直的台阶上为 0；亮度差不超过 ``b`` 所设阈值的角点不会出现)。",
+   "tw": "``a`` 調節視窗尺寸(透過 ``1+2*int(a*2)`` 取 1、3、5 之一)。``b`` 未使用。繼承了 Moravec 法本身的已知弱點：不擅長依賴方向的網格圖案。\n\n它對筆直的明暗階差(沒有角的邊緣)在大多數方向上也有響應(正方形的邊上為角點處的 0.6〜1.0 倍)。只想看角點時，請用 ``xsk3_corner_fast``(在筆直的階差上為 0；亮度差不超過 ``b`` 所設閾值的角點不會出現)。",
+   "ko": "``a``는 창 크기(``1+2*int(a*2)``로 1·3·5 중 하나)를 바꾼다. ``b``는 사용하지 않는다. 방향 의존적인 격자 무늬에 약하다는 Moravec 법 자체의 알려진 약점을 이어받는다.\n\n곧은 밝기 단차(모서리가 없는 가장자리)에도 대부분의 방향에서 반응한다(정사각형의 변에서 코너의 0.6〜1.0배). 코너만 보고 싶을 때는 ``xsk3_corner_fast``를 쓴다(곧은 단차에서는 0. 밝기 차이가 ``b``로 정한 임계값 이하인 코너는 나오지 않는다).",
+   "de": "``a`` variiert die Fenstergröße (1, 3 oder 5 über ``1+2*int(a*2)``). ``b`` wird nicht verwendet. Übernimmt die bekannte Schwäche des Moravec-Verfahrens selbst: Anfälligkeit für richtungsabhängige Gittermuster.\n\nEr reagiert auch auf eine gerade Helligkeitsstufe (eine Kante ohne Ecke), und zwar in den meisten Richtungen: an den Seiten eines Quadrats mit dem 0,6- bis 1,0-Fachen des Werts an den Ecken. Wer nur Ecken sehen will, nimmt ``xsk3_corner_fast`` (0 an einer geraden Stufe; Ecken, deren Helligkeitsunterschied nicht über der mit ``b`` eingestellten Schwelle liegt, fehlen).",
+   "hi": "``a`` window का आकार (``1+2*int(a*2)`` से 1, 3, 5 में से एक) sweep करता है। ``b`` उपयोग नहीं होता। Moravec विधि की ज्ञात कमज़ोरी इसमें भी आती है: दिशा पर निर्भर grid patterns के प्रति संवेदनशीलता।\n\nयह सीधे step (बिना corner वाले edge) पर भी ज़्यादातर दिशाओं में प्रतिक्रिया देता है (square की भुजाओं पर corner के मान का 0.6 से 1.0 गुना)। केवल corner देखने हों तो ``xsk3_corner_fast`` का उपयोग करें (सीधे step पर 0; जिन corner का brightness अंतर ``b`` से तय threshold से ऊपर नहीं है, वे नहीं दिखते)।"
   },
   "2d/xsk3_corner_fast": {
    "fp": "3dbe0d7625e6",
