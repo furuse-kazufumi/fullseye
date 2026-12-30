@@ -275,7 +275,8 @@ def current_op(name):
         _TL.op = prev
 
 
-def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None) -> dict:
+def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, notice=None,
+           conditions=()) -> dict:
     """Append one fallback event to the ledger and emit the once-per-name warning.
 
     *name* may be None: then the op the facade is currently running (``current_op``)
@@ -285,14 +286,15 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
     ``"input"`` (the facade was handed an array that does not match the op's
     declared input data kind).  *slot* gives a kind of event its own once-per-name warning,
     so that it neither hides nor is hidden by the warning of another kind.
+    A new condition within a slot (e.g. negative pixels) warrants its own first notice.
+    同じ型でも、負の画素など初めて現れた条件は通知する。
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
     slot = slot or getattr(_TL, "slot", "")
     ev = {"name": key, "source": source, "out_sort": out_sort,
           "error": _fmt_exc(exc), "thread": threading.get_ident()}
-    if notice is not None:
-        ev["notice"] = notice
+    conversion = _is_dtype_conversion(ev["error"])
     with _LEDGER_LOCK:
         _SEQ += 1
         ev["seq"] = _SEQ
@@ -301,18 +303,22 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
         global _DROPPED
         if len(_EVENTS) == _EVENT_MAX:
             _DROPPED += 1
+        once = (key, slot) if slot else key
+        condition_keys = [(key, slot, condition) for condition in conditions]
+        first = once not in _WARNED or any(k not in _WARNED for k in condition_keys)
+        if notice is not None and (first or not conversion):
+            ev["notice"] = notice
         _EVENTS.append(ev)
         _COUNTS[key] = _COUNTS.get(key, 0) + 1
-        once = (key, slot) if slot else key
-        first = once not in _WARNED
         if first:
             _WARNED.add(once)
-    if notice is None and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
-        if _is_dtype_conversion(ev["error"]):
+            _WARNED.update(condition_keys)
+    if (notice is None or conversion) and first and _WARN_ONCE and not getattr(_TL, "quiet", False):
+        if conversion:
             # ★2026-11-11(外部ユーザー指摘): uint8 を渡す(最も普通の入力)だけで「degraded to a fallback」と
             #   出て、通常の型変換が劣化に読めた。結果は契約どおりで、劣化ではない —— 中立な文面にする。
             #   記録(fallbacks() / fallback_counts())は据え置き。本当の劣化の文面は下のまま。
-            text = ("fullseye: %r input converted (%s). Further conversions of this op "
+            text = ("fullseye: %r input converted (%s). Further conversions of this type for this op "
                           "are counted silently - see fullseye.fallbacks(); pass float64 in [0,1] "
                           "or use fullseye.apply(img, %r, on_error='raise') to refuse integer input."
                           % (key, ev["error"].split("dtype_converted:", 1)[1].strip(), key))
@@ -326,7 +332,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
         else:
             # カラー画像の軸(slot)は 2.0.0 の形がまだ決まっていないので、予告を付けない。
             # No announcement for colour axes (a slot of their own): their 2.0.0 form is not settled.
-            if not slot and not _is_dtype_conversion(ev["error"]):
+            if not slot and not conversion:
                 text += " fullseye 2.0.0 will raise an error here; on_error='fallback' keeps today's result."
             texts.append(text)
     return ev
@@ -346,7 +352,7 @@ def empty_region_notice(name, *reason):
     empty_region(name, *reason)
 
 
-def _notice(name, text) -> None:
+def _notice(name, text, *, slot="") -> None:
     """Warn once per *name* about an input whose result is NOT a fallback.
 
     Nothing goes into the ledger: ``fallbacks()``, ``events_since`` and everything that
@@ -355,12 +361,13 @@ def _notice(name, text) -> None:
     its own once-per-name slot, so it never uses up the one of :func:`record`.
     ``FULLSEYE_QUIET_FALLBACK`` silences it; ``clear_fallbacks(reset_warnings=True)`` re-arms it.
     """
-    key = str(name)
+    label = str(name)
+    key = (label, slot) if slot else label
     with _LEDGER_LOCK:
         first = key not in _NOTICED
         _NOTICED.add(key)
     if first and _WARN_ONCE:
-        warnings.warn("fullseye: %r: %s" % (key, text), FullseyeFallbackWarning, stacklevel=3)
+        warnings.warn("fullseye: %r: %s" % (label, text), FullseyeFallbackWarning, stacklevel=3)
 
 
 def _picture_0_1(img):
@@ -373,6 +380,36 @@ def _picture_0_1(img):
     if a.dtype in (np.uint8, np.uint16) and a.size and int(a.max()) > 1:
         return a.astype(np.float64) / float(np.iinfo(a.dtype).max)
     return img
+
+
+def integer_picture_notice(dtype, lo, hi, divisor, *, offset=0):
+    """Describe a narrow integer range or remaining negative pixels / 狭い整数範囲や残る負画素を通知する。"""
+    peak = max(abs(lo), hi) if offset else hi
+    small = 0 < peak <= divisor / 8 and divisor > 1
+    negative = lo < 0 and offset == 0
+    if not small and not negative:
+        return None, ()
+    division = f"divides by {divisor}" if offset == 0 else f"subtracts {offset} and divides by {divisor}"
+    en = [f"The largest value is {hi} in this {dtype.name} picture. Fullseye {division}."]
+    method = f"{offset} を引いて " if offset else ""
+    ja = [f"この {dtype.name} 画像の最大値は {hi} です。Fullseye は {method}{divisor} で割ります。"]
+    conditions = []
+    if small:
+        en.append("The picture uses very little of its type's range.")
+        if lo >= 0:
+            en.append("Divide by the real full scale first, "
+                      "for example image.astype(np.float64) / 4095.0 for a 12-bit sensor.")
+            ja.append("型が表せる範囲のごく一部です。実際のフルスケール（12 ビットなら 4095）で先に割ってください。")
+        else:
+            en.append("Use the real sensor limits to map the samples to [0, 1].")
+            ja.append("型が表せる範囲のごく一部です。実際のセンサー範囲を使って [0, 1] に写してください。")
+        conditions.append("small")
+    if negative:
+        en.append(f"The conversion leaves negative pixels (smallest input value {lo}). "
+                  "Map the signed sensor range explicitly into [0, 1] before calling this operator.")
+        ja.append(f"変換後も負の画素が残ります（変換前の最小値 {lo}）。先に符号つきの値を [0, 1] に写してください。")
+        conditions.append("negative")
+    return {"en": " ".join(en), "ja": " ".join(ja)}, tuple(conditions)
 
 
 def _warn_if_0_255(name, a) -> None:

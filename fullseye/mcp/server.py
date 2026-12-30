@@ -1663,6 +1663,8 @@ def _image_result(a: dict, store: HandleStore, meta: dict, arr, st: dict, vd: di
     if meta.get("note"):
         structured["note"] = meta["note"]
     text = "%s  sort=%s\n%s" % (meta["handle"], meta["sort"], _stats_line(st, vd))
+    if meta.get("note"):
+        text = _told_first(text, [meta["note"]])
     return tool_result(text, structured, links=links)
 
 

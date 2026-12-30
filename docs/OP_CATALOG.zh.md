@@ -1254,7 +1254,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `affine_warp` (halcon: `affine_trans_image`) `image → image` GPU: 有(affine_warp) — 对图像应用任意仿射变换（旋转 + 剪切）。相当于 HALCON 的 ``affine_trans_image``（Apply an arbitrary affine 2D transformation to images.）。 · 示例: `gallery2d_geometry`
 - `deskew` `image → image` GPU: 无 — **测量倾斜并将其扶正**(deskew)。角度不是通过旋钮给出，而是从图像中估计。 · 示例: `gallery2d_geometry`
 - `it_add_image_border` (halcon: `add_image_border`) `image → image` GPU: 有(许可列表) — add_image_border:在图像四周填充宽度为 ``w`` 的反射边框,再将带边框的画布放回原始 HxW 尺寸内。``a`` 设置边框宽度 w = 1 + round(a*6);``b`` 被忽略。 · 示例: `gallery2d_geometry`
-- `it_change_format` (halcon: `change_format`) `image → image` GPU: 有(许可列表) — change_format:通过在原点处裁剪/填充,将图像矩阵尺寸改为最大边长的正方形(不做重采样,与 HALCON 的 change_format 完全一致)。正方形图像原样返回;非正方形图像会以零值扩展为正方形。``a``/``b`` 被忽略。 · 示例: `gallery2d_geometry`
+- `it_change_format` (halcon: `change_format`) `image → image` GPU: 有(许可列表) — 在图像的下方或右侧以零填充，得到边长等于图像最长边的正方形。原图留在左上角，不做重新采样。正方形图像原样返回。忽略 a 和 b。HALCON 的 change_format 需要指定宽度和高度。 · 示例: `gallery2d_geometry`
 - `it_crop_part` (halcon: `crop_part`) `image → image` GPU: 无 — crop_part:截取图像中心 a 比例的部分,再重新采样回 HxW —— 是对中心区域真正的放大。``b`` 被忽略。 · 示例: `gallery2d_geometry`
 - `it_crop_rectangle1` (halcon: `crop_rectangle1`) `image → image` GPU: 有(it_crop_rectangle1) — crop_rectangle1:截取覆盖行/列范围 [a .. 1-a] 的居中矩形,再重新采样回 HxW。a=0 时(近似)恒等;a 越大放大程度越高。``b`` 被忽略。 · 示例: `gallery2d_geometry`
 - `mirror_image` (halcon: `mirror_image`) `image → image` GPU: 无 — 依``a``的值切换3种镜像方式(``a<0.34``:上下翻转、``a<0.67``:左右翻转、其余:转置)。请注意这是离散的模式选择,而非连续的镜像变换。相当于HALCON的``mirror_image``(Mirror an image.)(HALCON以明确的模式参数选择上下/左右/对角,此处则是以``a``的值域伪选择的近似)。 · 示例: `gallery2d_geometry`

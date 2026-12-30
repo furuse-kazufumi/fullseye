@@ -732,6 +732,9 @@ DOCS: dict[str, str] = {
         "HALCON の `points_harris` に相当(近似。アルゴリズムは別物)。実装は "
         "``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` を正規化したもの —— "
         "a は評価に使う近傍サイズ(blockSize)を 3, 5, 7 に振る。b は未使用。"
+        "浮動小数点の丸めで生じた負の固有値は 0 とする。\n\n"
+        "Minimum structure-tensor eigenvalue (Shi–Tomasi). Negative roundoff is set to zero "
+        "while positive responses keep their existing normalization."
     ),
     "cv_precorner": (
         "コーナー候補検出(preCornerDetect、OpenCV 実装)。1 次・2 次微分を組み合わ"
@@ -1174,8 +1177,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              # ★blockSize は奇数の 3(中心のある窓)。2026-11-05(敵対的検証 第 2 巡 P11)までは 2 で、偶数の
              #   箱は中心が半画素ずれ、正方形の 4 隅の応答の極大が中心対称でなかった(中心 20.0、真値 19.5)。
              lambda v, a, b: signed01(cv2.cornerHarris(v.astype(np.float32), 3, 3, 0.04))),
+            # A PSD tensor has no negative eigenvalues. Cancel negative roundoff without changing
+            # the positive scale. / 半正定値テンソルの丸めによる負値を除き、正値の尺度は保つ。
             ("cv_min_eigen", "edges", "points_harris", IMAGE, IMAGE,
-             lambda v, a, b: norm(cv2.cornerMinEigenVal(v.astype(np.float32), 3 + 2 * int(a * 2)))),
+             lambda v, a, b: np.maximum(norm(cv2.cornerMinEigenVal(v.astype(np.float32), 3 + 2 * int(a * 2))), 0)),
             ("cv_precorner", "edges", "corner_response", IMAGE, IMAGE,
              lambda v, a, b: norm(np.abs(cv2.preCornerDetect(v.astype(np.float32), 3)))),
             ("cv_nlmeans", "smoothing", "", IMAGE, IMAGE,

@@ -706,8 +706,10 @@ class HandleStore:
                     note = "ファイルは灰色なので image で読んだ"
             else:
                 import imgio
+                scale_notes = []
                 with self._same_file(real) as name:
-                    arr = imgio.load(name, color=(color or force_color))
+                    arr = imgio.load(name, color=(color or force_color),
+                                     _scale_notice=lambda dtype, text: scale_notes.append(text["en"]))
                 is_gray = (arr.ndim == 2 or
                            (arr.ndim == 3 and arr.shape[-1] == 3 and
                             np.array_equal(arr[..., 0], arr[..., 1]) and
@@ -720,6 +722,8 @@ class HandleStore:
                 else:
                     sort = "color" if arr.ndim == 3 and arr.shape[-1] == 3 else "image"
                     note = None
+                if scale_notes:
+                    note = " ".join(scale_notes + ([note] if note else []))
         except HandleError:
             raise
         except Exception as exc:                                # noqa: BLE001 - 中身は untrusted

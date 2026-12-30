@@ -152,15 +152,19 @@ def _from_window(path, sort):
     return v
 
 
-def _imread(path, sort, *, legacy_float=True):
+def _imread(path, sort, *, legacy_float=True, scale_op=None):
     """Read a file or window with the requested channels / ファイル・窓を指定の色数で読む。"""
     shown = _from_window(path, sort)
     if shown is not None:
         return shown
     _image_codec()
     import imgio
+    options = {}
+    if scale_op and sort in ("image", "color"):
+        from backend_safe import _notice
+        options["_scale_notice"] = lambda dtype, note: _notice(scale_op, note["en"], slot=f"file:{dtype}")
     try:
-        image = imgio.load(path, color=sort == "color", _legacy_float=legacy_float)
+        image = imgio.load(path, color=sort == "color", _legacy_float=legacy_float, **options)
     except FileNotFoundError:
         raise SystemExit("cannot read %s: the path does not exist; check the path and current directory, "
                          "then run %s doctor." % (path, _prog())) from None
@@ -207,10 +211,16 @@ def _imwrite(path, v, depth=None):
               % (path, clipped, quantized), file=sys.stderr)
 
 
-def _add_output_depth(p):
+def _add_output_depth(p, *, false_colour_default=False):
+    """Describe this command's save modes / このコマンドの保存方式を案内する。"""
+    default_help = ("omitted: grey outside [0, 1] or non-finite grey becomes false colour "
+                    "and RGB(A) clips, with affected pixel count and range; "
+                    "use np.clip(image, 0, 1) and replace NaN first for display; 8: clip to [0, 1]"
+                    if false_colour_default else
+                    "omitted or 8: clip to [0, 1], reporting affected pixels and range")
     p.add_argument("--output-depth", choices=("8", "16", "float"),
-                   help="8: legacy rendering (default); 16: normalized PNG/TIFF; float: float32 TIFF; "
-                        "use a .npy output to keep the exact array")
+                   help=default_help + "; 16: normalized PNG/TIFF; float: float32 TIFF keeps samples "
+                        "outside [0, 1], NaN and infinity; use .npy to keep the exact array")
 
 
 # ---- the result: a file, a window, or both ---------------------------------- #
@@ -574,7 +584,8 @@ def _apply_nary(a, nop):
     course = _course(a)
     if course is None and not a.out:
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
-    xs = [_imread(a.inp, nop.in_kinds[0]), _imread(a.input2, nop.in_kinds[1])]
+    xs = [_imread(a.inp, nop.in_kinds[0], scale_op=nop.name),
+          _imread(a.input2, nop.in_kinds[1], scale_op=None if nop.name in _api._NARY_KERNEL_SECOND else nop.name)]
     out = _in_one_line(nop.name, _api.apply, xs, nop.name, a.a, a.b, on_error="raise", show=course)
     if a.out:
         _imwrite(a.out, out, a.output_depth)
@@ -650,7 +661,8 @@ def cmd_apply(a):
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
     clock = _clock(a)
     with clock.step("read", "read"):
-        v = _imread(a.inp, _input_sort(a, op.in_kind))
+        v = _imread(a.inp, _input_sort(a, op.in_kind),
+                    scale_op=op.name if op.in_kind in ("image", "color") else None)
     # ★2026-11-05(敵対的検証 C1 の兄弟): 以前は生の ops.RT を呼び、apply の入口の契約(ノブの有限性・
     #   0..1 の範囲、空・次元、extra_checks、fallback の guard と台帳)を飛ばしていた —— `--a 5` / `--a nan`
     #   が黙って通った。n 項の枝(_apply_nary)と同じく api.apply を on_error="raise" で通す(CLI は fail-closed)。
@@ -717,7 +729,9 @@ def cmd_pipeline(a):
         raise SystemExit("times are measured without show_image in the chain: use --show steps")
     from engine import _file_input_kind
     with clock.step("read", "read"):
-        v = _imread(a.inp, _input_sort(a, _file_input_kind(computing) if computing else "color"))
+        kind = _file_input_kind(computing) if computing else "color"
+        scale_op = next((op.name for op in computing if op.in_kind == kind), None)
+        v = _imread(a.inp, _input_sort(a, kind), scale_op=scale_op if kind in ("image", "color") else None)
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
@@ -794,8 +808,11 @@ def cmd_run(a):
     if a.inp is None:
         raise SystemExit("need an input image (or use --describe / --to-python)")
 
-    kind = engine._file_input_kind(engine.api.find_op(stage[0]) for stage in stages)
-    img = _imread(a.inp, _input_sort(a, "color" if kind == "color" else "image"), legacy_float=False)
+    operators = [engine.api.find_op(stage[0]) for stage in stages]
+    kind = engine._file_input_kind(operators)
+    scale_op = next((op.name for op in operators if op is not None and op.in_kind == kind), None)
+    img = _imread(a.inp, _input_sort(a, "color" if kind == "color" else "image"), legacy_float=False,
+                  scale_op=scale_op if kind in ("image", "color") else None)
     if a.stepwise:
         for i, s in enumerate(eng.run_stepwise(img, upto=a.upto)):
             shp = getattr(s, "shape", type(s).__name__)
@@ -1326,7 +1343,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     p.add_argument("--to-python", action="store_true", dest="to_python", help="print the pipeline as a Python function")
     p.add_argument("--a", type=float, default=0.5); p.add_argument("--b", type=float, default=0.5)
     _add_channel_mode(p)
-    _add_output_depth(p)
+    _add_output_depth(p, false_colour_default=True)
     p.set_defaults(fn=cmd_run)
 
     sub.add_parser("upgrade-check", add_help=False, help="inspect Python and saved programs for 2.0.0 changes")

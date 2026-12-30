@@ -12,7 +12,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/it_change_format.inputs.jpg">it_change_format: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>change_format:通过在原点处裁剪/填充,将图像矩阵尺寸改为最大边长的正方形(不做重采样,与 HALCON 的 change_format 完全一致)。正方形图像原样返回;非正方形图像会以零值扩展为正方形。<code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code> 被忽略。</p>
+<p>在图像的下方或右侧以零填充，得到边长等于图像最长边的正方形。原图留在左上角，不做重新采样。正方形图像原样返回。忽略 a 和 b。HALCON 的 change_format 需要指定宽度和高度。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>Pad the image with zeros on the bottom or right to a square of its longest side. The image stays at the top left without resampling. A square input is returned as-is. <code style="color:#22d3bf">a</code> and <code style="color:#22d3bf">b</code> are ignored. HALCON change_format takes a width and height.</p>
 <p><b>旋钮（实测）</b>：将 <code style="color:#22d3bf">a</code> 从 0 扫到 1 <b>输出不变</b>（以 5 种输入实测）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>

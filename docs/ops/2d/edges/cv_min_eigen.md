@@ -41,7 +41,9 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 最小固有値によるコーナー強度(Shi-Tomasi 系、OpenCV 実装)。勾配の構造テンソルの 2 つの固有値のうち小さい方を返す —— Harris のような重み付け(k 依存)が無く、より直接的に「良い特徴点」らしさを測る指標(cv_good_features の内部でも使われる基準と同種)。
 
-HALCON の `points_harris` に相当(近似。アルゴリズムは別物)。実装は ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` を正規化したもの —— a は評価に使う近傍サイズ(blockSize)を 3, 5, 7 に振る。b は未使用。
+HALCON の `points_harris` に相当(近似。アルゴリズムは別物)。実装は ``cv2.cornerMinEigenVal(v, blockSize=3+2*int(a*2))`` を正規化したもの —— a は評価に使う近傍サイズ(blockSize)を 3, 5, 7 に振る。b は未使用。浮動小数点の丸めで生じた負の固有値は 0 とする。
+
+Minimum structure-tensor eigenvalue (Shi–Tomasi). Negative roundoff is set to zero while positive responses keep their existing normalization.
 
 **値の比較可能性(実測)**: 出力を**その画像の最大値で正規化**している(出力の最大が常に 1.0、入力を定数倍しても出力が変わらない)。したがって**画像をまたいで値を比較できない** —— 同じ強さの特徴でも、その画像の中で最も強い特徴が何かによって値が変わる。弱い特徴しか無い画像では雑音が 1.0 まで持ち上がる。画像間で比べたいときは、共通の基準で割り直すこと。
 

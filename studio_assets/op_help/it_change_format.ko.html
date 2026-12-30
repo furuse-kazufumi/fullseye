@@ -12,7 +12,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/it_change_format.inputs.jpg">it_change_format: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>change_format: 원점에서 자르거나 채워서 이미지 행렬 크기를 최대 치수의 정사각형으로 바꾼다(HALCON의 change_format과 정확히 동일하게 리샘플링을 하지 않는다). 정사각형 이미지는 그대로 반환되며, 정사각형이 아닌 이미지는 0으로 채워 정사각형으로 확장된다. <code style="color:#22d3bf">a</code>/<code style="color:#22d3bf">b</code>는 무시된다.</p>
+<p>영상의 아래쪽 또는 오른쪽을 0으로 채워 가장 긴 변을 한 변으로 하는 정사각형을 만든다. 원본은 왼쪽 위에 놓이며 재표본화하지 않는다. 정사각형 입력은 그대로 반환한다. a와 b는 사용하지 않는다. HALCON의 change_format은 너비와 높이를 지정한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>Pad the image with zeros on the bottom or right to a square of its longest side. The image stays at the top left without resampling. A square input is returned as-is. <code style="color:#22d3bf">a</code> and <code style="color:#22d3bf">b</code> are ignored. HALCON change_format takes a width and height.</p>
 <p><b>노브(실측)</b>: <code style="color:#22d3bf">a</code>를 0에서 1까지 변화시켜도 <b>출력이 바뀌지 않는다</b>(5가지 입력으로 실측).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 패밀리 가이드</a></p>

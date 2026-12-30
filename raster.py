@@ -313,7 +313,7 @@ def _tiff_first_page(data) -> dict:
     return tags
 
 
-def _deep_planar_tiff(data, src, *, normalize=True):
+def _deep_planar_tiff(data, src, *, normalize=True, report=None):
     """Samples (H, W, channels) in ``[0, 1]`` of a colour TIFF that stores its channels one after another with more than 8 bits; else ``None``.
 
     OpenCV 5.1 returns such a file without an error, but with memory that it never wrote: every read gave another picture. *data* are the bytes
@@ -349,7 +349,11 @@ def _deep_planar_tiff(data, src, *, normalize=True):
     if not normalize:
         return arr
     if arr.dtype.kind == "u" and isinstance(bits, int) and bits < 8 * arr.dtype.itemsize:      # 10, 12 or 14 bits in a 16-bit box
+        if report is not None:
+            report(arr, bits)
         return arr.astype(np.float64) / float(2 ** bits - 1)
+    if report is not None:
+        report(arr, None)
     return to01(arr)
 
 

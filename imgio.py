@@ -7,6 +7,8 @@ opencv-python if present, else Pillow, else raises a clear error.
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 __all__ = [
@@ -684,14 +686,54 @@ def _check_write_target(path, ext: str) -> None:
                                 "os.makedirs it first)" % parent)
 
 
-def save(path: str, arr, depth=None) -> None:
+class ImageSaveWarning(UserWarning):
+    """An image was rendered with false colour or clipped / 保存時に疑似カラー化またはクリップされた。"""
+
+
+def _save_tolerance(dtype):
+    """Allow a few rounding steps at unit scale / 1 付近の丸め数回分を許容する。"""
+    if dtype.kind == "f" and dtype.itemsize in (2, 4):
+        return 4.0 * float(np.finfo(dtype).eps)
+    return 1e-9
+
+
+def _save_range_notice(a, tolerance, *, false_colour):
+    """Describe affected pixels and the finite input range / 対象画素数と入力の有限値範囲。"""
+    lo, hi = float(a.min()), float(a.max())
+    if lo >= -tolerance and hi <= 1 + tolerance:
+        return None
+    finite = np.isfinite(a)
+    outside = (a < -tolerance) | (a > 1 + tolerance)
+    affected = outside | ~finite
+    if a.ndim == 3:
+        affected = affected.any(axis=-1)
+    count = np.count_nonzero(affected)
+    nonfinite = np.count_nonzero(~(finite.all(axis=-1) if a.ndim == 3 else finite))
+    if nonfinite and finite.any():
+        lo = float(a.min(where=finite, initial=np.inf))
+        hi = float(a.max(where=finite, initial=-np.inf))
+    value_range = f"finite range [{lo:.12g}, {hi:.12g}]" if finite.any() else "no finite values"
+    action = ("the file was saved in false colour (viridis)" if false_colour
+              else "the file was saved with values clipped to [0, 1]")
+    return (f"{count} pixel{'s' if count != 1 else ''} outside [0, 1] or non-finite "
+            f"({nonfinite} with non-finite values, {value_range}). {action.capitalize()}. "
+            "Use np.clip(image, 0, 1) first for display and replace NaN explicitly.")
+
+
+def _warn_image_save(path, message):
+    """Emit each save notice, even on repeated saves / 同じ場所からの保存でも毎回通知する。"""
+    if message:
+        warnings.warn_explicit(f"{path}: {message}", ImageSaveWarning, "<image save>", 1, registry={})
+
+
+def save(path: str, arr, depth=None, *, _report=None) -> None:
     """Save an image/region/color array (or a colourised scalar field) to *path*.
 
     **Bit depth** (``depth``, 2026-09-20, GenSpark 第 18 報 N75): ``None`` honours the input dtype —
     ``uint16`` is written as 16-bit (PNG / TIFF; it used to be crushed to 8 bits although :func:`load`
     reads 16-bit losslessly), everything else as 8-bit. A ``float`` array in [0, 1] is therefore
     **quantised to 256 levels by default** (max round-trip error 1/510 ≈ 0.002); pass ``depth=16``
-    (PNG / TIFF, error 1/131070) or ``depth="float"`` (PFM / TIFF, float32, lossless to ~1e-7) to
+    (PNG / TIFF, error 1/131070) or ``depth="float"`` (PFM / TIFF, float32) to
     keep more. Any other extension with 16 / "float" raises ``ValueError`` naming the ones that can.
 
     The input **dtype is honoured first**: bool -> 0/1 and unsigned integers are
@@ -701,9 +743,16 @@ def save(path: str, arr, depth=None) -> None:
     saturated to white (a 2026-09-03 fix; before, every array was taken as raw
     float values). Signed-integer and float arrays are taken as raw values.
 
-    Then: a 2-D array already in [0, 1] saves as grayscale; a 2-D array with
-    values outside [0, 1] (a depth map, an int label map, NaN/inf) is colourised
-    (viridis) first; ``(H, W, 3)`` saves as RGB, ``(H, W, 4)`` as RGBA with the
+    At integer output depths, grey values outside [0, 1] or non-finite values
+    trigger viridis false colour. RGB(A) output clips to [0, 1]. Each such save
+    reports the affected pixel count and finite range. For display, use
+    ``np.clip(image, 0, 1)`` first and replace NaN explicitly. The rounding
+    margin is four machine epsilons at 1 for float16/float32 to allow rounding in
+    preceding filters. For float64 the margin is 1e-9.
+    A float output stores float32 samples, including out-of-range values,
+    NaN and infinity, at the original channel count. PFM defaults to float.
+
+    ``(H, W, 3)`` saves as RGB, ``(H, W, 4)`` as RGBA with the
     alpha channel kept (R/G/B/A land in the file's R/G/B/A — the cv2 path used to
     reverse *all four* channels and write R into alpha), ``(H, W, 1)`` as
     grayscale. Any other channel count raises ``ValueError``.
@@ -714,6 +763,11 @@ def save(path: str, arr, depth=None) -> None:
     naming the writable ones, a missing parent directory raises ``FileNotFoundError`` (directories are
     never created silently), and ``.ppm`` (a colour format) replicates a grey image to three channels
     instead of failing inside OpenCV.
+
+    整数深度では範囲外・非有限の濃淡画像は疑似カラー、RGB(A) はクリップし、画素数と有限値範囲を毎回通知する。
+    表示用は先に ``np.clip(image, 0, 1)`` で範囲を揃え、NaN を置き換える。
+    float16 / float32 は 1 付近の丸め誤差 4 eps、float64 は 1e-9 まで許容する。
+    float 出力は範囲外の値や NaN・inf を含む標本を float32 で保存する。
     """
     import os
     # ★2026-10-18(外部レビュー 0.6.0 N209): 順は save(path, arr)。逆に呼ぶと「path must be ... got ndarray」で
@@ -741,22 +795,39 @@ def save(path: str, arr, depth=None) -> None:
         a = np.asarray(a0, np.float64)          # signed ints / floats = raw values
     if a.ndim == 3 and a.shape[-1] == 1:
         a = a[:, :, 0]
-    if a.ndim == 2 and (a.min() < -1e-9 or a.max() > 1 + 1e-9 or not np.isfinite(a).all()):
-        a = apply_cmap(a)
-    if a.ndim not in (2, 3) or (a.ndim == 3 and a.shape[-1] not in (3, 4)):
+    if not a.size or a.ndim not in (2, 3) or (a.ndim == 3 and a.shape[-1] not in (3, 4)):
         raise ValueError("save expects (H, W), (H, W, 1), (H, W, 3) or (H, W, 4), got "
                          "shape %r" % (a.shape,))
+    notice = None
+    raw_float = False
+    if depth == "float":
+        # OpenCV versions may use LogLuv for RGB TIFF. Preserve exceptional samples
+        # with the raw TIFF writer while retaining the established in-range encoding.
+        # 範囲外・非有限の RGB TIFF は LogLuv を避けて標本を保持する。
+        raw_float = (ext in (".tif", ".tiff") and a.ndim == 3
+                     and not (a.min() >= 0 and a.max() <= 1))
+    else:
+        notice = _save_range_notice(a, _save_tolerance(a0.dtype), false_colour=a.ndim == 2)
+        if notice and a.ndim == 2:
+            a = apply_cmap(a)
     if depth == 16:
-        u8 = np.round(np.clip(np.asarray(a, np.float64), 0.0, 1.0) * 65535.0).astype(np.uint16)
+        with np.errstate(invalid="ignore"):
+            u8 = np.round(np.clip(a, 0.0, 1.0) * 65535.0).astype(np.uint16)
     elif depth == "float":
         u8 = np.asarray(a, np.float32)
     else:
-        u8 = to_uint8(a)
+        with np.errstate(invalid="ignore"):
+            u8 = to_uint8(a)
     if ext == ".ppm" and u8.ndim == 2:
         u8 = np.stack([u8] * 3, axis=-1)            # ppm は色の形式: 灰は 3 ch に複製
     if ext in (".pgm", ".pbm") and u8.ndim == 3:
         raise ValueError("save: %r is a grey format; pass a 2-D image or use .ppm / .png" % ext)
-    _write_pixels(path, u8, ext)
+    _write_pixels(path, u8, ext, raw_float=raw_float)
+    if notice:
+        if _report is None:
+            _warn_image_save(path, notice)
+        else:
+            _report(notice)
 
 
 def _write_pixels(path, pixels, ext, *, raw_float=False):
@@ -851,6 +922,7 @@ def _save_cli(path, value, depth):
         raise ValueError("output must be a grey, RGB or RGBA image; use .npy for other shapes")
     _check_write_target(path, ext)
     clipped = quantized = 0
+    notice = None
     if depth == "float":
         if ext not in (".tif", ".tiff"):
             raise ValueError("--output-depth float needs .tif or .tiff; use .npy for exact values")
@@ -868,6 +940,7 @@ def _save_cli(path, value, depth):
                 raise ValueError("--output-depth 16 needs values in [0, 1]; use float TIFF or .npy")
             out = np.rint(v * 65535.0).astype(np.uint16)
     else:
+        notice = _save_range_notice(v, _save_tolerance(v.dtype), false_colour=False)
         if v.ndim != 3 or v.shape[-1] != 3 or _cv2() is None:
             v = v.astype(np.float64, copy=False)
         if depth is None and not (v.min() >= 0 and v.max() <= 1):
@@ -882,6 +955,7 @@ def _save_cli(path, value, depth):
             quantized = int(np.count_nonzero(v != stored)) - clipped
     atomic_write(path, lambda target: _write_pixels(target, out, ext, raw_float=depth == "float"),
                  suffix=ext, durable=False, follow_symlinks=False)
+    _warn_image_save(path, notice)
     return clipped, quantized
 
 
@@ -923,16 +997,31 @@ def _to01_by_depth(im):
     return np.clip(a.astype(np.float64), 0.0, 1.0)
 
 
-def _pil_read01(source, color: bool):
+def _note_raster_scale(a, report, bits=None):
+    """Explain file normalization before the dtype is lost / ファイル読み込み時の整数尺度を伝える。"""
+    if report is None or a.dtype.kind not in "iu" or a.dtype.itemsize == 1 or not a.size:
+        return
+    from backend_safe import integer_picture_notice
+
+    info = np.iinfo(a.dtype)
+    offset = int(info.min) if a.dtype.kind == "i" else 0
+    divisor = (2 ** bits - 1) if isinstance(bits, int) and not offset else int(info.max) - offset
+    note, _ = integer_picture_notice(a.dtype, int(a.min()) if offset else 0, int(a.max()), divisor, offset=offset)
+    if note:
+        report(a.dtype.name, note)
+
+
+def _pil_read01(source, color: bool, scale_notice=None):
     """Open *source* (a path or a binary file) with Pillow, honour the EXIF orientation, return float64 [0, 1]."""
     from PIL import Image, ImageOps
     with Image.open(source) as im:
         tags = getattr(im, "tag_v2", None) or {}
         bits, kind = (int((*np.ravel(tags.get(tag, default)), 0)[0]) for tag, default in ((258, 0), (339, 1)))
-        return _pil_to01(ImageOps.exif_transpose(im), color, {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)))
+        return _pil_to01(ImageOps.exif_transpose(im), color,
+                         {(32, 1): np.uint32, (16, 2): np.int16}.get((bits, kind)), scale_notice)
 
 
-def _pil_to01(im, color: bool, stored=None):
+def _pil_to01(im, color: bool, stored=None, scale_notice=None):
     """A picture opened by Pillow as float64 [0, 1], with the rules of the OpenCV path.
 
     ``convert("L")`` and ``convert("RGB")`` clip samples above 255, so without OpenCV a 16-bit picture was read as solid white.
@@ -945,12 +1034,14 @@ def _pil_to01(im, color: bool, stored=None):
             a = a.astype(np.int32).view(np.uint32) if stored is np.uint32 else a.astype(stored)
         elif a.dtype.kind == "i" and a.size and a.min() >= 0 and a.max() <= 65535:
             a = a.astype(np.uint16)                 # 16-bit samples in a 32-bit box (mode "I" of older Pillow)
+        _note_raster_scale(a, scale_notice)
         grey = _to01_by_depth(a)
         return np.repeat(grey[:, :, None], 3, axis=2) if color else grey
     return np.asarray(im.convert("RGB") if color else im.convert("L"), np.float64) / 255.0
 
 
-def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *, _legacy_float=False):
+def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed input>", *,
+                _legacy_float=False, _scale_notice=None):
     """同じ byte 列を再度ファイルへ触れず画像へ復号する。Decode in-memory image bytes.
 
     This is the consent path used by Studio: the caller hashes and passes the
@@ -977,7 +1068,8 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
                                  % (source, exc)) from exc
     if data[:2] in (b"II", b"MM"):
         import raster
-        planar = raster._deep_planar_tiff(data, source)
+        planar = raster._deep_planar_tiff(data, source, report=(
+            None if _scale_notice is None else lambda a, bits: _note_raster_scale(a, _scale_notice, bits)))
         if planar is not None:
             return _as_gray_or_color(planar, color)
     cv2 = _cv2()
@@ -989,9 +1081,10 @@ def _load_bytes(data: bytes, color: bool = False, source: str = "<confirmed inpu
                 im = im[:, :, ::-1]
             if _legacy_float and im.dtype.kind == "f":
                 return im.astype(np.float64)
+            _note_raster_scale(im, _scale_notice)
             return _to01_by_depth(im)
     try:
-        return _pil_read01(io.BytesIO(data), color)
+        return _pil_read01(io.BytesIO(data), color, _scale_notice)
     except Exception as exc:
         raise ValueError("cannot decode image bytes: %s (%s)" % (source, exc)) from exc
 
@@ -1001,7 +1094,7 @@ def _decode_cv(data, flags, cv2):
     return cv2.imdecode(np.frombuffer(data, dtype=np.uint8), flags) if data else None
 
 
-def _load_via_fallback(path: str, color: bool):
+def _load_via_fallback(path: str, color: bool, scale_notice=None):
     """Decode a file OpenCV could *see* but not decode (a 16-bit / float TIFF, a
     PFM, ...) via the bit-depth-preserving `raster` reader, then Pillow. Returns
     float64 [0, 1]. Raises a clear ValueError if no backend can decode it."""
@@ -1009,6 +1102,7 @@ def _load_via_fallback(path: str, color: bool):
     try:
         import raster
         arr, meta = raster.read_raster(path, keep_dtype=True)
+        _note_raster_scale(arr, scale_notice)
         f = raster.to01(arr, meta)
     except (FileNotFoundError, PermissionError, IsADirectoryError):
         raise
@@ -1017,7 +1111,7 @@ def _load_via_fallback(path: str, color: bool):
     if f is None:
         try:
             from PIL import Image, ImageOps
-            return _pil_read01(path, color)   # honour EXIF orientation
+            return _pil_read01(path, color, scale_notice)   # honour EXIF orientation / EXIF の向きを適用
         except FileNotFoundError:
             raise
         except Exception:
@@ -1057,7 +1151,7 @@ def _file_is_color(path: str) -> bool:
     return channels >= 3
 
 
-def load(path: str, color: bool = False, *, _legacy_float=False):
+def load(path: str, color: bool = False, *, _legacy_float=False, _scale_notice=None):
     """Load *path* as float64 [0, 1] (grayscale by default).
 
     8-bit PNG/JPG go through OpenCV (or Pillow) divided by 255 — the contract the
@@ -1088,12 +1182,13 @@ def load(path: str, color: bool = False, *, _legacy_float=False):
                                 "then run `fullseye doctor`" % path)
     with open(path, "rb") as fh:
         data = fh.read()
+    options = {"_scale_notice": _scale_notice} if _scale_notice is not None else {}
     try:
-        return _load_bytes(data, color, path, _legacy_float=_legacy_float)
+        return _load_bytes(data, color, path, _legacy_float=_legacy_float, **options)
     except ValueError:
         if data.startswith(_JPEG_MAGIC) or _cv2() is None:
             raise
-        return _load_via_fallback(path, color)
+        return _load_via_fallback(path, color, _scale_notice)
 
 
 def save_ply(path: str, points, colors=None) -> None:

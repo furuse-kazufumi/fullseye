@@ -3043,25 +3043,36 @@ _DTYPE_CONTRACT_SORTS = frozenset({"image", "color", "volume",
 _DTYPE_FULL_SCALE = {"uint8": 255.0, "uint16": 65535.0}
 
 
-def _dtype_scale(a):
+def _dtype_scale(dtype, lo, hi):
     """Divisor mapping *a*'s integer dtype onto the float64 [0,1] contract.
 
     uint8 / uint16 are the documented sensor dtypes and get their full scale. Any
     other integer dtype has no agreed full scale, so an array that is already inside
     [0,1] (an int mask) is only re-typed, and anything wider is divided by the
     dtype's maximum. Whichever branch runs, the conversion is recorded.
+    既知のセンサー型は型の最大値で割り、それ以外の 0 / 1 は型だけ変える。
     """
-    s = _DTYPE_FULL_SCALE.get(a.dtype.name)
+    s = _DTYPE_FULL_SCALE.get(dtype.name)
     if s is not None:
         return s
-    if a.size == 0:
-        return 1.0
-    if float(a.min()) >= 0.0 and float(a.max()) <= 1.0:
+    if lo >= 0 and hi <= 1:
         return 1.0                                   # already contract-valued; only the dtype is off
-    try:
-        return float(np.iinfo(a.dtype).max)
-    except ValueError:                               # not an integer dtype after all
-        return 1.0
+    return float(np.iinfo(dtype).max)
+
+
+def _record_picture_conversion(name, dtype, out_kind, scale, lo=0, hi=0):
+    """Record the conversion and tell its scale / 写真の型変換とその尺度を記録する。"""
+    if dtype.kind == "b":
+        how, notice, conditions = "bool -> float64 {0,1}", None, ()
+    else:
+        divisor = int(np.iinfo(dtype).max) if scale != 1 else 1
+        how = f"{dtype} -> float64 (/{divisor})"
+        notice, conditions = _bs.integer_picture_notice(dtype, lo, hi, divisor)
+    details = f"dtype_converted: {how}; the contract is float64 in [0,1]"
+    if notice:
+        details += ". " + notice["en"]
+    _bs.record(name, ValueError(details), out_kind, source="input", slot=f"dtype:{dtype.name}",
+               notice=notice, conditions=conditions)
 
 
 def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
@@ -3088,20 +3099,18 @@ def _pu_contract(pu, op, policy, *, in_sort=None, name=None):
     if kind not in "bui":
         return pu                                    # complex etc.: unchanged, as dense
     if kind == "b":
-        s, how = 1.0, "bool -> float64 {0,1}"
+        s = 1.0
     else:
         s = _DTYPE_FULL_SCALE.get(pu.dtype.name)
         if s is None:
             return None                              # data-dependent divisor: materialise
-        how = "%s -> float64 (/%g)" % (pu.dtype, s)
     if policy == "raise":
         raise ValueError(
             "op %r expects a %s of float64 in [0,1] (the fullseye contract), got a "
             "PrecisionUnion of dtype %s. Convert explicitly (e.g. pu.scale_shift(1/255, 0) "
             "for uint8) or build the union from a float array." % (name, in_sort, pu.dtype))
-    _bs.record(name,
-               ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_kind, source="input")
+    hi = int(pu.max()) if kind == "u" and all(pu.shape) else 0
+    _record_picture_conversion(name, pu.dtype, op.out_kind, s, hi=hi)
     return pu.scale_shift(1.0 / s, 0.0)
 
 
@@ -3218,16 +3227,11 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
             "operators run scipy.ndimage with no dtype argument, so an integer image is "
             "filtered as an integer and the result is a different image, not a slower one."
             % (name, in_sort, a.dtype))
-    if a.dtype.kind == "b":
-        out = a.astype(np.float64)
-        how = "bool -> float64 {0,1}"
-    else:
-        s = _dtype_scale(a)
-        out = a.astype(np.float64) if s == 1.0 else a.astype(np.float64) / s
-        how = "%s -> float64 (/%g)" % (a.dtype, s)
-    _bs.record(name,
-               ValueError("dtype_converted: %s; the contract is float64 in [0,1]" % how),
-               op.out_kind, source="input")
+    hi = int(a.max()) if a.size and a.dtype.kind != "b" else 0
+    lo = int(a.min()) if a.size and a.dtype.kind == "i" else 0
+    s = 1.0 if a.dtype.kind == "b" else _dtype_scale(a.dtype, lo, hi)
+    out = a.astype(np.float64) if s == 1.0 else a.astype(np.float64) / s
+    _record_picture_conversion(name, a.dtype, op.out_kind, s, lo, hi)
     return out
 
 
@@ -4911,7 +4915,11 @@ def read_image(path: str, data_kind: str = "image"):
         from fullseye_view import source_window, window_image
         g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
     else:
-        g = imgio.load(path, color=(data_kind == "color"))
+        def report_scale(dtype, notice):
+            _bs._notice("read_image", notice["en"], slot=f"file:{dtype}")
+
+        g = imgio.load(path, color=(data_kind == "color"),
+                       _scale_notice=report_scale if data_kind in ("image", "color") else None)
     if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)
@@ -4920,8 +4928,16 @@ def read_image(path: str, data_kind: str = "image"):
 def write_image(path: str, v, depth=None) -> None:
     """Save an image/region array to *path* through :func:`imgio.save`.
 
-    float は **[0,1]** として書く(既定 8 bit = 256 段階、``depth=16`` で PNG / TIFF に 16 bit、
-    ``depth="float"`` で PFM / TIFF に float32)。整数型はそのまま画素値: ``uint8`` は 8 bit、
+    For integer-depth files, grey samples outside [0, 1] or non-finite samples
+    trigger false colour and RGB(A) samples are clipped. Each such save reports
+    the affected pixel count and finite range. Use ``np.clip(v, 0, 1)`` and
+    replace NaN first for grayscale display. See :func:`imgio.save` for the
+    rounding margin. ``depth="float"`` (PFM or TIFF) keeps float32 samples
+    including NaN, infinity and values outside [0, 1].
+
+    整数深度の範囲外・非有限の濃淡画像は疑似カラー、RGB(A) はクリップし、毎回件数と範囲を通知する。
+    濃淡表示には先に ``np.clip(v, 0, 1)`` を使い、NaN を置き換える。値の保存には ``depth="float"``。
+    既定は 8 bit、``depth=16`` で PNG / TIFF に 16 bit。整数型は画素値として扱い、``uint8`` は 8 bit、
     ``uint16`` は **16 bit のまま**(以前は上位 8 bit に潰していた)。
 
     ★2026-09-06 に踏んだ不具合: 以前は型を見ずに ``v * 255`` していたので、

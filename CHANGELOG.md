@@ -13,6 +13,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `--output-depth float` with TIFF for float32 samples or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples.
 - Output creation reports permission errors promptly. Studio help verifies complete pipelines before linking them.
 - MCP pipeline cancellation stops at a stage boundary.
+- Integer picture conversion warns per operator and dtype. A narrow range reports the observed maximum and divisor, with advice to use a fixed
+  sensor full scale. Negative signed pixels are reported. See the [planned 2.0.0 rules](docs/UPGRADE_2_0.md#integer-pictures-and-image-exports).
+- Integer-depth image saves report false colour for out-of-range grey and clipping for RGB(A), with affected pixel counts and finite ranges.
+  Float16 and float32 saves allow four machine epsilons at unit scale for rounding. Float PFM and TIFF saves preserve out-of-range samples,
+  NaN and infinity as float32 at the original channel count.
+- `cv_min_eigen` zeroes negative rounding artifacts in the structure-tensor response. Positive responses retain their previous values.
+  `it_change_format` documents its square padding and the width and height arguments of HALCON's operator.
 
 ## 1.4.2 — unreleased
 

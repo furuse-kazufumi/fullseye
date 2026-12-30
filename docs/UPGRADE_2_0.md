@@ -23,11 +23,22 @@ not run it, so a name built at run time or a result that depends on your data is
 
 ## CLI output depth
 
-In 2.0.0, `fullseye apply` and `fullseye pipeline` will require an explicit output depth when the result would lose values in the legacy
+Under `cli_output_depth`, `fullseye apply` and `fullseye pipeline` will require an explicit output depth in 2.0.0 when the result would lose values in the legacy
 8-bit conversion. Choose `--output-depth 8` to keep that conversion. Use `.npy` for exact arrays, `--output-depth float` with TIFF
 for float32 output, or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples. The CLI in 1.4.3 reports the loss when it occurs.
 
 CLI の暗黙の 8 ビット保存で値を失う場合は、2.0.0 で出力深度を指定する必要があります。従来の変換は `--output-depth 8` で選べます。
+
+## Integer pictures and image exports
+
+- `wide_integer_picture_scale`: Give wide integer pictures an explicit sensor full scale. For example, convert 12-bit samples to
+  `image.astype(np.float64) / 4095.0`. Use the same scale across pictures.
+- `signed_integer_picture_range`: Map signed integer pictures with negative samples into `[0, 1]` before calling a normalized image operator.
+- `grey_image_save_range`: The proposed integer-depth export clips grayscale and reports the affected pixels, using a tolerance based on the
+  input dtype. Use `apply_cmap` for intentional false colour. Float output keeps float32 samples.
+
+広い整数型の画像はセンサーのフルスケールを指定し、負値を含む符号つき画像は先に `[0, 1]` に写してください。
+濃淡画像の整数深度保存は、入力型に応じた丸め許容幅を用い、範囲外をクリップして通知する予定です。疑似カラーは `apply_cmap` で指定します。
 
 ## Waiting for a replacement
 

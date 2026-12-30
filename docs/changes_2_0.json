@@ -225,6 +225,36 @@
       "announced": "runtime_warning"
     },
     {
+      "id": "wide_integer_picture_scale",
+      "item": "Explicit full scale for wide integer pictures",
+      "change": "Require explicit full scale for wide integer pictures outside the documented sensor formats. Keep the scale fixed across pictures.",
+      "affected": "Operators receiving wide integer pictures, including sensor values held in a wider type",
+      "replacement": "Convert to float64 and divide by the actual sensor full scale, such as 4095 for 12-bit samples.",
+      "warn_in": "1.4.3",
+      "notice": "Conversion warnings identify the dtype and divisor and explain when the largest picture value uses very little of that scale.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "signed_integer_picture_range",
+      "item": "Explicit mapping for signed pictures containing negative pixels",
+      "change": "Refuse implicit conversion of negative signed integer pictures to the normalized picture contract.",
+      "affected": "Operators receiving signed integer pictures with negative samples",
+      "replacement": "Map the real signed sensor range to [0, 1] explicitly before calling the operator.",
+      "warn_in": "1.4.3",
+      "notice": "The conversion warning identifies the negative pixels, the smallest input value and the divisor.",
+      "announced": "runtime_warning"
+    },
+    {
+      "id": "grey_image_save_range",
+      "item": "Keep grayscale on integer-depth image export",
+      "change": "Clip out-of-range grayscale on integer-depth export and report affected pixels, taking the rounding tolerance from the input dtype. Make false colour explicit and report non-finite samples.",
+      "affected": "Grayscale image exports through imgio.save and write_image, including saved CLI runs and Studio results",
+      "replacement": "Use apply_cmap for intentional false colour, np.clip and explicit NaN handling for grayscale display, or float output for raw samples.",
+      "warn_in": "1.4.3",
+      "notice": "Each out-of-range save reports the affected pixel count and finite range, the choice of rendering, and how to prepare a grayscale image.",
+      "announced": "runtime_warning"
+    },
+    {
       "id": "output_range",
       "item": "R-T2/R-P output clipping, normalization and dtype",
       "change": "Apply the per-kind clip, normalization and result dtype rules to eager, genome, generated and GPU routes.",
