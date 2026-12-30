@@ -30,6 +30,12 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ``model`` が 1 つのときは ``min_distance`` を共通検索核へ渡す旧入口のまま。
 
+既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+For each axis of length n, the returned position is corner + n//2, half a pixel
+after the true centre on even axes. Recover the corner with position - n//2
+(e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+
 ## 詳しい使い方ガイド
 
 - [machine_vision_classics ファミリ ガイド](../guides/machine_vision_classics.md)

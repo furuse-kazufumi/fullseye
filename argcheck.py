@@ -12,6 +12,23 @@ import re
 import numpy as np
 
 
+def result_dict_error(value, message, *, unpack=None, system=False, keys=()):
+    """Explain how to pass a producer result. / 生成結果の渡し方を案内する。"""
+    if system and isinstance(value, dict) and "system" in value:
+        return message + ". Pass result['system']"
+    if unpack:
+        message += f". Use value, record = fullseye.op_run({unpack}) and pass value"
+    if (isinstance(value, tuple) and len(value) == 2 and isinstance(value[0], dict)
+            and isinstance(value[1], list) and all(isinstance(note, str) for note in value[1])):
+        message += ". You passed the (value, record) pair from fullseye.op_run. Pass only its first element (value)"
+    if isinstance(value, dict):
+        required = ("surfaces", "stop") if system else keys
+        missing = ", ".join(repr(key) for key in required if key not in value)
+        if missing:
+            message += f". The dict is missing {missing}"
+    return message
+
+
 def seed_int(v, name: str = "seed") -> int:
     """A non-negative integer seed. There is no ``None`` — determinism is a
     contract here (the chain fuzzer rejects non-deterministic ops)."""

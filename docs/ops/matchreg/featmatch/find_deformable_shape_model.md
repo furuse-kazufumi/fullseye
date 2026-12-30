@@ -183,6 +183,13 @@ model-edge span, the true angle alone missed both. Sampling 11 angles in
 ``reasons`` lists why an answer is undecided and is empty when nothing is left open.
 ``fullseye.explain_result(result, lang="en")`` puts it into words.
 
+変位前の基準は回転後のテンプレートの整数中心(既定原点)。
+The default reference before refinement is the integer centre of the rotated template canvas.
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+For each axis of length n, the returned position is corner + n//2, half a pixel
+after the true centre on even axes. Recover the corner with position - n//2
+(e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+
 ## 詳しい使い方ガイド
 
 - [matching_registration ファミリ ガイド](../guides/matching_registration.md)

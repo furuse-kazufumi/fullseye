@@ -40,6 +40,12 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 空の入力(``vol`` が 0 要素)は ValueError。
 
+整数ピークの規約。 / For the integer peak (before optional subvoxel refinement):
+軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半ボクセル後ろ。
+For each axis of length n, the returned position is corner + n//2, half a voxel
+after the true centre on even axes. Recover the corner with position - n//2
+and the true centre with corner + (n-1)/2.
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。

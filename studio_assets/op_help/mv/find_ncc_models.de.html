@@ -9,6 +9,8 @@
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
 <p><code style="color:#22d3bf">model</code> がモデルのリストなら全モデルを探し、各一致に <code style="color:#22d3bf">model</code>(リストの添字)を付けてスコアの順に並べ、<code style="color:#22d3bf">min_distance</code> より近い一致は強い方だけ残す。一致が無いと <code style="color:#22d3bf">matches</code> が空で <code style="color:#22d3bf">num</code> が 0 を返す(理由: 見つからないのは正常な結果)。空の入力(<code style="color:#22d3bf">model</code> のリストが 0 要素)は ValueError。</p>
 <p><code style="color:#22d3bf">model</code> が 1 つのときは <code style="color:#22d3bf">min_distance</code> を共通検索核へ渡す旧入口のまま。</p>
+<p>既定の原点の規約(教示点があればその位置)。 / With the default model origin:</p>
+<p>軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。For each axis of length n, the returned position is corner + n//2, half a pixel after the true centre on even axes. Recover the corner with position - n//2 (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">Leitfaden zur Familie machine_vision_classics</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

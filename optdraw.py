@@ -54,6 +54,7 @@ import xml.etree.ElementTree as ET
 from safe_xml import effective_limit, safe_xml_parse
 
 import numpy as np
+from argcheck import result_dict_error
 
 import raytrace as RT
 
@@ -779,8 +780,9 @@ def vision_setup_drawing(layout, view="both", barrel_diameter_mm=30.0, body_mm=4
     """
     op = "vision_setup_drawing"
     if not isinstance(layout, dict) or layout.get("kind") != "layout":
-        raise ValueError("%s: expected the dict returned by optscene.vision_layout(), got %r"
-                         % (op, type(layout).__name__))
+        raise ValueError(result_dict_error(layout,
+            '%s: expected the dict returned by vision_layout() with kind="layout"' % op,
+            unpack="'vision_layout', sensor, lens, lights"))
     if view not in ("side", "top", "both"):
         raise ValueError("%s: view must be 'side', 'top' or 'both', got %r" % (op, view))
     bd = _num(barrel_diameter_mm, "barrel_diameter_mm", op, positive=True)

@@ -77,6 +77,7 @@ import math
 
 import numpy as np
 from argcheck import positive_as_float as _positive
+from argcheck import result_dict_error
 
 __all__ = [
     "course_crank", "course_s_curve", "course_turnaround", "course_slope", "course_intersection",
@@ -263,7 +264,9 @@ def _contains_winding(poly, pts) -> np.ndarray:
 def _iter_polygons(course, op: str):
     """要素なら [polygon]、配置なら各要素の polygon(bounds つき)。"""
     if not isinstance(course, dict):
-        raise ValueError("%s: course must be a dict from course_* / course_layout" % op)
+        raise ValueError(result_dict_error(course,
+            '%s: course must be a dict from course_* / course_layout' % op,
+            unpack="'course_road'"))
     if course.get("kind") == "layout":
         els = course.get("elements")
         if not isinstance(els, list) or not els:

@@ -332,6 +332,24 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "", *, noti
     return ev
 
 
+_CLIP_ROUNDOFF = 4 * np.finfo(np.float64).eps
+
+
+def _warn_clipped(x, op, remedy, *, lo=0.0, hi=1.0, channel_axis=None, limits=None):
+    """Report material input clipping. / 丸め誤差を超える入力クリップを通知する。"""
+    if not x.size:
+        return
+    low, high = (x.min(), x.max()) if limits is None else limits
+    tol = _CLIP_ROUNDOFF * max(1.0, abs(lo), abs(hi))
+    if not (low < lo - tol or high > hi + tol):
+        return
+    changed = (x < lo - tol) | (x > hi + tol)
+    if channel_axis is not None:
+        changed = changed.any(axis=channel_axis)
+    warnings.warn(f"{op}: clipped {np.count_nonzero(changed)} pixel(s) to [{lo:g}, {hi:g}] "
+                  f"(input range [{float(low)!r}, {float(high)!r}]). {remedy}", RuntimeWarning, stacklevel=3)
+
+
 def measurement_notice(name, why, why_ja):
     """Delegate after the flat backend registry has loaded. / 登録の読み込み後に知らせを出す。"""
     from fullseye.misfit import measurement

@@ -51,6 +51,7 @@ import numpy as np
 import calib
 from backend_safe import require_int_param, require_positive_finite
 from arrayform import quat_mul_wxyz as _quat_mul
+from lazy_optional import mujoco_feature
 
 __all__ = [
     "polygon_peg", "polygon_offset", "polygon_fit_check", "rotation_window", "polygon_two_point_depth",
@@ -728,11 +729,9 @@ def pegsym_scene_mjcf(peg_vertices, hole_vertices, chamfer: float = 0.5e-3, hole
 # ======================================================================================================================
 # 5. mujoco 層(facade のみ)
 def _mujoco():
-    try:
-        import mujoco
-    except ImportError as exc:
-        raise ImportError("pegsym: this function needs the optional dependency mujoco (pip install mujoco)") from exc
-    return mujoco
+    from pegsim import _mujoco as require_mujoco
+
+    return require_mujoco("pegsym")
 
 
 def pegsym_scene_build(peg_vertices, hole_vertices, **kw) -> dict:
@@ -741,7 +740,9 @@ def pegsym_scene_build(peg_vertices, hole_vertices, **kw) -> dict:
     ``peg_vertices``・``hole_vertices``・``kw``。**Raises** ImportError: mujoco が無い。"""
     mujoco = _mujoco()
     xml = pegsym_scene_mjcf(peg_vertices, hole_vertices, **kw)
-    m = mujoco.MjModel.from_xml_string(xml)
+    from pegsim import _compile_peg_scene
+
+    m = _compile_peg_scene(mujoco, xml, "pegsym_scene_build")
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
     g = mujoco.mj_name2id
@@ -915,6 +916,7 @@ def pegsym_two_point_depth_sim(scene, theta: float, tilt_dir: float = 0.0, depth
     向き ``tilt_dir`` へ、先端の中心を最狭部から深さ l)、横位置を「どの壁とも mj_geomDistance > 0 になる平行移動」が残るかで判定 ——
     平行移動は壁ごとの符号付き距離の最小を最大にするパターン探索(16 方向、歩幅を半分ずつ)。境の l を二分法で(26 段)。"""
     mujoco = _mujoco()
+    geom_distance = mujoco_feature(mujoco, "mj_geomDistance", "pegsym_two_point_depth_sim")
     m, d, ids = scene["model"], scene["data"], scene["ids"]
     W = scene["kw"].get("chamfer", 0.5e-3)
     L = scene["kw"].get("peg_length", 40.0e-3)
@@ -937,7 +939,7 @@ def pegsym_two_point_depth_sim(scene, theta: float, tilt_dir: float = 0.0, depth
 
     def min_dist(tx, ty, depth):
         place(tx, ty, depth)
-        return min(float(mujoco.mj_geomDistance(m, d, g, w, 0.01, fromto)) for w in walls)
+        return min(float(geom_distance(m, d, g, w, 0.01, fromto)) for w in walls)
 
 
     # 16 方向(傾きの向きを含む): 最小距離の稜は斜めに走るので、軸方向だけの座標降下は対角の傾きで局所解に止まる(試作で 4.9 mm ずれた)

@@ -83,6 +83,7 @@ import numpy as np
 from lazy_scipy import ndimage
 
 from arrayform import byte_table
+from backend_safe import _warn_clipped
 from metriccontract import MetricContractError
 
 
@@ -259,12 +260,17 @@ def _to_unit_float(rgb):
             f"or convert to float yourself, e.g. x / 255.0 for 8-bit data stored in a wider type"
         )
     x = x.astype(np.float64, copy=False)
-    if x.size and (np.nanmin(x) < -1e-6 or np.nanmax(x) > 1.0 + 1e-6):
-        raise MetricContractError(
-            f"sRGB values must lie in [0, 1] (or be one of the integer dtypes "
-            f"{_UNIT_INT_NAMES}), got "
-            f"[{float(np.nanmin(x)):.6g}, {float(np.nanmax(x)):.6g}]"
-        )
+    if x.size:
+        lo, hi = np.nanmin(x), np.nanmax(x)
+        if lo > 0.0 and hi <= 1.0:
+            return x
+        if lo < -1e-6 or hi > 1.0 + 1e-6:
+            raise MetricContractError(
+                f"sRGB values must lie in [0, 1] (or be one of the integer dtypes "
+                f"{_UNIT_INT_NAMES}), got [{lo:.6g}, {hi:.6g}]"
+            )
+        _warn_clipped(x, "sRGB input", "Scale the input to [0, 1] before converting or comparing.",
+                      channel_axis=-1 if x.ndim and x.shape[-1] == 3 else None, limits=(lo, hi))
     return np.clip(x, 0.0, 1.0)
 
 
@@ -303,12 +309,18 @@ def linear_to_srgb(lin):
     x = np.asarray(lin, dtype=np.float64)
     if x.size and not np.all(np.isfinite(x)):
         raise MetricContractError("linear RGB must be finite (NaN/Inf has no sRGB encoding)")
-    if x.size and (np.min(x) < -1e-6 or np.max(x) > 1.0 + 1e-6):
-        raise MetricContractError(
-            f"linear RGB values must lie in [0, 1], got [{float(np.min(x)):.6g}, {float(np.max(x)):.6g}]; "
-            "tone-map or expose HDR values first, or np.clip explicitly if out-of-gamut "
-            "clipping is what you want"
-        )
+    if x.size:
+        lo, hi = x.min(), x.max()
+        if lo > 0.0 and hi <= 1.0:
+            return _elementwise_transfer("linear_to_srgb", x)
+        if lo < -1e-6 or hi > 1.0 + 1e-6:
+            raise MetricContractError(
+                f"linear RGB values must lie in [0, 1], got [{lo:.6g}, {hi:.6g}]; "
+                "tone-map or expose HDR values first, or np.clip explicitly if out-of-gamut "
+                "clipping is what you want"
+            )
+        _warn_clipped(x, "linear_to_srgb", "Tone-map the input or clip explicitly before converting.",
+                      channel_axis=-1 if x.ndim and x.shape[-1] == 3 else None, limits=(lo, hi))
     return _elementwise_transfer("linear_to_srgb", np.clip(x, 0.0, 1.0))
 
 
@@ -1148,8 +1160,14 @@ def ncd(a, b, compressor="lzma", levels=None, data_range=None, symmetric=True):
         lo = min(float(a.min()), float(b.min()))
         scale = (int(levels) - 1) / dr
         dt = np.uint8 if levels <= 256 else np.uint16
-        a = np.clip(np.round((a.astype(np.float64) - lo) * scale), 0, levels - 1).astype(dt)
-        b = np.clip(np.round((b.astype(np.float64) - lo) * scale), 0, levels - 1).astype(dt)
+
+        def quantize(image, name):
+            q = np.round((image.astype(np.float64) - lo) * scale)
+            _warn_clipped(q, f"ncd (quantized {name})", "Use a data_range at least as wide as the joint input span.",
+                          hi=float(levels - 1))
+            return np.clip(q, 0, levels - 1).astype(dt)
+
+        a, b = quantize(a, "a"), quantize(b, "b")
     elif levels is not None:
         raise MetricContractError(
             f"levels= only applies to float input; {a.dtype} is already quantised"

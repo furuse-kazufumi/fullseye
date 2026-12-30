@@ -108,6 +108,7 @@ from __future__ import annotations
 from math import comb
 
 import numpy as np
+from argcheck import result_dict_error
 
 import arrayguard as _arrayguard
 from argcheck import count_in as _count
@@ -765,9 +766,9 @@ def complex_steerable_reconstruct(decomposition) -> np.ndarray:
     plausible from the wrong frame size."""
     op = "complex_steerable_reconstruct"
     if not isinstance(decomposition, dict):
-        raise ValueError("%s: expected the dict returned by "
-                         "complex_steerable_decompose, got %r"
-                         % (op, type(decomposition).__name__))
+        raise ValueError(result_dict_error(decomposition,
+            '%s: expected the dict returned by complex_steerable_decompose, got %r'
+            % (op, type(decomposition).__name__)))
     for k in ("bands", "shape", "scales", "orientations"):
         if k not in decomposition:
             raise ValueError("%s: decomposition is missing the %r key" % (op, k))

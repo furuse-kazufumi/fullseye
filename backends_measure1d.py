@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
+from backend_safe import _warn_clipped
 
 gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
@@ -89,6 +90,7 @@ def _as_image(v):
                              "(divide a 0..255 image by 255, or pass the integer array)"
                              % float(fin.max()))
     x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
+    _warn_clipped(x, "measure1d", "Scale the image to [0, 1] before measuring.")
     return np.clip(x, 0.0, 1.0)
 
 

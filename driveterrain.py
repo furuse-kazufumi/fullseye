@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import result_dict_error
 
 __all__ = [
     "perlin2", "fbm_params", "fbm_height", "fbm_gradient", "radial_periodogram", "spectral_slope",
@@ -219,7 +220,9 @@ _CHUNK = 4096
 
 def _course_polys(course) -> list:
     if not isinstance(course, dict):
-        raise ValueError("course must be a dict from course_* / course_layout")
+        raise ValueError(result_dict_error(course,
+            'course must be a dict from course_* / course_layout',
+            unpack="'course_road'"))
     if course.get("kind") == "layout":
         els = course.get("elements") or []
     else:

@@ -48,6 +48,7 @@ import math
 import numpy as np
 from backend_safe import require_finite, require_int_param
 from argcheck import positive_or_zero as _pos
+from backend_safe import _warn_clipped
 
 __all__ = [
     "preston_pressure_kernel", "preston_removal_map", "preston_track_profile", "wipe_band_width", "raster_wipe_area",
@@ -491,6 +492,7 @@ def wipe_coverage(image, res: float, threshold="otsu", coat=None, optical_depth:
     r_ = _pos(res, "res", op)
     import detect
     min_area = require_int_param(min_area, "min_area", op, minimum=1)
+    _warn_clipped(im, op, "Scale the image to [0, 1] before measuring coverage.")
     objs = detect.segment_objects(np.clip(im, 0.0, 1.0), threshold=threshold, min_area=min_area)
     mask = np.zeros(im.shape, bool)
     for o in objs:

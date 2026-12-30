@@ -112,7 +112,10 @@ def _as_image(v):
         x = x.mean(-1)
     if x.ndim != 2 or x.size == 0:
         return None
+    from backend_safe import _warn_clipped
+
     x = np.nan_to_num(x, nan=0.0, posinf=1.0, neginf=0.0)
+    _warn_clipped(x, "subpixel feature measurement", "Scale the image to [0, 1] before measuring.")
     return np.clip(x, 0.0, 1.0)
 
 

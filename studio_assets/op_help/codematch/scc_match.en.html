@@ -14,6 +14,7 @@
 <p style="margin:2px 0 2px 12px">• 採点できる位置が 1 つも無ければ ValueError。</p>
 <p><code style="color:#22d3bf">min_mask_fraction=None</code>(既定)は、<b>無相関の位置で期待される使用率</b>に <code style="color:#22d3bf">z_mask</code> 標準偏差を足した値を床にする。無相関なら増分符号は半々で一致するので、基本マスクの使用率の期待値は 1/2、拡張マスクは 4 要素の群で <code style="color:#22d3bf">(1/2)^4 + 4 (1/2)^4 = 5/16</code>。標準偏差は群を独立な試行とみた 2 項分布の値。★この床が無いと、SCC は「たまたま符号の合った画素だけ」を選んだ偽の位置で相関が 1 近くまで上がり、NCC より先に壊れる(選択の偏り。PoC で実測)。この床は論文の式には無く、論文の統計モデル(無相関で 0.5)から足した fail-closed。</p>
 <p>返り: <code style="color:#22d3bf">row</code> / <code style="color:#22d3bf">col</code>、<code style="color:#22d3bf">score</code>、<code style="color:#22d3bf">mask_fraction</code>(最良位置で使った画素の割合)、<code style="color:#22d3bf">mask</code>(最良位置のマスク、テンプレートと同じ形)、<code style="color:#22d3bf">score_map</code>、<code style="color:#22d3bf">valid_map</code>、<code style="color:#22d3bf">mask_fraction_map</code>、<code style="color:#22d3bf">refusal_margin</code>(テンプレートの組の余裕)。</p>
+<p>軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。For each axis of length n, the returned position is corner + n//2, half a pixel after the true centre on even axes. Recover the corner with position - n//2 (e.g. row - h//2) and the true centre with corner + (n-1)/2.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecodematch:robust_code_matching">robust_code_matching family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

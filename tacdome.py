@@ -46,6 +46,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 
 __all__ = [
     "powerlaw_linear_contact", "largedef_correction", "largedef_radius_ratio", "largedef_universal_correction",
@@ -117,7 +118,9 @@ def _check_p(p):
 def _check_lin(lin):
     keys = ("p", "n", "C", "D", "Estar", "shape")
     if not isinstance(lin, dict) or not all(k in lin for k in keys):
-        raise ValueError("tacdome: lin must be the dict from powerlaw_linear_contact()")
+        raise ValueError(result_dict_error(lin,
+            'tacdome: lin must be the dict from powerlaw_linear_contact()',
+            unpack="'powerlaw_linear_contact', shape, size, Estar"))
     return lin
 
 

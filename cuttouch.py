@@ -66,6 +66,7 @@ import pegtactile as PT
 import tacsim as T
 import tacslip as S
 import tactorque as TQ
+from argcheck import result_dict_error
 
 __all__ = ["torsion_partial_slip", "knife_load_from_pads", "toughness_from_pads"]
 
@@ -265,7 +266,9 @@ def _read_keys(rd, name, op):
     ``torsion_no_slip`` に残す。ここでは常に無滑りの値から始める(二重に直さない)。``torsion_model`` の無い dict(閉形式の荷重・0.4.0 の
     読み)は ``torsion`` を無滑りの読みとして扱う。"""
     if not isinstance(rd, dict) or not all(k in rd for k in ("P", "q", "torsion")):
-        raise ValueError("%s: %s must be the dict from pegtactile.pad_tactile_read (needs P, q, torsion)" % (op, name))
+        raise ValueError(result_dict_error(rd,
+            '%s: %s must be the dict from pegtactile.pad_tactile_read (needs P, q, torsion)' % (op, name),
+            unpack="'pad_tactile_read', frame, pad"))
     q = np.asarray(rd["q"], np.float64).reshape(-1)
     model = rd.get("torsion_model", "no_slip")
     if model == "partial_slip":

@@ -152,6 +152,7 @@ import os
 import re
 
 import numpy as np
+from argcheck import result_dict_error
 
 from backend_safe import require_int_param
 import defs_io
@@ -1837,7 +1838,9 @@ def _config_diff(base, other, name, number, op):
 
 def _check_prescription(p, op):
     if not isinstance(p, dict) or "system" not in p or "fields" not in p or "wavelengths" not in p:
-        raise ValueError("%s: expected the dict returned by lens_file_read(), got %r" % (op, type(p).__name__))
+        raise ValueError(result_dict_error(p,
+            '%s: expected the dict returned by lens_file_read(), got %r' % (op, type(p).__name__),
+            unpack="'lens_file_read'", keys=("system", "fields", "wavelengths")))
     return p
 
 

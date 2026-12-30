@@ -126,6 +126,12 @@ def find_shape_model_3d(model, image, min_score=0.5):
     「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] One-axis view sweep with NCC; no view sphere, no full 6-DoF pose.
+
+    投影テンプレートの寸法を使う。 / Use the projected template dimensions.
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     from objmodel3d import project_shape_model_3d
     from matching import _ncc_map

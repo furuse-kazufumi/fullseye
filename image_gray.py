@@ -8,6 +8,7 @@ from __future__ import annotations
 import native_kernels
 import numpy as np
 from backend_safe import empty_region_notice, measurement_notice, require_int_param
+from backend_safe import _warn_clipped
 
 
 def _img(a):
@@ -186,7 +187,11 @@ def gray_projections(image, region=None):
 
 
 def histo_2dim(image1, image2, region=None, bins=64):
-    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。範囲は ``[0, 1]``、外の画素があれば ValueError。"""
+    """2 チャネルの 2 次元ヒストグラム(histo_2dim)。
+
+    範囲は [0, 1]。許容差内で丸め誤差を超えるクリップは警告する。
+    Inputs use [0, 1]. Accepted values clipped beyond roundoff trigger a warning.
+    """
     a = _checked(image1, region, "histo_2dim")
     b = _checked(image2, None, "histo_2dim")
     if b.shape != a.shape:
@@ -195,9 +200,14 @@ def histo_2dim(image1, image2, region=None, bins=64):
             % (a.shape, b.shape)
         )
     m = _mask(region, a.shape)
-    _require_unit_range(a[m], "histo_2dim", 1e-9); _require_unit_range(b[m], "histo_2dim", 1e-9)
-    a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)          # rounding only
-    H, _, _ = np.histogram2d(a[m], b[m], bins=int(bins), range=[[0, 1], [0, 1]])
+    a, b = a[m], b[m]
+    _require_unit_range(a, "histo_2dim", 1e-9)
+    _require_unit_range(b, "histo_2dim", 1e-9)
+    remedy = "Scale both inputs to [0, 1] before measuring the histogram."
+    _warn_clipped(a, "histo_2dim (image1)", remedy)
+    _warn_clipped(b, "histo_2dim (image2)", remedy)
+    a, b = np.clip(a, 0.0, 1.0), np.clip(b, 0.0, 1.0)
+    H, _, _ = np.histogram2d(a, b, bins=int(bins), range=[[0, 1], [0, 1]])
     return H
 
 

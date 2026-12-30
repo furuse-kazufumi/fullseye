@@ -54,6 +54,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import result_dict_error
 from backend_safe import require_finite, require_int_param
 from lazy_optional import lazy_attribute
 
@@ -694,7 +695,8 @@ def mesh_select_lod(lod, distance, focal_px, pixel_tolerance=0.5, use="max_error
     ``"rms_error"``. Level 0 (the input) is chosen when nothing else fits.
     """
     if not isinstance(lod, dict) or "levels" not in lod:
-        raise ValueError("expected the dict returned by mesh_lod_chain()")
+        raise ValueError(result_dict_error(lod,
+            'expected the dict returned by mesh_lod_chain()'))
     d = _num(distance, "distance", positive=True)
     f = _num(focal_px, "focal_px", positive=True)
     tol = _num(pixel_tolerance, "pixel_tolerance", positive=True)

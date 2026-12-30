@@ -9,6 +9,9 @@ ground-truth 数値検証できる。差別化 = 検査(法線マップで微小
 honest な前提: Lambertian + 既知光源 + 影なし(N·L>0)で線形最小二乗が厳密。影(N·L<0)や
 スペキュラは線形性を破るので、頑健版(median / RANSAC over lights)が別途要る。
 """
+import math
+import warnings
+
 import numpy as np
 
 import accel_seam
@@ -151,11 +154,20 @@ def integrate_gradients(p, q):
     """勾配場 (p,q) → 高さ場 z を Frankot-Chellappa(FFT)で最小二乗積分。→ z HxW(平均0基準)。
 
     Z_hat(wx,wy) = (-j wx P_hat - j wy Q_hat) / (wx^2 + wy^2)、原点=0。周期境界前提ゆえ端に歪み。
-    ★周期境界の解は勾配の平均(直流 = 全体の傾き)を表せず、黙って 0 にする: 傾き 0.2 の平面は
-    水平に戻る。これは素の Frankot-Chellappa の性質としてそのまま残す(周期的な面で厳密に戻ること、
-    鏡像拡張した ``sfpolar.sfp_height`` の土台であることを保つため)。傾きを残したい法線は
-    :func:`integrate_normals`(平均の勾配の一次の項を足し戻す)へ。
+    周期解は平均勾配を落とす。平均勾配の大きさが平均を除いた勾配の RMS の 10% を
+    超えると警告する。傾きは中心化した座標で一次の項を足せば戻せる。
+
+    The periodic solution drops the mean slope. A warning reports it if its
+    magnitude exceeds 10% of the RMS mean-free input gradient. To restore the
+    plane, add ``p.mean()*(x - x.mean()) + q.mean()*(y - y.mean())``, with
+    column and row coordinates ``x`` and ``y``, respectively. For normal maps,
+    :func:`integrate_normals` adds the plane itself.
     """
+    return _periodic_integral(p, q, report_mean=True)
+
+
+def _periodic_integral(p, q, *, report_mean=False):
+    """Integrate the periodic component. / 周期成分を積分する。"""
     p = np.asarray(p, float)
     q = np.asarray(q, float)
     H, W = p.shape
@@ -163,6 +175,19 @@ def integrate_gradients(p, q):
     wx = (2.0 * np.pi * np.fft.fftfreq(W))[None, :]
     P = np.fft.fft2(p)
     Q = np.fft.fft2(q)
+    if report_mean:
+        pm, qm = P[0, 0].real / p.size, Q[0, 0].real / q.size
+        mean = math.hypot(pm, qm)
+        if mean:
+            # RMS² = mean² + AC RMS² / 全勾配の二乗平均から平均成分を分ける。
+            pf, qf = p.ravel(), q.ravel()
+            energy = float(pf @ pf) / p.size + float(qf @ qf) / q.size
+            rms_ac = math.sqrt(max(energy - mean * mean, 0.0))
+            if mean > 0.1 * rms_ac:
+                warnings.warn(f"integrate_gradients: dropped mean gradient ({pm:.6g}, {qm:.6g}); "
+                              "its magnitude exceeds 10% of the RMS mean-free gradient. To restore "
+                              "the slope, add p.mean()*(x - x.mean()) + q.mean()*(y - y.mean()) "
+                              "using column x and row y coordinates.", RuntimeWarning, stacklevel=3)
     denom = wx ** 2 + wy ** 2
     denom[0, 0] = 1.0
     Z = (-1j * wx * P - 1j * wy * Q) / denom
@@ -233,7 +258,7 @@ def integrate_normals(normals, mask=None):
     if mask is not None or n_steep:
         p = np.where(keep, p, 0.0)
         q = np.where(keep, q, 0.0)
-    z = integrate_gradients(p, q)
+    z = _periodic_integral(p, q)
     H, W = z.shape
     pm, qm = float(np.mean(p)), float(np.mean(q))
     x = np.arange(W, dtype=np.float64) - (W - 1) / 2.0

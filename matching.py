@@ -438,6 +438,14 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
 
     最良候補の従来キーに、スコア降順の ``matches`` を加えて返す。
     モデルまたは画像に NaN、無限大があれば ``FsValueError`` を送出する。
+
+    既定の原点の規約(教示点があればその位置)。 / With the default model origin:
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    With subpixel interpolation the same reference point can have fractional coordinates.
+    サブピクセル補間時は同じ基準点を小数で返す。
     """
     unsupported = {"angle_start": angle_start, "angle_extent": angle_extent,
                    "num_levels": num_levels}
@@ -498,7 +506,13 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
 
 
 def best_match(template, image) -> dict:
-    """SSD(二乗差)最小位置を返す(best_match)。"""
+    """SSD(二乗差)最小位置を返す(best_match)。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     t = _f(template)
     img = _f(image)
     H, W = img.shape
@@ -523,7 +537,13 @@ def best_match(template, image) -> dict:
 
 
 def exhaustive_match(template, image) -> dict:
-    """全探索 NCC の最良一致(find_ncc_model と同核、error=1-score も返す)。"""
+    """全探索 NCC の最良一致(find_ncc_model と同核、error=1-score も返す)。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
+    """
     r = find_ncc_model(create_ncc_model(template), image, min_score=-1.0)
     r["error"] = 1.0 - r["score"]
     return r
@@ -941,6 +961,11 @@ def ncc_locate_ex(template, image, min_overlap: float = 0.75, ambiguity: float =
 
     Raises:
         FsValueError: ``ncc_map_partial`` と同じ。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     t = _validate_template_2d(template)
     mo = _validate_min_overlap(min_overlap)
@@ -1094,6 +1119,11 @@ def shape_locate_fine(template, image, step_deg: float = 5.0, refine: bool = Tru
     Raises:
         FsValueError: テンプレートが空・非 2 次元・非有限、画像が非 2 次元または非有限、
             ``step_deg`` が正の有限値でない、``angle_range`` が ``lo < hi`` の有限値でない。
+
+    軸長 n ごとに、角 + n//2 を返す。偶数軸では真の中心より半画素後ろ。
+    For each axis of length n, the returned position is corner + n//2, half a pixel
+    after the true centre on even axes. Recover the corner with position - n//2
+    (e.g. row - h//2) and the true centre with corner + (n-1)/2 (e.g. (h-1)/2 for the row offset).
     """
     t = _validate_template_2d(template)
     img = _f(image)

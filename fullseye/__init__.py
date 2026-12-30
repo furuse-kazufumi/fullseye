@@ -1795,9 +1795,8 @@ def _namespace_attr_hint(name, namespace):
             return backend
         row = _api._shipped_index().get(name) or {}
         if row.get("tier") == "ledger":
-            return ("%r is a typed-ledger operator, not a 2-D operator: use "
-                    "fullseye.ledger.%s or fullseye.op_run(%r, <inputs>); "
-                    "search with fullseye.op_find(%r)" % (name, name, name, name))
+            return ("%r is a typed-ledger operator. Call it through fullseye.ledger.%s. %s"
+                    % (name, name, _api._ledger_run_help(name)))
         near = _api.near_op_names(name)
         suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
         return ("%r is not a 2-D operator; search with fullseye.op_find(%r)%s" %
@@ -1836,8 +1835,7 @@ def _op_attr_hint(name):
             return hint
         row = _api._shipped_index().get(name) or {}
         if row.get("tier") == "ledger":
-            return ("%r is a typed-ledger operator: run it with fullseye.op_run(%r, <inputs>); "
-                    "fullseye.op_assist(%r) shows its inputs and parameters" % (name, name, name))
+            return "%r is a typed-ledger operator. %s" % (name, _api._ledger_run_help(name))
         near = _api.near_op_names(name)
         if near:
             return "did you mean %s?" % ", ".join(repr(x) for x in near)

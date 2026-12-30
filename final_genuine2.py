@@ -8,6 +8,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+from backend_safe import _warn_clipped
 
 
 def _img(a):
@@ -54,8 +55,17 @@ def radial_distortion_self_calibration(line_points, cx, cy, kappa_range=(-1e-4, 
 
 def radiometric_self_calibration(images, exposures):
     """異なる露光の画像群からカメラ応答関数(逆応答 LUT)を推定
-    (radiometric_self_calibration)。Debevec 風の相互性拘束の簡易版。"""
-    imgs = [np.clip(_img(im), 0, 1) for im in images]
+    (radiometric_self_calibration)。Debevec 風の相互性拘束の簡易版。
+
+    [0, 1] 外の画素は警告の上でクリップする。 / Materially out-of-range
+    pixels warn before clipping to [0, 1].
+    """
+    imgs = []
+    for i, im in enumerate(images):
+        x = _img(im)
+        _warn_clipped(x, f"radiometric_self_calibration (image {i})",
+                      "Scale all exposures to [0, 1] with a common intensity scale.")
+        imgs.append(np.clip(x, 0, 1))
     exp = np.asarray(exposures, float)
     # 各露光比での輝度対応から単調な応答 g を最小二乗推定(256 レベル)
     L = 256

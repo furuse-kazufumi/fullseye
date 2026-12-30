@@ -69,6 +69,7 @@ from __future__ import annotations
 
 import numpy as np
 from lazy_scipy import ndimage
+from backend_safe import _warn_clipped
 
 __all__ = [
     "warp_by_field",
@@ -97,7 +98,7 @@ def _finite(x, fill: float = 0.0) -> np.ndarray:
                          nan=fill, posinf=1.0, neginf=0.0)
 
 
-def _image(v) -> np.ndarray:
+def _image(v, op=None, name=None, remedy=None) -> np.ndarray:
     """Finite 2-D float64 image in [0,1] with at least one pixel (fail-soft)."""
     x = _finite(v)
     if x.ndim == 3:                      # accidental colour -> luma
@@ -108,6 +109,17 @@ def _image(v) -> np.ndarray:
         x = np.atleast_2d(x)
     if x.size == 0 or x.shape[0] == 0 or x.shape[1] == 0:
         return np.zeros((1, 1), np.float64)
+    if op is None:
+        return np.clip(x, 0.0, 1.0)
+    return _clip_image(x, op, name, remedy)
+
+
+def _clip_image(x, op, name, remedy, channel_axis=None):
+    """Keep clip semantics and report saturation. / クリップの値を保ち、飽和を通知する。"""
+    lo, hi = x.min(), x.max()
+    if lo > 0.0 and hi <= 1.0:
+        return x
+    _warn_clipped(x, f"{op} ({name})", remedy, limits=(lo, hi), channel_axis=channel_axis)
     return np.clip(x, 0.0, 1.0)
 
 
@@ -210,7 +222,8 @@ def warp_by_field(img, fx, fy):
         a = a.reshape(1, -1)
     if a.size == 0 or a.shape[0] == 0 or a.shape[1] == 0:
         return np.zeros((1, 1), np.float64)
-    a = np.clip(a, 0.0, 1.0)
+    a = _clip_image(a, "warp_by_field", "img", "Scale the image to [0, 1] before warping.",
+                    channel_axis=-1 if a.ndim == 3 else None)
     shape = (a.shape[0], a.shape[1])
     FX = _field(fx, shape)
     FY = _field(fy, shape)
@@ -273,8 +286,9 @@ def demons_register(fixed, moving, iters: int = 50, sigma: float = 1.5,
     smoothed field typically under-shoots a large uniform translation, since the
     force only exists where the fixed image has structure.
     """
-    F = _image(fixed)
-    M = _image(moving)
+    remedy = "Scale both images to [0, 1] with the same intensity scale before registering."
+    F = _image(fixed, "demons_register", "fixed", remedy)
+    M = _image(moving, "demons_register", "moving", remedy)
     if M.shape != F.shape:
         M = _resample_to(M, F.shape)
     n = int(_scalar(iters, 0.0, 0.0, 1e6))
@@ -337,9 +351,13 @@ def residual_ssd(a, b) -> float:
     ``residual_ssd(moving, fixed)``. Shapes are matched fail-soft by resampling
     the second image onto the first's grid. Note: both inputs are coerced through
     ``_image`` first (colour reduced to luma, values clipped to [0, 1]), so the SSD
-    is measured on that normalised domain, not on raw out-of-range pixel values."""
-    A = _image(a)
-    B = _image(b)
+    is measured on that normalised domain, not on raw out-of-range pixel values.
+    範囲外の画素は警告する。 / A warning reports material clipping. For raw
+    same-shape data use ``imgmetrics.mse(a, b) * np.size(a)`` for the raw SSD.
+    """
+    remedy = "Scale both images together, or use imgmetrics.mse(a, b) * np.size(a) for raw same-shape SSD."
+    A = _image(a, "residual_ssd", "a", remedy)
+    B = _image(b, "residual_ssd", "b", remedy)
     if A.shape != B.shape:
         B = _resample_to(B, A.shape)
     return float(np.sum((A - B) ** 2))

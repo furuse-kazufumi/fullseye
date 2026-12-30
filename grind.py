@@ -688,6 +688,9 @@ def particle_image_d50(image, pitch: float, basis: str = "volume", threshold: fl
     nlab = int(lab.max())
     if nlab < 1:
         raise ValueError("no particle above the threshold")
+    from backend_safe import _warn_clipped
+
+    _warn_clipped(img, "particle_image_d50", "Pass fractional pixel coverage in [0, 1].")
     area_px = np.bincount(lab.ravel(), weights=np.clip(img, 0, 1).ravel(), minlength=nlab + 1)[1:]
     H, W = img.shape
     edge = np.zeros(nlab + 1, bool)

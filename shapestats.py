@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
+from argcheck import result_dict_error
 
 __all__ = [
     "shape_synth_family", "shape_perturb",
@@ -385,8 +386,9 @@ def shape_pca(shapes, n_components: int = 0, align: bool = True):
 
 def _as_model(model):
     if not isinstance(model, dict) or not all(k in model for k in MODEL_KEYS):
-        raise ValueError("model must be a dict from shape_pca (keys %s)"
-                         % (", ".join(MODEL_KEYS),))
+        raise ValueError(result_dict_error(model,
+            'model must be a dict from shape_pca (keys %s)' % (', '.join(MODEL_KEYS),),
+            unpack="'shape_pca', shapes"))
     return model
 
 

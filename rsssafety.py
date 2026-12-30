@@ -82,6 +82,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from argcheck import finite_number_loose as _finite, nonneg_loose as _nonneg, positive_loose as _positive
+from argcheck import result_dict_error
 
 __all__ = [
     "rss_params", "rss_stopping_distance",
@@ -100,7 +101,9 @@ _PARAM_KEYS = ("rho", "accel_max", "brake_min", "brake_max", "brake_min_correct"
 def _check_params(p, op: str) -> Dict[str, Optional[float]]:
     """``rss_params`` が返した形の dict を検査して正規化した copy を返す(欠け・余りのキーは拒否)。"""
     if not isinstance(p, dict):
-        raise ValueError("%s: params must be a dict from rss_params(), got %r" % (op, type(p).__name__))
+        raise ValueError(result_dict_error(p,
+            '%s: params must be a dict from rss_params(), got %r' % (op, type(p).__name__),
+            unpack="'rss_params'"))
     missing = [k for k in _PARAM_KEYS if k not in p]
     extra = [k for k in p if k not in _PARAM_KEYS]
     if missing or extra:
