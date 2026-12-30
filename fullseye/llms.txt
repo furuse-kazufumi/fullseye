@@ -51,7 +51,7 @@ fullseye has gaussian
 
 **Expected**  Search returns matches across the operator tiers. It matches part of an operator name, HALCON name or category, so search for one English word. Names use HALCON-style spellings such as `sub_pix` for subpixel. Use `fullseye ops --data-kind region` to filter by input data kind. The `has` command takes the exact operator name and shows its input and output data kinds and how to call it. A data kind tells you what a value is, such as an image, a region or a table, and an operator's data kinds tell you what it takes and gives back.
 
-**If it differs**  Zero matches does not mean the operator is absent. Apart from showing, reading and saving a picture, Japanese finds nothing here and phrases rarely match: try one English word, or describe the task with `fullseye-rag search "remove noise"`, which also takes Japanese. Check the required backend and match each output data kind to the next input data kind.
+**If it differs**  Zero matches does not mean the operator is absent. Apart from showing, reading and saving a picture, Japanese and phrases rarely match a name. The command then lists the five functions closest in meaning. `fullseye search "remove noise"` goes there directly and also takes Japanese; `fullseye-rag search "remove noise"` adds filters and more rows. Check the required backend and match each output data kind to the next input data kind.
 
 ### Run an image pipeline
 

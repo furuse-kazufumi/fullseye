@@ -67,6 +67,8 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - A measurement of an empty region, or one that is not defined, says so once per line of your program and names what to check. The stand-in values are
   the same. The [known issues](docs/KNOWN_ISSUES.md) list them; 2.0.0 is planned to raise an error there.
 - The help gives the units of contour lengths and other dimensions, and says what the circle results are divided by.
+- `fullseye ops --search "remove noise"` ended with "0 ops match" when no name matched. It now goes on with up to five functions close in meaning and how
+  to call them. The new command `fullseye search <words>` goes there directly, in ja, en, zh, tw, ko, de or hi. Searches that match a name are the same.
 - The result windows show a text with a very long line soon. A line of 1 MB took a minute or more. Copies and saved files hold the line as it was.
 - On a chart whose axis covers a narrow range far from zero, the numbers at the ticks can be told apart. They were all the same.
 - A picture of real numbers shown without limits goes from 0 to 1. It was read as 0 to 255 and looked black.
@@ -78,8 +80,10 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 Each line gives the reason and one measured example, 1.4.1 → 1.4.2.
 
 - `mc_sequential_mean`: it looked at the data many times and used the limit for a single look, so its 95% interval missed too often. Normal samples in
-  batches of 2, tolerance 0.4: the interval held the true mean in 88% → 98% of 400 runs, with 21 → 83 samples on average. The built-in `"pi"` example at
-  tolerance 0.01 now takes 606,208 samples, before 106,496. For your own sampler the result labels the coverage as approximate.
+  batches of 2, tolerance 0.4: the interval held the true mean in 88% → 98% of 400 runs, with 21 → 83 samples on average. For the
+  same width it can need several times as many samples: the built-in `"pi"` example at tolerance 0.01 went from 106,496 to 606,208 samples, about
+  3 → 11 ms. If one sample is costly, set `max_samples`. When it is reached the call raises an error, or returns the running values with
+  `on_fail="record"`. For your own sampler the result labels the coverage as approximate.
 - `pod_decision_tradeoff`: `a90_95` used a limit for large samples. With 12 parts the 95% bound held in 82.5% → 95% of 400 runs, and its distance above
   `a90` grew from 0.15 to 0.29. With 128 parts: 90.8% → 94.3%, 0.050 → 0.057. Data with censored responses keeps the approximate bound and says so.
 - `distance_line_line`: two almost parallel lines in 2-D were taken as parallel. Lines through (0, 0) and (0, 1) with directions (1, 0) and (1, 1e-10) cross:

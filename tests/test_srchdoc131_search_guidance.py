@@ -76,7 +76,7 @@ def test_search_step_says_name_search_wants_one_english_word(first_run):
 
 
 def test_search_step_claims_hold_for_the_cli():
-    # "Japanese finds nothing here and phrases rarely match: try one English word"
+    # "Japanese and phrases rarely match a name"; the answer by meaning follows the count
     assert "--- 0 ops match ---" in _run("-m", "fullseye", "ops", "--search", "テレセントリック")
     assert "--- 0 ops match ---" in _run("-m", "fullseye", "ops", "--search", "telecentric lens")
     hits = re.search(r"--- (\d+) ops match ---", _run("-m", "fullseye", "ops", "--search", "telecentric"))

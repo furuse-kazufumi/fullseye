@@ -6,6 +6,7 @@ without re-reading the source. Discover and invoke everything from here:
     py -3.11 imgevolve.py ops                    # list every implemented operator
     py -3.11 imgevolve.py ops --search edge      # search by name / halcon / category
     py -3.11 imgevolve.py ops --data-kind region  # filter by input data kind
+    py -3.11 imgevolve.py search "remove noise"  # say what you want to do (ja/en/zh/tw/ko/de/hi)
     py -3.11 imgevolve.py has gauss_filter       # is a HALCON op implemented? how to call it
     py -3.11 imgevolve.py apply gauss_filter in.png out.png --a 0.6
     py -3.11 imgevolve.py apply add_image a.png out.png --input2 b.png   # n-ary op (two inputs)
@@ -24,9 +25,9 @@ without re-reading the source. Discover and invoke everything from here:
     py -3.11 imgevolve.py synth in.png out.png   # learn a texture -> synthesise a similar image
     py -3.11 imgevolve.py synth in.png out.png --method patch --size 320x320
 
-Sorts: image (gray H*W [0,1]) / color (H*W*3 RGB) / region (binary) / feature
+Data kinds: image (gray H*W [0,1]) / color (H*W*3 RGB) / region (binary) / feature
 (scalar) / contour (XLD) / volume (3-D). `apply` loads the input to match the
-op's in_sort and serialises the output by its out_sort (feature -> printed,
+op's input data kind and serialises the output by its output data kind (feature -> printed,
 contour -> point count + optional raster).
 """
 from __future__ import annotations
@@ -349,6 +350,42 @@ def _where(a):
 
 
 # ---- subcommands ----------------------------------------------------------- #
+def _print_by_meaning(query, *, data_kind="", names=None, no_name_match=False):
+    """意味の近い機能を 5 件、呼び方つきで出す。出した件数を返す。 / Print up to five functions close in meaning, with their calls.
+
+    ``ops --search`` で名前が 1 件も当たらない時と ``search`` は、どちらもここを通る。
+    ``names`` を渡すと、その名前だけに絞る(``--image-only``)。
+    """
+    from fullseye.opsearch import detect_lang, search_ops
+    ja = detect_lang(query) == "ja"
+    found = search_ops(query, 5 if names is None else 50, in_kind=data_kind or None)["ops"]
+    found = [o for o in found if names is None or o["name"] in names][:5]
+    if not found:
+        print("意味の近い機能も見つかりません。別の言葉で探してください。" if ja else
+              "No function close in meaning either. Try other words.")
+        return 0
+    if no_name_match:
+        print("名前では一致なし。意味の近い機能:" if ja else "No name matches. Functions close in meaning:")
+    else:
+        print("意味の近い機能:" if ja else "Functions close in meaning:")
+    for o in found:
+        text = " ".join((o["summary"] or "").split())
+        print("%s  %s -> %s" % (o["name"], o["in_kind"] or "-", o["out_kind"] or "-"))
+        if text:
+            print("    " + (text if len(text) <= 160 else text[:157] + "..."))
+        print("    %s" % o["next_call"])
+    print(("詳しい呼び方: %s has %s" if ja else "How to call it in full: %s has %s") % (_prog(), found[0]["name"]))
+    return len(found)
+
+
+def cmd_search(a):
+    """やりたい事の言葉で探す。 / Find functions by what they do."""
+    query = " ".join(a.query)
+    if not query.strip():
+        a.usage_error("say what you want to do, for example: search \"remove noise\"")
+    return 0 if _print_by_meaning(query) else 1
+
+
 def cmd_ops(a):
     """op の一覧。
 
@@ -413,8 +450,8 @@ def cmd_ops(a):
                  r["tier"], r["category"]))
     n_shown = len(everyday) + sum(1 for r in shown if _hit(r) and r["name"] not in everyday_names)
     print("--- %d ops match ---" % n_shown)
+    hidden = 0 if _all_tiers else sum(1 for r in ledger if _hit(r))
     if not _all_tiers:
-        hidden = sum(1 for r in ledger if _hit(r))
         if hidden:
             # The note names the step that works for THIS command line, and the count that step will print.
             # (1.3.1 as first built told an --image-only search to add --include-ledger or --search: both were no-ops.)
@@ -427,6 +464,9 @@ def cmd_ops(a):
                 step = "add --include-ledger to list all %d, or give --search <word> to look in every tier"
             print("--- %d more ops are in the typed ledger (not listed here); %s ---"
                   % (hidden, step % (n_shown + hidden)))
+    if kw.strip() and not n_shown and not hidden:
+        _print_by_meaning(a.search, data_kind=a.data_kind, no_name_match=True,
+                          names={r["name"] for r in rows} if a.image_only else None)
     return 0
 
 
@@ -1263,6 +1303,10 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
                    help="keep to the image vocabulary (registry and n-ary), also with --search / --data-kind;"
                         " not with --include-ledger / 画像の語彙(レジストリと n-ary)だけを探す・並べる")
     p.set_defaults(fn=cmd_ops)
+
+    p = sub.add_parser("search", help="find functions by what they do, in your own words (ja/en/zh/tw/ko/de/hi)")
+    p.add_argument("query", nargs="+", help="what you want to do, for example: remove noise")
+    p.set_defaults(fn=cmd_search, usage_error=p.error)
 
     p = sub.add_parser("has", help="is a HALCON op implemented + how to call it")
     p.add_argument("op")
