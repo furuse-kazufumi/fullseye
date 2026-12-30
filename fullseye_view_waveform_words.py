@@ -27,6 +27,10 @@ _ROWS = {
     "%s laid over": ("%s laid over each other", "%s 回を重ねて表示", "叠加显示 %s 次", "疊加顯示 %s 次", "%s회 겹쳐 표시", "%s überlagert", "%s superposés"),
     "latest %s of %s": ("the latest %s shown (of %s)", "最新 %s 回を表示(全 %s 回)", "显示最近 %s 次（共 %s 次）", "顯示最近 %s 次（共 %s 次）", "최근 %s회 표시(전체 %s회)",
                         "die letzten %s gezeigt (von %s)", "les %s derniers (sur %s)"),
+    "latest %s": ("the latest %s shown", "最新 %s 回を表示", "显示最近 %s 次", "顯示最近 %s 次", "최근 %s회 표시", "die letzten %s gezeigt", "les %s derniers"),
+    "about %s, %s to %s": ("about %s passes (%s to %s, depending on how they are counted)", "約 %s 回(数え方で %s〜%s)", "约 %s 次（因计数方式而异：%s～%s）",
+                           "約 %s 次（因計數方式而異：%s～%s）", "약 %s회(세는 방법에 따라 %s~%s)", "etwa %s Durchgänge (je nach Zählweise %s bis %s)",
+                           "environ %s passages (%s à %s selon le comptage)"),
     "earlier: %s at %s": ("an earlier pass reaches %s (at %s)", "前の回に %s があります(時刻 %s)", "更早的一次达到 %s（时刻 %s）", "更早的一次達到 %s（時刻 %s）",
                           "이전 회에 %s 도달(시각 %s)", "früher: %s erreicht (bei %s)", "un passage antérieur atteint %s (à %s)"),
     # why nothing was measured

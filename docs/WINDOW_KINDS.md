@@ -54,11 +54,27 @@ side counts the lines), a `.npy` or a `.wav` file. Only arrays and files are rea
 | cursors for time and level, with their difference | V, H, drag | `cursors 0.001 0.002`, `levels 0 5`, `cursors off` |
 
 At most 8 passes are laid over each other, the latest ones; the line at the foot says how many there are, and a peak in an
-earlier pass, not drawn any more, is told above the line. After a trigger the signal must go back by 6 times its noise, at most half of the way to where it usually is on
-that side, before the next one counts; ringing and strong noise are looked at once more, so that an even row stays even. A height that the line never passes leaves the
+earlier pass, not drawn any more, is told above the line. How passes are counted is told below. A height that the line never passes leaves the
 record as it is, not aligned, and the foot says so. Another record in the same window keeps what you have set as long as the line can be seen in it. Where a pixel holds many samples its lowest and highest are drawn, so a peak of one sample stays. The values, their bounds and the
 sentence below them are those of `waveform_edges` for the whole line; levels are listed for the visible time, equal
 heights with the same number and the time where each begins. Units such as V, A, Hz and s take a prefix (nA, kV), any other text stays as you wrote it. `.png` and `.svg` save what is seen, `.csv` the values.
+
+### How the trigger counts
+
+- **English**: After a pass the signal must go back by 6 times its noise, at most half of the way to where it usually is on that side; if passes then lie far too close together, half of that way is asked for, and in strong noise the mean of neighbours is looked at.
+  Not suited: a drifting base line, a sine whose size changes, ringing that comes back to the height. The foot then says "about 14 passes (13 to 15 ...)"; choose another height or a shorter record.
+- **日本語**: 1 回横切った後は、雑音の 6 倍(ただし、その側で普段いる所までの半分以下)戻るまで次を数えません。間隔が極端に詰まる時は半分まで戻ることを求め、雑音が大きい時は隣どうしの平均で見ます。
+  向かない波: 基線が揺れる波、振幅の変わる正弦、しきい値まで戻る大きな揺れ。その時は足元に「約 14 回(数え方で 13〜15)」と出ます。高さを変えるか、短い区間で見てください。
+- **简体中文**: 每次越过后，信号须回退噪声的 6 倍（不超过到该侧通常位置的一半）才计下一次。间隔过密时要求回退一半；噪声很大时改看相邻点的平均值。
+  不适合：基线漂移、幅度变化的正弦、振铃回到触发高度的波形。此时底部显示“约 14 次（因计数方式而异：13～15）”，请更换高度或缩短记录。
+- **繁體中文**: 每次越過後，訊號須回退雜訊的 6 倍（不超過到該側通常位置的一半）才計下一次。間隔過密時要求回退一半；雜訊很大時改看相鄰點的平均值。
+  不適合：基線漂移、振幅變化的正弦、振鈴回到觸發高度的波形。此時底部顯示「約 14 次（因計數方式而異：13～15）」，請更換高度或縮短記錄。
+- **한국어**: 한 번 지난 뒤에는 잡음의 6배(그쪽에서 평소 있는 곳까지의 절반 이하)만큼 되돌아가야 다음을 셉니다. 간격이 지나치게 촘촘하면 절반까지 되돌아가야 하고, 잡음이 크면 이웃 샘플의 평균으로 봅니다.
+  맞지 않는 파형: 기준선이 흔들리는 파형, 진폭이 변하는 사인파, 트리거 높이까지 돌아오는 링잉. 이때 아래에 “약 14회(세는 방법에 따라 13~15)”가 나옵니다. 높이를 바꾸거나 더 짧은 구간을 보세요.
+- **Deutsch**: Nach einem Durchgang muss das Signal um das 6-Fache seines Rauschens zurückgehen, höchstens um den halben Weg zu seiner üblichen Lage auf dieser Seite. Liegen Durchgänge viel zu dicht, wird der halbe Weg verlangt; bei starkem Rauschen zählt der Mittelwert der Nachbarn.
+  Ungeeignet: driftende Grundlinie, Sinus mit wechselnder Amplitude, Überschwingen bis zur Triggerhöhe. Unten steht dann „etwa 14 Durchgänge (je nach Zählweise 13 bis 15)“; andere Höhe oder kürzere Aufzeichnung wählen.
+- **हिन्दी**: एक बार पार करने के बाद सिग्नल को अपने शोर का 6 गुना (उस ओर की सामान्य जगह तक की आधी दूरी से अधिक नहीं) लौटना होता है, तभी अगला गिना जाता है। बहुत पास-पास होने पर आधी दूरी लौटना ज़रूरी है; तेज़ शोर में पड़ोसी नमूनों का औसत देखा जाता है।
+  अनुपयुक्त: खिसकती आधार रेखा, बदलते आयाम की साइन तरंग, ट्रिगर की ऊँचाई तक लौटने वाला दोलन। तब नीचे लगभग संख्या और उसकी सीमा दिखती है; दूसरी ऊँचाई या छोटा रिकॉर्ड चुनें।
 
 ## Add a kind
 

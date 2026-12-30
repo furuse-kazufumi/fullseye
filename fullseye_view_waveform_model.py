@@ -251,26 +251,116 @@ class Trace:
         return np.fmin(lows, np.fmin(at[:-1], at[1:])), np.fmax(highs, np.fmax(at[:-1], at[1:]))
 
     def crossings(self, level, falling=False):
-        """Places (in samples, between two of them) where the line passes *level*.
+        """Places (in samples, between two of them) where the line passes *level*; see :meth:`counted`."""
+        return self._count(level, falling)[0]
 
-        After each the signal must first go back: by 6 times its noise, or by half of the way to where it usually is on that side, whichever is
-        less. Places that are far closer together than usual (ringing, strong noise) are looked at again: with 90 % of that way, then with the
-        mean of some neighbours; this counts only when it gives an even row. Peaks do not change any of it. When nothing is found so, every
-        passage counts: "none" means that the line never passes the level."""
+    def counted(self, level, falling=False):
+        """``(places, least, most)``: where the line passes *level*, and how many places other ways to count find."""
+        found, others = self._count(level, falling)
+        return (found, *others())
+
+    def _count(self, level, falling):
+        """The places, and a function for ``(least, most)``, so that the lines need not wait for it.
+
+        After each place the signal must first go back: by 6 times its noise, or by half of the way to where it usually is on that side, whichever
+        is less. Where places are far closer together than usual, half of that way is asked for (ringing), and in strong noise the mean of some
+        neighbours is looked at; this counts only when it gives an even row. Peaks do not change any of it. When nothing is found so, every
+        passage counts: "none" means that the line never passes the level. *least* and *most* are for half and twice the way back; for waves
+        on which the count depends on it they differ from the number of places."""
         noise, room = REARM * self.noise(), self._room(level, falling)
-        found = self._passages(self.y, level, falling, min(noise, 0.5 * room))
-        if not found.size:
-            return self._passages(self.y, level, falling, 0.0)
-        if not _even(found) and room > 0:
-            other = self._passages(self.y, level, falling, 0.9 * room)
-            if not _even(other) and noise > 0.5 * room:
-                count = 2 * min(500, math.ceil((noise / (0.5 * room)) ** 2)) + 1
-                near = np.clip(np.nan_to_num(self.y.astype(np.float64), nan=level), level - 2 * room, level + 2 * room)
-                total = np.cumsum(np.r_[0.0, np.pad(near, count // 2, "edge")])
-                other = self._passages((total[count:] - total[:-count]) / count, level, falling, 0.5 * room)
+        back = most = min(noise, 0.5 * room)
+        strong = room > 0 and noise > 0.4 * room
+
+        beyond = 0.1 * min(room, self._room(level, not falling))
+        near = []
+
+        def plain(back, level=level):
+            if not near:                                         # strong noise does not need it
+                near.extend(self._near(level, falling, min(2 * most, 0.9 * room) + beyond, beyond))
+            return self._passages(near[0], level, falling, back, near[1], self.y)
+
+        def smooth(back, level=level):
+            return self._passages(means, level, falling, back) * step + shift
+        look, found = plain, None
+        if not strong or noise < 0.8 * room:                     # else the line itself says nothing but noise
+            found = plain(back)
+            if not found.size:
+                found = plain(0.0)
+                return found, lambda: (found.size, found.size)
+        if room > 0 and (found is None or not _even(found)):
+            if strong:
+                means, step, shift = self._means(level, room, noise)
+                look = smooth
+            other = look(0.5 * room)
             if other.size and _even(other):
-                return other
-        return found
+                found, back = other, 0.5 * room
+            else:
+                look = plain
+        if found is None:
+            found = plain(back)
+            if not found.size:
+                found = plain(0.0)
+        # the same count in other ways: half and twice the way back, heights a little above and below, and what lies before the first way back
+
+        def others():
+            half, twice = look(back / 2), look(min(2 * back, 0.9 * room))
+            heights = [look(back, level + d) for d in (-beyond, beyond)]
+            counts = [found.size, twice.size]
+            if _even(half) or not _even(found):                      # else it only adds the noise near the level
+                counts.append(half.size)
+            if beyond > self.noise() or look is smooth:
+                counts += [h.size for h in heights]
+            return min(counts), max(counts) + self._begins(means if look is smooth else self.y, level, falling, back)
+        return found, others
+
+    @staticmethod
+    def _begins(y, level, falling, back):
+        """1 if the line passes the level once before it was far enough back for the count."""
+        y = y[:65536]
+        over, under = (y <= level, y > level + back) if falling else (y >= level, y < level - back)
+        first = int(over.argmax())
+        return int(first > 0 and not under[:first].any())
+
+    def _means(self, level, room, noise):
+        """Means of so many neighbours that their noise is small against *room*: ``(means, samples from one to the next, place of the first)``."""
+        count = min(1000, 2 * math.ceil((noise / (0.5 * room)) ** 2) + 1)
+        step = max(1, count // 4)
+        size, part = self.y.size // step, max(1, 65536 // step)
+        near, room_for, weights = np.empty(size), np.empty(part * step), np.full(step, 1.0 / step)
+        for i in range(0, size, part):                           # in parts that stay in the fast memory
+            y = self.y[i * step:min(size, i + part) * step]
+            clipped = room_for[:y.size]
+            np.copyto(clipped, y)
+            np.clip(clipped, level - 2 * room, level + 2 * room, out=clipped)
+            near[i:i + part] = clipped.reshape(-1, step) @ weights
+        near[np.isnan(near)] = level
+        count = max(1, round(count / step)) | 1
+        total = np.cumsum(np.r_[0.0, np.pad(near, count // 2, "edge")])
+        return (total[count:] - total[:-count]) / count, step, (step - 1) / 2
+
+    def _near(self, level, falling, back, beyond):
+        """``(samples, their places)`` that decide every count at *level* or up to *beyond* it, with a way back of up to *back*.
+
+        Of parts that lie on one side of all of that, only the first sample. Without parts the line itself, and None."""
+        if self.small is None:
+            return self.y, None
+        low, high = self.small
+        over, under = (high <= level - beyond, low > level + back) if falling else (low >= level + beyond, high < level - back)
+        first = self.y[::BLOCK]
+        over &= first <= level - beyond if falling else first >= level + beyond       # else its first sample is missing
+        under &= first > level + back if falling else first < level - back
+        kind = over.view(np.int8) - under.view(np.int8)
+        keep = np.empty(kind.size, bool)                         # the first of each row of equal parts
+        keep[0] = True
+        np.not_equal(kind[1:], kind[:-1], out=keep[1:])
+        mixed = kind == 0
+        rows = np.flatnonzero(keep | mixed)
+        counts = np.where(mixed[rows], BLOCK, 1)
+        ends = np.cumsum(counts)
+        index = np.repeat(rows * BLOCK - (ends - counts), counts) + np.arange(ends[-1])
+        if index[-1] >= self.y.size:
+            index = index[:np.searchsorted(index, self.y.size)]
+        return self.y[index], index
 
     def noise(self):
         """Size of the noise from the differences of neighbours: their median and, for few steps of a converter, the smallest of them."""
@@ -294,13 +384,15 @@ class Trace:
         return abs(level - float(np.median(there))) if there.size else 0.0
 
     @staticmethod
-    def _passages(y, level, falling, back):
+    def _passages(y, level, falling, back, index=None, line=None):
         over, under = (y <= level, y > level + back) if falling else (y >= level, y < level - back)
         turns = np.flatnonzero(over | under)
         if not turns.size:
             return np.empty(0)
         state = over[turns]
         at = turns[1:][state[1:] & ~state[:-1]]
+        if index is not None:                                    # y holds only the deciding samples of the line
+            y, at = line, index[at]
         before, after = y[at - 1].astype(np.float64), y[at].astype(np.float64)
         with np.errstate(invalid="ignore", divide="ignore"):
             part = (level - before) / (after - before)
@@ -449,6 +541,7 @@ class Scope:
         self.heights = [self._height(t) for t in self.traces]
         self.by_hand = [False] * len(self.traces)                # heights that a person has set
         self.trigger, self.source, self.level = None, 0, None
+        self._between, self._others = None, None
         self.short, self.panel_end, self._foot = False, None, (None, [])
         self.times, self.levels, self.grip, self.boxes, self._events, self._unseen = None, None, None, [], (None, None), (None, [])
         self.span = self.start, self.end
@@ -565,8 +658,16 @@ class Scope:
             return np.empty(0)
         key = self.source, self.trigger, self.height()
         if self._events[0] != key:
-            self._events = key, self.start + self.traces[self.source].crossings(self.height(), self.trigger == "falling") / self.rate
+            found, self._others = self.traces[self.source]._count(self.height(), self.trigger == "falling")
+            self._events, self._between = (key, self.start + found / self.rate), None
         return self._events[1]
+
+    def between(self):
+        """``(least, most)``: how many passes other ways to count find. Unlike the number of events: that number is only about right."""
+        self.events()
+        if self._between is None:
+            self._between, self._others = self._others() if self._others else (0, 0), None
+        return self._between
 
     def sweeps(self):
         """The passes that are drawn, the brightest last: at most 8, the latest ones that fill the visible time (else those that touch it)."""
@@ -603,7 +704,9 @@ class Scope:
             if not np.isfinite(value):
                 return None
             k = int(np.flatnonzero(each == value)[0])
-            found.append((float(value), self.start + (first[k] + int(np.flatnonzero(y[first[k]:last[k]] == value)[0])) * size / self.rate))
+            at = (int(first[k]) + int(np.flatnonzero(y[first[k]:last[k]] == value)[0])) * size
+            at += int(np.flatnonzero(trace.y[at:at + size] == value)[0])                   # the sample itself, not only its part
+            found.append((float(value), self.start + at / self.rate))
         return found[0][0], found[1][0], found[0][1], found[1][1]
 
     def unseen(self):
@@ -737,7 +840,7 @@ class Scope:
         s, em = Scene(width, height, look.ground), look.em
         small, muted = 0.92 * em, look.muted
         self.layout(width, height, em)
-        foot_lines = self._foot_lines(look, self.boxes[0][2], small, 1 if height < 24 * em else 3)
+        foot_lines = self._foot_lines(look, self.boxes[0][2], small, 1 if height < 24 * em else 3, quick)
         side = self.layout(width, height, em, len(foot_lines))
         a, b = self.span
         left, _t, wide, _h = self.boxes[0]
@@ -795,15 +898,22 @@ class Scope:
             self._panel(s, side, width - 0.8 * em, height, look)
         return s
 
-    def _foot_parts(self, lang):
+    def _foot_parts(self, lang, quick=False):
         parts = []
         if self.trigger:
             low, high = self.heights[self.source]
             parts.append("%s  %s %s %s" % (word("trigger", lang), self.names[self.source], "↑" if self.trigger == "rising" else "↓",
                                            _place(self.height(), high - low, self.units[self.source], lang, max(abs(low), abs(high)))))
             shown, total = len(self.sweeps()), self.events().size
-            parts.append(word("none found", lang) if not total else word("%s laid over", lang, shown) if shown == total else
-                         word("latest %s of %s", lang, shown, grouped(total, lang)))
+            least, most = (total, total) if quick and self._between is None else self.between()
+            if not total:
+                parts.append(word("none found", lang))
+            elif shown == total:
+                parts.append(word("%s laid over", lang, shown))
+            else:
+                parts.append(word("latest %s of %s", lang, shown, grouped(total, lang)) if least == most else word("latest %s", lang, shown))
+            if least != most:
+                parts.append(word("about %s, %s to %s", lang, *(grouped(n, lang) for n in (total, least, most))))
         factor, unit = _prefix(self.rate, "Hz")
         parts.append(word("%s samples", lang, grouped(max(t.y.size for t in self.traces), lang)))
         parts.append(decimal("%.6g" % (self.rate / factor), lang) + " " + unit)
@@ -813,9 +923,9 @@ class Scope:
         """One line: the trigger, how many passes are laid over each other, how many samples there are."""
         return _DOT.join(self._foot_parts(lang))
 
-    def _foot_lines(self, look, wide, size, most):
+    def _foot_lines(self, look, wide, size, most, quick=False):
         """The same in lines that fit; where only few have room, the last parts are left out as a whole."""
-        parts = self._foot_parts(look.lang)
+        parts = self._foot_parts(look.lang, quick)
         key = parts, wide, size, most
         if self._foot[0] == key:
             return self._foot[1]

@@ -495,3 +495,64 @@ def test_the_language_of_a_measurement_stays_in_its_thread():
 def test_new_words_have_six_languages():
     for path in (ROOT / "fullseye" / "i18n").glob("*.json"):
         assert "signed" not in json.loads(path.read_text(encoding="utf-8")).get("The record has three levels. Read the value of each level.", "signed"), path.name
+
+
+# -- how sure the count is -------------------------------------------------------------- #
+def passes(clean, level):
+    return int(np.count_nonzero((clean[:-1] < level) & (clean[1:] >= level)))
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_count_that_may_be_wrong_is_marked(seed):
+    r, t = np.random.default_rng(seed), np.arange(40_000)
+    base = 5 * ((t - 100) % 1500 < 700)
+    for clean, level in [(base + 2.5 * np.sin(2 * np.pi * t / 40_000 * r.uniform(0.5, 2)), 2.5), (base + 0.5 * np.sin(2 * np.pi * t / 7000), 2.5),
+                         ((1 - 0.95 * (0.5 + 0.5 * np.sin(2 * np.pi * t / 40_000 * r.uniform(1, 4)))) * np.sin(2 * np.pi * (t - 77.3) / r.uniform(300, 1500)), 0.3)]:
+        found, least, most = M.Trace(clean + r.normal(0, 0.01, t.size)).counted(level)
+        assert least <= found.size <= most and (found.size == passes(clean, level) or least < most)
+
+
+@pytest.mark.parametrize("y", [square(), with_peak(), square(200, 0.05), 5.0 * (T % 700 < 300)])
+def test_a_clear_count_has_no_mark(y):
+    found, least, most = M.Trace(y).counted(2.5)
+    assert least == most == found.size
+    assert "about" not in scope(y, trigger="rising", level=2.5).foot("en")
+
+
+@pytest.mark.parametrize("seed", range(16))
+def test_low_pulses_between_the_others_count(seed):
+    r, t = np.random.default_rng(seed), np.arange(40_000)
+    y = 1.0 * ((t - 100) % 1500 < 600)
+    for s in r.integers(0, t.size - 40, 5):
+        y[s:s + 20] += 0.8 * (1 if y[s] < 0.5 else -1)
+    assert M.Trace(y + r.normal(0, 0.01, t.size)).crossings(0.5).size == passes(y, 0.5)
+
+
+def test_the_foot_says_about_and_the_first_picture_does_not_wait():
+    y = 5.0 * (T % 1000 < 400) + 2.5 * np.sin(2 * np.pi * T / 20_000) + np.random.default_rng(1).normal(0, 0.02, T.size)
+    s = scope(y, trigger="rising", level=2.5)
+    s._foot_parts("en", quick=True)
+    assert s._between is None
+    n, (least, most) = s.events().size, s.between()
+    assert least < most and "about %d passes (%d to %d" % (n, least, most) in s.foot("en") and "約 %d 回(数え方で %d〜%d)" % (n, least, most) in s.foot("ja")
+
+
+def test_the_quick_look_at_parts_is_that_of_the_whole_line():
+    r = np.random.default_rng(5)
+    for k in range(60):
+        size = int(r.integers(4200, 9000))
+        y = np.sin(np.arange(size) / r.uniform(3, 900)) + r.normal(0, r.choice([0, 0.05, 0.4]), size)
+        if k % 3 == 0:
+            y[r.integers(0, size, 40)] = np.nan
+        trace, level, falling = M.Trace(y), r.uniform(-0.9, 0.9), bool(k % 2)
+        part, index = trace._near(level, falling, 0.4, 0.05)
+        for back, at in ((0, level), (0.1, level), (0.4, level), (0.2, level - 0.05 if falling else level + 0.05)):
+            assert np.array_equal(trace._passages(part, at, falling, back, index, trace.y), trace._passages(trace.y, at, falling, back))
+
+
+@pytest.mark.parametrize("at", [4321, 4336, 4351])
+def test_the_time_of_an_earlier_peak_is_that_of_its_sample(at):
+    y = square()
+    y[at] = 60
+    s = scope(y, trigger="rising", level=2.5)
+    assert s.unseen() == [(0, 60.0, pytest.approx(s.start + at / s.rate, rel=1e-12))]
