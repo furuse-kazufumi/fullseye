@@ -3250,6 +3250,17 @@ def _timed_picture(a, store):
     return value if hasattr(value, "shape") else None
 
 
+def _misfit_of(exc) -> dict:
+    """形の合わない入力が原因なら、利用者の言葉の 1 文。 / The user's sentence when the input was of the wrong form."""
+    notice = getattr(exc, "_fullseye_misfit", None)
+    return {"notice": notice} if notice else {}
+
+
+def _told_first(text: str, notices) -> str:
+    """答えの代わりの値だという知らせは、本文の先頭に置く。 / A stand-in is said before the answer."""
+    return "".join("注意: %s\n" % n for n in dict.fromkeys(notices)) + text
+
+
 def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
@@ -3283,6 +3294,7 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
         return None, degraded, {
             "type": type(exc).__name__,
             "message": safe_exception_detail(exc, roots=roots, include_type=False, max_chars=400),
+            **_misfit_of(exc),
         }
     _reemit_redacted_fallback_warnings(warning_records, roots)
     degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -3333,8 +3345,9 @@ def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow:
 
 def _stage_text(rec: dict) -> str:
     if "error" in rec:
-        return "%s(a=%.2f, b=%.2f) → strict で拒否: %s: %s" % (
+        text = "%s(a=%.2f, b=%.2f) → strict で拒否: %s: %s" % (
             rec["op"], rec["a"], rec["b"], rec["error"]["type"], rec["error"]["message"][:200])
+        return _told_first(text, [rec["error"]["notice"]["ja"]] if "notice" in rec["error"] else [])
     head = "%s(a=%.2f, b=%.2f) → %s" % (
         rec["op"], rec["a"], rec["b"],
         rec.get("handle") or ("value=%s" % rec.get("value") if "value" in rec else "contour"))
@@ -3342,7 +3355,8 @@ def _stage_text(rec: dict) -> str:
     if rec["degraded"]:
         text += "\n劣化 %d 件: " % len(rec["degraded"]) + "; ".join(
             "%s@%s: %s" % (d["name"], d["source"], d["error"][:80]) for d in rec["degraded"][:5])
-    return text
+    from fullseye.misfit import notes
+    return _told_first(text, notes(rec["degraded"]))
 
 
 #: JSON 添付を**しない** sort。画素・場・ボリューム系は大きく、ハンドル/小図で扱う
@@ -3948,6 +3962,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         parity_meta = None
         isolated_info = None
         coordinates = metas[0].get("coordinates") if metas else None
+        told = []
         try:
             executor=edge["executor"]
             if edge["op"] == "mesh_unfold_raster" and coordinates and coordinates["unit"] not in ("mm", "unknown"):
@@ -4037,11 +4052,14 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           "device":stage_decision["device"] if stage_device == "cuda" else "cpu",
                                           "path":stage_decision.get("path") if stage_device == "cuda" else "cpu",
                                           "reason":stage_decision.get("reason")})
+                    stage_mark = backend_safe.mark()
                     with fullseye_time.step(edge["op"]):
                         out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
                                            float(normalized_spec["b"]),
                                            device=(stage_device if len(args) == 1 else "cpu"),
                                            on_error="raise", template=stage_template)
+                    told = [e for e in _redact_backend_events(backend_safe.events_since(stage_mark), store.roots)
+                            if e.get("notice")]
                     if gpu_effective and stage_device == "cuda" and parity_check and len(args) == 1 \
                             and isinstance(out, np.ndarray):
                         cpu=fullseye.apply(incoming,executor["alias"],float(normalized_spec["a"]),
@@ -4060,7 +4078,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             reason = "execution_failed"
             error = {"type": type(exc).__name__,
                      "message": safe_exception_detail(exc, roots=store.roots,
-                                                       include_type=False, max_chars=300)}
+                                                       include_type=False, max_chars=300), **_misfit_of(exc)}
             if getattr(exc, "reason", None) in ("time_limit", "memory_limit", "output_limit"):
                 # 隔離実行の上限: どの上限に当たったかと、その値を返す(黙って長く走らせない)
                 reason = "resource_limit"
@@ -4134,7 +4152,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         rec={"stage":i,"ref":ref,"op":edge["op"],"inputs":refs,
              "a": normalized_spec.get("a", 0.5), "b": normalized_spec.get("b", 0.5),
              "status":"ok",
-             "params":spec.get("params",{}),"out_sort":out_sort,"handle":handle,"stats":st,**vd,"degraded":[]}
+             "params":spec.get("params",{}),"out_sort":out_sort,"handle":handle,"stats":st,**vd,"degraded":told}
+        if told:
+            rec.update(escalate=True, reasons=list(vd["reasons"]) + ["入力の形が合わず、値は計算結果ではない"])
         if parity_meta is not None:
             rec["parity"] = parity_meta
         if isinstance(out, np.ndarray) and out_sort not in _BULKY_SORTS and out.size <= 256:
@@ -4298,7 +4318,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             lines.append("  " + change)
             lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
         lines.extend(_caution_line(message) for message in stage_warnings)
-        return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
+        said = [r["error"]["notice"]["ja"] for r in records if "notice" in (r.get("error") or {})]
+        return _tool_error(_told_first("\n".join(lines), said), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
     table_lines = []
@@ -4340,6 +4361,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             result["cautions"] = cautions
             text += "".join("\n" + _caution_line(c) for c in cautions)
     text += "".join("\n" + _caution_line(message) for message in stage_warnings)
+    from fullseye.misfit import notes
+    text = _told_first(text, [n for r in records for n in notes(r.get("degraded") or ())])
     return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
 
 

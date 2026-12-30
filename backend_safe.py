@@ -209,6 +209,27 @@ def quiet_warnings():
 
 
 @contextmanager
+def _misfit_scope():
+    """Record without the raw once-per-op warning, and without using it up (``api._run_told`` says it itself)."""
+    prev = getattr(_TL, "slot", "")
+    _TL.slot = "misfit"
+    try:
+        with quiet_warnings():
+            yield
+    finally:
+        _TL.slot = prev
+
+
+def _set_notice(m, notice) -> None:
+    """Attach the user's sentence to this thread's events after mark *m* (the ledger keeps the raw error beside it)."""
+    tid = threading.get_ident()
+    with _LEDGER_LOCK:
+        for e in _EVENTS:
+            if e["seq"] > m and e["thread"] == tid and e["source"] in ("op", "input"):
+                e["notice"] = notice
+
+
+@contextmanager
 def _collect_warnings(texts):
     """:func:`record` の警告を *texts* へ集める。None なら今までどおりその場で出す。
 
@@ -259,6 +280,7 @@ def record(name, exc, out_sort=None, source: str = "op", slot: str = "") -> dict
     """
     global _SEQ
     key = str(name if name is not None else getattr(_TL, "op", None) or "?")
+    slot = slot or getattr(_TL, "slot", "")
     ev = {"name": key, "source": source, "out_sort": out_sort,
           "error": _fmt_exc(exc), "thread": threading.get_ident()}
     with _LEDGER_LOCK:

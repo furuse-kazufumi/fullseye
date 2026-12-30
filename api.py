@@ -3227,7 +3227,7 @@ def _contract_dtype(v, op, policy, *, in_sort=None, name=None):
 
 def _warn_call_fallbacks(name, mark, *, stacklevel):
     """呼び出しの劣化を一度に通知する。 / Report all fallbacks from one call together."""
-    fallbacks = _bs.events_since(mark)
+    fallbacks = [e for e in _bs.events_since(mark) if "notice" not in e]      # those were told already
     if not fallbacks:
         return
     if all(_bs._is_dtype_conversion(event["error"]) for event in fallbacks):
@@ -3300,6 +3300,55 @@ def _run_guarded(name, fn, policy, out_sort=None, v=None):
             out = _bs.fallback(v, out_sort)
     if policy == "warn":
         _warn_call_fallbacks(name, m, stacklevel=5)
+    return out
+
+
+def _misfit(v, op) -> bool:
+    """Is *v* clearly not what *op* works on: colour for a grey operator, an array where contours belong, a wrong shape?"""
+    if not isinstance(v, np.ndarray):
+        return False
+    kind = op.in_kind
+    if kind == "image" or kind == "region":
+        return v.ndim == 3 and v.shape[-1] in (3, 4)
+    if kind == "contour":
+        return True
+    want = _MISFIT_SHAPES.get(kind)
+    return want is not None and (v.ndim not in want[0] or v.shape[-1] not in (want[1] or v.shape[-1:]))
+
+
+#: 種類 → (次元の数, 最後の軸の長さ)。画像・region・contour は _misfit の中。 / kind -> (ndim, length of the last axis).
+_MISFIT_SHAPES = {"color": ((3,), (3, 4)), "rgbimage": ((3,), (3,)), "qimage": ((3,), (4,)), "volume": ((3, 4), ()),
+                  "video": ((3, 4), ()), "lightfield": ((4, 5), ()), "beatcube": ((3,), ()), "points": ((2,), (3,)),
+                  "keypoints": ((2,), (2,)), "signal": ((1,), ()), "cimage": ((2,), ()), "matrix": ((2,), ())}
+
+
+def _run_told(op, fn, policy, v):
+    """:func:`_run_guarded` that names, on every call, an answer which is only a stand-in for an input of the wrong form.
+
+    The value returned (and what ``on_error="raise"`` raises) is the same as without it.
+    """
+    if not _misfit(v, op):
+        return _run_guarded(op.name, fn, policy, op.out_kind, v)
+    from fullseye import misfit
+    mark = _bs.mark()
+    try:
+        with _bs._misfit_scope():
+            out = _run_guarded(op.name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
+    except Exception as e:                     # noqa: BLE001 - the same exception, with the sentence as a note
+        e._fullseye_misfit = misfit.sentence(op, v, refused=True)
+        if hasattr(e, "add_note"):
+            e.add_note("fullseye: " + e._fullseye_misfit["en"])
+        raise
+    failed = any(e["source"] == "op" and not _bs._is_dtype_conversion(e["error"]) for e in _bs.events_since(mark))
+    if not failed:
+        empty = (not out.get("cs") if isinstance(out, dict) else not np.any(out))
+        if not empty or not (op.name in misfit.SILENT_ZERO or op.name in _CHANNEL_UNSAFE_OPS or op.in_kind == "contour"):
+            return out
+        with _bs._misfit_scope():
+            _bs.record(op.name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
+    notice = misfit.sentence(op, v, out)
+    _bs._set_notice(mark, notice)
+    misfit.tell(op.name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
     return out
 
 
@@ -4220,7 +4269,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return res
         return _cpu_core(op, v, a, b, image)
 
-    out = _run_guarded(op.name, _call, policy, op.out_kind, v)
+    out = _run_told(op, _call, policy, v)
     if op.out_kind == "feature":
         return float(np.asarray(out).reshape(-1)[0])
     return out
@@ -4437,7 +4486,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                     return res
             return _cpu_core(_op, _v, _a, _b, source)
 
-        v = _run_guarded(op.name, _stage, policy, op.out_kind, v)
+        v = _run_told(op, _stage, policy, v)
         yield v
 
 
