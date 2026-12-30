@@ -33,8 +33,8 @@ _CV_ONLY_ALTERNATIVES = {
     "cv_adaptive_gauss": "adaptive_gauss_thresh after converting the byte bias to a signed offset and retuning the window",
     "cv_bilateral": "bilateral_filter",
     "cv_clahe": "clahe after recalibrating clip limits and tile conventions",
-    "cv_good_features": None,
-    "cv_hough_circles": None,
+    "cv_good_features": "API fullseye.harris_corners(image) for Harris coordinates with a different detector and count",
+    "cv_hough_circles": "hough_circle_trans for an accumulator requiring separate peak selection to count circles",
     "cv_hough_lines": None,
     "cv_min_eigen": None,
     "cv_nlmeans": "bilateral_filter for edge-preserving smoothing after recalibration",
@@ -52,11 +52,11 @@ _CV_ONLY_ALTERNATIVES = {
     "xcv_detail_enhance": "xpil_detail for local detail enhancement at different scales",
     "xcv_edge_preserving": "bilateral_filter after retuning the range and spatial controls",
     "xcv_grabcut": None,
-    "xcv_inpaint": None,
+    "xcv_inpaint": "xsk_inpaint with scikit-image for auto-masked biharmonic filling with different thresholds and values",
     "xcv_orb_count": None,
     "xcv_pencil_sketch": None,
     "xcv_stylization": None,
-    "xcv_watershed_markers": "sg_watershed_gradient after recalibrating marker depth for h-minima seeds",
+    "xcv_watershed_markers": "sg_watershed_gradient for different boundaries from h-minima seeds, with separately tuned depth",
 }
 
 _CV_CUT_NOTE = "\n\nしきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。"
@@ -695,6 +695,7 @@ DOCS: dict[str, str] = {
         "相当。実装は ``cv2.morphologyEx(v, MORPH_OPEN, se)``、楕円形の構造要素 se は"
         "``getStructuringElement(MORPH_ELLIPSE, (k,k))``、``k=3+2*int(a*3)`` —— a は"
         "構造要素のサイズを 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。"
     ),
     "cv_close": (
         "グレー値モルフォロジー閉処理(closing、OpenCV 実装)。膨張してから収縮"
@@ -703,6 +704,7 @@ DOCS: dict[str, str] = {
         "相当。実装は ``cv2.morphologyEx(v, MORPH_CLOSE, se)``(楕円形構造要素、"
         "サイズは cv_open と同じ ``3+2*int(a*3)``)—— a は構造要素サイズを 3〜9 に"
         "振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。"
     ),
     "cv_tophat": (
         "トップハット変換(top-hat、OpenCV 実装)。「元画像 − 開処理結果」を計算し、"
@@ -711,6 +713,7 @@ DOCS: dict[str, str] = {
         "image.)に相当。実装は ``cv2.morphologyEx(v, MORPH_TOPHAT, se)`` を正規化"
         "したもの、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを "
         "3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。通常呼び出しは全チャネル共通の最大値で正規化し、channel_mode='split' は各チャネルを個別に正規化する。"
     ),
     "cv_gradient": (
         "モルフォロジー勾配(OpenCV 実装)。「膨張結果 − 収縮結果」で、領域の輪郭"
@@ -721,6 +724,7 @@ DOCS: dict[str, str] = {
         "実装は ``cv2.morphologyEx(v, MORPH_GRADIENT, se)`` を正規化したもの、se は"
         "楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は"
         "未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。通常呼び出しは全チャネル共通の最大値で正規化し、channel_mode='split' は各チャネルを個別に正規化する。"
     ),
     "cv_otsu": (
         "大津の判別分析法による大域しきい値二値化(OpenCV 実装)。sk_otsu と同じ"
@@ -753,14 +757,16 @@ DOCS: dict[str, str] = {
         "振る。"
     ),
     "cv_canny": (
-        "Canny エッジ検出(領域版、OpenCV 実装)。sk_canny と同じアルゴリズムだが、"
-        "OpenCV 版はガウス平滑化の σ ではなく 2 本のしきい値を直接指定する API に"
-        "なっている。\n\n"
+        "Canny エッジ検出(領域版、OpenCV 実装)。\n\n"
         "HALCON の `edges_image` に相当。実装は "
         "``cv2.Canny(_u8(v), threshold1=int(50+100*a), threshold2=int(100+150*b))`` "
         "の結果を真偽値化したもの —— a は下側しきい値(弱いエッジの採用ライン)を "
         "50〜150 に、b は上側しきい値(強いエッジの確定ライン)を 100〜250 に振る。"
         "指定値は小さい方を下側として使い、等値は通過しない。\n\n"
+        "H×W と H×W×1 の両方から H×W のマスクを返す。カラーでは画素ごとに Sobel の"
+        "絶対値和が最大のチャネルを使う。同値なら先頭のチャネルを採る。"
+        "sk_canny の a はガウス平滑化の σ を設定する。b は未使用で、浮動小数点勾配の"
+        "しきい値は 0.1 と 0.2 に固定。バイト勾配のしきい値はそのまま移せない。\n\n"
         "OpenCV が無い場合は 8 ビット画像の 3×3 Sobel の絶対値和から方向別に極大を取り、"
         "上側しきい値を超えた点に 8 連結した弱い極大だけを残す。"
         "Sobel では端を複製し、極大比較では画像外の勾配を 0 とする。"
@@ -777,10 +783,14 @@ DOCS: dict[str, str] = {
         "スケールを振る仕組みが無い、素の Harris 応答。"
         "2026-11-05(敵対的検証 第 2 巡 P11)までは blockSize=2 で、偶数の窓の中心が"
         "半画素ずれ、応答が右下へ 0.5 px 片寄っていた。\n\n"
+        "H×W と H×W×1 を受け取り、RGB・RGBA は 0.299 R + 0.587 G + 0.114 B の輝度に変換する。"
+        "アルファは使わず、出力は H×W。float32 の応答範囲を超える入力は拒否する。\n\n"
         "OpenCV が無い場合は、Sobel 勾配の積を 3×3 窓で足して構造テンソルを作る。"
         "行列式からトレースの二乗の 0.04 倍を引く。微分と窓の両方で端の画素を繰り返さずに鏡映する。"
         "同じ応答は同じ値に写す。最大絶対応答が 1e-8 以下なら一律に 0.5 を返すため、"
-        "この境界の近くでは丸めにより応答の有無が変わり得る。"
+        "この境界の近くでは丸めにより応答の有無が変わり、出力に最大 0.5 の段差が生じ得る。"
+        "実測ではコーヒー画像の切り出し(画素値の幅 0.047)と宇宙飛行士の画像の切り出し"
+        "(幅 0.036)の両方で、経路間の出力差が 0.5 に達した。"
     ),
     "cv_min_eigen": (
         "最小固有値によるコーナー強度(Shi-Tomasi 系、OpenCV 実装)。勾配の構造"
@@ -818,6 +828,7 @@ DOCS: dict[str, str] = {
         "an image.)に相当。実装は ``cv2.morphologyEx(v, MORPH_BLACKHAT, se)`` を"
         "正規化したもの、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズ"
         "を 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。通常呼び出しは全チャネル共通の最大値で正規化し、channel_mode='split' は各チャネルを個別に正規化する。"
     ),
     "cv_erode": (
         "グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換え"
@@ -825,13 +836,15 @@ DOCS: dict[str, str] = {
         "HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に"
         "相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ "
         "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。"
     ),
     "cv_dilate": (
         "グレー値モルフォロジー膨張(dilation、OpenCV 実装)。近傍の最大値へ置き"
-        "換える操作で、明るい領域を拡大・暗い領域を縮小する(cv_erode の逆)。\n\n"
+        "換える操作で、明るい領域を拡大・暗い領域を縮小する。\n\n"
         "HALCON の `gray_dilation`(Perform a gray value dilation on an image.)に"
         "相当。実装は ``cv2.dilate(v, se)``、se は楕円形でサイズ "
         "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
+        "H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。"
     ),
     "cv_sharpen": (
         "アンシャープ的な鮮鋭化フィルタ(3x3 カーネル畳み込み、OpenCV 実装)。"
@@ -863,6 +876,7 @@ DOCS: dict[str, str] = {
         "OpenCV が無い場合は上下左右に 0.955、斜めに 1.3693 を足す最短路を求める。"
         "画像外は背景に含めない。最短路が複数あっても距離は同じ。"
         "背景画素が無ければ一律に 1、前景画素が無ければ一律に 0。"
+        "長い距離では OpenCV の累積丸めと差が出るため、距離のしきい値は使う経路で校正する。"
     ),
     "cv_cc_count": (
         "連結成分数のカウント(1 スカラー特徴量、OpenCV 実装)。二値領域中の"
@@ -904,7 +918,8 @@ DOCS: dict[str, str] = {
         "円板 3 個でも半径 18 の円板 1 個でも **0 個**(cv2.HoughCircles を直接呼んでも None)。"
         "``gaussian`` a=0.5(σ 約 1.65 px)を先に掛けると 3 / 4 個を正しく数える。"
         "0 を返したときは「円が無い」のか「票が割れた」のかを区別できないので、雑音のある画像では"
-        "必ず平滑化を前段に置く。"
+        "必ず平滑化を前段に置く。\n\n"
+        "hough_circle_trans は投票の累積配列を返す。円を数えるには別途ピークを選ぶ必要がある。"
     ),
     "cv_good_features": (
         "Shi-Tomasi 法による高品質コーナー検出(1 スカラー特徴量、OpenCV 実装)。"
@@ -920,7 +935,8 @@ DOCS: dict[str, str] = {
         "候補から外した。同じ応答ではラスタ順の後ろの候補を先に調べ、"
         "採用済みの点から 5 画素未満の候補を捨てる。"
         "円形部品の画像で最小固有値を直接計算すると丸めで候補の順序と位置が変わったため、"
-        "この演算には OpenCV が必要。"
+        "この演算には OpenCV が必要。fullseye.harris_corners(image) は Harris 法で"
+        "座標を返す別の Python API で、検出点と個数が異なる。"
     ),
 }
 
@@ -1048,17 +1064,22 @@ def _chamfer_l2_3(mask):
     transpose = mask.shape[0] > mask.shape[1]
     dist = np.where(mask.T if transpose else mask, np.inf, 0.0)
     along = axial * np.arange(dist.shape[1])
-    for rows in (dist, dist[::-1]):
-        previous = np.full_like(along, np.inf)
+    for rows in (dist, dist[::-1, ::-1]):
+        # Subtract the horizontal cost once per pass. Moving from the previous
+        # row's adjacent column then costs diagonal minus/plus one horizontal step.
+        # 各走査の初めに横移動の費用を引く。前の行の隣列からの費用は斜め移動に横一歩分を加減する。
+        rows -= along
+        previous = None
         for row in rows:
-            np.minimum(row, previous + axial, out=row)
-            np.minimum(row[1:], previous[:-1] + diagonal, out=row[1:])
-            np.minimum(row[:-1], previous[1:] + diagonal, out=row[:-1])
+            if previous is not None:
+                np.minimum(row, previous + axial, out=row)
+                np.minimum(row[1:], previous[:-1] + (diagonal - axial), out=row[1:])
+                np.minimum(row[:-1], previous[1:] + (diagonal + axial), out=row[:-1])
             # min_j (row[j] + axial * (i - j)), for j <= i.
             # 左側の候補 j からの移動費用を累積最小値で求める。
-            row[:] = np.minimum.accumulate(row - along) + along
-            row[::-1] = np.minimum.accumulate(row[::-1] - along) + along
+            np.minimum.accumulate(row, out=row)
             previous = row
+        rows += along
     return dist.T if transpose else dist
 
 
@@ -1078,19 +1099,43 @@ def _sobel_tensor(ndi, v):
     return tuple(ndi.correlate(p, box, mode="mirror") for p in (dx * dx, dx * dy, dy * dy))
 
 
+def _harris_input(v):
+    """Prepare grayscale or RGB for either Harris backend / 両経路の Harris 入力を揃える。"""
+    v = _bs.opencv_fallback_raster(v, channels=(1, 3, 4))
+    if v.ndim == 3:
+        v = .299 * v[..., 0] + .587 * v[..., 1] + .114 * v[..., 2]
+    # A Sobel component is bounded by 4 times the span, before dividing by 12.
+    # The box sum then bounds each tensor component by span² and its trace by 2 span².
+    # Sobel 成分は幅の 4 倍以下で 12 で割る。窓和の各成分は幅の二乗以下、トレースはその二倍以下。
+    if v.size:
+        lo, hi = _tilestat.nanminmax(v)
+        if max(abs(lo), abs(hi)) > _FLOAT32_MAX / 8 or hi - lo > _HARRIS_MAX_SPAN:
+            raise ValueError("Harris input exceeds the float32 response range")
+    return v.astype(np.float32)
+
+
+_FLOAT32_MAX = float(np.finfo(np.float32).max)
+_HARRIS_MAX_SPAN = (_FLOAT32_MAX / 4) ** .25
+
+
 def _own_harris(ndi, v):
     """Signed Harris response with a shared zero point / ゼロ点を共通にした符号付き Harris 応答。"""
-    with np.errstate(over="raise"):
-        pixels = v.astype(np.float32).astype(np.float64)
-    xx, xy, yy = _sobel_tensor(ndi, pixels)
+    xx, xy, yy = _sobel_tensor(ndi, _harris_input(v).astype(np.float64))
     return signed01(xx * yy - xy * xy - 0.04 * (xx + yy)**2)
 
 
 def _own_canny(ndi, v, a, b):
     """Thin byte Sobel ridges and trace them by hysteresis / バイト Sobel の稜線を細線化して追跡する。"""
     dx, dy = _sobel_pair(ndi, _u8(v).astype(np.int16), "nearest")
+    magnitude = np.abs(dx) + np.abs(dy)
+    if v.ndim == 3:
+        # The strongest channel supplies both derivatives. Ties keep the first channel.
+        # 最強のチャネルから両方の微分を採り、同値なら先頭を採る。
+        strongest = np.argmax(magnitude, axis=-1, keepdims=True)
+        dx = np.take_along_axis(dx, strongest, axis=-1)[..., 0]
+        dy = np.take_along_axis(dy, strongest, axis=-1)[..., 0]
+        magnitude = np.take_along_axis(magnitude, strongest, axis=-1)[..., 0]
     x, y = np.abs(dx), np.abs(dy)
-    magnitude = x + y
     shallow = y < x * (math.sqrt(2) - 1)
     steep = y > x * (math.sqrt(2) + 1)
     p = np.pad(magnitude, 1)
@@ -1119,10 +1164,10 @@ def _own_cv_filters(norm, binm):
         return 3 + 2 * int(a * 3)
 
     def erode(v, footprint):
-        return ndi.minimum_filter(v, footprint=footprint, mode="constant", cval=np.inf)
+        return _bs.opencv_spatial_filter(v, ndi.minimum_filter, footprint=footprint, mode="constant", cval=np.inf)
 
     def dilate(v, footprint):
-        return ndi.maximum_filter(v, footprint=footprint, mode="constant", cval=-np.inf)
+        return _bs.opencv_spatial_filter(v, ndi.maximum_filter, footprint=footprint, mode="constant", cval=-np.inf)
 
     def opening(v, footprint):
         return dilate(erode(v, footprint), footprint)
@@ -1433,7 +1478,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("cv_corner_harris", "edges", "points_harris", IMAGE, IMAGE,
              # ★blockSize は奇数の 3(中心のある窓)。2026-11-05(敵対的検証 第 2 巡 P11)までは 2 で、偶数の
              #   箱は中心が半画素ずれ、正方形の 4 隅の応答の極大が中心対称でなかった(中心 20.0、真値 19.5)。
-             lambda v, a, b: signed01(cv2.cornerHarris(v.astype(np.float32), 3, 3, 0.04))),
+             lambda v, a, b: signed01(cv2.cornerHarris(_harris_input(v), 3, 3, 0.04))),
             ("cv_min_eigen", "edges", "points_harris", IMAGE, IMAGE,
              lambda v, a, b: norm(cv2.cornerMinEigenVal(v.astype(np.float32), 3 + 2 * int(a * 2)))),
             ("cv_precorner", "edges", "corner_response", IMAGE, IMAGE,
@@ -1492,8 +1537,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 run.__doc__ = fn.__doc__
                 return run
 
-            ops_out += [Op(n, c, h, i, o, _safe(_fallback_first(own[n], (1,) if REGION in (i, o) else None), o))
-                        for n, c, h, i, o, _ in cv if n in own]
+            for n, c, h, i, o, _ in cv:
+                if n in own:
+                    channels = (1,) if REGION in (i, o) and n != "cv_canny" else None
+                    ops_out.append(Op(n, c, h, i, o, _safe(_fallback_first(own[n], channels), o)))
     except ImportError:
         pass                                              # cv2 absent: documented optional
     except Exception as _e:                               # noqa: BLE001

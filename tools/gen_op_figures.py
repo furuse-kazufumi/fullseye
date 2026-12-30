@@ -597,7 +597,9 @@ def _color_safe(op) -> bool:
     """カラー (H,W,3) を渡してよい op か。色を跨ぐ op(§34)は除く。"""
     try:
         import api as _api
-        return op.name not in _api._CHANNEL_UNSAFE_OPS
+        from backends_extra import OPENCV_GRAYSCALE_ONLY
+
+        return op.name not in _api._CHANNEL_UNSAFE_OPS and op.name not in OPENCV_GRAYSCALE_ONLY
     except Exception:                                    # noqa: BLE001
         return False
 

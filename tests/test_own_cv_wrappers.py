@@ -63,6 +63,10 @@ def test_ellipse_uses_rounded_chords_and_in_bounds_extrema(name, bright, expecte
     image = np.zeros((2, 4))
     image[1, 3] = 1
     np.testing.assert_array_equal(_apply(image if bright else 1 - image, name), expected)
+    source = image if bright else 1 - image
+    np.testing.assert_array_equal(_apply(source[..., None], name), expected)
+    result = _apply(np.stack([source, source * .5, source * .25], axis=-1), name)
+    np.testing.assert_array_equal(result, np.asarray(expected)[..., None] * [1, .5, .25])
 
 
 def test_chamfer_uses_axial_and_diagonal_weights_with_no_outside_seeds():
@@ -73,6 +77,21 @@ def test_chamfer_uses_axial_and_diagonal_weights_with_no_outside_seeds():
     np.testing.assert_allclose(_apply(region, "cv_dist"), expected, rtol=0, atol=1e-5)
     np.testing.assert_array_equal(_apply(np.ones((2, 3)), "cv_dist"), np.ones((2, 3)))
     np.testing.assert_array_equal(_apply(np.zeros((2, 3)), "cv_dist"), np.zeros((2, 3)))
+
+
+def test_chamfer_chooses_nearest_seed_in_both_scan_directions():
+    yy, xx = np.indices((5, 9))
+    seeds = [(0, 7), (3, 1)]
+    region = np.ones(yy.shape)
+    distances = []
+    for y, x in seeds:
+        region[y, x] = 0
+        dy, dx = np.abs(yy - y), np.abs(xx - x)
+        distances.append(.955 * np.abs(dy - dx) + 1.3693 * np.minimum(dy, dx))
+    expected = np.minimum.reduce(distances)
+    expected /= expected.max()
+    np.testing.assert_allclose(_apply(region, "cv_dist"), expected, rtol=0, atol=1e-6)
+    np.testing.assert_allclose(_apply(region.T, "cv_dist"), expected.T, rtol=0, atol=1e-6)
 
 
 def test_harris_preserves_negative_edges_and_mirrors_at_border():
@@ -91,6 +110,47 @@ def test_canny_keeps_earlier_step_pixel_and_excludes_threshold_equality(contrast
     image = (low + np.array([[0., 0., contrast, contrast, contrast]])) / 255
     np.testing.assert_array_equal(_apply(image, "cv_canny", 0., 0.), [[0, expected, 0, 0, 0]])
     np.testing.assert_array_equal(_apply(image.T, "cv_canny", 0., 0.), [[0], [expected], [0], [0], [0]])
+
+
+def test_canny_uses_strongest_channel_before_thinning():
+    step = np.broadcast_to(np.array([0, 0, 26, 26, 26]) / 255, (3, 5))
+    expected = np.broadcast_to([0, 1, 0, 0, 0], step.shape)
+    np.testing.assert_array_equal(_apply(step[..., None], "cv_canny", 0., 0.), expected)
+    rgb = np.stack([step / 2, step, np.zeros_like(step)], axis=-1)
+    np.testing.assert_array_equal(_apply(rgb, "cv_canny", 0., 0.), expected)
+
+
+def test_harris_uses_rgb_luminance_and_returns_a_scalar_raster():
+    square = np.zeros((13, 15))
+    square[3:8, 5:10] = 1
+    rgb = np.stack([square, np.roll(square, 1, axis=0), np.zeros_like(square)], axis=-1)
+    luminance = .299 * rgb[..., 0] + .587 * rgb[..., 1]
+    expected = _apply(luminance, "cv_corner_harris")
+    assert expected.min() < .5 < expected.max()
+    np.testing.assert_array_equal(_apply(luminance[..., None], "cv_corner_harris"), expected)
+    np.testing.assert_array_equal(_apply(rgb, "cv_corner_harris"), expected)
+    rgba = np.dstack((rgb, 1 - square))
+    np.testing.assert_array_equal(_apply(rgba, "cv_corner_harris"), expected)
+
+
+@pytest.mark.parametrize("scale", [1e12, 1e40])
+def test_harris_refuses_float32_overflow(scale):
+    image = np.zeros((5, 5))
+    image[2:, 2:] = scale
+    with pytest.raises(ValueError, match="float32 response range"):
+        _apply(image, "cv_corner_harris")
+
+
+@pytest.mark.parametrize("name", ["xcv_inpaint", "xcv_watershed_markers"])
+def test_grayscale_only_cv_ops_accept_a_singleton_axis(name):
+    if not module_available("cv2"):
+        pytest.skip("requires OpenCV")
+    image = np.full((9, 11), .25)
+    image[3:6, 4:7] = .75
+    np.testing.assert_array_equal(_apply(image[..., None], name), _apply(image, name))
+    rgb = np.repeat(image[..., None], 3, axis=-1)
+    with pytest.raises(ValueError, match="channel count"):
+        _apply(rgb, name)
 
 
 @pytest.mark.parametrize("steps,normalised", [(-1, False), (0, True), (1, True)])
@@ -120,11 +180,14 @@ def test_missing_wrappers_explain_dependency_in_calls_and_search():
         "cv_adaptive_gauss": "adaptive_gauss_thresh",
         "cv_bilateral": "bilateral_filter",
         "cv_clahe": "clahe",
+        "cv_good_features": "API fullseye.harris_corners(image) for Harris coordinates",
+        "cv_hough_circles": "hough_circle_trans for an accumulator",
         "cv_nlmeans": "bilateral_filter",
         "xcv3_denoise_tvl1": "dc_structure_texture",
         "xcv3_pyr_laplacian": "unsharp",
         "xcv_detail_enhance": "xpil_detail",
         "xcv_edge_preserving": "bilateral_filter",
+        "xcv_inpaint": "xsk_inpaint with scikit-image",
         "xcv_watershed_markers": "sg_watershed_gradient",
     }
     assert accepted.keys() <= set(remaining)

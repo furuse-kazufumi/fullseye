@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_dilate.inputs.jpg">cv_dilate: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Graustufen-morphologische Dilatation (dilation, OpenCV-Implementierung). Ersetzt jeden Pixel durch den Maximalwert seiner Umgebung, wodurch helle Bereiche wachsen und dunkle Bereiche schrumpfen (das Gegenteil von cv_erode).</p>
+<p>Graustufen-morphologische Dilatation (dilation, OpenCV-Implementierung). Ersetzt jeden Pixel durch den Maximalwert seiner Umgebung, wodurch helle Bereiche wachsen und dunkle Bereiche schrumpfen.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">gray_dilation</code> (Perform a gray value dilation on an image.). Die Implementierung ist <code style="color:#22d3bf">cv2.dilate(v, se)</code>; se ist elliptisch mit der Größe <code style="color:#22d3bf">3+2*int(a*3)</code> —— a variiert die Größe des Strukturelements über 3–9. b wird nicht verwendet.</p>
 <p>Ohne OpenCV wird dieselbe Rasterellipse verwendet. Die halbe Breite jeder Zeile wird auf die nächste ganze Zahl gerundet. Erosion und Dilatation bestimmen ihre Extremwerte innerhalb des Bildes. Gleiche Extremwerte ergeben denselben Ausgabewert.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>

@@ -11,7 +11,6 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_watershed_markers.inputs.jpg">xcv_watershed_markers: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>通过标记控制分水岭算法提取边界线。</p>
 <p>相当于 HALCON 的 <code style="color:#22d3bf">watersheds</code>(提取分水岭与分水岭盆地)，但这里返回的不是盆地的标签，而是仅将 <b>分水岭的边界线</b> 作为 region 返回(近似)。</p>

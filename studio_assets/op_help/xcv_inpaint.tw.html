@@ -9,7 +9,6 @@
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_inpaint.inputs.jpg">xcv_inpaint: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
-<p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>推估並填補缺損區域的修復（inpainting）。</p>
 <p>轉換為 8bit 後，將極亮(&gt;235)/極暗(&lt;20)的像素視為「缺損」，自動產生遮罩，並以 OpenCV 的 Telea 法(基於快速行進法，<code style="color:#22d3bf">cv2.INPAINT_TELEA</code>)從周圍填補。是與 <code style="color:#22d3bf">xsk_inpaint</code> (biharmonic 法)思路相同的另一種演算法版本。</p>

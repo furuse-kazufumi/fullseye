@@ -11,7 +11,6 @@
 <p>*旋钮 b 不改变输出(实测: 0.1 / 0.5 / 0.9 相同)。*</p>
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_corner_harris.inputs.jpg">cv_corner_harris: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
-<p>*第 4 列是彩色 (H,W,3) 输入。此算子能正确处理颜色而不跨通道(不把颜色通道当作第三个空间轴卷积)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Harris 角点响应（OpenCV 实现）。与 sk_corner_harris 相同的 Harris 思路，但 OpenCV 版本以固定参数（如梯度计算、平滑的区块大小等）来计算。</p>
 <p>相当于 HALCON 的 <code style="color:#22d3bf">points_harris</code>（近似）。实现为用 <code style="color:#22d3bf">signed01</code> 将 <code style="color:#22d3bf">cv2.cornerHarris(v, blockSize=3, ksize=3, k=0.04)</code> 映射到 <code style="color:#22d3bf">[0,1]</code> 的值 —— blockSize（邻域尺寸）、ksize（Sobel 孔径）、k（Harris 的自由参数）全部固定。a、b 未使用 —— 与 skimage 版不同，没有调节尺度的机制，是原始的 Harris 响应。2026-11-05（对抗性验证 第 2 轮 P11）之前为 blockSize=2，偶数窗口的中心偏移半个像素，响应向右下偏 0.5 px。</p>

@@ -13,7 +13,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_dilate.inputs.jpg">cv_dilate: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>灰階形態學膨脹（dilation，OpenCV 實作）。將像素替換為其鄰域的最大值，藉此擴大明亮區域、縮小暗色區域（與 cv_erode 相反）。</p>
+<p>灰階形態學膨脹（dilation，OpenCV 實作）。將像素替換為其鄰域的最大值，藉此擴大明亮區域、縮小暗色區域。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">gray_dilation</code>(Perform a gray value dilation on an image.)。實作為 <code style="color:#22d3bf">cv2.dilate(v, se)</code>，se 為橢圓形，尺寸 <code style="color:#22d3bf">3+2*int(a*3)</code> —— a 將結構元素尺寸在 3~9 之間調節。b 未使用。</p>
 <p>沒有 OpenCV 時仍使用同一點陣橢圓，每列半寬捨入到最接近的整數。每次侵蝕或膨脹只在影像內取極值。多個像素並列時回傳相同的值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

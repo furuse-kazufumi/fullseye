@@ -120,6 +120,8 @@ def _otsu_score(byte, mask):
 # 既存の白黒画像の真値テストは、補間と float32 の丸めの差を許容する。
 ATOL = {
     "bilateral_filter": 1e-6,
+    "cv_corner_harris": 3e-6,
+    "cv_dist": 1e-5,
     "guided_filter": 1e-6,
     "polar_trans_image": 4e-4,
     "polar_trans_image_ext": 4e-4,

@@ -17,6 +17,7 @@
 <p>Distance transform (OpenCV implementation, L2/Euclidean approximation). For each pixel in the foreground region, computes the distance to the nearest background pixel and returns it as an image - used as preprocessing for extracting a region&#x27;s &quot;thickness&quot; or its centerline.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">distance_transform</code> (Compute the distance transformation of a region.). The implementation is <code style="color:#22d3bf">cv2.distanceTransform(_u8(binm(v)), DIST_L2, maskSize=3)</code>, normalised (cv2 returns float32, but it is converted to float64 to match the contract -- benchmarked by measurement on 2026-09-03). maskSize=3 is an approximate computation over a 3x3 neighbourhood (a fast approximation, not the exact Euclidean distance). a, b are unused.</p>
 <p>Without OpenCV, the transform finds the minimum path cost with axial weight 0.955 and diagonal weight 1.3693. Only in-image background pixels are seeds. Tied paths yield the same distance. A region with no background yields all ones, and an empty foreground yields all zeros.</p>
+<p>Over long distances, accumulated rounding in OpenCV can differ from the weighted fallback. Calibrate distance thresholds with the backend you use.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -41,7 +41,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 HALCON の `gray_closing`(Perform a gray value closing on an image.)に相当。実装は ``cv2.morphologyEx(v, MORPH_CLOSE, se)``(楕円形構造要素、サイズは cv_open と同じ ``3+2*int(a*3)``)—— a は構造要素サイズを 3〜9 に振る。b は未使用。
 
-OpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。
+OpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。H×W×1 の入力は H×W に戻す。カラーの近傍演算はチャネルごとに行う。
 
 ## 詳しい使い方ガイド
 

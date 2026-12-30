@@ -1439,7 +1439,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `bothat` (halcon: `gray_bothat`) `image → image` GPU: 有(gray_bothat) — 黑顶帽（闭运算 − 原图像）。相当于 HALCON 的 ``gray_bothat``（Perform a gray value bottom hat transformation on an image.）。 · 示例: `example_scratch_width`, `gallery2d_morphology`, `poc_ai_built_inspection_scored`, `poc_metal_grain_size`
 - `cv_blackhat` (halcon: `gray_bothat`) `image → image` GPU: 无 — 黑帽变换（black-hat，OpenCV 实现）。计算「闭运算结果 − 原图」，只提取位于暗色背景之上、比结构元素更小的暗特征（cv_tophat 的暗版）。 · 示例: `gallery2d_morphology`, `poc_fresco_craquelure`
 - `cv_close` (halcon: `gray_closing`) `image → image` GPU: 无 — 灰度形态学闭运算（closing，OpenCV 实现）。先膨胀后腐蚀，填补比结构元素更小的暗孔与缝隙（与 cv_open 的效果相反）。 · 示例: `gallery2d_morphology`
-- `cv_dilate` (halcon: `gray_dilation`) `image → image` GPU: 无 — 灰度形态学膨胀（dilation，OpenCV 实现）。将像素替换为其邻域的最大值，从而扩大明亮区域、缩小暗色区域（与 cv_erode 相反）。 · 示例: `gallery2d_morphology`
+- `cv_dilate` (halcon: `gray_dilation`) `image → image` GPU: 无 — 灰度形态学膨胀（dilation，OpenCV 实现）。将像素替换为其邻域的最大值，从而扩大明亮区域、缩小暗色区域。 · 示例: `gallery2d_morphology`
 - `cv_erode` (halcon: `gray_erosion`) `image → image` GPU: 无 — 灰度形态学腐蚀（erosion，OpenCV 实现）。将像素替换为其邻域的最小值，从而缩小明亮区域、扩大暗色区域。 · 示例: `gallery2d_morphology`
 - `cv_gradient` (halcon: `gray_range_rect`) `image → image` GPU: 无 — 形态学梯度（OpenCV 实现）。以「膨胀结果 − 腐蚀结果」提取区域的轮廓（边界）—— 与常见的基于微分的边缘检测属于不同体系的轮廓提取方法。 · 示例: `gallery2d_morphology`
 - `cv_open` (halcon: `gray_opening`) `image → image` GPU: 无 — 灰度形态学开运算（opening，OpenCV 实现）。先腐蚀后膨胀，消除比结构元素更小的明亮突起和孤立点。 · 示例: `gallery2d_morphology`
@@ -1650,7 +1650,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `canny` (halcon: `edges_image`) `image → region` GPU: 有(canny) — 简化版 Canny 风格边缘检测（返回 region）。对应 HALCON 的 ``edges_image``（Extract edges using Deriche, Lanser, Shen, or Canny filters.），但这是一个不进行非极大值抑制和滞后阈值处理的简化版本(近似)。 · 示例: `gallery2d_segmentation`, `poc_real_coin_metrology`, `poc_water_inspection_images`
 - `cv_adaptive_gauss` (halcon: `local_threshold`) `image → region` GPU: 无 — 基于局部高斯加权平均的阈值二值化（adaptive threshold，Gaussian 版本，OpenCV 实现）。与 cv_adaptive_mean 框架相同，但局部平均不是简单平均而是高斯加权平均，因此窗口边界附近不易出现剧烈变化。 · 示例: `gallery2d_segmentation`
 - `cv_adaptive_mean` (halcon: `dyn_threshold`) `image → region` GPU: 无 — 基于局部均值的阈值二值化（adaptive threshold，mean 版本，OpenCV 实现）。以各像素邻域的简单平均值减去一个常数作为阈值 —— 在光照不均的图像上比全局阈值更稳定。 · 示例: `gallery2d_segmentation`
-- `cv_canny` (halcon: `edges_image`) `image → region` GPU: 无 — Canny 边缘检测（区域版本，OpenCV 实现）。算法与 sk_canny 相同，但 OpenCV 版本的 API 是直接指定两个阈值，而不是高斯平滑的 σ。 · 示例: `gallery2d_segmentation`
+- `cv_canny` (halcon: `edges_image`) `image → region` GPU: 无 — Canny 边缘检测（区域版本，OpenCV 实现）。 · 示例: `gallery2d_segmentation`
 - `cv_otsu` (halcon: `binary_threshold`) `image → region` GPU: 无 — 基于大津判别分析法的全局阈值二值化（OpenCV 实现）。算法与 sk_otsu 相同，但内部会先量化为 8 位再计算，因此结果可能略有偏差。 · 示例: `gallery2d_segmentation`, `poc_vegetation_cover`, `threshold_family_agreement`
 - `dual_threshold` (halcon: `dual_threshold`) `image → region` GPU: 无 — 面向带符号图像的阈值处理。将中间值 0.5 视为“零”，把满足 ``|x - 0.5| > 0.1+0.35*a``（离 0.5 足够远）的像素判定为前景——对正负两侧都对称地作出反应。相当于 HALCON 的 ``dual_threshold``（Threshold operator for signed images.）（HALCON 可以为正负分别设置阈值，这里简化为以 0.5 为中心的对称带）。 · 示例: `gallery2d_segmentation`
 - `dyn_threshold` (halcon: `dyn_threshold`) `image → region` GPU: 无 — 局部阈值处理。以局部平均值(窗口边长为``_k(a)``的``uniform_filter``)加上偏移量``(b-0.5)*0.4``作为阈值——即使是照明不均的图像,也能依据局部对比度提取前景。相当于HALCON的``dyn_threshold``(Segment an image using a local threshold.)。 · 示例: `gallery2d_segmentation`, `poc_metal_grain_size`

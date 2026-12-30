@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_canny.inputs.jpg">cv_canny: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <p>*Die 4. Spalte ist eine Farb-Eingabe (H,W,3). Dieser Op verarbeitet Farbe, ohne Kanäle zu vermischen (er faltet den Farbkanal nicht als dritte Raumachse).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Canny-Kantenerkennung (Bereichsvariante, OpenCV-Implementierung). Derselbe Algorithmus wie sk_canny, jedoch nimmt die API der OpenCV-Version nicht das Sigma der Gaußschen Glättung, sondern zwei Schwellenwerte direkt entgegen.</p>
+<p>Canny-Kantenerkennung (Bereichsvariante, OpenCV-Implementierung).</p>
 <p>Die Schwellen sind int(50+100*a) und int(100+150*b). Die kleinere gilt als niedrige Schwelle. Beide Vergleiche sind strikt.</p>
 <p>Ohne OpenCV summiert Canny die Beträge der 3×3-Sobel-Ableitungen des Bytebilds. Es dünnt entlang der Gradientenrichtung aus und behält schwache Maxima mit 8er-Verbindung zu einem starken Maximum. Sobel wiederholt Randpixel. Beim Ausdünnen gilt die Gradientenstärke außerhalb des Bildes als null. Bei Gleichstand entlang einer Achse hat das linke oder obere Pixel Vorrang. Diagonale Maxima müssen größer als beide Nachbarn sein.</p>
 <p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit liefert <b>unabhängig von der Helligkeit ein leeres Ergebnis (jedes Pixel ist Hintergrund 0)</b>. Reinweiß und Reinschwarz verhalten sich gleich; Helligkeit allein detektiert nichts.</p>

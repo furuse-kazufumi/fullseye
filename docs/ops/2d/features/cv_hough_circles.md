@@ -35,6 +35,8 @@ HALCON の `hough_circles`(Detect centers of circles for a specific radius using
 
 **前提条件: 先に平滑化すること**(この op は内部で平滑化しない)。HOUGH_GRADIENT は画素ごとの勾配の向きで中心に投票するので、雑音が向きを散らすと票が集まらない。OpenCV の説明・作例も入力をぼかしてから渡している(GaussianBlur / medianBlur)。実測(2026-11-03、96x96、0.3 の地に 0.6 の円板、雑音 σ 0.02): 平滑化なしでは半径 6〜8 の円板 3 個でも半径 18 の円板 1 個でも **0 個**(cv2.HoughCircles を直接呼んでも None)。``gaussian`` a=0.5(σ 約 1.65 px)を先に掛けると 3 / 4 個を正しく数える。0 を返したときは「円が無い」のか「票が割れた」のかを区別できないので、雑音のある画像では必ず平滑化を前段に置く。
 
+hough_circle_trans は投票の累積配列を返す。円を数えるには別途ピークを選ぶ必要がある。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

@@ -1429,10 +1429,13 @@ def _figure_lines(rec, path, lang):
             out.append(T("**別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):", lang))
             out.append("")
             out.append("![%s: other inputs](%s)" % (rec["name"], _rel(path, os.path.join(FIG_DIR, extra["inputs"]))))
-            if m.get("color_ok"):
+            from backends_extra import OPENCV_GRAYSCALE_ONLY
+
+            # These figures have no colour panel. / これらの既存図にはカラーの列がない。
+            if rec["name"] not in OPENCV_GRAYSCALE_ONLY | {"cv_corner_harris"} and m.get("color_ok"):
                 out.append("")
                 out.append(T("*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*", lang))
-            elif m.get("in_sort") in ("image", "any") or rec.get("in") in ("image", "any"):
+            elif not m.get("color_ok") and (m.get("in_sort") in ("image", "any") or rec.get("in") in ("image", "any")):
                 out.append("")
                 out.append(T("*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*", lang))
         if "gif" in extra:

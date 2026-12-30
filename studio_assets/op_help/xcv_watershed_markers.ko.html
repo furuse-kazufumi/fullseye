@@ -11,7 +11,6 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xcv_watershed_markers.inputs.jpg">xcv_watershed_markers: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>마커 제어 워터셰드를 통한 경계선 추출.</p>
 <p>HALCON의 <code style="color:#22d3bf">watersheds</code>(워터셰드와 분수령 분지를 추출한다)에해당하지만, 여기서는 분지의 라벨이 아니라 <b>분수령의 경계선</b> 만을 region으로 반환한다(근사).</p>

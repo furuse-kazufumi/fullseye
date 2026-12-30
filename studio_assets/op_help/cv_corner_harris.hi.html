@@ -11,7 +11,6 @@
 <p>*Knob b output नहीं बदलता (मापा गया: 0.1 / 0.5 / 0.9 पर एक जैसा)।*</p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_corner_harris.inputs.jpg">cv_corner_harris: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
-<p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Harris corner response (OpenCV implementation)। sk_corner_harris जैसा ही Harris का विचार, लेकिन gradient गणना और smoothing के block size आदि को fixed parameters से गणना करने वाला OpenCV संस्करण।</p>
 <p>HALCON के <code style="color:#22d3bf">points_harris</code> के समकक्ष है (लगभग)। Implementation <code style="color:#22d3bf">cv2.cornerHarris(v, blockSize=3, ksize=3, k=0.04)</code> है जिसे <code style="color:#22d3bf">signed01</code> से <code style="color:#22d3bf">[0,1]</code> पर map किया जाता है —— blockSize (पड़ोस का आकार), ksize (Sobel aperture) और k (Harris का मुक्त parameter) सभी स्थिर हैं। a, b उपयोग नहीं होते —— skimage संस्करण के विपरीत scale sweep करने की कोई व्यवस्था नहीं है; यह सादा Harris response है। 2026-11-05 (adversarial verification, दौर 2, P11) तक blockSize=2 था, जिससे सम आकार की window का केंद्र आधा pixel खिसका हुआ था और response नीचे-दाईं ओर 0.5 px झुका हुआ था।</p>

@@ -29,8 +29,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ![xcv_inpaint: other inputs](../../_fig/xcv_inpaint.inputs.jpg)
 
-*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*
-
 ## 使い方
 
 欠損領域を推定して埋める修復(inpainting)。
@@ -43,6 +41,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 半径 3 画素の近傍を使う(固定)。``a``, ``b`` は未使用。しきい値が
 固定のため、本来意味のある白飛び/黒つぶれ画素まで埋められてしまう
 場合がある。
+
+入力は H×W または H×W×1 のグレースケール画像。scikit-image があれば、
+xsk_inpaint も暗点・明点を自動で埋める。マスクのしきい値と補間値は異なる。
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `xsk_inpaint` 0.75。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

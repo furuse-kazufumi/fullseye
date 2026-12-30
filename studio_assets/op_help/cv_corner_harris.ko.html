@@ -11,7 +11,6 @@
 <p>*노브 b 는 출력을 바꾸지 않는다(실측: 0.1 / 0.5 / 0.9에서 동일).*</p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_corner_harris.inputs.jpg">cv_corner_harris: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>Harris 코너 응답(OpenCV 구현). sk_corner_harris와 같은 Harris 개념이지만, 그래디언트 계산·평활화의 블록 크기 등을 고정 파라미터로 계산하는 OpenCV 버전이다.</p>
 <p>HALCON의 <code style="color:#22d3bf">points_harris</code>에 해당한다(근사). 구현은 <code style="color:#22d3bf">cv2.cornerHarris(v, blockSize=3, ksize=3, k=0.04)</code>를 <code style="color:#22d3bf">signed01</code>로 <code style="color:#22d3bf">[0,1]</code>에 사상한 값 —— blockSize(근방 크기)·ksize(Sobel 개구)·k(Harris의 자유 파라미터)는 모두 고정. a, b는 사용하지 않는다 —— skimage 판과 달리 스케일을 바꾸는 구조가 없는, 있는 그대로의 Harris 응답. 2026-11-05(적대적 검증 제2차 P11)까지는 blockSize=2여서, 짝수 창의 중심이 반 화소 어긋나 응답이 오른쪽 아래로 0.5 px 치우쳐 있었다.</p>

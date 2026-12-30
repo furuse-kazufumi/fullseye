@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_canny.inputs.jpg">cv_canny: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Canny edge detection (region संस्करण, OpenCV implementation)। sk_canny जैसा ही algorithm, लेकिन OpenCV संस्करण का API Gaussian smoothing का σ नहीं, बल्कि 2 thresholds सीधे लेता है।</p>
+<p>Canny edge detection (region संस्करण, OpenCV implementation)।</p>
 <p>सीमाएँ int(50+100*a) और int(100+150*b) हैं। छोटी सीमा निचली मानी जाती है और दोनों तुलनाएँ सख्त हैं।</p>
 <p>OpenCV के बिना बाइट छवि के 3×3 Sobel अवकलजों के निरपेक्ष मानों के योग को ग्रेडिएंट की दिशा में पतला किया जाता है। प्रबल उच्चतम बिंदु से 8-संयोजित दुर्बल उच्चतम बिंदु बचते हैं। Sobel किनारे के पिक्सेल दोहराता है और पतला करते समय छवि के बाहर ग्रेडिएंट का परिमाण शून्य है। अक्ष पर बराबरी में बायाँ या ऊपरी पिक्सेल चुना जाता है। विकर्ण पर मान दोनों पड़ोसियों से बड़ा होना चाहिए।</p>
 <p><b>खाली frame (मापा गया)</b>: एक समान brightness वाली image देने पर <b>brightness चाहे जो हो, परिणाम खाली होता है (सभी pixels background 0)</b>। पूरी सफ़ेद हो या पूरी काली, एक जैसा व्यवहार होता है; केवल brightness से कुछ detect नहीं होता।</p>
