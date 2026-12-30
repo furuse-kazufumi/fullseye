@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # diameter_xld — 2D `features` op
@@ -35,12 +35,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。
 
-領域版 ``diameter_region`` と同じ量(30x70 の矩形で 75.77 対 74.85)。
+OpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。
 
-★2026-09-26 まで最小外接円(``cv2.minEnclosingCircle``)の直径を画像の最大辺長で
-割った値を返していた(``docs/hardening/dimensional-features-were-normalised.md``)。
-
-``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。cv2 が要る。
+解析楕円との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder.
 

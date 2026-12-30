@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # polar_trans_image_inv — 2D `geometry` op
@@ -35,15 +35,13 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-極座標→直交座標への逆変換(``cv2.warpPolar`` + ``WARP_INVERSE_MAP``)。
-``polar_trans_image`` の逆写像(入力は行 = 角度、列 = 半径)で、半径 ``min(H,W)/2`` の円盤の外側は 0 で
-埋める。2026-09-02 に「cv2 が書かなかった画素が未初期化のまま返る」バグを
-修正済み(戻り値でなく渡した ``dst`` を読んでいたため実行毎に値が変わって
-いた ―― 詳細はコード内コメント)。HALCON の
-``polar_trans_image_inv``（Transform an image in polar coordinates back
-to Cartesian coordinates）に相当。
+行 = 角度、列 = 半径の極座標画像を直交座標に戻す。
 
-``a``, ``b`` は未使用 ―― 中心・半径は画像サイズから自動的に決まる。
+OpenCV があれば従来の warpPolar、無ければ角度の継ぎ目を周期的につなぐ倍精度の双線形補間を使う。中心は画像中心。半径 min(H,W)/2 - 1 の有効円盤の外は 0。出力サイズは入力と同じ。a、b は未使用。領域版では >0.5 で二値化する。
+
+半径勾配と周期角度との最大絶対誤差は OpenCV 2.339961e-05、Fullseye 3.330669e-16。この例では Fullseye の誤差が小さい。
+
+**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

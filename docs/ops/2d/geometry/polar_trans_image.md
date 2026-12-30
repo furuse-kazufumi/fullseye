@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry, poc_allsky_cloud_cover, poc_gear_tooth_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # polar_trans_image — 2D `geometry` op
@@ -35,18 +35,13 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、
-``min(H,W)/2`` を最大半径として、円環状の内容を展開する。
-**出力の行 = 角度**(0〜2π を H 行、画面上で時計回り)、**列 = 半径**(0〜``min(H,W)/2`` を W 列)
-= OpenCV の並び。中心まわりの輪は**縦の帯**になる。HALCON は幅 = 角度・高さ = 半径
-(半径は 1 行 1 画素)なので、並びを合わせるには転置する。
-未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す
-戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の
-注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image``
-（Transform an image to polar coordinates）に相当。
+画像を極座標に展開する。行 = 角度（画面上で時計回り）、列 = 半径。
 
-``a``, ``b`` は未使用 ―― 中心と半径は画像サイズから自動的に決まり、
-調整点は無い。
+OpenCV があれば従来の warpPolar、無ければ倍精度の逆写像と双線形補間を使い、画素中心の外では端の値を延長する。中心は画像中心、半径は min(H,W)/2。出力サイズは入力と同じ。a、b は未使用。HALCON と軸の並びが逆で、角度や半径の範囲は固定。
+
+座標勾配画像との最大絶対誤差は OpenCV 9.358077e-08、Fullseye 2.220446e-16。この例では Fullseye の誤差が小さい。
+
+**つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

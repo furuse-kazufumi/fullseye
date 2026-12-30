@@ -19,6 +19,9 @@
 
 full 側に skimage / cv2 が無い環境では比較そのものが成立しないので、理由を明示して skip する
 (CI の pytest ジョブは extras つきで走る。core-minimal ジョブはこのファイルを走らせない)。
+
+The independent geometry implementations are checked against analytic truth in
+``test_own_geometry.py``. 幾何の独立実装は同ファイルで解析解と比較する。
 """
 from __future__ import annotations
 
@@ -59,11 +62,9 @@ TWIN_EXACT = (
     "fractal_dimension", "hx_estimate_tilt_zc", "persistence_map", "r2_sort_region",
 )
 
-#: (B) bit 一致の numpy 双子が無い(Cython / cv2 の固定小数点)ので fail-closed にした op。
+#: (B) 独立実装も numpy 双子も無いので fail-closed。 / No independent implementation or exact twin.
 FAIL_CLOSED = (
-    # cv2 の幾何変換・フィルタ
-    "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv", "polar_trans_region_inv",
-    "projective_trans_image", "projective_trans_image_size", "projective_trans_region",
+    # cv2 のフィルタ / OpenCV filters
     "bilateral_filter", "guided_filter", "segment_image_mser",
     # skimage の Cython(find_contours / watershed / canny / frangi / convex_hull / rank.entropy / hough / sauvola)
     "gen_contour_region_xld", "threshold_sub_pix", "zero_crossing_sub_pix", "lines_gauss", "lines_facet",
@@ -74,15 +75,20 @@ FAIL_CLOSED = (
     "tm_radon_forward", "tm_fbp_reconstruct", "tm_sart_reconstruct", "tm_backproject_unfiltered",
 )
 
-ALL_OPS = TWIN_EXACT + FAIL_CLOSED
+#: Independent geometry has a ground-truth gate in test_own_geometry.py.
+#: 幾何の独立実装は test_own_geometry.py で解析解と照合する。
+OWN_GEOMETRY = (
+    "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv", "polar_trans_region_inv",
+    "projective_trans_image", "projective_trans_image_size", "projective_trans_region",
+)
+ALL_OPS = TWIN_EXACT + FAIL_CLOSED + OWN_GEOMETRY
 KNOBS = ((0.5, 0.5), (0.2, 0.8))
 GOOD = {"bit_identical", "within_ulp"}
 
 
 def test_the_scope_is_the_89_named_ops_and_nothing_is_counted_twice():
     assert len(set(ALL_OPS)) == len(ALL_OPS) == 89, len(ALL_OPS)
-    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 34
-    assert not set(TWIN_EXACT) & set(FAIL_CLOSED)
+    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 27 and len(OWN_GEOMETRY) == 7
 
 
 def _full_side_ready():
@@ -96,10 +102,10 @@ def parity():
     if missing:
         pytest.skip("比較できない: full 側(このプロセス)に %s が無いので min 構成との照合が成立しない "
                     "(extras つきの環境で走らせること)" % ", ".join(missing))
-    per = cfp.run(list(ALL_OPS), block=cfp.DEFAULT_BLOCK, knobs=KNOBS, synthetic=True)
+    per = cfp.run(list(TWIN_EXACT + FAIL_CLOSED), block=cfp.DEFAULT_BLOCK, knobs=KNOBS, synthetic=True)
     n_inputs = len({k.split("|")[1] for k in per})
     assert n_inputs == 2, "coins と合成画像の 2 枚が要る: %d" % n_inputs
-    assert len(per) == 89 * len(KNOBS) * n_inputs, len(per)
+    assert len(per) == (len(TWIN_EXACT) + len(FAIL_CLOSED)) * len(KNOBS) * n_inputs, len(per)
     return per
 
 

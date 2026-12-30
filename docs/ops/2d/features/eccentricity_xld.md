@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # eccentricity_xld — 2D `features` op
@@ -38,13 +38,9 @@ StructureFactor)`` を ``match`` データ種の 3 成分ベクトルで返す�
 ``eccentricity_xld``（Shape features derived from the ellipse parameters of
 contours or polygons.）**と同じ 3 値・同じ式**。
 
-★``Ra``/``Rb`` は**囲まれた面積の幾何モーメント**から導く。2026-09-26 まで
-``cv2.fitEllipse``(輪郭「点」への最小二乗当てはめ)を使っていて、細長い形で
-大きく外れていた —— 4x80 の棒で Anisometry 39.1 対 20.65。HALCON の定義は
-モーメント由来の方である。
+OpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。
 
-点数が足りない、面積が 0 のときは円の値 ``(1, 1, 0)`` を返す。cv2 が無い環境では ``MissingDependencyError`` で止まる。
-``a``, ``b`` は未使用。
+解析矩形との最大絶対誤差は OpenCV 4.440892e-16、Fullseye 4.440892e-16。この例では同じ誤差だった。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

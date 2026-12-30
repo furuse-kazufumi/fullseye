@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry, poc_water_level]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # projective_trans_image — 2D `geometry` op
@@ -39,14 +39,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-透視(射影)変換(``cv2.warpPerspective``)。4 隅のうち上 2 隅を
-``d=0.06+0.12*a`` の比率で内側に寄せることで台形(パースがかかった)歪みを
-作る。枠外は反射で埋める。HALCON の ``projective_trans_image``（Apply a
-projective transformation to an image.）に相当(HALCON は任意のホモグラフィ
-行列を渡せるが、ここでは台形歪み 1 パターンに限定した近似)。
+画像を固定サイズのキャンバス上で台形に射影変換する。
 
-``a`` が歪みの強さを、``b`` が左右の非対称さ(どちら側をより歪ませるか)を
-振る。両方が使われる。
+OpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。
+
+座標勾配画像との最大絶対誤差は OpenCV 6.13656e-08、Fullseye 4.440892e-16。この例では Fullseye の誤差が小さい。
 
 ## 詳しい使い方ガイド
 

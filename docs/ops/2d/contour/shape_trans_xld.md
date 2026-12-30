@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_contour_measure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # shape_trans_xld — 2D `contour` op
@@ -37,12 +37,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-輪郭の凸包(``cv2.convexHull``)を計算し、輪郭形式のまま返す
-(``shape_trans`` の輪郭版)。HALCON の ``shape_trans_xld``（Transform the
-shape of contours or polygons.）が持つ複数の変形モードのうち、凸包 1 種類
-のみを実装している(近似)。
+各輪郭の凸包を輪郭形式のまま返す。
 
-``a``, ``b`` は未使用。cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
+OpenCV があれば従来の cv2.convexHull、無ければ倍精度の単調連鎖を使う。頂点の開始位置は異なり得る。a、b は未使用。HALCON の変形モードのうち凸包のみを実装する。
+
+既知の凸包頂点との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。
 
 ## 詳しい使い方ガイド
 

@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # moments_xld — 2D `features` op
@@ -33,14 +33,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-輪郭の生モーメント(``cv2.moments``)から ``(mu20+mu02)/面積²`` という
-単一スカラーを計算する ―― HALCON の ``moments_xld``（Geometric moments
-M20, M02, and M11 of contours or polygons.）が返す M20/M02/M11 の 3 成分を
-1 つに合成した近似(個々の方向成分・M11 は失われる)。
+最多点の輪郭の面積中央モーメントから (mu20 + mu02) / 面積² のスカラー近似を返す。
 
-★2026-09-26 まで ``min(1, ...)`` で頭打ちしていた —— 細長い形(幅 4・長さ 80 以上)で**全部 1.0** になり、形が違うのに同じ数が返っていた。値域 [0,1] は feature の契約ではない(``docs/hardening/features-saturated-at-one.md``)。
+OpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。
 
-``a``, ``b`` は未使用。
+解析矩形との最大絶対誤差は OpenCV 1.864703e-12、Fullseye 1.864703e-12。この例では同じ誤差だった。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

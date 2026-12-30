@@ -12,9 +12,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/diameter_xld.chain.jpg">diameter_xld: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の <code style="color:#22d3bf">diameter_xld</code>（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。</p>
-<p>領域版 <code style="color:#22d3bf">diameter_region</code> と同じ量(30x70 の矩形で 75.77 対 74.85)。</p>
-<p>★2026-09-26 まで最小外接円(<code style="color:#22d3bf">cv2.minEnclosingCircle</code>)の直径を画像の最大辺長で割った値を返していた(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。cv2 が要る。</p>
+<p>OpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。</p>
+<p>解析楕円との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。</p>
 <p>空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>

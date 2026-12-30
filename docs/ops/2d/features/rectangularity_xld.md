@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.2  # fullseye lib version this note was generated for
 ---
 
 # rectangularity_xld — 2D `features` op
@@ -38,10 +38,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``rectangularity_xld``（Shape factor for the rectangularity of contours or
 polygons.）**と同じ定義**。
 
-★2026-09-26 まで**最小外接回転矩形**(``cv2.minAreaRect``)との比だった ——
-似てはいるが別の測り方で、凹んだ形で系統的にずれる。
+OpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。
 
-``a``, ``b`` は未使用。
+解析矩形との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

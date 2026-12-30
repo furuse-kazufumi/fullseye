@@ -11,12 +11,9 @@
 <p><b>단계</b>(앞에 오는 op → 이 op, 왼쪽에서 오른쪽으로):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/orientation_xld.chain.jpg">orientation_xld: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>가장 큰 윤곽에 타원을 피팅(<code style="color:#22d3bf">cv2.fitEllipse</code>)한 <b>주축 각 θ / 180</b>(θ는 열 축에서 <b>화면상 반시계 방향</b>, 행은 아래 방향, [0, 180)도로 접음). 영역 버전 <code style="color:#22d3bf">orientation_region</code>과 같은 규약(180을 곱하면 도). HALCON의 <code style="color:#22d3bf">orientation_xld</code>(Calculate the orientation of contours or polygons.)는 같은 방향의 각을 -π..π 라디안으로 반환하므로(가장 먼 점으로 방향 결정), 이것은 180도로 접어 [0,1)로 정규화한 버전이다.</p>
-<p>맞춘 두 축의 길이가 같거나 비슷하면 각도가 꼭짓점 간격과 반올림에 따라 달라질 수 있다.</p>
-<p>★2026-11-03까지 <code style="color:#22d3bf">cv2.fitEllipse</code>의 각을 그대로 써서 <b>단축의, 화면상 시계 방향의 각</b>(= 90 - θ)을 반환했다(반시계 방향 20도 막대에서 0.389 = 70도, 45도만 우연히 일치).</p>
-<p>피팅은 <b>꼭짓점</b>에 대해서만 한다(변의 중간은 보지 않는다). 서로 다른 점이 5개 미만인 윤곽(네 모서리뿐인 직사각형 등)은 타원이 정해지지 않으므로, 둘러싼 면적의 모멘트로 구한다.</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
-<p>윤곽이 비었거나 점이 너무 적으면 경고와 기존 대체값을 반환합니다. 일직선 위의 점은 타원을 정할 수 없어 ValueError가 발생합니다. 윤곽으로 주축 방향을 정할 수 없으면 측정한 각도와 함께 경고를 반환한다.</p>
+<p>꼭짓점이 가장 많은 윤곽의 타원 주축 각 θ/180을 반환한다. θ는 열 축에서 화면 반시계 방향으로 재고 [0,180)도로 접는다.</p>
+<p>OpenCV가 있으면 기존 fitEllipse를 사용한다. Fullseye는 꼭짓점에 타원 제약 최소제곱을 적용한다. 서로 다른 꼭짓점이 5개 미만이면 면적 모멘트를 사용한다. 공선이거나 제약이 부족하면 오류가 날 수 있고 원에 가까우면 각도가 불안정하다. 반경 버전의 각도 범위는 (-π/2, π/2]이다. a, b는 사용하지 않는다.</p>
+<p>해석적 타원 기준 최대 절대 오차는 OpenCV 3.697692e-09, Fullseye 4.163336e-16이다. 이 예에서는 Fullseye 오차가 더 작았다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -13,8 +13,10 @@
 <p><b>換別的影像</b>(合成場景 / 照片 / 硬幣。上排為輸入，下排為對應輸出。旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_region_inv.inputs.jpg">polar_trans_region_inv: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>將極座標表示逆轉換為一般的直角座標（笛卡爾座標）（<code style="color:#22d3bf">cv2.warpPolar</code> 的逆映射模式）。以中心為基準，半徑 <code style="color:#22d3bf">min(h,w)/2</code> 的圓盤外部以 0 填補，之後透過 <code style="color:#22d3bf">_rebinarise</code> 以 0.5 閾值還原為二值區域。a、b 未使用（與 <code style="color:#22d3bf">polar_trans_image_inv</code> 共用 <code style="color:#22d3bf">_sh_geom</code> 的 <code style="color:#22d3bf">polar_inv</code> 分支）。</p>
-<p>相當於 HALCON 的 <code style="color:#22d3bf">polar_trans_region_inv</code>（將極座標區域還原為原笛卡兒座標系區域的運算）。在實作上，圓盤邊界附近約 1 像素可能因內插捨入而變得不確定，因此明確地將外側填為 0，以偏向安全一側（2026-09-02 已修正，詳見 <code style="color:#22d3bf">_sh_geom</code> 中 <code style="color:#22d3bf">polar_inv</code> 分支的註解）。</p>
+<p>將極座標區域映回直角座標並傳回二值遮罩。</p>
+<p>安裝 OpenCV 時使用原有 warpPolar。Fullseye 以雙精度雙線性內插跨越角度的週期接縫。極點在影像中心，有效圓盤半徑為 min(H,W)/2 - 1，盤外為零。輸出與輸入同尺寸。a、b 未使用。區域版以 &gt;0.5 二值化。</p>
+<p>相對於解析二值遮罩的最大絕對誤差為 OpenCV 0、Fullseye 0。在此範例中兩條路徑的誤差相同。</p>
+<p><b>旋鈕（實測）</b>：將 <code style="color:#22d3bf">a</code> 從 0 掃到 1 <b>輸出不變</b>（以 5 種輸入實測）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

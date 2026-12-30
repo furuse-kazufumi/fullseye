@@ -12,8 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_image_ext.inputs.jpg">polar_trans_image_ext: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*The 4th column is a colour (H,W,3) input. This op handles colour without crossing channels (it does not convolve the colour channel as a third spatial axis).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Converts the entire image into a polar representation (rows = angle, clockwise on the screen; columns = radius) (<code style="color:#22d3bf">cv2.warpPolar</code>, forward direction, linear interpolation). The center is fixed at the image center, and the maximum radius is <code style="color:#22d3bf">min(h,w)/2</code>. a and b are unused (shares the <code style="color:#22d3bf">polar</code> branch of <code style="color:#22d3bf">_sh_geom</code> with <code style="color:#22d3bf">polar_trans_image</code>).</p>
-<p>Unlike HALCON&#x27;s <code style="color:#22d3bf">polar_trans_image_ext</code> (an extended operation that lets the centre, radius range, angle range, etc. be specified individually and converts only a cut-out part of an annulus to polar coordinates), this implementation is a simplified approximation that transforms the whole image with fixed parameters — an annular region or angle range cannot be specified.</p>
+<p>Unwraps an image into polar coordinates. Rows are clockwise angles on screen and columns are radii.</p>
+<p>Uses legacy warpPolar with OpenCV. Fullseye uses double-precision inverse mapping and bilinear interpolation with edge extension. The pole is the image centre, the radius is min(H,W)/2 and the output size equals the input. a and b are unused. The axes are swapped relative to HALCON and the ranges are fixed.</p>
+<p>Maximum absolute error against the coordinate ramp was 9.358077e-08 with OpenCV and 2.220446e-16 with Fullseye. Fullseye was closer on this example.</p>
+<p><b>Knobs (measured)</b>: sweeping <code style="color:#22d3bf">a</code> from 0 to 1 <b>does not change the output</b> (measured on five different inputs).</p>
 <p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>

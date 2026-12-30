@@ -69,7 +69,7 @@ def _disk(shape, cy: float, cx: float, r: float) -> np.ndarray:
     return ((yy - cy) ** 2 + (xx - cx) ** 2) <= (r * r)
 
 
-def _convex_hull_xy(pts_xy: np.ndarray) -> np.ndarray:
+def _convex_hull_xy(pts_xy: np.ndarray, *, native=True) -> np.ndarray:
     """Andrew's monotone chain. ``pts_xy`` = Nx2 (x, y); returns CCW hull vertices.
 
     The turn test uses the robust :func:`predicates.orient2d` rather than a raw
@@ -79,7 +79,8 @@ def _convex_hull_xy(pts_xy: np.ndarray) -> np.ndarray:
     """
     import predicates                                     # noqa: PLC0415
     whole = np.asarray(pts_xy, np.float64)
-    if whole.ndim == 2 and whole.shape[1] == 2 and (np.abs(whole) < 2 ** 24).all() and (whole == np.rint(whole)).all():
+    if (native and whole.ndim == 2 and whole.shape[1] == 2
+            and (np.abs(whole) < 2 ** 24).all() and (whole == np.rint(whole)).all()):
         # pixels: the products are exact, so the plain cross product has the right sign
         found = native_kernels.try_lists("hull", [whole], (), 1 + 4 * len(whole))
         if found is not None:
