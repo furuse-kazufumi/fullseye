@@ -135,14 +135,17 @@ def rank_image(image, mask_size=3, rank=None):
 
     mask_size は 1 以上の整数。
     """
-    from scipy.ndimage import rank_filter, median_filter
+    from scipy.ndimage import rank_filter
+    from rank_window import median_filter, select
     im = _img(image)
     k = int(require_positive_finite(mask_size, "mask_size", "rank_image"))
     if k < 1:
         raise ValueError("rank_image: mask_size must be at least 1")
     if rank is None:
-        return median_filter(im, size=k)
-    return rank_filter(im, rank=int(rank), size=k)
+        return median_filter(im, k)
+    index = int(rank)
+    selected = select(im, (k, k), (index % (k * k),)) if -k * k <= index < k * k else None
+    return rank_filter(im, rank=index, size=k) if selected is None else selected.images[0]
 
 
 def scale_image(image, mult=1.0, add=0.0):

@@ -34,6 +34,7 @@ import normalized_threshold as _normalized_threshold
 import gausskern
 import tilestat as _tilestat
 from native_filters import _try_native_filter
+import rank_window
 import splinecoef
 
 from _data_kind import _kind_fields
@@ -267,7 +268,7 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
         else:
             selected = ndimage.median_filter(byte_samples, size=k, mode=mode)
         return np.divide(selected, 255.0, dtype=np.float64)
-    return ndimage.median_filter(v, size=k, mode=mode)
+    return rank_window.median_filter(v, k, mode=mode, allow_native=False)
 
 
 _BYTE_UNIT = byte_table(lambda values: np.divide(values, 255.0, dtype=np.float64))
@@ -330,7 +331,7 @@ def _percentile(v, a, b):
     """任意パーセンタイルのランクフィルタ。HALCON の ``rank_image``（Compute a rank filter with arbitrary masks.）に相当。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に、``b`` が抽出するパーセンタイルを ``5〜95%``（``int(5+90b)``）に振る。``b`` が 0 に近いほど ``_min_filter``、1 に近いほど ``_max_filter``、中間で ``_median`` に近づく——3 op を 1 つに統合した一般形。"""
-    return ndimage.percentile_filter(v, percentile=int(5 + 90 * b), size=_k(a))
+    return rank_window.percentile_filter(v, _k(a), int(5 + 90 * b))
 
 
 def _percentile_bytes(v, a, b, *, byte_samples):

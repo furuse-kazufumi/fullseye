@@ -127,10 +127,22 @@ def _try_apply(op: str, image, a: float, b: float):
         shape = _shape(b)
 
     try:
-        result = native.filters_f64(
-            np.asarray(image, dtype=np.float64), native_op, size, border, shape,
-            sigma, sigma_color, sigma_space,
-        )
+        result = None
+        if op == "median" and hasattr(native, "rank_network_f64"):
+            from rank_window import select
+
+            selected = select(image_array, (size, size), (size * size // 2,), mode=border,
+                              native=native, native_only=mode == "native")
+            if selected is not None:
+                result = selected.images[0]
+                if selected.kernel in {"numpy", "constant"}:
+                    _record(op, "python", f"exact rank window ({selected.kernel})")
+                    return True, result
+        if result is None:
+            result = native.filters_f64(
+                np.asarray(image, dtype=np.float64), native_op, size, border, shape,
+                sigma, sigma_color, sigma_space,
+            )
     except Exception as error:  # noqa: BLE001 - optional backend degradation is recorded
         reason = "%s: %s" % (type(error).__name__, error)
         _record(op, "python", "native failed; %s" % reason)
