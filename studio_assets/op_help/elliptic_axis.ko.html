@@ -12,6 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/elliptic_axis.chain.jpg">elliptic_axis: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>영역의 등가 타원(관성 모멘트가 같은 타원)의 <code style="color:#22d3bf">(Ra, Rb, Phi)</code>를 <code style="color:#22d3bf">match</code> 정렬의 3성분 벡터로 반환한다 —— <code style="color:#22d3bf">Ra</code>/<code style="color:#22d3bf">Rb</code>는 장반축과 단반축(<b>화소</b>), <code style="color:#22d3bf">Phi</code>는 주축의 각(라디안, 열 축에서 반시계 방향). HALCON의 <code style="color:#22d3bf">elliptic_axis</code>(Calculate the parameters of the equivalent ellipse.)와 같은 세 값이다.</p>
+<p>원판이나 변이 네 개에서 열두 개인 정다각형이 관측된 화소 중심을 만들 수 있으면 Phi는 orientation_region의 0.5에 해당하는 π/2이다. Ra와 Rb는 화소에서 측정한다.</p>
 <p>★2026-09-26까지는 <code style="color:#22d3bf">Ra/Rb</code>(= <b>다른 연산자 <code style="color:#22d3bf">eccentricity</code>의 출력</b> Anisometry)를 10으로 나눈 스칼라 1개를 반환하고 있었다 — 이름이 약속하는 양이 아니었다. docs/hardening/halcon-named-shape-factors.md.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
 <p><b>같은 어간의 다른 op</b>: <code style="color:#22d3bf">xg_elliptic_axis</code> 는 입출력 타입이 다른 별개의 처리이며, 이름만 비슷하다(<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>).</p>

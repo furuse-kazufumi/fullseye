@@ -24,7 +24,7 @@
 <p><code style="color:#22d3bf">n</code> は <code style="color:#22d3bf">labels.max()</code> より小さい —— 物体は <code style="color:#22d3bf">f[&quot;label&quot;]</code> の列で引くこと</p>
 <p>(<code style="color:#22d3bf">f[&quot;area&quot;][label - 1]</code> は歯抜けの後ろでずれる)。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">angle</code> は<b>行列座標系</b>の傾き(+列 → +行 が正 = 画面では時計回り)。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">angle</code> は<b>行列座標系</b>の傾き(+列 → +行 が正 = 画面では時計回り)。円や正方形では画素の並びや丸めで角度が変わる。For discs and squares the angle can depend on pixel placement or roundoff.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">major</code> / <code style="color:#22d3bf">minor</code> は<b>同じ 2 次モーメントを持つ楕円</b>の軸長(<code style="color:#22d3bf">4 sqrt(lambda)</code>)。画素の並びの外接ではないので、正方形に対しては辺長より少し長く出る —— これは定義どおりで、誤差ではない。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">circularity</code> は <code style="color:#22d3bf">4 pi A / P^2</code> を <b>1 で頭打ち</b>にした値(数画素の物体では周長の推定が面積に比べて短く出て 1 を超える —— 1 画素の塊で 1.75 —— が、円より丸い形は無い)。<b>HALCON の <code style="color:#22d3bf">circularity</code> は「面積 / 最遠点を半径とする円の面積」で別物</b>なので、値を突き合わせるときは定義を確かめること。</p>
 <p style="margin:2px 0 2px 12px">• <b>1 画素・2 画素の物体の形の値は意味を持たない。</b> 1 画素は周長 2.68・円形度 1・向き 0・離心率 0・充填 1、2 画素は円形度 1 を返す(決まらない事を示さない)。決まらない値を <code style="color:#22d3bf">nan</code> と理由で返すのは <code style="color:#22d3bf">objtable.object_table</code>。</p>

@@ -92,6 +92,8 @@ def segment_objects(image, threshold="otsu", invert: bool = False,
     Each record is a dict: label, area, centroid (y, x), bbox (y0, x0, y1, x1),
     eccentricity, extent, solidity, orientation (rad), equiv_diameter, hu (7,),
     and mask (full-image bool). Records are sorted by area, largest first.
+    The angle of a disc or square can depend on how the outline falls on the grid.
+    円や正方形では輪郭の画素への載り方で向きが変わりうる。
 
     With ``threshold='otsu'`` the mask is the same as the core ``otsu`` op
     (changed 2026-11-09):

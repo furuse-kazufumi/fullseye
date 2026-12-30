@@ -22,12 +22,14 @@ closes everything.
 from __future__ import annotations
 
 import difflib
+from functools import cached_property
 import math
 from typing import Any, Iterable, Optional, Union
 
 import numpy as np
 
 import selectcond
+from region_axis import binary_contour_mask, isotropic_outline
 
 __all__ = ["CONTOUR_ITEMS", "LINE_ITEMS", "contour_features", "contour_select", "line_features", "line_select",
            "line_parallel_pairs"]
@@ -218,6 +220,22 @@ class _One:
         self.closed = len(self.p) >= 3 and (repeated or self.gap <= close_gap)
         self._box = None
 
+    @cached_property
+    def _sampled_region(self):
+        """Recover pixel data for a binary outline / 二値の輪郭に限って元の画素を読む。"""
+        from backends_auto import _region_props
+
+        mask = binary_contour_mask(self.a)
+        return _region_props(mask) if mask is not None and mask.any() else None
+
+    def _sampled_no_axis(self, *, square_box=False):
+        """Check the sampled outline / 画素から一意の向きが得られるか調べる。"""
+        pr = self._sampled_region
+        if pr is None:
+            return False
+        mm = pr.moments_central
+        return isotropic_outline(pr.image, mm[0, 0], mm[2, 0], mm[0, 2], mm[1, 1], square_box=square_box)
+
     def basic(self):
         a, p = self.a, self.p
         out = {"points": len(a), "closed": self.closed}
@@ -271,7 +289,7 @@ class _One:
             bulk = math.pi * major * minor / (4.0 * area)
             out.update(major=major, minor=minor, eccentricity=math.sqrt(1.0 - small / big), elongation=major / minor,
                        bulkiness=bulk, struct_factor=major / minor * bulk - 1.0)
-            if root > 1e-9 * (xx + yy):
+            if root > 1e-9 * (xx + yy) and not self._sampled_no_axis():
                 out["orientation_deg"] = _angle(math.sin(0.5 * math.atan2(2 * xy, xx - yy)),
                                           math.cos(0.5 * math.atan2(2 * xy, xx - yy)))
         return out
@@ -306,7 +324,7 @@ class _One:
             return {}
         long, short, along = _least_rect(self._hull())
         out = {"rect_length": long, "rect_width": short}
-        if long - short > 1e-9 * long:
+        if long - short > 1e-9 * long and not self._sampled_no_axis(square_box=True):
             out["rect_angle_deg"] = _angle(along[0], along[1])
         if self.closed and short > 1e-12 * long:
             out["rect_fill"] = self._polygon_area()[0] / (long * short)
@@ -321,7 +339,7 @@ class _One:
         off = np.abs(d @ vec[:, 0])
         out = {"line_mean": float(off.mean()), "line_rms": math.sqrt(float((off ** 2).mean())),
                "line_max": float(off.max())}
-        if val[1] - val[0] > 1e-9 * val[1]:
+        if val[1] - val[0] > 1e-9 * val[1] and not self._sampled_no_axis():
             out["line_angle_deg"] = _angle(vec[0, 1], vec[1, 1])
         return out
 
@@ -447,6 +465,9 @@ def contour_features(contour: dict, names: Union[str, Iterable[str], None] = Non
         Name → array with one entry per contour. A value that does not exist is ``nan``: an open contour has no area,
         a circle has no direction. ``closed`` and ``crosses_itself`` are yes/no, ``points`` is a whole number.
         No contours in ``cs`` give an empty table.
+
+        For a closed binary marching-squares outline, the angle checks use the recovered centre samples.
+        二値マーチングスクエアの閉輪郭では、元の画素中心で向きの有無を判定する。
 
     Examples
     --------

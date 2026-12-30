@@ -49,6 +49,9 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 
 - `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
   1e170 and beyond were refused as "zero length" or silently gave a dark result.
+- `orientation_region` and `elliptic_axis` no longer state an angle for a shape without a main axis. **The answer changes for these shapes**: a
+  disc, a square or another regular polygon used to get an angle that came only from how its edge fell on the pixels, and now gets the
+  documented fallback. The object and contour tables mark such a direction as missing. Elongated shapes keep their angle.
 
 ## 1.4.1 — 2026-12-30
 

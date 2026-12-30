@@ -37,6 +37,7 @@ Returns:
     dict: ``{"center": (3,), "axes": (3, 3), "radii": (3,), "residual": float}``。
     ``axes`` の列が主軸(半径の降順)、``radii`` は半径(降順)、``residual`` は Taubin 近似の
     点-面距離 RMS。
+    半径が等しい軸の向きは一意でない。Repeated radii leave the corresponding axes undetermined.
 
 Raises:
     ValueError: 形状不正/点数不足/正定値な楕円体解が得られない(平面状の退化・

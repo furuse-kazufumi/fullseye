@@ -35,6 +35,7 @@
 <p>&gt;&gt;&gt; f = blob_features(blob_label(m))</p>
 <p>&gt;&gt;&gt; int(f[&quot;n&quot;]), float(f[&quot;area&quot;][0])</p>
 <p>(1, 50.0)</p>
+<p>For discs and squares the angle can depend on pixel placement or roundoff.</p>
 <p><code class="formula">C = \min \left( 1 , \frac{4 \pi A}{P^{2}} \right)</code></p>
 <p>C = <code style="color:#22d3bf">circularity</code> · A = <code style="color:#22d3bf">return[&#x27;area&#x27;]</code> · P = <code style="color:#22d3bf">return[&#x27;perimeter&#x27;]</code></p>
 <p><code class="formula">D = 2 \sqrt{\frac{A}{\pi}}</code></p>

@@ -423,6 +423,8 @@ def moments(X, *, family=None):
     first: the semi-axes of the ellipse / ellipsoid with the same second moments) and,
     in 2-D, ``angle``: the major axis against the last axis, counter-clockwise with the
     first axis pointing down, in ``(-pi/2, pi/2]`` (HALCON's orientation convention).
+    Coincident or nearly coincident eigenvalues can give a sampling-dependent angle.
+    固有値が等しいか近い場合、画素化や丸めで角度が変わる。
     Empty regions get NaN.  ``family="each"``: arrays with a leading element axis."""
     X, each = _dispatch(X, family, "moments")
     F = X if each else FM.family_of(X)

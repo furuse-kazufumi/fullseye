@@ -12,6 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/elliptic_axis_xld.chain.jpg">elliptic_axis_xld: 단계</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>점이 가장 많은 윤곽에 타원을 피팅(<code style="color:#22d3bf">cv2.fitEllipse</code>)하여 <code style="color:#22d3bf">(Ra, Rb, Phi)</code>를 <code style="color:#22d3bf">match</code> 정렬의 3성분 벡터로 반환 —— <code style="color:#22d3bf">Ra</code>/<code style="color:#22d3bf">Rb</code>는 장반경·단반경 [px], <code style="color:#22d3bf">Phi</code>는 주축 각(라디안, 열 축에서 <b>화면상 반시계 방향</b>, 행은 아래 방향, -π/2보다 크고 π/2 이하). HALCON의 <code style="color:#22d3bf">elliptic_axis_xld</code>(Parameters of the equivalent ellipse of contours or polygons.)와 같은 3개 값.</p>
+<p>맞춘 두 축의 길이가 같거나 비슷하면 각도가 꼭짓점 간격과 반올림에 따라 달라질 수 있다.</p>
 <p>★2026-11-03까지 Phi의 <b>부호가 반대</b>였다(<code style="color:#22d3bf">cv2.fitEllipse</code>의 각은 화면상 시계 방향. 반시계 방향으로 20도 돌린 막대에서 -0.3505 rad).</p>
 <p>영역 버전 <code style="color:#22d3bf">elliptic_axis</code>와 같은 형태. 윤곽 점에 대한 최소제곱 피팅이므로 영역의 모멘트로부터의 값과는 일치하지 않는다(30x70 직사각형에서 region (40.41, 17.31, 0.0) 대 xld (44.53, 16.99, 0.0018)).</p>
 <p>★2026-09-26까지는 단축/장축의 비 1개 스칼라를 반환했다(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>).</p>

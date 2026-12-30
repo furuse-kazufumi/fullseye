@@ -39,7 +39,9 @@ rotation search, but a pathological shape could leave a small gap.
 Returns ``center`` (``cd/cr/cc``), ``axes`` (3, 3 — unit ROW vectors), sorted
 half-extents ``l1 >= l2 >= l3``, full ``size``, ``volume``, and ``corners``
 (8, 3). Deterministic (fixed random seeds). Raises ``ValueError`` on < 4 points
-or a coplanar/degenerate set (no 3-D hull).
+or a coplanar/degenerate set (no 3-D hull). Several directions can give
+equal volumes on a symmetric hull. The returned frame is one of the candidates.
+対称な凸包では同じ体積を持つ箱の向きが複数あり、候補の一つを返す。
 
 ## 参考(サンプルデータ・文献)
 

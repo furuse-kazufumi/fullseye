@@ -270,7 +270,10 @@ def smallest_rectangle2(X, *, family=None):
     """Smallest-area rotated rectangle around the region (one side lies on a hull edge):
     ``{"center", "angle", "half_lengths"}`` -- centre (row, x), the long side's angle in
     the moments' convention (``(-pi/2, pi/2]``, against the last axis, counter-clockwise
-    with rows down) and the half lengths, long first.  Empty: NaN."""
+    with rows down) and the half lengths, long first. Empty: NaN.
+    Discs can have several equally small boxes. A box with equal sides has two choices of long axis.
+    円では最小面積の外接矩形が複数あり、正方形の外接矩形では長辺の向きを一つに決められない。
+    """
     nan = {"center": np.full(2, np.nan), "angle": float("nan"),
            "half_lengths": np.full(2, np.nan)}
 

@@ -201,6 +201,8 @@ def region_props(vol, connectivity: int = 26) -> list[dict]:
     補足:
     - 全量はボクセル単位(スペーシング補正なし)。実寸が要るなら ``volume`` に voxel 体積、``centroid`` / ``bbox`` / ``principal_lengths`` に各軸のスペーシングを掛ける(非等方だと主軸方向は歪む)。
     - ``principal_lengths`` は座標の母共分散(N で割る)の固有値の平方根で、成分の半径ではなく座標の標準偏差。1 ボクセルの成分は ``principal_axes`` が単位行列、``principal_lengths`` が全 0。
+    - 球や平たい円盤では、長さが等しいか近い主軸の向きがボクセル化や丸めで変わる。
+      For spheres or flat discs, sampling and roundoff can determine the directions of axes with similar lengths.
     - ``surface_area`` は配列端に接する面も数える(ゼロ padding)。``sphericity`` は離散化のため球でも約 0.66 が上限(モジュール docstring 参照)。
     - ラベルは 1..n の順(``label_components`` と同じ scipy の走査順)で、体積順ではない。並べ替えは呼び手で行う。
     - 入力は 0 以外を前景として bool 化する(NaN も前景)。Raises ``ValueError``: 3 次元でない入力、``connectivity`` が 6/18/26 以外。
