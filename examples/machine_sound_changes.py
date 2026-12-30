@@ -2,13 +2,15 @@
 """Compare a machine's recordings and measure an air leak. / 機械音を比較し、空気漏れを測る。"""
 
 import argparse
+import sys
 from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 
-import fullseye as fs
-from grind import ae_band_power
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import fullseye as fs  # noqa: E402
+from grind import ae_band_power  # noqa: E402
 
 RATE = 8000
 REF_PA = 20e-6
@@ -180,6 +182,7 @@ def demo():
           f"(limit {comparison['rise_limit_db'][k]:.3f}), gain-only {gain_only['common_db']:+.3f} dB")
     print(f"PASS weak tone: cannot tell, {weak_snr:+.3f} dB injected band SNR, "
           f"{weak['excess_db'][k]:+.3f} dB measured rise (limit {weak['rise_limit_db'][k]:.3f})")
+    print(weak["summary"])
     low, high = comparison["excess_interval_db"][k]
     gain_low, gain_high = gain_only["common_interval_db"]
     print(f"Simultaneous tone-band change interval [{low:+.3f}, {high:+.3f}] dB; "

@@ -345,6 +345,18 @@ TOOLS: dict[str, dict] = {
                               "description": "token budget for all cards; names that do not fit are listed in missing"}},
             "required": ["names"], "additionalProperties": False},
     },
+    "fullseye_compare_recordings": {
+        "description": "Compare two calibrated mono recordings in Pa. Report band detection limits and common shift.",
+        "inputSchema": {"type": "object", "properties": {
+            "before": _HANDLE, "after": _HANDLE,
+            "rate": {"type": "number", "description": "Sample rate in Hz"},
+            "after_rate": {"type": "number", "description": "Second recording's declared sample rate in Hz"},
+            "edges_hz": {"type": "array", "minItems": 4, "items": {"type": "number"}},
+            "false_alarm_rate": {"type": "number", "default": 0.05},
+            "min_change_db": {"type": "number", "default": 0.75},
+            "frame_stride": {"type": "integer", "default": 1},
+        }, "required": ["before", "after", "rate", "edges_hz"], "additionalProperties": False},
+    },
     "fullseye_suggest_pipeline": {
         "description": (
             "検索候補が一意なときだけ、その op のカードと fail-closed 検証済み一段 pipeline 案を"
@@ -2348,6 +2360,53 @@ def _summarize_value(value, store: HandleStore, *, provenance: list, max_bytes: 
     return out
 
 
+def _compare_recordings(a: dict, store: HandleStore, max_structured_bytes: int) -> dict:
+    """Lead with the comparison decision and sensitivity. / 比較結果と検出限界を先に示す。"""
+    from acoustics import compare_recordings
+
+    before, after = (store.get(a[key]) for key in ("before", "after"))
+    if before[0]["sort"] != "signal" or after[0]["sort"] != "signal":
+        raise ArgError("Pass two signal handles containing calibrated mono samples in Pa.")
+    params = {key: a[key] for key in a.keys() - {"before", "after"}}
+    try:
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always", UserWarning)
+            out = compare_recordings(before[1], after[1], **params)
+    except (ValueError, OverflowError) as exc:
+        raise ArgError(str(exc)) from exc
+
+    if out["status"] == "ok":
+        common = "Common shift found." if out["common_changed"] else "No common shift found."
+        lines = [out["summary"], common]
+    else:
+        lines = [f"Cannot tell. {out['reason']} Statistical minimum per recording: {out['required_duration_s']:g} s."]
+    if "notice" in out:
+        lines.append(out["notice"])
+    lines.extend(str(warning.message) for warning in captured)
+    lines.append("Each band in Hz | smallest resolvable rise / fall in dB (strict thresholds):")
+    omitted = 0
+    limit = max_structured_bytes - sum(len(line) + 1 for line in lines)
+    for low, high, rise, fall in zip(a["edges_hz"][:-1], a["edges_hz"][1:], out["rise_limit_db"],
+                                     out["fall_limit_db"], strict=True):
+        thresholds = f"> {rise:+.9g} / < {fall:+.9g}" if np.isfinite(rise) else "unavailable"
+        row = f"{low:.9g}–{high:.9g} | {thresholds}"
+        if limit < len(row.encode("utf-8")) + 1:
+            omitted += 1
+            continue
+        limit -= len(row.encode("utf-8")) + 1
+        lines.append(row)
+
+    with store.transaction():
+        provenance = [{"tool": "fullseye_compare_recordings", "inputs": [a["before"], a["after"]]}]
+        handle = store.put(out, data_kind="table", provenance=provenance)["handle"]
+        summary = _summarize_value(out, store, provenance=provenance, preserve_handle=handle)
+        if omitted:
+            lines.append(f"{omitted} more bands in the complete result.")
+        lines.append(f"Complete result: {handle}")
+        structured = {"status": out["status"], "value_handle": handle, **summary}
+        return tool_result("\n".join(lines), structured, max_structured_bytes=max_structured_bytes)
+
+
 def _summary_lines(summary: dict, limit: int = 40) -> list[str]:
     """:func:`_summarize_value` の要約を、人と文字だけのクライアントが読める行にする(単位つき)。"""
     units = summary.get("units", {})
@@ -4218,6 +4277,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                     warnings = list(out.get("warnings", []))
                     if not out["valid"]:
                         warnings.insert(0, "Calibration invalid: " + out["reason"])
+                    else:
+                        from acoustics import _CALIBRATION_FIT_USE, _CALIBRATION_INTERVAL_USE
+
+                        warnings.extend((_CALIBRATION_INTERVAL_USE, _CALIBRATION_FIT_USE))
                     if warnings:
                         rec.setdefault("notices", []).extend(warnings)
                 if edge["op"] == "read_wav_channels":
@@ -6096,7 +6159,6 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         def row_runnable(row):
             return _variant_key(row) in runnable
         try:
-            from fssystem import get_system
             total_limit = int(a.get("limit", get_system("find_ops_k")))
             # limit = the total number of proposals (ops + recipes) for every value,
             # not only the default.  Recipes take at most find_ops_recipe_max slots
@@ -6195,6 +6257,9 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
                            for row in r["recipes"]])[:total_limit]
         if examples:
             text = "\n".join(["Python example: {path} ({function})".format(**row) for row in examples] + [text])
+            if profile == "full" and any(row["function"] == "compare_recordings" for row in examples):
+                r["next_tool"] = "fullseye_compare_recordings"
+                text = "Compare signal handles with fullseye_compare_recordings.\n" + text
         return tool_result(text, r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_suggest_pipeline":
         from fullseye.opsearch import search_ops, op_cards
@@ -6290,7 +6355,12 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
                     return "%s(budget_tokens=%d に収まらない。上げるか、名前を減らす)" % (m["name"], r["budget_tokens"])
                 return "%s(知らない op%s)" % (m["name"], ("。近い名前: " + ", ".join(m["near"])) if m.get("near") else "")
             text = "落とした名前: " + " / ".join(_why(m) for m in r["missing"]) + "\n" + text
-        return tool_result(text, r, max_structured_bytes=max_structured_bytes)
+        reply = tool_result(text, r, max_structured_bytes=max_structured_bytes)
+        if get_system("mcp_body_mode") == "compact":
+            for card in r["cards"]:
+                if card["name"] == "compare_recordings":
+                    reply["content"][0]["text"] += "\n" + card["mcp_tool"] + "\n" + card["mcp_usage"]
+        return reply
     if name == "fullseye_validate_pipeline":
         # ★2026-11-05(敵対的検証 第 2 巡 T3): 上限 64 を固定で渡しており(schema に max_stages は無い)、
         #   pipeline_max_stages=16 の下で validate tool は 40 段を valid、pipeline tool は拒否と割れた。
@@ -6302,6 +6372,13 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         return (tool_result(text, r, max_structured_bytes=max_structured_bytes) if r["valid"]
                 else _tool_error(text, r))
     if name == "fullseye_op_help":
+        if a["name"] == "compare_recordings":
+            from acoustics import compare_recordings
+
+            help_text = "Use fullseye_compare_recordings with two calibrated signal handles.\n\n" + (
+                compare_recordings.__doc__ or "")
+            return tool_result(help_text, {"found": True, "name": a["name"], "tool": "fullseye_compare_recordings"},
+                               max_structured_bytes=max_structured_bytes)
         h = cat.help(a["name"])
         if not h["found"] and h.get("variants"):
             return _help_of_every_variant(h, cat, max_structured_bytes)
@@ -6342,6 +6419,8 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         return tool_result(text, {"files": files, "samples": names, "sample_details": details},
                            max_structured_bytes=max_structured_bytes)
     try:
+        if name == "fullseye_compare_recordings":
+            return _compare_recordings(a, store, max_structured_bytes)
         if name == "fullseye_apply" and a.get("op") == "show_image":
             return _show({k: a[k] for k in ("handle", "window", "place") if k in a}, store, max_structured_bytes)
         if name in _SHOWING_TOOLS:

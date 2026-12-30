@@ -2575,7 +2575,9 @@ def _sound_examples(query: str) -> list[dict]:
 
 _SOUND_MCP_USAGE = {
     "calibrate_sound_pressure": "Pass the measurement signal handle first, then the calibrator signal handle. "
-                                "Both use the same sample units, rate and gain. Output pressure is in Pa.",
+                                "Both use the same sample units, rate and gain. Output pressure is in Pa.\n"
+                                "Use tone_rms_interval for the nominal 95% broadband-fit RMS range.\n"
+                                "Use fit_uncertainty_db for the much wider engineering fit allowance.",
     "read_wav_channels": "The output table gives rate in Hz, time_origin in seconds for the first selected frame, "
                          "and recording_duration in seconds for the whole recording. Channel samples are in FS.",
     "table_field_signal": "Pass the read_wav_channels table (previous stage or its value_handle) and set "
@@ -2592,6 +2594,8 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
     table: dict[str, list[dict]] = {}
     for row in _load_data(PKG_CARDS)["ops"]:
         table.setdefault(row["name"], []).append(row)
+    if "compare_recordings" in names:
+        table["compare_recordings"] = [{"name": "compare_recordings", "in_sort": "signal", "out_sort": "table"}]
     try:
         from param_specs import _mcp_physical_param_specs
         physical = _mcp_physical_param_specs()
@@ -2600,9 +2604,11 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
     cards, missing, omitted, examples = [], [], [], []
     for n_name, name in enumerate(names):
         variants = table.get(name)
+        is_sound_example = name in {*_SOUND_EXAMPLE_TOPICS, _SOUND_EXAMPLE["name"]}
+        if is_sound_example:
+            examples.extend(example for example in _sound_examples(name) if example not in examples)
         if variants is None:
-            if name in {*_SOUND_EXAMPLE_TOPICS, _SOUND_EXAMPLE["name"]}:
-                examples.extend(example for example in _sound_examples(name) if example not in examples)
+            if is_sound_example:
                 continue
             missing.append({"name":name,"reason":"unknown_op",
                             "near":near_names(name, table)})
@@ -2641,6 +2647,15 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
                     card["input_names"] = executor["data_names"]
                 card["python_call"]="%s.%s(%s)"%(executor["module"],executor["callable"],
                     ", ".join(edge.get("inputs",[])+[p["name"]+"=..." for p in edge.get("parameter_schema",[])]))
+            if name == "compare_recordings":
+                from acoustics import _RECORDING_COMPARISON_GUIDANCE
+
+                card.pop("mcp_unavailable", None)
+                card.update(inputs=["signal", "signal"], python_executable=True,
+                            executable_reason="dedicated_mcp_tool", mcp_tool="fullseye_compare_recordings",
+                            mcp_profile="full",
+                            mcp_usage="Pass two calibrated mono signal handles in Pa and the band edges in Hz. "
+                            "Read the signed detection limits for each band. " + _RECORDING_COMPARISON_GUIDANCE)
             # The stored estimate predates the execution/type fields added above.
             # Recompute the complete card cost to a fixed point (the token count is
             # itself part of the card), including the JSON list boundary returned by

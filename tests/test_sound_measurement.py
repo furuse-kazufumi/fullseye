@@ -205,6 +205,9 @@ def test_mcp_sample_is_executable_and_keeps_the_measurement(name, tmp_path):
         assert result["valid"] is True
         expected = samples[0] * (20e-6 * 10 ** (94 / 20)) / (0.25 / np.sqrt(2))
         np.testing.assert_allclose(result["pressure_pa"], expected, rtol=1e-13, atol=0)
+        interval_line, fit_line = pipeline["notices"][-2:]
+        assert "tone_rms_interval" in interval_line and "95%" in interval_line
+        assert "fit_uncertainty_db" in fit_line and "wider" in fit_line
         bad = rpc("fullseye_pipeline", vision="none", raw=True,
                   stages=[dict(op=name, inputs=handles, params=dict(params, tone_hz=130.0))])
         assert bad["content"][0]["text"].startswith("Calibration invalid: ")
@@ -268,8 +271,54 @@ def test_comparison_signed_changes_and_intervals():
     np.testing.assert_array_equal(rise["excess_interval_db"], -fall["excess_interval_db"][:, ::-1])
     gain = fs.compare_recordings(before, 1.35 * before, **MACHINE_BANDS)
     assert gain["common_changed"] and not gain["changed"].any()
+    assert "No change found" in gain["summary"] and "not proof" in gain["summary"]
     assert gain["common_interval_db"][0] < 20 * np.log10(1.35) < gain["common_interval_db"][1]
     assert gain["common_db"] == pytest.approx(20 * np.log10(1.35), abs=1e-12)
+
+
+def test_comparison_notices_slow_band_drift():
+    from examples.machine_sound_changes import MACHINE_BANDS, RATE
+
+    t = np.arange(4 * RATE) / RATE
+    noise = np.random.default_rng(520).normal(0, 0.03, t.size)
+    carrier = np.cos(2 * np.pi * 240 * t)
+    steady = noise + 0.12 * carrier
+    drifting = noise + 0.025 * 10 ** (t / 4) * carrier
+    control = fs.compare_recordings(steady, steady, **MACHINE_BANDS)
+    assert "notice" not in control
+    for before, after in [(steady, drifting), (drifting, steady)]:
+        result = fs.compare_recordings(before, after, **MACHINE_BANDS)
+        assert "slowly moving hum" in result["notice"] and "6 s" in result["notice"]
+
+
+def test_mcp_comparison_leads_with_pair_specific_signed_limits(tmp_path):
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import call_tool
+
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=str(tmp_path))
+    catalog = Catalog.load()
+    rate = 1000
+    recording = np.random.default_rng(3).normal(0, 0.03, size=4 * rate)
+    handle = store.put(recording, data_kind="signal", provenance=[])["handle"]
+    args = dict(before=handle, after=handle, rate=rate, edges_hz=[0, 10, 20, 30])
+    reply = call_tool("fullseye_compare_recordings", args, catalog, store)
+    lines = reply["content"][0]["text"].splitlines()
+    assert lines[0] == "No change found in the monitored bands. This is not proof of no change."
+    assert lines[1] == "No common shift found."
+    assert "smallest resolvable rise / fall" in lines[2]
+    out = store.get(reply["structuredContent"]["value_handle"])[1]
+    for idx, line in enumerate(lines[3:6]):
+        band, thresholds = line.split(" | ")
+        assert band == f"{args['edges_hz'][idx]}–{args['edges_hz'][idx + 1]}"
+        rise, fall = thresholds.split(" / ")
+        assert rise.startswith("> +") and fall.startswith("< -")
+        assert float(rise[2:]) == pytest.approx(out["rise_limit_db"][idx], rel=1e-8)
+        assert float(fall[2:]) == pytest.approx(out["fall_limit_db"][idx], rel=1e-8)
+    short = store.put(recording[:rate], data_kind="signal", provenance=[])["handle"]
+    reply = call_tool("fullseye_compare_recordings", dict(args, before=short, after=short), catalog, store)
+    assert reply["content"][0]["text"].startswith("Cannot tell.")
+    assert "0–10 | unavailable" in reply["content"][0]["text"]
 
 
 @pytest.mark.parametrize(("seconds", "hint"), [(5, "sample counts"), (4, "Two strong bands")])
@@ -313,3 +362,9 @@ def test_find_sound_worked_example(query, function, tmp_path):
     assert worked in example["structuredContent"]["examples"]
     assert named["structuredContent"]["examples"] == [worked]
     assert named["structuredContent"]["missing"] == []
+    if function == "compare_recordings":
+        card, = named["structuredContent"]["cards"]
+        assert card["mcp_tool"] == "fullseye_compare_recordings"
+        assert "6 s" in card["mcp_usage"] and "100 bands" in named["content"][0]["text"]
+        help_reply = call_tool("fullseye_op_help", {"name": function}, catalog, store)
+        assert "8.4%" in help_reply["content"][0]["text"]

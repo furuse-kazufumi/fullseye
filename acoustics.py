@@ -2332,6 +2332,45 @@ def _bands_suggest_rate_mismatch(before_db, after_db, edges):
     return bool(lower.max() <= upper.min())
 
 
+def _bands_suggest_hum_drift(levels, usable):
+    """Flag sustained level movement at a prominent band or its neighbors.
+
+    強い帯域やその隣でレベルが持続的に変動していれば注意を出す。
+    """
+    if levels.shape[1] < 6 or np.count_nonzero(usable) < 3:
+        return False
+    relative = levels - np.median(levels[usable], axis=0)
+    centers = np.median(relative, axis=1)
+    left = np.r_[-np.inf, centers[:-1]]
+    right = np.r_[centers[1:], -np.inf]
+    peaks = usable & (centers > 6) & (centers > left) & (centers > right)
+    adjacent = peaks | np.r_[False, peaks[:-1]] | np.r_[peaks[1:], False]
+    early, middle, late = np.array_split(relative[usable & adjacent], 3, axis=1)
+    midpoint = np.median(middle, axis=1)
+    for first, last in ((early, late), (late, early)):
+        lower, upper = first.max(axis=1), last.min(axis=1)
+        if np.any((lower < midpoint) & (midpoint < upper) & (upper - lower >= 3)):
+            return True
+    return False
+
+
+_RECORDING_COMPARISON_GUIDANCE = (
+    "Use at least 6 s per recording for a slowly moving hum, and longer if levels remain correlated. The review measured "
+    "8.4% of pairs at 4 s, 4.8% at 5 s and 2% at 6 s, with a 5% band target. "
+    "A new tone is reliably detected from about 10 dB above its band noise in synthetic trials. "
+    "About 100 bands is the practical limit for 4 s at the default false-alarm rate. "
+    "common_changed has its own 5% false-alarm allowance at the default, separate from the bands."
+)
+_CALIBRATION_INTERVAL_USE = (
+    "When present, use tone_rms_interval for the nominal 95% range of the fitted tone RMS in input units "
+    "under the broadband model, before screening."
+)
+_CALIBRATION_FIT_USE = (
+    "Use fit_uncertainty_db as the typically much wider engineering allowance for calibration, "
+    "including residual noise and block variation. Use uncertainty_db to include the certificate."
+)
+
+
 def compare_recordings(before, after, *, rate, edges_hz, after_rate=None,
                        false_alarm_rate=0.05, min_change_db=0.75, frame_stride=1):
     """Compare sound levels and band shape between two calibrated recordings.
@@ -2372,9 +2411,24 @@ def compare_recordings(before, after, *, rate, edges_hz, after_rate=None,
     requested statistical resolution, given the bands and stride. An "ok"
     result may still have wide intervals. Unusable bands have NaN intervals.
 
+    Read summary before interpreting status. "No change found" in the bands
+    is not proof of no change. For each band, rise_limit_db and fall_limit_db
+    give the signed thresholds that this pair's relative change estimate must
+    cross, strictly, to flag a rise or fall. These reflect this pair's spread.
+    The common_changed test has its own 5% false-alarm allowance at the
+    default, separate from the bands. At that setting, allow about 100 bands
+    at most for 4 s. Use at least 6 s per recording for a slowly moving hum,
+    and longer if levels remain correlated. In the review, false band changes
+    occurred in 8.4%, 4.8% and 2% of pairs at 4, 5 and 6 s, against a 5% target.
+    A new tone is reliably detected from about 10 dB above its band noise in
+    synthetic trials. A notice flags possible sustained band-level drift.
+
     運転条件と標本率をそろえる。各フレームの帯域中央値で共通変動を除き、順位で差と区間を求める。
     独立なフレームが不足する場合は cannot_tell と必要な録音時間を返す。相対変化では全帯域の誤警報率を制御する。
     共通シフトはゲインや広帯域音の変化を表し、相対区間が判定幅を超えた帯域だけを変化とする。
+    変化未検出は変化がない証明ではない。帯域ごとの検出に必要な上昇・下降量を参照する。
+    ゆっくり変動するハム音は各録音を 6 秒以上とし、4 秒では約 100 帯域までを目安にする。
+    合成試験では帯域雑音より約 10 dB 高い新規トーンから安定して検出した。共通変化には別枠の誤警報率 5% がある。
     """
     op = "compare_recordings"
     rate = _rate(rate)
@@ -2458,6 +2512,9 @@ def compare_recordings(before, after, *, rate, edges_hz, after_rate=None,
         rise=np.zeros(bands, dtype=bool), changed=np.zeros(bands, dtype=bool), new_tone_db=np.full(bands, np.nan),
         meaning="Relative change of the band; a common shift can be gain or broadband noise.",
     )
+    if any(_bands_suggest_hum_drift(levels, usable) for levels in (a_frames, b_frames)):
+        result["notice"] = ("Possible slowly moving hum: sustained band-level drift. "
+                            "Use at least 6 s per recording and check speed and load.")
     if n < required:
         return result
     if np.count_nonzero(usable) < 3:
@@ -2476,6 +2533,8 @@ def compare_recordings(before, after, *, rate, edges_hz, after_rate=None,
     result["fall_limit_db"][usable] = excess - excess_ci[:, 1] - margin
     result["rise"][usable] = excess_ci[:, 0] > margin
     result["changed"][usable] = result["rise"][usable] | (excess_ci[:, 1] < -margin)
+    result["summary"] = ("Band change found." if result["changed"].any() else
+                         "No change found in the monitored bands. This is not proof of no change.")
     # Form excess power in the log domain before flooring. / 超過電力は下限処理まで対数領域で扱う。
     with np.errstate(divide="ignore", under="ignore", invalid="ignore"):
         fraction = -np.expm1(np.minimum(0, (a[usable] + common - b[usable]) * (np.log(10) / 10)))
@@ -2537,9 +2596,11 @@ def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_
     phasor errors in the disjoint blocks, no concentrated line in the residual,
     and a positive lower tone bound. The same phase, gain and clipping checks
     apply. The fallback adds tone_rms_interval (sample units), a nominal 95%
-    fit-only interval under that model before screening. It omits certificate
-    uncertainty. The conservative engineering fit estimate still uses the
-    full residual and is at least the maximum dB departure to either bound.
+    fit-only interval under that model before screening. Use it for the
+    statistical precision of tone RMS. Use fit_uncertainty_db for the typically
+    much wider engineering fit allowance, which uses the full residual and is
+    at least the maximum dB departure to either bound. Use uncertainty_db when
+    the certificate uncertainty should also be included.
     Fits already accepted by the ordinary checks return the ordinary result.
 
     Raises ValueError for invalid settings or unrepresentable scales.
@@ -2554,6 +2615,8 @@ def calibrate_sound_pressure(x, calibration, rate: float, tone_hz: float, level_
     極値の繰り返しは飽和や量子化の可能性を警告する。
     allow_broadband_noise では位相・ゲイン・飽和の判定を維持し、広帯域雑音の仮定のもとで
     トーン実効値の 95% 区間を追加する。校正器の証明書に由来する不確かさは区間に含めない。
+    トーン実効値の統計精度には区間を、残差とブロック間変動を含む通常ははるかに広い工学的な
+    見積もりには fit_uncertainty_db を使う。証明書の不確かさも含める場合は uncertainty_db を使う。
     2 録音のゲイン一致は利用者が確認する。規格適合を主張しない。
     """
     op = "calibrate_sound_pressure"

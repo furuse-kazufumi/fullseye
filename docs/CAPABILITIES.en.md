@@ -973,7 +973,7 @@ Pipeline: [`bandpass`](ops/oned/signal/bandpass.md) → [`envelope`](ops/oned/si
 
 Alternatives: [`signal_features`](ops/oned/signal/signal_features.md), [`octave_spectrum`](ops/acoustics/level/octave_spectrum.md), [`spectrum`](ops/oned/signal/spectrum.md), [`cepstrum`](ops/acoustics/bearing/cepstrum.md), [`order_spectrum`](ops/acoustics/order/order_spectrum.md), [`rms`](ops/oned/signal/rms.md)
 
-Runnable: `poc_bearing_diagnosis`, `poc_rail_corrugation`
+Runnable: `poc_bearing_diagnosis`, `poc_rail_corrugation`, `machine_sound_changes`
 
 ## Compose (11)
 

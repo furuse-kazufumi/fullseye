@@ -4,7 +4,7 @@ title: 振動と音から異常を診断する
 title_en: Diagnose faults from vibration and sound
 category: 波と信号
 ops: [signal_features, envelope_spectrum, bearing_defect_frequencies, octave_spectrum, spectrum, read_wav_channels, spectrogram_calibrated, calibrate_sound_pressure, signal_level_intervals]
-examples: [poc_bearing_diagnosis, poc_rail_corrugation]
+examples: [poc_bearing_diagnosis, poc_rail_corrugation, machine_sound_changes]
 version: 0.1.11
 inputs: [signal]
 pipeline: [bandpass, envelope, envelope_spectrum, find_peaks, bearing_defect_frequencies]
@@ -101,7 +101,12 @@ For signed full-scale PCM from `read_wav_channels`, use `clip_level=1 - 2.0**(1 
 
 `allow_broadband_noise=True` は独立なブロックで広帯域雑音が支配的と分かっている録音向けです。飽和、位相、振幅、残差の線成分を検査し、トーン実効値の区間を追加します。
 
-Use `allow_broadband_noise=True` when independent blocks have broadband residuals. The fallback keeps the clipping, phase and gain checks and screens the residual for strong lines. `tone_rms_interval` is a nominal 95% range for the fitted tone RMS in input units under the independent Gaussian phasor model, before screening. The interval describes the fit alone. The existing combined uncertainty field includes the supplied certificate uncertainty.
+Use `allow_broadband_noise=True` when independent blocks have broadband residuals. The fallback keeps the clipping, phase and gain checks and screens the residual for strong lines.
+
+- トーン実効値の統計精度には `tone_rms_interval` を使います。独立な広帯域雑音モデルに基づく選別前の公称 95% 区間です。
+- 校正の工学的な余裕には、残差とブロック間変動を含む通常ははるかに広い `fit_uncertainty_db` を使います。証明書の不確かさも含める場合は `uncertainty_db` を使います。
+- Use `tone_rms_interval` for the nominal 95% statistical range of fitted tone RMS in input units under the independent Gaussian phasor model before screening.
+- Use `fit_uncertainty_db` for the typically much wider engineering fit allowance that includes residual noise and block variation. Use `uncertainty_db` when including the supplied certificate uncertainty.
 
 `signal_level_intervals` は、始点・終点・継続時間・方向・ピーク・時間加重平均を返します。最後に観測終了の時刻を置きます。閾値に等しい標本は範囲内です。
 
@@ -121,7 +126,13 @@ py -3.11 examples/machine_sound_changes.py --trials --export output-directory
 
 The worked example calls `fullseye.compare_recordings` with matched 10 Hz bands. The function reports each recording's analyzed span and omitted tail in seconds and uses complete frames. Use `fullseye.resample(x, rate, new_rate)` to bring differing rates to a common one before comparing. Pass `after_rate` when you have the second rate separately. When it is omitted, differing sample counts or shifted spectral peaks can warn of a possible mismatch. [Worked example](../../examples/machine_sound_changes.py)
 
-Set `false_alarm_rate` for the chance of any false band decision under the independent-frame model. Relative-band intervals account for all requested bands. The default declares a change when the full interval exceeds 0.75 dB in either direction. Frame medians provide a reference that cancels common scaling. Match speed and load. For correlated band levels, space the frames with `frame_stride`. The function returns `cannot_tell` with a required duration per recording if the number of independent frames is too small. A common shift can be gain or broadband noise.
+Set `false_alarm_rate` for the chance of any false band decision under the independent-frame model. Relative-band intervals account for all requested bands. The default declares a change when the full interval exceeds 0.75 dB in either direction. Frame medians provide a reference that cancels common scaling. Match speed and load. For correlated band levels, space the frames with `frame_stride`. The function returns `cannot_tell` with a required duration per recording if the number of independent frames is too small. `common_changed` has its own 5% false-alarm allowance at the default, separate from the band family. A common shift can be gain or broadband noise.
+
+変化が見つからない場合も、変化がない証明ではありません。録音の組ごとに、帯域の検出に必要な上昇量と下降量を返します。ゆっくり変動するハム音がある機械は各録音を 6 秒以上とし、4 秒なら約 100 帯域までを目安にします。共通変化の誤警報率 5% は帯域群とは別枠です。合成試験では、帯域雑音より約 10 dB 高い新規トーンから安定して検出しました。
+
+“No change found” in the monitored bands is not proof of no change. The pair-specific `rise_limit_db` and `fall_limit_db` give the signed thresholds that the relative band shift must cross for detection. In the full MCP profile, call `fullseye_compare_recordings` with two calibrated `signal` handles, `rate` and `edges_hz`. Its first lines give the conclusion and the thresholds by band.
+
+Use at least 6 s per recording for machines with a slowly moving hum. The review measured false band changes in 8.4% of pairs at 4 s, 4.8% at 5 s and 2% at 6 s, against a 5% target. In a separate synthetic test with slow amplitude modulation, 37 of 500 pairs still showed a false change at 6 s. Allow longer recordings if levels remain correlated. A notice flags sustained band-level drift when visible. With 4 s and the default false-alarm rate, monitor about 100 bands at most. In synthetic trials, a new tone is reliably detected from about 10 dB above the noise in its band.
 
 合成例では 930 Hz を 0–4 s に検出しました。帯域の雑音を差し引いた結果は 67.017 dB SPL、合成振幅の解析解は 66.308 dB SPL でした。相対変化の同時区間は +5.429～+15.003 dB です。ゲインのみの例では共通変化の区間は +2.475～+2.738 dB でした。帯域内 SNR が −9.726 dB の微弱音は判定できませんでした。
 
@@ -189,4 +200,4 @@ print('主ピーク =', float(f[int(np.argmax(p))]), 'Hz')
 ## 裏づけ
 
 - op: `signal_features` / `envelope_spectrum` / `bearing_defect_frequencies` / `octave_spectrum` / `spectrum`
-- 例: [`poc_bearing_diagnosis`](../../examples/poc_bearing_diagnosis.py)、[`poc_rail_corrugation`](../../examples/poc_rail_corrugation.py)
+- 例: [`poc_bearing_diagnosis`](../../examples/poc_bearing_diagnosis.py)、[`poc_rail_corrugation`](../../examples/poc_rail_corrugation.py)、[`machine_sound_changes`](../../examples/machine_sound_changes.py)

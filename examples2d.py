@@ -1421,6 +1421,10 @@ EXAMPLES = [
      "name": "音だけで回転機械を診断する(acoustics 音響状態監視)",
      "summary": "マイク 1〜2 本の音圧列から、傷んだ部品・dB 値・加振との因果(伝達関数/コヒーレンス)を"
                 "出す。合成音源の既知パラメータを GT に照合。"},
+    {"id": "machine_sound_changes", "task": "signal_processing", "data": "synthetic",
+     "name": "校正した機械音の変化と空気漏れを測る",
+     "summary": "帯域別の相対変化を広帯域のゲイン変化と区別し、ヒス音の開始・終了を計る。"
+                "合成したトーン、ゲイン、漏れの真値に照合し、微弱音の検出限界も示す。"},
     # -- math for metrology ------------------------------------------------------- #
     {"id": "math_metrology", "task": "math", "data": "synthetic",
      "name": "視覚計測を支える数学 op(mathops)を計測ワークフローで一巡",

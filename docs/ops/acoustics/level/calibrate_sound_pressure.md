@@ -50,9 +50,11 @@ use a broadband fallback. This requires independent, approximately normal
 phasor errors in the disjoint blocks, no concentrated line in the residual,
 and a positive lower tone bound. The same phase, gain and clipping checks
 apply. The fallback adds tone_rms_interval (sample units), a nominal 95%
-fit-only interval under that model before screening. It omits certificate
-uncertainty. The conservative engineering fit estimate still uses the
-full residual and is at least the maximum dB departure to either bound.
+fit-only interval under that model before screening. Use it for the
+statistical precision of tone RMS. Use fit_uncertainty_db for the typically
+much wider engineering fit allowance, which uses the full residual and is
+at least the maximum dB departure to either bound. Use uncertainty_db when
+the certificate uncertainty should also be included.
 Fits already accepted by the ordinary checks return the ordinary result.
 
 Raises ValueError for invalid settings or unrepresentable scales.
@@ -67,6 +69,8 @@ settings and chain independently. No standards conformity is implied.
 極値の繰り返しは飽和や量子化の可能性を警告する。
 allow_broadband_noise では位相・ゲイン・飽和の判定を維持し、広帯域雑音の仮定のもとで
 トーン実効値の 95% 区間を追加する。校正器の証明書に由来する不確かさは区間に含めない。
+トーン実効値の統計精度には区間を、残差とブロック間変動を含む通常ははるかに広い工学的な
+見積もりには fit_uncertainty_db を使う。証明書の不確かさも含める場合は uncertainty_db を使う。
 2 録音のゲイン一致は利用者が確認する。規格適合を主張しない。
 
 ## 詳しい使い方ガイド

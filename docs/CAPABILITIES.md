@@ -1200,7 +1200,7 @@ Si 上の SiO₂・Si₃N₄、コート、AR 膜の膜厚は、反射スペク�
 
 実寸校正: サンプル率 `rate` [Hz] を必ず渡す。軸受の特徴周波数は回転数 [rpm] と幾何から `bearing_defect_frequencies` が先に出す。
 
-動く例: `poc_bearing_diagnosis`, `poc_rail_corrugation`
+動く例: `poc_bearing_diagnosis`, `poc_rail_corrugation`, `machine_sound_changes`
 
 ## 組み立てる (11)
 

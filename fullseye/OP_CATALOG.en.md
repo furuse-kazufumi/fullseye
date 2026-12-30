@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (538 examples)
+### 2-D image / signal / geometry (539 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -484,6 +484,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `signal_filter` — ops: `highpass`, `lowpass`, `poly_eval`, `poly_fit` `py -3.11 examples/signal_filter.py`
 - `signal_funct1d` — ops: `abs_funct_1d`, `create_funct_1d_array`, `derivate_funct_1d`, `distance_funct_1d`, `funct_1d_to_pairs`, `get_pair_funct_1d`, `get_y_value_funct_1d`, `integrate_funct_1d`, `local_min_max_funct_1d`, `match_funct_1d_trans`, `num_points_funct_1d`, `sample_funct_1d` (+6 more) `py -3.11 examples/signal_funct1d.py`
 - `acoustic_condition_monitoring` — ops: `angular_resample`, `apply_weighting`, `bearing_defect_frequencies`, `cepstrum`, `coherence`, `envelope_spectrum`, `equivalent_level`, `gcc_delay`, `istft`, `octave_bands`, `octave_spectrum`, `order_spectrum` (+10 more) `py -3.11 examples/acoustic_condition_monitoring.py`
+- `machine_sound_changes` — ops: `ae_band_power`, `calibrate_sound_pressure`, `resample`, `signal_level_intervals` `py -3.11 examples/machine_sound_changes.py`
 - `poc_rail_corrugation` — ops: `octave_bands`, `octave_spectrum` `py -3.11 examples/poc_rail_corrugation.py`
 - `poc_web_roll_periodicity` — ops: `cepstrum`, `find_peaks`, `local_min_max_funct_1d`, `median`, `peak_subbin`, `point_spectrum`, `smooth_funct_1d_gauss`, `spectrum` `py -3.11 examples/poc_web_roll_periodicity.py`
 
