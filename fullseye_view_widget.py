@@ -38,6 +38,7 @@ LANGUAGES = ("en", "ja", "zh", "tw", "ko", "de", "hi")
 LIVE_SECONDS = 2                                                 # pictures that come faster than this are one going on, no other picture
 #: Words that the table of Studio (``studio_assets/i18n.json``) does not have: ja, zh, tw, ko, de, hi.
 _WORDS = {
+    "Preparing…": ("準備中…", "正在准备…", "正在準備…", "준비 중…", "Wird vorbereitet…", "तैयारी हो रही है…"),
     "Fit to window": ("窓に合わせる", "适合窗口", "符合視窗", "창에 맞추기", "An Fenster anpassen", "विंडो में फ़िट करें"),
     "Actual size (1:1)": ("実寸 (1:1)", "实际大小 (1:1)", "實際大小 (1:1)", "실제 크기 (1:1)", "Originalgröße (1:1)", "वास्तविक आकार (1:1)"),
     "Zoom in": ("拡大", "放大", "放大", "확대", "Vergrößern", "ज़ूम इन"),

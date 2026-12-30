@@ -160,14 +160,17 @@ def _viewer_identity(instance):
 
 
 @contextmanager
-def _viewer_target(endpoint, state):
+def _viewer_target(endpoint, state, *, legacy_executables=()):
     """確認したプロセスだけを指す終了関数を渡す。 / Yield an action bound to the verified process, or None."""
     pid, start, image, instance = (state.get(k) for k in ("pid", "start", "image", "instance"))
+    legacy = os.name == "nt" and legacy_executables and all(k not in state for k in ("image", "instance", "heartbeat"))
     if (type(pid) is not int or not 0 < pid < 2**32 or pid == os.getpid() or type(start) is not int or start <= 0
-            or not isinstance(image, str) or not isinstance(instance, str) or re.fullmatch(r"[0-9a-f]{32}", instance) is None):
+            or not legacy and (not isinstance(image, str) or not isinstance(instance, str) or re.fullmatch(r"[0-9a-f]{32}", instance) is None)):
         yield None
         return
-    args = ["-P", "-m", "fullseye_view_service", endpoint, "--instance", instance]
+    args = ["-P", "-m", "fullseye_view_service", endpoint]
+    if not legacy:
+        args += ["--instance", instance]
     if os.name == "nt":
         ctypes, w, k = _windows_api()
         # 同一ハンドルで検査と終了。 / Keep the same handle for verification and termination.
@@ -178,8 +181,12 @@ def _viewer_target(endpoint, state):
         try:
             k.TerminateProcess.argtypes = (w.HANDLE, w.UINT)
             facts = _windows_handle_facts(ctypes, w, k, handle)
-            match = (facts is not None and facts[0] == start and _windows_argv(ctypes, w, k, facts[1])[1:] == args
-                     and _windows_image(ctypes, w, k, handle) == image and k.WaitForSingleObject(handle, 0) == 258)
+            images = legacy_executables if legacy else (image,)
+            actual = _windows_argv(ctypes, w, k, facts[1])[1:] if facts is not None else []
+            if legacy and len(actual) == len(args) + 2 and actual[-2] == "--instance" and re.fullmatch(r"[0-9a-f]{32}", actual[-1]):
+                actual = actual[:-2]                             # 古い本体を新しい呼び出し側が起動した / A newer client launched the older service.
+            match = (facts is not None and facts[0] == start and actual == args
+                     and _windows_image(ctypes, w, k, handle) in images and k.WaitForSingleObject(handle, 0) == 258)
             yield (lambda: bool(k.TerminateProcess(handle, 1)) and k.WaitForSingleObject(handle, 5000) == 0) if match else None
         finally:
             k.CloseHandle(handle)

@@ -422,7 +422,7 @@ class _StateNotes:
         self.path, self.saved = path, saved
         self.worker = _viewer_worker("viewer-state")
         self.lock = threading.Lock()
-        self.pending, self.running = None, False
+        self.pending, self.running, self.warning = None, False, None
 
     def write(self, state):
         with self.lock:
@@ -434,6 +434,11 @@ class _StateNotes:
     def busy(self):
         with self.lock:
             return self.running
+
+    def take_warning(self):
+        with self.lock:
+            warning, self.warning = self.warning, None
+            return warning
 
     def _write(self):
         while True:
@@ -447,8 +452,9 @@ class _StateNotes:
                 with os.fdopen(handle, "w", encoding="utf-8") as file:
                     file.write(text)
                 os.replace(self.path + ".new", self.path)
-            except OSError:
-                pass
+            except BaseException as exc:                        # noqa: BLE001 - ワーカーを生かす / Keep the writer available after any failed write.
+                with self.lock:
+                    self.warning = "viewer state could not be saved (%s)" % type(exc).__name__
         self.saved()
 
     def close(self, remove):
@@ -579,13 +585,14 @@ def serve(endpoint, instance=None):
     app.setWindowIcon(program_icon(QtGui, QtCore))
     pane_classes = {}
 
+    def connected(socket):
+        return isValid(socket) and socket.state() == QtNetwork.QLocalSocket.LocalSocketState.ConnectedState
+
     def load_pane(kind):
         """ペインの依存を読み込む。Qt のクラスと部品は GUI 側で作る。 / Import dependencies, leaving Qt object creation on the GUI thread."""
         module = import_module(fullseye_view.KINDS[kind].pane)
-        import_module("fullseye_view_source")
         import_module("native_kernels" if kind == "picture" else "studio_panels")
         if kind == "3d":
-            import_module("studio")
             import_module("fullseye_view_cube")._faces_for_paint()
             import_module("fullseye_view_nook")
         return module
@@ -594,7 +601,12 @@ def serve(endpoint, instance=None):
         if kind not in pane_classes:
             if kind not in fullseye_view.KINDS:
                 raise ValueError("this viewer does not know content of the kind %r" % (kind,))
-            module = modules[kind].result() if kind in modules else load_pane(kind)
+            future = modules.get(kind)
+            try:
+                module = future.result() if future is not None else load_pane(kind)
+            except Exception:
+                modules.pop(kind, None)                          # 次の表示で再試行 / Retry on the next show.
+                raise
             make = getattr(module, kind + "_pane", None) or module.pane_class      # a module with several kinds has text_pane, table_pane ...
             pane_classes[kind] = make(QtWidgets, QtGui, QtCore)
         return pane_classes[kind]
@@ -1994,8 +2006,14 @@ def serve(endpoint, instance=None):
             hints.setChecked(tips.hints_on())
             hints.triggered.connect(tips.set_hints)
             menu.addAction(tr("Close"), self.close)
-            if len(self.conversation.windows) > 1:
-                menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
+            if len(self.conversation.windows) > 1 or service.showing is not None and service.showing[0] is self.conversation:
+                menu.addAction(tr("Close all windows"), self.close_all)
+
+        def close_all(self):
+            """準備中の表示も取り消す。 / Close this conversation's windows and cancel pending displays."""
+            service.cancel_preparing(self.conversation, None)
+            for window in list(self.conversation.windows.values()):
+                window.close()
 
         def side_by_side(self):
             """What the AI model gets with "tile". What it has not been told yet about closed windows stays for its next call."""
@@ -2358,15 +2376,16 @@ def serve(endpoint, instance=None):
     NO_WORK = [getattr(Qt.Key, "Key_" + name) for name in "Shift Control Alt AltGr Meta CapsLock Tab Backtab Escape F1 F10 Menu Print".split()]          # only the way to something
 
     class Service(QtCore.QObject):
-        loaded = QtCore.Signal()
         saved = QtCore.Signal()
+        warmed = QtCore.Signal(str)
 
         def __init__(self):
             super().__init__()
             self.conversations, self.waiting = {}, []
             self.deferred = deque()
-            self.showing = None
-            self.loaded.connect(self.show_loaded, Qt.ConnectionType.QueuedConnection)
+            self.showing, self.preparing = None, None
+            self.warming = None
+            self.warmed.connect(self.warm_next, Qt.ConnectionType.QueuedConnection)
             self.serial, self.used = 0, False
             self.telling = None                                  # the window that says one thing by itself now
             self.edges = rows.chosen()                           # where the buttons and the small pictures are and whether they hide, in every window
@@ -2489,36 +2508,30 @@ def serve(endpoint, instance=None):
                     state.update(parts=[], size=0, need=None, header=None)
                     if header.get("do") == "show":
                         self.used = True
-                        self.deferred.append((header, body, socket))
-                        self.show_loaded()
+                        self.dispatch(socket, lambda: self.enqueue(header, body, socket))
                     else:
                         self.dispatch(socket, lambda: self.handle(header, body, socket))
+
+        def enqueue(self, header, body, socket):
+            self.deferred.append((self.conversation(header), header, body, socket))
+            self.show_loaded()
 
         def show_loaded(self):
             """表示要求の順序を保ち、読み込み中も一覧などに答える。 / Keep show requests ordered while serving lists during imports."""
             if self.showing is not None:
                 return
             while self.deferred:
-                header, body, socket = self.deferred[0]
-                item = header.get("item")
-                kind = item.get("kind") if isinstance(item, dict) else None
-                if isinstance(kind, str) and kind in fullseye_view.KINDS:
-                    if not self.load(kind).done():
-                        return
-                self.deferred.popleft()
-                if not isValid(socket) or socket.state() != QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
+                conversation, header, body, socket = self.deferred.popleft()
+                if not connected(socket):
                     continue
-                self.showing = socket, self.show_request(header, body, socket)
+                self.showing = conversation, header, socket, self.show_request(conversation, header, body, socket)
                 self.advance_show()
                 return
 
-        def show_request(self, header, body, socket):
+        def show_request(self, conversation, header, body, socket):
             """初回表示を別々の GUI イベントで進める。 / Stage the first display across GUI event turns."""
             self.quit_timer.start(20000)
             try:
-                conversation = self.conversation(header)
-                if not conversation.windows:
-                    self.note()                                 # 最初の描画の前に会話を記録 / Record the conversation before its first draw.
                 yield from self.show(conversation, header, body, socket)
             finally:
                 self.showing = None
@@ -2528,17 +2541,48 @@ def serve(endpoint, instance=None):
 
         def advance_show(self):
             """次の表示段階まで進む。 / Advance a display by one stage."""
-            socket, steps = self.showing
-            self.dispatch(socket, lambda: next(steps, None))
-            if self.showing is not None:
-                QtCore.QTimer.singleShot(1, self.advance_show)
+            job = self.showing
+            if job is None:
+                return
+            _, _, socket, steps = job
+            if (not connected(socket)
+                    or self.preparing is not None and (not isValid(self.preparing) or self.preparing.isHidden())):
+                self.cancel_show(job)
+                return
+            pause = None
+
+            def step():
+                nonlocal pause
+                pause = next(steps, None)
+
+            self.dispatch(socket, step)
+            if self.showing is job:
+                QtCore.QTimer.singleShot(pause or 1, lambda: self.showing is job and self.advance_show())
+
+        def cancel_show(self, job):
+            """作成前の表示を終了して呼び出し元に知らせる。 / Cancel a pending display and tell its caller."""
+            _, _, socket, steps = job
+            steps.close()
+            self.reply(socket, {"shown": False, "reason": "the show was cancelled while preparing"})
 
         def load(self, kind):
-            """依存の読み込みを一度だけ始める。 / Start loading a pane's dependencies once."""
+            """依存の読み込みを共有する。 / Share a pane's pending or successful import."""
             if kind not in modules:
                 modules[kind] = loader.submit(load_pane, kind)
-                modules[kind].add_done_callback(lambda _: self.loaded.emit())
             return modules[kind]
+
+        def warm_next(self, previous=""):
+            """読み込みはワーカーで一つずつ、クラスは Qt のスレッドで作る。 / Warm one import at a time, building classes on the Qt thread."""
+            if previous in modules and modules[previous].done():
+                try:
+                    pane_class(previous)
+                except Exception:                               # noqa: BLE001 - 次の表示で再試行 / Leave the failed kind retryable on the next show.
+                    sys.__excepthook__(*sys.exc_info())
+            if self.warming:
+                kind = self.warming.popleft()
+                self.load(kind).add_done_callback(lambda _: self.warmed.emit(kind))
+            else:
+                self.warming = None
 
         def dispatch(self, socket, act):
             """要求の結果を返す。 / Reply to a request."""
@@ -2556,7 +2600,7 @@ def serve(endpoint, instance=None):
             self.reply(socket, {"error": reason})
 
         def reply(self, socket, result):
-            if isValid(socket) and socket.state() == QtNetwork.QLocalSocket.LocalSocketState.ConnectedState:
+            if connected(socket):
                 body = result.pop("body", b"")
                 socket.write(json.dumps(result, ensure_ascii=False).encode("utf-8") + b"\n")
                 if body:
@@ -2597,7 +2641,9 @@ def serve(endpoint, instance=None):
                 return {"ok": window is not None}
             if action == "ready":
                 conversation.keepers.add(header)
-                self.load("picture")
+                if self.warming is None:
+                    self.warming = deque(kind for kind in dict.fromkeys(("3d", "picture", *fullseye_view.KINDS)) if kind not in pane_classes)
+                    self.warm_next()
                 return {"ok": True}
             if action == "grab" and offscreen:
                 return self.grab(conversation, header)
@@ -2689,17 +2735,42 @@ def serve(endpoint, instance=None):
             if header.get("screen") is not None:
                 places.screen_by_number(screens, header["screen"])
             item = self.item(header, body)
+            future = self.load(item["kind"])
             fresh = window is None
             if fresh:
-                conversation.count += 1
-                window = Window(conversation, name, conversation.count)
+                if not conversation.windows:
+                    self.note()
+                    while self.notes.busy():
+                        yield 10                                # 初回描画の前に復旧用の記録を書く / Publish recovery state before the first draw.
+                window = Window(conversation, name, conversation.count + 1)
+                conversation.count = window.number
             self.serial += 1
-            job = {"socket": socket, "window": window, "start": time.monotonic(), "serial": self.serial, "fresh": fresh, "left": {}}
+            job = {"socket": socket, "window": window, "window_number": window.number, "start": time.monotonic(),
+                   "serial": self.serial, "fresh": fresh, "left": {}}
             job["changed"] = [window] if fresh or any(header.get(k) is not None for k in ("place", "screen", "zoom", "at", "area")) else []
+            label, opened = None, False
             try:
+                if fresh and item["kind"] == "3d":
+                    self.preparing = window
+                    label = QtWidgets.QLabel(tr("Preparing…"), window.stage, alignment=Qt.AlignmentFlag.AlignCenter)
+                    window.halves.addWidget(label, 1)
+                    window.centralWidget().setEnabled(False)
+                    base = (places.screen_by_number(screens, header["screen"]) if header.get("screen") is not None else desktop.work_screen(screens))
+                    rect = places.resolve(place, screens, header.get("screen")) if place is not None else places.free_spot(
+                        None, [base], [r for _, r in self.taken(window)], base)
+                    desktop.move(window, rect)
+                    window.show()
+                while not future.done():
+                    yield 10
+                if future.exception() is not None:
+                    if modules.get(item["kind"]) is future:
+                        del modules[item["kind"]]
+                    future.result()
                 if fresh:
                     yield
                     window.use_pane(item["kind"])
+                    if label is not None:
+                        window.pane.hide()
                     yield
                 job["dropped"] = window.add(item, job["serial"], str(header.get("title") or "")[:200], header.get("run"),
                                             keep=False if fresh else None)
@@ -2710,6 +2781,13 @@ def serve(endpoint, instance=None):
                 window.outlived = False                          # it belongs to a conversation that goes on
                 front = fresh                                    # a new picture in an open window changes neither its place nor its order
                 if fresh:
+                    if label is not None:
+                        self.preparing = None
+                        window.centralWidget().setEnabled(True)
+                        window.halves.removeWidget(label)
+                        label.hide()
+                        label.deleteLater()
+                        window.pane.show()
                     conversation.windows[window.number] = window
                     job["changed"] += self.open(window, place, header, screens)
                 elif (place, header.get("screen")) not in (window.wish, (None, None)):
@@ -2722,14 +2800,19 @@ def serve(endpoint, instance=None):
                     front = True
                 if desktop.here(window) or front:
                     desktop.front(window)
-            except Exception:
-                if fresh:                                        # nothing stays of it, not even its number
-                    conversation.windows.pop(window.number, None)
-                    window.by_call = True
-                    window.close()
-                    if conversation.count == window.number:
+                opened = True
+            finally:
+                if fresh and not opened:                         # nothing stays of it, not even its number
+                    self.preparing = None
+                    number = job["window_number"]
+                    if isValid(window):
+                        conversation.windows.pop(number, None)
+                        window.by_call = True
+                        if window.pane is not None:
+                            window.pane.release()
+                        window.close()
+                    if conversation.count == number:
                         conversation.count -= 1
-                raise
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
                     window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
@@ -2810,6 +2893,9 @@ def serve(endpoint, instance=None):
                 except Exception as exc:                         # noqa: BLE001 - whoever waits must hear something, and the others wait, too
                     sys.excepthook(*sys.exc_info())
                     answer = {"error": "the content cannot be described (%s: %s)" % (type(exc).__name__, exc)}
+                warning = self.notes.take_warning() if connected(job["socket"]) else None
+                if warning:
+                    answer["state_warning"] = warning
                 self.reply(job["socket"], answer)
 
         def complete(self, job, window, answer):
@@ -2843,7 +2929,7 @@ def serve(endpoint, instance=None):
             """Give a new window its place, then make it visible without taking the keyboard. Returns the windows that made room for it."""
             taken = self.taken(window)
             screens = self.room(header, screens, [w for w, _ in taken if w.conversation is window.conversation], window.size_seen())
-            return self.settle(window, place, header, screens, taken)
+            return self.settle(window, place, header, screens, taken, fresh=True)
 
         def place(self, window, place, header, screens):
             """Give an open window another place, or only another screen. Returns the windows that made room for it."""
@@ -2853,11 +2939,11 @@ def serve(endpoint, instance=None):
                 place = "word", window.word                      # the same place on another screen
             return self.settle(window, place, header, self.room(header, screens, [window], window.size_seen()), self.taken(window))
 
-        def settle(self, window, place, header, screens, taken):
+        def settle(self, window, place, header, screens, taken, *, fresh=False):
             own = [(w, rect) for w, rect in taken if w.conversation is window.conversation]
             number, others = header.get("screen"), []
             if place is not None:
-                rect = places.resolve(place, screens, number, desktop.rect(window) if window.isVisible() else None)
+                rect = places.resolve(place, screens, number, desktop.rect(window) if window.isVisible() and not fresh else None)
             else:
                 if number is not None:
                     base = places.screen_by_number(screens, number)
@@ -2992,6 +3078,10 @@ def serve(endpoint, instance=None):
                 conversation.keepers.add(header)
                 return {"done": "this conversation is now called %s" % conversation.name, **self.short(conversation)}
             named = isinstance(name, str) and plain(name) not in ("", "all", "*", "every", "everything")
+            if action == "close" and (name or not conversation.windows):
+                cancelled = self.cancel_preparing(conversation, name if named else None)
+                if cancelled and (not conversation.windows or named and conversation.find(name) is None):
+                    return {"done": "cancelled the preparing show", **self.short(conversation)}
             if action == "list" or not conversation.windows:
                 if action != "list" and named:
                     raise conversation.none(name)
@@ -3134,15 +3224,39 @@ def serve(endpoint, instance=None):
             itself = {"placed_by_system": True} if changed and app.platformName().startswith("wayland") else {}
             return self.news(conversation, {"windows": facts, "client": conversation.name, **itself})
 
+        def cancel_preparing(self, conversation, name):
+            """この会話の保留中の表示を取り消す。 / Cancel pending shows in this conversation."""
+            def matches(job):
+                return job[0] is conversation and (name is None or plain(job[1].get("window") or "main") == plain(name))
+
+            cancelled = [job for job in self.deferred if matches(job)]
+            self.deferred = deque(job for job in self.deferred if not matches(job))
+            for _, _, _, socket in cancelled:
+                self.reply(socket, {"shown": False, "reason": "the show was cancelled while preparing"})
+            pending = self.preparing
+            if self.showing and (matches(self.showing) or self.showing[0] is conversation and pending is not None
+                                 and isValid(pending) and window_number(name) == pending.number):
+                self.cancel_show(self.showing)
+                return len(cancelled) + 1
+            return len(cancelled)
+
         def long(self, conversation, name=None, everyone=False):
             """The list. *everyone*: a section for each conversation that has windows; the others can only be looked at."""
             screens = desktop.screens()
-            chosen = self.pick(conversation, name) if name else conversation.windows.values()
-            answer = {"client": conversation.name, "windows": [w.facts(screens) for w in chosen],
+            def listed(talk, name=None):
+                if name and plain(name) in ("all", "*", "every", "everything"):
+                    name = None
+                pending = self.preparing
+                if pending is not None and isValid(pending) and pending.conversation is talk:
+                    if not name or plain(name) == plain(pending.name) or window_number(name) == pending.number:
+                        facts = {**pending.facts(screens), "preparing": True}
+                        return [facts] if name else [w.facts(screens) for w in talk.windows.values()] + [facts]
+                return [w.facts(screens) for w in (self.pick(talk, name) if name else talk.windows.values())]
+
+            answer = {"client": conversation.name, "windows": listed(conversation, name),
                       "screens": [{k: v for k, v in s.items() if k != "handle"} for s in screens]}
             if everyone:
-                answer["clients"] = [{"client": c.name, "windows": [w.facts(screens) for w in c.windows.values()]}
-                                     for c in self.conversations.values() if c.windows]
+                answer["clients"] = [{"client": c.name, "windows": facts} for c in self.conversations.values() if (facts := listed(c))]
             return self.news(conversation, answer)
 
         def grab(self, conversation, header):

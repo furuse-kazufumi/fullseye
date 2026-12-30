@@ -332,7 +332,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   # extra の話であって、ファイルが無いのとは別の失敗なので同梱する)。
   "fullseye_3dgs", "gaits", "gsplat_torch", "gsplat_train", "scene_registry",
   # fullseye_view3d: 3-D content (points, meshes, height maps) for the windows of fullseye_view.
-  "fullseye_view3d", "fullseye_view_cube",
+  "fullseye_view3d", "fullseye_view_cube", "_studio_viewer3d",
   # 第 3 層。1 段塞ぐごとに次の段が見える = 門が**配布物の側から**数えている証拠
   # ([[feedback_gate_must_stand_where_the_accident_happens]])。
   "gsplat_animate", "gsplat_cli",

@@ -7,8 +7,7 @@ A kind of content has two halves (the interface is described where the viewer re
   cannot be drawn, counts it, and returns an *item*: plain arrays and a small JSON part. No Qt, no window.
 * :func:`pane_class` runs in the viewer process and returns the widget that shows an item.
 
-The camera, the mouse and the keys are those of Studio's 3-D viewer (``studio._viewer3d_class`` and
-``studio.viewer3d_project``), imported when the first 3-D item arrives. What is drawn is new, for three reasons. Studio draws
+The camera, mouse and keys are shared with Studio in ``_studio_viewer3d``. What is drawn is new, for three reasons. Studio draws
 a mesh as dots at its corners, so a box made of 12 triangles is 20 dots. It draws a square, also in a wide window. And it does
 not know which point is under the mouse. Here every frame is an *index image* -- for each pixel the number of the point or
 triangle that is seen there -- and colour, light, mesh lines and the position under the mouse are all read from it. No graphics
@@ -33,6 +32,7 @@ from typing import NamedTuple
 
 import numpy as np
 
+import _studio_viewer3d as viewer3d
 from fullseye_view_kinds import _name_to_read
 from fullseye_view_paint import _finer, _guard_paint, _middle
 from mesh import STEP_FORMATS, STEP_MESH_TOLERANCE_MM
@@ -835,9 +835,8 @@ def _from_volume(vol, options, kind, meta):
         a, b, c = (P[F[:, i]] for i in range(3))
         outwards = np.einsum("ij,ij->", a, np.cross(b, c)) > 0              # the volume inside, by its triangles: a saved STL needs it
         return "mesh", {"xyz": P, "faces": F if outwards else F[:, ::-1]}
-    import studio
     said = "level" in options                                              # that function finds a level of its own: give it only two values
-    P, C, _ = studio.volume_to_shell_points((f >= level).astype(np.float32) if said else f, spacing=spacing[::-1], max_points=MAX_POINTS)
+    P, C, _ = viewer3d.volume_to_shell_points((f >= level).astype(np.float32) if said else f, spacing=spacing[::-1], max_points=MAX_POINTS)
     return "points", {"xyz": P @ turn.T, **({} if said else {"colors": C})}
 
 
@@ -893,8 +892,7 @@ _UP = {"z": ((1, 0, 0), (0, 1, 0), (0, 0, 1)), "y": ((1, 0, 0), (0, 0, -1), (0, 
 
 def turned(yaw, pitch, roll=0.0):
     """Rows right, down, away of a view; *roll* turns the picture clockwise in its own plane."""
-    import studio
-    R = studio.viewer3d_camera(yaw, pitch)
+    R = viewer3d.viewer3d_camera(yaw, pitch)
     if roll % 360.0:
         c, s = math.cos(math.radians(roll)), math.sin(math.radians(roll))
         R = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]]) @ R
@@ -926,14 +924,13 @@ class Camera(NamedTuple):
         """``(x, y, depth, in front)`` of points in a picture of w x h pixels; pixel i reaches from i to i + 1.
 
         *ratio*: how many of these pixels make one pixel of the window (the pan is counted in those)."""
-        import studio
         m = min(w, h)
         if self.eye is None:
-            xy, z = studio.viewer3d_project(P, self.turn(), self.center, self.radius, self.zoom,
+            xy, z = viewer3d.viewer3d_project(P, self.turn(), self.center, self.radius, self.zoom,
                                             (self.pan[0] * ratio, self.pan[1] * ratio), m)
             ok = None
         else:
-            xy, z, ok = studio.viewer3d_project_persp(P, self.turn(), self.eye, self.fov, m, near=self.near())
+            xy, z, ok = viewer3d.viewer3d_project_persp(P, self.turn(), self.eye, self.fov, m, near=self.near())
             z = -1.0 / np.where(ok, z, 1.0)              # straight lines stay straight in 1/z, not in z
         return xy[:, 0] + 0.5 * (w - m), xy[:, 1] + 0.5 * (h - m), z, ok
 
@@ -1704,11 +1701,7 @@ _DATA_FILES = {"points": (".ply", ".xyz", ".npy"), "mesh": (".ply", ".obj", ".st
 
 def _looks():
     """``(icon, tr)``: the look and the language of the viewer. The one place that knows the window around this widget."""
-    try:
-        from fullseye_view_widget import LANGUAGES, icon, language, tr
-    except ImportError:                                                    # without the viewer (tests): Studio's icons, English
-        import studio
-        return (lambda QtGui, QtCore, name: studio._icon(QtGui, QtCore, name)), (lambda text: text)
+    from fullseye_view_widget import LANGUAGES, icon, language, tr
 
     def word(text):
         code = language()                                                 # the own words first: "Top" on a window means "in front", here "from above"
@@ -1762,7 +1755,6 @@ def _between(value, low, high):
 
 def pane_class(QtWidgets, QtGui, QtCore):
     """The widget that shows 3-D items (built once per process); it offers what ``fullseye_view_service.PANE`` asks for."""
-    import studio
     import studio_theme
     Qt = QtCore.Qt
     icon, tr = _looks()
@@ -1802,7 +1794,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
     CUBE = cube_class(QtWidgets, QtGui, QtCore, turned, studio_theme.colour, side, tip)
     NOOK = nook_class(QtWidgets, QtGui, QtCore)
 
-    class Pane3D(Overlays, studio._viewer3d_class(QtWidgets, QtGui, QtCore)):
+    class Pane3D(Overlays, viewer3d._viewer3d_class(QtWidgets, QtGui, QtCore, tr, QtWidgets.QMessageBox.warning)):
         """Studio's 3-D viewer with surfaces instead of dots, the view that the agent asks for, and a scale.
 
         Left drag turns, Shift + drag or the middle button moves, the wheel zooms at the mouse, a double click shows everything,

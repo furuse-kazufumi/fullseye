@@ -167,7 +167,9 @@ _INTERNAL = {
     # studio 111 → 115 2026-12-09 (1.2.10): report_snapshot / report_html /
     # report_png_bytes / report_mime_data are Studio's report-export internals;
     # Studio のレポート出力から使う GUI 内部部品であり、op ではない。
-    "studio": 115, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    "studio": 100, "studio_errors": 3, "studio_search": 8, "studio_roundtrip": 5, "studio_batch": 7, "studio_display": 8, "studio_layout": 6, "sweep": 1, "typed_catalog": 1, "verify_auto": 2,
+    # Studio から移した 3-D のカメラと描画。 / Internal camera and rendering functions moved from Studio.
+    "_studio_viewer3d": 15,
     # ★2026-09-14: この 13 本は 2026-09-05 から wheel に**入っていなかった**もので、
     #   py-modules へ足した結果ここに現れた。演算子としては `unified._3DGS_OPS` が
     #   `_lazy_call(モジュール名, 関数名)` で**文字列から**登録しているので、利用者には
@@ -685,7 +687,7 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-30 1.4.0: 2450 → 2451(+1)。examplefig.WorkLimit(例の計算量の上限。例が import examplefig で使う道具で、op ではない)。
 # 2026-12-30 1.4.1: 2451 → 2465(+14)。STEP を読む内側の層 stepmesh 7・_stepmesh_spline 5 と、arrayform の byte_table・foreground_box。どれも op ではない。
 # 2026-12-30 1.4.2: 2465 → 2475(+10)。主軸の判定の内側の層 region_axis 4 と、窓の長い行を分ける部品 4(in_pieces・html_in_pieces・html_whole・mark_for)と、測れない時に知らせる backend_safe 2(empty_region_notice・measurement_notice)。どれも op ではない。
-_HIDDEN_FUNCTIONS_TODAY = 2475
+_HIDDEN_FUNCTIONS_TODAY = 2476  # f3e631c704 と同数。 / Measured on f3e631c704 before moving the shared 3-D code.
 
 
 def _hidden_total():

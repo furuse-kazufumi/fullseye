@@ -4846,7 +4846,7 @@ def _with_shown(result: dict, course, store: HandleStore) -> dict:
 def _shown_part(answer: dict) -> dict:
     """答えの ``shown``: 見せた結果。どの道具でも同じ形(dict)。"""
     part = {k: answer[k] for k in ("shown", "reason", "window", "name", "title", "steps", "dropped", "dropped_why", "remark", "covered", "left_pinned",
-                                   "lost", "closed_by_person", "viewer") if answer.get(k) is not None}
+                                   "lost", "closed_by_person", "viewer", "state_warning") if answer.get(k) is not None}
     if "viewer" not in part:                                    # 窓のプロセスが答えていない(画面が無い、など)
         import fullseye_view
         part["viewer"] = {"version": fullseye_view.version(), "kinds": list(fullseye_view.KINDS)}

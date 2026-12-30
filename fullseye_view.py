@@ -361,6 +361,8 @@ def left_behind(name, key):
 class _Pipe:
     """A named pipe of Windows with time limits (without them a stuck viewer would hold the caller for ever)."""
 
+    recover_if_stalled = None
+
     def __init__(self, name, wait=5.0):
         import _winapi
         self.api = _winapi
@@ -395,12 +397,25 @@ class _Pipe:
 
     def _finish(self, operation, error, seconds):
         if error == 997:                                         # pending
-            if self.api.WaitForMultipleObjects([operation.event], False, int(seconds * 1000)) != 0:
+            end = time.monotonic() + seconds
+            while True:
+                wait = max(0, end - time.monotonic())
+                if self.recover_if_stalled is not None:
+                    wait = min(wait, 1.0)
+                if self.api.WaitForMultipleObjects([operation.event], False, math.ceil(wait * 1000)) == 0:
+                    break
+                recovered = self.recover_if_stalled is not None and self.recover_if_stalled()
+                if not recovered and time.monotonic() < end:
+                    continue
                 operation.cancel()
                 try:
-                    operation.GetOverlappedResult(True)
+                    count, status = operation.GetOverlappedResult(True)
+                    if not recovered and (count or status == 0):  # 完了と取り消しが重なった / The I/O completed before cancellation.
+                        return count
                 except OSError:
                     pass
+                if recovered:
+                    raise _Recovered
                 raise TimeoutError("the viewer does not answer")
         count, _error = operation.GetOverlappedResult(True)
         return count
@@ -695,6 +710,10 @@ def _started(name, opener):
 NO_ANSWER = "the program that holds the windows does not answer at the moment; the windows are left as they are"
 
 
+class _Recovered(Exception):
+    """停止中のビューアーは終了した。 / The verified stalled viewer has been closed."""
+
+
 def request(header, arrays=(), start=True, seconds=None):
     """Send one message and wait for the answer. ``None`` when the viewer does not run and *start* is false.
 
@@ -709,22 +728,38 @@ def request(header, arrays=(), start=True, seconds=None):
     header = dict(header, v=PROTOCOL, bytes=size)
     line = json.dumps(header, ensure_ascii=True).encode("ascii") + b"\n"
     patient, seconds = seconds is None, seconds or ANSWER_SECONDS
+    showing = patient and header.get("do") == "show"
     key = (header.get("owner") or {}).get("key")
     for last in (False, False, True):
         try:
-            connection = _connect(start, key, min(5.0, seconds))
+            connection = _connect(start, key, min(4.0 if showing else 5.0, seconds))
         except _Busy:
             if not patient:
                 raise ViewError(NO_ANSWER) from None
-            if not _end_idle(key) or last:
+            if last or not _end_idle(key):
                 raise ViewError("the viewer is busy and has not answered yet; try again in a moment") from None
             continue
         if connection is None:
             return None
-        server = connection.server()
+        server = connection.server() if patient else None
         worked = processor_seconds(server) if server else None
         name = getattr(connection, "name", None)
-        state = read_state(name) if patient and name else {}
+        if showing and server and name and isinstance(connection, _Pipe):
+            began = idle_since = time.monotonic()
+            last_cpu = worked
+
+            def recover():
+                nonlocal last_cpu, idle_since
+                now, sampled = processor_seconds(server), time.monotonic()
+                if now is None or now != last_cpu:
+                    idle_since = sampled
+                last_cpu = now
+                if now is None or sampled - idle_since < 1.0 or sampled - began < UNRESPONSIVE_SECONDS:
+                    return False
+                state = read_state(name)
+                return state.get("pid") == server and _end_hung(name, state)
+
+            connection.recover_if_stalled = recover
         try:
             connection.send(line, seconds)
             for body in bodies:
@@ -741,14 +776,22 @@ def request(header, arrays=(), start=True, seconds=None):
                     need = int(result.get("bytes", 0))
             if need:
                 result["body"] = b"".join(parts)
+        except _Recovered:
+            if last:
+                raise ViewError("the viewer stalled again and was closed") from None
+            continue
         except TimeoutError:
             if not patient:
                 raise ViewError(NO_ANSWER) from None
             now = processor_seconds(server) if server else None
             if None not in (worked, now) and now - worked > 0.02 * ANSWER_SECONDS:
                 raise ViewError("the viewer is busy and has not answered yet; try again in a moment") from None
-            if now is not None and state.get("pid") == server:
-                _end_hung(name, state)
+            state = read_state(name) if name else {}
+            if worked is not None and now is not None and now >= worked and state.get("pid") == server and _end_hung(name, state):
+                if not last:
+                    continue
+            if showing:
+                raise ViewError("the viewer is busy or stopped and has not answered yet") from None
             if last:
                 raise ViewError("the viewer does not answer") from None
         except OSError as exc:                                   # it was just closing: once more with a new one
@@ -766,10 +809,10 @@ def request(header, arrays=(), start=True, seconds=None):
 
 def _end_idle(key):
     """No call gets through to the viewer: end it when it does nothing at all for ten seconds. ``True`` when it was ended."""
-    from fullseye_view_owner import _viewer_target, processor_seconds
+    from fullseye_view_owner import processor_seconds
     for name in _viewer_endpoints(key):
         state = read_state(name)
-        with _viewer_target(name, state) as terminate:
+        with _recovery_target(name, state) as terminate:
             if terminate is None:
                 continue
             before = processor_seconds(state["pid"])
@@ -777,16 +820,31 @@ def _end_idle(key):
                 return False
             time.sleep(UNRESPONSIVE_SECONDS)
             now = processor_seconds(state["pid"])
-            return now is not None and now - before <= 0.02 and _end_hung(name, state)
+            return now is not None and 0 <= now - before <= 0.02 and _end_hung(name, state)
     return False
 
 
 def _end_hung(name, state):
     """同一の停止したビューアーのみ終了する。 / End only the same stalled viewer."""
-    from fullseye_view_owner import _viewer_target
-    with _viewer_target(name, state) as terminate:
+    with _recovery_target(name, state) as terminate:
         latest = read_state(name)
-        return bool(terminate and latest == state and _stalled(latest) is not None and terminate())
+        legacy = all(k not in state for k in ("image", "instance", "heartbeat"))
+        return bool(terminate and latest == state and (legacy or _stalled(latest) is not None) and terminate())
+
+
+def _recovery_target(name, state):
+    """自動復旧では旧版の起動引数と実行ファイルも照合する。 / Verify launch arguments and executable for legacy automatic recovery too."""
+    from fullseye_view_owner import _viewer_target
+    legacy = ()
+    pid = state.get("pid")
+    if os.name == "nt" and type(pid) is int and 0 < pid < 2**32 and all(k not in state for k in ("image", "instance", "heartbeat")):
+        try:
+            if _process_sid(pid) == _own_sid():
+                program = _python()
+                legacy = tuple(map(os.path.normcase, (program, os.path.join(sys.base_prefix, os.path.basename(program)))))
+        except (OSError, ViewError):
+            pass
+    return _viewer_target(name, state, legacy_executables=legacy)
 
 
 def _viewer_endpoints(key, everyone=False):
@@ -855,18 +913,31 @@ def _remembered_talks(state, key=None, *, include_empty=False):
 
 def _unresponsive(key, everyone=False):
     """接続せずに停止中の窓を探す。 / Find stopped windows without opening a connection."""
-    from fullseye_view_owner import _viewer_target
+    from fullseye_view_owner import _viewer_target, processor_seconds
+    pending = []
     for name in _viewer_endpoints(key, everyone):
         state = read_state(name)
-        seconds = _stalled(state)
-        if seconds is None:
+        since = _missed_since(state)
+        if since is None:
             continue
         clients = _remembered_talks(state, None if everyone else key, include_empty=True)
         if not clients:
             continue
         with _viewer_target(name, state) as terminate:
             if terminate is not None and read_state(name) == state:
-                yield {"pid": state["pid"], "seconds": seconds, "clients": clients}
+                pending.append((name, state, since, clients, processor_seconds(state["pid"])))
+    if any(before is not None for *_, before in pending):
+        time.sleep(0.25)
+    for name, state, since, clients, before in pending:
+        pid = state["pid"]
+        with _viewer_target(name, state) as terminate:
+            if terminate is None or _missed_since(state) != since or read_state(name) != state:
+                continue
+            now = processor_seconds(pid) if before is not None else None
+            status = "busy or stopped"
+            if before is not None and now is not None and now >= before:
+                status = "busy" if now > before else "stopped"
+            yield {"pid": pid, "seconds": int(time.monotonic() - since), "clients": clients, "status": status}
 
 
 def _force_close(pid, confirm, owner, server):
@@ -1633,7 +1704,7 @@ def window_lines(facts, full=True):
     if facts.get("view"):                                        # 3-D: from where, and the point in the middle when it is not all of it
         zoom.update(view=facts["view"], at=",".join("%.15g" % v for v in facts["at"]) if facts.get("mode") == "free" and facts.get("at") else None, pivot=facts.get("pivot"))
     held = {key: "yes" for key in ("pinned", "front") if facts.get(key)}
-    state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
+    state = [text for key, text in (("preparing", "preparing"), ("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:
         state += ["clicked last by the person"] if facts.get("clicked_last") else []
         rest = {"name": facts.get("name"), **held, "number": facts.get("number"), "file": facts.get("file"), "kind": facts.get("kind"), **numbers, **zoom, "data": facts.get("data") or facts.get("content") or " ".join(filter(None, ("x".join(map(str, facts.get("picture") or ())), facts.get("type")))),
@@ -1697,7 +1768,7 @@ def _unresponsive_lines(answer):
     lines = []
     for viewer in answer.get("unresponsive", ()):
         pid = viewer["pid"]
-        lines.append("Viewer PID %d does not answer since %d s." % (pid, viewer["seconds"]))
+        lines.append("Viewer PID %d does not answer since %d s (%s)." % (pid, viewer["seconds"], viewer.get("status", "busy or stopped")))
         lines.append("Preview with fullseye windows force-close %d" % pid)
         lines.extend(_talk_lines(viewer["clients"]))
     return lines
@@ -1739,6 +1810,8 @@ def sentence(answer):
             text.append(answer["note"][:1].upper() + answer["note"][1:] + ".")
         if answer.get("remark"):
             text.append("Not done: %s." % answer["remark"])
+        if answer.get("state_warning"):
+            text.append(answer["state_warning"] + ".")
         if answer.get("dropped"):
             text.append("%s no longer in this window: %s." % (
                 "The oldest picture is" if answer["dropped"] == 1 else "The oldest %d pictures are" % answer["dropped"], answer["dropped_why"]))
