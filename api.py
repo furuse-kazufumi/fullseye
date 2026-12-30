@@ -1818,33 +1818,29 @@ _ALIAS_CANONICAL = {
 
 def find_op(name: str):
     """名前または別名で 2-D 演算子を引く。 / Look up a 2-D operator by name or alias."""
-    op = _find_original_op(name)
-    if op is not None or not isinstance(name, str):
-        return op
-    from fullseye._name_upgrades import routes, source_name
+    from fullseye._name_upgrades import resolve
 
-    route = routes().get(name)
-    target = route.keep if route and route.same_answer and not route.future else name
-    return _find_original_op(source_name(target))
+    return resolve(name, _find_original_op)[0]
 
 
 def _upgrade_registry_call(name, a, b):
     """既存実装は維持し、互換名だけなら変換する。 / Adapt synthesized aliases and preserve existing implementations."""
-    from fullseye._name_upgrades import notice, routes, source_name
+    from fullseye._name_upgrades import has_upgrade, normalize, notice, resolve, routes
 
-    route = routes().get(name) if isinstance(name, str) else None
-    if route is None:
-        return (source_name(name) if isinstance(name, str) else name), a, b
-    if route.same_answer and not route.future and _find_original_op(name) is not None:
+    if not has_upgrade(name):
         return name, a, b
-    original = _find_original_op(name) or _nary_by_name().get(name)
-    keep = source_name(route.keep)
-    target = (_find_original_op(keep) or _nary_by_name().get(keep)) if keep else None
-    if original is not None or (route.same_answer and target is not None):
-        notice(name)
-    if original is None and route.same_answer and target is not None:
-        return (keep, b, a) if route.swap else (keep, a, b)
-    return name, a, b
+    key = normalize(name)
+    route = routes().get(key)
+    if route is None:
+        # 保存実行でも公開名を保つ。 / Keep the public spelling through repeated dispatch.
+        return key, a, b
+    if route.future or not route.same_answer or _find_original_op(key) is None:
+        op, swap = resolve(key, lambda n: _find_original_op(n) or _nary_by_name().get(n))
+        if op is not None:
+            notice(key)
+            if swap:
+                return op.name, b, a
+    return key, a, b
 
 
 def _find_original_op(name: str):
@@ -1951,13 +1947,12 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         return []
     if candidates is None and name.strip().lower().replace("-", "_").removeprefix("cv2.").removeprefix("plt.") in _SHOW_WORDS:
         return [_SHOW]
-    from fullseye._name_upgrades import canonical
+    from fullseye._name_upgrades import aliases_for, canonical
     from fullseye.opsearch import near_names
 
-    if candidates is not None:
-        return near_names(name, candidates, int(n))
     global _NEAR_OP_POOL
-    if _NEAR_OP_POOL is None:
+    restricted = candidates is not None
+    if candidates is None and _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
         candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
         candidates.update(_opnames.REGISTRY_ALIASES)
@@ -1969,8 +1964,11 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
-    matches = near_names(name, _NEAR_OP_POOL, int(n))
-    return list(dict.fromkeys(canonical(match) for match in matches))
+    allowed = set(candidates if restricted else _NEAR_OP_POOL)
+    aliases = {old for key in allowed for old in aliases_for(key)}
+    matches = near_names(name, allowed | aliases, int(n) + len(aliases))
+    return list(dict.fromkeys(canonical(match) if not restricted or canonical(match) in allowed else match
+                              for match in matches))[:int(n)]
 
 
 def _did_you_mean(name: str) -> str:
@@ -4906,14 +4904,10 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
 
 
 def op_names(include_nary: bool = False) -> list[str]:
-    """Sorted list of every registry op name (the identifiers :func:`apply` takes with ONE input).
+    """公開する登録名の一覧。 / Sorted public registry names, with equivalent spellings folded.
 
-    ★n-ary ops — ``add_image`` / ``sub_image`` / ``mult_image`` / ``div_image`` … (17) — are **not**
-    in this list by default: they take a LIST of inputs (``fullseye.apply([x0, x1], "add_image")``)
-    and live in the ``"nary"`` tier of :func:`list_ops`; :func:`op_find` searches them too
-    (2026-09-19, GenSpark N2: "callable but unlisted"). ★The default stays the one-input list on
-    purpose (its length is the documented registry count and the pipeline / evolution vocabulary);
-    pass *include_nary=True* to get both tiers in one sorted list (2026-09-20, GenSpark N60).
+    旧名は apply から呼び出せる。n 項 op は include_nary=True で含める。
+    Legacy spellings still work in apply. Pass include_nary=True to include multi-input operators.
     """
     names = [o.name for o in _ops.REGISTRY]
     if include_nary:

@@ -27,6 +27,7 @@ class Upgrade:
     source: str | None = None
     future: bool = False
     rewrite: bool = True
+    reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,7 @@ def load(path):
                 or type(row.future) is not bool or type(row.rewrite) is not bool
                 or (row.source is not None and (row.source != row.old or not row.same_answer))
                 or (row.keep is None and row.same_answer)
+                or not isinstance(row.reason, str)
                 or row.arguments not in ("identity", "swap_ab")
                 or row.status not in ("proposed", "approved")
                 or not isinstance(row.since, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", row.since)):
@@ -125,9 +127,52 @@ def source_name(name):
     return _discovery_maps(routes)[0].get(name, name)
 
 
+def normalize(name):
+    """表記を正規化する。 / Normalize an operator spelling."""
+    return name.strip().lower().replace("-", "_") if isinstance(name, str) else name
+
+
+def resolve(name, lookup, *, equivalent=False):
+    """利用可能な実装と引数順を返す。 / Find an available implementation and its knob order.
+
+    既存名が優先。機能表では同等な旧名も探す。 / Preserve exact entries, with optional
+    reverse lookup for capability tables.
+    """
+    if not isinstance(name, str):
+        return None, False
+    result = lookup(name)
+    if result is not None:
+        return result, False
+    normalized = normalize(name)
+    if normalized != name and (result := lookup(normalized)) is not None:
+        return result, False
+    source = source_name(normalized)
+    if source != normalized and (result := lookup(source)) is not None:
+        return result, False
+    route = routes().get(normalized)
+    if route and route.same_answer:
+        result = lookup(source_name(route.keep))
+        if result is not None:
+            return result, route.swap
+    if equivalent:
+        keep = route.keep if route and route.same_answer else normalized
+        if keep != normalized and (result := lookup(keep)) is not None:
+            return result, route.swap
+        for old, other in routes().items():
+            if other.same_answer and other.keep == keep and (result := lookup(old)) is not None:
+                return result, other.swap != bool(route and route.swap)
+    return None, False
+
+
+def has_upgrade(name):
+    """保存時に残す移行名。 / Identify migration spellings to preserve in saved programs."""
+    key = normalize(name)
+    return isinstance(key, str) and (key in routes() or source_name(key) != key)
+
+
 def canonical(name):
     """検索用の残す名。 / Preferred name for discovery."""
-    route = routes().get(name) if isinstance(name, str) else None
+    route = routes().get(normalize(name)) if isinstance(name, str) else None
     return route.keep if route and route.same_answer and not route.future else name
 
 
@@ -172,6 +217,7 @@ _LOCK = Lock()
 
 def notice(name):
     """旧名の初回利用を知らせる。 / Notify on the first use of each old name."""
+    name = normalize(name)
     route = routes().get(name) if isinstance(name, str) else None
     if route is None or (route.same_answer and not route.future):
         return

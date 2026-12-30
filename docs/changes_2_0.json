@@ -899,7 +899,7 @@
       "item": "gen_gabor semantics",
       "change": "Make gen_gabor follow its name.",
       "affected": "Calls using gen_gabor",
-      "replacement": "gabor",
+      "replacement": null,
       "warn_in": "1.4.4",
       "notice": "FutureWarning on first use in each process.",
       "announced": "runtime_notice"

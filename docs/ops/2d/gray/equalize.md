@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # equalize — 2D `gray` op
 
-- `equ_histo_image` の互換別名は `equalize`。
-
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "equalize", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `equ_histo_image`(意味・パラメータは HALCON リファレンスが参考になる)

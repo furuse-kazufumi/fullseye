@@ -14,8 +14,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # sobel_amp — 2D `edges` op
 
-- `sobel_amp` の互換別名は `sobel_mag`。
-
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "sobel_amp", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `sobel_amp`(意味・パラメータは HALCON リファレンスが参考になる)

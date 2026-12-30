@@ -497,6 +497,16 @@ def cmd_has(a):
     q = a.op.lower()
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
     import api as _api
+    from opassist import ledger_halcon_map
+
+    if not hits:
+        for name, halcon in ledger_halcon_map().items():
+            if halcon.lower() == q:
+                row = _api._shipped_index().get(name, {})
+                print("IMPLEMENTED (typed ledger): name=%s  %s->%s  tier=ledger"
+                      % (name, row.get("in_sort", "?"), row.get("out_sort", "?")))
+                print("  call: python: fullseye.ledger.%s(<inputs>)" % name)
+                return 0
     exact = _api._shipped_index().get(a.op) or {}
     if not exact:
         # 公開済みの索引より新しい台帳も引ける / The live ledger can contain newer operators than the shipped index.
@@ -575,7 +585,9 @@ def cmd_has(a):
         print("IMPLEMENTED: halcon=%s  name=%s  %s->%s  tier=%s"
               % (r["halcon"], r["name"], r["in_sort"], r["out_sort"], r["tier"]))
         if r["tier"] == "registry":
-            nm = r["name"] if exact.get("tier") == "ledger" else r["halcon"] or r["name"]
+            named = _api.find_op(r["name"])
+            alias = _api.find_op(r["halcon"]) if r["halcon"] else None
+            nm = r["halcon"] if named is not None and alias is named else r["name"]
             print("  call: fullseye apply %s <in> <out> --a A --b B   (installed CLI; in a checkout: py -3.11 imgevolve.py apply %s ...)"
                   % (nm, nm))
             print("        python: fullseye.apply(img, %r, a, b)" % r["name"])
@@ -584,29 +596,11 @@ def cmd_has(a):
     return 0
 
 
-def _find_op(ops, key):
-    # Exact op name wins; only then fall back to the HALCON alias. Several ops
-    # share a halcon alias (e.g. remove_small carries halcon='select_shape'),
-    # so first-match-wins on (name OR halcon) could bind `apply <name>` to an
-    # unrelated op. Among halcon matches, prefer the canonical op (name==halcon).
-    for o in ops.REGISTRY:
-        if o.name == key:
-            return o
-    # Canonical alias (opnames.REGISTRY_ALIASES, phase 1): same rule and order as api.find_op.
-    import opnames as _opnames
-    target = _opnames.REGISTRY_ALIASES.get(key)
-    if target is not None:
-        return _find_op(ops, target)
-    halcon_hits = [o for o in ops.REGISTRY if o.halcon == key]
-    if not halcon_hits:
-        import api
-        from fullseye._name_upgrades import routes, source_name
+def _find_op(_ops, key):
+    """CLI と API の名前解決を共有する。 / Use the API resolver for CLI calls."""
+    import api
 
-        return api.find_op(key) if key in routes() or source_name(key) != key else None
-    for o in halcon_hits:
-        if o.name == o.halcon:
-            return o
-    return halcon_hits[0]
+    return api.find_op(key)
 
 
 def _refuse_other_op(name, op):
@@ -700,7 +694,7 @@ def _run_tiled(a, stages):
 
 def cmd_apply(a):
     import fullseye_time_cli
-    from fullseye._name_upgrades import routes, source_name
+    from fullseye._name_upgrades import has_upgrade
 
     if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
         raise SystemExit("times are measured for operators with one input, not for %s" % a.op)
@@ -719,7 +713,7 @@ def cmd_apply(a):
     if a.input2:
         raise SystemExit("%r takes one input; --input2 is for the n-ary ops (see: %s ops --search nary)"
                          % (op.name, _prog()))
-    name = a.op if a.op in routes() or source_name(a.op) != a.op else op.name
+    name = a.op if has_upgrade(a.op) else op.name
     if a.memory_limit is not None:
         return _run_tiled(a, [(name, a.a, a.b)])
     course = _course(a)
@@ -770,7 +764,7 @@ def cmd_apply(a):
 
 
 def cmd_pipeline(a):
-    from fullseye._name_upgrades import routes, source_name
+    from fullseye._name_upgrades import has_upgrade
 
     ops = _load_registry()
     names = [s.strip() for s in a.ops.split(",") if s.strip()]
@@ -785,7 +779,7 @@ def cmd_pipeline(a):
         if op is not _api._SHOW_OP:
             _refuse_other_op(nm, op)
         resolved.append(op)
-    stages = [(nm if nm in routes() or source_name(nm) != nm else op.name, a.a, a.b)
+    stages = [(nm if has_upgrade(nm) else op.name, a.a, a.b)
               for nm, op in zip(names, resolved)]
     if a.memory_limit is not None:
         return _run_tiled(a, stages)

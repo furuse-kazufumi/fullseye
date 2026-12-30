@@ -115,8 +115,13 @@ def test_find_op_and_discovery():
     assert api.find_op("gaussian") is not None
     assert api.find_op("gauss_filter") is not None      # halcon alias
     assert api.find_op("definitely_not_an_op") is None
+    from fullseye._name_upgrades import discovery_rows
+
+    registered = [{"name": o.name} for o in ops.REGISTRY]
     names = api.op_names()
-    assert "gaussian" in names and len(names) == len(ops.REGISTRY)
+    assert "gaussian" in names
+    assert set(names) == {row["name"] for row in discovery_rows(registered)}
+    assert all(api.find_op(row["name"]) is not None for row in registered)
     assert all(r["in_sort"] == "region" for r in api.list_ops(sort="region"))
 
 
@@ -164,7 +169,9 @@ def _assert_listing_matches_the_index(rows, index):
        欠けたら環境のせいにできない —— この門が本来捕まえたい事故はここで落ちる。
     3. 索引が知っている層は、どれも一覧に現れる(層まるごとの欠落を止める)。
     """
-    by_name = {o["name"]: o for o in index["ops"]}
+    from fullseye._name_upgrades import discovery_rows
+
+    by_name = {o["name"]: o for o in discovery_rows(index["ops"])}
     got = {r["name"] for r in rows}
     extra = sorted(got - set(by_name))
     assert not extra, (

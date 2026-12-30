@@ -1737,7 +1737,7 @@
    "chapter": "Morphology",
    "klass": "covered",
    "surface": "op",
-   "target": "cv_cc_count"
+   "target": "blob_label"
   },
   {
    "name": "connection_object_model_3d",

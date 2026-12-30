@@ -1922,10 +1922,9 @@ def _enforce_pixel_limit(value, where: str) -> None:
 def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
     """registry 層の op に解決する。無ければ近い名前を添えて拒否(黙って倒さない)。"""
     import ops
-    from fullseye._name_upgrades import source_name
+    from fullseye._name_upgrades import resolve
     from fullseye.opsearch import mcp_unavailable_text
-    source = source_name(name)
-    op = ops._BY_NAME.get(source)
+    op, _ = resolve(name, ops._BY_NAME.get)
     if op is None:
         where = "段 %d: " % stage if stage else ""
         # ★2026-11-13: 台帳にある op にも「registry 層に無い」とだけ返し、「近い名前」に同じ名前を出していた。
@@ -1935,7 +1934,7 @@ def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
         raise ArgError("%sfullseye_apply で実行できる op ではない: %r(registry 層に無い)。%s%s"
                        % (where, name, (why + "。") if why else "", ("近い名前: %s" % near) if near else ""))
     from fullseye.opsearch import _graph
-    edge = next((e for e in _graph()["edges"] if e["op"] == source), None)
+    edge = next((e for e in _graph()["edges"] if e["op"] == op.name), None)
     if edge is None or not edge.get("verified_executable"):
         where = "stage %d: " % stage if stage else ""
         reason = (edge or {}).get("not_executable_in_mcp", "not verified")
@@ -2893,7 +2892,7 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
     errors, normalized = [], []
     table_bytes = 0
     table_limit = int(get_system("mcp_pipeline_max_intermediate_bytes"))
-    from fullseye._name_upgrades import source_name
+    from fullseye._name_upgrades import resolve
     from fullseye.opsearch import known_data_kinds, normalize_data_kind
     try:
         start_kind = _check_vocab(start_kind, "start_sort")
@@ -2917,8 +2916,7 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
     graph_edges = _normalized_graph_edges(cat)
 
     def graph_edge_for_variant(name, input_sort, input_sorts=None, params=()):
-        source = source_name(name)
-        all_candidates = list(graph_edges.get(source, ()))
+        all_candidates = list(resolve(name, graph_edges.get, equivalent=True)[0] or ())
 
         def sort_matches(expected, actual):
             return expected in ("unknown", "any") or expected == actual
@@ -2940,7 +2938,8 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
             return any(sort_matches(expected, actual) for expected in edge["inputs"])
 
         candidates = [e for e in all_candidates if edge_matches(e)]
-        entry = getattr(cat, "entries", {}).get(source)
+        catalog_name = all_candidates[0]["op"] if all_candidates else name
+        entry = getattr(cat, "entries", {}).get(catalog_name)
         declared = entry.variants if entry is not None else []
         # A name-only stage may select a graph edge only when its catalog name
         # is unambiguous. Explicit typed references can select the matching edge.
@@ -3980,7 +3979,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
     import fullseye
-    from fullseye._name_upgrades import source_name
+    from fullseye._name_upgrades import resolve
     if a.get("dry_run"):
         return _pipeline_dry_run(a, cat, store, max_structured_bytes)
     from fullseye.opsearch import _graph
@@ -4054,9 +4053,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         normalized_spec=normalized_by_stage[i]
         spec=normalized_spec
         name = spec["op"]
-        source = source_name(name)
-        edge = edges[source]
-        if source != name:
+        edge, _ = resolve(name, edges.get, equivalent=True)
+        use_spelling = edge["op"] != name
+        if use_spelling:
             edge = dict(edge, op=name)
         args=[]; metas=[]
         refs=normalized_spec["inputs"]
@@ -4157,7 +4156,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 import backend_safe
                 incoming=args if len(args)>1 else args[0]
                 registered=runtime_ops._BY_NAME[executor["alias"]]
-                call_name = name if source != name else executor["alias"]
+                call_name = name if use_spelling else executor["alias"]
                 actual=(registered.fn.__module__,registered.fn.__qualname__)
                 expected=(executor["module"],executor["callable"])
                 if actual != expected:

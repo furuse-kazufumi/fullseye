@@ -8,6 +8,7 @@
  "add_metrology_object_rectangle2_measure": "add_metrology_object_rectangle2_measure",
  "align_metrology_model": "align_metrology_model",
  "apply_metrology_model": "apply_metrology_model",
+ "blob_label": "connection",
  "caltab_points": "caltab_points",
  "camera_calibration": "camera_calibration",
  "check_difference": "check_difference",

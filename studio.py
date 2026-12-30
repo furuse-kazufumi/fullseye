@@ -4606,8 +4606,9 @@ def _did_you_mean(name, names, limit=3):
     """未知の op 名に綴りの近い op 名を最大 *limit* 件(`` — did you mean a, b?``)。無ければ空文字。
 
     共通の綴り判定を使い、渡された名前の集合だけから候補を返す。"""
-    from fullseye.opsearch import near_names
-    out = near_names(str(name), names, limit)
+    from api import near_op_names
+
+    out = near_op_names(str(name), names, limit)
     return (" \u2014 " + tr("did you mean %s?") % ", ".join(out)) if out else ""
 
 
@@ -4682,7 +4683,11 @@ def _hdev_parse_op(line, lineno, errs, names):
     else:
         parts = line.split()
         name, args = parts[0], parts[1:]
-    if name not in names:
+    from fullseye._name_upgrades import has_upgrade, resolve
+
+    known = name in names or (has_upgrade(name) and resolve(
+        name, lambda key: key if key in names else None, equivalent=True)[0] is not None)
+    if not known:
         _hdev_error(errs, lineno, tr("line %d: unknown op '%s'%s") % (lineno, name, _did_you_mean(name, names)))
         return None
     if len(args) > 2:

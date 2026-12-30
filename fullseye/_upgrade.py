@@ -18,13 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from shutil import copymode
 
-from fullseye._name_upgrades import routes
+from fullseye._name_upgrades import Route, load, routes
 
 _NEWLINE = re.compile(r"\r\n|\r|\n")
 _STRING = re.compile(r"(?i)[ru]?('''|\"\"\"|'|\")(.*)\1", re.DOTALL)
 _SUFFIXES = {".py", ".ipynb", ".json"}
-_PIPELINE_KEYS = {"fullseye_pipeline", "fullseye_kind", "version", "created_by", "name",
-                  "stages", "directives", "input", "pinned"}
 _FLIP = {"a": "b", "b": "a"}
 _JSON_CHAR = re.compile(r"\\[uU][dD][89aAbB][0-9a-fA-F]{2}\\[uU][dD][c-fC-F][0-9a-fA-F]{2}|\\(?:u[0-9a-fA-F]{4}|.)|[^\\]")
 
@@ -54,6 +52,9 @@ def _literal(node):
 
 
 def _review_route(route):
+    reason = route.steps[0].reason
+    if reason:
+        return f"{reason} Review manually"
     if route.keep is None:
         return "no verified name keeps today's result"
     if route.same_answer:
@@ -73,7 +74,7 @@ def _expanded(call):
 class _Python:
     """束縛が一意な直接 import とリテラルだけを編集する。 / Edit direct imports with unique bindings and literal names."""
 
-    def __init__(self, text, table, *, notebook=False):
+    def __init__(self, text, table):
         self.text = text
         self.table = table
         self.starts = [0, *(m.end() for m in _NEWLINE.finditer(text))]
@@ -85,11 +86,14 @@ class _Python:
         self.reviews = set()
         self.modules = {}
         self.direct = {}
+        self.rebound = set()
         self.unsafe = set()
-        self.foreign = set()
-        self.notebook = notebook
         self.wildcard = False
         self._bindings()
+        # モックなどの文字列による差し替えも編集対象外。 / Exclude string-addressed patches.
+        if any((_literal(node) or "").startswith("fullseye.apply") for node in self.nodes):
+            self.unsafe.update(self.modules)
+            self.unsafe.update(self.direct)
 
     def _offset(self, line, byte):
         return self.starts[line - 1] + len(self.lines[line - 1].encode("utf-8")[:byte].decode("utf-8"))
@@ -124,16 +128,17 @@ class _Python:
                 counts.update(node.names)
             elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
                 dynamic |= node.func.id in {"exec", "eval", "globals", "locals", "vars"}
+        self.rebound = set(counts)
+        module_bindings = set()
         for node, alias, binding in imports:
             stable = not dynamic and counts[binding] == 1 and node in self.tree.body
             if isinstance(node, ast.Import):
                 if alias.name == "fullseye":
+                    module_bindings.add(binding)
                     if stable:
                         self.modules[binding] = node
                     else:
                         self.unsafe.add(binding)
-                elif stable:
-                    self.foreign.add(binding)
             elif node.module == "fullseye" and not node.level:
                 self.wildcard |= alias.name == "*"
                 if stable:
@@ -142,70 +147,48 @@ class _Python:
                     self.unsafe.add(binding)
                     if alias.name in self.table:
                         self._review(alias, f"{alias.name}: import is conditional, shadowed or dynamically accessible")
+        direct_apply = {binding for binding, (_, alias) in self.direct.items() if alias.name == "apply"}
         for name in self.nodes:
-            if not isinstance(name, ast.Name) or name.id not in self.modules:
+            if not isinstance(name, ast.Name) or not isinstance(name.ctx, ast.Load):
                 continue
             parent = self.parents[name]
-            if isinstance(parent, ast.Attribute) and isinstance(parent.ctx, ast.Load) and parent.attr != "__dict__":
-                continue
-            # getattr は候補を報告するがモジュールを書き換えない。 / Report getattr without treating it as a write.
-            if (isinstance(parent, ast.Call) and isinstance(parent.func, ast.Name)
-                    and parent.func.id in {"getattr", "hasattr"} and not counts[parent.func.id]
-                    and parent.args and parent.args[0] is name):
-                continue
-            self.unsafe.add(name.id)
-        if self.modules.keys() & self.unsafe:
-            # 別の import 名でも同じモジュールが見える。 / Module mutations affect every alias.
+            if name.id in self.modules:
+                owner = self.parents.get(parent)
+                if (isinstance(parent, ast.Attribute) and isinstance(owner, ast.Call)
+                        and owner.func is parent):
+                    continue
+                self.unsafe.add(name.id)
+            elif name.id in direct_apply and not (isinstance(parent, ast.Call) and parent.func is name):
+                self.unsafe.add(name.id)
+        if module_bindings & self.unsafe:
+            # 同じモジュールへの別名経由の変更もあり得る。
+            # An uncertain module binding may modify the shared Fullseye module.
             self.unsafe.update(self.modules)
             self.unsafe.update(self.direct)
 
-    def _target(self, node):
+    def _apply_binding(self, node):
         if isinstance(node, ast.Name) and node.id in self.direct and node.id not in self.unsafe:
             statement, alias = self.direct[node.id]
-            if node.lineno > statement.end_lineno:
-                return alias.name
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            base = node.value.id
-            if base in self.modules and base not in self.unsafe and node.lineno > self.modules[base].end_lineno:
-                return node.attr
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
-            if isinstance(node.value.value, ast.Name) and self._target(node.value) == "op":
-                return node.attr
-        if isinstance(node, ast.Attribute) and node.attr == "from_ops" and self._target(node.value) == "FullseyeEngine":
-            return "FullseyeEngine.from_ops"
-        return None
+            return alias.name == "apply" and node.lineno > statement.end_lineno
+        if (isinstance(node, ast.Attribute) and node.attr == "apply"
+                and isinstance(node.value, ast.Name) and node.value.id in self.modules
+                and node.value.id not in self.unsafe):
+            return node.lineno > self.modules[node.value.id].end_lineno
+        return False
 
-    def _attribute(self, node, name, keep):
-        _, end = self._span(node)
-        start = end - len(name)
-        return Edit(start, end, keep) if self.text[start:end] == name else None
-
-    def _strings(self, node, *, pipeline=False, equal_defaults=True, call=None):
-        name = _literal(node)
-        if name is None:
-            self._review(node or call, "Computed operator name or pipeline. Review manually")
-            return
+    def _literal_edit(self, call, node, name, route):
+        if name in self.rebound or not route.rewriteable:
+            return False
         start, end = self._span(node)
         match = _STRING.fullmatch(self.text[start:end])
-        exact = match is not None and match[2] == name
-        parts = re.finditer(r"[^,]+", name) if pipeline else re.finditer(r".+", name, re.DOTALL)
-        for part in parts:
-            old = part[0].strip() if pipeline else part[0]
-            route = self.table.get(old)
-            if not route:
-                continue
-            knobs = []
-            if route.swap:
-                knobs = self._knob_call(call, 2) if call and not pipeline else ([] if equal_defaults else None)
-            if not route.rewriteable:
-                self._review(node, f"{old}: {_review_route(route)}")
-            elif not exact or knobs is None:
-                self._review(node, f"{old}: argument conversion or literal spelling requires review")
-            else:
-                offset = start + match.start(2)
-                if pipeline:
-                    offset += part.start() + len(part[0]) - len(part[0].lstrip())
-                self.edits.extend([Edit(offset, offset + len(old), route.keep), *knobs])
+        if not match or match[2] != name:
+            return False
+        knobs = self._knob_call(call, 2) if route.swap else []
+        if knobs is None:
+            return False
+        start += match.start(2)
+        self.edits.extend([Edit(start, start + len(name), route.keep), *knobs])
+        return True
 
     def _knob_call(self, call, first):
         # 値の評価順を保つ。 / Keep expression evaluation order.
@@ -256,161 +239,39 @@ class _Python:
                 edits.append(Edit(start, start + 1, _FLIP[kw.arg]))
         return edits
 
-    def _stage(self, node, equal_defaults):
-        if isinstance(node, (ast.List, ast.Tuple)) and node.elts:
-            name, *args = node.elts
-            if len(args) == 1 and isinstance(args[0], ast.Dict):
-                labels = list(map(_literal, args[0].keys))
-                knobs = dict(zip(labels, args[0].values))
-                if not knobs.keys() <= _FLIP.keys() or len(labels) != len(knobs):
-                    self._review(node, "Ambiguous pipeline stage knobs. Review manually")
-                    return
-                conversion = self._dict_knobs(args[0].keys, knobs, equal_defaults)
-            elif len(args) > 2 or any(isinstance(arg, ast.Starred) for arg in args):
-                self._review(node, "Unsupported pipeline stage arguments. Review manually")
-                return
-            else:
-                conversion = self._positional_knobs(args, equal_defaults)
-        elif isinstance(node, ast.Dict):
-            fields = list(map(_literal, node.keys))
-            values = dict(zip(fields, node.values))
-            name = values.get("op", values.get("name"))
-            if (name is None or None in fields or len(fields) != len(values)
-                    or not values.keys() <= {"op", "name", "a", "b"} or {"op", "name"} <= values.keys()):
-                self._review(node, "Ambiguous pipeline stage. Review manually")
-                return
-            conversion = self._dict_knobs(node.keys, values, equal_defaults)
-        else:
-            name, conversion = node, [] if equal_defaults else None
-        route = self.table.get(_literal(name))
-        if route and route.swap and route.rewriteable and conversion is None:
-            self._review(name, f"{_literal(name)}: pipeline argument conversion requires review")
-            return
-        before = len(self.edits)
-        self._strings(name)
-        if len(self.edits) != before and route and route.swap:
-            self.edits.extend(conversion)
-
-    def _positional_knobs(self, args, equal_defaults):
-        if not args:
-            return [] if equal_defaults else None
-        if len(args) == 2 and all(isinstance(arg, ast.Constant) and type(arg.value) in (int, float, bool) for arg in args):
-            (a, a_end), (b, b_end) = map(self._span, args)
-            return [Edit(a, a_end, self.text[b:b_end]), Edit(b, b_end, self.text[a:a_end])]
-        return None
-
-    def _dict_knobs(self, keys, values, equal_defaults):
-        if not equal_defaults and not _FLIP.keys() <= values.keys():
-            return None
-        edits = []
-        for key in keys:
-            label = _literal(key)
-            if label in _FLIP:
-                start, end = self._span(key)
-                match = _STRING.fullmatch(self.text[start:end])
-                if not match or match[2] != label:
-                    return None
-                start += match.start(2)
-                edits.append(Edit(start, start + 1, _FLIP[label]))
-        return edits
-
-    def _call(self, call, target):
-        if target == "apply":
-            # API の第 1 引数は画像で、第 2 引数が名前。 / The image comes first and the name comes second.
-            if _expanded(call):
-                self._review(call, "Expanded apply arguments. Review manually")
-            else:
-                self._strings(_item(call, 1, "name"), call=call)
-        elif target in {"run_pipeline", "FullseyeEngine", "FullseyeEngine.from_ops"}:
-            if _expanded(call):
-                self._review(call, "Expanded pipeline arguments. Review manually")
-                return
-            position = 1 if target == "run_pipeline" else 0
-            stages = _item(call, position, "ops" if target.endswith(".from_ops") else "stages")
-            equal = target == "FullseyeEngine" or (
-                _item(call, position + 1, "a") is None and _item(call, position + 2, "b") is None)
-            if isinstance(stages, (ast.Tuple, ast.List)):
-                for stage in stages.elts:
-                    self._stage(stage, equal)
-            else:
-                self._strings(stages, pipeline=True, equal_defaults=equal, call=call)
+    def _ancestors(self, node):
+        while node in self.parents:
+            node = self.parents[node]
+            yield node
 
     def scan(self):
-        uses = {name: [] for name in self.direct}
-        skipped = {child for node in self.nodes if isinstance(node, ast.JoinedStr) for child in ast.walk(node)}
+        edited = set()
         for node in self.nodes:
-            if isinstance(node, ast.JoinedStr):
-                candidates = {child.attr for child in ast.walk(node) if isinstance(child, ast.Attribute)}
-                candidates.update(self.direct[child.id][1].name for child in ast.walk(node)
-                                  if isinstance(child, ast.Name) and child.id in self.direct)
-                for name in candidates & self.table.keys():
-                    self._review(node, f"{name}: f-string expression requires review")
-            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id in uses:
-                uses[node.id].append(node)
-            if node in skipped:
+            if (not isinstance(node, ast.Call) or not self._apply_binding(node.func)
+                    or any(isinstance(parent, ast.JoinedStr) for parent in self._ancestors(node))):
                 continue
-            parent = self.parents.get(node)
-            if isinstance(node, ast.Call):
-                self._call(node, self._target(node.func))
-                if isinstance(node.func, ast.Name) and (
-                        node.func.id in self.unsafe or (self.wildcard and node.func.id in self.table)):
-                    self._review(node, f"{node.func.id}: Fullseye call binding is uncertain")
-                if (isinstance(node.func, ast.Attribute) and node.func.attr in {"apply", "run_pipeline"}
-                        and isinstance(node.func.value, ast.Name) and node.func.value.id in self.unsafe):
-                    self._review(node, "Fullseye call binding is uncertain. Review manually")
-                if (isinstance(node.func, ast.Name) and node.func.id in {"getattr", "hasattr"}
-                        and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in self.modules):
-                    if len(node.args) < 2 or _literal(node.args[1]) in self.table or _literal(node.args[1]) is None:
-                        name = _literal(node.args[1]) if len(node.args) > 1 else None
-                        label = f" for {name!r}" if name else ""
-                        self._review(node, f"Dynamic Fullseye attribute lookup{label}. Review manually")
-            if not isinstance(node, ast.Attribute) or node.attr not in self.table:
-                continue
-            if isinstance(node.value, ast.Name) and node.value.id in self.foreign:
-                continue
-            route = self.table[node.attr]
-            call = parent if isinstance(parent, ast.Call) and parent.func is node else None
-            if self._target(node) is None or not call or not route.rewriteable:
-                reason = (_review_route(route) if not route.rewriteable
-                          else "attribute binding or use is uncertain")
-                self._review(node, f"{node.attr}: {reason}")
-                continue
-            edit = self._attribute(node, node.attr, route.keep)
-            knobs = self._knob_call(call, 1) if route.swap else []
-            if edit is None or knobs is None:
-                self._review(node, f"{node.attr}: argument conversion or spelling requires review")
-            else:
-                self.edits.extend((edit, *knobs))
-        for binding, (_, alias) in self.direct.items():
-            route = self.table.get(alias.name)
-            if route is None:
-                continue
-            if not route.rewriteable:
-                self._review(alias, f"{alias.name}: {_review_route(route)}")
-                continue
-            if binding in self.unsafe or (route.swap and (self.notebook or not uses[binding] or any(
-                    _literal(node) == binding for node in self.nodes))):
-                self._review(alias, f"{alias.name}: argument conversion may affect calls outside this source")
-                continue
-            knobs = []
-            for node in uses[binding]:
-                parent = self.parents[node]
-                if (node in skipped or self._target(node) is None
-                        or not (isinstance(parent, ast.Call) and parent.func is node)):
-                    self._review(node, f"{alias.name}: imported callable use requires review")
-                    break
-                change = self._knob_call(parent, 1) if route.swap else []
-                if change is None:
-                    self._review(node, f"{alias.name}: argument conversion requires review")
-                    break
-                knobs.extend(change)
-            else:
-                start, _ = self._span(alias)
-                if self.text[start:start + len(alias.name)] != alias.name:
-                    self._review(alias, f"{alias.name}: import spelling requires review")
-                    continue
-                replacement = route.keep if alias.asname else f"{route.keep} as {binding}"
-                self.edits.extend([Edit(start, start + len(alias.name), replacement), *knobs])
+            literal = _item(node, 1, "name")
+            name = _literal(literal)
+            if name is None:
+                self._review(node, "Computed operator name. Review manually")
+            elif name in self.table and not _expanded(node):
+                if self._literal_edit(node, literal, name, self.table[name]):
+                    edited.add(literal)
+        for node in self.nodes:
+            name = (_literal(node) or "").strip()
+            if isinstance(node, ast.Attribute):
+                name = node.attr
+            elif isinstance(node, ast.alias):
+                name = node.name
+            elif isinstance(node, ast.Name) and self.wildcard:
+                name = node.id
+            names = {part.strip() for part in name.split(",")}
+            for old in sorted(names & self.table.keys()):
+                if node not in edited:
+                    route = self.table[old]
+                    reason = (_review_route(route) if not route.rewriteable
+                              else "only a directly supplied Fullseye name literal can be updated safely")
+                    self._review(node, f"{old}: {reason}")
         return self.edits, self.reviews
 
 
@@ -527,8 +388,8 @@ class _Saved:
             raise ValueError("Notebook code source must be a string or list of strings")
         code = "".join(chunk[1] for chunk in chunks)
         try:
-            edits, reviews = _Python(code, self.table, notebook=True).scan()
-            ast.parse(_replace(code, edits))
+            edits, reviews = _Python(code, self.table).scan()
+            compile(_replace(code, edits), f"<cell {number}>", "exec")
         except (SyntaxError, tokenize.TokenError) as exc:
             self.reviews.add((self._line(start), f"Cell {number}: {exc}. Review manually"))
             return
@@ -549,40 +410,84 @@ class _Saved:
         if pending:
             raise ValueError("Cannot map notebook edits to source strings")
 
+    def _list_candidates(self, start):
+        value, _ = self.decoder.raw_decode(self.text, start)
+        if isinstance(value, (dict, list)):
+            for _, _, child, _, _ in self._items(start):
+                self._list_candidates(child)
+        elif isinstance(value, str) and value in self.table:
+            self.reviews.add((self._line(start), f"{value}: review this occurrence manually"))
+
     def scan(self, *, notebook=False):
-        doc = self.decoder.decode(self.text.lstrip())
+        start = self._skip(0)
+        doc = self.decoder.decode(self.text[start:])
         if not isinstance(doc, dict):
-            return [], set()
-        fields = self._fields(self._skip(0))
+            self._list_candidates(start)
+            return [], self.reviews
+        fields = self._fields(start)
         if notebook:
             if doc.get("nbformat") != 4 or not isinstance(doc.get("cells"), list):
                 raise ValueError("Expected a version 4 Jupyter notebook")
-            for number, (_, cell, start, _, _) in enumerate(self._items(fields["cells"][2]), 1):
-                if not isinstance(cell, dict) or cell.get("cell_type") != "code":
-                    continue
-                cell_fields = self._fields(start)
-                if "source" not in cell_fields:
+            code = [(number, offset) for number, (_, cell, offset, _, _) in
+                    enumerate(self._items(fields["cells"][2]), 1)
+                    if isinstance(cell, dict) and cell.get("cell_type") == "code"]
+            for number, offset in code:
+                source = self._fields(offset).get("source")
+                if source is None:
                     raise ValueError("Notebook code cell is missing source")
-                # 段をまたぐ編集はセル全体を保留する。 / Keep each cell's edits atomic.
-                reviews_before = set(self.reviews)
-                cell_edits = list(self._cell(cell_fields["source"], number))
-                if not any("crosses JSON source strings" in msg for _, msg in self.reviews - reviews_before):
-                    self.edits.extend(cell_edits)
+                edits = list(self._cell(source, number))
+                if len(code) == 1 and not any("crosses JSON source strings" in msg for _, msg in self.reviews):
+                    self.edits.extend(edits)
+                elif edits:
+                    self.reviews.add((self._line(offset), f"Cell {number}: bindings may cross cells. Review manually"))
         else:
             kind = doc.get("fullseye_kind")
-            is_graph = "fullseye_graph" in doc
-            recipe = kind == "recipe" or (kind is None and "fullseye_pipeline" not in doc
-                                          and {"name", "family", "input_sort", "stages"} <= doc.keys())
-            if is_graph or recipe or kind == "pipeline" or doc.keys() <= _PIPELINE_KEYS and "stages" in doc:
-                field = "nodes" if is_graph else "stages"
-                version = doc.get("fullseye_graph" if is_graph else "fullseye_pipeline", 1)
-                if (not isinstance(doc.get(field), list) or type(version) is not int or version != 1
-                        or (is_graph and (kind or "stages" in doc or "fullseye_pipeline" in doc))
-                        or (not is_graph and kind not in (None, "recipe", "pipeline"))):
-                    raise ValueError("Unsupported or ambiguous saved Fullseye program")
+            graph = "fullseye_graph" in doc
+            recipe = kind == "recipe"
+            if graph or recipe or kind == "pipeline" or "fullseye_pipeline" in doc:
+                field = "nodes" if graph else "stages"
+                if not isinstance(doc.get(field), list):
+                    raise ValueError("Saved Fullseye program needs a list of stages or nodes")
                 for item in self._items(fields[field][2]):
-                    self._stage(item, graph=is_graph, recipe=recipe)
+                    self._stage(item, graph=graph, recipe=recipe)
+                if self.edits:
+                    try:
+                        was_mcp = _check_saved_program(self.text)
+                        updated = _replace(self.text, self.edits)
+                        is_mcp = _check_saved_program(updated)
+                        if was_mcp and not is_mcp:
+                            raise ValueError("Updated recipe loses MCP eligibility")
+                    except (KeyError, TypeError, ValueError) as exc:
+                        self.edits.clear()
+                        self.reviews.add((1, f"Saved program requires review: {exc}"))
+            else:
+                self._list_candidates(start)
         return self.edits, self.reviews
+
+
+def _check_saved_program(text):
+    from json_strict import loads_untrusted
+
+    doc = loads_untrusted(text, label="operator upgrade")
+    if "fullseye_graph" in doc:
+        from graphengine import FullseyeGraph
+
+        if (type(doc["fullseye_graph"]) is not int or doc["fullseye_graph"] != 1
+                or doc.keys() - {"fullseye_graph", "name", "nodes"}
+                or any(not isinstance(node, dict) or node.keys() - {"id", "op", "inputs", "a", "b"}
+                       for node in doc["nodes"])):
+            raise ValueError("Expected a version 1 Fullseye graph")
+        if problems := FullseyeGraph.from_dict(doc).validate():
+            raise ValueError(problems[0]["msg"])
+    elif doc.get("fullseye_kind") == "recipe":
+        from fullseye.recipebook import is_mcp_runnable, validate_registry_program
+
+        validate_registry_program(doc)
+        return is_mcp_runnable(doc)
+    else:
+        from engine import load_pipeline_text
+
+        load_pipeline_text(text, where="operator upgrade")
 
 
 def rewrite(body, suffix, table):
@@ -599,7 +504,8 @@ def rewrite(body, suffix, table):
     if suffix == ".py":
         edits, reviews = _Python(text, table).scan()
         updated = _replace(text, edits)
-        ast.parse(updated)
+        compile(body, "<original source>", "exec")
+        compile(updated, "<updated source>", "exec")
     else:
         edits, reviews = _Saved(text, table).scan(notebook=suffix == ".ipynb")
         updated = _replace(text, edits)
@@ -643,6 +549,16 @@ def _backup_and_write(path, info, before, after):
             if _read(path, info) != before:
                 raise ValueError("File changed during the scan")
             os.replace(temp, path)
+            if path.suffix.lower() == ".py":
+                saved = _read(path, path.lstat())
+                if saved != after:
+                    raise ValueError("File changed during verification")
+                try:
+                    compile(saved, str(path), "exec")
+                except (SyntaxError, ValueError):
+                    if _read(path, path.lstat()) == after:
+                        os.replace(backup, path)
+                    raise
         finally:
             temp.unlink(missing_ok=True)
 
@@ -675,7 +591,8 @@ def main(argv=None):
                 raise ValueError(f"Symbolic links and reparse points require review: {parent}")
         if stat.S_ISREG(path.lstat().st_mode) and path.suffix.lower() not in _SUFFIXES:
             raise ValueError("Expected a Python file, notebook or saved Fullseye JSON")
-        table = routes()
+        rows, _ = load(Path(__file__).with_name("data") / "OP_NAME_UPGRADES.json")
+        table = {**{row.old: Route((row,)) for row in rows if row.status == "proposed"}, **routes()}
         for file, info in _files(path):
             try:
                 if isinstance(info, Exception):

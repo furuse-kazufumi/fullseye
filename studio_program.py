@@ -212,14 +212,21 @@ def op_table() -> dict:
     with _TABLE_LOCK:
         if _OP_TABLE is None:
             import api
-            tab = {}
-            for r in api.list_ops():
-                if r.get("backend") == "general":
-                    continue
-                tab[r["name"]] = OpInfo(r["name"], str(r.get("in_sort")), str(r.get("out_sort")),
-                                        int(r.get("arity") or 1))
-            _OP_TABLE = tab
+            from fullseye._name_upgrades import discovery_rows
+
+            # 実行用の表には旧登録名と新しい公開名を両方残す。 / Bind both registered names and public spellings.
+            rows = api._rows()
+            _OP_TABLE = {r["name"]: OpInfo(r["name"], str(r.get("in_sort")), str(r.get("out_sort")),
+                                          int(r.get("arity") or 1))
+                         for r in (*rows, *discovery_rows(rows))}
         return _OP_TABLE
+
+
+def _op_info(name):
+    """プログラム内の名前を解く。 / Resolve names supplied by a program."""
+    from fullseye._name_upgrades import resolve
+
+    return resolve(name, op_table().get)[0]
 
 
 def memo_eligible(name: str) -> bool:
@@ -232,7 +239,7 @@ def memo_eligible(name: str) -> bool:
         return _MEMO_OK[name]
     ok = False
     try:
-        info = op_table().get(name)
+        info = _op_info(name)
         if info is not None and info.arity == 1 and not _NONDET_NAME_RE.search(name):
             import inspect
             import api
@@ -584,7 +591,7 @@ class Recorder:
     # -- op の呼び出し -- #
     def bind(self, name: str, args: tuple, a_kw, b_kw) -> tuple:
         """位置引数を「入力…, つまみ…」に分け、``(inputs, a, b, implicit)`` を返す。誤りは ProgramOpError。"""
-        info = op_table().get(name)
+        info = _op_info(name)
         if info is None:
             raise ProgramOpError("unknown op %r" % (name,))
         inputs, knobs = [], []
@@ -651,7 +658,7 @@ class Recorder:
 
     def call(self, name: str, args: tuple = (), a=None, b=None) -> Any:
         """op を 1 回呼ぶ(前置きの op 関数の本体)。記録・メモ化・流れの更新をする。"""
-        info = op_table().get(name)
+        info = _op_info(name)
         if info is None:
             raise ProgramOpError("unknown op %r — see the Operators list (or op(\"name\", ...))" % (name,))
         line = self.caller_line()
@@ -740,7 +747,7 @@ def _norm_stages(stages) -> list:
         name = s[0]
         a = s[1] if len(s) > 1 else 0.5
         b = s[2] if len(s) > 2 else 0.5
-        if name not in op_table():
+        if _op_info(name) is None:
             raise ProgramOpError("pipeline stage %d: unknown op %r" % (i, name))
         out.append((name, a, b))
     return out
@@ -813,7 +820,7 @@ class Pipeline:
 def _pipeline_stage(rec: Recorder, v, name, a, b, first, stage_number=1):
     """パイプラインの 1 段 = ``api.run_pipeline(v, [(name, a, b)], coerce=first)``(Studio の _run_stage と同じ)。"""
     import api
-    info = op_table()[name]
+    info = _op_info(name)
     line = rec.caller_line()
     rec.check_stop(line)
     key = None
@@ -1526,7 +1533,7 @@ def _hdev_run(text: str, image, names, result: ProgramResult, current_stages, *,
     for i, (st, ln) in enumerate(zip(stages, lines)):
         name, a, b = st[0], float(st[1]), float(st[2])
         bypass = studio._is_bypassed(st)
-        info = op_table().get(name)
+        info = _op_info(name)
         out_sort = info.out_sort if info else "?"
         value, ms = None, 0.0
         if image is not None and not bypass:

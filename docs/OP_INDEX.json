@@ -3304,7 +3304,7 @@
   },
   {
    "name": "blob_label",
-   "halcon": "",
+   "halcon": "connection",
    "in_sort": "mask",
    "out_sort": "labels2d",
    "category": "connect",

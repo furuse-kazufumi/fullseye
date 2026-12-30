@@ -15,7 +15,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # rank_image — 2D `rank` op
 
 - 2.0.0 では `dual_rank` の処理が名前どおりになります。 現在の結果を得るには `rank_image` を使ってください。
-- `rank_image` の互換別名は `percentile`。
 - 2.0.0 では `rank_rect` の処理が名前どおりになります。 現在の結果を得るには `rank_image` を使ってください。
 
 - **データ種**: `image` → `image`

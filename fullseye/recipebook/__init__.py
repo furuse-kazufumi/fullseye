@@ -126,7 +126,9 @@ def _edges() -> dict:
 
 def edge(op: str) -> dict | None:
     """OP_GRAPH の 1 辺(op の入出力の型・実行先)。無ければ None。"""
-    return _edges().get(op)
+    from fullseye._name_upgrades import resolve
+
+    return resolve(op, _edges().get, equivalent=True)[0]
 
 
 def normalize_data_kind(s):
@@ -160,9 +162,7 @@ def families() -> tuple:
 
 
 def _is_registry(op: str) -> bool:
-    from fullseye._name_upgrades import canonical, routes
-
-    e = edge(op) or (edge(canonical(op)) if op in routes() and routes()[op].same_answer else None) or {}
+    e = edge(op) or {}
     return (e.get("executor") or {}).get("kind") == "registry"
 
 
@@ -312,6 +312,30 @@ def is_mcp_runnable(recipe: dict) -> bool:
 
 
 # ---- execution -------------------------------------------------------------------------------
+def validate_registry_program(recipe):
+    """保存レシピのうち安全に書き換えられるレジストリ鎖を検査する。 / Validate a saved registry recipe for rewriting."""
+    from math import isfinite
+
+    if (not isinstance(recipe.get("name"), str) or not isinstance(recipe.get("family"), str)
+            or not isinstance(recipe.get("input_sort"), str) or not recipe.get("stages")):
+        raise ValueError("Saved recipe needs a name, family, input sort and stages")
+    for i, stage in enumerate(recipe["stages"], 1):
+        if not isinstance(stage, dict) or stage.keys() - {"op", "a", "b", "args"}:
+            raise ValueError(f"Recipe stage {i} is outside the registry recipe format")
+        entry = edge(stage["op"])
+        if not entry or (entry.get("executor") or {}).get("kind") != "registry":
+            raise ValueError(f"Recipe stage {i} has no registry executor")
+        args = stage_args(stage, i)
+        if (len(args) != len(entry["inputs"])
+                or any((index := _ref_stage(ref, i)) is None or not 0 <= index < i for ref in args)):
+            raise ValueError(f"Recipe stage {i} has invalid input references")
+        if any(type(x) not in (float, int, bool) or not isfinite(x) or not 0 <= x <= 1
+               for x in (stage.get("a", .5), stage.get("b", .5))):
+            raise ValueError(f"Recipe stage {i} has invalid knobs")
+    if type_cuts(recipe):
+        raise ValueError("Recipe stage data kinds do not connect")
+
+
 def _resolve(v, outs: dict, aux: dict, i: int):
     if isinstance(v, str) and v.startswith("$"):
         if v.startswith("$$"):

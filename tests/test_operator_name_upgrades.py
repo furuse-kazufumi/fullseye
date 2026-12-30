@@ -49,55 +49,49 @@ def table(tmp_path, monkeypatch):
 
 # 各例でソースの期待値と実行結果を独立に照合する。 / Check exact edits and executed values for each program.
 _CASES = [
-    ("import fullseye as fs\nresult = fs.old_identity(x)", "import fullseye as fs\nresult = fs.identity(x)", False),
-    ("import fullseye\nresult = fullseye.old_invert(x)", "import fullseye\nresult = fullseye.invert(x)", False),
-    ("import fullseye as fs\nresult = fs.op.old_identity(x)", "import fullseye as fs\nresult = fs.op.identity(x)", False),
-    ("from fullseye import old_identity\nresult = old_identity(x)",
-     "from fullseye import identity as old_identity\nresult = old_identity(x)", False),
-    ("from fullseye import old_chain as do_it\nresult = do_it(x)",
-     "from fullseye import identity as do_it\nresult = do_it(x)", False),
-    ("from fullseye import old_link\nresult = old_link(x)",
-     "from fullseye import identity as old_link\nresult = old_link(x)", False),
     ("import fullseye as fs\nresult = fs.apply(x, 'old_identity')",
      "import fullseye as fs\nresult = fs.apply(x, 'identity')", False),
     ("from fullseye import apply as run\nresult = run(x, name=r'old_identity')",
      "from fullseye import apply as run\nresult = run(x, name=r'identity')", False),
     ("import fullseye as fs\nresult = fs.apply(x, 'old_scale', (a), b)",
      "import fullseye as fs\nresult = fs.apply(x, 'scale_clip', b=(a), a=b)", False),
-    ("import fullseye as fs\nresult = fs.old_scale(x, a=a, b=b)",
-     "import fullseye as fs\nresult = fs.scale_clip(x, b=a, a=b)", False),
-    ("from fullseye import old_scale\nresult = old_scale(x, a, b)",
-     "from fullseye import scale_clip as old_scale\nresult = old_scale(x, b=a, a=b)", False),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, ' old_invert, old_chain ')",
-     "import fullseye as fs\nresult = fs.run_pipeline(x, ' invert, identity ')", False),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, [('old_scale', 0.1, 0.8)])",
-     "import fullseye as fs\nresult = fs.run_pipeline(x, [('scale_clip', 0.8, 0.1)])", False),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, [{'op':'old_scale', 'a':a, 'b':b}])",
-     "import fullseye as fs\nresult = fs.run_pipeline(x, [{'op':'scale_clip', 'b':a, 'a':b}])", False),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, [('old_scale', {'a':a})])",
-     "import fullseye as fs\nresult = fs.run_pipeline(x, [('scale_clip', {'b':a})])", False),
+    ("import fullseye as fs\n# café\nresult = fs.apply(x, 'old_identity')",
+     "import fullseye as fs\n# café\nresult = fs.apply(x, 'identity')", False),
     ("import fullseye as fs\nresult = fs.apply(x, 'threshold', a, b)", None, True),
-    ("from fullseye import threshold\nresult = threshold(x, a, b)", None, True),
-    ("import fullseye as fs\nresult = fs.threshold(x, a, b)", None, True),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, [('threshold', a, b)])", None, True),
+    ("import fullseye as fs\nresult = fs.op.old_identity(x)", None, True),
+    ("from fullseye import old_identity\nresult = old_identity(x)", None, True),
+    ("from fullseye import old_scale\nresult = old_scale(x, a, b)", None, True),
+    ("import fullseye as fs\nresult = fs.run_pipeline(x, ' old_invert, old_chain ')", None, True),
+    ("import fullseye as fs\nresult = fs.run_pipeline(x, [('old_scale', 0.1, 0.8)])", None, True),
     ("import fullseye as fs\nresult = getattr(fs, 'old_identity')(x)", None, True),
-    ("import fullseye as fs\nresult = f'{fs.old_identity(x)}'", None, True),
-    ("import fullseye as fs\n# fs.old_identity(x)\nresult = 'old_identity'", None, False),
-    ("import fullseye as fs\n# café\nresult = 'old_identity'; result = fs.old_identity(x)",
-     "import fullseye as fs\n# café\nresult = 'old_identity'; result = fs.identity(x)", False),
-    ("import cv2\nresult = cv2.threshold(np.array([[3]], dtype='uint8'), 2, 10, 0)[1]", None, False),
+    ("import fullseye as fs\nresult = f'{fs.apply(x, \"old_identity\")}'", None, True),
+    ("import fullseye as fs\n# fs.op.old_identity(x)\nresult = 7", None, False),
     ("import fullseye as fs\ndef f(fs):\n    return fs.old_identity(x)\nresult = f(other)", None, True),
-    ("from fullseye import old_identity\nold_identity = lambda x: -x\nresult = old_identity(x)", None, True),
     ("import fullseye as fs\nresult = fs.apply(x, runtime_name)", None, True),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, [('old_scale', a, b)])", None, True),
-    ("import fullseye as fs\nresult = fs.run_pipeline(x, ['old_scale'], a=a, b=b)", None, True),
-    ("import fullseye as fs\nresult = fs.old_scale(x, **{'a':a, 'b':b})", None, True),
+    ("import fullseye as fs\nresult = fs.apply(x, 'old_identity', **{'a':a})", None, True),
+    ("import fullseye as fs\nold_identity = 4\nresult = fs.apply(x, 'old_identity')", None, True),
+    ("import fullseye as fs\nfrom unittest.mock import patch\n"
+     "with patch.object(type(fs.op), 'old_identity', lambda self, x: -x, create=True):\n"
+     "    result = fs.op.old_identity(x)", None, True),
+    ("from fullseye import apply as run\nrun = lambda x, name: -x\nresult = run(x, 'old_identity')", None, True),
 ]
+
+
+def test_upgrade_reports_indirect_rebindings(table):
+    sources = (
+        "import fullseye as first\nimport fullseye as fs\nfirst.apply = replacement\n"
+        "first = other\nresult = fs.apply(x, 'old_identity')",
+        "from fullseye import apply\napply.__code__ = replacement\nresult = apply(x, 'old_identity')",
+    )
+    for source in sources:
+        body = source.encode()
+        actual, review = upgrade.rewrite(body, ".py", table)
+        assert actual == body and any("old_identity" in message for _, message in review)
 
 
 @pytest.mark.parametrize("case", _CASES)
 @pytest.mark.parametrize("encoding,newline,a,b", [("utf-8-sig", "\n", 0.2, 0.7), ("cp1252", "\r\n", 0.8, 0.1)])
-def test_sixty_programs(case, encoding, newline, a, b, table):
+def test_python_programs(case, encoding, newline, a, b, table):
     original, expected, review = case
     header = "# coding: cp1252\n" if encoding == "cp1252" else ""
     before = (header + original + "\n").replace("\n", newline).encode(encoding)
@@ -129,18 +123,18 @@ def test_notebook_cells_keep_metadata_and_raw_escapes(table):
             b'{"cell_type":"markdown", "source":["old_identity"]},\r\n'
             b'{"cell_type":"code", "source":["import fullseye as fs\\n",'
             b'"# \\u00e9\\n","result = fs.apply(x, \'old_identity\')"], "outputs":[]},\r\n'
-            b'{"cell_type":"code","source":"result = fs.old_identity(x)"}]}')
+            b'{"cell_type":"markdown","source":"old_identity"}]}')
     changed, reviews = upgrade.rewrite(body, ".ipynb", table)
     assert changed == body.replace(b"'old_identity'", b"'identity'")
-    assert reviews == [(4, "Cell 3, code line 1: old_identity: attribute binding or use is uncertain")]
+    assert not reviews
 
 
 @pytest.mark.parametrize("before,expected", [
     ('{"fullseye_pipeline":1, "name":"old_scale", "stages":[["old_scale", 0.11, 0.83, false], "old_chain"]}',
      '{"fullseye_pipeline":1, "name":"old_scale", "stages":[["scale_clip", 0.83, 0.11, false], "identity"]}'),
-    ('{"stages":[{"name":"old_scale","b":0.71,"bypass":false}]}',
-     '{"stages":[{"name":"scale_clip","a":0.71,"bypass":false}]}'),
-    ('{"stages":[["old_scale", 0.11]]}', '{"stages":[["scale_clip", 0.5, 0.11]]}'),
+    ('{"fullseye_pipeline":1,"stages":[{"name":"old_scale","b":0.71,"bypass":false}]}',
+     '{"fullseye_pipeline":1,"stages":[{"name":"scale_clip","a":0.71,"bypass":false}]}'),
+    ('{"fullseye_pipeline":1,"stages":[["old_scale", 0.11]]}', '{"fullseye_pipeline":1,"stages":[["scale_clip", 0.5, 0.11]]}'),
 ])
 def test_saved_pipeline(before, expected, table):
     changed, reviews = upgrade.rewrite(before.encode(), ".json", table)
@@ -155,7 +149,7 @@ def test_saved_recipe_graph_and_unrelated_json(table):
     from fullseye.recipebook import run
     from graphengine import FullseyeGraph
 
-    recipe = (b'{"name":"recipe","family":"2d","input_sort":"image",'
+    recipe = (b'{"fullseye_kind":"recipe","name":"recipe","family":"2d","input_sort":"image",'
               b'"stages":[{"op":"old_scale","a":0.2},{"op":"threshold"}],"note":"old_scale"}')
     graph = b'{"fullseye_graph":1,"nodes":[{"id":"old_scale","op":"old_scale","inputs":["$in"],"b":0.8}]}'
     updated, reviews = upgrade.rewrite(recipe, ".json", table)
@@ -172,18 +166,19 @@ def test_saved_recipe_graph_and_unrelated_json(table):
         after = FullseyeGraph.from_dict(json.loads(rewritten_graph)).run(x, terminal="old_scale")
         np.testing.assert_array_equal(before, after)
     unrelated = b'{"label":"old_scale","stages":[{"op":"old_scale"}]}'
-    assert upgrade.rewrite(unrelated, ".json", table) == (unrelated, [])
+    assert upgrade.rewrite(unrelated, ".json", table)[0] == unrelated
+    assert any("old_scale" in message for _, message in upgrade.rewrite(unrelated, ".json", table)[1])
     with pytest.raises(ValueError, match="Duplicate JSON"):
         upgrade.rewrite(b'{"stages":[{"op":"old_scale","op":"threshold"}]}', ".json", table)
 
 
 def test_preview_write_backup_and_notice(tmp_path, capsys, table):
     script = tmp_path / "script.py"
-    script.write_bytes(b"import fullseye as fs\r\nfs.old_chain(x)\r\n")
+    script.write_bytes(b"import fullseye as fs\r\nfs.apply(x, 'old_chain')\r\n")
     original = script.read_bytes()
     backup = script.with_suffix(".py.bak")
     assert upgrade.main([str(script)]) == 0
-    assert "+fs.identity(x)" in capsys.readouterr().out
+    assert "+fs.apply(x, 'identity')" in capsys.readouterr().out
     assert script.read_bytes() == original and not backup.exists()
     assert upgrade.main([str(script), "--write"]) == 0
     assert backup.read_bytes() == original
@@ -224,7 +219,7 @@ def test_proposals_and_invalid_routes(tmp_path):
 def test_wildcard_import_requires_review(table):
     script = b"from fullseye import *\nresult = old_identity(x)\n"
     assert upgrade.rewrite(script, ".py", table) == (
-        script, [(2, "old_identity: Fullseye call binding is uncertain")])
+        script, [(2, "old_identity: only a directly supplied Fullseye name literal can be updated safely")])
 
 
 def test_approved_discovery_and_localized_help(table, monkeypatch):
@@ -253,6 +248,7 @@ def test_shipped_table_gate():
     assert approved == names.routes()
     if not approved:
         return
+    from studio import parse_hdev_program
     from tools import opdocs
 
     current = {row["name"] for row in fs.list_ops()}
@@ -261,6 +257,10 @@ def test_shipped_table_gate():
         shown = names.canonical(old)
         assert shown in current
         assert (old in current) == names.visible(old)
+        for spelling in (old, route.keep):
+            if spelling:
+                stages, errors = parse_hdev_program(f"{spelling} (.2, .7)", current)
+                assert not errors and stages == [(spelling, .2, .7)]
         assert any(row["name"] == shown for row in fs.list_ops(search=old))
         hit = fs.search_ops(old, k=1)["ops"][0]
         assert hit["name"] == shown, (old, hit)
@@ -269,7 +269,7 @@ def test_shipped_table_gate():
         if route.keep:
             assert callable(getattr(fs.op, route.keep))
         assert all(names.notes(old, lang) and lang in names._POLICY for lang in opdocs.LANGS)
-        program = f"import fullseye as fs\nfs.op.{old}(x)\n".encode()
+        program = f"import fullseye as fs\nfs.apply(x, {old!r})\n".encode()
         changed, review = upgrade.rewrite(program, ".py", approved)
         assert (changed != program) is route.rewriteable
         assert bool(review) is not route.rewriteable
@@ -329,3 +329,165 @@ def test_new_preferred_name_runs_in_mcp(tmp_path):
         assert not result["isError"], result["content"][0]["text"]
         _, out = store.get(result["structuredContent"]["handle"])
         np.testing.assert_array_equal(out, expected)
+
+@pytest.mark.parametrize("old,keep", [
+    ("fast_threshold", "band_threshold"),
+    ("sk_convex", "convex_fill_mask"),
+    ("fft_generic", "fft_log_magnitude"),
+    ("phase_deg", "fft_phase_display"),
+    ("sk_meijering", "meijering"),
+    ("power_real", "fft_real_magnitude"),
+    ("mean_sp", "percentile_midpoint"),
+    ("add_noise_distribution", "add_gaussian_noise"),
+])
+def test_names_in_program_graph_and_recipe(old, keep, monkeypatch):
+    from fullseye import recipebook
+    from studio import parse_hdev_program
+
+    # 乱数を使う段も同じ開始状態で比較する。 / Compare stochastic stages from the same seed.
+    monkeypatch.setattr(names, "_WARNED", set())
+    kind = api.find_op(old).in_kind
+    x = np.linspace(0, 1, 120).reshape(10, 12)
+    if kind == "region":
+        x = (x > .5).astype(float)
+    choices = {row["name"] for row in fs.list_ops()}
+    results = {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for spelling in (old, keep):
+            stages, errors = parse_hdev_program(f"{spelling} (.23, .78)", choices)
+            assert not errors and stages == [(spelling, .23, .78)]
+            graph = fs.FullseyeGraph().add("out", spelling, "$in", .23, .78)
+            recipe = {"name": "migration", "input_sort": kind, "stages": [{"op": spelling, "a": .23, "b": .78}]}
+            np.random.seed(21)
+            program_value = fs.run_pipeline(x, stages, on_error="raise")
+            np.random.seed(21)
+            graph_value = graph.run(x, terminal="out", on_error="raise")
+            np.random.seed(21)
+            recipe_value, _ = recipebook.run(recipe, x)
+            results[spelling] = (program_value, graph_value, recipe_value,
+                                 recipebook.connections(recipe), recipebook.is_mcp_runnable(recipe))
+    for pair in zip(results[old][:3], results[keep][:3]):
+        np.testing.assert_array_equal(*pair)
+    assert results[old][3:] == results[keep][3:]
+
+
+@pytest.mark.parametrize("old,keep", [
+    ("gauss_image", "gauss_filter"),
+    ("auto_threshold", "otsu"),
+    ("eliminate_min_max", "median_image"),
+    ("median_separate", "median_image"),
+    ("median_weighted", "median_image"),
+    ("simulate_defocus", "mean_image"),
+    ("gray_opening", "gray_opening_rect"),
+    ("gray_closing", "gray_closing_rect"),
+])
+def test_accel_batch_aliases_preserve_borders(old, keep, monkeypatch):
+    import accel
+    from test_operator_alias_parity import pictures
+
+    if not accel._HAS_TORCH:
+        pytest.skip("Torch unavailable")
+    monkeypatch.setattr(names, "_WARNED", set())
+    x = pictures()["gray"]
+    np.testing.assert_array_equal(accel.run_batch(old, [x], .23, .78),
+                                  accel.run_batch(keep, [x], .23, .78))
+
+
+def test_program_typo_suggests_the_kept_spelling():
+    from studio import parse_hdev_program
+
+    stages, errors = parse_hdev_program("auto_thresholdq (.23, .78)", {"otsu", "threshold"})
+    assert not stages and "otsu" in errors[0]
+
+
+@pytest.mark.parametrize("style", [str.upper, lambda s: s.replace("_", "-")])
+def test_all_future_notices_normalize_call_spellings(style, monkeypatch):
+    from test_operator_alias_parity import pictures
+
+    samples = pictures()
+    for old, route in names.routes().items():
+        if not route.future:
+            continue
+        monkeypatch.setattr(names, "_WARNED", set())
+        op = api.find_op(old)
+        key = {"region": "mask", "color": "rgb", "contour": "xld", "labels": "labels"}.get(op.in_kind, "gray")
+        with warnings.catch_warnings(record=True) as recorded:
+            warnings.simplefilter("always")
+            fs.apply(samples[key], style(old), .23, .78, on_error="raise")
+            fs.apply(samples[key], old, .23, .78, on_error="raise")
+        notices = [str(w.message) for w in recorded if str(w.message).startswith("Fullseye operator ")]
+        assert len(notices) == 1 and repr(old) in notices[0]
+        if old == "gen_gabor":
+            assert "no verified name" in notices[0]
+
+
+def test_kept_fft_programs_are_silent_and_gabor_remains_distinct(monkeypatch):
+    from test_operator_alias_parity import pictures
+
+    monkeypatch.setattr(names, "_WARNED", set())
+    x = pictures()["signed"]
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        for name in ("fft_log_magnitude", "fft_phase_display", "fft_real_magnitude"):
+            loaded = load_pipeline_text(json.dumps({"fullseye_pipeline": 1, "stages": [name]}))
+            np.testing.assert_array_equal(loaded.run(x), fs.apply(x, name, on_error="raise"))
+        assert not any(str(w.message).startswith("Fullseye operator ") for w in recorded)
+    with pytest.warns(FutureWarning, match="no verified name"):
+        old = fs.apply(x, "gen_gabor", 0., 0., on_error="raise")
+    kept = fs.apply(x, "gabor", 0., 0., on_error="raise")
+    assert not np.array_equal(old, kept)
+
+
+def test_upgrade_leaves_cross_cell_and_invalid_saved_programs_alone():
+    doc = {"nbformat": 4, "cells": [
+        {"cell_type": "code", "source": "fs = patched_module"},
+        {"cell_type": "code", "source": "import fullseye as fs\nfs.apply(x, 'auto_threshold')"},
+    ]}
+    graph = {"fullseye_graph": 1, "nodes": [
+        {"id": "out", "op": "fast_threshold", "inputs": ["out"]},
+    ]}
+    for document, suffix in ((doc, ".ipynb"), (graph, ".json")):
+        source = json.dumps(document).encode()
+        after, review = upgrade.rewrite(source, suffix, names.routes())
+        assert after == source and review
+
+
+def test_meijering_help_and_connection_discovery(capsys):
+    from fullseye.mcp.catalog import Catalog
+    from imgevolve import cmd_has
+    from types import SimpleNamespace
+
+    assert cmd_has(SimpleNamespace(op="sk_meijering")) == 0
+    help_text = capsys.readouterr().out
+    assert "apply meijering" in help_text and "apply lines_gauss" not in help_text
+    assert any(row["name"] == "blob_label" for row in fs.list_ops(search="connection", include_ledger=True))
+    assert Catalog.load().search("connection", limit=1)["ops"][0]["name"] == "blob_label"
+
+
+def test_upgrade_restores_after_failed_post_write_compile(tmp_path, capsys, monkeypatch):
+    script = tmp_path / "script.py"
+    original = b"import fullseye\nfullseye.apply(x, 'auto_threshold')\n"
+    script.write_bytes(original)
+
+    def verify(source, filename, mode):
+        if filename == str(script):
+            assert b"'otsu'" in script.read_bytes()
+            raise SyntaxError("Post-write compile failed")
+        return compile(source, filename, mode)
+
+    monkeypatch.setattr(upgrade, "compile", verify, raising=False)
+    assert upgrade.main([str(script), "--write"]) == 1
+    assert script.read_bytes() == original
+    assert "Post-write compile failed" in capsys.readouterr().out
+
+
+def test_python_studio_binds_both_spellings():
+    from studio_program import run_program
+
+    x = np.arange(24, dtype=float).reshape(4, 6) / 23
+    expected = np.asarray(fs.apply(x, "otsu", on_error="raise"))
+    for program in ("out = auto_threshold(img)", "out = otsu(img)", "out = op('AUTO-THRESHOLD', img)"):
+        result = run_program(program, x, syntax="python")
+        assert result.ok, result.errors
+        np.testing.assert_array_equal(result.output, expected)
