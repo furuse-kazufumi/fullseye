@@ -8,6 +8,21 @@ import pytest
 import fullseye as fs
 
 
+def test_a_sharp_middle_leg_does_not_supply_arc_samples():
+    angles = np.deg2rad([0., 38., 76.])
+    directions = np.c_[np.cos(angles), np.sin(angles)]
+    normals = np.c_[-directions[:, 1], directions[:, 0]]
+    centres = np.vstack([[0., 0.], np.cumsum(32*directions, axis=0)])
+    miters = (normals[:-1]+normals[1:])/(1+np.sum(normals[:-1]*normals[1:], axis=1))[:, None]
+    offsets = np.vstack([normals[0], miters, normals[-1]])
+    vertices = np.vstack([centres+offsets, (centres-offsets)[::-1]])
+    # 中脚の実測点は弦上に並ぶ。 / The measurements on the middle leg lie along a straight chord.
+    samples = np.vstack([np.linspace(a, b, 12, endpoint=False)
+                         for a, b in zip(vertices, np.roll(vertices, -1, axis=0))])
+    with pytest.raises(ValueError, match="sharp corner"):
+        fs.bent_sheet([samples], noise_mm=0., k_factor=.4)
+
+
 def test_disk_at_a_tee_can_touch_two_inside_corners():
     t, w = 1., 1.66
     ring = [[-8, 0], [8, 0], [8, t], [w/2, t], [w/2, 5], [-w/2, 5], [-w/2, t], [-8, t]]

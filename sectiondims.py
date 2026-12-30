@@ -2085,12 +2085,12 @@ def _check_sheet_support(x, count, ring, section, rms, thickness_tol, straight_t
     # A chord across a missing sharp vertex is not evidence of an arc. Test the
     # observed departures themselves against point error, without adding between-sample sag.
     # 観測点の偏差には点の誤差を使い、標本間の矢高は加えない。
-    _, labels, fractions, _ = _sheet_samples(x, count, ring, identify=True)
+    residual, labels, fractions, _ = _sheet_samples(x, count, ring, identify=True)
     for i in range(count):
         sparse = 0
         for side in (0, 1):
             arc = faces[3+4*i+side]
-            use = (labels == arc.label) & (fractions > 0.) & (fractions < 1.)
+            use = (labels == arc.label) & (fractions > 0.) & (fractions < 1.) & (np.abs(residual) <= 2*observed_u)
             points = ring[use]
             (a, d, au, _, last), (b, e, bu, first, _) = observed[i][side], observed[i+1][side]
             sign = math.copysign(1., arc.turn)
@@ -2202,7 +2202,7 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=Fals
             raise ValueError(message)
         fit, rms, count = trial, error, count-1
     faces, _ = _sheet_faces(fit.x, count)
-    _, labels, fractions, _ = _sheet_samples(fit.x, count, ring, identify=True)
+    residual, labels, fractions, _ = _sheet_samples(fit.x, count, ring, identify=True)
     thickness_u = max(_check_bend_thickness(faces[3+4*i:5+4*i], ring, labels, fractions, seed[3], thickness_tol, section)
                       for i in range(count))
     if resolve_bends and thickness_u:
@@ -2210,7 +2210,10 @@ def _fit_sheet(ring, section, thickness_tol, straight_tol, *, resolve_bends=Fals
                          "Measure both curved faces with better point accuracy")
     budget = 1.7*section.sigma + section.chord + 128*section.rounding + section.quantization
     allowance = min(thickness_tol*fit.x[3]/6, straight_tol*float(np.median(fit.x[4:5+count]))/6)
-    if not fit.success or rms > budget+allowance or abs(fit.fun).max() > 2.5*budget+8*allowance:
+    # 直線上の点を間引いて当てはめても、元の全標本で円弧との距離を照合する。
+    # A fit seeded with collinear points removed must still agree with every original sample.
+    max_residual = max(np.max(np.abs(fit.fun)), np.max(np.abs(residual)))
+    if not fit.success or rms > budget+allowance or max_residual > 2.5*budget+8*allowance:
         raise ValueError("bent_sheet: the outline does not fit paired tangent bends and square ends. "
                          "A sharp corner supplies no measured arc for the bend allowance. "
                          "Use the drawing or CAD flat pattern for sharp corners, or sample the curved faces and ends")
