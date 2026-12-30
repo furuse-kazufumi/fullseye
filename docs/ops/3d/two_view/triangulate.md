@@ -29,7 +29,8 @@ DLT の有効特異値による条件数も検査する。以前はそのまま�
 :func:`recover_pose` は 4 つの (R, t) 候補のうち前方点が最多のものを選ぶので、
 無限遠点が票を持つと候補選択が静かに歪む。``NaN`` なら比較が ``False`` になり、
 数えられずに済む(2026-09-02、chain_fuzz が到達して発覚)。
-射影中心が一致する場合も全点が退化する。Coincident camera centres make all rows degenerate.
+同じカメラなど射影中心が一致する場合も全行が NaN になる。
+Identical cameras or cameras with coincident centres return NaN in every row because depth is undefined.
 
 ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
 NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。

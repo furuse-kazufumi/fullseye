@@ -44,6 +44,8 @@ References (all public literature — reimplemented, not derived from any produc
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from geometry_validation import check_rotation, integral_value
@@ -432,8 +434,9 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     ``uv1``/``uv2`` are (N, 2) corresponding pixels; ``P1``/``P2`` the 3x4
     projection matrices (see :func:`projection_matrix`). Returns the reconstructed
     world points (N, 3). A near-parallel but finite correspondence remains finite
-    when its effective condition test passes. Rows become NaN when the cameras
-    share a centre or the homogeneous result is non-finite, at infinity, or
+    when its effective condition test passes. Identical cameras, or cameras
+    with the same centre, return NaN in every row because depth is undefined.
+    Individual rows become NaN when the homogeneous result is non-finite, at infinity, or
     fails that test. If ``return_mask=True``, it
     returns ``(points, degenerate_mask)`` where true marks those rows.
 
@@ -490,9 +493,9 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
 def reprojection_error(points3d, uv, K, R=None, t=None) -> np.ndarray:
     """Per-point reprojection error in pixels: ``||project(X; R,t) - uv||`` (N,).
 
-    The honest scalar for how well a solved pose actually explains the
-    observations — small means the pose fits, large flags outliers or a wrong
-    solution."""
+    Small errors mean the pose projects close to the observations. Several poses
+    can give equally small errors. Large errors can indicate outliers or a wrong pose.
+    誤差が小さくても姿勢が一意に定まるとは限らない。"""
     uv = _pts2(uv)
     proj, _ = project_points(points3d, K, R, t)
     return np.linalg.norm(proj - uv, axis=1)
@@ -720,6 +723,25 @@ def _pnp_deepest(X, R, t, cost, refine_from):
     return R, t, cost
 
 
+def _pnp_normal_ratio(offsets, R, image, depth, K):
+    """正規行列の最小/最大固有値比。 / Smallest/largest eigenvalue ratio of J.T @ J."""
+    # 重心まわりに回し、並進の単位を点群の幅にそろえる。
+    # Rotate about the centroid and measure translation in units of the target span.
+    arms = (offsets - offsets.mean(axis=0)) @ R.T
+    # 共通倍率は固有値比を変えない。 / Common factors cancel in the eigenvalue ratio.
+    scale = max(np.max(np.abs(K[:2])), np.max(np.abs(image)))
+    if scale == 0.0:
+        return 0.0
+    gradient = np.broadcast_to(K[:2] / scale, (len(offsets), 2, 3)).copy()
+    gradient[:, :, 2] -= image / scale
+    gradient *= (np.min(np.abs(depth)) / depth)[:, None, None]
+    jacobian = np.concatenate((np.cross(arms[:, None, :], gradient), gradient), axis=2).reshape(-1, 6)
+    # J の特異値から求め、J.T @ J の丸めで弱い方向を失わない。
+    # Use J's singular values to resolve weak directions without forming J.T @ J.
+    s = np.linalg.svd(jacobian, compute_uv=False)
+    return float((s[-1] / s[0]) ** 2) if s[0] > 0 else 0.0
+
+
 @_no_masked
 def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     """Recover object/camera 6-DoF pose ``(R, t)`` from >=6 3-D<->2-D matches.
@@ -733,7 +755,17 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     Levenberg-Marquardt refinement of the reprojection error.
 
     Returns ``(R, t, rms)`` where ``rms`` is the final RMS reprojection error in
-    pixels (a small value certifies the fit).
+    pixels. A small ``rms`` means the returned pose projects close to the
+    input pixels. Several poses can fit those pixels about equally well.
+    ``rms`` は入力画素とのずれを示す。ずれが小さくても姿勢が一意に定まるとは限らない。
+
+    Collinear or coincident model points raise ``ValueError``: rotation about
+    the line is undetermined. An ill-conditioned reprojection normal matrix
+    at the returned fit (smallest/largest eigenvalue ratio at most 1e-12)
+    emits ``RuntimeWarning`` and the pose is still returned. The check uses
+    rotations about the model centroid and translations scaled by the target span.
+    モデル点が一直線上または一点にある場合は拒否する。解での再投影の正規行列が悪条件なら、
+    姿勢を返した上で ``RuntimeWarning`` で知らせる。
 
     遠い原点では局所座標で解き、返す姿勢で再投影誤差を測る。 / At a distant datum,
     the fit uses local coordinates and RMS measures the returned pose in the original frame.
@@ -775,10 +807,16 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
                          "corners of a board, use frame_from_marks with pixel_sd" % X.shape[0])
     if not (np.isfinite(X).all() and np.isfinite(uv).all() and np.isfinite(K).all()):
         raise ValueError("solve_pnp: points3d, uv and K must be finite (NaN/inf found)")
-    origin, span = distant_origin(X)
+    origin, world_span = distant_origin(X)
+    span = world_span
     if origin is not None:
         world = X
         X = (X - origin) / span
+        span = 1.0
+    offsets = (X - X[0]) / span if span > 0.0 else np.zeros_like(X)
+    if np.linalg.matrix_rank(offsets) < 2:
+        raise ValueError("solve_pnp: 3D model points are collinear or coincident, leaving rotation about the line "
+                         "undetermined. Use points spanning at least a plane")
     best = None
     for R0, t0 in _pnp_candidates(X, uv, K):
         if refine:
@@ -798,18 +836,25 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
 
         R, t, _ = _pnp_deepest(X, R, t, -best[0][1], refine_from)
     if origin is not None:
-        local, depth = _project_camframe(X @ R.T + t, K)
+        image, depth = _project_camframe(X @ R.T + t, K)
         try:
-            t = _pose_offset(R, -origin, span * t)
+            t = _pose_offset(R, -origin, world_span * t)
             exported, exported_depth = _project_points_impl(world, K, R, t)
         except (OverflowError, ValueError) as exc:
             raise ValueError(f"solve_pnp: pose cannot be represented at this datum ({exc})") from exc
         if np.any((depth > 0) != (exported_depth > 0)):
             raise ValueError("solve_pnp: pose cannot be represented at this datum (point visibility changes)")
-        _check_pose_export(local - uv, exported - uv, "solve_pnp")
-        rms = float(np.sqrt(np.mean(np.linalg.norm(exported - uv, axis=1) ** 2)))
+        _check_pose_export(image - uv, exported - uv, "solve_pnp")
+        residual = exported - uv
     else:
-        rms = float(np.sqrt(np.mean(reprojection_error(X, uv, K, R, t) ** 2)))
+        image, depth = _project_points_impl(X, K, R, t)
+        residual = image - uv
+    rms = float(np.sqrt(np.mean(np.linalg.norm(residual, axis=1) ** 2)))
+    normal_ratio = _pnp_normal_ratio(offsets, R, image, depth, K)
+    if normal_ratio <= 1e-12:
+        warnings.warn(f"solve_pnp: rotation is poorly determined for a nearly collinear model. "
+                      f"The fit has an ill-conditioned reprojection normal matrix (eigenvalue ratio {normal_ratio:.2g}). "
+                      "Use model points that spread away from a line and cover the image", RuntimeWarning, stacklevel=3)
     return R, t, rms
 
 
@@ -868,7 +913,13 @@ def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     Normalizes the pixels by ``K`` (and ``K2`` for the second camera, default
     ``K``), runs the eight-point algorithm on the normalized rays, then forces the
     two non-zero singular values equal (the essential-matrix constraint, H&Z §11.7).
-    ``x2n^T E x1n = 0`` for normalized rays ``xn = K^-1 x``."""
+    ``x2n^T E x1n = 0`` for normalized rays ``xn = K^-1 x``.
+
+    Exact planar or pure-rotation correspondences can make the eight-point design rank deficient
+    and raise ``ValueError``. With noise, a small epipolar residual can still leave relative pose
+    ambiguous. Use :func:`twoview.recover_pose` to check for planar or pure-rotation degeneracy.
+    平面・純回転の対応で設計行列が階数不足になると ``ValueError``。雑音があると残差が小さくても相対姿勢が不定になり得る。
+    """
     a = _pts2(uv1)
     b = _pts2(uv2)
     if a.shape != b.shape:

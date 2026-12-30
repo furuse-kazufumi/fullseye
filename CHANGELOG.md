@@ -16,6 +16,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The help for `wave_fringe_period` describes its axis-aligned input and points to `wave_dominant_frequency` for oblique fringes.
 - `signal_local_std(..., return_mask=True)` identifies reflected windows. Its uncertainty formula applies to full windows of independent Gaussian samples.
 - Multi-input operator notes show how to pass a list to `apply`. `decode_barcode` and `find_bar_code` document their bar count and point to `decode_barcode_profile` for reading text.
+- `solve_pnp` refuses collinear targets and warns when an ill-conditioned fit leaves the rotation poorly determined.
+- `object_table` and its selection functions give threshold masks the same labeling hint as Boolean masks and accept exact whole-number float labels in the int32 range.
+
+### What 2.0.0 will change
+
+- `zero_quaternion_rotation`: Raise ValueError for a zero quaternion in quat_rotate_point_3d. In 1.4.3 it returns the origin with a `FutureWarning`.
 
 ## 1.4.2 — unreleased
 

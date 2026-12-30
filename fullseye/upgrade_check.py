@@ -129,7 +129,7 @@ _OP_CHANGES = {
 _RULES = frozenset({"sort_names", "algo_aliases", "strict_empty_fallback", "whole_image_tiling",
                     "realrun_centroid_empty", "realrun_positions_out", "realrun_bbox", "realrun_ellipsoid",
                     "order_antialiasing", "unsafe_axes", "realrun_positions_in", "d4_locate_empty",
-                    "realrun_records_validation",
+                    "realrun_records_validation", "zero_quaternion_rotation",
                     *{rule for rule, _ in _KINDS.values()},
                     *(rule for rule, _, _ in _OP_CHANGES.values())})
 
@@ -852,6 +852,13 @@ class _PythonScan(ast.NodeVisitor):
 
     def _call_notes(self, node, path):
         module, _, name = path.rpartition(".")
+        if name == "quat_rotate_point_3d" and module in {"pose_quat", "fullseye", "api"}:
+            quaternion = self._array(_argument(node, 0, "q"))
+            if quaternion == ((4,), True):
+                self._add(node, name, "zero_quaternion_rotation", "A zero quaternion will raise ValueError in 2.0.0.",
+                          "Pass a unit quaternion for rotation, or return the origin explicitly.")
+            elif quaternion is None or quaternion[1] is None:
+                self._look(node, name, "zero_quaternion_rotation", "Check whether the quaternion can be zero at runtime.")
         if path in {"fullseye.show", "fullseye_view.show", "imgevolve.show"}:
             self._look(node, name, "viewer_default", "Check the visible behavior of the planned default viewer.")
         if path in {"fullseye.search_ops", "fullseye.op_find", "fullseye.list_ops", "api.list_ops",

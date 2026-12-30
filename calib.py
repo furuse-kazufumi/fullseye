@@ -322,7 +322,13 @@ def _homography_dlt(src, dst):
 
 
 def vector_to_hom_mat2d(src_points, dst_points):
-    """点対応から 2D ホモグラフィを推定(vector_to_hom_mat2d)。"""
+    """点対応から 2D ホモグラフィを推定(vector_to_hom_mat2d)。
+
+    Rank-deficient correspondences such as collinear points raise ``ValueError``.
+    With points concentrated in a narrow strip, a small transfer error there can coexist
+    with large errors away from the strip. Use pairs spread over the region to be mapped.
+    共線などで階数不足の対応は拒否する。対応が細い帯に集中すると、帯内の誤差が小さくても離れた所で大きくずれ得る。
+    """
     return _homography_dlt(src_points, dst_points)
 
 
@@ -740,7 +746,13 @@ def hand_eye_calibration(poses_a, poses_b):
     (the inverse of what a PnP solver returns), X = camera to gripper.
 
     AX=XB の回転の残差が運動の回転の 10 % を超えると ``RuntimeWarning`` を出す(X は返す)。
-    向きの取り違え・組の順番違い・大きな雑音のどれか。"""
+    向きの取り違え・組の順番違い・大きな雑音のどれか。
+
+    Nearly parallel motion axes can leave the solution weakly constrained even with
+    a small AX=XB residual. Use motions about well separated axes. :func:`posefit.frame_hand_eye`
+    also checks weak directions against the residual noise.
+    運動の回転軸がほぼ平行だと、残差が小さくても解の拘束が弱い。離れた向きの軸を使う。
+    """
     op = "hand_eye_calibration"
     A = [_rigid_pose_matrix(p, op, "poses_a[%d]" % i, proper=True)
          for i, p in enumerate(poses_a)]
@@ -805,5 +817,8 @@ def hand_eye_calibration(poses_a, poses_b):
 
 
 def calibrate_hand_eye(poses_a, poses_b):
-    """ハンドアイ校正(calibrate_hand_eye)。hand_eye_calibration の別名。"""
+    """ハンドアイ校正。運動軸がほぼ平行だと残差が小さくても解の拘束が弱い。
+
+    Alias of :func:`hand_eye_calibration`. Use motions about well separated axes.
+    """
     return hand_eye_calibration(poses_a, poses_b)

@@ -34,6 +34,8 @@ _PYTHON_CASES = {
     "realrun_positions_in": ("import realrun as R\nR.contains(R.RunSet.full(((0, 2), (0, 3))), (-0.2, 0))\n",
                              "to_physical"),
     "realrun_records_validation": ("import realrun as R\nR.select(F, [-1, 0])\n", "nonnegative"),
+    "zero_quaternion_rotation": ("from fullseye import quat_rotate_point_3d\nquat_rotate_point_3d([0, 0, 0, 0], 1, 2, 3)\n",
+                                 "return the origin explicitly"),
 }
 
 

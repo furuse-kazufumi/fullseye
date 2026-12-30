@@ -545,13 +545,23 @@
       "announced": "additive"
     },
     {
+      "id": "zero_quaternion_rotation",
+      "item": "Zero quaternion passed to point rotation",
+      "change": "Raise ValueError for a zero quaternion in quat_rotate_point_3d.",
+      "affected": "Callers that pass a zero quaternion as a point rotation",
+      "replacement": "Pass a unit quaternion to rotate the point, or return the origin explicitly if the collapse is intentional.",
+      "warn_in": "1.4.3",
+      "notice": "The 1.4.3 call still returns the origin and emits FutureWarning. The upgrade checker finds known zero inputs and flags unresolved inputs for review.",
+      "announced": "upgrade_check"
+    },
+    {
       "id": "signal_local_std_reflected_edges",
       "item": "Report rolling noise estimates for complete windows with explicit edge validity",
       "change": "Define a default edge policy that exposes missing estimates where no complete window exists, and keep reflected estimates as an explicit option.",
       "affected": "Consumers of the reflected edge values from signal_local_std",
       "replacement": "Use fullseye.signal_local_std(x, return_mask=True) to distinguish reflected values from complete-window estimates.",
       "warn_in": null,
-      "notice": "The 1.4.3 help documents reflected windows and the mask. The 2.0.0 default and migration still require an announcement.",
+      "notice": "Undated. The 1.4.3 help documents reflected windows and the mask. The 2.0.0 default and migration still require an announcement.",
       "announced": "needs_another_way"
     },
     {
@@ -561,7 +571,7 @@
       "affected": "Callers and saved pipelines using decode_barcode or find_bar_code",
       "replacement": "Use fullseye.ledger.decode_barcode_profile(profile) for barcode text. The count_barcode_bars name and migration for stored programs are planned.",
       "warn_in": null,
-      "notice": "The 1.4.3 help distinguishes count and text. The counter rename requires a working replacement and an announcement.",
+      "notice": "Undated. The 1.4.3 help distinguishes count and text. The counter rename requires a working replacement and an announcement.",
       "announced": "needs_another_way"
     },
     {

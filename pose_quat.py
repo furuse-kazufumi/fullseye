@@ -109,6 +109,7 @@ def quat_to_hom_mat3d(q):
 
     入力は先に :func:`quat_normalize` で単位化する。行列は列ベクトルに左から掛ける規約
     (``p' = R p``)で、:func:`quat_rotate_point_3d` と同じ回転を表す。
+    零四元数は ``ValueError``。 / Normalization raises ``ValueError`` for a zero quaternion.
     """
     w, x, y, z = quat_normalize(q)
     R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
@@ -127,7 +128,17 @@ def quat_rotate_point_3d(q, px, py, pz):
 
     ``q p q*``(``p`` は純四元数 ``(0, px, py, pz)``)で計算する能動回転(同じ座標系の中で点を回す)。
     ``q`` は単位四元数を渡すこと(正規化はしない —— 長さ s の四元数は点を s² 倍に伸ばす)。
+    零四元数は 1.x では原点を返して ``FutureWarning`` を出す。2.0.0 では拒否予定。
+
+    Applies ``q p q*``. A quaternion of length ``s`` scales the rotated point by ``s**2``.
+    The zero quaternion sends every finite point to the origin and emits ``FutureWarning``.
+    In 2.0.0 it will raise ``ValueError``. Use a unit quaternion for a pure rotation.
     """
+    q = _q(q)
+    if not np.any(q):
+        warnings.warn("quat_rotate_point_3d: a zero quaternion maps the point to the origin in 1.x. "
+                      "2.0.0 will raise ValueError. Pass a unit quaternion for a rotation or return "
+                      "the origin explicitly if that is intended", FutureWarning, stacklevel=2)
     qp = np.concatenate([[0.0], [px, py, pz]])
     r = quat_compose(quat_compose(q, qp), quat_conjugate(q))
     return r[1:]
@@ -540,6 +551,8 @@ def dual_quat_trans_point_3d(dq, px, py, pz):
     """双対四元数の剛体変換で 3-D 点 ``(px, py, pz)`` を写し、``(3,)`` 配列で返す。
 
     ``p' = R p + t``(回転 ``R`` は実部 ``qr``、並進 ``t`` は :func:`dual_quat_to_pose` から)。
+    単位双対四元数を渡す。実部が零なら ``ValueError``。
+    Pass a unit dual quaternion for a rigid transform. A zero real part raises ``ValueError``.
     """
     return dual_quat_to_pose(dq)[:3] + quat_rotate_point_3d(_q(dq)[:4], px, py, pz)
 

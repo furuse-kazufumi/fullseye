@@ -26,6 +26,10 @@ fix_first=True で先頭カメラを [I|0] 相当(初期値のまま)に固定�
 遠い原点では局所座標で解き、姿勢と点は入力座標系へ戻す。
 Distant scenes are solved in local coordinates and returned in the supplied frame.
 
+A small reprojection RMSE measures the fit to pixels. Camera poses and structure can
+still be ambiguous with little parallax or disconnected groups of observations.
+再投影 RMSE が小さくても、視差が乏しい場合や観測の接続が途切れる場合は姿勢や点の位置が不定になり得る。
+
 **scale gauge**: 再投影誤差は「カメラ 0 の中心を基準にシーン全体を相似拡大」しても
 厳密に変わらないので、それだけでは解の scale が定まらず LM が任意の倍率へ滑る
 (実測 ×0.7〜×213、rmse≈0 のまま)。本関数は **構造のカメラ 0 中心からの RMS 距離

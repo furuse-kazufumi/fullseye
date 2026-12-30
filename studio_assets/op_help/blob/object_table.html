@@ -10,6 +10,11 @@
 <p>regions : array_like</p>
 <p>A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,</p>
 <p>an <code style="color:#22d3bf">(N, H, W)</code> bool array or a <code style="color:#22d3bf">realrun.RunFamily</code>. The number of a region is its label, or its place in the list from 1.</p>
+<p>Floating-point labels must be finite, exactly whole, nonnegative and within the int32 range.</p>
+<p>A float array containing only 0 and 1, such as a threshold result, is a mask. Label it with <code style="color:#22d3bf">blob_label</code></p>
+<p>for an image or <code style="color:#22d3bf">vol_label</code> for a volume. To measure an entire mask as one region, pass <code style="color:#22d3bf">[mask]</code>.</p>
+<p>浮動小数点のラベルは、int32 の範囲の有限な非負整数値に限る。0 と 1 だけの浮動小数点配列はマスク。</p>
+<p>画像は <code style="color:#22d3bf">blob_label</code>、体積は <code style="color:#22d3bf">vol_label</code> でラベル付けする。全体を一領域として測るには <code style="color:#22d3bf">[mask]</code> を渡す。</p>
 <p>image : ndarray, optional</p>
 <p>The picture itself, grey or <code style="color:#22d3bf">(H, W, 3)</code>, for the groups <code style="color:#22d3bf">gray</code>, <code style="color:#22d3bf">color</code> and <code style="color:#22d3bf">texture</code>.</p>
 <p>features : str or list, optional</p>

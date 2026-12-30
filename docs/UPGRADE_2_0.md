@@ -20,6 +20,7 @@ not run it, so a name built at run time or a result that depends on your data is
 | `realrun_centroid_empty` | Return a declared NaN centroid for an empty scalar region. Preserve NaN rows for family results. | Check np.isnan(center).all() for the planned NaN coordinate result and migrate existing None checks. |
 | `realrun_ellipsoid` | Use the 3-D equivalent ellipsoid radius formula sqrt(5 * eigenvalue) for physical covariance. | Read the 3-D radii from the corrected realrun.moments(X) and refit limits calculated using the old radius formula. |
 | `realrun_records_validation` | Retire the approved spellings, adopt named records and refuse input cases identified by the validation plan. | Use named record fields, pass a valid nonnegative index, and replace a NaN bound with the intended explicit selection behavior. |
+| `zero_quaternion_rotation` | Raise ValueError for a zero quaternion in quat_rotate_point_3d. | Pass a unit quaternion to rotate the point, or return the origin explicitly if the collapse is intentional. |
 
 ## Waiting for a replacement
 

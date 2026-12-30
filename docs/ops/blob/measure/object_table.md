@@ -28,6 +28,11 @@ Parameters
 regions : array_like
     A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,
     an ``(N, H, W)`` bool array or a ``realrun.RunFamily``. The number of a region is its label, or its place in the list from 1.
+    Floating-point labels must be finite, exactly whole, nonnegative and within the int32 range.
+    A float array containing only 0 and 1, such as a threshold result, is a mask. Label it with ``blob_label``
+    for an image or ``vol_label`` for a volume. To measure an entire mask as one region, pass ``[mask]``.
+    浮動小数点のラベルは、int32 の範囲の有限な非負整数値に限る。0 と 1 だけの浮動小数点配列はマスク。
+    画像は ``blob_label``、体積は ``vol_label`` でラベル付けする。全体を一領域として測るには ``[mask]`` を渡す。
 image : ndarray, optional
     The picture itself, grey or ``(H, W, 3)``, for the groups ``gray``, ``color`` and ``texture``.
 features : str or list, optional
