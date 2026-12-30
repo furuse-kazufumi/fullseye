@@ -19,7 +19,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。単一記録で基線変動とパルスが識別できない場合がある。未検出時は背景としきい値を返す。複数の形状が適合する場合は shape、reason、levels、edges を確認する。ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使います。ADC 飽和端の電圧を clip_limits で指定してください。周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要です。立上り・立下り時間の合計がパルス幅の半分以上の場合、幅・デューティの点推定値の誤差が5%を超えることがあります。結果の cautions に表示します。判定には区間を使ってください。中間台地が遷移時間の16倍より短いと、立上り・立下りで中間段を見落とすことがある。行き過ぎ・行き不足・整定時間は区間の広い暫定値で、合否判定には使わない。
+窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。単一記録で基線変動とパルスが識別できない場合がある。未検出時は背景としきい値を返す。複数の形状が適合する場合は shape、reason、levels、edges を確認する。ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使います。ADC 飽和端の電圧を clip_limits で指定してください。周期測定には1周期あたり最低8標本、両レベルの平坦部に各3標本以上が必要です。立上り・立下り時間の合計がパルス幅の半分以上の場合、幅・デューティの点推定値の誤差が5%を超えることがあります。結果の cautions に表示します。判定には区間を使ってください。遷移数を決められない場合は shape が undecided となり、candidates に遷移数の候補を返す。行き過ぎ・行き不足・整定時間は区間の広い暫定値で、合否判定には使わない。
 
 Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
@@ -51,8 +51,11 @@ use the 50% rising-to-falling and rising-to-rising crossings. Duty
 is width over the enclosing period. If the combined rise and fall time
 takes at least half the width, the width and duty point values can be off
 by more than 5%. The cautions mapping flags those pulses. Decide using
-the intervals. Rise and fall can
-miss a middle step when its plateau is shorter than 16 edge durations.
+the intervals. Stable windows can resolve a middle plateau between
+same-direction edges. When competing edge counts fit sampled dwells,
+shape and status are "undecided", transitions is None and candidates
+gives the competing counts. Short dwells, noise and ringing can leave
+the count unresolved.
 Overshoot and undershoot are observed peak excess fractions of the
 swing. Settling spans the
 50% crossing to final entry into ± settling_fraction of the swing
@@ -69,10 +72,10 @@ averaged. repeatability carries the individual events with their
 50% crossing times, their sample standard deviation (spread), and
 the standard error of the mean (standard_error). A disagreeing group
 has a null summary with its individual results retained. The shape
-names truncated pulses, unequal heights and three-level waveforms.
+names truncated pulses, unequal heights and multilevel waveforms.
 Read levels and edges for their individual plateau and transition
 estimates. For unequal heights, period is the spacing of consecutive
-pulses measured at their own midpoints. Three-level records have no
+pulses measured at their own midpoints. Multilevel stairs have no
 shared pulse width, period or duty. Noise,
 fit shape and quantization can widen the approximate bounds.
 ADC quantization enters the bounds when a code step can be resolved.
@@ -101,14 +104,16 @@ device ticks and convert elapsed ticks to seconds.
 立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
 立上り時間と立下り時間の合計が幅の半分以上を占めると、幅・デューティの点推定値の誤差が5%を超えることがある。
 該当する場合は cautions に注意を示す。判定には区間を使う。
-中間台地が遷移時間の16倍より短いと、立上り・立下りで中間段を見落とすことがある。
+同方向の遷移の間に安定窓があれば、中間台地を識別できる。短い台地、雑音、リンギングによって
+遷移数を決められない場合は shape と status が undecided、transitions が None となり、
+candidates に遷移数の候補を返す。
 行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
 整定区間は減衰振動が識別できるときは当てはめから、他の場合は観測滞留中の逸脱から求める。
 provisional は行き過ぎ、行き不足、立上りと立下りの整定時間を暫定値として示す。
 これらの区間は広くなることがあるため、確認用とし合否判定には使わない。
 一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
-途中で切れたパルス、高さの異なるパルス、三段の波形は shape で示し、levels と edges で個別の推定を返す。
-高さが異なる場合の周期は各パルスの中点の間隔。三段波形に共通の幅・周期・デューティはない。
+途中で切れたパルス、高さの異なるパルス、多段波形は shape で示し、levels と edges で個別の推定を返す。
+高さが異なる場合の周期は各パルスの中点の間隔。多段波形に共通の幅・周期・デューティはない。
 雑音・形状・量子化は近似区間を広げる。平坦な台地で ADC 刻みが不明なら、観測した最小の値の差を刻みの上限とする。
 ADC の範囲外で波形が飽和した場合、高さには記録された平坦部を使う。ADC 飽和端の電圧を clip_limits で指定する。
 飽和した台地や識別できない状態は例外、欠けた観測量は unavailable で理由を返す。
