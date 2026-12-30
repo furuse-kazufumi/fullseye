@@ -579,7 +579,7 @@ def stage7_charging():
 
 
 # --------------------------------------------------------------------------- #
-WORK = figs.WorkLimit(typical=620, like="random")      # 所要の門(手元の実測。基準の計算の何回分か)
+WORK = figs.WorkLimit(typical=930, like="random")      # 所要の門。Linux の実測 812〜930(機械で違う)。Windows は 620
 
 
 def main():
