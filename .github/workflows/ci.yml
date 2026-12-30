@@ -47,7 +47,7 @@ permissions:
 jobs:
   answer-shards:
     name: Compare release answers (shard ${{ matrix.shard }})
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -111,7 +111,7 @@ jobs:
   answer-coverage:
     name: Enforce release answer coverage
     needs: answer-shards
-    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

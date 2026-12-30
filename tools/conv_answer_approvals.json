@@ -1,1 +1,268 @@
-[]
+[
+ {
+  "id": "public:api:ledger_rows",
+  "reason": "Six operators are new: bent_sheet, calibrate_sound_pressure, read_wav_channels, section_wall_thickness, signal_level_intervals and spectrogram_calibrated. The 3104 rows of 1.4.1 are all there and the same.",
+  "version": "1.4.2",
+  "old_fingerprint": "61e88dd94083ec8a31c86537d01b2c4352c6a672bab68eaaecc48bb879f96f43",
+  "new_fingerprint": "a9275fd334f77ee506fd066e4d31f3d8cac67e1abc9a12984050fe9000e4ab03"
+ },
+ {
+  "id": "public:fullseye:search_ops",
+  "reason": "Six operators are new, so the weights of the words moved the scores by 0.001 to 0.004. The names and their order are the same for both words compared (invert and threshold).",
+  "version": "1.4.2",
+  "old_fingerprint": "a4904d0d18d816dea0a7e72fa310d45ff0d07cd11deb8e5325525a93d4fc49a6",
+  "new_fingerprint": "57e8d1148440f219838f9a0c6a4880702524bb1888b0d7df7f03f97e973e8d3e"
+ },
+ {
+  "id": "public:unified:contour:xg_area_center",
+  "reason": "A grey picture was given where contours belong. xg_area_center returned 0.0 as the area in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "d78282dc1ddd8aa9ab9c255148ce245dd42597e88210a6e53e35e8c18ac029d3"
+ },
+ {
+  "id": "public:unified:contour:xg_clip_contours",
+  "reason": "A grey picture was given where contours belong. xg_clip_contours returned an empty set of clipped contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "0b69bc7ecabc6afb17ba1f5f774a5b80d8cb858ab529d050be1ea19665257bb6",
+  "new_fingerprint": "2565853979905fadfaab5d6d77a7f0c76b985d78c19ea24f0849c17206684d4e"
+ },
+ {
+  "id": "public:unified:contour:xg_crop_contours",
+  "reason": "A grey picture was given where contours belong. xg_crop_contours returned an empty set of cropped contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "0b69bc7ecabc6afb17ba1f5f774a5b80d8cb858ab529d050be1ea19665257bb6",
+  "new_fingerprint": "0722536693e2c43fa1d4627a939d53cff61e493a2fc58172dc6e2bb75e6d9220"
+ },
+ {
+  "id": "public:unified:contour:xg_eccentricity",
+  "reason": "A grey picture was given where contours belong. xg_eccentricity returned 0.0 as the eccentricity in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "1a13b7715f69beeccadfbe8bb3470202f9ac475da4296789e9b1b1dc3574ecbb"
+ },
+ {
+  "id": "public:unified:contour:xg_gen_polygons",
+  "reason": "A grey picture was given where contours belong. xg_gen_polygons returned an empty set of polygon contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "0b69bc7ecabc6afb17ba1f5f774a5b80d8cb858ab529d050be1ea19665257bb6",
+  "new_fingerprint": "02de3f1426188888f471976f393d889867e75882d8cb3ead268e85fe6bfe7737"
+ },
+ {
+  "id": "public:unified:contour:xg_height_width_ratio",
+  "reason": "A grey picture was given where contours belong. xg_height_width_ratio returned 0.0 as the ratio of height to width in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "945ec70e38d8fce2ef490e09c47f8db7c84b88d04296f5a52dd6eede44e4f64b"
+ },
+ {
+  "id": "public:unified:contour:xg_moments",
+  "reason": "A grey picture was given where contours belong. xg_moments returned 0.0 as the second moment in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "bfaef931934a444d8224e06640ef65ee1f46df51ec1e95ef548d7a3403c2d8b0"
+ },
+ {
+  "id": "public:unified:contour:xg_orientation",
+  "reason": "A grey picture was given where contours belong. xg_orientation returned 0.0 as the angle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "c5dbed56e22592cc25f719877275dbbb9bfe93aee8d380f7093721f20d603921"
+ },
+ {
+  "id": "public:unified:contour:xg_regress_contours",
+  "reason": "A grey picture was given where contours belong. xg_regress_contours returned 0.0 as the residual of the line in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "b9bb1ceeea51c3ffdf695a17a6e6f0879dec72a2e5de8bded3a83b945313bdd8"
+ },
+ {
+  "id": "public:unified:feature:count_channels",
+  "reason": "A grey picture (a 2-D array) has one channel, as the help says. 1.4.1 refused the input and returned 1.0 as a stand-in; 1.4.2 counts it and returns 1.0.",
+  "version": "1.4.2",
+  "old_fingerprint": "1c3cbcbbd487039be2be8d7119c44394314f8601f157cf3ff2512df4958fbd6a",
+  "new_fingerprint": "f03a56e290db69fded4380ea3a3193e5a2f7b7ae0c7cf09b0d720a42393d0661"
+ },
+ {
+  "id": "public:unified:filter:hx_add_noise_contour",
+  "reason": "A grey picture was given where contours belong. hx_add_noise_contour returned an empty set of noisy contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "5e797b4d0c67dfb962b86b519541c5ff6f2e3a0b19fcf9cccd8f2a4300c68c4e"
+ },
+ {
+  "id": "public:unified:filter:hx_clip_contours",
+  "reason": "A grey picture was given where contours belong. hx_clip_contours returned an empty set of clipped to the margin contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "f6a8372de2c0be94606bd354817fc3aa2eae0bdd90972683c3bd93c995256983"
+ },
+ {
+  "id": "public:unified:filter:hx_clip_end_points",
+  "reason": "A grey picture was given where contours belong. hx_clip_end_points returned an empty set of shortened contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "19288e18a51473fcd434aa9a96e95021a4367d66af58e3af968852fd306ae942"
+ },
+ {
+  "id": "public:unified:filter:hx_crop_contours",
+  "reason": "A grey picture was given where contours belong. hx_crop_contours returned an empty set of cropped to the middle contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "75111881536b6fd684167176ad6737e97def766981b36b89b0186fa27b111903"
+ },
+ {
+  "id": "public:unified:filter:hx_dist_ellipse_contour",
+  "reason": "A grey picture was given where contours belong. hx_dist_ellipse_contour returned 0.0 as the mean distance from the fitted ellipse in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "2e6c62d082fba97e68805d1331fde28f34b33828910d903e4d32d19bf000b14d"
+ },
+ {
+  "id": "public:unified:filter:hx_dist_ellipse_points",
+  "reason": "A grey picture was given where contours belong. hx_dist_ellipse_points returned 0.0 as the largest distance from the fitted ellipse in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "c87f7aafdc53cd12eb2109f77b2606905caba4c1a2c47543eb0f8588de098541"
+ },
+ {
+  "id": "public:unified:filter:hx_dist_rect2_points",
+  "reason": "A grey picture was given where contours belong. hx_dist_rect2_points returned 0.0 as the mean distance from the turned rectangle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "c976a96abe3976b110cdacbc8207ad121db0ec7b9f16e0b2d275cd54bee30697"
+ },
+ {
+  "id": "public:unified:filter:hx_distance_pc",
+  "reason": "A grey picture was given where contours belong. hx_distance_pc returned 0.0 as the distance from the chosen point in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "2a141b3c5e1c114c099a3335c066dcb62b918cea506a61e4bf13162f590efbda"
+ },
+ {
+  "id": "public:unified:filter:hx_distance_sc",
+  "reason": "A grey picture was given where contours belong. hx_distance_sc returned 0.0 as the distance from a horizontal line in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "249c18b9de7250a98901e26e1f05e2c6a843427bafa5fdb3efdcb5ba494bdff0"
+ },
+ {
+  "id": "public:unified:filter:hx_fit_circle_contour",
+  "reason": "A grey picture was given where contours belong. hx_fit_circle_contour returned 0.0 as the residual of the circle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "c41942b4924725dc1de1fa2e97e6f48e5fe2cf9188f5ccb831fa1f9d40bbb2f1"
+ },
+ {
+  "id": "public:unified:filter:hx_fit_ellipse_contour",
+  "reason": "A grey picture was given where contours belong. hx_fit_ellipse_contour returned 0.0 as the axis ratio of the ellipse in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "e42962c121908b33d05b42e2c32c78a9c54a7c9ac45ad91f85993fd71bd2f1ed"
+ },
+ {
+  "id": "public:unified:filter:hx_fit_rectangle2_contour",
+  "reason": "A grey picture was given where contours belong. hx_fit_rectangle2_contour returned 0.0 as the ratio of the sides of the turned rectangle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "2b4b4aa11b90e8ea191615f1196902e0526569eca6b99d16ccde4ca408564d31"
+ },
+ {
+  "id": "public:unified:filter:hx_gen_parallel_contour",
+  "reason": "A grey picture was given where contours belong. hx_gen_parallel_contour returned an empty set of parallel contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "ab317ec900667ee912bd645942674d9b9a1c447ae0755701850c1b75d5920d73"
+ },
+ {
+  "id": "public:unified:filter:hx_moments_any_xld",
+  "reason": "A grey picture was given where contours belong. hx_moments_any_xld returned 0.0 as the second moment of the points in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "a7cfe1b85387da40c23fa1322cff617bd80dd24114f6beab2dcdbeb2db383431"
+ },
+ {
+  "id": "public:unified:filter:hx_polar_trans_inv",
+  "reason": "A grey picture was given where contours belong. hx_polar_trans_inv returned an empty set of converted from polar contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "bc6592558bbc1f0630393d3b14663d0861b4d7fefcb16ab737ccca519095bef4"
+ },
+ {
+  "id": "public:unified:filter:hx_radial_distort_contour",
+  "reason": "A grey picture was given where contours belong. hx_radial_distort_contour returned an empty set of distorted contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "61e7407c1ac91c6b165abff1712b72ad8fce80937f4af3bd08a8a244354241ec"
+ },
+ {
+  "id": "public:unified:filter:hx_regress_contours",
+  "reason": "A grey picture was given where contours belong. hx_regress_contours returned 0.0 as the residual of the line fitted to the contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "bea7b8df017316d27407134674370aaf30c8aef58f9ac39edcf65cbc39c730e2"
+ },
+ {
+  "id": "public:unified:filter:hx_select_xld_point",
+  "reason": "A grey picture was given where contours belong. hx_select_xld_point returned an empty set of selected contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "45eecb48c8971d45f927eb70f0edc1ed264de313829083b02f5d09d962b69706"
+ },
+ {
+  "id": "public:unified:filter:hx_smallest_circle_xld",
+  "reason": "A grey picture was given where contours belong. hx_smallest_circle_xld returned 0.0 as the radius of the enclosing circle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "1404c1f53e0f3e8d6724404266521673fcf442c7bc6da72d894802b5d7be990a"
+ },
+ {
+  "id": "public:unified:filter:hx_smallest_rect1_xld",
+  "reason": "A grey picture was given where contours belong. hx_smallest_rect1_xld returned 0.0 as the share of the picture that the upright rectangle covers in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "6fa243bf6c3fdda4fad8168a84b23a343a8ccd4c921501ac4e886f7ebf2367f6"
+ },
+ {
+  "id": "public:unified:filter:hx_smallest_rect2_xld",
+  "reason": "A grey picture was given where contours belong. hx_smallest_rect2_xld returned 0.0 as the share of the picture that the turned rectangle covers in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "edcbd90dbcb016b410c9f5f20efe46feaefe48927abff98aee7d97125db330a4"
+ },
+ {
+  "id": "public:unified:filter:hx_sort_contours",
+  "reason": "A grey picture was given where contours belong. hx_sort_contours returned an empty set of sorted contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "2cb424ddc57ffb86b2a3038898a63d6dbb8fc66bea564ea09e4895d28530f674"
+ },
+ {
+  "id": "public:unified:filter:hx_split_contours",
+  "reason": "A grey picture was given where contours belong. hx_split_contours returned an empty set of split contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "4bcc2d2e6aa97c7d3ba9f0cfb2d57c36b9d5902aa1d0ad292920dbaee3e7ed35"
+ },
+ {
+  "id": "public:unified:filter:hx_test_closed_xld",
+  "reason": "A grey picture was given where contours belong. hx_test_closed_xld returned 0.0 as the share of closed contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "47d10e5fba7ae3d7c23cd9583378ba23084a615ea06189e1d4056e94e79f481e"
+ },
+ {
+  "id": "public:unified:filter:hx_test_self_intersect",
+  "reason": "A grey picture was given where contours belong. hx_test_self_intersect returned 0.0 as the share of contours that cross themselves in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
+  "new_fingerprint": "a69faf27769d8f4ed058d6b86b5fa93f9b2e6f9cb4002780031031a8227859c5"
+ },
+ {
+  "id": "public:unified:filter:hx_union_adjacent",
+  "reason": "A grey picture was given where contours belong. hx_union_adjacent returned an empty set of joined contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
+  "version": "1.4.2",
+  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
+  "new_fingerprint": "a6c6d03108b197c3e818a6f7702406a4f8cf5f4998d7bdbd0c75b647230f2937"
+ }
+]
