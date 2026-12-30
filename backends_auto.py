@@ -39,6 +39,7 @@ from fslib import FsValueError
 
 from backend_safe import current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from backend_safe import measurement_notice as measurement
+from backend_safe import opencv_fallback_raster
 from lazy_scipy import ndimage, special
 import gausskern
 from region_axis import binary_contour_mask, isotropic_outline
@@ -391,7 +392,7 @@ def _moment_rectangle(mask):
     return best
 
 
-def _halcon_rectangularity(mask):
+def _halcon_rectangularity(mask, *, contour=None):
     """``1 - |領域 XOR 矩形| / |矩形|``(矩形なら 1、離れるほど小さい)。
 
     ★HALCON の註記どおり、**2 次モーメントから向きが決まらない形**(正方形など)
@@ -400,10 +401,37 @@ def _halcon_rectangularity(mask):
     """
     m = np.asarray(mask, bool)
     rect = _moment_rectangle(m)
+    if contour is not None:
+        _warn_xld_rectangularity(m, rect, contour)
     f_rect = float(rect.sum())
     if f_rect <= 0:
         return 0.0
     return float(min(1.0, max(0.0, 1.0 - float(np.logical_xor(m, rect).sum()) / f_rect)))
+
+
+def _warn_xld_rectangularity(mask, rect, contour):
+    """Explain when raster rectangularity can understate the shape / ラスタ矩形度が過小になり得る場合を知らせる。"""
+    from backends_halcon_ext import _min_area_rect_exact
+    from fullseye.misfit import measurement as notice
+
+    if np.any(mask & ~rect):
+        why = "the moment rectangle omits some filled pixel centres"
+        why_ja = "塗りつぶした画素中心の一部がモーメント矩形から外れています"
+    else:
+        points = contour.astype(object) if _needs_exact_integer_deltas(contour) else contour.astype(np.float64)
+        with np.errstate(over="ignore", invalid="ignore"):
+            local = (points - points[0]).astype(np.float64, copy=False)
+            if not np.isfinite(local).all():
+                return
+            _, _, _, half1, half2 = _min_area_rect_exact(local)
+        if not min(half1, half2) < 1.5:
+            return
+        why = "the contour is less than 3 pixels wide"
+        why_ja = "輪郭の幅が 3 画素未満です"
+    notice("rectangularity_xld", why, why_ja,
+           returned=("The raster score can be too low.", "ラスタ矩形度は過小になることがあります。"),
+           recovery=("For a simple polygon, use polygon area divided by the area of its minimum-area enclosing rectangle.",
+                     "単純多角形では、多角形の面積を最小面積外接矩形の面積で割ってください。"))
 
 
 def _largest_label(mask):
@@ -755,6 +783,8 @@ def _sh_hough(p):
         x = np.asarray(v, np.float64)
         if kind == "line" and not (_HAS_CV and _HAS_SK):
             _require_finite_image(x, "hough_line_trans")
+            if not _HAS_CV and x.ndim != 2:
+                raise ValueError("The input image `image` must be 2D.")
         edges = _norm(np.hypot(ndimage.sobel(x, 1), ndimage.sobel(x, 0))) > (0.2 + 0.4 * a)
         if kind == "line":
             if _HAS_CV and _HAS_SK:
@@ -775,6 +805,7 @@ def _sh_hough(p):
             radii = np.arange(4, hi, 3)
             return _norm(sktrans.hough_circle(edges, radii).max(0))    # (R,H,W) -> (H,W)
         raise ValueError(kind)
+    fn.opencv_fallback = kind == "line"
     return fn
 
 
@@ -850,9 +881,11 @@ def _sh_diffusion(p):
                 return cv2.bilateralFilter(x.astype(np.float32), 5, sr, ss).astype(np.float64)
             from ops import _bilateral_tiles
 
+            x = opencv_fallback_raster(x, channels=(1, 3))
             _require_finite_image(x, "bilateral_filter")
             return _bilateral_tiles(x, ss, sr, 2, mode="reflect", disk=True)
         raise ValueError(kind)
+    fn.opencv_fallback = kind == "bilateral"
     return fn
 
 
@@ -1234,6 +1267,7 @@ def _sh_geom(p, *, region=False):
             out = cv2.warpPerspective(x.astype(np.float32), M, (w, h), borderMode=cv2.BORDER_REFLECT)
             return np.clip(out.astype(np.float64), 0, 1)
         raise ValueError(kind)
+    fn.opencv_fallback = kind in ("polar", "polar_inv", "projective")
     return fn
 
 
@@ -2755,7 +2789,7 @@ def _own_xld_rectangularity(c, shape):
         query = np.column_stack((xx.ravel(), yy.ravel()))
         inside = points_in_polygon(query, c[:, ::-1]) >= 0
         mask[y0:y1, x0:x1] = inside.reshape(yy.shape)
-    return np.float64(_halcon_rectangularity(mask))
+    return np.float64(_halcon_rectangularity(mask, contour=c))
 
 
 def _own_xld_measure(c, shape, kind, name):
@@ -3023,7 +3057,7 @@ def _sh_xld(p, name=None):
                 # 輪郭を一度ラスタ化して region 版と同じ式に載せる(差の面積を
                 # 直接測るため)。
                 return np.float64(_halcon_rectangularity(
-                    _rasterise_contour(c, cv["shape"])))
+                    _rasterise_contour(c, cv["shape"]), contour=c))
             if kind == "moment_xld":
                 # ★領域版と**同じ頭打ちが輪郭版にも在った**(2026-09-26)。
                 # 直した op の双子を見落とすと、穴が半分残る。
@@ -3575,7 +3609,7 @@ SEED: list[tuple] = [
     ("diameter_xld", "features", CON, FEA, "xld", {"kind": "diameter"},
      '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\nOpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。\n\n極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("rectangularity_xld", "features", CON, FEA, "xld", {"kind": "rectangularity"},
-     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\nOpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。\n\n自己交差でも Fullseye は偶奇塗りを評価し、符号付き面積が相殺する輪郭の内側を含める。一直線の輪郭は 0 を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。\n\n比較した 732 件で両経路の差は最大 1。一直線の輪郭で、Fullseye は 0、OpenCV は 1 を返した。厳密な画素中心の塗りと独立したモーメント矩形を基準にすると、最大誤差は Fullseye が 0.05715、OpenCV が 1 で、Fullseye が基準に近かった。 / Across 732 comparisons the largest gap was 1, which is also the absolute bound. On a collinear contour, Fullseye gave 0 and OpenCV gave 1. Fullseye was closer to the exact pixel-centre fill scored against an independent moment rectangle. The maximum errors were 0.05715 for Fullseye and 1 for OpenCV.'),
+     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\nOpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。\n\n塗った画素中心の一部がモーメント矩形から外れるか、輪郭の幅が約 3 画素未満なら、どちらの経路も警告する。単純多角形の連続形状を測るには、多角形の面積を最小面積外接矩形の面積で割る。\n\n自己交差でも Fullseye は偶奇塗りを評価し、符号付き面積が相殺する輪郭の内側を含める。一直線の輪郭は 0 を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。\n\n比較した 732 件で両経路の差は最大 1。一直線の輪郭で、Fullseye は 0、OpenCV は 1 を返した。厳密な画素中心の塗りと独立したモーメント矩形を基準にすると、最大誤差は Fullseye が 0.05715、OpenCV が 1 で、Fullseye が基準に近かった。 / Across 732 comparisons the largest gap was 1, which is also the absolute bound. On a collinear contour, Fullseye gave 0 and OpenCV gave 1. Fullseye was closer to the exact pixel-centre fill scored against an independent moment rectangle. The maximum errors were 0.05715 for Fullseye and 1 for OpenCV.'),
     ("moments_xld", "features", CON, FEA, "xld", {"kind": "moment_xld"},
      '最多点の輪郭の面積中央モーメントから (mu20 + mu02) / 面積² のスカラー近似を返す。\n\nOpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。\n\n互換性のため両経路の分母は面積² + 1e-6 px⁴。ごく小さな輪郭ではこの項が支配し、結果が倍率に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("shape_trans_xld", "contour", CON, CON, "xld", {"kind": "convex"},
@@ -3690,6 +3724,7 @@ def _deprecated_alias(target, alias, canonical):
         with current_op(alias):
             return target(v, a, b)
     fn.__name__ = alias
+    fn.opencv_fallback = getattr(target, "opencv_fallback", False)
     return fn
 
 
@@ -3717,6 +3752,7 @@ def _rebinarise(fn):
         if isinstance(out, np.ndarray) and out.dtype.kind in "fc":
             return (np.real(out) > 0.5).astype(np.float64)
         return out
+    w.opencv_fallback = getattr(fn, "opencv_fallback", False)
     return w
 
 

@@ -93,6 +93,18 @@ def test_canny_keeps_earlier_step_pixel_and_excludes_threshold_equality(contrast
     np.testing.assert_array_equal(_apply(image.T, "cv_canny", 0., 0.), [[0], [expected], [0], [0], [0]])
 
 
+@pytest.mark.parametrize("steps,normalised", [(-1, False), (0, True), (1, True)])
+def test_laplacian_normalisation_boundary(steps, normalised):
+    base = 0.125
+    image = np.array([[base, base + 5e-9 + steps * np.spacing(base)]])
+    # On a reflected two-pixel row, each Laplacian has magnitude twice the step.
+    # 反射境界の二画素行では、ラプラシアンの絶対値は画素差の二倍になる。
+    magnitude = 2 * (image[0, 1] - base)
+    expected = 1.0 if normalised else magnitude
+    np.testing.assert_allclose(_apply(image, "cv_laplacian"), [[expected, expected]], rtol=0,
+                               atol=1e-8 if normalised else 2e-16)
+
+
 def test_missing_wrappers_explain_dependency_in_calls_and_search():
     if module_available("cv2"):
         pytest.skip("requires OpenCV to be blocked")
@@ -104,13 +116,35 @@ def test_missing_wrappers_explain_dependency_in_calls_and_search():
         }
         remaining = [row["baseline_registry_loss"] for row in csv.DictReader(stream)
                      if row["comparison_result"] == "differs" and row["baseline_registry_loss"] not in restored]
+    accepted = {
+        "cv_adaptive_gauss": "adaptive_gauss_thresh",
+        "cv_bilateral": "bilateral_filter",
+        "cv_clahe": "clahe",
+        "cv_nlmeans": "bilateral_filter",
+        "xcv3_denoise_tvl1": "dc_structure_texture",
+        "xcv3_pyr_laplacian": "unsharp",
+        "xcv_detail_enhance": "xpil_detail",
+        "xcv_edge_preserving": "bilateral_filter",
+        "xcv_watershed_markers": "sg_watershed_gradient",
+    }
+    assert accepted.keys() <= set(remaining)
     for name in remaining:
         with pytest.raises(fs.MissingBackendError, match="needs OpenCV") as error:
             _apply(np.zeros((5, 5)), name)
         message = str(error.value)
-        assert 'pip install "fullseye[opencv]"' in message
+        dependency = f'Operator {name!r} needs OpenCV. Install the "opencv" extra with pip install "fullseye[opencv]".'
+        if name in accepted:
+            prefix = f"{dependency} Consider the Fullseye alternative {accepted[name]}"
+            if name == "cv_bilateral":
+                assert message == prefix + "."
+            else:
+                assert message.startswith(prefix + " ")
+        else:
+            assert message == dependency
+        with pytest.raises(fs.MissingBackendError) as chain_error:
+            fs.run_pipeline(np.zeros((5, 5)), [name])
+        assert str(chain_error.value).endswith(message)
         result = search_ops(name, k=1)
         assert result["ops"][0]["name"] == name
         assert result["ops"][0]["next_call"] == result["ops"][0]["unavailable"] == result["hint"]
-        assert "needs OpenCV" in result["hint"] and "Fullseye alternative" in result["hint"]
-        assert fs.op_find(name, limit=1)[0]["next_call"] == result["hint"]
+        assert fs.op_find(name, limit=1)[0]["next_call"] == result["hint"] == message

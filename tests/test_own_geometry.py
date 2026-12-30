@@ -104,6 +104,20 @@ def test_own_rectangularity_of_a_line_warns_and_returns_zero(monkeypatch):
         assert float(_apply(line, "rectangularity_xld")) == 0.0
 
 
+@pytest.mark.parametrize("points,score,reason", [
+    ([(3, 5), (9, 8), (9, 8 + 1/64), (3, 5 + 1/64), (3, 5)], 0.0, "pixel centres"),
+    ([(3, 5), (3, 12), (5, 12), (5, 5), (3, 5)], 1.0, "3 pixels wide"),
+])
+def test_rectangularity_explains_raster_limits(backend, points, score, reason):
+    before = mark()
+    assert _apply(_contour(np.array(points, dtype=float)), "rectangularity_xld") == score
+    notices = [event["notice"]["en"] for event in events_since(before)
+               if event["name"] == "rectangularity_xld" and event["source"] == "measurement"]
+    assert len(notices) == 1
+    assert reason in notices[0]
+    assert "polygon area divided by the area of its minimum-area enclosing rectangle" in notices[0]
+
+
 @pytest.mark.parametrize("offset", [0, 2**56 + 7])
 def test_own_rotated_thin_ellipse_and_polygon_covariance(monkeypatch, offset):
     monkeypatch.setattr(backends_auto, "_HAS_CV", False)
