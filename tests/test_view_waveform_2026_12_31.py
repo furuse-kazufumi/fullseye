@@ -64,7 +64,7 @@ def test_four_and_five_levels_are_called_levels(levels):
 def test_new_sentences_in_every_language():
     for path in (ROOT / "fullseye" / "i18n").glob("*.json"):
         words = json.loads(path.read_text(encoding="utf-8"))
-        assert "{levels}" in words["The record has {levels} levels. Use the reported levels and signed edges."], path.name
+        assert "{levels}" in words["The record has {levels} levels. Read the value of each level."], path.name
         assert "The period interval includes zero, so the frequency has no upper bound. Sample faster." in words, path.name
 
 
@@ -169,7 +169,7 @@ def test_trigger_finds_every_pulse_once():
     s.set_trigger("falling", 2.5)
     assert s.events() == pytest.approx([0.615e-3, 1.615e-3, 2.615e-3, 3.615e-3], abs=2e-6)
     s.set_trigger("rising", 50)
-    assert s.sweeps() == [] and "no crossing" in s.foot("en")
+    assert s.sweeps() == [0.0] and "not aligned" in s.foot("en") and s.span[0] >= 0
     s.draw(900, 500, M.dark_look())
     s.set_trigger(None)
     assert s.span[0] >= 0
@@ -217,7 +217,7 @@ def test_the_panel_shows_what_the_operator_says():
     for name, value, lower, upper, _unit in s.table():
         assert (value, lower, upper) == tuple(direct[name][k] for k in ("value", "lower", "upper"))
     rows, note = s.rows()
-    assert note == "" and [r[0] for r in rows][:2] == ["Period", "Frequency"] and rows[0][1].endswith("µs")
+    assert note == "" and [r[0] for r in rows][:2] == ["Period", "Frequency"] and rows[0][1] == "0.99999 ms"
 
 
 def test_only_the_visible_levels_and_the_count_of_the_rest():
@@ -227,18 +227,18 @@ def test_only_the_visible_levels_and_the_count_of_the_rest():
     rows, note = s.rows()
     assert len(rows) == 16 and "has 4 levels" in note
     s.show_span(0.3e-3, 0.7e-3)
-    assert [r[0] for r in s.rows()[0]] == ["Level 2", "Level 3"]
+    assert [r[0] for r in s.rows()[0]] == ["Level 2 from 249 µs", "Level 3 from 499 µs"]
     s.fit()
     short = s.rows("en", room=5)[0]
     assert len(short) == 5 and short[-1][0] == "12 more levels"
 
 
-def test_refusals_of_the_operator_are_shown_as_they_are():
+def test_refusals_of_the_operator_are_said_in_the_words_of_the_window():
     s = scope(np.ones(500))
     s.found[0] = M.measure(np.ones(500), RATE)
     with pytest.raises(ValueError) as exc:
         A.waveform_edges(table(np.ones(500)))
-    assert s.rows() == ([], str(exc.value))
+    assert s.rows() == ([], "Not measured: the value does not change.") and s.found[0]["refused"] == str(exc.value)
 
 
 def test_plus_minus_only_when_both_sides_are_the_same():
@@ -246,7 +246,7 @@ def test_plus_minus_only_when_both_sides_are_the_same():
     assert M.quantity_text(dict(value=5, lower=4.9, upper=5.4), "V") == ("5.00 V", "4.90 – 5.40")
     assert M.quantity_text(dict(value=2e-3, lower=0, upper=3e-3), "s", "de") == ("2,0 ms", "0,0 – 3,0")
     assert M.quantity_text(dict(value=0.0, lower=0.0, upper=0.0), "") == ("0", "")
-    assert M.quantity_text(dict(value=-1e-9, lower=-0.1, upper=0.1), "V")[0] == "0.00 V"
+    assert M.quantity_text(dict(value=-1e-9, lower=-0.1, upper=0.1), "V") == ("0 mV", "± 100")
 
 
 # -- drawing --------------------------------------------------------------------------- #
@@ -319,3 +319,179 @@ def test_the_pane(tmp_path):
     assert pane.thumbnail(item, 80, 50).width() == 160
     pane.release()
     pane.close()
+
+
+# -- after the independent review ------------------------------------------------------- #
+T = np.arange(20_000)
+
+
+def square(period=1000, duty=0.4, noise=0.02, seed=2):
+    return 5 * np.interp(T % period, [0, 2, duty * period, duty * period + 2], [0, 1, 1, 0]) + np.random.default_rng(seed).normal(0, noise, T.size)
+
+
+def with_peak():
+    y = square()
+    y[4321] = 60
+    return y
+
+
+def ringing():
+    p = T % 1000
+    return square() + 1.2 * np.exp(-p / 40) * np.sin(2 * np.pi * p / 17) * (p < 400)
+
+
+def sine(noise):
+    return 2.5 + 2.5 * np.sin(2 * np.pi * (T - 200) / 1000) + np.random.default_rng(9).normal(0, noise, T.size)
+
+
+@pytest.mark.parametrize("y, level, falling, count", [
+    (with_peak(), 2.5, False, 19), (with_peak(), 2.5, True, 20), (with_peak(), 0.2, False, 19), (with_peak(), 4.8, True, 20), (ringing(), 2.5, False, 19),
+    (square() + 0.8 * np.sin(2 * np.pi * T / 15_000), 2.5, False, 19), (square(200, 0.02), 2.5, False, 99), (square(200, 0.98), 2.5, False, 99),
+    (sine(0), 2.5, False, 20), (sine(0.3), 2.5, False, 20), (sine(0.3), 2.5, True, 20), (sine(0.5), 2.5, False, 20), (np.round(sine(0.01) * 51) / 51, 2.5, False, 20),
+    (np.sin(2 * np.pi * T / 4.1 - 1), 0, False, 4878)])
+def test_the_trigger_counts_what_passes(y, level, falling, count):
+    assert abs(M.Trace(y).crossings(level, falling).size - count) <= 1
+
+
+@pytest.mark.parametrize("seed", range(30))
+def test_never_none_when_the_line_passes(seed):
+    r = np.random.default_rng(seed)
+    y = np.cumsum(r.normal(size=300)) if seed % 2 else r.normal(size=300) ** 3
+    for level in np.r_[np.quantile(y, [0.01, 0.3, 0.7, 0.99]), (y.min() + y.max()) / 2]:
+        for falling in (False, True):
+            passes = ((y[:-1] > level) & (y[1:] <= level)) if falling else ((y[:-1] < level) & (y[1:] >= level))
+            assert (M.Trace(y).crossings(level, falling).size > 0) == passes.any()
+
+
+def test_without_a_trigger_place_the_line_stays_and_comes_back():
+    s = scope(square(), unit="V", trigger="rising", level=50)
+    assert not s.aligned and s.span == (s.start, s.end)
+    assert any(shape[0] in ("columns", "line") and shape[-1 if shape[0] == "columns" else 2] == M.dark_look().curves[0] for shape in s.draw(900, 500, M.dark_look()))
+    s.set_times(0.005, 0.006)
+    s.set_level(2.5)
+    assert s.aligned and s.times[1] - s.times[0] == pytest.approx(0.001)
+    s.set_level(50)
+    assert s.times == pytest.approx([0.005, 0.006])
+
+
+@pytest.mark.parametrize("size", [20_000, 20_001, 20_015, 100_007])
+def test_a_peak_at_every_place_near_the_ends(size):
+    for at in [*range(40), *range(size - 40, size)]:
+        y = np.zeros(size)
+        y[at] = 9
+        for wide in (905, 200):
+            highs = M.Trace(y).columns(0, (size - 1) / wide, wide)[1]
+            assert np.nanmax(highs) == pytest.approx(9) and abs(int(np.nanargmax(highs)) - at / ((size - 1) / wide)) <= 1.3
+    y = np.zeros(size)
+    y[size // 2] = 9                                             # the last sample of a part, too
+    assert np.nanmax(M.Trace(y).columns(size // 2 - 15_000 if size > 40_000 else 0, (15_000 if size > 40_000 else size // 2) / 200, 200)[1]) == pytest.approx(9)
+
+
+def test_another_record_comes_into_view():
+    old = scope(pulse())
+    near, far = scope(pulse() * 1.05), scope(pulse() * 50 + 100)
+    for new in (near, far):
+        new.take_over(old)
+    assert near.heights == old.heights and far.heights != old.heights and far.heights[0][0] < 100 < far.heights[0][1]
+    old.zoom_height(3, 0, 5)
+    near, far = scope(pulse() * 1.05), scope(pulse() * 50 + 100)
+    for new in (near, far):
+        new.take_over(old)
+    assert near.heights == old.heights and far.heights[0][1] > 350
+
+
+def test_units_get_a_prefix_and_digits_follow_the_range():
+    assert M.quantity_text(dict(value=5e-9, lower=4.9e-9, upper=5.1e-9), "A") == ("5.00 nA", "± 0.10")
+    assert M.quantity_text(dict(value=5e-9, lower=4.9e-9, upper=5.1e-9), "") == ("5.00e-09", "± 1.0e-10")
+    assert M.quantity_text(dict(value=5e-9, lower=4.9e-9, upper=5.1e-9), "furlong")[0] == "5.00e-09 furlong"
+    assert M.quantity_text(dict(value=12e3, lower=11.9e3, upper=12.1e3), "V")[0] == "12.00 kV"
+    assert M.quantity_text(dict(value=2.0, lower=1.9, upper=2.1), "mV")[0] == "2.00 mV"
+    assert M.quantity_text(dict(value=999.9996e-6, lower=999.9e-6, upper=1000.0992e-6), "s")[0] == "1.000000 ms"
+    s = scope(pulse() * 1e-9, unit="A")
+    texts = [shape[3] for shape in s.draw(1000, 500, M.dark_look()) if shape[0] == "text"]
+    assert "nA" in texts and "5" in texts
+
+
+def test_the_latest_are_shown_and_an_earlier_peak_is_told():
+    y = with_peak()
+    s = scope([y, square(seed=5)], unit="V", trigger="rising", level=2.5)
+    assert "the latest 8 shown (of 20)" in s.foot("en")
+    told = s.earlier("en")
+    assert list(told) == [0] and "60" in told[0] and "4.3" in told[0]
+    y = square()
+    y[19_100] = 60                                               # in a pass that is drawn
+    assert scope(y, trigger="rising", level=2.5).earlier() == {}
+    for calm in (square(), sine(0.3), ringing(), square() + 0.2 * np.sin(2 * np.pi * T / 1500)):
+        assert scope(calm, trigger="rising", level=2.5).earlier() == {}
+
+
+@pytest.mark.parametrize("size", [(800, 500), (800, 360), (1280, 720), (700, 300), (2560, 1440)])
+@pytest.mark.parametrize("lang", ["ja", "de"])
+def test_no_text_leaves_its_place(size, lang):
+    ys = [stairs((0, 1.2, 3.1, 5)), pulse(), pulse(), pulse()]
+    s = scope(ys, unit=["millivolts per square root hertz", "V", "V", "V"], names=["a very long name for a line that says much", "b", "c", "d"], trigger="rising")
+    s.set_times()
+    s.set_levels()
+    look = M.dark_look(lang)
+    for channel in (0, 1):
+        s.found[channel] = M.measure(ys[channel], RATE, lang=lang)
+        s.choose(channel)
+        for shape in s.scene(*size, look):
+            if shape[0] == "text":
+                _k, x, y, text, _c, em, align, _b, _t = shape
+                wide = look.measure(text, em)
+                left = x - {"left": 0, "center": 0.5, "right": 1}[align] * wide
+                assert left >= -1 and left + wide <= size[0] + 1.2 * em and em / 2 <= y <= size[1] - em / 2, (text, x, y)
+        for i, (_l, top, _w, tall) in enumerate(s.boxes):
+            name = next(shape for shape in s.draw(*size, look) if shape[0] == "text" and shape[4] == look.curves[i] and shape[7] and shape[1] < 300 and shape[2] < top)
+            assert name[2] + 0.5 * name[5] <= top                # above the box, never on the line
+
+
+def test_equal_heights_have_equal_numbers_and_say_when_they_begin():
+    y = stairs((0, 3.1, 1.2, 5))
+    s = scope(y)
+    s.found[0] = M.measure(y, RATE)
+    parts = M.levels_in_order(s.found[0])
+    assert [k for _a, _b, k, _q in parts][:8] == [1, 3, 2, 4, 1, 3, 2, 4]
+    heights = {k: {round(q["value"], 1) for _a, _b, n, q in parts if n == k} for k in range(1, 5)}
+    assert heights == {1: {0.0}, 2: {1.2}, 3: {3.1}, 4: {5.0}} or heights[1] <= {0.0, -0.0}
+
+
+def test_a_lone_sample_is_a_point():
+    y = np.full(200, np.nan)
+    y[100] = 1.0
+    y[10:20] = 0
+    s = scope(y)
+    lines = [shape for shape in s.draw(900, 500, M.dark_look()) if shape[0] == "line" and shape[2] == M.dark_look().curves[0]]
+    left, _t, wide, _h = s.boxes[0]
+    assert any(abs(line[1][:, 0].mean() - (left + wide * 100 / 199)) < 1 for line in lines)
+
+
+def test_the_largest_numbers_are_refused_with_a_sentence():
+    with pytest.raises(ValueError, match="beyond 1e300"):
+        scope(pulse() * 3e307)
+    scope(pulse().astype(np.float32) * np.float32(6e37)).draw(900, 500, M.dark_look())
+
+
+def test_the_language_of_a_measurement_stays_in_its_thread():
+    import threading
+    import fsi18n
+    seen, going = set(), threading.Event()
+    y = np.tile(pulse(), 50)
+    before = fsi18n.get_language()
+
+    def run():
+        M.measure(y, RATE, lang="de")
+        going.set()
+    thread = threading.Thread(target=run)
+    thread.start()
+    while not going.is_set():
+        seen.add(fsi18n.get_language())
+    thread.join()
+    assert seen <= {before} and "Pegel" in M.measure(stairs((0, 1.2, 3.1, 5)), RATE, lang="de")["notice"]
+    assert fsi18n.get_language() == before
+
+
+def test_new_words_have_six_languages():
+    for path in (ROOT / "fullseye" / "i18n").glob("*.json"):
+        assert "signed" not in json.loads(path.read_text(encoding="utf-8")).get("The record has three levels. Read the value of each level.", "signed"), path.name

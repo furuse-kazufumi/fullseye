@@ -11,6 +11,7 @@ sentences about them are those of :func:`analog_waveforms.waveform_edges`; nothi
 """
 from __future__ import annotations
 
+import functools
 import math
 
 import numpy as np
@@ -18,6 +19,7 @@ import numpy as np
 from fullseye_view_chart_draw import Scene, tick_texts, ticks
 from fullseye_view_chart_model import Look
 from fullseye_view_chart_words import decimal, grouped
+from fullseye_view_tips import Cut
 from fullseye_view_waveform_words import word
 
 OPTIONS = ("rate", "unit", "start", "names", "trigger", "level")
@@ -26,8 +28,10 @@ MOST = 4                                                         # lines in one 
 BLOCK = 16                                                       # samples behind one pair (lowest, highest) of the small copy
 CORNERS = 2000                                                   # up to so many samples are joined by lines, more are drawn by pixel columns
 SWEEPS = 8                                                       # passes that are laid over each other
-REARM = 0.05                                                     # share of the span that the signal must go back before the next trigger
+REARM = 6.0                                                      # how many times its noise the signal must go back before the next trigger
+LARGEST = 1e300                                                  # beyond it the differences of two samples leave the range of the numbers
 READABLE = 4.5                                                   # contrast of the faintest line with the ground (WCAG 2: text)
+_DOT = "   ·   "
 TRIGGERS = (None, "rising", "falling")
 QUANTITIES = (("period", "s"), ("frequency", "Hz"), ("width", "s"), ("rise_time", "s"), ("fall_time", "s"), ("low", ""), ("high", ""))
 HELP = ("channel 2 | view 0.001 0.002 (seconds) | all | trigger rising [HEIGHT] | trigger falling [HEIGHT] | trigger off | "
@@ -58,7 +62,10 @@ def _line(value, name):
         raise ValueError("waveform: %s needs at least 2 samples in one row, its shape is %s" % (name, y.shape))
     if y.dtype.kind == "f" and y.dtype.itemsize not in (4, 8):
         y = y.astype(np.float64)
-    return np.ascontiguousarray(y)
+    y = np.ascontiguousarray(y)
+    if y.dtype == np.float64 and not _plain(y) and ((np.abs(y) > LARGEST) & np.isfinite(y)).any():
+        raise ValueError("waveform: %s holds numbers beyond 1e300, which cannot be drawn to scale" % name)
+    return y
 
 
 def _texts(value, count, what):
@@ -77,6 +84,12 @@ def _read(path):
         return np.load(path, allow_pickle=False)
     from dsp import read_wav_channels
     return read_wav_channels(path)
+
+
+def _plain(y):
+    """Quick yes for the usual record: a finite sum of squares has only finite parts, none of them near the end of the range."""
+    with np.errstate(over="ignore", invalid="ignore"):
+        return math.isfinite(float(np.dot(y, y)))
 
 
 def pack(value, kind=None, data_kind=None, labels=False, append=False, title="", rate=None, unit=None, start=None, names=None, trigger=None, level=None):
@@ -130,54 +143,74 @@ def pack(value, kind=None, data_kind=None, labels=False, append=False, title="",
 # --------------------------------------------------------------------------- #
 # numbers as text
 # --------------------------------------------------------------------------- #
-_PREFIXES = ((1e9, "G"), (1e6, "M"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p"))
+_PREFIXES = ((1e9, "G"), (1e6, "M"), (1e3, "k"), (1.0, ""), (1e-3, "m"), (1e-6, "µ"), (1e-9, "n"), (1e-12, "p"), (1e-15, "f"))
+#: Units that take a prefix. Any other text is written as it was given ("mV", "FS", "%", a word).
+PREFIXED = ("s", "Hz", "V", "A", "W", "Ω", "F", "H", "C", "N", "Pa", "J", "T", "m")
 
 
 def _prefix(size, unit):
-    """Factor and unit for a value of this *size*; only seconds and hertz get a prefix, other units are written as they were given."""
-    if unit not in ("s", "Hz") or not size:
+    """Factor and unit for a value of this *size*."""
+    if unit not in PREFIXED or not size:
         return 1.0, unit
-    return next(((f, p + unit) for f, p in _PREFIXES if size >= f * (1 - 1e-12) and not (unit == "s" and f > 1)), (1e-12, "p" + unit))
+    fits = [(f, p + unit) for f, p in _PREFIXES if not (unit == "s" and f > 1)]
+    return next((x for x in fits if size >= x[0] * 0.9995), fits[-1])
 
 
-def quantity_text(found, unit, lang="en"):
-    """``(value, range)`` of a measured quantity with its bounds. The range is "± half" when both sides are the same as written, else "lower – upper"."""
+def _writer(size, digits, lang):
+    """A function that writes numbers up to *size* with *digits* decimals, or with a power of ten where that would be a row of zeros."""
+    power = digits > 7 or size >= 1e7
+    if power:
+        digits = min(8, max(0, digits + math.floor(math.log10(size or 1.0))))
+
+    def text(number, digits=digits):
+        out = "%.*e" % (digits, number) if power else "%.*f" % (digits, number)
+        return decimal(out[1:] if out.startswith("-") and not float(out) else out, lang)
+    return text, power
+
+
+def quantity_text(found, unit, lang="en", size=None):
+    """``(value, range)`` of a measured quantity with its bounds. The range is "± half" when both sides are the same as written, else "lower – upper".
+
+    size: what decides the prefix of the unit, so that values below each other have the same."""
     value, lower, upper = found["value"], found["lower"], found["upper"]
-    factor, name = _prefix(max(abs(value), 0.0), unit)
+    factor, name = _prefix(max(abs(value), upper - value, value - lower) if size is None else size, unit)
     value, lower, upper = value / factor, lower / factor, upper / factor
     down, up = value - lower, upper - value
     wide = max(down, up)
     tail = " " + name if name else ""
     if not (math.isfinite(wide) and wide > 0):
         return decimal("%.6g" % value, lang) + tail, ""
-    digits = max(0, min(9, 1 - math.floor(math.log10(wide * (1 + 1e-9)))))
-
-    def text(number):
-        out = "%.*f" % (digits, number)
-        return decimal(out[1:] if out.startswith("-") and not float(out) else out, lang)
+    digits = max(0, 1 - math.floor(math.log10(wide * (1 + 1e-9))))
+    text, power = _writer(max(abs(value), wide), digits, lang)
     if text(down) == text(up):
-        return text(value) + tail, "± " + text(wide)
+        return text(value) + tail, "± " + (text(wide, 1) if power else text(wide))
     return text(value) + tail, "%s – %s" % (text(lower), text(upper))
 
 
-def _place(value, span, unit, lang):
+def _place(value, span, unit, lang, size=None, steps=3):
     """A place on an axis: as many digits as one pixel of the visible *span* needs."""
-    factor, name = _prefix(max(abs(value), span / 1000), unit)
-    digits = max(0, min(9, 3 - math.floor(math.log10(span / factor)))) if span > 0 else 3
-    return decimal("%.*f" % (digits, value / factor + 0.0), lang) + (" " + name if name else "")
+    factor, name = _prefix((abs(value) if abs(value) >= span / 1000 else span) if size is None else size, unit)
+    digits = max(0, steps - math.floor(math.log10(span / factor))) if span > 0 else 3
+    return _writer(max(abs(value), span) / factor, digits, lang)[0](value / factor + 0.0) + (" " + name if name else "")
 
 
 # --------------------------------------------------------------------------- #
 # lines
 # --------------------------------------------------------------------------- #
+def _even(places):
+    """No two places are far closer together than usual."""
+    steps = np.diff(places)
+    return places.size > 0 and (steps.size < 2 or float(steps.min()) > 0.25 * float(np.median(steps)))
+
+
 class Trace:
     """One line and, for long ones, the lowest and the highest of every 16 samples."""
 
     def __init__(self, y):
         self.given = y
-        if y.dtype.kind == "f" and not np.isfinite(y).all():
+        if y.dtype.kind == "f" and not _plain(y) and not np.isfinite(y).all():
             y = np.where(np.isfinite(y), y, np.nan)
-        self.y, self.small = y, None
+        self.y, self.small, self._noise = y, None, None
         if y.size > 256 * BLOCK:
             whole = y.size // BLOCK * BLOCK
             blocks = y[:whole].reshape(-1, BLOCK)
@@ -209,7 +242,8 @@ class Trace:
         inside = np.clip(np.ceil(borders), 0, size).astype(np.int64)
         if self.small is not None and step >= 4 * BLOCK:         # a border moves by at most a quarter of a pixel
             low, high = self.small
-            inside = np.where(inside >= size, low.size, inside // BLOCK)
+            last = -(-int(inside[-1]) // BLOCK)                  # the block with the last sample counts in full
+            inside = np.where(inside >= inside[-1], last, inside // BLOCK)
         some, stop = inside[1:] > inside[:-1], max(1, int(inside[-1]))
         starts = np.minimum(inside[:-1], stop - 1)
         lows = np.where(some, np.fmin.reduceat(low[:stop], starts), np.nan)
@@ -217,8 +251,50 @@ class Trace:
         return np.fmin(lows, np.fmin(at[:-1], at[1:])), np.fmax(highs, np.fmax(at[:-1], at[1:]))
 
     def crossings(self, level, falling=False):
-        """Places (in samples, between two of them) where the line passes *level*; after each it must first go back by 5 % of its span."""
-        y, back = self.y, REARM * (self.high - self.low)
+        """Places (in samples, between two of them) where the line passes *level*.
+
+        After each the signal must first go back: by 6 times its noise, or by half of the way to where it usually is on that side, whichever is
+        less. Places that are far closer together than usual (ringing, strong noise) are looked at again: with 90 % of that way, then with the
+        mean of some neighbours; this counts only when it gives an even row. Peaks do not change any of it. When nothing is found so, every
+        passage counts: "none" means that the line never passes the level."""
+        noise, room = REARM * self.noise(), self._room(level, falling)
+        found = self._passages(self.y, level, falling, min(noise, 0.5 * room))
+        if not found.size:
+            return self._passages(self.y, level, falling, 0.0)
+        if not _even(found) and room > 0:
+            other = self._passages(self.y, level, falling, 0.9 * room)
+            if not _even(other) and noise > 0.5 * room:
+                count = 2 * min(500, math.ceil((noise / (0.5 * room)) ** 2)) + 1
+                near = np.clip(np.nan_to_num(self.y.astype(np.float64), nan=level), level - 2 * room, level + 2 * room)
+                total = np.cumsum(np.r_[0.0, np.pad(near, count // 2, "edge")])
+                other = self._passages((total[count:] - total[:-count]) / count, level, falling, 0.5 * room)
+            if other.size and _even(other):
+                return other
+        return found
+
+    def noise(self):
+        """Size of the noise from the differences of neighbours: their median and, for few steps of a converter, the smallest of them."""
+        if self._noise is None:
+            y, part = self.y, 4096
+            if y.size > 64 * part:                               # 64 runs of neighbours tell it, too
+                y = y[np.linspace(0, y.size - part, 64).astype(np.int64)[:, None] + np.arange(part)]
+            steps = np.abs(np.diff(y.astype(np.float64)))
+            steps = steps[np.isfinite(steps)]
+            real = steps[steps > 0]
+            self._noise = max(float(np.median(steps)) / 0.954, float(real.min()) / 4) if real.size else 0.0
+        return self._noise
+
+    def _room(self, level, falling):
+        """How far the signal usually is from *level*, on the side where it must be before it passes it."""
+        def side(y):
+            return y[y > level] if falling else y[y < level]
+        there = side(self.y[::max(1, self.y.size // 200_003)])
+        if not there.size:
+            there = side(self.y)
+        return abs(level - float(np.median(there))) if there.size else 0.0
+
+    @staticmethod
+    def _passages(y, level, falling, back):
         over, under = (y <= level, y > level + back) if falling else (y >= level, y < level - back)
         turns = np.flatnonzero(over | under)
         if not turns.size:
@@ -245,7 +321,7 @@ def cut(x, y, box, low, high):
             x, y = np.r_[left, x], np.r_[at[0], y]
         if extra[1]:
             x, y = np.r_[x, left + wide], np.r_[y, at[1]]
-    if x.size < 2:
+    if not x.size:
         return []
     if np.fmin.reduce(y) < low or np.fmax.reduce(y) > high:
         xs, ys = [x], [y]
@@ -262,8 +338,9 @@ def cut(x, y, box, low, high):
         y = np.where((y < low) | (y > high), np.nan, y)
     points = np.column_stack((x, top + tall - (y - low) / (high - low) * tall))
     gaps = np.flatnonzero(np.isnan(y))
-    return [p for p in (points,) if len(p) > 1] if not gaps.size else [
-        p for p in (q[~np.isnan(q[:, 1])] for q in np.split(points, gaps)) if len(p) > 1]
+    pieces = [points] if not gaps.size else [q[~np.isnan(q[:, 1])] for q in np.split(points, gaps)]
+    lone = np.array([(-0.75, 0.0), (0.75, 0.0)])                 # a sample between two missing ones is a point
+    return [p if len(p) > 1 else p + lone for p in pieces if len(p)]
 
 
 def bands(lows, highs, box, low, high, thick):
@@ -304,6 +381,7 @@ def contrast(a, b):
     return (b + 0.05) / (a + 0.05)
 
 
+@functools.lru_cache(64)
 def pale(colour, ground):
     """The colour of the earlier passes: weaker than *colour*, but easy to see on *ground*."""
     for part in np.arange(0.5, 1.0, 0.05):
@@ -317,24 +395,42 @@ def measure(y, rate, start=0.0, lang="en"):
     """What :func:`analog_waveforms.waveform_edges` says about the whole line: its result, or ``{"refused": sentence}``."""
     import fsi18n
     from analog_waveforms import waveform_edges
-    before = fsi18n._lang
-    fsi18n.set_language(lang)                                    # the sentences come in the language of the window
-    try:
-        return waveform_edges(np.column_stack((start + np.arange(y.size) / rate, y)))
-    except (ValueError, MemoryError) as exc:
-        return {"refused": str(exc) or type(exc).__name__}
-    finally:
-        fsi18n.set_language(before)
+    with fsi18n._spoken(lang):                                   # the sentences come in the language of the window
+        try:
+            return waveform_edges(np.column_stack((start + np.arange(y.size) / rate, y)))
+        except (ValueError, MemoryError) as exc:
+            return {"refused": str(exc) or type(exc).__name__, "why": _why(y, exc)}
+
+
+def _why(y, exc):
+    """Which of the sentences of the window (``no ...`` in the words) says why the operator refused."""
+    text = str(exc)
+    if isinstance(exc, MemoryError):
+        return "no memory"
+    if y.dtype.kind == "f" and not np.isfinite(y).all():
+        return "no gaps"
+    if y.size < 20 or "too few samples" in text:
+        return "no samples"
+    if y.min() == y.max():
+        return "no change"
+    if any(part in text.lower() for part in ("numeric", "precision", "clock")):
+        return "no range"
+    return "no levels"
 
 
 def levels_in_order(found):
-    """``[(from, to, level), ...]``: the levels between the edges of the result, in the order of time. Taken from it as they are."""
-    edges = found.get("edges") or []
+    """``[(from, to, number, level), ...]``: the levels between the edges of the result, in the order of time. Taken from it as they are.
+
+    Levels of the same height have the same number, from the lowest."""
+    edges, levels = found.get("edges") or [], found.get("levels") or []
+    numbers = found.get("level_numbers") or range(1, len(levels) + 1)
     if not edges:
-        return [(-math.inf, math.inf, level) for level in found.get("levels") or []]
+        return [(-math.inf, math.inf, k, level) for k, level in zip(numbers, levels, strict=True)]
     times = [e["time"] for e in edges]
     shown = [edges[0]["from_level"], *(e["to_level"] for e in edges)]
-    return [(a, b, level) for a, b, level in zip([-math.inf, *times], [*times, math.inf], shown, strict=True) if level is not None]
+    if len(numbers) != len(shown) or "level_numbers" not in found:
+        numbers = [next((k for k, known in zip(numbers, levels) if known == level), 0) for level in shown]
+    return [(a, b, k, level) for a, b, k, level in zip([-math.inf, *times], [*times, math.inf], numbers, shown, strict=True) if level is not None]
 
 
 # --------------------------------------------------------------------------- #
@@ -351,20 +447,49 @@ class Scope:
         self.end = self.start + (max(t.y.size for t in self.traces) - 1) / self.rate
         self.chosen, self.found, self.measuring = 0, {}, False
         self.heights = [self._height(t) for t in self.traces]
+        self.by_hand = [False] * len(self.traces)                # heights that a person has set
         self.trigger, self.source, self.level = None, 0, None
-        self.times, self.levels, self.grip, self.boxes, self._events = None, None, None, [], (None, None)
+        self.short, self.panel_end, self._foot = False, None, (None, [])
+        self.times, self.levels, self.grip, self.boxes, self._events, self._unseen = None, None, None, [], (None, None), (None, [])
         self.span = self.start, self.end
         if meta["trigger"]:
             self.set_trigger(meta["trigger"], meta["level"])
 
     def _height(self, trace):
         room = 0.1 * (trace.high - trace.low) or max(1.0, abs(trace.high)) * 0.5
-        return trace.low - room, trace.high + room * (1 if len(self.traces) == 1 else 3)      # with several lines their names stand above them
+        return trace.low - room, trace.high + room
+
+    def take_over(self, old):
+        """Another record in the same window: what a person has set stays, but the heights only while the line can be seen in them."""
+        self.chosen, self.times, self.levels = old.chosen, old.times, old.levels
+        same = (self.rate, self.start, self.end) == (old.rate, old.start, old.end)
+        asked = self.item["meta"]["trigger"]
+        if not asked and old.trigger:
+            self.trigger, self.source, self.level = old.trigger, old.source, old.level
+        for i, trace in enumerate(self.traces):
+            low, high = old.heights[i]
+            seen = trace.high >= low and trace.low <= high
+            fits = trace.low >= low and trace.high <= high and trace.high - trace.low >= 0.25 * (old.traces[i].high - old.traces[i].low)
+            if seen if old.by_hand[i] else fits:
+                self.heights[i], self.by_hand[i] = (low, high), old.by_hand[i]
+        if self.levels and not self.heights[self.chosen][0] <= min(self.levels) <= max(self.levels) <= self.heights[self.chosen][1]:
+            self.levels = None                                   # they would lie outside of the picture
+        if same and self.trigger == old.trigger and self.aligned == old.aligned:
+            self.show_span(*old.span)
+        else:
+            self.fit(heights=False)
 
     # -- the visible part ----------------------------------------------------------- #
+    @property
+    def aligned(self):
+        """Are the passes laid over each other? Only when the trigger finds a place."""
+        return bool(self.trigger) and self.events().size > 0
+
     def full(self):
-        whole = self.end - self.start
-        return (-whole, whole) if self.trigger else (self.start, self.end)
+        if not self.aligned:
+            return self.start, self.end
+        events = self.events()
+        return self.start - float(events[-1]), self.end - float(events[0])
 
     def show_span(self, a, b):
         """Show the times *a* to *b*, inside of the record and not finer than four samples."""
@@ -385,36 +510,50 @@ class Scope:
         low, high = at - (at - low) / factor, at + (high - at) / factor
         limit = self._height(self.traces[channel])
         if 1e-9 * (limit[1] - limit[0]) < high - low < 100 * (limit[1] - limit[0]):
-            self.heights[channel] = low, high
+            self.heights[channel], self.by_hand[channel] = (low, high), True
 
-    def fit(self):
-        self.heights = [self._height(t) for t in self.traces]
+    def fit(self, heights=True):
+        """The whole record; with a trigger as much time as it has, a tenth of it before the trigger."""
+        if heights:
+            self.heights, self.by_hand = [self._height(t) for t in self.traces], [False] * len(self.traces)
         whole = self.end - self.start
-        self.span = (-0.1 * whole, 0.9 * whole) if self.trigger else (self.start, self.end)
+        self.show_span(*((-0.1 * whole, 0.9 * whole) if self.aligned else (self.start, self.end)))
 
     # -- trigger -------------------------------------------------------------------- #
     def set_trigger(self, mode, level=None):
         """*mode*: "rising", "falling" or None. The chosen line is the source; *level* None: as before, else the middle of its span."""
         if mode not in TRIGGERS:
             raise ValueError("trigger takes rising, falling or off, not %r" % (mode,))
-        a, b = self.span
-        last = self._last()
-        if mode is None:
-            if self.trigger:
-                self.trigger = None
-                self.show_span(a + last, b + last)
-                self.times = None
-            return
-        if self.trigger is None:
-            self.source, self.level, self.times = self.chosen, None, None
-            self.trigger = mode
-            events = self.events()
-            steps = np.diff(events)
-            wide = min(b - a, 1.5 * float(np.median(steps)) if steps.size else b - a)     # at first about one repeat
-            self.show_span(-0.1 * wide, 0.9 * wide)
+        before = self.aligned, self._last()
+        if mode and not self.trigger:
+            self.source, self.level = self.chosen, None
         self.trigger = mode
         if level is not None:
             self.level = float(level)
+        self._move_over(*before, new=True)
+
+    def set_level(self, level):
+        """Another height for the trigger, with the lines where they are."""
+        before = self.aligned, self._last()
+        self.level = float(level)
+        self._move_over(*before)
+
+    def _move_over(self, aligned, last, new=False):
+        """Times count from the trigger or from the record: when that changes, the visible part and the cursors move with it."""
+        if aligned == self.aligned:
+            return
+        (a, b), wide = self.span, self.span[1] - self.span[0]
+        if aligned:
+            shift = last
+            self.show_span(a + last, b + last)
+        else:
+            shift = -self._last()
+            steps = np.diff(self.events())
+            if new and steps.size:                               # at first about one repeat
+                wide = min(wide, 1.5 * float(np.median(steps)))
+            self.show_span(-0.1 * wide, 0.9 * wide)
+        if self.times:
+            self.times = [t + shift for t in self.times]
 
     def height(self):
         trace = self.traces[self.source]
@@ -431,7 +570,7 @@ class Scope:
 
     def sweeps(self):
         """The passes that are drawn, the brightest last: at most 8, the latest ones that fill the visible time (else those that touch it)."""
-        if not self.trigger:
+        if not self.aligned:
             return [0.0]
         events, (a, b) = self.events(), self.span
         within = events[(events + a >= self.start) & (events + b <= self.end)]
@@ -440,8 +579,49 @@ class Scope:
         return within[-SWEEPS:].tolist()
 
     def _last(self):
-        passes = self.sweeps() if self.trigger else []
+        passes = self.sweeps()
         return passes[-1] if passes else 0.0
+
+    def _reach(self, trace, starts, wide):
+        """Lowest and highest of *trace* in the times from each of *starts*, *wide* long: ``(low, high, time of the lowest, of the highest)``."""
+        size = BLOCK if trace.small is not None and wide * self.rate >= 4 * BLOCK else 1
+        low, high = trace.small if size > 1 else (trace.y, trace.y)
+        first = np.clip(np.ceil((starts - self.start) * self.rate / size), 0, low.size).astype(np.int64)      # only what lies inside in full
+        last = np.clip(np.floor((starts + wide - self.start) * self.rate / size), 0, low.size).astype(np.int64)
+        some = last > first
+        first, last = first[some], last[some]
+        if not first.size:
+            return None
+        new = np.r_[True, first[1:] > np.maximum.accumulate(last)[:-1]]
+        first, last = first[new], np.maximum.reduceat(last, np.flatnonzero(new))
+        found = []
+        for y, best in ((low, np.fmin), (high, np.fmax)):
+            edges = np.column_stack((first, last)).ravel()
+            edges = edges[:-1] if edges[-1] >= y.size else edges
+            each = best.reduceat(y, edges)[::2]
+            value = best.reduce(each)
+            if not np.isfinite(value):
+                return None
+            k = int(np.flatnonzero(each == value)[0])
+            found.append((float(value), self.start + (first[k] + int(np.flatnonzero(y[first[k]:last[k]] == value)[0])) * size / self.rate))
+        return found[0][0], found[1][0], found[0][1], found[1][1]
+
+    def unseen(self):
+        """``[(line, value, time), ...]``: peaks of earlier passes far outside of all that the drawn ones reach."""
+        shown, (a, b) = self.sweeps(), self.span
+        if not self.aligned or not shown:
+            return []
+        key = self._events[0], self.span
+        if self._unseen[0] != key:
+            events, found = self.events(), []
+            old = events[(events < shown[0]) & (events + b > self.start) & (events + a < self.end)]
+            for i, trace in enumerate(self.traces) if old.size else ():
+                now, before = self._reach(trace, np.array(shown) + a, b - a), self._reach(trace, old + a, b - a)
+                if now and before:
+                    far = max(0.1 * (now[1] - now[0]), 8 * trace.noise())
+                    found += [(i, before[k], before[k + 2]) for k, over in ((1, before[1] - now[1]), (0, now[0] - before[0])) if over > far]
+            self._unseen = key, found
+        return self._unseen[1]
 
     # -- cursors -------------------------------------------------------------------- #
     def set_times(self, a=None, b=None):
@@ -509,7 +689,7 @@ class Scope:
             self.levels[self.grip[1]] = min(max(self.value_at(y, self.chosen), self.heights[self.chosen][0]), self.heights[self.chosen][1])
         elif what == "trigger":
             low, high = self.heights[self.source]
-            self.level = min(max(self.value_at(y, self.source), low), high)
+            self.set_level(min(max(self.value_at(y, self.source), low), high))
             return True
         else:
             channel = self.grip[1]
@@ -539,21 +719,26 @@ class Scope:
         return True
 
     # -- drawing -------------------------------------------------------------------- #
-    def layout(self, width, height, em):
-        left, right, top, foot = 5.2 * em, 21.5 * em, 2.6 * em, 5.2 * em
+    def layout(self, width, height, em, foot_lines=1):
+        """Boxes of the lines. The names, the units and what is said about a line stand above its box, never on it."""
+        left, right, top, foot = 5.2 * em, 21.5 * em, 3.7 * em, (3.8 + 1.4 * foot_lines) * em
         if width < left + right + 14 * em:                       # a narrow window: the lines come first
             right = 1.5 * em
-        count, gap = len(self.traces), 0.8 * em
+        count, gap = len(self.traces), 1.7 * em
         tall = max(10.0, (height - top - foot - gap * (count - 1)) / count)
         left, wide = round(left), max(1, round(width - left - right))             # one column is one pixel
         self.boxes = [(left, top + i * (tall + gap), wide, tall) for i in range(count)]
         return width - right + 2.6 * em if right > 2 * em else None
 
-    def draw(self, width, height, look, panel=True, fine=1.0):
-        """Everything except the cursors: axes, lines, foot and the values of the chosen line. *fine*: pixels of the device in one of the drawing."""
+    def draw(self, width, height, look, panel=True, fine=1.0, quick=False):
+        """Everything except the cursors: axes, lines, foot and the values of the chosen line.
+
+        fine: pixels of the device in one of the drawing. quick: while a hand moves the picture, without the look at the earlier passes."""
         s, em = Scene(width, height, look.ground), look.em
-        side = self.layout(width, height, em)
         small, muted = 0.92 * em, look.muted
+        self.layout(width, height, em)
+        foot_lines = self._foot_lines(look, self.boxes[0][2], small, 1 if height < 24 * em else 3)
+        side = self.layout(width, height, em, len(foot_lines))
         a, b = self.span
         left, _t, wide, _h = self.boxes[0]
         count = max(1, round(wide * fine))                       # columns of pixels
@@ -568,14 +753,14 @@ class Scope:
             for t in at:
                 x = left + (t * factor - a) / (b - a) * wide
                 s.line([(x, top), (x, top + tall)], look.line, 1)
-            values = ticks(low, high, max(2, int(tall / (3 * em))))
+            size, name = _prefix(max(abs(low), abs(high)), self.units[i])
+            values = ticks(low / size, high / size, max(2, int(tall / (3 * em))))
             for v, text in zip(values, tick_texts(values, decimal=decimal(".", look.lang)), strict=True):
-                y = self._y(v, i)
+                y = self._y(v * size, i)
                 s.line([(left, y), (left + wide, y)], look.line, 1)
-                if not (self.units[i] and y < top + 1.3 * em):   # the unit stands at the upper end, like that of the time at the right
-                    s.text(left - 0.6 * em, y, text, muted, small, "right")
-            if self.units[i]:
-                s.text(left - 0.6 * em, top + 0.2 * em, look.fit(self.units[i], left - em, small), muted, small, "right")
+                s.text(left - 0.6 * em, y, text if len(text) < 6 else look.fit(text, left - 0.8 * em, small), muted, small, "right")
+            if name:
+                s.text(left - 0.6 * em, top - 0.85 * em, name if len(name) < 4 else look.fit(name, left - 0.8 * em, small), muted, small, "right")
             faint = pale(look.curves[i], look.ground)
             starts = [(a + zero - self.start) * self.rate for zero in passes]
             groups = ((starts[:-1], faint, 1.0), (starts[-1:], look.curves[i], 1.3))      # the latest pass lies on top
@@ -590,84 +775,142 @@ class Scope:
                     for piece in cut(left + (index - first) / across * wide, y, box, low, high):
                         s.line(piece, ink, thick)
             if len(self.traces) > 1:
-                s.text(left + 0.8 * em, top + 0.9 * em, look.fit(self.names[i], wide / 3, em), look.curves[i], em, bold=True)
+                s.text(left, top - 0.85 * em, look.fit(self.names[i], 0.4 * wide, em), look.curves[i], em, bold=True)
+        for i, text in () if quick else self.earlier(look.lang).items():
+            s.text(left + wide, self.boxes[i][1] - 0.85 * em, look.fit(text, 0.58 * wide, small), look.curves[1], small, "right")
         foot = self.boxes[-1][1] + self.boxes[-1][3]
         for t, text in zip(at, tick_texts(at, decimal=decimal(".", look.lang)), strict=True):
             s.text(left + (t * factor - a) / (b - a) * wide, foot + 1.1 * em, text, muted, small, "center")
         s.text(left + wide, foot + 2.6 * em, unit, muted, small, "right")
-        s.text(left, foot + 3.6 * em, look.fit(self.foot(look.lang), wide - 3 * em, small), muted, small)
+        for k, text in enumerate(foot_lines):
+            s.text(left, foot + (4.0 + 1.4 * k) * em, text, muted, small)
         if self.trigger:
             y, x = self._y(self.height(), self.source), left + -a / (b - a) * wide
             top, tall = self.boxes[self.source][1], self.boxes[self.source][3]
             if top <= y <= top + tall:
                 s.area([(left, y - 0.5 * em), (left, y + 0.5 * em), (left + 0.8 * em, y)], look.curves[self.source])
-            if left <= x <= left + wide:
+            if self.aligned and left <= x <= left + wide:
                 s.line([(x, self.boxes[0][1]), (x, foot)], muted, 1, 1.0, (2, 3))
         if panel and side is not None:
             self._panel(s, side, width - 0.8 * em, height, look)
         return s
 
-    def foot(self, lang):
-        """One line: the trigger, how many passes are laid over each other, how many samples there are."""
+    def _foot_parts(self, lang):
         parts = []
         if self.trigger:
             low, high = self.heights[self.source]
             parts.append("%s  %s %s %s" % (word("trigger", lang), self.names[self.source], "↑" if self.trigger == "rising" else "↓",
-                                           _place(self.height(), high - low, self.units[self.source], lang)))
-            parts.append(word("%s of %s laid over", lang, len(self.sweeps()), grouped(self.events().size, lang)) if self.events().size else word("none found", lang))
+                                           _place(self.height(), high - low, self.units[self.source], lang, max(abs(low), abs(high)))))
+            shown, total = len(self.sweeps()), self.events().size
+            parts.append(word("none found", lang) if not total else word("%s laid over", lang, shown) if shown == total else
+                         word("latest %s of %s", lang, shown, grouped(total, lang)))
         factor, unit = _prefix(self.rate, "Hz")
         parts.append(word("%s samples", lang, grouped(max(t.y.size for t in self.traces), lang)))
         parts.append(decimal("%.6g" % (self.rate / factor), lang) + " " + unit)
-        return "   ·   ".join(parts)
+        return parts
 
-    def rows(self, lang="en", room=None):
-        """What the panel says about the chosen line: ``[(name, value, range), ...]`` and the sentence of the operator or ''."""
-        found, unit = self.found.get(self.chosen), self.units[self.chosen]
+    def foot(self, lang):
+        """One line: the trigger, how many passes are laid over each other, how many samples there are."""
+        return _DOT.join(self._foot_parts(lang))
+
+    def _foot_lines(self, look, wide, size, most):
+        """The same in lines that fit; where only few have room, the last parts are left out as a whole."""
+        parts = self._foot_parts(look.lang)
+        key = parts, wide, size, most
+        if self._foot[0] == key:
+            return self._foot[1]
+        lines = []
+        for part in parts:
+            if lines and look.measure(lines[-1] + _DOT + part, size) <= wide:
+                lines[-1] += _DOT + part
+            else:
+                lines.append(part)
+        self._foot = key, [look.fit(line, wide, size) for line in lines[:most]]
+        return self._foot[1]
+
+    def earlier(self, lang="en"):
+        """``{line: sentence}`` for lines whose earlier passes, not drawn any more, have a peak that the drawn ones have not."""
+        out = {}
+        for i, value, time in self.unseen():
+            low, high = self.heights[i]
+            text = word("earlier: %s at %s", lang, _place(value, high - low, self.units[i], lang), _place(time, self.span[1] - self.span[0], "s", lang))
+            out[i] = out[i] + _DOT + text if i in out else text
+        return out
+
+    def rows(self, lang="en", room=None, unit=None):
+        """What the panel says about the chosen line: ``[(name, value, range), ...]`` and a sentence or ''.
+
+        The sentence is that of the operator; when it refused, that of the window. room: at most so many rows. unit: another text for the unit."""
+        found, unit = self.found.get(self.chosen), self.units[self.chosen] if unit is None else unit
         if found is None:
             return [], word("measuring", lang) if self.measuring else ""
         if "refused" in found:
-            return [], found["refused"]
+            return [], word(found["why"], lang)
+        levels = found["levels"] or [found[k] for k in ("low", "high") if found.get(k)]
+        size = max((abs(q[k]) for q in levels for k in ("value", "lower", "upper")), default=0.0)      # one prefix for all levels
         many = len(found["levels"]) > 2
-        rows = [(word(key, lang), *quantity_text(found[key], own or unit, lang)) for key, own in QUANTITIES
+        rows = [(word(key, lang), *(quantity_text(found[key], own, lang) if own else quantity_text(found[key], unit, lang, size))) for key, own in QUANTITIES
                 if found.get(key) is not None and not (many and key in ("low", "high"))]
         if many:
-            zero = self._last()
+            zero, wide = self._last(), self.span[1] - self.span[0]
             a, b = self.span[0] + zero, self.span[1] + zero
-            seen = [(i, level) for i, (start, stop, level) in enumerate(levels_in_order(found)) if stop > a and start < b]
+            seen = [part for part in levels_in_order(found) if part[1] > a and part[0] < b]
             free = len(seen) if room is None or len(seen) + len(rows) <= room else max(0, room - len(rows) - 1)
-            rows += [(word("level %s", lang, i + 1), *quantity_text(level, unit, lang)) for i, level in seen[:free]]
+            rows += [(word("level %s from %s", lang, number, _place(max(start, self.start) - zero, wide, "s", lang, steps=2)),
+                      *quantity_text(level, unit, lang, size)) for start, _stop, number, level in seen[:free]]
             if len(seen) > free:
                 rows.append((word("%s more levels", lang, len(seen) - free), "", ""))
+        elif room is not None and len(rows) > room:
+            rows = [*rows[:max(0, room - 1)], ("…", "", "")]
         return rows, "" if found["within_contract"] else found["notice"]
 
     def _panel(self, s, x, right, height, look):
+        """The values. In a low window the rows move together; then the sentence, the last rows and the places of the cursors give way."""
         em, y = look.em, 3.4 * look.em
         s.dot(x + 0.35 * em, y, 0.32 * em, look.curves[self.chosen])
         s.text(x + 1.4 * em, y, look.fit(self.names[self.chosen], right - x - 1.5 * em, 1.1 * em), look.text, 1.1 * em, bold=True)
-        y += 2.4 * em
-        note = self.rows(look.lang, 0)[1]
+        y += 2.2 * em
+        unit = look.fit(self.units[self.chosen], 4.5 * em, em)
+        middle, small = x + 13.2 * em, 0.88 * em                 # values end here, their ranges begin behind
+        room = (height - y - 0.4 * em) / em
+        rows, note = self.rows(look.lang, unit=unit)
         lines = _wrapped(note, right - x, em, look.measure)
-        most = 12
-        lines = lines if len(lines) <= most else [*lines[:most - 1], lines[most - 1] + "…"]
-        rows = self.rows(look.lang, int((height - y - (len(lines) + 9) * 1.7 * em) / (2 * em)))[0]
-        middle = x + 13.2 * em                                   # values end here, their ranges begin behind
+
+        def heights(name, value, wide):
+            first = 1.5 * (look.measure(name, em) > middle - x - look.measure(value, em) - 0.6 * em)       # the name alone in its line
+            return first, 1.5 * (look.measure(wide, small) > right - middle - 0.5 * em)
+
+        def needed(rows, lines, cursors):
+            return sum(2 + sum(heights(*r)) for r in rows) + 1.6 * len(lines) + 0.3 * bool(lines) + (1.8 * cursors + 1.2 if cursors else 0)
+        cursors, least = 3 * (bool(self.times) + bool(self.levels)), 0.72
+        if least * needed(rows, lines, cursors) > room and len(lines) > 3:
+            lines = [*lines[:2], Cut(_ended(lines[2], right - x, em, look.measure), note)]
+        self.short = least * needed(rows[:3], lines, cursors) > room       # only the differences of the cursors
+        cursors = cursors // 3 if self.short else cursors
+        if least * needed(rows, lines, cursors) > room:
+            count = len(rows)
+            while count > 1 and least * needed(rows, lines, cursors) > room:
+                count -= 1
+                rows = self.rows(look.lang, count, unit)[0]
+        pitch = min(1.0, max(least, room / max(0.1, needed(rows, lines, cursors)))) * em
         for name, value, wide in rows:
-            both = look.measure(wide, 0.88 * em) > right - middle - 0.5 * em
-            s.text(x, y, look.fit(name, middle - x - look.measure(value, em) - 0.6 * em, em), look.muted, em)
+            first, last = heights(name, value, wide)
+            s.text(x, y, look.fit(name, right - x if first else middle - x - look.measure(value, em) - 0.6 * em, em), look.muted, em)
+            y += first * pitch
             s.text(middle, y, value, look.text, em, "right")
-            if both:                                             # "lower – upper" is wider: it gets its own line
-                y += 1.5 * em
-                s.text(middle, y, wide, look.muted, 0.88 * em, "right")
+            y += last * pitch
+            if last:                                             # "lower – upper" is wider: it gets its own line
+                s.text(middle, y, look.fit(wide, middle - x, small), look.muted, small, "right")
             else:
-                s.text(middle + 0.6 * em, y, wide, look.muted, 0.88 * em)
-            y += 2 * em
+                s.text(middle + 0.6 * em, y, wide, look.muted, small)
+            y += 2 * pitch
         if lines:
-            y += 0.3 * em
+            y += 0.3 * pitch
             waiting = self.chosen not in self.found
             for text in lines:
                 s.text(x, y, text, look.muted if waiting else look.curves[1], em)
-                y += 1.6 * em
-        self.panel_end = x, y + 0.6 * em, middle, right
+                y += 1.6 * pitch
+        self.panel_end = x, y + 0.2 * pitch, middle, right, pitch, unit
 
     def draw_over(self, width, height, look, panel=True):
         """The cursors and their values; drawn above the rest, so that moving them does not touch the lines."""
@@ -680,7 +923,7 @@ class Scope:
             if a <= t <= b:
                 x = left + (t - a) / (b - a) * wide
                 s.line([(x, top), (x, foot)], ink, 1, 0.85, (5, 4))
-                s.text(x, top - 0.9 * em, name, ink, small, "center", True)
+                s.text(x, top - 2.3 * em, name, ink, small, "center", True)
         low, high = self.heights[self.chosen]
         for name, v in zip("12", self.levels or ()):
             if low <= v <= high:
@@ -688,23 +931,24 @@ class Scope:
                 s.line([(left, y), (left + wide, y)], ink, 1, 0.7, (2, 3))
                 s.text(left + wide + 0.6 * em, y, name, ink, small, "left", True)
         if panel and width - left - wide > 5 * em and (self.times or self.levels):
-            x, y, middle, right = self.panel_end
-            s.line([(x, y - 0.8 * em), (right, y - 0.8 * em)], look.line, 1)
-            y += 0.6 * em
-            for name, value in self.cursor_rows(look.lang):
+            x, y, middle, right, pitch, unit = self.panel_end
+            s.line([(x, y - 0.4 * pitch), (right, y - 0.4 * pitch)], look.line, 1)
+            y += 0.7 * pitch
+            for name, value in self.cursor_rows(look.lang, unit)[2 if self.short else 0::3 if self.short else 1]:
                 s.text(x, y, name, look.muted, em)
                 s.text(middle, y, value, look.text, em, "right")
-                y += 1.8 * em
+                y += 1.8 * pitch
         return s
 
-    def cursor_rows(self, lang="en"):
+    def cursor_rows(self, lang="en", unit=None):
         """``[("A", place), ("B", place), ("B − A", difference), ...]``."""
         rows = []
         low, high = self.heights[self.chosen]
-        for pair, names, span, unit in ((self.times, "AB", self.span[1] - self.span[0], "s"), (self.levels, "12", high - low, self.units[self.chosen])):
+        unit = self.units[self.chosen] if unit is None else unit
+        for pair, names, span, own, size in ((self.times, "AB", self.span[1] - self.span[0], "s", None), (self.levels, "12", high - low, unit, max(abs(low), abs(high)))):
             if pair:
-                rows += [(names[0], _place(pair[0], span, unit, lang)), (names[1], _place(pair[1], span, unit, lang)),
-                         ("%s − %s" % (names[1], names[0]), _place(pair[1] - pair[0], span, unit, lang))]
+                rows += [(names[0], _place(pair[0], span, own, lang, size)), (names[1], _place(pair[1], span, own, lang, size)),
+                         ("%s − %s" % (names[1], names[0]), _place(pair[1] - pair[0], span, own, lang, size))]
         return rows
 
     def scene(self, width, height, look, fine=1.0):
@@ -723,17 +967,17 @@ class Scope:
                 rows.append((key, q["value"], q["lower"], q["upper"], own or unit))
         if len(found.get("levels") or ()) > 2:
             rows = [r for r in rows if r[0] not in ("low", "high")]
-            rows += [("level %d" % (i + 1), q["value"], q["lower"], q["upper"], unit) for i, (_a, _b, q) in enumerate(levels_in_order(found))]
+            rows += [("level %d from %r s" % (k, float(max(a, self.start))), q["value"], q["lower"], q["upper"], unit) for a, _b, k, q in levels_in_order(found)]
         for pair, names, own in ((self.times, "AB", "s"), (self.levels, "12", unit)):
             if pair:
                 rows += [("cursor " + names[0], pair[0], "", "", own), ("cursor " + names[1], pair[1], "", "", own),
                          ("%s - %s" % (names[1], names[0]), pair[1] - pair[0], "", "", own)]
         return rows
 
-    def text(self):
-        """The table with tabs, for a spreadsheet; the sentence of the operator stands in the last line."""
+    def text(self, lang="en"):
+        """The table with tabs, for a spreadsheet; the sentence of the panel stands in the last line."""
         found = self.found.get(self.chosen) or {}
-        note = found.get("refused") or ("" if found.get("within_contract", True) else found["notice"])
+        note = self.rows(lang)[1] if found else ""
         lines = ["%s\tvalue\tlower\tupper\tunit" % self.names[self.chosen], *("\t".join(v if isinstance(v, str) else repr(float(v)) for v in row) for row in self.table())]
         return "\n".join(lines + [note] * bool(note)) + "\n"
 
@@ -778,6 +1022,14 @@ class Scope:
 def dark_look(lang="en", em=13.0, measure_text=None):
     """The colours of the window: always the dark ones, whatever the theme of the other windows."""
     return Look(True, lang, em, measure_text)
+
+
+def _ended(line, wide, size, measure):
+    """The line with "…" behind it, shortened until both fit."""
+    line = line.rstrip("。. ")
+    while line and measure(line + "…", size) > wide:
+        line = line[:-1].rstrip("。. ")
+    return line + "…"
 
 
 def _wrapped(text, wide, size, measure_text):

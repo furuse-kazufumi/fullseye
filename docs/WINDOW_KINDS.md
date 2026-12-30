@@ -53,9 +53,12 @@ side counts the lines), a `.npy` or a `.wav` file. Only arrays and files are rea
 | trigger: passes laid over each other, the latest is the brightest | T, drag the small triangle | `trigger rising 2.5`, `trigger off` |
 | cursors for time and level, with their difference | V, H, drag | `cursors 0.001 0.002`, `levels 0 5`, `cursors off` |
 
-At most 8 passes are laid over each other, the latest ones; the line at the foot says how many there are. After a trigger the signal must go back by 5 % of its span
-before the next one counts. Where a pixel holds many samples its lowest and highest are drawn, so a peak of one sample stays. The values, their bounds and the
-sentence below them are those of `waveform_edges` for the whole line; levels are listed for the visible time. `.png` and `.svg` save what is seen, `.csv` the values.
+At most 8 passes are laid over each other, the latest ones; the line at the foot says how many there are, and a peak in an
+earlier pass, not drawn any more, is told above the line. After a trigger the signal must go back by 6 times its noise, at most half of the way to where it usually is on
+that side, before the next one counts; ringing and strong noise are looked at once more, so that an even row stays even. A height that the line never passes leaves the
+record as it is, not aligned, and the foot says so. Another record in the same window keeps what you have set as long as the line can be seen in it. Where a pixel holds many samples its lowest and highest are drawn, so a peak of one sample stays. The values, their bounds and the
+sentence below them are those of `waveform_edges` for the whole line; levels are listed for the visible time, equal
+heights with the same number and the time where each begins. Units such as V, A, Hz and s take a prefix (nA, kV), any other text stays as you wrote it. `.png` and `.svg` save what is seen, `.csv` the values.
 
 ## Add a kind
 

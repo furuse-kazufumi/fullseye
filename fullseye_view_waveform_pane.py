@@ -88,7 +88,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             ratio = self.devicePixelRatioF()
             key = self.width(), self.height(), ratio, self.font().toString()
             if self.still is None or self.still_for != key:
-                self.scene = self.pane.scope.draw(self.width(), self.height(), self.look(), fine=ratio)
+                self.scene = self.pane.scope.draw(self.width(), self.height(), self.look(), fine=ratio, quick=self.pane.moving.isActive())
                 self.still = QtGui.QPixmap(round(self.width() * ratio), round(self.height() * ratio))
                 self.still.setDevicePixelRatio(ratio)
                 with QtGui.QPainter(self.still) as painter:
@@ -121,6 +121,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return
             if scope.grip is not None:
                 if scope.drag(at.x(), at.y()):
+                    self.pane.moves()
                     self.still = None
                 self.update()
                 return
@@ -150,6 +151,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         scope.zoom_height(factor, channel, scope.value_at(at.y(), channel))
                 else:
                     scope.zoom(factor, min(max(scope.time_at(at.x()), scope.span[0]), scope.span[1]))
+                self.pane.moves()
                 self.pane.changed()
             event.accept()
 
@@ -194,6 +196,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             layout.addWidget(self.canvas)
             self.setFocusProxy(self.canvas)
             self.measured.connect(self._take)
+            self.moving = QtCore.QTimer(self)                    # runs while a hand moves the picture; what takes longer is drawn after it
+            self.moving.setSingleShot(True)
+            self.moving.setInterval(150)
+            self.moving.timeout.connect(self._rest)
             self.actions_by_name = {}
             for name, text, run, keys in (
                     ("trigger", "Trigger", self.next_trigger, "T"), ("times", "Time cursors", lambda: self._cursors("times"), "V"),
@@ -253,6 +259,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.scope is not None:                           # another line, or another record, may wait by now
                 self.changed()
 
+        def moves(self):
+            """The picture is being moved: if there are earlier passes to look at, they wait until it rests."""
+            if self.scope is not None and self.scope.aligned:
+                self.moving.start()
+
+        def _rest(self):
+            self.canvas.still = None
+            self.canvas.update()
+
         def next_trigger(self):
             if self.scope is not None:
                 order = (None, "rising", "falling")
@@ -284,12 +299,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
         # -- what every pane offers ----------------------------------------------------- #
         def set_content(self, item, serial, keep=True):
             new, old = Scope(item), self.scope
-            if keep and old is not None and new.names == old.names and (new.rate, new.start, new.end) == (old.rate, old.start, old.end):
-                new.chosen, new.times, new.levels, new.heights = old.chosen, old.times, old.levels, old.heights
-                if not item["meta"]["trigger"]:
-                    new.trigger, new.source, new.level = old.trigger, old.source, old.height() if old.trigger else None
-                    new.span = old.span
+            if keep and old is not None and new.names == old.names:
+                new.take_over(old)
             self.scope, self.serial = new, serial
+            self.moves()                                         # the lines first, the look at the earlier passes after them
             self.changed()
 
         def describe(self):
@@ -414,7 +427,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
             if what == "values" and self.scope.chosen not in self.scope.found:
                 raise ValueError(word("measuring", self.lang))
-            text, image, png = self.scope.text(), None, QtCore.QBuffer()
+            text, image, png = self.scope.text(self.lang), None, QtCore.QBuffer()
             if what == "picture":
                 image = self.image(2.0)
                 png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
@@ -447,12 +460,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 if self.scope.chosen not in self.scope.found:
                     raise ValueError(word("measuring", self.lang))
                 with open(path, "w", encoding="utf-8-sig", newline="") as f:
-                    csv.writer(f).writerows(line.split("\t") for line in self.scope.text().splitlines())
+                    csv.writer(f).writerows(line.split("\t") for line in self.scope.text(self.lang).splitlines())
             else:
                 raise ValueError("a waveform is saved as .png, .svg or .csv, not %r" % str(path))
 
         def release(self):
             """The window closes."""
+            self.moving.stop()
             self.scope = self.canvas.still = None
 
         # -- for the window ------------------------------------------------------------- #

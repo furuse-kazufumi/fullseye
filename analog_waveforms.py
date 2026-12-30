@@ -561,11 +561,11 @@ def _wave_notice(conditions, count_range, within):
     shelf = conditions["shelf"]
     if (conditions["two_levels"]["value"] == 3 and shelf["value"] >= _MIN_FLAT_SAMPLES
             and not shelf["ambiguous_with_slow_edge"]):
-        detail = msg("The record has three levels. Use the reported levels and signed edges.")
+        detail = msg("The record has three levels. Read the value of each level.")
         return f"{prefix} {detail}"
     if (conditions["two_levels"]["value"] in (4, 5) and shelf["value"] >= _MIN_FLAT_SAMPLES
             and not shelf["ambiguous_with_slow_edge"]):
-        detail = msg("The record has {levels} levels. Use the reported levels and signed edges.",
+        detail = msg("The record has {levels} levels. Read the value of each level.",
                      levels=conditions["two_levels"]["value"])
         return f"{prefix} {detail}"
     for key, template in _CONDITION_NOTICES.items():
@@ -859,8 +859,9 @@ def _level_result(t, y, clipped, dwells, penalty, code):
         edges.append(dict(direction="rise" if step > 0 else "fall", time=time,
                           crossing=dict(value=time, lower=float(t[a]), upper=float(t[b])),
                           from_level=before, to_level=after, change=change))
+    order = np.unique([d.state for d in dwells], return_inverse=True)[1]
     return dict(levels=levels, edges=edges, transitions=len(edges), levels_seen=len({d.state for d in dwells}),
-                evidence=dict(dwells=evidence, penalty=penalty))
+                level_numbers=[int(i) + 1 for i in order], evidence=dict(dwells=evidence, penalty=penalty))
 
 
 def _level_only(t, y, clipped, dwells, certain, penalty, code, noise):
@@ -1267,6 +1268,7 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     An aliased repeat can give samples_per_period and minimum_sample_rate_hz as acquisition guidance.
     The pulse presence test has a 1% false-alarm bound for independent Gaussian white noise.
     A record without two supported levels can raise ValueError.
+    With more than two levels, level_numbers gives equal heights in levels the same number, from the lowest.
     An intermediate shelf shorter than 6 samples, or a third level closer than 8% of the step to a
     neighboring level, may be measured as two levels without a notice.
 
@@ -1285,7 +1287,8 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05,
     未取得の量は unavailable に示す。行き過ぎ・行き不足と整定は暫定値で、repeatability に各事象を残す。
     未解像の反復では samples_per_period と minimum_sample_rate_hz を取得の目安にできる。
     独立なガウス白色雑音でパルス検定の誤報上限は1%。二つのレベルを支持する証拠がなければ ValueError を返すことがある。
-    6標本未満の中間の棚と、隣のレベルとの差が段差の8%未満の第三のレベルは、知らせが出ないまま2段として測ることがある。
+    三つ以上のレベルでは、level_numbers が levels の同じ高さに同じ番号(低い方から 1)を付ける。
+    6標本未満の中間の棚と、隣のレベルとの差が段差の8%未満の第三のレベルは、知らせが出ないまま2つのレベルとして測ることがある。
     """
     t, y = _pairs(pairs, "waveform_edges")
     steps = _axis_steps(t, "waveform_edges")

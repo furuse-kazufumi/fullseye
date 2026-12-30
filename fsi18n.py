@@ -25,12 +25,16 @@ Studio の UI 対訳(studio_assets/i18n.json)とは**別レイヤ**: こちら�
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import os
 from pathlib import Path
 
 _BUILTIN_DIR = Path(__file__).resolve().parent / "fullseye" / "i18n"
 _lang: str | None = None                 # None = follow the environment
+#: The language inside of :func:`_spoken`; other threads do not see it. / _spoken の中だけの言語。他のスレッドには見えない。
+_here: contextvars.ContextVar[str | None] = contextvars.ContextVar("fullseye_language", default=None)
 _tables: dict[str, dict[str, str]] = {}  # lang -> {english template: translation}
 _loaded: set[str] = set()
 
@@ -38,6 +42,9 @@ _loaded: set[str] = set()
 def get_language() -> str:
     """現在の言語コード(set_language > FULLSEYE_LANG > 'en')。
     Current language code (set_language > FULLSEYE_LANG env > 'en')."""
+    here = _here.get()
+    if here is not None:
+        return here
     if _lang is not None:
         return _lang
     # set_language と同じ正規化(FULLSEYE_LANG=JA でも ja.json に届くように)
@@ -51,6 +58,16 @@ def set_language(lang: str | None) -> None:
     global _lang
     _lang = None if lang is None else str(lang).strip().lower()
     _loaded.discard(_lang)               # allow a table added after a previous miss
+
+
+@contextlib.contextmanager
+def _spoken(lang: str):
+    """Messages made inside of the block, in this thread only, are in *lang*. / このブロックの、このスレッドの文だけを *lang* で出す。"""
+    token = _here.set(str(lang).strip().lower())
+    try:
+        yield
+    finally:
+        _here.reset(token)
 
 
 def register(lang: str, mapping: dict) -> None:
