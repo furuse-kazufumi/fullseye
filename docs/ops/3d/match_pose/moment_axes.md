@@ -29,10 +29,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 - 固有ベクトルの符号は任意で、``axes`` は左手系(det=−1)になり得る(``match_pca`` は第 3 軸を
 反転して右手系にしている)。
 - ``weights`` は長さ N の有限・非負配列。0 の重みは許される。
-  総和 0 なら知らせを出して従来の NaN を返す。
+  総和 0 は 0 除算で NaN(例外は出ない)という既存契約を保つ。
   点数 0 は明示的に ValueError。
-- 主軸長を区別できない(球など)ときは軸の向きが不定なので知らせを出す。
-  Zero total weight or unresolved principal directions trigger a warning.
+- 主軸が縮退(球など)なら軸の向きは不定。
 後段: ``match_pca``、``obb``(有向 bbox)、正準姿勢への回転。
 
 空の入力(``points`` が 0 要素)は ValueError。

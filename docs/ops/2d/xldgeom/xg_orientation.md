@@ -45,10 +45,8 @@ A line turned theta counter-clockwise on screen returns ``(180 - theta) / 180``
 (a line through (0, 0) and (10, 10) — down-right on screen — returns 0.25). This
 is the opposite sense to HALCON (``orientation_points_xld`` / ``orientation_xld``
 / ``orientation_region`` measure counter-clockwise on screen, "mathematically
-positive"); ``orientation_xld`` and ``orientation_region`` here follow HALCON.
-A sampled angle can be returned with a warning if the direction is unresolved.
-Fewer than two points return a zero placeholder with a warning.
-主軸を区別できないときは計測角に知らせを添える。二点未満では代わりに 0 を返す。
+positive"); ``orientation_xld`` and ``orientation_region`` here follow HALCON, so
+``xg_orientation = (1 - orientation_xld) mod 1`` on the same contour.
 
 Discontinuity (inherent, documented): a line orientation lives on a circle of
 180 degrees, and this op unrolls it to [0, 1), so the wrap sits at HORIZONTAL —

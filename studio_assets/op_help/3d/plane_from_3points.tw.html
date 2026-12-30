@@ -7,7 +7,6 @@
 <p>3 點 → 平面(通過點, 單位法線)。三個座標即可確定平面(2D/3D 通用)。</p>
 <p>回傳值 <code style="color:#22d3bf">(a, n)</code>: <code style="color:#22d3bf">a</code> 為第 1 個點,<code style="color:#22d3bf">n</code> 為 <code style="color:#22d3bf">n = (b−a)×(c−a)</code> 單位化後的結果(方向為 a→b→c 的右手螺旋)。參數為數值的 2 或 3 維向量(其他情況或維度混用則 ValueError)。3 點共線時 <code style="color:#22d3bf">n</code> 以零向量原樣回傳(不拋例外)。傳入 2 維點時 <code style="color:#22d3bf">np.cross</code> 回傳純量(帶正負號面積的 2 倍),因此 <code style="color:#22d3bf">n</code> 不是向量而是 ±1 的純量。在 2-D 中需要直線的法線時,請將 <code style="color:#22d3bf">line_from_2points</code> 的方向旋轉 90° 後使用。</p>
 <p>後續: 將此 <code style="color:#22d3bf">(a, n)</code> 傳給 <code style="color:#22d3bf">distance_point_plane</code> / <code style="color:#22d3bf">intersect_line_plane</code> / <code style="color:#22d3bf">intersect_planes</code> / <code style="color:#22d3bf">angle_between_planes</code>。從點雲則用 <code style="color:#22d3bf">fit_plane_3d</code>。</p>
-<p>此時會發出警告並回傳原有佔位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

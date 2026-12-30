@@ -26,8 +26,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 範囲は ``[0, 1]`` に固定する。範囲の外の画素があると ValueError(``np.histogram`` は外の値を
 黙って捨て、8 bit の画像を渡すとほぼ空の表が返るため)。
 空の入力(``image`` が 0 要素)は ValueError。
-空の領域では相対度数を求められないため知らせを出す。
-An empty region triggers a warning for the undefined relative frequencies.
 
 ## 詳しい使い方ガイド
 

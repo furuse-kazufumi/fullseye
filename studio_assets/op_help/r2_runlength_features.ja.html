@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>region → 特徴量: 水平方向の前景ランの平均長。</p>
 <p>前景マスク(<code style="color:#22d3bf">&gt; 0.5</code>)の各行を左から走査し、連続する前景画素の並び(水平ラン)の長さをすべて集めて、その平均(画素数)を 1 つのスカラーで返す。行ごとにゼロ埋めした行の差分でランの開始/終了を検出する。<code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
-<p>返り値は <code style="color:#22d3bf">numpy.float64</code>。前景が無ければ知らせを出して 0.0。単位は画素で、画像サイズで正規化しない(同じ形状でも解像度が 2 倍なら値も 2 倍になる)。垂直方向のランは数えない(縦縞と横縞で値が大きく変わる、向きに依存する特徴量)。細い横線が多い領域では値が大きく、点状ノイズが多いと 1 に近づく。ラン長の分散やエントロピーは <code style="color:#22d3bf">r3_runlength_distribution</code>、短いランの除去は <code style="color:#22d3bf">r3_eliminate_runs</code>。特徴量なので後段に画像 op は繋げない。An empty region has no mean run length. It returns zero with a warning.</p>
+<p>返り値は <code style="color:#22d3bf">numpy.float64</code>。前景が無ければ 0.0。単位は画素で、画像サイズで正規化しない(同じ形状でも解像度が 2 倍なら値も 2 倍になる)。垂直方向のランは数えない(縦縞と横縞で値が大きく変わる、向きに依存する特徴量)。細い横線が多い領域では値が大きく、点状ノイズが多いと 1 に近づく。ラン長の分散やエントロピーは <code style="color:#22d3bf">r3_runlength_distribution</code>、短いランの除去は <code style="color:#22d3bf">r3_eliminate_runs</code>。特徴量なので後段に画像 op は繋げない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

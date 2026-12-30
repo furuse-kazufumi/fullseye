@@ -46,9 +46,6 @@ Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 �
 ほぼ直線上の点群では最小ノルム解の半径が非常に大きくなり、残差は小さく出る(直線が「大きな円」に見える)。
 円らしさの判定には ``hx_regress_contours`` と併用して直線を除く。包含円の半径は ``hx_smallest_circle_xld``。
 
-There are fewer than three contour points. The legacy placeholder comes with a warning.
-輪郭点が三つ未満です。知らせを出して従来の値を返す。
-
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

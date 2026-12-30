@@ -15,7 +15,6 @@
 <p>★2026-09-26 तक यह <b>axis-parallel</b> bounding rectangle के साथ अनुपात (<code style="color:#22d3bf">skimage</code> का <code style="color:#22d3bf">extent</code>) था। यह दिशा को नहीं देखता था, इसलिए <b>उसी rectangle को केवल 30 degree घुमाने पर 1.000 गिरकर 0.359 हो जाता था</b> (HALCON 0.998 पर ही रहता है)। <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>।</p>
 <p>★square या circle जैसे आकारों में, जिनकी दिशा 2nd-order moments से तय नहीं होती, &quot;समान moments वाले rectangle&quot; उतने ही होते हैं जितनी दिशाएँ, और परिभाषा दिशा तय नहीं करती। यहाँ वह दिशा चुनी जाती है जिसमें overlap अधिकतम हो -- किसी भी मनमानी दिशा में लागू करने पर square का मान 0.651 आता है, जो HALCON के &quot;rectangle के लिए 1&quot; से मेल नहीं खाता। HALCON भी स्पष्ट लिखता है कि ऐसे आकारों में यह अधिकतम 10% कम आँकता है।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
-<p>खाली क्षेत्र पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

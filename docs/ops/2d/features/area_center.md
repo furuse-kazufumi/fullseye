@@ -49,8 +49,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 Raises:
     FsValueError: NaN / inf を含む画像。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
-
 **同じ語幹の別の op**: `xg_area_center` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 
 ## 詳しい使い方ガイド

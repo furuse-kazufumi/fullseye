@@ -15,7 +15,6 @@
 <p>★Bis 2026-09-26 wurde bei <code style="color:#22d3bf">min(1, ...)</code> gekappt -- bei langgestreckten Formen (Breite 4, Länge 80 oder mehr) kam <b>überall 1.0</b> heraus, also dieselbe Zahl für verschiedene Formen. Der Wertebereich [0,1] ist nicht Teil des feature-Vertrags (<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>).</p>
 <p>moments_region_2nd_invar ist ein veralteter Alias dieses op, liefert denselben Wert, l?st DeprecationWarning aus und wird in 2.0 entfernt. Die HALCON-Operatoren haben f?nf und drei Werte. docs/KNOWN_ISSUES.md ?52.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
-<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
 <p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>
 <p>für das größte zusammenhängende Stück in v</p>
 <p>η = <code style="color:#22d3bf">return</code> · μ_20 = <code style="color:#22d3bf">central_moment(v, 2, 0)</code> [px^4] · μ_02 = <code style="color:#22d3bf">central_moment(v, 0, 2)</code> [px^4] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

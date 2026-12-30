@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there are fewer than 3 points (indistinguishable from a perfect circle). If the value under the radius square root is negative, the radius is treated as 0.</p>
 <p>The algebraic method does not minimise geometric distance, so the radius is biased for short arcs (narrow angular range) and for outliers. For nearly collinear points the minimum-norm solution gives a very large radius and a small residual (a line looks like &quot;a large circle&quot;). To judge circularity, combine with <code style="color:#22d3bf">hx_regress_contours</code> to exclude lines. The radius of the enclosing circle is <code style="color:#22d3bf">hx_smallest_circle_xld</code>.</p>
-<p>An empty contour or too few points returns the legacy placeholder with a warning. Collinear points also trigger a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

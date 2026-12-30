@@ -47,8 +47,6 @@ coordinate axes.）が返す 3 値のうち **Ratio と同じ量**(Height と Wi
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
-
 $$r = \frac{h}{w}$$
 
 v の中で一番大きいひと続きの塊についての値

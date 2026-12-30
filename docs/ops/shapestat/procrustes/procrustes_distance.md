@@ -24,11 +24,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 ``normalize=True``(既定)は *target* の重心距離 RMS で割った**無次元**の値。
 形どうしを大きさに依らず比べるならこちら。生の距離が要るなら False。
 
-
-Unnormalized distance uses the input coordinate units.
-A target with no spread returns zero with a warning if normalization is requested.
-正規化を要求し、比較対象に広がりがない場合は知らせを出して 0 を返す。
-
 ## 詳しい使い方ガイド
 
 - [shape_statistics ファミリ ガイド](../guides/shape_statistics.md)

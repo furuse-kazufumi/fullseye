@@ -35,8 +35,7 @@ Total-least-squares line residual RMS = sqrt(minor covariance eigenvalue).
 
 The perpendicular (orthogonal-regression) residual variance of a point set
 equals its smallest covariance eigenvalue; its square root is the RMS
-perpendicular distance to the best-fit line in pixels. Fewer than two points
-return 0 with a warning. / 単位は画素。二点未満では知らせを出し 0 を返す。
+perpendicular distance to the best-fit line.
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `hx_regress_contours` 1。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

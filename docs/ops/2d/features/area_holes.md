@@ -39,8 +39,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
-
 $$r = \frac{A_{f} - A}{A_{f}}$$
 
 v の中で一番大きいひと続きの塊についての値

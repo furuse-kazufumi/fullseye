@@ -19,7 +19,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → column of the query point (0 to 1).</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if the contours have no points (indistinguishable from the point lying on a contour).</p>
 <p>The distance is to the vertices, not to the segments, so for contours with coarse point spacing it comes out larger than the true distance by up to about &quot;half the point spacing&quot;. For fine contours (<code style="color:#22d3bf">edges_sub_pix</code> with 1-pixel steps) it almost matches. The distance to a region is <code style="color:#22d3bf">hx_distance_pr</code>, the distance from a horizontal line <code style="color:#22d3bf">hx_distance_sc</code>, and selecting the contours containing a point <code style="color:#22d3bf">hx_select_xld_point</code>.</p>
-<p>An empty contour or too few points returns the legacy placeholder with a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

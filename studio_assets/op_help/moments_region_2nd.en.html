@@ -15,7 +15,6 @@
 <p>★Until 2026-09-26 it levelled off at <code style="color:#22d3bf">min(1, ...)</code> -- for elongated shapes (width 4, length 80 or more) it became <b>all 1.0</b>, returning the same number for different shapes. The range [0,1] is not part of the feature contract (<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>).</p>
 <p>moments_region_2nd_invar is this op&#x27;s deprecated alias, returns the same value, emits DeprecationWarning, and is removed in 2.0. HALCON&#x27;s operators have five and three values. docs/KNOWN_ISSUES.md ?52.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
-<p>An empty region returns the legacy placeholder with a warning.</p>
 <p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>
 <p>of the largest connected piece in v</p>
 <p>η = <code style="color:#22d3bf">return</code> · μ_20 = <code style="color:#22d3bf">central_moment(v, 2, 0)</code> [px^4] · μ_02 = <code style="color:#22d3bf">central_moment(v, 0, 2)</code> [px^4] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

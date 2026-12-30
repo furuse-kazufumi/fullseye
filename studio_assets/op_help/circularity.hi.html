@@ -14,7 +14,6 @@
 <p>Circularity <code style="color:#22d3bf">min(1, area / (pi * max^2))</code>। <code style="color:#22d3bf">max</code> <b>centroid से contour pixels तक की अधिकतम दूरी</b> है; वृत्त के लिए 1, और लंबे पतले shape या बड़े उभार/छेद जितने ज़्यादा, उतना छोटा। कई connected components हों तो केवल सबसे बड़े क्षेत्रफल वाले का मूल्यांकन होता है। HALCON के <code style="color:#22d3bf">circularity</code> (Shape factor for the circularity (similarity to a circle) of a region.) <b>वाला ही सूत्र</b> है।</p>
 <p>★2026-09-26 तक यह isoperimetric ratio <code style="color:#22d3bf">4π·area/perimeter²</code> लौटाता था, जो <b>एक अलग मात्रा</b> है। नाम HALCON से लिया गया था लेकिन संख्या अलग थी, इसलिए जिन लोगों ने HALCON की recipe यहाँ लाई, उन्हें उसी threshold पर अलग निर्णय मिलते थे (square पर 0.826 बनाम 0.670, <b>क्रम तक बदल जाता है</b>)। <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>।</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
-<p>खाली क्षेत्र पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।</p>
 <p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
 <p>v के सबसे बड़े जुड़े हुए टुकड़े का मान</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>

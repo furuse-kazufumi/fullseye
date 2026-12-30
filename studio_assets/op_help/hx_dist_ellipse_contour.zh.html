@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 点少于 4 个时为 0.0。特征值以 <code style="color:#22d3bf">1e-9</code> 从下方 clip。</p>
 <p>注意: 值不是像素距离,而是在椭圆归一化坐标中的差(无量纲)。另外半轴 2σ 是适合“均匀填充的椭圆”的值, 对只有边界的点集 <code style="color:#22d3bf">σ = 半轴/sqrt(2)</code>,因此即使是完美的椭圆轮廓也不为 0,会带有约 0.29 的偏置(实测 0.2938)。作为比较用的相对指标使用,不要用绝对值来判定“是否为椭圆”。最大值版是 <code style="color:#22d3bf">hx_dist_ellipse_points</code>, 轴比见 <code style="color:#22d3bf">hx_fit_ellipse_contour</code>。</p>
-<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 短轴为零或无法分辨时会发出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

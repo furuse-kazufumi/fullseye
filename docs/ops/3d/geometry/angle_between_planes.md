@@ -23,8 +23,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 法線同士の角 ``arccos(|n̂1·n̂2|)`` を度で返す(float)。絶対値を取るので **[0, 90]** の鋭角側
 (法線の向きに依らない。鈍角側が要るなら ``180 −``)。0 = 平行、90 = 直交。``n1``, ``n2`` は
-数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零法線なら知らせを出して 90 を返す。
-A zero normal triggers a warning and returns 90 degrees.
+数値の 2 または 3 ベクトル(長さは問わない)、次元の混在は ValueError。零ベクトルは 90 が返る。
 用途: ``fit_plane_3d`` / ``hough_plane_3d`` で取った 2 面の平行度・直角度、``intersect_planes``
 の前の平行判定。
 

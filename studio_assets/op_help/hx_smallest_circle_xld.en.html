@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there is not even 1 point (indistinguishable from a valid value of 0).</p>
 <p>Even with multiple contours, they are enclosed by 1 circle (not per contour). The normalisation uses the image&#x27;s longer side, so even the same shape gives a different value when the image size changes. To measure circularity, use <code style="color:#22d3bf">hx_fit_circle_contour</code> (residual) or <code style="color:#22d3bf">circularity_xld</code>. The exact solution for regions is <code style="color:#22d3bf">r2_smallest_circle</code>.</p>
-<p>An empty contour or too few points returns the legacy placeholder with a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

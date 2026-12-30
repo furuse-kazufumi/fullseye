@@ -14,7 +14,6 @@
 <p>region → 特徵量:水平前景遊程的平均長度。</p>
 <p>從左向右掃描前景遮罩(<code style="color:#22d3bf">&gt; 0.5</code>)的每一列，收集連續前景像素序列(水平游程)的全部長度，並以 1 個純量傳回其平均值(像素數)。透過對每列做零填充後的列差分來偵測游程的開始/結束。<code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p>回傳值為 <code style="color:#22d3bf">numpy.float64</code>。沒有前景時為 0.0。單位是像素，不依影像尺寸正規化(同一形狀若解析度為 2 倍，值也為 2 倍)。不統計垂直方向的游程(縱條紋與橫條紋的值差別很大，是依賴方向的特徵量)。細橫線多的區域值較大，點狀雜訊多時接近 1。游程長度的變異數與熵見 <code style="color:#22d3bf">r3_runlength_distribution</code>，去除短游程見 <code style="color:#22d3bf">r3_eliminate_runs</code>。由於是特徵量，後級不接影像 op。</p>
-<p>空區域會發出警告並回傳原有佔位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

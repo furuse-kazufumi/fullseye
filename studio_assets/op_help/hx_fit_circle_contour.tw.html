@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 點少於 3 個時為 0.0(與完美的圓無法區分)。半徑根號內為負時按半徑 0 處理。</p>
 <p>代數法並不是最小化幾何距離,因此對圓弧短(角度範圍窄)的點集或離群值,半徑會有偏差。對幾乎共線的點集,最小範數解的半徑會非常大,殘差則偏小(直線看起來像「大圓」)。判斷是否像圓時,與 <code style="color:#22d3bf">hx_regress_contours</code> 併用以排除直線。包含圓的半徑見 <code style="color:#22d3bf">hx_smallest_circle_xld</code>。</p>
-<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 點共線時也會發出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

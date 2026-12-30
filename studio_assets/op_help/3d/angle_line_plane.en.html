@@ -7,7 +7,6 @@
 <p>The angle between a line (direction d) and a plane (normal n), in degrees.</p>
 <p>Returns <code style="color:#22d3bf">90 − arccos(|d̂·n̂|)</code> in degrees (float). The value is in <b>[0, 90]</b>; 0 = the line is parallel to the plane, 90 = perpendicular. <code style="color:#22d3bf">d</code>, <code style="color:#22d3bf">n</code> are numeric 2- or 3-vectors (length does not matter); mixed dimensions raise ValueError. A zero vector returns 0.</p>
 <p>Uses: perpendicularity of a hole axis to a datum plane, the parallel check before <code style="color:#22d3bf">intersect_line_plane</code> (near 0 the intersection flies far away).</p>
-<p>This case returns the legacy placeholder with a warning.</p>
 <p><code class="formula">\varphi = \arcsin \frac{\left| s \right|}{a b}</code></p>
 <p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(d, n)</code> · a = <code style="color:#22d3bf">norm(d)</code> · b = <code style="color:#22d3bf">norm(n)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

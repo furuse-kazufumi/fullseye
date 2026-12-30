@@ -13,7 +13,6 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>볼록성 <code style="color:#22d3bf">면적 / 볼록 껍질 면적</code>(1에 가까울수록 볼록한 형상에 가깝다). <code style="color:#22d3bf">skimage.measure.regionprops</code>의 <code style="color:#22d3bf">area</code>와 <code style="color:#22d3bf">area_convex</code>의 비율. HALCON의 <code style="color:#22d3bf">convexity</code>(Shape factor for the convexity of a region.)에 해당.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
-<p>빈 영역에는 경고를 내고 기존 대체값을 반환합니다.</p>
 <p><code class="formula">C = \frac{A}{A_{c}}</code></p>
 <p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · A_c = <code style="color:#22d3bf">hull_area(v)</code> [px^2]</p>

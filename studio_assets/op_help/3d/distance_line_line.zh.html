@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>两直线间距离(含异面/skew)。平行时退化为点-线距离。</p>
 <p>★这是<b>无限直线</b>之间的距离。用于手脚、机器人连杆、管道之类的<b>有限线段</b>时, 即使相互分离也可能返回 0(实测: (0,0,0)-(1,0,0) 与(5,0,0)-(6,0,0) 得 0.0,真值 4.0)。线段之间请使用 <code style="color:#22d3bf">distance_segment_segment</code> —— 在安全距离判定中弄混这一点, 会偏向<b>低估危险</b>的一侧。</p>
-<p>对于三维直线，<code style="color:#22d3bf">n = d̂1 × d̂2</code>,若 <code style="color:#22d3bf">|n| &lt; 1e-9</code>(平行)则返回 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>,否则返回 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(公垂线的长度),类型为 float。相交直线为 0。<code style="color:#22d3bf">p1, d1, p2, d2</code> 为数值 2 维或 3 维向量,维数混用则 ValueError。二维非平行直线相交，距离为零。方向为零时会发出警告。第一个方向为零时返回两点距离。第二个方向为零时返回 p2 到第一条直线的距离。单位与输入坐标相同。</p>
+<p>对于三维直线，<code style="color:#22d3bf">n = d̂1 × d̂2</code>,若 <code style="color:#22d3bf">|n| &lt; 1e-9</code>(平行)则返回 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>,否则返回 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(公垂线的长度),类型为 float。相交直线为 0。<code style="color:#22d3bf">p1, d1, p2, d2</code> 为数值 2 维或 3 维向量,维数混用则 ValueError。二维非平行直线相交，距离为零。单位与输入坐标相同。</p>
 <p>用途: 2 条轴(<code style="color:#22d3bf">fit_line_3d</code>)的同轴度、孔距。</p>
 <p>二维中也用同样的 1e-9 界限判断两个方向是否平行。</p>
 <p><code class="formula">h = \frac{\left| s \right|}{c}</code></p>

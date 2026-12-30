@@ -14,7 +14,6 @@
 <p>Rundheitsmaß <code style="color:#22d3bf">min(1, Fläche / (π · max²))</code>, wobei <code style="color:#22d3bf">max</code> der <b>größte Abstand vom Schwerpunkt zu einem Konturpixel</b> ist. Für einen Kreis ist es 1 und kleiner für längliche Formen oder solche mit großen Ausbuchtungen oder Löchern. Bei mehreren Zusammenhangskomponenten wird nur die größte bewertet. <b>Dieselbe Formel wie</b> HALCONs <code style="color:#22d3bf">circularity</code> (Shape factor for the circularity (similarity to a circle) of a region.).</p>
 <p>★Bis 2026-09-26 lieferte es das isoperimetrische Verhältnis <code style="color:#22d3bf">4π·Fläche/Umfang²</code>, also <b>eine andere Größe</b>. Der Name ist von HALCON entlehnt, die Zahl aber war eine andere, sodass wer ein HALCON-Rezept übertrug, mit demselben Schwellwert andere Entscheidungen erhielt (0.826 gegenüber 0.670 bei einem Quadrat, <b>sogar die Reihenfolge ändert sich</b>). <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
-<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
 <p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
 <p>für das größte zusammenhängende Stück in v</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>

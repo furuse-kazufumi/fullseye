@@ -46,9 +46,6 @@ contour dict の全 contour の点をまとめ、点の平均(重心)を中心�
 変わると値が変わる。円らしさを測りたいなら ``hx_fit_circle_contour``(残差)や ``circularity_xld``。
 region 版の厳密解は ``r2_smallest_circle``。
 
-There are no contour points. The legacy placeholder comes with a warning.
-輪郭点がありません。知らせを出して従来の値を返す。
-
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

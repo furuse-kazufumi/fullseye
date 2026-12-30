@@ -15,7 +15,6 @@
 <p>★2026-09-26 之前用 <code style="color:#22d3bf">min(1, ...)</code> 封頂 —— 細長形狀(寬 4、長 80 以上)<b>全部變成 1.0</b>,形狀不同卻回傳相同的數。值域 [0,1] 不是 feature 的約定(<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>)。</p>
 <p>moments_region_2nd_invar ?? op ????????????????? DeprecationWarning??? 2.0 ???HALCON ????????????docs/KNOWN_ISSUES.md ?52?</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
-<p>空區域會發出警告並回傳原有佔位值。</p>
 <p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>
 <p>針對 v 中最大的連通塊</p>
 <p>η = <code style="color:#22d3bf">return</code> · μ_20 = <code style="color:#22d3bf">central_moment(v, 2, 0)</code> [px^4] · μ_02 = <code style="color:#22d3bf">central_moment(v, 0, 2)</code> [px^4] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

@@ -14,7 +14,6 @@
 <p>真圆度 <code style="color:#22d3bf">1 - σ/μ</code>,<code style="color:#22d3bf">μ</code> 与 <code style="color:#22d3bf">σ</code> 是<b>从重心到轮廓像素的距离</b>的均值与标准差;距离越均匀(越接近正圆)越接近 1。与 HALCON 的 <code style="color:#22d3bf">roundness</code>(Shape factors from contour.)<b>是同一个公式</b>。</p>
 <p>★2026-09-26 之前返回的是 <code style="color:#22d3bf">4·面积/(π·长轴长²)</code> 这个不同的量(16x64 的矩形上 0.239 对 0.577)。<code style="color:#22d3bf">circularity</code> 看的是“面积能把以最大距离为半径的圆填满多少”,而这里看的是<b>边缘的凹凸</b>。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
-<p>空区域会发出警告并返回原有占位值。</p>
 <p><code class="formula">R = 1 - \frac{\sigma}{\mu}</code></p>
 <p>针对 v 中最大的连通块</p>
 <p>R = <code style="color:#22d3bf">return</code> · σ = <code style="color:#22d3bf">std(edge_distances(v))</code> [px] · μ = <code style="color:#22d3bf">mean(edge_distances(v))</code> [px]</p>

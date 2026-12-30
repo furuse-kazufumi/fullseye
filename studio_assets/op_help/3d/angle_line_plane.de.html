@@ -7,7 +7,6 @@
 <p>Der Winkel zwischen einer Geraden (Richtung d) und einer Ebene (Normale n), in Grad.</p>
 <p>Gibt <code style="color:#22d3bf">90 − arccos(|d̂·n̂|)</code> in Grad zurück (float). Der Wert liegt in <b>[0, 90]</b>; 0 = die Gerade ist parallel zur Ebene, 90 = senkrecht. <code style="color:#22d3bf">d</code>, <code style="color:#22d3bf">n</code> sind numerische 2- oder 3-Vektoren (Länge beliebig); gemischte Dimensionen lösen ValueError aus. Ein Nullvektor liefert 0.</p>
 <p>Verwendung: Rechtwinkligkeit einer Bohrungsachse zur Bezugsebene, Parallelitätsprüfung vor <code style="color:#22d3bf">intersect_line_plane</code> (nahe 0 fliegt der Schnittpunkt weit weg).</p>
-<p>In diesem Fall gibt die Funktion eine Warnung und den bisherigen Ersatzwert aus.</p>
 <p><code class="formula">\varphi = \arcsin \frac{\left| s \right|}{a b}</code></p>
 <p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(d, n)</code> · a = <code style="color:#22d3bf">norm(d)</code> · b = <code style="color:#22d3bf">norm(n)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

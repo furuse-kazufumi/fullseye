@@ -45,8 +45,6 @@ the circularity (similarity to a circle) of a region.）**と同じ式**。
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
-
 $$C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)$$
 
 v の中で一番大きいひと続きの塊についての値

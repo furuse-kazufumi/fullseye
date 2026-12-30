@@ -7,7 +7,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以绝对频数与相对频率返回灰度直方图。</p>
 <p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
-<p>範囲は <code style="color:#22d3bf">[0, 1]</code> に固定する。範囲の外の画素があると ValueError(<code style="color:#22d3bf">np.histogram</code> は外の値を黙って捨て、8 bit の画像を渡すとほぼ空の表が返るため)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。空の領域では相対度数を求められないため知らせを出す。An empty region triggers a warning for the undefined relative frequencies.</p>
+<p>範囲は <code style="color:#22d3bf">[0, 1]</code> に固定する。範囲の外の画素があると ValueError(<code style="color:#22d3bf">np.histogram</code> は外の値を黙って捨て、8 bit の画像を渡すとほぼ空の表が返るため)。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

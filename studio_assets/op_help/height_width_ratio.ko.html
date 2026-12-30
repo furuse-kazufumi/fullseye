@@ -14,7 +14,6 @@
 <p>축 평행 외접 직사각형의 종횡비 <code style="color:#22d3bf">높이 / 너비</code>. 상한이 없어 세로로 긴 영역은 1을 넘는다(160x4이면 40.0). HALCON의 <code style="color:#22d3bf">height_width_ratio</code>(Compute the width, height, and aspect ratio of the surrounding rectangle parallel to the coordinate axes.)가 돌려주는 세 값 중 <b>Ratio와 같은 양</b>이다(Height와 Width는 화소 길이라 돌려주지 않는다 —— docs/KNOWN_ISSUES.md §51).</p>
 <p>★2026-09-26까지 <code style="color:#22d3bf">min(1, 높이/폭)</code>으로 잘라 냈으므로 <b>세로로 긴 대상이 전부 1.0</b>이 되었다(60x20에서 1.0, 참값 3.0). 가로로 긴 것은 올바르게 나오므로 <b>방향이 바뀌는 순간 정보가 사라진다</b>. 포화는 설명문에 「사양」으로 적혀있었지만, 값 범위 [0,1]은 feature의 계약이 아니며 뭉갤 이유가 없었다 —— <code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
-<p>빈 영역에는 경고를 내고 기존 대체값을 반환합니다.</p>
 <p><code class="formula">r = \frac{h}{w}</code></p>
 <p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
 <p>r = <code style="color:#22d3bf">return</code> · h = <code style="color:#22d3bf">height(v)</code> [px] · w = <code style="color:#22d3bf">width(v)</code> [px]</p>

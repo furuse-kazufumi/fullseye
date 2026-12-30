@@ -67,8 +67,6 @@ clipped to 1.0」、返り値の表明 ``Compactness >= 1.0 || Compactness == 0`
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
-
 $$C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)$$
 
 v の中で一番大きいひと続きの塊についての値

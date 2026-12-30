@@ -45,8 +45,6 @@ measure.moments_normalized`` 由来)。HALCON の ``moments_region_2nd``
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
-
 $$\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}$$
 
 v の中で一番大きいひと続きの塊についての値

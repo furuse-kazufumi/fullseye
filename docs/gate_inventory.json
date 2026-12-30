@@ -72,7 +72,7 @@
   },
   {
    "release": "1.4.2",
-   "commit": "1e4340b8bd",
+   "commit": "f272fe2f7d",
    "date": "2026-12-30",
    "added_to": "m3",
    "tiers": [
@@ -85,7 +85,7 @@
     "t6"
    ],
    "test_files": 18,
-   "tests": 517,
+   "tests": 512,
    "runs": 63,
    "bookkeeping_gates_added": 0,
    "behavioural_gates_added": 0,

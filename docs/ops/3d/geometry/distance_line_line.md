@@ -33,9 +33,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 2-D でも同じ幅で平行とみなして点と直線の距離を返す。それ以外は交わるため距離は 0。
 In 2-D the same limit decides: parallel directions give the point-to-line distance, other lines meet and give zero.
 単位は入力座標の単位。
-零方向では直線が決まらない。1.4.x では知らせを出し、以前と同じ代わりの値を返す。
-A zero direction triggers a warning. In 1.4.x a zero first direction returns the
-point-to-point distance. A zero second direction returns the distance from p2 to the first line.
 用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
 
 $$h = \frac{\left| s \right|}{c}$$

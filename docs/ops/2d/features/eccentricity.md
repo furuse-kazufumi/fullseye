@@ -54,8 +54,6 @@ parameters.）**と同じ 3 値・同じ式**。3 つとも無次元なので正
 領域が空のときは円の値 ``(1, 1, 0)`` を返す fail-soft 仕様(成分数は入力で
 変わらない)。``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 短軸がゼロの場合も知らせを出す。 A zero minor axis also triggers a warning.
-
 $$S = \frac{\pi a^{2}}{A} - 1$$
 
 v の中で一番大きいひと続きの塊についての値

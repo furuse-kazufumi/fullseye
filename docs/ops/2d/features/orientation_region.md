@@ -45,7 +45,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ``a``, ``b`` は未使用。
 
-空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 二次モーメントが等しく主軸の無い形(正方形など)では知らせを出す。円に近い形の角度は画素の並びで決まる。短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。 A shape without an axis, such as a square, triggers a warning. The angle of a nearly round shape depends on the pixels: for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.
+二次モーメントが等しい形(正方形など)には主軸が無い。円に近い形の角度は画素の並びで決まる。短半径 10 px、軸比 1.05 の楕円では 20 回に 1 回、10 度を超えてずれる。 A shape with equal second moments, such as a square, has no axis. The angle of a nearly round shape depends on the pixels: for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.
 
 ## 詳しい使い方ガイド
 

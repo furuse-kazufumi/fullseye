@@ -47,9 +47,6 @@ version: 1.4.2  # fullseye lib version this note was generated for
 距離は頂点までなので、隣接 2 頂点の間で線を横切る contour でも 0 にはならず「近い方の頂点の行差」になる。
 点から contour までの距離は ``hx_distance_pc``、点から region までは ``hx_distance_pr``。
 
-There are no contour points to measure from. The legacy placeholder comes with a warning.
-距離を測る輪郭点がありません。知らせを出して従来の値を返す。
-
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

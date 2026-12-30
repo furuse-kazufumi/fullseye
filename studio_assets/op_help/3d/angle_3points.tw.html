@@ -7,7 +7,6 @@
 <p>三點所成角(頂點 b,度)。∠ABC。</p>
 <p>以度回傳 <code style="color:#22d3bf">arccos(û·v̂)</code>(<code style="color:#22d3bf">u = a − b</code>, <code style="color:#22d3bf">v = c − b</code>)(float)。值在 <b>[0, 180]</b> 內,沒有正負號(即使在 2-D 中也不區分旋轉方向)。參數為數值的 2 或 3 維向量,維度混用則 ValueError。<code style="color:#22d3bf">a == b</code> 或 <code style="color:#22d3bf">c == b</code> 時,與零向量的內積為 0,回傳 90(不拋例外)。內積會 clip 到 [−1,1],因此不會因數值誤差而變成 NaN。</p>
 <p>用途: 量測彎曲角、關節角,<code style="color:#22d3bf">fit_line_3d</code> 得到的 2 條直線交點周圍的角度。</p>
-<p>此時會發出警告並回傳原有佔位值。</p>
 <p><code class="formula">\varphi = \arccos \frac{s}{l_{1} l_{2}}</code></p>
 <p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(a - b, c - b)</code> · l_1 = <code style="color:#22d3bf">norm(a - b)</code> · l_2 = <code style="color:#22d3bf">norm(c - b)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -7,7 +7,6 @@
 <p>三点所成角(顶点 b,度)。∠ABC。</p>
 <p>以度返回 <code style="color:#22d3bf">arccos(û·v̂)</code>(<code style="color:#22d3bf">u = a − b</code>, <code style="color:#22d3bf">v = c − b</code>)(float)。值在 <b>[0, 180]</b> 内,没有符号(即使在 2-D 中也不区分旋转方向)。参数为数值的 2 或 3 维向量,维度混用则 ValueError。<code style="color:#22d3bf">a == b</code> 或 <code style="color:#22d3bf">c == b</code> 时,与零向量的内积为 0,返回 90(不抛异常)。内积会 clip 到 [−1,1],因此不会因数值误差而变成 NaN。</p>
 <p>用途: 测量弯曲角、关节角,<code style="color:#22d3bf">fit_line_3d</code> 得到的 2 条直线交点周围的角度。</p>
-<p>此时会发出警告并返回原有占位值。</p>
 <p><code class="formula">\varphi = \arccos \frac{s}{l_{1} l_{2}}</code></p>
 <p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(a - b, c - b)</code> · l_1 = <code style="color:#22d3bf">norm(a - b)</code> · l_2 = <code style="color:#22d3bf">norm(c - b)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

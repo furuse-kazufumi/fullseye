@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there are fewer than 4 points. Eigenvalues are clipped from below at <code style="color:#22d3bf">1e-9</code>.</p>
 <p>Note: the value is a difference in the ellipse&#x27;s normalised coordinates (dimensionless), not a pixel distance. Also, semi-axes of 2σ fit &quot;a uniformly filled ellipse&quot;; for a boundary-only point set <code style="color:#22d3bf">σ = semi-axis/sqrt(2)</code>, so even a perfect ellipse outline does not give 0 but carries an offset of about 0.29 (measured 0.2938). Use it as a relative measure for comparison; do not decide &quot;ellipse or not&quot; by its absolute value. The maximum version is <code style="color:#22d3bf">hx_dist_ellipse_points</code>, the axis ratio is <code style="color:#22d3bf">hx_fit_ellipse_contour</code>.</p>
-<p>An empty contour or too few points returns the legacy placeholder with a warning. A zero or unresolved minor axis triggers a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

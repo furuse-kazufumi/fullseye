@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 点少于 3 个,或 <code style="color:#22d3bf">λmax &lt;= 1e-9</code>(全部点重合)时为 0.0。负的特征值 clip 为 0。</p>
 <p>越接近 1 越各向同性(正圆),越接近 0 越细长。这不是拟合椭圆边界的代数拟合,而是点集的 2 阶矩, 因此点密度不均或圆弧缺失时轴比会变。不返回椭圆的倾角、中心(<code style="color:#22d3bf">orientation_xld</code> / <code style="color:#22d3bf">area_center_xld</code>)。<code style="color:#22d3bf">cv2.fitEllipse</code> 版是 <code style="color:#22d3bf">elliptic_axis_xld</code>。与椭圆的偏离量见 <code style="color:#22d3bf">hx_dist_ellipse_contour</code>。</p>
-<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 短轴为零或无法分辨时会发出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

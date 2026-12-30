@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते।</p>
 <p style="margin:2px 0 2px 12px">• 3 से कम points हों, या <code style="color:#22d3bf">λmax &lt;= 1e-9</code> (सभी points एक ही जगह) हो, तो 0.0। negative eigenvalues को 0 पर clip किया जाता है।</p>
 <p>1 के जितना पास, उतना isotropic (सच्चा circle); 0 के जितना पास, उतना लंबा-पतला। यह ellipse boundary का algebraic fit नहीं, बल्कि point set का 2nd-order moment है, इसलिए points की density असमान हो या arc का हिस्सा गायब हो तो axis ratio बदल जाता है। ellipse का tilt और centre नहीं लौटाए जाते (<code style="color:#22d3bf">orientation_xld</code> / <code style="color:#22d3bf">area_center_xld</code>)। <code style="color:#22d3bf">cv2.fitEllipse</code> वाला version <code style="color:#22d3bf">elliptic_axis_xld</code> है। ellipse से विचलन <code style="color:#22d3bf">hx_dist_ellipse_contour</code> देता है।</p>
-<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। लघु अक्ष शून्य या अनिर्धारित होने पर चेतावनी मिलती है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

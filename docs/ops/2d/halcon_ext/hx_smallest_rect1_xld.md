@@ -44,9 +44,6 @@ contour dict の全点をまとめ、行方向・列方向それぞれの ``max 
 全 contour をまとめた 1 つの矩形なので、離れた contour が 2 つあると間の空白も面積に入る。向きを持つ
 最小面積矩形は ``hx_smallest_rect2_xld``、region に対する軸並行外接矩形は ``smallest_rectangle1``。
 
-There are no contour points. The legacy placeholder comes with a warning.
-輪郭点がありません。知らせを出して従来の値を返す。
-
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

@@ -48,9 +48,6 @@ contour dict の各 contour について、点数が 3 以上かつ始点と終�
 ``hx_clip_end_points`` や ``hx_clip_contours`` で端を落とした後は開いた扱いになる。個々の contour がどれかは
 返さない(割合のみ)。
 
-There are no contours to count in the denominator. The legacy placeholder comes with a warning.
-割合の分母となる輪郭がありません。知らせを出して従来の値を返す。
-
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

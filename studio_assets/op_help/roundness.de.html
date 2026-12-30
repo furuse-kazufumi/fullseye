@@ -14,7 +14,6 @@
 <p>Rundheit <code style="color:#22d3bf">1 - sigma/mu</code>, wobei <code style="color:#22d3bf">mu</code> und <code style="color:#22d3bf">sigma</code> Mittelwert und Standardabweichung der <b>Abstände vom Schwerpunkt zu den Konturpixeln</b> sind; je gleichmäßiger diese Abstände (je runder die Form), desto näher an 1. <b>Dieselbe Formel wie</b> HALCONs <code style="color:#22d3bf">roundness</code> (Shape factors from contour.).</p>
 <p>★Bis 2026-09-26 lieferte es eine andere Größe, <code style="color:#22d3bf">4·Fläche/(π·Hauptachsenlänge²)</code> (0.239 gegenüber 0.577 bei einem 16x64-Rechteck). Während <code style="color:#22d3bf">circularity</code> betrachtet, „wie sehr die Fläche den Kreis mit dem maximalen Abstand ausfüllt“, betrachtet dieses op <b>die Unebenheit des Randes</b>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
-<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
 <p><code class="formula">R = 1 - \frac{\sigma}{\mu}</code></p>
 <p>für das größte zusammenhängende Stück in v</p>
 <p>R = <code style="color:#22d3bf">return</code> · σ = <code style="color:#22d3bf">std(edge_distances(v))</code> [px] · μ = <code style="color:#22d3bf">mean(edge_distances(v))</code> [px]</p>

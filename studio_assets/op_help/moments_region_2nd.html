@@ -15,7 +15,6 @@
 <p>★2026-09-26 まで <code style="color:#22d3bf">min(1, ...)</code> で頭打ちしていた —— 細長い形(幅 4・長さ 80 以上)で<b>全部 1.0</b> になり、形が違うのに同じ数が返っていた。値域 [0,1] は feature の契約ではない(<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>)。</p>
 <p>★<b><code style="color:#22d3bf">moments_region_2nd_invar</code> はこの op の非推奨別名で、同じ数を返す。</b> <code style="color:#22d3bf">|μ20+μ02|</code> は定義上 Hu の第 1 不変モーメントそのものなので、別の量ではない。別名は 2.0 で削除予定で、呼ぶと <code style="color:#22d3bf">DeprecationWarning</code> を出す。HALCON では前者が 5 値、後者が 3 値の別演算子である。docs/KNOWN_ISSUES.md §52。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
-<p>空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.</p>
 <p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>
 <p>v の中で一番大きいひと続きの塊についての値</p>
 <p>η = <code style="color:#22d3bf">return</code> · μ_20 = <code style="color:#22d3bf">central_moment(v, 2, 0)</code> [px^4] · μ_02 = <code style="color:#22d3bf">central_moment(v, 0, 2)</code> [px^4] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

@@ -16,7 +16,6 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते।</p>
 <p style="margin:2px 0 2px 12px">• 4 से कम points हों तो 0.0। eigenvalues को नीचे से <code style="color:#22d3bf">1e-9</code> पर clip किया जाता है।</p>
 <p>ध्यान दें: value pixel distance नहीं, बल्कि ellipse के normalized coordinates में अंतर (dimensionless) है। साथ ही 2σ semi-axes &quot;समान रूप से भरे ellipse&quot; के लिए सही हैं; केवल boundary वाले point set में <code style="color:#22d3bf">σ = semi-axis/sqrt(2)</code> होता है, इसलिए perfect ellipse outline पर भी value 0 नहीं होती, लगभग 0.29 का offset जुड़ा रहता है (measured 0.2938)। इसे तुलना के लिए relative measure की तरह इस्तेमाल करें; absolute value से &quot;ellipse है या नहीं&quot; तय न करें। maximum वाला version <code style="color:#22d3bf">hx_dist_ellipse_points</code> है, axis ratio <code style="color:#22d3bf">hx_fit_ellipse_contour</code> देता है।</p>
-<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। लघु अक्ष शून्य या अनिर्धारित होने पर चेतावनी मिलती है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

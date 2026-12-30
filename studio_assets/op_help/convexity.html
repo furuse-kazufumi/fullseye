@@ -13,7 +13,6 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>凸性 <code style="color:#22d3bf">面積 / 凸包面積</code>(1 に近いほど凸形状に近い)。<code style="color:#22d3bf">skimage. measure.regionprops</code> の <code style="color:#22d3bf">area</code> と <code style="color:#22d3bf">area_convex</code> の比。HALCON の <code style="color:#22d3bf">convexity</code>（Shape factor for the convexity of a region.）に相当。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
-<p>空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.</p>
 <p><code class="formula">C = \frac{A}{A_{c}}</code></p>
 <p>v の中で一番大きいひと続きの塊についての値</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · A_c = <code style="color:#22d3bf">hull_area(v)</code> [px^2]</p>

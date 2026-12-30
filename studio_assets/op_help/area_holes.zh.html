@@ -13,7 +13,6 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>区域内孔洞所占的面积比 <code style="color:#22d3bf">(填补孔洞后的面积 - 原始面积) / 填补孔洞后的面积</code>。越接近 0 表示孔洞越少,越接近 1 表示是大部分为孔洞的极端形状。相当于 HALCON 的 <code style="color:#22d3bf">area_holes</code>(Compute the area of holes of regions.)。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
-<p>空区域会发出警告并返回原有占位值。</p>
 <p><code class="formula">r = \frac{A_{f} - A}{A_{f}}</code></p>
 <p>针对 v 中最大的连通块</p>
 <p>r = <code style="color:#22d3bf">return</code> · A_f = <code style="color:#22d3bf">filled_area(v)</code> [px^2] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
