@@ -1,5 +1,6 @@
 """Median family bit and error parity / 中央値族のビット列とエラーの一致。"""
 
+import sys
 import warnings
 
 import numpy as np
@@ -142,3 +143,46 @@ def test_direct_rank_image_preserves_scipy_contract(monkeypatch, rank):
         reference.setattr(rank_window, "select", lambda *args, **kwargs: None)
         expected = _outcome(lambda: rank_image(image, 5, rank))
     assert _outcome(lambda: rank_image(image, 5, rank)) == expected
+
+
+def _reflected_indices(length, size):
+    positions = np.arange(length)[:, None] + np.arange(size) - size // 2
+    folded = positions % (2 * length)
+    return np.minimum(folded, 2 * length - 1 - folded)
+
+
+@pytest.mark.parametrize("with_cv2", [False, True], ids=["no-cv2", "cv2"])
+@pytest.mark.parametrize("with_scipy", [False, True], ids=["no-scipy", "scipy"])
+def test_direct_rank_image_tiny_images_against_sort(monkeypatch, with_scipy, with_cv2):
+    """Check each signed rank with repeated reflection / 折り返しが重なる境界で正負の全順位を検証する。"""
+    if with_cv2:
+        pytest.importorskip("cv2")
+    else:
+        monkeypatch.setitem(sys.modules, "cv2", None)
+    if not with_scipy:
+        monkeypatch.setitem(sys.modules, "scipy", None)
+        monkeypatch.setitem(sys.modules, "scipy.ndimage", None)
+
+    rng = np.random.default_rng(12737)
+    for height in range(1, 6):
+        for width in range(1, 6):
+            image = rng.integers(-12, 13, size=(width, height)).astype(np.float64).T[:, ::-1]
+            # Only oversized windows have a SciPy-free path.
+            # SciPy なしで処理するのは画像より大きい窓だけ。
+            smallest_window = 1 if with_scipy else min(image.shape) + 1
+            for size in (n for n in (*range(1, 9), 15, 16, 31) if n >= smallest_window):
+                rows = _reflected_indices(height, size)
+                cols = _reflected_indices(width, size)
+                count = size * size
+                windows = image[rows[:, None, :, None], cols[None, :, None, :]]
+                ordered = np.sort(windows.reshape(height, width, count), axis=-1)
+                for rank in range(-count, count):
+                    got = rank_image(image, size, rank)
+                    assert np.array_equal(got, ordered[..., rank]), (image.shape, size, rank)
+                assert np.array_equal(rank_image(image, size), ordered[..., count // 2])
+
+
+@pytest.mark.parametrize("rank", [-962, 961])
+def test_direct_rank_image_oversized_rank_bounds(rank):
+    with pytest.raises(RuntimeError, match="rank not within filter footprint size"):
+        rank_image(np.zeros((3, 3)), 31, rank)
