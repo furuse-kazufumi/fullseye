@@ -1788,13 +1788,17 @@ def _namespace_attr_hint(name, namespace):
     import api as _api
 
     if namespace == "op":
-        backend = _api._explain_unregistered(name)
-        if backend:
-            return backend
-        row = _api._shipped_index().get(name) or {}
-        if row.get("tier") == "ledger":
+        # 登録済みの台帳名は索引を読まずに案内する / A live ledger name needs no index read.
+        _, entry = _api.opassist._ledger_entry(name)
+        typed = entry is not None
+        if not typed:
+            backend = _api._explain_unregistered(name)
+            if backend:
+                return backend
+            typed = (_api._shipped_index().get(name) or {}).get("tier") == "ledger"
+        if typed:
             return ("%r is a typed-ledger operator. Call it through fullseye.ledger.%s. %s"
-                    % (name, name, _api._ledger_run_help(name)))
+                    % (name, name, _api._ledger_run_help(name, entry=entry)))
         near = _api.near_op_names(name)
         suffix = " — did you mean %s?" % ", ".join(repr(x) for x in near) if near else ""
         return ("%r is not a 2-D operator; search with fullseye.op_find(%r)%s" %

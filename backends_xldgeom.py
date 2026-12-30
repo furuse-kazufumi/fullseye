@@ -248,11 +248,16 @@ def xg_orientation(v, a, b):
     pts = _openpts(cs)
     r = _pca(pts)
     if r is None:
-        from fullseye.misfit import measurement
+        from backend_safe import _TL
 
-        measurement("xg_orientation", "the point set is empty or has only one point", "点の集合が空か一点のみです",
-                    returned=("Returned the placeholder angle 0.0.", "代替の角度 0.0 を返しました。"),
-                    recovery=("Use at least two distinct contour points.", "異なる輪郭点を二点以上使ってください。"))
+        # 入力の型違いは呼び出し側が報告する / The caller reports wrong-kind input.
+        if getattr(_TL, "slot", "") != "misfit":
+            from fullseye.misfit import measurement
+
+            measurement("xg_orientation", "the point set is empty or has only one point",
+                        "点の集合が空か一点のみです",
+                        returned=("Returned the placeholder angle 0.0.", "代替の角度 0.0 を返しました。"),
+                        recovery=("Use at least two distinct contour points.", "異なる輪郭点を二点以上使ってください。"))
         return np.float64(0.0)
     w, vecs = r
     vy, vx = float(vecs[0, 1]), float(vecs[1, 1])  # major-axis eigenvector (row,col)

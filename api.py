@@ -2047,28 +2047,27 @@ def _refuse_other_op(name, op) -> None:
             % (name, _ledger_run_help(name), "the number" if op.out_kind == "feature" else "the result", op.name))
 
 
-def _ledger_run_help(name):
+def _ledger_run_help(name, *, entry=None):
     """Show the call and its value to pass on. / 呼び出しと次に渡す値を示す。"""
     import inspect
 
-    from opassist import _ledger_entry, param_spec
+    from opassist import _ledger_entry, _ledger_parameters
 
     args = [repr(name)]
     try:
-        _, entry = _ledger_entry(name)
+        if entry is None:
+            _, entry = _ledger_entry(name)
         signature = inspect.signature(entry["func"])
-        specs = param_spec(name)
     except (KeyError, TypeError, ValueError):
         args.append("*inputs")
     else:
-        for spec in specs:
-            param = spec["name"]
-            if spec["kind"] == "data":
-                default = signature.parameters[param].default
-                literal = repr(default) if type(default) in (int, float, bool, str, type(None)) else param
-                args.append(param if literal in ("nan", "inf", "-inf") else literal)
-            elif spec["required"]:
-                args.append(f"{param}={param}")
+        for param, role, _ in _ledger_parameters(entry, signature.parameters.values()):
+            default = param.default
+            if role == "data":
+                literal = repr(default) if type(default) in (int, float, bool, str, type(None)) else param.name
+                args.append(param.name if literal in ("nan", "inf", "-inf") else literal)
+            elif default is inspect.Parameter.empty:
+                args.append(f"{param.name}={param.name}")
     call = f"fullseye.op_run({', '.join(args)})"
     return (f"Use value, record = {call} and pass value to the next operator. "
             f"fullseye.op_assist({name!r}) shows its inputs and parameters.")

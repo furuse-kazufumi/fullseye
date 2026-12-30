@@ -116,11 +116,15 @@ def _kp(kp) -> dict:
     if kp is None:
         return peg_params()
     keys = ("r", "R", "hole_depth", "chamfer", "mu")
-    if not isinstance(kp, dict) or any(key not in kp for key in keys):
-        raise ValueError(result_dict_error(kp,
-            "pegsim: kp must be the dict from peg_params()",
-            unpack="'peg_params'", keys=keys))
-    return kp
+    if isinstance(kp, dict):
+        for key in keys:
+            if key not in kp:
+                break
+        else:
+            return kp
+    raise ValueError(result_dict_error(kp,
+        "pegsim: kp must be the dict from peg_params()",
+        unpack="'peg_params'", keys=keys))
 
 
 # ----------------------------------------------------------------------------------------------------------------------
