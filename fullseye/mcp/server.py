@@ -6770,11 +6770,30 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
     return None if is_notification else _ok(req_id, res)
 
 
+def _private_stdin():
+    """Return the request stream; on Windows, first put an empty input in its place at descriptor 0.
+
+    While one thread waits in a read of the pipe, a DLL that starts up in another thread asks the standard input for its
+    type and waits for that read: the first import of ``scipy.ndimage`` then never ends.
+    Windows では、受信待ちのパイプに DLL の初期化が触れると止まる。標準入力を空の入力に替え、要求は写しから読む。
+    """
+    try:
+        if os.name != "nt" or sys.stdin.fileno() != 0:
+            return sys.stdin.buffer
+    except (AttributeError, OSError, ValueError):                # replaced by a test or a host
+        return sys.stdin.buffer
+    requests = os.fdopen(os.dup(0), "rb")
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)
+    os.close(empty)
+    return requests
+
+
 @fullseye_view_kinds._serving()
 def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
                      store: HandleStore | None = None) -> int:
     """EOF まで回す。壊れたフレームには -32700 を返して続ける。"""
-    stdin = stdin if stdin is not None else sys.stdin.buffer
+    stdin = stdin if stdin is not None else _private_stdin()
     stdout = stdout if stdout is not None else sys.stdout.buffer
     cat = catalog if catalog is not None else Catalog.load()
     store = store if store is not None else HandleStore()
