@@ -61,9 +61,9 @@ def test_missing_cv2_keeps_registry_but_filters_evolution_candidates(tmp_path):
 import sys
 sys.modules["cv2"] = None
 import ops
-assert any(op.name == "projective_trans_image" for op in ops.REGISTRY)
-assert not any(op.name == "projective_trans_image" for op in ops._candidates("image"))
-assert ops.op_available("projective_trans_image") is False
+assert any(op.name == "segment_image_mser" for op in ops.REGISTRY)
+assert not any(op.name == "segment_image_mser" for op in ops._candidates("image"))
+assert ops.op_available("segment_image_mser") is False
 assert any(op.name == "median" for op in ops._candidates("image"))
 """
     run = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=_env(),
@@ -100,7 +100,7 @@ def test_quickstart_three_seeds_without_optional_backends(tmp_path):
 
 
 def test_real_input_optional_backend_probe_hits_evolution_fail_soft_path(tmp_path):
-    """A real contour reaches convexity_xld and proves the individual floor is active."""
+    """MSER reaches a missing OpenCV dependency. / MSER で個体の下限点を検証する。"""
     _write_backend_blocker(tmp_path)
     code = """
 import numpy as np
@@ -108,10 +108,7 @@ import ops
 import problems
 
 prob = problems.PROBLEMS["count"]
-genome = ops.genome_for_names([
-    {"op": "edges_sub_pix", "a": 0.2, "b": 0.0},
-    {"op": "convexity_xld", "a": 0.0, "b": 0.0},
-], prob.in_sort)
+genome = ops.genome_for_names([{"op": "segment_image_mser", "a": 0.5, "b": 0.5}], prob.in_sort)
 assert genome is not None
 score = prob.score(genome, prob.make(1, 64, 0))
 assert score == -np.inf, score

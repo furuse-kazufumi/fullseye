@@ -1065,6 +1065,14 @@
    "ko": "- **GPU**: op 자체의 `device=` 인수(native, 실측 {a0}배로 단독 호출의 5배 기준에 못 미침). `fullseye.apply` / `run_pipeline` 은 GPU로 보내지 않는다 —— 구현을 직접 `device=\"cuda\"` 로 호출",
    "de": "- **GPU**: das eigene `device=`-Argument des Ops (native, gemessen {a0}x, unter der 5x-Schwelle für Einzelaufrufe). `fullseye.apply` / `run_pipeline` schicken es nicht auf die GPU — die Implementierung direkt mit `device=\"cuda\"` aufrufen",
    "hi": "- **GPU**: op का अपना `device=` argument (native, मापा गया {a0}x, अकेली call की 5x सीमा से कम)। `fullseye.apply` / `run_pipeline` इसे GPU पर नहीं भेजते —— implementation को सीधे `device=\"cuda\"` से call करें"
+  },
+  "*グレースケール入力。RGB 画像は `rgb1_to_gray` で変換してから渡す。*": {
+   "en": "*These inputs are grayscale. Convert RGB images with `rgb1_to_gray` first.*",
+   "zh": "*图中输入均为灰度图像。请先用 `rgb1_to_gray` 转换 RGB 图像。*",
+   "tw": "*圖中輸入均為灰階影像。請先用 `rgb1_to_gray` 轉換 RGB 影像。*",
+   "ko": "*입력은 그레이스케일 이미지다. RGB 이미지는 먼저 `rgb1_to_gray`로 변환한다.*",
+   "de": "*Die Eingaben sind Graustufenbilder. RGB-Bilder zuerst mit `rgb1_to_gray` umwandeln.*",
+   "hi": "*ये इनपुट ग्रेस्केल चित्र हैं। RGB चित्रों को पहले `rgb1_to_gray` से बदलें।*"
   }
  }
 }

@@ -1424,7 +1424,10 @@ def _figure_lines(rec, path, lang):
             out.append(T("**別の画像でも**(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):", lang))
             out.append("")
             out.append("![%s: other inputs](%s)" % (rec["name"], _rel(path, os.path.join(FIG_DIR, extra["inputs"]))))
-            if m.get("color_ok"):
+            if rec["name"] == "cv_adaptive_mean":
+                out.append("")
+                out.append(T("*グレースケール入力。RGB 画像は `rgb1_to_gray` で変換してから渡す。*", lang))
+            elif m.get("color_ok"):
                 out.append("")
                 out.append(T("*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*", lang))
             elif m.get("in_sort") in ("image", "any") or rec.get("in") in ("image", "any"):

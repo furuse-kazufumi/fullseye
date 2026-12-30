@@ -1283,13 +1283,13 @@
    "hi": "Edge को बचाते हुए smoothing (bilateral filter)। HALCON के ``bilateral_filter`` (bilateral filtering of an image.) के समकक्ष है।"
   },
   "2d/bilateral_filter": {
-   "fp": "4b645889135a",
-   "en": "OpenCV's bilateral filter (``cv2.bilateralFilter``). A standard method that averages neighboring pixels weighted by both spatial distance and intensity difference, smoothing while preserving edges. Corresponds to HALCON's ``bilateral_filter`` (bilateral filtering of an image).",
-   "zh": "OpenCV的双边滤波器(``cv2.bilateralFilter``)。根据空间距离与亮度差两者对邻近像素加权平均,是一种在保留边缘的同时进行平滑的常用方法。相当于HALCON的``bilateral_filter``(bilateral filtering of an image.)。",
-   "tw": "OpenCV的雙邊濾波器(``cv2.bilateralFilter``)。依空間距離與亮度差兩者對鄰近像素加權平均,屬於在保留邊緣的同時進行平滑的常用方法。相當於HALCON的``bilateral_filter``(bilateral filtering of an image.)。",
-   "ko": "OpenCV의 양방향 필터(``cv2.bilateralFilter``). 인접 화소를 공간 거리와 밝기 차이 양쪽으로 가중 평균하는, 에지를 보존하면서 평활화하는 표준 기법이다. HALCON의 ``bilateral_filter``(bilateral filtering of an image.)에 해당한다.",
-   "de": "OpenCVs Bilateralfilter (``cv2.bilateralFilter``). Eine Standardmethode, die benachbarte Pixel sowohl nach räumlichem Abstand als auch nach Helligkeitsunterschied gewichtet mittelt und dabei kantenerhaltend glättet. Entspricht HALCONs ``bilateral_filter`` (bilateral filtering of an image.).",
-   "hi": "OpenCV का bilateral filter (``cv2.bilateralFilter``)। पड़ोसी pixels को spatial दूरी और brightness अंतर दोनों से weight देकर औसत लेने वाली, edges बचाते हुए smoothing करने की मानक विधि। HALCON के ``bilateral_filter`` (bilateral filtering of an image.) के समकक्ष है।"
+   "fp": "f9d9f0cabb0b",
+   "en": "Bilateral smoothing weights neighbours by spatial distance and intensity difference.",
+   "zh": "双边平滑按空间距离和亮度差为邻近像素加权。",
+   "tw": "雙邊平滑依空間距離與亮度差為鄰近像素加權。",
+   "ko": "양방향 평활화는 공간 거리와 밝기 차이로 이웃 화소에 가중치를 준다.",
+   "de": "Der Bilateralfilter gewichtet Nachbarpixel nach räumlichem Abstand und Helligkeitsunterschied.",
+   "hi": "Bilateral smoothing में पड़ोसी pixels का भार दूरी और तीव्रता के अंतर पर निर्भर है।"
   },
   "2d/bin_threshold": {
    "fp": "c6ff551692e9",
@@ -1364,13 +1364,13 @@
    "hi": "सरल Canny जैसा edge detection (region लौटाता है)। इसे HALCON के ``edges_image`` (Extract edges using Deriche, Lanser, Shen, or Canny filters.) से जोड़ा गया है, लेकिन यह non-maximum suppression और hysteresis thresholding नहीं करने वाला सरल संस्करण है (सन्निकटन)।"
   },
   "2d/cfa_to_rgb": {
-   "fp": "f29ad683172d",
-   "en": "Demosaicing from a Bayer pattern (CFA: Color Filter Array) to an RGB image. Approximates HALCON's ``cfa_to_rgb`` (converts a single-chip color filter array image to an RGB image).",
-   "zh": "从拜耳阵列（CFA：Color Filter Array）到 RGB 图像的去马赛克（demosaic）处理。近似于 HALCON 的 ``cfa_to_rgb``（将单板彩色滤镜阵列图像转换为 RGB 图像）。",
-   "tw": "從拜爾陣列（CFA：Color Filter Array）到 RGB 影像的去馬賽克（demosaic）處理。近似於 HALCON 的 ``cfa_to_rgb``（將單板彩色濾鏡陣列影像轉換為 RGB 影像）。",
-   "ko": "베이어 배열(CFA: Color Filter Array)에서 RGB 이미지로의 디모자이크(demosaic) 처리. HALCON의 ``cfa_to_rgb``(단판 컬러 필터 어레이 이미지를 RGB 이미지로 변환)에 근사한다.",
-   "de": "Demosaicing von einem Bayer-Muster (CFA: Color Filter Array) zu einem RGB-Bild. Näherung an HALCONs ``cfa_to_rgb`` (wandelt ein Einchip-Farbfilterarray-Bild in ein RGB-Bild um).",
-   "hi": "Bayer array (CFA: Color Filter Array) से RGB image में demosaicing। HALCON के ``cfa_to_rgb`` (single-chip color filter array image को RGB image में बदलना) का सन्निकटन।"
+   "fp": "8f9b37591fb5",
+   "en": "Bilinearly demosaic a Bayer frame to RGB.",
+   "zh": "用双线性插值将 Bayer 原始帧转换为 RGB。",
+   "tw": "用雙線性插值將 Bayer 原始影格轉換為 RGB。",
+   "ko": "Bayer 원시 프레임을 쌍선형 보간으로 RGB로 변환한다.",
+   "de": "Demosaikiert Bayer-Rohbilder bilinear zu RGB.",
+   "hi": "Bayer फ़्रेम को bilinear interpolation से RGB में बदलता है।"
   },
   "2d/circularity": {
    "fp": "b8df4cc6d207",
@@ -1607,13 +1607,13 @@
    "hi": "Local Gaussian-weighted mean से threshold binarisation (adaptive threshold, Gaussian संस्करण, OpenCV implementation)। cv_adaptive_mean जैसा ही ढाँचा, लेकिन local mean साधारण औसत के बजाय Gaussian-weighted औसत से लेता है, इसलिए window की सीमा के पास अचानक बदलाव कम आते हैं।"
   },
   "2d/cv_adaptive_mean": {
-   "fp": "cf00cdd45026",
-   "en": "Thresholding based on the local mean (adaptive threshold, mean variant, OpenCV implementation). Uses, as the threshold, the simple average of each pixel's neighborhood minus a constant - more stable than a global threshold on images with uneven illumination.",
-   "zh": "基于局部均值的阈值二值化（adaptive threshold，mean 版本，OpenCV 实现）。以各像素邻域的简单平均值减去一个常数作为阈值 —— 在光照不均的图像上比全局阈值更稳定。",
-   "tw": "基於局部平均值的閾值二值化（adaptive threshold，mean 版本，OpenCV 實作）。以各像素鄰域的簡單平均值減去一個常數作為閾值 —— 在光照不均的影像上比全域閾值更穩定。",
-   "ko": "국소 평균에 의한 임계값 이진화(adaptive threshold, mean 버전, OpenCV 구현). 각 화소 주변의 단순 평균에서 상수를 뺀 값을 임계값으로 사용한다 —— 조명이 불균일한 이미지에서 전역 임계값보다 안정적이다.",
-   "de": "Schwellenwertbildung basierend auf dem lokalen Mittelwert (adaptive threshold, mean-Variante, OpenCV-Implementierung). Verwendet als Schwellenwert den einfachen Mittelwert der Umgebung jedes Pixels abzüglich einer Konstante - stabiler als ein globaler Schwellenwert bei Bildern mit ungleichmäßiger Beleuchtung.",
-   "hi": "Local mean से threshold binarisation (adaptive threshold, mean संस्करण, OpenCV implementation)। हर pixel के आसपास के साधारण औसत में से एक constant घटाकर मिले मान को threshold बनाता है —— असमान रोशनी वाली images में global threshold से ज़्यादा स्थिर।"
+   "fp": "43d90284e15f",
+   "en": "Binarise a grayscale image with a local mean threshold. A local threshold can handle uneven lighting.",
+   "zh": "用局部平均阈值对灰度图像二值化，可适应不均匀照明。",
+   "tw": "以局部平均閾值將灰階影像二值化，可因應不均勻照明。",
+   "ko": "국소 평균 임계값으로 회색조 영상을 이진화한다. 조명이 불균일한 영상에 사용할 수 있다.",
+   "de": "Graustufenbilder anhand eines lokalen Mittelwerts binarisieren. Das Verfahren eignet sich für ungleichmäßige Beleuchtung.",
+   "hi": "स्थानीय औसत की सीमा से ग्रेस्केल चित्र को द्विआधारी बनाएँ। यह असमान रोशनी में भी काम करता है।"
   },
   "2d/cv_bilateral": {
    "fp": "9b55324602bd",
@@ -1850,13 +1850,13 @@
    "hi": "Top-hat transform (OpenCV implementation)। \"मूल image − opening परिणाम\" की गणना करके चमकीले background पर स्थित, structuring element से छोटे चमकीले features को ही निकालता है।"
   },
   "2d/cv_trunc": {
-   "fp": "be266fc29efc",
-   "en": "Upper-tone clipping (THRESH_TRUNC, OpenCV implementation). All pixels brighter than the specified value are clamped to that value, while pixels at or below it are left unchanged - a tonal operation that crushes only the highlights (does not touch the shadows).",
-   "zh": "高光阶调截断（THRESH_TRUNC，OpenCV 实现）。所有比指定值更亮的像素都会被截断为该值，其余像素保持不变 —— 一种只压缩高光而不触及暗部的阶调操作。",
-   "tw": "高光階調截斷（THRESH_TRUNC，OpenCV 實作）。所有比指定值更亮的像素都會被截斷為該值，其餘像素保持不變 —— 一種只壓縮高光而不觸及暗部的階調操作。",
-   "ko": "상위 계조 절단(THRESH_TRUNC, OpenCV 구현). 지정한 값보다 밝은 화소는 모두 그 값으로 잘라내고, 그 이하의 화소는 그대로 둔다 —— 하이라이트만을 뭉개는 계조 조작(어두운 부분은 건드리지 않는다).",
-   "de": "Obere Tonwertbeschneidung (THRESH_TRUNC, OpenCV-Implementierung). Alle Pixel, die heller als der angegebene Wert sind, werden auf diesen Wert begrenzt, während Pixel bei oder unter diesem Wert unverändert bleiben - eine Tonwertoperation, die nur die Lichter staucht (die Schatten bleiben unberührt).",
-   "hi": "Tone की ऊपरी truncation (THRESH_TRUNC, OpenCV implementation)। दिए गए मान से ज़्यादा चमकीले सभी pixels को उसी मान पर ले आता है, उससे नीचे के pixels वैसे ही रहते हैं —— केवल highlights को दबाने वाला tone operation (अँधेरे हिस्सों को नहीं छूता)।"
+   "fp": "1b5f33173e10",
+   "en": "Cap pixel intensities at the specified level (THRESH_TRUNC). Darker pixels keep their original intensities.",
+   "zh": "将像素亮度限制在指定值以内。较暗的像素保留原值。",
+   "tw": "將像素亮度限制在指定值以內。較暗的像素保留原值。",
+   "ko": "지정한 값으로 화소 밝기의 상한을 제한한다. 더 어두운 화소의 값은 그대로 유지한다.",
+   "de": "Pixelhelligkeiten nach oben begrenzen. Dunklere Pixel behalten ihren Wert.",
+   "hi": "पिक्सेल की चमक को दिए गए मान पर सीमित करें। गहरे पिक्सेल अपने मूल मान रखते हैं।"
   },
   "2d/dc_homomorphic": {
    "fp": "f1fb3c4a3105",
@@ -2833,13 +2833,13 @@
    "hi": "White top-hat (मूल image − opening)। आसपास से ज़्यादा चमकीली छोटी संरचनाओं (spots, पतली रेखाएँ) को ही निकालता है। ``_norm`` से normalise करके लौटाता है, इसलिए परिणाम absolute brightness नहीं बल्कि relative उभार होता है। HALCON के ``gray_tophat`` (Perform a gray value top hat transformation on an image.) के समकक्ष है।"
   },
   "2d/guided_filter": {
-   "fp": "502bb9e3ffb8",
-   "en": "The implementation is identical to ``bilateral_filter`` (``kind: \"bilateral\"``). The true guided filter (edge-preserving smoothing based on a local linear model) is a mathematically different algorithm, but this substitute uses the bilateral filter instead (an approximation to satisfy the similar purpose of edge-preserving smoothing; the resulting values do not match). A stand-in for HALCON's ``guided_filter`` (Guided filtering of an image).",
-   "zh": "实现与``bilateral_filter``完全相同(``kind: \"bilateral\"``)。真正的引导滤波(guided filter,基于局部线性模型的保边平滑)在数学上是不同的算法,但此替代实现以双边滤波代替(为满足相似用途=保边平滑的近似,结果数值并不一致)。是HALCON``guided_filter``(Guided filtering of an image.)的代用。",
-   "tw": "實作與``bilateral_filter``完全相同(``kind: \"bilateral\"``)。真正的引導濾波(guided filter,基於局部線性模型的保邊平滑)在數學上是不同的演算法,但此替代實作以雙邊濾波代替(為滿足相似用途=保邊平滑的近似,結果數值並不一致)。屬於HALCON``guided_filter``(Guided filtering of an image.)的代用。",
-   "ko": "구현은 ``bilateral_filter``와 동일하다(``kind: \"bilateral\"``). 본래의 가이드 필터(guided filter, 국소 선형 모델에 기반한 에지 보존 평활화)는 수학적으로 다른 알고리즘이지만, 이 대체 구현은 양방향 필터로 대신한다(에지 보존 평활화라는 비슷한 용도를 충족하기 위한 근사이며, 결과 수치는 일치하지 않는다). HALCON의 ``guided_filter``(Guided filtering of an image.)의 대역이다.",
-   "de": "Die Implementierung ist identisch mit ``bilateral_filter`` (``kind: \"bilateral\"``). Der echte Guided Filter (kantenerhaltende Glättung basierend auf einem lokalen linearen Modell) ist mathematisch ein anderer Algorithmus, aber dieser Ersatz verwendet stattdessen den Bilateralfilter (eine Annäherung, um den ähnlichen Zweck der kantenerhaltenden Glättung zu erfüllen; die resultierenden Werte stimmen nicht überein). Ein Platzhalter für HALCONs ``guided_filter`` (Guided filtering of an image.).",
-   "hi": "Implementation ``bilateral_filter`` जैसा ही है (``kind: \"bilateral\"``)। मूल guided filter (local linear model पर आधारित edge बचाने वाली smoothing) गणितीय रूप से अलग algorithm है, लेकिन यह विकल्प bilateral filter से काम चलाता है (मिलते-जुलते उपयोग = edge बचाने वाली smoothing को पूरा करने वाला सन्निकटन; परिणाम के मान मेल नहीं खाते)। HALCON के ``guided_filter`` (Guided filtering of an image.) का विकल्प।"
+   "fp": "136bc262d244",
+   "en": "In Fullseye 1.4.x this runs the same bilateral smoothing as bilateral_filter.",
+   "zh": "在 Fullseye 1.4.x 中，此算子执行与 bilateral_filter 相同的双边平滑。",
+   "tw": "在 Fullseye 1.4.x 中，此算子執行與 bilateral_filter 相同的雙邊平滑。",
+   "ko": "Fullseye 1.4.x에서는 bilateral_filter와 같은 양방향 평활화를 실행한다.",
+   "de": "In Fullseye 1.4.x führt dieser Operator denselben Bilateralfilter wie bilateral_filter aus.",
+   "hi": "Fullseye 1.4.x में यह bilateral_filter वाली bilateral smoothing चलाता है।"
   },
   "2d/h_threshold": {
    "fp": "ba288c208fb7",
@@ -7765,13 +7765,13 @@
    "hi": "Total variation L1 noise removal (OpenCV ``cv2.denoise_TVL1``, Primal-Dual algorithm)। Edges बचाते हुए noise हटाने वाली total variation minimisation पर आधारित विधि, जिसमें सामान्य Gaussian smoothing से ज़्यादा sharp edges बचते हैं।"
   },
   "2d/xcv3_gray_hu1": {
-   "fp": "77fd298402f0",
-   "en": "The first Hu invariant moment of a grayscale image (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). A feature representing the rotation-, scale-, and translation-invariant spread, based on the second-order central moment, when the grayscale values themselves - rather than a binary shape - are treated as a mass distribution. Capped at 1.0.",
-   "zh": "灰度图像的第 1 个 Hu 不变矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。将灰度值本身(而非二值形状)视为质量分布时，表示旋转、缩放、平移不变的分布广度的特征量(基于二阶中心矩)。以 1.0 封顶。",
-   "tw": "灰階影像的第 1 個 Hu 不變矩(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)。將灰階值本身(而非二值形狀)視為質量分布時，表示旋轉、縮放、平移不變之分布廣度的特徵量(基於二階中心矩)。以 1.0 封頂。",
-   "ko": "그레이스케일 이미지의 제1 Hu 불변 모멘트(OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). 이진 형상이 아니라 농담 값 자체를 질량 분포로 보았을 때의, 회전·확대축소·평행이동에 불변인 퍼짐 정도를 나타내는 특징량(2차 중심 모멘트에 기반). 1.0으로 상한.",
-   "de": "Das erste Hu-Invariantenmoment eines Graustufenbildes (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``). Ein auf dem Zentralmoment zweiter Ordnung basierendes Merkmal, das die rotations-, skalierungs- und translationsinvariante Streuung beschreibt, wenn man nicht eine binäre Form, sondern die Graustufenwerte selbst als Massenverteilung auffasst. Bei 1.0 gedeckelt.",
-   "hi": "Grayscale image का Hu invariant moment नंबर 1 (OpenCV ``cv2.HuMoments(cv2.moments(...))[0,0]``)। Image को binary shape नहीं बल्कि intensity को ही mass distribution मानने पर, rotation, scaling और translation के प्रति invariant फैलाव दर्शाने वाला feature (क्रम 2 के central moments पर आधारित)। 1.0 पर सीमित।"
+   "fp": "e11966725372",
+   "en": "The first Hu invariant moment of a grayscale image, treating intensities as mass and capping the result at one.",
+   "zh": "将灰度值作为质量，计算灰度图像的第一 Hu 不变矩，结果上限为 1。",
+   "tw": "將灰階值視為質量，計算灰階影像的第一 Hu 不變矩，結果上限為 1。",
+   "ko": "회색조 값을 질량으로 삼아 첫 번째 Hu 불변 모멘트를 구하고 결과를 1로 제한한다.",
+   "de": "Erstes invariantes Hu-Moment eines Graustufenbildes mit Intensitäten als Masse. Der Wert ist auf 1 begrenzt.",
+   "hi": "ग्रेस्केल चित्र की तीव्रता को द्रव्यमान मानकर पहला Hu अपरिवर्ती आघूर्ण निकालें। परिणाम की अधिकतम सीमा 1 है।"
   },
   "2d/xcv3_inpaint_ns": {
    "fp": "665e89b23c2c",

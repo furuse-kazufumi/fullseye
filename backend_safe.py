@@ -546,6 +546,34 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     return w
 
 
+def opencv_fallback_raster(v, *, channels=None, finite=False, op=None):
+    """Match OpenCV's raster layout / OpenCV と同じ画像の軸構成に揃える。
+
+    OpenCV presents an H×W×1 raster as H×W. Refuse inputs outside the
+    verified fallback domain. / 1 チャンネル軸を取り除く。互換性を確認した
+    入力の範囲外では依存エラーを返す。
+    """
+    if not v.size or (finite and not np.isfinite(v).all()):
+        raise missing_dependency("cv2", "the fallback requires a nonempty raster"
+                                 + (" with finite samples" if finite else ""), op)
+    if v.ndim == 2:
+        return v
+    if v.ndim == 3 and v.shape[-1] == 1:
+        return v[..., 0]
+    # The OpenCV 5 Python raster adapter accepts at most 128 channels.
+    # OpenCV 5 の Python 画像変換は最大 128 チャネルを受け付ける。
+    if v.ndim != 3 or v.shape[-1] > 128 or (channels and v.shape[-1] not in channels):
+        expected = f"an image with channel count in {channels}" if channels else "an HxW or HxWxC image"
+        raise missing_dependency("cv2", f"the fallback expects {expected}, got shape {v.shape}", op)
+    return v
+
+
+def opencv_spatial_filter(v, fn, *args, **kwargs):
+    """Apply a spatial kernel to each channel / 空間フィルターをチャンネルごとに適用する。"""
+    if v.ndim == 2:
+        return fn(v, *args, **kwargs)
+    return np.stack([fn(plane, *args, **kwargs) for plane in np.moveaxis(v, -1, 0)], axis=-1)
+
 
 def _inpaint_u8(image, mask, method):
     """``cv2.inpaint`` (半径 3) の入口。1 画素幅の画像は 3 本に並べて真ん中を返す。

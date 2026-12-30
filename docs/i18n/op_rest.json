@@ -1276,40 +1276,40 @@
    "hi": "HALCON के `bilateral_filter` (bilateral filtering of an image.) के समकक्ष है। Implementation ``cv2.bilateralFilter(v, d=5, sigmaColor=0.05+0.4*b, sigmaSpace=1.0+3.0*a)`` है —— kernel व्यास d 5 पर स्थिर है; **a spatial फैलाव sigmaSpace को 1.0–4.0 पर sweep करता है, और b luminance दिशा की सहनशीलता sigmaColor को 0.05–0.45 पर sweep करता है** (ध्यान दें कि arguments का क्रम sigmaColor, sigmaSpace है, जिससे a/b mapping में भ्रम होना आसान है)।"
   },
   "2d/cv_box": {
-   "fp": "5f6d6cb5a2bd",
-   "en": "Corresponds to HALCON's `mean_image` (Smooth by averaging.). The implementation is ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` —— a sweeps the kernel size over 3, 5, 7, 9. b is unused.",
-   "zh": "相当于 HALCON 的 `mean_image`(Smooth by averaging.)。实现为 ``cv2.blur(v, (k,k))``，``k=3+2*int(a*3)`` —— a 将核大小在 3, 5, 7, 9 间调节。b 未使用。",
-   "tw": "相當於 HALCON 的 `mean_image`(Smooth by averaging.)。實作為 ``cv2.blur(v, (k,k))``，``k=3+2*int(a*3)`` —— a 將核大小在 3, 5, 7, 9 間調整。b 未使用。",
-   "ko": "HALCON의 `mean_image`(Smooth by averaging.)에 해당한다. 구현은 ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` —— a는 커널 크기를 3, 5, 7, 9로 바꾼다. b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `mean_image` (Smooth by averaging.). Die Implementierung ist ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` —— a variiert die Kernelgröße über 3, 5, 7, 9. b wird nicht verwendet.",
-   "hi": "HALCON के `mean_image` (Smooth by averaging.) के समकक्ष है। Implementation ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` है —— a kernel size को 3, 5, 7, 9 पर sweep करता है। b उपयोग नहीं होता।"
+   "fp": "e525b5862546",
+   "en": "Corresponds to HALCON's `mean_image` (Smooth by averaging.). The implementation is ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` —— a sweeps the kernel size over 3, 5, 7, 9. b is unused.\n\nPixels exactly at a cut can fall on opposite sides with and without OpenCV due to floating-point rounding.",
+   "zh": "相当于 HALCON 的 `mean_image`(Smooth by averaging.)。实现为 ``cv2.blur(v, (k,k))``，``k=3+2*int(a*3)`` —— a 将核大小在 3, 5, 7, 9 间调节。b 未使用。\n\n由于浮点舍入，恰好等于阈值的像素在使用和不使用 OpenCV 时可能落在阈值的两侧。",
+   "tw": "相當於 HALCON 的 `mean_image`(Smooth by averaging.)。實作為 ``cv2.blur(v, (k,k))``，``k=3+2*int(a*3)`` —— a 將核大小在 3, 5, 7, 9 間調整。b 未使用。\n\n由於浮點捨入，恰好等於閾值的像素在使用和不使用 OpenCV 時可能落在閾值的兩側。",
+   "ko": "HALCON의 `mean_image`(Smooth by averaging.)에 해당한다. 구현은 ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` —— a는 커널 크기를 3, 5, 7, 9로 바꾼다. b는 사용하지 않는다.\n\n부동소수점 반올림으로 인해 임계값과 정확히 같은 픽셀이 OpenCV 사용 여부에 따라 임계값 양쪽으로 갈릴 수 있다.",
+   "de": "Entspricht HALCONs `mean_image` (Smooth by averaging.). Die Implementierung ist ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` —— a variiert die Kernelgröße über 3, 5, 7, 9. b wird nicht verwendet.\n\nDurch Gleitkommarundung können Pixel genau am Schwellenwert mit und ohne OpenCV auf unterschiedlichen Seiten liegen.",
+   "hi": "HALCON के `mean_image` (Smooth by averaging.) के समकक्ष है। Implementation ``cv2.blur(v, (k,k))``, ``k=3+2*int(a*3)`` है —— a kernel size को 3, 5, 7, 9 पर sweep करता है। b उपयोग नहीं होता।\n\nफ़्लोटिंग-पॉइंट राउंडिंग के कारण ठीक कट पर स्थित पिक्सेल OpenCV के साथ और उसके बिना कट के अलग-अलग ओर पड़ सकते हैं।"
   },
   "2d/cv_gaussian": {
-   "fp": "1eab0ddc1740",
-   "en": "Corresponds to HALCON's `gauss_filter` (Smooth using discrete Gauss functions.). The implementation is ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— by not specifying a kernel size and passing ``(0,0)`` instead, OpenCV computes it automatically from σ. a sweeps σ over 0.3–3.0. b is unused.",
-   "zh": "相当于 HALCON 的 `gauss_filter`(Smooth using discrete Gauss functions.)。实现为 ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— 不指定核大小而传入 ``(0,0)``，让 OpenCV 根据 σ 自动计算。a 将 σ 在 0.3〜3.0 间调节。b 未使用。",
-   "tw": "相當於 HALCON 的 `gauss_filter`(Smooth using discrete Gauss functions.)。實作為 ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— 不指定核大小而傳入 ``(0,0)``，讓 OpenCV 依 σ 自動計算。a 將 σ 在 0.3〜3.0 間調整。b 未使用。",
-   "ko": "HALCON의 `gauss_filter`(Smooth using discrete Gauss functions.)에 해당한다. 구현은 ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— 커널 크기를 지정하지 않고 ``(0,0)``으로 두어 OpenCV가 σ로부터 자동 산출하게 한다. a는 σ를 0.3~3.0으로 바꾼다. b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `gauss_filter` (Smooth using discrete Gauss functions.). Die Implementierung ist ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— statt eine Kernelgröße anzugeben, wird ``(0,0)`` übergeben, sodass OpenCV sie automatisch aus σ berechnet. a variiert σ über 0.3–3.0. b wird nicht verwendet.",
-   "hi": "HALCON के `gauss_filter` (Smooth using discrete Gauss functions.) के समकक्ष है। Implementation ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` है —— kernel size निर्दिष्ट न करके उसकी जगह ``(0,0)`` देने से OpenCV उसे σ से स्वतः निकालता है। a σ को 0.3–3.0 पर sweep करता है। b उपयोग नहीं होता।"
+   "fp": "af9b3e7e2dbb",
+   "en": "Corresponds to HALCON's `gauss_filter` (Smooth using discrete Gauss functions.). The implementation is ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— by not specifying a kernel size and passing ``(0,0)`` instead, OpenCV computes it automatically from σ. a sweeps σ over 0.3–3.0. b is unused.\n\nPixels exactly at a cut can fall on opposite sides with and without OpenCV due to floating-point rounding.",
+   "zh": "相当于 HALCON 的 `gauss_filter`(Smooth using discrete Gauss functions.)。实现为 ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— 不指定核大小而传入 ``(0,0)``，让 OpenCV 根据 σ 自动计算。a 将 σ 在 0.3〜3.0 间调节。b 未使用。\n\n由于浮点舍入，恰好等于阈值的像素在使用和不使用 OpenCV 时可能落在阈值的两侧。",
+   "tw": "相當於 HALCON 的 `gauss_filter`(Smooth using discrete Gauss functions.)。實作為 ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— 不指定核大小而傳入 ``(0,0)``，讓 OpenCV 依 σ 自動計算。a 將 σ 在 0.3〜3.0 間調整。b 未使用。\n\n由於浮點捨入，恰好等於閾值的像素在使用和不使用 OpenCV 時可能落在閾值的兩側。",
+   "ko": "HALCON의 `gauss_filter`(Smooth using discrete Gauss functions.)에 해당한다. 구현은 ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— 커널 크기를 지정하지 않고 ``(0,0)``으로 두어 OpenCV가 σ로부터 자동 산출하게 한다. a는 σ를 0.3~3.0으로 바꾼다. b는 사용하지 않는다.\n\n부동소수점 반올림으로 인해 임계값과 정확히 같은 픽셀이 OpenCV 사용 여부에 따라 임계값 양쪽으로 갈릴 수 있다.",
+   "de": "Entspricht HALCONs `gauss_filter` (Smooth using discrete Gauss functions.). Die Implementierung ist ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— statt eine Kernelgröße anzugeben, wird ``(0,0)`` übergeben, sodass OpenCV sie automatisch aus σ berechnet. a variiert σ über 0.3–3.0. b wird nicht verwendet.\n\nDurch Gleitkommarundung können Pixel genau am Schwellenwert mit und ohne OpenCV auf unterschiedlichen Seiten liegen.",
+   "hi": "HALCON के `gauss_filter` (Smooth using discrete Gauss functions.) के समकक्ष है। Implementation ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` है —— kernel size निर्दिष्ट न करके उसकी जगह ``(0,0)`` देने से OpenCV उसे σ से स्वतः निकालता है। a σ को 0.3–3.0 पर sweep करता है। b उपयोग नहीं होता।\n\nफ़्लोटिंग-पॉइंट राउंडिंग के कारण ठीक कट पर स्थित पिक्सेल OpenCV के साथ और उसके बिना कट के अलग-अलग ओर पड़ सकते हैं।"
   },
   "2d/cv_scharr": {
-   "fp": "569eb1985ead",
-   "en": "Corresponds to HALCON's `edges_image` (approximately). The implementation is the normalised ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|``. a, b are unused.",
-   "zh": "相当于 HALCON 的 `edges_image`(近似)。实现为将 ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` 归一化后的结果。a、b 未使用。",
-   "tw": "相當於 HALCON 的 `edges_image`(近似)。實作為將 ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` 正規化後的結果。a、b 未使用。",
-   "ko": "HALCON의 `edges_image`에 해당한다(근사). 구현은 ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|``를 정규화한 것. a, b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `edges_image` (Näherung). Die Implementierung ist ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|``, normiert. a, b werden nicht verwendet.",
-   "hi": "HALCON के `edges_image` के समकक्ष है (लगभग)। Implementation normalised ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` है। a, b उपयोग नहीं होते।"
+   "fp": "5ce93e15a91a",
+   "en": "Corresponds to HALCON's `edges_image` (approximately). The implementation is the normalised ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|``. a, b are unused.\n\nPixels exactly at a cut can fall on opposite sides with and without OpenCV due to floating-point rounding.",
+   "zh": "相当于 HALCON 的 `edges_image`(近似)。实现为将 ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` 归一化后的结果。a、b 未使用。\n\n由于浮点舍入，恰好等于阈值的像素在使用和不使用 OpenCV 时可能落在阈值的两侧。",
+   "tw": "相當於 HALCON 的 `edges_image`(近似)。實作為將 ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` 正規化後的結果。a、b 未使用。\n\n由於浮點捨入，恰好等於閾值的像素在使用和不使用 OpenCV 時可能落在閾值的兩側。",
+   "ko": "HALCON의 `edges_image`에 해당한다(근사). 구현은 ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|``를 정규화한 것. a, b는 사용하지 않는다.\n\n부동소수점 반올림으로 인해 임계값과 정확히 같은 픽셀이 OpenCV 사용 여부에 따라 임계값 양쪽으로 갈릴 수 있다.",
+   "de": "Entspricht HALCONs `edges_image` (Näherung). Die Implementierung ist ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|``, normiert. a, b werden nicht verwendet.\n\nDurch Gleitkommarundung können Pixel genau am Schwellenwert mit und ohne OpenCV auf unterschiedlichen Seiten liegen.",
+   "hi": "HALCON के `edges_image` के समकक्ष है (लगभग)। Implementation normalised ``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` है। a, b उपयोग नहीं होते।\n\nफ़्लोटिंग-पॉइंट राउंडिंग के कारण ठीक कट पर स्थित पिक्सेल OpenCV के साथ और उसके बिना कट के अलग-अलग ओर पड़ सकते हैं।"
   },
   "2d/cv_laplacian": {
-   "fp": "3e9954bd7caf",
-   "en": "Corresponds to HALCON's `laplace` (Calculate the Laplace operator by using finite differences.). The implementation is the normalised ``|cv2.Laplacian(v, CV_64F)|`` —— the kernel size is fixed at the default 1 (the basic 3x3 4-neighbourhood Laplacian kernel). a, b are unused.",
-   "zh": "相当于 HALCON 的 `laplace`(Calculate the Laplace operator by using finite differences.)。实现为将 ``|cv2.Laplacian(v, CV_64F)|`` 归一化后的结果 —— 核尺寸固定为默认的 1(3x3 的基本 4 邻域拉普拉斯核)。a、b 未使用。",
-   "tw": "相當於 HALCON 的 `laplace`(Calculate the Laplace operator by using finite differences.)。實作為將 ``|cv2.Laplacian(v, CV_64F)|`` 正規化後的結果 —— 核尺寸固定為預設的 1(3x3 的基本 4 鄰域拉普拉斯核)。a、b 未使用。",
-   "ko": "HALCON의 `laplace`(Calculate the Laplace operator by using finite differences.)에 해당한다. 구현은 ``|cv2.Laplacian(v, CV_64F)|``를 정규화한 것 —— 커널 크기는 기본값 1(3x3의 기본 4 근방 라플라시안 커널)로 고정. a, b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `laplace` (Calculate the Laplace operator by using finite differences.). Die Implementierung ist ``|cv2.Laplacian(v, CV_64F)|``, normiert —— die Kernelgröße ist auf den Standard 1 fixiert (der einfache 3x3-Laplace-Kernel mit 4er-Nachbarschaft). a, b werden nicht verwendet.",
-   "hi": "HALCON के `laplace` (Calculate the Laplace operator by using finite differences.) के समकक्ष है। Implementation normalised ``|cv2.Laplacian(v, CV_64F)|`` है —— kernel size default 1 पर स्थिर है (बुनियादी 3x3 4-पड़ोस Laplacian kernel)। a, b उपयोग नहीं होते।"
+   "fp": "adfc23e98c18",
+   "en": "Corresponds to HALCON's `laplace` (Calculate the Laplace operator by using finite differences.). The implementation is the normalised ``|cv2.Laplacian(v, CV_64F)|`` —— the kernel size is fixed at the default 1 (the basic 3x3 4-neighbourhood Laplacian kernel). a, b are unused.\n\nAt the zero response or a cut on a flat plateau such as 0.5, floating-point rounding can move pixels across the cut and change the number of connected components.",
+   "zh": "相当于 HALCON 的 `laplace`(Calculate the Laplace operator by using finite differences.)。实现为将 ``|cv2.Laplacian(v, CV_64F)|`` 归一化后的结果 —— 核尺寸固定为默认的 1(3x3 的基本 4 邻域拉普拉斯核)。a、b 未使用。\n\n在响应为零处或以 0.5 等平坦区响应值为阈值时，浮点舍入可能使像素越过阈值并改变连通分量数。",
+   "tw": "相當於 HALCON 的 `laplace`(Calculate the Laplace operator by using finite differences.)。實作為將 ``|cv2.Laplacian(v, CV_64F)|`` 正規化後的結果 —— 核尺寸固定為預設的 1(3x3 的基本 4 鄰域拉普拉斯核)。a、b 未使用。\n\n在響應為零處或以 0.5 等平坦區響應值為閾值時，浮點捨入可能使像素越過閾值並改變連通分量數。",
+   "ko": "HALCON의 `laplace`(Calculate the Laplace operator by using finite differences.)에 해당한다. 구현은 ``|cv2.Laplacian(v, CV_64F)|``를 정규화한 것 —— 커널 크기는 기본값 1(3x3의 기본 4 근방 라플라시안 커널)로 고정. a, b는 사용하지 않는다.\n\n응답이 0이거나 0.5 같은 평탄 구간의 값으로 이진화할 때, 부동소수점 반올림으로 픽셀이 임계값을 넘어 연결 성분 수가 달라질 수 있다.",
+   "de": "Entspricht HALCONs `laplace` (Calculate the Laplace operator by using finite differences.). Die Implementierung ist ``|cv2.Laplacian(v, CV_64F)|``, normiert —— die Kernelgröße ist auf den Standard 1 fixiert (der einfache 3x3-Laplace-Kernel mit 4er-Nachbarschaft). a, b werden nicht verwendet.\n\nBei einer Filterantwort von null oder einem Schwellenwert auf einem Plateau wie 0,5 kann Gleitkommarundung Pixel über den Schwellenwert verschieben und die Zahl der Zusammenhangskomponenten ändern.",
+   "hi": "HALCON के `laplace` (Calculate the Laplace operator by using finite differences.) के समकक्ष है। Implementation normalised ``|cv2.Laplacian(v, CV_64F)|`` है —— kernel size default 1 पर स्थिर है (बुनियादी 3x3 4-पड़ोस Laplacian kernel)। a, b उपयोग नहीं होते।\n\nशून्य प्रतिक्रिया पर या 0.5 जैसे समतल हिस्से के मान पर कट लगाने से फ़्लोटिंग-पॉइंट राउंडिंग पिक्सेल को कट के पार ले जा सकती है और जुड़े घटकों की संख्या बदल सकती है।"
   },
   "2d/cv_open": {
    "fp": "bbcf2883daeb",
@@ -1348,22 +1348,22 @@
    "hi": "HALCON के `gray_range_rect` (Determine the gray value range within a rectangle.) के समकक्ष है (लगभग; आयताकार window के भीतर max-min सीमा लेने का विचार वही है)। Implementation normalised ``cv2.morphologyEx(v, MORPH_GRADIENT, se)`` है; se दीर्घवृत्ताकार है जिसका आकार ``3+2*int(a*3)`` है —— a structuring element के आकार को 3–9 पर sweep करता है। b उपयोग नहीं होता।"
   },
   "2d/cv_otsu": {
-   "fp": "d85304efd636",
-   "en": "Corresponds to HALCON's `binary_threshold`. The implementation is the result of ``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` converted to booleans. a, b are unused.",
-   "zh": "相当于 HALCON 的 `binary_threshold`。实现为将 ``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` 的结果转为布尔值。a、b 未使用。",
-   "tw": "相當於 HALCON 的 `binary_threshold`。實作為將 ``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` 的結果轉為布林值。a、b 未使用。",
-   "ko": "HALCON의 `binary_threshold`에 해당한다. 구현은 ``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)``의 결과를 참거짓 값으로 변환한 것. a, b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `binary_threshold`. Die Implementierung ist das in Wahrheitswerte umgewandelte Ergebnis von ``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)``. a, b werden nicht verwendet.",
-   "hi": "HALCON के `binary_threshold` के समकक्ष है। Implementation ``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` का परिणाम है जिसे booleans में बदला जाता है। a, b उपयोग नहीं होते।"
+   "fp": "97185420ddd7",
+   "en": "Binarises the 8-bit image at an Otsu threshold. a and b are unused. Without OpenCV, distinct masks tied for the highest between-class variance raise a dependency error because rounding can change the selected mask.",
+   "zh": "用 Otsu 阈值对 8 位图像二值化。a 和 b 未使用。没有 OpenCV 时，若不同掩膜的类间方差并列最高，则抛出依赖项错误，因为舍入可能改变掩膜的选择。",
+   "tw": "以 Otsu 閾值將 8 位元影像二值化。a 和 b 未使用。缺少 OpenCV 時，若不同遮罩的類間變異數並列最高，則回報相依性錯誤，因為捨入可能改變所選的遮罩。",
+   "ko": "8비트 영상을 Otsu 임계값으로 이진화한다. a와 b는 사용하지 않는다. 여러 마스크의 클래스 간 분산이 공동 최대이고 OpenCV가 없으면, 반올림으로 선택이 바뀔 수 있어 의존성 오류를 보고한다.",
+   "de": "Binarisiert das 8-Bit-Bild mit einem Otsu-Schwellenwert. a und b sind unbenutzt. Liefern mehrere Masken dieselbe maximale Zwischenklassenvarianz, ist OpenCV erforderlich, weil Rundung die Auswahl der Maske beeinflussen kann.",
+   "hi": "8-बिट चित्र को Otsu सीमा पर द्विआधारी बनाता है। a और b का उपयोग नहीं होता। अलग-अलग मास्क का वर्गों के बीच विचरण समान रूप से अधिकतम हो तो OpenCV आवश्यक है, क्योंकि राउंडिंग से चुना गया मास्क बदल सकता है।"
   },
   "2d/cv_adaptive_mean": {
-   "fp": "44ee08272452",
-   "en": "Corresponds to HALCON's `dyn_threshold` (Segment an image using a local threshold.). The implementation is ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a sweeps the size of the local window (blockSize) over 3–15 (odd), and b the constant C subtracted from the local mean over 0–10 (the larger C is, the fewer pixels are judged foreground).",
-   "zh": "相当于 HALCON 的 `dyn_threshold`(Segment an image using a local threshold.)。实现为 ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a 将局部窗口的大小(blockSize)在 3～15(奇数)范围内、b 将从局部均值中减去的常数 C 在 0～10 范围内调节(C 越大，被判为前景的像素越少)。",
-   "tw": "相當於 HALCON 的 `dyn_threshold`(Segment an image using a local threshold.)。實作為 ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a 將局部視窗的大小(blockSize)在 3～15(奇數)範圍內、b 將從局部平均中減去的常數 C 在 0～10 範圍內調整(C 越大，被判為前景的像素越少)。",
-   "ko": "HALCON의 `dyn_threshold`(Segment an image using a local threshold.)에 해당한다. 구현은 ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a는 국소 창의 크기(blockSize)를 3~15(홀수)로, b는 국소 평균에서 빼는 상수 C를 0~10으로 바꾼다(C가 클수록 전경으로 판정되는 화소가 줄어든다).",
-   "de": "Entspricht HALCONs `dyn_threshold` (Segment an image using a local threshold.). Die Implementierung ist ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a variiert die Größe des lokalen Fensters (blockSize) über 3–15 (ungerade), b die vom lokalen Mittelwert abgezogene Konstante C über 0–10 (je größer C, desto weniger Pixel werden als Vordergrund eingestuft).",
-   "hi": "HALCON के `dyn_threshold` (Segment an image using a local threshold.) के समकक्ष है। Implementation ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` है —— a स्थानीय window के आकार (blockSize) को 3–15 (विषम) पर, और b स्थानीय mean से घटाए जाने वाले स्थिरांक C को 0–10 पर sweep करता है (C जितना बड़ा, उतने कम pixels foreground माने जाते हैं)।"
+   "fp": "d71069320259",
+   "en": "OpenCV and SciPy both replicate the border, compute a local average on the 8-bit image and round it to a byte. The window width is `2*int(a*6)+3`. Subtract `int(b*10)` from the rounded mean and mark pixels strictly above the threshold as foreground. Increasing b can add foreground pixels. Convert RGB with `rgb1_to_gray` first.",
+   "zh": "OpenCV 和 SciPy 都先复制边界像素，再对 8 位图像计算局部均值并舍入到整数。窗口宽度为 `2*int(a*6)+3`，从均值减去 `int(b*10)` 得到阈值，像素值大于阈值时为前景。b 增大可增加前景。RGB 图像先用 `rgb1_to_gray` 转为灰度。",
+   "tw": "OpenCV 和 SciPy 都先複製邊界像素，再對 8 位元影像計算局部平均值並四捨五入。視窗寬度為 `2*int(a*6)+3`，從平均值減去 `int(b*10)` 得到閾值，像素值大於閾值時為前景。b 增大可增加前景。RGB 影像先用 `rgb1_to_gray` 轉為灰階。",
+   "ko": "OpenCV와 SciPy 모두 가장자리를 복제한 8비트 영상의 국소 평균을 정수로 반올림한다. 창 너비는 `2*int(a*6)+3`이다. 평균에서 `int(b*10)`을 뺀 임계값보다 큰 화소를 전경으로 삼는다. b를 늘리면 전경이 늘어날 수 있다. RGB는 먼저 `rgb1_to_gray`로 변환한다.",
+   "de": "OpenCV und SciPy wiederholen die Randpixel und runden den lokalen Mittelwert des 8-Bit-Bildes auf eine ganze Zahl. Die Fensterbreite ist `2*int(a*6)+3`. Der Schwellenwert ist der gerundete Mittelwert abzüglich `int(b*10)`. Größere Pixelwerte zählen zum Vordergrund. Ein größeres b kann Vordergrundpixel hinzufügen. RGB-Bilder zuerst mit `rgb1_to_gray` umwandeln.",
+   "hi": "OpenCV और SciPy दोनों सीमा के पिक्सेल दोहराते हैं और 8-बिट चित्र के स्थानीय औसत को पूर्णांक तक गोल करते हैं। विंडो की चौड़ाई `2*int(a*6)+3` है। औसत से `int(b*10)` घटाकर सीमा बनती है। इससे बड़े मान वाले पिक्सेल अग्रभूमि में आते हैं। b बढ़ाने से अग्रभूमि बढ़ सकती है। RGB को पहले `rgb1_to_gray` से बदलें।"
   },
   "2d/cv_adaptive_gauss": {
    "fp": "153ea689b0e3",
@@ -1447,13 +1447,13 @@
    "hi": "HALCON के `gray_dilation` (Perform a gray value dilation on an image.) के समकक्ष है। Implementation ``cv2.dilate(v, se)`` है; se दीर्घवृत्ताकार है जिसका आकार ``3+2*int(a*3)`` है —— a structuring element के आकार को 3–9 पर sweep करता है। b उपयोग नहीं होता।"
   },
   "2d/cv_sharpen": {
-   "fp": "b1475951d9b3",
-   "en": "Corresponds (approximately) to HALCON's `emphasize` (Enhance contrast of the image.). The implementation is ``cv2.filter2D(v, kernel)`` clipped to ``[0,1]`` —— a sweeps the kernel strength (degree of sharpening) over 0–1. b is unused.",
-   "zh": "相当于 HALCON 的 `emphasize`(Enhance contrast of the image.)(近似)。实现为将 ``cv2.filter2D(v, kernel)`` clip 到 ``[0,1]`` —— a 将核的强度(锐化程度)在 0〜1 间调节。b 未使用。",
-   "tw": "相當於 HALCON 的 `emphasize`(Enhance contrast of the image.)(近似)。實作為將 ``cv2.filter2D(v, kernel)`` clip 到 ``[0,1]`` —— a 將核的強度(銳化程度)在 0〜1 間調整。b 未使用。",
-   "ko": "HALCON의 `emphasize`(Enhance contrast of the image.)에 해당한다(근사). 구현은 ``cv2.filter2D(v, kernel)``를 ``[0,1]``로 clip한 것 —— a는 커널의 강도(샤프닝 정도)를 0~1로 바꾼다. b는 사용하지 않는다.",
-   "de": "Entspricht (näherungsweise) HALCONs `emphasize` (Enhance contrast of the image.). Die Implementierung ist ``cv2.filter2D(v, kernel)``, auf ``[0,1]`` geclippt —— a variiert die Kernelstärke (Grad der Schärfung) über 0–1. b wird nicht verwendet.",
-   "hi": "HALCON के `emphasize` (Enhance contrast of the image.) के समकक्ष है (लगभग)। Implementation ``cv2.filter2D(v, kernel)`` है जिसे ``[0,1]`` पर clip किया जाता है —— a kernel की ताकत (sharpening की मात्रा) को 0–1 पर sweep करता है। b उपयोग नहीं होता।"
+   "fp": "e51bc51ba9c0",
+   "en": "Corresponds (approximately) to HALCON's `emphasize` (Enhance contrast of the image.). The implementation is ``cv2.filter2D(v, kernel)`` clipped to ``[0,1]`` —— a sweeps the kernel strength (degree of sharpening) over 0–1. b is unused.\n\nPixels exactly at a cut can fall on opposite sides with and without OpenCV due to floating-point rounding.",
+   "zh": "相当于 HALCON 的 `emphasize`(Enhance contrast of the image.)(近似)。实现为将 ``cv2.filter2D(v, kernel)`` clip 到 ``[0,1]`` —— a 将核的强度(锐化程度)在 0〜1 间调节。b 未使用。\n\n由于浮点舍入，恰好等于阈值的像素在使用和不使用 OpenCV 时可能落在阈值的两侧。",
+   "tw": "相當於 HALCON 的 `emphasize`(Enhance contrast of the image.)(近似)。實作為將 ``cv2.filter2D(v, kernel)`` clip 到 ``[0,1]`` —— a 將核的強度(銳化程度)在 0〜1 間調整。b 未使用。\n\n由於浮點捨入，恰好等於閾值的像素在使用和不使用 OpenCV 時可能落在閾值的兩側。",
+   "ko": "HALCON의 `emphasize`(Enhance contrast of the image.)에 해당한다(근사). 구현은 ``cv2.filter2D(v, kernel)``를 ``[0,1]``로 clip한 것 —— a는 커널의 강도(샤프닝 정도)를 0~1로 바꾼다. b는 사용하지 않는다.\n\n부동소수점 반올림으로 인해 임계값과 정확히 같은 픽셀이 OpenCV 사용 여부에 따라 임계값 양쪽으로 갈릴 수 있다.",
+   "de": "Entspricht (näherungsweise) HALCONs `emphasize` (Enhance contrast of the image.). Die Implementierung ist ``cv2.filter2D(v, kernel)``, auf ``[0,1]`` geclippt —— a variiert die Kernelstärke (Grad der Schärfung) über 0–1. b wird nicht verwendet.\n\nDurch Gleitkommarundung können Pixel genau am Schwellenwert mit und ohne OpenCV auf unterschiedlichen Seiten liegen.",
+   "hi": "HALCON के `emphasize` (Enhance contrast of the image.) के समकक्ष है (लगभग)। Implementation ``cv2.filter2D(v, kernel)`` है जिसे ``[0,1]`` पर clip किया जाता है —— a kernel की ताकत (sharpening की मात्रा) को 0–1 पर sweep करता है। b उपयोग नहीं होता।\n\nफ़्लोटिंग-पॉइंट राउंडिंग के कारण ठीक कट पर स्थित पिक्सेल OpenCV के साथ और उसके बिना कट के अलग-अलग ओर पड़ सकते हैं।"
   },
   "2d/dl_aniso_diffusion": {
    "fp": "71c6e0a13673",
@@ -1753,22 +1753,22 @@
    "hi": "``a`` iterations की संख्या को, ``b`` conductance threshold K को sweep करता है। दोनों उपयोग होते हैं।"
   },
   "2d/bilateral_filter": {
-   "fp": "e10de1a2dc80",
-   "en": "``a`` sweeps the spatial sigma (1–4), and ``b`` the sigma in the luminance (colour) direction (0.05–0.45).\nBoth are used. Without cv2 it stops with ``MissingDependencyError`` (which says what to install) — it never returns a different answer.",
-   "zh": "``a`` 调节空间方向的 sigma(1〜4)，``b`` 调节亮度(颜色)方向的 sigma(0.05〜0.45)。\n两者都会使用。没有 cv2 时以 ``MissingDependencyError``（说明需要安装什么）停止——不会返回另一种答案。",
-   "tw": "``a`` 調整空間方向的 sigma(1〜4)，``b`` 調整輝度(顏色)方向的 sigma(0.05〜0.45)。\n兩者都會使用。沒有 cv2 時以 ``MissingDependencyError``（說明需要安裝什麼）停止——不會回傳另一種答案。",
-   "ko": "``a``가 공간 방향의 시그마(1~4)를, ``b``가 휘도(색) 방향의 시그마(0.05~0.45)를\n바꾼다. 둘 다 사용된다. cv2가 없는 환경에서는 ``MissingDependencyError``(무엇을 설치해야 하는지 알려 준다)로 멈춘다 —— 다른 답은 돌려주지 않는다.",
-   "de": "``a`` variiert das räumliche Sigma (1–4), ``b`` das Sigma in Leuchtdichte-(Farb-)Richtung (0.05–0.45).\nBeide werden verwendet. Ohne cv2 hält der Operator mit ``MissingDependencyError`` an (die Meldung nennt, was zu installieren ist) — eine andere Antwort gibt er nie zurück.",
-   "hi": "``a`` spatial sigma (1–4) को, और ``b`` luminance (रंग) दिशा के sigma (0.05–0.45) को sweep करता है।\nदोनों उपयोग होते हैं। cv2 न हो तो यह ``MissingDependencyError`` (जो बताता है कि क्या install करना है) के साथ रुक जाता है — अलग जवाब कभी नहीं लौटाता।"
+   "fp": "c92ae2631d4f",
+   "en": "The filter averages over a disk of radius two and reflects the border without repeating the edge pixels. a sets the spatial sigma and b sets the intensity sigma. With and without OpenCV, bilateral_filter and guided_filter give the same result up to about 1e-7 due to OpenCV's float32 steps.",
+   "zh": "在半径为 2 的圆盘内计算加权平均，边界镜像时不重复边缘像素。a 是空间标准差，b 是亮度标准差。有无 OpenCV 时，bilateral_filter 和 guided_filter 的结果一致到约 1e-7，差异来自 OpenCV 的 float32 运算。",
+   "tw": "在半徑為 2 的圓盤內計算加權平均，邊界鏡射時不重複邊緣像素。a 是空間標準差，b 是亮度標準差。有無 OpenCV 時，bilateral_filter 和 guided_filter 的結果相同至約 1e-7，差異來自 OpenCV 的 float32 運算。",
+   "ko": "반경 2인 원판에서 가중 평균을 구하고 가장자리 화소를 반복하지 않고 반사한다. a는 공간 표준편차, b는 밝기 표준편차다. OpenCV 설치 여부에 따른 bilateral_filter와 guided_filter의 결과 차이는 float32 연산으로 약 1e-7이다.",
+   "de": "Bildet ein gewichtetes Mittel in einer Scheibe mit Radius 2 und spiegelt den Rand ohne Wiederholung des Randpixels. a und b setzen die räumliche und die Intensitäts-Standardabweichung. Die Ergebnisse von bilateral_filter und guided_filter sind mit und ohne OpenCV bis auf etwa 1e-7 gleich. Die Abweichung kommt von OpenCVs float32-Arithmetik.",
+   "hi": "दो पिक्सेल की त्रिज्या वाले वृत्त में भारित औसत निकालता है और किनारे के पिक्सेल को दोहराए बिना प्रतिबिंब लेता है। a स्थानिक और b तीव्रता का मानक विचलन तय करता है। OpenCV के float32 चरणों के कारण bilateral_filter और guided_filter के परिणामों में OpenCV के साथ और बिना लगभग 1e-7 का अंतर है।"
   },
   "2d/guided_filter": {
-   "fp": "5b5b266754c8",
-   "en": "``a`` sweeps the spatial sigma, ``b`` the luminance sigma. Both are used.",
-   "zh": "``a`` 调节空间 sigma，``b`` 调节亮度 sigma。两者都会使用。",
-   "tw": "``a`` 調整空間 sigma，``b`` 調整輝度 sigma。兩者都會使用。",
-   "ko": "``a``가 공간 시그마를, ``b``가 휘도 시그마를 바꾼다. 둘 다 사용된다.",
-   "de": "``a`` variiert das räumliche Sigma, ``b`` das Leuchtdichte-Sigma. Beide werden verwendet.",
-   "hi": "``a`` spatial sigma को, ``b`` luminance sigma को sweep करता है। दोनों उपयोग होते हैं।"
+   "fp": "037fafead84f",
+   "en": "a sets the spatial sigma and b sets the intensity sigma. With and without OpenCV, guided_filter and bilateral_filter give the same result up to about 1e-7 due to OpenCV's float32 steps. dl_guided_filter (PyTorch) provides a self-guided local linear filter.",
+   "zh": "a 是空间标准差，b 是亮度标准差。有无 OpenCV 时，guided_filter 和 bilateral_filter 的结果一致到约 1e-7，差异来自 OpenCV 的 float32 运算。基于局部线性回归的自引导滤波由 dl_guided_filter（PyTorch）提供。",
+   "tw": "a 是空間標準差，b 是亮度標準差。有無 OpenCV 時，guided_filter 和 bilateral_filter 的結果相同至約 1e-7，差異來自 OpenCV 的 float32 運算。基於局部線性迴歸的自引導濾波由 dl_guided_filter（PyTorch）提供。",
+   "ko": "a는 공간 표준편차, b는 밝기 표준편차다. OpenCV 설치 여부에 따른 guided_filter와 bilateral_filter의 결과 차이는 float32 연산으로 약 1e-7이다. 국소 선형 회귀를 사용하는 자체 가이드 필터는 dl_guided_filter(PyTorch)에서 제공한다.",
+   "de": "a und b setzen die räumliche und die Intensitäts-Standardabweichung. Die Ergebnisse von guided_filter und bilateral_filter sind mit und ohne OpenCV bis auf etwa 1e-7 gleich. Die Abweichung kommt von OpenCVs float32-Arithmetik. dl_guided_filter (PyTorch) bietet einen selbstgeführten Filter mit lokaler linearer Regression.",
+   "hi": "a स्थानिक और b तीव्रता का मानक विचलन तय करता है। OpenCV के float32 चरणों के कारण guided_filter और bilateral_filter के परिणामों में OpenCV के साथ और बिना लगभग 1e-7 का अंतर है। स्थानीय रैखिक प्रतिगमन वाला स्व-निर्देशित फ़िल्टर dl_guided_filter (PyTorch) में मिलता है।"
   },
   "2d/h_threshold": {
    "fp": "401664a0c5a2",
@@ -4759,13 +4759,13 @@
    "hi": "HALCON में इसका कोई सीधा समकक्ष नहीं है। implementation ``cv2.createCLAHE(clipLimit=1.0+4.0*a).apply(_u8(v))`` को 255 से भाग देता है — a clipLimit (contrast सीमा की ताकत) को 1.0-5.0 पर बदलता है। tile grid size default 8x8 ही रहता है। b उपयोग नहीं होता।"
   },
   "2d/cv_trunc": {
-   "fp": "c6021806ce4a",
-   "en": "Corresponds to HALCON's `scale_image`(Scale the gray values of an image.) (approximation; not linear scaling but one-sided clipping). The implementation is ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` — a sweeps the truncation level over 0-1. b is unused.",
-   "zh": "相当于 HALCON 的 `scale_image`(Scale the gray values of an image.)（近似。不是线性缩放而是单侧裁剪）。实现为 ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` —— a 把截断水平在 0〜1 之间调节。b 未使用。",
-   "tw": "相當於 HALCON 的 `scale_image`(Scale the gray values of an image.)（近似。不是線性縮放而是單側截斷）。實作為 ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` —— a 把截斷水平在 0〜1 之間調整。b 未使用。",
-   "ko": "HALCON의 `scale_image`(Scale the gray values of an image.)에 상당(근사. 선형 스케일링이 아니라 한쪽 클립). 구현은 ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` —— a는 잘라내기 레벨을 0〜1로 바꾼다. b는 사용하지 않는다.",
-   "de": "Entspricht HALCONs `scale_image`(Scale the gray values of an image.) (Näherung; keine lineare Skalierung, sondern einseitiges Clipping). Die Implementierung ist ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` - a variiert die Abschneideschwelle über 0-1. b wird nicht verwendet.",
-   "hi": "HALCON के `scale_image`(Scale the gray values of an image.) के बराबर (approximation; linear scaling नहीं, बल्कि एक ओर का clipping)। implementation ``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` है — a truncation level को 0-1 पर बदलता है। b उपयोग नहीं होता।"
+   "fp": "073cf814ad92",
+   "en": "This approximates HALCON's `scale_image` with an upper clip. OpenCV uses `cv2.threshold` and the NumPy path uses `np.minimum(v, a)`. a sets the cap in [0,1]. b is unused.",
+   "zh": "以单侧截断近似 HALCON 的 `scale_image`。有 OpenCV 时用 `cv2.threshold`，否则用 `np.minimum(v, a)`。a 设定 [0,1] 内的上限。b 未使用。",
+   "tw": "以單側截斷近似 HALCON 的 `scale_image`。有 OpenCV 時用 `cv2.threshold`，否則用 `np.minimum(v, a)`。a 設定 [0,1] 內的上限。b 未使用。",
+   "ko": "상한 클리핑으로 HALCON의 `scale_image`를 근사한다. OpenCV는 `cv2.threshold`를 사용하고, NumPy는 `np.minimum(v, a)`를 사용한다. a는 [0,1] 범위의 상한이다. b는 사용하지 않는다.",
+   "de": "Nähert HALCONs `scale_image` durch eine obere Begrenzung an. OpenCV nutzt `cv2.threshold`, der NumPy-Pfad nutzt `np.minimum(v, a)`. a legt die Obergrenze in [0,1] fest. b ist unbenutzt.",
+   "hi": "ऊपरी सीमा लगाकर HALCON के `scale_image` का सन्निकटन करता है। OpenCV में `cv2.threshold` और NumPy में `np.minimum(v, a)` का उपयोग होता है। a [0,1] में ऊपरी सीमा तय करता है। b का उपयोग नहीं होता।"
   },
   "2d/cv_dist": {
    "fp": "b8ec829ac9ad",
@@ -6271,13 +6271,13 @@
    "hi": "HALCON के ``contour_point_num_xld`` (XLD contour में शामिल points की वास्तविक संख्या को सीधे लौटाने वाला operation) से अलग, यह implementation points की संख्या स्वयं नहीं, बल्कि 500 points से scale किया गया अनुपात लौटाने वाला सन्निकटन है (क्योंकि feature डेटा प्रकार का contract [0,1] मानकर चलने वाले मान ले जाने का है)।"
   },
   "2d/cfa_to_rgb": {
-   "fp": "f6c1a46d8dac",
-   "en": "Treats a single-channel grayscale image as raw Bayer-pattern data and\ndemosaics it with OpenCV's ``cv2.cvtColor``, restoring 3-channel RGB.\nA bridge op from `image` to `color` (the only entry point by which evolution enters the colour lineage).\n\na selects the order of the Bayer pattern from 4 options (the BG/GB/RG/GR orders)\n(quantised to 0-3 by ``min(3, int(a * 4))``). b is unused.\nIf the pattern does not match the actual input, colour shifts and moiré appear (for synthetic images whose true Bayer\nlayout is unknown, every option is merely a \"plausible-looking\" RGB conversion).",
-   "zh": "将单通道灰度图像视为 Bayer 图案的原始数据，\n用 OpenCV 的 ``cv2.cvtColor`` 去马赛克，恢复为 3 通道 RGB。\n从 `image` 到 `color` 的桥接 op（进化进入彩色谱系的唯一入口）。\n\na 从 4 种（BG/GB/RG/GR 排列）中选择 Bayer 图案的排列顺序\n（以 ``min(3, int(a * 4))`` 量化为 0~3）。b 未使用。\n若图案与实际输入不符，会出现色偏和摩尔纹（对于不知道原本 Bayer\n排列的合成图像，无论哪种都只是“看起来像样”的 RGB 化）。",
-   "tw": "將單通道灰階影像視為 Bayer 圖樣的原始資料，\n以 OpenCV 的 ``cv2.cvtColor`` 解馬賽克，還原為 3 通道 RGB。\n從 `image` 到 `color` 的橋接 op（演化進入彩色系譜的唯一入口）。\n\na 從 4 種（BG/GB/RG/GR 排列）中選擇 Bayer 圖樣的排列順序\n（以 ``min(3, int(a * 4))`` 量化為 0~3）。b 未使用。\n若圖樣與實際輸入不符，會出現色偏與疊紋（對於不知道原本 Bayer\n配置的合成影像，無論哪種都只是「看起來像樣」的 RGB 化）。",
-   "ko": "단일 채널 그레이스케일 영상을 Bayer 패턴의 원시 데이터로 간주하고,\nOpenCV의 ``cv2.cvtColor``로 디모자이크하여 3 채널 RGB로 복원한다.\n`image`에서 `color`로의 가교 op(진화가 컬러 계통으로 들어가는 유일한 입구).\n\na는 Bayer 패턴의 배열 순서를 4가지(BG/GB/RG/GR 배열) 중에서 고른다\n(``min(3, int(a * 4))``로 0~3으로 양자화). b는 사용하지 않는다.\n패턴이 실제 입력과 맞지 않으면 색 어긋남·모아레가 생긴다(본래의 Bayer\n배치를 알 수 없는 합성 영상에 대해서는 어느 것이든 '그럴듯한' RGB화에 불과하다).",
-   "de": "Behandelt ein einkanaliges Graustufenbild als Bayer-Muster-Rohdaten und\ndemosaikiert es mit OpenCVs ``cv2.cvtColor`` zu 3-Kanal-RGB.\nBrücken-op von `image` zu `color` (der einzige Eingang, über den die Evolution in die Farblinie gelangt).\n\na wählt die Reihenfolge des Bayer-Musters aus 4 Varianten (Anordnungen BG/GB/RG/GR)\n(quantisiert auf 0-3 durch ``min(3, int(a * 4))``). b wird nicht verwendet.\nPasst das Muster nicht zur tatsächlichen Eingabe, entstehen Farbsäume und Moiré (bei synthetischen Bildern, deren eigentliche Bayer-\nAnordnung unbekannt ist, ist jede Variante nur eine \"plausibel aussehende\" RGB-Umwandlung).",
-   "hi": "single-channel grayscale image को Bayer pattern का raw data मानकर,\nOpenCV के ``cv2.cvtColor`` से demosaic करके 3-channel RGB में पुनर्स्थापित करता है।\n`image` से `color` तक का पुल (bridge) op (evolution के colour वंश में प्रवेश का एकमात्र रास्ता)।\n\na, Bayer pattern के क्रम को 4 विकल्पों (BG/GB/RG/GR क्रम) में से चुनता है\n(``min(3, int(a * 4))`` से 0-3 में quantise)। b उपयोग नहीं होता।\nयदि pattern वास्तविक इनपुट से मेल नहीं खाता, तो रंग खिसकना और moiré दिखते हैं (जिन synthetic images का मूल Bayer\nविन्यास ज्ञात नहीं, उनके लिए हर विकल्प केवल एक \"विश्वसनीय दिखने वाला\" RGB रूपांतरण है)।"
+   "fp": "7042c789e402",
+   "en": "a selects BGGR / GBRG / RGGB / GRBG in order. b is unused. Both paths quantise to 8 bits and copy the nearest interior pixel to the border. Frames shorter or narrower than three pixels return black. Fullseye's bilinear implementation runs without OpenCV. Wrong Bayer phase changes colours, and abrupt colour edges can bleed even with the correct phase.\n\nBoth paths reconstructed the exact 8-bit affine RGB reference for all four Bayer phases.",
+   "zh": "a 依次选择 BGGR / GBRG / RGGB / GRBG，b 未使用。两条路径均量化为 8 位，并将最近的内部像素复制到外边界。高度或宽度小于 3 像素时返回黑色。没有 OpenCV 时使用 Fullseye 的双线性实现。Bayer 相位选错会改变颜色，正确相位下强烈色边仍可能渗色。\n\n对线性 RGB 平面的 Bayer 样本，两条路径在四种相位中均精确恢复 8 位参考值。",
+   "tw": "a 依序選擇 BGGR / GBRG / RGGB / GRBG，b 未使用。兩條路徑均量化為 8 位元，並將最近的內部像素複製到外邊界。高度或寬度小於 3 像素時回傳黑色。沒有 OpenCV 時採用 Fullseye 的雙線性實作。Bayer 相位選錯會改變顏色，正確相位下強烈色邊仍可能滲色。\n\n對線性 RGB 平面的 Bayer 樣本，兩條路徑在四種相位中均精確還原 8 位元參考值。",
+   "ko": "a는 BGGR / GBRG / RGGB / GRBG 순서로 선택한다. b는 사용하지 않는다. 두 경로 모두 8비트로 양자화하고 가장 가까운 내부 화소를 테두리에 복제한다. 높이나 폭이 3화소 미만이면 검은색을 반환한다. OpenCV 없이도 Fullseye의 쌍선형 보간을 쓴다. Bayer 위상이 틀리면 색이 변하며 위상이 맞아도 강한 색 경계에서 번질 수 있다.\n\n선형 RGB 평면의 Bayer 표본에서 두 경로 모두 네 위상의 8비트 참값을 정확히 복원했다.",
+   "de": "a wählt BGGR / GBRG / RGGB / GRBG in dieser Reihenfolge. b bleibt unbenutzt. Beide Wege quantisieren auf 8 Bit und kopieren das nächste innere Pixel an den Rand. Bilder mit weniger als drei Pixeln in Höhe oder Breite ergeben Schwarz. Ohne OpenCV läuft Fullseyes bilineare Implementierung. Eine falsche Bayer-Phase ändert die Farben. An scharfen Farbkanten können auch bei korrekter Phase Farben ineinanderlaufen.\n\nBeide Pfade rekonstruierten aus den Bayer-Stichproben in allen vier Phasen die affine 8-Bit-RGB-Referenz exakt.",
+   "hi": "a क्रम से BGGR / GBRG / RGGB / GRBG चुनता है। b इस्तेमाल नहीं होता। दोनों मार्ग 8 बिट में परिमाणीकरण करते हैं और सीमा पर सबसे पास का अंदरूनी पिक्सेल दोहराते हैं। ऊँचाई या चौड़ाई तीन पिक्सेल से कम हो तो काला लौटता है। OpenCV के बिना Fullseye का bilinear कार्यान्वयन चलता है। ग़लत Bayer चरण रंग बदल देता है और सही चरण पर भी तीखी रंग सीमाओं पर रंग फैल सकता है।\n\nBayer नमूनों से दोनों मार्गों ने चारों चरणों में affine RGB के 8-बिट संदर्भ मान ठीक लौटाए।"
   },
   "2d/trans_from_rgb": {
    "fp": "3a1e6b2281ce",
@@ -7018,13 +7018,13 @@
    "hi": "यह recipe बाहर से mask नहीं लेता; image के भीतर ही luminance 235 से अधिक (over-exposed) या 20 से कम (पूरी तरह काले) वाले pixels को अपने-आप missing मानकर 3 px radius से inpaint करता है। ``a``, ``b`` उपयोग नहीं होते। ध्यान दें कि मनचाहे mask से छेद भरने के काम में इसका उपयोग नहीं किया जा सकता।"
   },
   "2d/xcv3_gray_hu1": {
-   "fp": "cc58f74a6a8c",
-   "en": "``a``, ``b`` are unused. Note that, unlike the usual Hu moments used to describe the shape of binary regions, it uses the grey values directly as weights.",
-   "zh": "``a``、``b`` 未使用。请注意，与用于描述二值区域形状的常规 Hu 矩不同，它直接把灰度值用作权重。",
-   "tw": "``a``、``b`` 未使用。請注意，與用於描述二值區域形狀的一般 Hu 矩不同，它直接把灰階值用作權重。",
-   "ko": "``a``, ``b``는 사용하지 않는다. 이진 영역의 형상 기술에 쓰는 일반적인 Hu 모멘트와 달리, 농담값을 그대로 가중치로 쓴다는 점에 주의.",
-   "de": "``a``, ``b`` werden nicht verwendet. Beachten Sie, dass im Unterschied zu den üblichen Hu-Momenten zur Formbeschreibung binärer Regionen die Grauwerte direkt als Gewichte verwendet werden.",
-   "hi": "``a``, ``b`` उपयोग नहीं होते। ध्यान दें कि binary regions के आकार-वर्णन में प्रयुक्त सामान्य Hu moments से अलग, यह gray values को सीधे weights के रूप में उपयोग करता है।"
+   "fp": "3a0cbbb1412a",
+   "en": "OpenCV uses `cv2.HuMoments`. The NumPy path sums the two second central moments and divides by the square of the total intensity. An image with zero total intensity returns zero. Supply a single-channel image. a and b are unused.",
+   "zh": "OpenCV 使用 `cv2.HuMoments`。NumPy 将两个二阶中心矩之和除以总灰度值的平方。总灰度为零时返回零。输入为单通道图像。a 和 b 未使用。",
+   "tw": "OpenCV 使用 `cv2.HuMoments`。NumPy 將兩個二階中心矩之和除以總灰階值的平方。總灰階值為零時回傳零。輸入須為單通道影像。a 和 b 未使用。",
+   "ko": "OpenCV는 `cv2.HuMoments`를 사용한다. NumPy는 두 2차 중심 모멘트의 합을 밝기 총합의 제곱으로 나눈다. 총합이 0이면 0을 반환한다. 단일 채널 영상을 입력한다. a와 b는 사용하지 않는다.",
+   "de": "OpenCV verwendet `cv2.HuMoments`. NumPy teilt die Summe der beiden zentralen Momente zweiter Ordnung durch das Quadrat der Gesamtintensität. Ist die Gesamtintensität null, lautet das Ergebnis null. Die Eingabe ist einkanalig. a und b sind unbenutzt.",
+   "hi": "OpenCV `cv2.HuMoments` का उपयोग करता है। NumPy दूसरे क्रम के दोनों केंद्रीय आघूर्णों के योग को कुल तीव्रता के वर्ग से भाग देता है। कुल तीव्रता शून्य होने पर परिणाम शून्य है। एकल चैनल वाला चित्र दें। a और b का उपयोग नहीं होता।"
   },
   "2d/xcv3_sift_count": {
    "fp": "f1fdd7f3501c",

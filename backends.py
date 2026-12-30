@@ -28,6 +28,66 @@ import tilestat as _tilestat
 # 生成器は optional package を import せず、この宣言を静的に読む。
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
+# OpenCV-only wrappers and any reviewed alternative with its conditions.
+# OpenCV 専用の演算と、レビューで認められた代替演算および利用条件。
+_CV_ONLY_ALTERNATIVES = {
+    "cv_adaptive_gauss": "adaptive_gauss_thresh after converting the byte bias to a signed offset and retuning the window",
+    "cv_bilateral": "bilateral_filter",
+    "cv_blackhat": "gray_bothat if a rectangular footprint suits the task",
+    "cv_canny": None,
+    "cv_clahe": "clahe after recalibrating clip limits and tile conventions",
+    "cv_close": "gray_closing_shape if the disk footprint suits the task",
+    "cv_corner_harris": "points_harris_binomial after recalibrating for pre-smoothing and the Gaussian tensor window",
+    "cv_dilate": "gray_dilation_shape if the changed diagonal support suits the task",
+    "cv_dist": None,
+    "cv_erode": "gray_erosion_shape with a matching disk footprint and rechecked thresholds",
+    "cv_good_features": None,
+    "cv_gradient": "morph_grad after retuning the footprint and downstream cutoff",
+    "cv_hough_circles": None,
+    "cv_hough_lines": None,
+    "cv_min_eigen": None,
+    "cv_nlmeans": "bilateral_filter for edge-preserving smoothing after recalibration",
+    "cv_open": "gray_opening_shape with a matching disk footprint and rechecked thresholds",
+    "cv_precorner": None,
+    "cv_tophat": "gray_tophat after recalibrating for the rectangular footprint and maximum normalisation",
+    "xcv2_fast_count": None,
+    "xcv2_meanshift": None,
+    "xcv2_warp_logpolar": None,
+    "xcv3_agast_count": None,
+    "xcv3_brisk_count": None,
+    "xcv3_denoise_tvl1": "dc_structure_texture after tuning the TV-L2 data term",
+    "xcv3_inpaint_ns": None,
+    "xcv3_lsd_count": None,
+    "xcv3_pyr_laplacian": "unsharp after retuning the high-frequency emphasis",
+    "xcv3_sift_count": None,
+    "xcv_detail_enhance": "xpil_detail for local detail enhancement at different scales",
+    "xcv_edge_preserving": "bilateral_filter after retuning the range and spatial controls",
+    "xcv_grabcut": None,
+    "xcv_inpaint": None,
+    "xcv_orb_count": None,
+    "xcv_pencil_sketch": None,
+    "xcv_stylization": None,
+    "xcv_watershed_markers": "sg_watershed_gradient after recalibrating marker depth for h-minima seeds",
+}
+
+_CV_CUT_NOTE = "\n\nしきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。"
+_BYTE_TO_FLOAT = np.arange(256, dtype=np.float64) / 255
+
+
+def opencv_unavailable_hint(name):
+    """Explain a missing OpenCV wrapper / OpenCV が無い場合の案内を返す。"""
+    if not isinstance(name, str):
+        return None
+    key = name.strip().lower().replace("-", "_")
+    if key not in _CV_ONLY_ALTERNATIVES or module_available("cv2"):
+        return None
+    message = f'Operator {name!r} needs OpenCV. Install the "opencv" extra with pip install "fullseye[opencv]".'
+    alternative = _CV_ONLY_ALTERNATIVES[key]
+    if alternative is not None:
+        message += f" Consider the Fullseye alternative {alternative}."
+    return message
+
+
 # ★The _safe fallback is a LAST RESORT and it can MASK A DEAD OP. For
 # out_sort=="image" `backend_safe.fallback` returns the clipped INPUT, so a
 # wrapper whose library call raises on every input looks to evolution / difftest
@@ -99,6 +159,8 @@ def _u8(v):
     a = np.asarray(v, np.float64)
     if a.size:
         lo, hi = _tilestat.nanminmax(a)
+        if 0.0 <= lo and hi <= 1.0:
+            return (a * 255).astype(np.uint8)
         if hi > 1.0 or lo < 0.0:
             span = hi - lo
             if not math.isfinite(span):
@@ -602,7 +664,7 @@ DOCS: dict[str, str] = {
         "アーティファクトが出やすい。\n\n"
         "HALCON の `mean_image`(Smooth by averaging.)に相当。実装は "
         "``cv2.blur(v, (k,k))``、``k=3+2*int(a*3)`` —— a はカーネルサイズを "
-        "3, 5, 7, 9 に振る。b は未使用。"
+        "3, 5, 7, 9 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_gaussian": (
         "ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、"
@@ -610,7 +672,7 @@ DOCS: dict[str, str] = {
         "HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。"
         "実装は ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— カーネルサイズを"
         "指定せず ``(0,0)`` にすることで OpenCV に σ から自動算出させている。a は σ を"
-        "0.3〜3.0 に振る。b は未使用。"
+        "0.3〜3.0 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_scharr": (
         "Scharr 勾配の大きさ(OpenCV 実装)。水平・垂直それぞれの Scharr 微分の"
@@ -619,7 +681,7 @@ DOCS: dict[str, str] = {
         "同一結果にはならない。\n\n"
         "HALCON の `edges_image` に相当(近似)。実装は "
         "``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` を正規化した"
-        "もの。a, b は未使用。"
+        "もの。a, b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_laplacian": (
         "ラプラシアンフィルタ(OpenCV 実装)。2 階微分による等方的なエッジ/ブロブ"
@@ -627,7 +689,8 @@ DOCS: dict[str, str] = {
         "HALCON の `laplace`(Calculate the Laplace operator by using finite "
         "differences.)に相当。実装は ``|cv2.Laplacian(v, CV_64F)|`` を正規化した"
         "もの —— カーネルサイズは既定の 1(3x3 の基本 4 近傍ラプラシアンカーネル)"
-        "に固定。a, b は未使用。"
+        "に固定。a, b は未使用。\n\n"
+        "応答のゼロや平坦部の値（0.5 など）で二値化すると、丸めにより画素がしきい値をまたぎ、連結成分数が変わることがある。"
     ),
     "cv_clahe": (
         "CLAHE(コントラスト制限付き適応ヒストグラム均等化、OpenCV 実装)。"
@@ -678,17 +741,19 @@ DOCS: dict[str, str] = {
         "わずかにずれ得る)。\n\n"
         "HALCON の `binary_threshold` に相当。実装は "
         "``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` の結果を"
-        "真偽値化したもの。a, b は未使用。"
+        "真偽値化したもの。a, b は未使用。\n\n"
+        "OpenCV が無い場合もクラス間分散を最大化する。異なるマスクを返すしきい値が同点なら、"
+        "丸めで選択が変わるため OpenCV を要求する。"
     ),
     "cv_adaptive_mean": (
-        "局所平均によるしきい値二値化(adaptive threshold、mean 版、OpenCV 実装)。"
+        "グレースケール画像を局所平均で二値化する(adaptive threshold、mean 版)。"
         "各画素の周辺の単純平均から定数を引いた値をしきい値として使う —— 照明ムラの"
         "ある画像で大域しきい値より安定する。\n\n"
         "HALCON の `dyn_threshold`(Segment an image using a local threshold.)に"
-        "相当。実装は ``cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, "
-        "THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))`` —— a は局所窓の"
-        "サイズ(blockSize)を 3〜15(奇数)に、b は局所平均から引く定数 C を 0〜10 に"
-        "振る(C が大きいほど前景と判定される画素が減る)。"
+        "相当。OpenCV または SciPy で、端を複製した 8 bit 画像の局所平均を整数に丸める。"
+        "a は窓幅 ``2*int(a*6)+3``、b は平均から引く定数 ``int(b*10)``。"
+        "画素値がこのしきい値を超えれば前景になるため、b を大きくすると前景は減らない。"
+        "RGB は ``rgb1_to_gray`` で変換してから渡す。"
     ),
     "cv_adaptive_gauss": (
         "局所ガウス重み付き平均によるしきい値二値化(adaptive threshold、"
@@ -785,16 +850,16 @@ DOCS: dict[str, str] = {
         "エッジ付近のコントラストを持ち上げる。\n\n"
         "HALCON の `emphasize`(Enhance contrast of the image.)に相当(近似)。実装は "
         "``cv2.filter2D(v, kernel)`` を ``[0,1]`` へ clip したもの —— a はカーネルの"
-        "強さ(鮮鋭化の度合い)を 0〜1 に振る。b は未使用。"
+        "強さ(鮮鋭化の度合い)を 0〜1 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_trunc": (
-        "階調の上側切り詰め(THRESH_TRUNC、OpenCV 実装)。指定値より明るい画素は"
+        "階調の上側切り詰め(THRESH_TRUNC)。指定値より明るい画素は"
         "すべてその値に丸め、それ以下の画素はそのまま —— ハイライトだけを潰す"
         "階調操作(暗部には触れない)。\n\n"
         "HALCON の `scale_image`(Scale the gray values of an image.)に相当"
-        "(近似。線形スケーリングではなく片側クリップ)。実装は "
-        "``cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)`` —— a は切り詰め"
-        "レベルを 0〜1 に振る。b は未使用。"
+        "(近似。片側クリップ)。OpenCV があれば ``cv2.threshold``、"
+        "無ければ ``np.minimum(v, a)`` で各画素を a 以下にする。"
+        "a は切り詰めレベルを 0〜1 に振る。b は未使用。"
     ),
     "cv_dist": (
         "距離変換(distance transform、OpenCV 実装、L2/ユークリッド近似)。前景領域"
@@ -962,6 +1027,96 @@ def _slic_range(v):
             raise ValueError("sk_slic: the pixel values run from %g to %g; their difference is too large for %s. Scale the picture to 0..1 "
                              "first (scikit-image would end the process on this input)" % (low, high, v.dtype))
     return v
+
+
+def _own_otsu(v, a, b):
+    """Maximise between-class variance on byte levels / バイト階調のクラス間分散を最大化する。"""
+    byte = _u8(v)
+    counts = np.bincount(byte.ravel(), minlength=256).tolist()
+    size = byte.size
+    total = sum(level * count for level, count in enumerate(counts))
+    weight = moment = threshold = best_num = 0
+    best_den = 1
+    tied = False
+    for level, count in enumerate(counts):
+        if not count:
+            continue
+        weight += count
+        if weight == size:
+            break
+        moment += level * count
+        num = (size * moment - weight * total)**2
+        den = weight * (size - weight)
+        order = num * best_den - best_num * den
+        if order > 0:
+            best_num, best_den, threshold = num, den, level
+            tied = False
+        elif order == 0:
+            tied = True
+    if tied:
+        raise _bs.missing_dependency("cv2", "rounding can select a different Otsu mask at a tied optimum", "cv_otsu")
+    # A single occupied bin leaves threshold zero. / 単一階調ではしきい値はゼロのまま。
+    return (byte > threshold).astype(np.float64)
+
+
+def _own_cv_filters(norm, binm):
+    """Fullseye implementations of the matching wrapper formulas / 互換演算の自前実装。"""
+    from scipy import ndimage as ndi
+    from gausskern import _gaussian_filter
+
+    connectivity = np.ones((3, 3), dtype=bool)
+
+    def side(a):
+        return 3 + 2 * int(a * 3)
+
+    def adaptive_mean(v, a, b):
+        byte = _u8(v).astype(np.float64)
+        mean = ndi.uniform_filter(byte, size=3 + 2 * int(a * 6), mode="nearest")
+        return (byte > np.floor(mean + 0.5) - int(b * 10)).astype(np.float64)
+
+    def gaussian(v, a, b):
+        sigma = 0.3 + 2.7 * a
+        radius = (round(8 * sigma + 1) | 1) // 2
+        return _bs.opencv_spatial_filter(v, _gaussian_filter, sigma, mode="mirror", radius=radius)
+
+    def spatial_laplace(v):
+        return _bs.opencv_spatial_filter(v, ndi.laplace, mode="mirror")
+
+    laplace_kernel = np.array([[0., 1., 0.], [1., -4., 1.], [0., 1., 0.]])
+
+    def laplacian(v, a, b):
+        # Accumulate in row order before normalising weak responses.
+        # 弱い応答を正規化する前に、行順で加算する。
+        response = _bs.opencv_spatial_filter(v, ndi.correlate, laplace_kernel, mode="mirror")
+        return norm(np.abs(response))
+
+    def scharr(v, a, b):
+        # Differentiate first to avoid cancelling weighted intensities on flat patches.
+        # 平坦部で重み付き輝度が相殺するのを避けるため、微分を先に計算する。
+        dx = ndi.correlate1d(v, (-1., 0., 1.), axis=1, mode="mirror")
+        dy = ndi.correlate1d(v, (-1., 0., 1.), axis=0, mode="mirror")
+        dx = ndi.correlate1d(dx, (3., 10., 3.), axis=0, mode="mirror")
+        dy = ndi.correlate1d(dy, (3., 10., 3.), axis=1, mode="mirror")
+        return norm(np.abs(dx) + np.abs(dy))
+
+    def median(v, a, b):
+        k = side(a)
+        if v.ndim == 3 and k > 5:
+            v = _bs.opencv_fallback_raster(v, channels=(1, 3, 4), op="cv_median")
+        return _bs.opencv_spatial_filter(_u8(v), ndi.median_filter, size=k, mode="nearest").astype(np.float64) / 255
+
+    return {
+        "cv_adaptive_mean": adaptive_mean,
+        "cv_box": lambda v, a, b: _bs.opencv_spatial_filter(v, ndi.uniform_filter, size=side(a), mode="mirror"),
+        "cv_cc_count": lambda v, a, b: np.float64(ndi.label(binm(v), structure=connectivity)[1]),
+        "cv_gaussian": gaussian,
+        "cv_laplacian": laplacian,
+        "cv_median": median,
+        "cv_otsu": _own_otsu,
+        "cv_scharr": scharr,
+        "cv_sharpen": lambda v, a, b: np.clip(v - a * spatial_laplace(v), 0, 1),
+        "cv_trunc": lambda v, a, b: np.minimum(v, a),
+    }
 
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
@@ -1152,9 +1307,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
 
     # ---- OpenCV -------------------------------------------------------------- #
     try:
-        if not module_available("cv2"):
-            raise ImportError("cv2 is not installed")
-        cv2 = lazy_module("cv2")
+        has_cv = module_available("cv2")
+        cv2 = lazy_module("cv2") if has_cv else None
 
         def _se(a):
             k = 3 + 2 * int(a * 3)
@@ -1164,7 +1318,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("cv_bilateral", "smoothing", "bilateral_filter", IMAGE, IMAGE,
              lambda v, a, b: cv2.bilateralFilter(v.astype(np.float32), 5, 0.05 + 0.4 * b, 1.0 + 3.0 * a).astype(np.float64)),
             ("cv_median", "rank", "median_image", IMAGE, IMAGE,
-             lambda v, a, b: cv2.medianBlur(_u8(v), 3 + 2 * int(a * 3)).astype(np.float64) / 255),
+             lambda v, a, b: _BYTE_TO_FLOAT[cv2.medianBlur(_u8(v), 3 + 2 * int(a * 3))]),
             ("cv_box", "smoothing", "mean_image", IMAGE, IMAGE,
              lambda v, a, b: cv2.blur(v, (3 + 2 * int(a * 3),) * 2)),
             ("cv_gaussian", "smoothing", "gauss_filter", IMAGE, IMAGE,
@@ -1244,7 +1398,22 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 return _f(np.asarray(v, np.float64), a, b)
             _g.__doc__ = getattr(f, "__doc__", None)
             return _g
-        ops_out += [Op(n, c, h, i, o, _safe(_f64_first(f), o)) for (n, c, h, i, o, f) in cv]
+        if has_cv:
+            ops_out += [Op(n, c, h, i, o, _safe(_f64_first(f), o)) for (n, c, h, i, o, f) in cv]
+        else:
+            own = _own_cv_filters(norm, binm)
+
+            def _fallback_first(name, fn, channels):
+                def run(v, a, b):
+                    v = _bs.opencv_fallback_raster(np.asarray(v, np.float64), channels=channels,
+                                                   finite=name in {"cv_box", "cv_laplacian", "cv_scharr",
+                                                                   "cv_sharpen", "cv_trunc"}, op=name)
+                    return fn(v, a, b)
+                run.__doc__ = fn.__doc__
+                return run
+
+            ops_out += [Op(n, c, h, i, o, _safe(_fallback_first(n, own[n], (1,) if REGION in (i, o) else None), o))
+                        for n, c, h, i, o, _ in cv if n in own]
     except ImportError:
         pass                                              # cv2 absent: documented optional
     except Exception as _e:                               # noqa: BLE001

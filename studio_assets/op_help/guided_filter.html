@@ -14,8 +14,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/guided_filter.inputs.jpg">guided_filter: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>実装は <code style="color:#22d3bf">bilateral_filter</code> と同一(<code style="color:#22d3bf">kind: &quot;bilateral&quot;</code>)。本来のガイド付きフィルタ(guided filter、局所線形モデルに基づくエッジ保存平滑化) とは数学的に別のアルゴリズムだが、この代役ではバイラテラルフィルタで代用している(似た用途=エッジ保存平滑化を満たすための近似、結果の数値は一致しない)。HALCON の <code style="color:#22d3bf">guided_filter</code>（Guided filtering of an image.）の代役。</p>
-<p><code style="color:#22d3bf">a</code> が空間シグマ、<code style="color:#22d3bf">b</code> が輝度シグマを振る。両方が使われる。</p>
+<p>1.4.x では bilateral_filter と同じバイラテラル平滑化。 / In 1.4.x this runs the same bilateral smoothing as bilateral_filter.</p>
+<p>a は空間シグマ、b は輝度シグマ。guided_filter と bilateral_filter は OpenCV が無くても動作し、OpenCV の float32 演算による約 1e-7 の差まで一致する。局所線形回帰による自己ガイド付きフィルタは dl_guided_filter (PyTorch) で使える。</p>
 <p><b>同じ処理の別実装(実測、<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は <code style="color:#22d3bf">dl_guided_filter</code> 0.36。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank ファミリ ガイド</a></p>

@@ -85,6 +85,7 @@ they are announced in another way.
 - `realrun_winding`: Realrun hull and outer contour winding
 - `realrun_positive_zero`: Realrun canonical positive zero
 - `realrun_measure_units`: Realrun measurements in frame units
+- `xld_small_polygon_moments`: Scale-independent moments and eccentricity for small XLD polygons
 - `other_numeric_candidates`: Other candidate numeric changes, including how `contlength` and `compactness` measure one-pixel-wide parts
 - `sequential_mean_coverage`: Sequential Monte Carlo mean with small batches
 - `pod_small_sample_bound`: a90/95 with few parts

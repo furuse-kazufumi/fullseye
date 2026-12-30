@@ -2171,6 +2171,11 @@ def knob_summary(name: str) -> dict | None:
 
 def _explain_unregistered(name: str) -> str | None:
     """*name* が索引に在るのに登録されていない理由を 1 文で。索引に無ければ None。"""
+    from backends import opencv_unavailable_hint
+
+    hint = opencv_unavailable_hint(name)
+    if hint is not None:
+        return hint
     row = _shipped_index().get(name)
     if row is None:
         return None
@@ -4163,18 +4168,17 @@ def _cpu_core(op, v, a, b, source):
 
 def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
     a, b = _check_call_args(image, name, a, b, policy)
-    known = find_op(name) is not None                     # looked up once: the search walks the registry / 引くのは 1 回
-    nop = None if known else _nary_by_name().get(name)
+    op = find_op(name)
+    nop = _nary_by_name().get(name) if op is None else None
     if nop is not None and isinstance(image, (list, tuple)):
         # ★2026-11-05(敵対的検証 C12): 単入力の apply / run_pipeline は fullseye.Image を剥がすのに、
         #   n 項だけが剥がさず「got a scalar Image」の TypeError だった。入力ごとに同じ剥がし方
         #   (非有限の検査より前 —— Image の中身も検査する)。
         image = [_unwrap_image(x) for x in image]
-    known = known or nop is not None
-    if known:
+    if nop is not None or op is not None:
         _refuse_masked(image, name)
-    if known and not allow_nonfinite:
-        _refuse_nonfinite(image, name)          # a known op only: an unknown name keeps its own error below
+        if not allow_nonfinite:
+            _refuse_nonfinite(image, name)      # a known op only: an unknown name keeps its own error below
     if nop is not None:                                  # n-ary tier: needs a LIST of inputs
         if isinstance(image, np.ndarray) or not isinstance(image, (list, tuple)):
             raise TypeError(
@@ -4267,7 +4271,10 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return lazy(pu, a, b) if lazy is not None else float(feat(pu, a, b))
         image = image.to_dense()
 
-    op = _resolve(name)
+    if op is None:
+        op = _resolve(name)
+    else:
+        _refuse_other_op(name, op)
     image = _unwrap_image(image)
     _reject_untyped(image, op)
     v = _coerce_input(image, op) if coerce else image

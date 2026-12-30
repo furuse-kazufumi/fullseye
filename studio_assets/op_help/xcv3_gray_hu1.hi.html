@@ -8,8 +8,8 @@
 <p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Grayscale image का Hu invariant moment नंबर 1 (OpenCV <code style="color:#22d3bf">cv2.HuMoments(cv2.moments(...))[0,0]</code>)। Image को binary shape नहीं बल्कि intensity को ही mass distribution मानने पर, rotation, scaling और translation के प्रति invariant फैलाव दर्शाने वाला feature (क्रम 2 के central moments पर आधारित)। 1.0 पर सीमित।</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> उपयोग नहीं होते। ध्यान दें कि binary regions के आकार-वर्णन में प्रयुक्त सामान्य Hu moments से अलग, यह gray values को सीधे weights के रूप में उपयोग करता है।</p>
+<p>ग्रेस्केल चित्र की तीव्रता को द्रव्यमान मानकर पहला Hu अपरिवर्ती आघूर्ण निकालें। परिणाम की अधिकतम सीमा 1 है।</p>
+<p>OpenCV <code style="color:#22d3bf">cv2.HuMoments</code> का उपयोग करता है। NumPy दूसरे क्रम के दोनों केंद्रीय आघूर्णों के योग को कुल तीव्रता के वर्ग से भाग देता है। कुल तीव्रता शून्य होने पर परिणाम शून्य है। एकल चैनल वाला चित्र दें। a और b का उपयोग नहीं होता।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

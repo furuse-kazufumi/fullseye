@@ -6271,7 +6271,7 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
         runnable = _mcp_runnable_variants() | {"show_image", "show", "windows", "read_image", "write_image"}
 
         def row_runnable(row):
-            return row["name"] in runnable or _variant_key(row) in runnable
+            return not row.get("unavailable") and (row["name"] in runnable or _variant_key(row) in runnable)
         try:
             total_limit = int(a.get("limit", get_system("find_ops_k")))
             # limit = the total number of proposals (ops + recipes) for every value,

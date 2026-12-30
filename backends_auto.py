@@ -38,7 +38,7 @@ from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
 from backend_safe import (
-    _affine_image, _reflect_padded, current_op, gradient_normals,
+    _affine_image, _reflect_padded, current_op, gradient_normals, opencv_fallback_raster,
     is_plain, signed01, subpixel_refine_edges,
 )
 from lazy_scipy import ndimage, special
@@ -842,10 +842,15 @@ def _sh_diffusion(p):
                 y = y + 0.2 * (cn * dn + cs * ds + ce * de + cw * dw)
             return np.clip(y, 0, 1)
         if kind == "bilateral":
-            _require_dep(_HAS_CV, "cv2", "cv2.bilateralFilter")
-            return cv2.bilateralFilter(x.astype(np.float32), 5, 0.05 + 0.4 * b,
-                                       1 + 3 * a).astype(np.float64)
+            ss, sr = 1 + 3 * a, 0.05 + 0.4 * b
+            if _HAS_CV:
+                return cv2.bilateralFilter(x.astype(np.float32), 5, sr, ss).astype(np.float64)
+            from ops import _bilateral_tiles
+
+            x = opencv_fallback_raster(x, channels=(1, 3), finite=True, op="bilateral_filter")
+            return _bilateral_tiles(x, ss, sr, 2, mode="reflect", disk=True)
         raise ValueError(kind)
+    fn.opencv_fallback = kind == "bilateral"
     return fn
 
 
@@ -2604,7 +2609,8 @@ def _sh_xld(p, name=None):
         # ---- contour -> feature (ellipse fit / diameter / moments; cv2) ----
         if kind in ("eccentricity", "orientation", "elliptic_axis", "diameter",
                     "rectangularity", "moment_xld"):
-            _require_dep(_HAS_CV, "cv2", "cv2.fitEllipse / cv2.moments on the contour points")
+            if kind not in ("diameter", "rectangularity"):
+                _require_dep(_HAS_CV, "cv2", "cv2.fitEllipse / cv2.moments on the contour points")
             cs = [c for c in cv["cs"] if len(c) >= 5]
             if not cs:
                 return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
@@ -2623,7 +2629,7 @@ def _sh_xld(p, name=None):
                     pts = xy - xy[0] if np.max(np.abs(xy)) >= 1e5 else xy.astype(np.float32)
                 d2 = ((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
                 return np.float64(float(np.sqrt(d2.max())))
-            if kind in ("orientation", "elliptic_axis"):
+            if kind == "elliptic_axis":
                 # A well-separated triangle proves the contour spans two dimensions.
                 # 十分な面積の三角形を取れれば、輪郭が一直線上にないことが分かる。
                 r0, c0 = map(float, c[0])
@@ -2638,13 +2644,13 @@ def _sh_xld(p, name=None):
                     # A line has a direction, so orientation answers as in 1.4.1. It has no ellipse.
                     if kind == "elliptic_axis" and np.linalg.matrix_rank(local - local[0]) == 1:
                         raise ValueError(f"{name}: collinear points cannot define an ellipse")
-            pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
-            if kind == "rectangularity":
+            elif kind == "rectangularity":
                 # ★HALCON は最小外接矩形ではなく**同じモーメントを持つ矩形**で測る。
                 # 輪郭を一度ラスタ化して region 版と同じ式に載せる(差の面積を
                 # 直接測るため)。
                 return np.float64(_halcon_rectangularity(
                     _rasterise_contour(c, cv["shape"])))
+            pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
             if kind == "moment_xld":
                 # ★領域版と**同じ頭打ちが輪郭版にも在った**(2026-09-26)。
                 # 直した op の双子を見落とすと、穴が半分残る。
@@ -2936,9 +2942,9 @@ SEED: list[tuple] = [
     ("coherence_enhancing_diff", "smoothing", IMG, IMG, "diffusion", {"kind": "anisotropic"},
      '実装は ``anisotropic_diffusion`` と同一(``kind: "anisotropic"``)。\n本来の coherence-enhancing diffusion は構造テンソルの固有ベクトルに沿って\n拡散方向を制御する(線状構造をつなげる)手法だが、この代役ではその構造\nテンソル計算を行わず、単純な Perona-Malik 異方性拡散で代用している\n(近似の限界 ―― 線状構造の連結効果は再現されない)。HALCON の\n``coherence_enhancing_diff``（Perform a coherence enhancing diffusion of\nan image.）の代役。\n\n``a`` が反復回数、``b`` が伝導度閾値 K を振る。両方が使われる。'),
     ("bilateral_filter", "smoothing", IMG, IMG, "diffusion", {"kind": "bilateral"},
-     'OpenCV のバイラテラルフィルタ(``cv2.bilateralFilter``)。近傍画素を\n空間距離と輝度差の両方で重み付けして平均する、エッジを保ったまま平滑化する\n定番手法。HALCON の ``bilateral_filter``（bilateral filtering of an\nimage.）に相当。\n\n``a`` が空間方向のシグマ(1〜4)を、``b`` が輝度(色)方向のシグマ(0.05〜0.45)\nを振る。両方が使われる。cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
+     '近傍の空間距離と輝度差で重み付けするバイラテラル平滑化。 / Bilateral smoothing weights neighbours by spatial distance and intensity difference.\n\n半径 2 の円内で平均し、端の画素を繰り返さずに鏡映する。a は空間シグマ (1〜4)、b は輝度シグマ (0.05〜0.45)。\n\nbilateral_filter と同じ処理を行う guided_filter は OpenCV が無くても動作し、OpenCV の float32 演算による約 1e-7 の差まで一致する。'),
     ("guided_filter", "smoothing", IMG, IMG, "diffusion", {"kind": "bilateral"},
-     '実装は ``bilateral_filter`` と同一(``kind: "bilateral"``)。本来の\nガイド付きフィルタ(guided filter、局所線形モデルに基づくエッジ保存平滑化)\nとは数学的に別のアルゴリズムだが、この代役ではバイラテラルフィルタで\n代用している(似た用途=エッジ保存平滑化を満たすための近似、結果の数値は\n一致しない)。HALCON の ``guided_filter``（Guided filtering of an image.）\nの代役。\n\n``a`` が空間シグマ、``b`` が輝度シグマを振る。両方が使われる。'),
+     '1.4.x では bilateral_filter と同じバイラテラル平滑化。 / In 1.4.x this runs the same bilateral smoothing as bilateral_filter.\n\na は空間シグマ、b は輝度シグマ。guided_filter と bilateral_filter は OpenCV が無くても動作し、OpenCV の float32 演算による約 1e-7 の差まで一致する。局所線形回帰による自己ガイド付きフィルタは dl_guided_filter (PyTorch) で使える。'),
     ("deviation_image", "texture", IMG, IMG, "texture", {"kind": "deviation"},
      '矩形窓内の画素値の標準偏差(局所標準偏差、``E[x^2]-E[x]^2`` の平方根)\nを正規化した画像。テクスチャの局所的なばらつき(粗さ)を可視化する。HALCON\nの ``deviation_image``（Calculate the standard deviation of gray values\nwithin rectangular windows.）に相当。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用。平坦な領域では\n0 に近く、テクスチャの激しい領域で値が大きくなる。'),
     ("texture_laws", "texture", IMG, IMG, "texture", {"kind": "variance"},
@@ -3169,7 +3175,7 @@ SEED: list[tuple] = [
     ("elliptic_axis_xld", "features", CON, MAT, "xld", {"kind": "elliptic_axis"},
      '最大の点数を持つ輪郭に楕円を当てはめ(``cv2.fitEllipse``)、``(Ra, Rb, Phi)`` を ``match`` データ種の 3 成分ベクトルで返す —— ``Ra``/``Rb`` は長半径・短半径 [px]、``Phi`` は主軸の角(ラジアン、列軸から**画面上で反時計回り**・行は下向き、-π/2 より大きく π/2 以下)。HALCON の ``elliptic_axis_xld``（Parameters of the equivalent ellipse of contours or polygons.）と同じ 3 値。\n\n両軸が等しいか近いと、輪郭点の刻みや丸めで Phi が変わる。\n\n★2026-11-03 まで Phi の**符号が逆**だった(``cv2.fitEllipse`` の角は画面上で時計回り。反時計回り 20 度の棒で -0.3505 rad)。\n\n領域版 ``elliptic_axis`` と同じ形。輪郭点への最小二乗当てはめなので、領域の\nモーメントからの値とは一致しない(30x70 の矩形で region (40.41, 17.31, 0.0) 対\nxld (44.53, 16.99, 0.0018))。\n\n★2026-09-26 まで短軸/長軸の比 1 スカラーを返していた\n(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0(スカラー)を返す。\n当てはめは**頂点**に対して行う(辺の途中は見ない)ので、直線の辺は途中にも点を置くこと。異なる点が\n5 個未満の輪郭(4 隅だけの矩形など)では楕円が決まらないので、囲む面積のモーメント(HALCON の定義)から\n求める: 半辺長 l1 の矩形で Ra = 2 l1 / sqrt(3)。\ncv2 が要る。'),
     ("diameter_xld", "features", CON, FEA, "xld", {"kind": "diameter"},
-     '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\n領域版 ``diameter_region`` と同じ量(30x70 の矩形で 75.77 対 74.85)。\n\n★2026-09-26 まで最小外接円(``cv2.minEnclosingCircle``)の直径を画像の最大辺長で\n割った値を返していた(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。cv2 が要る。'),
+     '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\n領域版 ``diameter_region`` と同じ量(30x70 の矩形で 75.77 対 74.85)。\n\n★2026-09-26 まで最小外接円(``cv2.minEnclosingCircle``)の直径を画像の最大辺長で\n割った値を返していた(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。OpenCV の有無によらず同じ計算を使う。 / Both installations use the same chord calculation.'),
     ("rectangularity_xld", "features", CON, FEA, "xld", {"kind": "rectangularity"},
      '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\n★2026-09-26 まで**最小外接回転矩形**(``cv2.minAreaRect``)との比だった ——\n似てはいるが別の測り方で、凹んだ形で系統的にずれる。\n\n輪郭の画素化で半画素上の辺の丸め方が変わるため、平行移動しても値が同じとは限らない。 / Rasterization can round half-pixel edges differently after a translation.\n\n``a``, ``b`` は未使用。'),
     ("moments_xld", "features", CON, FEA, "xld", {"kind": "moment_xld"},
@@ -3286,6 +3292,7 @@ def _deprecated_alias(target, alias, canonical):
         with current_op(alias):
             return target(v, a, b)
     fn.__name__ = alias
+    fn.opencv_fallback = getattr(target, "opencv_fallback", False)
     return fn
 
 
@@ -3313,6 +3320,7 @@ def _rebinarise(fn):
         if isinstance(out, np.ndarray) and out.dtype.kind in "fc":
             return (np.real(out) > 0.5).astype(np.float64)
         return out
+    w.opencv_fallback = getattr(fn, "opencv_fallback", False)
     return w
 
 

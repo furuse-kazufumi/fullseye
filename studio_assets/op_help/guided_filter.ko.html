@@ -14,8 +14,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/guided_filter.inputs.jpg">guided_filter: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>구현은 <code style="color:#22d3bf">bilateral_filter</code>와 동일하다(<code style="color:#22d3bf">kind: &quot;bilateral&quot;</code>). 본래의 가이드 필터(guided filter, 국소 선형 모델에 기반한 에지 보존 평활화)는 수학적으로 다른 알고리즘이지만, 이 대체 구현은 양방향 필터로 대신한다(에지 보존 평활화라는 비슷한 용도를 충족하기 위한 근사이며, 결과 수치는 일치하지 않는다). HALCON의 <code style="color:#22d3bf">guided_filter</code>(Guided filtering of an image.)의 대역이다.</p>
-<p><code style="color:#22d3bf">a</code>가 공간 시그마를, <code style="color:#22d3bf">b</code>가 휘도 시그마를 바꾼다. 둘 다 사용된다.</p>
+<p>Fullseye 1.4.x에서는 bilateral_filter와 같은 양방향 평활화를 실행한다.</p>
+<p>a는 공간 표준편차, b는 밝기 표준편차다. OpenCV 설치 여부에 따른 guided_filter와 bilateral_filter의 결과 차이는 float32 연산으로 약 1e-7이다. 국소 선형 회귀를 사용하는 자체 가이드 필터는 dl_guided_filter(PyTorch)에서 제공한다.</p>
 <p><b>같은 처리의 다른 구현(실측, <code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)</b>: 같은 입력·같은 a, b에서의 내부 차이(값 범위 대비 비율, 5e-3 미만이면 일치)는 <code style="color:#22d3bf">dl_guided_filter</code> 0.36. 어긋나는 이유(노브 매핑·창·가장자리·양자화·정의 차이)는 표에 있다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 패밀리 가이드</a></p>

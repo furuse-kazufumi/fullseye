@@ -17,7 +17,7 @@ from math import isnan
 
 import numpy as np
 import tilestat as _tilestat
-from backend_safe import PLAIN_RANGE, _at_least_3, _inpaint_u8, is_plain
+from backend_safe import PLAIN_RANGE, _at_least_3, _inpaint_u8, is_plain, opencv_fallback_raster
 from lazy_optional import lazy_module, module_available
 
 # Preserve the historical index contract for this recipe backend.
@@ -909,12 +909,12 @@ DOCS = {
      "にクリップ。"
  ),
  "xcv3_gray_hu1": (
-     "グレースケール画像の第 1 Hu 不変モーメント(OpenCV "
-     "``cv2.HuMoments(cv2.moments(...))[0,0]``)。画像を二値形状ではなく濃淡"
+     "グレースケール画像の第 1 Hu 不変モーメント。画像の濃淡"
      "そのものを質量分布とみなしたときの、回転・拡大縮小・平行移動に不変な"
      "広がり具合を表す特徴量(2 次の中心モーメントに基づく)。1.0 で頭打ち。\n\n"
-     "``a``, ``b`` は未使用。二値領域の形状記述に使う通常の Hu モーメントとは"
-     "異なり、濃淡値をそのまま重みとして使う点に注意。"
+     "OpenCV があれば ``cv2.HuMoments``、無ければ NumPy で 2 次中心モーメントの和を"
+     "総濃淡値の二乗で割る。総濃淡値がゼロの画像には 0 を返す。"
+     "濃淡値を重みとする単一チャネル画像を渡す。``a``, ``b`` は未使用。"
  ),
  "xcv3_sift_count": (
      "SIFT 特徴点数(OpenCV ``cv2.SIFT_create().detect``)。画像から検出された"
@@ -1035,11 +1035,30 @@ def _probe_cache_write(key, passed):
         pass
 
 
+def _own_gray_hu1(v, a, b):
+    """First intensity-weighted Hu moment, capped at one / 濃淡重み付き第1 Hu モーメントを1で制限する。"""
+    image = opencv_fallback_raster(np.asarray(v, np.float64), channels=(1,), op="xcv3_gray_hu1")
+    image = np.clip(image, 0, 1)
+    mass = image.sum()
+    if mass <= np.finfo(np.float64).eps:
+        return 0.0
+    inertia = 0.0
+    for axis in (0, 1):
+        weights = image.sum(axis=axis)
+        coords = np.arange(len(weights), dtype=np.float64)
+        center = np.dot(weights, coords) / mass
+        inertia += np.dot(weights, (coords - center)**2)
+    return float(min(1.0, inertia / mass**2))
+
+
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
     key = _probe_key()
     remembered = _probe_cache_read(key)
     out, probed = [], False
     for name, r in RECIPES.items():
+        if name == "xcv3_gray_hu1" and "cv2" not in _NS:
+            out.append(Op(name, r["cat"], "", r["in"], r["out"], _own_gray_hu1))
+            continue
         try:
             fn = _make(r["recipe"], r.get("out"))
             raw = _make_raw(r["recipe"])

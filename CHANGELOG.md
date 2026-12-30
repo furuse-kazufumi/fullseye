@@ -35,6 +35,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Structure tensors and height-field shading accept singleton axes. XLD point selection skips zero-point contours.
 - Operator help reports blank-frame behavior at measured brightness levels and scopes knob observations to the tested inputs.
 - `contlength` and `compactness` document the one-pixel-wide limit of their perimeter estimator. A different estimator is a candidate for 2.0.0.
+- Contour measurements, image warps, Hough lines, demosaicing, bilateral smoothing and other operators run without OpenCV. Their answers were compared with OpenCV.
+  The check for OpenCV happens at import: blocking it afterwards gives no message.
 
 ## 1.4.2 — 2026-12-31
 

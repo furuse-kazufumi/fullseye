@@ -12,10 +12,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_adaptive_mean.b.jpg">cv_adaptive_mean: 노브 b 스윕</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_adaptive_mean.inputs.jpg">cv_adaptive_mean: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
-<p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
+<p>*입력은 그레이스케일 이미지다. RGB 이미지는 먼저 <code style="color:#22d3bf">rgb1_to_gray</code>로 변환한다.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>국소 평균에 의한 임계값 이진화(adaptive threshold, mean 버전, OpenCV 구현). 각 화소 주변의 단순 평균에서 상수를 뺀 값을 임계값으로 사용한다 —— 조명이 불균일한 이미지에서 전역 임계값보다 안정적이다.</p>
-<p>HALCON의 <code style="color:#22d3bf">dyn_threshold</code>(Segment an image using a local threshold.)에 해당한다. 구현은 <code style="color:#22d3bf">cv2.adaptiveThreshold(_u8(v), 255, ADAPTIVE_THRESH_MEAN_C, THRESH_BINARY, blockSize=2*int(a*6)+3, C=int(b*10))</code> —— a는 국소 창의 크기(blockSize)를 3~15(홀수)로, b는 국소 평균에서 빼는 상수 C를 0~10으로 바꾼다(C가 클수록 전경으로 판정되는 화소가 줄어든다).</p>
+<p>국소 평균 임계값으로 회색조 영상을 이진화한다. 조명이 불균일한 영상에 사용할 수 있다.</p>
+<p>OpenCV와 SciPy 모두 가장자리를 복제한 8비트 영상의 국소 평균을 정수로 반올림한다. 창 너비는 <code style="color:#22d3bf">2*int(a*6)+3</code>이다. 평균에서 <code style="color:#22d3bf">int(b*10)</code>을 뺀 임계값보다 큰 화소를 전경으로 삼는다. b를 늘리면 전경이 늘어날 수 있다. RGB는 먼저 <code style="color:#22d3bf">rgb1_to_gray</code>로 변환한다.</p>
 <p><b>가장자리 처리</b>: 가장자리 화소를 복제한다(최근접)(실측. <code style="color:#22d3bf">tools/impl2/border_probe.py</code>).</p>
 <p><b>균일한 이미지(실측)</b>: 기본 설정에서 입력 밝기 → 모든 픽셀 값(0 배경, 1 전경)은 <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">1</code>이다. 측정 크기는 24×24, 64×80, 밝기 간격은 0.01이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>

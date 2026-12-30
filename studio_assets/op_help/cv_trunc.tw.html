@@ -13,8 +13,8 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_trunc.inputs.jpg">cv_trunc: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*第 4 欄是彩色 (H,W,3) 輸入。此運算子能正確處理顏色而不跨通道(不把顏色通道當作第三個空間軸摺積)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>高光階調截斷（THRESH_TRUNC，OpenCV 實作）。所有比指定值更亮的像素都會被截斷為該值，其餘像素保持不變 —— 一種只壓縮高光而不觸及暗部的階調操作。</p>
-<p>相當於 HALCON 的 <code style="color:#22d3bf">scale_image</code>(Scale the gray values of an image.)（近似。不是線性縮放而是單側截斷）。實作為 <code style="color:#22d3bf">cv2.threshold(v, thresh=a, maxval=1.0, THRESH_TRUNC)</code> —— a 把截斷水平在 0〜1 之間調整。b 未使用。</p>
+<p>將像素亮度限制在指定值以內。較暗的像素保留原值。</p>
+<p>以單側截斷近似 HALCON 的 <code style="color:#22d3bf">scale_image</code>。有 OpenCV 時用 <code style="color:#22d3bf">cv2.threshold</code>，否則用 <code style="color:#22d3bf">np.minimum(v, a)</code>。a 設定 [0,1] 內的上限。b 未使用。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_gray_arith">gallery2d_gray_arith 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -1131,7 +1131,7 @@ def prefer_mcp_executable(rows: list[dict], runnable, limit: int,
     ranked = []
     for i, row in enumerate(rows):
         key = _variant_key(row)
-        executable = row["name"] in runnable or key in runnable
+        executable = not row.get("unavailable") and (row["name"] in runnable or key in runnable)
         ranked.append(((i + (0 if executable else slots), 0 if executable else 1, i), row, executable))
     return [dict(row, executable=executable) for _key, row, executable in sorted(ranked)[:limit]]
 
@@ -2408,7 +2408,14 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         probes = _probe_map()
     except (FileNotFoundError, ValueError):
         probes = {}
-    out = [dict(_with_probe(r, probes), next_call=_next_call_skeleton(r, surface=_surface)) for r in out]
+    from backends import opencv_unavailable_hint
+
+    out = [_with_probe(r, probes) for r in out]
+    for row in out:
+        if (unavailable := opencv_unavailable_hint(row["name"])) is not None:
+            row.update(unavailable=unavailable, next_call=unavailable)
+        else:
+            row["next_call"] = _next_call_skeleton(row, surface=_surface)
     hint = None
     for place, row in functions:                    # functions for a whole task are no operators: they have no row in the index
         out.insert(min(place, len(out)), dict(row, score=ops_ranked[0]["score"] if ops_ranked else 1.0))
@@ -2492,6 +2499,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     shown_ops = out or retry_ops
     if everyday:
         hint_value = hint
+    elif shown_ops and shown_ops[0].get("unavailable"):
+        hint_value = shown_ops[0]["unavailable"]
     elif _surface == "mcp":
         hint_value = hint or "call fullseye_plan with the selected input and output data kinds"
     elif _surface == "cli":
