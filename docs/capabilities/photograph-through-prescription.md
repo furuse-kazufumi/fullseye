@@ -68,11 +68,11 @@ scene = LR.lens_scene([{"type": "plane", "z_mm": -1000.0, "albedo": 0.5}],
                       [{"type": "directional", "to_light": (0, 0, 1), "irradiance_W_m2_nm": 1.0}])
 r = LR.render_scene_through_lens(s, scene, {"size": (3, 3), "pixel_pitch_um": 10.0}, pupil_samples=64,
                                  wavelengths=[0.588], add_noise=False)
-print(round(float(r["irradiance_W_m2_nm"][0][1, 1]), 5))                 # 0.00447
+print(round(float(r["irradiance_W_m2_nm"][0][1, 1]), 5))  # Output: 0.00447
 
 # 1 mm ピントがずれた点光源のボケの円の直径は 2 |Δz| NA'(NA' = 0.095)
 b = LR.bokeh_shape(s, (0.0, 0.0), 1.0, 300)
-print(round(2.0 * (b["axis_area_mm2"] / 3.141592653589793) ** 0.5, 3))   # 0.19
+print(round(2.0 * (b["axis_area_mm2"] / 3.141592653589793) ** 0.5, 3))  # Output: 0.19
 ```
 
 走らせて見るなら `py -3.11 examples/poc_photograph_through_prescription.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

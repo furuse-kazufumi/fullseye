@@ -34,13 +34,23 @@ Envelope spectra, cepstra, octave bands and the characteristic frequencies of a 
 Set `db_ref=1.0` to also return dB relative to full scale. Each time marks the midpoint between the first and last samples of a complete Hann window.
 
 ```python
-import fullseye as fs
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-audio = fs.read_wav_channels("recording.wav", start=0.0, duration=2.0)
-left = fs.ledger.table_field_signal(audio, "channel_1")
+import fullseye as fs
+import numpy as np
+from scipy.io.wavfile import write
+
+rate = 8192
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "recording.wav"
+    t = np.arange(rate) / rate
+    write(path, rate, (16384 * np.sin(2 * np.pi * 256 * t)).astype(np.int16))
+    # 自分の録音は path を録音ファイルの Path に置換 / Set path to your own WAV file.
+    audio = fs.read_wav_channels(str(path), start=0.0, duration=1.0)
 spec = fs.spectrogram_calibrated(audio, channel=1, db_ref=1.0)
-fs.show(audio, window="Waveform")
-fs.show(spec, window="Spectrogram")
+peak = int(np.argmax(spec["magnitude"][:, 0]))
+print(float(spec["freqs"][peak]), round(float(spec["magnitude"][peak, 0]), 3))  # Output: 256.0 0.5
 ```
 
 実ファイルなしで確かめるには [inspect_stereo_wav.py](../../examples/inspect_stereo_wav.py) を実行します。
@@ -176,7 +186,7 @@ import numpy as np
 t = np.arange(4096) / 4096.0
 x = np.sin(2 * np.pi * 120 * t) + 0.05 * np.random.default_rng(0).normal(size=t.size)
 f, p = fs.spectrum(x, 4096.0)
-print('主ピーク =', float(f[int(np.argmax(p))]), 'Hz')
+print('主ピーク =', float(f[int(np.argmax(p))]), 'Hz')  # Output: 主ピーク = 120.0 Hz
 ```
 
 ## 推奨パイプライン

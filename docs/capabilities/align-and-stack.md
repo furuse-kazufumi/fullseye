@@ -46,8 +46,8 @@ for r, c in rng.integers(12, 116, (40, 2)):
 b = np.roll(a, (3, -2), axis=(0, 1))
 
 H, info = fs.frame_align(a, b)       # 返りは (3x3 の変換, 内訳の dict)
-print(info["shift_row"], info["shift_col"])   # -3.0, 2.0(仕込んだずれ)
-print(info["rms_px"], info["vote_margin"])    # 2.5e-14, 0.135
+print(round(info["shift_row"], 3), round(info["shift_col"], 3))  # Output: -3.0 2.0
+print(round(info["rms_px"], 10), round(info["vote_margin"], 3))  # Output: 0.0 0.135
 ```
 
 ## 推奨パイプライン

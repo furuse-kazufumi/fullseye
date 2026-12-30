@@ -3,7 +3,7 @@ title: "시작하기 (5분 만에 실행하기)"
 description: "Fullseye를 설치하고5분 안에 첫 연산자를 실행하는 방법을 설명합니다."
 lang: ko
 ---
-<!-- i18n-source-sha: 43cbcef0f6db -->
+<!-- i18n-source-sha: 7693852089ab -->
 # 시작하기 (5분 만에 실행하기)
 
 <!-- i18n-switcher -->
@@ -23,10 +23,8 @@ Fullseye는 범위가 넓어서, 맨 처음 "무엇을 먼저 열어볼지"를 �
 
 `python -m examples.<name>` 명령은 PyPI 설치 후 어느 작업 폴더에서나 실행할 수 있습니다. Clone을 사용하는 경우 해당 `py -3.11 examples/<name>.py` 명령을 clone 루트에서 실행하세요.
 
-어느 예제든 **참값(ground truth)**을 갖고 있습니다(폐형해 또는 합성 데이터). 항상 제로 포인트(아무것도 하지 않았을 때)의
-결과를 함께 제시하므로, "효과가 있었다"고 말할 수 있는지 스스로 확인할 수 있습니다. 어디까지 검증되어 있는지의
-장부는 [MATURITY.md](MATURITY.md)에 있습니다 —— 손으로 작성한 것이 아니라, 실제로 돌아가는 게이트와 실데이터 유무로부터
-집계해 낸 것입니다.
+예제는 합성 장면이나 알려진 치수를 사용해 결과를 확인합니다. 일부 PoC는 비교 기준도 출력합니다. [MATURITY.md](MATURITY.md)에는 실행되는 검사와 실데이터 사용 여부가 기록되어 있습니다.
+그림을 쓰지 않고 수치만 확인하려면 환경 변수 `FULLSEYE_FIGURES=off`를 설정합니다.
 
 ---
 
@@ -68,6 +66,8 @@ extras 목록과 의미는 [INSTALL.md](INSTALL.ko.md)에 정리되어 있습니
 MCP 클라이언트에 붙여 넣을 서버 항목을 출력합니다(`<client>` = `generic` / `qwen` / `claude` / `gemini` / `cursor` /
 `vscode` / `copilot-cli` / `codex`, `codex`는 TOML, 나머지는 JSON). 명령이 PATH에 없으면 `python -m fullseye guide`를
 사용합니다. 인수 없는 `fullseye`는 어디서 시작할지 알려 주는 짧은 한 페이지만 출력합니다.
+
+MCP 서버가 `PYTHONPATH`로 선택한 패키지를 거부하는 경우 guide는 표준 오류에 안내를 표시합니다. 같은 Python으로 `pip install -e .`을 실행하거나 wheel을 설치한 뒤 설정을 사용합니다.
 
 Fullseye를 개발할 때는 저장소를clone하고editable install을 사용합니다.
 
@@ -223,6 +223,14 @@ python -m studio            # 설치된 모듈이므로 어느 작업 폴더에�
 Studio에서 `Save pipeline`한 JSON(또는 `--ops` 문자열)을, 그대로 파일에 대해 실행할 수 있습니다. 이것이
 HDevEngine에 해당하는 "설계한 것을 다시 작성하지 않고 실행한다"는 경로입니다.
 
+이 예제는 비어 있는 작업 폴더에서 실행합니다. 첫 번째 Python 예제의 `frame`으로 입력 이미지를 만들고 Python에서 파이프라인을 JSON으로 저장합니다.
+
+```python
+eng = fullseye.FullseyeEngine.from_ops("gaussian,sobel_amp,otsu")
+eng.save("edge.json")
+fullseye.write_image("in.png", frame)
+```
+
 ```powershell
 # 저장한 JSON의 I/O와 각 단계를 확인(이미지 없이 구조만 점검)
 python -m fullseye run edge.json --describe
@@ -230,7 +238,7 @@ python -m fullseye run edge.json --describe
 # 이미지에 적용해 결과를 저장
 python -m fullseye run edge.json in.png --out result.png
 
-# 한 단계씩 결과를 저장(result_00.png, result_01.png, ...)
+# 한 단계씩 결과를 저장(step_00.png, step_01.png, ...)
 python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # 파이프라인을 단독 Python 함수로 내보내기
@@ -262,6 +270,9 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 
 `apply` / `pipeline`은 각 단계에서 공통의 `--a` / `--b`를 사용합니다. 단계마다 다른 다이얼을 쓰고 싶다면,
 위의 `run_pipeline`(Python)이나 Studio를 사용하세요.
+
+`python -m fullseye coverage`의 장별 보고서에는 `data/halcon_operators.json`이 필요합니다. 저장소 루트에서 `python tools/halcon_scrape.py`를 실행하면 네트워크를 통해 MVTec에서 표를 내려받습니다. 표가 없으면 coverage는 동봉된 HALCON 이름의 개수를 보고하며 `ops --search`, `has`, `doctor`는 오프라인에서 작동합니다.
+`python -m fullseye doctor`는 설치된 배포판과 가져온 소스가 다른 경우처럼 조치가 필요한 문제를 발견하면 0이 아닌 종료 코드를 반환합니다.
 
 ---
 

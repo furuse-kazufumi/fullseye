@@ -69,7 +69,8 @@ drow, dcol = row - 40.0, col - 40.0
 model = fs.ledger.create_metrology_model()
 fs.ledger.add_metrology_object_circle_measure(model, 40.0, 40.0, 8.0, n=40)
 moved = fs.ledger.align_metrology_model(model, drow, dcol)
-print(fs.ledger.apply_metrology_model(moved, img)[0]["params"])   # 中心 (47, 35) 付近
+params = fs.ledger.apply_metrology_model(moved, img)[0]["params"]
+print(round(params["row"], 2), round(params["col"], 2))  # Output: 47.0 35.0
 ```
 
 ## 裏づけ

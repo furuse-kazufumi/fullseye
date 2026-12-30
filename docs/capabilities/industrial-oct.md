@@ -61,7 +61,7 @@ import octscan as O
 
 # 撮る前の閉形式: 840/50 nm・2048 画素の分光器型
 d = O.oct_design(840.0, 50.0, 2048, grid="k", n_group=1.5, beam_waist_um=6.0)
-print(round(d["axial_resolution_air_um"], 2), round(d["depth_range_air_um"]))   # 6.23 2236
+print(round(d["axial_resolution_air_um"], 2), round(d["depth_range_air_um"]))  # Output: 6.23 2236
 
 # PMMA 25 µm / ポリカーボネート 40 µm の 2 層を測る(群屈折率は材料表から)
 film = {"layers": [{"material": "PMMA", "thickness_um": 25.0},
@@ -69,7 +69,7 @@ film = {"layers": [{"material": "PMMA", "thickness_um": 25.0},
         "substrate": {"n": 1.51, "n_group": 1.53}, "surface_um": 300.0}
 a = O.oct_ascan(O.oct_interferogram(film, grid="k", noise=False), window="hann", zero_pad=8)
 L = O.oct_layer_thickness(a, n_group=["PMMA", "POLYCARBONATE"], n_interfaces=3, z_range_um=(200, 500))
-print(L["thickness_um"].round(2))                                                # [25.   40.01]
+print(L["thickness_um"].round(2))  # Output: [25.   40.01]
 ```
 
 走らせて見るなら `py -3.11 examples/poc_industrial_oct.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

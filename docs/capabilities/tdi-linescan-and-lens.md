@@ -60,16 +60,16 @@ Six ops in `linescan`: the SNR of an N-stage TDI sensor from the EMVA 1288 linea
 import linescan as L
 
 # 1 段 20 光子、64 段(η 0.6、読み出し 12 e⁻、K 0.25 DN/e⁻): 電荷加算とデジタル加算の SNR
-print(L.tdi_snr(20.0, [1, 64], 0.6, 12.0, 0.25)["snr"].round(2))                            # [ 0.96 25.41]
-print(L.tdi_snr(20.0, [1, 64], 0.6, 12.0, 0.25, architecture="digital")["snr"].round(2))   # [0.96 7.65]
+print(L.tdi_snr(20.0, [1, 64], 0.6, 12.0, 0.25)["snr"].round(2))  # Output: [ 0.96 25.41]
+print(L.tdi_snr(20.0, [1, 64], 0.6, 12.0, 0.25, architecture="digital")["snr"].round(2))  # Output: [0.96 7.65]
 
 # 速度誤差 2 % で 64 段: 流れ方向の掃引と 0.25 c/px の MTF
 m = L.tdi_sync_mtf([0.25], 64, 0.02)
-print(round(m["smear_scan_px"], 2), round(float(m["mtf_scan"][0]), 3))     # 1.28 0.84
+print(round(m["smear_scan_px"], 2), round(float(m["mtf_scan"][0]), 3))  # Output: 1.28 0.84
 
 # ラインスキャン用レンズの模型: センサの端(28.7 mm)の照度
 p = L.lens_field_profile(L.linescan_lens_example("linescan"), [0.0, 28.672])
-print(round(float(p["relative_illumination"][1]), 3))                      # 0.976
+print(round(float(p["relative_illumination"][1]), 3))  # Output: 0.976
 ```
 
 走らせて見るなら `py -3.11 examples/poc_tdi_linescan.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

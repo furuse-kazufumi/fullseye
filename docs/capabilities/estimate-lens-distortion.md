@@ -32,17 +32,18 @@ The upstream of `undistort_image`: it *measures* the Brown–Conrady coefficient
 import fullseye as fs
 import numpy as np
 
-# 本来まっすぐな線ごとの点列(x=col, y=row)。実写ではエッジ検出+追跡で拾う。
-K = fs.intrinsic_matrix(0.95 * 200, 0.95 * 200, 99.5, 99.5)
-true = [-0.24, 0.06, 0.0, 0.0, 0.0]
-lines = [fs.distort_points(np.column_stack([np.linspace(12, 188, 40),
-                                            np.full(40, y)]), K, true)
-         for y in (40, 100, 160)]                    # 水平線を歪ませた例
-lines += [fs.distort_points(np.column_stack([np.full(40, x),
-                                             np.linspace(12, 188, 40)]), K, true)
-          for x in (40, 100, 160)]                    # 向きの違う垂直線も入れる
+K = fs.intrinsic_matrix(190, 190, 99.5, 99.5)
+truth = [-0.24, 0.06, 0.0, 0.0, 0.0]
+axis = np.linspace(12, 188, 40)
+lines = [fs.distort_points(np.column_stack(pair), K, truth)
+         for y in (40, 100, 160) for pair in ((axis, np.full_like(axis, y)), (np.full_like(axis, y), axis))]
+grid = np.zeros((200, 200))
+grid[[40, 100, 160], :] = grid[:, [40, 100, 160]] = 1
+img = fs.distort_image(grid, K, truth)
+# 実写では img、K、lines を置換 / For your own file, set img = fs.read_image(path) and supply its K and traced (col, row) lines.
 dist = fs.estimate_distortion(lines, K, radial=2, tangential=False)
-straight = fs.undistort_image(img, K, dist)           # 測った係数でそのまま補正
+straight = fs.undistort_image(img, K, dist)
+print(round(float(dist[0]), 2), round(float(dist[1]), 2))  # Output: -0.24 0.06
 ```
 
 ## 裏づけ

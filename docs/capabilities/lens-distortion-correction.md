@@ -32,11 +32,17 @@ Whole-image Brown–Conrady undistortion and its inverse, built as a backward ma
 import fullseye as fs
 import numpy as np
 
-img = fs.read_image("wide_angle.png")          # 曲がった直線を含む写真
-h, w = img.shape[:2]
+h, w = 80, 100
 K = fs.intrinsic_matrix(0.9 * w, 0.9 * w, (w - 1) / 2, (h - 1) / 2)
-dist = [-0.28, 0.09, 0.0, 0.0, 0.0]            # たる型(k1<0)を戻す係数
-straight = fs.undistort_image(img, K, dist)    # 直線がまっすぐに
+dist = [-0.28, 0.09, 0.0, 0.0, 0.0]
+grid = np.zeros((h, w))
+grid[10::16, :] = grid[:, 10::20] = 1
+img = fs.distort_image(grid, K, dist)
+# 実写の補正 / For your own file: fs.undistort_image(fs.read_image(path), measured_K, measured_dist)
+straight = fs.undistort_image(img, K, dist)
+before = round(float(np.abs(img - grid).mean()), 3)
+after = round(float(np.abs(straight - grid).mean()), 3)
+print(before, after)  # Output: 0.127 0.068
 ```
 
 ## 裏づけ

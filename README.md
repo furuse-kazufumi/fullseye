@@ -464,13 +464,14 @@ Coverage against HALCON's 2313 operators is measured, not asserted
 python -m fullseye ops --search edge      # search implemented operators
 python -m fullseye apply gaussian in.png out.png --a 0.6
 python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
-python -m fullseye coverage               # honest coverage numbers
+python -m fullseye coverage               # chapter coverage with the local reference table
 ```
 
-In the PyPI wheel, `coverage` exits successfully but explains that the detailed HALCON chapter
-report needs the checkout-only `data/halcon_operators.json`. Use `fullseye ops --search <word>`,
-`fullseye has <op>`, or `fullseye doctor` in a wheel installation; run `coverage` from a checkout
-when the detailed report is needed.
+The detailed HALCON chapter report needs `data/halcon_operators.json`, a local cache omitted
+from Git and the wheel. From the repository root, run `python tools/halcon_scrape.py` with
+network access to MVTec, then rerun `python -m fullseye coverage` using that source tree.
+Without the table, coverage reports the number of bundled HALCON names. Operator search
+(`fullseye ops --search <word>`), lookup (`fullseye has <op>`) and `fullseye doctor` work offline.
 
 Adding one operator makes evolution, code generation, the catalog, and the
 machine-readable index (`docs/OP_INDEX.json`) follow automatically.

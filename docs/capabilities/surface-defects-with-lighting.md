@@ -58,7 +58,7 @@ import fullseye as fs
 tbl = fs.ledger.illumination_design(surface="glossy", defect="topographic", slope_deg=10.0)
 print(tbl["ranking"][0])                       # 勝った灯の族と仰角
 sweep = fs.ledger.lighting_sweep(surface="glossy", slope_deg=10.0)
-print("峰の仰角 [deg]", float(sweep[sweep[:, 1].argmax(), 0]))   # 90 - 2*10 = 70
+print("峰の仰角 [deg]", float(sweep[sweep[:, 1].argmax(), 0]))  # Output: 峰の仰角 [deg] 70.0
 ```
 
 ## 裏づけ

@@ -66,5 +66,5 @@ system = RT.lens_system([{"R": 51.68, "t": 5.0, "n": "BK7", "ap": 12.5},
 d = OD.lens_section_drawing(system)                  # 子午断面図(図の dict)
 open("singlet.svg", "w", encoding="utf-8").write(OD.drawing_svg(d))
 open("singlet.dxf", "w", encoding="ascii", newline="").write(OD.drawing_dxf(d))
-print(round(d["values"]["efl"], 2))                  # 100.0
+print(round(d["values"]["efl"], 2))  # Output: 100.0
 ```

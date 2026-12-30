@@ -64,14 +64,14 @@ import numpy as np
 import gratinginterf as GI
 
 g = GI.talbot_grating_design(4.0, energy_kev=14.4, grating="pi", order=1)
-print(round(g["distance_mm"], 1), g["analyzer_period_um"])            # 23.2 2.0(Weitkamp ら 2005 の装置)
+print(round(g["distance_mm"], 1), g["analyzer_period_um"])  # Output: 23.2 2.0
 
 yy, xx = np.mgrid[:32, :48]
 dfm = np.where(xx > 24, 0.55, 1.0)                                     # 右半分だけ散乱する
 s = GI.grating_stepping_simulate(np.full((32, 48), 0.9), None, dfm, n_steps=8, flux=3000.0, seed=1)
 r = GI.grating_stepping_simulate(None, n_steps=8, flux=3000.0, seed=2, shape=(32, 48))
 o = GI.grating_three_image_retrieve(s, r)
-print(round(float(np.mean(o["transmission"])), 2), round(float(np.mean(o["darkfield"][:, 30:])), 2))   # 0.9 0.55
+print(round(float(np.mean(o["transmission"])), 2), round(float(np.mean(o["darkfield"][:, 30:])), 2))  # Output: 0.9 0.55
 ```
 
 走らせて見るなら `py -3.11 examples/poc_grating_interferometry.py`(図は `out/figures/poc_grating_interferometry/`)。

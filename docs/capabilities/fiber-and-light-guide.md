@@ -35,8 +35,8 @@ import fiberoptics as F
 
 # 標準の単一モードファイバ(コア半径 4.1 µm、NA 0.12): 1310 nm で単一モードか、MFD は
 v = F.fiber_v_number(4.1, 0.12, 1310.0)
-print(v["single_mode"], round(v["cutoff_wavelength_nm"]))            # True 1285
-print(round(F.fiber_mode_field_diameter(4.1, v["v"])["mfd_um"], 2))  # 9.06(G.652 は 8.6〜9.5 µm)
+print(v["single_mode"], round(v["cutoff_wavelength_nm"]))  # Output: True 1285
+print(round(F.fiber_mode_field_diameter(4.1, v["v"])["mfd_um"], 2))  # Output: 9.06
 
 # 溶融石英の材料分散の零点(≈ 1.27 µm)
 D = F.material_gvd("SILICA", 1200.0, 1350.0, 151)

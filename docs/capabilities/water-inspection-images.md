@@ -69,15 +69,15 @@ import watervision as WV
 # 水を半分入れた瓶(半径 30 mm、壁 2.5 mm、高さ 150 mm)を背面光で撮り、液面を画像から測る
 img = WV.bottle_image(30.0, 2.5, 150.0, 0.5, 1.52, 1.333, pixel_pitch_um=200.0)
 lv = WV.fill_level_from_image(img["image"], 200.0)
-print(round(lv["level_mm"], 1))                                            # 75.0
+print(round(lv["level_mm"], 1))  # Output: 75.0
 
 # 濡れた面: 反照率 0.5 の面は水膜の下で 0.673 倍になる(Lekner & Dorf)
 w = WV.wet_surface_appearance(0.5, 0.2, 50.0, 30.0, 30.0)
-print(round(float(w["ratio"]), 3))                                         # 0.673
+print(round(float(w["ratio"]), 3))  # Output: 0.673
 
 # 平らな水面の下の床は、cos θ · T の一様な照度
 c = WV.caustic_irradiance(np.zeros((16, 16)), 3.0, 1.0, (0.0, 0.0))
-print(round(float(c["irradiance"].mean()), 4))                             # 0.9794
+print(round(float(c["irradiance"].mean()), 4))  # Output: 0.9794
 ```
 
 走らせて見るなら `py -3.11 examples/poc_water_inspection_images.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

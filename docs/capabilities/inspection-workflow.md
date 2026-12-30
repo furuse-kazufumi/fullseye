@@ -29,22 +29,35 @@ op が何千本あっても、ライン担当が最初に触る形は「画像�
 ## 最初の 1 本
 
 ```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 import fullseye as fs
+import numpy as np
 
-def measure(im):                                   # 計測 op を束ねて dict に
-    return {"area": float(fs.apply(im, "area_center")[0]),   # area_center = (面積 [px], 行, 列)
-            "mean": float(im.mean())}
+def measure(im):
+    return {"area": float(fs.apply(im, "area_center")[0])}
 
-spec = {"area": {"nominal": 400.0, "tol": 60.0},   # 公称 ± 公差
-        "mean": {"min": 0.2, "max": 0.6}}          # 下限・上限
-
-out = fs.inspect_batch("lot_0001/", ["gaussian", "otsu"], measure=measure, spec=spec,
-                       report_path="lot_0001.xlsx", audit_path="audit.jsonl", title="Lot 0001")
-print(out["summary"])                              # {'n': 7, 'ok': 5, 'ng': 1, 'error': 1, 'unjudged': 0}
-for r in out["rows"]:
-    print(r["hash"], r["verdict"]["status"], r["verdict"]["detail"])
-io = fs.open_driver("io-memory")                       # PLC 出口(名簿は fs.drivers())
-fs.signal_verdict(io, fs.as_verdict(out["rows"][0]))   # one-hot コイルへ
+spec = {"area": {"nominal": 400.0, "tol": 60.0}}
+with TemporaryDirectory() as folder:
+    base = Path(folder)
+    lot = base / "lot_0001"
+    lot.mkdir()
+    for name, size in (("good", 20), ("small", 10)):
+        image = np.zeros((40, 40))
+        image[10:10 + size, 10:10 + size] = 1
+        fs.write_image(str(lot / f"{name}.png"), image)
+    # 自分の入力は lot を画像フォルダの Path に置換 / Set lot to the Path of your own image folder.
+    out = fs.inspect_batch(str(lot), ["gaussian", "otsu"], measure=measure, spec=spec,
+                           report_path=str(base / "lot.xlsx"), audit_path=str(base / "audit.jsonl"),
+                           title="Lot 0001")
+    print(out["summary"])  # Output: {'n': 2, 'ok': 1, 'ng': 1, 'error': 0, 'unjudged': 0}
+    for row in out["rows"]:
+        print(row["verdict"]["status"], row["measurements"]["area"])
+    # Output: ok 396.0
+    # Output: ng 124.0
+    io = fs.open_driver("io-memory")
+    fs.signal_verdict(io, fs.as_verdict(out["rows"][0]))
 ```
 
 ## 撮像モデルを使う検査例

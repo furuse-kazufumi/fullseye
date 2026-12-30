@@ -64,7 +64,8 @@ ento = T.telecentric_lens("entocentric", focal_mm=25.0, front_aperture_mm=6.0)  
 tele = T.telecentric_lens("bi")                                                    # 両側テレセン(倍率 -0.5)
 for lens in (ento, tele):
     e = T.telecentricity_error(lens, field_mm=4.0, step_height_mm=5.0)
-    print(round(e["object_angle_deg"], 3), round(100 * e["relative_size_error"], 2))   # -2.951 6.89 / 0.006 -0.01
+    print(round(e["object_angle_deg"], 3), round(100 * e["relative_size_error"], 2))  # Output: -2.951 6.89
+# Output: 0.006 -0.01
 ```
 
 走らせて見るなら `py -3.11 examples/poc_telecentric_metrology.py`(図は `FULLSEYE_FIGURE_DIR` を指定したとき)。

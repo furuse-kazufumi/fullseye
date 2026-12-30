@@ -36,7 +36,7 @@ import semsim
 
 # 平らな高さ場 → SEM 像は一様。傾き θ の斜面 → 平面比はちょうど sec θ。
 flat = np.zeros((32, 32))
-print("平面の ptp =", float(np.ptp(semsim.sem_render(flat))))      # 0.0
+print("平面の ptp =", float(np.ptp(semsim.sem_render(flat))))  # Output: 平面の ptp = 0.0
 
 ramp = np.tile(np.linspace(0, 31, 32), (32, 1))                   # 勾配 1 → 45 度
 r = semsim.sem_render(ramp, pixel_nm=1.0)

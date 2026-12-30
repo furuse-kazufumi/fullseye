@@ -31,17 +31,24 @@ Turn a polarisation camera's mosaic (a 2×2 block of 0/45/90/135° analysers, as
 ## 最初の 1 本
 
 ```python
+from itertools import product
+
 import fullseye as fs
 import numpy as np
 
-raw = np.load("polarcam_frame.npy")                     # (H, W) のモザイク、値は [0, 1]
-sweep = fs.polarization_demosaic(raw)                   # (4, H, W): I_0, I_45, I_90, I_135
-dolp = fs.polarization_dolp_map(sweep)                  # 画素ごとの直線偏光度
-print(fs.stokes_analyze(fs.polarization_stokes(sweep)))  # 場全体の Stokes → dop / azimuth
+raw = np.tile([[0.65, 0.4], [0.4, 0.15]], (12, 16))
+# 自分の .npy は raw = np.load(path) / Set raw = np.load(path) for your own normalized mosaic.
+sweep = fs.polarization_demosaic(raw)
+dolp = fs.polarization_dolp_map(sweep)
+print(round(float(np.median(dolp)), 3))  # Output: 0.625
 
-# Mueller: 既知の PSG / PSA(各 N 個の 4x4)で撮った N 個の強度から
-M = fs.mueller_from_intensities(intensities, psg, psa)  # (4, 4)。階数 < 16 なら ValueError
-print(fs.mueller_checks(M, tol=1e-3))                   # physical / pure / depolarization_index / passive
+# 既知の偏光子と 1/4 波長板で状態を作る / Build states using known polarizers and a quarter-wave plate.
+pol = [fs.mueller_element("polarizer", a) for a in (0, 45, 90)]
+qwp = fs.mueller_element("quarter_wave", 45)
+psg, psa = map(np.stack, zip(*product([*pol, qwp @ pol[0]], [*pol, pol[0] @ qwp])))
+intensities = np.einsum("ni,ni->n", psa[:, 0, :], psg[:, :, 0])
+M = fs.mueller_from_intensities(intensities, psg, psa)
+print(round(float(np.max(np.abs(M - np.eye(4)))), 8))  # Output: 0.0
 ```
 
 ## 裏づけ

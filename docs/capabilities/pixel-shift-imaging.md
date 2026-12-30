@@ -68,7 +68,7 @@ scene = np.random.default_rng(0).random((40 * F, 40 * F, 3))
 nom = P.pixel_shift_pattern("4shot")                         # (0,0) (0,1) (1,1) (1,0)
 raw = P.pixel_shift_capture(scene, F, P.pixel_shift_pattern("4shot", error_px=0.1), "RGGB")
 rgb = P.pixel_shift_merge(raw, nom, "RGGB")                  # 各画素に R・G・B(合わせるのは公称のシフトで)
-print(P.pixel_shift_resolution_budget(3.45, 2.8)["regime"])  # pixel_limited(Q = 0.45)
+print(P.pixel_shift_resolution_budget(3.45, 2.8)["regime"])  # Output: pixel_limited
 ```
 
 走らせて見るなら `py -3.11 examples/poc_pixel_shift.py`(図は既定で `out/figures/poc_pixel_shift/`)。

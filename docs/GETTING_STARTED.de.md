@@ -3,7 +3,7 @@ title: "Erste Schritte (in 5 Minuten startklar)"
 description: "Installieren Sie Fullseye und führen Sie in fünf Minuten Ihren ersten Operator aus."
 lang: de
 ---
-<!-- i18n-source-sha: 43cbcef0f6db -->
+<!-- i18n-source-sha: 7693852089ab -->
 # Erste Schritte (in 5 Minuten startklar)
 
 <!-- i18n-switcher -->
@@ -24,10 +24,8 @@ ausgeführt werden** (schlägt eines fehl, wird die CI rot).
 
 Die `python -m examples.<name>`-Befehle funktionieren nach der PyPI-Installation aus jedem Arbeitsverzeichnis. Bei einem Clone führen Sie den entsprechenden Befehl `py -3.11 examples/<name>.py` aus dem Clone-Stammverzeichnis aus.
 
-Jedes Beispiel besitzt einen **Referenzwert (Ground Truth)** (geschlossene Lösung oder synthetische Daten). Der
-Nullpunkt (Ergebnis bei Untätigkeit) wird immer mit angegeben, sodass Sie selbst prüfen können, ob etwas wirklich
-"gewirkt" hat. Wie weit die Validierung jeweils reicht, steht im Verzeichnis [MATURITY.md](MATURITY.md) — nicht von
-Hand geschrieben, sondern automatisch aus den tatsächlich laufenden Gates und dem Vorhandensein echter Daten ermittelt.
+Die Beispiele prüfen ihre Ergebnisse anhand synthetischer Szenen oder bekannter Maße. Einige PoCs geben auch einen Vergleichswert aus. [MATURITY.md](MATURITY.md) hält fest, welche Prüfungen laufen und wo sie reale Daten nutzen.
+Mit der Umgebungsvariable `FULLSEYE_FIGURES=off` werden Zahlen ohne Abbildungen ausgegeben.
 
 ---
 
@@ -73,6 +71,8 @@ KI-Agenten aus. `fullseye guide --mcp-config <client>` gibt den Servereintrag f�
 `generic` / `qwen` / `claude` / `gemini` / `cursor` / `vscode` / `copilot-cli` / `codex`; TOML für `codex`, sonst JSON).
 Liegt der Befehl nicht im `PATH`, verwenden Sie `python -m fullseye guide`. `fullseye` ohne Argumente gibt nur eine
 kurze Seite aus, die zeigt, wo man anfängt.
+
+Falls der MCP-Server das über `PYTHONPATH` ausgewählte Paket ablehnt, gibt der Guide einen Hinweis auf stderr aus. Führen Sie mit demselben Python `pip install -e .` aus oder installieren Sie ein Wheel, bevor Sie die Konfiguration verwenden.
 
 Wer Fullseye entwickelt, klont das Repository und verwendet eine bearbeitbare Installation:
 
@@ -242,6 +242,14 @@ mit **Save pipeline (Strg+Umschalt+S)** als JSON speichern. Sämtliche Funktione
 Das in Studio per `Save pipeline` erzeugte JSON (oder ein `--ops`-String) lässt sich unverändert auf eine Datei
 anwenden. Das ist der zu HDevEngine äquivalente Weg, "das Entworfene auszuführen, ohne es neu zu schreiben".
 
+Führen Sie das Beispiel in einem leeren Arbeitsordner aus. Speichern Sie `frame` aus dem ersten Python-Beispiel als Eingabebild und die Pipeline aus Python als JSON.
+
+```python
+eng = fullseye.FullseyeEngine.from_ops("gaussian,sobel_amp,otsu")
+eng.save("edge.json")
+fullseye.write_image("in.png", frame)
+```
+
 ```powershell
 # I/O und Stufen des gespeicherten JSON prüfen (Strukturprüfung ohne Bild)
 python -m fullseye run edge.json --describe
@@ -249,7 +257,7 @@ python -m fullseye run edge.json --describe
 # Auf ein Bild anwenden und das Ergebnis speichern
 python -m fullseye run edge.json in.png --out result.png
 
-# Ergebnisse stufenweise speichern (result_00.png, result_01.png, ...)
+# Ergebnisse stufenweise speichern (step_00.png, step_01.png, ...)
 python -m fullseye run edge.json in.png --stepwise --out step.png
 
 # Die Pipeline als eigenständige Python-Funktion exportieren
@@ -282,6 +290,9 @@ python -m fullseye pipeline in.png out.png --ops "gaussian,sobel_amp,otsu"
 
 `apply` / `pipeline` verwenden in jeder Stufe dieselben `--a` / `--b`. Wenn jede Stufe eigene Regler benötigt,
 verwenden Sie stattdessen `run_pipeline` (Python) oder Studio, wie oben beschrieben.
+
+Der Bericht nach Kapiteln aus `python -m fullseye coverage` braucht `data/halcon_operators.json`. Im Stammverzeichnis des Repositorys lädt `python tools/halcon_scrape.py` die Tabelle über das Netz von MVTec herunter. Ohne Tabelle meldet coverage die Anzahl der mitgelieferten HALCON-Namen. `ops --search`, `has` und `doctor` funktionieren offline.
+`python -m fullseye doctor` meldet Probleme mit einem Exitcode ungleich null, etwa wenn die installierte Distribution nicht zum importierten Quellcode passt.
 
 ---
 

@@ -52,10 +52,10 @@ img[:, 40:88] = 1.0                      # 幅 48 px の帯
 m = fs.ledger.gen_measure_rectangle2(32.0, 64.0, 0.0, 63.0, 3.0, img.shape)
 
 edges = fs.ledger.measure_pos(img, m, sigma=1.0, threshold=0.1)
-print([round(e["dist"], 3) for e in edges])            # [38.5, 86.5]
+print([round(e["dist"], 3) for e in edges])  # Output: [38.5, 86.5]
 
 pair = fs.ledger.measure_pairs(img, m, sigma=1.0, threshold=0.1)[0]
-print(round(pair["width"], 3))                         # 48.0(帯の幅ちょうど)
+print(round(pair["width"], 3))  # Output: 48.0
 ```
 
 ## 推奨パイプライン
