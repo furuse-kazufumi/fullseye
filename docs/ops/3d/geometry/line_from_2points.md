@@ -23,7 +23,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 返り値 ``(a, u)``: ``a`` は入力の 1 点目(float 配列)、``u = (b − a)/|b − a|``。引数は数値の
 2 または 3 ベクトル(それ以外・次元の混在は ValueError)。``a == b`` のときは方向が零ベクトルの
-まま返る(例外は出ない。呼び手で ``|u| > 0`` を確かめる)。座標の並び順は問わない(入力の
+まま返り、知らせを出す。Coincident points trigger a warning and return the zero direction.
+座標の並び順は問わない(入力の
 順のまま返る)ので、(x,y,z) でも (z,y,x) でも一貫していればよい。
 後段: ``distance_point_line`` / ``distance_line_line`` / ``intersect_line_plane`` /
 ``angle_between_lines`` にこの ``(a, u)`` を渡す。点群から直線を取るなら ``fit_line_3d``。

@@ -136,8 +136,11 @@ def _seg_distance(P, segs):
 
 
 def tile_road_distance(i: int, j: int, x, y, tp: dict) -> np.ndarray:
-    """区画 (i, j) の中の点 (x, y)(区画の中の座標)から最寄りの道の中心線までの距離。★隣の 8 区画の道も見る
-    (隣の道を区画の中の座標へずらして)—— 継ぎ目の近くで両側の区画が同じ距離を出すため。"""
+    """距離の単位は入力座標と同じ。 区画 (i, j) の中の点 (x, y)(区画の中の座標)から最寄りの道の中心線までの距離。★隣の 8 区画の道も見る
+    (隣の道を区画の中の座標へずらして)—— 継ぎ目の近くで両側の区画が同じ距離を出すため。
+
+    Distance is in the input coordinate units.
+    """
     T = tp["tile"]
     P = np.column_stack([np.ravel(x), np.ravel(y)]).astype(np.float64)
     d = np.full(len(P), np.inf)

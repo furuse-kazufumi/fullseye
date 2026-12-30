@@ -51,6 +51,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 値は厳密な画素間距離(``hx_distance_pc`` のような頂点近似ではない)。含むかどうかだけなら
 ``hx_test_region_point``。
 
+The region has no foreground pixels to measure from. The legacy placeholder comes with a warning.
+距離を測る領域画素がありません。知らせを出して従来の値を返す。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_halcon_ext ファミリ ガイド](../guides/gallery2d_halcon_ext.md)

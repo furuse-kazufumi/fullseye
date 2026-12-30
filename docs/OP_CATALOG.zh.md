@@ -1170,7 +1170,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `diameter_xld` (halcon: `diameter_xld`) `contour → feature` GPU: 无 — 点数最多的那条轮廓的直径 [px] = 轮廓点两点间的最大距离(最长弦)。与 HALCON 的 ``diameter_xld``（Maximum distance between two contour or polygon points.）为相同的量、相同的单位。 · 示例: `gallery2d_features`
 - `eccentricity` (halcon: `eccentricity`) `region → match` GPU: 仅在链中(lbl_eccentricity) — 以 ``match`` 排序的 3 分量向量返回三个由椭圆参数导出的形状特征 ``(Anisometry, Bulkiness, StructureFactor)``(单个标量无法表示三个值,与 ``area_center`` 形式相同)。 · 示例: `gallery2d_features`, `group_parts`, `poc_rotation_invariance_audit`
 - `eccentricity_xld` (halcon: `eccentricity_xld`) `contour → match` GPU: 无 — ``eccentricity`` 的轮廓版。对最大的轮廓以 ``match`` 排序的 3 分量向量返回 ``(Anisometry, Bulkiness, StructureFactor)``。与 HALCON 的 ``eccentricity_xld``(Shape features derived from the ellipse parameters of contours or polygons.)**是同样的三个值、同样的公式**。 · 示例: `gallery2d_features`
-- `effective_bit_depth` `image → feature` GPU: 无 — 估计图像**实际**使用的位数，并映射到 ``[0,1]`` 后返回(feature)。 · 示例: `gallery2d_features`
+- `effective_bit_depth` `image → feature` GPU: 无 — 根据实际灰阶间隔估算有效位数，并将估算值除以 16 后返回。 · 示例: `gallery2d_features`
 - `elliptic_axis` (halcon: `elliptic_axis`) `region → match` GPU: 有(lbl_elliptic_axis) — 以 ``match`` 排序的 3 分量向量返回区域等价椭圆(惯性矩相同的椭圆)的 ``(Ra, Rb, Phi)``—— ``Ra``/``Rb`` 是长半轴与短半轴(**像素**),``Phi`` 是主轴的角度(弧度,从列轴逆时针)。与 HALCON 的 ``elliptic_axis``(Calculate the parameters of the equivalent ellipse.)是同样的三个值。 · 示例: `gallery2d_features`
 - `elliptic_axis_xld` (halcon: `elliptic_axis_xld`) `contour → match` GPU: 无 — 对点数最多的那条轮廓拟合椭圆(``cv2.fitEllipse``),以 ``match`` 类型的 3 分量向量返回 ``(Ra, Rb, Phi)`` —— ``Ra``/``Rb`` 为长半轴、短半轴 [px],``Phi`` 为主轴角(弧度,从列轴起**在屏幕上逆时针**,行向下,大于 -π/2 且不超过 π/2)。与 HALCON 的 ``elliptic_axis_xld``(Parameters of the equivalent ellipse of contours or polygons.)为相同的 3 个值。 · 示例: `gallery2d_features`
 - `entropy_gray` (halcon: `entropy_gray`) `image → feature` GPU: 无 — 灰度阶调的 Shannon 熵(由 64 个分箱的直方图计算,并以最大值 ``log2(64)=6`` 位进行归一化)。表示灰度分布的"离散程度/信息量"——图像越均匀数值越大,越偏向单一灰度级则越接近 0。HALCON 的 ``entropy_gray``(Determine the entropy and anisotropy of images.)返回熵和各向异性一对值,但这个代替实现只实现了熵。 · 示例: `gallery2d_features`
@@ -1183,7 +1183,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `hough_circle_trans` (halcon: `hough_circle_trans`) `image → image` GPU: 无 — 用于圆检测的 Hough 变换。对边缘掩膜使用半径 4〜19（步长 3）的一组圆模板计算 ``skimage.transform.hough_circle``，并把所有半径中的最大响应归一化到 [0,1] 后返回。相当于 HALCON 的 ``hough_circle_trans``（Return the Hough-Transform for circles with a given radius.）（HALCON 会明确指定半径，此处则用固定范围做穷举的近似）。 · 示例: `gallery2d_features`, `poc_real_coin_metrology`
 - `hough_line_trans` (halcon: `hough_line_trans`) `image → image` GPU: 无 — 用于直线检测的 Hough 变换累加器。先由 Sobel 梯度生成边缘掩膜，用 ``skimage.transform.hough_line`` 计算累加器空间（角度×距离），归一化后再缩放到与输入相同的像素形状后返回（以图像的形式可视化，而非累加器本身的坐标系）。相当于 HALCON 的 ``hough_line_trans``（Produce the Hough transform for lines within regions.）。 · 示例: `gallery2d_features`
 - `intensity` (halcon: `intensity`) `image → feature` GPU: 无 — 返回图像的平均亮度(``x.mean()``)。HALCON 的 ``intensity``(Calculate the mean and deviation of gray values.)是返回均值和标准差一对值的算子,但这个代替实现只返回均值(如需标准差,请与 ``gray_histo_abs``(返回标准差 std)配合使用)。 · 示例: `gallery2d_bridge`, `gallery2d_features`, `poc_multibeam_bathymetry`, `poc_patch_anomaly`, `poc_pocket_interreflection`, `poc_pxrd_phase_peel`, `poc_solder_fillet_aoi`, `poc_video_cube`
-- `length_xld` (halcon: `length_xld`) `contour → feature` GPU: 无 — 将所有轮廓的线段长度(相邻点间的欧几里得距离)相加所得的总长。若存在多条轮廓,则统一相加。相当于 HALCON 的 ``length_xld``(Length of contours or polygons.)。 · 示例: `gallery2d_features`
+- `length_xld` (halcon: `length_xld`) `contour → feature` GPU: 无 — 所有轮廓线段的总长度，单位为像素 (px)。 · 示例: `gallery2d_features`
 - `min_max_gray` (halcon: `min_max_gray`) `image → feature` GPU: 无 — 只返回图像的最大灰度值(``x.max()``)。HALCON 的 ``min_max_gray``(Determine the minimum and maximum gray values within regions.)本来是同时返回最小值和最大值的算子,但这个代替实现只实现了最大值,最小值的信息因此丢失(数据缺失的近似——老实说,它只计算了名称'min_max'所暗示内容的一半)。 · 示例: `gallery2d_features`
 - `moments_region_2nd` (halcon: `moments_region_2nd`) `region → feature` GPU: 有(lbl_moments_region_2nd) — 归一化中心二阶矩之和的绝对值 ``|μ20 + μ02|``(源自 ``skimage.measure.moments_normalized``)。HALCON 的 ``moments_region_2nd``(Calculate the geometric moments of regions.)本来会分别返回 M20/M02/M11,但这个代替实现为了简化为一个标量,用两个分量简单相加得到的合成值来近似(各方向分量的信息会丢失)。 · 示例: `gallery2d_features`, `scale_law_of_features`
 - `moments_region_2nd_invar` (halcon: `moments_region_2nd_invar`) `region → feature` GPU: 有(lbl_moments_region_2nd_invar) — 已弃用的兼容别名。它直接调用 ``moments_region_2nd`` 并返回相同的值，同时发出 ``DeprecationWarning``；请在 2.0 删除前改用 ``moments_region_2nd``。 · 示例: `gallery2d_features`, `poc_rotation_invariance_audit`
@@ -1201,7 +1201,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_blur_effect` `image → feature` GPU: 无 — 模糊程度估计(1 个标量特征量)。有意地对图像再稍微模糊化,通过比较原图与再模糊化后边缘锐度的变化程度,返回一个 0(无模糊)〜1(最大程度模糊)的分数 —— 无需参考图像即可量化对焦/抖动情况。 · 示例: `gallery2d_features`, `poc_real_deblur_honesty`
 - `sk_entropy_feat` (halcon: `entropy_gray`) `image → feature` GPU: 无 — 整幅图像的香农熵(1 个标量特征量)。用一个数值概括亮度直方图分布的离散程度、信息量 —— 数值越高,表示亮度分布越均匀分散(信息量越多/对比度越丰富)。 · 示例: `gallery2d_features`
 - `sk_euler` (halcon: `euler_number`) `region → feature` GPU: 无 — 欧拉数(Euler number)。定义为「连通分量数 − 孔洞数」的拓扑学特征量,不表示区域的形状本身(位置、大小),而只是表示「连接方式」的整数值。 · 示例: `gallery2d_features`
-- `total_length` (halcon: `length_xld`) `contour → feature` GPU: 无 — 返回全部 XLD 轮廓总弧长的特征量。相当于 HALCON 的 ``length_xld``（Length of contours or polygons.）。 · 示例: `colour_subpixel_edge`, `gallery2d_features`, `poc_solar_el_inspection`
+- `total_length` (halcon: `length_xld`) `contour → feature` GPU: 无 — 所有轮廓线段的总长度，单位为像素 (px)。 · 示例: `colour_subpixel_edge`, `gallery2d_features`, `poc_solar_el_inspection`
 - `vol_count` `volume → feature` GPU: 无 — 返回 3D 体数据中连通成分（blob）个数的特征量。未指定对应的 HALCON op。 · 示例: `gallery2d_features`
 - `xcv2_fast_count` `image → feature` GPU: 无 — FAST角点检测器检测到的关键点数量（``cv2.FastFeatureDetector``）。 · 示例: `gallery2d_features`
 - `xcv2_lap_var` `image → feature` GPU: 无 — 基于拉普拉斯方差的对焦（模糊）指标（``cv2.Laplacian``的方差）。 · 示例: `gallery2d_features`, `poc_focus_stacking`
@@ -1346,7 +1346,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `hx_dist_rect2_points` (halcon: `dist_rectangle2_contour_points_xld`) `contour → feature` GPU: 无 — contour 各点到最小面积外接矩形各边的归一化距离的平均(feature)。 · 示例: `gallery2d_halcon_ext`
 - `hx_distance_pc` (halcon: `distance_pc`) `contour → feature` GPU: 无 — 从查询点(归一化 a,b)到 contour 的最小距离(feature)。 · 示例: `gallery2d_halcon_ext`
 - `hx_distance_pr` (halcon: `distance_pr`) `region → feature` GPU: 无 — 从查询点(归一化 a,b)到 region 的最小距离(feature),用距离变换。 · 示例: `gallery2d_halcon_ext`
-- `hx_distance_sc` (halcon: `distance_sc`) `contour → feature` GPU: 无 — 从水平线段(行 a*H)到 contour 的最小距离(feature)。 · 示例: `gallery2d_halcon_ext`
+- `hx_distance_sc` (halcon: `distance_sc`) `contour → feature` GPU: 无 — 从第 a*H 行到轮廓顶点的最小竖直距离除以图像高度，上限为 1。 · 示例: `gallery2d_halcon_ext`
 - `hx_erosion1` (halcon: `erosion1`) `region → region` GPU: 仅在链中(许可列表) — 用圆盘结构元素对 region 做腐蚀(erosion)。相当于 HALCON 的 ``erosion1``(对 region 做腐蚀)。 · 示例: `gallery2d_halcon_ext`
 - `hx_estimate_al_am` (halcon: `estimate_al_am`) `image → feature` GPU: 无 — 估计 albedo(反射率)与 ambient(环境光):albedo ~ 亮度范围,这里返回 albedo。 · 示例: `gallery2d_halcon_ext`
 - `hx_estimate_sl_al_lr` (halcon: `estimate_sl_al_lr`) `image → feature` GPU: 无 — Lee-Rosenfeld:估计光源的 slant(天顶角,0=正面 ~ pi/2=侧向)。归一化到 [0,1]。 · 示例: `gallery2d_halcon_ext`
@@ -1355,7 +1355,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `hx_estimate_tilt_zc` (halcon: `estimate_tilt_zc`) `image → feature` GPU: 无 — Zheng-Chellappa:用归一化梯度的平均方向估计 tilt(与局部对比度无关)。 · 示例: `gallery2d_halcon_ext`
 - `hx_expand_region` (halcon: `expand_region`) `region → region` GPU: 无 — 填补区域之间的缝隙(region -> region):用膨胀让二值区域连通起来。 · 示例: `gallery2d_halcon_ext`
 - `hx_fill_interlace` (halcon: `fill_interlace`) `image → image` GPU: 仅在链中(许可列表) — 插补两场视频半帧(把奇数行换成相邻偶数行的平均 = 去隔行)。 · 示例: `gallery2d_halcon_ext`
-- `hx_fit_circle_contour` (halcon: `fit_circle_contour_xld`) `contour → feature` GPU: 无 — 用 Kåsa 代数法对 contour 点拟合圆,返回拟合残差(RMS)(越小越接近圆)。 · 示例: `gallery2d_halcon_ext`
+- `hx_fit_circle_contour` (halcon: `fit_circle_contour_xld`) `contour → feature` GPU: 无 — Kåsa 圆拟合的径向 RMS 残差除以图像长边，上限为 1。输出为拟合误差。 · 示例: `gallery2d_halcon_ext`
 - `hx_fit_ellipse_contour` (halcon: `fit_ellipse_contour_xld`) `contour → feature` GPU: 无 — 由二阶矩拟合椭圆,返回轴比(短/长:正圆为 1,越细长越接近 0)。 · 示例: `gallery2d_halcon_ext`
 - `hx_fit_rectangle2_contour` (halcon: `fit_rectangle2_contour_xld`) `contour → feature` GPU: 无 — 拟合最小面积有向矩形,返回其长宽比(短边/长边;feature)。 · 示例: `gallery2d_halcon_ext`
 - `hx_fit_surface1` (halcon: `fit_surface_first_order`) `image → image` GPU: 有(许可列表) — 以最小二乘法将灰度值拟合为一次多项式曲面(平面)。相当于 HALCON 的 ``fit_surface_first_order``(计算灰度值矩并拟合一次曲面)。 · 示例: `gallery2d_halcon_ext`
@@ -1397,7 +1397,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `hx_regress_contours` (halcon: `regress_contours_xld`) `contour → feature` GPU: 无 — 对每条 contour 拟合回归直线,返回平均残差(偏离直线的程度;feature)。越小越直。 · 示例: `gallery2d_halcon_ext`
 - `hx_select_xld_point` (halcon: `select_xld_point`) `contour → contour` GPU: 无 — 只保留外接矩形包含查询点(归一化 a,b)的 contour(filter)。 · 示例: `gallery2d_halcon_ext`
 - `hx_shade_height_field` (halcon: `shade_height_field`) `image → image` GPU: 有(许可列表) — 用 Lambert 着色渲染高度场 v(法线×光源)。光源方位 a、仰角 b。 · 示例: `gallery2d_halcon_ext`
-- `hx_smallest_circle_xld` (halcon: `smallest_circle_xld`) `contour → feature` GPU: 无 — 全部 contour 点最小包围圆(近似=以重心为心)的半径,归一化 feature。 · 示例: `gallery2d_halcon_ext`
+- `hx_smallest_circle_xld` (halcon: `smallest_circle_xld`) `contour → feature` GPU: 无 — 以轮廓点的平均位置为圆心、包住所有轮廓点的圆半径，除以图像长边。 · 示例: `gallery2d_halcon_ext`
 - `hx_smallest_rect1_xld` (halcon: `smallest_rectangle1_xld`) `contour → feature` GPU: 无 — 全部 contour 点轴对齐外接矩形的面积比(feature)。 · 示例: `gallery2d_halcon_ext`
 - `hx_smallest_rect2_xld` (halcon: `smallest_rectangle2_xld`) `contour → feature` GPU: 无 — 最小面积有向矩形的面积比(矩形面积 / 图像面积;feature)。 · 示例: `gallery2d_halcon_ext`
 - `hx_sort_contours` (halcon: `sort_contours_xld`) `contour → contour` GPU: 无 — 按相对位置(重心 row→col)对 contour 排序。 · 示例: `gallery2d_halcon_ext`
@@ -1988,7 +1988,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xg_elliptic_axis` (halcon: `elliptic_axis_points_xld`) `contour → feature` GPU: 无 — 点集的长轴/短轴比 sqrt(λ_max/λ_min)。 · 示例: `gallery2d_geometry`
 - `xg_gen_polygons` (halcon: `gen_polygons_xld`) `contour → contour` GPU: 无 — Douglas-Peucker 折线简化;eps = a × contour 外接矩形对角线。 · 示例: `gallery2d_geometry`, `poc_cloth_towel_corners_synth`
 - `xg_height_width_ratio` (halcon: `height_width_ratio_xld`) `contour → feature` GPU: 无 — 点集轴对齐外接矩形的 高/宽 比。 · 示例: `gallery2d_geometry`
-- `xg_moments` (halcon: `moments_points_xld`) `contour → feature` GPU: 无 — 点集的归一化二阶中心矩:mu20 + mu02。 · 示例: `gallery2d_geometry`
+- `xg_moments` (halcon: `moments_points_xld`) `contour → feature` GPU: 无 — 点集的归一化二阶中心矩:mu20 + mu02。 输出单位：px²。 · 示例: `gallery2d_geometry`
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: 无 — 主轴方向 [度],折叠到 [0,180) 并除以 180。 · 示例: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: 无 — 全最小二乘直线残差 RMS = sqrt(协方差较小的特征值)。 · 示例: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
@@ -2222,7 +2222,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `ppf_pose_hypotheses` `table × points → table` GPU: 无 — 返回 PPF 投票得分最高的 N 个位姿，而不是将投票压缩为单个位姿。 · 示例: `bop_pose_stage1`
 
 #### 3d / medial (13)
-- `distance_ridge` `voxel → voxel` GPU: 有(许可列表) — 把 EDT 的脊(距离场的局部极大)提取为中轴。返回 (ridge_mask, edt)。 · 示例: `pcl_geodesic`
+- `distance_ridge` `voxel → voxel` GPU: 有(许可列表) — 把 EDT 的脊(距离场的局部极大)提取为中轴。返回 (ridge_mask, edt)。 `edt` — 输出单位：体素间距。 · 示例: `pcl_geodesic`
 - `medial_axis_points` `voxel → points` GPU: 有(许可列表) — 把 medial 体素的坐标与局部半径(= 该点的 EDT 值)变成点群。返回 (points, radius)。 · 示例: `medial_topology`
 - `medial_match` `voxel × voxel → measurement` GPU: 无 — 基于 medial(拓扑 + 半径分布)对两个体素形状的粗匹配得分。返回 [0,1]。 · 示例: `medial_topology`
 - `skeleton_branches3d` `voxel → voxel` GPU: 无 — 把 3D 骨架在分叉点处切成枝(线段)。2D `r2_split_skeleton_lines` 的 3D 版。 · 示例: `medial_topology`
@@ -2957,7 +2957,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `lens_afocal_report` `table → table` GPU: 无 — afocal 系统的角放大率、出瞳和各视场的角度像差(角分)(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_apply_solves` `table → table` GPU: 无 — 返回已解出所有解(solve)的处方副本:规则保留,R / t 变为解出的值(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_image_surface` `table → table` GPU: 无 — 返回像面为曲面的处方:光线与该面相交,光斑、OPD 和 MTF 都在该面上测量(``table``)。 · 示例: `poc_lens_solves_afocal`
-- `lens_petzval_radius` `table → table` GPU: 无 — 像空间的佩茨瓦尔半径:消除三阶场曲的像面曲率半径(``table``)。 · 示例: `poc_lens_solves_afocal`
+- `lens_petzval_radius` `table → table` GPU: 无 — 像空间的佩茨瓦尔半径:消除三阶场曲的像面曲率半径(``table``)。 输出单位：mm。 · 示例: `poc_lens_solves_afocal`
 - `lens_solve_clear` `table → table` GPU: 无 — 去掉某个面的解(solve)规则:解出的值作为普通数值保留(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_solve_set` `table → table` GPU: 无 — 给某个面加上解(solve)的规则,并返回解出后的处方(``table``)。 · 示例: `poc_lens_solves_afocal`
 - `lens_solves_list` `table → table` GPU: 无 — 列出现有的解(solve):规则、解出的值、达到的量及误差(``table``)。 · 示例: `poc_lens_solves_afocal`
@@ -3780,7 +3780,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### graph / tree (4)
 - `tree_from_swc` `text → table` GPU: 无 — 把 SWC 文本(或 ``.swc`` 文件的路径)解析为经过检查的树表。 · 示例: `poc_skeleton_run_length_vs_voi`, `poc_swc_tree_truth`, `poc_worm_neurites_grow`, `poc_worm_synapses_vs_neurites`
 - `tree_morphometry` `table → table` GPU: 无 — 树表(来自 :func:`tree_from_swc`)的计数与长度。 · 示例: `poc_swc_tree_truth`, `poc_worm_neurites_grow`, `poc_worm_synapses_vs_neurites`
-- `tree_run_length` `table × signal → table` GPU: 无 — 在候选节点标注下骨架的期望行程长度(ERL)。 · 示例: `poc_skeleton_run_length_vs_voi`
+- `tree_run_length` `table × signal → table` GPU: 无 — 在候选节点标注下骨架的期望行程长度(ERL)。 输出单位：与输入坐标相同。 · 示例: `poc_skeleton_run_length_vs_voi`
 - `tree_sholl` `table → table` GPU: 无 — Sholl 分析：以根为中心的球(3-D)或圆(投影)与枝段的交点。 · 示例: `poc_swc_tree_truth`, `poc_worm_neurites_grow`
 
 ### text (3 ops / 3 categories)
@@ -4023,8 +4023,8 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `obstruction_decel` `any → table` GPU: 无 — 交叉道路上的车辆(到区域距离 dist，速度 speed)为了不在 t_free 之前进入区域所需的恒定减速度(闭式，可用数组)。 · 示例: `poc_driving_crossing`
 - `parking_position_check` `无输入 → table` GPU: 无 — 车身 [rear, front] 是否与禁止停车区间重叠。``zones_result`` = ``no_stopping_zones`` 的返回值。 · 示例: `poc_driving_crossing`
 - `priority_rule` `table → table` GPU: 无 — 在无交通管制的交叉口，本车(own)是否应让行交叉道路(cross)上的车辆(第36条第1至3款)。 · 示例: `poc_driving_crossing`
-- `sight_triangle_distance` `无输入 → scalar` GPU: 无 — 转角有建筑物时，在线路上能看到多远(视距三角形)。 · 示例: `poc_driving_crossing`
-- `track_sight_distance` `any → any` GPU: 无 — 为避免在通过前列车到达，必须在线路上可见的距离 = v_train · (clear_time + margin)。 · 示例: `poc_driving_crossing`
+- `sight_triangle_distance` `无输入 → scalar` GPU: 无 — 转角有建筑物时，在线路上能看到多远(视距三角形)。 输出单位：与输入坐标相同。 · 示例: `poc_driving_crossing`
+- `track_sight_distance` `any → any` GPU: 无 — 为避免在通过前列车到达，必须在线路上可见的距离 = v_train · (clear_time + margin)。 输出单位：m。 · 示例: `poc_driving_crossing`
 
 #### drive / cutting (16)
 - `cut_depth_from_side` `rgb × table × scalar × scalar → table` GPU: 无 — 由正面图像中食材的上表面(饱和度边缘，逐列亚像素 → 中位数)和刃口直线求切入深度(mm)。 · 示例: `poc_food_cutting_measure`
@@ -4103,8 +4103,8 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `julian_day` `any → scalar` GPU: 无 — 儒略日(UT)。``when`` = 带时区的 datetime(转换为 UTC)，或数值(直接作为儒略日)。 · 示例: `gallery_drive_lateral_env`
 - `koschmieder` `any × any × scalar × any → any` GPU: 无 — Koschmieder 定律: 距离 d 处物体的视亮度 L = L₀ e^{−βd} + L_h (1 − e^{−βd})(可用数组)。 · 示例: `gallery_drive_lateral_env`
 - `mor_from_beta` `scalar → scalar` GPU: 无 — 消光系数 β [1/m] → 能见度 = −ln(contrast)/β。默认 0.05 = WMO 的气象光学视程(MOR ≈ 2.996/β)，0.02 = Koschmieder(3.912/β)。 · 示例: `gallery_drive_lateral_env`
-- `road_row_distance` `any × scalar × scalar × scalar → any` GPU: 无 — 平坦路面上的图像行 → 相机到路面点的水平距离(精确)。地平线以上的行为 ``inf``。 · 示例: `poc_driving_weather`
-- `sight_stop_speed` `scalar × scalar × scalar → scalar` GPU: 无 — 能在可见距离 ``sight`` 内停下的最大速度 v*: drivelong.stopping_distance_grade(v*) = sight。 · 示例: `poc_driving_weather`
+- `road_row_distance` `any × scalar × scalar × scalar → any` GPU: 无 — 平坦路面上的图像行 → 相机到路面点的水平距离(精确)。地平线以上的行为 ``inf``。 输出单位：m。 · 示例: `poc_driving_weather`
+- `sight_stop_speed` `scalar × scalar × scalar → scalar` GPU: 无 — 能在可见距离 ``sight`` 内停下的最大速度 v*: drivelong.stopping_distance_grade(v*) = sight。 输出单位：m/s。 · 示例: `poc_driving_weather`
 - `sun_at` `any × scalar × scalar → table` GPU: 无 — 给定日期时间(带时区的 datetime 或儒略日)的太阳高度角与方位角。公式直接使用 :func:`geocam.sun_position`(NOAA 太阳位置公式 = Meeus "Astronomical Algorithms" 第 25 章的低精度版，NOAA 大气折射)，另加日期时间的接收方式和日地距离。 · 示例: `poc_driving_weather`
 - `sun_events` `scalar × scalar × scalar × scalar × scalar → table` GPU: 无 — 当日(当地日历日)的日出、正午(中天)、日落时刻，以及日出日落的方位角和中天高度。 · 示例: `poc_driving_weather`
 - `sun_illuminance` `scalar → table` GPU: 无 — 晴天(云量 ``cloud`` ∈ [0, 1])的太阳照度 [lx]: ``direct_normal``(正对太阳的面)、``diffuse``(水平面上的散射)、``air_mass``。 · 示例: `poc_driving_weather`
@@ -4177,7 +4177,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tile_height` `any × any × table → any` GPU: 无 — 区块 (i, j) 内点 (x, y) 的地面高度 [m]: 全局整数网格上的 Perlin 噪声 × relief，道路周围平坦 (``flat`` m 内为 0，``blend`` m 内 smoothstep)。网格编号 = 区块编号 × cells + 单元编号(整数精确)，插值只用单元内的小数部分 —— 接缝处连续，远处也不丢失有效数字。 · 示例: `poc_driving_endless_map`
 - `tile_mesh` `table → table` GPU: 无 — 区块 (i, j) 的地面网格(mesh)(区块内坐标)与道路面。返回值 ``{"V" (N, 3), "F" (M, 3), "label" (M,), "color" (M, 3), "roads", "ij" (tile_roads 的返回值)}``。地面 = 标签 0，道路 = 标签 1(道路是略高于地面的带)。 · 示例: `poc_driving_endless_map`
 - `tile_params` `无输入 → table` GPU: 无 — 区块参数表。``tile`` = 边长 [m]，``cells`` = 每个区块的网格单元数(起伏波长 ≈ tile/cells)，``relief`` = 起伏振幅 [m]，``road_width`` [m]，距道路 ``flat`` m 内平坦，再用 ``blend`` m 过渡回起伏(★flat 是即使地面网格三角形跨到道路上，地面也不会高出道路的宽度: 路宽的一半 + 网格对角线 —— 10 m 网格为 3.5 + 14.1 ≈ 18 m。取 6 m 时道路被埋进地面)，``p_road`` = 道路穿过边的概率，``jitter`` = 区块内分岔点的偏移(相对区块边长的比例)，``seed`` = 世界种子。 · 示例: `poc_driving_endless_map`
-- `tile_road_distance` `any × any × table → any` GPU: 无 — 区块 (i, j) 内的点 (x, y)(区块内坐标)到最近道路中心线的距离。★也查看相邻 8 个区块的道路 (把相邻道路平移到区块内坐标)—— 使接缝附近两侧区块给出相同的距离。 · 示例: `poc_driving_endless_map`
+- `tile_road_distance` `any × any × table → any` GPU: 无 — 区块 (i, j) 内的点 (x, y)(区块内坐标)到最近道路中心线的距离。★也查看相邻 8 个区块的道路 (把相邻道路平移到区块内坐标)—— 使接缝附近两侧区块给出相同的距离。 输出单位：与输入坐标相同。 · 示例: `poc_driving_endless_map`
 - `tile_roads` `table → table` GPU: 无 — 区块内的道路: 穿越点(区块内坐标)与分岔点，以及从分岔点到各点的线段。返回值 ``{"hub" (2,), "ends" [(side, (x, y))], "segments" (K, 2, 2)}``(无穿越点时为空)。 · 示例: `poc_driving_endless_map`
 - `tile_stream` `table × table → table` GPU: 无 — 保持车辆所在区块 (i, j) 周围的 (2·radius + 1)² 个区块，丢弃移出范围的区块(原地修改 ``cache``)。返回值 ``{"loaded": [(i, j)], "evicted": [(i, j)], "n": 持有的区块数}``。 · 示例: `poc_driving_endless_map`
 - `tile_uniform` `无输入 → scalar` GPU: 无 — 把 :func:`tile_hash` 的高 53 位映射为 [0, 1) 内的均匀实数(可用双精度精确表示)。 · 示例: `gallery_drive_world_io`
@@ -4203,7 +4203,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `osm_synthetic` `无输入 → any` GPU: 无 — 用于测试和 fuzz 的最小 OSM XML(与真实数据相同的元素: bounds / node / way / tag)。 · 示例: `poc_driving_japan_town`
 - `plateau_lod2_mesh` `any → table` GPU: 无 — 从 PLATEAU 的 CityGML 读取 LOD2 建筑,返回局部米制坐标的三角网格 (V, F) 以及每栋建筑的属性。 · 示例: `poc_plateau_venue_lod2`
 - `plateau_parse` `any → table` GPU: 无 — 从 PLATEAU CityGML 流式读取建筑的底面多边形、高度和底面标高。 · 示例: `gallery_drive_city_terrain`, `poc_driving_japan_town`
-- `polygon_area` `any → scalar` GPU: 无 — 简单多边形的有符号面积(鞋带公式)。逆时针为正。 · 示例: `poc_driving_school`, `poc_real_sem_metal_layer`, `poc_thermal_drift_metrology`
+- `polygon_area` `any → scalar` GPU: 无 — 简单多边形的有符号面积(鞋带公式)。逆时针为正。 输出单位：输入长度单位的平方。 · 示例: `poc_driving_school`, `poc_real_sem_metal_layer`, `poc_thermal_drift_metrology`
 - `prism_mesh` `any → any` GPU: 无 — 将底面多边形挤出为高 ``height`` 的柱体(无底面)。 · 示例: `poc_print_layer_inspection`
 - `triangulate_polygon` `any → any` GPU: 无 — 用耳切法对简单多边形(凸或凹均可，无自交)进行三角剖分。 · 示例: `gallery_drive_city_terrain`
 
@@ -4254,7 +4254,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `bicycle_model_step` `any → any` GPU: 无 — 线性 2 轮等效模型的 1 步(经典 4 阶 Runge–Kutta，步内 δ 与 u 恒定)。 · 示例: `poc_driving_lateral`
 - `clothoid_design` `无输入 → table` GPU: 无 — 用长度 L 的回旋曲线连接直线 → 圆(半径 R)时的各项量。 · 示例: `poc_driving_lateral`
 - `clothoid_points` `无输入 → table` GPU: 无 — 曲率随弧长线性变化 κ(s) = κ₀ + (κ₁ − κ₀) s / length 的曲线(回旋曲线的一部分；κ₀ = κ₁ 时为圆弧或直线)上的点。 · 示例: `heightmap_depth_camera_tour`, `poc_driving_lateral`, `road_surface_tour`
-- `curvature_speed_plan` `any → table` GPU: 无 — 由曲率序列构造速度上限，并通过前向、后向 2 遍处理满足加减速上限的速度规划(经典方法)。 · 示例: `poc_driving_lateral`
+- `curvature_speed_plan` `any → table` GPU: 无 — 由曲率序列构造速度上限，并通过前向、后向 2 遍处理满足加减速上限的速度规划(经典方法)。 `v`, `v_limit` — 输出单位：m/s。 · 示例: `poc_driving_lateral`
 - `curve_speed_limit` `any → any` GPU: 无 — 在超高 i、横向滑动摩擦系数 f 的曲线(半径 R)上不向外侧滑出的上限速度 v = √(g R (i + f)/(1 − i f)) [m/s]。 · 示例: `gallery_drive_lateral_env`
 - `design_min_radius` `any → any` GPU: 无 — 道路构造令解说 (3) 式的最小曲线半径 R = V² / (127 (i + f)) [m] (V 单位为 km/h)。 · 示例: `gallery_drive_lateral_env`
 - `fresnel_integrals` `any → any` GPU: 无 — 菲涅耳积分 C(x) = ∫₀ˣ cos(π t²/2) dt、S(x) = ∫₀ˣ sin(π t²/2) dt(奇函数)。 · 示例: `gallery_drive_lateral_env`
@@ -4311,7 +4311,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `skill_test_score` `table → table` GPU: 无 — 汇总驾驶技能考试的扣分(警察厅 丙运发第 12 号 令和 4 年的扣分细目)。 · 示例: `gallery_drive_lateral_env`, `poc_driving_longitudinal`, `poc_driving_weather`
 - `skill_test_thresholds` `无输入 → table` GPU: 无 — 评分所用的数值(通知中没有距离和时间的数字；每个值都附出处)。 · 示例: `gallery_drive_lateral_env`
 - `stop_line_plan` `scalar × scalar → table` GPU: 无 — 从感知瞬间(时刻 t0，前端到停止线的距离 ``dist_to_line``，速度 v)出发，规划在停止线前 ``margin`` 处停下的**2 段制动**。 · 示例: `poc_driving_longitudinal`, `poc_driving_weather`
-- `stopping_distance_grade` `scalar × scalar × scalar → scalar` GPU: 无 — 停车距离的闭式 = 空走距离 v ρ + 制动距离 (1/(2k)) ln(1 + k v²/A)，A = brake + g sin θ + c_rr g cos θ(k = 0 时为 v²/(2A))。 · 示例: `poc_driving_longitudinal`, `poc_driving_weather`
+- `stopping_distance_grade` `scalar × scalar × scalar → scalar` GPU: 无 — 停车距离的闭式 = 空走距离 v ρ + 制动距离 (1/(2k)) ln(1 + k v²/A)，A = brake + g sin θ + c_rr g cos θ(k = 0 时为 v²/(2A))。 输出单位：m。 · 示例: `poc_driving_longitudinal`, `poc_driving_weather`
 
 #### drive / motion_io (3)
 - `events_to_frames` `table → voxel` GPU: 无 — 将事件按时间等分为 n_frames，逐像素累加极性得到帧 (T, H, W)(ON = +1，OFF = −1)。 · 示例: `gallery_drive_world_io`
@@ -4330,7 +4330,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `convex_mirror_image` `any → table` GPU: 无 — 凸面镜的虚像(近轴，可用数组)。场景 S064、S130。 · 示例: `poc_driving_pass`
 - `convex_mirror_misjudge` `any × any → table` GPU: 无 — 把凸面镜中车辆的距离和速度当作平面镜来读时的误判(近轴闭式，可用数组)。场景 S064、S130。 · 示例: `poc_driving_pass`
 - `crest_safe_speed` `any → table` GPU: 无 — 能在可见距离内停下的速度上限(停车距离的反函数，闭式，可用数组)。场景 S065。 · 示例: `poc_driving_pass`
-- `crest_sight_distance` `无输入 → table` GPU: 无 — 越过凸形竖曲线(抛物线)的最小视距(闭式)。场景 S065、S081(上坡顶点附近)。 · 示例: `poc_driving_pass`
+- `crest_sight_distance` `无输入 → table` GPU: 无 — 越过凸形竖曲线(抛物线)的最小视距(闭式)。场景 S065、S081(上坡顶点附近)。 `sight`, `radius` — 输出单位：m。 · 示例: `poc_driving_pass`
 - `hill_meeting_yield` `无输入 → table` GPU: 无 — 坡道狭窄处的会车：哪一方让行(交通教则 6-2-1(6)。**法律无明文规定**)。场景 S128。 · 示例: `gallery_drive_mirrors_crowds`
 - `lane_change_follower_decel` `any → table` GPU: 无 — 变更车道后，目标车道的跟随车为了不比 min_gap 更接近本车所需的恒定减速度(闭式，可用数组)。场景 S072。 · 示例: `poc_driving_pass`
 - `lane_change_permitted` `table → table` GPU: 无 — 是否可以变更车道(依条文判定)。场景 S067、S072、S073。 · 示例: `poc_driving_pass`
@@ -4366,7 +4366,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### drive / pegsim (18)
 - `camera_world_to_cv` `matrix → table` GPU: 无 — 将 MuJoCo 的相机位姿(``d.cam_xmat`` 3×3 = 世界中的相机轴，``d.cam_xpos``)转换为 OpenCV / Fullseye 的外参：X_cv = R X_w + t，R = diag(1, −1, −1) Rwcᵀ，t = −R p(MuJoCo 朝 −Z 看、+Y 向上，OpenCV 为 +Z 向前、+Y 向下)。 · 示例: `poc_pegsim_insertion`
 - `chamfer_capture` `table → table` GPU: 无 — 倒角能否在不校正的情况下吸收初始横向偏差 ε₀ [m]：|ε₀| ≤ W + c_r(末端边缘落在倒角面上的条件，推导所得)。 · 示例: `poc_peg_failure_recovery`, `poc_pegsim_insertion`
-- `circle_fit_known_radius` `matrix → table` GPU: 无 — 将已知半径 r 的圆拟合到 2-D 点列 (row, col)(只用 Gauss-Newton 求解圆心；部分圆弧也稳定)。 · 示例: `poc_pegsim_insertion`
+- `circle_fit_known_radius` `matrix → table` GPU: 无 — 将已知半径 r 的圆拟合到 2-D 点列 (row, col)(只用 Gauss-Newton 求解圆心；部分圆弧也稳定)。 输出单位：与输入坐标相同。 · 示例: `poc_pegsim_insertion`
 - `contact_state_predict` `table → table` GPU: 无 — 由真实的销位姿(末端中心与轴向)**仅凭几何**预测接触点的个数与位置(独立于接触计算的第 2 实现)。 · 示例: `poc_pegsim_insertion`
 - `coverage_edge_points` `image2d × image2d × image2d → matrix` GPU: 有(许可列表) — 由抗锯齿边界的亮度(覆盖率)返回亚像素边缘点 (u, v)：对 inside 侧像素 p 与前方 2 像素处为 outside 的像素对，边缘位置 = 距 p (−0.5 + f_p + f_q) 像素(f = 该像素 inside 侧的覆盖率 = (I − I_out) / (I_in − I_out))。 · 示例: `gallery_drive_peg`
 - `cylinder_fit_known_radius` `points → table` GPU: 无 — 将已知半径 r 的圆柱拟合到 3-D 点云 (N, 3)：用 Gauss-Newton 求轴上的点(垂直于轴的 2 个自由度)与轴向(2 个自由度)。 · 示例: `gallery_drive_peg`
@@ -4433,10 +4433,10 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `preston_pressure_kernel` `scalar × scalar × scalar → image2d` GPU: 无 — 在像素中心采样的工具下方压力 [Pa] 窗口(奇数 × 奇数，中心像素为工具中心)。平板：圆内均匀 F/(πa²)；Hertz：p0 √(1 − r²/a²)(``radius`` = 球半径 R，需要 ``estar``)。``normalize=True`` 时缩放使 Σ p · res² = F(消除按像素计数的圆面积误差，以便 FFT 卷积保持体积)。**Raises** ValueError：力、半径或像素不为正，kind 未知，Hertz 缺少 estar，接触半径小于 1 像素。 · 示例: `poc_polish_wipe_measure`
 - `preston_removal_map` `matrix × scalar × scalar × scalar → image2d` GPU: 无 — 由轨迹和压紧力积分 Preston 方程 dh/dt = k_p p |v_rel| 得到的去除深度图 [m] (形状 ``shape``，像素 ``res``)。 · 示例: `poc_polish_wipe_measure`
 - `preston_track_profile` `signal × scalar × scalar × scalar → signal` GPU: 无 — 长直单次行程(朝 +x 前进)截面的去除深度 h(y) [m] (y = 横向偏差，前进方向左侧为正；形状与 ``y`` 相同)。闭式：平板 2 k_p p √(a² − y²)；Hertz k_p (E*/R)(a² − y²)(a 由力按 Hertz 求得)；旋转平板(需要 ``spin`` = ω、``speed`` = v) (k_p p / v)[c √(b² + ω²c²) + (b²/ω) asinh(ωc/|b|)] (c = √(a² − y²)，b = v − ωy)。|y| ≥ a 时为 0。**Raises** ValueError：数值检查，旋转时缺少速度，Hertz 加旋转(无闭式)。 · 示例: `poc_polish_wipe_measure`
-- `raster_wipe_area` `scalar × scalar × scalar × scalar → table` GPU: 无 — 半径为 ``radius`` 的工具画 ``n_strokes`` 条长度为 ``length`` 的平行单次行程(朝 +x，以间距 ``pitch`` 向 +y 排列，每次行程后抬起返回)时，工具接触面积的闭式：(2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。返回 ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 条之和 − 面积)、``path``((M, 2)，以 NaN 分隔的轨迹；给出 ``step`` 时每次行程为按该步长排列的点列)。**Raises** ValueError：数值检查，n_strokes < 1，面积溢出，单次行程的点数超过 1e6。 · 示例: `poc_polish_wipe_measure`
+- `raster_wipe_area` `scalar × scalar × scalar × scalar → table` GPU: 无 — 半径为 ``radius`` 的工具画 ``n_strokes`` 条长度为 ``length`` 的平行单次行程(朝 +x，以间距 ``pitch`` 向 +y 排列，每次行程后抬起返回)时，工具接触面积的闭式：(2a + (N − 1) min(s, 2a)) L + N π a² − (N − 1) lens(s)。返回 ``area``、``rect_area``、``disc_union_area``、``lens``、``overlap_saving``(N 条之和 − 面积)、``path``((M, 2)，以 NaN 分隔的轨迹；给出 ``step`` 时每次行程为按该步长排列的点列)。**Raises** ValueError：数值检查，n_strokes < 1，面积溢出，单次行程的点数超过 1e6。 `area`, `rect_area`, `disc_union_area` — 输出单位：输入长度单位的平方。 · 示例: `poc_polish_wipe_measure`
 - `removal_depth_from_heights` `image2d × image2d → image2d` GPU: 有(许可列表) — 由抛光前后的高度图(须位于同一网格)求出的去除深度 [高度单位，正 = 被去除]。由于重新装夹会改变抛光后图的倾斜和高度，对差值 z_before − z_after 在“未接触区域”(``ref_mask``，未给出时为外周比例 ``frame`` 的边框)上用最小二乘拟合平面并减去。**Raises** ValueError：形状不同、非 2-D 或非有限，参考像素少于 3，frame 在 (0, 0.5) 之外。 · 示例: `poc_polish_wipe_measure`
 - `winkler_polish_run` `image2d × scalar × scalar × scalar × scalar × scalar → table` GPU: 有(许可列表) — 以平均压力 ``pressure`` 压住弹性地基(Winkler)垫、以相对速度 ``speed`` 抛光时，表面高度图 ``z`` 的时间演化。每一步由 Σ k_w max(0, z − z_t) = N p̄ 求出垫面高度 z_t(只有接触处承受压力)，再按 Preston 方程 z ← z − k_p v k_w max(0, z − z_t) Δt(显式格式，c Δt ≤ 0.01，c = k_p k_w v)。返回 ``z``(最终)，``n_record`` 个点上的 ``t``、``rms``(相对平均值偏差的 rms，不去除形状)、``mean``、``contact``(接触比例)，``rate_full_contact`` = c(全面接触期间 rms 按 exp(−c t) 衰减 —— 推导所得，本函数不使用)，``dt``，``steps``。**Raises** ValueError：z 检查，数值检查，c Δt > 0.01。 · 示例: `poc_polish_wipe_measure`
-- `wipe_band_width` `scalar × scalar × scalar × scalar → table` GPU: 无 — 非旋转工具以一次直线单次行程擦拭厚度为 ``coat`` 的膜时，膜被除净的带宽(闭式)。返回 ``width``(为 0 表示擦不掉)、``half_width``、``force_min``(开始形成带的力)、``centre_depth``(中心的去除深度)、``a``(接触半径)。平板：D = 2 a k_p p，半宽 a √(1 − (h0/D)²)，F_min = π a h0/(2 k_p)。Hertz：D = k_p E* a²/R，半宽 √(a² − h0 R/(k_p E*))，F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。与速度无关(不旋转时)。**Raises** ValueError：数值检查。 · 示例: `poc_polish_wipe_measure`
+- `wipe_band_width` `scalar × scalar × scalar × scalar → table` GPU: 无 — 非旋转工具以一次直线单次行程擦拭厚度为 ``coat`` 的膜时，膜被除净的带宽(闭式)。返回 ``width``(为 0 表示擦不掉)、``half_width``、``force_min``(开始形成带的力)、``centre_depth``(中心的去除深度)、``a``(接触半径)。平板：D = 2 a k_p p，半宽 a √(1 − (h0/D)²)，F_min = π a h0/(2 k_p)。Hertz：D = k_p E* a²/R，半宽 √(a² − h0 R/(k_p E*))，F_min = (4E*/3R)(h0 R/(k_p E*))^{3/2}。与速度无关(不旋转时)。**Raises** ValueError：数值检查。 `width`, `half_width`, `centre_depth`, `a` — 输出单位：m。 · 示例: `poc_polish_wipe_measure`
 - `wipe_coverage` `image2d × scalar → table` GPU: 有(许可列表) — 从图像读取擦净区域(明亮 = 膜已消失处)的面积。二值化与连通分量用 detect.segment_objects(默认 Otsu)。返回 ``area``(擦净像素 × res² [m²])、``fraction``、``largest_area``、``n_regions``、``mask``、``threshold``(Otsu 阈值，按擦净侧最小值与残留侧最大值的中点估计)，给出 ``coat`` 时还返回 ``residual_at_threshold``(阈值亮度所对应的残留膜厚 —— 读出的带是“去除 ≥ h0 − 该厚度”之处)。**Raises** ValueError：图像检查，res ≤ 0，既无擦净区也无残留区(无法确定阈值)。 · 示例: `poc_polish_wipe_measure`
 
 #### drive / polygrav (2)
@@ -4466,7 +4466,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `puck_synth_frames` `table × table × signal × signal → table` GPU: 无 — 合成的连续帧与真值：按 fps 对闭式路径(:func:`puck_slide_predict`)采样，并用 :func:`puck_render_frame` 绘制。 · 示例: `poc_air_hockey_intercept`
 - `puck_table` `无输入 → table` GPU: 无 — 球台与冰球(puck)的数值(默认值读自 Robot Air Hockey Challenge 的 ``table.xml``，MIT，arXiv 2411.05718)。 · 示例: `gallery_drive_ballistics`, `poc_air_hockey_intercept`
 - `puck_track` `any × table → table` GPU: 无 — 帧序列 → 每帧的候选 → :func:`balltrack.ball_track`(用匀速预测连接，超过 ``max_jump_px`` 的丢弃)→ world 坐标。 · 示例: `poc_air_hockey_intercept`
-- `puck_velocity_estimate` `signal × matrix × table → table` GPU: 无 — 由 N 个点的位置以最小二乘求速度：固定方向 û 的匀减速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。 · 示例: `poc_air_hockey_intercept`
+- `puck_velocity_estimate` `signal × matrix × table → table` GPU: 无 — 由 N 个点的位置以最小二乘求速度：固定方向 û 的匀减速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。 `v_ref`, `speed` — 输出单位：m/s。 · 示例: `poc_air_hockey_intercept`
 - `puck_wall_bounce` `signal × signal × scalar × scalar → table` GPU: 无 — 与壁的碰撞：法向分量 vₙ' = −e vₙ，切向分量 vₜ' = kₜ vₜ(e = 法向恢复系数，kₜ = 切向保持率 = 切向恢复系数)。 · 示例: `poc_air_hockey_intercept`
 - `puck_world_to_pixel` `table × matrix → matrix` GPU: 无 — world (N,2) → 像素 (col, row) (N,2)(将 H 传给 :func:`calib.image_to_world_plane`)。 · 示例: `gallery_drive_ballistics`, `poc_air_hockey_intercept`
 - `striker_plan` `any × signal × table → table` GPU: 无 — 击球规划(基于规则)：对预测的交点用 IK 求关节角，各伺服以恒定角速度 ≤ ω_max 运动。所需时间 = max|Δq|/ω_max。若在到达交点之前就位则为 feasible。返回值 ``{"feasible","reason","q_target","dq","t_move","t_arrive","t_cross","E"}``，reason ∈ {"ok","no_crossing","unreachable","too_late"}。``crossing`` = :func:`puck_crossing_point` 的返回值(可为 None)。ω_max = 6 rad/s 的默认值为假定。 · 示例: `poc_air_hockey_intercept`
@@ -4488,7 +4488,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `unexplained_peaks` `table → table` GPU: 无 — 从物相分数拟合的残差中提取字典中任何物相都无法解释的峰(未知物相的线索)。 · 示例: `poc_pxrd_phase_peel`
 
 #### drive / racket (10)
-- `aim_velocity` `table → table` GPU: 无 — 从点 p 在时间 T 内到达 target 的初速度。以真空闭式 v = (Δxy/T, (Δz + ½gT²)/T) 为初值，在阻力 + 马格努斯(ω)的运动方程上进行 ``refine`` 次 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到达点的偏差 [m])。 · 示例: `gallery_drive_kendama_racket`, `poc_table_tennis_rally_loop`
+- `aim_velocity` `table → table` GPU: 无 — 从点 p 在时间 T 内到达 target 的初速度。以真空闭式 v = (Δxy/T, (Δz + ½gT²)/T) 为初值，在阻力 + 马格努斯(ω)的运动方程上进行 ``refine`` 次 Gauss–Newton(有限差分)。``{"v", "residual"}``(residual = 到达点的偏差 [m])。 `v` — 输出单位：m/s。 · 示例: `gallery_drive_kendama_racket`, `poc_table_tennis_rally_loop`
 - `racket_hit_check` `table → table` GPU: 无 — 球心是否在距拍面 ``radius`` 以内，且在拍板框(宽 × 高 + 半径)之内。``{"hit", "dist", "u", "v"}``(u = 宽度方向、v = 高度方向相对拍板中心的偏移)。 · 示例: `gallery_drive_kendama_racket`
 - `racket_impact` `table × table → table` GPU: 无 — 球撞上运动中的球拍(法线 n，速度 v_r)：在球拍坐标系中以相对速度调用 :func:`ballistics.bounce` → 变换回去。返回值 = 与 bounce 相同 + ``"v_rel_in"``。n 朝向球的一侧(球沿与 n 相反的方向接近)。 · 示例: `poc_table_tennis_rally_loop`
 - `racket_move` `table → any` GPU: 无 — 将球拍移向 target(带速度、加速度上限的 bang-bang：根据可停止的距离减速)。返回值 (pos, vel)。 · 示例: `gallery_drive_kendama_racket`
@@ -4615,8 +4615,8 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### drive / tacsim (15)
 - `combined_modulus` `scalar × scalar → scalar` GPU: 无 — 复合弹性模量 E*：1/E* = (1 − ν1²)/E1 + (1 − ν2²)/E2(Johnson 1985 式 4.9)。``E2=None`` 表示刚体压头(第 2 项为 0)。 · 示例: `poc_knife_tactile_toughness`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_tactile_dipole_torque`
-- `contact_radius_fit` `normalmap × matrix × matrix × scalar × scalar → table` GPU: 无 — 将 Hertz 斜率模型 dh/dr(r; a) 以 1 个参数 a 拟合到法线场的**径向斜率分布**，读取接触半径。 · 示例: `poc_peg_insertion_tactile`, `poc_tacsim_elastic_membrane`
-- `contact_radius_fit_pixelwise` `normalmap × matrix × matrix × scalar × scalar → table` GPU: 无 — 将 Hertz 斜率模型 dh/dr(r; a) 以连续的 a 拟合到**逐像素**的径向斜率，读取接触半径(不使用分箱的 :func:`contact_radius_fit` 版本；``a0`` 为其粗略值)。 · 示例: `poc_peg_insertion_tactile`
+- `contact_radius_fit` `normalmap × matrix × matrix × scalar × scalar → table` GPU: 无 — 将 Hertz 斜率模型 dh/dr(r; a) 以 1 个参数 a 拟合到法线场的**径向斜率分布**，读取接触半径。 `a` — 输出单位：m。 · 示例: `poc_peg_insertion_tactile`, `poc_tacsim_elastic_membrane`
+- `contact_radius_fit_pixelwise` `normalmap × matrix × matrix × scalar × scalar → table` GPU: 无 — 将 Hertz 斜率模型 dh/dr(r; a) 以连续的 a 拟合到**逐像素**的径向斜率，读取接触半径(不使用分箱的 :func:`contact_radius_fit` 版本；``a0`` 为其粗略值)。 `a` — 输出单位：m。 · 示例: `poc_peg_insertion_tactile`
 - `contact_radius_ring` `image2d × scalar → table` GPU: 无 — 从高度场**无模型**读取接触半径 a：接触边缘 r = a 是径向斜率 |∂h/∂r| 最大的圆环(Hertz 中内侧按 r/R 增大，外侧按 √ 急剧下降，形成尖点)。沿方位角方向 ``n_az`` 条径向线以 ``step_px`` 步长双线性插值 |∇h|，用抛物线插值将各线的峰值细化到亚像素 → 对 72 个点调用 :func:`measure.fit_circle`(第 2 实现)并取半径的中位数。 · 示例: `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`
 - `hertz_cylinder` `scalar × scalar × scalar → table` GPU: 无 — 圆柱(半径 R)以线载荷 F/L 压在弹性半空间上的线接触(Johnson 1985 §4.2)：接触半宽 b = √(4(F/L)R/(πE*))，p0 = 2(F/L)/(πb)。 · 示例: `poc_tacsim_elastic_membrane`
 - `hertz_force` `scalar × scalar → scalar` GPU: 无 — Hertz 的反算：由接触半径 a 或压入量 δ 中的任意一个求载荷 F。F = 4E*a³/(3R) = (4/3) E* √R δ^{3/2}。 · 示例: `poc_peg_insertion_tactile`, `poc_tacdome_large_deformation`, `poc_tacsim_elastic_membrane`
@@ -4714,8 +4714,8 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `idm_platoon_simulate` `any → table` GPU: 无 — 在头车速度曲线之后积分 IDM 跟随车队(车 0 = 头车，1..n = 跟随车)。 · 示例: `poc_driving_traffic`
 - `importance_risk_estimate` `any → table` GPU: 无 — 以提高出现率的试验(速率 λ')使事故更容易发生，再用似然比权重换算回原速率 λ 下的事故概率。 · 示例: `poc_driving_traffic`
 - `lateral_wobble` `无输入 → signal` GPU: 无 — Ornstein–Uhlenbeck 过程 dX = −θ X dt + σ dW 的精确离散化(长度 n 的序列，步长 dt)。 · 示例: `poc_driving_traffic`
-- `occlusion_reveal_distance` `any → scalar` GPU: 无 — 路边停放车辆(有朝向的盒子)背后的点 ``emerge_xy`` 从本车视点**首次可见**时的纵向距离。 · 示例: `poc_driving_traffic`
-- `occlusion_safe_speed` `any → any` GPU: 无 — 从可见瞬间起能在距离 d 内停下的最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。 · 示例: `poc_driving_traffic`
+- `occlusion_reveal_distance` `any → scalar` GPU: 无 — 路边停放车辆(有朝向的盒子)背后的点 ``emerge_xy`` 从本车视点**首次可见**时的纵向距离。 输出单位：m。 · 示例: `poc_driving_traffic`
+- `occlusion_safe_speed` `any → any` GPU: 无 — 从可见瞬间起能在距离 d 内停下的最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。 输出单位：m/s。 · 示例: `poc_driving_traffic`
 - `occlusion_visible_intervals` `any → any` GPU: 无 — 本车视点沿 p(s) = ego_xy + s h 前进 0 ≤ s ≤ s_max 期间，点 ``emerge_xy`` **可见**的前进量区间列表。 · 示例: `poc_driving_traffic`
 - `ou_estimate` `signal → table` GPU: 无 — 从等间隔 dt 的观测序列读出横向摆动(均值 0 的 OU 过程 dX = −θX dt + σ dW)的参数。 · 示例: `poc_driving_traffic`
 - `passing_decision` `无输入 → any` GPU: 无 — 根据到对向来车的距离 ``dist_oncoming``(判断时，本车位于 x_in 时)返回 "go" 或 "wait"。 · 示例: `poc_driving_traffic`
@@ -4903,7 +4903,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### reprconv / flow (4)
 - `flow_apply` `points × flow_scattered → points` GPU: 无 — 把散在流 ``(N,3)`` 加到点群 ``(N,3)`` 上 → ``points``。``flow`` 的消费侧。 · 示例: `poc_bga_ball_type_roundtrip`, `representation_conversion`
 - `flow_magnitude` `flow_dense → voxel` GPU: 仅在链中(许可列表) — 稠密场景流 ``(3,D,H,W)`` → 速度体 ``voxel (D,H,W)``。``flow`` 的出口。 · 示例: `perception_on_video`, `representation_roundtrip`
-- `flow_speed` `flow_scattered → signal` GPU: 无 — 散在流 ``(N,3)`` → 速度 ``signal (N,)``。散在 ``flow`` 的出口。 · 示例: `poc_bga_ball_type_roundtrip`, `representation_conversion`, `representation_roundtrip`
+- `flow_speed` `flow_scattered → signal` GPU: 无 — 散在流 ``(N,3)`` → 速度 ``signal (N,)``。散在 ``flow`` 的出口。 输出单位：与输入流场分量相同。 · 示例: `poc_bga_ball_type_roundtrip`, `representation_conversion`, `representation_roundtrip`
 - `flow_to_rgbimage` `flow_dense → rgbimage` GPU: 无 — 稠密场景流的一个切片 → 色相=方向、明度=速度的 ``rgbimage``。 · 示例: `representation_conversion`
 
 #### reprconv / gaussians (3)
@@ -5848,7 +5848,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 ### shapestat (16 ops / 5 categories)
 
 #### shapestat / deviation (1)
-- `signed_surface_distance` `points × points → signal` GPU: 无 — 查询点到曲面的**带符号**距离。→ ``(N,)``。 · 示例: `poc_am_thermal_to_ct`, `shapestat_landmark_tour`
+- `signed_surface_distance` `points × points → signal` GPU: 无 — 查询点到曲面的**带符号**距离。→ ``(N,)``。 输出单位：与输入坐标相同。 · 示例: `poc_am_thermal_to_ct`, `shapestat_landmark_tour`
 
 #### shapestat / model (6)
 - `shape_explained_variance` `shapemodel → signal` GPU: 无 — 各主成分的贡献率(合计为 1)。→ ``(k,)``。 · 示例: `shapestat_landmark_tour`
@@ -5861,7 +5861,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### shapestat / procrustes (5)
 - `generalized_procrustes` `shapeset → shapeset` GPU: 无 — 广义 Procrustes 分析(GPA)。把所有个体放入共同的坐标框架。→ ``(K, N, 3)``。 · 示例: `shapestat_landmark_tour`
 - `procrustes_align` `points × points → points` GPU: 无 — 将 *source* 叠合到 *target* 上之后的点。→ ``(N, 3)``(应用 :func:`procrustes_fit`)。 · 示例: `shapestat_landmark_tour`
-- `procrustes_distance` `points × points → measurement` GPU: 无 — Procrustes 距离 = 叠合之后逐点的 RMS。→ float。 · 示例: `shapestat_landmark_tour`
+- `procrustes_distance` `points × points → measurement` GPU: 无 — Procrustes 距离 = 叠合之后逐点的 RMS。→ float。 关闭归一化时，距离单位与输入坐标相同。 · 示例: `shapestat_landmark_tour`
 - `procrustes_fit` `points × points → matrix` GPU: 无 — 将 *source* 叠合到 *target* 上的相似变换。→ ``(4, 4)`` 的齐次矩阵。 · 示例: `poc_change_detection_misreg`, `poc_die_tilt_tsv_overlay`, `shapestat_landmark_tour`
 - `shape_mean` `shapeset → points` GPU: 无 — 经 GPA 对齐之后的平均形状。→ ``(N, 3)``。 · 示例: `shapestat_landmark_tour`
 
@@ -5990,7 +5990,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `piv_strain_rate` `flow2d → image2d` GPU: 无 — 应变率的大小 ``sqrt(2 e_ij e_ij)``。刚体旋转时为 0。 · 示例: `piv_field_analysis_tour`
 - `piv_swirling_strength` `flow2d → image2d` GPU: 无 — 旋涡强度 λ_ci —— 速度梯度张量复特征值虚部的大小。 · 示例: `piv_field_analysis_tour`
 - `piv_to_velocity` `flow2d → flow2d` GPU: 无 — 像素/帧 → m/s。**两者都是必需参数**(不设默认值)。 · 示例: `piv_flow_from_particles`, `poc_river_surface_velocity`
-- `piv_velocity_gradient` `flow2d → table` GPU: 无 — 一并返回速度梯度张量的各分量及由其导出的量。 · 示例: `piv_field_analysis_tour`
+- `piv_velocity_gradient` `flow2d → table` GPU: 无 — 一并返回速度梯度张量的各分量及由其导出的量。 输出单位：流场单位除以网格间距单位。 · 示例: `piv_field_analysis_tour`
 - `piv_vorticity` `flow2d → image2d` GPU: 无 — 涡量 ``d(dx)/dy - d(dy)/dx``。**逆时针为正**(在图像坐标中的定义)。 · 示例: `piv_flow_from_particles`, `poc_tactile_dipole_torque`, `poc_what_a_picture_cannot_check`
 
 #### piv / solid (6)

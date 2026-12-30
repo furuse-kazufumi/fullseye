@@ -15,6 +15,7 @@
 <p>面積用鞋帶公式,重心不是點的平均,而是<b>所圍面積的重心</b>。以 <code style="color:#22d3bf">match</code> 型別的一維向量回傳(與 <code style="color:#22d3bf">area_center</code> 同形)。</p>
 <p>★直到 2026-09-26,只回傳面積除以影像總像素數的 1 個純量(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。沒有 3 點以上的輪廓時回傳 0(純量)。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 包圍面積為零時也發出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -1009,7 +1009,7 @@ def piv_peak_locking(flow, bins=20):
 # =========================================================================
 
 def piv_velocity_gradient(flow, spacing=1.0):
-    """速度勾配テンソルの成分と、そこから出る量をまとめて返す。
+    """速度勾配の単位はフローの単位を格子間隔の単位で割ったもの。 速度勾配テンソルの成分と、そこから出る量をまとめて返す。
 
     渦度・発散・Q 基準・渦回転強度・ひずみ速度は**すべて同じ 4 つの微分**から
     出るので、勾配を 4 回計算し直さずに済むようにここへまとめる。個々の op
@@ -1019,6 +1019,9 @@ def piv_velocity_gradient(flow, spacing=1.0):
         dict: ``dudx`` / ``dudy`` / ``dvdx`` / ``dvdy``(各 ``(h, w)``)、
         ``vorticity`` / ``divergence`` / ``q`` / ``swirl`` / ``strain_rate``、
         ``spacing``。
+
+
+    Velocity gradients use the flow units divided by the units of spacing.
     """
     f = _flow(flow)
     _needs_a_grid(f, "piv_velocity_gradient")

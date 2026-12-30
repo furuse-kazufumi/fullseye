@@ -28,7 +28,16 @@ MIL-HDBK-1823A G.3.6.2.4.1(図 G-28)の数表版。閾値を上げれば誤検�
 *fit* は ``pod_ahat_fit`` の表、*noise* は無欠陥部位の応答(元の â の単位、
 座標は *fit* の ``log_response`` に従う)。*a_dec_grid* を省略すると、雑音の
 中央値から「雑音の平均 + 6 標準偏差」までを ``n_grid`` 点(対数座標なら等比)。
-各行は ``pod_from_ahat`` と ``pod_false_call`` を同じ閾値で呼んだものと一致する。
+点推定は ``pod_from_ahat``、誤検出率は ``pod_false_call`` と一致する。
+打ち切りのない正規回帰では、応答の第 10 百分位点の片側下限を閾値で反転する。
+回帰平均の Student t 下限と誤差標準偏差のカイ二乗上限を Bonferroni で結合するので、
+各固定閾値の a90 上限は有限標本でも指定の被覆率を満たす。傾きの下限が正でない場合は
+``inf``（有限の上限なし）。打ち切りありや元の当てはめデータのない表では近似の Wald 上限。
+
+For uncensored Gaussian regression the bound is pointwise at each fixed threshold.
+It inverts a lower response-quantile bound using Student's t and a chi-square scale
+bound with a Bonferroni split. With censoring or without the original design data,
+the Wald bound is approximate. ``a90_bound_method`` identifies the method.
 
 返り: 列 ``a_dec`` ``a50`` ``a90`` ``a90_95`` ``pfp_normal`` ``pfp_empirical``
 ``pfp50`` ``pfp95`` ``a_dec_below_floor``(すべて長さ ``n_grid`` か ``len(a_dec_grid)``)。

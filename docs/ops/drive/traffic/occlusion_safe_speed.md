@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-見えた瞬間から距離 d 以内に止まれる最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。
+速度の単位はメートル毎秒 [m/s]。 見えた瞬間から距離 d 以内に止まれる最大速度 v = b(−ρ + sqrt(ρ² + 2d/b))。
 
 v ρ + v²/(2b) = d(空走 + 制動。``rsssafety.rss_stopping_distance(v, ρ, accel=0, brake=b)`` と同じ式)を v について
 解いた正の根。桁落ちを避けて v = 2d / (ρ + sqrt(ρ² + 2d/b)) で計算する(ρ = 0 で sqrt(2 b d))。
@@ -30,6 +30,9 @@ d は配列でもよい。d ≤ 0 なら 0(見えた時には既に間に合わ�
 **Raises** ``ValueError``: reaction < 0、brake ≤ 0、d が非有限(inf は許して inf を返す)。
 
 空の入力(``d`` が 0 要素)は ValueError。
+
+
+Velocity is in metres per second [m/s].
 
 ## 参考(サンプルデータ・文献)
 

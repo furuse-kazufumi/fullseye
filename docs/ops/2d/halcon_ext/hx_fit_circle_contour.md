@@ -33,7 +33,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Kåsa 代数法で contour 点に円を当て、フィット残差(RMS)を返す(小=円に近い)。
+Kåsa 円当てはめの半径方向 RMS 残差を画像の長辺で割り、1 で切って返す。円の半径は出力しない。
 
 全 contour の点をまとめ、Kåsa の代数法(``[x, y, 1]·sol = x^2 + y^2`` を最小二乗で解き、中心
 ``(sol0/2, sol1/2)``、半径 ``sqrt(sol2 + cx^2 + cy^2)``)で円を当て、各点の中心からの距離と半径の差の RMS を
@@ -45,6 +45,9 @@ Kåsa 代数法で contour 点に円を当て、フィット残差(RMS)を返す
 代数法は幾何学的な距離の最小化ではないので、円弧が短い(角度範囲が狭い)点群や外れ値では半径が偏る。
 ほぼ直線上の点群では最小ノルム解の半径が非常に大きくなり、残差は小さく出る(直線が「大きな円」に見える)。
 円らしさの判定には ``hx_regress_contours`` と併用して直線を除く。包含円の半径は ``hx_smallest_circle_xld``。
+
+There are fewer than three contour points. The legacy placeholder comes with a warning.
+輪郭点が三つ未満です。知らせを出して従来の値を返す。
 
 ## 詳しい使い方ガイド
 

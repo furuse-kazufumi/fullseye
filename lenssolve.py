@@ -804,7 +804,7 @@ def lens_afocal_report(system=None, fields=None, rings: int = 6) -> dict:
 # curved image surface
 # --------------------------------------------------------------------------- #
 def lens_petzval_radius(system=None) -> dict:
-    """像空間のペッツバール半径: 3 次の像面湾曲を消す像面の曲率半径(``table``)。
+    """半径の単位は mm。 像空間のペッツバール半径: 3 次の像面湾曲を消す像面の曲率半径(``table``)。
 
     ``R_p = -1 / (n' P)`` with the Petzval sum ``P = sum c (n' - n) / (n n')`` over the refracting surfaces (an ideal lens adds
     nothing, as in ``seidel_coefficients``); for a thin lens of index ``N`` in air this is ``-N f``: the surface bends
@@ -815,6 +815,9 @@ def lens_petzval_radius(system=None) -> dict:
     Example::
 
         lens_petzval_radius(lens)["radius"]        # about -n f for a thin lens
+
+
+    The radius is in millimetres [mm].
     """
     if system is None:
         system = _example_doublet()

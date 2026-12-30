@@ -37,6 +37,8 @@ XLD 輪郭群のうち最も点数の多い輪郭を選び、その頂点数を 
 
 HALCON の ``contour_point_num_xld``（XLD 輪郭に含まれる点の実数をそのまま返す演算）とは異なり、この実装は点数そのものではなく 500 点でスケーリングした比率を返す近似（feature データ種が [0,1] 想定の値を運ぶ契約のため）。
 
+空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder.
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_contour_measure ファミリ ガイド](../guides/gallery2d_contour_measure.md)

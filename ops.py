@@ -1488,13 +1488,15 @@ ptp がたまたま ``Δ`` になるだけで条件を満たしてしまうた�
 
 
 def _effective_bit_depth(v, a, b):
-    """画像が**実際に**使っているビット数を推定して ``[0,1]`` に写して返す(feature)。
+    """画像が**実際に**使っているビット数を推定し、16 で割って返す(feature)。
 
 ``8`` ビットの器に入っていても、中身が ``6`` ビット相当しかないことはよくある ——
 低ビットのセンサを引き伸ばした、一度 JPEG を通した、ガンマを掛けた、など。
 ここでは占有している階調の**実際の間隔**から実効ビット数を推定する:
 出現した画素値を並べ、隣り合う値の差の**最頻値**を刻み ``Δ`` とみて
 ``bits = log2(1 + 1/Δ)``。返り値は ``bits / 16`` (``a``/``b`` は未使用)。
+階調の刻みが得られない画像では、知らせを出して従来の 1/16 を返す。
+The estimate in bits is divided by 16. Images without a measurable spacing warn and return 1/16.
 
 **適用条件と外れ方**: (1) ★**画素数が上限を決める**。階調がほぼ連続(浮動小数の
 まま処理した画像)では、最小の刻みは「値が N 個あるときの平均間隔 ~1/N」なので、
@@ -1506,11 +1508,13 @@ def _effective_bit_depth(v, a, b):
 それは「情報として何ビット分あるか」ではなく「何段使っているか」の答え。"""
     x = np.clip(np.asarray(v, np.float64), 0.0, 1.0)
     u = np.unique(x)
-    if u.size < 3:
-        return 1.0 / 16.0
     d = np.diff(u)
     d = d[d > 1e-12]
     if d.size == 0:
+        from fullseye.misfit import measurement
+
+        measurement("effective_bit_depth", "the image has no measurable grey-level spacing",
+                    "画像の階調の刻みを測れません")
         return 1.0 / 16.0
     # 最頻の刻み: 差を対数ビンに落として一番混んでいる所の中央値を取る
     lo = float(d.min())
@@ -1518,7 +1522,7 @@ def _effective_bit_depth(v, a, b):
     vals, cnt = np.unique(bins, return_counts=True)
     step = float(np.median(d[bins == vals[int(np.argmax(cnt))]]))
     bits = float(np.log2(1.0 + 1.0 / max(step, 1e-12)))
-    return float(np.clip(bits, 1.0, 16.0) / 16.0)
+    return bits / 16.0
 
 
 
@@ -2102,7 +2106,7 @@ def _count_contours(cv, a, b):
 
 
 def _total_length(cv, a, b):
-    """全 XLD 輪郭の合計弧長を返す特徴量。HALCON の ``length_xld``（Length of contours or polygons.）に相当。
+    """全 XLD 輪郭の合計弧長 [px] を返す特徴量。HALCON の ``length_xld``（Length of contours or polygons.）に相当。
 
 ``a``, ``b`` は未使用。各輪郭について隣接点間のユークリッド距離を足し合わせたもの（折れ線の全長）を、全輪郭ぶん合算する。点が 2 点未満の輪郭は長さ 0 として扱われる。"""
     tot = 0.0
@@ -2571,9 +2575,13 @@ def _shape_locate(v, a, b):
 def _classify_shape(v, a, b):
     """最大の連結領域について円形度（circularity）を計算する形状分類の基礎特徴量。対応する単体の HALCON op は指定されていない。
 
-``a``, ``b`` は未使用。最大面積の連結成分（前景は 8 連結、2026-11-05 まで 4 連結）について ``4π×面積 / 周長²`` を計算し、理想円で 1 になるよう ``min(1.0, ...)`` で頭打ちにする（数値誤差で 1 をわずかに超えるのを防ぐ）。周長は領域からその侵食を引いた境界画素数（``_region_boundary`` と同じ考え方）で近似するため、輪郭ベースの周長より粗い。前景が無ければ 0 を返す。コード中のコメントの通り、OCR・良否判定など「形状で分類する」処理の土台として使うことを想定している。"""
+``a``, ``b`` は未使用。最大面積の連結成分（前景は 8 連結、2026-11-05 まで 4 連結）について ``4π×面積 / 周長²`` を計算し、理想円で 1 になるよう ``min(1.0, ...)`` で頭打ちにする（数値誤差で 1 をわずかに超えるのを防ぐ）。周長は領域からその侵食を引いた境界画素数（``_region_boundary`` と同じ考え方）で近似するため、輪郭ベースの周長より粗い。前景が無ければ知らせを出して 0 を返す。コード中のコメントの通り、OCR・良否判定など「形状で分類する」処理の土台として使うことを想定している。
+An empty foreground cannot have a circularity score and returns zero with a warning."""
     lab, n = ndimage.label(_bin(v), structure=np.ones((3, 3), bool))
     if n == 0:
+        from fullseye.misfit import measurement
+
+        measurement("classify_shape", "the region is empty", "領域が空です")
         return np.float64(0.0)
     sizes = ndimage.sum(np.ones_like(lab), lab, index=range(1, n + 1))
     mask = lab == (int(np.argmax(sizes)) + 1)

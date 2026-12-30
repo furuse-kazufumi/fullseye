@@ -17,6 +17,7 @@
 <p>與 HALCON 相同，以 <code style="color:#22d3bf">max(1, C)</code> <b>從下方</b>截斷（因為像素近似可能低於 1。HALCON 23.11 中 <code style="color:#22d3bf">compactness</code> 的說明：「C = max(1, C′)」「The value of C is clipped to 1.0」，回傳值的斷言 <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>）。半徑 3〜6 的圓盤為 1.0。區域為空時為 0。</p>
 <p>★2026-11-05（對抗性驗證 第 2 輪 P2）之前，本說明寫的是「這裡不截斷」—— 實作自 2026-09-26 起就是 HALCON 的 <code style="color:#22d3bf">max(1, C)</code>，只有說明文字還停留在之前的方針。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>空區域會發出警告並回傳原有佔位值。</p>
 <p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
 <p>針對 v 中最大的連通塊</p>
 <p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>

@@ -14,6 +14,7 @@
 <p>Roundness <code style="color:#22d3bf">1 - sigma/mu</code>, where <code style="color:#22d3bf">mu</code> and <code style="color:#22d3bf">sigma</code> are the mean and standard deviation of the <b>distances from the centre of gravity to the contour pixels</b>; the more uniform those distances are (the rounder the shape), the closer to 1. <b>The same formula as</b> HALCON&#x27;s <code style="color:#22d3bf">roundness</code> (Shape factors from contour.).</p>
 <p>★Until 2026-09-26 it returned a different quantity, <code style="color:#22d3bf">4·area/(π·major_axis_length²)</code> (0.239 vs 0.577 for a 16x64 rectangle). Whereas <code style="color:#22d3bf">circularity</code> looks at &quot;how much of the circle of maximum distance the area fills&quot;, this one looks at <b>the unevenness of the border</b>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
+<p>An empty region returns the legacy placeholder with a warning.</p>
 <p><code class="formula">R = 1 - \frac{\sigma}{\mu}</code></p>
 <p>of the largest connected piece in v</p>
 <p>R = <code style="color:#22d3bf">return</code> · σ = <code style="color:#22d3bf">std(edge_distances(v))</code> [px] · μ = <code style="color:#22d3bf">mean(edge_distances(v))</code> [px]</p>

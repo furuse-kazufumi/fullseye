@@ -14,6 +14,7 @@
 <p>Circularity <code style="color:#22d3bf">min(1, area / (pi * max^2))</code>, where <code style="color:#22d3bf">max</code> is the <b>largest distance from the centre of gravity to a contour pixel</b>. It is 1 for a circle and smaller for elongated shapes or ones with large bulges or holes. If several connected components are present, only the largest one is evaluated. <b>The same formula as</b> HALCON&#x27;s <code style="color:#22d3bf">circularity</code> (Shape factor for the circularity (similarity to a circle) of a region.).</p>
 <p>★Until 2026-09-26 it returned the isoperimetric ratio <code style="color:#22d3bf">4π·area/perimeter²</code>, which is <b>a different quantity</b>. The name is borrowed from HALCON but the number differed, so people who ported a HALCON recipe got different decisions with the same threshold (0.826 vs 0.670 for a square, so <b>even the ordering changes</b>). <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
+<p>An empty region returns the legacy placeholder with a warning.</p>
 <p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
 <p>of the largest connected piece in v</p>
 <p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>

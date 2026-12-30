@@ -6,7 +6,7 @@
 <p style="margin:2px 0 2px 12px">• 底层返回: <code style="color:#22d3bf">(ridge, dist)</code></p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:有(许可列表中的机械式 GPU 路径,CuPy)。<code style="color:#22d3bf">device=&quot;auto&quot;</code> 在实测尺寸(16,777,216 像素)及以上选择 GPU</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>把 EDT 的脊(距离场的局部极大)提取为中轴。返回 (ridge_mask, edt)。</p>
+<p>把 EDT 的脊(距离场的局部极大)提取为中轴。返回 (ridge_mask, edt)。 <code style="color:#22d3bf">edt</code> — 输出单位：体素间距。</p>
 <p>计算各前景 voxel 的 EDT,把 <b>26 邻域的局部极大</b>(自身 EDT 不小于周围 26 个 voxel 的最大值) 视为 medial。该判据会依据物体的局部维数自然地给出相应维数:</p>
 <p>块(球)  -&gt; EDT 单峰 -&gt; 点状 medial(中心 1 点)。</p>
 <p>管(圆柱)-&gt; 沿轴向平坦、沿径向单峰 -&gt; 线状 medial(轴线)。</p>
@@ -18,6 +18,7 @@
 <p>Returns:</p>
 <p>ridge_mask (bool 3D): medial voxel。</p>
 <p>edt (float64 3D): 各 voxel 到背景的欧氏距离(= 局部半径)。计算 EDT 时将数组外视为背景。</p>
+<p>输出单位：体素间距。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

@@ -47,6 +47,8 @@ Eccentricity sqrt(1 - lambda_min/lambda_max) from the point covariance.
 ``select_contours_xld`` などで 1 本に絞る)。輪郭点の密度に依存する(点が
 密な部分が重く効く)点は面積ベースの指標と異なる。軸比そのものは
 ``xg_elliptic_axis``、主軸の向きは ``xg_orientation``。
+点不足や全点が同じため測れない場合は知らせを出す。
+The fallback for too few or coincident points comes with a warning.
 
 **同じ語幹の別の op**: `eccentricity` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 

@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>兩直線間距離(含歪斜/skew)。平行時退化為點-線距離。</p>
 <p>★這是<b>無限直線</b>之間的距離。用於手腳、機器人連桿、管線之類的<b>有限線段</b>時, 即使彼此分離也可能回傳 0(實測: (0,0,0)-(1,0,0) 與(5,0,0)-(6,0,0) 得 0.0,真值 4.0)。線段之間請使用 <code style="color:#22d3bf">distance_segment_segment</code> —— 在安全距離判定中搞混這一點, 會偏向<b>低估危險</b>的一側。</p>
-<p>取 <code style="color:#22d3bf">n = d̂1 × d̂2</code>,若 <code style="color:#22d3bf">|n| &lt; 1e-9</code>(平行)則回傳 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>,否則回傳 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(公垂線的長度),型別為 float。相交直線為 0。<code style="color:#22d3bf">p1, d1, p2, d2</code> 為數值 2 維或 3 維向量,維度混用則 ValueError。2-D 中不平行的直線必相交,距離應為 0,但 <code style="color:#22d3bf">np.cross</code> 會變成純量,導致 <code style="color:#22d3bf">@</code> 失敗(2-D 只有平行的情況能通過)。請在 3-D 中使用。單位為輸入座標的單位。</p>
+<p>取 <code style="color:#22d3bf">n = d̂1 × d̂2</code>,若 <code style="color:#22d3bf">|n| &lt; 1e-9</code>(平行)則回傳 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>,否則回傳 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(公垂線的長度),型別為 float。相交直線為 0。<code style="color:#22d3bf">p1, d1, p2, d2</code> 為數值 2 維或 3 維向量,維度混用則 ValueError。二維非平行直線相交，距離為零。方向為零時會發出警告。第一個方向為零時回傳兩點距離。第二個方向為零時回傳 p2 到第一條直線的距離。單位與輸入座標相同。</p>
 <p>用途: 2 條軸(<code style="color:#22d3bf">fit_line_3d</code>)的同軸度、孔距。</p>
 <p><code class="formula">h = \frac{\left| s \right|}{c}</code></p>
 <p>此公式僅在以下條件下成立: <code style="color:#22d3bf">not parallel(d1, d2)</code></p>

@@ -26,6 +26,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``w = p − line_pt`` の、方向 ``d̂`` に直交する成分の長さ ``|w − (w·d̂)d̂|`` を float で返す
 (``d`` は内部で単位化。2-D/3-D 共通)。``p``, ``line_pt``, ``d`` は数値の 2 または 3 ベクトル、
 次元の混在は ValueError。``d`` が零ベクトルなら ``|w|`` がそのまま返る。単位は入力座標の単位。
+零方向では知らせを出す。A zero direction triggers a warning before returning the point-to-point distance.
 用途: ``fit_line_3d`` の軸からの偏心、``line_from_2points`` の線に対する点群のばらつき
 (1 点ずつ)。
 

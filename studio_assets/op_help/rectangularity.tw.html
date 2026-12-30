@@ -15,6 +15,7 @@
 <p>★2026-09-26 之前是與<b>軸平行</b>外接矩形之比(<code style="color:#22d3bf">skimage</code> 的 <code style="color:#22d3bf">extent</code>)。由於不看方向,<b>僅把同一個長方形旋轉 30 度,1.000 就降到 0.359</b> (HALCON 仍為 0.998)。<code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>。</p>
 <p>★對於正方形或圓這類 2 階矩無法決定方向的形狀,「具有相同矩的矩形」隨方向而有無數個,定義無法決定方向。這裡選擇重疊最大的方向 —— 若按任意方向套用,正方形會得到 0.651,與 HALCON 的「矩形則為 1」相矛盾。HALCON 也明確寫明對這類形狀最多低估 10%。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>空區域會發出警告並回傳原有佔位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

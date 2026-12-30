@@ -41,6 +41,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ``a``, ``b`` は未使用。
 
+空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 主軸を区別できないときも知らせを出す。 An unresolved principal direction also triggers a warning.
+
 **同じ語幹の別の op**: `xg_elliptic_axis` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 
 ## 詳しい使い方ガイド

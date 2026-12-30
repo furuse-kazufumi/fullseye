@@ -15,6 +15,7 @@
 <p>面积用鞋带公式,质心不是点的平均,而是<b>所围面积的质心</b>。以 <code style="color:#22d3bf">match</code> 类型的一维向量返回(与 <code style="color:#22d3bf">area_center</code> 同形)。</p>
 <p>★直到 2026-09-26,只返回面积除以图像总像素数的 1 个标量(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。没有 3 点以上的轮廓时返回 0(标量)。</p>
+<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 包围面积为零时也发出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

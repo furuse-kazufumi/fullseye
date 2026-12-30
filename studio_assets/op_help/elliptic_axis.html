@@ -15,6 +15,7 @@
 <p>領域の画素中心が円や四〜十二辺の正多角形の描画と一致する場合、角度 Phi は orientation_region の 0.5 に対応する π/2。Ra と Rb は画素から測った値。</p>
 <p>★2026-09-26 まで <code style="color:#22d3bf">Ra/Rb</code>(= <b>別の演算子 <code style="color:#22d3bf">eccentricity</code> の出力</b> Anisometry)を 10 で割った 1 スカラーを返していた —— 名前が約束している量ではなかった。docs/hardening/halcon-named-shape-factors.md。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p>空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder. 主軸を区別できないときも知らせを出す。 An unresolved principal direction also triggers a warning.</p>
 <p><b>同じ語幹の別の op</b>: <code style="color:#22d3bf">xg_elliptic_axis</code> は入出力の型が違う別の処理で、名前が似ているだけ(<code style="color:#22d3bf">docs/IMPL_DIFFERENTIAL.md</code>)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>

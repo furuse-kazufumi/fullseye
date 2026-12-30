@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-速度勾配テンソルの成分と、そこから出る量をまとめて返す。
+速度勾配の単位はフローの単位を格子間隔の単位で割ったもの。 速度勾配テンソルの成分と、そこから出る量をまとめて返す。
 
 渦度・発散・Q 基準・渦回転強度・ひずみ速度は**すべて同じ 4 つの微分**から
 出るので、勾配を 4 回計算し直さずに済むようにここへまとめる。個々の op
@@ -29,6 +29,9 @@ Returns:
     dict: ``dudx`` / ``dudy`` / ``dvdx`` / ``dvdy``(各 ``(h, w)``)、
     ``vorticity`` / ``divergence`` / ``q`` / ``swirl`` / ``strain_rate``、
     ``spacing``。
+
+
+Velocity gradients use the flow units divided by the units of spacing.
 
 ## 詳しい使い方ガイド
 

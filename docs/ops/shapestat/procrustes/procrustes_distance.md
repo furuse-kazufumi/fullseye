@@ -19,10 +19,15 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Procrustes 距離 = 重ねたあとの点ごと RMS。→ float。
+正規化なしの距離の単位は入力座標と同じ。 Procrustes 距離 = 重ねたあとの点ごと RMS。→ float。
 
 ``normalize=True``(既定)は *target* の重心距離 RMS で割った**無次元**の値。
 形どうしを大きさに依らず比べるならこちら。生の距離が要るなら False。
+
+
+Unnormalized distance uses the input coordinate units.
+A target with no spread returns zero with a warning if normalization is requested.
+正規化を要求し、比較対象に広がりがない場合は知らせを出して 0 を返す。
 
 ## 詳しい使い方ガイド
 

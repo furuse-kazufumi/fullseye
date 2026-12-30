@@ -46,8 +46,8 @@ A line turned theta counter-clockwise on screen returns ``(180 - theta) / 180``
 is the opposite sense to HALCON (``orientation_points_xld`` / ``orientation_xld``
 / ``orientation_region`` measure counter-clockwise on screen, "mathematically
 positive"); ``orientation_xld`` and ``orientation_region`` here follow HALCON.
-Point spacing and roundoff can select the axis when the point covariance has nearly equal eigenvalues.
-点の共分散の固有値がほぼ等しい場合、点の間隔や丸め誤差で向きが決まる。
+Empty or isotropic point sets have no principal direction. The legacy value comes with a warning.
+空または等方的な点集合では主軸を決められない。従来の値とともに知らせを出す。
 
 Discontinuity (inherent, documented): a line orientation lives on a circle of
 180 degrees, and this op unrolls it to [0, 1), so the wrap sits at HORIZONTAL —

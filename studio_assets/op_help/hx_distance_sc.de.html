@@ -12,12 +12,13 @@
 <p><b>Stufen</b> (die vorangehenden Ops → dieser Op, von links nach rechts):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_distance_sc.chain.jpg">hx_distance_sc: Stufen</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Der minimale Abstand von einem horizontalen Segment (Zeile a*H) zur Kontur (ein Merkmal).</p>
+<p>Minimaler vertikaler Abstand von Zeile a*H zu einem Konturpunkt, geteilt durch die Bildhöhe und bei 1 begrenzt.</p>
 <p>Gibt den kleinsten vertikalen Abstand <code style="color:#22d3bf">|row - a*H|</code> von der horizontalen Linie in Zeile <code style="color:#22d3bf">a*H</code> zu den Eckpunkten aller Konturen, geteilt durch <code style="color:#22d3bf">max(H, 1)</code> und bei 1 gekappt, als <code style="color:#22d3bf">np.float64</code> zurück. Spalten werden nicht betrachtet, die Linie gilt also als horizontale Linie über die volle Bildbreite.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → Zeilenposition der horizontalen Linie (0 ist die oberste Zeile, 1 liegt 1 unter der untersten Zeile).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> wird nicht verwendet.</p>
 <p style="margin:2px 0 2px 12px">• 0.0, wenn die Konturen keine Punkte haben (nicht davon zu unterscheiden, dass ein Punkt auf der Linie liegt).</p>
 <p>Der Abstand wird zu den Eckpunkten gemessen; auch eine Kontur, die die Linie zwischen 2 benachbarten Eckpunkten kreuzt, ergibt daher nicht 0, sondern &quot;die Zeilendifferenz des näheren Eckpunkts&quot;. Den Abstand von einem Punkt zu einer Kontur liefert <code style="color:#22d3bf">hx_distance_pc</code>, von einem Punkt zu einer Region <code style="color:#22d3bf">hx_distance_pr</code>.</p>
+<p>Eine leere Kontur oder zu wenige Punkte ergeben eine Warnung und den bisherigen Ersatzwert.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">Leitfaden zur Familie gallery2d_halcon_ext</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

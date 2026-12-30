@@ -39,10 +39,14 @@ version: 1.4.1  # fullseye lib version this note was generated for
 短辺/長辺を ``np.float64`` で返す(``hx_smallest_rect2_xld`` と同じ矩形)。
 
 - ``a``, ``b`` は未使用。
-- 点が 3 個未満なら 0.0。長辺が 1e-9 未満(全点一致)でも 0.0。
+- 点が 3 個未満か長辺が 1e-9 以下なら知らせを出して 0.0。
+  A long side with no measurable length triggers a warning.
 
 矩形の中心・角度・辺長は返さない。1 に近いほど正方形、0 に近いほど細長い。回転を伴わない外接矩形の面積比は
 ``hx_smallest_rect1_xld``、region 版(回転キャリパー)は ``r2_smallest_rectangle2``。
+
+There are fewer than three contour points. The legacy placeholder comes with a warning.
+輪郭点が三つ未満です。知らせを出して従来の値を返す。
 
 ## 詳しい使い方ガイド
 

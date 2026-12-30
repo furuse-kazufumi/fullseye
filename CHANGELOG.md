@@ -5,6 +5,15 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.2
+
+- `mc_sequential_mean` now accounts for looking at the interval after each batch. The interval can be wider and require more samples.
+- `pod_decision_tradeoff` uses a finite-sample upper bound for uncensored Gaussian regression. It identifies the method used for each table.
+- `elliptic_axis_xld` and `orientation_xld` refuse to fit an ellipse to collinear points. `distance_line_line` warns when a zero direction leaves a line undefined.
+- `effective_bit_depth` uses the observed spacing even when there are only two grey levels. `count_channels` accepts a two-dimensional grey image.
+- Measurements that return a placeholder for an empty or degenerate input now report why. The 2.0.0 refusal is tracked in `docs/KNOWN_ISSUES.md`.
+- The help gives the units for contour lengths and other dimensions. The circle help explains what is divided by the image's longer side.
+
 ## 1.4.1 — 2026-12-30
 
 ### New

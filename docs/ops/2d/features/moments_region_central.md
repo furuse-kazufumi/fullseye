@@ -41,6 +41,8 @@ HALCON の ``moments_region_central``（Geometric moments of regions.）に
 
 ``a``, ``b`` は未使用。
 
+空の領域では知らせを出し、従来の代替値を返す。 An empty region triggers a warning and returns the legacy placeholder.
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

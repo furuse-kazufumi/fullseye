@@ -27,7 +27,7 @@
 <p>補足:</p>
 <p style="margin:2px 0 2px 12px">• 全量はボクセル単位(スペーシング補正なし)。実寸が要るなら <code style="color:#22d3bf">volume</code> に voxel 体積、<code style="color:#22d3bf">centroid</code> / <code style="color:#22d3bf">bbox</code> / <code style="color:#22d3bf">principal_lengths</code> に各軸のスペーシングを掛ける(非等方だと主軸方向は歪む)。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">principal_lengths</code> は座標の母共分散(N で割る)の固有値の平方根で、成分の半径ではなく座標の標準偏差。1 ボクセルの成分は <code style="color:#22d3bf">principal_axes</code> が単位行列、<code style="color:#22d3bf">principal_lengths</code> が全 0。</p>
-<p style="margin:2px 0 2px 12px">• 球や平たい円盤では、長さが等しいか近い主軸の向きがボクセル化や丸めで変わる。For spheres or flat discs, sampling and roundoff can determine the directions of axes with similar lengths.</p>
+<p style="margin:2px 0 2px 12px">• 主軸長が等しく向きが決まらない成分では知らせを出す。軸長が近い場合、標本化や丸めの影響を受ける。Equal principal lengths trigger a warning about the arbitrary axes. Nearly equal lengths are sensitive to sampling and roundoff.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">surface_area</code> は配列端に接する面も数える(ゼロ padding)。<code style="color:#22d3bf">sphericity</code> は離散化のため球でも約 0.66 が上限(モジュール docstring 参照)。</p>
 <p style="margin:2px 0 2px 12px">• ラベルは 1..n の順(<code style="color:#22d3bf">label_components</code> と同じ scipy の走査順)で、体積順ではない。並べ替えは呼び手で行う。</p>
 <p style="margin:2px 0 2px 12px">• 入力は 0 以外を前景として bool 化する(NaN も前景)。Raises <code style="color:#22d3bf">ValueError</code>: 3 次元でない入力、<code style="color:#22d3bf">connectivity</code> が 6/18/26 以外。</p>

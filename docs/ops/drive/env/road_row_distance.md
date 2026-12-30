@@ -19,13 +19,16 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-平らな路面の上の行 → カメラから路面の点までの水平距離(厳密)。地平線より上の行は ``inf``。
+距離の単位はメートル [m]。 平らな路面の上の行 → カメラから路面の点までの水平距離(厳密)。地平線より上の行は ``inf``。
 
 俯角 α(下向き +、ラジアン)のピンホール: 地平線の行 v_h = c_y − f tan α、路面の水平距離 d の点の行は
 v − v_h = f H (1 + tan²α) / (d + H tan α) —— よって d = λ/(v − v_h) − H tan α、λ = f H / cos²α
 (Hautière ら 2006 の λ/(v − v_h) は第 1 項だけの形)。行は下向きが +。
 
 空の入力(``rows`` が 0 件)は ValueError。
+
+
+Distance is in metres [m].
 
 ## 参考(サンプルデータ・文献)
 

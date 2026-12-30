@@ -593,6 +593,8 @@ def pod_from_ahat(fit, a_dec, level=0.95, n_grid=200, a=None):
     a90/95 はデルタ法: ``(β0, β1, σ)`` の共分散をヤコビアン
     ``∂(μ, σ_pod)/∂(β0, β1, σ)`` で写し、``x90 + z_level · sqrt(vμ + z_0.9² vσ + 2 z_0.9 c)``。
     ``level`` は片側の信頼水準(既定 0.95 → ``z = 1.644854``)。
+    For an uncensored fit, ``pod_decision_tradeoff`` gives a finite-sample upper bound.
+    打ち切りなしの有限標本の上限は ``pod_decision_tradeoff`` で得られる。
 
     曲線の下限 ``pod_lower`` は「各 POD 水準 p の大きさ a_p の上限」をつないだ線
     (水平方向のデルタ法)。だから下限が 0.9 を横切る大きさは a90/95 と**一致する**。
@@ -1028,6 +1030,33 @@ def pod_false_call(noise, a_dec, log_response=False):
 # =========================================================================== #
 # 4. 判定閾値の取引表
 # =========================================================================== #
+def _ahat_uncensored_upper(fit, ys, b0, b1, sigma, z90, level, st):
+    """Invert a pointwise lower bound on the response's tenth percentile.
+
+    応答の第 10 百分位点の片側下限を反転し、a90 の上限を得る。
+    """
+    x = np.asarray(fit["x"], dtype=np.float64)
+    n = x.size
+    if x.ndim != 1 or n < 3 or not np.isfinite(x).all() or np.ptp(x) == 0:
+        raise ValueError("pod_decision_tradeoff: the uncensored fit needs a finite design with at least three "
+                         "observations at two or more sizes")
+    df = n - 2
+    xbar = float(x.mean())
+    sxx = float(np.square(x - xbar).sum())
+    sd = sigma * math.sqrt(n / df)
+    tail = (1.0 - level) / 2
+    sigma_hi = sd * math.sqrt(df / st.chi2.ppf(tail, df))
+    k = sd * st.t.isf(tail, df)
+    # 片側 t と χ² の下限を Bonferroni で結合する。 / Combine the one-sided t and chi-square limits by Bonferroni.
+    # Solve b1*u - r = k*sqrt(1/n + u²/Sxx), where u = x - xbar.
+    # 傾きの下限が正でなければ、有限の上限を出せない。 / A positive lower slope gives a unique crossing.
+    slope_margin = (b1 - k / math.sqrt(sxx)) * (b1 + k / math.sqrt(sxx))
+    if slope_margin <= 0:
+        return np.full(ys.shape, math.inf)
+    r = ys - (b0 + b1 * xbar) + z90 * sigma_hi
+    return xbar + (b1 * r + k * np.sqrt(r**2 / sxx + slope_margin / n)) / slope_margin
+
+
 def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     """判定閾値 ``a_dec`` を振ったときの (a50, a90, a90/95, 誤検出確率) の取引表(``table``)。
 
@@ -1038,7 +1067,16 @@ def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     *fit* は ``pod_ahat_fit`` の表、*noise* は無欠陥部位の応答(元の â の単位、
     座標は *fit* の ``log_response`` に従う)。*a_dec_grid* を省略すると、雑音の
     中央値から「雑音の平均 + 6 標準偏差」までを ``n_grid`` 点(対数座標なら等比)。
-    各行は ``pod_from_ahat`` と ``pod_false_call`` を同じ閾値で呼んだものと一致する。
+    点推定は ``pod_from_ahat``、誤検出率は ``pod_false_call`` と一致する。
+    打ち切りのない正規回帰では、応答の第 10 百分位点の片側下限を閾値で反転する。
+    回帰平均の Student t 下限と誤差標準偏差のカイ二乗上限を Bonferroni で結合するので、
+    各固定閾値の a90 上限は有限標本でも指定の被覆率を満たす。傾きの下限が正でない場合は
+    ``inf``（有限の上限なし）。打ち切りありや元の当てはめデータのない表では近似の Wald 上限。
+
+    For uncensored Gaussian regression the bound is pointwise at each fixed threshold.
+    It inverts a lower response-quantile bound using Student's t and a chi-square scale
+    bound with a Bonferroni split. With censoring or without the original design data,
+    the Wald bound is approximate. ``a90_bound_method`` identifies the method.
 
     返り: 列 ``a_dec`` ``a50`` ``a90`` ``a90_95`` ``pfp_normal`` ``pfp_empirical``
     ``pfp50`` ``pfp95`` ``a_dec_below_floor``(すべて長さ ``n_grid`` か ``len(a_dec_grid)``)。
@@ -1073,20 +1111,26 @@ def pod_decision_tradeoff(fit, noise, a_dec_grid=None, n_grid=25, level=0.95):
     pe = np.empty(grid.size)
     p50 = np.empty(grid.size)
     p95 = np.empty(grid.size)
+    uncensored = ("x" in fit and fit.get("n_censored") == 0
+                  and fit.get("censor_low") is None and fit.get("censor_high") is None)
     for i, (ad, yd) in enumerate(zip(grid, ys)):
         mu, spd, cp = _pod_params_from_ahat(b0, b1, s, cov, float(yd))
         x90, x9095, _ = _quantile_upper(mu, spd, cp, z90, zl)
         a50[i] = _from_x(mu, lsz)
         a90[i] = _from_x(x90, lsz)
-        a9095[i] = _from_x(x9095, lsz)
+        if not uncensored:
+            a9095[i] = _from_x(x9095, lsz)
         k = int((v > ad).sum())
         pe[i] = k / v.size
         p50[i], _, p95[i] = _pfp_bounds(k, v.size)
     lo_rec = fit.get("censor_low")
+    if uncensored:
+        a9095 = _from_x(_ahat_uncensored_upper(fit, ys, b0, b1, s, z90, lv, st), lsz)
     return {
         "a_dec": grid, "a50": a50, "a90": a90, "a90_95": a9095,
         "pfp_normal": st.norm.sf((ys - m) / sd), "pfp_empirical": pe,
         "pfp50": p50, "pfp95": p95, "level": lv,
+        "a90_bound_method": "normal_regression" if uncensored else "wald",
         "a_dec_below_floor": (grid < float(lo_rec)) if lo_rec is not None else np.zeros(grid.size, bool),
     }
 

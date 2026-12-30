@@ -19,6 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 列 <code style="color:#22d3bf">min(int(b*W), W-1)</code>。</p>
 <p style="margin:2px 0 2px 12px">• region が空なら 1.0(「最大距離」の意味。<code style="color:#22d3bf">hx_distance_pc</code> の空=0 とは逆なので注意)。</p>
 <p>クエリ点が region の内側なら 0。距離変換は画像全体に対して計算するので 1 点の問い合わせとしては重いが、値は厳密な画素間距離(<code style="color:#22d3bf">hx_distance_pc</code> のような頂点近似ではない)。含むかどうかだけなら <code style="color:#22d3bf">hx_test_region_point</code>。</p>
+<p>The region has no foreground pixels to measure from. The legacy placeholder comes with a warning. 距離を測る領域画素がありません。知らせを出して従来の値を返す。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

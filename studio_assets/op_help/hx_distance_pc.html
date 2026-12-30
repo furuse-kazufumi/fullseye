@@ -19,6 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → クエリ点の列(0〜1)。</p>
 <p style="margin:2px 0 2px 12px">• contour の点が無ければ 0.0(点が contour 上にある場合と区別できない)。</p>
 <p>距離は頂点までであって線分までではないので、点の間隔が粗い contour では真の距離より最大で「点間隔の半分」程度大きく出る。細かい contour(<code style="color:#22d3bf">edges_sub_pix</code> の 1 画素刻み)ではほぼ一致する。region までの距離は <code style="color:#22d3bf">hx_distance_pr</code>、水平線からの距離は <code style="color:#22d3bf">hx_distance_sc</code>、点を含む contour の選択は <code style="color:#22d3bf">hx_select_xld_point</code>。</p>
+<p>There are no contour points to measure from. The legacy placeholder comes with a warning. 距離を測る輪郭点がありません。知らせを出して従来の値を返す。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

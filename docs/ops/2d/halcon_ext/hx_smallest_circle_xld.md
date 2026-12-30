@@ -33,7 +33,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-全 contour 点の最小包含円(近似=重心中心)の半径を返す(正規化 feature)。
+輪郭点の重心を中心とする包含円の半径を、画像の長辺で割って返す。
 
 contour dict の全 contour の点をまとめ、点の平均(重心)を中心として最も遠い点までの距離 ``r`` を求め、
 ``r / max(H, W)`` を ``np.float64`` で返す。真の最小包含円(中心も最適化)ではなく「重心を中心とする包含円」の
@@ -45,6 +45,9 @@ contour dict の全 contour の点をまとめ、点の平均(重心)を中心�
 複数 contour があっても 1 つの円で包む(contour ごとではない)。正規化は画像の長辺なので、同じ形でも画像サイズが
 変わると値が変わる。円らしさを測りたいなら ``hx_fit_circle_contour``(残差)や ``circularity_xld``。
 region 版の厳密解は ``r2_smallest_circle``。
+
+There are no contour points. The legacy placeholder comes with a warning.
+輪郭点がありません。知らせを出して従来の値を返す。
 
 ## 詳しい使い方ガイド
 

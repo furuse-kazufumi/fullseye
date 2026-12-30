@@ -8,6 +8,7 @@
 <p>返回点到直线(通过点与方向)的垂直距离(2-D / 3-D 通用)。</p>
 <p>以 float 返回 <code style="color:#22d3bf">w = p − line_pt</code> 中与方向 <code style="color:#22d3bf">d̂</code> 正交分量的长度 <code style="color:#22d3bf">|w − (w·d̂)d̂|</code> (<code style="color:#22d3bf">d</code> 在内部单位化。2-D/3-D 通用)。<code style="color:#22d3bf">p</code>, <code style="color:#22d3bf">line_pt</code>, <code style="color:#22d3bf">d</code> 为数值的 2 或 3 维向量, 维度混用则 ValueError。若 <code style="color:#22d3bf">d</code> 为零向量,则原样返回 <code style="color:#22d3bf">|w|</code>。单位为输入坐标的单位。</p>
 <p>用途: 距 <code style="color:#22d3bf">fit_line_3d</code> 轴的偏心,点云相对于 <code style="color:#22d3bf">line_from_2points</code> 直线的离散(每次 1 个点)。</p>
+<p>此时会发出警告并返回原有占位值。</p>
 <p><code class="formula">h = \frac{\sqrt{c_{x}^{2} + c_{y}^{2} + c_{z}^{2}}}{\sqrt{d_{x}^{2} + d_{y}^{2} + d_{z}^{2}}}</code></p>
 <p>h = <code style="color:#22d3bf">return</code> · c_x = <code style="color:#22d3bf">cross(p - line_pt, d)[0]</code> · c_y = <code style="color:#22d3bf">cross(p - line_pt, d)[1]</code> · c_z = <code style="color:#22d3bf">cross(p - line_pt, d)[2]</code> · d_x = <code style="color:#22d3bf">d[0]</code> · d_y = <code style="color:#22d3bf">d[1]</code> · d_z = <code style="color:#22d3bf">d[2]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

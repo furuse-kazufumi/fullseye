@@ -18,6 +18,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> is unused.</p>
 <p style="margin:2px 0 2px 12px">• 0.0 if there are no contours.</p>
 <p>The output of <code style="color:#22d3bf">close_contours_xld</code>, which closes a contour by duplicating start = end, has distance 0 and is therefore always judged closed. After the ends have been trimmed with <code style="color:#22d3bf">hx_clip_end_points</code> or <code style="color:#22d3bf">hx_clip_contours</code>, contours are treated as open. It does not return which individual contours are closed (fraction only).</p>
+<p>An empty contour or too few points returns the legacy placeholder with a warning.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

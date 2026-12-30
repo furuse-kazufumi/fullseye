@@ -436,13 +436,16 @@ def _radial_slope_profile(normals, X, Y, centre_xy, pitch: float):
 
 
 def contact_radius_fit(normals, X, Y, R: float, pitch: float, centre_xy=None) -> dict:
-    """法線場の**半径方向スロープ分布**に Hertz のスロープ模型 dh/dr(r; a) を 1 パラメータ a で当てて接触半径を読む。
+    """接触半径の単位は m。 法線場の**半径方向スロープ分布**に Hertz のスロープ模型 dh/dr(r; a) を 1 パラメータ a で当てて接触半径を読む。
 
     模型: 内側 r/R、外側 (2/πR)[r arcsin(a/r) − a √(1 − a²/r²)] (導出、r = a で a/R に連続)。高さの積分を通らないので
     FFT 積分の振幅減衰・有限窓の遠方場・高さの基準(オフセット)の影響を受けない。a は [0.2, 3] × 粗い初期値の格子で SSE
     (ビンの個数で重み)を最小化し、放物線で副格子に詰める。``centre_xy`` は (x, y)[m]、省略なら法線から高さを積分して重心。
     返り: ``a``、``delta`` = a²/R、``rms``(スロープの残差)、``r``・``slope``・``model``(分布)、``centre_xy``。
-    **Raises** ``ValueError``: R, pitch ≤ 0、形が合わない。"""
+    **Raises** ``ValueError``: R, pitch ≤ 0、形が合わない。
+
+    Contact radius is in metres [m].
+    """
     nrm = np.asarray(normals, np.float64)
     X = np.asarray(X, np.float64)
     Y = np.asarray(Y, np.float64)
@@ -478,7 +481,7 @@ def contact_radius_fit(normals, X, Y, R: float, pitch: float, centre_xy=None) ->
 
 def contact_radius_fit_pixelwise(normals, X, Y, R: float, a0: float, centre_xy=(0.0, 0.0), r_max_over_a: float = 2.5,
                                  excl_px: float = 1.5) -> dict:
-    """接触半径を**画素ごと**の半径方向スロープに Hertz のスロープ模型 dh/dr(r; a) を連続の a で当てて読む(:func:`contact_radius_fit`
+    """接触半径の単位は m。 接触半径を**画素ごと**の半径方向スロープに Hertz のスロープ模型 dh/dr(r; a) を連続の a で当てて読む(:func:`contact_radius_fit`
     のビンを使わない版。``a0`` はその粗い値)。
 
     :func:`contact_radius_fit` は半径ビン(幅 = 画素ピッチ)の平均に当てるので、a が画素ピッチをまたぐたびに偏りの符号が変わる
@@ -487,7 +490,10 @@ def contact_radius_fit_pixelwise(normals, X, Y, R: float, a0: float, centre_xy=(
     画素をそのまま使い、縁 r ≈ a0 の ±``excl_px`` 画素は捨てる —— スロープは r = a で微分が不連続(外側に平方根の尖り)で、
     画素と縁の位置関係で値が揺れ、残すと a が画素ピッチの周期で揺れる。SSE(a) を黄金分割(初期区間 [0.8, 1.2]·a0、40 回)で最小化。
     ``centre_xy`` は既知の中心 (x, y)、単位 m。返り ``a``・``delta`` = a²/R・``rms``(スロープの残差)・``n``(使った画素数)。
-    **Raises** ``ValueError``: R, a0 ≤ 0、形が合わない、使える画素が 16 未満。"""
+    **Raises** ``ValueError``: R, a0 ≤ 0、形が合わない、使える画素が 16 未満。
+
+    Contact radius is in metres [m].
+    """
     nrm = np.asarray(normals, np.float64)
     X = np.asarray(X, np.float64)
     Y = np.asarray(Y, np.float64)

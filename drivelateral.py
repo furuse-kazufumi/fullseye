@@ -936,7 +936,7 @@ def _decel_step(v2_next, ds, km, amax, G_tot):
 def curvature_speed_plan(s, kappa, *, v_max, a_lat_max: float, a_accel: float, a_decel: float,
                          a_total: Optional[float] = None, v_start: Optional[float] = None,
                          v_end: Optional[float] = None) -> Dict[str, np.ndarray]:
-    """曲率の列から速度の上限を作り、前向き・後ろ向きの 2 パスで加減速の上限を守る速度計画(古典的な手法)。
+    """速度の単位はメートル毎秒 [m/s]。 曲率の列から速度の上限を作り、前向き・後ろ向きの 2 パスで加減速の上限を守る速度計画(古典的な手法)。
 
     ``s``: 弧長(増加、(N,))。``kappa``: 各点の曲率(符号は問わない)。``v_max``: 速度の上限(スカラーまたは (N,)、
     法定速度・徐行の区間など)。上限 v_lim = min(v_max, √(a_lat_max/|κ|))。刻みの間は v² を s に一次(一定の加減速)。
@@ -945,7 +945,10 @@ def curvature_speed_plan(s, kappa, *, v_max, a_lat_max: float, a_accel: float, a
     返り値: ``v``, ``v_limit``, ``ax``(刻みごとの縦の加速度、(N−1,))、``ay_max``(刻みの中の横の加速度の最大)、
     ``time``(到着時刻、v² 一次の厳密な時間)。
 
-    **Raises** ``ValueError``: 形の誤り、s が増加でない、上限が正でない、a_lat_max > a_total、v_start/v_end が上限超え。"""
+    **Raises** ``ValueError``: 形の誤り、s が増加でない、上限が正でない、a_lat_max > a_total、v_start/v_end が上限超え。
+
+    Velocity is in metres per second [m/s].
+    """
     op = "curvature_speed_plan"
     s = _array(s, "s", op)
     k = np.abs(_array(kappa, "kappa", op))

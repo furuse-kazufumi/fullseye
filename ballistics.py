@@ -700,7 +700,10 @@ def fit_aero(t, p, omega, bp: dict, *, iters: int = 15, dt: float = 1e-3) -> dic
 # ─────────────────────────────── 摩擦 ───────────────────────────────
 
 def slide_stop_distance(v0: float, mu: float, g: float = G) -> float:
-    """水平面を初速 v₀ で滑る物の停止距離 = v₀² / (2μg)(μ > 0)。"""
+    """水平面を初速 v₀ で滑る物の停止距離 = v₀² / (2μg)(μ > 0)。
+
+    距離の単位はメートル [m]。 Distance is in metres [m].
+    """
     if v0 < 0 or mu <= 0 or g <= 0:
         raise ValueError("need v0 ≥ 0, μ > 0, g > 0")
     return float(v0 * v0 / (2.0 * mu * g))

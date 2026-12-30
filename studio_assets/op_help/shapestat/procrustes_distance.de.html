@@ -4,8 +4,9 @@
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.procrustes_distance(source, target, scaling: &#x27;bool&#x27; = True, reflection: &#x27;bool&#x27; = False, normalize: &#x27;bool&#x27; = True)</code> (die Implementierung direkt: <code style="color:#22d3bf">import shapestats; shapestats.procrustes_distance(source, target, scaling: &#x27;bool&#x27; = True, reflection: &#x27;bool&#x27; = False, normalize: &#x27;bool&#x27; = True)</code>; aus dem Register: <code style="color:#22d3bf">opsshapestat.get(&quot;procrustes_distance&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Procrustes-Distanz = punktweiser RMS nach der Überlagerung. → float.</p>
+<p>Procrustes-Distanz = punktweiser RMS nach der Überlagerung. → float. Ohne Normierung gilt die Einheit der Eingabekoordinaten.</p>
 <p><code style="color:#22d3bf">normalize=True</code> (Standard) ergibt einen <b>dimensionslosen</b> Wert, geteilt durch den RMS-Schwerpunktabstand von *target*. Damit vergleicht man Formen unabhängig von der Größe. Wird der rohe Abstand gebraucht, False.</p>
+<p>Der unnormierte Abstand nutzt die Eingabekoordinateneinheit. Bei der Normierung einer Zielform ohne Ausdehnung wird null mit einer Warnung ausgegeben.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshapestat:shape_statistics">Leitfaden zur Familie shape_statistics</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

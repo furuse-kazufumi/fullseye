@@ -15,6 +15,7 @@
 <p>★Bis 2026-09-26 war es das Verhältnis zum <b>achsenparallelen</b> umschreibenden Rechteck (<code style="color:#22d3bf">extent</code> in <code style="color:#22d3bf">skimage</code>). Da die Orientierung ignoriert wird, <b>fiel schon beim Drehen desselben Rechtecks um 30 Grad 1.000 auf 0.359</b> (HALCON bleibt bei 0.998). <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p>★Bei Formen wie Quadrat oder Kreis, deren Orientierung die Momente 2. Ordnung nicht festlegen, gibt es so viele „Rechtecke mit denselben Momenten“ wie Orientierungen, und die Definition legt die Orientierung nicht fest. Hier wird die Orientierung mit der größten Überlappung gewählt -- bei beliebiger Orientierung ergäbe ein Quadrat 0.651, im Widerspruch zu HALCONs „1 für ein Rechteck“. Auch HALCON gibt an, bei solchen Formen um bis zu 10% zu unterschätzen.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

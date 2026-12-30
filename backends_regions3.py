@@ -176,10 +176,16 @@ def r3_region_features(v, a, b):
     elongation), where ``P`` is the 4-connected edge perimeter. That perimeter counts pixel
     edges, 8R for a disk of radius R, so a disk gives 16/pi^2 ~ 1.62 (1.68 at R = 30 on the
     grid), more than a square. ``compactness`` uses a smoother perimeter and gives about 1.1.
+    An empty region has zero area fraction. In compactness mode it returns zero with a warning.
+    空領域の面積率はゼロ。コンパクトネスのモードでは知らせを出してゼロを返す。
     """
     m = _as_mask(v)
     area = float(m.sum())
     if area == 0.0:
+        if _knob(a) >= 0.5:
+            from fullseye.misfit import measurement
+
+            measurement("r3_region_features", "compactness requires a region with positive area", "コンパクトネスには正の面積が必要です")
         return np.float64(0.0)
     if _knob(a) < 0.5:
         return np.float64(area / float(m.size))
@@ -193,12 +199,17 @@ def r3_runlength_distribution(v, a, b):
     """Region -> feature: summary of the horizontal run-length distribution.
 
     ``a < 0.5`` returns the (population) variance of run lengths; ``a >= 0.5`` returns
-    the Shannon entropy (bits) of the run-length histogram.  Both are genuine scalar
+    the Shannon entropy (bits) of the run-length histogram. Variance is in px².
+    Both are genuine scalar
     summaries of the distribution produced by HALCON runlength_distribution.
+    An empty region returns zero with a warning. / 空の領域では知らせを出して 0 を返す。
     """
     m = _as_mask(v)
     lengths = _all_run_lengths(m)
     if lengths.size == 0:
+        from fullseye.misfit import measurement
+
+        measurement("r3_runlength_distribution", "the region has no foreground runs", "領域に前景ランがありません")
         return np.float64(0.0)
     if _knob(a) < 0.5:
         return np.float64(float(np.var(lengths)))

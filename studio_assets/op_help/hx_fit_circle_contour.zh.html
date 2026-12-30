@@ -11,11 +11,12 @@
 <p><b>阶段</b>(前置算子 → 本算子，从左到右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hx_fit_circle_contour.chain.jpg">hx_fit_circle_contour: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>用 Kåsa 代数法对 contour 点拟合圆,返回拟合残差(RMS)(越小越接近圆)。</p>
+<p>Kåsa 圆拟合的径向 RMS 残差除以图像长边，上限为 1。输出为拟合误差。</p>
 <p>把全部 contour 的点合在一起,用 Kåsa 代数法(以最小二乘求解 <code style="color:#22d3bf">[x, y, 1]·sol = x^2 + y^2</code>,中心 <code style="color:#22d3bf">(sol0/2, sol1/2)</code>,半径 <code style="color:#22d3bf">sqrt(sol2 + cx^2 + cy^2)</code>)拟合圆,把各点到中心的距离与半径之差的 RMS 除以 <code style="color:#22d3bf">max(H, W)</code>,以 1 饱和截顶后作为 <code style="color:#22d3bf">np.float64</code> 返回。不返回圆的参数本身。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 点少于 3 个时为 0.0(与完美的圆无法区分)。半径根号内为负时按半径 0 处理。</p>
 <p>代数法并不是最小化几何距离,因此对圆弧短(角度范围窄)的点集或离群值,半径会有偏差。对几乎共线的点集,最小范数解的半径会非常大,残差则偏小(直线看起来像“大圆”)。判断是否像圆时,与 <code style="color:#22d3bf">hx_regress_contours</code> 并用以排除直线。包含圆的半径见 <code style="color:#22d3bf">hx_smallest_circle_xld</code>。</p>
+<p>轮廓为空或点数不足时会发出警告并返回原有占位值。 点共线时也会发出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

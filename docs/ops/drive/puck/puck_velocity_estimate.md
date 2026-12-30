@@ -19,11 +19,13 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-N 点の位置から速度を最小二乗で: 向き û を固定した等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。
+速度の単位はメートル毎秒 [m/s]。 N 点の位置から速度を最小二乗で: 向き û を固定した等減速模型 p(τ) = p_ref + v_ref τ − ½ μg τ² û(τ = t − t_ref)。
 
 û は v_ref から取るので 3 回反復(初期値 = 端点の差)。"viscous" は基底 (1 − e^{−kτ})/k で線形、"none" は直線。
 雑音の見積り: 残差から σ_pos、(AᵀA)⁻¹ から v_ref の分散(``sigma_v``、等方)。返り値
 ``{"p_ref","v_ref","speed","u","t_ref","sigma_pos","sigma_v","sigma_p","resid_rms","n","model"}``。N < 3 は ValueError。
+
+Velocity is in metres per second [m/s].
 
 ## 参考(サンプルデータ・文献)
 

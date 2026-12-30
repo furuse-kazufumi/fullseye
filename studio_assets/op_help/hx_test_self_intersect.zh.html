@@ -16,6 +16,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p style="margin:2px 0 2px 12px">• 没有 contour 时为 0.0。点数在 3 以下的 contour 按无相交计数。</p>
 <p>只判定真正相交的情况,端点落在对方线段上的接触或共线重叠不检测(不等号是严格的)。计算量对每个 contour 为线段数的 2 次方,点多的 contour 会很慢(先用 <code style="color:#22d3bf">hx_split_contours</code> 或 <code style="color:#22d3bf">smooth_contours_xld</code> 减少点)。可用于检测用 <code style="color:#22d3bf">hx_gen_parallel_contour</code> 向内偏移的轮廓是否崩坏。</p>
+<p>轮廓为空或点数不足时会发出警告并返回原有占位值。</p>
+<p>轮廓集合为空时会发出警告并返回零。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

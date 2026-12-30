@@ -26,6 +26,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``horizontal`` は長さ H(各行の平均)、``vertical`` は長さ W(各列の平均)。``region`` の
 画素だけで平均し、領域の画素が 1 つも無い行と列は 0.0 を返す(理由: 平均する画素が無い)。
 空の入力(``image`` が 0 要素)は ValueError。
+該当する行や列があれば知らせを出す。 Rows or columns with no selected pixels trigger a warning.
 
 ## 詳しい使い方ガイド
 

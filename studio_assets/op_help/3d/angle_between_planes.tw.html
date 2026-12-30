@@ -7,6 +7,7 @@
 <p>兩平面的二面角(法線 n1,n2;度)。</p>
 <p>以度回傳法線之間的角 <code style="color:#22d3bf">arccos(|n̂1·n̂2|)</code>(float)。由於取絕對值,為 <b>[0, 90]</b> 的銳角一側(與法線的朝向無關。需要鈍角一側時取 <code style="color:#22d3bf">180 −</code>)。0 = 平行,90 = 正交。<code style="color:#22d3bf">n1</code>, <code style="color:#22d3bf">n2</code> 為數值的 2 或 3 維向量(長度不限),維度混用則 ValueError。零向量回傳 90。</p>
 <p>用途: <code style="color:#22d3bf">fit_plane_3d</code> / <code style="color:#22d3bf">hough_plane_3d</code> 得到的 2 個面的平行度、垂直度,<code style="color:#22d3bf">intersect_planes</code> 之前的平行判定。</p>
+<p>此時會發出警告並回傳原有佔位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>

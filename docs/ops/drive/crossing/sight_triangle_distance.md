@@ -19,12 +19,14 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-角の建物があるとき、線路の上でどこまで見えるか(見通しの三角形)。
+距離の単位は入力座標と同じ。 角の建物があるとき、線路の上でどこまで見えるか(見通しの三角形)。
 
 線路 = x 軸(y = 0)、道路の中心 = x = 0。目 = (eye_offset, −eye_distance)、建物の角 = (corner_offset, −corner_distance)、
 建物は x ≥ corner_offset かつ y ≤ −corner_distance を占める(角の向こうの側、corner_offset > eye_offset)。
 返り値 = 見える線路の上の最も遠い点の x(道路の中心から)。corner_distance ≥ eye_distance(建物が目より線路寄りに
 出ていない)なら遮らず ∞。左側は x を反転して同じ式を使う。
+
+Distance is in the input coordinate units.
 
 ## 参考(サンプルデータ・文献)
 

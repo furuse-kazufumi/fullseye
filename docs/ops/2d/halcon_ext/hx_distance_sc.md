@@ -35,7 +35,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-水平線分(行 a*H)から contour までの最小距離(feature)。
+水平線（行 a*H）から輪郭の頂点までの最小縦距離を画像の高さで割り、1 で切る。
 
 行 ``a*H`` の水平線から、全 contour の頂点までの縦方向の距離 ``|row - a*H|`` の最小値を ``max(H, 1)`` で割って
 1 で頭打ちした ``np.float64`` で返す。列は見ないので、線分は画像の幅いっぱいに伸びる水平線として扱う。
@@ -46,6 +46,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 距離は頂点までなので、隣接 2 頂点の間で線を横切る contour でも 0 にはならず「近い方の頂点の行差」になる。
 点から contour までの距離は ``hx_distance_pc``、点から region までは ``hx_distance_pr``。
+
+There are no contour points to measure from. The legacy placeholder comes with a warning.
+距離を測る輪郭点がありません。知らせを出して従来の値を返す。
 
 ## 詳しい使い方ガイド
 

@@ -21,6 +21,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 最小全域木の長さ(Prim)。**閉じた巡回路はこれより短くなれない**(下界)。
 
+長さの単位は入力座標と同じ。 Length is in the input coordinate units.
+
 ## 詳しい使い方ガイド
 
 - [printpath ファミリ ガイド](../guides/printpath.md)

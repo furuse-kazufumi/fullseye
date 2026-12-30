@@ -46,6 +46,8 @@ Major/minor axis ratio sqrt(lambda_max/lambda_min) of the point set.
 ``xg_eccentricity`` は同じ固有値を [0,1] に写した版で、こちらは比を直接
 見たいときに使う。軸ではなく外接矩形の縦横比なら ``xg_height_width_ratio``
 (こちらは向きに依存する)。
+点不足、全点が同じ、または短軸がゼロの場合は知らせを出す。
+Too few points, coincident points, or a zero minor axis trigger a warning.
 
 **同じ語幹の別の op**: `elliptic_axis` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 

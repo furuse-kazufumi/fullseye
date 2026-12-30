@@ -15,6 +15,7 @@
 <p>??????????? XLD ???????????? compactness ? contlength ? skimage.measure.perimeter???????????? docs/KNOWN_ISSUES.md ?50?</p>
 <p>★2026-09-26 之前先 <code style="color:#22d3bf">/10</code> 再在 1 處封頂 —— <b>與區域版相同的瑕疵在輪廓版中也存在</b>。若漏看了修好的 op 的雙胞胎,漏洞會殘留一半(<code style="color:#22d3bf">docs/hardening/compactness-saturated-at-one.md</code>)。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p>輪廓為空或點數不足時會發出警告並回傳原有佔位值。 包圍面積為零時也發出警告。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

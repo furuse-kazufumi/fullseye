@@ -30,8 +30,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``n = d̂1 × d̂2`` を取り、``|n| < 1e-9``(平行)なら ``distance_point_line(p2, p1, d1)``、それ
 以外は ``|(p2 − p1)·n̂|``(共通垂線の長さ)を float で返す。交わる直線では 0。
 ``p1, d1, p2, d2`` は数値の 2 または 3 ベクトル、次元の混在は ValueError。
-2-D の非平行な直線は交わるので距離 0 のはずだが、``np.cross`` がスカラーになるため ``@`` が
-失敗する(2-D は平行な場合しか通らない)。3-D で使うこと。単位は入力座標の単位。
+2-D の非平行な直線は交わるため距離は 0。単位は入力座標の単位。
+零方向では直線が決まらない。1.4.x では知らせを出し、以前と同じ代わりの値を返す。
+A zero direction triggers a warning. In 1.4.x a zero first direction returns the
+point-to-point distance. A zero second direction returns the distance from p2 to the first line.
 用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
 
 $$h = \frac{\left| s \right|}{c}$$

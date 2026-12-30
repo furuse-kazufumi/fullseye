@@ -4,7 +4,7 @@
 <p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.flow_speed(flow)</code> (die Implementierung direkt: <code style="color:#22d3bf">import reprconv; reprconv.flow_speed(flow)</code>; aus dem Register: <code style="color:#22d3bf">opsreprconv.get(&quot;flow_speed&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Verstreuter Fluss <code style="color:#22d3bf">(N,3)</code> → ein Geschwindigkeits-<code style="color:#22d3bf">signal (N,)</code>. Der Ausgang aus verstreutem <code style="color:#22d3bf">flow</code>.</p>
+<p>Verstreuter Fluss <code style="color:#22d3bf">(N,3)</code> → ein Geschwindigkeits-<code style="color:#22d3bf">signal (N,)</code>. Der Ausgang aus verstreutem <code style="color:#22d3bf">flow</code>. Einheit der Ausgabe: wie die Komponenten des Eingabeflusses.</p>
 <p><b>Einseitig</b> (die Richtung wird verworfen). Ein dichter Fluss wird fail-closed abgewiesen -- unter demselben Typnamen <code style="color:#22d3bf">flow</code> stecken 2 verschiedene Dinge, daher muss die empfangende Seite immer wählen.</p>
 <p>Args:</p>
 <p>flow: (N, 3)-Verschiebungsvektorfeld.</p>
@@ -12,6 +12,7 @@
 <p>(N,) float64.</p>
 <p>Raises:</p>
 <p>ValueError: kein gestreuter Fluss / nicht endlich.</p>
+<p>Einheit der Ausgabe: wie die Komponenten des Eingabeflusses.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

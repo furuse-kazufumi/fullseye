@@ -141,14 +141,18 @@ def _fin(x, default=0.0):
 # contour -> feature
 # --------------------------------------------------------------------------- #
 def xg_moments(v, a, b):
-    """Normalized 2nd central moment of the point set: mu20 + mu02.
+    """Normalized 2nd central moment of the point set in px²: mu20 + mu02.
 
     Each ``mu`` is the per-point mean of the squared centred coordinate
     (HALCON's moments_points_xld normalizes central moments by point count).
     The trace mu20+mu02 is a single rotation-invariant scalar.
+    An empty point set returns 0 with a warning. / 点の集合が空なら知らせを出して 0 を返す。
     """
     pts = _openpts(_cs(v))
     if len(pts) < 1:
+        from fullseye.misfit import measurement
+
+        measurement("xg_moments", "the point set is empty", "点の集合が空です")
         return np.float64(0.0)
     c = pts - pts.mean(axis=0)
     mu = np.mean(c ** 2, axis=0)  # [mu02 (rows), mu20 (cols)]
@@ -194,15 +198,18 @@ def xg_eccentricity(v, a, b):
     ``select_contours_xld`` などで 1 本に絞る)。輪郭点の密度に依存する(点が
     密な部分が重く効く)点は面積ベースの指標と異なる。軸比そのものは
     ``xg_elliptic_axis``、主軸の向きは ``xg_orientation``。
+    点不足や全点が同じため測れない場合は知らせを出す。
+    The fallback for too few or coincident points comes with a warning.
     """
     pts = _openpts(_cs(v))
     r = _pca(pts)
-    if r is None:
+    if r is None or r[0][-1] <= _var_floor(pts):
+        from fullseye.misfit import measurement
+
+        measurement("xg_eccentricity", "the point set has no measurable spread", "点の集合に測れる広がりがありません")
         return np.float64(0.0)
     w, _ = r
     lo, hi = float(w[0]), float(w[1])
-    if hi <= _var_floor(pts):
-        return np.float64(0.0)
     e = math.sqrt(max(0.0, 1.0 - lo / hi))
     return _fin(min(1.0, e))
 
@@ -221,8 +228,8 @@ def xg_orientation(v, a, b):
     is the opposite sense to HALCON (``orientation_points_xld`` / ``orientation_xld``
     / ``orientation_region`` measure counter-clockwise on screen, "mathematically
     positive"); ``orientation_xld`` and ``orientation_region`` here follow HALCON.
-    Point spacing and roundoff can select the axis when the point covariance has nearly equal eigenvalues.
-    点の共分散の固有値がほぼ等しい場合、点の間隔や丸め誤差で向きが決まる。
+    Empty or isotropic point sets have no principal direction. The legacy value comes with a warning.
+    空または等方的な点集合では主軸を決められない。従来の値とともに知らせを出す。
 
     Discontinuity (inherent, documented): a line orientation lives on a circle of
     180 degrees, and this op unrolls it to [0, 1), so the wrap sits at HORIZONTAL —
@@ -232,10 +239,20 @@ def xg_orientation(v, a, b):
     (cos 2*theta, sin 2*theta) or take the difference mod 1. The closing point of a
     closed contour is not double-counted in the PCA.
     """
-    r = _pca(_openpts(_cs(v)))
+    from fullseye.misfit import measurement
+    from backends_auto import _sampled_contour_no_axis
+
+    cs = _cs(v)
+    pts = _openpts(cs)
+    r = _pca(pts)
     if r is None:
+        measurement("xg_orientation", "the point set is empty or has only one point", "点の集合が空か一点のみです")
         return np.float64(0.0)
-    _, vecs = r
+    w, vecs = r
+    if (w[-1] <= _var_floor(pts) or w[-1] - w[0] <= 8 * np.finfo(w.dtype).eps * w[-1]
+            or (len(cs) == 1 and _sampled_contour_no_axis(cs[0]))):
+        measurement("xg_orientation", "the point set has no identifiable principal direction",
+                    "点の集合から主軸の向きを決められません")
     vy, vx = float(vecs[0, 1]), float(vecs[1, 1])  # major-axis eigenvector (row,col)
     ang = math.degrees(math.atan2(vy, vx)) % 180.0
     return _fin(ang / 180.0)
@@ -255,16 +272,23 @@ def xg_elliptic_axis(v, a, b):
     ``xg_eccentricity`` は同じ固有値を [0,1] に写した版で、こちらは比を直接
     見たいときに使う。軸ではなく外接矩形の縦横比なら ``xg_height_width_ratio``
     (こちらは向きに依存する)。
+    点不足、全点が同じ、または短軸がゼロの場合は知らせを出す。
+    Too few points, coincident points, or a zero minor axis trigger a warning.
     """
     pts = _openpts(_cs(v))
     r = _pca(pts)
-    if r is None:
+    if r is None or r[0][-1] <= _var_floor(pts):
+        from fullseye.misfit import measurement
+
+        measurement("xg_elliptic_axis", "the point set has no measurable spread", "点の集合に測れる広がりがありません")
         return np.float64(1.0)
     w, _ = r
     lo, hi = float(w[0]), float(w[1])
-    if hi <= _var_floor(pts):
-        return np.float64(1.0)
     if lo <= 1e-12 * hi:
+        if lo <= np.finfo(w.dtype).eps * hi:
+            from fullseye.misfit import measurement
+
+            measurement("xg_elliptic_axis", "the point set has zero minor-axis width", "点の集合の短軸の幅がゼロです")
         return np.float64(1e6)
     return _fin(min(1e6, math.sqrt(hi / lo)), default=1.0)
 
@@ -283,14 +307,21 @@ def xg_height_width_ratio(v, a, b):
     回転不変な細長さは ``xg_elliptic_axis`` / ``xg_eccentricity`` を使う。
     ``h``, ``w`` は点座標の範囲(画素中心間の距離)で、画素数ベースの幅より 1 小さい。
     複数輪郭があれば全体を囲む 1 つの bbox の比になる。
+    点がないか幅が測れなければ知らせを出す。 / An empty point set or unmeasurable width triggers a warning.
     """
     pts = _openpts(_cs(v))
     if len(pts) < 1:
+        from fullseye.misfit import measurement
+
+        measurement("xg_height_width_ratio", "the point set is empty", "点の集合が空です")
         return np.float64(0.0)
     h = float(np.ptp(pts[:, 0]))
     w = float(np.ptp(pts[:, 1]))
     tiny = 1e-12 * float(np.abs(pts).max())
     if w <= tiny:
+        from fullseye.misfit import measurement
+
+        measurement("xg_height_width_ratio", "the point set has no measurable width", "点の集合の幅を測れません")
         return np.float64(1e6 if h > tiny else 0.0)
     return _fin(min(1e6, h / w))
 
@@ -300,10 +331,14 @@ def xg_regress_contours(v, a, b):
 
     The perpendicular (orthogonal-regression) residual variance of a point set
     equals its smallest covariance eigenvalue; its square root is the RMS
-    perpendicular distance to the best-fit line.
+    perpendicular distance to the best-fit line in pixels. Fewer than two points
+    return 0 with a warning. / 単位は画素。二点未満では知らせを出し 0 を返す。
     """
     r = _pca(_openpts(_cs(v)))
     if r is None:
+        from fullseye.misfit import measurement
+
+        measurement("xg_regress_contours", "there are fewer than two contour points", "輪郭点が二つ未満です")
         return np.float64(0.0)
     w, _ = r
     return _fin(math.sqrt(max(0.0, float(w[0]))))

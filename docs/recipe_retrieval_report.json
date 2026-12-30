@@ -242,15 +242,15 @@
       "hit": true
     }
   ],
-  "blind_family_hit_at_3": 0.8333,
-  "blind_op_hit_at_3": 0.6833,
+  "blind_family_hit_at_3": 0.85,
+  "blind_op_hit_at_3": 0.7,
   "blind_queries": [
     {
       "family": "2d",
       "query": "Measure the gap between two parallel edges of a stamped part along a scan line, with sub-pixel accuracy",
       "top_3": [
-        "Measure — perimeter of a round part from sub-pixel edges",
         "Measure — angle of a straight edge by a sub-pixel line fit",
+        "Measure — perimeter of a round part from sub-pixel edges",
         "Measure — maximal diameter of a part from its sub-pixel contour"
       ],
       "family_hit": true,
@@ -337,12 +337,12 @@
       "family": "blob",
       "query": "Count pellets on a conveyor image and separate the ones that are stuck together, then measure each one",
       "top_3": [
-        "Measure — perimeter of a round part from sub-pixel edges",
         "Inspect — count touching parts as watershed basins (one label per object)",
-        "Inspect — split touching round parts and count them (distance-transform peaks)"
+        "Inspect — split touching round parts and count them (distance-transform peaks)",
+        "Inspect — count bright particles and their total area"
       ],
-      "family_hit": false,
-      "op_hit": false
+      "family_hit": true,
+      "op_hit": true
     },
     {
       "family": "cadmap",
@@ -926,11 +926,11 @@
     },
     "blind_family_hit_at_3": {
       "before": 0.0333,
-      "after": 0.8333
+      "after": 0.85
     },
     "blind_op_hit_at_3": {
       "before": 0.0,
-      "after": 0.6833
+      "after": 0.7
     }
   },
   "inventory": [

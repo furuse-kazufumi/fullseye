@@ -39,11 +39,15 @@ version: 1.4.1  # fullseye lib version this note was generated for
 の比 = 慣性楕円の短軸/長軸)を ``np.float64`` で返す。
 
 - ``a``, ``b`` は未使用。
-- 点が 3 個未満、または ``λmax <= 1e-9``(全点一致)なら 0.0。負の固有値は 0 に clip する。
+- 点が 3 個未満、または ``λmax <= 1e-9`` なら知らせを出して 0.0。負の固有値は 0 に clip する。
+  A point set with no measurable spread triggers a warning.
 
 1 に近いほど等方(真円)、0 に近いほど細長い。楕円境界を当てはめる代数的フィットではなく点群の 2 次モーメント
 なので、点の密度の偏りや欠けた弧では軸比が変わる。楕円の傾き・中心は返さない(``orientation_xld`` /
 ``area_center_xld``)。``cv2.fitEllipse`` 版は ``elliptic_axis_xld``。楕円からの逸脱量は ``hx_dist_ellipse_contour``。
+
+There are fewer than three contour points. The legacy placeholder comes with a warning.
+輪郭点が三つ未満です。知らせを出して従来の値を返す。
 
 ## 詳しい使い方ガイド
 

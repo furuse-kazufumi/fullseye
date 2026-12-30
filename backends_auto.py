@@ -37,9 +37,10 @@ from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
 from backend_safe import is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
+from backend_safe import measurement_notice as measurement
 from lazy_scipy import ndimage, special
 import gausskern
-from region_axis import isotropic_outline
+from region_axis import binary_contour_mask, isotropic_outline
 from lazy_optional import lazy_module, module_available
 from native_filters import _try_native_filter
 import splinecoef
@@ -231,6 +232,8 @@ def _ellipse_axes(pr):
     ra = float(pr.axis_major_length) / 2.0
     rb = float(pr.axis_minor_length) / 2.0
     if _region_no_axis(pr):
+        measurement("elliptic_axis", "the region has no identifiable principal direction",
+                    "領域の主軸の向きを決められません")
         return np.array([ra, rb, np.pi / 2.0], np.float64)
     phi = float(pr.orientation + np.pi / 2.0)
     if phi > np.pi / 2.0:
@@ -1107,12 +1110,20 @@ def _region_no_axis(pr):
     return isotropic_outline(pr.image, mu[0, 0], mu[2, 0], mu[0, 2], mu[1, 1])
 
 
+def _sampled_contour_no_axis(points):
+    """Recognize symmetry in a binary outline. / 二値輪郭から主軸の有無を認識する。"""
+    mask = binary_contour_mask(points)
+    return mask is not None and bool(mask.any()) and _region_no_axis(_region_props(mask))
+
+
 def _orientation01(pr):
     """主軸の向き θ / 180。横方向は 0、主軸を区別できないときは 0.5。
 
     Principal axis angle θ / 180, with 0 for horizontal and 0.5 for an unresolved axis.
     """
     if _region_no_axis(pr):
+        measurement("orientation_region", "the region has no identifiable principal direction",
+                    "領域の主軸の向きを決められません")
         return 0.5
     v = (pr.orientation + np.pi / 2) / np.pi
     return 0.0 if v >= 1.0 else float(v)
@@ -1281,8 +1292,9 @@ def _sh_region_trans(p):
 
 
 # ---- region -> feature : shape measurements -------------------------------- #
-def _sh_region_feat(p):
+def _sh_region_feat(p, name=None):
     metric = p["metric"]
+    name = name or metric
     # 2026-08-30 (KNOWN_ISSUES #1): the "count" metric now labels with
     # 8-connectivity by default — HALCON parity (`connection` / `count_obj`
     # default to 8-connectivity, and `segment_objects` here already did). The
@@ -1310,6 +1322,7 @@ def _sh_region_feat(p):
             H, W = m.shape[:2]
             area = float(m.sum())
             if area <= 0:
+                measurement(name, "the region is empty, so it has no centroid", "領域が空で重心がありません")
                 return np.array([0.0, (H - 1) / 2.0, (W - 1) / 2.0])
             ys, xs = np.nonzero(m)
             return np.array([area, float(ys.mean()), float(xs.mean())])
@@ -1317,6 +1330,8 @@ def _sh_region_feat(p):
         if metric == "area":
             return np.float64(np.mean(m))
         if big is None:
+            if metric != "euler":
+                measurement(name, "the region is empty", "領域が空です")
             # ★3 成分を返す op は、空でも 3 成分を返す(スカラーに落ちると
             #   受け取る側の形が入力で変わる)。円の値 (1, 1, 0) を既定にする。
             if metric == "eccentricity":
@@ -1348,6 +1363,8 @@ def _sh_region_feat(p):
             # (HALCON は 0.998 のまま)。docs/hardening/halcon-named-shape-factors.md
             return np.float64(_halcon_rectangularity(big))
         if metric == "eccentricity":
+            if pr.axis_minor_length == 0:
+                measurement(name, "the region has zero moment width", "領域のモーメント短軸長がゼロです")
             return _halcon_eccentricity(pr.axis_major_length / 2.0,
                                         pr.axis_minor_length / 2.0, pr.area)
         if metric == "orientation":
@@ -2422,8 +2439,9 @@ def _ridge_band_contours(labels, count):
     return contours
 
 
-def _sh_xld(p):
+def _sh_xld(p, name=None):
     kind = p["kind"]
+    name = name or kind + "_xld"
 
     def fn(v, a, b):
         if kind == "region_boundary":
@@ -2522,6 +2540,7 @@ def _sh_xld(p):
         if kind in ("area", "circularity", "compactness", "convexity", "num_points"):
             cs = [c for c in cv["cs"] if len(c) >= 3]
             if not cs:
+                measurement(name, "the contour is empty or has fewer than three points", "輪郭が空か点が三つ未満です")
                 return np.float64(0.0)
             c = np.asarray(max(cs, key=len))
             if kind == "num_points":
@@ -2530,6 +2549,8 @@ def _sh_xld(p):
                 return np.float64(min(1.0, len(c) / 500.0))
             a2, y, x, y1, x1, y0, x0 = _polygon_terms(c)
             area = 0.5 * abs(a2)
+            if area == 0:
+                measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
             if kind == "area":
                 # ★画素で返す(2026-09-26)。HALCON の `area_center_xld` は
                 # (Area, Row, Column, PointOrder)。面積と重心を画素で返す
@@ -2564,6 +2585,7 @@ def _sh_xld(p):
             _require_dep(_HAS_CV, "cv2", "cv2.fitEllipse / cv2.moments on the contour points")
             cs = [c for c in cv["cs"] if len(c) >= 5]
             if not cs:
+                measurement(name, "the contour is empty or has fewer than five points", "輪郭が空か点が五つ未満です")
                 return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
             c = max(cs, key=len)
             if kind == "diameter":
@@ -2580,6 +2602,14 @@ def _sh_xld(p):
                     pts = xy - xy[0] if np.max(np.abs(xy)) >= 1e5 else xy.astype(np.float32)
                 d2 = ((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
                 return np.float64(float(np.sqrt(d2.max())))
+            a2, rows, cols, *_ = _polygon_terms(c)
+            if kind in ("orientation", "elliptic_axis"):
+                local = np.column_stack((rows, cols))
+                if np.linalg.matrix_rank(local - local[0]) < 2:
+                    raise ValueError(f"{name}: collinear points cannot define an ellipse")
+                sampled_no_axis = _sampled_contour_no_axis(c)
+            elif a2 == 0:
+                measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
             pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
             if kind == "rectangularity":
                 # ★HALCON は最小外接矩形ではなく**同じモーメントを持つ矩形**で測る。
@@ -2605,6 +2635,9 @@ def _sh_xld(p):
                                      "encloses no area; no ellipse is defined" % kind)
                 c20, c02, c11 = mm["mu20"] / ar, mm["mu02"] / ar, mm["mu11"] / ar
                 root = np.hypot(c20 - c02, 2.0 * c11)
+                if sampled_no_axis or root <= np.finfo(pts.dtype).eps * (c20 + c02):
+                    measurement(name, "the contour has no identifiable principal direction",
+                                "輪郭の主軸の向きを決められません")
                 phi = -0.5 * float(np.arctan2(2.0 * c11, c20 - c02))     # 画面上で反時計回り
                 if kind == "orientation":
                     return np.float64((phi / np.pi) % 1.0)
@@ -2629,6 +2662,9 @@ def _sh_xld(p):
                 l1, l2 = 0.5 * (c20 + c02 + root), 0.5 * (c20 + c02 - root)
                 return _halcon_eccentricity(2.0 * np.sqrt(max(l1, 0.0)),
                                             2.0 * np.sqrt(max(l2, 0.0)), ar)
+            if sampled_no_axis or abs(d1 - d2) <= np.finfo(pts.dtype).eps * major:
+                measurement(name, "the contour has no identifiable principal direction",
+                            "輪郭の主軸の向きを決められません")
             # ★``ang`` は**最初に返る軸**(d1 = 短軸のことが多い)の向きなので、
             #   長軸でなければ 90 度回す —— これを忘れると領域版と 90 度ずれる
             #   (30x70 の矩形で region 0 度 / xld -89.9 度、2026-09-26 に実測)。
@@ -3022,7 +3058,7 @@ SEED: list[tuple] = [
     ("gen_region_contour_xld", "contour", CON, REG, "xld", {"kind": "to_region"},
      '輪郭(点列)を画素グリッドにラスタライズしてから、``1+2*a`` 回だけ\n二値膨張して太らせ、連結した領域マスクを作る(細い線のままだと ``region``\nの {0,1} 契約上「線が繋がって見えない」ことがあるための補強)。HALCON の\n``gen_region_contour_xld``（Create a region from an XLD contour.）に相当。\n\n``a`` が膨張の反復回数(=線の太さ)を振る。``b`` は未使用。'),
     ("length_xld", "features", CON, FEA, "xld", {"kind": "length"},
-     'すべての輪郭の線分長(隣接点間のユークリッド距離)を合計した総延長。\n複数の輪郭がある場合はまとめて加算する。HALCON の ``length_xld``（Length\nof contours or polygons.）に相当。\n\n``a``, ``b`` は未使用。'),
+     'すべての輪郭の線分長(隣接点間のユークリッド距離)を合計した総延長 [px]。\n複数の輪郭がある場合はまとめて加算する。HALCON の ``length_xld``（Length\nof contours or polygons.）に相当。\n\n``a``, ``b`` は未使用。 The total length is in pixels.'),
     # ---- v11b increment: newly-enabled genuine families ------------------
     # region measurements
     ("contlength", "features", REG, FEA, "region_feat", {"metric": "perimeter"},
@@ -3286,7 +3322,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             fn = _deprecated_alias(target, name, alias_of)
         else:
             try:
-                fn = SHAPES[shape](params)
+                fn = SHAPES[shape](params, name) if shape in ("region_feat", "xld") else SHAPES[shape](params)
             except Exception:
                 dropped.append(("bad_params", name))
                 continue
@@ -3302,6 +3338,24 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         # 組み立てられるので、実装のそばに書ける docstring が存在しない。
         # 空のまま登録すると「説明なし」の op になる(tests が数えている)。
         _op.doc = (s.get("doc") or "").strip()
+        metric = params.get("metric")
+        kind = params.get("kind")
+        if shape == "region_feat" and metric not in ("area", "count", "euler"):
+            _op.doc += ("\n\n空の領域では知らせを出し、従来の代替値を返す。"
+                        " An empty region triggers a warning and returns the legacy placeholder.")
+            if metric in ("orientation", "anisometry"):
+                _op.doc += (" 主軸を区別できないときも知らせを出す。"
+                            " An unresolved principal direction also triggers a warning.")
+            if metric == "eccentricity":
+                _op.doc += " 短軸がゼロの場合も知らせを出す。 A zero minor axis also triggers a warning."
+        if shape == "xld" and out_sort in (FEATURE, "match") and kind != "length":
+            _op.doc += ("\n\n空または点数不足なら知らせを出し、従来の代替値を返す。"
+                        " An empty contour or too few points triggers a warning and returns the legacy placeholder.")
+            if kind in ("orientation", "elliptic_axis"):
+                _op.doc += (" 一直線上の点は ValueError。主軸を区別できないときは角度に知らせを添える。"
+                            " Collinear points raise ValueError. An unresolved principal direction triggers a warning.")
+            elif kind not in ("diameter", "num_points"):
+                _op.doc += " 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning."
         ops_out.append(_op)
         # Keep the implementation function before wrapping it in ``Op``.  ``Op``
         # is a public constructor contract, and callers may supply a compatible

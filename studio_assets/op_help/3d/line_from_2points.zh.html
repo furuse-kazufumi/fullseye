@@ -7,6 +7,7 @@
 <p>两点 → 直线(通过点, 单位方向)。两个坐标即可确定直线(2D/3D 通用)。</p>
 <p>返回值 <code style="color:#22d3bf">(a, u)</code>: <code style="color:#22d3bf">a</code> 为输入的第 1 个点(float 数组),<code style="color:#22d3bf">u = (b − a)/|b − a|</code>。参数为数值的 2 或 3 维向量(其他情况或维度混用则 ValueError)。<code style="color:#22d3bf">a == b</code> 时方向以零向量原样返回(不抛异常。请在调用方确认 <code style="color:#22d3bf">|u| &gt; 0</code>)。不在意坐标的排列顺序(按输入的顺序原样返回),因此 (x,y,z) 或 (z,y,x) 只要前后一致即可。</p>
 <p>后续: 将此 <code style="color:#22d3bf">(a, u)</code> 传给 <code style="color:#22d3bf">distance_point_line</code> / <code style="color:#22d3bf">distance_line_line</code> / <code style="color:#22d3bf">intersect_line_plane</code> / <code style="color:#22d3bf">angle_between_lines</code>。若要从点云取直线,用 <code style="color:#22d3bf">fit_line_3d</code>。</p>
+<p>此时会发出警告并返回原有占位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

@@ -19,7 +19,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-問い合わせ点から面までの**符号つき**距離。→ ``(N,)``。
+距離の単位は入力座標と同じ。 問い合わせ点から面までの**符号つき**距離。→ ``(N,)``。
 
 符号は面の法線から決める(外側が正)。1-D の輪郭には
 ``profileops.profile_deviation`` があるのに 3-D に相当が無かった、というのが
@@ -32,6 +32,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``k`` は符号を決めるときに使う最近傍の数。1 だと最近傍 1 点の法線に賭ける
 ことになり、雑音のある面では符号が飛ぶ。2 以上にすると距離で重みを付けた
 平均の向きで決める(距離そのものは最近傍のまま)。
+
+
+Distance is in the input coordinate units.
 
 ## 詳しい使い方ガイド
 

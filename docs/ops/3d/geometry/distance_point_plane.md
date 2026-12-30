@@ -24,7 +24,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``|(p − plane_pt)·n̂|`` を float で返す(``n`` は内部で単位化)。符号は捨てるので、面のどちら側か
 が要るなら ``(p − plane_pt) @ n̂`` を直接計算する。``p``, ``plane_pt``, ``n`` は数値の 2 または
 3 ベクトル、次元の混在は ValueError。2-D では ``n`` を直線の法線として点-直線距離になる。
-零ベクトルの ``n`` は 0 を返す。単位は入力座標の単位。
+零ベクトルの ``n`` は知らせを出して 0 を返す。単位は入力座標の単位。
+A zero normal triggers a warning and returns zero.
 用途: ``fit_plane_3d`` / ``hough_plane_3d`` の面からの高さ、``surface_form_error`` の点群版
 (残差を 1 点ずつ)。
 

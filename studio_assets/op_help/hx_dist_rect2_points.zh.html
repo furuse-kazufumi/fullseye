@@ -17,6 +17,7 @@
 <p style="margin:2px 0 2px 12px">• 点少于 3 个时为 0.0。全部点排成一条直线(宽度为 0 的矩形)时也为 0.0。</p>
 <p>该值表示“轮廓在多大程度上沿着矩形的边”: 矩形轮廓本身为 0，圆为半径的约 0.0997 倍(<code style="color:#22d3bf">1 - (4/π)·sin(π/4)</code>)，内部的点越多越大。与矩形的朝向无关(旋转不变)。HALCON 的 <code style="color:#22d3bf">dist_rectangle2_contour_points_xld</code> 以参数接收矩形并返回逐点距离，本 op 则使用拟合到 contour 自身的最小面积矩形，并把结果折叠为 1 个平均值。</p>
 <p>2026-10-11 之前，它与名称相反，不求矩形而返回“到点质心的平均距离” (即使是矩形轮廓也不为 0，正方形轮廓约为 0.57·边长/<code style="color:#22d3bf">max(H, W)</code>)。矩形本身见 <code style="color:#22d3bf">hx_smallest_rect2_xld</code> / <code style="color:#22d3bf">hx_fit_rectangle2_contour</code>，相对质心的分布见 <code style="color:#22d3bf">hx_moments_any_xld</code>。</p>
+<p>轮廓为空或点数不足时会发出警告并返回原有占位值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

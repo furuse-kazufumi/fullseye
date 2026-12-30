@@ -14,6 +14,7 @@
 <p>Berechnet für die größte Kontur <code style="color:#22d3bf">min(1, F/(π · max²))</code> aus der Fläche <code style="color:#22d3bf">F</code> (Gaußsche Trapezformel) und dem größten Abstand <code style="color:#22d3bf">max</code> vom <b>Schwerpunkt der eingeschlossenen Fläche</b> zu einem Konturpunkt (das Kontur-Gegenstück zu <code style="color:#22d3bf">circularity</code>). <b>Dieselbe Formel wie</b> HALCONs <code style="color:#22d3bf">circularity_xld</code> (Shape factor for the circularity (similarity to a circle) of contours or polygons.).</p>
 <p>★Bis 2026-09-26 war es eine andere Größe, das isoperimetrische Verhältnis <code style="color:#22d3bf">4π·Fläche/Umfang²</code>. Als Schwerpunkt dient nicht der Mittelwert der Punkte, sondern der Flächenschwerpunkt -- sonst würde er zur Seite mit dichten Punkten gezogen.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p>Eine leere Kontur oder zu wenige Punkte ergeben eine Warnung und den bisherigen Ersatzwert. Auch eine eingeschlossene Fläche von null löst eine Warnung aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -19,6 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → Spalte <code style="color:#22d3bf">min(int(b*W), W-1)</code>.</p>
 <p style="margin:2px 0 2px 12px">• 1.0, wenn die Region leer ist (im Sinne von &quot;maximaler Abstand&quot;; Achtung, das ist das Gegenteil von leer = 0 bei <code style="color:#22d3bf">hx_distance_pc</code>).</p>
 <p>0, wenn der Abfragepunkt innerhalb der Region liegt. Die Distanztransformation wird über das ganze Bild berechnet, ist für eine Abfrage von 1 Punkt also aufwendig, der Wert ist aber der exakte Pixelabstand (keine Eckpunkt-Näherung wie bei <code style="color:#22d3bf">hx_distance_pc</code>). Wenn nur die Enthaltenheit interessiert, <code style="color:#22d3bf">hx_test_region_point</code>.</p>
+<p>Eine leere Region ergibt eine Warnung und den bisherigen Ersatzwert.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">Leitfaden zur Familie gallery2d_halcon_ext</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
