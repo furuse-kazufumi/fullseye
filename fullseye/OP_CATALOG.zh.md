@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(539 例)
+### 2-D 图像/信号/几何(542 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -30,6 +30,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `line_handshake` — op: `otsu` `py -3.11 examples/line_handshake.py`
 - `xlsx_report` — op:(没有 op 笔记链接到此例) `py -3.11 examples/xlsx_report.py`
 - `typed_results_json` — op: `gaussian`, `otsu` `py -3.11 examples/typed_results_json.py`
+- `light_plan_demo` — op: `ellipse`, `light_source` `py -3.11 examples/light_plan_demo.py`
 - `poc_rough_contact_scratch` — op: `love_kernel`, `rough_contact` `py -3.11 examples/poc_rough_contact_scratch.py`
 - `precision_union_volume` — op:(没有 op 笔记链接到此例) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
@@ -485,6 +486,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `signal_filter` — op: `highpass`, `lowpass`, `poly_eval`, `poly_fit` `py -3.11 examples/signal_filter.py`
 - `signal_funct1d` — op: `abs_funct_1d`, `create_funct_1d_array`, `derivate_funct_1d`, `distance_funct_1d`, `funct_1d_to_pairs`, `get_pair_funct_1d`, `get_y_value_funct_1d`, `integrate_funct_1d`, `local_min_max_funct_1d`, `match_funct_1d_trans`, `num_points_funct_1d`, `sample_funct_1d`(另有 6 个) `py -3.11 examples/signal_funct1d.py`
 - `acoustic_condition_monitoring` — op: `angular_resample`, `apply_weighting`, `bearing_defect_frequencies`, `cepstrum`, `coherence`, `envelope_spectrum`, `equivalent_level`, `gcc_delay`, `istft`, `octave_bands`, `octave_spectrum`, `order_spectrum`(另有 10 个) `py -3.11 examples/acoustic_condition_monitoring.py`
+- `machine_sound_changes` — op: `ae_band_power`, `calibrate_sound_pressure`, `resample`, `signal_level_intervals` `py -3.11 examples/machine_sound_changes.py`
 - `poc_rail_corrugation` — op: `octave_bands`, `octave_spectrum` `py -3.11 examples/poc_rail_corrugation.py`
 - `poc_web_roll_periodicity` — op: `cepstrum`, `find_peaks`, `local_min_max_funct_1d`, `median`, `peak_subbin`, `point_spectrum`, `smooth_funct_1d_gauss`, `spectrum` `py -3.11 examples/poc_web_roll_periodicity.py`
 
@@ -523,6 +525,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `gallery_math_stats_linalg` — op: `hist_distance`, `mat_cholesky`, `mat_eig`, `mat_expm`, `mat_logm`, `mat_lu`, `stat_chi2_gof`, `stat_ks_test`, `stat_ttest_paired` `py -3.11 examples/gallery_math_stats_linalg.py`
 - `gallery_math_numerics_filters` — op: `bessel`, `gauss_cubature`, `n_sources_mdl`, `nurbs_surface`, `tf_bilinear`, `wavelet_filters` `py -3.11 examples/gallery_math_numerics_filters.py`
 - `gallery_oned_audio_funct` — op: `compose_funct_1d`, `negate_funct_1d`, `read_audio`, `signal_features`, `transform_funct_1d`, `zero_crossing_rate` `py -3.11 examples/gallery_oned_audio_funct.py`
+- `inspect_stereo_wav` — op: `read_wav_channels`, `spectrogram_calibrated` `py -3.11 examples/inspect_stereo_wav.py`
 - `gallery_seg_measures` — op: `chan_vese_energy`, `lens_area`, `max_tree`, `seg_confusion_table`, `seg_hausdorff`, `seg_mean_surface_distance`, `voronoi_cells` `py -3.11 examples/gallery_seg_measures.py`
 - `gallery_conngraph_closed_forms` — op: `graph_adjacency_image`, `graph_betweenness`, `graph_binarize`, `graph_clustering_coefficient`, `graph_components`, `graph_edges_as_lines`, `graph_laplacian_spectrum`, `graph_layout_spectral`, `graph_modularity`, `graph_motif_count` `py -3.11 examples/gallery_conngraph_closed_forms.py`
 - `gallery_illusion_invariants` — op: `illusion_checker_shadow`, `illusion_fraser_spiral`, `illusion_hermann_grid`, `illusion_kanizsa`, `illusion_ponzo`, `illusion_scintillating_grid`, `illusion_simultaneous_contrast`, `perpetual_harmonograph`, `perpetual_langtons_ant` `py -3.11 examples/gallery_illusion_invariants.py`
@@ -920,9 +923,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4080 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 966 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 28 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 797 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 6 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 14 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 52 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 19 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (966 ops / 49 categories)
 
@@ -2871,7 +2874,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `illumination_train` `无输入 → table` GPU: 无 — 以近轴方式排布显微镜照明系统(``kohler`` 或 ``critical``)(``table``)。 · 示例: `poc_spectrometer_illumination`
 - `illumination_uniformity` `image2d → table` GPU: 无 — 辐照度图的均匀性指标(``table``)。 · 示例: `illumination_design_demo`
 - `irradiance_map` `table → image2d` GPU: 无 — 零件平面上的辐照度(``image2d``,单位为 intensity / mm²)。 · 示例: `illumination_design_demo`
-- `light_source` `无输入 → table` GPU: 无 — 标准机器视觉照明族的发光点集合(``table``)。 · 示例: `illumination_design_demo`, `poc_pocket_interreflection`, `poc_pod_lighting`, `virtual_machine_vision`
+- `light_source` `无输入 → table` GPU: 无 — 标准机器视觉照明族的发光点集合(``table``)。 · 示例: `illumination_design_demo`, `light_plan_demo`, `poc_pocket_interreflection`, `poc_pod_lighting`, `virtual_machine_vision`
 - `lighting_sweep` `无输入 → pairs` GPU: 无 — 缺陷对比度随环形照明仰角的变化(``pairs``)。 · 示例: `illumination_design_demo`
 - `solid_angle_boundaries` `table → table` GPU: 无 — 光滑镜面小面明暗切换倾角的闭式边界(``table``)。 · 示例: `poc_illumination_cone_vs_na`
 - `solid_angle_brightness` `table → table` GPU: 无 — 光滑或粗糙镜面小面的亮度随其倾角的变化(``table``)。 · 示例: `poc_illumination_cone_vs_na`
@@ -3528,7 +3531,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### rangedoppler / simulate (1)
 - `fmcw_beat_simulate` `无输入 → beatcube` GPU: 无 — 为已知目标合成复数 ``(A, C, S)`` 拍频立方体。 · 示例: `fmcw_range_doppler`
 
-### acoustics (27 ops / 7 categories)
+### acoustics (28 ops / 7 categories)
 
 #### acoustics / bearing (4)
 - `bearing_defect_frequencies` `无输入 → table` GPU: 无 — 由几何求滚动轴承的四个特征频率。 · 示例: `acoustic_condition_monitoring`, `poc_bearing_diagnosis`, `poc_machine_condition_fusion`
@@ -3541,8 +3544,9 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `gcc_delay` `signal × signal → measurement` GPU: 无 — 用广义互相关(GCC)测量 2 个通道的**到达时间差**。→ ``(delay, table)``。 · 示例: `acoustic_condition_monitoring`
 - `transfer_function` `signal × signal → table` GPU: 无 — 以 ``x`` 为输入、``y`` 为输出估计 ``H(f)``,并给出相干。 · 示例: `acoustic_condition_monitoring`, `poc_leak_localization`
 
-#### acoustics / level (6)
+#### acoustics / level (7)
 - `apply_weighting` `signal → signal` GPU: 有(许可列表) — 对信号施加 A / C / Z 频率计权,零相位。 · 示例: `acoustic_condition_monitoring`
+- `calibrate_sound_pressure` `signal × signal → table` GPU: 无 — 验证校准音后将录音样本换算为帕斯卡。 · 示例: `machine_sound_changes`
 - `equivalent_level` `signal → measurement` GPU: 无 — 记录的能量等效级,以 ``ref`` 为基准的 dB。 · 示例: `acoustic_condition_monitoring`
 - `octave_bands` `无输入 → table` GPU: 无 — 由定义的构造给出 1/N 倍频程的中心频率与带边。 · 示例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
 - `octave_spectrum` `signal → table` GPU: 无 — 按 Parseval 在 1/N 倍频程带内求和的 dB 带级。 · 示例: `acoustic_condition_monitoring`, `poc_rail_corrugation`
@@ -4139,7 +4143,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `spoon_tilt_dispense` `scalar × scalar × scalar × scalar → table` GPU: 无 — 倾角 θ 下洒出的粉体比例(与 :func:`spoon_tilt_critical` 相同的 2 维模型，严格的 ``tan(φ − θ)``)。 · 示例: `poc_granular_heap_repose`
 
 #### drive / grind (13)
-- `ae_band_power` `signal × scalar → table` GPU: 无 — 以 2 种方式计算 AE 的频带功率(一种按公开分析代码的定义，另一种用 ``acoustics.stft`` 的密度谱)。 · 示例: `poc_powder_grinding_ae`
+- `ae_band_power` `signal × scalar → table` GPU: 无 — 以 2 种方式计算 AE 的频带功率(一种按公开分析代码的定义，另一种用 ``acoustics.stft`` 的密度谱)。 · 示例: `machine_sound_changes`, `poc_powder_grinding_ae`
 - `ae_read_csv` `any → signal` GPU: 无 — 将 AE 的原始 CSV(表头 ``header_lines`` 行 + 每 1 行 1 个样本的 ADC 值)转换为电压 [V] 信号。 · 示例: `poc_powder_grinding_ae`
 - `ae_size_correspondence` `signal × signal → table` GPU: 无 — AE 频带功率与 D50 的对应关系(单调性、相关性、log–log 斜率 α，``P ∝ D50^α``)。 · 示例: `poc_powder_grinding_ae`
 - `breakage_first_order_fit` `signal × signal → table` GPU: 无 — 拟合一阶破碎速率 ``w(t) = w₀ exp(−S t)``(Deniz 2004 的式 (2)，出处 Austin)。 · 示例: `poc_powder_grinding_ae`
@@ -5148,7 +5152,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### annotate / shape (4)
 - `arc` `image2d → image2d` GPU: 有(许可列表) — 圆弧。角度以度计,**从屏幕 x 轴顺时针**(因为 row 朝下)。 · 示例: `annotate_gallery`, `poc_mixed_case_depalletizing`, `poc_optics_drawings`, `poc_plenoptic_camera`, `poc_polish_wipe_measure`, `poc_real_walnut_cbct`, `poc_weld_radiograph_porosity`
-- `ellipse` `image2d → image2d` GPU: 无 — 椭圆(用 ``angle_deg`` 旋转,``fill=True`` 时填充)。 · 示例: `annotate_gallery`, `poc_camera_calibration`, `poc_compendial_particle_microscopy`, `poc_dimensional_inspection`, `poc_driving_crossing`, `poc_driving_lateral`, `poc_driving_pass`, `poc_dual_energy_xray`, `poc_interferometry_step`, `poc_machine_condition_fusion`, `poc_mixed_case_depalletizing`, `poc_peg_insertion_tactile`, `poc_polarization_specular`, `poc_public_camera_heading_real`, `poc_real_bg_kalman_tracking`, `poc_real_chessboard_undistort`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_real_stereo_multiscanline`, `poc_real_tless_6dof`, `shape_match_deform_inspect`
+- `ellipse` `image2d → image2d` GPU: 无 — 椭圆(用 ``angle_deg`` 旋转,``fill=True`` 时填充)。 · 示例: `annotate_gallery`, `light_plan_demo`, `poc_camera_calibration`, `poc_compendial_particle_microscopy`, `poc_dimensional_inspection`, `poc_driving_crossing`, `poc_driving_lateral`, `poc_driving_pass`, `poc_dual_energy_xray`, `poc_interferometry_step`, `poc_machine_condition_fusion`, `poc_mixed_case_depalletizing`, `poc_peg_insertion_tactile`, `poc_polarization_specular`, `poc_public_camera_heading_real`, `poc_real_bg_kalman_tracking`, `poc_real_chessboard_undistort`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_real_stereo_multiscanline`, `poc_real_tless_6dof`, `shape_match_deform_inspect`
 - `filled_polygon` `image2d × pairs → image2d` GPU: 有(许可列表) — 多边形填充(奇偶交叉规则 —— :mod:`imagedraw` 只画轮廓)。 · 示例: `annotate_gallery`, `poc_driving_decisions`
 - `rounded_rect` `image2d → image2d` GPU: 有(许可列表) — 圆角矩形(``fill=True`` 时填充)。用作衬底或外框。 · 示例: `annotate_gallery`, `poc_machine_condition_fusion`
 
@@ -5643,7 +5647,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `measure_with` `metrics × image2d × image2d → metrics` GPU: 无 — **在与上一次完全相同的条件下**测量另一组。 · 示例: `image_quality_metrics`
 - `metrics_table` `metrics → table` GPU: 无 — 把报告整理成 ``(名称, 数值)`` 的表 —— 描述测量条件的行**必定一并列出**。 · 示例: `image_quality_metrics`
 
-### oned (49 ops / 4 categories)
+### oned (52 ops / 4 categories)
 
 剖面/信号的 1-D op。来源是 2-D 的 measure1d、3-D 的 probe 以及音频/传感器序列(dsp)—— 用 funct1d/dsp 加工取出的 (x, y) 序列并进行测量。
 
@@ -5672,9 +5676,10 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `y_range_funct_1d` (halcon: `y_range_funct_1d`) `signal → pairs` GPU: 无 — 值域 ``(min(y), max(y))``(HALCON ``y_range_funct_1d``)。 · 示例: `signal_funct1d`
 - `zero_crossings_funct_1d` (halcon: `zero_crossings_funct_1d`) `signal → indices` GPU: 无 — 函数改变符号处的索引(HALCON ``zero_crossings_funct_1d``)。 · 示例: `signal_funct1d`
 
-#### oned / io (3)
+#### oned / io (4)
 - `read_audio` `file → signal` GPU: 无 — 读取任意音频格式 -> ``(x, rate)``。可用时使用 ``soundfile``(mp3/flac/ogg/…)，否则回退到标准库的 WAV 读取器。 · 示例: `gallery_oned_audio_funct`
 - `read_wav` `file → signal` GPU: 无 — 读取 WAV 文件(标准库) -> ``(x float64 [-1,1], rate)``。多声道取平均为单声道。支持 8/16/32-bit PCM。 · 示例: `genspark_external_review`
+- `read_wav_channels` `file → table` GPU: 无 — 打开立体声或多声道 WAV 录音，分别保留每个声道的有符号波形。 · 示例: `inspect_stereo_wav`
 - `write_wav` `signal → file` GPU: 无 — 把 float ``[-1,1]`` 单声道信号写成 16-bit PCM WAV(标准库)。非有限样本会抛出异常(否则会变成损坏的 PCM)。 · 示例: `genspark_external_review`
 
 #### oned / matched (7)
@@ -5686,7 +5691,7 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `psd_welch` `signal → pairs` GPU: 有(许可列表) — Welch 法单边功率谱密度，以 pairs（频率 [Hz]，S [1/Hz]）返回。 · 示例: `poc_gw_detector_pseudo_simulation`
 - `whiten_by_psd` `signal × pairs → signal` GPU: 有(许可列表) — 用噪声 PSD 做白化（x_w = irfft(rfft(x)·√(2Δt/S(f)))）。 · 示例: `poc_gw_detector_pseudo_simulation`
 
-#### oned / signal (16)
+#### oned / signal (18)
 - `bandpass` `signal → signal` GPU: 无 — *low* 与 *high* Hz 之间的巴特沃斯带通。两端都必须在 ``(0, rate/2)`` 之内；长度约定与 :func:`lowpass` 相同。 · 示例: `poc_gw_detector_pseudo_simulation`, `poc_leak_localization`
 - `companding_mu_law` `signal → signal` GPU: 无 — μ 律压扩 —— 把 G.711 的曲线用于任意一维信号。 · 示例: `gallery2d_gray_arith`
 - `envelope` `signal → signal` GPU: 有(许可列表) — 经解析(希尔伯特)信号求振幅包络——敲击/冲击/声发射猝发的形状。 · 示例: `coherence_scanning`, `poc_beam_modal_video`
@@ -5697,10 +5702,12 @@ _共 4076 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `peak_subbin` `signal × indices → signal` GPU: 无 — 样本**之间**的峰位置——过 3 点拟合曲线的顶点。 · 示例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: 无 — **事件位置**的周期图——缺陷、冲击、计数、到达。 · 示例: `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `quantize` `signal → signal` GPU: 无 — 给出误差模型的标量量化器(可选抖动)。 · 示例: `arm_carries_bar`, `arm_picks_box`, `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
-- `resample` `signal → signal` GPU: 有(许可列表) — 把信号重采样到 *new_rate*(傅里叶法)。 · 示例: `poc_driving_school`
+- `resample` `signal → signal` GPU: 有(许可列表) — 把信号重采样到 *new_rate*(傅里叶法)。 · 示例: `machine_sound_changes`, `poc_driving_school`
 - `rms` `signal → measurement` GPU: 无 — RMS 电平。对整个信号为标量；给定 *frame* 时为逐帧数组(随时间变化的振动/能量包络)。 · 示例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: 无 — 用于异常检测的紧凑声学/振动特征向量：``rms``、``peak``、``crest_factor``、``zcr``、``spectral_centroid``(Hz)、``peak_freq``(Hz)、``bandwidth``(Hz)。全部有限——含 NaN / Inf 的样本会抛出 ``ValueError``，而不是产生 NaN 特征(自 2026-10-12 起空信号亦然；此前返回零)。 · 示例: `gallery_oned_audio_funct`
+- `signal_level_intervals` `pairs → table` GPU: 无 — 查找采样电平低于下限或高于上限的时间区间。 · 示例: `machine_sound_changes`
 - `spectrogram` `signal → image2d` GPU: 无 — STFT 幅度谱图 -> ``(freqs, times, S)``，``S`` 的形状为 ``(n_freqs, n_frames)``。加汉宁窗；*hop* 默认为 ``win//2``。 · 示例: `acoustic_condition_monitoring`, `poc_emva1288_sensor`, `poc_gw_detector_pseudo_simulation`
+- `spectrogram_calibrated` `table → table` GPU: 无 — 测量 WAV 单个声道中各个频率的振幅如何随时间变化。 · 示例: `inspect_stereo_wav`
 - `spectrum` `signal → pairs` GPU: 有(许可列表) — 原始单边幅度谱 -> ``(freqs, magnitude)``(``np.fft.rfft``)。 · 示例: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: 无 — 相邻样本中符号改变的比例——廉价的音高/噪声程度线索。 · 示例: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 

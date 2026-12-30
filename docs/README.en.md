@@ -115,7 +115,7 @@ The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebu
 | `validated-public-real-data` | an example on public measured data runs in a gate | 9 |
 | `validated-hardware` | validated on hardware (only from accepted external reports) | 0 |
 
-Of 548 examples, 543 are actually run by a gate.
+Of 551 examples, 546 are actually run by a gate.
 
 ### Operator counts by version
 
@@ -566,11 +566,11 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 ## Find an operator
 
-**4,076 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
+**4,080 per-operator notes** (call form, type contract, HALCON counterpart, references, provenance) and **73 family guides**. Entry points by dimension:
 
-**Measured coverage**: evolvable ops 949/949, typed ledger 3104/3104, one-line facade `fullseye.<name>` 872/1777 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
+**Measured coverage**: evolvable ops 949/949, typed ledger 3108/3108, one-line facade `fullseye.<name>` 876/1787 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 4076 notes, **3982** link at least one runnable example (94 have none) and **3886** have a usage section of 120+ characters (190 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4076.
+**Measured substance**: of 4080 notes, **3986** link at least one runnable example (94 have none) and **3890** have a usage section of 120+ characters (190 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4080.
 
 | dimension | ops | entry |
 |---|---:|---|
@@ -889,9 +889,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## Document map — all 372
+## Document map — all 373
 
-The complete map, so that **no document is unreachable from this index** (the 4,076 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
+The complete map, so that **no document is unreachable from this index** (the 4,080 per-op notes and 73 family guides under `docs/ops/` are reached from the operator section above; articles from [articles/](articles/README.md)). One unreachable file fails `tests/test_docs_index_reachable.py`. **Most bodies are in Japanese.**
 
 **Getting started**(13)
 
@@ -1034,7 +1034,7 @@ The complete map, so that **no document is unreachable from this index** (the 4,
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(286)
+**Other**(287)
 
 | document | what it covers |
 |---|---|
@@ -1139,6 +1139,7 @@ The complete map, so that **no document is unreachable from this index** (the 4,
 | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | Windows troubleshooting → [`TROUBLESHOOTING.en.md`](TROUBLESHOOTING.en.md) · original _(ja)_ |
 | [`TYPE_CONNECTIVITY.md`](TYPE_CONNECTIVITY.md) | 型のつながり ―― 全型の役割と処置 _(ja)_ |
 | [`UNIFIED_API_REQUIREMENTS.en.md`](UNIFIED_API_REQUIREMENTS.en.md) | Fullseye Unified Interface — Requirements Specification (v0.1, 2026-08-18) |
+| [`UPGRADE_2_0.md`](UPGRADE_2_0.md) | What changes in 2.0.0 |
 | [`VALIDATION_CONTRIBUTING.en.md`](VALIDATION_CONTRIBUTING.en.md) | Reporting validation on real hardware or real data |
 | [`VIEWER_PROTOCOL.md`](VIEWER_PROTOCOL.md) | How one talks to the result windows |
 | [`WINDOW_KINDS.md`](WINDOW_KINDS.md) | The kinds of windows, and how to add one |

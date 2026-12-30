@@ -88,7 +88,7 @@ not 2 or 10, non-positive or non-finite ``f_min`` / ``f_max``,
 
 ## 同カテゴリ(`level`)
 
-[octave_spectrum](octave_spectrum.md) · [weighting_response](weighting_response.md) · [apply_weighting](apply_weighting.md) · [equivalent_level](equivalent_level.md) · [percentile_level](percentile_level.md)
+[octave_spectrum](octave_spectrum.md) · [weighting_response](weighting_response.md) · [apply_weighting](apply_weighting.md) · [equivalent_level](equivalent_level.md) · [calibrate_sound_pressure](calibrate_sound_pressure.md) · [percentile_level](percentile_level.md)
 
 ---
 *Provenance: acoustics.py — ACOUSTICS operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

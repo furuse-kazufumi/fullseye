@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4076, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4080, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -323,6 +323,7 @@
 {"name":"cad_surface_to_pixel","status":"not_in_registry","in_sort":"mesh × points","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"cad_visible_faces","status":"not_in_registry","in_sort":"mesh","out_sort":"indices","reason":"not executable by fullseye.apply"},
 {"name":"calib_pack_load","status":"not_in_registry","in_sort":"text × scalar × scalar","out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"calibrate_sound_pressure","status":"not_in_registry","in_sort":"signal × signal","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"calibration_error_map","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"calibration_next_pose","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"calibration_uncertainty_map","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -2688,6 +2689,7 @@
 {"name":"read_glass_catalog_agf","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"read_symbols_zxing","status":"not_in_registry","in_sort":"image","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"read_wav","status":"not_in_registry","in_sort":"file","out_sort":"signal","reason":"not executable by fullseye.apply"},
+{"name":"read_wav_channels","status":"not_in_registry","in_sort":"file","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"rear_axle_path","status":"not_in_registry","in_sort":"any","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"reconstruct","status":"not_in_registry","in_sort":"efdmodel","out_sort":"pairs","reason":"not executable by fullseye.apply"},
 {"name":"reconstruct_surface_stereo","status":"not_in_registry","in_sort":"image","out_sort":"points","reason":"not executable by fullseye.apply"},
@@ -3016,6 +3018,7 @@
 {"name":"sign_params","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"signal_features","status":"not_in_registry","in_sort":"signal","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"signal_jp_mesh","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
+{"name":"signal_level_intervals","status":"not_in_registry","in_sort":"pairs","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"signal_phase_plan","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"signal_state","status":"not_in_registry","in_sort":"table","out_sort":"any","reason":"not executable by fullseye.apply"},
 {"name":"signal_to_img","status":"ok","in_sort":"signal","out_sort":"image","probe_input":"op_probe.sample_input('signal', structured=True)"},
@@ -3176,6 +3179,7 @@
 {"name":"spectral_slope","status":"not_in_registry","in_sort":"image","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"spectral_stats","status":"not_in_registry","in_sort":"pairs","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"spectrogram","status":"not_in_registry","in_sort":"signal","out_sort":"image","reason":"not executable by fullseye.apply"},
+{"name":"spectrogram_calibrated","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"spectrometer_bandpass","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"spectrometer_slit_image","status":"not_in_registry","in_sort":"table","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"spectrometer_spectrum","status":"not_in_registry","in_sort":"table × pairs","out_sort":"pairs","reason":"not executable by fullseye.apply"},

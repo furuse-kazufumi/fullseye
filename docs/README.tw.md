@@ -115,7 +115,7 @@ lang: zh-Hant
 | `validated-public-real-data` | 使用公開實測資料的範例在檢查中實際執行 | 9 |
 | `validated-hardware` | 已在實機上驗證(僅在接受外部報告時) | 0 |
 
-548 個範例中,檢查實際執行的有 543 個。
+551 個範例中,檢查實際執行的有 546 個。
 
 ### 各版本的運算子數
 
@@ -566,11 +566,11 @@ lang: zh-Hant
 
 ## 尋找運算子
 
-共有 **4,076 篇運算子說明**(呼叫方式、型別契約、HALCON 對應、參考文獻、來源)與 **73 篇族群指南**。依維度的入口:
+共有 **4,080 篇運算子說明**(呼叫方式、型別契約、HALCON 對應、參考文獻、來源)與 **73 篇族群指南**。依維度的入口:
 
-**實測涵蓋**: 演化運算子 949/949、型別台帳 3104/3104、單行門面 `fullseye.<名稱>` 872/1777 —— **門面側僅涵蓋一半**。
+**實測涵蓋**: 演化運算子 949/949、型別台帳 3108/3108、單行門面 `fullseye.<名稱>` 876/1787 —— **門面側僅涵蓋一半**。
 
-**內容實測**: 4076 篇中，附有可執行範例的 **3982** 篇(94 篇沒有)，用法說明 120 字以上的 **3886** 篇(190 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4076 篇全有。
+**內容實測**: 4080 篇中，附有可執行範例的 **3986** 篇(94 篇沒有)，用法說明 120 字以上的 **3890** 篇(190 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4080 篇全有。
 
 | 維度 | 運算子數 | 入口 |
 |---|---:|---|
@@ -858,9 +858,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文件地圖 — 共 372 篇
+## 文件地圖 — 共 373 篇
 
-完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 4,076 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
+完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 4,080 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
 
 **Getting started**(13)
 
@@ -1003,7 +1003,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(286)
+**Other**(287)
 
 | 文件 | 內容 |
 |---|---|
@@ -1108,6 +1108,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md) | Windows troubleshooting → [`TROUBLESHOOTING.en.md`](TROUBLESHOOTING.en.md) · 原文 _(ja)_ |
 | [`TYPE_CONNECTIVITY.md`](TYPE_CONNECTIVITY.md) | 型のつながり ―― 全型の役割と処置 _(ja)_ |
 | [`UNIFIED_API_REQUIREMENTS.en.md`](UNIFIED_API_REQUIREMENTS.en.md) | Fullseye Unified Interface — Requirements Specification (v0.1, 2026-08-18) |
+| [`UPGRADE_2_0.md`](UPGRADE_2_0.md) | What changes in 2.0.0 |
 | [`VALIDATION_CONTRIBUTING.en.md`](VALIDATION_CONTRIBUTING.en.md) | Reporting validation on real hardware or real data |
 | [`VIEWER_PROTOCOL.md`](VIEWER_PROTOCOL.md) | How one talks to the result windows |
 | [`WINDOW_KINDS.md`](WINDOW_KINDS.md) | The kinds of windows, and how to add one |

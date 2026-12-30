@@ -1,8 +1,8 @@
 {
- "n_ops": 4070,
+ "n_ops": 4074,
  "tiers": {
   "color": 12,
-  "ledger": 3104,
+  "ledger": 3108,
   "nary": 17,
   "registry": 937
  },
@@ -4060,6 +4060,21 @@
     "scalar"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "calibrate_sound_pressure",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "table",
+   "category": "level",
+   "tier": "ledger",
+   "ledger": "opsacoustics",
+   "dim": "acoustics",
+   "in_sorts": [
+    "signal",
+    "signal"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "calibration_error_map",
@@ -31171,6 +31186,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "read_wav_channels",
+   "halcon": "",
+   "in_sort": "file",
+   "out_sort": "table",
+   "category": "io",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "file"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "rear_axle_path",
    "halcon": "",
    "in_sort": "any",
@@ -35175,6 +35204,20 @@
    "gpu_tier": "none"
   },
   {
+   "name": "signal_level_intervals",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "signal",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "pairs"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "signal_phase_plan",
    "halcon": "",
    "in_sort": null,
@@ -36498,6 +36541,20 @@
     "signal"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "spectrogram_calibrated",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "signal",
+   "tier": "ledger",
+   "ledger": "ops1d",
+   "dim": "oned",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "spectrometer_bandpass",

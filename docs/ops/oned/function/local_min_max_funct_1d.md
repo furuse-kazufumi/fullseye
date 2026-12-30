@@ -51,7 +51,7 @@ Empty input (``y`` with 0 elements) returns an empty result (reason: a 1-D funct
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[spectrogram_calibrated](../signal/spectrogram_calibrated.md)
 
 ## 同カテゴリ(`function`)
 

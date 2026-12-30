@@ -86,7 +86,7 @@ negative), ``rate <= 0``.
 
 ## 同カテゴリ(`level`)
 
-[octave_bands](octave_bands.md) · [octave_spectrum](octave_spectrum.md) · [weighting_response](weighting_response.md) · [apply_weighting](apply_weighting.md) · [percentile_level](percentile_level.md)
+[octave_bands](octave_bands.md) · [octave_spectrum](octave_spectrum.md) · [weighting_response](weighting_response.md) · [apply_weighting](apply_weighting.md) · [calibrate_sound_pressure](calibrate_sound_pressure.md) · [percentile_level](percentile_level.md)
 
 ---
 *Provenance: acoustics.py — ACOUSTICS operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

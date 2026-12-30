@@ -2,9 +2,9 @@
   "method": "minimal tools schema plus only LLM-visible content[].text from find_ops(limit=7, typed), plan(k=7), and cards; UTF-8 JSON bytes/4; structuredContent excluded",
   "scope": "Counts discovery through planning/cards only; execution and answer-correctness evaluation are excluded.",
   "tool_profiles": {
-    "full_tokens": 8191,
+    "full_tokens": 8441,
     "minimal_tokens": 1499,
-    "full_tools": 28,
+    "full_tools": 29,
     "minimal_tools": 13
   },
   "target_tokens": 2800,
@@ -12,8 +12,8 @@
     {
       "task": "surface dent from reflected fringes",
       "tool_schema_tokens": 1499,
-      "response_tokens": 649,
-      "total_tokens": 2148,
+      "response_tokens": 672,
+      "total_tokens": 2171,
       "planned": true,
       "expected": "deflectometry_phase_to_slope",
       "expected_rank": 1,
@@ -83,5 +83,5 @@
     }
   ],
   "recall_at_7": 1.0,
-  "max_tokens": 2148
+  "max_tokens": 2171
 }

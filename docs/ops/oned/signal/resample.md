@@ -5,7 +5,7 @@ category: signal
 in: signal
 out: signal
 gpu: あり(許可リスト)
-examples: [poc_driving_school]
+examples: [machine_sound_changes, poc_driving_school]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.4.1  # fullseye lib version this note was generated for
@@ -37,6 +37,7 @@ The record is treated as periodic, so its two ends influence each other.
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [machine_sound_changes](../../../../examples/machine_sound_changes.py) — `py -3.11 examples/machine_sound_changes.py`
 - [poc_driving_school](../../../../examples/poc_driving_school.py) — `py -3.11 examples/poc_driving_school.py`
 
 ## 型が繋がる次の op(`signal` を入力に取れる)

@@ -5,7 +5,7 @@ category: grind
 in: signal × scalar
 out: table
 gpu: なし
-examples: [poc_powder_grinding_ae]
+examples: [machine_sound_changes, poc_powder_grinding_ae]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.4.1  # fullseye lib version this note was generated for
@@ -35,6 +35,7 @@ AE の帯域電力を 2 通りで出す(一方は公開の解析コードの定�
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [machine_sound_changes](../../../../examples/machine_sound_changes.py) — `py -3.11 examples/machine_sound_changes.py`
 - [poc_powder_grinding_ae](../../../../examples/poc_powder_grinding_ae.py) — `py -3.11 examples/poc_powder_grinding_ae.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

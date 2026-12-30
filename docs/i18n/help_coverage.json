@@ -2,57 +2,57 @@
  "_": "Studio op ヘルプの多言語被覆(生成物 —— tools/opdocs.py coverage が書く)。frame_strings = 枠の対訳表の訳済み件数(枠は全言語そろっている)、languages.* = 本文側の実測(要約が訳されているか・かなの残る頁)。tests/test_help_rendering.py が後退(訳済み比率の低下・未訳の増加)を落とす。",
  "languages": {
   "ja": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_ja_summary_of_english_source": 1072
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_ja_summary_of_english_source": 1076
   },
   "en": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_with_kana": 564,
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_with_kana": 568,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8615
+   "kana_free_share": 0.8607
   },
   "zh": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_with_kana": 566,
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_with_kana": 570,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.861
+   "kana_free_share": 0.8602
   },
   "tw": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_with_kana": 566,
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_with_kana": 570,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.861
+   "kana_free_share": 0.8602
   },
   "ko": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_with_kana": 566,
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_with_kana": 570,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.861
+   "kana_free_share": 0.8602
   },
   "de": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_with_kana": 566,
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_with_kana": 570,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.861
+   "kana_free_share": 0.8602
   },
   "hi": {
-   "pages": 4073,
-   "pages_with_example": 3979,
-   "pages_with_kana": 566,
+   "pages": 4077,
+   "pages_with_example": 3983,
+   "pages_with_kana": 570,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.861
+   "kana_free_share": 0.8602
   }
  },
  "frame_strings": {
