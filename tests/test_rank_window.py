@@ -122,7 +122,7 @@ def test_window_kernels_match_reference_across_strips_and_tiles(backend):
                 ranks = (count // 5, min(count * 4 // 5, count - 2))
                 result = rank_window.select(
                     image, (h, w), ranks, mode=mode, spans=spans, native=native,
-                    native_only=native is not None, allow_native=False,
+                    native_only=native is not None, compiled=False,
                 )
                 assert result is not None
                 for rank, got in zip(ranks, result.images, strict=True):

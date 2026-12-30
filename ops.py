@@ -278,7 +278,7 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
         else:
             selected = ndimage.median_filter(byte_samples, size=k, mode=mode)
         return np.divide(selected, 255.0, dtype=np.float64)
-    return rank_window.median_filter(v, k, mode=mode, allow_native=False)
+    return rank_window.median_filter(v, k, mode=mode, compiled=False)
 
 
 _BYTE_UNIT = byte_table(lambda values: np.divide(values, 255.0, dtype=np.float64))

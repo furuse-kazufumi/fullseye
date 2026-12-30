@@ -199,7 +199,7 @@ def _choose(shape, size, dtype, ranks, spans, native, native_only):
 
 
 def select(image, size, ranks, *, mode="reflect", spans=None, native=None,
-           native_only=False, allow_native=True):
+           native_only=False, compiled=True):
     """Return selected ranks or None to use the reference / 順位画像を返す。対象外なら既存実装を使う。
 
     Only finite float32/float64 images without negative zero are eligible.
@@ -207,7 +207,7 @@ def select(image, size, ranks, *, mode="reflect", spans=None, native=None,
     """
     if type(image) is not np.ndarray or image.ndim != 2 or mode not in _PAD:
         return None
-    if native is None and allow_native and image.size >= 4096 and image.dtype == np.dtype("float64"):
+    if native is None and compiled and image.size >= 4096 and image.dtype == np.dtype("float64"):
         backend = os.environ.get("FULLSEYE_FILTERS_BACKEND", "auto").strip().lower()
         if backend in {"auto", "native"}:
             native = _native_module()
@@ -250,11 +250,11 @@ def select(image, size, ranks, *, mode="reflect", spans=None, native=None,
     return Selection(values, route)
 
 
-def median_filter(image, size, *, mode="reflect", allow_native=True):
+def median_filter(image, size, *, mode="reflect", compiled=True):
     """Rectangular median with the original SciPy fallback / 矩形中央値と従来の SciPy 経路。"""
     window = (size, size) if isinstance(size, int) else size
     selected = select(image, window, (window[0] * window[1] // 2,), mode=mode,
-                      allow_native=allow_native)
+                      compiled=compiled)
     return ndimage.median_filter(image, size=size, mode=mode) if selected is None else selected.images[0]
 
 

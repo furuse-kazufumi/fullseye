@@ -490,7 +490,11 @@ def test_round3_type_truth_uses_aliases_and_one_parameter_schema():
     registry_edges=[e for e in graph["edges"] if e.get("executor",{}).get("kind")=="registry"]
     assert python_edges and registry_edges
     assert [e["op"] for e in python_edges if "parameters" in e or "parameter_schema" not in e] == []
-    assert [e["op"] for e in registry_edges if "parameter_schema" in e or "parameters" not in e] == []
+    assert [e["op"] for e in registry_edges if "parameters" not in e] == []
+    # 1.4.3: a registry op keeps its knobs in "parameters"; a schema stands beside them only for its named options.
+    from operator_options import schema
+    named = {e["op"]: list(schema(e["op"]).values()) for e in registry_edges if schema(e["op"])}
+    assert {e["op"]: e["parameter_schema"] for e in registry_edges if "parameter_schema" in e} == json.loads(json.dumps(named))
     shapes=load("OP_SHAPES.json")
     forms={r["input_form"]:r["input_sort"] for r in shapes["shapes"]}
     assert len({forms[x] for x in ("same_view_bundle","different_views","reference_target","time_series")}) == 3

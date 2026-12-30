@@ -5767,7 +5767,7 @@ def _image_view_class(QtWidgets, QtGui, QtCore):
                 ERROR_HOOK(self, "Could not save image", "%s\n\n%s" % (path, e))
                 return
             if notices:
-                QtWidgets.QMessageBox.information(self, tr("Save image"), notices[0])
+                self.set_notice(notices[0])            # a banner on the picture: nothing to close
 
         def copy_image(self):
             pm = self._item.pixmap()
@@ -12848,7 +12848,7 @@ def build_window(model=None, start_mode="pipeline"):
         # Ctrl+S saves a PNG of the RESULT; the dirty '*' tracks the PIPELINE. If the
         # pipeline has unsaved edits, say which key saves it so the star isn't a mystery.
         if notices:
-            QtWidgets.QMessageBox.information(win, tr("saved %s") % os.path.basename(path), notices[0])
+            flash(tr("saved %s") % os.path.basename(path)); view.set_notice(notices[0])   # stays readable, nothing to close
         elif state.get("dirty") and model.stages:
             flash(tr("saved %s  ·  (Ctrl+Shift+S saves the pipeline itself)") % os.path.basename(path))
         else:

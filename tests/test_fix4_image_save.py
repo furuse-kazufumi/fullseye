@@ -93,15 +93,18 @@ def test_studio_result_save_explains_false_colour(tmp_path, monkeypatch):
 
     app = qt.QApplication.instance() or qt.QApplication([])
     output = tmp_path / "result.png"
-    messages = []
     monkeypatch.setattr(qt.QFileDialog, "getSaveFileName", lambda *args: (str(output), ""))
-    monkeypatch.setattr(qt.QMessageBox, "information", lambda parent, title, message: messages.append(message))
     win, _ = studio.build_window()
     try:
         win._state["raw"] = np.array([[.4, .5], [.6, 1.001]])
-        win._actions["save_result"].trigger()
-        win._actions["save_result"].trigger()
-        assert len(messages) == 2 and messages[0] == messages[1]
+        messages = []
+        for _ in range(2):                             # the banner on the picture tells it at every save, with nothing to close
+            win._actions["save_result"].trigger()
+            shown = [b for b in win.findChildren(qt.QLabel, "view_notice") if not b.isHidden() and "false colour" in b.text()]
+            assert len(shown) == 1
+            messages.append(shown[0].text())
+            shown[0].hide()
+        assert messages[0] == messages[1]
         assert "1 pixel" in messages[0] and "false colour" in messages[0] and "np.clip" in messages[0]
         assert imgio._read_pixels(output).shape == (2, 2, 3)
     finally:

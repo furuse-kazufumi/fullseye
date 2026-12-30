@@ -212809,12 +212809,17 @@
         ]
       },
       "verification": {
-        "source": "tests/test_grey_public_choices.py",
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
         "status": "ok",
         "checks": [
-          "executed",
-          "typed",
-          "meaningful_synthetic_input"
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
         ]
       },
       "bundle_semantics": "unknown",
@@ -212894,12 +212899,17 @@
         ]
       },
       "verification": {
-        "source": "tests/test_grey_public_choices.py",
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
         "status": "ok",
         "checks": [
-          "executed",
-          "typed",
-          "meaningful_synthetic_input"
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
         ]
       },
       "bundle_semantics": "unknown",
@@ -270953,12 +270963,17 @@
         ]
       },
       "verification": {
-        "source": "tests/test_grey_public_choices.py",
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
         "status": "ok",
         "checks": [
-          "executed",
-          "typed",
-          "meaningful_synthetic_input"
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
         ]
       },
       "bundle_semantics": "unknown",
@@ -271192,12 +271207,17 @@
         ]
       },
       "verification": {
-        "source": "tests/test_grey_public_choices.py",
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
         "status": "ok",
         "checks": [
-          "executed",
-          "typed",
-          "meaningful_synthetic_input"
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
         ]
       },
       "bundle_semantics": "unknown",

@@ -639,9 +639,10 @@ def build() -> dict[str, object]:
             if not edge["executor"].get("isolation"):
                 edge["executor"].update(isolation="worker", ledger_module="opsmv", ledger_table="OPSMV",
                                         key=name, data_names=["image"], literal_inputs=[], array_params=[])
+            verified = edge.get("verification") if edge.get("verified_executable") else None   # measured by the probe
             edge["verified_executable"] = True
             edge.pop("not_executable_in_mcp", None)
-            edge["verification"] = {
+            edge["verification"] = verified if verified else {
                 "source": "tests/test_grey_public_choices.py", "status": "ok",
                 "checks": ["executed", "typed", "meaningful_synthetic_input"],
             }

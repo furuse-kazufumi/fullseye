@@ -1,268 +1,282 @@
 [
  {
+  "id": "ledger:ops3d:vol_granulometry",
+  "reason": "The result has one more field, diameter_uncertainty. Every field of 1.4.2 is there with the same value.",
+  "version": "1.4.3",
+  "old_fingerprint": "fc52af2b76eaf048c6a17ff46f253b9bc64336dbb84420e7c54a105cd00968e9",
+  "new_fingerprint": "f6579a46f4c02833bf3524bedf4cc668cc82072ae7a0c1d79b77fece7e058c98"
+ },
+ {
   "id": "public:api:ledger_rows",
-  "reason": "Six operators are new: bent_sheet, calibrate_sound_pressure, read_wav_channels, section_wall_thickness, signal_level_intervals and spectrogram_calibrated. The 3104 rows of 1.4.1 are all there and the same.",
-  "version": "1.4.2",
-  "old_fingerprint": "61e88dd94083ec8a31c86537d01b2c4352c6a672bab68eaaecc48bb879f96f43",
-  "new_fingerprint": "a9275fd334f77ee506fd066e4d31f3d8cac67e1abc9a12984050fe9000e4ab03"
+  "reason": "One operator is new: gray_features. Some rows have new optional arguments. Every row of 1.4.2 is there.",
+  "version": "1.4.3",
+  "old_fingerprint": "a9275fd334f77ee506fd066e4d31f3d8cac67e1abc9a12984050fe9000e4ab03",
+  "new_fingerprint": "40ec4d15df49ac2fc44ea0828c704eae8f0ac5e0e7f5f223502f17ce3c7de0bf"
+ },
+ {
+  "id": "public:api:list_ops",
+  "reason": "The descriptions of some parameters changed. The operators and their order are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "aa9da2a8975332dbeb555e5667f462b3c1b173d2b35035d8671dc5cc620ac1ee",
+  "new_fingerprint": "9f0c420b672eb570387467cd609408d2d67e1b22547c25d7a137d5c045b667ca"
+ },
+ {
+  "id": "public:api:peg_depth_sample_offset",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:api:peg_insertion_grid",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:api:peg_insertion_run",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:api:peg_scene_build",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:api:pegfail_episode_run",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "785860cc2b71f7471bb9fef4ca857f390973420f4dcc3624831c2899de4cf5df"
+ },
+ {
+  "id": "public:api:pegfail_failure_grid",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "785860cc2b71f7471bb9fef4ca857f390973420f4dcc3624831c2899de4cf5df"
+ },
+ {
+  "id": "public:api:pegfail_scene_build",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "785860cc2b71f7471bb9fef4ca857f390973420f4dcc3624831c2899de4cf5df"
+ },
+ {
+  "id": "public:api:pegtactile_episode_run",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "3ef112cf319bb1a402bca53b7f535863248d2df82f2f2c7a9ad2d21ce45cc60e",
+  "new_fingerprint": "b09e8f051d34138c9508202f1075dc98c3cafcbbece414b748d78a9ac5ed2c92"
+ },
+ {
+  "id": "public:api:scoop_mujoco_fill",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "b7f29528d2fa98e8f02800b01e5b0bf87e452cf74eb5a173277aaa80222eefb1",
+  "new_fingerprint": "66f445eb9a7d6281c340e1863b261c08e960e8767abb1459aa58659d65057b89"
+ },
+ {
+  "id": "public:api:scoop_mujoco_pour",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "b7f29528d2fa98e8f02800b01e5b0bf87e452cf74eb5a173277aaa80222eefb1",
+  "new_fingerprint": "54e30c9de55c874584becc13618437d8a2174f8b4a292a3ebb30176fa215acbc"
+ },
+ {
+  "id": "public:api:vol_granulometry",
+  "reason": "The result has one more field, diameter_uncertainty. Every field of 1.4.2 is there with the same value.",
+  "version": "1.4.3",
+  "old_fingerprint": "fc52af2b76eaf048c6a17ff46f253b9bc64336dbb84420e7c54a105cd00968e9",
+  "new_fingerprint": "f6579a46f4c02833bf3524bedf4cc668cc82072ae7a0c1d79b77fece7e058c98"
+ },
+ {
+  "id": "public:api:write_image",
+  "reason": "The call is refused as in 1.4.2. Only the text of the refusal changed.",
+  "version": "1.4.3",
+  "old_fingerprint": "3b2adb331e4402ec839a3b04e055be27ba7401bc5326b7e1b9e105d6f68f5f01",
+  "new_fingerprint": "533b45074e0f62621729bb8a78f619ed7d554fab4816ae30e3bf6d2203dcce74"
+ },
+ {
+  "id": "public:fullseye:FullseyeEngine:to_python",
+  "reason": "The written program has more comment lines. The lines that run are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "481a7e312f56fe5b147cfe2b5ab1c95bacd5751df37dfff8739b5665c7ba189e",
+  "new_fingerprint": "6715d9cb31576917138688b8421b4269bb80ba93cbac5dbc2bd7712112c8b9c0"
+ },
+ {
+  "id": "public:fullseye:FullseyeEngine:to_python_staged",
+  "reason": "The written program has more comment lines. The lines that run are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "bd13f5b3d1577682fc38e07a2d862e2b641bc7534e6d0724b8414727d02e4430",
+  "new_fingerprint": "ff1f6181850f749fa755229bf06ea7cc350e23eaffdfacc1bbf6f792baed5cf8"
+ },
+ {
+  "id": "public:fullseye:list_ops",
+  "reason": "The descriptions of some parameters changed. The operators and their order are the same.",
+  "version": "1.4.3",
+  "old_fingerprint": "aa9da2a8975332dbeb555e5667f462b3c1b173d2b35035d8671dc5cc620ac1ee",
+  "new_fingerprint": "9f0c420b672eb570387467cd609408d2d67e1b22547c25d7a137d5c045b667ca"
+ },
+ {
+  "id": "public:fullseye:peg_depth_sample_offset",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:fullseye:peg_insertion_grid",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:fullseye:peg_insertion_run",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:fullseye:peg_scene_build",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "ceeddf42789ba854b47507f5095425d814f4020ae0fed6815a5af2c77aa420d8"
+ },
+ {
+  "id": "public:fullseye:pegfail_episode_run",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "785860cc2b71f7471bb9fef4ca857f390973420f4dcc3624831c2899de4cf5df"
+ },
+ {
+  "id": "public:fullseye:pegfail_failure_grid",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "785860cc2b71f7471bb9fef4ca857f390973420f4dcc3624831c2899de4cf5df"
+ },
+ {
+  "id": "public:fullseye:pegfail_scene_build",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "cca75490e0199c0caecef5e949b1763f3fc25cf248526797400a02a3a09d8d84",
+  "new_fingerprint": "785860cc2b71f7471bb9fef4ca857f390973420f4dcc3624831c2899de4cf5df"
+ },
+ {
+  "id": "public:fullseye:pegtactile_episode_run",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "3ef112cf319bb1a402bca53b7f535863248d2df82f2f2c7a9ad2d21ce45cc60e",
+  "new_fingerprint": "b09e8f051d34138c9508202f1075dc98c3cafcbbece414b748d78a9ac5ed2c92"
+ },
+ {
+  "id": "public:fullseye:scoop_mujoco_fill",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "b7f29528d2fa98e8f02800b01e5b0bf87e452cf74eb5a173277aaa80222eefb1",
+  "new_fingerprint": "66f445eb9a7d6281c340e1863b261c08e960e8767abb1459aa58659d65057b89"
+ },
+ {
+  "id": "public:fullseye:scoop_mujoco_pour",
+  "reason": "MuJoCo is not installed where this was measured, and the call is refused as in 1.4.2 with another text. With MuJoCo 3.10.0 installed the function gave the same result as 1.4.2 in every field except the time it took.",
+  "version": "1.4.3",
+  "old_fingerprint": "b7f29528d2fa98e8f02800b01e5b0bf87e452cf74eb5a173277aaa80222eefb1",
+  "new_fingerprint": "54e30c9de55c874584becc13618437d8a2174f8b4a292a3ebb30176fa215acbc"
  },
  {
   "id": "public:fullseye:search_ops",
-  "reason": "Six operators are new, so the weights of the words moved the scores by 0.001 to 0.004. The names and their order are the same for both words compared (invert and threshold).",
-  "version": "1.4.2",
-  "old_fingerprint": "a4904d0d18d816dea0a7e72fa310d45ff0d07cd11deb8e5325525a93d4fc49a6",
-  "new_fingerprint": "57e8d1148440f219838f9a0c6a4880702524bb1888b0d7df7f03f97e973e8d3e"
+  "reason": "One operator is new, so the number of indexed operators is 4077 instead of 4076. The new one is gray_features.",
+  "version": "1.4.3",
+  "old_fingerprint": "57e8d1148440f219838f9a0c6a4880702524bb1888b0d7df7f03f97e973e8d3e",
+  "new_fingerprint": "4043bab6b33b98fafc3b7c940f1936cec01eae37c9011f4ead2527e0d23b117a"
  },
  {
-  "id": "public:unified:contour:xg_area_center",
-  "reason": "A grey picture was given where contours belong. xg_area_center returned 0.0 as the area in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "d78282dc1ddd8aa9ab9c255148ce245dd42597e88210a6e53e35e8c18ac029d3"
+  "id": "public:fullseye:vol_granulometry",
+  "reason": "The result has one more field, diameter_uncertainty. Every field of 1.4.2 is there with the same value.",
+  "version": "1.4.3",
+  "old_fingerprint": "fc52af2b76eaf048c6a17ff46f253b9bc64336dbb84420e7c54a105cd00968e9",
+  "new_fingerprint": "f6579a46f4c02833bf3524bedf4cc668cc82072ae7a0c1d79b77fece7e058c98"
  },
  {
-  "id": "public:unified:contour:xg_clip_contours",
-  "reason": "A grey picture was given where contours belong. xg_clip_contours returned an empty set of clipped contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "0b69bc7ecabc6afb17ba1f5f774a5b80d8cb858ab529d050be1ea19665257bb6",
-  "new_fingerprint": "2565853979905fadfaab5d6d77a7f0c76b985d78c19ea24f0849c17206684d4e"
+  "id": "public:fullseye:write_image",
+  "reason": "The call is refused as in 1.4.2. Only the text of the refusal changed.",
+  "version": "1.4.3",
+  "old_fingerprint": "3b2adb331e4402ec839a3b04e055be27ba7401bc5326b7e1b9e105d6f68f5f01",
+  "new_fingerprint": "533b45074e0f62621729bb8a78f619ed7d554fab4816ae30e3bf6d2203dcce74"
  },
  {
-  "id": "public:unified:contour:xg_crop_contours",
-  "reason": "A grey picture was given where contours belong. xg_crop_contours returned an empty set of cropped contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "0b69bc7ecabc6afb17ba1f5f774a5b80d8cb858ab529d050be1ea19665257bb6",
-  "new_fingerprint": "0722536693e2c43fa1d4627a939d53cff61e493a2fc58172dc6e2bb75e6d9220"
+  "id": "public:op:cv_min_eigen",
+  "reason": "The smaller eigenvalue of a sum of squares cannot be negative. 1.4.2 gave tiny negative numbers from rounding; 1.4.3 gives 0 there.",
+  "version": "1.4.3",
+  "old_fingerprint": "ad6124657b6ad8480190481d661552282668e1baf545facf233a71bf5717138d",
+  "new_fingerprint": "054cbc36566a9238bb03f2f7540b882dbfb2c44575d1e51841403a5330454474"
  },
  {
-  "id": "public:unified:contour:xg_eccentricity",
-  "reason": "A grey picture was given where contours belong. xg_eccentricity returned 0.0 as the eccentricity in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "1a13b7715f69beeccadfbe8bb3470202f9ac475da4296789e9b1b1dc3574ecbb"
+  "id": "public:op:rectangularity",
+  "reason": "The same shape gave another number after it was moved to the middle of a larger picture: the position changed the answer. 1.4.3 gives the same number in both places. Measured on 20 regions and 20 contours at the edge: 1.4.3 differs on none, 1.4.2 on 17 regions and 9 contours.",
+  "version": "1.4.3",
+  "old_fingerprint": "37e03cf32017016283b05b614773c45832afa822e3c33b06158671a79eed23ed",
+  "new_fingerprint": "298f2387bc0c725217fb5d7e07c6ed262224fa53474e01687952cafa8b2b2efa"
  },
  {
-  "id": "public:unified:contour:xg_gen_polygons",
-  "reason": "A grey picture was given where contours belong. xg_gen_polygons returned an empty set of polygon contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "0b69bc7ecabc6afb17ba1f5f774a5b80d8cb858ab529d050be1ea19665257bb6",
-  "new_fingerprint": "02de3f1426188888f471976f393d889867e75882d8cb3ead268e85fe6bfe7737"
+  "id": "public:op:rectangularity_xld",
+  "reason": "The same shape gave another number after it was moved to the middle of a larger picture: the position changed the answer. 1.4.3 gives the same number in both places. Measured on 20 regions and 20 contours at the edge: 1.4.3 differs on none, 1.4.2 on 17 regions and 9 contours.",
+  "version": "1.4.3",
+  "old_fingerprint": "cbd6574ed1cabdbe1fe07144a14971b124d99de01efa07d2fdf6047ce0afe80b",
+  "new_fingerprint": "69e05c6f0947916dec6d23496cd3b705ecd589efb93cbaecca5b92da7b53d700"
  },
  {
-  "id": "public:unified:contour:xg_height_width_ratio",
-  "reason": "A grey picture was given where contours belong. xg_height_width_ratio returned 0.0 as the ratio of height to width in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "945ec70e38d8fce2ef490e09c47f8db7c84b88d04296f5a52dd6eede44e4f64b"
+  "id": "public:unified:feature:rectangularity",
+  "reason": "The same shape gave another number after it was moved to the middle of a larger picture: the position changed the answer. 1.4.3 gives the same number in both places. Measured on 20 regions and 20 contours at the edge: 1.4.3 differs on none, 1.4.2 on 17 regions and 9 contours.",
+  "version": "1.4.3",
+  "old_fingerprint": "c6447651cf5b099698a4b08128d76c8b0be1b22fbecde3e776674ba6333d6b3e",
+  "new_fingerprint": "691cc3c9fcb33971143cc91ea8f6442d3bbe757fe293c6ac0617b947b06f57df"
  },
  {
-  "id": "public:unified:contour:xg_moments",
-  "reason": "A grey picture was given where contours belong. xg_moments returned 0.0 as the second moment in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "bfaef931934a444d8224e06640ef65ee1f46df51ec1e95ef548d7a3403c2d8b0"
+  "id": "public:unified:tools:write_image",
+  "reason": "The call is refused as in 1.4.2. Only the text of the refusal changed.",
+  "version": "1.4.3",
+  "old_fingerprint": "3b2adb331e4402ec839a3b04e055be27ba7401bc5326b7e1b9e105d6f68f5f01",
+  "new_fingerprint": "533b45074e0f62621729bb8a78f619ed7d554fab4816ae30e3bf6d2203dcce74"
  },
  {
-  "id": "public:unified:contour:xg_orientation",
-  "reason": "A grey picture was given where contours belong. xg_orientation returned 0.0 as the angle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "c5dbed56e22592cc25f719877275dbbb9bfe93aee8d380f7093721f20d603921"
+  "id": "public:unified:volops:vol_granulometry",
+  "reason": "The result has one more field, diameter_uncertainty. Every field of 1.4.2 is there with the same value.",
+  "version": "1.4.3",
+  "old_fingerprint": "fc52af2b76eaf048c6a17ff46f253b9bc64336dbb84420e7c54a105cd00968e9",
+  "new_fingerprint": "f6579a46f4c02833bf3524bedf4cc668cc82072ae7a0c1d79b77fece7e058c98"
  },
  {
-  "id": "public:unified:contour:xg_regress_contours",
-  "reason": "A grey picture was given where contours belong. xg_regress_contours returned 0.0 as the residual of the line in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "b9bb1ceeea51c3ffdf695a17a6e6f0879dec72a2e5de8bded3a83b945313bdd8"
+  "id": "registry:cv_min_eigen",
+  "reason": "The smaller eigenvalue of a sum of squares cannot be negative. 1.4.2 gave tiny negative numbers from rounding; 1.4.3 gives 0 there.",
+  "version": "1.4.3",
+  "old_fingerprint": "a905378388c7dd1cfc034e71fc0af88f2074e9f880ddef786e9de16c63339649",
+  "new_fingerprint": "4db53e779fc3b69df0251297bbaf1735b7783336ff154e76d9a91d7192d4f598"
  },
  {
-  "id": "public:unified:feature:count_channels",
-  "reason": "A grey picture (a 2-D array) has one channel, as the help says. 1.4.1 refused the input and returned 1.0 as a stand-in; 1.4.2 counts it and returns 1.0.",
-  "version": "1.4.2",
-  "old_fingerprint": "1c3cbcbbd487039be2be8d7119c44394314f8601f157cf3ff2512df4958fbd6a",
-  "new_fingerprint": "f03a56e290db69fded4380ea3a3193e5a2f7b7ae0c7cf09b0d720a42393d0661"
+  "id": "registry:rectangularity",
+  "reason": "The same shape gave another number after it was moved to the middle of a larger picture: the position changed the answer. 1.4.3 gives the same number in both places. Measured on 20 regions and 20 contours at the edge: 1.4.3 differs on none, 1.4.2 on 17 regions and 9 contours.",
+  "version": "1.4.3",
+  "old_fingerprint": "55b66b65da021288ae43cd34edcaeaca909421d621c5b13871c371f04ce782e5",
+  "new_fingerprint": "ad14c30264e616091d653aeafbefb446cf9975d6b39cb7ca10ce498b0971a231"
  },
  {
-  "id": "public:unified:filter:hx_add_noise_contour",
-  "reason": "A grey picture was given where contours belong. hx_add_noise_contour returned an empty set of noisy contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "5e797b4d0c67dfb962b86b519541c5ff6f2e3a0b19fcf9cccd8f2a4300c68c4e"
- },
- {
-  "id": "public:unified:filter:hx_clip_contours",
-  "reason": "A grey picture was given where contours belong. hx_clip_contours returned an empty set of clipped to the margin contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "f6a8372de2c0be94606bd354817fc3aa2eae0bdd90972683c3bd93c995256983"
- },
- {
-  "id": "public:unified:filter:hx_clip_end_points",
-  "reason": "A grey picture was given where contours belong. hx_clip_end_points returned an empty set of shortened contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "19288e18a51473fcd434aa9a96e95021a4367d66af58e3af968852fd306ae942"
- },
- {
-  "id": "public:unified:filter:hx_crop_contours",
-  "reason": "A grey picture was given where contours belong. hx_crop_contours returned an empty set of cropped to the middle contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "75111881536b6fd684167176ad6737e97def766981b36b89b0186fa27b111903"
- },
- {
-  "id": "public:unified:filter:hx_dist_ellipse_contour",
-  "reason": "A grey picture was given where contours belong. hx_dist_ellipse_contour returned 0.0 as the mean distance from the fitted ellipse in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "2e6c62d082fba97e68805d1331fde28f34b33828910d903e4d32d19bf000b14d"
- },
- {
-  "id": "public:unified:filter:hx_dist_ellipse_points",
-  "reason": "A grey picture was given where contours belong. hx_dist_ellipse_points returned 0.0 as the largest distance from the fitted ellipse in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "c87f7aafdc53cd12eb2109f77b2606905caba4c1a2c47543eb0f8588de098541"
- },
- {
-  "id": "public:unified:filter:hx_dist_rect2_points",
-  "reason": "A grey picture was given where contours belong. hx_dist_rect2_points returned 0.0 as the mean distance from the turned rectangle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "c976a96abe3976b110cdacbc8207ad121db0ec7b9f16e0b2d275cd54bee30697"
- },
- {
-  "id": "public:unified:filter:hx_distance_pc",
-  "reason": "A grey picture was given where contours belong. hx_distance_pc returned 0.0 as the distance from the chosen point in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "2a141b3c5e1c114c099a3335c066dcb62b918cea506a61e4bf13162f590efbda"
- },
- {
-  "id": "public:unified:filter:hx_distance_sc",
-  "reason": "A grey picture was given where contours belong. hx_distance_sc returned 0.0 as the distance from a horizontal line in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "249c18b9de7250a98901e26e1f05e2c6a843427bafa5fdb3efdcb5ba494bdff0"
- },
- {
-  "id": "public:unified:filter:hx_fit_circle_contour",
-  "reason": "A grey picture was given where contours belong. hx_fit_circle_contour returned 0.0 as the residual of the circle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "c41942b4924725dc1de1fa2e97e6f48e5fe2cf9188f5ccb831fa1f9d40bbb2f1"
- },
- {
-  "id": "public:unified:filter:hx_fit_ellipse_contour",
-  "reason": "A grey picture was given where contours belong. hx_fit_ellipse_contour returned 0.0 as the axis ratio of the ellipse in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "e42962c121908b33d05b42e2c32c78a9c54a7c9ac45ad91f85993fd71bd2f1ed"
- },
- {
-  "id": "public:unified:filter:hx_fit_rectangle2_contour",
-  "reason": "A grey picture was given where contours belong. hx_fit_rectangle2_contour returned 0.0 as the ratio of the sides of the turned rectangle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "2b4b4aa11b90e8ea191615f1196902e0526569eca6b99d16ccde4ca408564d31"
- },
- {
-  "id": "public:unified:filter:hx_gen_parallel_contour",
-  "reason": "A grey picture was given where contours belong. hx_gen_parallel_contour returned an empty set of parallel contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "ab317ec900667ee912bd645942674d9b9a1c447ae0755701850c1b75d5920d73"
- },
- {
-  "id": "public:unified:filter:hx_moments_any_xld",
-  "reason": "A grey picture was given where contours belong. hx_moments_any_xld returned 0.0 as the second moment of the points in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "a7cfe1b85387da40c23fa1322cff617bd80dd24114f6beab2dcdbeb2db383431"
- },
- {
-  "id": "public:unified:filter:hx_polar_trans_inv",
-  "reason": "A grey picture was given where contours belong. hx_polar_trans_inv returned an empty set of converted from polar contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "bc6592558bbc1f0630393d3b14663d0861b4d7fefcb16ab737ccca519095bef4"
- },
- {
-  "id": "public:unified:filter:hx_radial_distort_contour",
-  "reason": "A grey picture was given where contours belong. hx_radial_distort_contour returned an empty set of distorted contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "61e7407c1ac91c6b165abff1712b72ad8fce80937f4af3bd08a8a244354241ec"
- },
- {
-  "id": "public:unified:filter:hx_regress_contours",
-  "reason": "A grey picture was given where contours belong. hx_regress_contours returned 0.0 as the residual of the line fitted to the contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "bea7b8df017316d27407134674370aaf30c8aef58f9ac39edcf65cbc39c730e2"
- },
- {
-  "id": "public:unified:filter:hx_select_xld_point",
-  "reason": "A grey picture was given where contours belong. hx_select_xld_point returned an empty set of selected contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "45eecb48c8971d45f927eb70f0edc1ed264de313829083b02f5d09d962b69706"
- },
- {
-  "id": "public:unified:filter:hx_smallest_circle_xld",
-  "reason": "A grey picture was given where contours belong. hx_smallest_circle_xld returned 0.0 as the radius of the enclosing circle in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "1404c1f53e0f3e8d6724404266521673fcf442c7bc6da72d894802b5d7be990a"
- },
- {
-  "id": "public:unified:filter:hx_smallest_rect1_xld",
-  "reason": "A grey picture was given where contours belong. hx_smallest_rect1_xld returned 0.0 as the share of the picture that the upright rectangle covers in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "6fa243bf6c3fdda4fad8168a84b23a343a8ccd4c921501ac4e886f7ebf2367f6"
- },
- {
-  "id": "public:unified:filter:hx_smallest_rect2_xld",
-  "reason": "A grey picture was given where contours belong. hx_smallest_rect2_xld returned 0.0 as the share of the picture that the turned rectangle covers in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "edcbd90dbcb016b410c9f5f20efe46feaefe48927abff98aee7d97125db330a4"
- },
- {
-  "id": "public:unified:filter:hx_sort_contours",
-  "reason": "A grey picture was given where contours belong. hx_sort_contours returned an empty set of sorted contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "2cb424ddc57ffb86b2a3038898a63d6dbb8fc66bea564ea09e4895d28530f674"
- },
- {
-  "id": "public:unified:filter:hx_split_contours",
-  "reason": "A grey picture was given where contours belong. hx_split_contours returned an empty set of split contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "4bcc2d2e6aa97c7d3ba9f0cfb2d57c36b9d5902aa1d0ad292920dbaee3e7ed35"
- },
- {
-  "id": "public:unified:filter:hx_test_closed_xld",
-  "reason": "A grey picture was given where contours belong. hx_test_closed_xld returned 0.0 as the share of closed contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "47d10e5fba7ae3d7c23cd9583378ba23084a615ea06189e1d4056e94e79f481e"
- },
- {
-  "id": "public:unified:filter:hx_test_self_intersect",
-  "reason": "A grey picture was given where contours belong. hx_test_self_intersect returned 0.0 as the share of contours that cross themselves in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "94f984dfae88f9a7fb69bf57f9f0192ecbde17fb4945b3032845c5c05b92a734",
-  "new_fingerprint": "a69faf27769d8f4ed058d6b86b5fa93f9b2e6f9cb4002780031031a8227859c5"
- },
- {
-  "id": "public:unified:filter:hx_union_adjacent",
-  "reason": "A grey picture was given where contours belong. hx_union_adjacent returned an empty set of joined contours in 1.4.1 and does so now; 1.4.2 also says that it is a stand-in.",
-  "version": "1.4.2",
-  "old_fingerprint": "f6c9e90aa6262dc6722df50c012e8d2b83a50591682b2c22260528c1c9dbcff2",
-  "new_fingerprint": "a6c6d03108b197c3e818a6f7702406a4f8cf5f4998d7bdbd0c75b647230f2937"
+  "id": "registry:rectangularity_xld",
+  "reason": "The same shape gave another number after it was moved to the middle of a larger picture: the position changed the answer. 1.4.3 gives the same number in both places. Measured on 20 regions and 20 contours at the edge: 1.4.3 differs on none, 1.4.2 on 17 regions and 9 contours.",
+  "version": "1.4.3",
+  "old_fingerprint": "2dafb6c6c50f93e6a281b8725d3f725669abedd5f4de6ceb144e0562e37ed103",
+  "new_fingerprint": "5f8bc7878eb8616b1815a2e85f4a528b9f040dc12eb195e9e01602d2c297ffd2"
  }
 ]

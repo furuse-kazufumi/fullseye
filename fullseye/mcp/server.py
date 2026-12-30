@@ -5645,6 +5645,11 @@ def handle_tools_list(params: dict) -> dict:
             def trim(node):
                 if isinstance(node, dict):
                     node.pop("description", None)
+                    # Length limits are still checked on every call; the full profile lists them.
+                    # 長さの上限は呼び出しごとに検査する。一覧では full だけに載せる。
+                    for key in ("minLength", "maxLength", "minItems", "maxItems"):
+                        if isinstance(node.get(key), int):
+                            del node[key]
                     for child in node.values():
                         trim(child)
                 elif isinstance(node, list):

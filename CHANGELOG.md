@@ -48,7 +48,8 @@ These answers were wrong before. Everything else that was compared with 1.4.2 is
 
 - `xsk3_estimate_sigma` gives a noise of 0.0 for an empty (all zero) picture. It gave 1.0, the top of the scale.
 - `rectangularity` and `rectangularity_xld` count the part of the comparison rectangle that lies outside the picture. Until now that part was left
-  out, so the same region gave another value when it touched the edge of the picture. Other regions keep their value.
+  out, so the same shape gave another value at the edge than in the middle of a larger picture. Now both give the same value. Other regions
+  keep their value.
 - `lines_color` finds no line in a picture of one colour. It returned a contour through every pixel.
 - `edges_sub_pix`, `edges_sub_pix_step` and `edges_color_sub_pix_dizenzo` find no edge in an even ramp of brightness. A curved change of
   brightness can still give contours.
