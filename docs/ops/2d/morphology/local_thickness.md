@@ -37,11 +37,10 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 ## 使い方
 
-各前景画素に「そこを覆える**最大の円の直径**」を入れて返す(局所肉厚)。
+前景の局所肉厚。塗りつぶされた軸平行な長方形では短辺の画素数を返す。
 
 明るい側を前景とみなす閾値が ``b``(0.1〜0.9)。``a`` が測る上限の半径(1〜12 画素)で、
-出力はその上限で割って ``[0,1]`` に収めてある —— **絶対値が要るときは ``a`` から
-上限を逆算して掛け戻すこと**。
+出力は直径の上限で割って ``[0,1]`` に収める。画素数に戻すには半径上限の 2 倍を掛ける。
 
 粒径・気孔径・肉厚を「1 枚の地図」として出す古典的な量で、モルフォロジーの
 粒度測定(granulometry)と同じもの: ある画素の値が ``r`` なら、その画素は半径 ``r`` の
@@ -51,10 +50,13 @@ version: 1.4.3  # fullseye lib version this note was generated for
 **適用条件**: (1) 前景を 1 つの閾値で決めるので、照明むらがあると太さが場所によって
 偏る —— 先に ``local_threshold`` などで平坦化すること。(2) 上限 ``a`` より太い構造は
 **上限で頭打ちになる**(飽和しているかは出力の最大値が 1.0 に貼りついているかで分かる)。
-(3) 画素単位の量なので、直径が 3 画素を切ると量子化の刻みが 30% を超える。
-(4) 値は 2 画素刻み(半径が整数)で、幅が**奇数の帯は 1 画素太く**出る(幅 1 → 2、3 → 4、9 → 10)。
-偶数の幅はそのまま(4 → 4)。
-画像枠の外は背景とする。 / The region ends at the frame and the exterior is background.
+(3) 長方形の場合は、枠に接していても全前景画素に短辺の幅を割り当てる。
+その他の形ではその画素を覆える最大の円の直径を整数半径で近似するため、2 画素刻みになる。
+画像枠の外は背景とする。
+
+A solid axis-aligned foreground rectangle returns its shorter side in pixels everywhere,
+including at the frame. Other shapes use the largest covering disc with integer radius.
+The exterior is background. Multiply the output by twice the radius limit to get pixels.
 
 **用途**: 鋳巣・発泡体の気孔径分布、粉体の粒径、薄肉部の検出、繊維の太さ。
 3-D 版は ``ops3d`` の ``vol_wall_thickness``。HALCON に対応する単体 op は無い。

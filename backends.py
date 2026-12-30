@@ -20,8 +20,8 @@ import os
 import numpy as np
 
 from backend_safe import PLAIN_RANGE, _reflect_padded, _zero_if_plain, signed01
-from region_morph import _fill_enclosed_holes
 from lazy_optional import lazy_module, module_available
+from region_morph import _fill_small_holes
 import tilestat as _tilestat
 
 # The generator reads this declaration without importing optional packages.
@@ -325,13 +325,14 @@ DOCS: dict[str, str] = {
         "ようにしてある。"
     ),
     "sk_remove_holes": (
-        "小さい穴埋め。前景領域の内部にある背景の孔(穴)のうち、面積が"
+        "小さい穴埋め。画像枠につながるものも含め、背景の 4 連結成分のうち面積が"
         "しきい値**以下**(ちょうども含む)のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。\n\n"
         "HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は"
         "全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は "
         "``int(8+a*60)`` を上限とする 4 連結成分の面積判定 —— "
         "a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの"
-        "面積の孔は残る)。b は未使用。枠につながる背景は埋めない。 / Border-connected background stays open."
+        "面積の孔は残る)。b は未使用。画像枠に開いた背景成分も同じ面積条件で埋める。"
+        " / Small background components that touch the image frame are filled too."
     ),
     "sk_euler": (
         "オイラー数(Euler number)。「連結成分の数 − 穴の数」で定義されるトポロジー"
@@ -1062,7 +1063,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_thin", "region", "thinning", REGION, REGION,
              lambda v, a, b: morphology.thin(binm(v)).astype(np.float64)),
             ("sk_remove_holes", "region", "fill_up", REGION, REGION,
-             lambda v, a, b: _fill_enclosed_holes(binm(v), int(8 + a * 60)).astype(np.float64)),
+             lambda v, a, b: _fill_small_holes(binm(v), int(8 + a * 60)).astype(np.float64)),
             ("sk_euler", "features", "euler_number", REGION, FEATURE,
              lambda v, a, b: np.float64(measure.euler_number(binm(v)))),
             ("sk_find_contours", "contour", "", IMAGE, CONTOUR,

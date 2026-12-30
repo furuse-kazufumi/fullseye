@@ -23,14 +23,14 @@ def _holes_inclusive():
     return bool(filled[2, 2])
 
 
-def _fill_enclosed_holes(mask, limit):
-    """Fill small 4-connected holes and keep the frame open. / 枠につながらない小さな 4 連結の穴を埋める。"""
-    if not mask.size:
-        return mask.copy()
+def _fill_small_holes(mask, limit):
+    """Fill small 4-connected background components, including those at the frame.
+
+    枠に開いたものも含め、面積条件を満たす 4 連結の背景成分を埋める。
+    """
     labels, _ = ndimage.label(~mask)
-    areas = np.bincount(labels.ravel())
+    areas = np.bincount(labels.ravel(), minlength=1)
     fill = areas <= limit - (not _holes_inclusive())
-    fill[labels[0]] = fill[labels[-1]] = fill[labels[:, 0]] = fill[labels[:, -1]] = False
     fill[0] = True
     return fill[labels]
 

@@ -12,7 +12,7 @@
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Füllt kleine Löcher nach ihrer Fläche. Für 4-zusammenhängende Hintergrundkomponenten ohne Kontakt zum Bildrand gilt die Grenze <code style="color:#22d3bf">int(16+200a)</code>. Nach der Flächenkonvention von scikit-image 0.25 oder früher bleiben Löcher mit genau dieser Fläche offen. b wird nicht verwendet.</p>
+<p>Kleine 4-zusammenhängende Hintergrundkomponenten werden auch am Bildrand gefüllt. Die Flächengrenze beträgt <code style="color:#22d3bf">int(16+200a)</code>. Bei scikit-image bis Version 0.25 bleiben Komponenten genau an der Grenze offen. b bleibt ungenutzt.</p>
 <p>Anders als HALCONs <code style="color:#22d3bf">fill_up_shape</code> (Operation, die nur die nach Formmerkmalen wie Fläche oder Kreisförmigkeit ausgewählten Löcher füllt) ist diese Implementierung eine vereinfachte Näherung, die Löcher nur über eine Flächenobergrenze auswählt — eine Filterung nach anderen Formmerkmalen wie Kreisförmigkeit oder Konvexität ist nicht möglich.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">Leitfaden zur Familie gallery2d_region</a></p>

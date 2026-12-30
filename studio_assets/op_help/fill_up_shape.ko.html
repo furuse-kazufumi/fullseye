@@ -12,7 +12,7 @@
 <p><b>다른 영상에서도</b>(합성 장면 / 사진 / 동전. 윗줄이 입력, 아랫줄이 그 출력. 노브는 기본값):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>면적으로 작은 구멍을 메운다. 영상 경계와 연결되지 않은 4연결 배경 성분에 <code style="color:#22d3bf">int(16+200a)</code> 상한을 적용한다. scikit-image 0.25 이전의 면적 규칙에서는 상한과 정확히 같은 구멍이 남는다. b는 사용하지 않는다.</p>
+<p>영상 경계에 닿는 성분을 포함해 면적이 작은 4연결 배경 성분을 메운다. 면적 상한은 <code style="color:#22d3bf">int(16+200a)</code>이다. scikit-image 0.25 이하에서는 상한과 같은 성분을 남긴다. b는 사용하지 않는다.</p>
 <p>HALCON의 <code style="color:#22d3bf">fill_up_shape</code>(면적·원형도 등 형상 특징으로 고른 구멍만 메우는 연산)와 달리, 이 구현은 면적 상한만으로 구멍을 선별하는 단순화된 근사 — 원형도나 볼록성 등 다른 형상 특징에 의한 필터링은 할 수 없다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region 패밀리 가이드</a></p>

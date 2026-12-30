@@ -1288,9 +1288,9 @@ def _sh_region_trans(p):
             keep = np.isin(lab, [i for i, s in enumerate(sizes, 1) if s >= thr])
             return keep.astype(np.float64)
         if kind == "remove_holes":
-            from region_morph import _fill_enclosed_holes
+            from region_morph import _fill_small_holes
 
-            return _fill_enclosed_holes(m, int(16 + a * 200)).astype(np.float64)
+            return _fill_small_holes(m, int(16 + a * 200)).astype(np.float64)
         if kind == "select_largest":
             big, _, n = _largest_label(m)
             return big.astype(np.float64) if big is not None else np.zeros_like(m, np.float64)

@@ -215,6 +215,16 @@
       "announced": "needs_another_way"
     },
     {
+      "id": "holes_open_to_frame",
+      "item": "Holes open to the frame",
+      "change": "Evaluate a shared rule that leaves frame-connected background open in fill_up_shape and sk_remove_holes, matching fill_up.",
+      "affected": "Callers using area-based hole filling on background components that touch the image frame",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "Undated pending a preserving call and notice. In 1.4.3, fill_up_shape and sk_remove_holes fill small frame-connected components using their area thresholds, and fill_up leaves them open.",
+      "announced": "needs_another_way"
+    },
+    {
       "id": "output_range",
       "item": "R-T2/R-P output clipping, normalization and dtype",
       "change": "Apply the per-kind clip, normalization and result dtype rules to eager, genome, generated and GPU routes.",

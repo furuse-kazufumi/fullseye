@@ -452,7 +452,7 @@ AUTO_SPECS = [{'halcon': 'tan_image',
   'out_sort': 'region',
   'shape': 'region_trans',
   'params': {'kind': 'remove_holes'},
-  'doc': '領域内の小さな穴を埋める。画像枠につながらない 4 連結の背景成分を面積上限 ``int(16+200a)`` で選ぶ。scikit-image 0.25 '
+  'doc': '小さな穴を埋める。画像枠に開いたものも含め、4 連結の背景成分を面積上限 ``int(16+200a)`` で選ぶ。scikit-image 0.25 '
          '以前の面積規約では上限ちょうどの穴は残る。b は未使用。\n'
          '\n'
          'HALCON の ``fill_up_shape``（面積・円形度など形状特徴で選んだ穴だけを埋める演算）とは異なり、この実装は面積の上限だけで穴を選別する単純化された近似 '

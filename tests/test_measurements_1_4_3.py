@@ -56,15 +56,37 @@ def test_region_measurements_keep_the_finite_frame(name, dependency):
     np.testing.assert_array_equal(_apply(part, name), expected)
 
 
-@pytest.mark.parametrize("name", ["sk_remove_holes", "fill_up_shape"])
-def test_a_small_open_notch_is_not_a_hole(name):
+@pytest.mark.parametrize("name", ["sk_remove_holes", "fill_up_shape", "fill_up"])
+@pytest.mark.parametrize("channels", [None, 1, 3])
+def test_small_background_components_at_the_frame(name, channels):
     pytest.importorskip("skimage")
-    region = np.ones((12, 11))
-    region[0:2, 3:5] = 0
-    region[6:8, 6:8] = 0
-    expected = region.copy()
-    expected[6:8, 6:8] = 1
-    np.testing.assert_equal(_apply(region, name), expected)
+    region = np.ones((30, 30))
+    region[12, 29] = 0
+    region[15:17, 6] = 0
+    region[:9, :10] = 0
+    image = region if channels is None else np.repeat(region[..., None], channels, axis=2)
+    expected = image.copy()
+    if name != "fill_up":
+        expected[12, 29] = 1
+    # A replicated hole also reaches the channel faces. / 複製した穴はチャンネル軸の端にも達する。
+    if name != "fill_up" or channels is None:
+        expected[15:17, 6] = 1
+    np.testing.assert_array_equal(_apply(image, name, a=0), expected)
+
+
+@pytest.mark.parametrize("width", range(1, 13))
+def test_local_thickness_counts_visible_strip_width(width):
+    for part in (np.ones((width, 29)), np.ones((29, width)), np.ones((width, width))):
+        for pad in (0, 5):
+            for origin in ((0, 0), (0, pad), (pad, 0), (pad, pad)):
+                y, x = origin
+                h, w = part.shape
+                image = np.zeros((h + 2 * pad, w + 2 * pad))
+                image[y:y + h, x:x + w] = part
+                pixels = _apply(image, "local_thickness", a=1) * 24
+                np.testing.assert_array_equal(pixels, width * image)
+    np.testing.assert_array_equal(_apply(np.ones((width, 29)), "local_thickness", a=0) * 2,
+                                  np.full((width, 29), min(width, 2)))
 
 
 def test_local_thickness_in_volume_uses_a_background_exterior():

@@ -319,7 +319,7 @@ def _select_region_point(t, a, b, dev):
 
 
 def _fill_small_holes(t, thr):
-    """Fill small enclosed background components. / 小さな 4 連結の穴を埋め、枠につながる背景は残す。"""
+    """Fill small background components, including those at the frame. / 枠に開いた小さな 4 連結の背景成分も埋める。"""
     m = _bin_t(t)
     bg = ~m
     B, H, W = m.shape
@@ -334,8 +334,6 @@ def _fill_small_holes(t, thr):
 
     small = (s <= thr) if _holes_inclusive() else (s < thr)
     flag = _flag_of(roots[small], N, t.device)
-    rim = torch.cat((L[:, 0].reshape(-1), L[:, -1].reshape(-1), L[:, :, 0].reshape(-1), L[:, :, -1].reshape(-1)))
-    flag[rim] = False
     return (m | flag[L]).unsqueeze(1).float()
 
 
