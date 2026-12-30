@@ -409,15 +409,19 @@ created. Delete these yourself (whatever exists):
 ```python
 import fullseye, numpy as np
 
-frame = np.asarray(img, np.float64)                 # gray H×W in [0,1] (H×W×3 for color)
+# Your own picture: fullseye.read_image("part.png"), or img / 255.0 for an 8-bit array.
+frame = np.random.default_rng(0).random((96, 128)) * 0.2      # gray H×W in [0,1] (H×W×3 for color)
+frame[30:60, 40:80] += 0.6                                    # a bright part on a dark, noisy ground
+patch = frame[25:65, 35:85]                                   # the part, cut out as a template
+
 edges = fullseye.apply(frame, "sobel_amp")          # numpy in, numpy out
 seg   = fullseye.apply(frame, "otsu")               # image → region (binary {0,1})
 n     = fullseye.apply(seg,   "count_obj")          # region → feature → a float
 out   = fullseye.run_pipeline(frame, ["gaussian", "sobel_amp", "otsu"])          # shared knobs
 out   = fullseye.run_pipeline(frame, [("gaussian",0.3,0.5), ("otsu",0.4,0.5)])   # per-stage knobs
 fullseye.list_ops(data_kind="region"); fullseye.op_names()  # discover
-fullseye.apply([a, b], "add_image")                      # n-ary ops take a LIST of inputs
-fullseye.apply(img, "ncc_locate", template=patch)        # match ops take the template here
+fullseye.apply([frame, edges], "add_image")              # n-ary ops take a LIST of inputs
+fullseye.apply(frame, "ncc_locate", template=patch)      # match ops take the template here
 fullseye.apply(frame, "otsu", on_error="raise")          # fail-closed (default: fallback for the data kind,
 fullseye.fallbacks()                                     #   recorded + one warning per op)
 ```

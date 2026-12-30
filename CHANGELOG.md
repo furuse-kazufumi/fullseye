@@ -74,6 +74,8 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - The help of `mc_sequential_mean` and `pod_decision_tradeoff` says with measured numbers where their 95% is not reached: small batches, and few parts.
   Their answers are the same.
 - The help of `xsk3_corner_moravec` says that it also responds to straight steps, and names `xsk3_corner_fast` for corners only. Its answers are the same.
+- The Python quickstart in `README.md` runs as it is written. It used names that were never defined, and its first line left
+  an 8-bit picture at 0 to 255. A test now runs every Python block of that page.
 
 ### Answers that change
 
