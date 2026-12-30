@@ -82,6 +82,27 @@ def _turn(R, ang, shift):
     return R @ np.array([[c, s], [-s, c]]) + shift
 
 
+def test_wall_thickness_tube_and_taper():
+    outer = rounded_rect(40, 30, 5)
+    inner = rounded_rect(36, 26, 3)[::-1]
+    r = S.section_wall_thickness([outer, inner])
+    assert abs(r["min_mm"] - 2) <= 2e-3 and abs(r["max_mm"] - 2) <= 2e-3
+    # a strip whose thickness grows from 1 to 3 mm over 40 mm: the largest circles that touch both long walls and
+    # stay inside the end faces have diameters cos(a) / (1 - cos(a) / 40) at the thin end and
+    # 3 cos(a) / (1 + cos(a) / 40) at the thick end (a: the wall's slope angle)
+    strip = np.array([[0, -0.5], [40, -1.5], [40, 1.5], [0, 0.5]], float)
+    r = S.section_wall_thickness([strip], step_mm=0.05, noise_mm=0.)
+    ca = math.cos(math.atan(1 / 40))
+    assert r["min_mm"] == pytest.approx(ca / (1 - ca / 40), abs=0.01)
+    assert r["max_mm"] == pytest.approx(3 * ca / (1 + ca / 40), abs=0.01)
+    assert np.mean(r["min_at"], axis=0)[0] < 1.0 and np.mean(r["max_at"], axis=0)[0] > 38.0
+    # turned, moved and the ring order changed: the same answers
+    r2 = S.section_wall_thickness([_turn(inner, 0.7, (100, -30)), _turn(outer, 0.7, (100, -30))])
+    r1 = S.section_wall_thickness([outer, inner])
+    assert r2["min_mm"] == pytest.approx(r1["min_mm"], abs=2e-3)
+    assert r2["max_mm"] == pytest.approx(r1["max_mm"], abs=2e-3)
+
+
 def test_holes():
     plate = np.array([[-40, -20], [40, -20], [40, 20], [-40, 20]], float)
     h1, h2, h3 = circle((-20, 0), 5)[::-1], circle((15, 5), 4)[::-1], circle((30, -10), 3, n=12)[::-1]
@@ -129,4 +150,4 @@ def test_bent_sheet_refuses():
     with pytest.raises(ValueError, match="k_factor"):
         S.bent_sheet([ring], k_factor=1.5)
     with pytest.raises(ValueError, match="non-finite"):
-        S.bent_sheet([np.array([[0, 0], [1, np.nan], [1, 1]])])
+        S.section_wall_thickness([np.array([[0, 0], [1, np.nan], [1, 1]])])

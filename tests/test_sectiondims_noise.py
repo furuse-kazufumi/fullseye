@@ -59,6 +59,18 @@ def test_uncertain_roundness_preserves_other_hole_dimensions():
     assert "finer cut" in h["unresolved_inner_rings"][0]["reason"]
 
 
+@pytest.mark.parametrize("scale", [0.01, 1., 10000.])
+def test_thin_rotated_wall_and_corner_extremum(scale):
+    tube = [_box(0, 0, 16, 12), _box(1, 1, 14, 10)[::-1]]
+    rotated = [_turn(r*scale, .71, (3*scale, -2*scale)) for r in tube]
+    result = fs.section_wall_thickness(rotated, noise_mm=0.)
+    assert result["min_mm"]/scale == pytest.approx(1, abs=1e-8)
+    assert result["max_mm"]/scale == pytest.approx(2*(2-math.sqrt(2)), abs=.006)
+    assert len(result["max_at"]) == 2 and result["accepted"] <= result["samples"]
+    r = fs.section_wall_thickness([_turn(_box(0, 0, 32, 0.00002)*scale, 1.13, (0, 0))], noise_mm=0.)
+    assert r["min_mm"]/scale == pytest.approx(0.00002, abs=1e-9)
+
+
 @pytest.mark.parametrize("declared", [False, True])
 def test_noisy_sections_have_dimension_uncertainties(declared):
     sigma = .002
@@ -83,6 +95,11 @@ def test_noisy_sections_have_dimension_uncertainties(declared):
         assert abs(bend["inner_radius_mm"]-2.5) < half["inner_radius_mm"]
         assert abs(bend["outer_radius_mm"]-4.1) < half["outer_radius_mm"]
 
+    wall = fs.section_wall_thickness([jitter(rounded_rect(24, 18, 4, step=.3)),
+                                      jitter(rounded_rect(21, 15, 2.5, step=.3))], **kwargs)
+    for key in ("min_mm", "max_mm"):
+        assert abs(wall[key]-1.5) < wall["uncertainty"][key]
+
     holes = fs.section_holes([_box(0, 0, 20, 10), jitter(circle((3, 5), 2, 64)),
                               jitter(circle((10, 5), 1.5, 64))], **kwargs)
     assert abs(holes["ligament_mm"][0][1]-3.5) < holes["uncertainty"]["ligament_mm"][0][1]
@@ -94,9 +111,13 @@ def test_unresolvable_bend_and_noise_parameters():
     with pytest.raises(ValueError, match="virtual sharp.*180-degree return"):
         fs.bent_sheet([ring], noise_mm=0.)
     with pytest.raises(ValueError, match="noise_mm"):
-        fs.bent_sheet([ring], noise_mm=-.01)
+        fs.section_wall_thickness([_box(0, 0, 10, 2)], noise_mm=-.01)
+    with pytest.raises(ValueError, match="opposite_deg"):
+        fs.section_wall_thickness([_box(0, 0, 10, 2)], opposite_deg=181)
     with pytest.raises(ValueError, match="round_tol"):
         fs.section_holes([_box(0, 0, 10, 5)], round_tol=float("nan"))
+    with pytest.raises(ValueError, match="point noise cannot be estimated.*noise_mm"):
+        fs.section_wall_thickness([_box(0, 0, 12, 2)])
 
 
 def test_sheet_tolerances_change_acceptance():
@@ -149,6 +170,16 @@ def test_gapped_arc_chord_does_not_become_an_extra_bend():
     assert bend["inner_radius_mm"] == pytest.approx(radius)
     assert result["thickness_mm"] == pytest.approx(thickness)
     assert result["flat_length_mm"] == pytest.approx(a+b+np.pi/2*(radius+.4*thickness))
+
+
+def test_chord_allowance_does_not_hide_observed_bend_departures():
+    """Point samples still show the arc. / 矢高の許容値が大きくても実測点は円弧を示す。"""
+    thickness = 2.5
+    ring, *_ = bent_sheet_ring([12., 15.], [35.], thickness, 1.8, step=.3)
+    out = fs.section_wall_thickness([ring], noise_mm=0., chord_error_mm=.25)
+    assert out["dimension"] == "wall_thickness"
+    for key in ("min_mm", "max_mm"):
+        assert abs(out[key]-thickness) <= out["uncertainty"][key]
 
 
 def test_developed_length_covers_noise_in_shared_end_samples():
@@ -212,7 +243,7 @@ def test_supported_terminal_flats_do_not_certify_a_skew_or_rounded_closure(round
 def test_facade_ledger_help_and_mesh_example():
     import typed_catalog
 
-    for name in ("section_holes", "bent_sheet"):
+    for name in ("section_wall_thickness", "section_holes", "bent_sheet"):
         assert name in fs.__all__
         spec = fs.op_assist(name, measure=False)
         assert spec["module"] == "sectiondims"
@@ -224,6 +255,10 @@ def test_facade_ledger_help_and_mesh_example():
         assert row[1:4] == ("solidconv", ["table"], "table")
         sample, _warnings = fs.op_run(name)
         assert sample["noise_mm"] == 0 and sample["uncertainty"]
+    data = {"rings": [_box(0, 0, 12, 2)]}
+    assert fs.ledger.section_wall_thickness(data, noise_mm=0)["max_mm"] == pytest.approx(2.)
+    measured, _warnings = fs.op_run("section_wall_thickness", data, noise_mm=0)
+    assert measured["min_mm"] == pytest.approx(2.)
     run_mesh_example()
 
 
@@ -235,8 +270,3 @@ def test_cli_help_reads_live_ledger(monkeypatch, capsys):
     assert imgevolve.cmd_has(SimpleNamespace(op="section_holes")) == 0
     msg = capsys.readouterr().out
     assert "IMPLEMENTED (typed ledger)" in msg and "module=sectiondims" in msg
-
-
-def test_invalid_round_tolerance_refuses():
-    with pytest.raises(ValueError, match="round_tol"):
-        fs.section_holes([_box(0, 0, 10, 5)], round_tol=float("nan"))
