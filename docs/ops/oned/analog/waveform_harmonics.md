@@ -19,13 +19,14 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-独立なガウス白色雑音で誤報上限1%の基本波検定を先に行う。周波数の揺らぎが見えるときはその旨を示す。基線の傾きは先に除き、標本化クロックの誤差は別途評価する。振幅の揺らぎや 1/f 雑音は区間を広げたり妥当性を失わせたりする。
+独立なガウス白色雑音で誤報上限1%の基本波検定を行う。1/f 雑音とランダムウォークを背景とする検定も行う。周波数の揺らぎが見えるときはその旨を示す。基線の傾きは先に除き、標本化クロックの誤差は別途評価する。
 
 Fit sampled harmonics and distortion for fractional periods. / 非整数周期の高調波とひずみを測る。
 
 Pass a finite uniformly sampled signal and its rate in Hz. First
 screen for tone presence with a familywise 1% false-alarm bound
-under independent Gaussian noise. By default
+under independent Gaussian noise. Check for the same line against
+circular Gaussian 1/f and Gaussian random-walk backgrounds. By default
 a Hann-windowed FFT locates the strongest tone, refined by a continuous
 frequency fit to DC and sinusoids on the unwindowed samples. Near a band
 edge or a fold, check a wider residual search for competing minima.
@@ -60,6 +61,7 @@ Resolved phase flutter is reported as changing frequency.
 The check can miss weak interference, slow chirps, close tones,
 transients and aliases.
 独立なガウス白色雑音で全体の誤報上限1%の基本波検定を行う。
+円環ガウス 1/f 雑音とガウス・ランダムウォークに対しても線成分を検査する。
 最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
 最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
 全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。

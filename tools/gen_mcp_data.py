@@ -55,10 +55,12 @@ CARD_CAUTIONS = {
         "Pulse presence is screened first at a 1% false-alarm bound under independent Gaussian white noise.",
         "Read shape, levels, and edges for truncated, unequal-height, or three-level records.",
         "Crossing bounds use local averages and slopes. A precursor can widen them.",
+        "A wandering baseline can mimic a pulse. Overshoot, undershoot and settling are provisional.",
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
         "Tone presence is screened at a 1% false-alarm bound under independent Gaussian white noise.",
+        "The tone must also clear the 1/f and random-walk screens.",
         "Competing bases and strong departures from a stable tone can cause refusal. Weak interference can still bias the fit.",
         "Near Nyquist the interval includes numerical uncertainty and can reach the sampling boundary.",
         "Collisions at aliases, DC or Nyquist have null amplitudes.",

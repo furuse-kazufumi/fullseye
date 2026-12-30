@@ -19,18 +19,20 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-独立なガウス白色雑音で誤報上限1%のパルス検定を先に行う。未検出時は背景と検出しきい値を表示する。途中で切れた波形や複数のレベルは shape、levels、edges で確認する。交点は局所平均と勾配から求める。ADC の飽和端は clip_limits で指定する。
+窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。単一記録で基線変動とパルスが識別できない場合がある。未検出時は背景としきい値を返す。複数の形状が適合する場合は shape、reason、levels、edges を確認する。行き過ぎ・行き不足・整定時間は暫定値。ADC の飽和端は clip_limits で指定する。
 
 Measure two-state pulse timing and levels. / 二状態パルスの時間量とレベルを測る。
 
 Pass increasing (seconds, level) pairs. First test for sustained states
-with a window scan at a familywise 1% false-alarm bound under independent
-Gaussian noise. Additional screens test circular Gaussian 1/f noise,
+with window and frequency tests at a familywise 1% false-alarm bound
+under independent Gaussian noise. Additional screens test circular Gaussian 1/f noise,
 Gaussian random-walk increments, continuous drift, hum and isolated
 spikes. A failed scan names the background and reports an estimated
 threshold in input units for the most sensitive window. That threshold
 depends on dwell length and is not a guarantee of detection. Dwell-like
-interference can be indistinguishable from a true pulse.
+interference or a wandering baseline can be indistinguishable from a
+true pulse in one record. A sufficiently resolved repeat can retain
+its spacing when the state levels or edge shape are unresolved.
 
 A complete edge connects at least three samples at each plateau.
 Pool the interior samples of matching dwells and use adjacent noise
@@ -48,7 +50,8 @@ observed peak excess fractions of the swing. Settling spans the
 about the destination level. Peak and settling searches stop halfway
 to the next 50% crossing or at the end of the record. The settling
 bounds fit a damped oscillation where resolved and otherwise cover
-plausible sampled excursions over the observed dwell.
+plausible sampled excursions over the observed dwell. The provisional
+list marks overshoot, undershoot and both settling measurements.
 
 Measurements contain value, lower and upper. Agreeing events are
 averaged. repeatability carries the individual events with their
@@ -73,16 +76,18 @@ observations. Gaps and unobserved narrow peaks limit the method.
 If timestamps are too coarse, subtract the start tick in integer
 device ticks and convert elapsed ticks to seconds.
 
-入力は増加する時刻（秒）とレベル。まず独立なガウス白色雑音で全体の誤報上限1%の窓検定を行う。
+入力は増加する時刻（秒）とレベル。窓と周波数の検定を行い、独立なガウス白色雑音で全体の誤報上限は1%。
 円環ガウス 1/f 雑音、ガウス増分のランダムウォーク、ドリフト、ハム、単発スパイクも検査する。
 不検出時は背景と最も感度の高い窓の入力単位での推定しきい値を返す。
-しきい値は滞留長に依存し、パルスと同形の妨害は識別できない。
+しきい値は滞留長に依存する。単一記録では基線変動とパルスが識別できないことがある。
+台地や遷移の形が未解像でも、明瞭な反復の間隔は返す。
 完全な遷移には両台地に連続する標本が最低三つずつ必要。
 共通レベルでは台地の内側の標本を集め、隣接雑音の相関で実効標本数を求める。
 局所平均の交点と勾配から時間の区間を求め、局所直線も適合する場合は推定値の差を含める。先行波も区間に含める。
 立上り・立下りは振幅の10–90%間、幅・周期は50%交点間、デューティは幅と周期の比。
 行き過ぎは観測ピークの振幅比。整定は50%交点から最終進入までで、次の遷移との中点までを見る。
 整定区間は減衰振動が識別できるときは当てはめから、他の場合は観測滞留中の逸脱から求める。
+provisional は行き過ぎ、行き不足、立上りと立下りの整定時間を暫定値として示す。
 一致する事象は平均し、repeatability に各事象とばらつき、平均の標準誤差を返す。不一致なら各事象を読む。
 途中で切れたパルス、高さの異なるパルス、三段の波形は shape で示し、levels と edges で個別の推定を返す。
 高さが異なる場合の周期は各パルスの中点の間隔。三段波形に共通の幅・周期・デューティはない。

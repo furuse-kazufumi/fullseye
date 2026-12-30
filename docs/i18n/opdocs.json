@@ -10,21 +10,21 @@
   "hi": "हिन्दी"
  },
  "strings": {
-  "独立なガウス白色雑音で誤報上限1%のパルス検定を先に行う。未検出時は背景と検出しきい値を表示する。途中で切れた波形や複数のレベルは shape、levels、edges で確認する。交点は局所平均と勾配から求める。ADC の飽和端は clip_limits で指定する。": {
-   "en": "The pulse presence test comes first and has a 1% false-alarm bound under independent Gaussian white noise. A refusal gives the background and detection threshold. For truncated or multilevel records, read shape, levels and edges. Local averages and slopes determine the crossings. Specify known ADC rails with clip_limits.",
-   "zh": "先检验脉冲是否存在。在独立高斯白噪声下，误报率上限为 1%。未检出时显示背景和检测阈值。对于截断或多电平记录，请查看 shape、levels 和 edges。由局部均值和斜率估计交点。用 clip_limits 指定已知 ADC 饱和上下限。",
-   "tw": "先檢定脈衝是否存在。在獨立高斯白雜訊下，誤報率上限為 1%。未檢出時顯示背景與偵測門檻。對於截斷或多位準記錄，請看 shape、levels 與 edges。用局部平均與斜率估計交點。以 clip_limits 指定已知 ADC 飽和上下限。",
-   "ko": "펄스가 있는지 먼저 검사합니다. 독립 가우스 백색 잡음에서 오경보율 상한은 1%입니다. 검출되지 않으면 배경과 검출 임계값을 표시합니다. 잘리거나 레벨이 여럿인 기록은 shape, levels, edges를 보세요. 교차점은 국소 평균과 기울기로 구합니다. ADC 포화 한계를 알면 clip_limits로 지정하세요.",
-   "de": "Zuerst prüft ein Test auf vorhandene Pulse. Bei unabhängigem weißem Gaußrauschen liegt die Fehlalarmgrenze bei 1 %. Ohne Nachweis nennt das Ergebnis den Hintergrund und die Nachweisgrenze. Bei abgeschnittenen Signalen oder mehreren Pegeln siehe shape, levels und edges. Lokale Mittelwerte und Steigungen bestimmen die Kreuzungspunkte. Bekannte ADC-Grenzen lassen sich mit clip_limits angeben.",
-   "hi": "पहले पल्स की मौजूदगी जाँचें। स्वतंत्र गॉसीय श्वेत शोर में झूठी चेतावनी की ऊपरी सीमा 1% है। पल्स न मिलने पर पृष्ठभूमि और पहचान की सीमा दी जाती है। कटे हुए या कई स्तरों वाले रिकॉर्ड में shape, levels और edges देखें। प्रतिच्छेद स्थानीय औसत और ढलान से निकलते हैं। ADC की ज्ञात सीमाएँ clip_limits में दें।"
+  "窓と周波数のパルス検定を先に行う。独立なガウス白色雑音で誤報上限1%。単一記録で基線変動とパルスが識別できない場合がある。未検出時は背景としきい値を返す。複数の形状が適合する場合は shape、reason、levels、edges を確認する。行き過ぎ・行き不足・整定時間は暫定値。ADC の飽和端は clip_limits で指定する。": {
+   "en": "The pulse presence test comes first and has a 1% false-alarm bound under independent Gaussian white noise. A wandering baseline can mimic a pulse in a single record. A refusal gives the background and threshold. If several shapes fit, read shape, reason, levels and edges. Overshoot, undershoot and settling are provisional. Specify known ADC rails with clip_limits.",
+   "zh": "先用时窗和频率检验脉冲是否存在。在独立高斯白噪声下，误报率上限为 1%。单条记录中的基线漂移可能与脉冲无法区分。未检出时返回背景和阈值。如果多种形状均可解释数据，请查看 shape、reason、levels 和 edges。过冲、下冲和稳定时间为暂定值。用 clip_limits 指定 ADC 饱和上下限。",
+   "tw": "先用時窗和頻率檢定脈衝是否存在。在獨立高斯白雜訊下，誤報率上限為 1%。單筆紀錄中的基線漂移可能與脈衝無法區分。未偵測時回傳背景和門檻。若多種形狀均可解釋資料，請看 shape、reason、levels 和 edges。過衝、下衝和穩定時間為暫定值。以 clip_limits 指定 ADC 飽和上下限。",
+   "ko": "먼저 시간 창과 주파수로 펄스를 검사합니다. 독립 가우스 백색 잡음에서 오경보율 상한은 1%입니다. 한 기록의 기준선 변동이 펄스와 구별되지 않을 수 있습니다. 미검출 시 배경과 임계값을 표시합니다. 여러 형상이 맞으면 shape, reason, levels, edges를 확인하세요. 오버슈트, 언더슈트와 정착 시간은 잠정값입니다. ADC 포화 한계는 clip_limits로 지정하세요.",
+   "de": "Zuerst prüft der Test mit Zeitfenstern und Frequenzen auf Pulse. Bei unabhängigem weißem Gaußrauschen liegt die Fehlalarmgrenze bei 1 %. Eine wandernde Grundlinie kann in einer einzelnen Aufzeichnung wie ein Puls aussehen. Ohne Nachweis nennt das Ergebnis Hintergrund und Schwelle. Passen mehrere Formen, siehe shape, reason, levels und edges. Über- und Unterschwingen sowie Einschwingzeiten sind vorläufig. Bekannte ADC-Grenzen lassen sich mit clip_limits angeben.",
+   "hi": "पहले समय-खंड और आवृत्ति से पल्स की मौजूदगी जाँचें। स्वतंत्र गॉसीय श्वेत शोर में झूठी चेतावनी की ऊपरी सीमा 1% है। एक रिकॉर्ड में बदलती आधार रेखा पल्स जैसी दिख सकती है। पल्स न मिलने पर पृष्ठभूमि और सीमा दी जाती है। कई आकार उपयुक्त हों तो shape, reason, levels और edges देखें। ओवरशूट, अंडरशूट और स्थिर होने का समय अस्थायी हैं। ADC की ज्ञात सीमाएँ clip_limits में दें।"
   },
-  "独立なガウス白色雑音で誤報上限1%の基本波検定を先に行う。周波数の揺らぎが見えるときはその旨を示す。基線の傾きは先に除き、標本化クロックの誤差は別途評価する。振幅の揺らぎや 1/f 雑音は区間を広げたり妥当性を失わせたりする。": {
-   "en": "The tone presence test comes first and has a 1% false-alarm bound under independent Gaussian white noise. Detected frequency flutter is reported. Remove baseline slope first and assess sample clock error separately. Amplitude flutter and 1/f noise may widen or invalidate intervals.",
-   "zh": "先检验基波是否存在。在独立高斯白噪声下，误报率上限为 1%。若检出频率抖动，会明确提示。请先去除基线斜率，并另行评估采样时钟误差。幅度波动和 1/f 噪声可能扩大区间或使其失效。",
-   "tw": "先檢定基波是否存在。在獨立高斯白雜訊下，誤報率上限為 1%。偵測到頻率抖動時會明確提示。先移除基線斜率，再另外評估取樣時脈誤差。振幅波動與 1/f 雜訊可能擴大區間或使其失效。",
-   "ko": "먼저 기본파가 있는지 검사합니다. 독립 가우스 백색 잡음에서 오경보율 상한은 1%입니다. 주파수 변동이 검출되면 이를 표시합니다. 먼저 기준선 기울기를 제거하고 샘플링 클록 오차는 따로 평가하세요. 진폭 변동과 1/f 잡음은 구간을 넓히거나 무효화할 수 있습니다.",
-   "de": "Zuerst prüft ein Test auf einen vorhandenen Grundton. Bei unabhängigem weißem Gaußrauschen liegt die Fehlalarmgrenze bei 1 %. Erkannte Frequenzschwankungen werden gemeldet. Entfernen Sie die Neigung der Grundlinie und prüfen Sie den Abtasttakt separat. Amplitudenschwankungen und 1/f-Rauschen können Intervalle verbreitern oder ungültig machen.",
-   "hi": "पहले मूल स्वर की मौजूदगी जाँचें। स्वतंत्र गॉसीय श्वेत शोर में झूठी चेतावनी की ऊपरी सीमा 1% है। आवृत्ति में पहचाना गया उतार-चढ़ाव बताया जाता है। पहले आधार रेखा का ढलान हटाएँ और नमूनाकरण घड़ी की त्रुटि अलग से आँकें। आयाम में उतार-चढ़ाव और 1/f शोर अंतराल को चौड़ा या अमान्य कर सकते हैं।"
+  "独立なガウス白色雑音で誤報上限1%の基本波検定を行う。1/f 雑音とランダムウォークを背景とする検定も行う。周波数の揺らぎが見えるときはその旨を示す。基線の傾きは先に除き、標本化クロックの誤差は別途評価する。": {
+   "en": "The tone presence test comes first and has a 1% false-alarm bound under independent Gaussian white noise. The tone must also clear the 1/f and random-walk background tests. Detected frequency flutter is reported. Remove baseline slope first and assess sample clock error separately.",
+   "zh": "先检验基波是否存在。在独立高斯白噪声下，误报率上限为 1%。基波还必须通过 1/f 噪声和随机游走背景的检验。若检出频率抖动，会明确提示。请先去除基线斜率，并另行评估采样时钟误差。",
+   "tw": "先檢定基波是否存在。在獨立高斯白雜訊下，誤報率上限為 1%。基波還必須通過 1/f 雜訊和隨機漫步背景的檢定。偵測到頻率抖動時會明確提示。先移除基線斜率，再另外評估取樣時脈誤差。",
+   "ko": "먼저 기본파가 있는지 검사합니다. 독립 가우스 백색 잡음에서 오경보율 상한은 1%입니다. 1/f 잡음과 랜덤 워크 배경에서도 기본파를 검사합니다. 주파수 변동이 검출되면 표시합니다. 기준선 기울기를 먼저 제거하고 샘플링 클록 오차는 따로 평가하세요.",
+   "de": "Zuerst prüft ein Test auf einen vorhandenen Grundton. Bei unabhängigem weißem Gaußrauschen liegt die Fehlalarmgrenze bei 1 %. Der Grundton muss auch die Tests für 1/f-Rauschen und zufällige Grundlinienwanderung bestehen. Erkannte Frequenzschwankungen werden gemeldet. Entfernen Sie die Grundlinienneigung und prüfen Sie den Abtasttakt separat.",
+   "hi": "पहले मूल स्वर की मौजूदगी जाँचें। स्वतंत्र गॉसीय श्वेत शोर में झूठी चेतावनी की ऊपरी सीमा 1% है। मूल स्वर को 1/f शोर और यादृच्छिक विचरण वाली पृष्ठभूमि की जाँच भी पार करनी होगी। आवृत्ति में पहचाना गया उतार-चढ़ाव बताया जाता है। पहले आधार रेखा का ढलान हटाएँ और नमूनाकरण घड़ी की त्रुटि अलग से आँकें।"
   },
   "最初に false_alarm_bound と summary で到達可能な誤報上限を確認する。この上限は校正セット全体での平均に対する。10%には校正用の良品が9本以上必要（全10本なら fit_count=1）。ADC のカウント単位で判定する場合は取得格子をそろえる。": {
    "en": "Read the reachable false-alarm bound in false_alarm_bound and summary first. The bound applies on average across calibration sets. A 10% bound needs at least nine good calibration curves (fit_count=1 with ten total). Use matching acquisition grids for ADC-count decisions.",
