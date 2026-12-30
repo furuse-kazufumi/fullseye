@@ -440,7 +440,24 @@ _TASKS_141 = (
 )
 
 #: (all of these must be named, none of these may be named, the operators, the best one first).
-TASKS = _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
+#: The operators of 1.4.2: recordings of sound and dimensions of a cut sheet. / 1.4.2 の op: 音の録音と、切った板の寸法。
+_SOUND = r"\b(sounds?|audio|noise levels?|loud\w*|microphones?|mics?|recordings?)\b|音|騒音|録音|マイク|声|声音|噪音"
+_NOT_SOUND = r"\b(images?|photos?|pictures?|videos?|ultraso\w*)\b|画像|写真|動画|超音波"
+_TASKS_142 = (
+    ((r"\b(wav|recordings?|audio files?|sound files?)\b|録音|音声ファイル|音のファイル|录音", r"\b(open|read|load|import|channels?)\b|開|読|チャンネル|打开"),
+     _NOT_SOUND + r"|\b(write|save|export)\b|書|保存", ("read_wav_channels", "read_wav")),
+    ((_SOUND, r"\b(calibrat\w*|pascals?|spl)\b|校正|パスカル|音圧"), _NOT_SOUND + r"|\b(cameras?|lens\w*)\b|カメラ|レンズ",
+     ("calibrate_sound_pressure",)),
+    ((_SOUND + r"|うるさ|\bmachines?\b|機械", r"\b(when|how long|intervals?|duration)\b|いつ|時間|区間", r"\b(loud\w*|above|over|exceed\w*|quiet\w*)\b|うるさ|大き|超え|静か"),
+     _NOT_SOUND, ("signal_level_intervals",)),
+    ((_SOUND + r"|\bhz\b|ヘルツ", r"\bspectrograms?\b|スペクトログラム|声谱|频谱图"), _NOT_SOUND, ("spectrogram_calibrated", "spectrogram")),
+    ((r"\b(sheet metal|sheets?|plates?|brackets?)\b|板金|板", r"\b(bent|bends?|bending|folded|unfold\w*|flat (?:length|pattern)|developed length)\b|曲げ|展開"),
+     r"\b(mesh\w*|cylinders?|origami|images?|photos?|stress|deflect\w*|force|stiffness)\b|メッシュ|円筒|折り紙|画像|写真|応力|たわみ|力|剛性", ("bent_sheet",)),
+    ((r"\b(sections?|cross-?sections?|profiles?|extrusions?)\b|断面|切り口|截面", r"\b(wall\w*|thick\w*|thin\w*)\b|肉厚|厚|薄"),
+     r"\b(images?|photos?|pictures?|volumes?|ct|holes?|films?|optical)\b|画像|写真|体積|ボリューム|穴|膜", ("section_wall_thickness", "vol_wall_thickness")),
+)
+
+TASKS = _TASKS_142 + _TASKS_141 + _TASKS_140 + _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),

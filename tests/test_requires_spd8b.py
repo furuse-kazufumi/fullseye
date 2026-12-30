@@ -52,6 +52,8 @@ _NEW_IN_1_3_6 = frozenset((
 ))
 
 
+_NEW_IN_1_4_2 = {"bent_sheet", "calibrate_sound_pressure", "read_wav_channels", "section_wall_thickness", "signal_level_intervals",
+                 "spectrogram_calibrated"}
 _NEW_IN_1_4_1 = {"depth_image", "depth_noise", "section_holes", "separation_check", "separation_picture"}
 _NEW_IN_1_4_0 = frozenset((
     "apply_metrology_model_select", "edges_color_sub_pix_dizenzo", "edges_sub_pix_step", "effort_cost",
@@ -143,6 +145,13 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
+        assert len(rows) == 4076
+        assert sum(bool(row.get("requires")) for row in rows) == 471
+        assert _requires_fingerprint(rows) == (
+            "8e7654c185670cde4a78ea72108001294218b19914d02329c02766753095a460"
+        )
+        # Without the 6 of 1.4.2 (none needs an extra): what was measured for 1.4.1. 1.4.1 までの分は前の値のまま。
+        rows = [row for row in rows if row["name"] not in _NEW_IN_1_4_2]
         assert len(rows) == 4070
         assert sum(bool(row.get("requires")) for row in rows) == 471
         assert _requires_fingerprint(rows) == (

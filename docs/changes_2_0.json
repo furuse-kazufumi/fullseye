@@ -581,7 +581,7 @@
       "affected": "Callers that read orientation_deg, direction_deg, phi, orientation, rect_angle_deg, rect2_phi, phi_gray or line_angle_deg of nearly round or nearly square parts",
       "replacement": "Check elongation before using an angle.",
       "warn_in": null,
-      "notice": "Undated: orientation_region and elliptic_axis already warn in 1.4.2. The tables give the number of 1.4.1 without a notice.",
+      "notice": "Undated: the tables of 1.4.2 give the number of 1.4.1 without a notice. The help says how far such an angle can be off.",
       "announced": "needs_another_way"
     },
     {
