@@ -195,17 +195,43 @@ def normalize(x, vmin=None, vmax=None):
     return (a - lo) / (hi - lo)
 
 
-def ensure_gray(x):
+_GREY_WEIGHTS = {"bt601": (0.299, 0.587, 0.114), "bt709": (0.2126, 0.7152, 0.0722),
+                 "mean": (1 / 3,) * 3}
+
+
+def _grey_weights(method, weights):
+    """RGB 係数を検証する。 / Validate the RGB coefficients."""
+    if method is None:
+        method = "bt601" if weights is None else "custom"
+    if not isinstance(method, str) or (method not in _GREY_WEIGHTS and method != "custom"):
+        raise ValueError("grey method must be 'bt601', 'bt709', 'mean' or 'custom'")
+    if method != "custom":
+        if weights is not None:
+            raise ValueError("grey weights require method='custom'")
+        return _GREY_WEIGHTS[method]
+    w = np.asarray(weights, dtype=np.float64)
+    if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or not np.isclose(
+            w.sum(), 1.0, rtol=0.0, atol=1e-12):
+        raise ValueError("grey weights must be three finite nonnegative RGB coefficients summing to 1")
+    return w
+
+
+def ensure_gray(x, *, method=None, weights=None):
     """Collapse an ``(H, W, 3)`` RGB array to one channel (Rec.601 weights); anything else passes through.
 
     **Channels only — no rescaling**: a ``uint8`` image comes back as float64 in 0..255, a ``uint16``
     one in 0..65535. Bring the *values* onto [0, 1] with :func:`to_float01` (dtype-aware) or
     :func:`normalize` (min/max) — the two are different contracts on purpose (2026-09-20,
     GenSpark 第 34 報 N121: the three names looked interchangeable and were not).
+
+    RGB 順の係数を選べる。Select RGB coefficients: ``bt601`` (default: .299, .587, .114),
+    ``bt709`` (.2126, .7152, .0722), ``mean`` (1/3 each), or ``custom`` with three nonnegative
+    ``weights`` summing to 1. Supplying only ``weights`` selects the custom formula.
     """
+    w = _grey_weights(method, weights)
     a = np.asarray(x, np.float64)
     if a.ndim == 3 and a.shape[-1] == 3:
-        return a @ np.array([0.299, 0.587, 0.114])
+        return a @ np.asarray(w)
     return a
 
 
@@ -1009,7 +1035,7 @@ def _file_is_color(path: str) -> bool:
     return channels >= 3
 
 
-def load(path: str, color: bool = False):
+def load(path: str, color: bool = False, *, method=None, weights=None):
     """Load *path* as float64 [0, 1] (grayscale by default).
 
     8-bit PNG/JPG go through OpenCV (or Pillow) divided by 255 — the contract the
@@ -1028,8 +1054,21 @@ def load(path: str, color: bool = False):
     ``cv2.imread``), so non-ASCII paths work on Windows too. EXIF orientation is
     honoured on every path (``imdecode`` applies it like ``imread``; the Pillow
     branches use ``ImageOps.exif_transpose``).
+
+    8-bit RGB PNG の既定の灰色化は OpenCV で切り捨て、Pillow で丸める。
+    For 8-bit RGB PNG, the default OpenCV conversion truncates, and Pillow
+    rounds to the nearest level. They can differ by one level (1/255).
+    JPEG can diverge further because OpenCV can decode directly to grey.
+    An explicit ``method`` or ``weights`` uses :func:`ensure_gray` on the decoded
+    RGB data in floating point. Choose ``bt601`` (.299, .587, .114), ``bt709``
+    (.2126, .7152, .0722), ``mean`` (1/3 each) or supply custom RGB weights.
     """
     import os
+    if method is not None or weights is not None:
+        if color:
+            raise ValueError("load: grey method and weights require a grayscale result")
+        w = _grey_weights(method, weights)
+        return ensure_gray(load(path, color=True), weights=w)
     # ★2026-09-20(GenSpark 第 18 報 N78): 無い・ディレクトリ・読めない、が全部同じ文だった。
     if not isinstance(path, (str, os.PathLike)) or not os.fspath(path):
         raise TypeError("load: path must be a non-empty str or os.PathLike, got %r" % (path,))

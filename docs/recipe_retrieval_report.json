@@ -120,7 +120,7 @@
       "judge": "judge_feature_count",
       "top_2": [
         "Inspect — count corners of rectangular parts",
-        "Preprocess — segment dark characters on shaded paper for OCR"
+        "FA — scratch on hairline metal"
       ],
       "hit": true
     },
@@ -128,8 +128,8 @@
       "id": "po_grasp_corners",
       "judge": "judge_feature_count",
       "top_2": [
-        "Inspect — count the arms of a branched part (skeleton end points)",
-        "Measure — count all edges along a caliper line"
+        "Measure — count all edges along a caliper line",
+        "Inspect — count the arms of a branched part (skeleton end points)"
       ],
       "hit": false
     },
@@ -164,8 +164,8 @@
       "id": "mv_common_corners_6",
       "judge": "judge_feature_count",
       "top_2": [
-        "FA — count holes in a back-lit plate",
-        "Inspect — count parts under strongly uneven illumination (local threshold)"
+        "Inspect — particle count with an honest lower/upper interval",
+        "Inspect — count circular holes with the Hough circle transform"
       ],
       "hit": false
     },

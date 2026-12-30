@@ -37,14 +37,14 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-ガウシアンぼかし(シグマ ``0.5+2.0*a``)一本で近似した汎用スムージング。
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。ガウシアンぼかし(シグマ ``0.5+2.0*a``)一本で近似した汎用スムージング。
 HALCON の ``smooth_image``（Smooth an image using various filters.）は
 Deriche/Gauss/Mean など複数のフィルタ種別を選べる万能演算子だが、ここでは
 ガウシアン 1 種類に単純化している(近似の限界)。
 
 ``a`` がシグマを 0.5〜2.5 の範囲で振る。``b`` は未使用。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 ## 詳しい使い方ガイド
 

@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">convol_image</code>(其含义与参数可参考 HALCON 手册)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 <code style="color:#22d3bf">convol_image</code>。★与 HALCON 一样按<b>相关</b>(按掩模原样叠加)计算 —— scipy 的 <code style="color:#22d3bf">convolve</code> 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 <code style="color:#22d3bf">reflect</code>。<code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> 未使用。</p>
+<p>边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 <code style="color:#22d3bf">convol_image</code>。★与 HALCON 一样按<b>相关</b>(按掩模原样叠加)计算 —— scipy 的 <code style="color:#22d3bf">convolve</code> 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 <code style="color:#22d3bf">reflect</code>。<code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> 未使用。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

@@ -2338,7 +2338,7 @@ def explain_device(device: str = "auto", *, stages=None, shape=None, n: int = 1)
     return {k: v for k, v in _decide(device, stages, shape, n).items() if not k.startswith("_")}
 
 
-def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
+def _decide(device, stages, shape, n, assume_cuda: bool = False, *, force_cpu: bool = False) -> dict:
     """:func:`resolve_device` と :func:`explain_device` の本体。``_paths`` / ``_reasons`` は段ごとの経路と理由(内部用)。
 
     *assume_cuda* = CUDA と CuPy が在り、空き VRAM も足りる機械として**経路表だけで**決める
@@ -2371,6 +2371,8 @@ def _decide(device, stages, shape, n, assume_cuda: bool = False) -> dict:
     def all_cpu(reason, resolved="cpu"):
         return finish(resolved, [("cpu", reason)] * (len(names) if names else 1))
 
+    if force_cpu:
+        return all_cpu("explicit_options")
     if requested == "cpu":
         return all_cpu("env_cpu" if source == "FULLSEYE_DEVICE" else "requested_cpu")
     if not assume_cuda and not cuda_available():
@@ -3715,10 +3717,10 @@ def _run_split(image, ops_, policy, grey_call):
     return np.stack(outs, axis=-1).astype(dtype, copy=False)
 
 
-def _apply_split(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite):
+def _apply_split(image, name, a, b, coerce, device, policy, template, fast, allow_nonfinite, options=None):
     """``apply(channel_mode="split")``: same signature as :func:`_apply_unrecorded`."""
     def grey_call(x):
-        return _apply_unrecorded(x, name, a, b, coerce, device, policy, template, fast, allow_nonfinite)
+        return _apply_unrecorded(x, name, a, b, coerce, device, policy, template, fast, allow_nonfinite, options)
 
     if image is None or isinstance(image, str) or not isinstance(name, str):
         return grey_call(image)                      # wrong call: the ordinary entry names the mistake
@@ -3747,11 +3749,18 @@ def _run_pipeline_split(image, stages, a, b, coerce, device, on_error, fast, sta
     return out
 
 
+_EXPLICIT_SMOOTHING_BORDER = frozenset({
+    "gaussian", "gauss_filter", "gauss_image", "smooth_image", "mean_image",
+    "mean_box", "mean_box_wh", "binomial_filter", "median", "median_image",
+    "median_rect", "median_separate",
+})
+
+
 def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
           device: str = "cpu", on_error: str | None = None, template=None,
           fast: bool | None = None, allow_nonfinite: bool = False,
           execution_context=None, audit_sink=None, show=None,
-          channel_mode: str | None = None):
+          channel_mode: str | None = None, *, method=None, weights=None, border=None):
     """Apply one operator to *image* and return its raw output.
 
     image  -> image/region  : returns a float64 ndarray
@@ -3832,12 +3841,33 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     moves pixels. **An operator that scales by the range of its image scales each channel by itself**: the ratios between
     the channels, i.e. the colour balance, are lost (a weak blue is stretched as far as a strong red), so do not read
     colour, hue or white balance from its result.
+
+    RGB-to-grey operators accept ``method`` and ``weights`` (see :func:`imgio.ensure_gray`).
+    Smoothing operators accept ``border``: ``constant`` (zero), ``nearest`` (repeat),
+    ``reflect`` (mirror with the edge sample), or ``mirror`` (without the edge sample).
+    明示した濃淡変換式と境界規則は CPU で適用する。 Explicit choices run on the CPU.
     """
+    options = {}
+    if method is not None or weights is not None:
+        import imgio
+
+        if not isinstance(name, str) or name not in ("rgb1_to_gray", "rgb3_to_gray"):
+            raise ValueError("apply: method and weights require rgb1_to_gray or rgb3_to_gray")
+        imgio._grey_weights(method, weights)
+        options.update(method=method, weights=weights)
+    if border is not None:
+        from fullseye.conventions.border import fs_border
+
+        if not isinstance(name, str) or name not in _EXPLICIT_SMOOTHING_BORDER:
+            raise ValueError("apply: border is only supported for smoothing operators")
+        if not isinstance(border, str):
+            raise ValueError("apply: border must be a string")
+        options["border"] = fs_border(border, "scipy")
     run = _apply_split if _check_channel_mode(channel_mode) else _apply_unrecorded
     if show:
         course = _course(show)
         out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink,
-                    channel_mode=channel_mode)
+                    channel_mode=channel_mode, method=method, weights=weights, border=border)
         op = find_op(name)
         several = isinstance(image, (list, tuple)) and op is None
         for i, x in enumerate(image if several else [image], 1):
@@ -3859,12 +3889,14 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         }
         if channel_mode is not None:                 # absent by default: existing audit records keep their bytes
             parameters["channel_mode"] = channel_mode
+        if options:
+            parameters.update(method=method, weights=None if weights is None else list(weights), border=border)
         inputs = [image] + ([] if template is None else [template])
         return _execute_recorded(
             context=execution_context, audit_sink=audit_sink, stages=stages,
             normalized_parameters=parameters, inputs=inputs, requested_device=device,
             stochastic=op_name in _STOCHASTIC_OPERATOR_NAMES,
-            operation=lambda: run(image, name, a, b, coerce, "cpu", "raise", template, fast, False),
+            operation=lambda: run(image, name, a, b, coerce, "cpu", "raise", template, fast, False, options),
             degraded_reader=_bs.fallbacks,
         )
     policy = _policy(on_error)
@@ -3872,19 +3904,19 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         # 入力検査と実行の記録をまとめる。 / Include input checks and execution in one report.
         mark = _bs.mark()
         with _bs.quiet_warnings():
-            out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite)
+            out = run(image, name, a, b, coerce, device, "fallback", template, fast, allow_nonfinite, options)
         _warn_call_fallbacks(name, mark, stacklevel=3)
         return out
     return _with_2_0_notice(on_error, lambda: run(image, name, a, b, coerce, device, policy, template, fast,
-                                                           allow_nonfinite), stacklevel=3)
+                                                           allow_nonfinite, options), stacklevel=3)
 
 
 def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
-                      allow_nonfinite):
+                      allow_nonfinite, options=None):
     """既存の apply 本体 / The pre-existing unrecorded apply implementation."""
     if isinstance(name, str) and name == _SHOW:                              # shows its picture and hands it on: nothing is computed
         return _show_stage(image, None, "")
-    decision = _decide(device, (name,), getattr(image, "shape", None), 1)
+    decision = _decide(device, (name,), getattr(image, "shape", None), 1, force_cpu=bool(options))
     _DECISION.value = decision
     device = decision["resolved"]
     if decision.get("reason") == "chain_only":
@@ -3897,14 +3929,16 @@ def _apply_unrecorded(image, name, a, b, coerce, device, policy, template, fast,
         device = "cpu"
     shadow = decision.get("path") == "allow_single" and decision["device"] == "cuda"
     if template is None:
-        out = _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        out = _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow,
+                          options=options)
         _notice_hidden_template(name)
         return out
     template = _check_template(template, name, policy, allow_nonfinite)
     prev = _ops._MATCH_CTX.get("template")
     _ops.set_match_template(template)
     try:
-        return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow)
+        return _apply_impl(image, name, a, b, coerce, device, policy, fast, allow_nonfinite, shadow=shadow,
+                           options=options)
     finally:
         _ops.set_match_template(prev)
 
@@ -4154,7 +4188,8 @@ def _cpu_core(op, v, a, b, source):
     return _ops.RT[op.name](v, a, b)
 
 
-def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
+def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False,
+                options=None):
     a, b = _check_call_args(image, name, a, b, policy)
     nop = _nary_by_name().get(name) if find_op(name) is None else None
     if nop is not None and isinstance(image, (list, tuple)):
@@ -4267,6 +4302,8 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     use_fast = _fast_on(fast)
 
     def _call():
+        if options:
+            return _ops.RT[op.name](v, a, b, **options)
         if device != "cpu":
             res = _try_accel(op, v, a, b, device)
             if res is not _NOACCEL:
@@ -4892,8 +4929,10 @@ def categories() -> list[str]:
 
 # ---- optional file helpers (cv2) ------------------------------------------- #
 @_kind_keywords(sort="data_kind")
-def read_image(path: str, data_kind: str = "image"):
-    """Load *path* as a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
+def read_image(path: str, data_kind: str = "image", *, method=None, weights=None):
+    """Read grey (BT.601: 0.299 R + 0.587 G + 0.114 B), colour or a thresholded region.
+
+    Return a float64 array matching *data_kind* (``"image"`` grey [0,1], ``"color"`` RGB (H,W,3),
     ``"region"`` = grey > 0.5). Goes through :func:`imgio.load` (needs opencv-python or Pillow):
     a missing file is ``FileNotFoundError``, a directory ``IsADirectoryError``, an undecodable file
     ``ValueError``; 16-bit rasters keep their depth (divided by 65535).
@@ -4901,17 +4940,31 @@ def read_image(path: str, data_kind: str = "image"):
     ``read_image("window:main")`` gives the picture that this window shows (:func:`fullseye.windows`), with the
     same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
 
-    データ種を指定して読み込む。未指定なら濃淡画像。
+    For 8-bit RGB PNG the default decoder truncates grey levels with OpenCV and
+    rounds with Pillow, up to one level (1/255) apart. JPEG can vary more because
+    the decoders use different paths from the stored colour components to grey.
+    For explicit floating-point
+    conversion choose ``method="bt601"``, ``"bt709"`` (0.2126, 0.7152, 0.0722),
+    ``"mean"`` (1/3 per channel), or supply three RGB ``weights`` summing to 1.
+    RGB PNG を既定の濃淡画像として読むと、OpenCV は切り捨て、Pillow は丸めるため、
+    8 bit で最大 1 階調ずれる。JPEG は復号経路によって差が広がる場合がある。
+    ``method`` または ``weights`` を指定すると浮動小数で変換する。
 
     ★2026-09-20(GenSpark 第 18 報 N78): 以前は cv2.imread の None を全部 FileNotFoundError にしていた
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
+    if (method is not None or weights is not None) and data_kind == "color":
+        raise ValueError("read_image: grey method and weights require a grayscale result")
     if isinstance(path, str) and path[:8].lower().startswith("window:"):
         from fullseye_view import source_window, window_image
-        g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
+        if method is not None or weights is not None:
+            g = imgio.ensure_gray(window_image(source_window(path), "color")[0], method=method, weights=weights)
+        else:
+            g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
     else:
-        g = imgio.load(path, color=(data_kind == "color"))
+        kwargs = {} if method is None and weights is None else {"method": method, "weights": weights}
+        g = imgio.load(path, color=(data_kind == "color"), **kwargs)
     if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)

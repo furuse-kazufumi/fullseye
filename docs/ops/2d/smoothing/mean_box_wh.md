@@ -39,10 +39,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-幅と高さを独立に選ぶ平均（box）フィルタ。HALCON の ``mean_image``（Smooth by averaging.）に相当。
+既定は境界 ``reflect``。幅と高さを独立に選ぶ平均（box）フィルタ。
 
 ``a`` が窓の幅、``b`` が窓の高さで、各ノブは ``1 + 2 * min(7, int(8 * clip(knob, 0, 1)))`` で
-奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界は常に
+奇数 1, 3, …, 15 に写す（偶数の幅・高さを次の奇数へ切り上げるのと同じ）。境界の既定は
 ``reflect``。幅と高さが同じなら、同じ窓・``reflect`` の ``mean_box`` とビット一致する。
 例: ``_mean_box_wh(np.eye(5), 0.2, 0.4)``。
 

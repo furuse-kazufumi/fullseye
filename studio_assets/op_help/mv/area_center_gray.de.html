@@ -1,13 +1,12 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">area_center_gray — MV <code style="color:#22d3bf">gray</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None)</code>; aus dem Register: <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)</code>; aus dem Register: <code style="color:#22d3bf">opsmv.get(&quot;area_center_gray&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON-Äquivalent</b>: <code style="color:#22d3bf">area_center_gray</code> (Bedeutung und Parameter sind in der HALCON-Referenz nachzulesen)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Gibt die grauwertgewichtete Masse und den Schwerpunkt <code style="color:#22d3bf">(row, col)</code> zurück.</p>
-<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
-<p><code style="color:#22d3bf">region</code> を渡すとその画素だけを数える。質量が 0 なら <code style="color:#22d3bf">area</code> が 0.0 で重心は原点を返すとともに知らせを出す。空の入力(<code style="color:#22d3bf">image</code> が 0 要素)は ValueError。The centroid is in pixels. A zero or negligible total weight triggers a warning.</p>
+<p>Erreichen mindestens 5 % der gewählten Pixel die Obergrenze, kann die Summe abgeschnitten sein. Bei Sättigung ist sie eine Untergrenze. full_scale setzt die Obergrenze in Abtastwerten. Überschreitungen lösen einen Hinweis aus.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">Leitfaden zur Familie machine_vision_classics</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

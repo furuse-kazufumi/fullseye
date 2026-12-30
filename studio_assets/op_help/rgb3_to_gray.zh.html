@@ -13,8 +13,9 @@
 <p><b>换别的图像</b>(合成场景 / 照片 / 硬币。上排为输入，下排为对应输出。旋钮取默认):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb3_to_gray.inputs.jpg">rgb3_to_gray: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>将 RGB 图像转换为亮度（灰度）。HALCON 的 <code style="color:#22d3bf">rgb1_to_gray</code> / <code style="color:#22d3bf">rgb3_to_gray</code>（将 RGB 图像转换为灰度图像）两者都分配给了这同一个实现。</p>
-<p>以 ITU-R BT.601 系的权重 <code style="color:#22d3bf">0.299 R + 0.587 G + 0.114 B</code> 计算亮度的固定公式。a, b 未使用。</p>
+<p>BT.601 (0.299 R + 0.587 G + 0.114 B). method=&#x27;bt709&#x27; 系数为 (0.2126, 0.7152, 0.0722)，&#x27;mean&#x27; 各为 1/3；亦可指定非负且和为 1 的 RGB weights。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">fullseye.apply(rgb, name, method=&quot;bt709&quot;)</code> は RGB 順に (0.2126, 0.7152, 0.0722)、<code style="color:#22d3bf">method=&quot;mean&quot;</code> は各 1/3。RGB 係数 <code style="color:#22d3bf">weights</code> を指定するときは非負で合計 1。Set <code style="color:#22d3bf">method=&quot;bt709&quot;</code> for (0.2126, 0.7152, 0.0722), <code style="color:#22d3bf">method=&quot;mean&quot;</code> for 1/3 each, or pass three nonnegative RGB <code style="color:#22d3bf">weights</code> summing to 1. a and b are unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>

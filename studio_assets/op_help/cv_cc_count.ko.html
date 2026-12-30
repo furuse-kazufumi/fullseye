@@ -13,6 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>연결 요소 수 계산(단일 스칼라 특징량, OpenCV 구현). 이진 영역 내 연결 요소(전경 덩어리)의 개수를 센다 —— 배경 라벨분의 1을 뺀 뒤 반환한다.</p>
 <p>HALCON의 <code style="color:#22d3bf">connection</code>(Compute connected components of a region.)에 해당한다(근사. 분할 결과가 아니라 개수만 반환한다). 구현은 <code style="color:#22d3bf">cv2.connectedComponents(_u8(binm(v)))[0] - 1</code>이다. a, b는 사용하지 않는다. connectivity는 OpenCV의 기본값(8 연결) 그대로다.</p>
+<p>4 연결 및 8 연결의 수가 다르면 두 값 모두 알립니다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

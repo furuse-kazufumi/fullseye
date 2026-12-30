@@ -874,11 +874,24 @@ def _connection_core(reg: Region, neighborhood: int,
     if max_connection is not None and count > max_connection:
         raise FsValueError("connection: component count %d exceeds max_connection limit %d"
                            % (count, max_connection))
+    from backend_safe import connected_corner_count, connectivity_notice, corner_contacts
+
+    contacts = corner_contacts(reg._mask)
+    if any(c.any() for c in contacts):
+        if neighborhood == 4:
+            n4 = count
+            n8 = connected_corner_count(result.labels, n4, contacts)
+        else:
+            n4 = ndi.label(reg._mask)[1]
+            n8 = count
+        connectivity_notice("connection", n4, n8)
     return result
 
 
 def connection(reg: Region) -> ObjectSet:
     """Split a region into components using 8-neighborhood connectivity.
+
+    4 連結で個数が変わると両方を知らせる。 Report both counts if 4-connectivity differs.
 
     Args:
         reg: Region to split.

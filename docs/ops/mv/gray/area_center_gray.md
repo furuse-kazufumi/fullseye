@@ -15,7 +15,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 # area_center_gray — MV `gray` op
 
 - **データ種**: `image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.area_center_gray(image, region=None)` (実装を直接呼ぶなら `import image_gray; image_gray.area_center_gray(image, region=None)`、台帳から引くなら `opsmv.get("area_center_gray")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.area_center_gray(image, region=None, *, full_scale=None)` (実装を直接呼ぶなら `import image_gray; image_gray.area_center_gray(image, region=None, *, full_scale=None)`、台帳から引くなら `opsmv.get("area_center_gray")`)
 - **HALCON 相当**: `area_center_gray`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 
@@ -26,6 +26,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
 とともに知らせを出す。空の入力(``image`` が 0 要素)は ValueError。
 The centroid is in pixels. A zero or negligible total weight triggers a warning.
+指定上限または整数型の最大値に達した画素が領域の 5% 以上なら、合計の飽和を知らせる。
+At 5% or more on the integer dtype's upper rail, warn that the grey sum may be clipped.
+Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
+above it also trigger a warning. Floating-point input needs an explicit full scale.
 
 ## 詳しい使い方ガイド
 

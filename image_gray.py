@@ -10,6 +10,40 @@ import numpy as np
 from backend_safe import empty_region_notice, measurement_notice, require_int_param
 
 
+def _check_full_scale(image, mask, full_scale, name, statistic):
+    """選択画素の上限を確認する。 / Check the upper rail of the selected samples."""
+    from fullseye.misfit import measurement
+
+    raw = np.asarray(image)
+    if full_scale is None:
+        if raw.dtype.kind not in "iu":
+            return
+        full_scale = np.iinfo(raw.dtype).max
+        explicit = False
+    else:
+        if (isinstance(full_scale, (bool, np.bool_))
+                or not isinstance(full_scale, (int, float, np.integer, np.floating))
+                or not np.isfinite(full_scale) or full_scale <= 0):
+            raise ValueError(f"{name}: full_scale must be a positive finite number")
+        explicit = True
+    pixels = raw[mask]
+    at_rail = np.count_nonzero(pixels == full_scale)
+    above = np.count_nonzero(pixels > full_scale) if explicit else 0
+    reading = ("sum", "合計") if statistic == "sum" else ("mean", "平均")
+    recovery = ("Check the sensor range and exposure.", "センサーの範囲と露光を確認してください。")
+    if above:
+        measurement(name, f"{above} selected pixels exceed the declared full_scale {full_scale}",
+                    f"選択した {above} 画素が指定した上限 {full_scale} を超えています",
+                    returned=("The reading uses the stored samples.", "測定値には保存された画素値を使います。"),
+                    recovery=recovery)
+    if at_rail and 20 * at_rail >= pixels.size:
+        measurement(name, f"{at_rail} of {pixels.size} selected pixels are at full scale {full_scale}",
+                    f"選択した {pixels.size} 画素中 {at_rail} 画素が上限 {full_scale} に達しています",
+                    returned=(f"The {reading[0]} is clipped and is a lower bound if the samples hit the sensor limit.",
+                              f"センサーが飽和している場合、{reading[1]}はクリップされており、真値の下限です。"),
+                    recovery=recovery)
+
+
 def _img(a):
     return np.asarray(a, dtype=np.float64)
 
@@ -44,14 +78,19 @@ def _require_unit_range(vals, op, slack=0.0):
                          % (op, vals.min(), vals.max()))
 
 
-def area_center_gray(image, region=None):
+def area_center_gray(image, region=None, *, full_scale=None):
     """灰色値を重みとした質量と重心 ``(row, col)`` を返す(area_center_gray)。
 
     ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
     とともに知らせを出す。空の入力(``image`` が 0 要素)は ValueError。
     The centroid is in pixels. A zero or negligible total weight triggers a warning.
+    指定上限または整数型の最大値に達した画素が領域の 5% 以上なら、合計の飽和を知らせる。
+    At 5% or more on the integer dtype's upper rail, warn that the grey sum may be clipped.
+    Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
+    above it also trigger a warning. Floating-point input needs an explicit full scale.
     """
     im = _checked(image, region, "area_center_gray"); m = _mask(region, im.shape)
+    _check_full_scale(image, m, full_scale, "area_center_gray", "sum")
     g = np.where(m, im, 0.0)
     total = g.sum()
     rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
@@ -150,14 +189,19 @@ def gray_histo_range(image, region=None, minv=0.0, maxv=1.0, bins=256):
     return {"absolute": hist, "edges": edges, "min": float(minv), "max": float(maxv)}
 
 
-def gray_features(image, region=None):
+def gray_features(image, region=None, *, full_scale=None):
     """領域のグレー特徴(mean/deviation/min/max/median/area)(gray_features)。
 
     面積は画素数。空の領域では知らせを出して全て 0 を返す。
     Area is the pixel count. An empty region returns zeros with a warning.
+    指定上限または整数型の最大値に達した画素が領域の 5% 以上なら、平均の飽和を知らせる。
+    At 5% or more on the integer dtype's upper rail, warn that the mean may be clipped.
+    Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
+    above it also trigger a warning. Floating-point input needs an explicit full scale.
     """
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
+    _check_full_scale(image, m, full_scale, "gray_features", "mean")
     if v.size == 0:
         empty_region_notice("gray_features")
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}

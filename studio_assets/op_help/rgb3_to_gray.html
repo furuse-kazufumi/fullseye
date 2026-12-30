@@ -13,8 +13,8 @@
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/rgb3_to_gray.inputs.jpg">rgb3_to_gray: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>RGB 画像を輝度（グレースケール）に変換する。HALCON の <code style="color:#22d3bf">rgb1_to_gray</code> / <code style="color:#22d3bf">rgb3_to_gray</code>（RGB 画像をグレースケール画像に変換する）の両方が、このひとつの実装に割り当てられている。</p>
-<p>ITU-R BT.601 系の重み <code style="color:#22d3bf">0.299 R + 0.587 G + 0.114 B</code> で輝度を計算する固定式。a, b は未使用。</p>
+<p>BT.601: 0.299 R + 0.587 G + 0.114 B（既定の濃淡変換）。</p>
+<p><code style="color:#22d3bf">fullseye.apply(rgb, name, method=&quot;bt709&quot;)</code> は RGB 順に (0.2126, 0.7152, 0.0722)、<code style="color:#22d3bf">method=&quot;mean&quot;</code> は各 1/3。RGB 係数 <code style="color:#22d3bf">weights</code> を指定するときは非負で合計 1。Set <code style="color:#22d3bf">method=&quot;bt709&quot;</code> for (0.2126, 0.7152, 0.0722), <code style="color:#22d3bf">method=&quot;mean&quot;</code> for 1/3 each, or pass three nonnegative RGB <code style="color:#22d3bf">weights</code> summing to 1. a and b are unused.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

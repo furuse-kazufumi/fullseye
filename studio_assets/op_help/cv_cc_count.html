@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cv_cc_count.chain.jpg">cv_cc_count: 段階の図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>連結成分数のカウント(1 スカラー特徴量、OpenCV 実装)。二値領域中の連結成分(前景の塊)の個数を数える —— 背景ラベル分の 1 を引いてから返す。</p>
-<p>HALCON の <code style="color:#22d3bf">connection</code>(Compute connected components of a region.)に相当(近似。分割結果ではなく個数のみを返す)。実装は <code style="color:#22d3bf">cv2.connectedComponents(_u8(binm(v)))[0] - 1</code>。a, b は未使用。connectivity は OpenCV の既定(8 連結)のまま。</p>
+<p>HALCON の <code style="color:#22d3bf">connection</code>(Compute connected components of a region.)に相当(近似。分割結果ではなく個数のみを返す)。実装は <code style="color:#22d3bf">cv2.connectedComponents</code> と角接触の結合で 8 連結の個数を求める。a, b は未使用。4 連結と異なると両方を知らせる。 The result counts 8-connected parts, and a notice gives both counts when 4-connectivity differs.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

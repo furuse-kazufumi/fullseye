@@ -762,11 +762,15 @@ DOCS: dict[str, str] = {
         "を 3〜9 に振る。b は未使用。"
     ),
     "cv_erode": (
+        "境界は範囲内の最小値（この楕円窓では ``reflect`` と同じ）。"
+        "例 `2 1 | 1 2 3 4 5 | 5 4`。\n\n"
         "グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換え"
         "る操作で、明るい領域を縮小・暗い領域を拡大する。\n\n"
         "HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に"
         "相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ "
         "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。"
+        " OpenCV uses its neutral erosion padding. For this centred ellipse, "
+        "reflected samples repeat values already in the window and preserve its minimum."
     ),
     "cv_dilate": (
         "グレー値モルフォロジー膨張(dilation、OpenCV 実装)。近傍の最大値へ置き"
@@ -809,8 +813,9 @@ DOCS: dict[str, str] = {
         "\n\n"
         "HALCON の `connection`(Compute connected components of a region.)に相当"
         "(近似。分割結果ではなく個数のみを返す)。実装は "
-        "``cv2.connectedComponents(_u8(binm(v)))[0] - 1``。a, b は未使用。"
-        "connectivity は OpenCV の既定(8 連結)のまま。"
+        "``cv2.connectedComponents`` と角接触の結合で 8 連結の個数を求める。a, b は未使用。"
+        "4 連結と異なると両方を知らせる。 The result counts 8-connected parts, "
+        "and a notice gives both counts when 4-connectivity differs."
     ),
     "cv_hough_lines": (
         "確率的 Hough 変換による直線(線分)検出(1 スカラー特徴量、OpenCV 実装)。"
@@ -1136,6 +1141,15 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             k = 3 + 2 * int(a * 3)
             return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
 
+        def _cc_count(v, a, b):
+            mask = binm(v)
+            count, labels = cv2.connectedComponents(mask.astype(np.uint8), connectivity=4)
+            contacts = _bs.corner_contacts(mask)
+            n4 = count - 1
+            n8 = _bs.connected_corner_count(labels, n4, contacts) if any(c.any() for c in contacts) else n4
+            _bs.connectivity_notice("cv_cc_count", n4, n8)
+            return np.float64(n8)
+
         cv = [
             ("cv_bilateral", "smoothing", "bilateral_filter", IMAGE, IMAGE,
              lambda v, a, b: cv2.bilateralFilter(v.astype(np.float32), 5, 0.05 + 0.4 * b, 1.0 + 3.0 * a).astype(np.float64)),
@@ -1195,7 +1209,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("cv_dist", "region", "distance_transform", REGION, IMAGE,
              lambda v, a, b: norm(cv2.distanceTransform(_u8(binm(v).astype(np.float64)), cv2.DIST_L2, 3).astype(np.float64))),  # cv2 returns float32; contract is float64 (bench 2026-09-03)
             ("cv_cc_count", "features", "connection", REGION, FEATURE,
-             lambda v, a, b: np.float64(cv2.connectedComponents(_u8(binm(v).astype(np.float64)))[0] - 1)),
+             _cc_count),
             # image->feature (Hough / features)
             ("cv_hough_lines", "features", "hough_lines", IMAGE, FEATURE,
              lambda v, a, b: np.float64(0 if (ll := cv2.HoughLinesP(

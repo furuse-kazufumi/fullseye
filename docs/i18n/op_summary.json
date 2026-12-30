@@ -1310,13 +1310,13 @@
    "hi": "Otsu की विधि (Otsu's method) से स्वचालित threshold binarization (core ``otsu`` वाला ही function: डेटा की वास्तविक सीमा को 256 bins में बाँटकर argmax bin के ऊपरी किनारे पर काटता है)। image histogram से वह threshold स्वतः तय करता है जो वर्गों के बीच का variance अधिकतम करे। HALCON के ``binary_threshold`` (Segment an image using binary thresholding.) के समकक्ष है -- HALCON में Otsu के अलावा कई algorithms चुने जा सकते हैं, यहाँ Otsu स्थिर है।"
   },
   "2d/binomial_filter": {
-   "fp": "32daa952e436",
-   "en": "A separable smoothing filter weighted by binomial coefficients (Pascal's triangle). It approximates a Gaussian with a discrete binomial kernel by applying ``ndimage.correlate1d`` successively along rows and columns -- an implementation based on the same idea as the kernel used by HALCON's ``binomial_filter`` (Smooth an image using the binomial filter.).",
-   "zh": "以二项式系数(帕斯卡三角)为权重的可分离平滑滤波器。通过依次沿纵、横方向应用 ``ndimage.correlate1d``,用离散二项核来近似高斯核 —— 这与 HALCON 的 ``binomial_filter``(Smooth an image using the binomial filter.)所用核的思路相同。",
-   "tw": "以二項式係數(帕斯卡三角形)為權重的可分離平滑濾波器。透過依序沿縱向、橫向套用 ``ndimage.correlate1d``,以離散二項核來近似高斯核 —— 這與 HALCON 的 ``binomial_filter``(Smooth an image using the binomial filter.)所用核的構想相同。",
-   "ko": "이항계수(파스칼의 삼각형)를 가중치로 하는 분리형 평활화 필터. ``ndimage.correlate1d``를 세로·가로 순서로 적용함으로써 가우시안을 이산 이항 커널로 근사한다 -- HALCON의 ``binomial_filter``(Smooth an image using the binomial filter.)가 사용하는 커널과 같은 발상의 구현이다.",
-   "de": "Ein separierbarer Glättungsfilter, gewichtet mit Binomialkoeffizienten (Pascalsches Dreieck). Durch aufeinanderfolgende Anwendung von ``ndimage.correlate1d`` entlang Zeilen und Spalten wird ein Gauß-Kern durch einen diskreten Binomialkern angenähert -- eine Umsetzung nach derselben Idee wie der von HALCONs ``binomial_filter`` (Smooth an image using the binomial filter.) verwendete Kern.",
-   "hi": "Binomial coefficients (Pascal का त्रिभुज) को weight बनाने वाला separable smoothing filter। ``ndimage.correlate1d`` को खड़ी और आड़ी दिशा में क्रम से लगाकर Gaussian को discrete binomial kernel से approximate करता है ―― HALCON के ``binomial_filter`` (Smooth an image using the binomial filter.) में इस्तेमाल होने वाले kernel जैसे ही विचार का implementation।"
+   "fp": "6de53464ae7c",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). A separable smoothing filter weighted by binomial coefficients (Pascal's triangle). It approximates a Gaussian with a discrete binomial kernel by applying ``ndimage.correlate1d`` successively along rows and columns -- an implementation based on the same idea as the kernel used by HALCON's ``binomial_filter`` (Smooth an image using the binomial filter.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 以二项式系数(帕斯卡三角)为权重的可分离平滑滤波器。通过依次沿纵、横方向应用 ``ndimage.correlate1d``,用离散二项核来近似高斯核 —— 这与 HALCON 的 ``binomial_filter``(Smooth an image using the binomial filter.)所用核的思路相同。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 以二項式係數(帕斯卡三角形)為權重的可分離平滑濾波器。透過依序沿縱向、橫向套用 ``ndimage.correlate1d``,以離散二項核來近似高斯核 —— 這與 HALCON 的 ``binomial_filter``(Smooth an image using the binomial filter.)所用核的構想相同。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 이항계수(파스칼의 삼각형)를 가중치로 하는 분리형 평활화 필터. ``ndimage.correlate1d``를 세로·가로 순서로 적용함으로써 가우시안을 이산 이항 커널로 근사한다 -- HALCON의 ``binomial_filter``(Smooth an image using the binomial filter.)가 사용하는 커널과 같은 발상의 구현이다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Ein separierbarer Glättungsfilter, gewichtet mit Binomialkoeffizienten (Pascalsches Dreieck). Durch aufeinanderfolgende Anwendung von ``ndimage.correlate1d`` entlang Zeilen und Spalten wird ein Gauß-Kern durch einen diskreten Binomialkern angenähert -- eine Umsetzung nach derselben Idee wie der von HALCONs ``binomial_filter`` (Smooth an image using the binomial filter.) verwendete Kern.",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Binomial coefficients (Pascal का त्रिभुज) को weight बनाने वाला separable smoothing filter। ``ndimage.correlate1d`` को खड़ी और आड़ी दिशा में क्रम से लगाकर Gaussian को discrete binomial kernel से approximate करता है ―― HALCON के ``binomial_filter`` (Smooth an image using the binomial filter.) में इस्तेमाल होने वाले kernel जैसे ही विचार का implementation।"
   },
   "2d/bit_not": {
    "fp": "5f222d7bd599",
@@ -1589,13 +1589,13 @@
    "hi": "Contours (objects) की संख्या लौटाने वाला feature। HALCON के ``count_obj`` (Number of objects in a tuple.) के समकक्ष है।"
   },
   "2d/count_obj": {
-   "fp": "d2d0f61dc96c",
-   "en": "Counts the number of connected components (``ndimage.label``, default 8-connectivity). Uses 8-connectivity, the same default as HALCON's ``count_obj``/``connection``, so two blobs touching diagonally are counted as one (an example where switching to 4-connectivity causes over-counting -- measured cell counts of 342 vs. 327; see the in-code comment). Equivalent to HALCON's ``count_obj`` (Number of objects in a tuple.).",
-   "zh": "统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。",
-   "tw": "統計連通成分的個數(``ndimage.label``,預設 8 連通)。採用與 HALCON 的 ``count_obj``/``connection`` 預設相同的 8 連通,因此對角相接的兩個團塊會被算成 1 個(若改為 4 連通會導致計數過多的例子——細胞計數實測為 342 個 vs 327 個,參見程式碼內註解)。相當於 HALCON 的 ``count_obj``(Number of objects in a tuple.)。",
-   "ko": "연결 성분의 개수를 센다(``ndimage.label``, 기본 8-연결). HALCON의 ``count_obj``/``connection``의 기본값과 같은 8-연결을 채택하고 있어, 대각선으로 맞닿은 두 덩어리를 1개로 센다(4-연결로 하면 과다 계수되는 예 = 세포 계수 실측 342개 vs 327개, 코드 내 주석 참조). HALCON의 ``count_obj``(Number of objects in a tuple.)에 해당.",
-   "de": "Zählt die Anzahl zusammenhängender Komponenten (``ndimage.label``, standardmäßig 8-Konnektivität). Verwendet dieselbe 8-Konnektivität wie der Standard von HALCONs ``count_obj``/``connection``, sodass zwei diagonal berührende Klumpen als einer gezählt werden (ein Beispiel, bei dem 4-Konnektivität zu Überzählung führt -- gemessene Zellzahlen von 342 gegenüber 327, siehe Kommentar im Code). Entspricht HALCONs ``count_obj`` (Number of objects in a tuple.).",
-   "hi": "Connected components की संख्या गिनता है (``ndimage.label``, default 8-connectivity)। HALCON के ``count_obj``/``connection`` के default जैसी ही 8-connectivity अपनाई गई है, इसलिए तिरछे छूने वाले 2 टुकड़ों को 1 गिना जाता है (4-connectivity से ज़्यादा गिनती हो जाती है, उदाहरण = cell count में मापा गया 342 बनाम 327, code के अंदर का comment देखें)। HALCON के ``count_obj`` (Number of objects in a tuple.) के समकक्ष है।"
+   "fp": "9dc53785ef17",
+   "en": "Counts the number of connected components (``ndimage.label``, default 8-connectivity). Uses 8-connectivity, the same default as HALCON's ``count_obj``/``connection``, so two blobs touching diagonally are counted as one (an example where switching to 4-connectivity causes over-counting -- measured cell counts of 342 vs. 327; see the in-code comment). Equivalent to HALCON's ``count_obj`` (Number of objects in a tuple.).\n\nThe notice gives both counts when 4- and 8-connectivity differ.",
+   "zh": "统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。\n\n若 4 连通和 8 连通计数不同，将提示两个值。",
+   "tw": "統計連通成分的個數(``ndimage.label``,預設 8 連通)。採用與 HALCON 的 ``count_obj``/``connection`` 預設相同的 8 連通,因此對角相接的兩個團塊會被算成 1 個(若改為 4 連通會導致計數過多的例子——細胞計數實測為 342 個 vs 327 個,參見程式碼內註解)。相當於 HALCON 的 ``count_obj``(Number of objects in a tuple.)。\n\n若 4 連通和 8 連通計數不同，會提示兩個值。",
+   "ko": "연결 성분의 개수를 센다(``ndimage.label``, 기본 8-연결). HALCON의 ``count_obj``/``connection``의 기본값과 같은 8-연결을 채택하고 있어, 대각선으로 맞닿은 두 덩어리를 1개로 센다(4-연결로 하면 과다 계수되는 예 = 세포 계수 실측 342개 vs 327개, 코드 내 주석 참조). HALCON의 ``count_obj``(Number of objects in a tuple.)에 해당.\n\n4 연결 및 8 연결의 수가 다르면 두 값 모두 알립니다.",
+   "de": "Zählt die Anzahl zusammenhängender Komponenten (``ndimage.label``, standardmäßig 8-Konnektivität). Verwendet dieselbe 8-Konnektivität wie der Standard von HALCONs ``count_obj``/``connection``, sodass zwei diagonal berührende Klumpen als einer gezählt werden (ein Beispiel, bei dem 4-Konnektivität zu Überzählung führt -- gemessene Zellzahlen von 342 gegenüber 327, siehe Kommentar im Code). Entspricht HALCONs ``count_obj`` (Number of objects in a tuple.).\n\nBei unterschiedlicher Anzahl für 4er- und 8er-Nachbarschaft nennt der Hinweis beide Werte.",
+   "hi": "Connected components की संख्या गिनता है (``ndimage.label``, default 8-connectivity)। HALCON के ``count_obj``/``connection`` के default जैसी ही 8-connectivity अपनाई गई है, इसलिए तिरछे छूने वाले 2 टुकड़ों को 1 गिना जाता है (4-connectivity से ज़्यादा गिनती हो जाती है, उदाहरण = cell count में मापा गया 342 बनाम 327, code के अंदर का comment देखें)। HALCON के ``count_obj`` (Number of objects in a tuple.) के समकक्ष है।\n\n4 और 8 पड़ोस में गिनती अलग होने पर सूचना में दोनों मान दिए जाते हैं।"
   },
   "2d/cv_adaptive_gauss": {
    "fp": "a4dd1b4b5236",
@@ -1706,13 +1706,13 @@
    "hi": "Distance transform (OpenCV implementation, L2/Euclidean approximation)। Foreground region के हर pixel के लिए सबसे नज़दीकी background pixel तक की दूरी की गणना करके image के रूप में लौटाता है —— region की \"मोटाई\" और center line extraction की पूर्व-प्रक्रिया में इस्तेमाल होता है।"
   },
   "2d/cv_erode": {
-   "fp": "aee6ca64d3b2",
-   "en": "Grayscale morphological erosion (OpenCV implementation). Replaces each pixel with the minimum value of its neighborhood, shrinking bright regions and expanding dark ones.",
-   "zh": "灰度形态学腐蚀（erosion，OpenCV 实现）。将像素替换为其邻域的最小值，从而缩小明亮区域、扩大暗色区域。",
-   "tw": "灰階形態學侵蝕（erosion，OpenCV 實作）。將像素替換為其鄰域的最小值，藉此縮小明亮區域、擴大暗色區域。",
-   "ko": "그레이스케일 모폴로지 침식(erosion, OpenCV 구현). 이웃의 최솟값으로 치환하는 연산으로, 밝은 영역을 축소하고 어두운 영역을 확대한다.",
-   "de": "Graustufen-morphologische Erosion (erosion, OpenCV-Implementierung). Ersetzt jeden Pixel durch den Minimalwert seiner Umgebung, wodurch helle Bereiche schrumpfen und dunkle Bereiche wachsen.",
-   "hi": "Gray value morphological erosion (OpenCV implementation)। पड़ोस के न्यूनतम मान से बदलने वाला operation, जो चमकीले regions को छोटा और अँधेरे regions को बड़ा करता है।"
+   "fp": "687209878298",
+   "en": "Neutral padding. The ellipse gives the same minimum as reflect (2 1 | 1 2 3 4 5 | 5 4). Grayscale morphological erosion (OpenCV implementation). Replaces each pixel with the minimum value of its neighborhood, shrinking bright regions and expanding dark ones.",
+   "zh": "边界填充采用中性值。椭圆窗口的最小值等同于 reflect（2 1 | 1 2 3 4 5 | 5 4）。 灰度形态学腐蚀（erosion，OpenCV 实现）。将像素替换为其邻域的最小值，从而缩小明亮区域、扩大暗色区域。",
+   "tw": "邊界填充採用中性值。橢圓視窗的最小值等同於 reflect（2 1 | 1 2 3 4 5 | 5 4）。 灰階形態學侵蝕（erosion，OpenCV 實作）。將像素替換為其鄰域的最小值，藉此縮小明亮區域、擴大暗色區域。",
+   "ko": "경계는 중립값으로 채웁니다. 타원 창의 최솟값은 reflect(2 1 | 1 2 3 4 5 | 5 4)와 같습니다. 그레이스케일 모폴로지 침식(erosion, OpenCV 구현). 이웃의 최솟값으로 치환하는 연산으로, 밝은 영역을 축소하고 어두운 영역을 확대한다.",
+   "de": "Neutraler Randwert. Das Minimum im elliptischen Fenster entspricht reflect (2 1 | 1 2 3 4 5 | 5 4). Graustufen-morphologische Erosion (erosion, OpenCV-Implementierung). Ersetzt jeden Pixel durch den Minimalwert seiner Umgebung, wodurch helle Bereiche schrumpfen und dunkle Bereiche wachsen.",
+   "hi": "सीमा पर तटस्थ मान भरते हैं। अंडाकार विंडो का न्यूनतम मान reflect (2 1 | 1 2 3 4 5 | 5 4) के बराबर है。 Gray value morphological erosion (OpenCV implementation)। पड़ोस के न्यूनतम मान से बदलने वाला operation, जो चमकीले regions को छोटा और अँधेरे regions को बड़ा करता है।"
   },
   "2d/cv_gaussian": {
    "fp": "c7ff753ef8b9",
@@ -2300,13 +2300,13 @@
    "hi": "वृत्ताकार structuring element (disk, radius ``_rad(a)``=1 से 4) से binary erosion। b इस्तेमाल नहीं होता।"
   },
   "2d/erosion_rectangle1": {
-   "fp": "966b819cb1cc",
-   "en": "Binary erosion with a square structuring element. The only difference from ``erosion_circle`` is the shape of the structuring element (square instead of circular). Corresponds to HALCON's ``erosion_rectangle1`` (Erode a region with a rectangular structuring element).",
-   "zh": "使用正方形结构元素的二值侵蚀。与``erosion_circle``的差异仅在于结构元素的形状(正方形而非圆形)。相当于HALCON的``erosion_rectangle1``(Erode a region with a rectangular structuring element.)。",
-   "tw": "使用正方形結構元素的二值侵蝕。與``erosion_circle``的差異僅在於結構元素的形狀(正方形而非圓形)。相當於HALCON的``erosion_rectangle1``(Erode a region with a rectangular structuring element.)。",
-   "ko": "정사각형 구조 요소에 의한 이진 침식. ``erosion_circle``과의 차이는 구조 요소의 형태뿐이다(원이 아닌 정사각형). HALCON의 ``erosion_rectangle1``(Erode a region with a rectangular structuring element.)에 해당한다.",
-   "de": "Binäre Erosion mit einem quadratischen Strukturelement. Der einzige Unterschied zu ``erosion_circle`` ist die Form des Strukturelements (quadratisch statt kreisförmig). Entspricht HALCONs ``erosion_rectangle1`` (Erode a region with a rectangular structuring element.).",
-   "hi": "Square structuring element से binary erosion। ``erosion_circle`` से अंतर केवल structuring element के shape का है (वृत्त नहीं, square)। HALCON के ``erosion_rectangle1`` (Erode a region with a rectangular structuring element.) के समकक्ष है।"
+   "fp": "f480c8ab70e9",
+   "en": "Border is 0 (0 0 | 1 2 3 4 5 | 0 0). Binary erosion with a square structuring element. The only difference from ``erosion_circle`` is the shape of the structuring element (square instead of circular). Corresponds to HALCON's ``erosion_rectangle1`` (Erode a region with a rectangular structuring element).",
+   "zh": "边界为 0 (0 0 | 1 2 3 4 5 | 0 0). 使用正方形结构元素的二值侵蚀。与``erosion_circle``的差异仅在于结构元素的形状(正方形而非圆形)。相当于HALCON的``erosion_rectangle1``(Erode a region with a rectangular structuring element.)。",
+   "tw": "邊界為 0 (0 0 | 1 2 3 4 5 | 0 0). 使用正方形結構元素的二值侵蝕。與``erosion_circle``的差異僅在於結構元素的形狀(正方形而非圓形)。相當於HALCON的``erosion_rectangle1``(Erode a region with a rectangular structuring element.)。",
+   "ko": "경계는 0 (0 0 | 1 2 3 4 5 | 0 0). 정사각형 구조 요소에 의한 이진 침식. ``erosion_circle``과의 차이는 구조 요소의 형태뿐이다(원이 아닌 정사각형). HALCON의 ``erosion_rectangle1``(Erode a region with a rectangular structuring element.)에 해당한다.",
+   "de": "Randmodus 0 (0 0 | 1 2 3 4 5 | 0 0). Binäre Erosion mit einem quadratischen Strukturelement. Der einzige Unterschied zu ``erosion_circle`` ist die Form des Strukturelements (quadratisch statt kreisförmig). Entspricht HALCONs ``erosion_rectangle1`` (Erode a region with a rectangular structuring element.).",
+   "hi": "सीमा 0 (0 0 | 1 2 3 4 5 | 0 0). Square structuring element से binary erosion। ``erosion_circle`` से अंतर केवल structuring element के shape का है (वृत्त नहीं, square)। HALCON के ``erosion_rectangle1`` (Erode a region with a rectangular structuring element.) के समकक्ष है।"
   },
   "2d/erosion_seq": {
    "fp": "6f98cab6fc32",
@@ -2554,31 +2554,31 @@
    "hi": "Gamma correction ``x ** (0.3 + 2.5*a)``। ``a`` 0 के जितना करीब, exponent 0.3 के उतना करीब पहुँचकर अँधेरे हिस्सों को उठाता है; ``a`` 1 के जितना करीब, exponent 2.8 के उतना करीब पहुँचकर अँधेरे हिस्सों को दबाता है और contrast बढ़ाता है। HALCON के ``gamma_image`` (Perform a gamma encoding or decoding of an image.) का विकल्प।"
   },
   "2d/gauss_filter": {
-   "fp": "e584eb94d3de",
-   "en": "Smoothing via Gaussian blur (``scipy.ndimage.gaussian_filter``, sigma ``0.3+2.7*a``). A stand-in for HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.) -- HALCON uses a discrete Gaussian kernel (integer arithmetic), while this uses a continuous-Gaussian scipy implementation; it is an approximation, but the results are very close.",
-   "zh": "通过高斯模糊(``scipy.ndimage.gaussian_filter``,sigma 为 ``0.3+2.7*a``)实现的平滑处理。是 HALCON 的 ``gauss_filter``(Smooth using discrete Gauss functions.)的替代实现 —— HALCON 使用离散高斯核(整数运算),这里则是连续高斯核的 scipy 实现,虽是近似,但结果非常接近。",
-   "tw": "透過高斯模糊(``scipy.ndimage.gaussian_filter``,sigma 為 ``0.3+2.7*a``)進行的平滑處理。是 HALCON 的 ``gauss_filter``(Smooth using discrete Gauss functions.)的替代實作 —— HALCON 使用離散高斯核(整數運算),這裡則是連續高斯核的 scipy 實作,雖屬近似,但結果非常接近。",
-   "ko": "가우시안 블러(``scipy.ndimage.gaussian_filter``, 시그마 ``0.3+2.7*a``)에 의한 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)의 대역이다 -- HALCON은 이산 가우시안 커널(정수 연산)을 쓰지만, 이쪽은 연속 가우시안 커널의 scipy 구현으로, 근사이긴 하지만 결과는 매우 가깝다.",
-   "de": "Glättung durch Gauß-Weichzeichnung (``scipy.ndimage.gaussian_filter``, Sigma ``0.3+2.7*a``). Ein Ersatz für HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.) -- HALCON verwendet einen diskreten Gauß-Kern (Ganzzahlarithmetik), diese Implementierung dagegen einen kontinuierlichen Gauß-Kern via scipy; es ist eine Näherung, aber die Ergebnisse liegen sehr nah beieinander.",
-   "hi": "Gaussian blur (``scipy.ndimage.gaussian_filter``, sigma ``0.3+2.7*a``) से smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) का विकल्प ―― HALCON discrete Gaussian kernel (integer गणना) इस्तेमाल करता है, जबकि यह continuous Gaussian kernel वाला scipy implementation है; सन्निकटन है, फिर भी परिणाम बहुत करीब होते हैं।"
+   "fp": "8b9f35095fa6",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Smoothing via Gaussian blur (``scipy.ndimage.gaussian_filter``, sigma ``0.3+2.7*a``). A stand-in for HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.) -- HALCON uses a discrete Gaussian kernel (integer arithmetic), while this uses a continuous-Gaussian scipy implementation; it is an approximation, but the results are very close.",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 通过高斯模糊(``scipy.ndimage.gaussian_filter``,sigma 为 ``0.3+2.7*a``)实现的平滑处理。是 HALCON 的 ``gauss_filter``(Smooth using discrete Gauss functions.)的替代实现 —— HALCON 使用离散高斯核(整数运算),这里则是连续高斯核的 scipy 实现,虽是近似,但结果非常接近。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 透過高斯模糊(``scipy.ndimage.gaussian_filter``,sigma 為 ``0.3+2.7*a``)進行的平滑處理。是 HALCON 的 ``gauss_filter``(Smooth using discrete Gauss functions.)的替代實作 —— HALCON 使用離散高斯核(整數運算),這裡則是連續高斯核的 scipy 實作,雖屬近似,但結果非常接近。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 가우시안 블러(``scipy.ndimage.gaussian_filter``, 시그마 ``0.3+2.7*a``)에 의한 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)의 대역이다 -- HALCON은 이산 가우시안 커널(정수 연산)을 쓰지만, 이쪽은 연속 가우시안 커널의 scipy 구현으로, 근사이긴 하지만 결과는 매우 가깝다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Glättung durch Gauß-Weichzeichnung (``scipy.ndimage.gaussian_filter``, Sigma ``0.3+2.7*a``). Ein Ersatz für HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.) -- HALCON verwendet einen diskreten Gauß-Kern (Ganzzahlarithmetik), diese Implementierung dagegen einen kontinuierlichen Gauß-Kern via scipy; es ist eine Näherung, aber die Ergebnisse liegen sehr nah beieinander.",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Gaussian blur (``scipy.ndimage.gaussian_filter``, sigma ``0.3+2.7*a``) से smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) का विकल्प ―― HALCON discrete Gaussian kernel (integer गणना) इस्तेमाल करता है, जबकि यह continuous Gaussian kernel वाला scipy implementation है; सन्निकटन है, फिर भी परिणाम बहुत करीब होते हैं।"
   },
   "2d/gauss_image": {
-   "fp": "3945a0132e68",
-   "en": "The implementation is identical to ``gauss_filter`` (the same ``kind: \"gauss\"`` branch, Gaussian blur with sigma ``0.3+2.7*a``). In HALCON, ``gauss_filter`` (discrete approximation) and ``gauss_image`` (frequency-domain/continuous Gaussian) are separate operators, but this stand-in makes no distinction and points to the same function. A stand-in for HALCON's ``gauss_image`` (Smooth an image using discrete Gaussian functions.).",
-   "zh": "实现与 ``gauss_filter`` 完全相同(同一个 ``kind: \"gauss\"`` 分支,sigma 为 ``0.3+2.7*a`` 的高斯模糊)。在 HALCON 中,``gauss_filter``(离散近似)与 ``gauss_image``(频域/连续高斯)是不同的算子,但此替代实现不作区分,指向同一函数。是 HALCON 的 ``gauss_image``(Smooth an image using discrete Gaussian functions.)的替代实现。",
-   "tw": "實作與 ``gauss_filter`` 完全相同(同一個 ``kind: \"gauss\"`` 分支,sigma 為 ``0.3+2.7*a`` 的高斯模糊)。在 HALCON 中,``gauss_filter``(離散近似)與 ``gauss_image``(頻域/連續高斯)是不同的運算子,但此替代實作不加區分,指向同一函數。是 HALCON 的 ``gauss_image``(Smooth an image using discrete Gaussian functions.)的替代實作。",
-   "ko": "구현은 ``gauss_filter``와 동일하다(같은 ``kind: \"gauss\"`` 분기, 시그마 ``0.3+2.7*a``의 가우시안 블러). HALCON에서는 ``gauss_filter``(이산 근사)와 ``gauss_image``(주파수 영역/연속 가우시안)가 별개의 연산자이지만, 이 대역에서는 구분하지 않고 동일한 함수를 가리킨다. HALCON의 ``gauss_image``(Smooth an image using discrete Gaussian functions.)의 대역이다.",
-   "de": "Die Implementierung ist identisch mit ``gauss_filter`` (derselbe ``kind: \"gauss\"``-Zweig, Gauß-Weichzeichnung mit Sigma ``0.3+2.7*a``). In HALCON sind ``gauss_filter`` (diskrete Näherung) und ``gauss_image`` (Frequenzbereich/kontinuierlicher Gauß) getrennte Operatoren, aber dieser Ersatz unterscheidet nicht und verweist auf dieselbe Funktion. Ein Ersatz für HALCONs ``gauss_image`` (Smooth an image using discrete Gaussian functions.).",
-   "hi": "Implementation ``gauss_filter`` जैसा ही है (वही ``kind: \"gauss\"`` branch, sigma ``0.3+2.7*a`` वाला Gaussian blur)। HALCON में ``gauss_filter`` (discrete सन्निकटन) और ``gauss_image`` (frequency domain/continuous Gaussian) अलग operators हैं, लेकिन यह विकल्प इनमें भेद नहीं करता और एक ही function की ओर इशारा करता है। HALCON के ``gauss_image`` (Smooth an image using discrete Gaussian functions.) का विकल्प।"
+   "fp": "c02f544373c1",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). The implementation is identical to ``gauss_filter`` (the same ``kind: \"gauss\"`` branch, Gaussian blur with sigma ``0.3+2.7*a``). In HALCON, ``gauss_filter`` (discrete approximation) and ``gauss_image`` (frequency-domain/continuous Gaussian) are separate operators, but this stand-in makes no distinction and points to the same function. A stand-in for HALCON's ``gauss_image`` (Smooth an image using discrete Gaussian functions.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 实现与 ``gauss_filter`` 完全相同(同一个 ``kind: \"gauss\"`` 分支,sigma 为 ``0.3+2.7*a`` 的高斯模糊)。在 HALCON 中,``gauss_filter``(离散近似)与 ``gauss_image``(频域/连续高斯)是不同的算子,但此替代实现不作区分,指向同一函数。是 HALCON 的 ``gauss_image``(Smooth an image using discrete Gaussian functions.)的替代实现。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 實作與 ``gauss_filter`` 完全相同(同一個 ``kind: \"gauss\"`` 分支,sigma 為 ``0.3+2.7*a`` 的高斯模糊)。在 HALCON 中,``gauss_filter``(離散近似)與 ``gauss_image``(頻域/連續高斯)是不同的運算子,但此替代實作不加區分,指向同一函數。是 HALCON 的 ``gauss_image``(Smooth an image using discrete Gaussian functions.)的替代實作。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 구현은 ``gauss_filter``와 동일하다(같은 ``kind: \"gauss\"`` 분기, 시그마 ``0.3+2.7*a``의 가우시안 블러). HALCON에서는 ``gauss_filter``(이산 근사)와 ``gauss_image``(주파수 영역/연속 가우시안)가 별개의 연산자이지만, 이 대역에서는 구분하지 않고 동일한 함수를 가리킨다. HALCON의 ``gauss_image``(Smooth an image using discrete Gaussian functions.)의 대역이다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Die Implementierung ist identisch mit ``gauss_filter`` (derselbe ``kind: \"gauss\"``-Zweig, Gauß-Weichzeichnung mit Sigma ``0.3+2.7*a``). In HALCON sind ``gauss_filter`` (diskrete Näherung) und ``gauss_image`` (Frequenzbereich/kontinuierlicher Gauß) getrennte Operatoren, aber dieser Ersatz unterscheidet nicht und verweist auf dieselbe Funktion. Ein Ersatz für HALCONs ``gauss_image`` (Smooth an image using discrete Gaussian functions.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Implementation ``gauss_filter`` जैसा ही है (वही ``kind: \"gauss\"`` branch, sigma ``0.3+2.7*a`` वाला Gaussian blur)। HALCON में ``gauss_filter`` (discrete सन्निकटन) और ``gauss_image`` (frequency domain/continuous Gaussian) अलग operators हैं, लेकिन यह विकल्प इनमें भेद नहीं करता और एक ही function की ओर इशारा करता है। HALCON के ``gauss_image`` (Smooth an image using discrete Gaussian functions.) का विकल्प।"
   },
   "2d/gaussian": {
-   "fp": "2ebeb652b5f5",
-   "en": "Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.).",
-   "zh": "各向同性高斯平滑。相当于 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。",
-   "tw": "等向性高斯平滑化。相當於 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。",
-   "ko": "등방성 가우시안 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)에 해당한다.",
-   "de": "Isotrope Gauß-Glättung. Entspricht HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.).",
-   "hi": "Isotropic Gaussian smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) के समकक्ष है।"
+   "fp": "e46f899eca45",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 各向同性高斯平滑。相当于 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 等向性高斯平滑化。相當於 HALCON 的 ``gauss_filter``（Smooth using discrete Gauss functions.）。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 등방성 가우시안 평활화. HALCON의 ``gauss_filter``(Smooth using discrete Gauss functions.)에 해당한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Isotrope Gauß-Glättung. Entspricht HALCONs ``gauss_filter`` (Smooth using discrete Gauss functions.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Isotropic Gaussian smoothing। HALCON के ``gauss_filter`` (Smooth using discrete Gauss functions.) के समकक्ष है।"
   },
   "2d/gclose": {
    "fp": "e8891c92e541",
@@ -2752,13 +2752,13 @@
    "hi": "वृत्ताकार (disk, radius ``_rad(a)``=1 से 4) structuring element से grayscale dilation (gray dilation) —— window के अधिकतम मान से बदलता है। b इस्तेमाल नहीं होता।"
   },
   "2d/gray_erosion": {
-   "fp": "e9d863ba369e",
-   "en": "Grayscale erosion (``ndimage.grey_erosion``). Replaces each pixel with the minimum value within a rectangular structuring element (default shape=\"rect\"), eroding bright details. Equivalent to HALCON's ``gray_erosion`` (Perform a gray value erosion on an image.).",
-   "zh": "灰度腐蚀(``ndimage.grey_erosion``)。用矩形结构元素(默认 shape=\"rect\")内的最小值替换像素,侵蚀明亮的细节。相当于 HALCON 的 ``gray_erosion``(Perform a gray value erosion on an image.)。",
-   "tw": "灰階侵蝕(``ndimage.grey_erosion``)。以矩形結構元素(預設 shape=\"rect\")內的最小值取代像素,侵蝕明亮的細節。相當於 HALCON 的 ``gray_erosion``(Perform a gray value erosion on an image.)。",
-   "ko": "그레이스케일 침식(``ndimage.grey_erosion``). 사각형 구조 요소(기본 shape=\"rect\") 내의 최솟값으로 화소를 치환하여 밝은 세부를 침식시킨다. HALCON의 ``gray_erosion``(Perform a gray value erosion on an image.)에 해당한다.",
-   "de": "Graustufen-Erosion (``ndimage.grey_erosion``). Ersetzt jeden Pixel durch den Minimalwert innerhalb eines rechteckigen Strukturelements (Standard shape=\"rect\") und erodiert dadurch helle Details. Entspricht HALCONs ``gray_erosion`` (Perform a gray value erosion on an image.).",
-   "hi": "Grayscale erosion (``ndimage.grey_erosion``)। आयताकार structuring element (default shape=\"rect\") के अंदर के न्यूनतम मान से pixel बदलकर चमकीले details को काटता है। HALCON के ``gray_erosion`` (Perform a gray value erosion on an image.) के समकक्ष है।"
+   "fp": "8fde09a92ea9",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Grayscale erosion (``ndimage.grey_erosion``). Replaces each pixel with the minimum value within a rectangular structuring element (default shape=\"rect\"), eroding bright details. Equivalent to HALCON's ``gray_erosion`` (Perform a gray value erosion on an image.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 灰度腐蚀(``ndimage.grey_erosion``)。用矩形结构元素(默认 shape=\"rect\")内的最小值替换像素,侵蚀明亮的细节。相当于 HALCON 的 ``gray_erosion``(Perform a gray value erosion on an image.)。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 灰階侵蝕(``ndimage.grey_erosion``)。以矩形結構元素(預設 shape=\"rect\")內的最小值取代像素,侵蝕明亮的細節。相當於 HALCON 的 ``gray_erosion``(Perform a gray value erosion on an image.)。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 그레이스케일 침식(``ndimage.grey_erosion``). 사각형 구조 요소(기본 shape=\"rect\") 내의 최솟값으로 화소를 치환하여 밝은 세부를 침식시킨다. HALCON의 ``gray_erosion``(Perform a gray value erosion on an image.)에 해당한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Graustufen-Erosion (``ndimage.grey_erosion``). Ersetzt jeden Pixel durch den Minimalwert innerhalb eines rechteckigen Strukturelements (Standard shape=\"rect\") und erodiert dadurch helle Details. Entspricht HALCONs ``gray_erosion`` (Perform a gray value erosion on an image.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Grayscale erosion (``ndimage.grey_erosion``)। आयताकार structuring element (default shape=\"rect\") के अंदर के न्यूनतम मान से pixel बदलकर चमकीले details को काटता है। HALCON के ``gray_erosion`` (Perform a gray value erosion on an image.) के समकक्ष है।"
   },
   "2d/gray_erosion_rect": {
    "fp": "54de9b18cf6e",
@@ -4192,13 +4192,13 @@
    "hi": "आयताकार window के अंदर अधिकतम मान का filter (grayscale dilation के समकक्ष)। HALCON के ``gray_dilation_rect`` (Determine the maximum gray value within a rectangle.) के समकक्ष है।"
   },
   "2d/mean_box": {
-   "fp": "920c34c0b4b5",
-   "en": "Simple averaging (box) filter over a rectangular window. Equivalent to HALCON's ``mean_image`` (Smooth by averaging.).",
-   "zh": "矩形窗口的简单平均（box）滤波器。相当于 HALCON 的 ``mean_image``（Smooth by averaging.）。",
-   "tw": "矩形視窗的簡單平均（box）濾波器。相當於 HALCON 的 ``mean_image``（Smooth by averaging.）。",
-   "ko": "사각형 윈도우의 단순 평균(box) 필터. HALCON의 ``mean_image``(Smooth by averaging.)에 해당한다.",
-   "de": "Einfacher Mittelwert-(Box-)Filter über ein rechteckiges Fenster. Entspricht HALCONs ``mean_image`` (Smooth by averaging.).",
-   "hi": "आयताकार window का साधारण औसत (box) filter। HALCON के ``mean_image`` (Smooth by averaging.) के समकक्ष है।"
+   "fp": "f1e54d857c4d",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Simple averaging (box) filter over a rectangular window. Equivalent to HALCON's ``mean_image`` (Smooth by averaging.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形窗口的简单平均（box）滤波器。相当于 HALCON 的 ``mean_image``（Smooth by averaging.）。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形視窗的簡單平均（box）濾波器。相當於 HALCON 的 ``mean_image``（Smooth by averaging.）。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 사각형 윈도우의 단순 평균(box) 필터. HALCON의 ``mean_image``(Smooth by averaging.)에 해당한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Einfacher Mittelwert-(Box-)Filter über ein rechteckiges Fenster. Entspricht HALCONs ``mean_image`` (Smooth by averaging.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). आयताकार window का साधारण औसत (box) filter। HALCON के ``mean_image`` (Smooth by averaging.) के समकक्ष है।"
   },
   "2d/mean_curvature_flow": {
    "fp": "db455319ef38",
@@ -4210,13 +4210,13 @@
    "hi": "छोटे sigma (0.6) वाले Gaussian blur को बार-बार लगाकर mean curvature flow को **approximate** करने वाली smoothing। यह असली mean curvature PDE (``ops`` की तरफ़ का अलग implementation जो diffusion equation हल करता है) नहीं, बल्कि बार-बार blur करने वाला कम गणना-लागत वाला विकल्प है; यही इस backend की अपनी सन्निकटन सीमा है। HALCON के ``mean_curvature_flow`` (Apply the mean curvature flow to an image.) का विकल्प।"
   },
   "2d/mean_image": {
-   "fp": "d1a3835ad539",
-   "en": "Rectangular mean filter (box filter). An approximation equivalent to HALCON's ``mean_image`` (Smooth by averaging.) that replaces the pixel of interest with the average over a window of side length k.",
-   "zh": "矩形均值滤波(box filter)。这是相当于 HALCON 的 ``mean_image``(Smooth by averaging.)的一种近似,用边长为 k 的窗口的均值来替换目标像素。",
-   "tw": "矩形均值濾波(box filter)。這是相當於 HALCON 的 ``mean_image``(Smooth by averaging.)的一種近似,以邊長為 k 的視窗平均值取代目標像素。",
-   "ko": "사각형 평균 필터(box filter). HALCON의 ``mean_image``(Smooth by averaging.)에 해당하는 근사로, 관심 화소를 한 변이 k인 창의 평균값으로 치환한다.",
-   "de": "Rechteckiger Mittelwertfilter (Box-Filter). Eine Näherung, die HALCONs ``mean_image`` (Smooth by averaging.) entspricht und den betrachteten Pixel durch den Mittelwert eines Fensters der Seitenlänge k ersetzt.",
-   "hi": "आयताकार mean filter (box filter)। HALCON के ``mean_image`` (Smooth by averaging.) के समकक्ष सन्निकटन, जो लक्ष्य pixel को k भुजा वाली window के औसत से बदलता है।"
+   "fp": "9b42abb964f3",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Rectangular mean filter (box filter). An approximation equivalent to HALCON's ``mean_image`` (Smooth by averaging.) that replaces the pixel of interest with the average over a window of side length k.",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形均值滤波(box filter)。这是相当于 HALCON 的 ``mean_image``(Smooth by averaging.)的一种近似,用边长为 k 的窗口的均值来替换目标像素。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形均值濾波(box filter)。這是相當於 HALCON 的 ``mean_image``(Smooth by averaging.)的一種近似,以邊長為 k 的視窗平均值取代目標像素。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 사각형 평균 필터(box filter). HALCON의 ``mean_image``(Smooth by averaging.)에 해당하는 근사로, 관심 화소를 한 변이 k인 창의 평균값으로 치환한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Rechteckiger Mittelwertfilter (Box-Filter). Eine Näherung, die HALCONs ``mean_image`` (Smooth by averaging.) entspricht und den betrachteten Pixel durch den Mittelwert eines Fensters der Seitenlänge k ersetzt.",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). आयताकार mean filter (box filter)। HALCON के ``mean_image`` (Smooth by averaging.) के समकक्ष सन्निकटन, जो लक्ष्य pixel को k भुजा वाली window के औसत से बदलता है।"
   },
   "2d/mean_sp": {
    "fp": "9fcddefe674f",
@@ -4228,40 +4228,40 @@
    "hi": "Robust smoothing filter। Window के 20 percentile और 80 percentile का औसत (trimmed mean) लौटाकर बहुत चमकीले/अँधेरे outliers (salt-and-pepper noise आदि) का असर दबाता है। a window के आकार को 3/5/7/9 में बदलता है (``_k(a)``)। b इस्तेमाल नहीं होता।"
   },
   "2d/median": {
-   "fp": "5b6c0ed8ed59",
-   "en": "Median filter. Equivalent to HALCON's ``median_image`` (Compute a median filter with various masks.).",
-   "zh": "中值滤波器。相当于 HALCON 的 ``median_image``（Compute a median filter with various masks.）。",
-   "tw": "中值濾波器。相當於 HALCON 的 ``median_image``（Compute a median filter with various masks.）。",
-   "ko": "중앙값(median) 필터. HALCON의 ``median_image``(Compute a median filter with various masks.)에 해당한다.",
-   "de": "Medianfilter. Entspricht HALCONs ``median_image`` (Compute a median filter with various masks.).",
-   "hi": "Median (माध्यिका) filter। HALCON के ``median_image`` (Compute a median filter with various masks.) के समकक्ष है।"
+   "fp": "b1ece6749461",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Median filter. Equivalent to HALCON's ``median_image`` (Compute a median filter with various masks.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 中值滤波器。相当于 HALCON 的 ``median_image``（Compute a median filter with various masks.）。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 中值濾波器。相當於 HALCON 的 ``median_image``（Compute a median filter with various masks.）。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 중앙값(median) 필터. HALCON의 ``median_image``(Compute a median filter with various masks.)에 해당한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Medianfilter. Entspricht HALCONs ``median_image`` (Compute a median filter with various masks.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Median (माध्यिका) filter। HALCON के ``median_image`` (Compute a median filter with various masks.) के समकक्ष है।"
   },
   "2d/median_image": {
-   "fp": "a0b673c3483c",
-   "en": "Median filter (``ndimage.median_filter``, square window). A denoising method that replaces each pixel with the median within a window; unlike a mean filter, it can remove salt-and-pepper noise while preserving edges. Equivalent to HALCON's ``median_image`` (Compute a median filter with various masks.) (HALCON allows arbitrary masks such as circular or octagonal, but here it is fixed to a square mask).",
-   "zh": "中值滤波(``ndimage.median_filter``,方形窗)。这是一种以窗口内中位数替换像素的降噪方法,与均值滤波不同,它能在保留边缘的同时去除椒盐噪声。相当于 HALCON 的 ``median_image``(Compute a median filter with various masks.)(HALCON 可选择圆形、八边形等任意遮罩,这里固定为方形遮罩)。",
-   "tw": "中值濾波(``ndimage.median_filter``,方形視窗)。這是一種以視窗內中位數取代像素的降噪方法,與均值濾波不同,能在保留邊緣的同時去除胡椒鹽雜訊。相當於 HALCON 的 ``median_image``(Compute a median filter with various masks.)(HALCON 可選擇圓形、八邊形等任意遮罩,這裡固定為方形遮罩)。",
-   "ko": "미디언 필터(``ndimage.median_filter``, 정사각형 창). 창 내의 중앙값으로 치환하는 노이즈 제거로, 평균 필터와 달리 에지를 유지한 채 소금-후추 노이즈를 제거할 수 있다. HALCON의 ``median_image``(Compute a median filter with various masks.)에 해당한다(HALCON은 원형·팔각형 등 임의의 마스크를 선택할 수 있지만, 여기서는 정사각형 마스크로 고정한다).",
-   "de": "Medianfilter (``ndimage.median_filter``, quadratisches Fenster). Eine Rauschunterdrückung, die durch den Median innerhalb des Fensters ersetzt; im Gegensatz zum Mittelwertfilter kann sie Salz-und-Pfeffer-Rauschen entfernen, während Kanten erhalten bleiben. Entspricht HALCONs ``median_image`` (Compute a median filter with various masks.) (HALCON erlaubt beliebige Masken wie kreis- oder achteckig, hier ist sie jedoch auf eine quadratische Maske fixiert).",
-   "hi": "Median filter (``ndimage.median_filter``, square window)। Window के median से बदलने वाला noise removal, जो mean filter के विपरीत edges को बचाते हुए salt-and-pepper noise हटा सकता है। HALCON के ``median_image`` (Compute a median filter with various masks.) के समकक्ष है (HALCON वृत्ताकार, अष्टकोणीय आदि कोई भी mask चुन सकता है, लेकिन यहाँ square mask तय है)।"
+   "fp": "379173fd96ed",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Median filter (``ndimage.median_filter``, square window). A denoising method that replaces each pixel with the median within a window; unlike a mean filter, it can remove salt-and-pepper noise while preserving edges. Equivalent to HALCON's ``median_image`` (Compute a median filter with various masks.) (HALCON allows arbitrary masks such as circular or octagonal, but here it is fixed to a square mask).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 中值滤波(``ndimage.median_filter``,方形窗)。这是一种以窗口内中位数替换像素的降噪方法,与均值滤波不同,它能在保留边缘的同时去除椒盐噪声。相当于 HALCON 的 ``median_image``(Compute a median filter with various masks.)(HALCON 可选择圆形、八边形等任意遮罩,这里固定为方形遮罩)。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 中值濾波(``ndimage.median_filter``,方形視窗)。這是一種以視窗內中位數取代像素的降噪方法,與均值濾波不同,能在保留邊緣的同時去除胡椒鹽雜訊。相當於 HALCON 的 ``median_image``(Compute a median filter with various masks.)(HALCON 可選擇圓形、八邊形等任意遮罩,這裡固定為方形遮罩)。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 미디언 필터(``ndimage.median_filter``, 정사각형 창). 창 내의 중앙값으로 치환하는 노이즈 제거로, 평균 필터와 달리 에지를 유지한 채 소금-후추 노이즈를 제거할 수 있다. HALCON의 ``median_image``(Compute a median filter with various masks.)에 해당한다(HALCON은 원형·팔각형 등 임의의 마스크를 선택할 수 있지만, 여기서는 정사각형 마스크로 고정한다).",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Medianfilter (``ndimage.median_filter``, quadratisches Fenster). Eine Rauschunterdrückung, die durch den Median innerhalb des Fensters ersetzt; im Gegensatz zum Mittelwertfilter kann sie Salz-und-Pfeffer-Rauschen entfernen, während Kanten erhalten bleiben. Entspricht HALCONs ``median_image`` (Compute a median filter with various masks.) (HALCON erlaubt beliebige Masken wie kreis- oder achteckig, hier ist sie jedoch auf eine quadratische Maske fixiert).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Median filter (``ndimage.median_filter``, square window)। Window के median से बदलने वाला noise removal, जो mean filter के विपरीत edges को बचाते हुए salt-and-pepper noise हटा सकता है। HALCON के ``median_image`` (Compute a median filter with various masks.) के समकक्ष है (HALCON वृत्ताकार, अष्टकोणीय आदि कोई भी mask चुन सकता है, लेकिन यहाँ square mask तय है)।"
   },
   "2d/median_rect": {
-   "fp": "53107bdea8f6",
-   "en": "Rectangular median filter. Uses the same ``scipy`` implementation as ``median_image``, but height and width can be specified independently (``size=(k_a, k_b)``). Equivalent to HALCON's ``median_rect`` (Compute a median filter with rectangular masks.).",
-   "zh": "矩形中值滤波。与 ``median_image`` 使用相同的 ``scipy`` 实现,但可以独立指定高度和宽度(``size=(k_a, k_b)``)。相当于 HALCON 的 ``median_rect``(Compute a median filter with rectangular masks.)。",
-   "tw": "矩形中值濾波。與 ``median_image`` 採用相同的 ``scipy`` 實作,但可獨立指定高度與寬度(``size=(k_a, k_b)``)。相當於 HALCON 的 ``median_rect``(Compute a median filter with rectangular masks.)。",
-   "ko": "사각형 미디언 필터. ``median_image``와 동일한 ``scipy`` 구현이지만, 높이와 너비를 독립적으로 지정할 수 있다(``size=(k_a, k_b)``). HALCON의 ``median_rect``(Compute a median filter with rectangular masks.)에 해당한다.",
-   "de": "Rechteckiger Medianfilter. Verwendet dieselbe ``scipy``-Implementierung wie ``median_image``, wobei Höhe und Breite jedoch unabhängig angegeben werden können (``size=(k_a, k_b)``). Entspricht HALCONs ``median_rect`` (Compute a median filter with rectangular masks.).",
-   "hi": "आयताकार median filter। ``median_image`` जैसा ही ``scipy`` implementation, लेकिन ऊँचाई और चौड़ाई अलग-अलग दी जा सकती है (``size=(k_a, k_b)``)। HALCON के ``median_rect`` (Compute a median filter with rectangular masks.) के समकक्ष है।"
+   "fp": "2c7d92e7202c",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Rectangular median filter. Uses the same ``scipy`` implementation as ``median_image``, but height and width can be specified independently (``size=(k_a, k_b)``). Equivalent to HALCON's ``median_rect`` (Compute a median filter with rectangular masks.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形中值滤波。与 ``median_image`` 使用相同的 ``scipy`` 实现,但可以独立指定高度和宽度(``size=(k_a, k_b)``)。相当于 HALCON 的 ``median_rect``(Compute a median filter with rectangular masks.)。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形中值濾波。與 ``median_image`` 採用相同的 ``scipy`` 實作,但可獨立指定高度與寬度(``size=(k_a, k_b)``)。相當於 HALCON 的 ``median_rect``(Compute a median filter with rectangular masks.)。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 사각형 미디언 필터. ``median_image``와 동일한 ``scipy`` 구현이지만, 높이와 너비를 독립적으로 지정할 수 있다(``size=(k_a, k_b)``). HALCON의 ``median_rect``(Compute a median filter with rectangular masks.)에 해당한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Rechteckiger Medianfilter. Verwendet dieselbe ``scipy``-Implementierung wie ``median_image``, wobei Höhe und Breite jedoch unabhängig angegeben werden können (``size=(k_a, k_b)``). Entspricht HALCONs ``median_rect`` (Compute a median filter with rectangular masks.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). आयताकार median filter। ``median_image`` जैसा ही ``scipy`` implementation, लेकिन ऊँचाई और चौड़ाई अलग-अलग दी जा सकती है (``size=(k_a, k_b)``)। HALCON के ``median_rect`` (Compute a median filter with rectangular masks.) के समकक्ष है।"
   },
   "2d/median_separate": {
-   "fp": "aa4dc15140a6",
-   "en": "The implementation is the same as ``median_image`` (``kind: \"median\"``, a 2D median over a square window). HALCON's ``median_separate`` (Separated median filtering with rectangle masks.) is a fast approximation operator that applies two passes of 1D medians separated into row and column directions, but this stand-in makes no distinction and returns an ordinary 2D median (results are often close, but strictly it is a different algorithm -- a limitation of this approximation).",
-   "zh": "实现与 ``median_image`` 相同(``kind: \"median\"``,方形窗的二维中值)。HALCON 的 ``median_separate``(Separated median filtering with rectangle masks.)是一种快速近似算子,将行方向和列方向分离的一维中值分两个通道执行,但此替代实现不作区分,直接返回普通的二维中值(结果多数情况下相近,但严格来说是不同的算法 —— 此近似的局限)。",
-   "tw": "實作與 ``median_image`` 相同(``kind: \"median\"``,方形視窗的二維中值)。HALCON 的 ``median_separate``(Separated median filtering with rectangle masks.)是一種快速近似運算子,將沿列方向、行方向分離的一維中值分兩階段套用,但此替代實作不加區分,直接回傳一般的二維中值(結果多數情況下相近,但嚴格來說是不同演算法 —— 此近似的侷限)。",
-   "ko": "구현은 ``median_image``와 동일하다(``kind: \"median\"``, 정사각형 창의 2차원 미디언). HALCON의 ``median_separate``(Separated median filtering with rectangle masks.)는 행 방향·열 방향으로 분리한 1차원 미디언을 2패스로 적용하는 고속 근사 연산자이지만, 이 대역에서는 구분하지 않고 통상의 2차원 미디언을 반환한다(결과는 비슷한 경우가 많지만 엄밀히는 다른 알고리즘이다 -- 근사의 한계).",
-   "de": "Die Implementierung ist identisch mit ``median_image`` (``kind: \"median\"``, ein 2D-Median über ein quadratisches Fenster). HALCONs ``median_separate`` (Separated median filtering with rectangle masks.) ist ein schneller Näherungsoperator, der zwei Durchläufe von in Zeilen- und Spaltenrichtung getrennten 1D-Medianen anwendet, aber dieser Ersatz unterscheidet nicht und liefert einen gewöhnlichen 2D-Median (die Ergebnisse liegen oft nah beieinander, streng genommen handelt es sich jedoch um einen anderen Algorithmus -- eine Grenze dieser Näherung).",
-   "hi": "Implementation ``median_image`` जैसा ही है (``kind: \"median\"``, square window वाला 2-dimensional median)। HALCON का ``median_separate`` (Separated median filtering with rectangle masks.) row और column दिशा में अलग-अलग 1-dimensional median के 2 pass लगाने वाला तेज़ approximate operator है, लेकिन यह विकल्प भेद नहीं करता और सामान्य 2-dimensional median लौटाता है (परिणाम अक्सर करीब होते हैं, पर सख्ती से यह अलग algorithm है ―― सन्निकटन की सीमा)।"
+   "fp": "c378b3243e35",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). The implementation is the same as ``median_image`` (``kind: \"median\"``, a 2D median over a square window). HALCON's ``median_separate`` (Separated median filtering with rectangle masks.) is a fast approximation operator that applies two passes of 1D medians separated into row and column directions, but this stand-in makes no distinction and returns an ordinary 2D median (results are often close, but strictly it is a different algorithm -- a limitation of this approximation).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 实现与 ``median_image`` 相同(``kind: \"median\"``,方形窗的二维中值)。HALCON 的 ``median_separate``(Separated median filtering with rectangle masks.)是一种快速近似算子,将行方向和列方向分离的一维中值分两个通道执行,但此替代实现不作区分,直接返回普通的二维中值(结果多数情况下相近,但严格来说是不同的算法 —— 此近似的局限)。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 實作與 ``median_image`` 相同(``kind: \"median\"``,方形視窗的二維中值)。HALCON 的 ``median_separate``(Separated median filtering with rectangle masks.)是一種快速近似運算子,將沿列方向、行方向分離的一維中值分兩階段套用,但此替代實作不加區分,直接回傳一般的二維中值(結果多數情況下相近,但嚴格來說是不同演算法 —— 此近似的侷限)。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 구현은 ``median_image``와 동일하다(``kind: \"median\"``, 정사각형 창의 2차원 미디언). HALCON의 ``median_separate``(Separated median filtering with rectangle masks.)는 행 방향·열 방향으로 분리한 1차원 미디언을 2패스로 적용하는 고속 근사 연산자이지만, 이 대역에서는 구분하지 않고 통상의 2차원 미디언을 반환한다(결과는 비슷한 경우가 많지만 엄밀히는 다른 알고리즘이다 -- 근사의 한계).",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Die Implementierung ist identisch mit ``median_image`` (``kind: \"median\"``, ein 2D-Median über ein quadratisches Fenster). HALCONs ``median_separate`` (Separated median filtering with rectangle masks.) ist ein schneller Näherungsoperator, der zwei Durchläufe von in Zeilen- und Spaltenrichtung getrennten 1D-Medianen anwendet, aber dieser Ersatz unterscheidet nicht und liefert einen gewöhnlichen 2D-Median (die Ergebnisse liegen oft nah beieinander, streng genommen handelt es sich jedoch um einen anderen Algorithmus -- eine Grenze dieser Näherung).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). Implementation ``median_image`` जैसा ही है (``kind: \"median\"``, square window वाला 2-dimensional median)। HALCON का ``median_separate`` (Separated median filtering with rectangle masks.) row और column दिशा में अलग-अलग 1-dimensional median के 2 pass लगाने वाला तेज़ approximate operator है, लेकिन यह विकल्प भेद नहीं करता और सामान्य 2-dimensional median लौटाता है (परिणाम अक्सर करीब होते हैं, पर सख्ती से यह अलग algorithm है ―― सन्निकटन की सीमा)।"
   },
   "2d/median_weighted": {
    "fp": "962274ea8fc8",
@@ -5065,22 +5065,22 @@
    "hi": "Real Fourier transform (real FFT, RFFT) का विकल्प। Implementation सामान्य complex FFT की गणना करके real part के absolute value ``|Re F|`` को अधिकतम मान से normalise करके लौटाता है; यह वह आधे आकार वाला, केवल real के लिए तेज़ transform (symmetry का फ़ायदा उठाकर data कम करने वाला) नहीं है जो HALCON का rft_generic वास्तव में गणना करता है। a, b इस्तेमाल नहीं होते।"
   },
   "2d/rgb1_to_gray": {
-   "fp": "02bc6e36669a",
-   "en": "Converts an RGB image to luminance (grayscale). Both HALCON's ``rgb1_to_gray`` and ``rgb3_to_gray`` (convert an RGB image to a grayscale image) are mapped to this single implementation.",
-   "zh": "将 RGB 图像转换为亮度（灰度）。HALCON 的 ``rgb1_to_gray`` / ``rgb3_to_gray``（将 RGB 图像转换为灰度图像）两者都分配给了这同一个实现。",
-   "tw": "將 RGB 影像轉換為亮度（灰階）。HALCON 的 ``rgb1_to_gray`` / ``rgb3_to_gray``（將 RGB 影像轉換為灰階影像）兩者皆對應到這單一實作。",
-   "ko": "RGB 이미지를 휘도(그레이스케일)로 변환한다. HALCON의 ``rgb1_to_gray`` / ``rgb3_to_gray``(RGB 이미지를 그레이스케일 이미지로 변환) 둘 다 이 하나의 구현에 할당되어 있다.",
-   "de": "Wandelt ein RGB-Bild in Helligkeit (Graustufen) um. Sowohl HALCONs ``rgb1_to_gray`` als auch ``rgb3_to_gray`` (wandeln ein RGB-Bild in ein Graustufenbild um) sind dieser einen Implementierung zugeordnet.",
-   "hi": "RGB image को brightness (grayscale) में बदलता है। HALCON के ``rgb1_to_gray`` / ``rgb3_to_gray`` (RGB image को grayscale image में बदलना) दोनों इसी एक implementation को असाइन किए गए हैं।"
+   "fp": "4402a4421821",
+   "en": "BT.601 (0.299 R + 0.587 G + 0.114 B). Choose method='bt709' (0.2126, 0.7152, 0.0722), 'mean' (1/3 each), or custom RGB weights (nonnegative, sum 1).",
+   "zh": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' 系数为 (0.2126, 0.7152, 0.0722)，'mean' 各为 1/3；亦可指定非负且和为 1 的 RGB weights。",
+   "tw": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' 係數為 (0.2126, 0.7152, 0.0722)，'mean' 各為 1/3；亦可指定非負且和為 1 的 RGB weights。",
+   "ko": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709'는 (0.2126, 0.7152, 0.0722), 'mean'은 각각 1/3입니다. 합이 1인 음이 아닌 RGB weights도 지정할 수 있습니다.",
+   "de": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' verwendet (0.2126, 0.7152, 0.0722), 'mean' je 1/3. Eigene RGB-weights sind nichtnegative Koeffizienten mit Summe 1.",
+   "hi": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' के भार (0.2126, 0.7152, 0.0722) हैं, 'mean' के प्रत्येक 1/3 हैं। अपने RGB weights गैर-ऋणात्मक रखें, योग 1 हो।"
   },
   "2d/rgb3_to_gray": {
-   "fp": "02bc6e36669a",
-   "en": "Converts an RGB image to luminance (grayscale). Both HALCON's ``rgb1_to_gray`` and ``rgb3_to_gray`` (convert an RGB image to a grayscale image) are mapped to this single implementation.",
-   "zh": "将 RGB 图像转换为亮度（灰度）。HALCON 的 ``rgb1_to_gray`` / ``rgb3_to_gray``（将 RGB 图像转换为灰度图像）两者都分配给了这同一个实现。",
-   "tw": "將 RGB 影像轉換為亮度（灰階）。HALCON 的 ``rgb1_to_gray`` / ``rgb3_to_gray``（將 RGB 影像轉換為灰階影像）兩者皆對應到這單一實作。",
-   "ko": "RGB 이미지를 휘도(그레이스케일)로 변환한다. HALCON의 ``rgb1_to_gray`` / ``rgb3_to_gray``(RGB 이미지를 그레이스케일 이미지로 변환) 둘 다 이 하나의 구현에 할당되어 있다.",
-   "de": "Wandelt ein RGB-Bild in Helligkeit (Graustufen) um. Sowohl HALCONs ``rgb1_to_gray`` als auch ``rgb3_to_gray`` (wandeln ein RGB-Bild in ein Graustufenbild um) sind dieser einen Implementierung zugeordnet.",
-   "hi": "RGB image को brightness (grayscale) में बदलता है। HALCON के ``rgb1_to_gray`` / ``rgb3_to_gray`` (RGB image को grayscale image में बदलना) दोनों इसी एक implementation को असाइन किए गए हैं।"
+   "fp": "4402a4421821",
+   "en": "BT.601 (0.299 R + 0.587 G + 0.114 B). Choose method='bt709' (0.2126, 0.7152, 0.0722), 'mean' (1/3 each), or custom RGB weights (nonnegative, sum 1).",
+   "zh": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' 系数为 (0.2126, 0.7152, 0.0722)，'mean' 各为 1/3；亦可指定非负且和为 1 的 RGB weights。",
+   "tw": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' 係數為 (0.2126, 0.7152, 0.0722)，'mean' 各為 1/3；亦可指定非負且和為 1 的 RGB weights。",
+   "ko": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709'는 (0.2126, 0.7152, 0.0722), 'mean'은 각각 1/3입니다. 합이 1인 음이 아닌 RGB weights도 지정할 수 있습니다.",
+   "de": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' verwendet (0.2126, 0.7152, 0.0722), 'mean' je 1/3. Eigene RGB-weights sind nichtnegative Koeffizienten mit Summe 1.",
+   "hi": "BT.601 (0.299 R + 0.587 G + 0.114 B). method='bt709' के भार (0.2126, 0.7152, 0.0722) हैं, 'mean' के प्रत्येक 1/3 हैं। अपने RGB weights गैर-ऋणात्मक रखें, योग 1 हो।"
   },
   "2d/roberts": {
    "fp": "5d45784c5335",
@@ -5830,13 +5830,13 @@
    "hi": "Contour के coordinate sequence को moving average (window चौड़ाई ``2*(1+3*a)+1``) से smooth करता है। Contour के दाँतेदार हिस्से (pixel सीमाओं से आने वाला zigzag) को चिकना करता है। HALCON के ``smooth_contours_xld`` (Smooth an XLD contour.) के समकक्ष है।"
   },
   "2d/smooth_image": {
-   "fp": "3ceb64d42be7",
-   "en": "General-purpose smoothing approximated by a single Gaussian blur (sigma ``0.5+2.0*a``). HALCON's ``smooth_image`` (Smooth an image using various filters.) is a versatile operator that lets you choose among several filter types such as Deriche/Gauss/Mean, but here it is simplified to a single Gaussian type (a limitation of this approximation).",
-   "zh": "用单一高斯模糊(sigma 为 ``0.5+2.0*a``)近似的通用平滑处理。HALCON 的 ``smooth_image``(Smooth an image using various filters.)是可在 Deriche/Gauss/Mean 等多种滤波器类型中选择的万能算子,但这里简化为仅高斯一种(此近似的局限)。",
-   "tw": "以單一高斯模糊(sigma 為 ``0.5+2.0*a``)近似的通用平滑處理。HALCON 的 ``smooth_image``(Smooth an image using various filters.)是可在 Deriche/Gauss/Mean 等多種濾波器類型間選擇的萬能運算子,但這裡簡化為僅高斯一種(此近似的侷限)。",
-   "ko": "가우시안 블러(시그마 ``0.5+2.0*a``) 한 가지로 근사한 범용 스무딩. HALCON의 ``smooth_image``(Smooth an image using various filters.)는 Deriche/Gauss/Mean 등 여러 필터 종류를 선택할 수 있는 만능 연산자이지만, 여기서는 가우시안 한 종류로 단순화했다(근사의 한계).",
-   "de": "Allgemeine Glättung, angenähert durch eine einzelne Gauß-Weichzeichnung (Sigma ``0.5+2.0*a``). HALCONs ``smooth_image`` (Smooth an image using various filters.) ist ein vielseitiger Operator, der die Wahl zwischen mehreren Filtertypen wie Deriche/Gauss/Mean erlaubt, hier jedoch auf einen einzigen Gauß-Typ vereinfacht wird (eine Grenze dieser Näherung).",
-   "hi": "केवल एक Gaussian blur (sigma ``0.5+2.0*a``) से approximate की गई सामान्य smoothing। HALCON का ``smooth_image`` (Smooth an image using various filters.) Deriche/Gauss/Mean जैसे कई filter प्रकार चुन सकने वाला बहुउपयोगी operator है, लेकिन यहाँ इसे 1 प्रकार के Gaussian तक सरल कर दिया गया है (सन्निकटन की सीमा)।"
+   "fp": "65a24c1dde19",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). General-purpose smoothing approximated by a single Gaussian blur (sigma ``0.5+2.0*a``). HALCON's ``smooth_image`` (Smooth an image using various filters.) is a versatile operator that lets you choose among several filter types such as Deriche/Gauss/Mean, but here it is simplified to a single Gaussian type (a limitation of this approximation).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 用单一高斯模糊(sigma 为 ``0.5+2.0*a``)近似的通用平滑处理。HALCON 的 ``smooth_image``(Smooth an image using various filters.)是可在 Deriche/Gauss/Mean 等多种滤波器类型中选择的万能算子,但这里简化为仅高斯一种(此近似的局限)。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 以單一高斯模糊(sigma 為 ``0.5+2.0*a``)近似的通用平滑處理。HALCON 的 ``smooth_image``(Smooth an image using various filters.)是可在 Deriche/Gauss/Mean 等多種濾波器類型間選擇的萬能運算子,但這裡簡化為僅高斯一種(此近似的侷限)。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 가우시안 블러(시그마 ``0.5+2.0*a``) 한 가지로 근사한 범용 스무딩. HALCON의 ``smooth_image``(Smooth an image using various filters.)는 Deriche/Gauss/Mean 등 여러 필터 종류를 선택할 수 있는 만능 연산자이지만, 여기서는 가우시안 한 종류로 단순화했다(근사의 한계).",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Allgemeine Glättung, angenähert durch eine einzelne Gauß-Weichzeichnung (Sigma ``0.5+2.0*a``). HALCONs ``smooth_image`` (Smooth an image using various filters.) ist ein vielseitiger Operator, der die Wahl zwischen mehreren Filtertypen wie Deriche/Gauss/Mean erlaubt, hier jedoch auf einen einzigen Gauß-Typ vereinfacht wird (eine Grenze dieser Näherung).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). केवल एक Gaussian blur (sigma ``0.5+2.0*a``) से approximate की गई सामान्य smoothing। HALCON का ``smooth_image`` (Smooth an image using various filters.) Deriche/Gauss/Mean जैसे कई filter प्रकार चुन सकने वाला बहुउपयोगी operator है, लेकिन यहाँ इसे 1 प्रकार के Gaussian तक सरल कर दिया गया है (सन्निकटन की सीमा)।"
   },
   "2d/sobel_amp": {
    "fp": "c47618dad4f4",
@@ -26832,13 +26832,13 @@
    "hi": "2 images का bitwise OR। HALCON के ``bit_or`` के समकक्ष। ★``bit_and`` की तरह 8bit में quantize करके operation करता है, इसलिए gray levels खो जाते हैं। ``a``, ``b`` का उपयोग नहीं होता।"
   },
   "2d/convol_image": {
-   "fp": "69c6ad660159",
-   "en": "Convolves with the 2nd input as the filter mask. Corresponds to HALCON's ``convol_image``. ★Like HALCON, it computes a **correlation** (overlays the mask as written) — scipy's ``convolve`` flips the mask, so with an asymmetric mask the image shifts in the opposite direction. The mask may be smaller than the image (the shapes need not match) and is normalized by dividing by the sum of absolute values + 1e-8 (so that a mask summing to 0 does not blow up the division; the output is therefore smaller by a relative 1e-8); borders use ``reflect``. ``a``, ``b`` are unused.",
-   "zh": "以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。",
-   "tw": "以第 2 個輸入作為濾波遮罩進行卷積。相當於 HALCON 的 ``convol_image``。★與 HALCON 一樣按**相關**(按遮罩原樣疊加)計算 —— scipy 的 ``convolve`` 會翻轉遮罩，因此若遮罩不對稱，影像會往相反方向偏移。遮罩可以比影像小(不要求形狀一致)，按絕對值之和 + 1e-8 相除正規化(避免總和為 0 的遮罩使除法發散；因此輸出相對小 1e-8)，邊界用 ``reflect``。``a``, ``b`` 未使用。",
-   "ko": "2번째 입력을 필터 마스크로 하여 컨볼루션한다. HALCON의 ``convol_image``에 해당한다. ★HALCON과 마찬가지로 **상관**(마스크를 쓴 그대로 겹침)으로 계산한다 — scipy의 ``convolve``는 마스크를 반전하므로 비대칭 마스크면 영상이 반대 방향으로 어긋난다. 마스크는 영상보다 작아도 되며(형상이 같을 필요 없음), 절댓값의 총합 + 1e-8로 나누어 정규화한다(총합이 0인 마스크에서 나눗셈이 발산하지 않도록; 그래서 출력은 상대 1e-8만큼 작아진다). 가장자리는 ``reflect``. ``a``, ``b``는 사용하지 않는다.",
-   "de": "Faltet mit dem 2. Eingang als Filtermaske. Entspricht HALCONs ``convol_image``. ★Wie HALCON rechnet es eine **Korrelation** (legt die Maske so auf, wie sie geschrieben ist) — scipys ``convolve`` spiegelt die Maske, sodass sich das Bild bei einer asymmetrischen Maske in die entgegengesetzte Richtung verschiebt. Die Maske darf kleiner als das Bild sein (die Formen müssen nicht übereinstimmen) und wird durch die Summe der Beträge + 1e-8 geteilt normiert (damit eine Maske mit Summe 0 die Division nicht sprengt; die Ausgabe ist daher relativ um 1e-8 kleiner); der Rand ist ``reflect``. ``a``, ``b`` werden nicht verwendet.",
-   "hi": "दूसरे इनपुट को filter mask मानकर convolve करता है। HALCON के ``convol_image`` के समकक्ष। ★HALCON की तरह **correlation** (mask को जैसा लिखा है वैसा ही रखकर) से गणना करता है —— scipy का ``convolve`` mask को उलट देता है, इसलिए asymmetric mask के साथ image उल्टी दिशा में खिसक जाती है। mask image से छोटा हो सकता है (shape मिलना ज़रूरी नहीं), और absolute values के योग + 1e-8 से भाग देकर normalise किया जाता है (ताकि जिस mask का योग 0 हो उसमें भाग न बिगड़े; इसलिए output सापेक्ष 1e-8 छोटा होता है), borders ``reflect``। ``a``, ``b`` का उपयोग नहीं होता।"
+   "fp": "2d76000766b2",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Convolves with the 2nd input as the filter mask. Corresponds to HALCON's ``convol_image``. ★Like HALCON, it computes a **correlation** (overlays the mask as written) — scipy's ``convolve`` flips the mask, so with an asymmetric mask the image shifts in the opposite direction. The mask may be smaller than the image (the shapes need not match) and is normalized by dividing by the sum of absolute values + 1e-8 (so that a mask summing to 0 does not blow up the division; the output is therefore smaller by a relative 1e-8); borders use ``reflect``. ``a``, ``b`` are unused.",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 以第 2 个输入作为滤波掩模进行卷积。相当于 HALCON 的 ``convol_image``。★与 HALCON 一样按**相关**(按掩模原样叠加)计算 —— scipy 的 ``convolve`` 会翻转掩模，因此若掩模不对称，图像会向相反方向偏移。掩模可以比图像小(不要求形状一致)，按绝对值之和 + 1e-8 相除归一化(避免总和为 0 的掩模使除法发散；因此输出相对小 1e-8)，边界用 ``reflect``。``a``, ``b`` 未使用。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 以第 2 個輸入作為濾波遮罩進行卷積。相當於 HALCON 的 ``convol_image``。★與 HALCON 一樣按**相關**(按遮罩原樣疊加)計算 —— scipy 的 ``convolve`` 會翻轉遮罩，因此若遮罩不對稱，影像會往相反方向偏移。遮罩可以比影像小(不要求形狀一致)，按絕對值之和 + 1e-8 相除正規化(避免總和為 0 的遮罩使除法發散；因此輸出相對小 1e-8)，邊界用 ``reflect``。``a``, ``b`` 未使用。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 2번째 입력을 필터 마스크로 하여 컨볼루션한다. HALCON의 ``convol_image``에 해당한다. ★HALCON과 마찬가지로 **상관**(마스크를 쓴 그대로 겹침)으로 계산한다 — scipy의 ``convolve``는 마스크를 반전하므로 비대칭 마스크면 영상이 반대 방향으로 어긋난다. 마스크는 영상보다 작아도 되며(형상이 같을 필요 없음), 절댓값의 총합 + 1e-8로 나누어 정규화한다(총합이 0인 마스크에서 나눗셈이 발산하지 않도록; 그래서 출력은 상대 1e-8만큼 작아진다). 가장자리는 ``reflect``. ``a``, ``b``는 사용하지 않는다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Faltet mit dem 2. Eingang als Filtermaske. Entspricht HALCONs ``convol_image``. ★Wie HALCON rechnet es eine **Korrelation** (legt die Maske so auf, wie sie geschrieben ist) — scipys ``convolve`` spiegelt die Maske, sodass sich das Bild bei einer asymmetrischen Maske in die entgegengesetzte Richtung verschiebt. Die Maske darf kleiner als das Bild sein (die Formen müssen nicht übereinstimmen) und wird durch die Summe der Beträge + 1e-8 geteilt normiert (damit eine Maske mit Summe 0 die Division nicht sprengt; die Ausgabe ist daher relativ um 1e-8 kleiner); der Rand ist ``reflect``. ``a``, ``b`` werden nicht verwendet.",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). दूसरे इनपुट को filter mask मानकर convolve करता है। HALCON के ``convol_image`` के समकक्ष। ★HALCON की तरह **correlation** (mask को जैसा लिखा है वैसा ही रखकर) से गणना करता है —— scipy का ``convolve`` mask को उलट देता है, इसलिए asymmetric mask के साथ image उल्टी दिशा में खिसक जाती है। mask image से छोटा हो सकता है (shape मिलना ज़रूरी नहीं), और absolute values के योग + 1e-8 से भाग देकर normalise किया जाता है (ताकि जिस mask का योग 0 हो उसमें भाग न बिगड़े; इसलिए output सापेक्ष 1e-8 छोटा होता है), borders ``reflect``। ``a``, ``b`` का उपयोग नहीं होता।"
   },
   "2d/union2": {
    "fp": "ebd3cdc23448",
@@ -33420,13 +33420,13 @@
    "hi": "बिना सामान्यीकरण के निरपेक्ष pixel दूरी का distance transform। HALCON के ``distance_transform`` (Compute the distance transformation of a region.) के समकक्ष है।"
   },
   "2d/mean_box_wh": {
-   "fp": "80854472d0bf",
-   "en": "Averaging (box) filter with independently chosen width and height. Equivalent to HALCON's ``mean_image`` (Smooth by averaging.).",
-   "zh": "宽度与高度独立选择的平均（box）滤波。相当于 HALCON 的 ``mean_image``（Smooth by averaging.）。",
-   "tw": "寬度與高度獨立選擇的平均（box）濾波。相當於 HALCON 的 ``mean_image``（Smooth by averaging.）。",
-   "ko": "너비와 높이를 독립적으로 고르는 평균(box) 필터. HALCON의 ``mean_image``(Smooth by averaging.)에 해당한다.",
-   "de": "Mittelwert-(Box-)Filter mit unabhängig gewählter Breite und Höhe. Entspricht HALCONs ``mean_image`` (Smooth by averaging.).",
-   "hi": "स्वतंत्र रूप से चुनी गई चौड़ाई और ऊँचाई वाला औसत (box) filter। HALCON के ``mean_image`` (Smooth by averaging.) के समकक्ष है।"
+   "fp": "904e1417a82a",
+   "en": "Border is reflect (2 1 | 1 2 3 4 5 | 5 4). Averaging (box) filter with independently chosen width and height. Equivalent to HALCON's ``mean_image`` (Smooth by averaging.).",
+   "zh": "边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 宽度与高度独立选择的平均（box）滤波。相当于 HALCON 的 ``mean_image``（Smooth by averaging.）。",
+   "tw": "邊界為 reflect (2 1 | 1 2 3 4 5 | 5 4). 寬度與高度獨立選擇的平均（box）濾波。相當於 HALCON 的 ``mean_image``（Smooth by averaging.）。",
+   "ko": "경계는 reflect (2 1 | 1 2 3 4 5 | 5 4). 너비와 높이를 독립적으로 고르는 평균(box) 필터. HALCON의 ``mean_image``(Smooth by averaging.)에 해당한다.",
+   "de": "Randmodus reflect (2 1 | 1 2 3 4 5 | 5 4). Mittelwert-(Box-)Filter mit unabhängig gewählter Breite und Höhe. Entspricht HALCONs ``mean_image`` (Smooth by averaging.).",
+   "hi": "सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). स्वतंत्र रूप से चुनी गई चौड़ाई और ऊँचाई वाला औसत (box) filter। HALCON के ``mean_image`` (Smooth by averaging.) के समकक्ष है।"
   },
   "drive/polyhedron_gravity": {
    "fp": "b65115b5b5a9",

@@ -13,6 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Connected component count (a single scalar feature, OpenCV implementation). Counts the number of connected components (blobs of foreground) in a binary region - returns the count after subtracting 1 for the background label.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">connection</code> (Compute connected components of a region.) (approximation: returns only the count, not the segmentation result). The implementation is <code style="color:#22d3bf">cv2.connectedComponents(_u8(binm(v)))[0] - 1</code>. a, b are unused. connectivity stays at the OpenCV default (8-connectivity).</p>
+<p>The notice gives both counts when 4- and 8-connectivity differ.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -35,7 +35,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 連結成分数のカウント(1 スカラー特徴量、OpenCV 実装)。二値領域中の連結成分(前景の塊)の個数を数える —— 背景ラベル分の 1 を引いてから返す。
 
-HALCON の `connection`(Compute connected components of a region.)に相当(近似。分割結果ではなく個数のみを返す)。実装は ``cv2.connectedComponents(_u8(binm(v)))[0] - 1``。a, b は未使用。connectivity は OpenCV の既定(8 連結)のまま。
+HALCON の `connection`(Compute connected components of a region.)に相当(近似。分割結果ではなく個数のみを返す)。実装は ``cv2.connectedComponents`` と角接触の結合で 8 連結の個数を求める。a, b は未使用。4 連結と異なると両方を知らせる。 The result counts 8-connected parts, and a notice gives both counts when 4-connectivity differs.
 
 ## 詳しい使い方ガイド
 

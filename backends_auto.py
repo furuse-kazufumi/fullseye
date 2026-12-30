@@ -37,7 +37,7 @@ import numpy as np
 from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
-from backend_safe import current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
+from backend_safe import component_counts, connectivity_notice, current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from backend_safe import measurement_notice as measurement
 from lazy_scipy import ndimage, special
 import gausskern
@@ -515,23 +515,24 @@ def _sh_lut(p):
 def _sh_linfilter(p):
     kind = p["kind"]
 
-    def fn(v, a, b):
+    def fn(v, a, b, *, border=None):
         x = np.asarray(v, np.float64)
+        mode = "reflect" if border is None else border
         if kind == "gauss":
-            output = _try_native_filter("gauss_filter", x, a, 0.5)
+            output = _try_native_filter("gauss_filter", x, a, 0.5) if border is None else None
             if output is not None:
                 return output
-            return ndimage.gaussian_filter(x, 0.3 + 2.7 * a)
+            return ndimage.gaussian_filter(x, 0.3 + 2.7 * a, mode=mode)
         if kind == "mean":
-            return _tilestat.uniform_filter(x, _k(a))
+            return _tilestat.uniform_filter(x, _k(a), mode=mode)
         if kind == "binomial":
             n = _k(a)
             ker = np.poly1d([1, 1]) ** (n - 1)
             w = np.array(ker.coeffs, np.float64)
             w = w / w.sum()
-            return ndimage.correlate1d(ndimage.correlate1d(x, w, 0), w, 1)
+            return ndimage.correlate1d(ndimage.correlate1d(x, w, 0, mode=mode), w, 1, mode=mode)
         if kind == "smooth":
-            return ndimage.gaussian_filter(x, 0.5 + 2.0 * a)
+            return ndimage.gaussian_filter(x, 0.5 + 2.0 * a, mode=mode)
         if kind == "derivate_gauss":
             s = 0.5 + 2.5 * a
             return _norm(np.hypot(ndimage.gaussian_filter(x, s, order=(1, 0)),
@@ -566,13 +567,13 @@ def _sh_linfilter(p):
 def _sh_rank(p):
     kind = p["kind"]
 
-    def fn(v, a, b):
+    def fn(v, a, b, *, border="reflect"):
         x = np.asarray(v, np.float64)
         k = _k(a)
         if kind == "median":
-            return ndimage.median_filter(x, size=k)
+            return ndimage.median_filter(x, size=k, mode=border)
         if kind == "median_rect":
-            return ndimage.median_filter(x, size=(k, _k(b)))
+            return ndimage.median_filter(x, size=(k, _k(b)), mode=border)
         if kind == "min":
             return ndimage.minimum_filter(x, size=k)
         if kind == "max":
@@ -1322,8 +1323,9 @@ def _sh_region_feat(p, name=None):
             _require_finite_image(v, "area_center")
         m = _bin(v)
         if metric == "count":
-            st = ndimage.generate_binary_structure(2, 2 if connectivity == 8 else 1)
-            return np.float64(ndimage.label(m, structure=st)[1])
+            n4, n8 = component_counts(m)
+            connectivity_notice(name, n4, n8)
+            return np.float64(n8 if connectivity == 8 else n4)
         if metric == "area_center":
             # HALCON area_center = (Area, Row, Column)。1 スカラでは表せないので
             # match sort の 1-D ベクトルで 3 つとも返す(`ops._ncc_locate` と同形)。
@@ -2879,7 +2881,9 @@ SEED: list[tuple] = [
      '20 パーセンタイルと 80 パーセンタイルのフィルタ結果の平均を返すことで\nトリム平均を近似する。外れ値(最小・最大側)の影響を除いた平均に近い値になる\nが、真の「中央 60% を平均する」トリム平均とは計算方法が異なる近似である点に\n注意。HALCON の ``trimmed_mean``（Smooth an image with an arbitrary rank\nmask.）の代役。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用(トリム比率は 20/80\nに固定)。'),
     # ---- Morphology: gray -------------------------------------------------
     ("gray_erosion", "morphology", IMG, IMG, "graymorph", {"op": "erosion"},
-     'グレースケール収縮(``ndimage.grey_erosion``)。矩形構造要素(既定\nshape="rect")内の最小値で画素を置き換え、明るい細部を侵食する。HALCON の\n``gray_erosion``（Perform a gray value erosion on an image.）に相当。\n\n``a`` が構造要素のサイズを ``{3,5,7,9}``(``_k(a)``、矩形)で振る。``b`` は\nこのバックエンドの全グレーモルフォロジー op に共通して**未使用**。円形\n構造要素が欲しい場合は ``gray_erosion`` ではなく形状指定つきの派生\n(``*_shape``)を使う。'),
+     '境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。矩形窓の最小値を返す。\n\n'
+     'a は矩形窓の一辺を {3,5,7,9} から選ぶ。b は未使用。'
+     ' Rectangular grey erosion mirrors with the edge sample repeated. a selects the window size.'),
     ("gray_dilation", "morphology", IMG, IMG, "graymorph", {"op": "dilation"},
      'グレースケール膨張(``ndimage.grey_dilation``)。矩形構造要素内の最大値\nで画素を置き換え、暗い細部を埋める、``gray_erosion`` と対の演算。HALCON の\n``gray_dilation``（Perform a gray value dilation on an image.）に相当。\n\n``a`` が構造要素サイズを ``{3,5,7,9}`` で振る。``b`` は未使用。'),
     ("gray_opening", "morphology", IMG, IMG, "graymorph", {"op": "opening"},
@@ -3002,7 +3006,10 @@ SEED: list[tuple] = [
     ("closing_circle", "region", REG, REG, "binmorph", {"op": "closing", "shape": "disk"},
      '円盤形構造要素による二値クロージング(膨張の後に収縮)。小さな穴や\nくびれを埋める、``opening_circle`` と対の演算。HALCON の\n``closing_circle``（Close a region with a circular structuring\nelement.）に相当。\n\n``a`` が構造要素の半径を 1〜4 の範囲で振る。``b`` は未使用。'),
     ("erosion_rectangle1", "region", REG, REG, "binmorph", {"op": "erosion", "shape": "rect"},
-     '正方形構造要素による二値収縮。``erosion_circle`` との違いは構造要素の\n形のみ(円ではなく正方形)。HALCON の ``erosion_rectangle1``（Erode a\nregion with a rectangular structuring element.）に相当。\n\n``a`` が正方形の一辺を ``{3,5,7,9}``(``_k(a)``)で振る。``b`` は未使用。'),
+     '境界は 0 (0 0 | 1 2 3 4 5 | 0 0)。正方形窓の二値収縮。\n\n'
+     '画像外は背景。``reflect`` と呼ぶ折り返しの例は 2 1 | 1 2 3 4 5 | 5 4。'
+     ' a は窓の一辺を {3,5,7,9} から選ぶ。b は未使用。'
+     ' Square binary erosion uses zero outside the image.'),
     ("dilation_rectangle1", "region", REG, REG, "binmorph", {"op": "dilation", "shape": "rect"},
      '正方形構造要素による二値膨張。``dilation_circle`` の矩形版。HALCON の\n``dilation_rectangle1``（Dilate a region with a rectangular structuring\nelement.）に相当。\n\n``a`` が正方形の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用。'),
     ("opening_rectangle1", "region", REG, REG, "binmorph", {"op": "opening", "shape": "rect"},
@@ -3041,7 +3048,8 @@ SEED: list[tuple] = [
     ("area_center", "features", REG, MAT, "region_feat", {"metric": "area_center"},
      '領域の面積と重心を ``(面積 [画素数], 重心の行 [px], 重心の列 [px])`` の 3 成分ベクトルで返す。HALCON の ``area_center``（Area and center of regions.）と同じ 3 値・同じ単位。\n\n1 スカラーでは (Area, Row, Column) を表せないため、``match`` データ種(1 次元\nベクトル、``ncc_locate`` と同じ形)で返す点が他の region 特徴 op と異なる。\n領域が空のときは ``(0, (H-1)/2, (W-1)/2)``(面積ゼロ・中心 = 画像中心の画素座標)を\n返す fail-soft 仕様。\n\n★2026-09-26 まで 3 成分とも画像サイズで割った 0〜1 の値(面積比・正規化重心)を\n返していた。いまは画素(``docs/hardening/dimensional-features-were-normalised.md``)。\n正規化が要るなら面積を ``H*W``、行を ``H-1``、列を ``W-1`` で割る。\n\n``a``, ``b`` は未使用。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
     ("count_obj", "features", REG, FEA, "region_feat", {"metric": "count"},
-     '連結成分の個数を数える(``ndimage.label``、既定 8 連結)。HALCON の\n``count_obj``/``connection`` の既定と同じ 8 連結を採用しており、斜めに\n接する 2 つの塊は 1 個として数える(4 連結にすると過剰カウントになる例\n=セルカウントで実測 342 個 vs 327 個、コード内コメント参照)。HALCON の\n``count_obj``（Number of objects in a tuple.）に相当。\n\n``a``, ``b`` は未使用。'),
+     '8 連結の前景成分を数える。4 連結と個数が異なると両方を知らせる。\n\n'
+     'a と b は未使用。 Count 8-connected foreground parts. The notice gives both counts if 4-connectivity differs.'),
     ("circularity", "features", REG, FEA, "region_feat", {"metric": "circularity"},
      '円形度 ``min(1, 面積 /(π・max²))``。``max`` は**重心から輪郭画素までの最大距離**\nで、円なら 1、細長い形や大きな出っ張り・穴があるほど小さい。連結成分が複数ある\n場合は最大面積のものだけを評価する。HALCON の ``circularity``（Shape factor for\nthe circularity (similarity to a circle) of a region.）**と同じ式**。\n\n★2026-09-26 まで等周比 ``4π・面積/周囲長²`` という**別の量**を返していた。\n名前は HALCON から借りているのに数が違うので、HALCON のレシピを移してきた人が\n同じしきい値で違う判定を得ていた(正方形で 0.826 対 0.670 と**順序まで変わる**)。\n``docs/hardening/halcon-named-shape-factors.md``。\n\n``a``, ``b`` は未使用。'),
     ("compactness", "features", REG, FEA, "region_feat", {"metric": "compactness"},
@@ -3370,6 +3378,12 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         _op.doc = (s.get("doc") or "").strip()
         metric = params.get("metric")
         kind = params.get("kind")
+        if opname in {"gauss_filter", "gauss_image", "mean_image", "binomial_filter",
+                      "smooth_image", "median_image", "median_rect", "median_separate"}:
+            _op.doc = ("既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。" + _op.doc
+                       + "\n\n``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、"
+                       "``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。"
+                       " Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.")
         if shape == "region_feat" and metric not in ("area", "count", "euler"):
             _op.doc += ("\n\n空の領域では知らせを出し、従来の代替値を返す。"
                         " An empty region triggers a warning and returns the legacy placeholder.")

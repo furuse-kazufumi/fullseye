@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/mean_box.inputs.jpg">mean_box: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>矩形窓の単純平均（box）フィルタ。HALCON の <code style="color:#22d3bf">mean_image</code>（Smooth by averaging.）に相当。</p>
+<p>既定は境界 <code style="color:#22d3bf">reflect</code>。矩形窓の単純平均（box）フィルタ。</p>
 <p><code style="color:#22d3bf">a</code> が窓の一辺を <code style="color:#22d3bf">3,5,7,9</code> の4段階（<code style="color:#22d3bf">_k(a)</code>、<code style="color:#22d3bf">a</code> を4分割して丸める）に切り替える。<code style="color:#22d3bf">b</code> が<b>端の扱い</b>を選ぶ: <code style="color:#22d3bf">b &lt;= 0.5</code> で <code style="color:#22d3bf">reflect</code>(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 <code style="color:#22d3bf">nearest</code> / <code style="color:#22d3bf">constant</code>(0 で埋める)/ <code style="color:#22d3bf">wrap</code>(反対側から巻き取る)。★<b>窓が 3 のときは <code style="color:#22d3bf">reflect</code> と <code style="color:#22d3bf">nearest</code> が原理的に一致する</b>(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。ガウシアンより計算は軽いがリンギングが出やすく、エッジがぼやける。</p>
 <p><b>端の扱い</b>: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 <code style="color:#22d3bf">reflect</code>)(2026-09-16 に実測して記録)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

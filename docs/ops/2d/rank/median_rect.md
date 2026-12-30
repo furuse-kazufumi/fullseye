@@ -39,14 +39,14 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-矩形メディアンフィルタ。``median_image`` と同じ ``scipy`` 実装だが、
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。矩形メディアンフィルタ。``median_image`` と同じ ``scipy`` 実装だが、
 高さと幅を独立に指定できる(``size=(k_a, k_b)``)。HALCON の ``median_rect``
 （Compute a median filter with rectangular masks.）に相当。
 
 ``a`` が窓の高さ、``b`` が窓の幅を、それぞれ ``{3,5,7,9}``(``_k``)の 4 段階
 で振る。両方が使われる。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 ## 詳しい使い方ガイド
 

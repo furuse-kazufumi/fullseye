@@ -395,6 +395,16 @@
       "announced": "upgrade_check"
     },
     {
+      "id": "read_image_grey_rounding",
+      "item": "Unify colour-to-grey conversion in read_image",
+      "change": "Use floating-point BT.601 on decoded RGB for the default read_image grey conversion.",
+      "affected": "Calls to read_image or imgio.load that leave the colour-to-grey formula implicit",
+      "replacement": "Pass method='bt601' to use the 2.0.0 formula in 1.4.3 and review thresholds calibrated against quantized grey levels.",
+      "warn_in": "1.4.3",
+      "notice": "The 1.4.3 help and doctor describe the OpenCV and Pillow defaults. The upgrade checker finds implicit calls.",
+      "announced": "upgrade_check"
+    },
+    {
       "id": "unsafe_axes",
       "item": "Refuse unsafe RGB/RGBA and 3-D volumes at 2-D entries",
       "change": "Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths.",

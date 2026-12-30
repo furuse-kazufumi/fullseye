@@ -37,7 +37,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-メディアンフィルタ(``ndimage.median_filter``、正方窓)。窓内の中央値で
+既定の境界は ``reflect`` (2 1 | 1 2 3 4 5 | 5 4)。メディアンフィルタ(``ndimage.median_filter``、正方窓)。窓内の中央値で
 置き換えるノイズ除去で、平均フィルタと違いエッジを保ったまま塩胡椒ノイズを
 除去できる。HALCON の ``median_image``（Compute a median filter with
 various masks.）に相当(HALCON は円形・八角形等の任意マスクを選べるが、
@@ -45,7 +45,7 @@ various masks.）に相当(HALCON は円形・八角形等の任意マスクを�
 
 ``a`` が窓の一辺を ``{3,5,7,9}``(``_k(a)``)で振る。``b`` は未使用。
 
-**端の扱い**: 端画素を重複させて折り返す (d c b a | a b c d、scipy の既定 ``reflect``)(実測。`tools/impl2/border_probe.py`)。
+``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。 Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.
 
 **つまみ(実測)**: ``a`` は**段階的**に効き、切り替わるのは a ≈ 0.25、0.49、0.75(実測。刻み 0.02 の掃きで測った位置)。
 

@@ -346,6 +346,69 @@ def empty_region_notice(name, *reason):
     empty_region(name, *reason)
 
 
+def corner_contacts(mask):
+    """辺でつながらない対角接触を探す。 / Find diagonal contacts without an orthogonal bridge."""
+    packed = np.packbits(mask, axis=1, bitorder="little")
+    upper, lower = packed[:-1], packed[1:]
+    # 対角接触では上下の占有が隣の列で逆になる。 / A corner flips vertical occupancy in the next column.
+    top_only, bottom_only = upper & ~lower, lower & ~upper
+
+    def right_neighbor(bits):
+        shifted = bits >> 1
+        shifted[:, :-1] |= bits[:, 1:] << 7
+        return shifted
+
+    return top_only & right_neighbor(bottom_only), bottom_only & right_neighbor(top_only)
+
+
+def connected_corner_count(labels, count4, contacts):
+    """4 連結ラベルを対角接触だけで結ぶ。 / Join 4-connected labels only at corner contacts."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    def contact_pairs(bits, first, second):
+        if not bits.any():
+            return np.empty((0, 2), dtype=labels.dtype)
+        cols = labels.shape[1] - 1
+        hit = np.unpackbits(bits, count=cols, axis=1, bitorder="little").view(bool)
+        return np.stack((first[hit], second[hit]), axis=1)
+
+    down, up = contacts
+    pairs = np.concatenate((
+        contact_pairs(down, labels[:-1, :-1], labels[1:, 1:]),
+        contact_pairs(up, labels[:-1, 1:], labels[1:, :-1]),
+    ))
+    pairs = pairs[pairs[:, 0] != pairs[:, 1]]
+    if pairs.size == 0:
+        return count4
+    nodes, edges = np.unique(pairs.ravel(), return_inverse=True)
+    edges = edges.reshape(-1, 2)
+    graph = coo_matrix((np.ones(len(edges), dtype=bool), (edges[:, 0], edges[:, 1])),
+                       shape=(len(nodes), len(nodes))).tocsr()
+    return count4 - len(nodes) + connected_components(graph, directed=False, return_labels=False)
+
+
+def connectivity_notice(name, count4, count8):
+    """両方の個数が異なる場合に知らせる。 / Report both counts when they differ."""
+    if count4 != count8:
+        from fullseye.misfit import measurement
+
+        measurement(name, f"4-connected count is {count4}, 8-connected count is {count8}",
+                    f"4 連結は {count4} 個、8 連結は {count8} 個です",
+                    returned=("The result uses the selected connectivity.", "指定の連結性で計測しています。"),
+                    recovery=("Check how corner-touching parts should be counted.", "角で接する部品の数え方を確認してください。"))
+
+
+def component_counts(mask):
+    """4 連結のラベルを使い回して両方を数える。 / Count both using a single raster labeling."""
+    from scipy.ndimage import label
+
+    labels, count4 = label(mask)
+    contacts = corner_contacts(mask)
+    count8 = connected_corner_count(labels, count4, contacts) if any(c.any() for c in contacts) else count4
+    return count4, count8
+
+
 def _notice(name, text) -> None:
     """Warn once per *name* about an input whose result is NOT a fallback.
 
@@ -490,9 +553,9 @@ def guard(fn, out_sort=None, *, name=None, on_fail=None, finish=None):
     The recorded name is *name* if given, else the op the facade is running
     (``current_op``), else the function's qualname.
     """
-    def w(v, a, b):
+    def w(v, a, b, **options):
         try:
-            out = fn(v, a, b)
+            out = fn(v, a, b, **options)
         except MissingDependencyError:   # fail-closed: no sort-valid stand-in for a missing library
             raise
         except Exception as e:           # noqa: BLE001 - the whole point is to record it

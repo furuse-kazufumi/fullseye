@@ -14,9 +14,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/mean_box.inputs.jpg">mean_box: 其他输入图像</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <p>*未展示彩色 (H,W,3) 输入: 此算子把颜色通道当作第三个空间轴(跨通道)。请按通道分别调用。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>矩形窗口的简单平均（box）滤波器。相当于 HALCON 的 <code style="color:#22d3bf">mean_image</code>（Smooth by averaging.）。</p>
+<p>边界为 reflect (2 1 | 1 2 3 4 5 | 5 4). 矩形窗口的简单平均（box）滤波器。相当于 HALCON 的 <code style="color:#22d3bf">mean_image</code>（Smooth by averaging.）。</p>
 <p><code style="color:#22d3bf">a</code> 将窗口边长在 <code style="color:#22d3bf">3,5,7,9</code> 这 4 档（<code style="color:#22d3bf">_k(a)</code>，把 <code style="color:#22d3bf">a</code> 分成 4 段后取整）间切换。<code style="color:#22d3bf">b</code> 选择<b>边界处理</b>：<code style="color:#22d3bf">b &lt;= 0.5</code> 为 <code style="color:#22d3bf">reflect</code>(复制边界像素并镜像折返。是 scipy 的默认，也是 2026-09-17 之前的行为)，其后依次为 <code style="color:#22d3bf">nearest</code> / <code style="color:#22d3bf">constant</code>(用 0 填充)/ <code style="color:#22d3bf">wrap</code>(从对侧卷绕)。★<b>窗口为 3 时 <code style="color:#22d3bf">reflect</code> 与 <code style="color:#22d3bf">nearest</code> 在原理上一致</b>(越界只有 1 像素，所以复制来源相同)—— 改了边界处理结果却不变时，先怀疑窗口大小(窗口为 9 时 3 种结果都不同)。计算比高斯轻，但容易出现振铃，边缘会变模糊。</p>
 <p><b>边界处理</b>：重复边界像素并镜像折返 (d c b a | a b c d，scipy 的默认 <code style="color:#22d3bf">reflect</code>)(2026-09-16 实测并记录)。</p>
+<p>border=&#x27;constant&#x27; 补零，&#x27;nearest&#x27; 重复边缘，&#x27;reflect&#x27; 镜像包含边缘，&#x27;mirror&#x27; 镜像不包含边缘。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

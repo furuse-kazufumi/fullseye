@@ -37,12 +37,12 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-RGB 画像を輝度（グレースケール）に変換する。HALCON の ``rgb1_to_gray`` /
-``rgb3_to_gray``（RGB 画像をグレースケール画像に変換する）の両方が、
-このひとつの実装に割り当てられている。
+BT.601: 0.299 R + 0.587 G + 0.114 B（既定の濃淡変換）。
 
-ITU-R BT.601 系の重み ``0.299 R + 0.587 G + 0.114 B`` で輝度を計算する
-固定式。a, b は未使用。
+``fullseye.apply(rgb, name, method="bt709")`` は RGB 順に (0.2126, 0.7152, 0.0722)、
+``method="mean"`` は各 1/3。RGB 係数 ``weights`` を指定するときは非負で合計 1。
+Set ``method="bt709"`` for (0.2126, 0.7152, 0.0722), ``method="mean"`` for
+1/3 each, or pass three nonnegative RGB ``weights`` summing to 1. a and b are unused.
 
 ## 詳しい使い方ガイド
 
