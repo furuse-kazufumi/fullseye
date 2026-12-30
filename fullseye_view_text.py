@@ -3675,14 +3675,22 @@ def _whole(arrays):
 
 
 #: Qt lays out a whole line at once, and the time grows faster than its length: 1 MB without a line end took a minute. A longer line than this stands
-#: in pieces, and ``CUT`` (two signs without width) at the end of a piece says that the line goes on. What is copied or saved has no trace of it.
+#: in pieces, and ``CUT`` (two signs without width that the text itself does not have, see :func:`mark_for`) at the end of a piece says that the line goes on. What is copied or saved has no trace of it.
 PIECE, CUT = 4096, "\u2060\u2060"
 
 
-def in_pieces(text, column=0):
+def mark_for(text):
+    """What says in this text that a line goes on: a sign without width that is not in it. ``""`` = it has them all, and nothing is cut."""
+    if len(text) <= PIECE:
+        return ""
+    whole = html.unescape(text) if "&" in text else text
+    return next((sign * 2 for sign in "\u2060\u2063\u2064\u2062\u2061" if sign not in whole), "")
+
+
+def in_pieces(text, column=0, cut=CUT):
     """``(text, column)``: *text* with ``CUT`` and a line end wherever a line would be longer than ``PIECE``; *column*: how much of its first
     line stands there already, and the same for what follows."""
-    if column + len(text) <= PIECE:
+    if not cut or column + len(text) <= PIECE:
         end = text.rfind("\n")
         return text, len(text) - end - 1 if end >= 0 else column + len(text)
     out = []
@@ -3698,28 +3706,28 @@ def in_pieces(text, column=0):
             at, column = end, 0
         parts.append(line[at:])
         column += len(line) - at
-        out.append((CUT + "\n").join(parts))
+        out.append((cut + "\n").join(parts))
     return "\n".join(out), column
 
 
-def html_in_pieces(page):
+def html_in_pieces(page, cut=CUT):
     """The same for HTML that is only shown: a paragraph longer than ``PIECE`` gets ``CUT`` and a line break; the tags stay as they are."""
-    if len(page) <= PIECE:
+    if not cut or len(page) <= PIECE:
         return page
     out, column = [], 0
     for part in re.split("(<[^>]*>)", page):
         if part.startswith("<"):
             column = column if re.match("</?(?:a|b|i|s|u|em|strong|code|span|font|del|sub|sup|img)\\b", part) else 0
         elif part:
-            made, column = in_pieces(html.unescape(part), column)
-            part = html.escape(made, quote=False).replace(CUT + "\n", CUT + "<br>") if CUT in made else part
+            made, column = in_pieces(html.unescape(part), column, cut)
+            part = html.escape(made, quote=False).replace(cut + "\n", cut + "<br>") if cut in made else part
         out.append(part)
     return "".join(out)
 
 
-def html_whole(page):
+def html_whole(page, cut=CUT):
     """HTML of Qt without the pieces, for the clipboard and for files."""
-    return re.sub(CUT + "((?:</span>)?)</p>\\s*<p[^>]*>", "\\1", page.replace(CUT + "<br />", "")).replace(CUT, "") if CUT in page else page
+    return re.sub(cut + "((?:</span>)?)</p>\\s*<p[^>]*>", "\\1", page.replace(cut + "<br />", "")).replace(cut, "") if cut and cut in page else page
 
 
 def _labels(ticks, low, high):
@@ -4705,6 +4713,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
                 self.stack.addWidget(view)
             box.addWidget(self.stack, 1)
             self.source, self.form, self.end_style, self.blocks, self.resting = "", "", PLAIN, [], 0
+            self.cut = ""                                        # see mark_for
             return self.page
 
         def make_actions(self):
@@ -4729,11 +4738,13 @@ def text_pane(QtWidgets, QtGui, QtCore):
             same = keep and old is not None and form == self.form
             grown = same and bool(self.source) and text.startswith(self.source)
             alike = same and text[:200].split("\n")[0] == self.source[:200].split("\n")[0]
-            if grown and form == "ansi":
-                self.end_style = self.add_lines(self.lines.document(), text[len(self.source):], self.look, self.end_style)
+            cut = mark_for(text)
+            if grown and form == "ansi" and (cut == self.cut or not self.cut and len(self.source) <= PIECE):
+                self.cut = cut
+                self.end_style = self.add_lines(self.lines.document(), text[len(self.source):], self.look, self.end_style, self.cut)
                 self.source = text
             else:
-                self.source, self.form = text, form
+                self.source, self.form, self.cut = text, form, cut
                 self.blocks = markdown_blocks(_with_tags(text)) if form == "markdown" else []
                 self.canvas = self.page if form == "markdown" else self.lines
                 self.setFocusProxy(self.canvas)
@@ -4764,14 +4775,14 @@ def text_pane(QtWidgets, QtGui, QtCore):
             self.lines.clear()
             if self.form == "markdown":
                 self.page.document().setIndentWidth(round(22 * self.zoom))
-                self.page.setHtml(html_in_pieces(web_text(self.blocks, look)))
+                self.page.setHtml(html_in_pieces(web_text(self.blocks, look), self.cut))
             else:
                 self.page.clear()
                 self.lines.setTabStopDistance(8 * QtGui.QFontMetricsF(self.lines.font()).horizontalAdvance("0"))
-                self.end_style = self.add_lines(self.lines.document(), self.source, look, PLAIN)
+                self.end_style = self.add_lines(self.lines.document(), self.source, look, PLAIN, self.cut)
 
         @staticmethod
-        def add_lines(document, text, look, style):
+        def add_lines(document, text, look, style, cut=""):
             """Append the output of a program; returns the colours that stay switched on."""
             runs, style = ansi_runs(text, style)
             cursor = QtGui.QTextCursor(document)
@@ -4781,7 +4792,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
             for piece, one in runs:
                 if one not in formats:
                     formats[one] = _char_format(QtGui, one, look)
-                piece, column = in_pieces(piece, column)
+                piece, column = in_pieces(piece, column, cut)
                 cursor.insertText(piece, formats[one])
             cursor.endEditBlock()
             return style
@@ -4804,11 +4815,11 @@ def text_pane(QtWidgets, QtGui, QtCore):
             elif word.isdigit() and int(word) > 0:
                 document = self.canvas.document()
                 block, left = document.begin(), int(word) - 1    # lines count, not the pieces of a long one
-                if CUT not in self.source_pieces():
+                if not self.cut or self.cut not in self.source_pieces():
                     block = document.findBlockByNumber(min(int(word), document.blockCount()) - 1)
                 else:
                     while left > 0 and block.next().isValid():
-                        left -= not block.text().endswith(CUT)
+                        left -= not block.text().endswith(self.cut)
                         block = block.next()
                 self.canvas.setTextCursor(QtGui.QTextCursor(block))
                 self.canvas.ensureCursorVisible()
@@ -4833,7 +4844,10 @@ def text_pane(QtWidgets, QtGui, QtCore):
 
         # -- facts ---------------------------------------------------------------------------- #
         def selected(self):
-            return self.canvas.textCursor().selectedText().replace("\u2029", "\n").replace("\u2028", "\n").replace(CUT + "\n", "").replace(CUT, "")
+            return self.without_cuts(self.canvas.textCursor().selectedText().replace("\u2029", "\n").replace("\u2028", "\n"))
+
+        def without_cuts(self, text):
+            return text.replace(self.cut + "\n", "").replace(self.cut, "") if self.cut else text
 
         def source_pieces(self):
             """The text as it stands in the window: a very long line in pieces, each but the last with ``CUT`` at its end."""
@@ -4875,9 +4889,9 @@ def text_pane(QtWidgets, QtGui, QtCore):
             document.setDefaultFont(font)
             if web:
                 document.setIndentWidth(round(22 * look.zoom))
-                document.setHtml(html_in_pieces(web_text(self.blocks, look)))
+                document.setHtml(html_in_pieces(web_text(self.blocks, look), self.cut))
             else:
-                self.add_lines(document, self.source if part is None else "\n".join((self.source_pieces() if CUT in self.source_pieces() else self.source).split("\n")[part[0]:part[1]]), look, PLAIN)
+                self.add_lines(document, self.source if part is None else "\n".join((self.source_pieces() if self.cut and self.cut in self.source_pieces() else self.source).split("\n")[part[0]:part[1]]), look, PLAIN, self.cut)
                 room = QtGui.QTextBlockFormat()
                 room.setLineHeight(self.lines.airy.air, QtGui.QTextBlockFormat.LineHeightTypes.LineDistanceHeight.value)
                 cursor = QtGui.QTextCursor(document)
@@ -4886,7 +4900,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
             return document
 
         def plain(self):
-            return plain_blocks(self.blocks) if self.form == "markdown" else self.lines.toPlainText().replace(CUT + "\n", "")
+            return plain_blocks(self.blocks) if self.form == "markdown" else self.without_cuts(self.lines.toPlainText())
 
         def web(self, everything=False):
             """The selected part, or everything, as HTML for a white page."""
@@ -4898,7 +4912,7 @@ def text_pane(QtWidgets, QtGui, QtCore):
                 cursor.setPosition(min(chosen.position(), last), Mode.KeepAnchor)
             else:
                 cursor.select(QtGui.QTextCursor.SelectionType.Document)
-            return html_whole(cursor.selection().toHtml())
+            return html_whole(cursor.selection().toHtml(), self.cut)
 
         def fill(self, data, word):
             chosen = self.selected()
