@@ -65,4 +65,6 @@ they are announced in another way.
 - `realrun_winding`: Realrun hull and outer contour winding
 - `realrun_positive_zero`: Realrun canonical positive zero
 - `realrun_measure_units`: Realrun measurements in frame units
+- `signal_local_std_reflected_edges`: Report rolling noise estimates for complete windows with explicit edge validity
+- `barcode_count_name_and_contract`: Give the bar counter an explicit name and keep barcode text reading separate
 - `other_numeric_candidates`: Other candidate numeric changes

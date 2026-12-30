@@ -989,7 +989,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `aug_vignette` `image → image` GPU: 有(许可列表) — 遵循自然 cos^4 衰减定律的径向镜头渐晕（暗角）。设 ``r`` 为到图像中心的归一化距离，``R = 0.35 + 1.15*b`` 为衰减半径，则透过率为 ``cos(atan(r/R))^4 = 1/(1 + (r/R)^2)^2`` —— 即教科书式的 cos^4 定律。``a`` 用于混合强度：``out = v * (1 - a + a*falloff)``，因此 a=0 时无操作，a=1 时为完全渐晕。中心始终最亮；效果严格为变暗，绝不放大。 · 示例: `gallery2d_color_artistic`, `poc_solar_el_inspection`, `sim2real_and_alife`
 
 #### 2d / barcode (1)
-- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: 无 — 统计中央扫描线上明暗切换次数的简易条码风格特征量。它与 HALCON 的 ``find_bar_code``（Detect and read bar code symbols in an image.）貌似而实不同，完全不进行符号体系判定或数据解码(只是数条码的「数量」)。 · 示例: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
+- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: 无 — ``decode_barcode`` 及其别名 ``find_bar_code`` 只统计深色条的数量。读取条码文本请用 ``decode_barcode_profile``。 · 示例: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
 
 #### 2d / bridge (18)
 - `contour_to_img` `contour → image` GPU: 无 — **在 XLD 轮廓自身的坐标系中把它画回去** —— 有 43 个 op 会生成轮廓，却没有 1 个 op 能把它落到图像上。 · 示例: `gallery2d_bridge`
@@ -1894,7 +1894,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tb_lf_subaperture` `lightfield → image` GPU: 无 — 一个子孔径视图——透过瞳孔上一个点所看到的图像。 · 示例: 无
 - `tb_lf_synthetic_aperture` `lightfield → image` GPU: 无 — 通过成形光圈重新对焦——若使用 ``reduce="median"``，还能穿透遮挡物。 · 示例: 无
 - `tb_lf_to_mla` `lightfield → image` GPU: 无 — 将光场重新交织为微透镜阵列原始帧（精确逆变换）。 · 示例: 无
-- `tb_local_std` `signal → signal` GPU: 无 — 带误差界的滑动标准差。 · 示例: 无
+- `tb_local_std` `signal → signal` GPU: 无 — 使用反射边缘窗口的滑动标准差。 · 示例: 无
 - `tb_lowpass` `signal → signal` GPU: 无 — 巴特沃斯低通滤波(scipy,零相位,二阶节(second-order sections))。*cutoff* 必须在 ``(0, rate/2)`` 范围内;超出奈奎斯特(Nyquist)频率的 cutoff 会抛出异常,而不是直接放行信号。信号长度不足以进行零相位 filtfilt 时同样会抛出异常(错误信息会给出确切的最小长度),而不是悄悄返回未滤波的原始信号。 · 示例: 无
 - `tb_magnus_lift_coefficient` `signal → signal` GPU: 仅在链中(许可列表) — 由旋转比 S = rω/|v| 求升力系数 C_L = 1 / (2 + 1/S)(S → 0 时为 0，S → ∞ 时为 0.5。球体文献中广泛使用的经验公式)。 · 示例: 无
 - `tb_mat_cond` `matrix → feature` GPU: 无 — 谱(2-范数)条件数 ``s_max / s_min``——整个线性代数(linalg)算子族的数值健康指标(canary)。 · 示例: 无
@@ -2717,7 +2717,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### math / wave (7)
 - `wave_dominant_frequency` `image2d → table` GPU: 无 — 返回图像最强周期（二维 FFT 中除直流外的最大峰）的频率、周期和方向（``table``）。 · 示例: `wave_dominant_frequency_grating`
-- `wave_fringe_period` `image2d → measurement` GPU: 无 — 从条纹图像中反过来测出周期(像素)。 · 示例: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
+- `wave_fringe_period` `image2d → measurement` GPU: 无 — 测量与坐标轴平行的条纹周期（像素）。斜条纹请用 ``wave_dominant_frequency``。 · 示例: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
 - `wave_grating_orders` `无输入 → table` GPU: 无 — 光栅把各级次送往何处 —— 对角度求解 ``d (sin_out − sin_in) = m λ``。 · 示例: `poc_beats_fringes_and_screens`, `poc_spectrometer_illumination`
 - `wave_membrane_mode` `无输入 → matrix` GPU: 无 — 振动**膜**的一个本征模态 —— 沙子画出的那个图形(不是板)。 · 示例: `poc_beats_fringes_and_screens`
 - `wave_mode_frequencies` `无输入 → signal` GPU: 无 — 膜的本征值阶梯 —— 可用来核对的闭式解。 · 示例: `poc_beats_fringes_and_screens`
@@ -5699,7 +5699,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `envelope` `signal → signal` GPU: 有(许可列表) — 经解析(希尔伯特)信号求振幅包络——敲击/冲击/声发射猝发的形状。 · 示例: `coherence_scanning`, `poc_beam_modal_video`
 - `find_peaks` `signal → indices` GPU: 无 — 峰的索引(scipy.signal.find_peaks)——冲击/缺陷回波。 · 示例: `poc_multibeam_bathymetry`, `poc_tree_ring_dendro`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `highpass` `signal → signal` GPU: 无 — 巴特沃斯高通。奈奎斯特与长度约定与 :func:`lowpass` 相同。 · 示例: `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
-- `local_std` `signal → signal` GPU: 无 — 带误差界的滑动标准差。 · 示例: `gallery2d_texture_freq`
+- `local_std` `signal → signal` GPU: 无 — 使用反射边缘窗口的滑动标准差。 · 示例: `gallery2d_texture_freq`
 - `lowpass` `signal → signal` GPU: 无 — 巴特沃斯低通(scipy，零相位,二阶节(second-order sections))。*cutoff* 必须在 ``(0, rate/2)`` 之内；超出奈奎斯特的截止频率会抛出异常，而不是让信号直接通过。对零相位 filtfilt 而言过短的信号同样抛出异常(消息中写明确切的最小长度)，而不是悄悄返回未滤波的信号。 · 示例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: 无 — 样本**之间**的峰位置——过 3 点拟合曲线的顶点。 · 示例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: 无 — **事件位置**的周期图——缺陷、冲击、计数、到达。 · 示例: `poc_web_roll_periodicity`, `type_connectivity_tour`

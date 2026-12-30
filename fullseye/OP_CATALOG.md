@@ -987,7 +987,7 @@ _計 4082 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `aug_vignette` `image → image` GPU: あり(許可リスト) — Radial lens vignetting following the natural cos^4 falloff law. With ``r`` the normalised distance from the image centre and ``R = 0.35 + 1.15*b`` the falloff radius, the transmission is ``cos(atan(r/R))^4 = 1/(1 + (r/R)^2)^2`` -- the textbook cos^4 law. ``a`` blends it in: ``out = v * (1 - a + a*falloff)``, so a=0 is a no-op and a=1 is full vignetting. Centre stays brightest; strictly darkening, never amplifying. · 例: `gallery2d_color_artistic`, `poc_solar_el_inspection`, `sim2real_and_alife`
 
 #### 2d / barcode(1)
-- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: なし — 中央走査線上の明暗の切り替わり回数を数える簡易バーコード風特徴量。HALCON の ``find_bar_code``（Detect and read bar code symbols in an image.）とは似て非なるもので、シンボル体系の判定やデータのデコードは一切行わない（バー「数」を数えるだけ）。 · 例: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
+- `decode_barcode` (halcon: `find_bar_code`) `image → feature` GPU: なし — ``decode_barcode`` と別名 ``find_bar_code`` は暗いバーの本数だけを数え、文字列の読み取りには ``decode_barcode_profile`` を使う。 · 例: `gallery2d_physics_alife_3d`, `poc_barcode_1d`
 
 #### 2d / bridge(18)
 - `contour_to_img` `contour → image` GPU: なし — XLD 輪郭を**その輪郭自身の座標系に描き戻す** —— 43 本の op が作るのに、 画像に落とせる op は 1 本も無かった。 · 例: `gallery2d_bridge`
@@ -1892,7 +1892,7 @@ _計 4082 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `tb_lf_subaperture` `lightfield → image` GPU: なし — One sub-aperture view — the image seen through one point of the pupil. · 例: なし
 - `tb_lf_synthetic_aperture` `lightfield → image` GPU: なし — Refocus through a shaped aperture — and, with ``reduce="median"``, through occluders. · 例: なし
 - `tb_lf_to_mla` `lightfield → image` GPU: なし — Re-interleave a light field into a microlens-array raw frame (exact inverse). · 例: なし
-- `tb_local_std` `signal → signal` GPU: なし — Rolling standard deviation with a stated error bound. · 例: なし
+- `tb_local_std` `signal → signal` GPU: なし — Rolling standard deviation with reflected edge windows. · 例: なし
 - `tb_lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: なし
 - `tb_magnus_lift_coefficient` `signal → signal` GPU: 鎖の中だけ(許可リスト) — スピン比 S = rω/|v| から揚力係数 C_L = 1 / (2 + 1/S)(S → 0 で 0、S → ∞ で 0.5。球の文献で広く使われる経験式)。 · 例: なし
 - `tb_mat_cond` `matrix → feature` GPU: なし — Spectral (2-norm) condition number ``s_max / s_min`` — the numerical canary of the whole linalg family. · 例: なし
@@ -2715,7 +2715,7 @@ _計 4082 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### math / wave(7)
 - `wave_dominant_frequency` `image2d → table` GPU: なし — 画像の最も強い周期(2-D FFT の DC 以外で最大の山)の周波数・周期・向きを返す(``table``)。 · 例: `wave_dominant_frequency_grating`
-- `wave_fringe_period` `image2d → measurement` GPU: なし — The period of a striped image, measured back out of it (pixels). · 例: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
+- `wave_fringe_period` `image2d → measurement` GPU: なし — Axis-aligned fringe period in pixels. For oblique fringes use ``wave_dominant_frequency``. · 例: `poc_beats_fringes_and_screens`, `wave_dominant_frequency_grating`
 - `wave_grating_orders` `入力なし → table` GPU: なし — Where a grating sends each order: ``d (sin_out - sin_in) = m lambda`` solved for the angle. · 例: `poc_beats_fringes_and_screens`, `poc_spectrometer_illumination`
 - `wave_membrane_mode` `入力なし → matrix` GPU: なし — One eigenmode of a vibrating **membrane** — the shape the sand draws. · 例: `poc_beats_fringes_and_screens`
 - `wave_mode_frequencies` `入力なし → signal` GPU: なし — The eigenvalue ladder of a membrane — a closed form you can check against. · 例: `poc_beats_fringes_and_screens`
@@ -5697,7 +5697,7 @@ _計 4082 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `envelope` `signal → signal` GPU: あり(許可リスト) — Amplitude envelope via the analytic (Hilbert) signal — the shape of a knock / impact / acoustic-emission burst. · 例: `coherence_scanning`, `poc_beam_modal_video`
 - `find_peaks` `signal → indices` GPU: なし — Peak indices (scipy.signal.find_peaks) — impacts / defect echoes. · 例: `poc_multibeam_bathymetry`, `poc_tree_ring_dendro`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `highpass` `signal → signal` GPU: なし — Butterworth high-pass. Same Nyquist / length contract as :func:`lowpass`. · 例: `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
-- `local_std` `signal → signal` GPU: なし — Rolling standard deviation with a stated error bound. · 例: `gallery2d_texture_freq`
+- `local_std` `signal → signal` GPU: なし — Rolling standard deviation with reflected edge windows. · 例: `gallery2d_texture_freq`
 - `lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: なし — Peak position **between** samples — the vertex of a fit through 3 points. · 例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: なし — Periodogram of **event positions** — defects, impacts, counts, arrivals. · 例: `poc_web_roll_periodicity`, `type_connectivity_tour`

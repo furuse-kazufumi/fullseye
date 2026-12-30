@@ -1510,19 +1510,17 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '画像やデータの入力を取らない)', lang)
                      .format(a0=T("なし", lang), a1=out))
     if dim == "2d" and rec.get("arity"):
-        # ★n-ary(多入力)op は `fullseye.apply` では呼べない —— あれは 1 画像
-        # モデル。ここに 1 画像の呼び方を書くと、**ノートが嘘をつく**(この
-        # ノートの唯一の仕事は「どう呼ぶか」なので、それは無いより悪い)。
-        # 公開経路は `fullseye.FullseyeGraph`。
+        # 多入力は apply にリストで渡せる。Pass multiple inputs to apply as a list.
         _n = int(rec["arity"])
         _ins = ", ".join('"$in%d"' % (i + 1) for i in range(_n))
         _bind = ", ".join('"$in%d": img%d' % (i + 1, i + 1) for i in range(_n))
-        lines.append(T('- **呼び出し**: 入力 {a1} 枚の op なので `fullseye.apply` では'
-                       '呼べない(あれは 1 画像モデル)。'
+        _images = ", ".join("img%d" % (i + 1) for i in range(_n))
+        lines.append(T('- **呼び出し**: {a1} 個の入力をリストで渡す '
+                       '`fullseye.apply([{a4}], "{a0}", a=0.5, b=0.5)`。グラフでも呼べる '
                        '`g = fullseye.FullseyeGraph(); g.add("out", "{a0}", [{a2}], '
                        'a=0.5, b=0.5); g.run({{{a3}}}, terminal="out")` '
                        '(`$` 始まりが外から渡す入力)',
-                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind))
+                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind, a4=_images))
     elif dim == "2d":
         lines.append(T('- **呼び出し**: `fullseye.apply(img, "{a0}", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)', lang).format(a0=name))
     else:
@@ -1545,7 +1543,9 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
         lines.append(_base.format(a0=name, a1=out, a2=name, a3=rec["module"], a4=name))
         if rec["adapter"]:
             lines.append(T('  - 本体の返り: `{a0}`', lang).format(a0=rec["adapter"]))
-    if rec["halcon"]:
+    if dim == "2d" and name == "decode_barcode":
+        lines.append(T('- **互換の別名**: `find_bar_code` は暗いバーの本数を数える。文字列を読むには `fullseye.ledger.decode_barcode_profile` を使う。', lang))
+    elif rec["halcon"]:
         lines.append(T('- **HALCON 相当**: `{a0}`(意味・パラメータは HALCON リファレンスが参考になる)', lang).format(a0=rec['halcon']))
     # 枠の文は 2 本とも対訳表に載せる(値だけ差し込むと「あり/なし」が全言語で日本語になる)
     gl = gpu_line(rec.get("gpu_route"))

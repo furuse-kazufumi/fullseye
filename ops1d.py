@@ -117,6 +117,8 @@ OPS1D = _build()
 #: 宣言 out 型の値を実返却から取り出すアダプタ(ops3d.RESULT_ADAPTERS と同思想)
 RESULT_ADAPTERS = {
     "resample": lambda r: r[0],       # (signal, new_rate)
+    # 反射マスクは raw で取得する。Get the reflection mask from the raw call.
+    "local_std": lambda r: r[0] if isinstance(r, tuple) else r,
     # ★2026-10-11(台帳契約の門): read_wav / read_audio は (x, rate) を返すのに宣言は
     #   signal で、adapter が無かった(io 族は連鎖ファザーの目録から外れていて、誰も
     #   型を確かめていなかった)。resample と同じく本体(x)を取り出す。rate が要るなら

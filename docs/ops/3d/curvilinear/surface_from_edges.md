@@ -8,7 +8,7 @@ gpu: なし
 examples: [cup_label_and_depth_holes]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.4.1  # fullseye lib version this note was generated for
+version: 1.4.3  # fullseye lib version this note was generated for
 ---
 
 # surface_from_edges — 3D `curvilinear` op

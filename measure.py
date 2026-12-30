@@ -17,9 +17,17 @@ __all__ = ["line_profile", "distance", "angle", "profile_stats",
 
 def line_profile(image, p0, p1, num=None):
     """Intensity along the segment p0 -> p1 (bilinear sampled). Returns a 1-D array
-    (gray) or (N, 3) (color). ``num`` samples defaults to the pixel length."""
+    (gray) or an (N, channels) array (color). ``num`` defaults to the pixel length.
+    An empty image raises ``ValueError``.
+
+    線分上の輝度を双一次補間で返す。空画像は ``ValueError``。
+    """
     from scipy.ndimage import map_coordinates
     img = np.asarray(image, np.float64)
+    if img.size == 0:
+        raise ValueError("line_profile: image is empty — pass at least one pixel")
+    if img.ndim not in (2, 3):
+        raise ValueError("line_profile: image must be a 2-D or channel-last 3-D array")
     (y0, x0), (y1, x1) = p0, p1
     n = int(num) if num else int(np.hypot(_coordinate_delta(y1, y0), _coordinate_delta(x1, x0))) + 1
     ys = np.linspace(float(y0), float(y1), n)

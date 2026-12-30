@@ -1922,13 +1922,13 @@
    "hi": "Texture / detail layer = input - structure, 0.5 पर केंद्रित।"
   },
   "2d/decode_barcode": {
-   "fp": "d30712d00fcd",
-   "en": "A simplified barcode-like feature that counts the number of light/dark transitions along the central scan line. This resembles but is not the same as HALCON's ``find_bar_code`` (Detect and read bar code symbols in an image.) - it performs no symbology determination or data decoding whatsoever (it only counts the \"number\" of bars).",
-   "zh": "统计中央扫描线上明暗切换次数的简易条码风格特征量。它与 HALCON 的 ``find_bar_code``（Detect and read bar code symbols in an image.）貌似而实不同，完全不进行符号体系判定或数据解码(只是数条码的「数量」)。",
-   "tw": "統計中央掃描線上明暗切換次數的簡易條碼風格特徵量。它與 HALCON 的 ``find_bar_code``（Detect and read bar code symbols in an image.）貌似而實不同，完全不進行符號體系判定或資料解碼(只是數條碼的「數量」)。",
-   "ko": "중앙 주사선 상의 명암 전환 횟수를 세는 간이 바코드풍 특징량. HALCON의 ``find_bar_code``(Detect and read bar code symbols in an image.)와 비슷해 보이지만 실제로는 다르며, 심볼 체계 판정이나 데이터 디코딩은 전혀 하지 않는다(단지 바의 \"개수\"만 센다).",
-   "de": "Ein vereinfachtes barcodeähnliches Merkmal, das die Anzahl der Hell-Dunkel-Wechsel entlang der zentralen Abtastlinie zählt. Es ähnelt HALCONs ``find_bar_code`` (Detect and read bar code symbols in an image.), ist aber grundverschieden - es führt weder eine Bestimmung der Symbologie noch eine Datendecodierung durch (es zählt lediglich die \"Anzahl\" der Balken).",
-   "hi": "बीच की scan line पर उजाले-अँधेरे के बदलावों की संख्या गिनने वाला सरल barcode जैसा feature। यह HALCON के ``find_bar_code`` (Detect and read bar code symbols in an image.) जैसा दिखता है पर वैसा नहीं है: symbology पहचानना या data decode करना बिल्कुल नहीं करता (केवल bars की \"संख्या\" गिनता है)।"
+   "fp": "6c71181da57d",
+   "en": "``decode_barcode`` and its alias ``find_bar_code`` only count dark bars. Use ``decode_barcode_profile`` to read barcode text.",
+   "zh": "``decode_barcode`` 及其别名 ``find_bar_code`` 只统计深色条的数量。读取条码文本请用 ``decode_barcode_profile``。",
+   "tw": "``decode_barcode`` 及其別名 ``find_bar_code`` 只統計深色條的數量。讀取條碼文字請用 ``decode_barcode_profile``。",
+   "ko": "``decode_barcode``와 별칭 ``find_bar_code``는 어두운 막대 수만 셉니다. 바코드 텍스트를 읽으려면 ``decode_barcode_profile``을 사용하세요.",
+   "de": "``decode_barcode`` und der Alias ``find_bar_code`` zählen nur dunkle Balken. Den Barcode-Text liest ``decode_barcode_profile``.",
+   "hi": "``decode_barcode`` और इसका उपनाम ``find_bar_code`` केवल गहरे बार गिनते हैं। बारकोड का टेक्स्ट पढ़ने के लिए ``decode_barcode_profile`` का उपयोग करें।"
   },
   "2d/deform_ffd": {
    "fp": "348303993f41",
@@ -6586,13 +6586,13 @@
    "hi": "light field को microlens-array raw frame में फिर से interleave करता है (exact inverse)।"
   },
   "2d/tb_local_std": {
-   "fp": "c5051677ef4e",
-   "ja": "誤差限界つきの移動標準偏差。",
-   "zh": "带误差界的滑动标准差。",
-   "tw": "帶誤差界的移動標準差。",
-   "ko": "오차 한계를 함께 제시하는 이동 표준편차.",
-   "de": "Gleitende Standardabweichung mit angegebener Fehlerschranke.",
-   "hi": "घोषित error bound के साथ rolling standard deviation।"
+   "fp": "791737c5bdb1",
+   "ja": "端の窓を反射する移動標準偏差。",
+   "zh": "使用反射边缘窗口的滑动标准差。",
+   "tw": "使用反射邊緣視窗的移動標準差。",
+   "ko": "가장자리 창을 반사하는 이동 표준편차.",
+   "de": "Gleitende Standardabweichung mit gespiegelten Randfenstern.",
+   "hi": "किनारों पर प्रतिबिंबित विंडो के साथ चलायमान मानक विचलन।"
   },
   "2d/tb_lowpass": {
    "fp": "5d5b6502e354",
@@ -15023,13 +15023,13 @@
    "hi": "1-D sample को standardise करता है: ``(x - mean) / std`` (population ``ddof=0``)।"
   },
   "math/wave_fringe_period": {
-   "fp": "302887ba4d1c",
-   "ja": "縞模様の画像から周期を測り返す(画素)。",
-   "zh": "从条纹图像中反过来测出周期(像素)。",
-   "tw": "從條紋影像中反過來量出週期(像素)。",
-   "ko": "줄무늬 영상에서 주기를 되짚어 측정한다(픽셀)。",
-   "de": "Misst die Periode aus einem gestreiften Bild zurück (Pixel).",
-   "hi": "striped image का period, उसी image से वापस मापा गया (pixels)।"
+   "fp": "26178a3c3692",
+   "ja": "軸に平行な縞の周期を画素単位で測る。斜めの縞は ``wave_dominant_frequency`` を使う。",
+   "zh": "测量与坐标轴平行的条纹周期（像素）。斜条纹请用 ``wave_dominant_frequency``。",
+   "tw": "測量與座標軸平行的條紋週期（像素）。斜條紋請用 ``wave_dominant_frequency``。",
+   "ko": "축에 평행한 줄무늬의 주기를 픽셀로 측정합니다. 비스듬한 줄무늬에는 ``wave_dominant_frequency``를 사용하세요.",
+   "de": "Periode achsenparalleler Streifen in Pixeln. Für schräge Streifen ``wave_dominant_frequency`` verwenden.",
+   "hi": "अक्ष के समानांतर धारियों की अवधि पिक्सेल में मापें। तिरछी धारियों के लिए ``wave_dominant_frequency`` का उपयोग करें।"
   },
   "math/wave_grating_orders": {
    "fp": "e54a9ea73f80",
@@ -15860,13 +15860,13 @@
    "hi": "strict local maxima / minima के index (HALCON ``local_min_max_funct_1d``)।"
   },
   "oned/local_std": {
-   "fp": "c5051677ef4e",
-   "ja": "誤差限界つきの移動標準偏差。",
-   "zh": "带误差界的滑动标准差。",
-   "tw": "帶誤差界的移動標準差。",
-   "ko": "오차 한계를 함께 제시하는 이동 표준편차.",
-   "de": "Gleitende Standardabweichung mit angegebener Fehlerschranke.",
-   "hi": "बताई गई error सीमा के साथ rolling standard deviation।"
+   "fp": "791737c5bdb1",
+   "ja": "端の窓を反射する移動標準偏差。",
+   "zh": "使用反射边缘窗口的滑动标准差。",
+   "tw": "使用反射邊緣視窗的移動標準差。",
+   "ko": "가장자리 창을 반사하는 이동 표준편차.",
+   "de": "Gleitende Standardabweichung mit gespiegelten Randfenstern.",
+   "hi": "किनारों पर प्रतिबिंबित विंडो के साथ चलायमान मानक विचलन।"
   },
   "oned/lowpass": {
    "fp": "5d5b6502e354",

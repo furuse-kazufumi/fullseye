@@ -184,10 +184,7 @@ def _csv_cell(value, column: str, row: int):
         return repr(float(value))
     if isinstance(value, (int, np.integer, bool, np.bool_)):
         return str(value)
-    text = str(value)
-    if "#" in text:
-        raise ValueError(f"table_write_csv: column {column!r} row {row} contains '#'; comment-aware readers would truncate it")
-    return text
+    return str(value)
 
 
 def table_write_csv(table, *, units, meta):
@@ -198,6 +195,9 @@ def table_write_csv(table, *, units, meta):
     1 行目は列名、2 行目は ``# units:``、続く ``# key: value`` 行はメタデータ、その後がデータ。
     ``pandas.read_csv(StringIO(text), comment="#")`` で列名と値を読み、MATLAB ではコメント行を除外して
     ``readtable`` で読める。浮動小数は Python の ``repr`` で丸めず、列長不一致・単位欠落・無限値は拒否する。
+
+    ``#`` を含むセルは引用符で囲む。Cells containing ``#`` are quoted so pandas'
+    default C engine preserves them with ``comment="#"``.
 
     呼び出し例: ``table_write_csv({"x": [1.0]}, units={"x": "mm"},
     meta={"source": "caliper", "generated_at": "2026-10-31T12:00:00+09:00",
@@ -229,11 +229,11 @@ def table_write_csv(table, *, units, meta):
     for key in ordered_meta:
         buf.write(f"# {key}: {metadata[key]}\n")
     n = len(next(iter(columns.values())))
-    # Python before 3.13 does not quote a lone carriage return, and the reader then takes it for the end of the row
+    # ハッシュと単独の CR を引用する。Quote hashes and lone carriage returns for comment-aware and older CSV readers.
     quoting = csv.writer(buf, lineterminator="\n", quoting=csv.QUOTE_ALL)
     for row in range(n):
         cells = [_csv_cell(columns[name][row], name, row) for name in names]
-        (quoting if any("\r" in c for c in cells) else writer).writerow(cells)
+        (quoting if any("#" in c or "\r" in c for c in cells) else writer).writerow(cells)
     return buf.getvalue()
 
 

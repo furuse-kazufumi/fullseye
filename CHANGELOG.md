@@ -5,6 +5,18 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.4.3 — unreleased
+
+### Fixed
+
+- CSV export quotes data cells containing `#`, so lot and part IDs round-trip with comment-aware readers.
+- Triangulation flags coincident camera centres as degenerate. Epipolar lines have unit normals regardless of the matrix scale, with NaN rows at undefined lines.
+- A line profile of an empty image raises a named error.
+- Volume export supports Japanese paths. NIfTI/Analyze rejects non-orthonormal direction axes and directs callers to `.nrrd` to preserve the geometry.
+- The help for `wave_fringe_period` describes its axis-aligned input and points to `wave_dominant_frequency` for oblique fringes.
+- `signal_local_std(..., return_mask=True)` identifies reflected windows. Its uncertainty formula applies to full windows of independent Gaussian samples.
+- Multi-input operator notes show how to pass a list to `apply`. `decode_barcode` and `find_bar_code` document their bar count and point to `decode_barcode_profile` for reading text.
+
 ## 1.4.2 — unreleased
 
 ### New

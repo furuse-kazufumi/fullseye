@@ -2,7 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">decode_barcode — 2D <code style="color:#22d3bf">barcode</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼叫</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;decode_barcode&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一張圖 + 兩個純量旋鈕 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON 對應</b>:<code style="color:#22d3bf">find_bar_code</code>(其含義與參數可參考 HALCON 手冊)</p>
+<p style="margin:2px 0 2px 12px">• <b>相容別名</b>：<code style="color:#22d3bf">find_bar_code</code> 統計深色條的數量。讀取文字請用 <code style="color:#22d3bf">fullseye.ledger.decode_barcode_profile</code>。</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <p><img src="fig/decode_barcode.png" alt="decode_barcode: input → output"></p>
 <p>*圖為在 128×128 合成輸入上實際執行的輸出。左為輸入，右為輸出。點雲以俯視散點顯示(亮度 = z)，一維序列為折線，體資料為沿 z 的最大值投影，影片為中間影格，複數影像為振幅；無法成像的回傳值直接顯示數值。*</p>
@@ -10,7 +10,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/decode_barcode.a.jpg">decode_barcode: 旋鈕 a 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*旋鈕 b 不改變輸出(實測: 0.1 / 0.5 / 0.9 相同)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>統計中央掃描線上明暗切換次數的簡易條碼風格特徵量。它與 HALCON 的 <code style="color:#22d3bf">find_bar_code</code>（Detect and read bar code symbols in an image.）貌似而實不同，完全不進行符號體系判定或資料解碼(只是數條碼的「數量」)。</p>
+<p><code style="color:#22d3bf">decode_barcode</code> 及其別名 <code style="color:#22d3bf">find_bar_code</code> 只統計深色條的數量。讀取條碼文字請用 <code style="color:#22d3bf">decode_barcode_profile</code>。</p>
 <p><code style="color:#22d3bf">a</code> 將視為「暗」的閾值在 <code style="color:#22d3bf">0.3〜0.7</code> 之間調整。<code style="color:#22d3bf">b</code> 未使用。只看影像中央的一列（<code style="color:#22d3bf">v.shape[0]//2</code>），對把 <code style="color:#22d3bf">v &lt; 閾值</code> 的像素設為 1 的序列，計數 0→1 上升的次數（暗條的條數）。得不到實際條碼的資料（數字、字串）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 族使用指南</a></p>

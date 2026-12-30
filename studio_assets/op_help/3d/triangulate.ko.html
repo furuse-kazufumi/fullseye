@@ -5,6 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>DLT 삼각측량: 두 시점의 대응점 + 투영 행렬 → 3D 점. → (N,3).</p>
+<p>카메라 중심이 일치하면 모든 결과 행이 퇴화합니다.</p>
 <p><b>무한원점은 <code style="color:#22d3bf">NaN</code>으로 반환한다</b>(<code style="color:#22d3bf">±inf</code>로는 하지 않는다). 동차 좌표의 제4성분이 0 = 2개의 시선이 평행하며, 그 대응은 유한한 3-D 점을 정하지 않는다. 이전에는 그대로 나눠서 <code style="color:#22d3bf">±inf</code>를 냈지만, 그러면 하류의 cheirality 판정 <code style="color:#22d3bf">depth &gt; 0</code>이 <b><code style="color:#22d3bf">inf</code>를 &quot;카메라 전방&quot;으로 센다</b>(<code style="color:#22d3bf">inf &gt; 0</code>은 <code style="color:#22d3bf">True</code>). <code style="color:#22d3bf">recover_pose</code>는 4개의 (R, t) 후보 중 전방 점이 가장 많은 것을 고르므로, 무한원점이 표를 가지면 후보 선택이 조용히 왜곡된다. <code style="color:#22d3bf">NaN</code>이면 비교가 <code style="color:#22d3bf">False</code>가 되어, 세어지지 않고 끝난다(2026-09-02, chain_fuzz가 도달해 발각).</p>
 <p>거의 평행하지만 엄밀하게는 평행하지 않은 대응은 <b>큰 유한값</b>으로 반환된다. 이것은 NaN으로는 잡을 수 없으므로, 호출자 측에서 거리의 타당성을 볼 필요가 있다.</p>
 <p>Raises ValueError: 점이 (N,2)가 아님 / 비유한 / 대응 수 불일치.</p>

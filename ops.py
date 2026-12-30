@@ -2592,9 +2592,13 @@ An empty foreground cannot have a circularity score and returns zero with a warn
 
 # --- barcode-lite (image -> feature; count dark bars on the mid scanline) ---- #
 def _decode_barcode(v, a, b):
-    """中央走査線上の明暗の切り替わり回数を数える簡易バーコード風特徴量。HALCON の ``find_bar_code``（Detect and read bar code symbols in an image.）とは似て非なるもので、シンボル体系の判定やデータのデコードは一切行わない（バー「数」を数えるだけ）。
+    """``decode_barcode`` と別名 ``find_bar_code`` は暗いバーの本数だけを数え、文字列の読み取りには ``decode_barcode_profile`` を使う。
 
-``a`` が「暗い」とみなすしきい値を ``0.3〜0.7`` に振る。``b`` は未使用。画像中央の行（``v.shape[0]//2``）だけを見て、``v < しきい値`` の画素を 1 とした列に対し、0→1 に立ち上がる回数（暗いバーの本数）を数える。実際のバーコードのデータ（数字・文字列）は得られない。"""
+``a`` が「暗い」とみなすしきい値を ``0.3〜0.7`` に振る。``b`` は未使用。画像中央の行（``v.shape[0]//2``）だけを見て、``v < しきい値`` の画素を 1 とした列に対し、0→1 に立ち上がる回数（暗いバーの本数）を数える。実際のバーコードのデータ（数字・文字列）は得られない。
+
+``decode_barcode`` and its alias ``find_bar_code`` count dark bars in the centre row. Use
+``fullseye.ledger.decode_barcode_profile`` to read the text from a scan profile.
+"""
     row = (v[v.shape[0] // 2] < (0.3 + 0.4 * a)).astype(int)
     return np.float64(int((np.diff(np.concatenate([[0], row, [0]])) == 1).sum()))
 

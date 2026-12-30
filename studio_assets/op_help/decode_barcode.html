@@ -2,7 +2,7 @@
 <h2 style="color:#f5a524;margin:0 0 4px 0">decode_barcode — 2D <code style="color:#22d3bf">barcode</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;decode_barcode&quot;, a=0.5, b=0.5)</code> (2-D は 1 画像 + 2 スカラつまみ <code style="color:#22d3bf">a,b∈[0,1]</code> のモデル)</p>
-<p style="margin:2px 0 2px 12px">• <b>HALCON 相当</b>: <code style="color:#22d3bf">find_bar_code</code>(意味・パラメータは HALCON リファレンスが参考になる)</p>
+<p style="margin:2px 0 2px 12px">• <b>互換の別名</b>: <code style="color:#22d3bf">find_bar_code</code> は暗いバーの本数を数える。文字列を読むには <code style="color:#22d3bf">fullseye.ledger.decode_barcode_profile</code> を使う。</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
 <p><img src="fig/decode_barcode.png" alt="decode_barcode: input → output"></p>
 <p>*図は合成の入力 128×128 で実際に走らせた出力。左が入力、右が出力。点群は上から見た散布(明るさ = z)、1-D 列は折れ線、体積は z 方向の最大値投影、動画は中央フレーム、複素画像は振幅、絵にならない返り値は値そのもの。*</p>
@@ -10,8 +10,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/decode_barcode.a.jpg">decode_barcode: つまみ a を振った図</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*つまみ b は出力を変えない(実測: 0.1 / 0.5 / 0.9 で同一)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>中央走査線上の明暗の切り替わり回数を数える簡易バーコード風特徴量。HALCON の <code style="color:#22d3bf">find_bar_code</code>（Detect and read bar code symbols in an image.）とは似て非なるもので、シンボル体系の判定やデータのデコードは一切行わない（バー「数」を数えるだけ）。</p>
+<p><code style="color:#22d3bf">decode_barcode</code> と別名 <code style="color:#22d3bf">find_bar_code</code> は暗いバーの本数だけを数え、文字列の読み取りには <code style="color:#22d3bf">decode_barcode_profile</code> を使う。</p>
 <p><code style="color:#22d3bf">a</code> が「暗い」とみなすしきい値を <code style="color:#22d3bf">0.3〜0.7</code> に振る。<code style="color:#22d3bf">b</code> は未使用。画像中央の行（<code style="color:#22d3bf">v.shape[0]//2</code>）だけを見て、<code style="color:#22d3bf">v &lt; しきい値</code> の画素を 1 とした列に対し、0→1 に立ち上がる回数（暗いバーの本数）を数える。実際のバーコードのデータ（数字・文字列）は得られない。</p>
+<p><code style="color:#22d3bf">decode_barcode</code> and its alias <code style="color:#22d3bf">find_bar_code</code> count dark bars in the centre row. Use <code style="color:#22d3bf">fullseye.ledger.decode_barcode_profile</code> to read the text from a scan profile.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

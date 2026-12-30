@@ -13,6 +13,8 @@ GT 検証 = 合成 2 カメラで投影 → F 拘束残差 ~0・R 誤差<1°・t
 """
 import numpy as np
 
+from camera import _shared_camera_centre
+
 #: 有限点にするには精度が足りない DLT の相対条件数しきい値(:func:`triangulate`)。
 _TRIANGULATION_REL_TOL = 1e-12
 
@@ -179,6 +181,7 @@ def triangulate(pts1, pts2, P1, P2, return_mask=False):
     :func:`recover_pose` は 4 つの (R, t) 候補のうち前方点が最多のものを選ぶので、
     無限遠点が票を持つと候補選択が静かに歪む。``NaN`` なら比較が ``False`` になり、
     数えられずに済む(2026-09-02、chain_fuzz が到達して発覚)。
+    射影中心が一致する場合も全点が退化する。Coincident camera centres make all rows degenerate.
 
     ``return_mask=True`` なら ``(points, degenerate_mask)`` を返す。mask の true は
     NaN にした退化対応を示すので、下流の cheirality/RANSAC は票から除外できる。
@@ -203,6 +206,8 @@ def triangulate(pts1, pts2, P1, P2, return_mask=False):
     if not np.isfinite(P1).all() or not np.isfinite(P2).all():
         raise ValueError("P1/P2 must contain only finite values")
     out = np.full((len(p1), 3), np.nan)
+    if len(p1) and _shared_camera_centre(P1, P2):
+        return (out, np.ones(len(p1), dtype=bool)) if return_mask else out
     degenerate = np.zeros(len(p1), dtype=bool)
     for i in range(len(p1)):
         x1, y1 = p1[i]

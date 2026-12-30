@@ -418,6 +418,13 @@ def normals_from_depth_edgeaware(depth, K, max_jump_rel: float = 0.02) -> np.nda
 _TRIANGULATION_REL_TOL = 1e-12
 
 
+def _shared_camera_centre(P1, P2):
+    """Both projections annihilate a common homogeneous point / 2 台の射影中心が一致する。"""
+    stacked = np.concatenate((P1, P2))
+    row_scale = np.max(np.abs(stacked), axis=1, keepdims=True)
+    return np.linalg.matrix_rank(stacked / np.where(row_scale > 0, row_scale, 1)) < 4
+
+
 @_no_masked
 def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     """Linear (DLT) triangulation of matched pixels from two views (H&Z §12.2).
@@ -425,15 +432,16 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     ``uv1``/``uv2`` are (N, 2) corresponding pixels; ``P1``/``P2`` the 3x4
     projection matrices (see :func:`projection_matrix`). Returns the reconstructed
     world points (N, 3). A near-parallel but finite correspondence remains finite
-    when its effective condition test passes; rows become NaN only when the
-    homogeneous result is non-finite, at infinity, or fails that test. If
-    ``return_mask=True``,
+    when its effective condition test passes. Rows become NaN when the cameras
+    share a centre or the homogeneous result is non-finite, at infinity, or
+    fails that test. If ``return_mask=True``, it
     returns ``(points, degenerate_mask)`` where true marks those rows.
 
     The conditioning test uses the non-null DLT singular values: ``s[0] / s[-2]``
     is the effective condition number because the final singular value is the
     homogeneous solution and is zero for every exact correspondence.
 
+    射影中心が一致するカメラでは奥行きが求まらず、全点を NaN として退化を示す。
     Raises ``ValueError`` for malformed or non-finite points/projection matrices.
     """
     a = _pts2(uv1)
@@ -450,6 +458,8 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
         raise ValueError("P1/P2 must contain only finite values")
     N = a.shape[0]
     out = np.full((N, 3), np.nan)
+    if N and _shared_camera_centre(P1, P2):
+        return (out, np.ones(N, dtype=bool)) if return_mask else out
     degenerate = np.zeros(N, dtype=bool)
     for i in range(N):
         A = np.stack([
@@ -1016,7 +1026,12 @@ def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
     ``which=2`` (default): lines ``l2 = F @ x1`` in image 2 for points ``uv`` in
     image 1. ``which=1``: lines ``l1 = F^T @ x2`` in image 1 for points in image 2.
     Each returned row ``[a, b, c]`` is the line ``a*u + b*v + c = 0``, normalized so
-    ``a^2 + b^2 = 1``."""
+    ``a^2 + b^2 = 1```, independent of the scale of ``F`` up to the sign of the
+    coefficients. An epipole or a line at infinity has no finite unit normal
+    and produces an all-NaN row. Non-finite input raises ``ValueError``.
+
+    基礎行列の尺度にかかわらず法線を単位長にする。エピポールや無限遠直線の行は NaN。
+    """
     try:
         which = integral_value(which, "epipolar_lines which")
     except ValueError:
@@ -1025,11 +1040,34 @@ def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
         raise ValueError("epipolar_lines which must be 1 or 2 (got %r)" % (which,))
     F = np.asarray(F, np.float64)
     p = _pts2(uv)
+    if F.shape != (3, 3) or not np.isfinite(F).all() or not np.isfinite(p).all():
+        raise ValueError("epipolar_lines: F must be a finite 3x3 matrix and uv must be finite")
     xh = np.hstack([p, np.ones((p.shape[0], 1))])
     M = F if which == 2 else F.T
-    lines = xh @ M.T
-    nrm = np.sqrt(lines[:, 0] ** 2 + lines[:, 1] ** 2)
-    return lines / np.where(nrm[:, None] < 1e-12, 1.0, nrm[:, None])
+    scale = np.max(np.abs(M))
+    if scale == 0:
+        return np.full((len(p), 3), np.nan)
+
+    # 相殺の丸め誤差と F の尺度を区別する。Test cancellation in scale-free products.
+    unit_m = M / scale
+    unit_xh = xh / np.max(np.abs(xh), axis=1, keepdims=True)
+    scaled = unit_xh @ unit_m.T
+    normal = scaled[:, :2]
+    error = (4 * np.finfo(float).eps) * (np.abs(unit_xh) @ np.abs(unit_m[:2]).T)
+    defined = np.any(np.abs(normal) > error, axis=1)
+
+    # 通常の行は従来と同じ演算順序。Keep the historical arithmetic for ordinary rows.
+    with np.errstate(over="ignore", invalid="ignore", under="ignore", divide="ignore"):
+        lines = xh @ M.T
+        nrm = np.sqrt(lines[:, 0] ** 2 + lines[:, 1] ** 2)
+        ordinary = defined & (nrm >= 1e-12) & np.isfinite(nrm) & np.isfinite(lines).all(axis=1)
+        result = np.full_like(lines, np.nan)
+        result[ordinary] = lines[ordinary] / nrm[ordinary, None]
+        rescale = defined & ~ordinary
+        stable_nrm = np.hypot(normal[rescale, 0], normal[rescale, 1])
+        result[rescale] = scaled[rescale] / stable_nrm[:, None]
+    result[~np.isfinite(result).all(axis=1)] = np.nan
+    return result
 
 
 # --- lens distortion (Brown-Conrady) ---------------------------------------- #

@@ -72,8 +72,8 @@
     {
       "task": "switch product and detect corners",
       "tool_schema_tokens": 1499,
-      "response_tokens": 459,
-      "total_tokens": 1958,
+      "response_tokens": 460,
+      "total_tokens": 1959,
       "planned": true,
       "expected": "cv_good_features",
       "expected_rank": 1,
