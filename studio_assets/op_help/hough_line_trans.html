@@ -14,8 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hough_line_trans.inputs.jpg">hough_line_trans: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>直線検出のための Hough 変換アキュムレータ。まず Sobel 勾配からエッジマスクを作り、<code style="color:#22d3bf">skimage.transform.hough_line</code> でアキュムレータ空間(角度×距離)を計算、正規化してから入力と同じ画素形状にリサイズして返す(アキュムレータそのものの座標系ではなく画像として可視化する形)。HALCON の <code style="color:#22d3bf">hough_line_trans</code>（Produce the Hough transform for lines within regions.）に相当。</p>
-<p><code style="color:#22d3bf">a</code> がエッジ抽出の閾値(0.2〜0.6)を振る。<code style="color:#22d3bf">b</code> は未使用。半径・角度分解能は skimage の既定値に固定されている。</p>
+<p>Sobel エッジから直線 Hough 投票の可視化画像を作る。 / Visualise line Hough votes from Sobel edges.</p>
+<p>a はエッジ閾値 (0.2〜0.6)、b は未使用。列は法線角、行は符号付き距離。投票を最大値で正規化し、入力サイズへ双線形補間する。出力の画素は投票ビンの座標ではない。OpenCV と scikit-image が揃わない場合は Fullseye で投票と補間を行う。半画素付近で投票先が異なることがある。</p>
+<p>解析ステップの法線角 0 と -π/2 の列で、最大絶対誤差は従来経路 0、Fullseye 3.5e-18。 / For the normal-angle columns at 0 and -π/2 on the analytic step, maximum absolute errors were 0 on the legacy path and 3.5e-18 with Fullseye.</p>
 <p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく空(全画素が背景 0)</b>になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>

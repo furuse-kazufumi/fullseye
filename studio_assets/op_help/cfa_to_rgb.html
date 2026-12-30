@@ -13,9 +13,10 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cfa_to_rgb.inputs.jpg">cfa_to_rgb: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>Bayer 配列（CFA: Color Filter Array）から RGB 画像へのデモザイク処理。HALCON の <code style="color:#22d3bf">cfa_to_rgb</code>（単板カラーフィルタアレイ画像を RGB 画像に変換する）に近似。</p>
-<p>単一チャンネルのグレースケール画像を Bayer パターンの生データとみなし、OpenCV の <code style="color:#22d3bf">cv2.cvtColor</code> でデモザイクして 3 チャンネル RGB に復元する。<code style="color:#22d3bf">image</code> から <code style="color:#22d3bf">color</code> への橋渡し op（進化がカラー系統に入る唯一の入口）。</p>
-<p>a は Bayer パターンの並び順を 4 通り（BG/GB/RG/GR の並び）から選ぶ（<code style="color:#22d3bf">min(3, int(a * 4))</code> で 0〜3 に量子化）。b は未使用。パターンが実際の入力と合わない場合、色ズレ・モアレが出る（本来の Bayer 配置が分からない合成画像に対してはどれも「それらしい」RGB化でしかない）。</p>
+<p>Bayer 生画像を双線形補間で RGB に変換する。 / Bilinearly demosaic a Bayer frame to RGB.</p>
+<p>a で左上から BGGR / GBRG / RGGB / GRBG を選ぶ。b は未使用。両経路とも 8 bit に量子化し、外周は直近の内側画素を複製する。高さか幅が 3 未満なら黒を返す。OpenCV が無い場合は Fullseye の双線形補間を使う。位相が違うと色が入れ替わり、正しい位相でも強い色の境界では色にじみが出る。</p>
+<p>a selects BGGR / GBRG / RGGB / GRBG in order. b is unused. Both paths quantise to 8 bits and copy the nearest interior pixel to the border. Frames shorter or narrower than three pixels return black. Fullseye&#x27;s bilinear implementation runs without OpenCV. A wrong Bayer phase changes the colours, and abrupt colour edges can bleed even with the correct phase.</p>
+<p>線形 RGB 面の Bayer 標本からは、4 位相すべてで両経路が 8 bit の真値を厳密に復元した。Both paths reconstructed the exact 8-bit affine RGB reference for all four Bayer phases.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>

@@ -96,7 +96,7 @@ print(json.dumps({"access": "access_channel" in names,
     assert done.returncode == 0, done.stderr
     result = json.loads(done.stdout.strip().splitlines()[-1])
     expected = (np.arange(24, dtype=float).reshape(2, 4, 3) / 23.0)[..., 1]
-    assert result["access"] and result["transform"] and not result["cfa"]
+    assert result["access"] and result["transform"] and result["cfa"]
     np.testing.assert_array_equal(result["green"], expected)
     assert result["hsv_finite"]
     errors = result["errors"]

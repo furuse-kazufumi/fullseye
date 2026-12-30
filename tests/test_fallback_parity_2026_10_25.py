@@ -64,12 +64,11 @@ TWIN_EXACT = (
 
 #: (B) 独立実装も numpy 双子も無いので fail-closed。 / No independent implementation or exact twin.
 FAIL_CLOSED = (
-    # cv2 のフィルタ / OpenCV filters
-    "bilateral_filter", "guided_filter", "segment_image_mser",
+    "segment_image_mser",
     # skimage の Cython(find_contours / watershed / canny / frangi / convex_hull / rank.entropy / hough / sauvola)
     "gen_contour_region_xld", "threshold_sub_pix", "zero_crossing_sub_pix", "lines_gauss", "lines_facet",
     "watersheds", "watersheds_threshold", "pouring", "sg_watershed_gradient", "sg_felzenszwalb", "sg_slic_superpixels",
-    "edges_image", "entropy_image", "var_threshold", "hough_line_trans", "hough_circle_trans",
+    "edges_image", "entropy_image", "var_threshold", "hough_circle_trans",
     "convexity", "get_region_convex", "shape_trans", "f2_gray_inside",
     # 断層(radon / iradon / iradon_sart。numpy の近似は backends_tomo._radon_np 等の名前でだけ呼べる)
     "tm_radon_forward", "tm_fbp_reconstruct", "tm_sart_reconstruct", "tm_backproject_unfiltered",
@@ -81,14 +80,17 @@ OWN_GEOMETRY = (
     "polar_trans_image", "polar_trans_image_ext", "polar_trans_image_inv", "polar_trans_region_inv",
     "projective_trans_image", "projective_trans_image_size", "projective_trans_region",
 )
-ALL_OPS = TWIN_EXACT + FAIL_CLOSED + OWN_GEOMETRY
+# 独立のフィルタと直線 Hough は test_own_filters.py で検証。
+# Independent filters and line Hough are covered in test_own_filters.py.
+OWN_FILTERS = ("bilateral_filter", "guided_filter", "hough_line_trans")
+ALL_OPS = TWIN_EXACT + FAIL_CLOSED + OWN_GEOMETRY + OWN_FILTERS
 KNOBS = ((0.5, 0.5), (0.2, 0.8))
 GOOD = {"bit_identical", "within_ulp"}
 
 
 def test_the_scope_is_the_89_named_ops_and_nothing_is_counted_twice():
     assert len(set(ALL_OPS)) == len(ALL_OPS) == 89, len(ALL_OPS)
-    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 27 and len(OWN_GEOMETRY) == 7
+    assert len(TWIN_EXACT) == 55 and len(FAIL_CLOSED) == 24 and len(OWN_GEOMETRY) == 7 and len(OWN_FILTERS) == 3
 
 
 def _full_side_ready():

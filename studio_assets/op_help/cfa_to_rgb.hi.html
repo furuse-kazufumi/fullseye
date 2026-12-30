@@ -13,9 +13,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cfa_to_rgb.inputs.jpg">cfa_to_rgb: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p>*चौथा column colour (H,W,3) input है। यह op channels को पार किए बिना colour संभालता है (colour channel को तीसरे spatial axis की तरह convolve नहीं करता)।*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Bayer array (CFA: Color Filter Array) से RGB image में demosaicing। HALCON के <code style="color:#22d3bf">cfa_to_rgb</code> (single-chip color filter array image को RGB image में बदलना) का सन्निकटन।</p>
-<p>single-channel grayscale image को Bayer pattern का raw data मानकर, OpenCV के <code style="color:#22d3bf">cv2.cvtColor</code> से demosaic करके 3-channel RGB में पुनर्स्थापित करता है। <code style="color:#22d3bf">image</code> से <code style="color:#22d3bf">color</code> तक का पुल (bridge) op (evolution के colour वंश में प्रवेश का एकमात्र रास्ता)।</p>
-<p>a, Bayer pattern के क्रम को 4 विकल्पों (BG/GB/RG/GR क्रम) में से चुनता है (<code style="color:#22d3bf">min(3, int(a * 4))</code> से 0-3 में quantise)। b उपयोग नहीं होता। यदि pattern वास्तविक इनपुट से मेल नहीं खाता, तो रंग खिसकना और moiré दिखते हैं (जिन synthetic images का मूल Bayer विन्यास ज्ञात नहीं, उनके लिए हर विकल्प केवल एक &quot;विश्वसनीय दिखने वाला&quot; RGB रूपांतरण है)।</p>
+<p>Bayer फ़्रेम को bilinear interpolation से RGB में बदलता है।</p>
+<p>a क्रम से BGGR / GBRG / RGGB / GRBG चुनता है। b इस्तेमाल नहीं होता। दोनों मार्ग 8 बिट में परिमाणीकरण करते हैं और सीमा पर सबसे पास का अंदरूनी पिक्सेल दोहराते हैं। ऊँचाई या चौड़ाई तीन पिक्सेल से कम हो तो काला लौटता है। OpenCV के बिना Fullseye का bilinear कार्यान्वयन चलता है। ग़लत Bayer चरण रंग बदल देता है और सही चरण पर भी तीखी रंग सीमाओं पर रंग फैल सकता है।</p>
+<p>Bayer नमूनों से दोनों मार्गों ने चारों चरणों में affine RGB के 8-बिट संदर्भ मान ठीक लौटाए।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_color_artistic">gallery2d_color_artistic family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>

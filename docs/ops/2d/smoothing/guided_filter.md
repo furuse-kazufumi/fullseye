@@ -39,14 +39,11 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-実装は ``bilateral_filter`` と同一(``kind: "bilateral"``)。本来の
-ガイド付きフィルタ(guided filter、局所線形モデルに基づくエッジ保存平滑化)
-とは数学的に別のアルゴリズムだが、この代役ではバイラテラルフィルタで
-代用している(似た用途=エッジ保存平滑化を満たすための近似、結果の数値は
-一致しない)。HALCON の ``guided_filter``（Guided filtering of an image.）
-の代役。
+1.4.x では bilateral_filter と同じバイラテラル平滑化。 / In 1.4.x this runs the same bilateral smoothing as bilateral_filter.
 
-``a`` が空間シグマ、``b`` が輝度シグマを振る。両方が使われる。
+a は空間シグマ、b は輝度シグマ。OpenCV が無い場合も bilateral_filter と同じ経路を使う。局所線形回帰による自己ガイド付きフィルタを使うには dl_guided_filter (PyTorch) を選ぶ。
+
+解析ステップでの最大絶対誤差は OpenCV 1.8e-8、Fullseye 1.1e-16。 / On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `dl_guided_filter` 0.36。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

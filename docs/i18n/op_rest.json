@@ -1753,22 +1753,22 @@
    "hi": "``a`` iterations की संख्या को, ``b`` conductance threshold K को sweep करता है। दोनों उपयोग होते हैं।"
   },
   "2d/bilateral_filter": {
-   "fp": "e10de1a2dc80",
-   "en": "``a`` sweeps the spatial sigma (1–4), and ``b`` the sigma in the luminance (colour) direction (0.05–0.45).\nBoth are used. Without cv2 it stops with ``MissingDependencyError`` (which says what to install) — it never returns a different answer.",
-   "zh": "``a`` 调节空间方向的 sigma(1〜4)，``b`` 调节亮度(颜色)方向的 sigma(0.05〜0.45)。\n两者都会使用。没有 cv2 时以 ``MissingDependencyError``（说明需要安装什么）停止——不会返回另一种答案。",
-   "tw": "``a`` 調整空間方向的 sigma(1〜4)，``b`` 調整輝度(顏色)方向的 sigma(0.05〜0.45)。\n兩者都會使用。沒有 cv2 時以 ``MissingDependencyError``（說明需要安裝什麼）停止——不會回傳另一種答案。",
-   "ko": "``a``가 공간 방향의 시그마(1~4)를, ``b``가 휘도(색) 방향의 시그마(0.05~0.45)를\n바꾼다. 둘 다 사용된다. cv2가 없는 환경에서는 ``MissingDependencyError``(무엇을 설치해야 하는지 알려 준다)로 멈춘다 —— 다른 답은 돌려주지 않는다.",
-   "de": "``a`` variiert das räumliche Sigma (1–4), ``b`` das Sigma in Leuchtdichte-(Farb-)Richtung (0.05–0.45).\nBeide werden verwendet. Ohne cv2 hält der Operator mit ``MissingDependencyError`` an (die Meldung nennt, was zu installieren ist) — eine andere Antwort gibt er nie zurück.",
-   "hi": "``a`` spatial sigma (1–4) को, और ``b`` luminance (रंग) दिशा के sigma (0.05–0.45) को sweep करता है।\nदोनों उपयोग होते हैं। cv2 न हो तो यह ``MissingDependencyError`` (जो बताता है कि क्या install करना है) के साथ रुक जाता है — अलग जवाब कभी नहीं लौटाता।"
+   "fp": "fb779bd19429",
+   "en": "The filter averages within a radius-two disk and reflects at the border without repeating its edge pixels. a sets the spatial sigma (1–4) and b sets the intensity sigma (0.05–0.45). Without OpenCV, Fullseye evaluates the weights directly in double precision. Rounding and the approximation of intensity weights can change the result.\n\nOn the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.",
+   "zh": "在半径为 2 的圆盘内取加权平均，边界镜像时不重复边缘像素。a 设置空间 sigma (1–4)，b 设置亮度 sigma (0.05–0.45)。没有 OpenCV 时，Fullseye 用双精度直接计算权重。舍入与亮度权重的近似会带来差异。\n\n解析阶跃的最大绝对误差为 OpenCV 1.8e-8、Fullseye 1.1e-16。",
+   "tw": "在半徑為 2 的圓盤內取加權平均，邊界鏡射時不重複邊緣像素。a 設定空間 sigma (1–4)，b 設定亮度 sigma (0.05–0.45)。沒有 OpenCV 時，Fullseye 以雙精度直接計算權重。捨入及亮度權重近似會造成差異。\n\n解析階躍的最大絕對誤差為 OpenCV 1.8e-8、Fullseye 1.1e-16。",
+   "ko": "반경 2인 원판 안에서 평균을 내고, 경계 화소를 반복하지 않고 반사한다. a는 공간 시그마 (1–4), b는 밝기 시그마 (0.05–0.45)를 설정한다. OpenCV가 없으면 Fullseye가 배정밀도로 가중치를 직접 계산한다. 반올림과 밝기 가중치 근사로 결과에 차이가 생길 수 있다.\n\n해석적 계단 영상의 최대 절대 오차는 OpenCV 1.8e-8, Fullseye 1.1e-16이었다.",
+   "de": "Mittelt in einer Scheibe mit Radius 2 und spiegelt am Rand ohne Wiederholung des Randpixels. a setzt das räumliche Sigma (1–4), b das Intensitäts-Sigma (0,05–0,45). Ohne OpenCV berechnet Fullseye die Gewichte direkt in doppelter Genauigkeit. Rundung und angenäherte Intensitätsgewichte können das Ergebnis ändern.\n\nAm analytischen Sprung betrug der maximale absolute Fehler 1,8e-8 für OpenCV und 1,1e-16 für Fullseye.",
+   "hi": "फ़िल्टर 2 पिक्सेल त्रिज्या के वृत्त में औसत लेता है और सीमा पर अंतिम पिक्सेल दोहराए बिना प्रतिबिंब लेता है। a स्थानिक sigma (1–4) और b तीव्रता sigma (0.05–0.45) तय करता है। OpenCV के बिना Fullseye भार सीधे double precision में निकालता है। राउंडिंग और तीव्रता भार के सन्निकटन से परिणाम बदल सकता है।\n\nविश्लेषणात्मक स्टेप पर अधिकतम निरपेक्ष त्रुटि OpenCV में 1.8e-8 और Fullseye में 1.1e-16 थी।"
   },
   "2d/guided_filter": {
-   "fp": "5b5b266754c8",
-   "en": "``a`` sweeps the spatial sigma, ``b`` the luminance sigma. Both are used.",
-   "zh": "``a`` 调节空间 sigma，``b`` 调节亮度 sigma。两者都会使用。",
-   "tw": "``a`` 調整空間 sigma，``b`` 調整輝度 sigma。兩者都會使用。",
-   "ko": "``a``가 공간 시그마를, ``b``가 휘도 시그마를 바꾼다. 둘 다 사용된다.",
-   "de": "``a`` variiert das räumliche Sigma, ``b`` das Leuchtdichte-Sigma. Beide werden verwendet.",
-   "hi": "``a`` spatial sigma को, ``b`` luminance sigma को sweep करता है। दोनों उपयोग होते हैं।"
+   "fp": "15ab88f3deac",
+   "en": "a sets the spatial sigma and b sets the intensity sigma. Without OpenCV it still follows the bilateral_filter path. To choose the self-guided filter based on local linear regression, call dl_guided_filter (PyTorch).\n\nOn the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.",
+   "zh": "a 设置空间 sigma，b 设置亮度 sigma。没有 OpenCV 时仍执行 bilateral_filter 的处理。需要基于局部线性回归的自引导滤波时，请调用 dl_guided_filter（PyTorch）。\n\n解析阶跃的最大绝对误差为 OpenCV 1.8e-8、Fullseye 1.1e-16。",
+   "tw": "a 設定空間 sigma，b 設定亮度 sigma。沒有 OpenCV 時仍執行 bilateral_filter 的處理。若要使用局部線性迴歸的自引導濾波，請呼叫 dl_guided_filter（PyTorch）。\n\n解析階躍的最大絕對誤差為 OpenCV 1.8e-8、Fullseye 1.1e-16。",
+   "ko": "a는 공간 시그마, b는 밝기 시그마를 설정한다. OpenCV가 없어도 bilateral_filter와 같은 경로를 쓴다. 국소 선형 회귀 자기 가이드 필터는 dl_guided_filter (PyTorch)를 호출한다.\n\n해석적 계단 영상의 최대 절대 오차는 OpenCV 1.8e-8, Fullseye 1.1e-16이었다.",
+   "de": "a setzt das räumliche Sigma, b das Intensitäts-Sigma. Auch ohne OpenCV läuft derselbe Bilateralfilter. Für selbstgeführte Filterung mit lokaler linearer Regression dient dl_guided_filter (PyTorch).\n\nAm analytischen Sprung betrug der maximale absolute Fehler 1,8e-8 für OpenCV und 1,1e-16 für Fullseye.",
+   "hi": "a स्थानिक sigma और b तीव्रता sigma तय करता है। OpenCV के बिना भी वही bilateral_filter मार्ग चलता है। स्थानीय रैखिक प्रतिगमन वाला self-guided filter चुनने के लिए dl_guided_filter (PyTorch) चलाएँ।\n\nविश्लेषणात्मक स्टेप पर अधिकतम निरपेक्ष त्रुटि OpenCV में 1.8e-8 और Fullseye में 1.1e-16 थी।"
   },
   "2d/h_threshold": {
    "fp": "401664a0c5a2",
@@ -5668,13 +5668,13 @@
    "hi": "?????? ?? ????: ???? trace ??? XLD ??????? ?? Euclidean ???-????? ????? ???? ??, ?? region compactness ?? contlength ?? skimage.measure.perimeter ?? ??? ??? ???????? ??? ???? ? ????? ????? docs/KNOWN_ISSUES.md ?50?\n\n★2026-09-26 तक यह ``/10`` करके 1 पर रुक जाता था -- **region संस्करण वाला वही दोष contour\nसंस्करण में भी था**। ठीक किए गए op के जुड़वाँ को अनदेखा करने पर आधा छेद बचा रह जाता है\n(``docs/hardening/compactness-saturated-at-one.md``)।\n\n``a``, ``b`` का उपयोग नहीं होता।\n\nखाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। घिरा हुआ क्षेत्रफल शून्य होने पर भी चेतावनी मिलती है।"
   },
   "2d/convexity_xld": {
-   "fp": "b2cacbf98440",
-   "en": "``a``, ``b`` are unused.\n\nAn empty contour or too few points returns the legacy placeholder with a warning. Zero enclosed area also triggers a warning.",
-   "zh": "``a``、``b`` 未使用。\n\n轮廓为空或点数不足时会发出警告并返回原有占位值。 包围面积为零时也发出警告。",
-   "tw": "``a``、``b`` 未使用。\n\n輪廓為空或點數不足時會發出警告並回傳原有佔位值。 包圍面積為零時也發出警告。",
-   "ko": "``a``, ``b``는 사용하지 않는다.\n\n윤곽이 비었거나 점이 너무 적으면 경고와 기존 대체값을 반환합니다. 둘러싼 면적이 0이면 경고합니다.",
-   "de": "``a``, ``b`` werden nicht verwendet.\n\nEine leere Kontur oder zu wenige Punkte ergeben eine Warnung und den bisherigen Ersatzwert. Auch eine eingeschlossene Fläche von null löst eine Warnung aus.",
-   "hi": "``a``, ``b`` का उपयोग नहीं होता।\n\nखाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। घिरा हुआ क्षेत्रफल शून्य होने पर भी चेतावनी मिलती है।"
+   "fp": "91e6884ea254",
+   "en": "Without OpenCV, Fullseye uses a double-precision hull and the shoelace formula. Both paths floor the hull area at 1e-6 px². a and b are unused. Fewer than three contour points or zero enclosed area returns 0 with a warning.\n\nBoth OpenCV and Fullseye returned the exact convexity of 0.75 on the analytic L shape.",
+   "zh": "没有 OpenCV 时使用双精度凸包与鞋带公式。两条路径均将凸包面积下限设为 1e-6 px²。a 和 b 未使用。轮廓少于三个点或面积为零时返回 0，并发出警告。\n\n在解析 L 形上，OpenCV 与 Fullseye 的凸性均精确等于 0.75。",
+   "tw": "沒有 OpenCV 時使用雙精度凸包與鞋帶公式。兩條路徑均將凸包面積下限設為 1e-6 px²。a 和 b 未使用。輪廓少於三個點或面積為零時回傳 0，並發出警告。\n\n在解析 L 形上，OpenCV 與 Fullseye 的凸性均精確等於 0.75。",
+   "ko": "OpenCV가 없으면 배정밀도 볼록 껍질과 신발끈 공식을 사용한다. 두 경로 모두 볼록 껍질 면적의 하한은 1e-6 px²이다. a와 b는 쓰지 않는다. 점이 셋 미만이거나 면적이 0이면 경고와 함께 0을 반환한다.\n\n해석적 L자에서 OpenCV와 Fullseye 모두 정확한 볼록성 0.75를 반환했다.",
+   "de": "Ohne OpenCV verwendet Fullseye eine Hülle in doppelter Genauigkeit und die Gaußsche Trapezformel. Die Hüllenfläche hat in beiden Varianten die Untergrenze 1e-6 px². a und b bleiben unbenutzt. Weniger als drei Punkte oder Fläche null ergeben 0 mit Warnung.\n\nFür die analytische L-Form lieferten OpenCV und Fullseye exakt 0,75.",
+   "hi": "OpenCV के बिना Fullseye double precision में hull और shoelace सूत्र इस्तेमाल करता है। दोनों मार्गों में hull का न्यूनतम क्षेत्रफल 1e-6 px² है। a और b इस्तेमाल नहीं होते। तीन से कम बिंदु या शून्य क्षेत्रफल होने पर चेतावनी के साथ 0 लौटता है।\n\nविश्लेषणात्मक L आकार पर OpenCV और Fullseye दोनों ने सटीक उत्तलता 0.75 लौटाई।"
   },
   "2d/close_contours_xld": {
    "fp": "c9fc98cc04bd",
@@ -5839,13 +5839,13 @@
    "hi": "``a`` काटकर हटाने की iterations की संख्या को 1-5 की सीमा में बदलता है। ``b`` का उपयोग नहीं होता। iterations जितनी\nअधिक होंगी, कभी-कभी मुख्य skeleton तक कट सकता है।"
   },
   "2d/hough_line_trans": {
-   "fp": "aebbd6411514",
-   "en": "``a`` sweeps the threshold for edge extraction (0.2-0.6). ``b`` is unused. The radius and angle resolution\nare fixed at the skimage defaults.",
-   "zh": "``a`` 调节边缘提取的阈值(0.2～0.6)。``b`` 未使用。半径和角度分辨率\n固定为 skimage 的默认值。",
-   "tw": "``a`` 調整邊緣擷取的閾值(0.2～0.6)。``b`` 未使用。半徑與角度解析度\n固定為 skimage 的預設值。",
-   "ko": "``a``가 에지 추출의 임계값(0.2~0.6)을 바꾼다. ``b``는 사용하지 않는다. 반경·각도 분해능\n은 skimage의 기본값으로 고정되어 있다.",
-   "de": "``a`` variiert den Schwellwert der Kantenextraktion (0.2-0.6). ``b`` wird nicht verwendet. Radius- und Winkelauflösung\nsind auf die skimage-Standardwerte festgelegt.",
-   "hi": "``a`` edge निकालने की threshold (0.2-0.6) को बदलता है। ``b`` का उपयोग नहीं होता। radius और कोण का resolution\nskimage के default मानों पर स्थिर है।"
+   "fp": "37cd149100a7",
+   "en": "a sets the edge threshold (0.2–0.6). b is unused. Columns represent normal angle and rows represent signed distance. Votes are normalised by their maximum and bilinearly resized to the input shape. Output pixels are display samples. If either OpenCV or scikit-image is absent, Fullseye votes and resizes. Rounding near half-pixel distances can change vote bins.\n\nFor the normal-angle columns at 0 and -π/2 on the analytic step, maximum absolute errors were 0 on the legacy path and 3.5e-18 with Fullseye.",
+   "zh": "a 设置边缘阈值 (0.2–0.6)，b 未使用。列代表法线角度，行代表有符号距离。票数按最大值归一化，再双线性缩放至输入尺寸。输出像素用于显示。缺少 OpenCV 或 scikit-image 时由 Fullseye 完成投票及插值。半像素距离附近的舍入可能改变投票分箱。\n\n在解析阶跃的法线角 0 和 -π/2 列中，原路径的最大绝对误差为 0，Fullseye 为 3.5e-18。",
+   "tw": "a 設定邊緣閾值 (0.2–0.6)，b 未使用。欄代表法線角度，列代表有號距離。票數依最大值正規化，再雙線性縮放至輸入尺寸。輸出像素用於顯示。缺少 OpenCV 或 scikit-image 時由 Fullseye 完成投票及插值。半像素距離附近的捨入可能改變投票分箱。\n\n在解析階躍的法線角 0 和 -π/2 欄中，原路徑的最大絕對誤差為 0，Fullseye 為 3.5e-18。",
+   "ko": "a는 에지 임계값 (0.2–0.6)을 설정한다. b는 사용하지 않는다. 열은 법선 각도, 행은 부호 있는 거리이다. 최댓값으로 정규화한 투표를 입력 크기로 쌍선형 보간한다. 출력 화소는 표시용이다. OpenCV나 scikit-image가 없으면 Fullseye가 투표와 크기 조정을 한다. 반 화소 거리 근처에서 반올림으로 투표 빈이 달라질 수 있다.\n\n해석적 계단 영상의 법선 각도 0 및 -π/2 열에서 최대 절대 오차는 기존 경로 0, Fullseye 3.5e-18이었다.",
+   "de": "a setzt die Kantenschwelle (0,2–0,6). b bleibt unbenutzt. Spalten stehen für Normalenwinkel, Zeilen für vorzeichenbehafteten Abstand. Die Stimmen werden am Maximum normiert und bilinear auf Eingabegröße skaliert. Die Ausgabepixel dienen der Anzeige. Fehlt OpenCV oder scikit-image, übernimmt Fullseye Abstimmung und Skalierung. An halben Pixelabständen können Stimmen durch Rundung in anderen Intervallen landen.\n\nIn den Normalenwinkelspalten 0 und -π/2 des analytischen Sprungs betrug der maximale absolute Fehler 0 im bisherigen Pfad und 3,5e-18 bei Fullseye.",
+   "hi": "a किनारे की सीमा (0.2–0.6) तय करता है। b इस्तेमाल नहीं होता। कॉलम अभिलंब कोण और पंक्तियाँ चिह्नित दूरी दिखाती हैं। वोटों को अधिकतम से सामान्यीकृत करके bilinear interpolation से इनपुट आकार में बदला जाता है। आउटपुट पिक्सेल प्रदर्शन के लिए हैं। OpenCV या scikit-image उपलब्ध न हो तो Fullseye वोट और आकार परिवर्तन करता है। आधे पिक्सेल की दूरी के पास राउंडिंग से वोट का बिन बदल सकता है।\n\nविश्लेषणात्मक स्टेप में 0 और -π/2 अभिलंब कोण के कॉलम पर अधिकतम निरपेक्ष त्रुटि पुराने मार्ग में 0 और Fullseye में 3.5e-18 थी।"
   },
   "2d/hough_circle_trans": {
    "fp": "eef7c20d7f91",
@@ -6271,13 +6271,13 @@
    "hi": "HALCON के ``contour_point_num_xld`` (XLD contour में शामिल points की वास्तविक संख्या को सीधे लौटाने वाला operation) से अलग, यह implementation points की संख्या स्वयं नहीं, बल्कि 500 points से scale किया गया अनुपात लौटाने वाला सन्निकटन है (क्योंकि feature डेटा प्रकार का contract [0,1] मानकर चलने वाले मान ले जाने का है)।\n\nखाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है।"
   },
   "2d/cfa_to_rgb": {
-   "fp": "f6c1a46d8dac",
-   "en": "Treats a single-channel grayscale image as raw Bayer-pattern data and\ndemosaics it with OpenCV's ``cv2.cvtColor``, restoring 3-channel RGB.\nA bridge op from `image` to `color` (the only entry point by which evolution enters the colour lineage).\n\na selects the order of the Bayer pattern from 4 options (the BG/GB/RG/GR orders)\n(quantised to 0-3 by ``min(3, int(a * 4))``). b is unused.\nIf the pattern does not match the actual input, colour shifts and moiré appear (for synthetic images whose true Bayer\nlayout is unknown, every option is merely a \"plausible-looking\" RGB conversion).",
-   "zh": "将单通道灰度图像视为 Bayer 图案的原始数据，\n用 OpenCV 的 ``cv2.cvtColor`` 去马赛克，恢复为 3 通道 RGB。\n从 `image` 到 `color` 的桥接 op（进化进入彩色谱系的唯一入口）。\n\na 从 4 种（BG/GB/RG/GR 排列）中选择 Bayer 图案的排列顺序\n（以 ``min(3, int(a * 4))`` 量化为 0~3）。b 未使用。\n若图案与实际输入不符，会出现色偏和摩尔纹（对于不知道原本 Bayer\n排列的合成图像，无论哪种都只是“看起来像样”的 RGB 化）。",
-   "tw": "將單通道灰階影像視為 Bayer 圖樣的原始資料，\n以 OpenCV 的 ``cv2.cvtColor`` 解馬賽克，還原為 3 通道 RGB。\n從 `image` 到 `color` 的橋接 op（演化進入彩色系譜的唯一入口）。\n\na 從 4 種（BG/GB/RG/GR 排列）中選擇 Bayer 圖樣的排列順序\n（以 ``min(3, int(a * 4))`` 量化為 0~3）。b 未使用。\n若圖樣與實際輸入不符，會出現色偏與疊紋（對於不知道原本 Bayer\n配置的合成影像，無論哪種都只是「看起來像樣」的 RGB 化）。",
-   "ko": "단일 채널 그레이스케일 영상을 Bayer 패턴의 원시 데이터로 간주하고,\nOpenCV의 ``cv2.cvtColor``로 디모자이크하여 3 채널 RGB로 복원한다.\n`image`에서 `color`로의 가교 op(진화가 컬러 계통으로 들어가는 유일한 입구).\n\na는 Bayer 패턴의 배열 순서를 4가지(BG/GB/RG/GR 배열) 중에서 고른다\n(``min(3, int(a * 4))``로 0~3으로 양자화). b는 사용하지 않는다.\n패턴이 실제 입력과 맞지 않으면 색 어긋남·모아레가 생긴다(본래의 Bayer\n배치를 알 수 없는 합성 영상에 대해서는 어느 것이든 '그럴듯한' RGB화에 불과하다).",
-   "de": "Behandelt ein einkanaliges Graustufenbild als Bayer-Muster-Rohdaten und\ndemosaikiert es mit OpenCVs ``cv2.cvtColor`` zu 3-Kanal-RGB.\nBrücken-op von `image` zu `color` (der einzige Eingang, über den die Evolution in die Farblinie gelangt).\n\na wählt die Reihenfolge des Bayer-Musters aus 4 Varianten (Anordnungen BG/GB/RG/GR)\n(quantisiert auf 0-3 durch ``min(3, int(a * 4))``). b wird nicht verwendet.\nPasst das Muster nicht zur tatsächlichen Eingabe, entstehen Farbsäume und Moiré (bei synthetischen Bildern, deren eigentliche Bayer-\nAnordnung unbekannt ist, ist jede Variante nur eine \"plausibel aussehende\" RGB-Umwandlung).",
-   "hi": "single-channel grayscale image को Bayer pattern का raw data मानकर,\nOpenCV के ``cv2.cvtColor`` से demosaic करके 3-channel RGB में पुनर्स्थापित करता है।\n`image` से `color` तक का पुल (bridge) op (evolution के colour वंश में प्रवेश का एकमात्र रास्ता)।\n\na, Bayer pattern के क्रम को 4 विकल्पों (BG/GB/RG/GR क्रम) में से चुनता है\n(``min(3, int(a * 4))`` से 0-3 में quantise)। b उपयोग नहीं होता।\nयदि pattern वास्तविक इनपुट से मेल नहीं खाता, तो रंग खिसकना और moiré दिखते हैं (जिन synthetic images का मूल Bayer\nविन्यास ज्ञात नहीं, उनके लिए हर विकल्प केवल एक \"विश्वसनीय दिखने वाला\" RGB रूपांतरण है)।"
+   "fp": "7042c789e402",
+   "en": "a selects BGGR / GBRG / RGGB / GRBG in order. b is unused. Both paths quantise to 8 bits and copy the nearest interior pixel to the border. Frames shorter or narrower than three pixels return black. Fullseye's bilinear implementation runs without OpenCV. Wrong Bayer phase changes colours, and abrupt colour edges can bleed even with the correct phase.\n\nBoth paths reconstructed the exact 8-bit affine RGB reference for all four Bayer phases.",
+   "zh": "a 依次选择 BGGR / GBRG / RGGB / GRBG，b 未使用。两条路径均量化为 8 位，并将最近的内部像素复制到外边界。高度或宽度小于 3 像素时返回黑色。没有 OpenCV 时使用 Fullseye 的双线性实现。Bayer 相位选错会改变颜色，正确相位下强烈色边仍可能渗色。\n\n对线性 RGB 平面的 Bayer 样本，两条路径在四种相位中均精确恢复 8 位参考值。",
+   "tw": "a 依序選擇 BGGR / GBRG / RGGB / GRBG，b 未使用。兩條路徑均量化為 8 位元，並將最近的內部像素複製到外邊界。高度或寬度小於 3 像素時回傳黑色。沒有 OpenCV 時採用 Fullseye 的雙線性實作。Bayer 相位選錯會改變顏色，正確相位下強烈色邊仍可能滲色。\n\n對線性 RGB 平面的 Bayer 樣本，兩條路徑在四種相位中均精確還原 8 位元參考值。",
+   "ko": "a는 BGGR / GBRG / RGGB / GRBG 순서로 선택한다. b는 사용하지 않는다. 두 경로 모두 8비트로 양자화하고 가장 가까운 내부 화소를 테두리에 복제한다. 높이나 폭이 3화소 미만이면 검은색을 반환한다. OpenCV 없이도 Fullseye의 쌍선형 보간을 쓴다. Bayer 위상이 틀리면 색이 변하며 위상이 맞아도 강한 색 경계에서 번질 수 있다.\n\n선형 RGB 평면의 Bayer 표본에서 두 경로 모두 네 위상의 8비트 참값을 정확히 복원했다.",
+   "de": "a wählt BGGR / GBRG / RGGB / GRBG in dieser Reihenfolge. b bleibt unbenutzt. Beide Wege quantisieren auf 8 Bit und kopieren das nächste innere Pixel an den Rand. Bilder mit weniger als drei Pixeln in Höhe oder Breite ergeben Schwarz. Ohne OpenCV läuft Fullseyes bilineare Implementierung. Eine falsche Bayer-Phase ändert die Farben. An scharfen Farbkanten können auch bei korrekter Phase Farben ineinanderlaufen.\n\nBeide Pfade rekonstruierten aus den Bayer-Stichproben in allen vier Phasen die affine 8-Bit-RGB-Referenz exakt.",
+   "hi": "a क्रम से BGGR / GBRG / RGGB / GRBG चुनता है। b इस्तेमाल नहीं होता। दोनों मार्ग 8 बिट में परिमाणीकरण करते हैं और सीमा पर सबसे पास का अंदरूनी पिक्सेल दोहराते हैं। ऊँचाई या चौड़ाई तीन पिक्सेल से कम हो तो काला लौटता है। OpenCV के बिना Fullseye का bilinear कार्यान्वयन चलता है। ग़लत Bayer चरण रंग बदल देता है और सही चरण पर भी तीखी रंग सीमाओं पर रंग फैल सकता है।\n\nBayer नमूनों से दोनों मार्गों ने चारों चरणों में affine RGB के 8-बिट संदर्भ मान ठीक लौटाए।"
   },
   "2d/trans_from_rgb": {
    "fp": "3a1e6b2281ce",

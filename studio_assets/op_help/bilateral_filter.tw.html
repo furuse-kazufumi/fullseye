@@ -14,8 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/bilateral_filter.inputs.jpg">bilateral_filter: 其他輸入影像</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <p>*未展示彩色 (H,W,3) 輸入: 此運算子把顏色通道當作第三個空間軸(跨通道)。請按通道分別呼叫。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>OpenCV的雙邊濾波器(<code style="color:#22d3bf">cv2.bilateralFilter</code>)。依空間距離與亮度差兩者對鄰近像素加權平均,屬於在保留邊緣的同時進行平滑的常用方法。相當於HALCON的<code style="color:#22d3bf">bilateral_filter</code>(bilateral filtering of an image.)。</p>
-<p><code style="color:#22d3bf">a</code> 調整空間方向的 sigma(1〜4)，<code style="color:#22d3bf">b</code> 調整輝度(顏色)方向的 sigma(0.05〜0.45)。兩者都會使用。沒有 cv2 時以 <code style="color:#22d3bf">MissingDependencyError</code>（說明需要安裝什麼）停止——不會回傳另一種答案。</p>
+<p>雙邊平滑依空間距離與亮度差為鄰近像素加權。</p>
+<p>在半徑為 2 的圓盤內取加權平均，邊界鏡射時不重複邊緣像素。a 設定空間 sigma (1–4)，b 設定亮度 sigma (0.05–0.45)。沒有 OpenCV 時，Fullseye 以雙精度直接計算權重。捨入及亮度權重近似會造成差異。</p>
+<p>解析階躍的最大絕對誤差為 OpenCV 1.8e-8、Fullseye 1.1e-16。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

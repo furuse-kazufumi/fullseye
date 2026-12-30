@@ -61,6 +61,16 @@ def test_hull_preserves_extreme_points(backend):
     assert {tuple(p) for p in got["cs"][0]} == set(corners)
 
 
+def test_own_hull_retains_a_nearly_collinear_extreme_in_order(monkeypatch):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    # The tiny turn is positive and must survive the hull filter.
+    # 丸め誤差に近い左旋回でも凸包の頂点に残る。
+    tip = (1 - 2**-52, 1)
+    points = np.array([(3, 0), (2, 2), (0, 0), tip, (1.5, 1), (0, 0), tip])
+    got = fs.apply(_contour(points), "shape_trans_xld", on_error="raise")
+    np.testing.assert_array_equal(got["cs"][0], [(0, 0), tip, (2, 2), (3, 0)])
+
+
 def test_collinear_ellipse_is_rejected(backend):
     t = np.arange(7, dtype=float)
     with pytest.raises(ValueError, match="collinear"):

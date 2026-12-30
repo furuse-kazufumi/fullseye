@@ -734,20 +734,36 @@ def _sh_corner(p):
 
 
 # ---- image -> image : Hough accumulator (line / circle) --------------------- #
+def _line_hough_votes(edges):
+    """行は符号付き距離、列は法線角。 / Rows are signed distances, columns are normal angles."""
+    rows, cols = np.nonzero(edges)
+    radius = math.ceil(math.hypot(*edges.shape))
+    angles = np.linspace(-np.pi / 2, np.pi / 2, 180, endpoint=False)
+    votes = np.empty((2 * radius + 1, len(angles)), dtype=np.int64)
+    for i, (ct, st) in enumerate(zip(np.cos(angles), np.sin(angles))):
+        rho = cols * ct + rows * st
+        # 半画素の票は原点から遠い方のビンへ。 / Round half bins away from zero.
+        bins = np.copysign(np.floor(np.abs(rho) + 0.5), rho).astype(np.intp)
+        votes[:, i] = np.bincount(bins + radius, minlength=len(votes))
+    return votes
+
+
 def _sh_hough(p):
     kind = p["kind"]
 
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
+        if kind == "line" and not (_HAS_CV and _HAS_SK):
+            _require_finite_image(x, "hough_line_trans")
         edges = _norm(np.hypot(ndimage.sobel(x, 1), ndimage.sobel(x, 0))) > (0.2 + 0.4 * a)
         if kind == "line":
-            _require_dep(_HAS_SK, "skimage", "Hough line accumulator = skimage.transform.hough_line (Cython)")
-            # ``np.resize`` は**タイル貼り**であってリサンプルではない —— cv2 が無いときの旧 fallback は
-            # 累積器を繰り返し並べた別の画像を返していた。
-            _require_dep(_HAS_CV, "cv2", "accumulator resize = cv2.resize (bilinear, fixed-point)")
-            h, _, _ = sktrans.hough_line(edges)
-            acc = _norm(h.astype(np.float64))
-            return cv2.resize(acc, (x.shape[1], x.shape[0])).astype(np.float64)
+            if _HAS_CV and _HAS_SK:
+                h, _, _ = sktrans.hough_line(edges)
+                return cv2.resize(_norm(h.astype(np.float64)), (x.shape[1], x.shape[0])).astype(np.float64)
+            acc = _norm(_line_hough_votes(edges))
+            # 画素中心を合わせる双線形補間。 / Bilinear interpolation between pixel centres.
+            scale = tuple(n / m for n, m in zip(x.shape, acc.shape))
+            return ndimage.zoom(acc, scale, order=1, mode="nearest", grid_mode=True)
         if kind == "circle":
             _require_dep(_HAS_SK, "skimage", "Hough circle accumulator = skimage.transform.hough_circle (Cython)")
             # 2026-09-08: radius range is now wired to `b`. It used to be a
@@ -829,9 +845,13 @@ def _sh_diffusion(p):
                 y = y + 0.2 * (cn * dn + cs * ds + ce * de + cw * dw)
             return np.clip(y, 0, 1)
         if kind == "bilateral":
-            _require_dep(_HAS_CV, "cv2", "cv2.bilateralFilter")
-            return cv2.bilateralFilter(x.astype(np.float32), 5, 0.05 + 0.4 * b,
-                                       1 + 3 * a).astype(np.float64)
+            ss, sr = 1 + 3 * a, 0.05 + 0.4 * b
+            if _HAS_CV:
+                return cv2.bilateralFilter(x.astype(np.float32), 5, sr, ss).astype(np.float64)
+            from ops import _bilateral_tiles
+
+            _require_finite_image(x, "bilateral_filter")
+            return _bilateral_tiles(x, ss, sr, 2, mode="reflect", disk=True)
         raise ValueError(kind)
     return fn
 
@@ -2556,7 +2576,8 @@ def _own_xld_measure(c, shape, kind, name):
         from scipy.spatial.distance import cdist
         from backends_regions2 import _convex_hull_xy
 
-        hull = _convex_hull_xy(local, native=False)
+        # 小さい輪郭は全点対の方が速い。 / Direct distances are faster for small contours.
+        hull = local if len(local) <= 64 else _convex_hull_xy(local, native=False)
         step = max(1, (1 << 20) // len(hull))
         return np.float64(max(cdist(hull[i:i + step], hull).max() for i in range(0, len(hull), step)))
 
@@ -2731,10 +2752,19 @@ def _sh_xld(p, name=None):
                 per = _contour_length(c) + 1e-8
                 return np.float64(_halcon_compactness(per, area))
             if kind == "convexity":
-                # 2026-10-25 まで cv2 無しでは**常に 1.0(完全凸)**を返していた。
-                _require_dep(_HAS_CV, "cv2", "cv2.convexHull + cv2.contourArea")
-                hull = cv2.convexHull(np.stack([x, y], 1).astype(np.float32))
-                ha = float(cv2.contourArea(hull))
+                xy = np.column_stack((x, y))
+                if _HAS_CV:
+                    hull = cv2.convexHull(xy.astype(np.float32))
+                    ha = float(cv2.contourArea(hull))
+                else:
+                    from backends_regions2 import _convex_hull_xy
+                    from contours_xld import _signed_area
+
+                    if not np.isfinite(xy).all() or not np.isfinite(area):
+                        raise ValueError("convexity_xld: expected finite contour points and area")
+                    ha = abs(_signed_area(_convex_hull_xy(xy, native=False)))
+                    if not np.isfinite(ha):
+                        raise ValueError("convexity_xld: convex hull area is not finite")
                 return np.float64(min(1.0, area / max(ha, 1e-6)))
         # ---- contour -> feature (ellipse fit / diameter / moments; cv2) ----
         if kind in ("eccentricity", "orientation", "elliptic_axis", "diameter",
@@ -3088,9 +3118,9 @@ SEED: list[tuple] = [
     ("coherence_enhancing_diff", "smoothing", IMG, IMG, "diffusion", {"kind": "anisotropic"},
      '実装は ``anisotropic_diffusion`` と同一(``kind: "anisotropic"``)。\n本来の coherence-enhancing diffusion は構造テンソルの固有ベクトルに沿って\n拡散方向を制御する(線状構造をつなげる)手法だが、この代役ではその構造\nテンソル計算を行わず、単純な Perona-Malik 異方性拡散で代用している\n(近似の限界 ―― 線状構造の連結効果は再現されない)。HALCON の\n``coherence_enhancing_diff``（Perform a coherence enhancing diffusion of\nan image.）の代役。\n\n``a`` が反復回数、``b`` が伝導度閾値 K を振る。両方が使われる。'),
     ("bilateral_filter", "smoothing", IMG, IMG, "diffusion", {"kind": "bilateral"},
-     'OpenCV のバイラテラルフィルタ(``cv2.bilateralFilter``)。近傍画素を\n空間距離と輝度差の両方で重み付けして平均する、エッジを保ったまま平滑化する\n定番手法。HALCON の ``bilateral_filter``（bilateral filtering of an\nimage.）に相当。\n\n``a`` が空間方向のシグマ(1〜4)を、``b`` が輝度(色)方向のシグマ(0.05〜0.45)\nを振る。両方が使われる。cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
+     '近傍の空間距離と輝度差で重み付けするバイラテラル平滑化。 / Bilateral smoothing weights neighbours by spatial distance and intensity difference.\n\n半径 2 の円内で平均し、端の画素を繰り返さずに鏡映する。a は空間シグマ (1〜4)、b は輝度シグマ (0.05〜0.45)。OpenCV が無い場合は Fullseye が倍精度で直接計算し、丸めや輝度重みの近似により差が出る。\n\n解析ステップでの最大絶対誤差は OpenCV 1.8e-8、Fullseye 1.1e-16。 / On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.'),
     ("guided_filter", "smoothing", IMG, IMG, "diffusion", {"kind": "bilateral"},
-     '実装は ``bilateral_filter`` と同一(``kind: "bilateral"``)。本来の\nガイド付きフィルタ(guided filter、局所線形モデルに基づくエッジ保存平滑化)\nとは数学的に別のアルゴリズムだが、この代役ではバイラテラルフィルタで\n代用している(似た用途=エッジ保存平滑化を満たすための近似、結果の数値は\n一致しない)。HALCON の ``guided_filter``（Guided filtering of an image.）\nの代役。\n\n``a`` が空間シグマ、``b`` が輝度シグマを振る。両方が使われる。'),
+     '1.4.x では bilateral_filter と同じバイラテラル平滑化。 / In 1.4.x this runs the same bilateral smoothing as bilateral_filter.\n\na は空間シグマ、b は輝度シグマ。OpenCV が無い場合も bilateral_filter と同じ経路を使う。局所線形回帰による自己ガイド付きフィルタを使うには dl_guided_filter (PyTorch) を選ぶ。\n\n解析ステップでの最大絶対誤差は OpenCV 1.8e-8、Fullseye 1.1e-16。 / On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.'),
     ("deviation_image", "texture", IMG, IMG, "texture", {"kind": "deviation"},
      '矩形窓内の画素値の標準偏差(局所標準偏差、``E[x^2]-E[x]^2`` の平方根)\nを正規化した画像。テクスチャの局所的なばらつき(粗さ)を可視化する。HALCON\nの ``deviation_image``（Calculate the standard deviation of gray values\nwithin rectangular windows.）に相当。\n\n``a`` が窓の一辺を ``{3,5,7,9}`` で振る。``b`` は未使用。平坦な領域では\n0 に近く、テクスチャの激しい領域で値が大きくなる。'),
     ("texture_laws", "texture", IMG, IMG, "texture", {"kind": "variance"},
@@ -3278,7 +3308,7 @@ SEED: list[tuple] = [
     ("compactness_xld", "features", CON, FEA, "xld", {"kind": "compactness"},
      '最大の輪郭についてコンパクトさ ``max(1, 周囲長²/(4π・面積))`` を計算する\n(``compactness`` の輪郭版)。円で 1、細長い/ぎざぎざなほど大きく、**上限は無い**。\nHALCON の ``compactness_xld``（Shape factor for the compactness of contours\nor polygons.）**と同じ式**。\n\n**周囲長の規約:** ここではトレース済み XLD の隣接点どうしのユークリッド弧長を\n足す。領域版 ``compactness`` / ``contlength`` が使う ``skimage.measure.perimeter``\nとは別の推定量であり、同じ形でも絶対値を直接比べない。region の\n``perimeter`` と ``perimeter_crofton`` の実測バイアス表は ``compactness`` /\n``contlength`` の説明と ``docs/KNOWN_ISSUES.md`` §50 を参照。\n\n★2026-09-26 まで ``/10`` して 1 で頭打ちしていた —— **領域版と同じ欠陥が輪郭版\nにも在った**。直した op の双子を見落とすと穴が半分残る\n(``docs/hardening/compactness-saturated-at-one.md``)。\n\n``a``, ``b`` は未使用。'),
     ("convexity_xld", "features", CON, FEA, "xld", {"kind": "convexity"},
-     '最大の輪郭について凸性 ``輪郭の面積 / 凸包の面積`` を計算する\n(``cv2.convexHull`` + ``cv2.contourArea``)。cv2 が無い環境では ``MissingDependencyError`` で止まる(2026-10-25 までは常に 1.0 = 完全凸を返していた)。HALCON の ``convexity_xld``\n（Shape factor for the convexity of contours or polygons.）に相当。\n\n``a``, ``b`` は未使用。'),
+     '最も点数の多い輪郭の面積を凸包の面積で割る。 / Divide the area of the contour with the most points by its convex hull area.\n\nOpenCV が無い場合は倍精度の凸包と靴紐公式を使う。両経路とも凸包面積の下限は 1e-6 px²。a、b は未使用。点が 3 個未満、または囲む面積がゼロの場合は警告して 0 を返す。\n\n解析 L 字では OpenCV、Fullseye ともに凸性 0.75 を厳密に返した。 / Both OpenCV and Fullseye returned the exact convexity of 0.75 on the analytic L shape.'),
     # XLD contour -> contour (transforms / closing)
     ("close_contours_xld", "contour", CON, CON, "xld", {"kind": "close"},
      '各輪郭の始点を末尾に複製して追加し、開いた折れ線を閉じたループにする\n(点数 2 以上の輪郭のみ)。HALCON の ``close_contours_xld``（Close an XLD\ncontour.）に相当。\n\n``a``, ``b`` は未使用。'),
@@ -3336,7 +3366,7 @@ SEED: list[tuple] = [
      '骨格化(``skeletonize``、無ければ入力をそのまま使用)の後、近傍数が\n1 以下の端点画素(スパー=枝毛)を繰り返し ``1+4*a`` 回削り取ることで、\n骨格から短い枝を除去する。HALCON の ``pruning``（Prune the branches of a\nregion.）に相当(HALCON は枝の長さを指定できるが、ここでは反復回数による\n近似)。\n\n``a`` が削り取る反復回数を 1〜5 回の範囲で振る。``b`` は未使用。回数が\n多いほど主要な骨格まで削れてしまうことがある。'),
     # ---- v11f increment: Hough, subpixel crossings, skeleton/EDT region ops ----
     ("hough_line_trans", "features", IMG, IMG, "hough", {"kind": "line"},
-     '直線検出のための Hough 変換アキュムレータ。まず Sobel 勾配からエッジ\nマスクを作り、``skimage.transform.hough_line`` でアキュムレータ空間\n(角度×距離)を計算、正規化してから入力と同じ画素形状にリサイズして返す\n(アキュムレータそのものの座標系ではなく画像として可視化する形)。HALCON の\n``hough_line_trans``（Produce the Hough transform for lines within\nregions.）に相当。\n\n``a`` がエッジ抽出の閾値(0.2〜0.6)を振る。``b`` は未使用。半径・角度分解能\nは skimage の既定値に固定されている。'),
+     'Sobel エッジから直線 Hough 投票の可視化画像を作る。 / Visualise line Hough votes from Sobel edges.\n\na はエッジ閾値 (0.2〜0.6)、b は未使用。列は法線角、行は符号付き距離。投票を最大値で正規化し、入力サイズへ双線形補間する。出力の画素は投票ビンの座標ではない。OpenCV と scikit-image が揃わない場合は Fullseye で投票と補間を行う。半画素付近で投票先が異なることがある。\n\n解析ステップの法線角 0 と -π/2 の列で、最大絶対誤差は従来経路 0、Fullseye 3.5e-18。 / For the normal-angle columns at 0 and -π/2 on the analytic step, maximum absolute errors were 0 on the legacy path and 3.5e-18 with Fullseye.'),
     ("hough_circle_trans", "features", IMG, IMG, "hough", {"kind": "circle"},
      '円検出のための Hough 変換。エッジマスクに対して半径 4〜19(3 刻み)の\n円テンプレート群で ``skimage.transform.hough_circle`` を計算し、全半径での\n最大応答を [0,1] に正規化して返す。HALCON の ``hough_circle_trans``\n（Return the Hough-Transform for circles with a given radius.）に相当\n(HALCON は半径を明示指定するが、ここでは固定レンジを総当たりする近似)。\n\n``a`` がエッジ抽出の閾値を振り、``b`` が探索する半径の上限を決める\n(``radii = arange(4, max(7, round(4 + 32*b)), 3)``。既定の ``b=0.5`` は\n従来どおり半径 4〜19)。★**対象より小さい半径しか探していないと、この op は\n落ちずに意味の無い累算器を返す**。実写のコイン 24 枚(半径 19〜31 px)で\n非極大抑制して数えると ``b=0.5`` で 13 峰、上限まで広げた ``b=1.0`` でも\n19 峰にしかならない ―― 半径の刻みが 3 で、しかも全半径の最大に潰して\nいるため。**半径を明示できる HALCON の同名 op の代わりにはならない**\n(``examples/poc_real_coin_metrology.py`` が数字で示す)。'),
     ("threshold_sub_pix", "contour", IMG, CON, "xld", {"kind": "threshold_sub_pix"},

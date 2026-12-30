@@ -33,11 +33,11 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-最大の輪郭について凸性 ``輪郭の面積 / 凸包の面積`` を計算する
-(``cv2.convexHull`` + ``cv2.contourArea``)。cv2 が無い環境では ``MissingDependencyError`` で止まる(2026-10-25 までは常に 1.0 = 完全凸を返していた)。HALCON の ``convexity_xld``
-（Shape factor for the convexity of contours or polygons.）に相当。
+最も点数の多い輪郭の面積を凸包の面積で割る。 / Divide the area of the contour with the most points by its convex hull area.
 
-``a``, ``b`` は未使用。
+OpenCV が無い場合は倍精度の凸包と靴紐公式を使う。両経路とも凸包面積の下限は 1e-6 px²。a、b は未使用。点が 3 個未満、または囲む面積がゼロの場合は警告して 0 を返す。
+
+解析 L 字では OpenCV、Fullseye ともに凸性 0.75 を厳密に返した。 / Both OpenCV and Fullseye returned the exact convexity of 0.75 on the analytic L shape.
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.
 

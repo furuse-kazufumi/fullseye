@@ -33,8 +33,7 @@ from lazy_scipy import ndimage
 import tilestat as _tilestat
 from lazy_optional import lazy_module, module_available
 
-# This backend's generated operators require OpenCV.
-# この backend の生成 op は OpenCV を必要とする。
+# OpenCV is optional for this backend. / この backend の OpenCV は任意依存。
 OPTIONAL_DEPENDENCIES = ("cv2",)
 
 _HAS_CV = module_available("cv2")
@@ -141,18 +140,39 @@ def _safe(fn, out_sort=None):
 # color operator implementations                                              #
 # --------------------------------------------------------------------------- #
 def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demosaic (the bridge)
-    """Bayer 配列（CFA: Color Filter Array）から RGB 画像へのデモザイク処理。HALCON の
-    ``cfa_to_rgb``（単板カラーフィルタアレイ画像を RGB 画像に変換する）に近似。
+    """Bayer 生画像を双線形補間で RGB に変換する。 / Bilinearly demosaic a Bayer frame to RGB.
 
-    単一チャンネルのグレースケール画像を Bayer パターンの生データとみなし、
-    OpenCV の ``cv2.cvtColor`` でデモザイクして 3 チャンネル RGB に復元する。
-    `image` から `color` への橋渡し op（進化がカラー系統に入る唯一の入口）。
+    a で左上から BGGR / GBRG / RGGB / GRBG を選ぶ。b は未使用。両経路とも 8 bit に
+    量子化し、外周は直近の内側画素を複製する。高さか幅が 3 未満なら黒を返す。
+    OpenCV が無い場合は Fullseye の双線形補間を使う。位相が違うと色が入れ替わり、
+    正しい位相でも強い色の境界では色にじみが出る。
 
-    a は Bayer パターンの並び順を 4 通り（BG/GB/RG/GR の並び）から選ぶ
-    （``min(3, int(a * 4))`` で 0〜3 に量子化）。b は未使用。
-    パターンが実際の入力と合わない場合、色ズレ・モアレが出る（本来の Bayer
-    配置が分からない合成画像に対してはどれも「それらしい」RGB化でしかない）。
+    a selects BGGR / GBRG / RGGB / GRBG in order. b is unused. Both paths
+    quantise to 8 bits and copy the nearest interior pixel to the border.
+    Frames shorter or narrower than three pixels return black. Fullseye's
+    bilinear implementation runs without OpenCV. A wrong Bayer phase changes
+    the colours, and abrupt colour edges can bleed even with the correct phase.
+
+    線形 RGB 面の Bayer 標本からは、4 位相すべてで両経路が 8 bit の真値を厳密に復元した。
+    Both paths reconstructed the exact 8-bit affine RGB reference for all four Bayer phases.
     """
+    phase = min(3, int(a * 4))
+    if not _HAS_CV:
+        from gfx2d import raw_demosaic_bilinear
+
+        raw = np.asarray(v, dtype=np.float64)
+        if raw.ndim != 2 or not raw.size or not np.isfinite(raw).all():
+            raise ValueError("cfa_to_rgb: expected a nonempty finite 2-D Bayer frame")
+        h, w = raw.shape
+        if min(h, w) < 3:
+            return np.zeros((h, w, 3), dtype=np.float64)
+        # 2 のべき乗で割ると 8 bit の平均と半整数の丸めが正確。
+        # Scale by a power of two to keep the byte averages and half ties exact.
+        raw = (np.clip(raw, 0, 1) * 255).astype(np.uint8) / 256.0
+        even = np.pad(raw, ((0, h % 2), (0, w % 2)), mode="reflect")
+        rgb = raw_demosaic_bilinear(even, ("BGGR", "GBRG", "RGGB", "GRBG")[phase])
+        interior = np.floor(rgb[1:h - 1, 1:w - 1] * 256 + 0.5) / 255.0
+        return np.pad(interior, ((1, 1), (1, 1), (0, 0)), mode="edge")
     u = (_gray(v) * 255).astype(np.uint8)
     # OpenCV's Bayer conversion aliases name the colour at the second row/column
     # convention used internally, which makes the superficially matching ``2RGB``
@@ -162,7 +182,7 @@ def _cfa_to_rgb(v, a, b):                         # image -> color : Bayer demos
     # misleading suffix. / Fullseye の color sort は RGB なので、定数名の末尾で
     # なく実測した出力順に合わせる。
     code = (cv2.COLOR_BayerBG2BGR, cv2.COLOR_BayerGB2BGR,
-            cv2.COLOR_BayerRG2BGR, cv2.COLOR_BayerGR2BGR)[min(3, int(a * 4))]
+            cv2.COLOR_BayerRG2BGR, cv2.COLOR_BayerGR2BGR)[phase]
     return cv2.cvtColor(u, code).astype(np.float64) / 255.0
 
 
@@ -565,13 +585,6 @@ _DEFS = [
     ("count_channels", "features", COLOR, "feature", _count_channels),
 ]
 
-# Only Bayer demosaicing is wholly unavailable without OpenCV. / Bayer だけ全体が利用不可。
-# The registered
-# ``trans_from_rgb`` op remains available for exact HSV, while its Lab/YUV/XYZ
-# modes fail closed instead of returning the old 1--2 LSB approximations.
-_CV_REQUIRED = frozenset({"cfa_to_rgb"})
-
-
 def _real_ops() -> set:
     """実在する HALCON 名。出荷される ``halcon_names_data`` を先に、checkout の JSON を次に読む。
 
@@ -592,13 +605,10 @@ def _real_ops() -> set:
 
 
 def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
-    """Return color Ops; omit only definitions that truly require cv2 / 必須 op だけ外す。"""
+    """Return the registered colour ops. / 登録するカラー演算を返す。"""
     real = _real_ops()
     out, dropped = [], []
     for (n, cat, i, o, fn) in _DEFS:
-        if not _HAS_CV and n in _CV_REQUIRED:
-            dropped.append(n + " (requires cv2)")
-            continue
         if real and n not in real:
             dropped.append(n)
             continue
@@ -616,8 +626,7 @@ build.dropped = []
 
 def coverage() -> dict:
     real = _real_ops()
-    names = sorted({n for (n, *_ ) in _DEFS
-                    if ((not real) or n in real) and (_HAS_CV or n not in _CV_REQUIRED)})
+    names = sorted({n for n, *_ in _DEFS if not real or n in real})
     return {"n_ops": len(names), "halcon_names": names, "has_cv2": _HAS_CV}
 
 
@@ -630,8 +639,6 @@ def verify() -> dict:
                   + 0.05 * np.random.default_rng(1).random((n, n, 3)), 0, 1)
     passed, failed = [], []
     for (name, cat, i, o, fn) in _DEFS:
-        if not _HAS_CV and name in _CV_REQUIRED:
-            continue
         base = gray if i == IMG else col
         try:
             knob_a = 0.0 if (not _HAS_CV and name == "trans_from_rgb") else 0.5

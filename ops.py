@@ -580,17 +580,18 @@ def _bilateral(v, a, b):
     return out / np.maximum(wsum, 1e-8)
 
 
-def _bilateral_tiles(v, ss, sr, radius):
+def _bilateral_tiles(v, ss, sr, radius, *, mode="edge", disk=False):
     """近傍の加算順を保って行帯ごとに処理。 / Filter row bands in the original tap order."""
     height, width = v.shape
-    padded = np.pad(v, radius, mode="edge")
+    padded = np.pad(v, radius, mode=mode)
     out = np.empty_like(v)
     rows = min(64, max(1, 131072 // width))
     weight = np.empty((rows, width))
     product = np.empty_like(weight)
     total = np.empty_like(weight)
     taps = [(dy, dx, np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)))
-            for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)]
+            for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)
+            if not disk or dx * dx + dy * dy <= radius * radius]
     denom = 2 * sr * sr
     for start in range(0, height, rows):
         end = min(height, start + rows)

@@ -1283,13 +1283,13 @@
    "hi": "Edge को बचाते हुए smoothing (bilateral filter)। HALCON के ``bilateral_filter`` (bilateral filtering of an image.) के समकक्ष है।"
   },
   "2d/bilateral_filter": {
-   "fp": "4b645889135a",
-   "en": "OpenCV's bilateral filter (``cv2.bilateralFilter``). A standard method that averages neighboring pixels weighted by both spatial distance and intensity difference, smoothing while preserving edges. Corresponds to HALCON's ``bilateral_filter`` (bilateral filtering of an image).",
-   "zh": "OpenCV的双边滤波器(``cv2.bilateralFilter``)。根据空间距离与亮度差两者对邻近像素加权平均,是一种在保留边缘的同时进行平滑的常用方法。相当于HALCON的``bilateral_filter``(bilateral filtering of an image.)。",
-   "tw": "OpenCV的雙邊濾波器(``cv2.bilateralFilter``)。依空間距離與亮度差兩者對鄰近像素加權平均,屬於在保留邊緣的同時進行平滑的常用方法。相當於HALCON的``bilateral_filter``(bilateral filtering of an image.)。",
-   "ko": "OpenCV의 양방향 필터(``cv2.bilateralFilter``). 인접 화소를 공간 거리와 밝기 차이 양쪽으로 가중 평균하는, 에지를 보존하면서 평활화하는 표준 기법이다. HALCON의 ``bilateral_filter``(bilateral filtering of an image.)에 해당한다.",
-   "de": "OpenCVs Bilateralfilter (``cv2.bilateralFilter``). Eine Standardmethode, die benachbarte Pixel sowohl nach räumlichem Abstand als auch nach Helligkeitsunterschied gewichtet mittelt und dabei kantenerhaltend glättet. Entspricht HALCONs ``bilateral_filter`` (bilateral filtering of an image.).",
-   "hi": "OpenCV का bilateral filter (``cv2.bilateralFilter``)। पड़ोसी pixels को spatial दूरी और brightness अंतर दोनों से weight देकर औसत लेने वाली, edges बचाते हुए smoothing करने की मानक विधि। HALCON के ``bilateral_filter`` (bilateral filtering of an image.) के समकक्ष है।"
+   "fp": "f9d9f0cabb0b",
+   "en": "Bilateral smoothing weights neighbours by spatial distance and intensity difference.",
+   "zh": "双边平滑按空间距离和亮度差为邻近像素加权。",
+   "tw": "雙邊平滑依空間距離與亮度差為鄰近像素加權。",
+   "ko": "양방향 평활화는 공간 거리와 밝기 차이로 이웃 화소에 가중치를 준다.",
+   "de": "Der Bilateralfilter gewichtet Nachbarpixel nach räumlichem Abstand und Helligkeitsunterschied.",
+   "hi": "Bilateral smoothing में पड़ोसी pixels का भार दूरी और तीव्रता के अंतर पर निर्भर है।"
   },
   "2d/bin_threshold": {
    "fp": "c6ff551692e9",
@@ -1364,13 +1364,13 @@
    "hi": "सरल Canny जैसा edge detection (region लौटाता है)। इसे HALCON के ``edges_image`` (Extract edges using Deriche, Lanser, Shen, or Canny filters.) से जोड़ा गया है, लेकिन यह non-maximum suppression और hysteresis thresholding नहीं करने वाला सरल संस्करण है (सन्निकटन)।"
   },
   "2d/cfa_to_rgb": {
-   "fp": "f29ad683172d",
-   "en": "Demosaicing from a Bayer pattern (CFA: Color Filter Array) to an RGB image. Approximates HALCON's ``cfa_to_rgb`` (converts a single-chip color filter array image to an RGB image).",
-   "zh": "从拜耳阵列（CFA：Color Filter Array）到 RGB 图像的去马赛克（demosaic）处理。近似于 HALCON 的 ``cfa_to_rgb``（将单板彩色滤镜阵列图像转换为 RGB 图像）。",
-   "tw": "從拜爾陣列（CFA：Color Filter Array）到 RGB 影像的去馬賽克（demosaic）處理。近似於 HALCON 的 ``cfa_to_rgb``（將單板彩色濾鏡陣列影像轉換為 RGB 影像）。",
-   "ko": "베이어 배열(CFA: Color Filter Array)에서 RGB 이미지로의 디모자이크(demosaic) 처리. HALCON의 ``cfa_to_rgb``(단판 컬러 필터 어레이 이미지를 RGB 이미지로 변환)에 근사한다.",
-   "de": "Demosaicing von einem Bayer-Muster (CFA: Color Filter Array) zu einem RGB-Bild. Näherung an HALCONs ``cfa_to_rgb`` (wandelt ein Einchip-Farbfilterarray-Bild in ein RGB-Bild um).",
-   "hi": "Bayer array (CFA: Color Filter Array) से RGB image में demosaicing। HALCON के ``cfa_to_rgb`` (single-chip color filter array image को RGB image में बदलना) का सन्निकटन।"
+   "fp": "8f9b37591fb5",
+   "en": "Bilinearly demosaic a Bayer frame to RGB.",
+   "zh": "用双线性插值将 Bayer 原始帧转换为 RGB。",
+   "tw": "用雙線性插值將 Bayer 原始影格轉換為 RGB。",
+   "ko": "Bayer 원시 프레임을 쌍선형 보간으로 RGB로 변환한다.",
+   "de": "Demosaikiert Bayer-Rohbilder bilinear zu RGB.",
+   "hi": "Bayer फ़्रेम को bilinear interpolation से RGB में बदलता है।"
   },
   "2d/circularity": {
    "fp": "b8df4cc6d207",
@@ -1535,13 +1535,13 @@
    "hi": "Convexity ``area / convex-hull area`` (1 के जितना करीब, shape उतना convex)। ``skimage. measure.regionprops`` के ``area`` और ``area_convex`` का अनुपात। HALCON के ``convexity`` (Shape factor for the convexity of a region.) के समकक्ष है।"
   },
   "2d/convexity_xld": {
-   "fp": "b103700064a1",
-   "en": "For the largest contour, computes convexity as ``contour area / convex hull area`` (``cv2.convexHull`` + ``cv2.contourArea``). Without cv2 it stops with ``MissingDependencyError`` (until 2026-10-25 it always returned 1.0 = fully convex). Corresponds to HALCON's ``convexity_xld`` (Shape factor for the convexity of contours or polygons.).",
-   "zh": "针对最大的轮廓，计算凸性 ``轮廓面积 / 凸包面积``（``cv2.convexHull`` + ``cv2.contourArea``）。没有 cv2 时以 ``MissingDependencyError`` 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。",
-   "tw": "針對最大的輪廓，計算凸性 ``輪廓面積 / 凸包面積``（``cv2.convexHull`` + ``cv2.contourArea``）。沒有 cv2 時以 ``MissingDependencyError`` 停止（2026-10-25 之前會永遠回傳 1.0 = 完全凸）。相當於 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。",
-   "ko": "가장 큰 윤곽선에 대해 볼록도 ``윤곽선 면적 / 볼록 껍질 면적``을 계산한다(``cv2.convexHull`` + ``cv2.contourArea``). cv2가 없는 환경에서는 ``MissingDependencyError``로 멈춘다(2026-10-25까지는 항상 1.0 = 완전 볼록을 반환했다). HALCON의 ``convexity_xld``(Shape factor for the convexity of contours or polygons.)에 해당.",
-   "de": "Für die größte Kontur wird die Konvexität als ``Konturfläche / Fläche der konvexen Hülle`` berechnet (``cv2.convexHull`` + ``cv2.contourArea``). Ohne cv2 hält der Operator mit ``MissingDependencyError`` an (bis zum 2026-10-25 gab er immer 1,0 = vollständig konvex zurück). Entspricht HALCONs ``convexity_xld`` (Shape factor for the convexity of contours or polygons.).",
-   "hi": "सबसे बड़े contour के लिए convexity ``contour area / convex hull area`` की गणना करता है (``cv2.convexHull`` + ``cv2.contourArea``)। cv2 न हो तो ``MissingDependencyError`` के साथ रुक जाता है (2026-10-25 तक यह हमेशा 1.0 = पूरी तरह convex लौटाता था)। HALCON के ``convexity_xld`` (Shape factor for the convexity of contours or polygons.) के समकक्ष है।"
+   "fp": "655665a2baaa",
+   "en": "Divide the area of the contour with the most points by its convex hull area.",
+   "zh": "用点数最多的轮廓面积除以其凸包面积。",
+   "tw": "用點數最多的輪廓面積除以其凸包面積。",
+   "ko": "점이 가장 많은 윤곽선의 면적을 그 볼록 껍질의 면적으로 나눈다.",
+   "de": "Teilt die Fläche der Kontur mit den meisten Punkten durch die Fläche ihrer konvexen Hülle.",
+   "hi": "सबसे अधिक बिंदुओं वाले कंटूर का क्षेत्रफल उसके convex hull के क्षेत्रफल से भाग दें।"
   },
   "2d/cooc_feature_matrix": {
    "fp": "40921399b10c",
@@ -2833,13 +2833,13 @@
    "hi": "White top-hat (मूल image − opening)। आसपास से ज़्यादा चमकीली छोटी संरचनाओं (spots, पतली रेखाएँ) को ही निकालता है। ``_norm`` से normalise करके लौटाता है, इसलिए परिणाम absolute brightness नहीं बल्कि relative उभार होता है। HALCON के ``gray_tophat`` (Perform a gray value top hat transformation on an image.) के समकक्ष है।"
   },
   "2d/guided_filter": {
-   "fp": "502bb9e3ffb8",
-   "en": "The implementation is identical to ``bilateral_filter`` (``kind: \"bilateral\"``). The true guided filter (edge-preserving smoothing based on a local linear model) is a mathematically different algorithm, but this substitute uses the bilateral filter instead (an approximation to satisfy the similar purpose of edge-preserving smoothing; the resulting values do not match). A stand-in for HALCON's ``guided_filter`` (Guided filtering of an image).",
-   "zh": "实现与``bilateral_filter``完全相同(``kind: \"bilateral\"``)。真正的引导滤波(guided filter,基于局部线性模型的保边平滑)在数学上是不同的算法,但此替代实现以双边滤波代替(为满足相似用途=保边平滑的近似,结果数值并不一致)。是HALCON``guided_filter``(Guided filtering of an image.)的代用。",
-   "tw": "實作與``bilateral_filter``完全相同(``kind: \"bilateral\"``)。真正的引導濾波(guided filter,基於局部線性模型的保邊平滑)在數學上是不同的演算法,但此替代實作以雙邊濾波代替(為滿足相似用途=保邊平滑的近似,結果數值並不一致)。屬於HALCON``guided_filter``(Guided filtering of an image.)的代用。",
-   "ko": "구현은 ``bilateral_filter``와 동일하다(``kind: \"bilateral\"``). 본래의 가이드 필터(guided filter, 국소 선형 모델에 기반한 에지 보존 평활화)는 수학적으로 다른 알고리즘이지만, 이 대체 구현은 양방향 필터로 대신한다(에지 보존 평활화라는 비슷한 용도를 충족하기 위한 근사이며, 결과 수치는 일치하지 않는다). HALCON의 ``guided_filter``(Guided filtering of an image.)의 대역이다.",
-   "de": "Die Implementierung ist identisch mit ``bilateral_filter`` (``kind: \"bilateral\"``). Der echte Guided Filter (kantenerhaltende Glättung basierend auf einem lokalen linearen Modell) ist mathematisch ein anderer Algorithmus, aber dieser Ersatz verwendet stattdessen den Bilateralfilter (eine Annäherung, um den ähnlichen Zweck der kantenerhaltenden Glättung zu erfüllen; die resultierenden Werte stimmen nicht überein). Ein Platzhalter für HALCONs ``guided_filter`` (Guided filtering of an image.).",
-   "hi": "Implementation ``bilateral_filter`` जैसा ही है (``kind: \"bilateral\"``)। मूल guided filter (local linear model पर आधारित edge बचाने वाली smoothing) गणितीय रूप से अलग algorithm है, लेकिन यह विकल्प bilateral filter से काम चलाता है (मिलते-जुलते उपयोग = edge बचाने वाली smoothing को पूरा करने वाला सन्निकटन; परिणाम के मान मेल नहीं खाते)। HALCON के ``guided_filter`` (Guided filtering of an image.) का विकल्प।"
+   "fp": "136bc262d244",
+   "en": "In Fullseye 1.4.x this runs the same bilateral smoothing as bilateral_filter.",
+   "zh": "在 Fullseye 1.4.x 中，此算子执行与 bilateral_filter 相同的双边平滑。",
+   "tw": "在 Fullseye 1.4.x 中，此算子執行與 bilateral_filter 相同的雙邊平滑。",
+   "ko": "Fullseye 1.4.x에서는 bilateral_filter와 같은 양방향 평활화를 실행한다.",
+   "de": "In Fullseye 1.4.x führt dieser Operator denselben Bilateralfilter wie bilateral_filter aus.",
+   "hi": "Fullseye 1.4.x में यह bilateral_filter वाली bilateral smoothing चलाता है।"
   },
   "2d/h_threshold": {
    "fp": "ba288c208fb7",
@@ -2887,13 +2887,13 @@
    "hi": "वृत्त detection के लिए Hough transform। Edge mask पर radius 4 से 19 (3 के अंतराल पर) वाले circle templates से ``skimage.transform.hough_circle`` की गणना करता है और सभी radius पर अधिकतम response को [0,1] में normalise करके लौटाता है। HALCON के ``hough_circle_trans`` (Return the Hough-Transform for circles with a given radius.) के समकक्ष है (HALCON radius स्पष्ट रूप से लेता है, लेकिन यहाँ एक तय range को पूरा आज़माने वाला सन्निकटन है)।"
   },
   "2d/hough_line_trans": {
-   "fp": "5d475563931e",
-   "en": "The Hough transform accumulator for line detection. First creates an edge mask from the Sobel gradient, computes the accumulator space (angle x distance) with ``skimage.transform.hough_line``, normalizes it, then resizes it to the same pixel shape as the input before returning (visualized as an image rather than in the accumulator's own coordinate system). Corresponds to HALCON's ``hough_line_trans`` (Produce the Hough transform for lines within regions.).",
-   "zh": "用于直线检测的 Hough 变换累加器。先由 Sobel 梯度生成边缘掩膜，用 ``skimage.transform.hough_line`` 计算累加器空间（角度×距离），归一化后再缩放到与输入相同的像素形状后返回（以图像的形式可视化，而非累加器本身的坐标系）。相当于 HALCON 的 ``hough_line_trans``（Produce the Hough transform for lines within regions.）。",
-   "tw": "用於直線偵測的 Hough 變換累加器。先由 Sobel 梯度產生邊緣遮罩，用 ``skimage.transform.hough_line`` 計算累加器空間（角度×距離），歸一化後再縮放到與輸入相同的像素形狀後回傳（以影像的形式視覺化，而非累加器本身的座標系）。相當於 HALCON 的 ``hough_line_trans``（Produce the Hough transform for lines within regions.）。",
-   "ko": "직선 검출을 위한 Hough 변환 누산기. 먼저 Sobel 그래디언트로 에지 마스크를 만들고, ``skimage.transform.hough_line``으로 누산기 공간(각도×거리)을 계산한 뒤 정규화하고, 입력과 같은 화소 형태로 리사이즈하여 반환한다(누산기 고유 좌표계가 아니라 이미지로서 시각화하는 형태). HALCON의 ``hough_line_trans``(Produce the Hough transform for lines within regions.)에 해당.",
-   "de": "Der Hough-Transformations-Akkumulator zur Linienerkennung. Erstellt zunächst aus dem Sobel-Gradienten eine Kantenmaske, berechnet den Akkumulatorraum (Winkel x Distanz) mit ``skimage.transform.hough_line``, normiert ihn und skaliert ihn dann auf dieselbe Pixelform wie die Eingabe, bevor er zurückgegeben wird (als Bild visualisiert statt im eigenen Koordinatensystem des Akkumulators). Entspricht HALCONs ``hough_line_trans`` (Produce the Hough transform for lines within regions.).",
-   "hi": "सीधी रेखा detection के लिए Hough transform accumulator। पहले Sobel gradient से edge mask बनाता है, ``skimage.transform.hough_line`` से accumulator space (कोण × दूरी) की गणना करता है, normalise करके इनपुट जैसे ही pixel shape में resize करके लौटाता है (accumulator के अपने coordinate system के बजाय image के रूप में दिखाने वाला रूप)। HALCON के ``hough_line_trans`` (Produce the Hough transform for lines within regions.) के समकक्ष है।"
+   "fp": "68013c72881c",
+   "en": "Visualise line Hough votes from Sobel edges.",
+   "zh": "将 Sobel 边缘的直线 Hough 投票可视化。",
+   "tw": "將 Sobel 邊緣的直線 Hough 投票視覺化。",
+   "ko": "Sobel 에지의 직선 Hough 투표를 시각화한다.",
+   "de": "Visualisiert die Hough-Stimmen für Geraden aus Sobel-Kanten.",
+   "hi": "Sobel किनारों से मिली रेखाओं के Hough वोट दिखाता है।"
   },
   "2d/hx_add_noise_contour": {
    "fp": "ff380eb588a2",

@@ -14,8 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/bilateral_filter.inputs.jpg">bilateral_filter: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*カラー (H,W,3) の入力は載せていない: この op は色チャネルを 3 本目の空間軸として扱う(色を跨ぐ)ため。チャネルごとに分けて呼ぶこと。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>OpenCV のバイラテラルフィルタ(<code style="color:#22d3bf">cv2.bilateralFilter</code>)。近傍画素を空間距離と輝度差の両方で重み付けして平均する、エッジを保ったまま平滑化する定番手法。HALCON の <code style="color:#22d3bf">bilateral_filter</code>（bilateral filtering of an image.）に相当。</p>
-<p><code style="color:#22d3bf">a</code> が空間方向のシグマ(1〜4)を、<code style="color:#22d3bf">b</code> が輝度(色)方向のシグマ(0.05〜0.45) を振る。両方が使われる。cv2 が無い環境では <code style="color:#22d3bf">MissingDependencyError</code>(何を入れればよいかを言う)で止まる —— 別の答えは返さない。</p>
+<p>近傍の空間距離と輝度差で重み付けするバイラテラル平滑化。 / Bilateral smoothing weights neighbours by spatial distance and intensity difference.</p>
+<p>半径 2 の円内で平均し、端の画素を繰り返さずに鏡映する。a は空間シグマ (1〜4)、b は輝度シグマ (0.05〜0.45)。OpenCV が無い場合は Fullseye が倍精度で直接計算し、丸めや輝度重みの近似により差が出る。</p>
+<p>解析ステップでの最大絶対誤差は OpenCV 1.8e-8、Fullseye 1.1e-16。 / On the analytic step the maximum absolute errors were 1.8e-8 with OpenCV and 1.1e-16 with Fullseye.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

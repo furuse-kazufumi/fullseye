@@ -11,9 +11,9 @@
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/convexity_xld.chain.jpg">convexity_xld: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>सबसे बड़े contour के लिए convexity <code style="color:#22d3bf">contour area / convex hull area</code> की गणना करता है (<code style="color:#22d3bf">cv2.convexHull</code> + <code style="color:#22d3bf">cv2.contourArea</code>)। cv2 न हो तो <code style="color:#22d3bf">MissingDependencyError</code> के साथ रुक जाता है (2026-10-25 तक यह हमेशा 1.0 = पूरी तरह convex लौटाता था)। HALCON के <code style="color:#22d3bf">convexity_xld</code> (Shape factor for the convexity of contours or polygons.) के समकक्ष है।</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> का उपयोग नहीं होता।</p>
-<p>खाली कंटूर या बहुत कम बिंदुओं पर चेतावनी के साथ पुराना स्थानापन्न मान लौटता है। घिरा हुआ क्षेत्रफल शून्य होने पर भी चेतावनी मिलती है।</p>
+<p>सबसे अधिक बिंदुओं वाले कंटूर का क्षेत्रफल उसके convex hull के क्षेत्रफल से भाग दें।</p>
+<p>OpenCV के बिना Fullseye double precision में hull और shoelace सूत्र इस्तेमाल करता है। दोनों मार्गों में hull का न्यूनतम क्षेत्रफल 1e-6 px² है। a और b इस्तेमाल नहीं होते। तीन से कम बिंदु या शून्य क्षेत्रफल होने पर चेतावनी के साथ 0 लौटता है।</p>
+<p>विश्लेषणात्मक L आकार पर OpenCV और Fullseye दोनों ने सटीक उत्तलता 0.75 लौटाई।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

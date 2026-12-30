@@ -14,8 +14,9 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/hough_line_trans.inputs.jpg">hough_line_trans: 다른 입력 이미지</a> <span style="color:#8b91a0;font-size:11px">(문서 사이트)</span></p>
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
-<p>직선 검출을 위한 Hough 변환 누산기. 먼저 Sobel 그래디언트로 에지 마스크를 만들고, <code style="color:#22d3bf">skimage.transform.hough_line</code>으로 누산기 공간(각도×거리)을 계산한 뒤 정규화하고, 입력과 같은 화소 형태로 리사이즈하여 반환한다(누산기 고유 좌표계가 아니라 이미지로서 시각화하는 형태). HALCON의 <code style="color:#22d3bf">hough_line_trans</code>(Produce the Hough transform for lines within regions.)에 해당.</p>
-<p><code style="color:#22d3bf">a</code>가 에지 추출의 임계값(0.2~0.6)을 바꾼다. <code style="color:#22d3bf">b</code>는 사용하지 않는다. 반경·각도 분해능은 skimage의 기본값으로 고정되어 있다.</p>
+<p>Sobel 에지의 직선 Hough 투표를 시각화한다.</p>
+<p>a는 에지 임계값 (0.2–0.6)을 설정한다. b는 사용하지 않는다. 열은 법선 각도, 행은 부호 있는 거리이다. 최댓값으로 정규화한 투표를 입력 크기로 쌍선형 보간한다. 출력 화소는 표시용이다. OpenCV나 scikit-image가 없으면 Fullseye가 투표와 크기 조정을 한다. 반 화소 거리 근처에서 반올림으로 투표 빈이 달라질 수 있다.</p>
+<p>해석적 계단 영상의 법선 각도 0 및 -π/2 열에서 최대 절대 오차는 기존 경로 0, Fullseye 3.5e-18이었다.</p>
 <p><b>아무것도 찍히지 않은 프레임(실측)</b>: 밝기가 균일한 이미지를 넣으면 <b>밝기와 무관하게 결과가 비어 있다(모든 화소가 배경 0)</b>. 순백이든 순흑이든 같으며, 밝기 자체로는 아무것도 검출하지 않는다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
