@@ -400,3 +400,20 @@ def test_registered_blob_count_fixture_respects_the_wrapper_signature():
         assert not record["selectable"] and len(set(record["counts"])) == 2
         results.append(target.fn(*args, **kw))
     assert results == [2., 3.]
+
+
+def test_only_the_release_of_a_template_is_left_out():
+    """The version field may change with a release; any other field is still a changed answer. / 除くのは版の欄だけ。"""
+    import numpy as np
+
+    from matching import create_ncc_model as make
+
+    model = make(np.random.default_rng(0).random((9, 9)))
+    seen = conv_answers._sample_value(make, model)
+    assert seen["version"] == ("release version", "builtins.str") and len(seen) == len(model) >= 10
+    assert conv_answers._sample_value(make, {**model, "version": "9.9.9"})["version"] == seen["version"]
+    for key in model.keys() - {"version"}:
+        changed = conv_answers._sample_value(make, {**model, key: "another"})
+        assert changed[key] == "another" and seen[key] is model[key], key
+    assert conv_answers._sample_value(make, {**model, "version": "no release"})["version"] == "no release"
+    assert conv_answers._sample_value(make, {"version": "1.4.1", "area": 3}) == {"version": "1.4.1", "area": 3}

@@ -44,6 +44,10 @@ _RELEASE_SHAPES = {
 }
 
 
+#: The fields that tell the result of ``create_ncc_model`` from any other dict. / 型板の辞書だけが持つ欄。
+_TEMPLATE_FIELDS = {"template", "t0n", "norm", "template_scale", "template_scale_exp", "version"}
+
+
 class OfflineBoundary(PermissionError):
     """比較用の作業領域外の入出力を拒む。Refuse IO outside the comparison workspace."""
 
@@ -150,6 +154,11 @@ def _sample_value(fn, result):
     shape = _RELEASE_SHAPES.get((getattr(fn, "__module__", ""), name))
     if shape and type(result) is str and shape.fullmatch(result):
         return ("release version", type_name(result))
+    # 型板は作った版を記録する。その欄だけを除き、ほかの欄は比べる。
+    # A template records the release that made it. Only that field is left out; the others are compared.
+    if type(result) is dict and _TEMPLATE_FIELDS <= result.keys() and type(result["version"]) is str \
+            and _VERSION_SHAPE.fullmatch(result["version"]):
+        return {**result, "version": ("release version", type_name(result["version"]))}
     # 実測時間には決定値がない。値の型とフィールドの存在は比較する。
     # Keep the fields and their types for documented per-run wall-clock measurements.
     if name == "inspection_dataset" and isinstance(result, list):
