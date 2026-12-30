@@ -11,7 +11,7 @@ Generated from `cargo metadata --locked`.
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
 | either | 1.19.0 | MIT OR Apache-2.0 |
 | fullseye_kernels | 1.3.5 | Apache-2.0 |
-| fullseye_native | 1.4.1 | Apache-2.0 |
+| fullseye_native | 1.4.2 | Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
 | libc | 0.2.191 | MIT OR Apache-2.0 |
 | matrixmultiply | 0.3.11 | MIT/Apache-2.0 |
