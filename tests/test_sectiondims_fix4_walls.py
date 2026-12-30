@@ -94,6 +94,8 @@ def test_sharp_burr_on_a_sheet_end_corner_has_zero_infimum(noise):
     assert result["min_at"][0] == pytest.approx(tip)
     assert result["min_at"][1] == pytest.approx(tip)
     assert result["max_mm"] == pytest.approx(t)
+    assert result["burrs"][0]["kind"] == "corner"
+    assert result["min_without_burr_mm"] == pytest.approx(t)
 
 
 def test_four_point_island_covers_circle_diameter_without_declared_noise():
@@ -123,3 +125,67 @@ def test_round_island_does_not_widen_a_separately_resolved_frame_minimum():
     assert abs(result["min_mm"]-t) <= half
     assert half == pytest.approx(frame["uncertainty"]["min_mm"])
     assert abs(result["max_mm"]-2*radius) <= result["uncertainty"]["max_mm"]
+
+
+@pytest.mark.parametrize("declared", [False, True])
+def test_round_end_sag_is_independent_of_point_noise(declared):
+    """A semicircular end has the plate diameter throughout. / 半円端部の直径は板厚に等しい。"""
+    r, run, sigma = 1.2, 10., 1e-6
+    x = np.linspace(0., run, 21)
+    a = np.linspace(-np.pi/2, np.pi/2, 49)[1:-1]
+    ring = np.vstack([np.c_[x, np.full_like(x, -r)], np.c_[run+r*np.cos(a), r*np.sin(a)],
+                      np.c_[x[::-1], np.full_like(x, r)]])
+    ring += np.random.default_rng(16).normal(0., sigma, ring.shape)
+    out = fs.section_wall_thickness([ring], **({"noise_mm": sigma} if declared else {}))
+    for key in ("min_mm", "max_mm"):
+        assert abs(out[key]-2*r) <= out["uncertainty"][key] < .03
+
+
+@pytest.mark.parametrize("declared_chord", [False, True])
+def test_coarse_round_outer_boundary_and_hole_both_contribute(declared_chord):
+    """Eccentric circular bounds have analytic extrema. / 偏心円環では肉厚の極値が解析的に求まる。"""
+    sigma, gap, eccentricity = 1e-6, 1.6, .13
+    a = np.arange(8)*np.pi/4
+    outer = 4.4*np.c_[np.cos(a), np.sin(a)]
+    hole = (4.4-gap)*np.c_[np.cos(a+.28), np.sin(a+.28)]+[eccentricity, 0.]
+    rng = np.random.default_rng(18)
+    rings = [ring+rng.normal(0., sigma, ring.shape) for ring in (outer, hole)]
+    kwargs = {"chord_error_mm": 4.4*(1-math.cos(np.pi/8))} if declared_chord else {}
+    out = fs.section_wall_thickness(rings, noise_mm=sigma, **kwargs)
+    for key, expected in (("min_mm", gap-eccentricity), ("max_mm", gap+eccentricity)):
+        assert abs(out[key]-expected) <= out["uncertainty"][key]
+
+
+def test_ambiguous_circular_span_names_the_chord_input():
+    """The points occupy less than half the circle. / 点列が円周の半分未満しか覆わない。"""
+    a = np.linspace(-1.1, 1.1, 7)
+    ring = 4.*np.c_[np.cos(a), np.sin(a)]
+    with pytest.raises(ValueError, match="circular gap.*chord_error_mm"):
+        fs.section_wall_thickness([ring], noise_mm=0.)
+    out = fs.section_wall_thickness([ring], noise_mm=0., chord_error_mm=.01)
+    assert out["max_mm"] > 2.
+
+
+def test_near_corner_sample_on_a_taper_does_not_imply_a_burr():
+    """A short sample gap on a straight flank leaves a positive bound. / 平坦面の短い標本間隔でも板厚下限は正。"""
+    run, narrow, slope, sigma = 14., 2.6, math.radians(1.2), .027
+    wide = narrow+2*run*math.tan(slope)
+    ring = _sample_polygon([[0, -narrow/2], [run, -wide/2], [run, wide/2], [0, narrow/2]], .82)
+    ring = np.insert(ring, 1, ring[0]+.08*(ring[1]-ring[0]), axis=0)
+    ring += np.random.default_rng(27).normal(0., sigma, ring.shape)
+    out = fs.section_wall_thickness([ring], noise_mm=sigma)
+    expected = narrow*math.cos(slope)/(1-math.sin(slope))
+    assert abs(out["min_mm"]-expected) <= out["uncertainty"]["min_mm"] < expected/3
+    assert out["burrs"] == []
+
+
+def test_unresolved_corner_burr_has_a_separate_plate_interval():
+    """A blurred burr tip does not erase the supporting thickness. / 解像しないバリでも母材の板厚を測る。"""
+    w, t, sigma = 12., 2., .015
+    ring = _sample_polygon([[0., 0.], [w, 0.], [w, t-.03], [w+.05, t+.10], [w-.03, t], [0., t]], .57)
+    ring += np.random.default_rng(24).normal(0., sigma, ring.shape)
+    out = fs.section_wall_thickness([ring], noise_mm=sigma)
+    u = out["uncertainty"]
+    assert out["burrs"][0]["kind"] == "possible_corner"
+    assert abs(out["min_with_burr_mm"]) <= u["min_with_burr_mm"]
+    assert abs(out["min_without_burr_mm"]-t) <= u["min_without_burr_mm"] < t/2

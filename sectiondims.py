@@ -478,7 +478,7 @@ def _wall_corners(outline, section, material_left):
             corners[j] = point, (bend[j] > 0) == material_left
             position_u = max(position_u, half)
     if not corners:
-        return None, 0., unresolved
+        return None, 0., unresolved, []
 
     def profile(which):
         output = []
@@ -489,19 +489,22 @@ def _wall_corners(outline, section, material_left):
         ring = _collinear(np.asarray(output))
         return ring if material_left else ring[::-1]
 
-    return [profile(None), profile(False), profile(True)], position_u, unresolved
+    covered = [(p[j], p[(j+1) % len(p)]) for j in corners]
+    return [profile(None), profile(False), profile(True)], position_u, unresolved, covered
 
 
 def _corner_limits(section, part, ids, angle, op, limits, bounds):
     """Measure the chords, reconstructed corners and both envelopes. / 弦・復元した角・上下輪郭を測る。"""
     options = []
     weak = []
+    covered = []
     movement = 0.
     for i, ring in zip(ids, part):
         option = _wall_corners(section.rings[i], section, section.ccw[i] != section.hole[i])
-        profiles, half, unresolved = (None, 0., []) if option is None else option
+        profiles, half, unresolved, chords = (None, 0., [], []) if option is None else option
         options.append([ring]*3 if profiles is None else profiles)
         weak.extend(unresolved)
+        covered.append(chords)
         movement = max(movement, half)
     values = [limits]
     numeric = [bounds]
@@ -535,30 +538,47 @@ def _corner_limits(section, part, ids, angle, op, limits, bounds):
                          "Sample both adjoining flats")
     spread = np.max(np.abs([[v[0]-q[0] for v, q in zip(pair, chosen)] for pair in values]), axis=0)
     angular = max(math.sin(angle/2)**2, _EPS)
-    return chosen, np.max(numeric, axis=0), spread+2*movement/angular
+    return chosen, np.max(numeric, axis=0), spread+2*movement/angular, covered
 
 
-def _chord_sag(ring, *, paired=False, continuous=False):
+def _chord_sag(ring, *, paired=False, continuous=False, min_cos=_EPS, point_u=0., covered=None):
     """Estimate sag from nearby arc chords. / 近傍の円弧の弦から矢高を推定する。"""
     edge = np.roll(ring, -1, axis=0)-ring
     prev = np.roll(edge, 1, axis=0)
     length = _norm(edge)
     prior = np.roll(length, 1)
     bend = _cross(prev, edge)
-    smooth = np.sum(prev*edge, axis=1) > _EPS*prior*length
+    smooth = np.sum(prev*edge, axis=1) > min_cos*prior*length
     comparable = np.maximum(prior, length) <= 2*np.minimum(prior, length)
-    curvature = np.where(smooth & comparable, 2*np.abs(bend)/(prior*length*_norm(prev+edge)), 0.)
+    span = _norm(prev+edge)
+    delta = 2*point_u
+    if point_u:
+        # 三点の外接円に使う外積と辺長を点ごとの誤差幅で囲む。
+        # Bound the cross product and lengths of each three-point circumcircle.
+        curved = smooth & comparable & (np.abs(bend) > _EPS*prior*length)
+        lower = np.maximum(prior-delta, 0.)*np.maximum(length-delta, 0.)*np.maximum(span-delta, 0.)
+        upper = 2*(np.abs(bend)+delta*(prior+length+delta))
+        curvature = np.where(curved, np.divide(upper, lower, out=np.full_like(lower, np.inf), where=lower > 0), 0.)
+    else:
+        curvature = np.where(smooth & comparable, 2*np.abs(bend)/(prior*length*span), 0.)
     other = np.roll(curvature, -1)
     k = np.maximum(curvature, other)
     if continuous:
         k = np.where((curvature > 0) & (other > 0) & (bend*np.roll(bend, -1) > 0), k, 0.)
-    sag = k*length**2/(4*(1+np.sqrt(np.maximum(0, 1-(k*length/2)**2))))
+    half = (length+delta)/2
+    if point_u:
+        ratio = np.minimum(1., k*half)
+        sag = half*ratio/(1+np.sqrt(1-ratio**2))
+    else:
+        sag = k*length**2/(4*(1+np.sqrt(np.maximum(0, 1-(k*length/2)**2))))
     if paired:
         # 一本の短い弦で切られた直角の丸み / A quarter fillet cut by a single short chord.
         following = np.roll(length, -1)
         orthogonal = np.abs(np.sum(prev*np.roll(edge, -1, axis=0), axis=1)) <= .04*prior*following
         trans = (length < .65*np.minimum(prior, following)) & orthogonal
-        sag = np.maximum(sag, np.where(trans, .5*length*math.tan(math.pi/8), 0.))
+        sag = np.maximum(sag, np.where(trans, half*math.tan(math.pi/8), 0.))
+    if covered is not None:
+        sag[covered] = 0.
     return float(sag.max())
 
 
@@ -570,12 +590,60 @@ def _round_wall_sag(ring, section, *, island=False):
     offset = ring-_circle_centre(ring)
     radius = _norm(offset)
     following = np.roll(offset, -1, axis=0)
-    if radius.min() <= section.point_u or np.ptp(radius) > 2*section.point_u:
+    lo, hi = float(radius.min()), float(radius.max())
+    if lo <= section.point_u or hi-lo > 4*section.point_u:
         return 0.
-    if np.any(_cross(offset, following) <= 0.):
+    cross = _cross(offset, following)
+    if np.any((cross <= 0.) & (np.sum(offset*following, axis=1) < 0.)):
+        return None
+    if np.any(cross <= 0.):
         return 0.
-    angle = np.arctan2(_cross(offset, following), np.sum(offset*following, axis=1)).max()
-    return float(2*radius.max()*math.sin(angle/4)**2)
+    edge = following-offset
+    length = _norm(edge)
+    support = float(np.min(cross/length))
+    point = section.point_u
+    # 対向する支持点の距離二乗の差から、円の中心と半径の移動幅を囲む。
+    # Opposite support points bound centre motion by their difference in squared distances.
+    half_chord = float(length.max()/2+point)
+    if support <= point:
+        return half_chord
+    shift = ((hi-lo)*(hi+lo)/4 + point*(hi+point))/(support-point)
+    radius_low = lo-shift-point
+    if radius_low <= half_chord:
+        # 小円弧の矢高は半径と弦の半分のいずれも超えない。
+        # A minor arc's sag cannot exceed its half chord, even if its radius is unresolved.
+        return half_chord
+    return half_chord**2/(radius_low+math.sqrt(radius_low**2-half_chord**2))
+
+
+def _wall_curve_sags(section, ids, part, corner_chords):
+    """Bound sampled curvature on each material and void boundary. / 材料と空隙の各輪郭で曲率を囲む。"""
+    sag = round_sag = 0.
+    for j, outline, chords in zip(ids, part, corner_chords):
+        _check_budget()
+        raw = section.rings[j]
+        if not section.ccw[j]:
+            raw = raw[::-1]
+        circular = _round_wall_sag(raw, section, island=section.parent[j] >= 0 and not section.hole[j])
+        # 円弧と隣接する平坦部は、雑音を抑えた弦列から判定する。
+        # Identify partial arcs and their adjacent flats on the noise-reduced chords.
+        if circular is None and not section.chord:
+            raise ValueError("section_wall_thickness: cannot bound a circular gap of half a turn or more. "
+                             "Supply chord_error_mm or sample the gap more finely")
+        # 復元した角の弦は既に包絡線に含まれる。 / The corner envelopes already include their chords.
+        following = np.roll(outline, -1, axis=0)
+        covered = np.zeros(len(outline), dtype=bool)
+        for a, b in chords:
+            if section.ccw[j] == section.hole[j]:
+                a, b = b, a
+            covered |= (_norm(outline-a) <= section.point_u) & (_norm(following-b) <= section.point_u)
+        paired = len(part) > 1
+        bound = circular or _chord_sag(outline, paired=paired, continuous=not paired, min_cos=.25,
+                                      point_u=section.point_u+section.sigma, covered=covered)
+        sag = max(sag, bound)
+        if j == ids[0]:
+            round_sag = bound if len(part) == 1 else 0.
+    return sag, round_sag
 
 
 def _wall_burrs(ring, section, angle):
@@ -615,7 +683,7 @@ def _wall_burrs(ring, section, angle):
     return ring[keep], found
 
 
-def _wall_tip_can_change_minimum(ring, angle, section):
+def _wall_tip_can_change_minimum(ring, angle, section, *, supported_flats=False):
     """Check for a narrow protrusion with unresolved flank directions. / 側面の向きが不確かな細い突起を調べる。"""
     edge = np.roll(ring, -1, axis=0)-ring
     length = _norm(edge)
@@ -632,9 +700,13 @@ def _wall_tip_can_change_minimum(ring, angle, section):
     adjoining = np.minimum(np.roll(length, 2), np.roll(length, -1))
     # 角にあるバリには同一直線上の根元がない。
     # A tip on a corner can have short sides without a collinear base.
-    if np.any(toward & ((short < adjoining/2) | ((turn >= angle) & (shortest < adjoining/2)))):
+    # 平坦部の角に近い点が一つだけあっても、突起の両側を観測したことにはならない。
+    # One sample close to the corner of supported flats does not establish two burr flanks.
+    if np.any(toward & (short < adjoining/2)):
         return True
-    if section.sigma:
+    if not supported_flats and np.any((turn >= angle) & (shortest < adjoining/2)):
+        return True
+    if section.sigma and not supported_flats:
         # 局所的に密な標本では、雑音で狭いバリの両側を入れ替えられる。
         # A localized cluster of near-coincident samples can hide both sides of a narrow burr.
         gap = np.minimum(np.roll(length, 2), np.roll(length, -2))
@@ -657,6 +729,45 @@ def _wall_tip_can_change_minimum(ring, angle, section):
                   & (height < .1*length.sum())):
             return True
     return False
+
+
+def _wall_corner_burr(ring, section, angle):
+    """Extend the supported sides across a local corner burr. / 支持された面を角のバリの下まで延長する。"""
+    if len(ring) < 6:
+        return None
+    edge = np.roll(ring, -1, axis=0)-ring
+    length = _norm(edge)
+    axis = edge/length[:, None]
+    swing = np.arcsin(np.minimum(1., 2*section.point_u/length))
+    flank = np.minimum(np.roll(length, 2), np.roll(length, -1))
+    turn = np.arctan2(_cross(np.roll(axis, 1, axis=0), axis), np.sum(np.roll(axis, 1, axis=0)*axis, axis=1))
+    longer = np.maximum(length, np.roll(length, 1))
+    # 雑音幅の中では、バリの先端が角の内側へ移って見える場合もある。
+    # A tip can appear inside the corner when both flanks are within the point band.
+    unresolvable = longer <= 2*section.point_u
+    opposed = (turn > 0) & (turn+swing+np.roll(swing, 1) >= angle)
+    for i in np.flatnonzero((longer < .8*flank) & (opposed | unresolvable)):
+        _check_budget()
+        a, tip, b = ring[np.arange(i-1, i+2) % len(ring)]
+        u, v = axis[(i-2) % len(ring)], axis[(i+1) % len(ring)]
+        det = float(_cross(u, v))
+        if det < .5:
+            continue
+        corner = _intersection(a, u, b, v)
+        reach = np.array([(corner-a) @ u, (b-corner) @ v])
+        if reach.min() < -section.point_u or reach.max() > flank[i]/2:
+            continue
+        outside = -np.array([_cross(u, tip-a), _cross(v, tip-b)])
+        if outside.min() < -section.point_u or (outside.max() <= section.rounding and not unresolvable[i]):
+            continue
+        remaining = ring[(i+np.arange(2, len(ring)-1)) % len(ring)]
+        clean, ids = _cycle_simplify(np.vstack([corner, remaining]), max(2*section.point_u, 32*section.rounding))
+        plate = clean[ids]
+        sides = np.roll(plate, -1, axis=0)-plate
+        if len(plate) == 4 and np.all(_cross(np.roll(sides, 1, axis=0), sides) > 0):
+            if _wall_sharp_tip(plate, angle) is None:
+                return plate, tip, float(_norm(tip-corner)), bool(outside.min() > 2*section.point_u)
+    return None
 
 
 def _wall_sharp_tip(ring, angle):
@@ -684,9 +795,10 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     ``dimension`` distinguishes wall thickness around a void or along a resolved
     sheet from the width of a solid shape. A resolved bend measures thickness
     from paired tangent faces, including when the samples miss part of an arc.
-    ``burrs`` locates small outward projections between flat
-    spans. When detected, ``min_with_burr_mm`` and ``min_without_burr_mm`` give
-    the measured minimum and the minimum after continuing the adjoining flat.
+    ``burrs`` locates small outward projections on or between supported flats.
+    A corner entry has ``kind`` equal to ``corner`` or ``possible_corner``.
+    ``min_with_burr_mm`` includes the tip and ``min_without_burr_mm`` is the
+    separate minimum after extending the supported flats underneath it.
     A sharp material corner with opposed flanks has a zero infimum at its
     tip, including a burr at the corner of a sheet end.
 
@@ -700,8 +812,11 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     estimate noise requires a declaration. ``chord_error_mm`` is a maximum sag
     per boundary for mesh cuts. At a missed corner the adjacent flats bound the
     location of the sharp and the result covers the chord and material envelopes.
-    Inferred chord sag on a round island contributes to the interval of that
-    component before the extrema are combined. The minimum interval can extend
+    The point noise and chord sag contribute separately. The interval includes
+    sag inferred from supported minor arcs on outer boundaries, holes, islands,
+    and rounded ends. Bounds are applied to each component before combining
+    extrema. Supply ``chord_error_mm`` if the arc span cannot be resolved or the
+    samples cannot support the minor arc model. The minimum interval can extend
     to zero when the flanks of a possible burr are unresolved.
     Wide clipped corners require samples on both adjoining flats. An uncertain
     corner that supports a minimum or maximum contact raises ``ValueError``.
@@ -716,8 +831,10 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     雑音を推定できない場合は値の指定が必要。未観測の角は両側の平面を交差させ、誤差幅に弦と角の範囲を含める。
     解像できる曲げ板の肉厚は、円弧の点が欠けても対向する接線連続面から求める。
     厚さは対向する壁に接する内接円の直径で、テーパー壁や枠の角では中心線に垂直な距離と異なる。
-    平坦部のバリは位置と高さを返し、除去前後の最小値を示す。端の角のバリも含め、鋭角で対向面があれば先端の下限はゼロ。
-    円形の島では成分ごとの誤差幅に弦の矢高を含めてから全体の極値を求める。
+    平坦部や角のバリは位置と高さを返す。角のバリの ``kind`` は ``corner`` または ``possible_corner``。
+    バリを含む最小値と、周囲の平面を延長したバリを除く最小値を別に返す。鋭角で対向面があれば先端の下限はゼロ。
+    点雑音と、外周・穴・島・丸い端部の円弧から得た弦の矢高を、成分ごとの誤差幅に別々に含める。
+    円弧の間隔を解像できない場合や小円弧の仮定が使えない場合は ``chord_error_mm`` を指定する。
     バリの側面が解像しない場合は最小値の下限にゼロを含める。
     長く欠けた角の推定には隣接する両方の平面の標本が必要。最小・最大の接点を支える角が未確定なら
     ``ValueError``。対向面や輪の包含関係が変わる場合は測れない。探索時間は最大 5 秒。未観測の形状は測れない。
@@ -745,10 +862,11 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     for i in np.flatnonzero(~section.hole):
         ids = [i, *np.flatnonzero(section.parent == i)]
         part = [model[j] for j in ids]
-        sag = island_sag = 0.
+        sag = round_sag = 0.
         clean_part = []
         has_burr = False
         for j, outline in zip(ids, part):
+            raw = section.rings[j] if section.ccw[j] != section.hole[j] else section.rings[j][::-1]
             tip = _wall_sharp_tip(outline, angle)
             if tip is not None:
                 if section.sigma:
@@ -756,6 +874,15 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
                 else:
                     sharp_tip = tip
             cleaned, defects = _wall_burrs(outline, section, angle)
+            plate_outline = len(part) == 1 and section.parent[j] < 0
+            corner_burr = _wall_corner_burr(raw, section, angle) if plate_outline and not defects else None
+            if corner_burr is not None:
+                cleaned, where, height, resolved = corner_burr
+                has_burr = True
+                burrs.append({"ring": int(j), "kind": "corner" if resolved else "possible_corner",
+                              "at_mm": section.xy(where), "height_mm": section.mm(height),
+                              "height_uncertainty_mm": section.mm(4*section.point_u)})
+                possible_tip |= bool(section.sigma)
             clean_part.append(cleaned)
             for where, height, sharp in defects:
                 has_burr = True
@@ -765,31 +892,23 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
                     sharp_tip = sharp[0]
             possible_tip |= bool(defects) and bool(section.sigma)
             if not defects and section.sigma:
-                raw = section.rings[j]
-                raw = raw if section.ccw[j] != section.hole[j] else raw[::-1]
+                flats = len(outline) == 4 and tip is None
                 possible_tip |= (_wall_tip_can_change_minimum(outline, angle, section)
-                                 or _wall_tip_can_change_minimum(raw, angle, section))
+                                 or _wall_tip_can_change_minimum(raw, angle, section, supported_flats=flats))
         sheet = _bend_wall(section, section.rings[i], part[0]) if len(part) == 1 and not has_burr else None
         all_walls &= len(part) > 1 or sheet is not None
         if sheet is None:
             limits, bounds, count, valid = _wall_extrema(part, angle)
             if not valid:
                 raise ValueError(f"{op}: a part has no resolved opposite wall. Sample both faces or lower opposite_deg")
-            if len(part) == 1:
-                island = section.parent[i] >= 0
-                raw = section.rings[i] if section.ccw[i] else section.rings[i][::-1]
-                island_sag = max(island_sag, _round_wall_sag(part[0], section, island=island))
-                if island:
-                    island_sag = max(island_sag, _round_wall_sag(raw, section, island=True))
-                    island_sag = max(island_sag, _chord_sag(part[0], continuous=True))
-            if not section.sigma:
-                sag = max(_chord_sag(r, paired=len(part) > 1, continuous=len(part) == 1) for r in part)
+            corner_chords = [[] for _ in part]
             if sum(map(len, part)) < 1024:
-                limits, bounds, corners_u = _corner_limits(section, part, ids, angle, op, limits, bounds)
+                limits, bounds, corners_u, corner_chords = _corner_limits(section, part, ids, angle, op, limits, bounds)
                 corner_allowance = np.maximum(corner_allowance, corners_u)
+            sag, round_sag = _wall_curve_sags(section, ids, part, corner_chords)
         else:
             limits, bounds, count, valid = sheet
-        component_extrema.append((limits[0][0], limits[1][0], sag, island_sag))
+        component_extrema.append((limits[0][0], limits[1][0], sag, round_sag))
         numerical = np.maximum(numerical, bounds)
         if has_burr:
             try:
@@ -813,8 +932,8 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
         if limits[1][0] > high[0]:
             high = limits[1]
     angular = max(math.sin(angle/2)**2, _EPS)
-    # 円形島の同じ輪上の二接点には、対向二壁より大きな弦誤差が伝わる。
-    # Two contacts on one round island amplify the sag more than opposite walls do.
+    # 同じ湾曲輪郭にある二接点には、対向二壁より大きな弦誤差が伝わる。
+    # Two contacts on one rounded outline amplify the sag more than opposite walls do.
     boundary = (2*(section.chord+section.quantization)+128*section.rounding)/angular
     noise = (section.sigma/angular)*np.array([7.4, 4.8] if section.source == "declared" else [8., 5.4])
     errors = boundary+noise+numerical+corner_allowance
@@ -824,13 +943,14 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
     minima, maxima, sags, round_sags = np.asarray(component_extrema).T
     sag_u = np.maximum(sags, section.chord)/angular
     chord_u = section.chord/angular
-    if not unresolved_tip and sharp_tip is None and np.any(minima <= errors[0]+2*(sag_u-chord_u)):
+    if not unresolved_tip and sharp_tip is None and np.any(minima <= errors[0]):
         raise ValueError(f"{op}: the thinnest wall is within uncertainty. Improve point accuracy or use a finer CAD mesh")
-    # 島の矢高はその成分の極値だけに加え、全成分の区間から全体の極値を囲む。
+    # 矢高はその成分の極値だけに加え、全成分の区間から全体の極値を囲む。
     # Propagate round sag on its own component before combining the extrema intervals.
     round_u = 2*(np.maximum(sag_u, round_sags/max(2*math.sin(angle/4)**2, _EPS))-chord_u)
     errors[0] += max(minima.min()-(minima-round_u).min(), (minima+round_u).min()-minima.min())
     errors[1] += max(maxima.max()-(maxima-round_u).max(), (maxima+round_u).max()-maxima.max())
+    clean_error = errors[0]+clean_numeric+4*section.point_u/angular
     if unresolved_tip:
         # 細い突起の先端と、その形が解像しない場合の壁の両方を含める。
         # Include both a vanishing tip disk and the wall if that tip is unresolved.
@@ -849,7 +969,7 @@ def section_wall_thickness(rings, *, opposite_deg: float = 120.0, step_mm: float
         result["min_with_burr_mm"] = result["min_mm"]
         result["min_without_burr_mm"] = section.mm(clean_min)
         result["uncertainty"]["min_with_burr_mm"] = result["uncertainty"]["min_mm"]
-        result["uncertainty"]["min_without_burr_mm"] = section.mm(errors[0]+clean_numeric+4*section.point_u/angular)
+        result["uncertainty"]["min_without_burr_mm"] = section.mm(clean_error)
     return result
 
 
