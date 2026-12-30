@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>灰度形态学闭运算（closing，OpenCV 实现）。先膨胀后腐蚀，填补比结构元素更小的暗孔与缝隙（与 cv_open 的效果相反）。</p>
 <p>相当于 HALCON 的 <code style="color:#22d3bf">gray_closing</code>(Perform a gray value closing on an image.)。实现为 <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_CLOSE, se)</code>(椭圆形结构元素，尺寸与 cv_open 相同，为 <code style="color:#22d3bf">3+2*int(a*3)</code>) —— a 将结构元素尺寸在 3~9 之间调节。b 未使用。</p>
+<p>没有 OpenCV 时仍使用同一栅格椭圆，每行半宽舍入到最近的整数。每次腐蚀或膨胀仅在图像内取极值。多个像素并列时返回相同的值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

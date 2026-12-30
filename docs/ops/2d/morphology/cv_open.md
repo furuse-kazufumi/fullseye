@@ -41,6 +41,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 HALCON の `gray_opening`(Perform a gray value opening on an image.)に相当。実装は ``cv2.morphologyEx(v, MORPH_OPEN, se)``、楕円形の構造要素 se は``getStructuringElement(MORPH_ELLIPSE, (k,k))``、``k=3+2*int(a*3)`` —— a は構造要素のサイズを 3〜9 に振る。b は未使用。
 
+OpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_morphology ファミリ ガイド](../guides/gallery2d_morphology.md)

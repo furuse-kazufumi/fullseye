@@ -32,23 +32,13 @@ OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 _CV_ONLY_ALTERNATIVES = {
     "cv_adaptive_gauss": "adaptive_gauss_thresh",
     "cv_bilateral": "bilateral_filter",
-    "cv_blackhat": "gray_bothat",
-    "cv_canny": "canny",
     "cv_clahe": "clahe",
-    "cv_close": "gray_closing_shape",
-    "cv_corner_harris": "points_harris_binomial",
-    "cv_dilate": "gray_dilation_shape",
-    "cv_dist": "dist_transform_abs",
-    "cv_erode": "gray_erosion_shape",
     "cv_good_features": "harris_corners",
-    "cv_gradient": "morph_grad",
     "cv_hough_circles": "hough_circle_trans",
     "cv_hough_lines": "hough_line_trans",
     "cv_min_eigen": "corner_response",
     "cv_nlmeans": "bilateral_filter",
-    "cv_open": "gray_opening_shape",
     "cv_precorner": "corner_response",
-    "cv_tophat": "gray_tophat",
     "xcv2_fast_count": "fast_corners",
     "xcv2_meanshift": "statistical_region_merging",
     "xcv2_warp_logpolar": "tf_log_polar",
@@ -698,7 +688,7 @@ DOCS: dict[str, str] = {
         "HALCON の `gray_opening`(Perform a gray value opening on an image.)に"
         "相当。実装は ``cv2.morphologyEx(v, MORPH_OPEN, se)``、楕円形の構造要素 se は"
         "``getStructuringElement(MORPH_ELLIPSE, (k,k))``、``k=3+2*int(a*3)`` —— a は"
-        "構造要素のサイズを 3〜9 に振る。b は未使用。"
+        "構造要素のサイズを 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_close": (
         "グレー値モルフォロジー閉処理(closing、OpenCV 実装)。膨張してから収縮"
@@ -706,7 +696,7 @@ DOCS: dict[str, str] = {
         "HALCON の `gray_closing`(Perform a gray value closing on an image.)に"
         "相当。実装は ``cv2.morphologyEx(v, MORPH_CLOSE, se)``(楕円形構造要素、"
         "サイズは cv_open と同じ ``3+2*int(a*3)``)—— a は構造要素サイズを 3〜9 に"
-        "振る。b は未使用。"
+        "振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_tophat": (
         "トップハット変換(top-hat、OpenCV 実装)。「元画像 − 開処理結果」を計算し、"
@@ -714,7 +704,7 @@ DOCS: dict[str, str] = {
         "HALCON の `gray_tophat`(Perform a gray value top hat transformation on an "
         "image.)に相当。実装は ``cv2.morphologyEx(v, MORPH_TOPHAT, se)`` を正規化"
         "したもの、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを "
-        "3〜9 に振る。b は未使用。"
+        "3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_gradient": (
         "モルフォロジー勾配(OpenCV 実装)。「膨張結果 − 収縮結果」で、領域の輪郭"
@@ -724,7 +714,7 @@ DOCS: dict[str, str] = {
         "rectangle.)に相当(近似。矩形窓内の最大-最小レンジを取る点は同じ発想)。"
         "実装は ``cv2.morphologyEx(v, MORPH_GRADIENT, se)`` を正規化したもの、se は"
         "楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は"
-        "未使用。"
+        "未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_otsu": (
         "大津の判別分析法による大域しきい値二値化(OpenCV 実装)。sk_otsu と同じ"
@@ -763,8 +753,11 @@ DOCS: dict[str, str] = {
         "``cv2.Canny(_u8(v), threshold1=int(50+100*a), threshold2=int(100+150*b))`` "
         "の結果を真偽値化したもの —— a は下側しきい値(弱いエッジの採用ライン)を "
         "50〜150 に、b は上側しきい値(強いエッジの確定ライン)を 100〜250 に振る。"
-        "a を大きく b を小さく振ると下側が上側を上回ることがあり、その場合の挙動は "
-        "OpenCV の実装依存になる点に注意。"
+        "指定値は小さい方を下側として使い、等値は通過しない。\n\n"
+        "OpenCV が無い場合は 8 ビット画像の 3×3 Sobel の絶対値和から方向別に極大を取り、"
+        "上側しきい値を超えた点に 8 連結した弱い極大だけを残す。"
+        "Sobel では端を複製し、極大比較では画像外の勾配を 0 とする。"
+        "同じ強度なら横方向は左、縦方向は上を優先し、斜め方向は両隣より強い点だけを残す。"
     ),
     "cv_corner_harris": (
         "Harris コーナー応答(OpenCV 実装)。sk_corner_harris と同じ Harris の"
@@ -776,7 +769,11 @@ DOCS: dict[str, str] = {
         "(Harris の自由パラメータ)はすべて固定。a, b は未使用 —— skimage 版と違い"
         "スケールを振る仕組みが無い、素の Harris 応答。"
         "2026-11-05(敵対的検証 第 2 巡 P11)までは blockSize=2 で、偶数の窓の中心が"
-        "半画素ずれ、応答が右下へ 0.5 px 片寄っていた。"
+        "半画素ずれ、応答が右下へ 0.5 px 片寄っていた。\n\n"
+        "OpenCV が無い場合は、Sobel 勾配の積を 3×3 窓で足して構造テンソルを作る。"
+        "行列式からトレースの二乗の 0.04 倍を引く。微分と窓の両方で端の画素を繰り返さずに鏡映する。"
+        "同じ応答は同じ値に写す。最大絶対応答が 1e-8 以下なら一律に 0.5 を返すため、"
+        "この境界の近くでは丸めにより応答の有無が変わり得る。"
     ),
     "cv_min_eigen": (
         "最小固有値によるコーナー強度(Shi-Tomasi 系、OpenCV 実装)。勾配の構造"
@@ -813,21 +810,21 @@ DOCS: dict[str, str] = {
         "HALCON の `gray_bothat`(Perform a gray value bottom hat transformation on "
         "an image.)に相当。実装は ``cv2.morphologyEx(v, MORPH_BLACKHAT, se)`` を"
         "正規化したもの、se は楕円形でサイズ ``3+2*int(a*3)`` —— a は構造要素サイズ"
-        "を 3〜9 に振る。b は未使用。"
+        "を 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_erode": (
         "グレー値モルフォロジー収縮(erosion、OpenCV 実装)。近傍の最小値へ置き換え"
         "る操作で、明るい領域を縮小・暗い領域を拡大する。\n\n"
         "HALCON の `gray_erosion`(Perform a gray value erosion on an image.)に"
         "相当。実装は ``cv2.erode(v, se)``、se は楕円形でサイズ "
-        "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。"
+        "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_dilate": (
         "グレー値モルフォロジー膨張(dilation、OpenCV 実装)。近傍の最大値へ置き"
         "換える操作で、明るい領域を拡大・暗い領域を縮小する(cv_erode の逆)。\n\n"
         "HALCON の `gray_dilation`(Perform a gray value dilation on an image.)に"
         "相当。実装は ``cv2.dilate(v, se)``、se は楕円形でサイズ "
-        "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。"
+        "``3+2*int(a*3)`` —— a は構造要素サイズを 3〜9 に振る。b は未使用。\n\nOpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。"
     ),
     "cv_sharpen": (
         "アンシャープ的な鮮鋭化フィルタ(3x3 カーネル畳み込み、OpenCV 実装)。"
@@ -855,7 +852,10 @@ DOCS: dict[str, str] = {
         "region.)に相当。実装は ``cv2.distanceTransform(_u8(binm(v)), DIST_L2, "
         "maskSize=3)`` を正規化したもの(cv2 は float32 で返すが、契約に合わせて "
         "float64 化 —— 2026-09-03 実測でベンチマーク済み)。maskSize=3 は 3x3 近傍で"
-        "の近似計算(厳密なユークリッド距離ではなく高速近似)。a, b は未使用。"
+        "の近似計算(厳密なユークリッド距離ではなく高速近似)。a, b は未使用。\n\n"
+        "OpenCV が無い場合は上下左右に 0.955、斜めに 1.3693 を足す最短路を求める。"
+        "画像外は背景に含めない。最短路が複数あっても距離は同じ。"
+        "背景画素が無ければ一律に 1、前景画素が無ければ一律に 0。"
     ),
     "cv_cc_count": (
         "連結成分数のカウント(1 スカラー特徴量、OpenCV 実装)。二値領域中の"
@@ -908,7 +908,12 @@ DOCS: dict[str, str] = {
         "``cv2.goodFeaturesToTrack(v, maxCorners=int(10+40*a), "
         "qualityLevel=0.01+0.1*b, minDistance=5)`` —— a は検出上限数を 10〜50 に、"
         "b は品質しきい値(最強コーナーに対する相対比。大きいほど厳しく絞り込まれ"
-        "検出数が減る)を 0.01〜0.11 に振る。最小距離は 5 画素に固定。"
+        "検出数が減る)を 0.01〜0.11 に振る。最小距離は 5 画素に固定。\n\n"
+        "照合した OpenCV の CPU 経路では、応答計算に鏡映境界を使い、最外周の画素を"
+        "候補から外した。同じ応答ではラスタ順の後ろの候補を先に調べ、"
+        "採用済みの点から 5 画素未満の候補を捨てる。"
+        "円形部品の画像で最小固有値を直接計算すると丸めで候補の順序と位置が変わったため、"
+        "この演算には OpenCV が必要。"
     ),
 }
 
@@ -1018,6 +1023,84 @@ def _own_otsu(v, a, b):
     return (byte > threshold).astype(np.float64)
 
 
+def _raster_ellipse(side):
+    """Round each half chord of a centred ellipse / 中心を通る各行の楕円の半弦長を丸める。"""
+    radius = side // 2
+    offset = np.arange(-radius, radius + 1)
+    half_width = np.rint(np.sqrt(radius**2 - offset**2))
+    return np.abs(offset) <= half_width[:, None]
+
+
+def _chamfer_l2_3(mask):
+    """Weighted in-image distance to zero / 画像内の背景までの重み付き距離。"""
+    if mask.all():
+        return mask.astype(np.float64)
+    axial, diagonal = 0.955, 1.3693
+    # Borgefors (1986): axial and diagonal moves in two opposite raster passes.
+    # Borgefors (1986) の上下左右・斜めの移動を、逆向きの走査 2 回で伝播する。
+    transpose = mask.shape[0] > mask.shape[1]
+    dist = np.where(mask.T if transpose else mask, np.inf, 0.0)
+    along = axial * np.arange(dist.shape[1])
+    for rows in (dist, dist[::-1]):
+        previous = np.full_like(along, np.inf)
+        for row in rows:
+            np.minimum(row, previous + axial, out=row)
+            np.minimum(row[1:], previous[:-1] + diagonal, out=row[1:])
+            np.minimum(row[:-1], previous[1:] + diagonal, out=row[:-1])
+            # min_j (row[j] + axial * (i - j)), for j <= i.
+            # 左側の候補 j からの移動費用を累積最小値で求める。
+            row[:] = np.minimum.accumulate(row - along) + along
+            row[::-1] = np.minimum.accumulate(row[::-1] - along) + along
+            previous = row
+    return dist.T if transpose else dist
+
+
+def _sobel_pair(ndi, v, mode):
+    """Centred Sobel derivatives along x and y / x, y 方向の中心差分 Sobel 微分。"""
+    dx = ndi.correlate1d(v, (-1, 0, 1), axis=1, mode=mode)
+    dy = ndi.correlate1d(v, (-1, 0, 1), axis=0, mode=mode)
+    return (ndi.correlate1d(dx, (1, 2, 1), axis=0, mode=mode),
+            ndi.correlate1d(dy, (1, 2, 1), axis=1, mode=mode))
+
+
+def _sobel_tensor(ndi, v):
+    """Sum the Sobel products in a reflected 3x3 window / 反射境界の 3x3 窓で Sobel 積を足す。"""
+    dx, dy = _sobel_pair(ndi, v, "mirror")
+    dx, dy = dx / 12, dy / 12
+    box = np.ones((3, 3))
+    return tuple(ndi.correlate(p, box, mode="mirror") for p in (dx * dx, dx * dy, dy * dy))
+
+
+def _own_harris(ndi, v):
+    """Signed Harris response with a shared zero point / ゼロ点を共通にした符号付き Harris 応答。"""
+    with np.errstate(over="raise"):
+        pixels = v.astype(np.float32).astype(np.float64)
+    xx, xy, yy = _sobel_tensor(ndi, pixels)
+    return signed01(xx * yy - xy * xy - 0.04 * (xx + yy)**2)
+
+
+def _own_canny(ndi, v, a, b):
+    """Thin byte Sobel ridges and trace them by hysteresis / バイト Sobel の稜線を細線化して追跡する。"""
+    dx, dy = _sobel_pair(ndi, _u8(v).astype(np.int16), "nearest")
+    x, y = np.abs(dx), np.abs(dy)
+    magnitude = x + y
+    shallow = y < x * (math.sqrt(2) - 1)
+    steep = y > x * (math.sqrt(2) + 1)
+    p = np.pad(magnitude, 1)
+    # Axial ties favour the earlier pixel. Diagonal comparisons are both strict.
+    # 軸方向の同値は先の画素を優先し、斜め方向は両隣より厳密に大きいときに残す。
+    horizontal = (magnitude > p[1:-1, :-2]) & (magnitude >= p[1:-1, 2:])
+    vertical = (magnitude > p[:-2, 1:-1]) & (magnitude >= p[2:, 1:-1])
+    same_sign = (dx < 0) == (dy < 0)
+    diagonal = (magnitude > np.where(same_sign, p[:-2, :-2], p[:-2, 2:]))
+    diagonal &= magnitude > np.where(same_sign, p[2:, 2:], p[2:, :-2])
+    ridge = np.where(shallow, horizontal, np.where(steep, vertical, diagonal))
+    low, high = sorted((int(50 + 100 * a), int(100 + 150 * b)))
+    edges = ndi.binary_propagation(ridge & (magnitude > high), mask=ridge & (magnitude > low),
+                                   structure=np.ones((3, 3), dtype=bool))
+    return edges.astype(np.float64)
+
+
 def _own_cv_filters(norm, binm):
     """Fullseye implementations of the matching wrapper formulas / 互換演算の自前実装。"""
     from scipy import ndimage as ndi
@@ -1026,6 +1109,21 @@ def _own_cv_filters(norm, binm):
 
     def side(a):
         return 3 + 2 * int(a * 3)
+
+    def erode(v, footprint):
+        return ndi.minimum_filter(v, footprint=footprint, mode="constant", cval=np.inf)
+
+    def dilate(v, footprint):
+        return ndi.maximum_filter(v, footprint=footprint, mode="constant", cval=-np.inf)
+
+    def opening(v, footprint):
+        return dilate(erode(v, footprint), footprint)
+
+    def closing(v, footprint):
+        return erode(dilate(v, footprint), footprint)
+
+    def with_ellipse(operation):
+        return lambda v, a, b: operation(v, _raster_ellipse(side(a)))
 
     def adaptive_mean(v, a, b):
         byte = _u8(v).astype(np.float64)
@@ -1048,14 +1146,24 @@ def _own_cv_filters(norm, binm):
 
     return {
         "cv_adaptive_mean": adaptive_mean,
+        "cv_blackhat": with_ellipse(lambda v, footprint: norm(closing(v, footprint) - v)),
         "cv_box": lambda v, a, b: ndi.uniform_filter(v, size=side(a), mode="mirror"),
+        "cv_canny": lambda v, a, b: _own_canny(ndi, v, a, b),
         "cv_cc_count": lambda v, a, b: np.float64(ndi.label(binm(v), structure=np.ones((3, 3)))[1]),
+        "cv_close": with_ellipse(closing),
+        "cv_corner_harris": lambda v, a, b: _own_harris(ndi, v),
+        "cv_dilate": with_ellipse(dilate),
+        "cv_dist": lambda v, a, b: norm(_chamfer_l2_3(binm(v))),
+        "cv_erode": with_ellipse(erode),
         "cv_gaussian": gaussian,
+        "cv_gradient": with_ellipse(lambda v, footprint: norm(dilate(v, footprint) - erode(v, footprint))),
         "cv_laplacian": lambda v, a, b: norm(np.abs(ndi.laplace(v, mode="mirror"))),
         "cv_median": lambda v, a, b: ndi.median_filter(_u8(v), size=side(a), mode="nearest").astype(np.float64) / 255,
+        "cv_open": with_ellipse(opening),
         "cv_otsu": _own_otsu,
         "cv_scharr": scharr,
         "cv_sharpen": lambda v, a, b: np.clip(v - a * ndi.laplace(v, mode="mirror"), 0, 1),
+        "cv_tophat": with_ellipse(lambda v, footprint: norm(v - opening(v, footprint))),
         "cv_trunc": lambda v, a, b: np.minimum(v, a),
     }
 

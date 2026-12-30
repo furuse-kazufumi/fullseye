@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>グレー値モルフォロジー開処理(opening、OpenCV 実装)。収縮してから膨張することで、構造要素より小さい明るい突起・孤立点を消す。</p>
 <p>HALCON の <code style="color:#22d3bf">gray_opening</code>(Perform a gray value opening on an image.)に相当。実装は <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_OPEN, se)</code>、楕円形の構造要素 se は<code style="color:#22d3bf">getStructuringElement(MORPH_ELLIPSE, (k,k))</code>、<code style="color:#22d3bf">k=3+2*int(a*3)</code> —— a は構造要素のサイズを 3〜9 に振る。b は未使用。</p>
+<p>OpenCV が無い場合も、楕円の各行の半幅を最近接整数に丸めた同じ形を使う。膨張・収縮の各段で画像内の画素だけの最大値・最小値を採る。同値の画素が複数あっても返る値は同じ。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

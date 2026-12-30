@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Graustufen-morphologisches Öffnen (opening, OpenCV-Implementierung). Durch Erosion gefolgt von Dilatation werden helle Vorsprünge und isolierte Punkte entfernt, die kleiner als das Strukturelement sind.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">gray_opening</code> (Perform a gray value opening on an image.). Die Implementierung ist <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_OPEN, se)</code>, das elliptische Strukturelement se ist <code style="color:#22d3bf">getStructuringElement(MORPH_ELLIPSE, (k,k))</code>, <code style="color:#22d3bf">k=3+2*int(a*3)</code> —— a variiert die Größe des Strukturelements über 3–9. b wird nicht verwendet.</p>
+<p>Ohne OpenCV wird dieselbe Rasterellipse verwendet. Die halbe Breite jeder Zeile wird auf die nächste ganze Zahl gerundet. Erosion und Dilatation bestimmen ihre Extremwerte innerhalb des Bildes. Gleiche Extremwerte ergeben denselben Ausgabewert.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">Leitfaden zur Familie gallery2d_morphology</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

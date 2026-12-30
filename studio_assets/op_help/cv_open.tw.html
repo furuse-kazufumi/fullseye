@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>灰階形態學開運算（opening，OpenCV 實作）。先侵蝕後膨脹，消除比結構元素更小的明亮突起與孤立點。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">gray_opening</code>(Perform a gray value opening on an image.)。實作為 <code style="color:#22d3bf">cv2.morphologyEx(v, MORPH_OPEN, se)</code>，橢圓形結構元素 se 為 <code style="color:#22d3bf">getStructuringElement(MORPH_ELLIPSE, (k,k))</code>，<code style="color:#22d3bf">k=3+2*int(a*3)</code> —— a 將結構元素尺寸在 3~9 之間調節。b 未使用。</p>
+<p>沒有 OpenCV 時仍使用同一點陣橢圓，每列半寬捨入到最接近的整數。每次侵蝕或膨脹只在影像內取極值。多個像素並列時回傳相同的值。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_morphology">gallery2d_morphology 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
