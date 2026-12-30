@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>हर कंटूर का उत्तल आवरण कंटूर प्रारूप में लौटाता है।</p>
 <p>OpenCV उपलब्ध हो तो पुराना cv2.convexHull चलता है। Fullseye दुहरी परिशुद्धता में मोनोटोन चेन उपयोग करता है। आरंभिक शीर्ष अलग हो सकता है। a और b का उपयोग नहीं होता। HALCON का उत्तल आवरण रूपांतरण मोड समर्थित है।</p>
-<p>ज्ञात आवरण शीर्ष पर अधिकतम निरपेक्ष त्रुटि OpenCV के लिए 0 और Fullseye के लिए 0 रही। इस उदाहरण में दोनों विधियों की त्रुटि समान थी।</p>
+<p>दूर के पूर्णांक निर्देशांकों पर Fullseye convex hull निकालने से पहले मूल बिंदु घटाता है और मूल पूर्णांक शीर्ष लौटाता है। अत्यंत छोटे या बड़े निर्देशांक या माप अंडरफ़्लो या ओवरफ़्लो कर सकते हैं। NaN और अनंत मान सामान्यतः अस्वीकृत हैं। allow_nonfinite के साथ भी Fullseye को सीमित मान चाहिए। तब OpenCV का व्यवहार बैकएंड पर निर्भर है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

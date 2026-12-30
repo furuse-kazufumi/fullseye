@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liefert aus den zentralen Flächenmomenten der Kontur mit den meisten Punkten eine skalare Näherung für (mu20 + mu02) / Fläche².</p>
 <p>Mit OpenCV wird das bisherige cv2.moments verwendet. Fullseye integriert über ein einfaches Polygon in doppelter Genauigkeit. a und b bleiben ungenutzt. Bei weniger als fünf Punkten oder Fläche null liefert eccentricity (1,1,0) und moments null.</p>
-<p>Der maximale absolute Fehler am Testfall „Analytisches Rechteck“ betrug 1.864703e-12 mit OpenCV und 1.864703e-12 mit Fullseye. Beide Pfade hatten in diesem Beispiel denselben Fehler.</p>
+<p>Zur Kompatibilität benutzen beide Pfade Fläche² + 1e-6 px⁴ im Nenner. Bei sehr kleinen Konturen dominiert der Term und das Ergebnis hängt vom Maßstab ab. Extrem kleine oder große Koordinaten oder Maße können zu Unter- oder Überlauf führen. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

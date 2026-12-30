@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Maps a polar region back to Cartesian coordinates and returns a binary mask.</p>
 <p>Uses legacy warpPolar with OpenCV. Fullseye uses double-precision bilinear interpolation across the periodic angular seam. The pole is the image centre. Pixels outside the valid disk of radius min(H,W)/2 - 1 are zero. The output size equals the input. a and b are unused. The region variant thresholds at &gt;0.5.</p>
-<p>Maximum absolute error against the analytic binary mask was 0 with OpenCV and 0 with Fullseye. The two paths tied on this example.</p>
+<p>Fullseye reevaluates samples near the &gt;0.5 cut at higher precision and assigns exact or unresolved ties to the background. Very long images can exceed OpenCV’s remapping size limit. Fullseye supports long, narrow images. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <p><b>Knobs (measured)</b>: sweeping <code style="color:#22d3bf">a</code> from 0 to 1 <b>does not change the output</b> (measured on five different inputs).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>

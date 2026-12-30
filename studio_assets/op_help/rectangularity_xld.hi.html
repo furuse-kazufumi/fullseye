@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Rectangularity का contour संस्करण। Contour को भरकर, <b>क्रम 1 और क्रम 2 के वही moments रखने वाले आयत</b> से अंतर वाले क्षेत्रफल को उस आयत के क्षेत्रफल से normalise करता है। आयत के लिए 1। HALCON के <code style="color:#22d3bf">rectangularity_xld</code> (Shape factor for the rectangularity of contours or polygons.) <b>वाली ही परिभाषा</b>।</p>
 <p>OpenCV वाले विन्यास में पुरानी रास्टर विधि रहती है। Fullseye पिक्सेल केंद्रों पर सम-विषम नियम से भरता है। दोनों क्षेत्र के समान आघूर्ण वाले आयत से तुलना करते हैं। पतली आकृतियों और उपपिक्सेल सीमाओं का रास्टर अलग हो सकता है। a और b का उपयोग नहीं होता।</p>
-<p>विश्लेषणात्मक आयत पर अधिकतम निरपेक्ष त्रुटि OpenCV के लिए 0 और Fullseye के लिए 0 रही। इस उदाहरण में दोनों विधियों की त्रुटि समान थी।</p>
+<p>Fullseye अपने आप को काटते कंटूर को सम-विषम नियम से भरता है। चिह्नित क्षेत्रफल का योग शून्य हो तब भी भरे हिस्से गिने जाते हैं। संरेखीय कंटूर शून्य लौटाते हैं। अत्यंत छोटे या बड़े निर्देशांक या माप अंडरफ़्लो या ओवरफ़्लो कर सकते हैं। NaN और अनंत मान सामान्यतः अस्वीकृत हैं। allow_nonfinite के साथ भी Fullseye को सीमित मान चाहिए। तब OpenCV का व्यवहार बैकएंड पर निर्भर है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

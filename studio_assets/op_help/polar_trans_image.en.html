@@ -14,7 +14,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Unwraps an image into polar coordinates. Rows are clockwise angles on screen and columns are radii.</p>
 <p>Uses legacy warpPolar with OpenCV. Fullseye uses double-precision inverse mapping and bilinear interpolation with edge extension. The pole is the image centre, the radius is min(H,W)/2 and the output size equals the input. a and b are unused. The axes are swapped relative to HALCON and the ranges are fixed.</p>
-<p>Maximum absolute error against the coordinate ramp was 9.358077e-08 with OpenCV and 2.220446e-16 with Fullseye. Fullseye was closer on this example.</p>
+<p>Very long images can exceed OpenCV’s remapping size limit. Fullseye supports long, narrow images. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <p><b>Knobs (measured)</b>: sweeping <code style="color:#22d3bf">a</code> from 0 to 1 <b>does not change the output</b> (measured on five different inputs).</p>
 <p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>

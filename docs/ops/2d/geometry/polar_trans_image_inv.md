@@ -39,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 OpenCV があれば従来の warpPolar、無ければ角度の継ぎ目を周期的につなぐ倍精度の双線形補間を使う。中心は画像中心。半径 min(H,W)/2 - 1 の有効円盤の外は 0。出力サイズは入力と同じ。a、b は未使用。領域版では >0.5 で二値化する。
 
-半径勾配と周期角度との最大絶対誤差は OpenCV 2.339961e-05、Fullseye 3.330669e-16。この例では Fullseye の誤差が小さい。
+非常に長い画像は OpenCV の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
 
 **つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 

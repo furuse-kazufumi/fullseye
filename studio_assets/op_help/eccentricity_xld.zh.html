@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p><code style="color:#22d3bf">eccentricity</code> 的轮廓版。对最大的轮廓以 <code style="color:#22d3bf">match</code> 排序的 3 分量向量返回 <code style="color:#22d3bf">(Anisometry, Bulkiness, StructureFactor)</code>。与 HALCON 的 <code style="color:#22d3bf">eccentricity_xld</code>(Shape features derived from the ellipse parameters of contours or polygons.)<b>是同样的三个值、同样的公式</b>。</p>
 <p>安装 OpenCV 时使用原有 cv2.moments。Fullseye 对简单多边形进行双精度面积积分。a、b 未使用。点数不足五个或面积为零时，eccentricity 返回 (1,1,0)，moments 返回零。</p>
-<p>相对于解析矩形的最大绝对误差为 OpenCV 4.440892e-16、Fullseye 4.440892e-16。在此示例中两条路径的误差相同。</p>
+<p>两条路径均将 Rb 的下限设为 1e-9 px，A 的下限设为 1e-9 px²。低于下限时，结果取决于尺度。Fullseye 拒绝有符号协方差非正定的自交轮廓。 坐标或尺寸极小时可能下溢，极大时可能上溢。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

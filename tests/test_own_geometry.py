@@ -85,6 +85,71 @@ def test_own_rectangularity_of_a_line_warns_and_returns_zero(monkeypatch):
         assert float(_apply(line, "rectangularity_xld")) == 0.0
 
 
+@pytest.mark.parametrize("offset", [0, 2**56 + 7])
+def test_own_rotated_thin_ellipse_and_polygon_covariance(monkeypatch, offset):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    a, b = 2**36, 2
+    # These vertices lie on the same ellipse and form an affine image of
+    # a symmetric polygon. / 同一楕円上の点で、対称な多角形をアフィン変換する。
+    phase = [(5, 0), (4, 3), (0, 5), (-4, 3), (-5, 0), (-4, -3), (0, -5), (4, -3)]
+    points = np.array([(-4 * a * u + 3 * b * v, 3 * a * u + 4 * b * v) for u, v in phase])
+    contour = _contour(points + offset)
+    phi = np.arctan2(4, 3)
+    np.testing.assert_allclose(_apply(contour, "elliptic_axis_xld"), [25 * a, 25 * b, phi], rtol=1e-12)
+    assert float(_apply(contour, "orientation_xld")) == pytest.approx(phi / np.pi, abs=1e-14)
+    # For the polygon with unit scales the diagonal central moments are 247/42 and 223/42.
+    # 伸縮前の多角形の二次中心モーメントから細長さを求める。
+    assert _apply(contour, "eccentricity_xld")[0] == pytest.approx(a / b * np.sqrt(247 / 223), rel=1e-12)
+
+
+def test_own_hull_preserves_far_integer_vertices(monkeypatch):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    corners = np.array([(0, 0), (1, 0), (1, 1), (0, 1)], dtype=np.int64) + 2**56
+    result = fs.apply(_contour(corners[[0, 2, 1, 3, 0]]), "shape_trans_xld", on_error="raise")
+    np.testing.assert_array_equal(result["cs"][0], corners[[0, 3, 2, 1]])
+
+
+def test_own_rectangularity_fills_both_bowtie_lobes(monkeypatch):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    contour = _contour(np.array([(2, 2), (12, 16), (12, 2), (2, 16), (2, 2)]))
+    # An exact scanline count gives 87 filled pixels, 143 rectangle pixels,
+    # and 79 shared pixels. / 走査線で塗りつぶしと矩形の共通画素を数える。
+    assert float(_apply(contour, "rectangularity_xld")) == pytest.approx((2 * 79 - 87) / 143)
+
+
+def test_own_projective_half_and_either_side(monkeypatch):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    x = np.broadcast_to(np.arange(7) > 3.5, (9, 7)).astype(float)
+    a = (0.125 - 0.06) / 0.12
+    before, after = a - 3 * np.spacing(a), a + 3 * np.spacing(a)
+    # At column 3 the analytic pullback is 3.5 exactly. / 列 3 の逆写像は厳密に 3.5。
+    assert [_apply(x, "projective_trans_region", t, 0)[3, 3] for t in (before, a, after)] == [0, 0, 1]
+    assert [_apply(1 - x, "projective_trans_region", t, 0)[3, 3] for t in (before, a, after)] == [1, 0, 0]
+
+
+def test_own_inverse_polar_cardinal_half_is_background(monkeypatch):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    polar = np.zeros((26, 7))
+    polar[7] = 1
+    # Down from the pole the angle row is 26/4 = 6.5. / 真下の角度行は 6.5。
+    assert _apply(polar, "polar_trans_region_inv")[13, 3] == 0
+    assert _apply(1 - polar, "polar_trans_region_inv")[13, 3] == 0
+
+
+def test_own_projective_one_column_with_long_axis(monkeypatch):
+    monkeypatch.setattr(backends_auto, "_HAS_CV", False)
+    h = 524289
+    image = np.linspace(0, 1, h)[:, None]
+    rows = np.arange(h) / h
+    # The left input/output edges are collinear at b=0.
+    # b=0 では入力と出力の左辺が同じ直線上にある。
+    d = 0.125
+    source = (rows - d) / (1 - 2 * d) * h
+    reflected = np.clip(np.where(source < 0, -source - 1, np.minimum(source, 2 * h - 1 - source)), 0, h - 1)
+    np.testing.assert_allclose(_apply(image, "projective_trans_image", (d - .06) / .12, 0)[:, 0],
+                               reflected / (h - 1), atol=1e-12, rtol=0)
+
+
 @pytest.mark.parametrize("name", ["projective_trans_image", "projective_trans_image_size", "projective_trans_region"])
 def test_projective_ramp_and_mask(backend, name):
     h, w = 40, 64

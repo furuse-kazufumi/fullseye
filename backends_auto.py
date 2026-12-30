@@ -932,7 +932,105 @@ def _sh_texture(p):
 
 
 # ---- image -> image : geometric transforms --------------------------------- #
-def _own_geom(x, kind, a, b):
+def _own_projective_inverse(d, b):
+    """Inverse trapezoid map in unit-square coordinates / 単位正方形座標で台形射影の逆写像を求める。"""
+    # Solve the last row of the forward map using the two opposite corners.
+    # 対向する頂点の対応から順写像の最終行を求める。
+    t = d * b
+    g = -2 * d * (1 - t) / (1 - t * d)
+    k = -2 * t - t * g
+    forward = (((1 - t) * (1 + g) - t, -t, t),
+               (-d, (1 - d) * (1 + k) - d, d),
+               (g, k, 1))
+    return tuple(tuple(forward[(j + 1) % 3][(i + 1) % 3] * forward[(j + 2) % 3][(i + 2) % 3]
+                       - forward[(j + 1) % 3][(i + 2) % 3] * forward[(j + 2) % 3][(i + 1) % 3]
+                       for j in range(3)) for i in range(3))
+
+
+def _own_polar_precise_coords(row, col, h, w, decimal):
+    """Recompute near a mask cut / マスクの閾値近傍で座標を再計算する。"""
+    dy, dx = 2 * row - h + 1, 2 * col - w + 1
+    small, large = sorted((abs(dy), abs(dx)))
+    if not small:
+        angle = decimal(0)
+    elif small == large:
+        angle = decimal("0.125")
+    else:
+        # Half-angle reduction makes the atan series converge quickly.
+        # 半角公式により atan の級数を速く収束させる。
+        x = decimal(small) / large
+        x = x / (1 + (1 + x * x).sqrt())
+        term, total, odd = x, x, 1
+        while True:
+            term *= -x * x
+            odd += 2
+            new = total + term / odd
+            if new == total:
+                break
+            total = new
+        angle = total / decimal("3.141592653589793238462643383279502884197169399375105820975")
+    if abs(dy) > abs(dx):
+        angle = decimal("0.25") - angle
+    if dx < 0:
+        angle = decimal("0.5") - angle
+    if dy < 0:
+        angle = -angle
+    return decimal(dy * dy + dx * dx).sqrt() * w / min(h, w), angle * h
+
+
+def _own_mask_sample(image, x, y, *, projective):
+    """Bilinear value with the warp's boundary rule / ワープの境界規則で双線形補間する。"""
+    h, w = image.shape
+    ix, iy = math.floor(x), math.floor(y)
+    dx, dy = x - ix, y - iy
+
+    def reflect(i, n):
+        phase = i % (2 * n)
+        return min(phase, 2 * n - 1 - phase)
+
+    if projective:
+        i, j = reflect(ix, w), reflect(ix + 1, w)
+        k, l = reflect(iy, h), reflect(iy + 1, h)
+    else:
+        i, j = min(ix, w - 1), min(ix + 1, w - 1)
+        k, l = iy % h, (iy + 1) % h
+    number = type(x)
+    top = (1 - dx) * number(float(image[k, i])) + dx * number(float(image[k, j]))
+    bottom = (1 - dx) * number(float(image[l, i])) + dx * number(float(image[l, j]))
+    return (1 - dy) * top + dy * bottom
+
+
+def _own_region_cut(tile, x, xx, yy, start, exact_inverse):
+    """Resolve binary cut rounding where needed / 二値閾値をまたぐ丸め誤差を再評価する。"""
+    h, w = x.shape
+    cut = tile > 0.5
+    # Coordinate error grows with the canvas; bilinear weights are Lipschitz
+    # on [0,1] input. / 座標誤差は画像寸法に比例し、補間値の変化には上限がある。
+    band = 16 * np.finfo(float).eps * (h + w + np.abs(xx) + np.abs(yy))
+    rows, cols = np.nonzero(np.abs(tile - 0.5) <= band)
+    if not len(rows):
+        return cut
+    if exact_inverse is not None:
+        from fractions import Fraction
+
+        for i, j in zip(rows.tolist(), cols.tolist()):
+            u, v = Fraction(j, w), Fraction(start + i, h)
+            p, q, r = [a * u + b * v + c for a, b, c in exact_inverse]
+            cut[i, j] = _own_mask_sample(x, w * p / r, h * q / r, projective=True) > Fraction(1, 2)
+    else:
+        from decimal import Decimal, localcontext
+
+        with localcontext() as ctx:
+            ctx.prec = 50
+            # Remaining decimal roundoff includes exact ties / 残る微小な丸め帯には同値も含まれる。
+            threshold = Decimal("0.5") + Decimal("1e-40")
+            for i, j in zip(rows.tolist(), cols.tolist()):
+                px, py = _own_polar_precise_coords(start + i, j, h, w, Decimal)
+                cut[i, j] = _own_mask_sample(x, px, py, projective=False) > threshold
+    return cut
+
+
+def _own_geom(x, kind, a, b, *, region=False):
     """Resample in double precision on the existing canvas, in strips to bound memory.
 
     出力の画素中心を逆写像して倍精度で双線形補間する。出力サイズは入力と同じ。
@@ -944,13 +1042,15 @@ def _own_geom(x, kind, a, b):
     radius = min(h, w) / 2
     cols = np.arange(w, dtype=np.float64)[None, :]
     source, mode = x, "nearest"
+    inv = exact_inverse = None
     if kind == "projective":
-        from transforms import vector_to_proj_hom_mat2d
-
         d = 0.06 + 0.12 * a
-        src = [[0, 0], [w, 0], [w, h], [0, h]]
-        dst = [[w * d * b, h * d], [w * (1 - d * b), 0], [w, h], [0, h * (1 - d)]]
-        inv = np.linalg.inv(vector_to_proj_hom_mat2d(src, dst))
+        inv = np.asarray(_own_projective_inverse(d, b))
+        if region:
+            from fractions import Fraction
+
+            exact_inverse = _own_projective_inverse(Fraction(d), Fraction(b))
+        unit_cols = cols / w
         mode = "reflect"
     elif kind == "polar":
         radial = cols * (radius / w)
@@ -963,10 +1063,11 @@ def _own_geom(x, kind, a, b):
         end = min(h, start + step)
         rows = np.arange(start, end, dtype=np.float64)[:, None]
         if kind == "projective":
-            den = inv[2, 0] * cols + inv[2, 1] * rows + inv[2, 2]
+            unit_rows = rows / h
+            den = inv[2, 0] * unit_cols + inv[2, 1] * unit_rows + inv[2, 2]
             with np.errstate(divide="raise", invalid="raise", over="raise"):
-                xx = (inv[0, 0] * cols + inv[0, 1] * rows + inv[0, 2]) / den
-                yy = (inv[1, 0] * cols + inv[1, 1] * rows + inv[1, 2]) / den
+                xx = (inv[0, 0] * unit_cols + inv[0, 1] * unit_rows + inv[0, 2]) / den * w
+                yy = (inv[1, 0] * unit_cols + inv[1, 1] * unit_rows + inv[1, 2]) / den * h
         elif kind == "polar":
             theta = rows * (2 * np.pi / h)
             yy, xx = cy + radial * np.sin(theta), cx + radial * np.cos(theta)
@@ -980,16 +1081,18 @@ def _own_geom(x, kind, a, b):
         if kind == "polar_inv":
             # Keep the legacy valid disk. / 従来と同じ有効円盤を使う。
             tile[rr > radius - 1] = 0
+        if region:
+            tile[:] = _own_region_cut(tile, x, xx, yy, start, exact_inverse)
     return np.clip(out, 0, 1, out=out)
 
 
-def _sh_geom(p):
+def _sh_geom(p, *, region=False):
     kind = p["kind"]
 
     def fn(v, a, b):
         x = np.asarray(v, np.float64)
         if not _HAS_CV and kind in ("polar", "polar_inv", "projective"):
-            return _own_geom(x, kind, a, b)
+            return _own_geom(x, kind, a, b, region=region)
         if kind == "mirror":
             return np.flipud(x) if a < 0.34 else (np.fliplr(x) if a < 0.67 else x.T)
         if kind == "transpose":
@@ -2539,6 +2642,76 @@ def _own_polygon_covariance(local):
     return abs(total) / 2, np.array([[var_x, cov], [cov, var_y]])
 
 
+def _own_contour_frame(points, local):
+    """Fit in a centred, scaled (column, row) frame / 中心化・尺度調整した (列, 行) 座標で解く。"""
+    xy = local[:, ::-1]
+    i = int(np.argmax(np.hypot(*xy.T)))
+    chord = xy[i]
+    length = np.hypot(*chord)
+    if not length:
+        return None
+    u, v = chord / length
+    basis = np.array([[u, -v], [v, u]])
+    projected = xy @ basis
+    if np.max(np.abs(projected[:, 1])) < length / 128:
+        # Chord projections nearly cancel here. Preserve the transverse distances of the
+        # input coordinates before converting them to float. / 細い輪郭の横幅は丸め前に求める。
+        from fractions import Fraction
+
+        x0, y0 = map(Fraction, points[0, ::-1].tolist())
+        x1, y1 = map(Fraction, points[i, ::-1].tolist())
+        ax, ay = x1 - x0, y1 - y0
+        norm = Fraction(float(length))
+        projected[:, 1] = [float((ax * (Fraction(y) - y0) - ay * (Fraction(x) - x0)) / norm)
+                           for x, y in points[:, ::-1].tolist()]
+    scale = np.max(np.abs(projected), axis=0)
+    if scale[1] == 0:
+        return None
+    normal = projected / scale
+    return normal - normal.mean(axis=0), basis, scale
+
+
+def _own_ellipse_factor(points, name):
+    """Return an ellipse factor in conditioned coordinates / 調整座標上の楕円の因子を返す。"""
+    from scipy.linalg import eig
+
+    x, y = points.T
+    design = np.column_stack((np.ones(len(x)), x, y, x * x, x * y, y * y))
+    r = np.linalg.qr(design, mode="r")
+    residual = r[3:, 3:]
+    _, s, vt = np.linalg.svd(residual, full_matrices=len(residual) < 3)
+    tol = np.finfo(float).eps * max(design.shape) * np.max(np.abs(r))
+    if s[1] <= tol:
+        raise ValueError(f"{name}: points do not uniquely determine an ellipse")
+    q = vt[-1]
+    if (len(s) == 3 and s[-1] > tol) or 4 * q[0] * q[2] <= q[1] ** 2:
+        # Constrained least squares, expressed as a first-order system:
+        # e = R q, R.T e = lambda C q, q.T C q = 4ac - b².
+        # 残差を独立な変数とし、正規方程式を作らずに楕円の制約を課す。
+        n = len(residual)
+        lhs = np.block([[-np.eye(n), residual], [residual.T, np.zeros((3, 3))]])
+        rhs = np.zeros_like(lhs)
+        rhs[n:, n:] = [[0, 0, 2], [0, -1, 0], [2, 0, 0]]
+        values, vectors = eig(lhs, rhs)
+        candidates = np.real(vectors[n:, :]).T
+        a, b, c = candidates.T
+        valid = np.isfinite(values) & (values.imag == 0) & (4 * a * c > b * b)
+        if not valid.any():
+            raise ValueError(f"{name}: points do not define an ellipse")
+        q = candidates[np.argmin(np.where(valid, values.real, np.inf))]
+    f, d, e = np.linalg.solve(r[:3, :3], -(r[:3, 3:] @ q))
+    a, b, c = q
+    form = np.array([[a, b / 2], [b / 2, c]])
+    linear = np.array([d, e])
+    center = np.linalg.solve(form, -linear / 2)
+    level = -(f + linear @ center / 2)
+    eigenvalues, axes = np.linalg.eigh(form)
+    ratios = level / eigenvalues
+    if not np.all(np.isfinite(ratios) & (ratios > 0)):
+        raise ValueError(f"{name}: points do not define a positive ellipse")
+    return axes * np.sqrt(ratios)
+
+
 def _own_xld_rectangularity(c, shape):
     """Score a pixel-centre polygon fill using the region moment rectangle.
 
@@ -2564,14 +2737,17 @@ def _own_xld_measure(c, shape, kind, name):
     c = np.asarray(c)
     if c.ndim != 2 or c.shape[1] != 2 or not np.isfinite(c).all():
         raise ValueError(f"{name}: expected finite (row, col) contour points")
-    if kind == "rectangularity":
-        if _polygon_terms(c)[0] == 0:
-            measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
-            return np.float64(0.0)
-        return _own_xld_rectangularity(c, shape)
     # Subtract the origin before the first rounding. / 丸める前に原点を引く。
     points = c.astype(object) if _needs_exact_integer_deltas(c) else c.astype(np.float64, copy=False)
     local = (points - points[0]).astype(np.float64, copy=False)
+    if kind == "rectangularity":
+        from backends_regions2 import _convex_hull_xy
+
+        # A zero signed area can hide two filled lobes. / 有向面積がゼロでも偶奇塗りで面が残る。
+        if _polygon_terms(c)[0] == 0 and len(_convex_hull_xy(local, native=False)) < 3:
+            measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
+            return np.float64(0.0)
+        return _own_xld_rectangularity(c, shape)
     if kind == "diameter":
         from scipy.spatial.distance import cdist
         from backends_regions2 import _convex_hull_xy
@@ -2581,29 +2757,37 @@ def _own_xld_measure(c, shape, kind, name):
         step = max(1, (1 << 20) // len(hull))
         return np.float64(max(cdist(hull[i:i + step], hull).max() for i in range(0, len(hull), step)))
 
-    if kind in ("orientation", "elliptic_axis") and len(np.unique(local, axis=0)) >= 5:
-        from measure import fit_ellipse
-
-        if np.linalg.matrix_rank(local) < 2:
-            raise ValueError(f"{name}: collinear points cannot define an ellipse")
-        fit = fit_ellipse(local)
-        major, minor, phi = fit["ra"], fit["rb"], -np.deg2rad(fit["angle_deg"])
+    frame = _own_contour_frame(points, local)
+    fit_boundary = kind in ("orientation", "elliptic_axis")
+    if frame is None:
+        area = 0
     else:
-        area, cov = _own_polygon_covariance(local)
-        if area == 0:
-            if kind in ("orientation", "elliptic_axis"):
-                raise ValueError(f"{name}: collinear points or zero enclosed area cannot define an ellipse")
-            measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
-            return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
+        normal, basis, scale = frame
+        if fit_boundary and len(np.unique(local, axis=0)) >= 5:
+            factor = _own_ellipse_factor(normal, name)
+            area = None
+        else:
+            area, covariance = _own_polygon_covariance(normal[:, ::-1])
+    if area == 0:
+        if fit_boundary:
+            raise ValueError(f"{name}: collinear points or zero enclosed area cannot define an ellipse")
+        measurement(name, "the contour encloses zero area", "輪郭が囲む面積がゼロです")
+        return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
+    if area is not None:
+        area *= scale[0] * scale[1]
         if kind == "moment_xld":
-            return np.float64(np.trace(cov) * area / (area**2 + 1e-6))
-        values, axes = np.linalg.eigh(cov)
-        if values[0] <= 0:
-            raise ValueError(f"{name}: enclosed area does not define positive ellipse axes")
-        minor, major = 2 * np.sqrt(values)
-        phi = -np.arctan2(axes[1, 1], axes[0, 1]) % np.pi
-        if kind == "eccentricity":
-            return _halcon_eccentricity(major, minor, area)
+            trace = np.dot(np.diag(covariance), scale**2)
+            return np.float64(trace * area / (area**2 + 1e-6))
+        try:
+            factor = 2 * np.linalg.cholesky(covariance)
+        except np.linalg.LinAlgError:
+            raise ValueError(f"{name}: enclosed area does not define positive ellipse axes") from None
+    # SVD of a radius factor keeps the short radius. / 半径因子の SVD で短半径を保つ。
+    axes, (major, minor), _ = np.linalg.svd(scale[:, None] * factor)
+    if kind == "eccentricity":
+        return _halcon_eccentricity(major, minor, area)
+    direction = basis @ axes[:, 0]
+    phi = -np.arctan2(direction[1], direction[0]) % np.pi
 
     radians = kind == "elliptic_axis"
     angle = _signed_axis(phi) if radians else np.float64((phi / np.pi) % 1)
@@ -2895,7 +3079,17 @@ def _sh_xld(p, name=None):
 
                     if not np.isfinite(c).all():
                         raise ValueError("shape_trans_xld: expected finite contour points")
-                    out.append(_convex_hull_xy(np.asarray(c)[:, ::-1], native=False)[:, ::-1])
+                    xy = np.asarray(c)[:, ::-1]
+                    if _needs_exact_integer_deltas(xy):
+                        # Preserve the input vertices, including bits beyond float64 precision.
+                        # 原点を引いてから凸包を求め、元の整数頂点を返す。
+                        exact = xy.astype(object)
+                        local = (exact - exact[0]).astype(np.float64)
+                        original = {tuple(q): p for q, p in zip(local, c)}
+                        hull = _convex_hull_xy(local, native=False)
+                        out.append(np.asarray([original[tuple(q)] for q in hull]))
+                    else:
+                        out.append(_convex_hull_xy(xy, native=False)[:, ::-1])
             return {"shape": cv["shape"], "cs": out}
         if kind in ("close", "affine", "projective", "polar"):
             out = []
@@ -3147,7 +3341,7 @@ SEED: list[tuple] = [
     ("affine_trans_image", "geometry", IMG, IMG, "geom", {"kind": "affine"},
      '回転(``-20°〜+20°``、``a`` で決まる)とせん断(``b`` で決まる)を組み\n合わせた一般的なアフィン変換。中心を基準に ``ndimage.affine_transform`` を\n適用し、枠外は反射で埋める。HALCON の ``affine_trans_image``（Apply an\narbitrary affine 2D transformation to images.）に相当(HALCON は任意の\n2x3/3x3 変換行列を直接渡せるが、ここでは回転+せん断の 2 パラメータ化に\n限定した近似)。\n\n``a`` が回転角、``b`` がせん断量を振る。両方が使われる。平行移動・独立な\n拡大縮小はこの op では表現できない。'),
     ("polar_trans_image", "geometry", IMG, IMG, "geom", {"kind": "polar"},
-     '画像を極座標に展開する。行 = 角度（画面上で時計回り）、列 = 半径。\n\nOpenCV があれば従来の warpPolar、無ければ倍精度の逆写像と双線形補間を使い、画素中心の外では端の値を延長する。中心は画像中心、半径は min(H,W)/2。出力サイズは入力と同じ。a、b は未使用。HALCON と軸の並びが逆で、角度や半径の範囲は固定。\n\n座標勾配画像との最大絶対誤差は OpenCV 9.358077e-08、Fullseye 2.220446e-16。この例では Fullseye の誤差が小さい。'),
+     '画像を極座標に展開する。行 = 角度（画面上で時計回り）、列 = 半径。\n\nOpenCV があれば従来の warpPolar、無ければ倍精度の逆写像と双線形補間を使い、画素中心の外では端の値を延長する。中心は画像中心、半径は min(H,W)/2。出力サイズは入力と同じ。a、b は未使用。HALCON と軸の並びが逆で、角度や半径の範囲は固定。\n\n非常に長い画像は OpenCV の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     # ---- Segmentation: thresholding --------------------------------------
     ("threshold", "segmentation", IMG, REG, "threshold", {"method": "fixed"},
      '帯域しきい値処理(``a < x < a+0.5+0.5*b`` を満たす画素を前景とする)。\nHALCON の ``threshold``(Segment an image using global threshold.)は\nMin/Max の 2 値を直接指定する演算子だが、この代役では下限を ``a`` から、\n帯域幅を ``b`` から導出する 1 パラメータ相当の簡略化になっている。登録名は\n``threshold`` が Python 側で予約語的に扱われるため ``h_threshold`` になる\n(spec の ``halcon`` フィールドは ``threshold`` のまま)。\n\n``a`` が下限しきい値(0〜1)を、``b`` が帯域幅(0〜0.5 の追加分)を振る。\n両方が使われる。'),
@@ -3287,13 +3481,13 @@ SEED: list[tuple] = [
      '線形の動きぼけ(モーションブラー)をシミュレートする。角度\n``π*a``(0〜180°)方向に長さ ``5+10*b`` 画素の線分カーネルを作り畳み込む(長さは 5・7・…・15 の\n奇数にそろえ、偶数なら 1 足す。画像の位置はずれない)。\nHALCON の ``simulate_motion``（Simulation of (linearly) motion blur.）に\n相当。\n\n``a`` がぶれの方向角を、``b`` がぶれの長さを振る。両方が使われる。'),
     # projective / inverse transforms
     ("projective_trans_image", "geometry", IMG, IMG, "geom", {"kind": "projective"},
-     '画像を固定サイズのキャンバス上で台形に射影変換する。\n\nOpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。\n\n座標勾配画像との最大絶対誤差は OpenCV 6.13656e-08、Fullseye 4.440892e-16。この例では Fullseye の誤差が小さい。'),
+     '画像を固定サイズのキャンバス上で台形に射影変換する。\n\nOpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。\n\nFullseye は単位正方形上で台形射影を解くため、縦横比が大きい画像や幅・高さが 1 画素の画像にも使える。任意のほぼ特異なホモグラフィは固定台形演算の対象外。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("projective_trans_image_size", "geometry", IMG, IMG, "geom", {"kind": "projective"},
-     '画像を固定サイズのキャンバス上で台形に射影変換する。\n\nOpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。\n\n座標勾配画像との最大絶対誤差は OpenCV 6.13656e-08、Fullseye 4.440892e-16。この例では Fullseye の誤差が小さい。'),
+     '画像を固定サイズのキャンバス上で台形に射影変換する。\n\nOpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。\n\nFullseye は単位正方形上で台形射影を解くため、縦横比が大きい画像や幅・高さが 1 画素の画像にも使える。任意のほぼ特異なホモグラフィは固定台形演算の対象外。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("projective_trans_region", "geometry", REG, REG, "geom", {"kind": "projective"},
-     '領域に台形の射影変換を適用し、二値マスクを返す。\n\nOpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。\n\n解析二値マスクとの最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。'),
+     '領域に台形の射影変換を適用し、二値マスクを返す。\n\nOpenCV があれば従来の warpPerspective、無ければ四隅の対応からホモグラフィを求め、倍精度で双線形補間する。枠外は反射。a が強さ、b が左右の非対称性を調整する。サイズ指定版も入力と同じサイズを使う。領域版では >0.5 で二値化する。\n\nFullseye は単位正方形上で台形射影を解くため、縦横比が大きい画像や幅・高さが 1 画素の画像にも使える。任意のほぼ特異なホモグラフィは固定台形演算の対象外。 Fullseye は >0.5 判定に丸めが影響し得る画素を有理数で再計算する。ちょうど 0.5 は背景。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("polar_trans_image_inv", "geometry", IMG, IMG, "geom", {"kind": "polar_inv"},
-     '行 = 角度、列 = 半径の極座標画像を直交座標に戻す。\n\nOpenCV があれば従来の warpPolar、無ければ角度の継ぎ目を周期的につなぐ倍精度の双線形補間を使う。中心は画像中心。半径 min(H,W)/2 - 1 の有効円盤の外は 0。出力サイズは入力と同じ。a、b は未使用。領域版では >0.5 で二値化する。\n\n半径勾配と周期角度との最大絶対誤差は OpenCV 2.339961e-05、Fullseye 3.330669e-16。この例では Fullseye の誤差が小さい。'),
+     '行 = 角度、列 = 半径の極座標画像を直交座標に戻す。\n\nOpenCV があれば従来の warpPolar、無ければ角度の継ぎ目を周期的につなぐ倍精度の双線形補間を使う。中心は画像中心。半径 min(H,W)/2 - 1 の有効円盤の外は 0。出力サイズは入力と同じ。a、b は未使用。領域版では >0.5 で二値化する。\n\n非常に長い画像は OpenCV の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("fft_image_inv", "frequency", IMG, IMG, "freq", {"kind": "ifft"},
      '入力画像をそのまま周波数領域の配列とみなして逆 FFT を掛け、実部を\n``signed01`` で [0,1] に写す(0.5 がゼロ)。本来 HALCON の\n``fft_image_inv``（Compute the inverse fast Fourier transform of an\nimage.）は ``fft_image`` が作った複素スペクトル(実部・虚部の組)を戻す\n演算だが、この代役はグレー画像 1 枚しか扱えないパイプライン契約のため、\n画素値をそのまま(虚部 0 の)複素配列として逆変換する近似になっている\n(``fft_image`` の出力をそのまま渡しても意味的な往復にはならない点に注意)。\n\n``a``, ``b`` は未使用。'),
     # deterministic noise
@@ -3345,19 +3539,19 @@ SEED: list[tuple] = [
      '二項(ガウス)平滑化を前段に挟んだ Harris コーナー応答。まず ``b`` で\n決まるシグマで画像を平滑化し、その上で Harris 応答(skimage があれば\n``corner_harris``、無ければ構造テンソルを手計算、k=0.04)を求める。HALCON\nの ``points_harris_binomial``（Detect points of interest using the\nbinomial approximation of the Harris operator.）に相当。\n\n``a`` が Harris 応答自体のシグマ(0.5〜2.5)を、``b`` が前段の平滑化シグマ\n(0.5〜2.0)を振る。両方が使われる。'),
     # ---- v11e increment: XLD ellipse/moment features + crossings + pruning ----
     ("eccentricity_xld", "features", CON, MAT, "xld", {"kind": "eccentricity"},
-     '``eccentricity`` の輪郭版。最大の輪郭について ``(Anisometry, Bulkiness,\nStructureFactor)`` を ``match`` データ種の 3 成分ベクトルで返す。HALCON の\n``eccentricity_xld``（Shape features derived from the ellipse parameters of\ncontours or polygons.）**と同じ 3 値・同じ式**。\n\nOpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。\n\n解析矩形との最大絶対誤差は OpenCV 4.440892e-16、Fullseye 4.440892e-16。この例では同じ誤差だった。'),
+     '``eccentricity`` の輪郭版。最大の輪郭について ``(Anisometry, Bulkiness,\nStructureFactor)`` を ``match`` データ種の 3 成分ベクトルで返す。HALCON の\n``eccentricity_xld``（Shape features derived from the ellipse parameters of\ncontours or polygons.）**と同じ 3 値・同じ式**。\n\nOpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。\n\n両経路とも短半径 Rb を 1e-9 px 以上、面積 A を 1e-9 px² 以上として計算する。下限未満では結果が倍率に依存する。自己交差で正定値共分散を得られない場合、Fullseye はエラーを返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("orientation_xld", "features", CON, FEA, "xld", {"kind": "orientation"},
-     '最多点の輪郭の楕円主軸角 θ/180 を返す。θ は列軸から画面上で反時計回りに測り、[0,180) 度に折り畳む。\n\nOpenCV があれば従来の fitEllipse、無ければ頂点に楕円制約付き最小二乗法を適用する。異なる頂点が 5 個未満なら面積モーメントを使う。共線・楕円を一意に定められない点配置ではエラーになることがあり、ほぼ円形なら角度は不安定。半径版の角度は (-π/2, π/2]。a、b は未使用。\n\n解析楕円との最大絶対誤差は OpenCV 3.697692e-09、Fullseye 4.163336e-16。この例では Fullseye の誤差が小さい。'),
+     '最多点の輪郭の楕円主軸角 θ/180 を返す。θ は列軸から画面上で反時計回りに測り、[0,180) 度に折り畳む。\n\nOpenCV があれば従来の fitEllipse、無ければ頂点に楕円制約付き最小二乗法を適用する。異なる頂点が 5 個未満なら面積モーメントを使う。共線・楕円を一意に定められない点配置ではエラーになることがあり、ほぼ円形なら角度は不安定。半径版の角度は (-π/2, π/2]。a、b は未使用。\n\nFullseye は輪郭を中心化し、長手・横手方向の尺度をそろえ、直交分解で楕円を当てはめる。短半径の精度は入力座標に残る横幅に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("elliptic_axis_xld", "features", CON, MAT, "xld", {"kind": "elliptic_axis"},
-     '最多点の輪郭の楕円について、長半径・短半径 [px] と、列軸から画面上で反時計回りの主軸角 [rad] を返す。\n\nOpenCV があれば従来の fitEllipse、無ければ頂点に楕円制約付き最小二乗法を適用する。異なる頂点が 5 個未満なら面積モーメントを使う。共線・楕円を一意に定められない点配置ではエラーになることがあり、ほぼ円形なら角度は不安定。半径版の角度は (-π/2, π/2]。a、b は未使用。\n\n解析楕円との最大絶対誤差は OpenCV 9.536743e-07、Fullseye 3.907985e-14。この例では Fullseye の誤差が小さい。'),
+     '最多点の輪郭の楕円について、長半径・短半径 [px] と、列軸から画面上で反時計回りの主軸角 [rad] を返す。\n\nOpenCV があれば従来の fitEllipse、無ければ頂点に楕円制約付き最小二乗法を適用する。異なる頂点が 5 個未満なら面積モーメントを使う。共線・楕円を一意に定められない点配置ではエラーになることがあり、ほぼ円形なら角度は不安定。半径版の角度は (-π/2, π/2]。a、b は未使用。\n\nFullseye は輪郭を中心化し、長手・横手方向の尺度をそろえ、直交分解で楕円を当てはめる。短半径の精度は入力座標に残る横幅に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("diameter_xld", "features", CON, FEA, "xld", {"kind": "diameter"},
-     '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\nOpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。\n\n解析楕円との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。'),
+     '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\nOpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。\n\n極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("rectangularity_xld", "features", CON, FEA, "xld", {"kind": "rectangularity"},
-     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\nOpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。\n\n解析矩形との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。'),
+     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\nOpenCV 導入時は従来の輪郭ラスタ化、無い場合は画素中心の偶奇判定で塗る。どちらも領域版のモーメント矩形と比較する。細い形やサブピクセル境界では画素化の差が出る。a、b は未使用。\n\n自己交差でも Fullseye は偶奇塗りを評価し、符号付き面積が相殺する輪郭の内側を含める。一直線の輪郭は 0 を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("moments_xld", "features", CON, FEA, "xld", {"kind": "moment_xld"},
-     '最多点の輪郭の面積中央モーメントから (mu20 + mu02) / 面積² のスカラー近似を返す。\n\nOpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。\n\n解析矩形との最大絶対誤差は OpenCV 1.864703e-12、Fullseye 1.864703e-12。この例では同じ誤差だった。'),
+     '最多点の輪郭の面積中央モーメントから (mu20 + mu02) / 面積² のスカラー近似を返す。\n\nOpenCV があれば従来の cv2.moments、無ければ単純多角形の面積を倍精度で積分する。a、b は未使用。点が 5 個未満か面積ゼロの場合、eccentricity は (1,1,0)、moments は 0 を返す。\n\n互換性のため両経路の分母は面積² + 1e-6 px⁴。ごく小さな輪郭ではこの項が支配し、結果が倍率に依存する。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("shape_trans_xld", "contour", CON, CON, "xld", {"kind": "convex"},
-     '各輪郭の凸包を輪郭形式のまま返す。\n\nOpenCV があれば従来の cv2.convexHull、無ければ倍精度の単調連鎖を使う。頂点の開始位置は異なり得る。a、b は未使用。HALCON の変形モードのうち凸包のみを実装する。\n\n既知の凸包頂点との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。'),
+     '各輪郭の凸包を輪郭形式のまま返す。\n\nOpenCV があれば従来の cv2.convexHull、無ければ倍精度の単調連鎖を使う。頂点の開始位置は異なり得る。a、b は未使用。HALCON の変形モードのうち凸包のみを実装する。\n\n遠くの整数座標は原点を引いてから凸包を求め、元の整数頂点を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'),
     ("zero_crossing", "segmentation", IMG, REG, "segment", {"kind": "zero_crossing"},
      'ラプラシアン(ガウス平滑化込み、シグマ ``0.5+2*a``)の符号が反転する\n画素(ゼロ交差)を検出する。LoG のゼロ交差はエッジの位置を高精度に示す\nことで知られる古典的な検出法。HALCON の ``zero_crossing``（Extract zero\ncrossings from an image.）に相当。\n\n``a`` がガウス平滑化のシグマを振る。``b`` は未使用。上下・左右いずれかの\n方向で符号が変わればゼロ交差とみなす(斜め方向は直接見ていない)。印は符号が変わる\n2 画素のうちラプラシアンが 0 に近い方に付く(同じなら両方)ので、像の反転と可換\n(2026-11-05 まで対の上 / 左の画素に固定で、反転すると線が 1 画素ずれた)。'),
     ("local_min", "segmentation", IMG, REG, "segment", {"kind": "local_min"},
@@ -3534,7 +3728,10 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             fn = _deprecated_alias(target, name, alias_of)
         else:
             try:
-                fn = SHAPES[shape](params, name) if shape in ("region_feat", "xld") else SHAPES[shape](params)
+                if shape == "geom":
+                    fn = _sh_geom(params, region=s.get("out_sort") == "region")
+                else:
+                    fn = SHAPES[shape](params, name) if shape in ("region_feat", "xld") else SHAPES[shape](params)
             except Exception:
                 dropped.append(("bad_params", name))
                 continue

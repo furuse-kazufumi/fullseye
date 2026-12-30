@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p><code style="color:#22d3bf">eccentricity</code> का contour संस्करण। सबसे बड़े contour के लिए <code style="color:#22d3bf">(Anisometry, Bulkiness, StructureFactor)</code> को <code style="color:#22d3bf">match</code> डेटा प्रकार के 3-component vector के रूप में लौटाता है। HALCON के <code style="color:#22d3bf">eccentricity_xld</code> (Shape features derived from the ellipse parameters of contours or polygons.) <b>वाले ही 3 मान और वही सूत्र</b>।</p>
 <p>OpenCV उपलब्ध हो तो पुराना cv2.moments चलता है। Fullseye सरल बहुभुज पर दुहरी परिशुद्धता में समाकलन करता है। a और b का उपयोग नहीं होता। पाँच से कम बिंदु या शून्य क्षेत्रफल पर eccentricity (1,1,0) और moments शून्य लौटाता है।</p>
-<p>विश्लेषणात्मक आयत पर अधिकतम निरपेक्ष त्रुटि OpenCV के लिए 4.440892e-16 और Fullseye के लिए 4.440892e-16 रही। इस उदाहरण में दोनों विधियों की त्रुटि समान थी।</p>
+<p>दोनों विधियों में Rb की न्यूनतम सीमा 1e-9 px और A की सीमा 1e-9 px² है। इन सीमाओं के नीचे परिणाम स्केल पर निर्भर है। अपने आप को काटते कंटूर का चिह्नित सहप्रसरण धन-निश्चित न हो तो Fullseye उसे अस्वीकार करता है। अत्यंत छोटे या बड़े निर्देशांक या माप अंडरफ़्लो या ओवरफ़्लो कर सकते हैं। NaN और अनंत मान सामान्यतः अस्वीकृत हैं। allow_nonfinite के साथ भी Fullseye को सीमित मान चाहिए। तब OpenCV का व्यवहार बैकएंड पर निर्भर है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

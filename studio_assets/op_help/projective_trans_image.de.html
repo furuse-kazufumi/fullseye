@@ -16,7 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Wendet eine trapezförmige projektive Transformation auf einer Bildfläche fester Größe an.</p>
 <p>Mit OpenCV wird das bisherige warpPerspective verwendet. Fullseye berechnet die Homographie aus vier Eckpunktpaaren und interpoliert bilinear in doppelter Genauigkeit. Der Bildrand wird gespiegelt. a regelt die Stärke und b die Asymmetrie. Auch die Größenvariante behält die Eingabegröße bei. Die Regionsvariante binarisiert mit &gt;0.5.</p>
-<p>Der maximale absolute Fehler am Testfall „Koordinatenrampe“ betrug 6.13656e-08 mit OpenCV und 4.440892e-16 mit Fullseye. Fullseye lag in diesem Beispiel näher am Sollwert.</p>
+<p>Fullseye bestimmt die Abbildung im Einheitsquadrat, auch bei langen und nur ein Pixel breiten oder hohen Bildern. Beliebige nahezu singuläre Homographien liegen außerhalb dieser festen Trapezabbildung. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -17,7 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Applies a trapezoidal projective warp to a region and returns a binary mask.</p>
 <p>Uses legacy warpPerspective with OpenCV. Fullseye solves the homography from the four corner pairs and samples with double-precision bilinear interpolation. The border is reflected. a sets the strength and b the asymmetry. The size variant also keeps the input size. The region variant thresholds at &gt;0.5.</p>
-<p>Maximum absolute error against the analytic binary mask was 0 with OpenCV and 0 with Fullseye. The two paths tied on this example.</p>
+<p>Fullseye solves in unit-square coordinates, including for long images and one-pixel-wide or one-pixel-high images. Arbitrary near-singular homographies are outside this fixed trapezoid contract. Fullseye recomputes samples near the strict &gt;0.5 cut with rational arithmetic. Exactly 0.5 is background. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

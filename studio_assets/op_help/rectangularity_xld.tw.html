@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>矩形度的輪廓版。將輪廓填滿後,用與其具有<b>相同一階、二階矩</b>的矩形之差的面積除以該矩形的面積;矩形時為 1。與 HALCON 的 <code style="color:#22d3bf">rectangularity_xld</code>(Shape factor for the rectangularity of contours or polygons.)<b>定義相同</b>。</p>
 <p>安裝 OpenCV 時保留原有光柵化。Fullseye 在像素中心用奇偶規則填滿。兩者均與區域的矩等效矩形比較。細形狀與次像素邊界的光柵化可能不同。a、b 未使用。</p>
-<p>相對於解析矩形的最大絕對誤差為 OpenCV 0、Fullseye 0。在此範例中兩條路徑的誤差相同。</p>
+<p>Fullseye 依奇偶規則填充自交輪廓，即使各部分的有號面積抵消也計入填充區域。共線輪廓傳回零。 座標或尺寸極小時可能下溢，極大時可能溢位。 預設拒絕 NaN 和無窮大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此時 OpenCV 的行為取決於後端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -37,7 +37,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 OpenCV 導入時は従来の全点対、無い場合は倍精度で凸包上の点対を比較する。a、b は未使用。点が 5 個未満なら 0。
 
-解析楕円との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。
+極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder.
 

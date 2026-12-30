@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>根據頂點最多的輪廓的面積中心矩傳回 (mu20 + mu02) / 面積² 的純量近似。</p>
 <p>安裝 OpenCV 時使用原有 cv2.moments。Fullseye 對簡單多邊形進行雙精度面積積分。a、b 未使用。點數少於五個或面積為零時，eccentricity 傳回 (1,1,0)，moments 傳回零。</p>
-<p>相對於解析矩形的最大絕對誤差為 OpenCV 1.864703e-12、Fullseye 1.864703e-12。在此範例中兩條路徑的誤差相同。</p>
+<p>為維持相容，兩條路徑的分母皆為面積² + 1e-6 px⁴。輪廓非常小時，此項占主導，結果取決於尺度。 座標或尺寸極小時可能下溢，極大時可能溢位。 預設拒絕 NaN 和無窮大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此時 OpenCV 的行為取決於後端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

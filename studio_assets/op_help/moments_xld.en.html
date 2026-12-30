@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Returns a scalar approximation to (mu20 + mu02) / area² from the central area moments of the contour with the most vertices.</p>
 <p>Uses legacy cv2.moments with OpenCV. Fullseye integrates over a simple polygon in double precision. a and b are unused. With fewer than five points or zero area, eccentricity returns (1,1,0) and moments returns zero.</p>
-<p>Maximum absolute error against the analytic rectangle was 1.864703e-12 with OpenCV and 1.864703e-12 with Fullseye. The two paths tied on this example.</p>
+<p>For compatibility both paths use area² + 1e-6 px⁴ in the denominator. This term dominates for very small contours and makes the result scale-dependent. Extremely small or large coordinates or dimensions can underflow or overflow. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

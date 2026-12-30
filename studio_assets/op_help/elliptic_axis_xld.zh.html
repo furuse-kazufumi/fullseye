@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对顶点最多的轮廓返回拟合椭圆的长、短半轴（像素）和主轴角（弧度，从列轴起在屏幕上逆时针）。</p>
 <p>安装 OpenCV 时使用原有 fitEllipse。Fullseye 对顶点做带椭圆约束的最小二乘拟合。不同顶点不足五个时用面积矩。共线或约束不足的拟合可能报错，近圆时角度不稳定。半轴版的角度在 (-π/2, π/2]。a、b 未使用。</p>
-<p>相对于解析椭圆的最大绝对误差为 OpenCV 9.536743e-07、Fullseye 3.907985e-14。在此示例中 Fullseye 误差较小。</p>
+<p>Fullseye 将轮廓居中，分别缩放纵向和横向坐标，再用正交分解拟合椭圆。短半径的精度取决于输入坐标保留的横向细节。 坐标或尺寸极小时可能下溢，极大时可能上溢。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

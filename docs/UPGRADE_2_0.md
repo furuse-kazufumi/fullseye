@@ -65,4 +65,5 @@ they are announced in another way.
 - `realrun_winding`: Realrun hull and outer contour winding
 - `realrun_positive_zero`: Realrun canonical positive zero
 - `realrun_measure_units`: Realrun measurements in frame units
+- `xld_small_polygon_moments`: Scale-independent moments and eccentricity for small XLD polygons
 - `other_numeric_candidates`: Other candidate numeric changes

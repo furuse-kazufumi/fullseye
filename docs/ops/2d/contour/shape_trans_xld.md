@@ -41,7 +41,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 OpenCV があれば従来の cv2.convexHull、無ければ倍精度の単調連鎖を使う。頂点の開始位置は異なり得る。a、b は未使用。HALCON の変形モードのうち凸包のみを実装する。
 
-既知の凸包頂点との最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。
+遠くの整数座標は原点を引いてから凸包を求め、元の整数頂点を返す。 極端に小さい、または大きい座標・寸法ではアンダーフローやオーバーフローがあり得る。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
 
 ## 詳しい使い方ガイド
 

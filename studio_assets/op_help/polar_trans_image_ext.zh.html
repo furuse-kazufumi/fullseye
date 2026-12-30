@@ -14,7 +14,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>将图像展开为极坐标。行是屏幕上的顺时针角度，列是半径。</p>
 <p>安装 OpenCV 时使用原有 warpPolar。Fullseye 使用双精度逆映射和双线性插值，并延拓边缘值。极点在图像中心，半径为 min(H,W)/2，输出与输入同尺寸。a、b 未使用。两轴顺序与 HALCON 相反，范围固定。</p>
-<p>相对于坐标渐变图像的最大绝对误差为 OpenCV 9.358077e-08、Fullseye 2.220446e-16。在此示例中 Fullseye 误差较小。</p>
+<p>极长图像可能超过 OpenCV 的重映射尺寸限制。Fullseye 支持细长图像。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
 <p><b>旋钮（实测）</b>：将 <code style="color:#22d3bf">a</code> 从 0 扫到 1 <b>输出不变</b>（以 5 种输入实测）。</p>
 <p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>

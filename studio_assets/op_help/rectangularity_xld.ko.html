@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>직사각형도의 윤곽판. 윤곽을 채운 뒤 <b>1차·2차 모멘트가 같은</b> 직사각형과의 차이 면적을 그 직사각형의 면적으로 정규화한다. 직사각형이면 1이다. HALCON의 <code style="color:#22d3bf">rectangularity_xld</code>(Shape factor for the rectangularity of contours or polygons.)와 <b>같은 정의</b>이다.</p>
 <p>OpenCV가 있는 구성은 기존 래스터화를 유지한다. Fullseye는 픽셀 중심에서 홀짝 규칙으로 채운다. 둘 다 영역 모멘트 사각형과 비교한다. 가는 형상과 서브픽셀 경계의 래스터화는 다를 수 있다. a, b는 사용하지 않는다.</p>
-<p>해석적 직사각형 기준 최대 절대 오차는 OpenCV 0, Fullseye 0이다. 이 예에서는 두 경로의 오차가 같았다.</p>
+<p>Fullseye는 자기 교차 윤곽에 홀짝 규칙을 적용하며 부호 면적이 상쇄되어도 채운 영역을 포함한다. 일직선 윤곽은 0을 반환한다. 좌표나 크기가 극단적으로 작거나 크면 언더플로 또는 오버플로가 발생할 수 있다. 기본적으로 NaN과 무한대를 거부한다. allow_nonfinite를 사용해도 Fullseye는 유한값을 요구하며 OpenCV의 동작은 백엔드에 따라 달라진다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Returns the major and minor semi-axes in pixels and the major-axis angle in radians counterclockwise on screen from the column axis for the contour with the most vertices.</p>
 <p>Uses legacy fitEllipse with OpenCV. Fullseye applies ellipse-constrained least squares to the vertices. Fewer than five distinct vertices use area moments. Collinear or underdetermined fits can raise an error and nearly circular angles are unstable. The semi-axis variant returns angles in (-π/2, π/2]. a and b are unused.</p>
-<p>Maximum absolute error against the analytic ellipse was 9.536743e-07 with OpenCV and 3.907985e-14 with Fullseye. Fullseye was closer on this example.</p>
+<p>Fullseye centres the contour, scales the longitudinal and transverse coordinates, and fits the ellipse with an orthogonal decomposition. Short-radius accuracy depends on the transverse detail in the input. Extremely small or large coordinates or dimensions can underflow or overflow. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

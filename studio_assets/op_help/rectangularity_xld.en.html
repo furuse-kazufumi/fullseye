@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Contour counterpart of rectangularity. The contour is filled and the area of the difference to a rectangle with the <b>same first and second order moments</b> is normalised by the area of that rectangle; it is 1 for a rectangle. <b>The same definition as</b> HALCON&#x27;s <code style="color:#22d3bf">rectangularity_xld</code> (Shape factor for the rectangularity of contours or polygons.).</p>
 <p>The OpenCV configuration keeps the legacy rasterisation. Fullseye fills by the even–odd rule at pixel centres. Both compare against the region moment rectangle. Thin shapes and subpixel boundaries can rasterise differently. a and b are unused.</p>
-<p>Maximum absolute error against the analytic rectangle was 0 with OpenCV and 0 with Fullseye. The two paths tied on this example.</p>
+<p>Fullseye applies the even-odd rule to self-crossing contours and includes their filled lobes when the signed areas cancel. Collinear contours return zero. Extremely small or large coordinates or dimensions can underflow or overflow. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

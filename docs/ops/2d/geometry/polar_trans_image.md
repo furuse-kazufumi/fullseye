@@ -39,7 +39,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 OpenCV があれば従来の warpPolar、無ければ倍精度の逆写像と双線形補間を使い、画素中心の外では端の値を延長する。中心は画像中心、半径は min(H,W)/2。出力サイズは入力と同じ。a、b は未使用。HALCON と軸の並びが逆で、角度や半径の範囲は固定。
 
-座標勾配画像との最大絶対誤差は OpenCV 9.358077e-08、Fullseye 2.220446e-16。この例では Fullseye の誤差が小さい。
+非常に長い画像は OpenCV の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。
 
 **つまみ(実測)**: ``a`` を 0 から 1 まで振っても**出力は変わらない**(実測。5 種類の入力で確認)。
 

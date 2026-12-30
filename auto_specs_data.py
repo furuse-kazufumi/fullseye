@@ -195,7 +195,8 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          'OpenCV があれば従来の warpPolar、無ければ倍精度の逆写像と双線形補間を使い、画素中心の外では端の値を延長する。中心は画像中心、半径は '
          'min(H,W)/2。出力サイズは入力と同じ。a、b は未使用。HALCON と軸の並びが逆で、角度や半径の範囲は固定。\n'
          '\n'
-         '座標勾配画像との最大絶対誤差は OpenCV 9.358077e-08、Fullseye 2.220446e-16。この例では Fullseye の誤差が小さい。'},
+         '非常に長い画像は OpenCV の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite '
+         '指定時も Fullseye は有限値を要求する。OpenCV 側の結果は処理系に依存する。'},
  {'halcon': 'lines_facet',
   'category': 'contour',
   'in_sort': 'image',
@@ -550,7 +551,9 @@ AUTO_SPECS = [{'halcon': 'tan_image',
          'OpenCV があれば従来の warpPolar、無ければ角度の継ぎ目を周期的につなぐ倍精度の双線形補間を使う。中心は画像中心。半径 min(H,W)/2 - 1 '
          'の有効円盤の外は 0。出力サイズは入力と同じ。a、b は未使用。領域版では >0.5 で二値化する。\n'
          '\n'
-         '解析二値マスクとの最大絶対誤差は OpenCV 0、Fullseye 0。この例では同じ誤差だった。'},
+         'Fullseye は >0.5 の境界近傍を高精度で再評価し、ちょうど 0.5 と高精度でも区別できない値を背景にする。 非常に長い画像は OpenCV '
+         'の寸法上限でエラーになる場合がある。Fullseye は細長い画像にも対応する。 NaN・無限大は通常拒否する。allow_nonfinite 指定時も Fullseye '
+         'は有限値を要求する。OpenCV 側の結果は処理系に依存する。'},
  {'halcon': 'affine_trans_polygon_xld',
   'category': 'contour',
   'in_sort': 'contour',

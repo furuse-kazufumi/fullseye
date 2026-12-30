@@ -14,7 +14,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Entrollt das Bild in Polarkoordinaten. Zeilen sind Winkel im Uhrzeigersinn auf dem Bildschirm, Spalten sind Radien.</p>
 <p>Mit OpenCV wird das bisherige warpPolar verwendet. Fullseye nutzt inverse Abbildung und bilineare Interpolation in doppelter Genauigkeit mit fortgesetzten Randwerten. Der Pol ist die Bildmitte, der Radius min(H,W)/2 und die Ausgabegröße entspricht der Eingabe. a und b bleiben ungenutzt. Gegenüber HALCON sind die Achsen vertauscht und die Bereiche sind fest.</p>
-<p>Der maximale absolute Fehler am Testfall „Koordinatenrampe“ betrug 9.358077e-08 mit OpenCV und 2.220446e-16 mit Fullseye. Fullseye lag in diesem Beispiel näher am Sollwert.</p>
+<p>Sehr lange Bilder können die Größenbegrenzung von OpenCV beim Remapping überschreiten. Fullseye unterstützt lange, schmale Bilder. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <p><b>Regler (gemessen)</b>: <code style="color:#22d3bf">a</code> von 0 bis 1 zu variieren <b>ändert die Ausgabe nicht</b> (an fünf verschiedenen Eingaben gemessen).</p>
 <p><b>Leeres Bild (gemessen)</b>: Ein Bild gleichmäßiger Helligkeit liefert <b>unabhängig von der Helligkeit ein leeres Ergebnis (jedes Pixel ist Hintergrund 0)</b>. Reinweiß und Reinschwarz verhalten sich gleich; Helligkeit allein detektiert nichts.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>

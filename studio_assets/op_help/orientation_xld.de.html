@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liefert den Hauptachsenwinkel θ/180 der Ellipse für die Kontur mit den meisten Punkten. θ wird am Bildschirm ab der Spaltenachse gegen den Uhrzeigersinn gemessen und auf [0,180) Grad gefaltet.</p>
 <p>Mit OpenCV wird das bisherige fitEllipse verwendet. Fullseye passt eine Ellipse mit der Methode der kleinsten Quadrate an die Konturpunkte an. Bei weniger als fünf verschiedenen Punkten werden Flächenmomente verwendet. Kollinearität oder eine unterbestimmte Anpassung kann einen Fehler auslösen. Für nahezu kreisförmige Konturen ist der Winkel instabil. Die Halbachsenvariante liefert Winkel in (-π/2, π/2]. a und b bleiben ungenutzt.</p>
-<p>Der maximale absolute Fehler am Testfall „Analytische Ellipse“ betrug 3.697692e-09 mit OpenCV und 4.163336e-16 mit Fullseye. Fullseye lag in diesem Beispiel näher am Sollwert.</p>
+<p>Fullseye zentriert die Kontur, skaliert Längs- und Querkoordinaten und passt die Ellipse per Orthogonalzerlegung an. Die Genauigkeit des kleinen Radius hängt von den Querabständen der Eingabedaten ab. Extrem kleine oder große Koordinaten oder Maße können zu Unter- oder Überlauf führen. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

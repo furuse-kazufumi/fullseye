@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Returns the convex hull of each contour in contour format.</p>
 <p>Uses legacy cv2.convexHull with OpenCV. Fullseye uses the monotone chain in double precision. The starting vertex may differ. a and b are unused. The convex hull is the supported HALCON transformation mode.</p>
-<p>Maximum absolute error against the known hull vertices was 0 with OpenCV and 0 with Fullseye. The two paths tied on this example.</p>
+<p>Fullseye removes the origin before computing the hull of distant integer coordinates and returns the original integer vertices. Extremely small or large coordinates or dimensions can underflow or overflow. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

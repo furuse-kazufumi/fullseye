@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Bildet eine Polarregion auf kartesische Koordinaten zurück und liefert eine Binärmaske.</p>
 <p>Mit OpenCV wird das bisherige warpPolar verwendet. Fullseye interpoliert bilinear in doppelter Genauigkeit über den periodischen Winkelübergang hinweg. Der Pol ist die Bildmitte. Außerhalb der gültigen Scheibe mit Radius min(H,W)/2 - 1 steht Null. Die Ausgabegröße entspricht der Eingabe. a und b bleiben ungenutzt. Die Regionsvariante binarisiert mit &gt;0.5.</p>
-<p>Der maximale absolute Fehler am Testfall „Analytische Binärmaske“ betrug 0 mit OpenCV und 0 mit Fullseye. Beide Pfade hatten in diesem Beispiel denselben Fehler.</p>
+<p>Fullseye berechnet Werte nahe der Schwelle &gt;0.5 mit höherer Genauigkeit neu. Exakte oder weiterhin unauflösbare Gleichstände gehören zum Hintergrund. Sehr lange Bilder können die Größenbegrenzung von OpenCV beim Remapping überschreiten. Fullseye unterstützt lange, schmale Bilder. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <p><b>Regler (gemessen)</b>: <code style="color:#22d3bf">a</code> von 0 bis 1 zu variieren <b>ändert die Ausgabe nicht</b> (an fünf verschiedenen Eingaben gemessen).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>

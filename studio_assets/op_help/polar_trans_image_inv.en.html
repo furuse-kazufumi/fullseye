@@ -14,7 +14,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Maps a polar image with angle in rows and radius in columns back to Cartesian coordinates.</p>
 <p>Uses legacy warpPolar with OpenCV. Fullseye uses double-precision bilinear interpolation across the periodic angular seam. The pole is the image centre. Pixels outside the valid disk of radius min(H,W)/2 - 1 are zero. The output size equals the input. a and b are unused. The region variant thresholds at &gt;0.5.</p>
-<p>Maximum absolute error against the radial ramp and periodic angle was 2.339961e-05 with OpenCV and 3.330669e-16 with Fullseye. Fullseye was closer on this example.</p>
+<p>Very long images can exceed OpenCV’s remapping size limit. Fullseye supports long, narrow images. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <p><b>Knobs (measured)</b>: sweeping <code style="color:#22d3bf">a</code> from 0 to 1 <b>does not change the output</b> (measured on five different inputs).</p>
 <p><b>Blank frame (measured)</b>: feeding an image of uniform brightness gives <b>an empty result — every pixel is background (0) — regardless of the brightness</b>. Pure white and pure black behave alike; brightness by itself detects nothing.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>

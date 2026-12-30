@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Kontur-Gegenstück zu <code style="color:#22d3bf">eccentricity</code>. Für die größte Kontur werden <code style="color:#22d3bf">(Anisometry, Bulkiness, StructureFactor)</code> als dreikomponentiger Vektor der Sortierung <code style="color:#22d3bf">match</code> geliefert. <b>Dieselben drei Werte und dieselben Formeln wie</b> HALCONs <code style="color:#22d3bf">eccentricity_xld</code> (Shape features derived from the ellipse parameters of contours or polygons.).</p>
 <p>Mit OpenCV wird das bisherige cv2.moments verwendet. Fullseye integriert über ein einfaches Polygon in doppelter Genauigkeit. a und b bleiben ungenutzt. Bei weniger als fünf Punkten oder Fläche null liefert eccentricity (1,1,0) und moments null.</p>
-<p>Der maximale absolute Fehler am Testfall „Analytisches Rechteck“ betrug 4.440892e-16 mit OpenCV und 4.440892e-16 mit Fullseye. Beide Pfade hatten in diesem Beispiel denselben Fehler.</p>
+<p>Beide Pfade setzen Rb mindestens auf 1e-9 px und A auf 1e-9 px². Unterhalb der Grenzen hängt das Ergebnis vom Maßstab ab. Bei Selbstüberschneidungen weist Fullseye Konturen mit nicht positiv definiter Kovarianz ab. Extrem kleine oder große Koordinaten oder Maße können zu Unter- oder Überlauf führen. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

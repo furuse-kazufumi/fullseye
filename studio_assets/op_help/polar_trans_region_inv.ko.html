@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>극좌표 영역을 직교좌표로 되돌려 이진 마스크를 반환한다.</p>
 <p>OpenCV가 있으면 기존 warpPolar를 사용한다. Fullseye는 각도 이음새를 주기적으로 연결하여 배정밀도 쌍선형 보간한다. 극점은 이미지 중심이고 반지름 min(H,W)/2 - 1의 유효 원판 밖은 0이다. 입출력 크기는 같다. a, b는 사용하지 않는다. 영역 버전은 &gt;0.5로 이진화한다.</p>
-<p>해석적 이진 마스크 기준 최대 절대 오차는 OpenCV 0, Fullseye 0이다. 이 예에서는 두 경로의 오차가 같았다.</p>
+<p>Fullseye는 &gt;0.5 기준 근처를 더 높은 정밀도로 다시 평가하고, 정확히 같거나 여전히 구별할 수 없는 값은 배경으로 처리한다. 아주 긴 영상은 OpenCV의 재매핑 크기 한도를 넘을 수 있다. Fullseye는 길고 좁은 영상도 처리한다. 기본적으로 NaN과 무한대를 거부한다. allow_nonfinite를 사용해도 Fullseye는 유한값을 요구하며 OpenCV의 동작은 백엔드에 따라 달라진다.</p>
 <p><b>노브(실측)</b>: <code style="color:#22d3bf">a</code>를 0에서 1까지 변화시켜도 <b>출력이 바뀌지 않는다</b>(5가지 입력으로 실측).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 패밀리 가이드</a></p>

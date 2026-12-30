@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liefert die konvexe Hülle jeder Kontur im Konturformat.</p>
 <p>Mit OpenCV wird das bisherige cv2.convexHull verwendet. Fullseye verwendet eine monotone Kette in doppelter Genauigkeit. Der Startpunkt kann abweichen. a und b bleiben ungenutzt. Die konvexe Hülle ist der unterstützte HALCON-Transformationsmodus.</p>
-<p>Der maximale absolute Fehler am Testfall „Bekannte Hüllpunkte“ betrug 0 mit OpenCV und 0 mit Fullseye. Beide Pfade hatten in diesem Beispiel denselben Fehler.</p>
+<p>Bei weit entfernten ganzzahligen Koordinaten zieht Fullseye vor der Hüllenberechnung den Ursprung ab und gibt die ursprünglichen ganzzahligen Eckpunkte zurück. Extrem kleine oder große Koordinaten oder Maße können zu Unter- oder Überlauf führen. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">Leitfaden zur Familie gallery2d_contour_measure</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

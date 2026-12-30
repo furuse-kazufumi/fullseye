@@ -545,6 +545,16 @@
       "announced": "additive"
     },
     {
+      "id": "xld_small_polygon_moments",
+      "item": "Scale-independent moments and eccentricity for small XLD polygons",
+      "change": "Evaluate removing the legacy moments_xld denominator offset and the shared eccentricity_xld radius and area floors. Define the zero-area result separately.",
+      "affected": "moments_xld and eccentricity_xld on small contours, with and without OpenCV",
+      "replacement": null,
+      "warn_in": null,
+      "notice": "The 1.4 help documents the current formulas. A result-dependent notice or migration is pending.",
+      "announced": "needs_another_way"
+    },
+    {
       "id": "other_numeric_candidates",
       "item": "Other candidate numeric changes",
       "change": "Measure proposed abs_diff_image defaults, CT partition changes and knob defaults before choosing what to ship.",

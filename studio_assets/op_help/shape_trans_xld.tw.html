@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以輪廓格式傳回每條輪廓的凸包。</p>
 <p>安裝 OpenCV 時使用原有 cv2.convexHull。Fullseye 使用雙精度單調鏈。起始頂點可能不同。a、b 未使用。HALCON 的變換模式中僅支援凸包。</p>
-<p>相對於已知凸包頂點的最大絕對誤差為 OpenCV 0、Fullseye 0。在此範例中兩條路徑的誤差相同。</p>
+<p>對於遠離原點的整數座標，Fullseye 先平移原點再求凸包，傳回原始整數頂點。 座標或尺寸極小時可能下溢，極大時可能溢位。 預設拒絕 NaN 和無窮大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此時 OpenCV 的行為取決於後端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

@@ -17,7 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Wendet eine trapezförmige projektive Transformation auf eine Region an und liefert eine Binärmaske.</p>
 <p>Mit OpenCV wird das bisherige warpPerspective verwendet. Fullseye berechnet die Homographie aus vier Eckpunktpaaren und interpoliert bilinear in doppelter Genauigkeit. Der Bildrand wird gespiegelt. a regelt die Stärke und b die Asymmetrie. Auch die Größenvariante behält die Eingabegröße bei. Die Regionsvariante binarisiert mit &gt;0.5.</p>
-<p>Der maximale absolute Fehler am Testfall „Analytische Binärmaske“ betrug 0 mit OpenCV und 0 mit Fullseye. Beide Pfade hatten in diesem Beispiel denselben Fehler.</p>
+<p>Fullseye bestimmt die Abbildung im Einheitsquadrat, auch bei langen und nur ein Pixel breiten oder hohen Bildern. Beliebige nahezu singuläre Homographien liegen außerhalb dieser festen Trapezabbildung. Fullseye berechnet Werte nahe der strikten Schwelle &gt;0.5 mit rationaler Arithmetik neu. Genau 0.5 gehört zum Hintergrund. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">Leitfaden zur Familie gallery2d_geometry</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

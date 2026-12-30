@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>點數最多的那條輪廓的直徑 [px] = 輪廓點兩點間的最大距離(最長弦)。與 HALCON 的 <code style="color:#22d3bf">diameter_xld</code>（Maximum distance between two contour or polygon points.）為相同的量、相同的單位。</p>
 <p>安裝 OpenCV 時保留原有逐對比較。Fullseye 以雙精度比較凸包上的點對。a、b 未使用。點數少於五個時傳回零。</p>
-<p>相對於解析橢圓的最大絕對誤差為 OpenCV 0、Fullseye 0。在此範例中兩條路徑的誤差相同。</p>
+<p>座標或尺寸極小時可能下溢，極大時可能溢位。 預設拒絕 NaN 和無窮大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此時 OpenCV 的行為取決於後端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

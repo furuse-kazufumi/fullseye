@@ -16,7 +16,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>在固定大小的图像画布上应用梯形投影变换。</p>
 <p>安装 OpenCV 时使用原有 warpPerspective。Fullseye 根据四对角点求单应矩阵，再做双精度双线性插值。边界采用反射。a 控制强度，b 控制左右不对称。尺寸版仍使用输入尺寸。区域版使用 &gt;0.5 二值化。</p>
-<p>相对于坐标渐变图像的最大绝对误差为 OpenCV 6.13656e-08、Fullseye 4.440892e-16。在此示例中 Fullseye 误差较小。</p>
+<p>Fullseye 在单位正方形坐标中求解，支持细长图像及宽或高仅一个像素的图像。任意近奇异单应矩阵超出固定梯形算子的适用范围。 默认拒绝 NaN 和无穷大。即使使用 allow_nonfinite，Fullseye 仍要求有限值，此时 OpenCV 的行为取决于后端。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_geometry">gallery2d_geometry 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

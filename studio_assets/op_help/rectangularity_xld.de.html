@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Kontur-Gegenstück zur Rechteckigkeit. Die Kontur wird gefüllt und die Fläche der Differenz zu einem Rechteck mit <b>denselben Momenten erster und zweiter Ordnung</b> wird auf die Fläche dieses Rechtecks normiert; für ein Rechteck ist sie 1. <b>Dieselbe Definition wie</b> HALCONs <code style="color:#22d3bf">rectangularity_xld</code> (Shape factor for the rectangularity of contours or polygons.).</p>
 <p>Mit OpenCV bleibt die bisherige Rasterung erhalten. Fullseye füllt nach der Gerade-ungerade-Regel an Pixelzentren. Beide vergleichen mit dem momentengleichen Regionsrechteck. Dünne Formen und Subpixelgrenzen können unterschiedlich gerastert werden. a und b bleiben ungenutzt.</p>
-<p>Der maximale absolute Fehler am Testfall „Analytisches Rechteck“ betrug 0 mit OpenCV und 0 mit Fullseye. Beide Pfade hatten in diesem Beispiel denselben Fehler.</p>
+<p>Fullseye füllt sich kreuzende Konturen nach der Gerade-Ungerade-Regel. Die gefüllten Teile zählen auch bei sich aufhebenden vorzeichenbehafteten Flächen. Kollineare Konturen liefern null. Extrem kleine oder große Koordinaten oder Maße können zu Unter- oder Überlauf führen. NaN und Unendlichkeiten werden standardmäßig abgewiesen. Auch mit allow_nonfinite benötigt Fullseye endliche Werte. Das Verhalten von OpenCV hängt dann vom Backend ab.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

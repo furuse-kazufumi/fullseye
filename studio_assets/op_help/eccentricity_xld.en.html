@@ -13,7 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Contour counterpart of <code style="color:#22d3bf">eccentricity</code>. For the largest contour it returns <code style="color:#22d3bf">(Anisometry, Bulkiness, StructureFactor)</code> as a 3-component vector of <code style="color:#22d3bf">match</code> data kind. <b>The same three values and the same formulas as</b> HALCON&#x27;s <code style="color:#22d3bf">eccentricity_xld</code> (Shape features derived from the ellipse parameters of contours or polygons.).</p>
 <p>Uses legacy cv2.moments with OpenCV. Fullseye integrates over a simple polygon in double precision. a and b are unused. With fewer than five points or zero area, eccentricity returns (1,1,0) and moments returns zero.</p>
-<p>Maximum absolute error against the analytic rectangle was 4.440892e-16 with OpenCV and 4.440892e-16 with Fullseye. The two paths tied on this example.</p>
+<p>Both paths floor Rb at 1e-9 px and A at 1e-9 px². Below either floor the result depends on scale. Fullseye rejects self-crossing contours whose signed covariance is not positive definite. Extremely small or large coordinates or dimensions can underflow or overflow. NaN and infinity are rejected by default. With allow_nonfinite, Fullseye still requires finite values. OpenCV behavior then depends on the backend.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
