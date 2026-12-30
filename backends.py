@@ -27,58 +27,63 @@ import tilestat as _tilestat
 # 生成器は optional package を import せず、この宣言を静的に読む。
 OPTIONAL_DEPENDENCIES = ("cv2", "skimage")
 
-# Closest Fullseye operations for wrappers with different algorithms or results.
-# アルゴリズムや出力が異なる OpenCV ラッパーに最も近い Fullseye 演算。
+# OpenCV-only wrappers and any reviewed alternative with its conditions.
+# OpenCV 専用の演算と、レビューで認められた代替演算および利用条件。
 _CV_ONLY_ALTERNATIVES = {
-    "cv_adaptive_gauss": "adaptive_gauss_thresh",
+    "cv_adaptive_gauss": "adaptive_gauss_thresh after converting the byte bias to a signed offset and retuning the window",
     "cv_bilateral": "bilateral_filter",
-    "cv_blackhat": "gray_bothat",
-    "cv_canny": "canny",
-    "cv_clahe": "clahe",
-    "cv_close": "gray_closing_shape",
-    "cv_corner_harris": "points_harris_binomial",
-    "cv_dilate": "gray_dilation_shape",
-    "cv_dist": "dist_transform_abs",
-    "cv_erode": "gray_erosion_shape",
-    "cv_good_features": "harris_corners",
-    "cv_gradient": "morph_grad",
-    "cv_hough_circles": "hough_circle_trans",
-    "cv_hough_lines": "hough_line_trans",
-    "cv_min_eigen": "corner_response",
-    "cv_nlmeans": "bilateral_filter",
-    "cv_open": "gray_opening_shape",
-    "cv_precorner": "corner_response",
-    "cv_tophat": "gray_tophat",
-    "xcv2_fast_count": "fast_corners",
-    "xcv2_meanshift": "statistical_region_merging",
-    "xcv2_warp_logpolar": "tf_log_polar",
-    "xcv3_agast_count": "fast_corners",
-    "xcv3_brisk_count": "features_orb",
-    "xcv3_denoise_tvl1": "dc_structure_texture",
-    "xcv3_inpaint_ns": "iv_gradient_inpaint",
-    "xcv3_lsd_count": "hough_line_trans",
-    "xcv3_pyr_laplacian": "unsharp",
-    "xcv3_sift_count": "features_sift",
-    "xcv_detail_enhance": "xpil_detail",
-    "xcv_edge_preserving": "bilateral_filter",
-    "xcv_grabcut": "graph_cut_binary",
-    "xcv_inpaint": "iv_gradient_inpaint",
-    "xcv_orb_count": "features_orb",
-    "xcv_pencil_sketch": "xpil_edge_enhance",
-    "xcv_stylization": "bilateral_filter",
-    "xcv_watershed_markers": "sg_watershed_gradient",
+    "cv_blackhat": "gray_bothat if a rectangular footprint suits the task",
+    "cv_canny": None,
+    "cv_clahe": "clahe after recalibrating clip limits and tile conventions",
+    "cv_close": "gray_closing_shape if the disk footprint suits the task",
+    "cv_corner_harris": "points_harris_binomial after recalibrating for pre-smoothing and the Gaussian tensor window",
+    "cv_dilate": "gray_dilation_shape if the changed diagonal support suits the task",
+    "cv_dist": None,
+    "cv_erode": "gray_erosion_shape with a matching disk footprint and rechecked thresholds",
+    "cv_good_features": None,
+    "cv_gradient": "morph_grad after retuning the footprint and downstream cutoff",
+    "cv_hough_circles": None,
+    "cv_hough_lines": None,
+    "cv_min_eigen": None,
+    "cv_nlmeans": "bilateral_filter for edge-preserving smoothing after recalibration",
+    "cv_open": "gray_opening_shape with a matching disk footprint and rechecked thresholds",
+    "cv_precorner": None,
+    "cv_tophat": "gray_tophat after recalibrating for the rectangular footprint and maximum normalisation",
+    "xcv2_fast_count": None,
+    "xcv2_meanshift": None,
+    "xcv2_warp_logpolar": None,
+    "xcv3_agast_count": None,
+    "xcv3_brisk_count": None,
+    "xcv3_denoise_tvl1": "dc_structure_texture after tuning the TV-L2 data term",
+    "xcv3_inpaint_ns": None,
+    "xcv3_lsd_count": None,
+    "xcv3_pyr_laplacian": "unsharp after retuning the high-frequency emphasis",
+    "xcv3_sift_count": None,
+    "xcv_detail_enhance": "xpil_detail for local detail enhancement at different scales",
+    "xcv_edge_preserving": "bilateral_filter after retuning the range and spatial controls",
+    "xcv_grabcut": None,
+    "xcv_inpaint": None,
+    "xcv_orb_count": None,
+    "xcv_pencil_sketch": None,
+    "xcv_stylization": None,
+    "xcv_watershed_markers": "sg_watershed_gradient after recalibrating marker depth for h-minima seeds",
 }
+
+_CV_CUT_NOTE = "\n\nしきい値と等しい画素は、丸めにより OpenCV の有無でしきい値の反対側に入ることがある。"
 
 
 def opencv_unavailable_hint(name):
     """Explain a missing OpenCV wrapper / OpenCV が無い場合の案内を返す。"""
     if not isinstance(name, str):
         return None
-    alternative = _CV_ONLY_ALTERNATIVES.get(name.strip().lower().replace("-", "_"))
-    if alternative is not None and not module_available("cv2"):
-        return (f"Operator {name!r} needs OpenCV. Install it with pip install \"fullseye[opencv]\". "
-                f"The closest Fullseye alternative is {alternative}. Results can differ.")
-    return None
+    key = name.strip().lower().replace("-", "_")
+    if key not in _CV_ONLY_ALTERNATIVES or module_available("cv2"):
+        return None
+    message = f'Operator {name!r} needs OpenCV. Install the "opencv" extra with pip install "fullseye[opencv]".'
+    alternative = _CV_ONLY_ALTERNATIVES[key]
+    if alternative is not None:
+        message += f" Consider the Fullseye alternative {alternative}."
+    return message
 
 
 # ★The _safe fallback is a LAST RESORT and it can MASK A DEAD OP. For
@@ -656,7 +661,7 @@ DOCS: dict[str, str] = {
         "アーティファクトが出やすい。\n\n"
         "HALCON の `mean_image`(Smooth by averaging.)に相当。実装は "
         "``cv2.blur(v, (k,k))``、``k=3+2*int(a*3)`` —— a はカーネルサイズを "
-        "3, 5, 7, 9 に振る。b は未使用。"
+        "3, 5, 7, 9 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_gaussian": (
         "ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、"
@@ -664,7 +669,7 @@ DOCS: dict[str, str] = {
         "HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。"
         "実装は ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— カーネルサイズを"
         "指定せず ``(0,0)`` にすることで OpenCV に σ から自動算出させている。a は σ を"
-        "0.3〜3.0 に振る。b は未使用。"
+        "0.3〜3.0 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_scharr": (
         "Scharr 勾配の大きさ(OpenCV 実装)。水平・垂直それぞれの Scharr 微分の"
@@ -673,7 +678,7 @@ DOCS: dict[str, str] = {
         "同一結果にはならない。\n\n"
         "HALCON の `edges_image` に相当(近似)。実装は "
         "``|cv2.Scharr(v,CV_64F,1,0)| + |cv2.Scharr(v,CV_64F,0,1)|`` を正規化した"
-        "もの。a, b は未使用。"
+        "もの。a, b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_laplacian": (
         "ラプラシアンフィルタ(OpenCV 実装)。2 階微分による等方的なエッジ/ブロブ"
@@ -681,7 +686,8 @@ DOCS: dict[str, str] = {
         "HALCON の `laplace`(Calculate the Laplace operator by using finite "
         "differences.)に相当。実装は ``|cv2.Laplacian(v, CV_64F)|`` を正規化した"
         "もの —— カーネルサイズは既定の 1(3x3 の基本 4 近傍ラプラシアンカーネル)"
-        "に固定。a, b は未使用。"
+        "に固定。a, b は未使用。\n\n"
+        "応答のゼロや平坦部の値（0.5 など）で二値化すると、丸めにより画素がしきい値をまたぎ、連結成分数が変わることがある。"
     ),
     "cv_clahe": (
         "CLAHE(コントラスト制限付き適応ヒストグラム均等化、OpenCV 実装)。"
@@ -732,7 +738,8 @@ DOCS: dict[str, str] = {
         "わずかにずれ得る)。\n\n"
         "HALCON の `binary_threshold` に相当。実装は "
         "``cv2.threshold(_u8(v), 0, 255, THRESH_BINARY+THRESH_OTSU)`` の結果を"
-        "真偽値化したもの。a, b は未使用。"
+        "真偽値化したもの。a, b は未使用。\n\n"
+        "OpenCV が無い場合はクラス間分散を最大にする最小のバイトしきい値を選び、OpenCV では丸めにより同点時に別のしきい値を選ぶことがある。"
     ),
     "cv_adaptive_mean": (
         "局所平均によるしきい値二値化(adaptive threshold、mean 版、OpenCV 実装)。"
@@ -836,7 +843,7 @@ DOCS: dict[str, str] = {
         "エッジ付近のコントラストを持ち上げる。\n\n"
         "HALCON の `emphasize`(Enhance contrast of the image.)に相当(近似)。実装は "
         "``cv2.filter2D(v, kernel)`` を ``[0,1]`` へ clip したもの —— a はカーネルの"
-        "強さ(鮮鋭化の度合い)を 0〜1 に振る。b は未使用。"
+        "強さ(鮮鋭化の度合い)を 0〜1 に振る。b は未使用。" + _CV_CUT_NOTE
     ),
     "cv_trunc": (
         "階調の上側切り詰め(THRESH_TRUNC、OpenCV 実装)。指定値より明るい画素は"
@@ -1037,6 +1044,20 @@ def _own_cv_filters(norm, binm):
         radius = (round(8 * sigma + 1) | 1) // 2
         return _gaussian_filter(v, sigma, mode="mirror", radius=radius)
 
+    def laplacian(v, a, b):
+        response = np.abs(ndi.laplace(v, mode="mirror"))
+        if response.size == 0:
+            return response
+        # Only near norm's floor can summation roundoff change the scaling decision.
+        # 正規化の境界付近だけ、加算順の丸めがスケーリングの有無を変え得る。
+        roundoff = (16 * np.finfo(np.float64).eps) * np.max(np.abs(v))
+        if abs(response.max() - 1e-8) <= roundoff:
+            # OpenCV's four-neighbour stencil accumulates in row order.
+            # OpenCV の四近傍カーネルは行順に加算する。
+            p = np.pad(v, 1, mode="reflect")
+            response = np.abs(p[:-2, 1:-1] + p[1:-1, :-2] - 4 * v + p[1:-1, 2:] + p[2:, 1:-1])
+        return norm(response)
+
     def scharr(v, a, b):
         # Differentiate first to avoid cancelling weighted intensities on flat patches.
         # 平坦部で重み付き輝度が相殺するのを避けるため、微分を先に計算する。
@@ -1051,7 +1072,7 @@ def _own_cv_filters(norm, binm):
         "cv_box": lambda v, a, b: ndi.uniform_filter(v, size=side(a), mode="mirror"),
         "cv_cc_count": lambda v, a, b: np.float64(ndi.label(binm(v), structure=np.ones((3, 3)))[1]),
         "cv_gaussian": gaussian,
-        "cv_laplacian": lambda v, a, b: norm(np.abs(ndi.laplace(v, mode="mirror"))),
+        "cv_laplacian": laplacian,
         "cv_median": lambda v, a, b: ndi.median_filter(_u8(v), size=side(a), mode="nearest").astype(np.float64) / 255,
         "cv_otsu": _own_otsu,
         "cv_scharr": scharr,
