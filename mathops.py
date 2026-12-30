@@ -90,6 +90,7 @@ a silent NaN, a silent clamp, or a silent zero-division.
 from __future__ import annotations
 
 import warnings
+from functools import lru_cache
 
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
@@ -3302,6 +3303,13 @@ def wave_two_slit(wavelength_nm=550.0, slit_sep_um=20.0, distance_mm=200.0,
     line = line / line.max()
     return np.repeat(line[None, :], h, axis=0)
 
+
+@lru_cache(maxsize=16)
+def _fringe_window(size):
+    """Reuse common Hann windows / よく使う Hann 窓を再利用する."""
+    return np.hanning(size)
+
+
 def wave_fringe_period(image, axis=1):
     """Axis-aligned fringe period in pixels. For oblique fringes use ``wave_dominant_frequency``.
 
@@ -3312,10 +3320,16 @@ def wave_fringe_period(image, axis=1):
     :func:`wave_dominant_frequency` and read ``period_px`` and ``angle_deg``.
     The 1-D method removes the profile mean and interpolates the FFT peak with
     a parabola in the log spectrum.
+    When projection strongly reduces the fringe contrast, a 2-D cross-check
+    warns if it finds a well-resolved, off-axis peak at a different period.
+    The returned period still comes from the 1-D profile. The check is a
+    heuristic, so use the 2-D estimator directly for unknown directions.
 
     軸に平行な縞専用。縦縞は ``axis=1``、横縞は ``axis=0``。斜めの縞は平均で打ち消され、
     むらやノイズの周期を拾うことがある。斜めや向きが不明な場合は 2-D の
     ``wave_dominant_frequency`` の ``period_px`` と ``angle_deg`` を読む。
+    投影でコントラストが大きく落ち、2-D の軸外ピークが異なる周期を示すと警告する。
+    戻り値は従来の 1-D 周期。向きが不明なら 2-D 推定を直接使う。
 
     Returns a ``measurement``: the period in pixels.
 
@@ -3324,13 +3338,13 @@ def wave_fringe_period(image, axis=1):
 
     Empty input (``image`` with 0 elements) raises ``ValueError``.
     """
-    if (len(image) if isinstance(image, (list, tuple)) else np.asarray(image).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
-        raise ValueError("wave_fringe_period: image is empty — pass at least one element")
     op = "wave_fringe_period"
     im = np.asarray(image)
+    if (len(image) if isinstance(image, (list, tuple)) else im.size) == 0:
+        raise ValueError("wave_fringe_period: image is empty — pass at least one element")
     if im.ndim != 2:
         raise ValueError("%s: image must be 2-D, got %s" % (op, (im.shape,)))
-    if not np.all(np.isfinite(im)):
+    if not np.isfinite(im).all():
         raise ValueError("%s: image contains a non-finite value" % op)
     a = int(axis)
     if a not in (0, 1):
@@ -3340,16 +3354,47 @@ def wave_fringe_period(image, axis=1):
         raise ValueError("%s: need at least 8 samples along the axis, got %d"
                          % (op, prof.size))
     prof = prof - prof.mean()
-    if float(np.ptp(prof)) <= 0:
+    span = float(np.ptp(prof))
+    if span <= 0:
         raise ValueError("%s: the profile is flat — there is no period to measure" % op)
-    spec = np.abs(np.fft.rfft(prof * np.hanning(prof.size))) ** 2
+    window = _fringe_window(prof.size) if prof.size <= 4096 else np.hanning(prof.size)
+    spec = np.abs(np.fft.rfft(prof * window)) ** 2
     spec[0] = 0.0
     i = int(np.argmax(spec))
     if i <= 0 or i >= spec.size - 1:
-        return float(prof.size) / max(i, 1)
-    y0, y1, y2 = np.log(spec[i - 1:i + 2] + 1e-300)
-    delta = 0.5 * (y0 - y2) / (y0 - 2.0 * y1 + y2)
-    return float(prof.size) / (i + float(delta))
+        period = float(prof.size) / max(i, 1)
+    else:
+        y0, y1, y2 = np.log(spec[i - 1:i + 2] + 1e-300)
+        delta = 0.5 * (y0 - y2) / (y0 - 2.0 * y1 + y2)
+        period = float(prof.size) / (i + float(delta))
+    # 安価なコントラスト検査で投影による打ち消しを探す。
+    # Screen for cancellation cheaply before computing a 2-D spectrum.
+    rows = im if a == 1 else im.T
+    if rows.shape[0] >= 8 and im.dtype.kind != "c":
+        cross = rows[::1 + rows.shape[0] // 16, prof.size // 2]
+        if float(cross.max()) - float(cross.min()) > 1.4 * span:
+            _warn_fringe_disagreement(im, a, period)
+    return period
+
+
+def _warn_fringe_disagreement(im, axis, period):
+    """Check a suspected oblique peak / 斜めの縞の候補を確認する."""
+    try:
+        estimate = wave_dominant_frequency(im)
+    except ValueError:
+        # 2-D のパワーが数値範囲を下回れば比較できない。
+        # Leave the profile result available if the 2-D spectrum cannot resolve any power.
+        return
+    fy_bins = abs(estimate["fy"]) * im.shape[0]
+    fx_bins = abs(estimate["fx"]) * im.shape[1]
+    off_axis = fy_bins if axis == 1 else fx_bins
+    frequency = estimate["freq_cpp"]
+    if (off_axis > 1 and np.hypot(fx_bins, fy_bins) >= 1.8 and estimate["peak_fraction"] >= 0.05
+            and abs(frequency - 1 / period) > max(0.05 * frequency, 0.5 / im.shape[axis])):
+        warnings.warn(f"wave_fringe_period: the projected period ({period:.2f} px) disagrees with "
+                      f"the off-axis 2-D peak ({estimate['period_px']:.2f} px). Use "
+                      "wave_dominant_frequency for the fringe period and direction.",
+                      RuntimeWarning, stacklevel=3)
 
 
 #: :func:`wave_dominant_frequency` の窓。

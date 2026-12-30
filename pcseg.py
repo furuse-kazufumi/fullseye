@@ -23,6 +23,8 @@ References (public literature — reimplemented, not derived from any product):
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from arrayform import no_masked as _no_masked, points_n3 as _pts3
 
@@ -79,12 +81,31 @@ def fit_plane(points) -> np.ndarray:
     """Total-least-squares plane through all points (PCA).
 
     Returns ``[a, b, c, d]`` with unit normal ``(a, b, c)`` and ``a*x+b*y+c*z+d=0``.
-    Sensitive to outliers — use :func:`fit_plane_ransac` on real depth clouds."""
+    Sensitive to outliers — use :func:`fit_plane_ransac` on real depth clouds.
+    Warns if the points coincide or span a line within the estimated noise. In
+    that case the returned normal is an arbitrary compatibility choice.
+
+    一致点やノイズの範囲で共線な点群では警告し、互換性のため任意の法線を返す。
+    """
     P = _pts3(points)
     if P.shape[0] < 3:
         raise ValueError("need >= 3 points to fit a plane")
+    return _fit_plane(P, "fit_plane")
+
+
+def _fit_plane(P, op):
+    """TLS fit and rank diagnostic / TLS 当てはめとランクの診断."""
     c = P.mean(0)
-    _, _, Vt = np.linalg.svd(P - c, full_matrices=False)  # full_matrices=False: U は捨てるのに (N,N) を確保していた(2026-09-06 実測 20000 点で 3.73 s / 3.2 GB → 0.88 ms、Vt はビット一致)
+    _, s, Vt = np.linalg.svd(P - c, full_matrices=False)
+    # 長軸に対する幅を丸め誤差と最小軸のノイズに照らす。
+    # Compare transverse spread relative to the long axis with roundoff and
+    # the smallest-axis noise, allowing for sampling variation at small N.
+    roundoff = np.finfo(s.dtype).eps * max(P.shape) * s[0]
+    noise = (1.0 + 3.0 / np.sqrt(len(P) - 2)) * s[2]
+    if s[1] <= roundoff or (s[1] <= 0.1 * s[0] and s[1] <= noise):
+        warnings.warn(f"{op}: coincident or nearly collinear points do not determine a unique "
+                      "plane. The returned normal is an arbitrary compatibility choice.",
+                      FutureWarning, stacklevel=4)
     n = Vt[-1]
     n = n / max(np.linalg.norm(n), 1e-12)
     return np.append(n, -n @ c)
@@ -97,7 +118,11 @@ def fit_plane_ransac(points, thresh: float = 0.01, iters: int = 200, seed: int =
     Repeatedly fits a plane to 3 random points and counts inliers within
     *thresh* metric distance, then refits (TLS) to the best consensus set. Returns
     ``(plane [a,b,c,d], inliers boolean mask)``. The workhorse for table-top and
-    ground-plane extraction."""
+    ground-plane extraction. If the fitted points coincide or constrain only a
+    line within the estimated noise, warns and retains the legacy plane and mask.
+
+    一致点やノイズの範囲で共線な点群では警告し、従来の平面とマスクを返す。
+    """
     P = _pts3(points)
     n = P.shape[0]
     if n < 3:
@@ -119,9 +144,9 @@ def fit_plane_ransac(points, thresh: float = 0.01, iters: int = 200, seed: int =
         if cnt > best_cnt:
             best_cnt, best_inl = cnt, inl
     if best_inl is None or best_cnt < 3:
-        plane = fit_plane(P)                       # RANSAC found nothing -> plain TLS
+        plane = _fit_plane(P, "fit_plane_ransac")   # 全点で TLS / TLS on all points.
         return plane, np.abs(P @ plane[:3] + plane[3]) <= thresh   # honest inlier mask
-    plane = fit_plane(P[best_inl])
+    plane = _fit_plane(P[best_inl], "fit_plane_ransac")
     inliers = np.abs(P @ plane[:3] + plane[3]) <= thresh
     return plane, inliers
 
@@ -559,15 +584,20 @@ def farthest_point_sampling(points, k: int, seed: int = 0) -> np.ndarray:
     """Farthest-point sampling (Eldar 1994): pick *k* points that spread out to
     cover the cloud, each maximally far from those already chosen.
 
-    Returns the chosen indices (k,). Gives an even, geometry-aware thinning (unlike
-    voxel downsampling it keeps a fixed count and preserves extremes) — the standard
-    front-end for point-based recognition."""
+    Returns an index array of shape ``(min(k, n),)``, where ``n`` is the number of
+    input points. For ``k > n``, warns and returns all indices in input order.
+
+    戻り値の形状は ``(min(k, n),)``。要求数が入力点数を超えると警告し、全点の添字を入力順で返す。
+    """
     P = _pts3(points)
     n = P.shape[0]
     k = int(k)
     if k <= 0:
         raise ValueError("k must be > 0")
     if k >= n:
+        if k > n:
+            warnings.warn(f"farthest_point_sampling: requested {k} points from {n} available. "
+                          "Returning all available indices.", UserWarning, stacklevel=3)
         return np.arange(n)
     # Squaring a coordinate difference above this limit may overflow. Preserve
     # the former norm path (and therefore all of its tie rounding) in that case.

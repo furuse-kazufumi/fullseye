@@ -2,6 +2,8 @@
 geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from geometry2d import _coordinate_delta
 from geompred import angle_wrap
@@ -47,8 +49,18 @@ def angle(p0, p1, ref=None) -> float:
     """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180].
 
     With *ref*, a reference angle in degrees, the same direction is given in ``[ref - 180, ref + 180)`` (``angle_wrap``).
+    Coincident points have no direction. They emit ``FutureWarning`` and return the
+    legacy arctangent value, typically 0 degrees (rightward for a real segment),
+    wrapped if requested.
+
+    一致点では方向が定まらないため警告し、従来の逆正接の値（通常は右向きの 0 度）を返す。
+    ``ref`` があれば同じ範囲変換を適用する。
     """
-    a = float(np.degrees(np.arctan2(_coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1]))))
+    dr, dc = _coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])
+    a = float(np.degrees(np.arctan2(dr, dc)))
+    if dr == dc == 0.0:
+        warnings.warn(f"angle: coincident points have no direction. Returning the compatibility "
+                      f"angle ({a:g} degrees before reference wrapping).", FutureWarning, stacklevel=2)
     return a if ref is None else angle_wrap(a, ref)
 
 

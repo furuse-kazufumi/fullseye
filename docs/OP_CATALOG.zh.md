@@ -2121,11 +2121,11 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `vol_euler_number` `voxel → measurement` GPU: 无 — 二值体的欧拉示性数,并拆分为三个贝蒂数(物体、贯通孔、闭孔)。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_frangi` `voxel → voxel` GPU: 有(许可列表) — 3-D Frangi 血管度 —— 多尺度管状结构增强。 · 示例: `vessel_metrology`, `volume_downsampling`
 - `vol_gradient_magnitude` `voxel → voxel` GPU: 有(许可列表) — 3-D Sobel 梯度幅值 ``sqrt(gz**2 + gy**2 + gx**2)``。 · 示例: `vessel_metrology`
-- `vol_granulometry` `voxel → measurement` GPU: 无 — 二值体的孔径、粒径**分布**(来自开运算序列)。 · 示例: `ct_porosity_and_fibre_morphometry`
+- `vol_granulometry` `voxel → measurement` GPU: 无 — 由离散局部厚度计算的孔径和粒径分布。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_hessian_blobness` `voxel → voxel` GPU: 有(许可列表) — 由某 *scale* 下 Hessian 特征值得到的团块(球状)响应。 · 示例: `vessel_metrology`
 - `vol_local_maxima` `voxel → points` GPU: 有(许可列表) — 3-D 局部极大(峰)检测。 · 示例: `molecule_atom_count`, `vessel_metrology`
 - `vol_local_std` `voxel → voxel` GPU: 有(许可列表) — 立方窗口内的局部标准差(无偏)。 · 示例: `ct_porosity_and_fibre_morphometry`
-- `vol_local_thickness` `voxel → voxel` GPU: 无 — 局部厚度图 —— 能覆盖每个体素的最大球的直径。 · 示例: `ct_porosity_and_fibre_morphometry`
+- `vol_local_thickness` `voxel → voxel` GPU: 无 — 从内接球估算的离散局部厚度图。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_orientation_coherence` `voxel → voxel` GPU: 无 — 局部结构在多大程度上指向**同一方向**(3-D 结构张量)。 · 示例: `ct_porosity_and_fibre_morphometry`
 - `vol_sato` `voxel → voxel` GPU: 有(许可列表) — 3-D Sato 管状度 —— 只用两个特征值的更简线状滤波。 · 示例: `vessel_metrology`
 

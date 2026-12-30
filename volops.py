@@ -1265,15 +1265,14 @@ def _c4_3d(n: int) -> float:
 
 
 def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
-    """Local thickness map: the diameter of the largest ball that covers each voxel.
+    """Digital local thickness map estimated from inscribed balls.
 
-    For every foreground voxel this is ``max{ 2r : the voxel lies inside some ball
-    of radius r that fits entirely in the foreground }`` — the classical
-    granulometric size, and the quantity trabecular-bone and industrial-CT work
-    calls *local thickness* (a pore's local thickness is its diameter; a wall's is
-    its thickness).  Computed from the exact distance transform: take the voxels
-    whose distance is at least ``r`` as ball centres and paint the balls they
-    cover, largest radius first.
+    The ideal local thickness is the diameter of the largest inscribed ball
+    covering a foreground voxel. This implementation measures EDT distances to
+    background voxel centres and uses radius steps of ``min(spacing)``. It
+    paints the discrete balls largest first and clips to the foreground.
+    真の局所肉厚はその点を覆う最大内接球の直径。この実装では背景ボクセルの中心までの
+    距離を使い、最小ピッチ刻みの離散球で近似する。
 
     ★**Distinct from ``vol_wall_thickness``**, which walks a single probe segment
     ``p0 -> p1`` and returns a list of crossings.  This one is a *volume*, so the
@@ -1284,12 +1283,26 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     search (in the same units); leave it ``None`` to derive it from the largest
     distance actually present, which costs one pass more but never saturates.
 
-    **Applicability.** (1) The foreground comes from a single threshold, so
-    beam hardening or a brightness gradient biases the thickness across the
-    volume — flatten first.  (2) With anisotropic voxels the ball is a ball in
-    millimetres, not in voxels, so *spacing* is not cosmetic.  (3) A feature
-    three voxels across is quantised at better than 30% only if you say so:
-    report the voxel size next to any thickness number.
+    **Sampling bias / 標本化の偏り.** Measured peak diameters for isolated masks
+    in the 1.4.x convention (ball centres shifted by half a voxel on each axis
+    for the between-voxel cases) / 単独マスクの最大径の実測値（中間は各軸を半ボクセルずらした）:
+
+    | Geometry / 形状 | Nominal / 公称 | Measured / 実測 |
+    | --- | --- | --- |
+    | Odd cubes and flat slabs / 奇数の立方体・平板 | 1, 3, 5, 9, 15 | 2, 4, 6, 10, 16 voxels |
+    | Even cubes and slabs / 偶数の立方体・平板 | 4 | 4 voxels |
+    | Ball, on voxel / 球、格子中心 | 3, 5, 9 | 2, 4, 8 voxels |
+    | Ball, on voxel / 球、格子中心 | 10, 11, 16 | 10, 10, 16 voxels |
+    | Ball, between voxels / 球、格子中間 | 10, 11, 16 | 8, 8, 14 voxels |
+    | Slab, 2 mm thin-axis pitch / 平板 | 6, 8 | 8, 8 mm |
+    | Cube, (2, 1, 1) mm pitch / 立方体 | 3 | 4 mm |
+
+    Odd axis-aligned widths gain one voxel of the thin axis in these examples;
+    even widths are unchanged. Use one voxel as a nominal uncertainty and report
+    the pitch. Curved, shifted or tilted features can miss by more. Threshold
+    bias, a cropped feature and a radius cap can introduce additional error.
+    軸に平行な奇数幅は薄い方向に 1 ボクセル太く出て、偶数幅は上の例では変わらない。
+    1 ボクセルは不確かさの目安であり、曲面・位置ずれ・傾斜では差がさらに大きくなる。
 
     Returns a ``(D, H, W)`` float64 volume, 0 on the background.
 
@@ -1306,7 +1319,7 @@ def vol_local_thickness(vol_binary, spacing=None, max_radius=None):
     r_top = float(dt.max()) if max_radius is None else float(max_radius)
     if r_top <= 0.0:
         return np.zeros(m.shape, dtype=np.float64)
-    # 半径の刻みは「一番細かい軸の 1 ボクセル」。これより細かく刻んでも情報は増えない。
+    # 半径の刻みは最小ピッチ / Keep the legacy radius step of one voxel on the finest axis.
     step = min(sp)
     # ★半径は刻みの整数倍に落とす。EDT は離散球の中心で半径より少し大きい値を返すので
     #   (半径 4 の球で ~4.12)、生の最大値から刻むと直径が系統的に +0.1 ほど大きく出る。
@@ -1460,19 +1473,31 @@ def vol_euler_number(vol_binary, connectivity=26):
 
 
 def vol_granulometry(vol_binary, radii=None, spacing=None):
-    """Pore / particle **size distribution** of a binary volume (opening series).
+    """Pore and particle size distribution from digital local thickness.
 
-    Opening by a ball of radius ``r`` deletes every feature narrower than ``2r``.
-    Tracking the surviving volume fraction as ``r`` grows gives the cumulative
-    size distribution ``F(r)``; its negative increment is the size density — the
-    fraction of material that sits in features of that size.  This is Matheron's
-    granulometry, the measurement behind every "pore size distribution" plot in
-    casting, foam and powder work.
+    This approximation to opening granulometry thresholds the
+    :func:`vol_local_thickness` map at each diameter ``2r``. The fraction of
+    foreground at or above that diameter gives the size distribution; its
+    negative increment gives the mass in each interval. Discrete openings can
+    give different values. For a 3-voxel cube at radii 1, 1.5, 2, this function
+    gives 1, 1, 1 and discrete ball openings give 0.259, 0.704, 0.
 
-    Computed from the local-thickness volume rather than by repeated openings:
-    the two agree exactly (a voxel survives the opening of radius ``r`` iff its
-    local thickness is at least ``2r``) and one distance transform replaces N
-    morphological passes.
+    局所肉厚を直径 ``2r`` でしきい値処理し、残る前景の割合を求める。離散球による開処理
+    とは値が異なり、幅 3 の立方体で半径 1, 1.5, 2 の場合は 1, 1, 1 に対して
+    開処理では 0.259, 0.704, 0 となる。
+
+    **Sampling bias / 標本化の偏り.** Nominal → measured diameter at the
+    thickest voxel / 最大肉厚の公称値 → 実測値:
+
+    | Geometry / 形状 | Nominal / 公称 | Measured / 実測 |
+    | --- | --- | --- |
+    | Odd cubes and flat slabs / 奇数の立方体・平板 | 1, 3, 5, 9, 15 | 2, 4, 6, 10, 16 voxels |
+    | Even cubes and slabs / 偶数の立方体・平板 | 4 | 4 voxels |
+    | Ball, on voxel / 球、格子中心 | 3, 5, 9 | 2, 4, 8 voxels |
+    | Ball, on voxel / 球、格子中心 | 10, 11, 16 | 10, 10, 16 voxels |
+    | Ball, half-voxel shift on all axes / 球、全軸を半ボクセルずらす場合 | 10, 11, 16 | 8, 8, 14 voxels |
+    | Slab, 2 mm thin-axis pitch / 平板 | 6, 8 | 8, 8 mm |
+    | Cube, (2, 1, 1) mm pitch / 立方体 | 3 | 4 mm |
 
     *radii* are in the units of *spacing* (millimetres when *spacing* is given,
     voxels otherwise); when provided, they must be one-dimensional, finite and
@@ -1480,9 +1505,14 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     with the 1.2.5 result contract.
     Leave it ``None`` for ``min(spacing)``-steps up to the largest thickness
     present.  Returns ``{"sizes": [...], "surviving_fraction":
-    [...], "density": [...], "mean_size": float, "d50": float, "units": "mm"|"voxel"}``
-    where sizes are **diameters** (``2r``), because that is what a pore diameter
-    means.
+    [...], "density": [...], "mean_size": float, "d50": float,
+    "units": "mm"|"voxel", "diameter_uncertainty": float}``.
+    Sizes are **diameters** (``2r``). ``diameter_uncertainty`` gives the nominal
+    one-voxel diameter uncertainty in the same units, using the coarsest pitch
+    when spacing is anisotropic. Geometry and sampling phase can cause larger
+    errors, as the shifted balls illustrate.
+    ``diameter_uncertainty`` は直径の不確かさの目安で、同じ単位で 1 ボクセル分
+    （異方性では最大ピッチ）を返す。形状や標本化の位相によって差はさらに大きくなる。
 
     **Applicability.** (1) A distribution is only as good as the threshold that
     made the binary volume — report it.  (2) Features touching the volume border
@@ -1503,11 +1533,13 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
         raise ValueError("vol_granulometry: vol_binary is empty — pass at least one element")
     m = _as_binary(vol_binary)
     units = "mm" if sp else "voxel"
+    diameter_uncertainty = max(sp) if sp else 1.0
     th = vol_local_thickness(m, spacing=sp)          # 直径
     fg = th[m > 0]
     if fg.size == 0:
         return {"sizes": [], "surviving_fraction": [], "density": [],
-                "mean_size": 0.0, "d50": 0.0, "units": units}
+                "mean_size": 0.0, "d50": 0.0, "units": units,
+                "diameter_uncertainty": diameter_uncertainty}
     step = min(sp) if sp else 1.0
     if radii is None:
         # ★最大厚さの**次の刻みまで**伸ばす。ここで止めると一番太い特徴の質量が
@@ -1526,7 +1558,7 @@ def vol_granulometry(vol_binary, radii=None, spacing=None):
     d50 = float(np.median(fg))
     return {"sizes": sizes.tolist(), "surviving_fraction": surv.tolist(),
             "density": dens.tolist(), "mean_size": mean, "d50": d50,
-            "units": units}
+            "units": units, "diameter_uncertainty": diameter_uncertainty}
 
 
 #: 3-D 構造テンソルが「向きを持っている」と言える下限(跡に対する相対量)。

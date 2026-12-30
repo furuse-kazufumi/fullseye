@@ -2121,11 +2121,11 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `vol_euler_number` `voxel → measurement` GPU: none — Euler characteristic of a binary volume, split into its three Betti numbers. · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_frangi` `voxel → voxel` GPU: yes (allow-list) — 3-D Frangi vesselness — multiscale tubular-structure enhancement. · examples: `vessel_metrology`, `volume_downsampling`
 - `vol_gradient_magnitude` `voxel → voxel` GPU: yes (allow-list) — 3-D Sobel gradient magnitude ``sqrt(gz**2 + gy**2 + gx**2)``. · examples: `vessel_metrology`
-- `vol_granulometry` `voxel → measurement` GPU: none — Pore / particle **size distribution** of a binary volume (opening series). · examples: `ct_porosity_and_fibre_morphometry`
+- `vol_granulometry` `voxel → measurement` GPU: none — Pore and particle size distribution from digital local thickness. · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_hessian_blobness` `voxel → voxel` GPU: yes (allow-list) — Blob-like (spherical) response from the Hessian eigenvalues at one *scale*. · examples: `vessel_metrology`
 - `vol_local_maxima` `voxel → points` GPU: yes (allow-list) — 3-D local-maxima (peak) detection. · examples: `molecule_atom_count`, `vessel_metrology`
 - `vol_local_std` `voxel → voxel` GPU: yes (allow-list) — Unbiased local standard deviation inside a cubic window. · examples: `ct_porosity_and_fibre_morphometry`
-- `vol_local_thickness` `voxel → voxel` GPU: none — Local thickness map: the diameter of the largest ball that covers each voxel. · examples: `ct_porosity_and_fibre_morphometry`
+- `vol_local_thickness` `voxel → voxel` GPU: none — Digital local thickness map estimated from inscribed balls. · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_orientation_coherence` `voxel → voxel` GPU: none — How strongly the local structure points **one way** (3-D structure tensor). · examples: `ct_porosity_and_fibre_morphometry`
 - `vol_sato` `voxel → voxel` GPU: yes (allow-list) — 3-D Sato tubeness — the simpler two-eigenvalue line filter. · examples: `vessel_metrology`
 

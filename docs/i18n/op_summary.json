@@ -11915,13 +11915,13 @@
    "hi": "3-D Sobel gradient magnitude ``sqrt(gz**2 + gy**2 + gx**2)``।"
   },
   "3d/vol_granulometry": {
-   "fp": "3acf04024ef5",
-   "ja": "二値ボリュームの気孔径・粒径の**分布**(開処理の系列から)。",
-   "zh": "二值体的孔径、粒径**分布**(来自开运算序列)。",
-   "tw": "二值體的孔徑・粒徑**分布**(來自開運算序列)。",
-   "ko": "이진 볼륨의 기공・입자 **크기 분포**(열림 연산 계열에서).",
-   "de": "**Größenverteilung** von Poren bzw. Partikeln eines Binärvolumens (Öffnungsreihe).",
-   "hi": "binary volume का pore / particle **size distribution** (opening series)।"
+   "fp": "feb4ce3fb922",
+   "ja": "離散的な局所肉厚から求めた気孔径・粒径の分布。",
+   "zh": "由离散局部厚度计算的孔径和粒径分布。",
+   "tw": "由離散局部厚度計算的孔徑和粒徑分布。",
+   "ko": "이산 국소 두께로 구한 기공과 입자의 크기 분포.",
+   "de": "Größenverteilung von Poren und Partikeln aus der diskreten lokalen Dicke.",
+   "hi": "विविक्त स्थानीय मोटाई से रंध्रों और कणों के आकार का वितरण।"
   },
   "3d/vol_hessian_blobness": {
    "fp": "97c9e7bb8a6e",
@@ -11960,13 +11960,13 @@
    "hi": "cubic window के अंदर unbiased local standard deviation।"
   },
   "3d/vol_local_thickness": {
-   "fp": "4d9d6de516a7",
-   "ja": "局所肉厚の地図 —— 各体素を覆える最大の球の直径。",
-   "zh": "局部厚度图 —— 能覆盖每个体素的最大球的直径。",
-   "tw": "局部厚度圖 —— 能覆蓋每個體素的最大球的直徑。",
-   "ko": "국소 두께 지도 —— 각 복셀을 덮을 수 있는 최대 구의 지름.",
-   "de": "Karte der lokalen Dicke — der Durchmesser der größten Kugel, die jedes Voxel überdeckt.",
-   "hi": "Local thickness map: हर voxel को ढकने वाली सबसे बड़ी ball का diameter।"
+   "fp": "7a1dac0b5b89",
+   "ja": "内接球から推定した離散的な局所肉厚マップ。",
+   "zh": "从内接球估算的离散局部厚度图。",
+   "tw": "從內接球估算的離散局部厚度圖。",
+   "ko": "내접구로 추정한 이산 국소 두께 지도.",
+   "de": "Karte der diskreten lokalen Dicke, geschätzt anhand einbeschriebener Kugeln.",
+   "hi": "अंतःस्थ गोलों से अनुमानित विविक्त स्थानीय मोटाई का मानचित्र।"
   },
   "3d/vol_orientation_coherence": {
    "fp": "1232bc041caf",

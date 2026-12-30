@@ -68,4 +68,49 @@ they are announced in another way.
 - `realrun_measure_units`: Realrun measurements in frame units
 - `signal_local_std_reflected_edges`: Report rolling noise estimates for complete windows with explicit edge validity
 - `barcode_count_name_and_contract`: Give the bar counter an explicit name and keep barcode text reading separate
+- `local_thickness_voxel_edges`: Measure local thickness to voxel edges
+- `coincident_point_angles`: Reject coincident endpoints in direction measurements
+- `degenerate_plane_fit`: Give degenerate primitive fits a consistent missing result
 - `other_numeric_candidates`: Other candidate numeric changes
+
+### Local thickness at voxel edges
+
+The proposed diameter is twice the distance from an inscribed ball's centre to
+the nearest exposed face of the union of foreground voxels. On a flat axis-aligned
+surface, the edge is half a voxel nearer than the adjacent background centre on
+each side. The prototype evaluates candidate centres on a half-voxel grid so
+centres between voxels are included. The table gives maximum diameters.
+
+各前景ボクセルの実体を合わせた領域に内接する球を考え、中心から露出面までの最短距離を
+半径とする。軸に平行な平面では、背景ボクセル中心より両側で半ボクセルずつ近い。
+試作では半ボクセル格子上で中心を探し、表はその最大径を示す。
+
+| Shape | Nominal diameter | 1.4.x | Voxel edges |
+|---|---:|---:|---:|
+| Cubes and flat slabs, axis-aligned | 1, 3, 4, 5, 9, 15 | 2, 4, 4, 6, 10, 16 | 1, 3, 4, 5, 9, 15 |
+| Slab widths 3 and 4, pitch (2, 1, 1) mm | 6, 8 mm | 8, 8 mm | 6, 8 mm |
+| Cube of 3 voxels, pitch (2, 1, 1) mm | 3 mm | 4 mm | 3 mm |
+| Flat slab, half-voxel shift normal to face | 3, 4, 5 | 4, 4, 6 | 4, 4, 6 |
+| 45° slabs, centred | 3, 4, 5, 6 | 4, 4, 4, 6 | 3.16, 3.16, 4.47, 5.83 |
+| 45° slabs, shifted 0.5 voxels along normal | 3, 4, 5, 6 | 2, 4, 4, 4 | 2.24, 3.61, 4.47, 5.00 |
+| Balls centred on a voxel | 3, 5, 9, 10, 11, 15, 16 | 2, 4, 8, 10, 10, 14, 16 | 1.73, 4.24, 7.68, 8.66, 9.90, 13.38, 14.53 |
+| Balls shifted half a voxel on each axis | 3, 5, 9, 10, 11, 15, 16 | 2, 2, 6, 8, 8, 12, 14 | 2.00, 3.46, 7.48, 8.72, 9.38, 13.42, 14.56 |
+
+Widths are in voxels unless specified. The cubes and first slab row have exactly
+the listed voxel counts. The shifted and tilted slab and ball masks include
+voxels whose centres lie on the ideal surface. On the grid `-13..13` along
+each axis, flat slabs have `abs(y), abs(x) <= 11` and tilted slabs use the
+normal `(z+x)/sqrt(2)` with `abs(y) < 12` and `abs(z-x) < 17`. A shift can change the number of
+sampled layers. The prototype removes parity bias on the counted flat layers,
+improves these shifted ball results, and reduces the recovered diameter of centred
+balls that previously had the nominal diameter. Require a tolerance for sampling
+phase and angle before choosing a replacement.
+
+The same check on interior 2-D strips of widths 1, 3, 4, 5, 9 and 15 px gave
+2, 4, 4, 6, 10 and 16 px in 1.4.x. At the image edge widths 3 and 4 gave 6
+and 8 px here. The pixel-edge prototype gave the counted width in each case.
+For centred digital disks of diameters 3, 4, 5 and 9 px, the legacy results
+were 4, 4, 4 and 10 px and the prototype gave 3, 3.16, 4.24 and 8.60 px.
+Thresholding the legacy thickness of a 3 px square at diameters 2, 3 and 4
+retained fractions 1, 1 and 1. Disk openings retained 0.556, 1 and 0.
+This proposal concerns the diameter convention. Verify border handling independently.
