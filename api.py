@@ -2970,7 +2970,8 @@ def _warn_if_labels_are_lost(a, name, what="picture"):
                       "labels > 0." % (levels.size, lost))
 
 
-def _guard_input(v, op, policy):
+def _guard_input(v, op, policy, defer=False):
+    """Refuse or report an input against the contract. *defer*: a warn-only notice is returned, for :func:`_run_told`."""
     channel_axis = _check_channel_axis(v, op)
     volume_axis = _check_image_volume_axis(v, op)
     color_axis = _check_color_channel_axis(v, op)
@@ -2992,6 +2993,8 @@ def _guard_input(v, op, policy):
         raise err
     if warn_only:
         # 結果は本物なので劣化台帳には載せない。 / The result is real, so this is not a fallback.
+        if defer:
+            return str(err)
         _bs._notice(op.name, str(err))
         return
     # 色軸の警告は専用の枠: 型変換や本当の劣化の 1 回きりの警告を使い切らない(逆も同じ)。
@@ -3322,12 +3325,13 @@ _MISFIT_SHAPES = {"color": ((3,), (3, 4)), "rgbimage": ((3,), (3,)), "qimage": (
                   "keypoints": ((2,), (2,)), "signal": ((1,), ()), "cimage": ((2,), ()), "matrix": ((2,), ())}
 
 
-def _run_told(op, fn, policy, v):
+def _run_told(op, fn, policy, v, held=None):
     """:func:`_run_guarded` that names, on every call, an answer which is only a stand-in for an input of the wrong form.
 
+    *held* is a notice of :func:`_guard_input` for a real result; the sentence about a stand-in replaces it.
     The value returned (and what ``on_error="raise"`` raises) is the same as without it.
     """
-    if not _misfit(v, op):
+    if held is None and not _misfit(v, op):
         return _run_guarded(op.name, fn, policy, op.out_kind, v)
     from fullseye import misfit
     mark = _bs.mark()
@@ -3335,6 +3339,8 @@ def _run_told(op, fn, policy, v):
         with _bs._misfit_scope():
             out = _run_guarded(op.name, fn, "fallback" if policy == "warn" else policy, op.out_kind, v)
     except Exception as e:                     # noqa: BLE001 - the same exception, with the sentence as a note
+        if held is not None:
+            _bs._notice(op.name, held)
         e._fullseye_misfit = misfit.sentence(op, v, refused=True)
         if hasattr(e, "add_note"):
             e.add_note("fullseye: " + e._fullseye_misfit["en"])
@@ -3343,12 +3349,15 @@ def _run_told(op, fn, policy, v):
     if not failed:
         empty = (not out.get("cs") if isinstance(out, dict) else not np.any(out))
         if not empty or not (op.name in misfit.SILENT_ZERO or op.name in _CHANNEL_UNSAFE_OPS or op.in_kind == "contour"):
+            if held is not None:
+                _bs._notice(op.name, held)
             return out
         with _bs._misfit_scope():
             _bs.record(op.name, ValueError("the input is not what this operator works on"), op.out_kind, source="input")
     notice = misfit.sentence(op, v, out)
     _bs._set_notice(mark, notice)
     misfit.tell(op.name, notice["en"], v.shape[-1] if op.in_kind in ("image", "region") else None)
+    _bs._drop_text(op.name)
     return out
 
 
@@ -4251,7 +4260,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
     _reject_untyped(image, op)
     v = _coerce_input(image, op) if coerce else image
     v = _contract_dtype(v, op, policy)
-    _guard_input(v, op, policy)
+    held = _guard_input(v, op, policy, defer=True)
     use_fast = _fast_on(fast)
 
     def _call():
@@ -4269,7 +4278,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
                 return res
         return _cpu_core(op, v, a, b, image)
 
-    out = _run_told(op, _call, policy, v)
+    out = _run_told(op, _call, policy, v, held)
     if op.out_kind == "feature":
         return float(np.asarray(out).reshape(-1)[0])
     return out

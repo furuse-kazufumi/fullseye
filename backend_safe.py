@@ -19,6 +19,7 @@ from __future__ import annotations
 import numpy as np
 
 import os
+import sys
 import threading
 import warnings
 from collections import deque
@@ -218,6 +219,13 @@ def _misfit_scope():
             yield
     finally:
         _TL.slot = prev
+
+
+def _drop_text(name) -> None:
+    """Take back the collected raw warning of *name*: the user's sentence was given instead."""
+    texts = getattr(_TL, "texts", None)
+    if texts:
+        texts[:] = [t for t in texts if not t.startswith("fullseye: %r degraded" % (name,))]
 
 
 def _set_notice(m, notice) -> None:
@@ -428,6 +436,10 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
         if reset_warnings:
             _WARNED.clear()
             _NOTICED.clear()
+    if reset_warnings:
+        misfit = sys.modules.get("fullseye.misfit")          # its per-line counts belong to the same reset
+        if misfit is not None:
+            misfit._LINES.clear()
 
 
 def mark() -> int:

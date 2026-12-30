@@ -93,6 +93,16 @@ def test_every_call_says_it_and_nothing_else_does(policy):
         assert len(w) == 1 and "Not computed" in str(w[0].message) and w[0].filename == __file__
 
 
+@pytest.mark.parametrize("name", ("reg_erode", "sk_blur_effect", "macro_edge"))
+def test_it_replaces_the_technical_warning(name):
+    backend_safe.clear_fallbacks(reset_warnings=True)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        fs.apply(COLOUR, name)
+    texts = [str(x.message) for x in w if issubclass(x.category, fs.FullseyeFallbackWarning)]
+    assert len(texts) == 1 and "Not computed" in texts[0], texts
+
+
 def test_a_loop_is_joined_and_counted():
     def loop():
         for _ in range(120):
