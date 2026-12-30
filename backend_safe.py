@@ -339,11 +339,11 @@ def measurement_notice(name, why, why_ja):
     measurement(name, why, why_ja)
 
 
-def empty_region_notice(name, *reason):
+def empty_region_notice(name, *reason, picture=None):
     """Report an empty foreground after registry loading. / 登録の読み込み後に空領域を知らせる。"""
     from fullseye.misfit import empty_region
 
-    empty_region(name, *reason)
+    empty_region(name, *reason, picture=picture)
 
 
 _COUNT_OPS = frozenset(("blob_count", "connect_and_holes", "count_obj", "cv_cc_count"))
@@ -384,6 +384,7 @@ def _check_component_count(mask, count, connectivity, name):
 
         measurement(name, f"4-connected count is {count4}, 8-connected count is {count8}",
                     f"4 連結は {count4} 個、8 連結は {count8} 個です",
+                    picture=mask, kind="connectivity",
                     returned=("The result uses the selected connectivity.", "指定の連結性で計測しています。"),
                     recovery=("Check how corner-touching parts should be counted.", "角で接する部品の数え方を確認してください。"))
 
@@ -484,8 +485,10 @@ def last_fallback():
 
 
 def clear_fallbacks(reset_warnings: bool = False) -> None:
-    """Drop the ledger (call before a probe run). ``reset_warnings=True`` also lets
-    every op warn again once."""
+    """台帳を空にし、指定時は警告回数も初期化する。
+
+    Drop the ledger. ``reset_warnings=True`` also re-arms fallback and picture warnings.
+    """
     global _DROPPED
     with _LEDGER_LOCK:
         _EVENTS.clear()
@@ -495,9 +498,9 @@ def clear_fallbacks(reset_warnings: bool = False) -> None:
             _WARNED.clear()
             _NOTICED.clear()
     if reset_warnings:
-        misfit = sys.modules.get("fullseye.misfit")          # its per-line counts belong to the same reset
+        misfit = sys.modules.get("fullseye.misfit")
         if misfit is not None:
-            misfit._LINES.clear()
+            misfit._reset_warning_counts()
 
 
 def mark() -> int:

@@ -7,7 +7,15 @@ import pytest
 import fullseye as fs
 import image_gray
 import imgio
+import backend_safe
 from backend_safe import FullseyeFallbackWarning
+
+
+@pytest.fixture(autouse=True)
+def _fresh_picture_warnings(monkeypatch):
+    from fullseye import misfit
+
+    monkeypatch.setattr(misfit, "_PICTURES", {})
 
 
 @pytest.mark.parametrize("full_scale", [1023, 4095, 16383, 65535])
@@ -101,10 +109,67 @@ def test_connection_check_preserves_selected_neighborhood():
     from fslib import Region, connection, connection_opts
 
     reg = Region(np.eye(4, dtype=bool))
-    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1"):
+    mark = backend_safe.mark()
+    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1") as notices:
         assert len(connection(reg, check_connectivity=True).ids) == 1
-    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1"):
         assert len(connection_opts(reg, neighborhood=4, check_connectivity=True).ids) == 4
+    assert len(notices) == 1
+    assert len(backend_safe.events_since(mark)) == 2
+
+
+@pytest.mark.parametrize("op", [image_gray.gray_features, image_gray.area_center_gray])
+@pytest.mark.parametrize("pictures", [5, 1000])
+def test_picture_warning_budget_and_complete_notices(op, pictures):
+    backend_safe.clear_fallbacks(reset_warnings=True)
+    image = np.full((32, 64), 8, dtype=np.uint8)
+    with warnings.catch_warnings(record=True) as notes:
+        warnings.simplefilter("default", FullseyeFallbackWarning)
+        for i in range(pictures):
+            share = 41 if pictures == 5 else 41 + i
+            image.flat[:share] = 255
+            image.flat[-1] = i % 250
+            mark = backend_safe.mark()
+            op(image)
+            [event] = backend_safe.events_since(mark)
+            assert f"{share} of {image.size} selected pixels" in event["notice"]["en"]
+            assert "真値の下限" in event["notice"]["ja"]
+            assert len(notes) == min(i + 1, 4)
+    messages = [str(note.message) for note in notes]
+    assert all("lower bound" in message for message in messages[:3])
+    assert "more pictures of this kind follow" in messages[3]
+    assert "fullseye.fallback_counts()" in messages[3]
+    assert backend_safe.fallback_counts()[op.__name__] == pictures
+    if pictures == 5:
+        assert len(set(messages[:3])) == 1
+
+
+def test_picture_warning_uses_content_across_calls_and_keeps_kinds_separate():
+    image = np.full((2, 2), 7)
+    with warnings.catch_warnings(record=True) as notes:
+        warnings.simplefilter("always", FullseyeFallbackWarning)
+        for _ in range(100):
+            fs.area_center_gray(image.copy(), full_scale=7)
+        assert len(notes) == 1
+        for value in (8, 9, 10, 11, 12):
+            image[0, 0] = value
+            fs.area_center_gray(image, full_scale=7)
+    assert sum("lower bound" in str(note.message) for note in notes) == 3
+    assert sum("exceed the declared" in str(note.message) for note in notes) == 3
+    assert sum("more pictures" in str(note.message) for note in notes) == 2
+    assert str(notes[-1].message).startswith("fullseye: area_center_gray (above full scale)")
+
+
+def test_object_table_keeps_notice_after_the_python_warning_budget():
+    labels = np.ones((2, 2), dtype=int)
+    with warnings.catch_warnings(record=True) as notes:
+        warnings.simplefilter("default", FullseyeFallbackWarning)
+        for i in range(5):
+            image = np.array([[255, i], [1, 2]], dtype=np.uint8)
+            table = fs.object_table(labels, image, "gray")
+            np.testing.assert_array_equal(table["mean_gray"], [(258 + i) / 4])
+            assert any("lower bounds" in note for note in table["notes"])
+            assert len(notes) == min(i + 1, 4)
+    assert "more pictures of this kind follow" in str(notes[-1].message)
 
 
 @pytest.mark.parametrize("share, bias", [(1, -.0025), (2, -.005), (5, -.0125)])
@@ -136,6 +201,19 @@ def test_grey_formula_at_public_entry_points(tmp_path, method, weights, expected
     path = tmp_path / "primaries.png"
     imgio.save(path, rgb)
     np.testing.assert_array_equal(fs.read_image(path, **opts), [expected])
+
+
+@pytest.mark.parametrize("weights", [np.array([1 + 2j, 0, 0]), [1 + 0j, 0, 0]])
+def test_grey_rejects_complex_coefficients(tmp_path, weights):
+    rgb = np.array([[[.25, .5, .75]]])
+    path = tmp_path / "rgb.png"
+    imgio.save(path, rgb)
+    for convert in (lambda: imgio.ensure_gray(rgb, weights=weights),
+                    lambda: fs.read_image(path, weights=weights),
+                    lambda: fs.apply(rgb, "rgb1_to_gray", weights=weights),
+                    lambda: fs.apply(rgb, "rgb3_to_gray", weights=weights)):
+        with pytest.raises(ValueError, match="three real"):
+            convert()
 
 
 def test_png_keeps_decoder_rounding_and_explicit_formula_matches(tmp_path, monkeypatch):
@@ -182,6 +260,45 @@ def test_smoothing_border_uses_the_named_samples(border, edge):
     image = np.tile(np.arange(1, 6) / 5, (5, 1))
     result = fs.apply(image, "mean_image", a=0.3, border=border)
     assert result[2, 0] == pytest.approx(edge / 5)
+
+
+def test_cv_gaussian_borders_match_opencv_and_wrap_names_the_alternative():
+    cv2 = pytest.importorskip("cv2")
+    image = np.arange(1, 26, dtype=float).reshape(5, 5) / 25
+    for border, mode in (("constant", cv2.BORDER_CONSTANT), ("nearest", cv2.BORDER_REPLICATE),
+                         ("reflect", cv2.BORDER_REFLECT), ("mirror", cv2.BORDER_REFLECT_101)):
+        expect = cv2.GaussianBlur(image, (0, 0), .3 + 2.7 * .5, borderType=mode)
+        np.testing.assert_array_equal(fs.apply(image, "cv_gaussian", border=border), expect)
+    np.testing.assert_array_equal(fs.apply(image, "cv_gaussian"), expect)
+    for run in (lambda: fs.apply(image, "cv_gaussian", border="wrap"),
+                lambda: fs.find_op("cv_gaussian").fn(image, .5, .5, border="wrap")):
+        with pytest.raises(ValueError, match="constant, mirror, nearest, reflect.*use gaussian"):
+            run()
+
+
+def test_convol_image_apply_uses_reflected_correlation():
+    from scipy.ndimage import correlate
+
+    image = np.arange(1, 13, dtype=float).reshape(3, 4) / 12
+    kernel = np.array([[0, 0, 1]])
+    expected = correlate(image, kernel / (1 + 1e-8), mode="reflect")
+    np.testing.assert_array_equal(fs.apply([image, kernel], "convol_image"), expected)
+    assert expected[0, 0] > image[0, 0]
+
+
+def test_mean_box_wh_running_sum_can_spread_nan_beyond_the_window():
+    from ops import _mean_box_wh
+
+    image = np.ones((2, 5))
+    image[0, 0] = np.nan
+    assert np.isnan(_mean_box_wh(image, .2, .2)).all()
+    with pytest.raises(ValueError, match="input contains NaN"):
+        fs.apply(image, "mean_box_wh", a=.2, b=.2)
+    mark = backend_safe.mark()
+    np.testing.assert_array_equal(fs.apply(image, "mean_box_wh", a=.2, b=.2, allow_nonfinite=True),
+                                  np.nan_to_num(image))
+    [event] = backend_safe.events_since(mark)
+    assert "non_finite_output: 10 of 10 values" in event["error"]
 
 
 def test_upgrade_checker_flags_implicit_grey_conversion():

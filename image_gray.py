@@ -21,8 +21,8 @@ def _check_full_scale(raw, mask, full_scale, name, statistic, *, selected=None, 
     if ceiling is None or (maximum is not None and maximum < ceiling):
         return
     if not explicit:
-        # 飽和のない大画像ではマスクを作らない。 / Skip the mask allocation for an unsaturated large image.
-        if maximum is None and raw.size > 64 * 1024 and raw.max() < ceiling:
+        # 飽和のない画像ではマスクを作らない。 / Skip the mask allocation for an unsaturated image.
+        if maximum is None and raw.max() < ceiling:
             return
         # 64 bit 整数の上限は元の型で比較する。 / Compare the rail in the original integer type.
         if selected is not None and raw.dtype.itemsize < 8:
@@ -39,10 +39,10 @@ def _check_full_scale(raw, mask, full_scale, name, statistic, *, selected=None, 
     if not (at_rail or above):
         return
     size = selected.size if selected is not None else np.count_nonzero(mask)
-    _report_full_scale(name, statistic, stored_scale, at_rail, size, above)
+    _report_full_scale(name, statistic, stored_scale, at_rail, size, above, picture=raw)
 
 
-def _report_full_scale(name, statistic, full_scale, at_rail, size, above, part_count=None):
+def _report_full_scale(name, statistic, full_scale, at_rail, size, above, *, picture, part_count=None):
     """画素数を知らせ、呼び出しごとに記録する。 / Report the facts and record them for each call."""
     from fullseye.misfit import measurement
 
@@ -53,12 +53,14 @@ def _report_full_scale(name, statistic, full_scale, at_rail, size, above, part_c
     if above:
         over_notice = measurement(name, f"{above} of {size} selected pixels{where} exceed the declared full_scale {full_scale}",
                     f"{where_ja}選択画素 {size} 個中 {above} 個が指定上限 {full_scale} を超えています",
+                    picture=picture, kind="above full scale",
                     returned=("The reading uses the stored samples.", "測定値には保存された画素値を使います。"),
                     recovery=recovery)
     if at_rail and _CLIPPED_FRACTION_DENOMINATOR * at_rail >= size:
         conclusion = ("are clipped and are lower bounds" if statistic == "both" else "is clipped and is a lower bound")
         return measurement(name, f"{at_rail} of {size} selected pixels{where} are at full scale {full_scale}",
                     f"{where_ja}選択画素 {size} 個中 {at_rail} 個が上限 {full_scale} に達しています",
+                    picture=picture, kind="saturation",
                     returned=(f"The {reading[0]} {conclusion} if the samples hit the sensor limit.",
                               f"センサーが飽和している場合、{reading[1]}はクリップされており、真値の下限です。"),
                     recovery=recovery)
@@ -117,21 +119,23 @@ def area_center_gray(image, region=None, *, full_scale=None):
     _check_full_scale(raw, m, full_scale, "area_center_gray", "sum")
     g = np.where(m, im, 0.0)
     total = g.sum()
-    rr, cc = np.ogrid[0:im.shape[0], 0:im.shape[1]]
     if total <= 1e-12:
         if m.any():
             from fullseye.misfit import measurement
 
             measurement("area_center_gray", f"total grey weight {total:g} is too small to define a centroid",
                         f"灰色値の重みの合計 {total:g} は重心を求めるには小さすぎます",
+                        picture=raw, kind="zero grey weight",
                         returned=("Returned the origin with zero weight.", "重み 0 と原点を返しました。"),
                         recovery=("Check the selection and pass foreground pixels with positive total intensity.",
                                   "選択範囲を確認し、灰色値の合計が正の前景画素を渡してください。"))
         else:
-            empty_region_notice("area_center_gray")
+            empty_region_notice("area_center_gray", picture=raw)
         return {"area": 0.0, "row": 0.0, "column": 0.0}
-    return {"area": float(total), "row": float((g * rr).sum() / total),
-            "column": float((g * cc).sum() / total)}
+    rows = np.arange(im.shape[0])[:, None]
+    columns = np.arange(im.shape[1])
+    return {"area": float(total), "row": float((g * rows).sum() / total),
+            "column": float((g * columns).sum() / total)}
 
 
 def moments_gray_plane(image, region=None):
@@ -242,7 +246,7 @@ def gray_features(image, region=None, *, full_scale=None):
     raw = np.asarray(image)
     _check_full_scale(raw, m, full_scale, "gray_features", "mean", selected=v, maximum=maximum)
     if v.size == 0:
-        empty_region_notice("gray_features")
+        empty_region_notice("gray_features", picture=raw)
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
     return {"mean": float(v.mean()), "deviation": float(v.std()), "min": float(v.min()),
             "max": maximum, "median": float(np.median(v)), "area": float(v.size)}

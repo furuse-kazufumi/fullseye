@@ -3882,8 +3882,10 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     colour, hue or white balance from its result.
 
     RGB-to-grey operators accept ``method`` and ``weights`` (see :func:`imgio.ensure_gray`).
-    Smoothing operators accept ``border``: ``constant`` (zero), ``nearest`` (repeat),
-    ``reflect`` (mirror with the edge sample), ``mirror`` (without it) or ``wrap`` (periodic).
+    The named ``border`` option is listed in the help of the smoothing operators that accept it.
+    ``gaussian`` accepts ``constant`` (zero), ``nearest`` (repeat), ``reflect``
+    (mirror with the edge sample), ``mirror`` (without it) and ``wrap`` (periodic).
+    ``cv_gaussian`` defaults to ``mirror``. For ``border="wrap"``, use ``gaussian``.
     明示した濃淡変換式と境界規則は CPU で適用する。 Explicit choices run on the CPU.
     For labeled parts, pass ``params={"image": picture, "features": "gray"}`` to
     ``object_table``. It and the single-region ``gray_features`` and
@@ -3892,6 +3894,11 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     For ``blob_label``, ``blob_count``, ``connect_and_holes``, ``count_obj`` and ``cv_cc_count``,
     ``check_connectivity=True`` compares 4- and 8-connectivity on the CPU and reports both
     counts if they differ. 既定の計数では連結性による個数の差を調べない。
+    灰色計測と連結性の知らせは毎回記録し、Python の警告は演算子と種類ごとに異なる先頭 3 画像と
+    続きの案内 1 回に限る。
+    Grey measurement and connectivity notices are recorded on every occurrence. Python warnings
+    for each operator and notice kind show the first three distinct pictures, then one summary.
+    Use ``fullseye.fallback_counts()`` to count the recorded occurrences.
     """
     if check_connectivity is False:
         check_connectivity = None

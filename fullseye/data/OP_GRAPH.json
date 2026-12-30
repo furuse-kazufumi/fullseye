@@ -298896,6 +298896,19 @@
           "under_2_seconds"
         ]
       },
+      "parameter_schema": [
+        {
+          "name": "border",
+          "required": false,
+          "kind": "text",
+          "choices": [
+            "constant",
+            "mirror",
+            "nearest",
+            "reflect"
+          ]
+        }
+      ],
       "bundle_semantics": "unknown",
       "source_ref": "S00065"
     },

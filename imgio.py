@@ -214,11 +214,11 @@ def _grey_weights(method, weights):
     w = np.asarray(weights)
     if (w.dtype.kind not in "iuf" or (isinstance(weights, (tuple, list))
                                     and any(isinstance(x, (bool, np.bool_)) for x in weights))):
-        raise ValueError("grey weights must be three finite nonnegative RGB coefficients summing to 1")
+        raise ValueError("grey weights must be three real, finite, nonnegative RGB coefficients summing to 1")
     w = w.astype(np.float64, copy=False)
     if w.shape != (3,) or not np.isfinite(w).all() or (w < 0).any() or not np.isclose(
             w.sum(), 1.0, rtol=0.0, atol=1e-12):
-        raise ValueError("grey weights must be three finite nonnegative RGB coefficients summing to 1")
+        raise ValueError("grey weights must be three real, finite, nonnegative RGB coefficients summing to 1")
     return w
 
 
@@ -230,9 +230,9 @@ def ensure_gray(x, *, method=None, weights=None):
     :func:`normalize` (min/max) — the two are different contracts on purpose (2026-09-20,
     GenSpark 第 34 報 N121: the three names looked interchangeable and were not).
 
-    RGB 順の係数を選べる。Select RGB coefficients: ``bt601`` (default: .299, .587, .114),
+    RGB 順の実数係数を選べる。Select RGB coefficients: ``bt601`` (default: .299, .587, .114),
     ``bt709`` (.2126, .7152, .0722), ``mean`` (1/3 each), or ``custom`` with three nonnegative
-    ``weights`` summing to 1. Supplying only ``weights`` selects the custom formula.
+    real ``weights`` summing to 1. Supplying only ``weights`` selects the custom formula.
     """
     w = _BT601 if method is None and weights is None else np.asarray(_grey_weights(method, weights))
     a = np.asarray(x, np.float64)
@@ -1132,10 +1132,11 @@ def load(path: str, color: bool = False, *, method=None, weights=None, _sample_i
         if im is not None:
             if color:
                 im = im[:, :, ::-1]
-            _remember_sample_format(_sample_info, im.dtype)
-            if _sample_info is not None and not color:
-                _sample_info["grey_method"] = ("decoder_luma" if path.lower().endswith((".jpg", ".jpeg", ".jpe"))
-                                               else "bt601_opencv")
+            if _sample_info is not None:
+                _remember_sample_format(_sample_info, im.dtype)
+                if not color:
+                    _sample_info["grey_method"] = ("decoder_luma" if path.lower().endswith((".jpg", ".jpeg", ".jpe"))
+                                                   else "bt601_opencv")
             return _to01_by_depth(im)
         return _load_via_fallback(path, color, _sample_info)  # present -> undecodable by cv2
     try:

@@ -7,7 +7,7 @@ import numpy as np
 
 COLOUR = frozenset({"rgb1_to_gray", "rgb3_to_gray"})
 SMOOTHING = frozenset({
-    "gaussian", "gauss_filter", "gauss_image", "smooth_image", "mean_image",
+    "gaussian", "cv_gaussian", "gauss_filter", "gauss_image", "smooth_image", "mean_image",
     "mean_box", "mean_box_wh", "binomial_filter", "median", "median_image",
     "median_rect", "median_separate",
 })
@@ -53,9 +53,9 @@ def schema(op):
         names = ()
     result = {name: {"name": name, "required": False, **_CHOICES[name]} for name in names}
     if "border" in result:
-        from fullseye.conventions.border import smoothing_modes
+        from fullseye.conventions.border import CV_GAUSSIAN_MODES, smoothing_modes
 
-        result["border"]["choices"] = list(smoothing_modes())
+        result["border"]["choices"] = list(CV_GAUSSIAN_MODES if op == "cv_gaussian" else smoothing_modes())
     return result
 
 
@@ -69,9 +69,12 @@ def validate(op, options):
 
         _grey_weights(options.get("method"), options.get("weights"))
     if "border" in options:
-        from fullseye.conventions.border import fs_border
+        from fullseye.conventions.border import fs_border, validate_cv_gaussian_border
 
-        fs_border(options["border"], "scipy")
+        if op == "cv_gaussian":
+            validate_cv_gaussian_border(options["border"])
+        else:
+            fs_border(options["border"], "scipy")
     if "full_scale" in options:
         full_scale_value(options["full_scale"], op)
     if "check_connectivity" in options and not isinstance(options["check_connectivity"], (bool, np.bool_)):
@@ -105,6 +108,8 @@ def choice_record(op, b, options=None):
         from fullseye.conventions.border import border_from_knob
 
         default = border_from_knob(b) if op in {"gaussian", "mean_box", "median"} else "reflect"
+        if op == "cv_gaussian":
+            default = "mirror"
         return {"border": options.get("border", default)}
     if op == "blob_label":
         return {"connectivity": options.get("connectivity", 8),

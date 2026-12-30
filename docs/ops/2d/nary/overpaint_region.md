@@ -15,7 +15,7 @@ version: 1.4.1  # fullseye lib version this note was generated for
 # overpaint_region — 2D `nary` op
 
 - **データ種**: `image × region` → `image`
-- **呼び出し**: 入力 2 枚の op なので `fullseye.apply` では呼べない(あれは 1 画像モデル)。`g = fullseye.FullseyeGraph(); g.add("out", "overpaint_region", ["$in1", "$in2"], a=0.5, b=0.5); g.run({"$in1": img1, "$in2": img2}, terminal="out")` (`$` 始まりが外から渡す入力)
+- **呼び出し**: 入力 2 個をリストで渡す。`fullseye.apply([img1, img2], "overpaint_region")`。グラフでは `g = fullseye.FullseyeGraph(); g.add("out", "overpaint_region", ["$in1", "$in2"], a=0.5, b=0.5); g.run({"$in1": img1, "$in2": img2}, terminal="out")` (`$` 始まりが外から渡す入力)
 - **HALCON 相当**: `overpaint_region`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 

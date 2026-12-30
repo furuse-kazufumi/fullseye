@@ -37,6 +37,13 @@ _CASES = {
 }
 
 
+@pytest.fixture(autouse=True)
+def _fresh_picture_warnings(monkeypatch):
+    from fullseye import misfit
+
+    monkeypatch.setattr(misfit, "_PICTURES", {})
+
+
 def _same(actual, expected):
     if isinstance(expected, dict):
         for key, val in expected.items():
@@ -137,6 +144,7 @@ def test_documented_choices_across_public_entrances(name, tmp_path, monkeypatch,
         monkeypatch.setattr(imgevolve, "_imwrite", lambda _, result: written.append(result))
         args = [name, str(path), str(out), "--params", json.dumps(params)]
         monkeypatch.setattr(sys, "argv", ["fullseye", "apply", *args])
+        backend_safe.clear_fallbacks(reset_warnings=True)
         with warnings.catch_warnings(record=True) as notes:
             warnings.simplefilter("always", backend_safe.FullseyeFallbackWarning)
             assert imgevolve.main() == 0
@@ -220,6 +228,9 @@ def test_mcp_rejects_mistyped_choices_and_reports_defaults():
         assert all(mode in str(result) for mode in ("constant", "nearest", "reflect", "mirror", "wrap"))
     assert _mcp("fullseye_apply", {"handle": h, "op": "mean_image", "b": .9},
                 store)["choices"] == {"border": "reflect"}
+    if fs.find_op("cv_gaussian") is not None:
+        assert _mcp("fullseye_apply", {"handle": h, "op": "cv_gaussian", "b": .9},
+                    store)["choices"] == {"border": "mirror"}
     with pytest.warns(backend_safe.FullseyeFallbackWarning, match="foreground pixels with positive total intensity"):
         assert fs.area_center_gray(np.zeros((2, 2)))["area"] == 0
 

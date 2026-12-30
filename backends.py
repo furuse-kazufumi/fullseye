@@ -605,12 +605,18 @@ DOCS: dict[str, str] = {
         "3, 5, 7, 9 に振る。b は未使用。"
     ),
     "cv_gaussian": (
-        "ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、"
+        "既定の境界は端画素を重ねない ``mirror``。ガウス平滑化(OpenCV 実装)。"
+        "ガウスカーネルによる標準的なぼかしで、"
         "box filter よりリンギングが出にくい。\n\n"
         "HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。"
         "実装は ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— カーネルサイズを"
         "指定せず ``(0,0)`` にすることで OpenCV に σ から自動算出させている。a は σ を"
-        "0.3〜3.0 に振る。b は未使用。"
+        "0.3〜3.0 に振る。b は未使用。\n\n"
+        "境界の既定は端画素を重ねない ``mirror``。``border`` には ``constant`` (ゼロ)、"
+        "``nearest``、``reflect``、``mirror`` を指定できる。``wrap`` には ``gaussian`` を使う。\n"
+        "The default border is ``mirror`` (without repeating the edge). "
+        "Supported borders are ``constant`` (zero), ``nearest``, ``reflect`` and ``mirror``. "
+        "Use ``gaussian`` for ``wrap``."
     ),
     "cv_scharr": (
         "Scharr 勾配の大きさ(OpenCV 実装)。水平・垂直それぞれの Scharr 微分の"
@@ -1147,6 +1153,15 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                 _bs._check_component_count(mask, count, 8, "cv_cc_count")
             return np.float64(count)
 
+        def _cv_gaussian(v, a, b, *, border=None):
+            sigma = 0.3 + 2.7 * a
+            if border is None:
+                return cv2.GaussianBlur(v, (0, 0), sigma)
+            from fullseye.conventions.border import fs_border, validate_cv_gaussian_border
+
+            validate_cv_gaussian_border(border)
+            return cv2.GaussianBlur(v, (0, 0), sigma, borderType=fs_border(border, "cv2"))
+
         cv = [
             ("cv_bilateral", "smoothing", "bilateral_filter", IMAGE, IMAGE,
              lambda v, a, b: cv2.bilateralFilter(v.astype(np.float32), 5, 0.05 + 0.4 * b, 1.0 + 3.0 * a).astype(np.float64)),
@@ -1154,8 +1169,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
              lambda v, a, b: cv2.medianBlur(_u8(v), 3 + 2 * int(a * 3)).astype(np.float64) / 255),
             ("cv_box", "smoothing", "mean_image", IMAGE, IMAGE,
              lambda v, a, b: cv2.blur(v, (3 + 2 * int(a * 3),) * 2)),
-            ("cv_gaussian", "smoothing", "gauss_filter", IMAGE, IMAGE,
-             lambda v, a, b: cv2.GaussianBlur(v, (0, 0), 0.3 + 2.7 * a)),
+            ("cv_gaussian", "smoothing", "gauss_filter", IMAGE, IMAGE, _cv_gaussian),
             ("cv_scharr", "edges", "edges_image", IMAGE, IMAGE,
              lambda v, a, b: norm(np.abs(cv2.Scharr(v, cv2.CV_64F, 1, 0)) + np.abs(cv2.Scharr(v, cv2.CV_64F, 0, 1)))),
             ("cv_laplacian", "edges", "laplace", IMAGE, IMAGE,

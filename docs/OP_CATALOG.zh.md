@@ -1711,7 +1711,7 @@ _共 4083 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `coherence_enhancing_diff` (halcon: `coherence_enhancing_diff`) `image → image` GPU: 有(许可列表) — 实现与``anisotropic_diffusion``完全相同(``kind: "anisotropic"``)。真正的coherence-enhancing diffusion是沿结构张量特征向量方向控制扩散方向的方法(用于连接线状结构),但此替代实现并未进行结构张量计算,而是以简单的Perona-Malik各向异性扩散代替(近似的局限——无法重现线状结构的连接效果)。是HALCON``coherence_enhancing_diff``(Perform a coherence enhancing diffusion of an image.)的代用。 · 示例: `gallery2d_smoothing_rank`
 - `cv_bilateral` (halcon: `bilateral_filter`) `image → image` GPU: 无 — 双边滤波器(OpenCV 实现)。这是一种同时以空间接近度与亮度值接近度为权重的高斯式平滑,能在不模糊边缘(亮度差较大的边界)的情况下,只平滑平坦区域。 · 示例: `gallery2d_smoothing_rank`
 - `cv_box` (halcon: `mean_image`) `image → image` GPU: 无 — 简单平均化滤波器(box filter,OpenCV 实现)。仅对正方形邻域内取简单平均值的最基本平滑处理 —— 计算量比高斯平滑更轻,但容易产生环状伪影。 · 示例: `gallery2d_smoothing_rank`
-- `cv_gaussian` (halcon: `gauss_filter`) `image → image` GPU: 无 — 高斯平滑（OpenCV 实现）。使用高斯核进行的标准模糊处理，比 box filter 更不容易产生振铃（ringing）。 · 示例: `gallery2d_smoothing_rank`
+- `cv_gaussian` (halcon: `gauss_filter`) `image → image` GPU: 无 — 默认边界为 ``mirror``（不重复边缘像素）。高斯平滑（OpenCV 实现）。使用高斯核进行的标准模糊处理，比 box filter 更不容易产生振铃（ringing）。 · 示例: `gallery2d_smoothing_rank`
 - `cv_nlmeans` `image → image` GPU: 无 — 非局部均值去噪（Non-local means，OpenCV 实现，灰度版本）。以 OpenCV 的高速实现方式，采用与 sk_nlm 相同的思路（在整幅图像中寻找相似的图块并取平均）。 · 示例: `find_ops_by_meaning`, `gallery2d_smoothing_rank`
 - `cv_sharpen` (halcon: `emphasize`) `image → image` GPU: 有(cv_sharpen) — 类似非锐化蒙版的锐化滤波器（3x3 核卷积，OpenCV 实现）。以中心为 ``1+4a``、上下左右为 ``-a`` 的核（a=0 时为单位核＝不改变；a 越大，类离散拉普拉斯的高频增强越强）进行卷积，提升边缘附近的对比度。 · 示例: `gallery2d_smoothing_rank`
 - `dl_aniso_diffusion` (halcon: `anisotropic_diffusion`) `image → image` GPU: 仅在链中(许可列表) — Perona-Malik 型各向异性扩散滤波器（torch 实现；若有 GPU 则在 GPU 上执行）。 · 示例: `gallery2d_smoothing_rank`

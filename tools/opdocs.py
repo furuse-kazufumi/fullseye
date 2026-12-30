@@ -1553,19 +1553,17 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
                        '画像やデータの入力を取らない)', lang)
                      .format(a0=T("なし", lang), a1=out))
     if dim == "2d" and rec.get("arity"):
-        # ★n-ary(多入力)op は `fullseye.apply` では呼べない —— あれは 1 画像
-        # モデル。ここに 1 画像の呼び方を書くと、**ノートが嘘をつく**(この
-        # ノートの唯一の仕事は「どう呼ぶか」なので、それは無いより悪い)。
-        # 公開経路は `fullseye.FullseyeGraph`。
+        # 多入力はリストで渡す。 / Pass n-ary inputs as a list.
         _n = int(rec["arity"])
         _ins = ", ".join('"$in%d"' % (i + 1) for i in range(_n))
         _bind = ", ".join('"$in%d": img%d' % (i + 1, i + 1) for i in range(_n))
-        lines.append(T('- **呼び出し**: 入力 {a1} 枚の op なので `fullseye.apply` では'
-                       '呼べない(あれは 1 画像モデル)。'
+        _args = "image, kernel" if name == "convol_image" else ", ".join(f"img{i + 1}" for i in range(_n))
+        lines.append(T('- **呼び出し**: 入力 {a1} 個をリストで渡す。'
+                       '`fullseye.apply([{a4}], "{a0}")`。グラフでは '
                        '`g = fullseye.FullseyeGraph(); g.add("out", "{a0}", [{a2}], '
                        'a=0.5, b=0.5); g.run({{{a3}}}, terminal="out")` '
                        '(`$` 始まりが外から渡す入力)',
-                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind))
+                       lang).format(a0=name, a1=_n, a2=_ins, a3=_bind, a4=_args))
     elif dim == "2d":
         lines.append(T('- **呼び出し**: `fullseye.apply(img, "{a0}", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)', lang).format(a0=name))
     else:

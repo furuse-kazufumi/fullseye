@@ -17,7 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>सीमा reflect (2 1 | 1 2 3 4 5 | 5 4). स्वतंत्र रूप से चुनी गई चौड़ाई और ऊँचाई वाला औसत (box) filter। HALCON के <code style="color:#22d3bf">mean_image</code> (Smooth by averaging.) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code> window की चौड़ाई और <code style="color:#22d3bf">b</code> window की ऊँचाई है; हर knob <code style="color:#22d3bf">1 + 2 * min(7, int(8 * clip(knob, 0, 1)))</code> से विषम आकार 1, 3, …, 15 पर जाता है (सम चौड़ाई या ऊँचाई को अगले विषम मान तक ऊपर करने के समान)। सीमाएँ डिफ़ॉल्ट रूप से <code style="color:#22d3bf">reflect</code> उपयोग करती हैं। चौड़ाई और ऊँचाई समान होने पर परिणाम उसी window और <code style="color:#22d3bf">reflect</code> वाले <code style="color:#22d3bf">mean_box</code> से bit-समान होता है। उदाहरण: <code style="color:#22d3bf">_mean_box_wh(np.eye(5), 0.2, 0.4)</code>।</p>
-<p>NaN ???? image ??? ?? pixel ?? ???????? ???? ???? averaging windows ?? output ?? NaN ????? ???</p>
+<p><code style="color:#22d3bf">fullseye.apply</code> डिफ़ॉल्ट रूप से NaN अस्वीकार करता है। चलते योग में NaN उस पिक्सेल वाली विंडो से आगे भी फैल सकता है। <code style="color:#22d3bf">allow_nonfinite=True</code> और डिफ़ॉल्ट त्रुटि नीति के साथ गैर-परिमित आउटपुट दर्ज होते हैं और साफ़ किए गए इनपुट के उसी स्थान के पिक्सेल से भरे जाते हैं।</p>
 <p>border=&#x27;constant&#x27; शून्य भरता है, &#x27;nearest&#x27; किनारे को दोहराता है, &#x27;reflect&#x27; किनारे समेत और &#x27;mirror&#x27; किनारे को छोड़कर प्रतिबिंबित करता है।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank family guide</a></p>

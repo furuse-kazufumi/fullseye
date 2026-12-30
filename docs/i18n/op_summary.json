@@ -1715,13 +1715,13 @@
    "hi": "सीमा पर तटस्थ मान भरते हैं। अंडाकार विंडो का न्यूनतम मान reflect (2 1 | 1 2 3 4 5 | 5 4) के बराबर है。 Gray value morphological erosion (OpenCV implementation)। पड़ोस के न्यूनतम मान से बदलने वाला operation, जो चमकीले regions को छोटा और अँधेरे regions को बड़ा करता है।"
   },
   "2d/cv_gaussian": {
-   "fp": "c7ff753ef8b9",
-   "en": "Gaussian smoothing (OpenCV implementation). Standard blurring using a Gaussian kernel; less prone to ringing than a box filter.",
-   "zh": "高斯平滑（OpenCV 实现）。使用高斯核进行的标准模糊处理，比 box filter 更不容易产生振铃（ringing）。",
-   "tw": "高斯平滑化（OpenCV 實作）。使用高斯核進行的標準模糊處理，比 box filter 更不容易產生振鈴（ringing）。",
-   "ko": "가우시안 평활화(OpenCV 구현). 가우시안 커널을 사용한 표준 블러 처리로, box filter보다 링잉(ringing)이 덜 발생한다.",
-   "de": "Gaußsche Glättung (OpenCV-Implementierung). Standardmäßige Unschärfe mit einem Gauß-Kernel, die weniger zu Ringing neigt als ein Box-Filter.",
-   "hi": "Gaussian smoothing (OpenCV implementation)। Gaussian kernel से मानक blur, जिसमें box filter की तुलना में ringing कम आती है।"
+   "fp": "76f535430ecf",
+   "en": "The default border is ``mirror`` (without repeating the edge). Gaussian smoothing (OpenCV implementation). Standard blurring using a Gaussian kernel; less prone to ringing than a box filter.",
+   "zh": "默认边界为 ``mirror``（不重复边缘像素）。高斯平滑（OpenCV 实现）。使用高斯核进行的标准模糊处理，比 box filter 更不容易产生振铃（ringing）。",
+   "tw": "預設邊界為 ``mirror``（不重複邊緣像素）。高斯平滑化（OpenCV 實作）。使用高斯核進行的標準模糊處理，比 box filter 更不容易產生振鈴（ringing）。",
+   "ko": "기본 경계는 가장자리 화소를 반복하지 않는 ``mirror``이다. 가우시안 평활화(OpenCV 구현). 가우시안 커널을 사용한 표준 블러 처리로, box filter보다 링잉(ringing)이 덜 발생한다.",
+   "de": "Der Standardrand ist ``mirror`` (ohne Wiederholung des Randpixels). Gaußsche Glättung (OpenCV-Implementierung). Standardmäßige Unschärfe mit einem Gauß-Kernel, die weniger zu Ringing neigt als ein Box-Filter.",
+   "hi": "डिफ़ॉल्ट सीमा ``mirror`` है (किनारे का पिक्सेल दोहराए बिना)। Gaussian smoothing (OpenCV implementation)। Gaussian kernel से मानक blur, जिसमें box filter की तुलना में ringing कम आती है।"
   },
   "2d/cv_good_features": {
    "fp": "70b0192bdccb",

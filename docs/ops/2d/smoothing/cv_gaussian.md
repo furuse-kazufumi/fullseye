@@ -16,6 +16,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "cv_gaussian", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
+- **名前付き選択肢**  `border` (constant, mirror, nearest, reflect). 実行記録には使用した濃淡変換式と境界規則を表示する。
+  `fullseye.apply(image, "cv_gaussian", params={...})` · `{"op": "cv_gaussian", "params": {...}}` · `--params`
 - **HALCON 相当**: `gauss_filter`(意味・パラメータは HALCON リファレンスが参考になる)
 - **GPU**: なし(CPU 参照実装のみ)
 
@@ -37,11 +39,12 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、box filter よりリンギングが出にくい。
+既定の境界は端画素を重ねない ``mirror``。ガウス平滑化(OpenCV 実装)。ガウスカーネルによる標準的なぼかしで、box filter よりリンギングが出にくい。
 
 HALCON の `gauss_filter`(Smooth using discrete Gauss functions.)に相当。実装は ``cv2.GaussianBlur(v, (0,0), sigmaX=0.3+2.7*a)`` —— カーネルサイズを指定せず ``(0,0)`` にすることで OpenCV に σ から自動算出させている。a は σ を0.3〜3.0 に振る。b は未使用。
 
-**端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
+境界の既定は端画素を重ねない ``mirror``。``border`` には ``constant`` (ゼロ)、``nearest``、``reflect``、``mirror`` を指定できる。``wrap`` には ``gaussian`` を使う。
+The default border is ``mirror`` (without repeating the edge). Supported borders are ``constant`` (zero), ``nearest``, ``reflect`` and ``mirror``. Use ``gaussian`` for ``wrap``.
 
 **同じ処理の別実装(実測、`docs/IMPL_DIFFERENTIAL.md`)**: 同じ入力・同じ a, b での内部の差(振れ幅に対する比。5e-3 未満が一致)は `gaussian` 7.3e-05, `xkor_gaussian` 7.3e-05。食い違う理由(つまみの写し方・窓・端・量子化・定義の違い)は表に書いてある。
 

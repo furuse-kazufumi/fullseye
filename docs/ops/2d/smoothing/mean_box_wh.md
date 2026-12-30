@@ -48,7 +48,11 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``reflect``。幅と高さが同じなら、同じ窓・``reflect`` の ``mean_box`` とビット一致する。
 例: ``_mean_box_wh(np.eye(5), 0.2, 0.4)``。
 
-NaN を含む画像では NaN がその画素を参照する平均窓の出力へ伝播する。
+通常の ``fullseye.apply`` は NaN を拒否する。累積和のため、NaN をそのまま渡すと窓の届く範囲を越えて伝播し得る。
+``allow_nonfinite=True`` で既定のエラー方針を使うと、非有限の出力は記録され、有限化した入力の対応画素で埋められる。
+By default ``fullseye.apply`` rejects NaN. A NaN passed into the running sum can spread beyond
+the windows that contain that pixel. With ``allow_nonfinite=True`` and the default error policy,
+non-finite outputs are recorded and filled from the corresponding pixels of the sanitized input.
 
 ## 詳しい使い方ガイド
 

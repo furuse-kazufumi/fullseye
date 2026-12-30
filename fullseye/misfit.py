@@ -5,6 +5,7 @@ a stand-in: 0, an all-zero picture, no contours, or the input itself. A 0 reads 
 The stand-in stays as it is; ``api._run_told`` finds the case, this module writes the sentence and warns.
 """
 import atexit
+import hashlib
 import os
 import sys
 import threading
@@ -96,6 +97,9 @@ _BURST = 2.0                       # seconds: calls from the same line closer th
 _LOCK = threading.Lock()
 _LINES: dict = {}                  # (file, line, (op, channels)) -> [calls, time of the last call, calls already reported, text]
 _ONCE_LINES: set = set()
+_PICTURE_LIMIT = 3
+# 演算子と通知種別ごとの指紋。案内後は None。 / Fingerprints by operator and kind, or None after the summary.
+_PICTURES = {}
 _LIBRARY = os.path.normcase(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _OWN = frozenset(("api.py", "engine.py", "backend_safe.py", "fslib.py", "backends.py", "unified.py", "tiled.py", "studio.py", "fullseye_time.py",
                   "misfit.py", "opassist.py", "ops.py", "backends_auto.py", "backends_xldgeom.py",
@@ -157,7 +161,51 @@ def _totals():
                 pass
 
 
-def measurement(name, why, why_ja, *, returned=None, recovery=None, once=False):
+def _reset_warning_counts():
+    """通知の回数制限を初期化する。 / Re-arm warnings with counts."""
+    with _LOCK:
+        _LINES.clear()
+        _PICTURES.clear()
+
+
+def _reset_after_fork():
+    """子プロセスでは画像の通知枠を初期化する。 / Start a fresh picture allowance in the child."""
+    global _LOCK
+    _LOCK = threading.Lock()
+    _PICTURES.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_after_fork)
+
+
+def _tell_picture(name, kind, text, picture):
+    """通知の種類ごとに異なる先頭の画像を知らせる。 / Warn for the first distinct pictures of each kind."""
+    if not _bs._WARN_ONCE:
+        return
+    with _LOCK:
+        seen = _PICTURES.setdefault((name, kind), set())
+        if seen is None:
+            return
+        pixels = np.ascontiguousarray(picture)
+        if pixels.dtype.hasobject:
+            pixels = pixels.astype(np.float64)
+        fingerprint = (pixels.shape, pixels.dtype, hashlib.blake2b(pixels, digest_size=16).digest())
+        if fingerprint in seen:
+            return
+        if len(seen) == _PICTURE_LIMIT:
+            _PICTURES[name, kind] = None
+            text = (f"{name} ({kind}): more pictures of this kind follow; see the result record "
+                    "or count them with fullseye.fallback_counts().")
+        else:
+            seen.add(fingerprint)
+    frame = _caller()
+    # 同じ文面でも規定回数は表示する。 / Apply warning filters with no earlier message in the registry.
+    warnings.warn_explicit(f"fullseye: {text}", _bs.FullseyeFallbackWarning, frame.f_code.co_filename,
+                           frame.f_lineno, module=frame.f_globals.get("__name__"), registry={})
+
+
+def measurement(name, why, why_ja, *, returned=None, recovery=None, once=False, picture=None, kind=None):
     """Record each measurement notice. / 計測上の注意を毎回記録する。"""
     name = getattr(_bs._TL, "op", None) or name
     if returned is None:
@@ -169,13 +217,16 @@ def measurement(name, why, why_ja, *, returned=None, recovery=None, once=False):
         "ja": f"{name}: {why_ja}。{returned[1]}{recovery[1]}",
     }
     _bs.record(name, why, source="measurement", slot="measurement", notice=notice)
-    tell(name, notice["en"], why, once=once)
+    if picture is None:
+        tell(name, notice["en"], why, once=once)
+    else:
+        _tell_picture(name, kind, notice["en"], picture)
     return notice
 
 
-def empty_region(name, why="the region is empty", why_ja="領域が空です"):
+def empty_region(name, why="the region is empty", why_ja="領域が空です", *, picture=None):
     """Report a mask with no foreground. / 前景のないマスクを知らせる。"""
-    measurement(name, why, why_ja, once=True,
+    measurement(name, why, why_ja, once=True, picture=picture, kind="empty region",
                 recovery=("Check the threshold or selection and pass a mask with foreground pixels.",
                           "しきい値や選択範囲を確認し、前景画素のあるマスクを渡してください。"))
 

@@ -1200,7 +1200,7 @@ def object_table(regions: Any, image: Any = None, features: str | list[str] | No
                     sum(row[key] for row in selected) if key == "at_full_scale" else 0,
                     sum(row["pixels"] for row in selected),
                     sum(row[key] for row in selected) if key == "above_full_scale" else 0,
-                    part_count=len(selected),
+                    picture=job.image, part_count=len(selected),
                 )
                 table["notes"].append(notice["en"])
     table["columns"] = ["label", *names]
