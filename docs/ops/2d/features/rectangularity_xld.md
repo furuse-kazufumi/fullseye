@@ -41,6 +41,8 @@ polygons.）**と同じ定義**。
 ★2026-09-26 まで**最小外接回転矩形**(``cv2.minAreaRect``)との比だった ——
 似てはいるが別の測り方で、凹んだ形で系統的にずれる。
 
+輪郭の画素化で半画素上の辺の丸め方が変わるため、平行移動しても値が同じとは限らない。 / Rasterization can round half-pixel edges differently after a translation.
+
 ``a``, ``b`` は未使用。
 
 空または点数不足なら知らせを出し、従来の代替値を返す。 An empty contour or too few points triggers a warning and returns the legacy placeholder. 面積ゼロの場合も知らせを出す。 Zero enclosed area also triggers a warning.

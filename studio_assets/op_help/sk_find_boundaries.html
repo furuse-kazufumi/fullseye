@@ -14,7 +14,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_find_boundaries.inputs.jpg">sk_find_boundaries: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>領域境界の抽出。ラベル画像(ここでは真偽値領域)の中で、異なるラベル同士(前景/背景)が接する画素だけを True にした境界マスクを返す。</p>
-<p>HALCON の <code style="color:#22d3bf">boundary</code>(Reduce a region to its boundary.)に相当。実装は <code style="color:#22d3bf">segmentation.find_boundaries(binm(v))</code>。a, b は未使用 —— connectivity は既定の 1、mode は既定の &#x27;thick&#x27;(境界の両側 1 画素ずつを含む太めの境界)。画像枠の外は背景。 / The exterior of the image is background.</p>
+<p>HALCON の <code style="color:#22d3bf">boundary</code>(Reduce a region to its boundary.)に相当。実装は <code style="color:#22d3bf">segmentation.find_boundaries(binm(v))</code>。a, b は未使用 —— connectivity は既定の 1、mode は既定の &#x27;thick&#x27;(境界の両側 1 画素ずつを含む太めの境界)。画像内の画素同士の境界を求め、画像枠そのものは境界にしない。 / Only transitions between in-frame pixels count.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Region boundary extraction. In a label image (here, a boolean region), returns a boundary mask that is True only at pixels where two different labels (foreground/background) meet.</p>
 <p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">boundary</code>(Reduce a region to its boundary.). The implementation is <code style="color:#22d3bf">segmentation.find_boundaries(binm(v))</code>. a, b are unused — connectivity is the default 1, mode is the default &#x27;thick&#x27; (a thick boundary including 1 pixel on each side of the boundary).</p>
-<p>The exterior is treated as background.</p>
+<p>Only transitions between pixels within the image count as boundaries.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

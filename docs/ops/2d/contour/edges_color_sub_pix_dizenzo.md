@@ -40,7 +40,8 @@ version: 1.4.3  # fullseye lib version this note was generated for
 等輝度の色境界も、RGB の勾配テンソルからサブピクセル輪郭として検出する。
 
 入力は有限な非負のグレー、1 チャネル、RGB、RGBA。α は使わない。
-一様な正のゲインに対して強度以外は不変。一定画像の輪郭は空。
+一様な正のゲインに対して強度以外は不変。全チャネルの勾配がそれぞれ画像全体で一定なら空を返す。
+非線形の滑らかな勾配は検出されることがある。
 ``a`` は最大強度に対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。
 局所の接線に沿う複数の走査線から、ぼけた段差の法線と位置を推定する。
 曲がりが大きい箇所では窓を短くする。近接する境界や交差、飽和が疑われる窓では
@@ -73,7 +74,8 @@ Fallback and warn policies clamp finite out-of-range knobs.
 For resolved images, uniform gains from 1e-12 to 1e12 preserve the geometry
 and uncertainty within floating-point roundoff. Strength uses input units.
 Extreme gains can lose contrast to floating-point underflow or overflow.
-Spatially constant images yield empty contours.
+A spatially affine field in every channel yields empty contours.
+Smooth nonlinear gradients can still produce detections.
 
 Estimate each edge's normal and location from a blurred step fitted across
 nearby scans along its tangent. The tangent window shortens on bends.

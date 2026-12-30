@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>MSER (Maximally Stable Extremal Regions) detection (<code style="color:#22d3bf">cv2.MSER_create</code>)। Threshold को लगातार बदलने पर भी shape स्थिर रूप से बचे रहने वाले regions पहचानता है और nested regions समेत हर region की boundary अलग-अलग लौटाता है (अक्षर, logo जैसे रोशनी के बदलाव के प्रति मज़बूत region detection में इस्तेमाल होता है)। HALCON के <code style="color:#22d3bf">segment_image_mser</code> (Segment image using Maximally Stable Extremal Regions (MSER).) के समकक्ष है।</p>
 <p><code style="color:#22d3bf">a</code> MSER stability parameter (delta, 3–11) को sweep करता है। <code style="color:#22d3bf">b</code> उपयोग नहीं होता। cv2 न हो तो यह <code style="color:#22d3bf">MissingDependencyError</code> (जो बताता है कि क्या install करना है) के साथ रुक जाता है — अलग जवाब कभी नहीं लौटाता।</p>
-<p>अधिकतम निरपेक्ष तीव्रता के <code style="color:#22d3bf">1e-9</code> गुने तक फैलाव होने पर खाली क्षेत्र मिलता है। असमान इमेज एक ही बाइट मान में क्वांटाइज़ हो तो पहले उसका कॉन्ट्रास्ट फैलाया जाता है।</p>
+<p>एकसमान इनपुट पर खाली क्षेत्र मिलता है। बाकी इमेज में कॉन्ट्रास्ट फैलाए बिना पुराना 8-बिट रूपांतरण लागू होता है। एक ही कोड के भीतर के अंतर अलग नहीं दिखते।</p>
 <p><b>एकसमान इमेज (मापा गया)</b>: डिफ़ॉल्ट सेटिंग पर इनपुट चमक → सभी पिक्सेल का मान (0 पृष्ठभूमि, 1 अग्रभूमि) <code style="color:#22d3bf">0–1</code> → <code style="color:#22d3bf">0</code> है। आकार 24×24, 64×80 और चमक का अंतराल 0.01 था।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation family guide</a></p>

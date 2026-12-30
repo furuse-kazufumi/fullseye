@@ -6,14 +6,13 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: केवल chain के भीतर (<code style="color:#22d3bf">lbl_fill_up_shape</code>)। जिस pipeline में पड़ोसी stage भी GPU पर हो, वहाँ GPU पर resident रहता है। अकेली call <code style="color:#22d3bf">device=&quot;cuda&quot;</code> होने पर भी CPU पर चलती है (मापा गया: अकेले यह CPU से तेज़ नहीं)</p>
 <p><img src="fig/fill_up_shape.png" alt="fill_up_shape: input → output"></p>
 <p>*Figure synthetic 128×128 input पर सच में चलाकर मिला output है। बाईं ओर input, दाईं ओर output। Point clouds ऊपर से देखे गए scatter के रूप में (brightness = z), 1-D series line के रूप में, volumes z दिशा में maximum-intensity projection के रूप में, videos बीच के frame के रूप में, complex images amplitude के रूप में, और जो return values चित्र नहीं बन सकते वे स्वयं values के रूप में दिखाए जाते हैं।*</p>
-<p>*Knob a के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
-<p>*Knob b के लिए 3 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
+<p>*Knob b के लिए 4 इनपुट पर दोनों knobs की 0–1 सीमा में जाँची गई सेटिंग पर आउटपुट में बदलाव नहीं दिखा।*</p>
 <p><b>Stages</b> (पहले आने वाले ops → यह op, बाएँ से क्रम में):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.chain.jpg">fill_up_shape: stages का figure</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <p><b>दूसरी images पर भी</b> (synthetic scene / photo / coins। ऊपर की row में inputs, नीचे की row में उनके outputs। Knobs default पर):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/fill_up_shape.inputs.jpg">fill_up_shape: दूसरी images पर output</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
-<p>Region के अंदर के छोटे छेद भरता है। केवल <code style="color:#22d3bf">area_threshold = 16+200a</code> pixels या उससे छोटे छेद भरता है (skimage का <code style="color:#22d3bf">remove_small_holes</code>)। b इस्तेमाल नहीं होता। फ़्रेम से जुड़ी पृष्ठभूमि खुली रहती है।</p>
+<p>क्षेत्रफल के अनुसार छोटे छेद भरता है। इमेज की सीमा से न जुड़े 4-संयोजित पृष्ठभूमि घटकों के लिए सीमा <code style="color:#22d3bf">int(16+200a)</code> है। scikit-image 0.25 या पुराने संस्करण के नियम में ठीक सीमा जितने क्षेत्रफल वाले छेद खुले रहते हैं। b इस्तेमाल नहीं होता।</p>
 <p>HALCON के <code style="color:#22d3bf">fill_up_shape</code> (area, circularity जैसे shape features से चुने गए holes को ही भरने वाला operation) से अलग, यह implementation केवल area की ऊपरी सीमा से holes चुनने वाला सरलीकृत सन्निकटन है — circularity या convexity जैसे अन्य shape features से filtering नहीं की जा सकती।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>

@@ -20,7 +20,7 @@
   "counts": {
     "fail_closed": 16,
     "documented_fallback": 12,
-    "silent_fallback": 6,
+    "silent_fallback": 7,
     "legitimate_empty": 15,
     "undecided": 1
   },
@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 877,
+      "line": 881,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -99,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 911,
+      "line": 915,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -110,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 931,
+      "line": 935,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -121,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 967,
+      "line": 971,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -132,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 981,
+      "line": 985,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -513,6 +513,17 @@
       "returned_or_assigned": "m = 0.0",
       "classification": "undecided",
       "reason": "tests/test_known_bugs.py::test_apply_genome_handles_contour_ending_pipelineが例外を許さないため変更を保留"
+    },
+    {
+      "module": "region_morph.py",
+      "function": "_holes_inclusive",
+      "line": 21,
+      "exception_types": [
+        "TypeError"
+      ],
+      "returned_or_assigned": "filled = backends_auto._remove_small_holes(probe, area_threshold=1)",
+      "classification": "silent_fallback",
+      "reason": "例外を値またはpassへ変換して呼出側から失敗を隠す"
     },
     {
       "module": "regions_setops.py",

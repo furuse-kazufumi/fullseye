@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>Region की सीमाएँ निकालता है। Label image (यहाँ bool region) में केवल उन pixels को True करके boundary mask लौटाता है जहाँ अलग-अलग labels (foreground/background) मिलते हैं।</p>
 <p>HALCON के <code style="color:#22d3bf">boundary</code>(Reduce a region to its boundary.) के बराबर। implementation <code style="color:#22d3bf">segmentation.find_boundaries(binm(v))</code> है। a, b उपयोग नहीं होते — connectivity default 1 है, mode default &#x27;thick&#x27; है (सीमा के दोनों ओर 1-1 pixel वाली मोटी सीमा)।</p>
-<p>इमेज या वॉल्यूम के बाहर का क्षेत्र पृष्ठभूमि माना जाता है।</p>
+<p>इमेज के भीतर पिक्सेलों के बीच के बदलाव ही सीमा माने जाते हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

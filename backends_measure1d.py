@@ -40,6 +40,8 @@ wrappers, each exception-safe, deterministic and finite.
 """
 from __future__ import annotations
 
+from math import isfinite
+
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
 
@@ -47,6 +49,7 @@ gaussian_filter1d = lazy_attribute("scipy.ndimage", "gaussian_filter1d")
 map_coordinates = lazy_attribute("scipy.ndimage", "map_coordinates")
 
 _SMOOTH_SIGMA = 1.0          # profile Gaussian smoothing (HALCON "Sigma")
+_LINEAR_RTOL = 16 * float(np.finfo(float).eps)
 _MERGE_SEP = 1.5             # merge gradient peaks closer than this (px)
 
 
@@ -215,24 +218,25 @@ def _profile_edges(prof):
     """
     p = np.asarray(prof, np.float64)
     edges = _native_edges(p)
-    if edges and _linear_profile(p, 16 * np.finfo(float).eps * max(abs(p[0]), abs(p[-1]))):
+    if edges and _linear_profile(p):
         return []
     return _python_edges(p) if edges is None else edges
 
 
-def _linear_profile(p, tol):
+def _linear_profile(p):
     """Resolve a linear slope before smoothing. / 平滑化の前に一定の傾きを判定する。"""
-    middle = len(p) // 2
-    if abs(p[middle] - (p[0] + (p[-1] - p[0]) * (middle / (len(p) - 1)))) > tol:
+    first, last = float(p[0]), float(p[-1])
+    tol = _LINEAR_RTOL * max(abs(first), abs(last))
+    middle = p.size // 2
+    if abs(float(p[middle]) - (first + (last - first) * (middle / (p.size - 1)))) > tol:
         return False
-    return bool(np.all(np.abs(p - np.linspace(p[0], p[-1], p.size)) <= tol))
+    return bool(np.all(np.abs(p - np.linspace(first, last, p.size)) <= tol))
 
 
 def _python_edges(p):
-    """Reference peaks with two resolvable shoulders / 両側で丸め幅を超えて下がるピークを測る。"""
-    tol = 16 * np.finfo(float).eps * max(abs(p.min()), abs(p.max()))
+    """``_profile_edges`` in Python. / Python 版の輪郭検出。"""
     if p.size >= 3:
-        if _linear_profile(p, tol):
+        if _linear_profile(p):
             return []
         p = ndimage.gaussian_filter1d(p, _SMOOTH_SIGMA, mode="nearest")
     g = np.gradient(p)
@@ -240,12 +244,6 @@ def _python_edges(p):
     out = []
     for i in range(1, len(ag) - 1):
         if ag[i] >= ag[i - 1] and ag[i] >= ag[i + 1] and ag[i] > 1e-9:
-            level = ag[i] - tol
-            if ag[i - 1] >= level:
-                if i < 2 or ag[i - 2] >= level or ag[i + 1] >= level:
-                    continue
-            elif ag[i + 1] >= level and (i + 2 >= len(ag) or ag[i + 2] >= level):
-                continue
             den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
             delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
             delta = float(np.clip(delta, -1.0, 1.0))
@@ -261,8 +259,7 @@ def _line_edges(img, a, level, least=0.0):
         return None, []
     edges = _native_edges(samp["prof"]) if known else None
     if edges:
-        prof = samp["prof"]
-        if _linear_profile(prof, 16 * np.finfo(float).eps * max(abs(prof[0]), abs(prof[-1]))):
+        if _linear_profile(samp["prof"]):
             return samp, []
         top = max(range(len(edges)), key=lambda i: edges[i][1])
         strongest = edges[top][1]
@@ -287,11 +284,12 @@ def _index_to_rc(samp, idx):
 def _points_dict(shape, pts):
     """Wrap (row, col) points as a CONTOUR dict (one 1x2 sub-contour per point)."""
     H, W = shape
+    bottom, right = float(H - 1), float(W - 1)
     cs = []
     for r, c in pts:
-        if np.isfinite(r) and np.isfinite(c):
-            r = float(np.clip(r, 0.0, H - 1))
-            c = float(np.clip(c, 0.0, W - 1))
+        if isfinite(r) and isfinite(c):
+            r = min(bottom, max(0.0, r))
+            c = min(right, max(0.0, c))
             cs.append(np.array([[r, c]], np.float64))
     return {"shape": (int(H), int(W)), "cs": cs}
 
@@ -430,7 +428,9 @@ DOCS = {
         "対する相対しきい値として弱いエッジを捨てる。戻り値は CONTOUR"
         "（``{\"shape\": (H,W), \"cs\": [1x2 の (row, col) 点, ...]}``）、座標"
         "単位は入力画像のピクセル。主な使い道はエッジ数を ``count_contours``"
-        "で数えること。"
+        "で数えること。\n\n"
+        "生のプロファイルで勾配が一定なら空を返す。非線形の滑らかな勾配は検出されることがある。"
+        "A linear unsmoothed profile returns no edges. Smooth nonlinear gradients can still produce detections."
     ),
     "m1_measure_thresh": (
         "中心を通るキャリパー線上で、輝度プロファイルが指定レベルを横切った"

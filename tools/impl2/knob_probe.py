@@ -237,6 +237,11 @@ def _help_inputs(op):
         if op.in_sort in ("region", "contour"):
             imgs[0] = sizes
         if op.in_sort == "region":
+            if op.name == "fill_up_shape":
+                plate = np.zeros((43, 61))
+                plate[7:34, 9:42] = 1
+                plate[14:19, 16:21] = 0
+                imgs.append(plate)
             return _binarise(imgs)
         if op.in_sort == "contour":
             return [fs.apply(mask, "gen_contour_region_xld", on_error="raise") for mask in _binarise(imgs)]

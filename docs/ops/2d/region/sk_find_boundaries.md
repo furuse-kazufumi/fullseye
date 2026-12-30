@@ -39,7 +39,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 領域境界の抽出。ラベル画像(ここでは真偽値領域)の中で、異なるラベル同士(前景/背景)が接する画素だけを True にした境界マスクを返す。
 
-HALCON の `boundary`(Reduce a region to its boundary.)に相当。実装は ``segmentation.find_boundaries(binm(v))``。a, b は未使用 —— connectivity は既定の 1、mode は既定の 'thick'(境界の両側 1 画素ずつを含む太めの境界)。画像枠の外は背景。 / The exterior of the image is background.
+HALCON の `boundary`(Reduce a region to its boundary.)に相当。実装は ``segmentation.find_boundaries(binm(v))``。a, b は未使用 —— connectivity は既定の 1、mode は既定の 'thick'(境界の両側 1 画素ずつを含む太めの境界)。画像内の画素同士の境界を求め、画像枠そのものは境界にしない。 / Only transitions between in-frame pixels count.
 
 ## 詳しい使い方ガイド
 

@@ -20,6 +20,7 @@
 <p>如何选择：描绘物体形状或处理有纹理的照片时用本算子。需要未饱和台阶的位置以及每个点的标准误差时，用 <code style="color:#22d3bf">edges_sub_pix_step</code>（耗时更长）。</p>
 <p>Raises:</p>
 <p>FsValueError: 含 NaN / inf 的图像。</p>
+<p>全图亮度梯度恒定时不返回轮廓。平滑的非线性梯度仍可能被检出。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_contour_measure">gallery2d_contour_measure 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

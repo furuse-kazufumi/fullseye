@@ -39,7 +39,7 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 領域の輪郭抽出(``mahotas.bwperim``)。二値領域から、背景と接する境界画素だけを残した 1 画素幅の輪郭を作る。
 
-画像枠の外は背景。 / The exterior of the image is background.
+画像内で背景に接する前景画素を求め、枠の外に背景を補わない。 / Perimeter pixels are adjacent to in-frame background.
 
 ``b`` が 0.5 より大きいと 8 連結、そうでなければ 4 連結で境界を判定する。``a`` は未使用。
 

@@ -51,7 +51,7 @@ they are announced in another way.
 - `d6_names_and_ids`: D6 canonical operator names, stable IDs and provisional names
 - `d7_halcon_ownership`: D7 HALCON ownership and compatibility namespace
 - `d8_integer_results`: D8 integer input and per-operator result dtype/range
-- `border_angle_coordinates`: R-A, R-C, R-D borders, angle sign/units and coordinates
+- `border_angle_coordinates`: R-A, R-C, R-D borders, angle sign/units and coordinates. Evaluate explicit exterior background for `sk_medial`, `sk_find_boundaries`, `xmh_bwperim` and `xsitk_signed_maurer_dist`. These operators keep their finite-image behavior in 1.4.3. / この 4 演算子は 1.4.3 で従来の画像内の規約を維持し、画像外を背景とする指定は 2.0.0 の候補とする。
 - `output_range`: R-T2/R-P output clipping, normalization and dtype
 - `argument_spellings`: R-B/R-I old argument names, explicit units and unknown kwargs
 - `seeds_and_determinism`: R-G/R-M explicit seeds and determinism

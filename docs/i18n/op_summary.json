@@ -2491,13 +2491,13 @@
    "hi": "Region के अंदर के छेद (background से पूरी तरह घिरे हिस्से) भरता है (``ndimage.binary_fill_holes``)। केवल बाहरी सीमा से न जुड़े background के छेद भरते हैं, बाहरी सीमा से जुड़े गड्ढे नहीं भरते। HALCON के ``fill_up`` (Fill up holes in regions.) के समकक्ष है।"
   },
   "2d/fill_up_shape": {
-   "fp": "70b874e6a350",
-   "en": "Fills small holes inside the region. Only fills holes with an area of ``area_threshold = 16+200a`` pixels or fewer (skimage's ``remove_small_holes``). b is unused. Background connected to the frame stays open.",
-   "zh": "填补区域内的小孔。仅填补面积在 ``area_threshold = 16+200a`` 像素以下的孔（skimage 的 ``remove_small_holes``）。b 未使用。与图像边框相连的背景保留。",
-   "tw": "填補區域內的小孔洞。僅填補面積在 ``area_threshold = 16+200a`` 像素以下的孔洞（skimage 的 ``remove_small_holes``）。b 未使用。與影像邊框相連的背景保留。",
-   "ko": "영역 내부의 작은 구멍을 메운다. ``area_threshold = 16+200a`` 픽셀 이하의 구멍만 메운다(skimage의 ``remove_small_holes``). b는 사용되지 않는다. 프레임에 연결된 배경은 그대로 둔다.",
-   "de": "Füllt kleine Löcher innerhalb der Region auf. Füllt nur Löcher mit einer Fläche von ``area_threshold = 16+200a`` Pixeln oder weniger (skimage ``remove_small_holes``). b wird nicht verwendet. Mit dem Bildrand verbundener Hintergrund bleibt offen.",
-   "hi": "Region के अंदर के छोटे छेद भरता है। केवल ``area_threshold = 16+200a`` pixels या उससे छोटे छेद भरता है (skimage का ``remove_small_holes``)। b इस्तेमाल नहीं होता। फ़्रेम से जुड़ी पृष्ठभूमि खुली रहती है।"
+   "fp": "3d05dd1bd096",
+   "en": "Fills small holes by area. Each 4-connected background component inside the frame is tested against ``int(16+200a)``. The area convention in scikit-image 0.25 or earlier leaves holes exactly at the limit open. b is unused.",
+   "zh": "按面积填补小孔。对不与图像边框相连的四连通背景成分应用上限 ``int(16+200a)``。按 scikit-image 0.25 及更早版本的面积规则，恰好等于上限的孔会保留。b 未使用。",
+   "tw": "按面積填補小孔洞。對不與影像邊框相連的四連通背景成分使用上限 ``int(16+200a)``。按 scikit-image 0.25 及更早版本的面積規則，恰好等於上限的孔洞會保留。b 未使用。",
+   "ko": "면적으로 작은 구멍을 메운다. 영상 경계와 연결되지 않은 4연결 배경 성분에 ``int(16+200a)`` 상한을 적용한다. scikit-image 0.25 이전의 면적 규칙에서는 상한과 정확히 같은 구멍이 남는다. b는 사용하지 않는다.",
+   "de": "Füllt kleine Löcher nach ihrer Fläche. Für 4-zusammenhängende Hintergrundkomponenten ohne Kontakt zum Bildrand gilt die Grenze ``int(16+200a)``. Nach der Flächenkonvention von scikit-image 0.25 oder früher bleiben Löcher mit genau dieser Fläche offen. b wird nicht verwendet.",
+   "hi": "क्षेत्रफल के अनुसार छोटे छेद भरता है। इमेज की सीमा से न जुड़े 4-संयोजित पृष्ठभूमि घटकों के लिए सीमा ``int(16+200a)`` है। scikit-image 0.25 या पुराने संस्करण के नियम में ठीक सीमा जितने क्षेत्रफल वाले छेद खुले रहते हैं। b इस्तेमाल नहीं होता।"
   },
   "2d/fit_line_contours": {
    "fp": "5779f9ce1b6e",

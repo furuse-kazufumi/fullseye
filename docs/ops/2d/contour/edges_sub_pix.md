@@ -57,6 +57,8 @@ Deriche, Lanser, Shen, or Canny filters.）に相当。
 
 ``a`` がエッジ強度のしきい値を振る。``b`` は未使用。
 
+画像全体の輝度勾配が一定なら空の輪郭を返す。非線形の滑らかな勾配は検出されることがある。 / A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.
+
 どちらを使うか: 物の形をたどる時や模様のある写真はこの op。飽和していない段差の位置を、点ごとの標準誤差つきで
 求める時は ``edges_sub_pix_step``(時間は長くかかる)。
 

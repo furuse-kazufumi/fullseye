@@ -15,7 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Extraktion von Regionsgrenzen. Gibt in einem Label-Bild (hier eine boolesche Region) eine Grenzmaske zurück, die nur an Pixeln True ist, an denen zwei unterschiedliche Label (Vordergrund/Hintergrund) aneinandergrenzen.</p>
 <p>Entspricht HALCONs <code style="color:#22d3bf">boundary</code>(Reduce a region to its boundary.). Die Implementierung ist <code style="color:#22d3bf">segmentation.find_boundaries(binm(v))</code>. a, b werden nicht verwendet - connectivity ist der Standard 1, mode der Standard &#x27;thick&#x27; (eine dicke Grenze, die auf jeder Seite der Grenze 1 Pixel umfasst).</p>
-<p>Der Außenbereich wird als Hintergrund behandelt.</p>
+<p>Nur Übergänge zwischen Pixeln innerhalb des Bildes zählen als Grenzen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">Leitfaden zur Familie gallery2d_region</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

@@ -207,8 +207,8 @@
     {
       "id": "border_angle_coordinates",
       "item": "R-A, R-C, R-D borders, angle sign/units and coordinates",
-      "change": "Declare border defaults, CCW radians and pixel-centre anchors for the relevant operator APIs.",
-      "affected": "Boundary-sensitive filters and morphology and callers passing or reading angles and coordinates",
+      "change": "Declare border defaults, CCW radians and pixel-centre anchors. Evaluate an explicit exterior-background mode for sk_medial, sk_find_boundaries, xmh_bwperim and xsitk_signed_maurer_dist; 1.4.3 keeps their finite-image behavior.",
+      "affected": "Boundary-sensitive filters and morphology, measurements of regions touching the image frame, and callers passing or reading angles and coordinates",
       "replacement": "Use the mapped legacy border and explicit units or anchor when the named parameters or preserving adapter are available.",
       "warn_in": "1.4.2",
       "notice": "Planned when the changed border, unit, sign or anchor produces a different observed result.",

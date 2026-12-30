@@ -1181,15 +1181,10 @@ def _sh_segment(p):
             _require_dep(_HAS_CV, "cv2", "cv2.MSER_create")
             _require_dep(_HAS_SK, "skimage", "region boundaries = skimage.segmentation.find_boundaries "
                                              "(without it the filled regions were returned instead)")
-            if is_plain(x):
+            if x.flat[0] == x.flat[-1] and (x == x.flat[0]).all():
                 return np.zeros_like(x, dtype=np.float64)
             mser = cv2.MSER_create(delta=int(3 + 8 * a))
-            u8 = _u8(x)
-            if u8.min() == u8.max():
-                # Recover contrast lost in a single byte bin. / 1 階調に丸められたコントラストを復元する。
-                low, high = x.min(), x.max()
-                u8 = _u8((x - low) / (high - low))
-            regs, bboxes = mser.detectRegions(u8)
+            regs, bboxes = mser.detectRegions(_u8(x))
             out = np.zeros_like(x, bool)
             height, width = x.shape
             for pts, (bx, by, bw, bh) in zip(regs, bboxes):
@@ -1295,8 +1290,7 @@ def _sh_region_trans(p):
         if kind == "remove_holes":
             from region_morph import _fill_enclosed_holes
 
-            size = int(16 + a * 200)
-            return _fill_enclosed_holes(m, size, lambda region: _remove_small_holes(region, area_threshold=size)).astype(np.float64)
+            return _fill_enclosed_holes(m, int(16 + a * 200)).astype(np.float64)
         if kind == "select_largest":
             big, _, n = _largest_label(m)
             return big.astype(np.float64) if big is not None else np.zeros_like(m, np.float64)
@@ -1592,6 +1586,7 @@ def _moore_boundaries(mask):
 
 #: 勾配方向を 45 度刻みに量子化したときの (行, 列) オフセット。k = round(atan2(ny, nx) / 45°) mod 8。
 _NMS_STEP = ((0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1))
+_NMS_OFFSETS = np.asarray(_NMS_STEP, dtype=np.intp)
 _N4 = ((-1, 0), (0, 1), (1, 0), (0, -1))
 _ND = ((-1, 1), (1, 1), (1, -1), (-1, -1))
 
@@ -1603,8 +1598,9 @@ def _nms_mask(mag, ny, nx):
     ときに、片方だけが残る(両方残ると 2 画素幅、両方消えると切れる)。
     """
     H, W = mag.shape
-    k = np.rint(np.arctan2(ny, nx) / (np.pi / 4.0)).astype(int) % 8
-    pm = np.pad(mag, 1, mode="constant")
+    k = np.rint(np.arctan2(ny, nx) / (np.pi / 4.0)).astype(np.intp) & 7
+    pm = np.zeros((H + 2, W + 2), dtype=mag.dtype)
+    pm[1:-1, 1:-1] = mag
     keep = np.zeros((H, W), bool)
     for i, (dy, dx) in enumerate(_NMS_STEP):
         sel = k == i
@@ -1614,24 +1610,6 @@ def _nms_mask(mag, ny, nx):
         bwd = pm[1 - dy:1 - dy + H, 1 - dx:1 - dx + W]
         keep |= sel & (mag >= fwd) & (mag > bwd)
     return keep
-
-
-def _localized_nms(mag, ny, nx, candidates, tolerance):
-    """Keep a peak with resolvable shoulders on both sides. / 両側で丸め幅を超えて下がる山を残す。"""
-    rows, cols = candidates.nonzero()
-    edge = (rows, cols)
-    turns = np.rint(np.arctan2(ny[edge], nx[edge]) / (np.pi / 4)).astype(np.intp) % 8
-    dy, dx = np.asarray(_NMS_STEP, dtype=np.intp)[turns].T
-    padded = np.pad(mag, 2)
-    rows, cols = rows + 2, cols + 2
-    level = mag[edge] - tolerance
-    front = padded[rows + dy, cols + dx] < level
-    back = padded[rows - dy, cols - dx] < level
-    # A step between pixels has two tied samples. / 画素間の段差では 2 点が同じ高さになる。
-    keep = (front & (back | (padded[rows - 2 * dy, cols - 2 * dx] < level))) | (
-        back & (padded[rows + 2 * dy, cols + 2 * dx] < level))
-    candidates[edge] = keep
-    return candidates
 
 
 def _link_chains(mask, min_len=3):
@@ -1712,9 +1690,11 @@ def _step_nms(mag, ny, nx, eligible):
     rows, cols = np.nonzero(eligible)
     edge = (rows, cols)
     turns = np.arctan2(ny[edge], nx[edge]) / (np.pi / 4.0)
-    k = np.floor(turns + 0.5 + 8 * np.finfo(float).eps).astype(np.intp) % 8
-    dy, dx = np.asarray(_NMS_STEP, dtype=np.intp)[k].T
-    padded = np.pad(mag, 1, mode="constant")
+    k = np.floor(turns + 0.5 + 8 * np.finfo(float).eps).astype(np.intp) & 7
+    dy, dx = _NMS_OFFSETS[k].T
+    h, w = mag.shape
+    padded = np.zeros((h + 2, w + 2), dtype=mag.dtype)
+    padded[1:-1, 1:-1] = mag
     center = mag[edge]
     forward = padded[rows + 1 + dy, cols + 1 + dx]
     backward = padded[rows + 1 - dy, cols + 1 - dx]
@@ -2321,12 +2301,12 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
            "refined": [], "standard_error": []}
     peak = mag.max()
     eps = np.finfo(float).eps
-    if peak <= 8 * eps * image.max() or (image.ndim == 2 and _affine_image(image)):
+    channels = (image,) if image.ndim == 2 else np.moveaxis(image, -1, 0)
+    if peak <= 8 * eps * image.max() or all(_affine_image(channel) for channel in channels):
         out["reasons"] = _step_reasons(out, mag, 0.0, [])
         return out
     m = mag / peak
     thin = _step_nms(m, ny, nx, (m > (0.15 + 0.5 * a + 8 * eps)) & has_normal)
-    thin = _localized_nms(m, ny, nx, thin, 16 * eps * image.max() / peak)
     chains = _link_chains(thin)
     if not chains:
         out["reasons"] = _step_reasons(out, mag, 0.0, [])
@@ -2535,11 +2515,8 @@ def _sh_xld(p, name=None):
             if not x.size or _affine_image(x):
                 return {"shape": x.shape, "cs": []}
             g, ny, nx = gradient_normals(x)
-            peak = float(g.max())
-            m = g / peak if peak > 1e-8 else g
+            m = _norm(g)
             thin = _nms_mask(m, ny, nx) & (m > (0.15 + 0.5 * a))
-            tol = 16 * np.finfo(float).eps * _tilestat.absmax(x)
-            thin = _localized_nms(m, ny, nx, thin, tol / peak if peak > 1e-8 else tol)
             cs = [subpixel_refine_edges(c, m, ny, nx) for c in _link_chains(thin)]
             return {"shape": x.shape, "cs": cs}
         if kind == "lines_gauss":
@@ -3118,7 +3095,7 @@ SEED: list[tuple] = [
      'グレースケール階調の Shannon エントロピー(64 ビンヒストグラムから計算\nし、最大値 ``log2(64)=6`` bit で正規化)。階調分布の「ばらつき/情報量」を\n表し、一様な画像ほど値は大きく、単一階調に偏るほど 0 に近づく。HALCON の\n``entropy_gray``（Determine the entropy and anisotropy of images.）は\nエントロピーと異方性の組を返すが、この代役ではエントロピーのみを実装\nしている。\n\n``a``, ``b`` は未使用。'),
     # ---- XLD contours -----------------------------------------------------
     ("edges_sub_pix", "contour", IMG, CON, "xld", {"kind": "edges_sub_pix"},
-     'サブピクセル精度のエッジ輪郭抽出。勾配とその法線方向(``gradient_\nnormals``)を求め、非極大抑制(Canny と同じ、法線方向の両隣より強い画素だけ)で\n1 画素幅に細らせ、しきい値(``0.15+0.5*a``、最大勾配で正規化した強度)を超える画素を\n**曲線に沿って並べた輪郭**に繋ぎ(分岐点で別の輪郭に分ける。閉じたエッジは始点で閉じる)、\n放物線当てはめで各点を法線方向にサブピクセル位置へ精密化する(``subpixel_\nrefine_edges``、``ops`` 側の同名 op と共有する実装 ―― 2026-09-02 修正で\n真の意味でサブピクセルになった。旧実装は整数画素座標をそのまま返して\nいた)。HALCON の ``edges_sub_pix``（Extract sub-pixel precise edges using\nDeriche, Lanser, Shen, or Canny filters.）に相当。\n\n点は輪郭ごとに**曲線に沿った順**(隣り合う点の距離は約 1 px)なので、``length_xld`` は\nエッジの長さ、``area_center_xld`` / ``circularity_xld`` は閉じたエッジの囲む形を測れる\n(r = 18 px の円板で length_xld 約 113 px = 2πr)。\n\n★2026-11-03 まで、しきい値を超えた幅 2〜3 px の**帯**の画素を**ラスタ順**のまま 1 輪郭に\nしていた —— 同じ円板で length_xld が 2508 px(点の並びが行ごとに往復していた)。\n点の向きに依らない量(直線当てはめ ``fit_line_contour_xld`` など)は以前と同じ値に近い。\n\n``a`` がエッジ強度のしきい値を振る。``b`` は未使用。\n\nどちらを使うか: 物の形をたどる時や模様のある写真はこの op。飽和していない段差の位置を、点ごとの標準誤差つきで\n求める時は ``edges_sub_pix_step``(時間は長くかかる)。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
+     'サブピクセル精度のエッジ輪郭抽出。勾配とその法線方向(``gradient_\nnormals``)を求め、非極大抑制(Canny と同じ、法線方向の両隣より強い画素だけ)で\n1 画素幅に細らせ、しきい値(``0.15+0.5*a``、最大勾配で正規化した強度)を超える画素を\n**曲線に沿って並べた輪郭**に繋ぎ(分岐点で別の輪郭に分ける。閉じたエッジは始点で閉じる)、\n放物線当てはめで各点を法線方向にサブピクセル位置へ精密化する(``subpixel_\nrefine_edges``、``ops`` 側の同名 op と共有する実装 ―― 2026-09-02 修正で\n真の意味でサブピクセルになった。旧実装は整数画素座標をそのまま返して\nいた)。HALCON の ``edges_sub_pix``（Extract sub-pixel precise edges using\nDeriche, Lanser, Shen, or Canny filters.）に相当。\n\n点は輪郭ごとに**曲線に沿った順**(隣り合う点の距離は約 1 px)なので、``length_xld`` は\nエッジの長さ、``area_center_xld`` / ``circularity_xld`` は閉じたエッジの囲む形を測れる\n(r = 18 px の円板で length_xld 約 113 px = 2πr)。\n\n★2026-11-03 まで、しきい値を超えた幅 2〜3 px の**帯**の画素を**ラスタ順**のまま 1 輪郭に\nしていた —— 同じ円板で length_xld が 2508 px(点の並びが行ごとに往復していた)。\n点の向きに依らない量(直線当てはめ ``fit_line_contour_xld`` など)は以前と同じ値に近い。\n\n``a`` がエッジ強度のしきい値を振る。``b`` は未使用。\n\n画像全体の輝度勾配が一定なら空の輪郭を返す。非線形の滑らかな勾配は検出されることがある。 / A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.\n\nどちらを使うか: 物の形をたどる時や模様のある写真はこの op。飽和していない段差の位置を、点ごとの標準誤差つきで\n求める時は ``edges_sub_pix_step``(時間は長くかかる)。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
     ("lines_gauss", "contour", IMG, CON, "xld", {"kind": "lines_gauss"},
      '線状構造(リッジ)検出。``skimage.filters.frangi``(血管様のリッジ強調\nフィルタ)の応答をしきい値(``0.1+0.4*a``)で二値化し、連結成分を輪郭点群\nとして返す。HALCON の ``lines_gauss``（Detect lines and their width.）が\n本来行う「線の中心線+幅の推定」ではなく、リッジ強調画像のしきい値化に\n単純化している(線幅の情報は返らない近似)。\n\n★既定(``b < 0.75``)の輪郭は**しきい値を超えた帯の画素の集合を np.where のラスタ順に\n並べたもの**で、線に沿って並んでいない —— ``length_xld`` などの点の順序に依る量は\n意味を持たない(幅 2 px・長さ 40 / 60 px の傷で length_xld 117 / 177 px)。線の長さ・\n形を測るなら ``b >= 0.75`` の**中心線モード**を使う: 暗い線と明るい線の\nどちらも、帯を細線化して線に沿って並べ、各点を Steger(1998)の式(線の幅に合わせた σ の\nガウス微分、ヘッセ行列の法線方向に輝度の極値へ)でサブピクセルの線の中心へ寄せる。\n中心の無い点と 5 点に満たない切れ端は返さない(HALCON の中心線に当たる。線幅はやはり返らない)。\n\n``a`` がリッジ検出のしきい値を振る。``b >= 0.75`` で中心線モード(既定 0.5 は帯の画素)。scikit-image が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。\n\n**極性も返さない**(2026-09-15 実測): 明るい地の暗線(0.6 の地に 0.1、幅 2 px)と\n暗い地の明線(0.6 の地に 1.0)を同じ ``a`` で通すと、どちらも輪郭が出て\n(a=0.5 で 3 本 / 280 点と 3 本 / 276 点)返り値からは区別できない。暗線だけが\n要るなら ``bothat``(白トップハット ``tophat`` は暗線に 0 を返す)、明線だけなら\n``tophat`` を先に掛ける。**幅を測る道は別の op**: 線に直交する測定線を\n``gen_measure_rectangle2`` で張って ``measure_pairs``(measure1d 族)で両縁を取る。\nただし幅 1〜3 px はその op の危険域(エッジ間距離 / PSF 幅 < 3.09 で大きい側に\n偏る)なので、画素以下の幅は輝度欠損の積分で測る(``examples/example_scratch_width.py``、\n``poc_crack_width``)。使い分けの表は 2d/guides/gallery2d_contour_measure.md。'),
     ("select_contours_xld", "contour", CON, CON, "xld", {"kind": "select_contours"},
@@ -3198,7 +3175,7 @@ SEED: list[tuple] = [
     ("dual_threshold", "segmentation", IMG, REG, "threshold", {"method": "dual"},
      '符号つき画像向けのしきい値処理。中央値 0.5 を「ゼロ」とみなし、\n``|x - 0.5| > 0.1+0.35*a`` を満たす画素(0.5 から十分離れた画素)を前景と\nする ―― 正負どちらの側にも対称に反応する。HALCON の ``dual_threshold``\n（Threshold operator for signed images.）に相当(HALCON は正負で別々の\nしきい値を持てるが、ここでは 0.5 を中心とした対称な帯域に単純化)。\n\n``a`` が除外帯域の半幅を振る。``b`` は未使用。``highpass_image`` や\n``bandpass_image`` のような符号つき応答(0.5=ゼロ)の後段でよく使う。'),
     ("segment_image_mser", "segmentation", IMG, REG, "segment", {"kind": "mser"},
-     'MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出\n(``cv2.MSER_create``)。しきい値を連続的に変化させても形が安定して残る\n領域を検出し、入れ子の領域もそれぞれの境界線を返す(文字・ロゴなど照明変化に\n頑健な領域検出に使われる)。HALCON の ``segment_image_mser``（Segment image using\nMaximally Stable Extremal Regions (MSER).）に相当。\n\n``a`` が MSER の安定性パラメータ(delta、3〜11)を振る。``b`` は未使用。\n輝度幅が最大絶対輝度の ``1e-9`` 以下なら空。8 bit で 1 階調に潰れる非一様画像は輝度幅を拡げてから測る。 / Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity. Stretch nonuniform input if it would quantize to one byte value.\ncv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
+     'MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出\n(``cv2.MSER_create``)。しきい値を連続的に変化させても形が安定して残る\n領域を検出し、入れ子の領域もそれぞれの境界線を返す(文字・ロゴなど照明変化に\n頑健な領域検出に使われる)。HALCON の ``segment_image_mser``（Segment image using\nMaximally Stable Extremal Regions (MSER).）に相当。\n\n``a`` が MSER の安定性パラメータ(delta、3〜11)を振る。``b`` は未使用。\n元画像が一様なら空を返す。それ以外は輝度を伸張せず 8 bit に変換するため、1 階調内の差は分離できない。 / Uniform input returns an empty region. Other images use the original unstretched 8-bit conversion, so differences within one code cannot be resolved.\ncv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。'),
     ("regiongrowing_mean", "segmentation", IMG, REG, "segment", {"kind": "regiongrow"},
      '実装は ``regiongrowing`` と同一(しきい値によるシード生成+膨張)。\nHALCON の ``regiongrowing_mean``（Perform a region growing using mean gray\nvalues.）は本来、各領域の平均輝度との近さを基準に成長させる演算子だが、\nこの代役では平均輝度による判定を行わず ``regiongrowing`` と同じ処理を\n返す(近似の限界)。\n\n``a`` がシードのしきい値、``b`` が膨張の反復回数を振る。両方が使われる。'),
     ("estimate_noise", "features", IMG, FEA, "img_feat", {"metric": "noise_est"},
@@ -3218,7 +3195,7 @@ SEED: list[tuple] = [
     ("diameter_xld", "features", CON, FEA, "xld", {"kind": "diameter"},
      '最大の点数を持つ輪郭の直径 [px] = 輪郭点 2 点間の最大距離(最大弦)。HALCON の ``diameter_xld``（Maximum distance between two contour or polygon points.）と同じ量・同じ単位。\n\n領域版 ``diameter_region`` と同じ量(30x70 の矩形で 75.77 対 74.85)。\n\n★2026-09-26 まで最小外接円(``cv2.minEnclosingCircle``)の直径を画像の最大辺長で\n割った値を返していた(``docs/hardening/dimensional-features-were-normalised.md``)。\n\n``a``, ``b`` は未使用。点が 5 個以上の輪郭が無いときは 0 を返す。cv2 が要る。'),
     ("rectangularity_xld", "features", CON, FEA, "xld", {"kind": "rectangularity"},
-     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\n★2026-09-26 まで**最小外接回転矩形**(``cv2.minAreaRect``)との比だった ——\n似てはいるが別の測り方で、凹んだ形で系統的にずれる。\n\n``a``, ``b`` は未使用。'),
+     '矩形度の輪郭版。輪郭を塗りつぶして、**同じ 1 次・2 次モーメントを持つ矩形**との\n差の面積をその矩形の面積で正規化する。矩形なら 1。HALCON の\n``rectangularity_xld``（Shape factor for the rectangularity of contours or\npolygons.）**と同じ定義**。\n\n★2026-09-26 まで**最小外接回転矩形**(``cv2.minAreaRect``)との比だった ——\n似てはいるが別の測り方で、凹んだ形で系統的にずれる。\n\n輪郭の画素化で半画素上の辺の丸め方が変わるため、平行移動しても値が同じとは限らない。 / Rasterization can round half-pixel edges differently after a translation.\n\n``a``, ``b`` は未使用。'),
     ("moments_xld", "features", CON, FEA, "xld", {"kind": "moment_xld"},
      '輪郭の生モーメント(``cv2.moments``)から ``(mu20+mu02)/面積²`` という\n単一スカラーを計算する ―― HALCON の ``moments_xld``（Geometric moments\nM20, M02, and M11 of contours or polygons.）が返す M20/M02/M11 の 3 成分を\n1 つに合成した近似(個々の方向成分・M11 は失われる)。\n\n★2026-09-26 まで ``min(1, ...)`` で頭打ちしていた —— 細長い形(幅 4・長さ 80 以上)で**全部 1.0** になり、形が違うのに同じ数が返っていた。値域 [0,1] は feature の契約ではない(``docs/hardening/features-saturated-at-one.md``)。\n\n``a``, ``b`` は未使用。'),
     ("shape_trans_xld", "contour", CON, CON, "xld", {"kind": "convex"},

@@ -318,21 +318,6 @@ def _select_region_point(t, a, b, dev):
     return _keep(L, _flag_of(lv, N, t.device))
 
 
-_HOLE_INCLUSIVE: list = []
-
-
-def _holes_inclusive() -> bool:
-    """``remove_small_holes(area_threshold=N)`` が面積ちょうど N の穴を埋めるか(skimage 0.26 は埋める、
-    0.25 以前は埋めない)。CPU の op が使う実装に 1 回だけ当てて決める(版の番号に頼らない)。"""
-    if not _HOLE_INCLUSIVE:
-        import backends_auto
-        probe = np.ones((5, 5), bool)
-        probe[2, 2] = False                                   # 面積 1 の穴
-        filled = bool(backends_auto._remove_small_holes(probe, area_threshold=1)[2, 2])
-        _HOLE_INCLUSIVE.append(filled)
-    return _HOLE_INCLUSIVE[0]
-
-
 def _fill_small_holes(t, thr):
     """Fill small enclosed background components. / 小さな 4 連結の穴を埋め、枠につながる背景は残す。"""
     m = _bin_t(t)
@@ -345,6 +330,8 @@ def _fill_small_holes(t, thr):
     area = _areas(L, fidx, N)
     roots = _roots(L, fidx)
     s = area[roots]
+    from region_morph import _holes_inclusive
+
     small = (s <= thr) if _holes_inclusive() else (s < thr)
     flag = _flag_of(roots[small], N, t.device)
     rim = torch.cat((L[:, 0].reshape(-1), L[:, -1].reshape(-1), L[:, :, 0].reshape(-1), L[:, :, -1].reshape(-1)))

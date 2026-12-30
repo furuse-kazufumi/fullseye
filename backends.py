@@ -20,7 +20,6 @@ import os
 import numpy as np
 
 from backend_safe import PLAIN_RANGE, _reflect_padded, _zero_if_plain, signed01
-from arrayform import _include_foreground_rim, _touches_frame
 from region_morph import _fill_enclosed_holes
 from lazy_optional import lazy_module, module_available
 import tilestat as _tilestat
@@ -45,17 +44,6 @@ import backend_safe as _bs
 from backend_safe import is_strict, set_strict, strict_mode  # noqa: F401  (re-exported)
 
 _ERR_MAX = _bs._EVENT_MAX
-
-
-def _small_holes(morphology, mask, size):
-    """``remove_small_holes``: the argument has a new name since scikit-image 0.26, and the old one warns at every call."""
-    def fill(region):
-        try:
-            return morphology.remove_small_holes(region, max_size=size)
-        except TypeError:
-            return morphology.remove_small_holes(region, area_threshold=size)
-
-    return _fill_enclosed_holes(mask, size, fill)
 
 
 def swallowed_errors() -> list[dict]:
@@ -318,7 +306,7 @@ DOCS: dict[str, str] = {
         "``morphology.medial_axis(binm(v), rng=0)`` —— ``rng=0`` はタイ(同点)の"
         "崩し方を決める乱数シードを固定し、毎回同じ結果になるようにしている。"
         "a, b は未使用。distance 出力(``return_distance``)は使っておらず、骨格の"
-        "真偽値マスクのみを返す。画像枠の外は背景。 / The exterior of the image is background."
+        "真偽値マスクのみを返す。画像をそのまま渡し、枠の外に背景を補わない。 / Compute on the supplied array without exterior padding."
     ),
     "sk_convex": (
         "凸包(convex hull)による領域の変形。前景領域を包む最小の凸多角形を求め、"
@@ -341,7 +329,7 @@ DOCS: dict[str, str] = {
         "しきい値**以下**(ちょうども含む)のものだけを塗りつぶす —— 大きな孔(意図した開口部)は残す。\n\n"
         "HALCON の `fill_up`(Fill up holes in regions.)に相当(近似。HALCON 版は"
         "全ての孔を埋めるが、こちらは面積フィルタ付き)。実装は "
-        "``morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))`` —— "
+        "``int(8+a*60)`` を上限とする 4 連結成分の面積判定 —— "
         "a は埋める孔の面積上限を 8〜68 画素に振る(scikit-image 0.25 以前では、ちょうどの"
         "面積の孔は残る)。b は未使用。枠につながる背景は埋めない。 / Border-connected background stays open."
     ),
@@ -569,7 +557,7 @@ DOCS: dict[str, str] = {
         "HALCON の `boundary`(Reduce a region to its boundary.)に相当。実装は "
         "``segmentation.find_boundaries(binm(v))``。a, b は未使用 —— connectivity は"
         "既定の 1、mode は既定の 'thick'(境界の両側 1 画素ずつを含む太めの境界)。"
-        "画像枠の外は背景。 / The exterior of the image is background."
+        "画像内の画素同士の境界を求め、画像枠そのものは境界にしない。 / Only transitions between in-frame pixels count."
     ),
     "sk_entropy_feat": (
         "画像全体のシャノンエントロピー(1 スカラー特徴量)。輝度ヒストグラムの"
@@ -880,28 +868,22 @@ def _hessian_response(v):
     return np.where(y >= 1.0, 0.0, y)
 
 
-def _sk_medial(morphology, mask):
-    """Measure the axis of the whole region. / 画像枠を背景で囲んで中心軸を求める。"""
-    if mask.size and _touches_frame(mask):
-        axis = morphology.medial_axis(np.pad(mask, 1), rng=0)[1:-1, 1:-1]
-    else:
-        axis = morphology.medial_axis(mask, rng=0)
-    return axis.astype(np.float64)
-
-
-def _sk_boundaries(segmentation, mask):
-    """Trace the rim of border-touching regions too. / 枠に触れる領域の縁も求める。"""
-    return _include_foreground_rim(segmentation.find_boundaries(mask), mask).astype(np.float64)
+_NIBLACK_WEAK_SPAN = 64 * float(np.sqrt(np.finfo(float).eps))
 
 
 def _sk_niblack(filters, v, a):
     """Avoid variance cancellation on weak images / 微小コントラストで分散の桁落ちを避ける。"""
-    lo, hi = _tilestat.minmax(v)
-    span, level = hi - lo, max(abs(lo), abs(hi))
-    if span <= PLAIN_RANGE * level:
-        return np.zeros_like(v, dtype=np.float64)
-    if span <= 64 * np.sqrt(np.finfo(float).eps) * level:
-        v = (v - lo) / span
+    pixels = v.flat
+    first, last = float(pixels[0]), float(pixels[-1])
+    # The full peak is bounded by the endpoint level plus the full span.
+    # 全体の最大絶対値は端点の最大絶対値と全体の輝度幅の和以下。
+    if abs(first - last) <= 2 * _NIBLACK_WEAK_SPAN * max(abs(first), abs(last)) or _tilestat.in_tile():
+        lo, hi = _tilestat.minmax(v)
+        span, level = hi - lo, max(abs(lo), abs(hi))
+        if span <= PLAIN_RANGE * level:
+            return np.zeros_like(v, dtype=np.float64)
+        if span <= _NIBLACK_WEAK_SPAN * level:
+            v = (v - lo) / span
     threshold = filters.threshold_niblack(v, window_size=2 * int(a * 6) + 3)
     return (v > threshold).astype(np.float64)
 
@@ -1074,13 +1056,13 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_skeleton", "region", "skeleton", REGION, REGION,
              lambda v, a, b: morphology.skeletonize(binm(v)).astype(np.float64)),
             ("sk_medial", "region", "skeleton", REGION, REGION,
-             lambda v, a, b: _sk_medial(morphology, binm(v))),
+             lambda v, a, b: morphology.medial_axis(binm(v), rng=0).astype(np.float64)),
             ("sk_convex", "region", "shape_trans", REGION, REGION,
              lambda v, a, b: morphology.convex_hull_image(binm(v)).astype(np.float64)),
             ("sk_thin", "region", "thinning", REGION, REGION,
              lambda v, a, b: morphology.thin(binm(v)).astype(np.float64)),
             ("sk_remove_holes", "region", "fill_up", REGION, REGION,
-             lambda v, a, b: _small_holes(morphology, binm(v), int(8 + a * 60)).astype(np.float64)),
+             lambda v, a, b: _fill_enclosed_holes(binm(v), int(8 + a * 60)).astype(np.float64)),
             ("sk_euler", "features", "euler_number", REGION, FEATURE,
              lambda v, a, b: np.float64(measure.euler_number(binm(v)))),
             ("sk_find_contours", "contour", "", IMAGE, CONTOUR,
@@ -1150,7 +1132,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_clear_border", "region", "", REGION, REGION,
              lambda v, a, b: segmentation.clear_border(binm(v)).astype(np.float64)),
             ("sk_find_boundaries", "region", "boundary", REGION, REGION,
-             lambda v, a, b: _sk_boundaries(segmentation, binm(v))),
+             lambda v, a, b: segmentation.find_boundaries(binm(v)).astype(np.float64)),
             ("sk_entropy_feat", "features", "entropy_gray", IMAGE, FEATURE,
              # shannon_entropy は値の種類ごとに数える。float のままだと画素数の対数(log2 N)になるので 256 階調で数える。
              lambda v, a, b: np.float64(measure.shannon_entropy(_u8s(v)))),

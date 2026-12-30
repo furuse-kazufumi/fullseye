@@ -37,6 +37,9 @@ version: 1.4.3  # fullseye lib version this note was generated for
 
 グレー画像の段差を局所の法線方向にサブピクセル精度で測る。
 
+画像全体の勾配が一定なら空を返す。非線形の滑らかな勾配は検出されることがある。
+A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.
+
 有限な非負の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
 対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を
 まとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。

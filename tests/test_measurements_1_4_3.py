@@ -40,11 +40,20 @@ def test_region_measurements_at_each_edge_and_corner(shape):
     ("sk_medial", "skimage"), ("xsitk_signed_maurer_dist", "SimpleITK"),
     ("sk_find_boundaries", "skimage"), ("xmh_bwperim", "mahotas"),
 ])
-def test_border_is_background_for_region_measurements(name, dependency):
-    pytest.importorskip(dependency)
+def test_region_measurements_keep_the_finite_frame(name, dependency):
+    module = pytest.importorskip(dependency)
     part = np.ones((4, 12))
-    padded = np.pad(part, 3)
-    np.testing.assert_equal(_apply(part, name), _apply(padded, name)[3:-3, 3:-3])
+    if name == "sk_medial":
+        expected = module.morphology.medial_axis(part.astype(bool), rng=0)
+    elif name == "xsitk_signed_maurer_dist":
+        image = module.GetImageFromArray(part.astype(np.uint8))
+        distance = module.GetArrayFromImage(module.SignedMaurerDistanceMap(image, False, False, False))
+        expected = np.clip(0.5 + 0.5 * np.tanh(distance / 5.5), 0, 1)
+    elif name == "sk_find_boundaries":
+        expected = module.segmentation.find_boundaries(part.astype(bool))
+    else:
+        expected = module.bwperim(part.astype(bool), n=4)
+    np.testing.assert_array_equal(_apply(part, name), expected)
 
 
 @pytest.mark.parametrize("name", ["sk_remove_holes", "fill_up_shape"])
@@ -95,8 +104,6 @@ def test_weak_foreground_is_located(contrast):
     assert np.mean(niblack[disk]) > np.mean(niblack[~disk])
     chan_vese = _apply(image, "sk_chan_vese")
     assert chan_vese[32, 40] == 1 and chan_vese[3, 3] == 0
-    mser = _apply(image, "segment_image_mser")
-    assert mser[32, 27:30].any()
     for offset in (0.0, 0.5):
         ridge = offset + contrast * (abs(x - 40) <= 1)
         points = np.concatenate(_apply(np.repeat(ridge[..., None], 3, axis=-1), "lines_color")["cs"])
@@ -141,6 +148,45 @@ def test_ramp_returns_no_edges_but_a_step_does(width, brightness):
         np.testing.assert_allclose(points[:, 1], split - 0.5, atol=0.2, err_msg=name)
 
 
+def test_subpixel_edges_keep_a_box_blurred_step():
+    from scipy.ndimage import uniform_filter1d
+
+    _, x = np.indices((63, 81))
+    gray = uniform_filter1d(0.18 + 0.64 * (x >= 43), size=4, axis=1)
+    rgb = np.repeat(gray[..., None], 3, axis=-1)
+    for name, image, count in (
+        ("edges_sub_pix", gray, 126),
+        ("edges_sub_pix_step", gray, 63),
+        ("edges_color_sub_pix_dizenzo", rgb, 63),
+    ):
+        points = np.concatenate(_apply(image, name)["cs"])
+        assert len(points) == count
+        assert abs(points[:, 1] - 43).max() <= 1
+
+
+def test_color_subpixel_edges_ignore_an_affine_plane_per_channel():
+    y, x = np.indices((39, 75))
+    ramp = 0.74 - 0.31 * x / 74 - 0.13 * y / 38
+    rgb = np.stack((ramp, 0.12 + 0.60 * ramp, 0.30 + 0.40 * ramp), axis=-1)
+    assert _apply(rgb, "edges_color_sub_pix_dizenzo")["cs"] == []
+
+
+def test_mser_keeps_the_12_bit_quantization_convention():
+    pytest.importorskip("cv2")
+    pytest.importorskip("skimage")
+    y, x = np.indices((63, 81))
+    ellipse = ((y - 31) / 13)**2 + ((x - 42) / 16)**2 <= 1
+    noise = np.random.default_rng(4173).normal(size=x.shape)
+    gray = np.rint(2049 + 3 * ellipse + noise / noise.std()) / 4095
+    result = _apply(gray, "segment_image_mser")
+    from skimage.segmentation import find_boundaries
+
+    # The byte conversion leaves the MSER frame region. / 8 bit への変換で MSER の枠領域が残る。
+    interior = (y > 0) & (y < 62) & (x > 0) & (x < 80)
+    assert np.count_nonzero(result) == 556
+    np.testing.assert_array_equal(result, find_boundaries(interior))
+
+
 @pytest.mark.parametrize("shape", [(1, 64), (64, 1), (1, 1)])
 def test_singleton_axes_have_zero_derivative(shape):
     image = np.linspace(0, 1, max(shape)).reshape(shape)
@@ -168,6 +214,7 @@ def test_zero_point_contours_do_not_match_a_query():
 @pytest.mark.parametrize("name, control", [
     ("hysteresis_threshold", "b"), ("ptile_threshold", "b"), ("select_shape", "a"),
     ("sigma_threshold", "a"), ("sigma_threshold", "b"), ("sk_adapthist", "a"), ("sk_sauvola", "b"),
+    ("fill_up_shape", "a"),
 ])
 def test_help_sweep_finds_previously_missed_controls(name, control):
     import ops
@@ -176,3 +223,12 @@ def test_help_sweep_finds_previously_missed_controls(name, control):
     pytest.importorskip("skimage")
     statuses, _, tested = _help_sweep(ops._BY_NAME[name], [control])
     assert tested > 0 and statuses[control] == "changed"
+
+
+def test_fill_up_shape_probe_changes_at_the_reported_setting():
+    import ops
+    from tools.impl2.knob_probe import _help_inputs
+
+    plate = _help_inputs(ops._BY_NAME["fill_up_shape"])[-1]
+    assert _apply(plate, "fill_up_shape", 0).sum() == 866
+    assert _apply(plate, "fill_up_shape", 0.14).sum() == 891

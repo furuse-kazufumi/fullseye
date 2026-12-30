@@ -17,6 +17,7 @@
 <p>点は輪郭ごとに<b>曲線に沿った順</b>(隣り合う点の距離は約 1 px)なので、<code style="color:#22d3bf">length_xld</code> はエッジの長さ、<code style="color:#22d3bf">area_center_xld</code> / <code style="color:#22d3bf">circularity_xld</code> は閉じたエッジの囲む形を測れる(r = 18 px の円板で length_xld 約 113 px = 2πr)。</p>
 <p>★2026-11-03 まで、しきい値を超えた幅 2〜3 px の<b>帯</b>の画素を<b>ラスタ順</b>のまま 1 輪郭にしていた —— 同じ円板で length_xld が 2508 px(点の並びが行ごとに往復していた)。点の向きに依らない量(直線当てはめ <code style="color:#22d3bf">fit_line_contour_xld</code> など)は以前と同じ値に近い。</p>
 <p><code style="color:#22d3bf">a</code> がエッジ強度のしきい値を振る。<code style="color:#22d3bf">b</code> は未使用。</p>
+<p>画像全体の輝度勾配が一定なら空の輪郭を返す。非線形の滑らかな勾配は検出されることがある。 / A globally affine intensity field returns no contours. Smooth nonlinear gradients can still produce detections.</p>
 <p>どちらを使うか: 物の形をたどる時や模様のある写真はこの op。飽和していない段差の位置を、点ごとの標準誤差つきで求める時は <code style="color:#22d3bf">edges_sub_pix_step</code>(時間は長くかかる)。</p>
 <p>Raises:</p>
 <p>FsValueError: NaN / inf を含む画像。</p>

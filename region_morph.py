@@ -1,24 +1,38 @@
 """region 形態(HALCON "Morphology" chapter の genuine 追加, scipy)。"""
 from __future__ import annotations
 
+from functools import cache
+
 import numpy as np
 from lazy_scipy import ndimage
 
 from backend_safe import require_int_param
 
 
-def _fill_enclosed_holes(mask, limit, fill):
-    """Keep border-connected background open. / 枠につながる背景は埋めない。"""
-    h, w = mask.shape
+@cache
+def _holes_inclusive():
+    """Read the installed area cutoff. / 導入済み実装で閾値ちょうどの穴が埋まるかを確認する。"""
+    import backends_auto
+
+    probe = np.ones((5, 5), dtype=bool)
+    probe[2, 2] = False
+    try:
+        filled = backends_auto._remove_small_holes(probe, max_size=1)
+    except TypeError:
+        filled = backends_auto._remove_small_holes(probe, area_threshold=1)
+    return bool(filled[2, 2])
+
+
+def _fill_enclosed_holes(mask, limit):
+    """Fill small 4-connected holes and keep the frame open. / 枠につながらない小さな 4 連結の穴を埋める。"""
     if not mask.size:
-        return fill(mask)
-    # Ensure the exterior background component alone exceeds the size limit.
-    # 外側の背景成分だけで面積上限を超えるようにする。
-    edge = 2 * (h + w)
-    if edge - 4 > limit and not (mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any()):
-        return fill(mask)
-    pad = 1 + limit // (edge + 4)
-    return fill(np.pad(mask, pad))[pad:-pad, pad:-pad]
+        return mask.copy()
+    labels, _ = ndimage.label(~mask)
+    areas = np.bincount(labels.ravel())
+    fill = areas <= limit - (not _holes_inclusive())
+    fill[labels[0]] = fill[labels[-1]] = fill[labels[:, 0]] = fill[labels[:, -1]] = False
+    fill[0] = True
+    return fill[labels]
 
 
 def _disc(r):

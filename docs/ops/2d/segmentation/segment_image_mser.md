@@ -44,7 +44,7 @@ MSER(Maximally Stable Extremal Regions、最大安定極値領域)検出
 Maximally Stable Extremal Regions (MSER).）に相当。
 
 ``a`` が MSER の安定性パラメータ(delta、3〜11)を振る。``b`` は未使用。
-輝度幅が最大絶対輝度の ``1e-9`` 以下なら空。8 bit で 1 階調に潰れる非一様画像は輝度幅を拡げてから測る。 / Return an empty region if the intensity span is at most ``1e-9`` times the maximum absolute intensity. Stretch nonuniform input if it would quantize to one byte value.
+元画像が一様なら空を返す。それ以外は輝度を伸張せず 8 bit に変換するため、1 階調内の差は分離できない。 / Uniform input returns an empty region. Other images use the original unstretched 8-bit conversion, so differences within one code cannot be resolved.
 cv2 が無い環境では ``MissingDependencyError``(何を入れればよいかを言う)で止まる —— 別の答えは返さない。
 
 **一様な画像(実測)**: 既定のつまみでの入力輝度 → 全画素の値(0 は背景、1 は前景)は `0–1` → `0`。測定寸法は 24×24, 64×80、輝度の刻みは 0.01。
