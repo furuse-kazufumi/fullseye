@@ -483,9 +483,11 @@ def _families_section(lang: str = "ja", missing: list | None = None) -> list[str
     """
     sys.path.insert(0, os.path.join(_REPO, "tools"))
     import opdocs as OD
+    from fullseye._name_upgrades import notes, visible
+
     T = (lambda s: _t(s, lang))
     missing = [] if missing is None else missing
-    recs = OD._records()[0]
+    recs = [r for r in OD._records()[0] if visible(r["name"])]
     if not recs:
         raise RuntimeError("opdocs._records() が 0 件 —— 空のカタログを書かない(fail-closed)")
     by_dim: dict[str, dict[str, list]] = {}
@@ -523,7 +525,9 @@ def _families_section(lang: str = "ja", missing: list | None = None) -> list[str
                 ex = _ex_link(r.get("examples"), lang) if dim in ("2d", "3d") else (
                     _ex_link(r.get("examples"), lang) if r.get("examples") else "")
                 gpu = " GPU: " + _gpu_text(r.get("gpu_status", "なし"), lang)
-                out.append(f"- `{r['name']}`{hal} {io_}{gpu}" + (f" — {summ}" if summ else "") + ex)
+                migration = " ".join(notes(r["name"], lang))
+                out.append(f"- `{r['name']}`{hal} {io_}{gpu}" + (f" — {summ}" if summ else "") + ex
+                           + (f" {migration}" if migration else ""))
             out.append("")
     return out
 

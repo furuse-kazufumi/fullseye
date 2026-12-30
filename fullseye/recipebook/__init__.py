@@ -160,7 +160,9 @@ def families() -> tuple:
 
 
 def _is_registry(op: str) -> bool:
-    e = edge(op) or {}
+    from fullseye._name_upgrades import canonical, routes
+
+    e = edge(op) or (edge(canonical(op)) if op in routes() and routes()[op].same_answer else None) or {}
     return (e.get("executor") or {}).get("kind") == "registry"
 
 

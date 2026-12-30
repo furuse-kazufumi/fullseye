@@ -398,13 +398,15 @@ def cmd_ops(a):
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
     """
     import api as _api
+    from fullseye._name_upgrades import names_for, visible
+
     if a.include_ledger and a.image_only:
         # Opposite requests. --image-only used to win without a word. / 逆向きの 2 つの旗は黙って片方を勝たせない。
         print("%s: error: --include-ledger and --image-only cannot be used together "
               "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
         raise SystemExit(2)
-    rows = _all_ops()
-    ledger = _api.ledger_rows()
+    rows = [r for r in _all_ops() if visible(r["name"])]
+    ledger = [r for r in _api.ledger_rows() if visible(r["name"])]
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
 
     # A search or a sort filter looks in every tier: "0 ops match" must never be a statement about the image vocabulary
@@ -426,7 +428,7 @@ def cmd_ops(a):
             if not (exact or canonical):
                 return False
         return not kw or kw in _api._fold(
-            r["name"] + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
+            names_for(r["name"]) + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
     # "ops --search 'show a png'": showing, reading and saving a picture and the windows come first, with the command.
     # 見せる・読む・保存する・窓を閉じる、と読める問いだけ、その関数と打ち方を先に出す。ほかの検索の出力は変わらない。
@@ -478,6 +480,12 @@ def _disposition(op):
 
 
 def cmd_has(a):
+    from fullseye._name_upgrades import canonical, notes, visible
+
+    for line in notes(a.op, mark=""):
+        print(line)
+    if not visible(a.op):
+        a.op = canonical(a.op)
     rows = _all_ops()
     q = a.op.lower()
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
@@ -584,6 +592,11 @@ def _find_op(ops, key):
         return _find_op(ops, target)
     halcon_hits = [o for o in ops.REGISTRY if o.halcon == key]
     if not halcon_hits:
+        from fullseye._name_upgrades import routes
+
+        route = routes().get(key)
+        if route and route.same_answer:
+            return _find_op(ops, route.keep)
         return None
     for o in halcon_hits:
         if o.name == o.halcon:
@@ -682,6 +695,8 @@ def _run_tiled(a, stages):
 
 def cmd_apply(a):
     import fullseye_time_cli
+    from fullseye._name_upgrades import routes
+
     if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
         raise SystemExit("times are measured for operators with one input, not for %s" % a.op)
     if a.op == "show_image":                       # shows its picture; with a file name it also hands it on unchanged
@@ -699,8 +714,9 @@ def cmd_apply(a):
     if a.input2:
         raise SystemExit("%r takes one input; --input2 is for the n-ary ops (see: %s ops --search nary)"
                          % (op.name, _prog()))
+    name = a.op if a.op in routes() else op.name
     if a.memory_limit is not None:
-        return _run_tiled(a, [(op.name, a.a, a.b)])
+        return _run_tiled(a, [(name, a.a, a.b)])
     course = _course(a)
     if course is None and not a.out and op.out_kind != "feature":
         a.usage_error("the following arguments are required: out (a file to write; or --show)")
@@ -714,10 +730,10 @@ def cmd_apply(a):
     _refuse_other_op(a.op, op)
     if clock:
         import fullseye_time_cli
-        out = fullseye_time_cli.run(a, clock, v, [(op.name, a.a, a.b)], course=course, compute=lambda: _in_one_line(
-            a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode))
+        out = fullseye_time_cli.run(a, clock, v, [(name, a.a, a.b)], course=course, compute=lambda: _in_one_line(
+            a.op, _api.apply, v, name, a.a, a.b, on_error="raise", channel_mode=a.channel_mode))
     else:
-        out = _in_one_line(a.op, _api.apply, v, op.name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
+        out = _in_one_line(a.op, _api.apply, v, name, a.a, a.b, on_error="raise", show=course, channel_mode=a.channel_mode)
     if a.channel_mode is not None and isinstance(out, list):
         print("%s %s = %s" % (op.out_kind, op.halcon or op.name, _channel_values(out)))
         a.out = None                               # one value per channel is not written to an image file
@@ -749,6 +765,8 @@ def cmd_apply(a):
 
 
 def cmd_pipeline(a):
+    from fullseye._name_upgrades import routes
+
     ops = _load_registry()
     names = [s.strip() for s in a.ops.split(",") if s.strip()]
     if not names:
@@ -762,8 +780,9 @@ def cmd_pipeline(a):
         if op is not _api._SHOW_OP:
             _refuse_other_op(nm, op)
         resolved.append(op)
+    stages = [(nm if nm in routes() else op.name, a.a, a.b) for nm, op in zip(names, resolved)]
     if a.memory_limit is not None:
-        return _run_tiled(a, [(op.name, a.a, a.b) for op in resolved])
+        return _run_tiled(a, stages)
     computing = [op for op in resolved if op is not _api._SHOW_OP]
     course = _course(a)
     if course is None and not a.out and len(computing) == len(resolved) and computing[-1].out_kind != "feature":
@@ -776,7 +795,6 @@ def cmd_pipeline(a):
     # ★2026-11-05(敵対的検証 C1 の兄弟): 段ごとに生の ops.RT を呼んでいたので、型連鎖
     #   (gaussian,vol_gaussian)もノブも検査されなかった。run_pipeline(何も走らせる前に型連鎖とノブを
     #   検査する)を on_error="raise" で通す。
-    stages = [(op.name, a.a, a.b) for op in resolved]
     if clock:
         import fullseye_time_cli
         picture = v
@@ -1366,6 +1384,7 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
     _add_channel_mode(p)
     p.set_defaults(fn=cmd_run)
 
+    sub.add_parser("upgrade", add_help=False, help="preview approved operator-name upgrades")
     sub.add_parser("upgrade-check", add_help=False, help="inspect Python and saved programs for 2.0.0 changes")
 
     p = sub.add_parser("coverage", help="print honest coverage numbers")
@@ -1437,6 +1456,10 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 def _main() -> int:
     _tolerate_unencodable_output()
     argv = sys.argv[1:]
+    if argv[:1] == ["upgrade"]:
+        from fullseye._upgrade import main
+
+        return main(argv[1:])
     if argv[:1] == ["upgrade-check"]:
         # 読み取り専用の検査ではショートカットを登録しない。 / Skip shortcut registration for the read-only checker.
         from fullseye.upgrade_check import _cli

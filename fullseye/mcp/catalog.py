@@ -509,11 +509,15 @@ class Catalog:
         その 5 件が実行できる op なのかノートだけなのか分からない。
         """
         from fullseye.opsearch import normalize_data_kind
+        from fullseye._name_upgrades import names_for, visible
+
         in_kind, out_kind = normalize_data_kind(in_kind), normalize_data_kind(out_kind)
         q = (query or "").strip().lower()
         toks = [t for t in re.split(r"[\s,]+", q) if t]
         hits = []
         for e in self.entries.values():
+            if not visible(e.name):
+                continue
             variants = e.variants or [Variant(in_kind=e.in_kind, out_kind=e.out_kind,
                                                category=e.category, tier=e.tier, halcon=e.halcon,
                                                dim=e.dim, sources=set(e.sources),
@@ -526,12 +530,12 @@ class Catalog:
                 variant_sources = v.sources or e.sources
                 if source and source not in variant_sources:
                     continue
-                hay = " ".join(x for x in (e.name, v.halcon, v.category, v.dim, v.tier) if x).lower()
+                hay = " ".join(x for x in (names_for(e.name), v.halcon, v.category, v.dim, v.tier) if x).lower()
                 if toks and not all(t in hay for t in toks):
                     continue
                 if not toks:
                     rank = 2
-                elif e.name.lower() == q or (v.halcon or "").lower() == q:
+                elif q in names_for(e.name).lower().split() or (v.halcon or "").lower() == q:
                     rank = 0
                 elif e.name.lower().startswith(q):
                     rank = 1
@@ -573,6 +577,10 @@ class Catalog:
              out_kind: str | None = None) -> dict:
         """知識層のノートと図を引く。曖昧な型は版一覧を返す。"""
         from fullseye.opsearch import normalize_data_kind
+        from fullseye._name_upgrades import canonical, notes, visible
+
+        if not visible(name) or name not in self.entries:
+            name = canonical(name)
         in_kind, out_kind = normalize_data_kind(in_kind), normalize_data_kind(out_kind)
         e = self.entries.get(name)
         if e is None:
@@ -599,6 +607,8 @@ class Catalog:
                     "variants": [v.row(name, e.sources) for v in variants]}
         variant = selected[0]
         out: dict = {"found": True, **variant.row(name, e.sources)}
+        if migrations := notes(name, mark=""):
+            out["name_upgrades"] = migrations
         body, fmt, src = None, None, None
         # Entry.note_paths is also the compatibility switch for HTML fallback.
         # Entry.note_paths は HTML フォールバックを試す互換スイッチでもある。

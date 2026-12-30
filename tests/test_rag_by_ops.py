@@ -118,13 +118,17 @@ def _catalog_entries(md):
 def test_op_catalog_lists_every_note_in_both_copies(notes, families):
     """★2026-10-15 まで OP_CATALOG.md は 5 つのレジストリだけを載せ、43 族の 1,351 名が出ていなかった。
     pip だけの利用者の RAG はこのファイルしか持たない。"""
+    from fullseye._name_upgrades import visible
+
     docs = _read(os.path.join(ROOT, "docs", "OP_CATALOG.md"))
     pkg = _read(os.path.join(ROOT, "fullseye", "OP_CATALOG.md"))
     assert docs == pkg, "docs/ と fullseye/ の OP_CATALOG.md が違う(`py -3.11 tools/gen_op_catalog.py`)"
     got, n_heads = _catalog_entries(pkg)
-    assert n_heads == sum(len(c) for c in families.values()), "カテゴリ見出しの数がノートのカテゴリ数と違う"
-    missing = sorted(set(notes) - got)
-    extra = sorted(got - set(notes))
+    assert n_heads == sum(any(visible(name) for name in names)
+                          for cats in families.values() for names in cats.values())
+    expected = {key for key in notes if visible(key[1])}
+    missing = sorted(expected - got)
+    extra = sorted(got - expected)
     assert not missing and not extra, ("OP_CATALOG.md とノートがずれた(`py -3.11 tools/gen_op_catalog.py`): "
                                        "無い %d %s / 余分 %d %s" % (len(missing), missing[:8], len(extra), extra[:8]))
 

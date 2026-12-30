@@ -763,6 +763,10 @@ def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = 
                            description={"found": False, "name": name, "near": near})
         r = data_kind_guide(checked)
     elif kind == "op":
+        from fullseye._name_upgrades import canonical, notes, visible
+
+        if not visible(name):
+            name = canonical(name)
         edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
         if edge is not None:
             indexed = next((row for row in load_index()["rows"] if row.get("n") == name), None)
@@ -770,6 +774,8 @@ def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = 
             edge["gpu"] = (indexed or {}).get("gpu", "なし")
             edge["gpu_paths"] = _gpu_paths(name)
         r = {"found": edge is not None, "op": edge, "param_space": param_space(name, {}) if edge else None}
+        if migrations := notes(name, mark=""):
+            r["name_upgrades"] = migrations
     elif kind == "family":
         fam = next((f for f in _load_json(PKG_FAMILIES)["families"] if f["name"] == name), None)
         r = {"found": fam is not None, "family": fam}
@@ -1943,6 +1949,9 @@ def load_index(path: str | None = None) -> dict:
     rows = raw.get("ops") or []
     if not rows:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
+    from fullseye._name_upgrades import visible
+
+    rows = [r for r in rows if visible(r["n"])]
     # 画面に見せる op は、問い全体がそう読める時だけ先頭に置く(fullseye_view_words)。その語(画像・窓・結果・picture)は
     # ほかの多くの問いの語でもあるので、順位の計算には入れない: ほかの問いの答えは、この op が無い時と同じ。
     import fullseye_view_words
@@ -2122,6 +2131,11 @@ def _name_tables(rows: list) -> tuple[dict, dict]:
     names: dict = {}
     for i, r in enumerate(rows):
         names.setdefault(_norm(r["n"]), i)
+    from fullseye._name_upgrades import routes
+
+    for old, route in routes().items():
+        if (index := names.get(_norm(route.keep))) is not None:
+            names.setdefault(_norm(old), index)
     try:
         import api as _api
         find_op = _api.find_op

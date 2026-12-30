@@ -1499,6 +1499,10 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     lines.append("")
     lines.append(f"# {name} — {dim.upper()} `{cat}` op")
     lines.append("")
+    from fullseye._name_upgrades import notes as upgrade_notes
+
+    if migrations := upgrade_notes(name, lang):
+        lines.extend([*(f"- {line}" for line in migrations), ""])
     # 入力のデータ種が空の op が 82 個ある —— **引数だけで動く** op(`thin_lens(focal_mm=…)`
     # のように画像やデータを取らない)。空のまま流すと `` → `table` という中身の無い
     # コードスパンになり、「型が抜けている」のか「入力が無い」のかが読み手に区別

@@ -1614,6 +1614,10 @@ def find(query: str, limit: int = 20) -> list[dict]:
     q = str(query).strip().lower()
     if not q:
         raise ValueError("opassist.find: query must not be empty")
+    from fullseye._name_upgrades import canonical, visible
+
+    if not visible(q):
+        query = q = canonical(q)
     q_tokens = _WORD_RE.findall(q)
     hits = []
     for mod_name, table in _LEDGERS:
@@ -1815,7 +1819,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
     if not any(h["match"] in ("exact", "name", "stem") or h.get("near") for h in hits):
         hits = _with_meaning_rows(query, hits, max(int(limit), 1))
     hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"]))
-    return _with_next_call(hits[: max(int(limit), 1)])
+    return _with_next_call([hit for hit in hits if visible(hit["op"])][: max(int(limit), 1)])
 
 
 def _with_next_call(rows: list) -> list:

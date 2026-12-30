@@ -7473,6 +7473,23 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
     three hand-authored pages (gaussian / otsu / sobel_mag) are English. Those three are
     deliberately left without language siblings so that picking a language never swaps a
     rich page (they carry runnable `sample:` pipelines) for a thinner generated one."""
+    from fullseye._name_upgrades import canonical, notes, visible
+
+    if not visible(name):
+        name = canonical(name)
+    body = _op_help_html(name, lang, meta, dim)
+    if not (migrations := notes(name, lang, mark="")):
+        return body
+    from html import escape
+    import re
+
+    plain = re.sub(r"<[^>]*>", "", body)
+    missing = [escape(line) for line in migrations if line not in plain]
+    return "".join(f"<p>{line}</p>" for line in missing) + body
+
+
+def _op_help_html(name, lang, meta, dim):
+    """既存の HTML またはメタデータからヘルプを作る。 / Read the existing HTML help or build a metadata card."""
     if dim != "2d":
         return op_help_html_3d(name, meta, lang=lang, subdir=dim)
     base = _help_root()

@@ -1817,6 +1817,33 @@ _ALIAS_CANONICAL = {
 
 
 def find_op(name: str):
+    """名前または別名で 2-D 演算子を引く。 / Look up a 2-D operator by name or alias."""
+    op = _find_original_op(name)
+    if op is not None or not isinstance(name, str):
+        return op
+    from fullseye._name_upgrades import routes
+
+    route = routes().get(name)
+    return _find_original_op(route.keep) if route and route.same_answer else None
+
+
+def _upgrade_registry_call(name, a, b):
+    """既存実装は維持し、互換名だけなら変換する。 / Adapt synthesized aliases and preserve existing implementations."""
+    from fullseye._name_upgrades import notice, routes
+
+    route = routes().get(name) if isinstance(name, str) else None
+    if route is None:
+        return name, a, b
+    original = _find_original_op(name) or _nary_by_name().get(name)
+    target = _find_original_op(route.keep) or _nary_by_name().get(route.keep)
+    if original is not None or (route.same_answer and target is not None):
+        notice(name)
+    if original is None and route.same_answer and target is not None:
+        return (route.keep, b, a) if route.swap else (route.keep, a, b)
+    return name, a, b
+
+
+def _find_original_op(name: str):
     """op 名か HALCON 別名から 2-D レジストリの :class:`ops.Op` を引く(無ければ ``None``)。
 
     Return the :class:`ops.Op` for *name*, or ``None``.
@@ -1843,7 +1870,7 @@ def find_op(name: str):
     # equals any op name or HALCON alias, so the order cannot change an existing resolution.
     target = _opnames.REGISTRY_ALIASES.get(name)
     if target is not None:
-        return find_op(target)
+        return _find_original_op(target)
     hits = [o for o in _ops.REGISTRY if o.halcon == name]
     if not hits:
         # ★大小文字とハイフンだけ違う名前は同じ op(2026-09-20、GenSpark N50): HALCON のリファレンスは
@@ -1851,7 +1878,7 @@ def find_op(name: str):
         # 正規化して 1 度だけ引き直す(元の綴りに一致が無いときだけなので、既存の解決は変わらない)。
         norm = name.strip().lower().replace("-", "_")
         if norm != name:
-            return find_op(norm)
+            return _find_original_op(norm)
         return None
     for o in hits:
         if o.name == o.halcon:
@@ -1862,6 +1889,9 @@ def find_op(name: str):
             if o.name == pick:
                 return o
     return hits[0]
+
+
+find_op.__doc__ = _find_original_op.__doc__
 
 
 def ambiguous_aliases() -> dict:
@@ -3845,6 +3875,7 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         course.add(out, _stage_label(name, a, b), data_kind=getattr(op, "out_kind", None))
         course.done()
         return out
+    name, a, b = _upgrade_registry_call(name, a, b)
     if _validation_enabled(execution_context):
         op_name = _audit_op_name(name)
         profile = execution_context.validation_profile
@@ -4312,7 +4343,8 @@ def _normalise_stages(image, stages, a, b, stage_offset=0) -> list:
             % (type(image).__name__, type(stages).__name__))
     if isinstance(stages, str):
         stages = [s.strip() for s in stages.split(",") if s.strip()]
-    return [_normalise_stage(i, st, a, b) for i, st in enumerate(stages, 1 + stage_offset)]
+    return [_upgrade_registry_call(*_normalise_stage(i, st, a, b))
+            for i, st in enumerate(stages, 1 + stage_offset)]
 
 
 def _stage_knob(i, name, label, x) -> float:
@@ -4829,6 +4861,8 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
 
     *data_kind* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
+    from fullseye._name_upgrades import names_for, visible
+
     kw = _fold(search or "")
     requested_sort = data_kind
     if data_kind:
@@ -4850,12 +4884,14 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
             raise ValueError("list_ops: unknown data kind %r; choose from: %s" % (data_kind, ", ".join(known)))
     out = []
     for r in rows:
+        if not visible(r["name"]):
+            continue
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
             canonical_match = normalize_data_kind(r["in_sort"]) == normalize_data_kind(requested_sort)
             if not (raw_match or canonical_match):
                 continue
-        hay = _fold(r["name"] + " " + (r["halcon"] or "") + " " + r["category"])
+        hay = _fold(names_for(r["name"]) + " " + (r["halcon"] or "") + " " + r["category"])
         if kw and kw not in hay:
             continue
         out.append(r)
@@ -4879,7 +4915,9 @@ def op_names(include_nary: bool = False) -> list[str]:
     names = [o.name for o in _ops.REGISTRY]
     if include_nary:
         names += list({o.name for o in _nary_by_name().values()})
-    return sorted(names)
+    from fullseye._name_upgrades import visible
+
+    return sorted(name for name in names if visible(name))
 
 
 def categories() -> list[str]:
