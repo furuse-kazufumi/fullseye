@@ -5,62 +5,96 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.4.3 — unreleased
+## 1.4.3 — 未リリース
 
 ### New
 
-- Signals can be read from serial lines, Modbus, NI-DAQmx, a sound input and CONTEC boards (`fullseye.signal_input`, guide:
-  `docs/SIGNAL_INPUT.md`). It only reads. These five were tried with stand-ins and not yet on real hardware (実機では未確認).
-- Initial viewer pane imports run beside the Qt event loop. The first 3-D pane can load Studio while other open windows continue to respond.
-- Window lists report unresponsive viewers. The CLI and MCP can preview the affected conversations and windows, then explicitly end the verified viewer process using a confirmation token.
-- Image-file commands accept Unicode Windows paths. Saved pipelines and Studio exports preserve RGB when the chain takes colour.
-- Stepwise runs honour the requested prefix. CLI pipelines print scalar results.
-- CLI image exports report clipping once. Use a `.npy` output for exact arrays, `--output-depth float` with TIFF for float32 samples,
-  or `--output-depth 16` with PNG or TIFF for normalized 16-bit samples. Explicit float exports retain out-of-range float TIFF inputs.
-- Image and array writers explain swapped path arguments. Mistyped names under `fullseye.op` and `fullseye.ledger` show callable spellings.
-- Missing standard dependencies are named by their pip package. Compatibility extras still resolve as aliases.
-- Output creation reports permission errors promptly. Studio help verifies complete pipelines before linking them.
-- MCP pipeline cancellation stops at a stage boundary. Tiled cancellation checks again before publishing the file.
-- Integer picture conversion warns per operator and dtype. A narrow range reports the observed maximum and divisor, with advice to use a fixed
-  sensor full scale. Negative signed pixels are reported. See the [planned 2.0.0 rules](docs/UPGRADE_2_0.md#integer-pictures-and-image-exports).
-- Integer-depth image saves report false colour for out-of-range grey and clipping for RGB(A), with affected pixel counts and finite ranges.
-  Float16 and float32 saves allow four machine epsilons at unit scale for rounding. Float PFM and TIFF saves preserve out-of-range samples,
-  NaN and infinity as float32 at the original channel count.
-- `cv_min_eigen` zeroes negative rounding artifacts in the structure-tensor response. Positive responses retain their previous values.
-  `it_change_format` documents its square padding and the width and height arguments of HALCON's operator.
-- Region rectangularity includes the part of its comparison rectangle outside the frame. Local thickness measures the exterior as background.
-- Uniform frames yield empty segmentations or zero noise in the affected operators. MSER uses the existing byte conversion for nonuniform images.
-- Subpixel edge operators reject globally affine ramps and keep the existing detector on other inputs. Smooth nonlinear gradients can still produce contours.
-- `sk_medial`, `sk_find_boundaries`, `xmh_bwperim` and `xsitk_signed_maurer_dist` use the finite-image convention documented in their help.
-- Structure tensors and height-field shading accept singleton axes. XLD point selection skips zero-point contours.
-- Operator help reports blank-frame behavior at measured brightness levels and scopes knob observations to the tested inputs.
-- `contlength` and `compactness` document the one-pixel-wide limit of their perimeter estimator. A different estimator is a candidate for 2.0.0.
-- Contour measurements, image warps, Hough lines, demosaicing, bilateral smoothing and other operators run without OpenCV. Their answers were compared with OpenCV.
-  The check for OpenCV happens at import: blocking it afterwards gives no message.
-- Region grey measurements warn when 2% or more of the samples are at the top of the scale, and accept a sensor `full_scale`. The warning is
-  not a fallback: it is not in `fullseye.fallbacks()`, and strict calls still answer. Use `check_connectivity=True` to compare component counts. MCP checks connectivity automatically and reports both counts when they differ.
-- RGB-to-grey conversion accepts named formulas or RGB weights. Smoothing accepts an explicit border rule.
-- `read_image_grey_rounding`: Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly.
-  This change is planned for 2.0.0. The 1.4.3 help and doctor explain the decoder-dependent defaults.
+- Read signals from a serial line, Modbus, NI-DAQmx, a sound input or a CONTEC board with `fullseye.signal_input`. It only reads; it never
+  writes to the device. Each block carries the channel names, units, lost samples and values outside the range. A simulated source and a replay
+  of recordings work without any device. None of the real devices has been tried yet: only stand-ins (実機では未確認).
+  [Guide](docs/SIGNAL_INPUT.md).
+- 18 more operators work without OpenCV, among them `bilateral_filter`, `cv_gaussian`, `cv_median`, `cv_otsu`, `cv_cc_count`, `cfa_to_rgb`,
+  `diameter_xld` and `rectangularity_xld`. With OpenCV installed the answers are the same as before. Fullseye looks for OpenCV when it is imported;
+  a program that blocks OpenCV after that gets no message.
+- `fullseye windows force-close PID` closes a viewer that no longer answers. The first call only shows which windows and conversations would be
+  lost. The viewer ends when you repeat it with the token from that preview. MCP has it as `fullseye_windows(action="force-close")`.
+- The first 3-D view no longer blocks the other open windows while it loads.
+
+### New parameters
+
+Leave them out and nothing changes.
+
+- `method=` and `weights=` choose how colour becomes grey (`bt601`, `bt709`, `mean`, or your own three weights): `read_image`, `rgb1_to_gray`,
+  `rgb3_to_gray` and `fullseye_load_image` in MCP.
+- `border=` chooses what a smoothing filter assumes outside the picture (`constant`, `nearest`, `reflect`, `mirror`, `wrap`).
+- `full_scale=` gives the white level of your sensor to `gray_features`, `area_center_gray` and `object_table`, for example 4095 for 12 bits.
+- `check_connectivity=True` for `count_obj`, `blob_count`, `connect_and_holes`, `cv_cc_count` and `blob_label` says when parts that touch only at a
+  corner change the count. MCP checks this by itself and gives both counts.
+- `signal_local_std(..., return_mask=True)` also says which values lie so near an end that part of their window is mirrored.
+- `--output-depth 8|16|float` for the command line, and `--method`, `--weights`, `--border`, `--full-scale`, `--connectivity`,
+  `--check-connectivity` and `--params`.
+- `vol_granulometry` adds `diameter_uncertainty` to its result.
+
+### Answers that changed
+
+These answers were wrong before. Everything else that was compared with 1.4.2 is the same.
+
+- `xsk3_estimate_sigma` gives a noise of 0.0 for an empty (all zero) picture. It gave 1.0, the top of the scale.
+- `rectangularity` and `rectangularity_xld` count the part of the comparison rectangle that lies outside the picture, and `local_thickness` treats the
+  outside as background. Only regions that touch the edge of the picture change.
+- `lines_color` finds no line in a picture of one colour. It returned a contour through every pixel.
+- `edges_sub_pix`, `edges_sub_pix_step` and `edges_color_sub_pix_dizenzo` find no edge in an even ramp of brightness. A curved change of
+  brightness can still give contours.
+- `cv_min_eigen` no longer gives tiny negative values.
+- `hx_select_xld_point` skips contours without points and keeps the size of the picture.
+- `solve_pnp` refuses points on one line. It returned a pose, although the turn about that line is not determined.
+- `triangulate` gives a point where it gave NaN: a very short baseline seen from far away from the origin, for example 0.001 at a distance of 1e8.
+  Such a point can be far off. Two cameras at one place and parallel rays still give NaN.
+
 ### Fixed
 
-- CSV export quotes data cells containing `#`, so lot and part IDs round-trip with comment-aware readers.
-- Triangulation preserves finite reconstructions with weak baselines or distant world origins. Coincident centres and parallel rays give NaN. Epipolar lines have unit normals, including for points close to the epipole.
-- A line profile of an empty image raises a named error.
-- Volume export supports Japanese paths. NIfTI/Analyze rejects non-orthonormal direction axes and directs callers to `.nrrd` to preserve the geometry.
-- The `wave_fringe_period` help explains the axis-aligned projection and points to `wave_dominant_frequency` for oblique or unknown orientations.
-- `signal_local_std(..., return_mask=True)` identifies reflected windows. Its uncertainty formula applies to full windows of independent Gaussian samples.
-- Multi-input operator notes show how to pass a list to `apply`. `decode_barcode` and `find_bar_code` document their bar count and point to `decode_barcode_profile` for reading text.
-- `solve_pnp` refuses collinear targets and warns when an ill-conditioned fit leaves the rotation poorly determined.
-- `object_table` and its selection functions give threshold masks the same labeling hint as Boolean masks and accept exact whole-number float labels in the int32 range.
-- Region angles use the measured pixel moments.
-- SSD, demons registration, joint histograms, NCD and radiometric calibration report clipping across their inputs together.
-- The volume thickness and granulometry help gives measured sampling biases. `vol_granulometry` reports nominal diameter uncertainty alongside the existing values.
-- `pcseg.farthest_point_sampling` warns when it returns all indices because the requested count exceeds the cloud size.
+- The command line opens and saves pictures under Windows paths with Japanese and other characters. So does the export of volumes.
+- Saved pipelines and programs exported from Studio keep the colours when the chain works on colour.
+- `fullseye run --stepwise` stops at the stage you ask for, and a pipeline that ends in a number prints it.
+- CSV export quotes cells with `#`, so lot and part numbers come back complete.
+- Writing NIfTI or Analyze with skewed axes is refused and names `.nrrd`, which keeps the geometry.
+- Cancelling through MCP stops at the next stage. A cancelled tiled run leaves no file.
+- `line_profile` names the problem for an empty picture. Structure tensors and height-field shading accept pictures one pixel wide.
+- `object_table` accepts labels stored as whole floating-point numbers, and says how to label a threshold result.
+- Swapped path and data arguments, a mistyped name under `fullseye.op` or `fullseye.ledger`, a missing package and a folder without write permission
+  each give a message with the call or the package to use.
+- The help says what an operator gives for a blank picture, how `decode_barcode` (it counts bars) differs from `decode_barcode_profile` (it reads
+  the text), and how `contlength`, `compactness`, `wave_fringe_period` and the thickness of volumes are biased.
+
+### New messages
+
+These are Python warnings only. None of them is in `fullseye.fallbacks()`, and strict calls still answer.
+
+- 2% or more of the measured pixels are at the top of the scale: the mean and the sum are then lower limits.
+- Pixels above `full_scale`, or two different counts with `check_connectivity=True`. For these and the line above, each operator warns for three
+  different pictures and then stops. MCP and Studio show them for every call.
+- `solve_pnp` with points almost on a line, and `fullseye.farthest_point_sampling` on a point cloud asked for more points than there are.
+- Values outside 0 to 1 were cut before a comparison: `residual_ssd`, `demons_register`, `warp_by_field`, `radiometric_self_calibration` and `ncd`.
+- Saving a picture with values outside 0 to 1 to an 8- or 16-bit file says how many pixels were changed. Float files keep the values.
+
+The warning about converting whole-number pictures changed. It is still in `fullseye.fallbacks()`.
+
+- `uint16`: the warning now comes only when the brightest pixel is exactly 1023, 4095 or 8191, and it says to divide by the real full scale.
+  Any other 16-bit picture is divided by 65535 without a warning. For a 12-bit camera, divide by 4095 yourself.
+- Other whole-number types say which number they were divided by and name negative pixels.
+
+### What stays quiet
+
+Measurements that are not defined for a shape, such as the direction of a square, the area of an empty region, the angle between two equal points or
+a plane through points on one line, answer as in 1.4.2 and say nothing. A notice for them is planned for a later version.
 
 ### What 2.0.0 will change
 
-- `zero_quaternion_rotation`: Raise ValueError for a zero quaternion in quat_rotate_point_3d. In 1.4.3 it returns the origin with a `FutureWarning`.
+- `read_image_grey_rounding`: Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG. Decode JPEG to RGB even when the decoder can return Y directly.
+  Until then the grey values depend on the library that opens the file. Pass `method='bt601'` to have the new answer now.
+- `zero_quaternion_rotation`: Raise ValueError for a zero quaternion in quat_rotate_point_3d. Until then the call returns the origin and a `FutureWarning`.
+- Pictures in wide or signed integers, and pictures with values outside 0 to 1 that are saved in 8 bits, will need an explicit scale:
+  [the planned rules](docs/UPGRADE_2_0.md#integer-pictures-and-image-exports).
 
 ## 1.4.2 — 2026-12-31
 

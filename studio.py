@@ -3988,7 +3988,10 @@ def _python_reference_body(body):
         match assign, gate:
             case (
                 ast.Assign(targets=[ast.Name(id=target)],
-                           value=ast.Call(func=ast.Name(id="_try_native_filter"))),
+                           value=(ast.Call(func=ast.Name(id="_try_native_filter"))
+                                  # `native(...) if border is None else None`
+                                  | ast.IfExp(body=ast.Call(func=ast.Name(id="_try_native_filter")),
+                                              orelse=ast.Constant(value=None)))),
                 ast.If(test=ast.Compare(left=ast.Name(id=checked), ops=[ast.IsNot()],
                                         comparators=[ast.Constant(value=None)]),
                        body=[ast.Return(value=ast.Name(id=result))], orelse=[]),

@@ -728,7 +728,8 @@ def test_show_the_implementation_is_the_selected_ops_own_branch():
     rot = studio.op_impl_source("rotate_image", None)
     assert "ndimage.rotate" in rot and "affine_transform" not in rot and len(rot) < 300, rot
     # 族で共有していない関数は、従来どおり(最初の return の式)
-    assert studio.op_impl_source("gaussian", None) == "ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b))"
+    assert studio.op_impl_source("gaussian", None) == (
+        "ndimage.gaussian_filter(v, sigma=0.3 + 2.7 * a, mode=_border(b) if border is None else border)")
     # Show the Python reference for each route / 全経路で Python 参照実装を表示する。
     names = [r["name"] for r in api.list_ops()]
     native_ops = _registered_native_filter_ops(names)
@@ -738,7 +739,8 @@ def test_show_the_implementation_is_the_selected_ops_own_branch():
         assert source and "native" not in source.lower() and "_try_apply" not in source, (name, source)
     for name in ("gauss_filter", "gauss_image"):
         assert studio.op_impl_source(name, None) == (
-            "x = np.asarray(v, np.float64); return ndimage.gaussian_filter(x, 0.3 + 2.7 * a)"
+            "x = np.asarray(v, np.float64); mode = 'reflect' if border is None else border; "
+            "return ndimage.gaussian_filter(x, 0.3 + 2.7 * a, mode=mode)"
         )
     assert studio.op_impl_source("no_such_op_xyz") == ""
     # 全部の op: 族で共有する関数のうち、枝を取り出せた割合(取り出せない物は従来の全文に戻る)
