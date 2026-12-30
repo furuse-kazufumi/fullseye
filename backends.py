@@ -813,9 +813,8 @@ DOCS: dict[str, str] = {
         "\n\n"
         "HALCON の `connection`(Compute connected components of a region.)に相当"
         "(近似。分割結果ではなく個数のみを返す)。実装は "
-        "``cv2.connectedComponents`` と角接触の結合で 8 連結の個数を求める。a, b は未使用。"
-        "4 連結と異なると両方を知らせる。 The result counts 8-connected parts, "
-        "and a notice gives both counts when 4-connectivity differs."
+        "``cv2.connectedComponents`` で 8 連結の個数を求める。a, b は未使用。\n\n"
+        + _bs._CHECK_CONNECTIVITY_DOC
     ),
     "cv_hough_lines": (
         "確率的 Hough 変換による直線(線分)検出(1 スカラー特徴量、OpenCV 実装)。"
@@ -1141,14 +1140,12 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             k = 3 + 2 * int(a * 3)
             return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
 
-        def _cc_count(v, a, b):
+        def _cc_count(v, a, b, *, check_connectivity=False):
             mask = binm(v)
-            count, labels = cv2.connectedComponents(mask.astype(np.uint8), connectivity=4)
-            contacts = _bs.corner_contacts(mask)
-            n4 = count - 1
-            n8 = _bs.connected_corner_count(labels, n4, contacts) if any(c.any() for c in contacts) else n4
-            _bs.connectivity_notice("cv_cc_count", n4, n8)
-            return np.float64(n8)
+            count = cv2.connectedComponents(mask.astype(np.uint8))[0] - 1
+            if check_connectivity:
+                _bs._check_component_count(mask, count, 8, "cv_cc_count")
+            return np.float64(count)
 
         cv = [
             ("cv_bilateral", "smoothing", "bilateral_filter", IMAGE, IMAGE,
@@ -1228,8 +1225,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
         # 自分でも再現、exit 127)。facade は dtype を契約に揃えるが、`op.fn` 直接経路
         # (テスト・coverage・進化ループ)は素通しだった。族の入口で float64 に揃える。
         def _f64_first(f):
-            def _g(v, a, b, _f=f):
-                return _f(np.asarray(v, np.float64), a, b)
+            def _g(v, a, b, _f=f, **options):
+                return _f(np.asarray(v, np.float64), a, b, **options)
             _g.__doc__ = getattr(f, "__doc__", None)
             return _g
         ops_out += [Op(n, c, h, i, o, _safe(_f64_first(f), o)) for (n, c, h, i, o, f) in cv]

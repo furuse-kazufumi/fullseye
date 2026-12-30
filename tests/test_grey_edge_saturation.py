@@ -1,4 +1,6 @@
 """灰色値・連結・境界の契約。 / Grey levels, connectivity and border contracts."""
+import warnings
+
 import numpy as np
 import pytest
 
@@ -31,23 +33,92 @@ def test_count_reports_both_connectivities_once(name):
     if name == "cv_cc_count":
         pytest.importorskip("cv2")
     mask = np.eye(4)
-    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1") as notes:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", FullseyeFallbackWarning)
         assert fs.apply(mask, name) == 1
+    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1") as notes:
+        assert fs.apply(mask, name, check_connectivity=True) == 1
     assert len(notes) == 1
 
 
 def test_corner_contacts_do_not_split_an_already_connected_part():
-    from backend_safe import component_counts
-    from scipy.ndimage import label
+    from backend_safe import _has_corner_contact, _check_component_count, events_since, mark
+    from scipy.ndimage import generate_binary_structure, label
 
     rng = np.random.default_rng(56)
     masks = [np.array([[1, 1, 1], [1, 0, 1], [0, 1, 1]], bool)]
     across_byte = np.zeros((2, 9), bool)
     across_byte[0, 7] = across_byte[1, 8] = True
-    masks.extend((across_byte, across_byte[::-1], np.ones((2, 1), bool)))
+    across_strip = np.zeros((18, 2), bool)
+    across_strip[15, 1] = across_strip[16, 0] = True
+    masks.extend((across_byte, across_byte[::-1], across_strip, np.ones((2, 1), bool)))
+    assert _has_corner_contact(across_strip)
+    assert not _has_corner_contact(np.ones((32, 32), bool))
     masks += [rng.random((31, 47)) < p for p in (0.15, 0.5, 0.85)]
     for mask in masks:
-        assert component_counts(mask) == (label(mask)[1], label(mask, np.ones((3, 3)))[1])
+        n4, n8 = [label(mask, generate_binary_structure(2, c))[1] for c in (1, 2)]
+        checkpoint = mark()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", FullseyeFallbackWarning)
+            _check_component_count(mask, n4, 4, "count_obj")
+        events = events_since(checkpoint)
+        assert len(events) == (n4 != n8)
+        if events:
+            assert events[0]["notice"]["en"].startswith(
+                f"count_obj: 4-connected count is {n4}, 8-connected count is {n8}."
+            )
+
+
+def test_mcp_count_checks_connectivity():
+    from fullseye.mcp.server import _run_op
+    from api import find_op
+
+    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1"):
+        value, events, error = _run_op(np.eye(4), find_op("count_obj"), .5, .5, False)
+    assert error is None and value == 1
+    assert len(events) == 1
+    assert events[0]["notice"]["en"].startswith("count_obj: 4-connected count is 4, 8-connected count is 1.")
+
+
+def test_mcp_pipeline_keeps_the_connectivity_notice():
+    from fullseye.mcp import Catalog, call_tool
+    from fullseye.mcp.handles import HandleStore
+
+    store = HandleStore(roots=[], max_bytes=1_000_000, thumb_dir=None)
+    handle = store.put(np.eye(4), data_kind="region", provenance=[])["handle"]
+    result = call_tool("fullseye_pipeline", {
+        "handle": handle, "stages": [{"op": "count_obj"}], "vision": "none",
+    }, Catalog.load(), store)
+    assert not result.get("isError"), result
+    payload = result["structuredContent"]
+    assert payload["value"] == 1
+    notices = payload["stages"][0]["degraded"]
+    assert len(notices) == 1
+    assert notices[0]["notice"]["en"].startswith("count_obj: 4-connected count is 4, 8-connected count is 1.")
+
+
+def test_connection_check_preserves_selected_neighborhood():
+    from fslib import Region, connection, connection_opts
+
+    reg = Region(np.eye(4, dtype=bool))
+    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1"):
+        assert len(connection(reg, check_connectivity=True).ids) == 1
+    with pytest.warns(FullseyeFallbackWarning, match="4-connected.*4.*8-connected.*1"):
+        assert len(connection_opts(reg, neighborhood=4, check_connectivity=True).ids) == 4
+
+
+@pytest.mark.parametrize("share, bias", [(1, -.0025), (2, -.005), (5, -.0125)])
+def test_saturation_threshold_follows_synthetic_mean_bias(share, bias):
+    ideal = np.full((10, 10), 0.5)
+    ideal.flat[:share] = 1.25
+    measured = np.minimum(ideal, 1.0)
+    with warnings.catch_warnings(record=True) as notices:
+        warnings.simplefilter("always", FullseyeFallbackWarning)
+        mean = image_gray.gray_features(measured, full_scale=1.0)["mean"]
+        total = image_gray.area_center_gray(measured, full_scale=1.0)["area"]
+    assert mean - ideal.mean() == pytest.approx(bias)
+    assert total == measured.sum()
+    assert ["lower bound" in str(note.message) for note in notices] == ([True, True] if share >= 2 else [])
 
 
 @pytest.mark.parametrize(("method", "weights", "expected"), [
@@ -83,6 +154,27 @@ def test_png_keeps_decoder_rounding_and_explicit_formula_matches(tmp_path, monke
     np.testing.assert_array_equal(explicit, fs.read_image(path, method="bt601"))
 
 
+def test_jpeg_grey_uses_y_or_clipped_rgb(tmp_path, monkeypatch):
+    cv2 = pytest.importorskip("cv2")
+    from PIL import Image
+
+    src = np.random.default_rng(23).integers(0, 256, size=(256, 256, 3), dtype=np.uint8)
+    path = tmp_path / "colours.jpg"
+    Image.fromarray(src).save(path)
+    monkeypatch.setattr(imgio, "_cv2", lambda: cv2)
+    cv = fs.read_image(path)
+    cv_explicit = fs.read_image(path, method="bt601")
+    monkeypatch.setattr(imgio, "_cv2", lambda: None)
+    plain = fs.read_image(path)
+    with Image.open(path) as jpeg:
+        jpeg.draft("L", jpeg.size)
+        np.testing.assert_array_equal(cv, np.asarray(jpeg, float) / 255)
+    with Image.open(path) as jpeg:
+        np.testing.assert_array_equal(plain, np.asarray(jpeg.convert("L"), float) / 255)
+    assert np.max(np.abs(cv - plain)) > 1 / 255
+    np.testing.assert_array_equal(cv_explicit, fs.read_image(path, method="bt601"))
+
+
 @pytest.mark.parametrize(("border", "edge"), [
     ("constant", 6 / 5), ("nearest", 8 / 5), ("reflect", 9 / 5), ("mirror", 11 / 5),
 ])
@@ -97,7 +189,9 @@ def test_upgrade_checker_flags_implicit_grey_conversion():
 
     findings, _ = _python_findings(
         "from fullseye import read_image\nread_image('a.png')\n"
-        "read_image('a.png', 'color')\nread_image('a.png', method='bt601')\n",
+        "read_image('a.png', 'color')\nread_image('a.png', method='bt601')\n"
+        "read_image('a.jpg', 'region')\nread_image('a.jpeg', method='bt601')\n",
         "read.py",
     )
-    assert [(row.change, row.line) for row in findings] == [("read_image_grey_rounding", 2)]
+    assert sorted((row.change, row.line) for row in findings) == [
+        ("read_image_grey_rounding", 2), ("read_image_grey_rounding", 5)]

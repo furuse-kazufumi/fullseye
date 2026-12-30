@@ -26,8 +26,10 @@ version: 1.4.1  # fullseye lib version this note was generated for
 ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
 とともに知らせを出す。空の入力(``image`` が 0 要素)は ValueError。
 The centroid is in pixels. A zero or negligible total weight triggers a warning.
-指定上限または整数型の最大値に達した画素が領域の 5% 以上なら、合計の飽和を知らせる。
-At 5% or more on the integer dtype's upper rail, warn that the grey sum may be clipped.
+指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。
+At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part
+with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale
+bias in the mean. Actual bias depends on the unknown values above the rail.
 Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
 above it also trigger a warning. Floating-point input needs an explicit full scale.
 

@@ -59,7 +59,7 @@
     {
       "module": "backend_safe.py",
       "function": "_warn_if_0_255",
-      "line": 451,
+      "line": 430,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -68,7 +68,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 559,
+      "line": 538,
       "exception_types": [
         "MissingDependencyError"
       ],
@@ -79,7 +79,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 561,
+      "line": 540,
       "exception_types": [
         "Exception"
       ],
@@ -90,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 917,
+      "line": 896,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -99,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 951,
+      "line": 930,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -110,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 971,
+      "line": 950,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -121,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 1007,
+      "line": 986,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -132,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 1021,
+      "line": 1000,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -234,7 +234,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_gauss_sigma",
-      "line": 816,
+      "line": 817,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -245,7 +245,7 @@
     {
       "module": "fslib.py",
       "function": "_validate_finite_relative",
-      "line": 853,
+      "line": 854,
       "exception_types": [
         "TypeError, ValueError, OverflowError"
       ],
@@ -371,7 +371,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 2215,
+      "line": 2219,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -380,7 +380,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2557,
+      "line": 2561,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -389,7 +389,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2564,
+      "line": 2568,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -398,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2993,
+      "line": 2997,
       "exception_types": [
         "Exception"
       ],
@@ -409,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 3008,
+      "line": 3012,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -420,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3087,
+      "line": 3091,
       "exception_types": [
         "Exception"
       ],
@@ -431,7 +431,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 3095,
+      "line": 3099,
       "exception_types": [
         "Exception"
       ],
@@ -442,7 +442,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3384,
+      "line": 3388,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -453,7 +453,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3447,
+      "line": 3451,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -462,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3507,
+      "line": 3511,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -473,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3509,
+      "line": 3513,
       "exception_types": [
         "Exception"
       ],
@@ -484,7 +484,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3554,
+      "line": 3558,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -495,7 +495,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3583,
+      "line": 3587,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -506,7 +506,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3662,
+      "line": 3666,
       "exception_types": [
         "Exception"
       ],

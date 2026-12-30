@@ -16,7 +16,7 @@
 <p>2026-08-30: fixed to 8-connectivity by default (HALCON parity — the default of <code style="color:#22d3bf">connection</code>/counting is 8-connectivity. Previously it used the default of scipy.ndimage.label = 4-connectivity and counted 2 diagonally touching pixels as 2 blobs: KNOWN_ISSUES #1). For the old 4-connectivity, use connectivity=4.</p>
 <p>Raises:</p>
 <p>FsValueError: The image contains NaN / inf.</p>
-<p>The notice gives both counts when 4- and 8-connectivity differ.</p>
+<p>The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity differ.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

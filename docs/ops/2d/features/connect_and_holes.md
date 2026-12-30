@@ -37,6 +37,8 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 HALCON の ``connect_and_holes``（連結成分数と穴の数の 2 つを同時に返す演算）のうち**連結成分数だけ**を返す近似 —— feature データ種は 1 スカラーしか運べないため、穴の数は含まれない（``area_holes`` が穴の面積比を別途計算する）。
 
+既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree.
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)

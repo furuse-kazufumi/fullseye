@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Return the gray-weighted mass and centroid <code style="color:#22d3bf">(row, col)</code>.</p>
-<p>When 5% or more of the selected samples reach the upper rail, the measured sum may be clipped and is a lower bound under saturation. full_scale sets the rail in sample units. Values above it trigger a warning.</p>
+<p>When 2% or more of the selected samples reach the upper rail, the measured sum may be clipped and is a lower bound under saturation. full_scale sets the rail in sample units. Values above it trigger a warning.</p>
+<p>On the synthetic part, samples 25% of full scale over the rail cause a bias of 0.5% of full scale in the mean when 2% of the samples clip.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

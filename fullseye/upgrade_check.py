@@ -859,7 +859,7 @@ class _PythonScan(ast.NodeVisitor):
             explicit = any(kw.arg in {"method", "weights"} and not self._is_none(kw.value) for kw in node.keywords)
             if not explicit and choice not in (("color",) if not is_load else (True,)):
                 self._add(node, name, "read_image_grey_rounding",
-                          "The default colour-to-grey conversion may depend on the installed decoder.",
+                          "The default colour-to-grey conversion may depend on the installed decoder, including JPEG's luma path.",
                           "Pass method='bt601' for floating-point RGB conversion on both decoders.")
         if path in {"fullseye.show", "fullseye_view.show", "imgevolve.show"}:
             self._look(node, name, "viewer_default", "Check the visible behavior of the planned default viewer.")

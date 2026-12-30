@@ -37,7 +37,7 @@ import numpy as np
 from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
-from backend_safe import component_counts, connectivity_notice, current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
+from backend_safe import _CHECK_CONNECTIVITY_DOC, _CONNECTIVITY_8, _check_component_count, current_op, empty_region_notice, is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
 from backend_safe import measurement_notice as measurement
 from lazy_scipy import ndimage, special
 import gausskern
@@ -1317,15 +1317,17 @@ def _sh_region_feat(p, name=None):
     # over-counted (cell counting: 342 vs 327 on real data). The legacy
     # behaviour stays reachable via params {"connectivity": 4}.
     connectivity = int(p.get("connectivity", 8))
+    structure = _CONNECTIVITY_8 if connectivity == 8 else None
 
-    def fn(v, a, b):
+    def fn(v, a, b, *, check_connectivity=False):
         if metric == "area_center":
             _require_finite_image(v, "area_center")
         m = _bin(v)
         if metric == "count":
-            n4, n8 = component_counts(m)
-            connectivity_notice(name, n4, n8)
-            return np.float64(n8 if connectivity == 8 else n4)
+            count = ndimage.label(m, structure=structure)[1]
+            if check_connectivity:
+                _check_component_count(m, count, connectivity, name)
+            return np.float64(count)
         if metric == "area_center":
             # HALCON area_center = (Area, Row, Column)。1 スカラでは表せないので
             # match sort の 1-D ベクトルで 3 つとも返す(`ops._ncc_locate` と同形)。
@@ -3048,8 +3050,7 @@ SEED: list[tuple] = [
     ("area_center", "features", REG, MAT, "region_feat", {"metric": "area_center"},
      '領域の面積と重心を ``(面積 [画素数], 重心の行 [px], 重心の列 [px])`` の 3 成分ベクトルで返す。HALCON の ``area_center``（Area and center of regions.）と同じ 3 値・同じ単位。\n\n1 スカラーでは (Area, Row, Column) を表せないため、``match`` データ種(1 次元\nベクトル、``ncc_locate`` と同じ形)で返す点が他の region 特徴 op と異なる。\n領域が空のときは ``(0, (H-1)/2, (W-1)/2)``(面積ゼロ・中心 = 画像中心の画素座標)を\n返す fail-soft 仕様。\n\n★2026-09-26 まで 3 成分とも画像サイズで割った 0〜1 の値(面積比・正規化重心)を\n返していた。いまは画素(``docs/hardening/dimensional-features-were-normalised.md``)。\n正規化が要るなら面積を ``H*W``、行を ``H-1``、列を ``W-1`` で割る。\n\n``a``, ``b`` は未使用。\n\nRaises:\n    FsValueError: NaN / inf を含む画像。'),
     ("count_obj", "features", REG, FEA, "region_feat", {"metric": "count"},
-     '8 連結の前景成分を数える。4 連結と個数が異なると両方を知らせる。\n\n'
-     'a と b は未使用。 Count 8-connected foreground parts. The notice gives both counts if 4-connectivity differs.'),
+     '8 連結の前景成分を数える。a と b は未使用。 Count 8-connected foreground parts.'),
     ("circularity", "features", REG, FEA, "region_feat", {"metric": "circularity"},
      '円形度 ``min(1, 面積 /(π・max²))``。``max`` は**重心から輪郭画素までの最大距離**\nで、円なら 1、細長い形や大きな出っ張り・穴があるほど小さい。連結成分が複数ある\n場合は最大面積のものだけを評価する。HALCON の ``circularity``（Shape factor for\nthe circularity (similarity to a circle) of a region.）**と同じ式**。\n\n★2026-09-26 まで等周比 ``4π・面積/周囲長²`` という**別の量**を返していた。\n名前は HALCON から借りているのに数が違うので、HALCON のレシピを移してきた人が\n同じしきい値で違う判定を得ていた(正方形で 0.826 対 0.670 と**順序まで変わる**)。\n``docs/hardening/halcon-named-shape-factors.md``。\n\n``a``, ``b`` は未使用。'),
     ("compactness", "features", REG, FEA, "region_feat", {"metric": "compactness"},
@@ -3384,6 +3385,8 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
                        + "\n\n``border`` で ``constant`` (0)、``nearest`` (端の繰り返し)、"
                        "``reflect`` (端を含む鏡映)、``mirror`` (端を含まない鏡映) を指定できる。"
                        " Set ``border`` to choose zero fill, repetition, or reflection with or without the edge sample.")
+        if shape == "region_feat" and metric == "count":
+            _op.doc += "\n\n" + _CHECK_CONNECTIVITY_DOC
         if shape == "region_feat" and metric not in ("area", "count", "euler"):
             _op.doc += ("\n\n空の領域では知らせを出し、従来の代替値を返す。"
                         " An empty region triggers a warning and returns the legacy placeholder.")

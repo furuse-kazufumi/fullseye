@@ -3760,7 +3760,8 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
           device: str = "cpu", on_error: str | None = None, template=None,
           fast: bool | None = None, allow_nonfinite: bool = False,
           execution_context=None, audit_sink=None, show=None,
-          channel_mode: str | None = None, *, method=None, weights=None, border=None):
+          channel_mode: str | None = None, *, method=None, weights=None, border=None,
+          check_connectivity: bool = False):
     """Apply one operator to *image* and return its raw output.
 
     image  -> image/region  : returns a float64 ndarray
@@ -3846,15 +3847,18 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
     Smoothing operators accept ``border``: ``constant`` (zero), ``nearest`` (repeat),
     ``reflect`` (mirror with the edge sample), or ``mirror`` (without the edge sample).
     明示した濃淡変換式と境界規則は CPU で適用する。 Explicit choices run on the CPU.
+    For ``blob_count``, ``connect_and_holes``, ``count_obj`` and ``cv_cc_count``,
+    ``check_connectivity=True`` compares 4- and 8-connectivity on the CPU and reports both
+    counts if they differ. 既定の計数では連結性による個数の差を調べない。
     """
-    options = {}
+    options = None
     if method is not None or weights is not None:
         import imgio
 
         if not isinstance(name, str) or name not in ("rgb1_to_gray", "rgb3_to_gray"):
             raise ValueError("apply: method and weights require rgb1_to_gray or rgb3_to_gray")
         imgio._grey_weights(method, weights)
-        options.update(method=method, weights=weights)
+        options = {"method": method, "weights": weights}
     if border is not None:
         from fullseye.conventions.border import fs_border
 
@@ -3862,12 +3866,20 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
             raise ValueError("apply: border is only supported for smoothing operators")
         if not isinstance(border, str):
             raise ValueError("apply: border must be a string")
-        options["border"] = fs_border(border, "scipy")
+        options = {"border": fs_border(border, "scipy")}
+    if check_connectivity is not False:
+        if not isinstance(check_connectivity, (bool, np.bool_)):
+            raise ValueError("apply: check_connectivity must be a boolean")
+        if check_connectivity:
+            if not isinstance(name, str) or name not in _bs._COUNT_OPS:
+                raise ValueError("apply: check_connectivity requires a component-count operator")
+            options = {"check_connectivity": True}
     run = _apply_split if _check_channel_mode(channel_mode) else _apply_unrecorded
     if show:
         course = _course(show)
         out = apply(image, name, a, b, coerce, device, on_error, template, fast, allow_nonfinite, execution_context, audit_sink,
-                    channel_mode=channel_mode, method=method, weights=weights, border=border)
+                    channel_mode=channel_mode, method=method, weights=weights, border=border,
+                    check_connectivity=check_connectivity)
         op = find_op(name)
         several = isinstance(image, (list, tuple)) and op is None
         for i, x in enumerate(image if several else [image], 1):
@@ -3889,8 +3901,10 @@ def apply(image, name: str, a: float = 0.5, b: float = 0.5, coerce: bool = True,
         }
         if channel_mode is not None:                 # absent by default: existing audit records keep their bytes
             parameters["channel_mode"] = channel_mode
-        if options:
+        if method is not None or weights is not None or border is not None:
             parameters.update(method=method, weights=None if weights is None else list(weights), border=border)
+        if check_connectivity:
+            parameters["check_connectivity"] = True
         inputs = [image] + ([] if template is None else [template])
         return _execute_recorded(
             context=execution_context, audit_sink=audit_sink, stages=stages,
@@ -4285,7 +4299,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
         # pick its scale, or an op not in the table, materialises once instead.
         lazy = _PU_LAZY.get(name)
         feat = _PU_LAZY_FEAT.get(name)
-        if lazy is not None or feat is not None:
+        if not options and (lazy is not None or feat is not None):
             pu = _pu_contract(image, _resolve(name), policy)
             if pu is not None:
                 # a feature (union -> scalar) is computed from the headers where the
@@ -4941,30 +4955,40 @@ def read_image(path: str, data_kind: str = "image", *, method=None, weights=None
     same numbers as from its file. A colour picture becomes grey unless ``data_kind="color"`` is asked for, as with files.
 
     For 8-bit RGB PNG the default decoder truncates grey levels with OpenCV and
-    rounds with Pillow, up to one level (1/255) apart. JPEG can vary more because
-    the decoders use different paths from the stored colour components to grey.
+    rounds with Pillow, up to one level (1/255) apart. For a YCbCr JPEG, OpenCV
+    reads the decoded Y (luma) channel directly. Pillow converts decoded RGB back
+    to luma after chroma reconstruction and RGB channel clipping. The JPEG gap
+    reached 25 levels on synthetic RGB noise and 42 on a saturated palette.
+    Direct luma was closer to the original BT.601 grey on the saturated palette
+    and on colour swatches. The result depends on the image and JPEG settings.
     For explicit floating-point
     conversion choose ``method="bt601"``, ``"bt709"`` (0.2126, 0.7152, 0.0722),
     ``"mean"`` (1/3 per channel), or supply three RGB ``weights`` summing to 1.
     RGB PNG を既定の濃淡画像として読むと、OpenCV は切り捨て、Pillow は丸めるため、
-    8 bit で最大 1 階調ずれる。JPEG は復号経路によって差が広がる場合がある。
+    8 bit で最大 1 階調ずれる。YCbCr の JPEG では OpenCV は復号した輝度 Y を読み、
+    Pillow は色差の復元と RGB のクリップ後に濃淡へ変換する。合成 RGB ノイズでは
+    25 階調、飽和色パレットでは 42 階調の差が出た。飽和色パレットと色票では Y が
+    元の BT.601 濃淡値に近かった。差は画像と JPEG の設定に依存する。
     ``method`` または ``weights`` を指定すると浮動小数で変換する。
 
     ★2026-09-20(GenSpark 第 18 報 N78): 以前は cv2.imread の None を全部 FileNotFoundError にしていた
     (ディレクトリも壊れたファイルも「無い」と言っていた)。
     """
     import imgio
-    if (method is not None or weights is not None) and data_kind == "color":
+    explicit = method is not None or weights is not None
+    color = data_kind == "color"
+    if explicit and color:
         raise ValueError("read_image: grey method and weights require a grayscale result")
     if isinstance(path, str) and path[:8].lower().startswith("window:"):
         from fullseye_view import source_window, window_image
-        if method is not None or weights is not None:
+        if explicit:
             g = imgio.ensure_gray(window_image(source_window(path), "color")[0], method=method, weights=weights)
         else:
-            g = window_image(source_window(path), "color" if data_kind == "color" else "image")[0]
+            g = window_image(source_window(path), "color" if color else "image")[0]
+    elif explicit:
+        g = imgio.load(path, method=method, weights=weights)
     else:
-        kwargs = {} if method is None and weights is None else {"method": method, "weights": weights}
-        g = imgio.load(path, color=(data_kind == "color"), **kwargs)
+        g = imgio.load(path, color=color)
     if data_kind == "region":
         return (np.asarray(g, np.float64) > 0.5).astype(np.float64)
     return np.asarray(g, np.float64)

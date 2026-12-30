@@ -6,7 +6,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>回傳以灰度為權的質量與重心 <code style="color:#22d3bf">(row, col)</code>。</p>
-<p>所選像素有至少 5% 達到上限時，總和可能被截斷，飽和時為下界。full_scale 按樣本單位指定上限，超限值也會觸發提示。</p>
+<p>所選像素有至少 2% 達到上限時，總和可能被截斷，飽和時為下界。full_scale 按樣本單位指定上限，超限值也會觸發提示。</p>
+<p>在合成部件上，若飽和樣本超出上限的量為滿量程的 25%，2% 的樣本被截斷時平均值偏差為滿量程的 0.5%。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

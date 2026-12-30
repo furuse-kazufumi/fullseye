@@ -7,9 +7,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.4.3 — unreleased
 
-- Region grey measurements report upper-rail clipping and accept a sensor `full_scale`. Component counts report both connectivities when they differ.
+- Region grey measurements report upper-rail clipping and accept a sensor `full_scale`. Use `check_connectivity=True` to compare component counts. MCP checks connectivity automatically and reports both counts when they differ.
 - RGB-to-grey conversion accepts named formulas or RGB weights. Smoothing accepts an explicit border rule.
-- `read_image_grey_rounding`: Use floating-point BT.601 on decoded RGB for the default read_image grey conversion.
+- `read_image_grey_rounding`: Use floating-point BT.601 on decoded RGB for the default read_image grey conversion, including colour JPEG.
   This change is planned for 2.0.0. The 1.4.3 help and doctor explain the decoder-dependent defaults.
 
 ## 1.4.2 — unreleased

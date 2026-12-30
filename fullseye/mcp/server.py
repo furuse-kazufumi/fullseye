@@ -3393,7 +3393,8 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
             warnings.showwarning = capture_warning
             with fullseye_time.step(op.name):
                 out = fullseye.apply(arr, op.name, ka, kb, device=device,
-                                     on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
+                                     on_error=("fallback" if allow else "raise"), channel_mode=channel_mode,
+                                     check_connectivity=op.name in backend_safe._COUNT_OPS)
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
         degraded = _redact_backend_events(backend_safe.events_since(mark), roots)
@@ -4164,6 +4165,10 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                         "reason":(pipeline_decision.get("reason") if device != "cuda"
                                                   else "multi_input")}
                         stage_device=device if len(args) == 1 else "cpu"
+                    check_connectivity = executor["alias"] in backend_safe._COUNT_OPS
+                    if check_connectivity:
+                        stage_decision = {"resolved": "cpu", "path": "cpu", "reason": "explicit_options"}
+                        stage_device = "cpu"
                     stage_devices.append({"stage":i,"op":edge["op"],
                                           "device":stage_decision["device"] if stage_device == "cuda" else "cpu",
                                           "path":stage_decision.get("path") if stage_device == "cuda" else "cpu",
@@ -4173,7 +4178,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                         out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
                                            float(normalized_spec["b"]),
                                            device=(stage_device if len(args) == 1 else "cpu"),
-                                           on_error="raise", template=stage_template)
+                                           on_error="raise", template=stage_template,
+                                           check_connectivity=check_connectivity)
                     told = [e for e in _redact_backend_events(backend_safe.events_since(stage_mark), store.roots)
                             if e.get("notice")]
                     if gpu_effective and stage_device == "cuda" and parity_check and len(args) == 1 \
@@ -4272,7 +4278,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
              "status":"ok",
              "params":spec.get("params",{}),"out_sort":out_sort,"handle":handle,"stats":st,**vd,"degraded":told}
         if told:
-            rec.update(escalate=True, reasons=list(vd["reasons"]) + ["入力の形が合わず、値は計算結果ではない"])
+            reason = ("計測上の注意があります" if all(event["source"] == "measurement" for event in told)
+                      else "入力の形が合わず、値は計算結果ではない")
+            rec.update(escalate=True, reasons=list(vd["reasons"]) + [reason])
         if parity_meta is not None:
             rec["parity"] = parity_meta
         if isinstance(out, np.ndarray) and out_sort not in _BULKY_SORTS and out.size <= 256:

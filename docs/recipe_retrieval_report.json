@@ -156,7 +156,7 @@
       "judge": "judge_feature_count",
       "top_2": [
         "Inspect — count corners of rectangular parts",
-        "Inspect — bright spots on a vignetted background (white top-hat)"
+        "FA — weld porosity (X-ray)"
       ],
       "hit": true
     },
@@ -338,8 +338,8 @@
       "query": "Count pellets on a conveyor image and separate the ones that are stuck together, then measure each one",
       "top_3": [
         "Inspect — count touching parts as watershed basins (one label per object)",
-        "Inspect — split touching round parts and count them (distance-transform peaks)",
-        "Inspect — count bright particles and their total area"
+        "Inspect — count bright particles and their total area",
+        "Inspect — split touching round parts and count them (distance-transform peaks)"
       ],
       "family_hit": true,
       "op_hit": true
@@ -669,7 +669,7 @@
       "top_3": [
         "Optics — object-side telecentric lens: magnification and telecentricity error",
         "Inspect — magnify a small vibration in video (motion magnification)",
-        "Measure — height with a chromatic confocal probe (designed lens, calibration table)"
+        "Inspect — detect a scene cut in a noisy video stream"
       ],
       "family_hit": true,
       "op_hit": true

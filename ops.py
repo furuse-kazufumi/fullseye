@@ -38,7 +38,7 @@ import splinecoef
 
 from _data_kind import _kind_fields
 from fslib import FsValueError
-from backend_safe import PLAIN_RANGE, component_counts, connectivity_notice
+from backend_safe import PLAIN_RANGE, _CONNECTIVITY_8, _check_component_count
 
 IMAGE, REGION, FEATURE, ANY = "image", "region", "feature", "any"
 CONTOUR, MATCH = "contour", "match"   # XLD subpixel contours / template-match result
@@ -1847,13 +1847,13 @@ def _invert_region(v, a, b):
 
 
 # --- region -> feature (measurement) ----------------------------------------- #
-def _blob_count(v, a, b, connectivity=8):
+def _blob_count(v, a, b, connectivity=8, *, check_connectivity=False):
     """Number of connected components in the region (HALCON `count_obj`).
 
     ``v > 0.5`` を前景として連結成分にラベルを付け、その個数を ``np.float64`` で返す
     (前景が無ければ 0)。``a``, ``b`` は未使用。
-    4 連結と 8 連結の個数が異なると両方を知らせる。
-    When 4- and 8-connectivity disagree, the notice gives both counts.
+    既定では連結性の差を調べない。Check only with ``fullseye.apply(..., check_connectivity=True)``.
+    4 連結と 8 連結の個数が異なると両方を知らせる。 The check reports both counts when they differ.
 
     2026-08-30: 8 連結既定に修正(HALCON パリティ — `connection`/計数の既定は
     8 連結。従来は scipy.ndimage.label の既定 = 4 連結で、対角接触した 2 画素を
@@ -1863,9 +1863,13 @@ def _blob_count(v, a, b, connectivity=8):
         FsValueError: NaN / inf を含む画像。
     """
     _require_finite_image(v, "blob_count")
-    n4, n8 = component_counts(_bin(v))
-    connectivity_notice("blob_count", n4, n8)
-    return np.float64(n8 if int(connectivity) == 8 else n4)
+    mask = _bin(v)
+    connectivity = 8 if int(connectivity) == 8 else 4
+    st = _CONNECTIVITY_8 if connectivity == 8 else None
+    count = ndimage.label(mask, structure=st)[1]
+    if check_connectivity:
+        _check_component_count(mask, count, connectivity, "blob_count")
+    return np.float64(count)
 
 
 def _area_frac(v, a, b):
@@ -3338,14 +3342,14 @@ def _wrap_native_crash_guards() -> int:
         if not why:
             continue
 
-        def _pre(v, a, b, _inner=_op.fn, _name=_op.name, _why=why):
+        def _pre(v, a, b, _inner=_op.fn, _name=_op.name, _why=why, **options):
             arr = None if isinstance(v, dict) else np.asarray(v)
             if arr is not None:
                 if arr.size == 0:
                     raise ValueError("%s: 0 サイズ入力は拒否(%s)" % (_name, _why))
                 if arr.dtype.kind in "fc" and not np.all(np.isfinite(arr)):
                     raise ValueError("%s: 非有限を含む入力は拒否(%s)" % (_name, _why))
-            return _inner(v, a, b)
+            return _inner(v, a, b, **options)
 
         _pre.__doc__ = getattr(_op.fn, "__doc__", None)
         _op.fn = _bs.guard(_pre, _op.out_kind, name=_op.name)

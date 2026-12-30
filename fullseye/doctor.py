@@ -402,7 +402,9 @@ def collect(*, env: Optional[dict[str, str]] = None, executable: Optional[str] =
     findings.append(_item(
         "read_image_grey", "info", "read_image colour-to-grey rounding",
         "For 8-bit RGB PNG, OpenCV truncates and Pillow rounds. They can differ by one level (1/255). "
-        "JPEG decoding can give larger differences.",
+        "For YCbCr JPEG, OpenCV reads decoded Y directly while Pillow converts clipped RGB after chroma "
+        "reconstruction. The observed gap was 25 levels on RGB noise and 42 on a saturated palette. "
+        "Direct Y was closer to the original grey on the palette and colour swatches.",
         _EN_FIX["read_image_grey"],
     ))
     result: dict[str, Any] = {"schema": 1, "python": {"executable": exe, "version": sys.version.split()[0]},
@@ -475,7 +477,9 @@ def _checked_text(finding: dict[str, Any], lang: str) -> str:
     ident = finding["id"]
     if ident == "read_image_grey":
         return ("8 bit の RGB PNG では OpenCV が切り捨て、Pillow が丸めるため、最大 1 階調 (1/255) ずれます。"
-                "JPEG の復号では差が広がる場合があります。")
+                "YCbCr の JPEG では OpenCV は復号した輝度 Y を読み、Pillow は色差を復元して RGB を"
+                "クリップした後に濃淡へ変換します。合成 RGB ノイズで 25 階調、飽和色パレットで"
+                "42 階調の差が出ました。飽和色パレットと色票では Y が元の濃淡値に近くなりました。")
     prefix = {
         "console_encoding": "標準出力の文字エンコーディング: ",
         "long_path": "LongPathsEnabled=",

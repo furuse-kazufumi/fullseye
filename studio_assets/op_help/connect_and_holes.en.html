@@ -13,6 +13,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Counts the number of connected components in the region (8-connectivity, the same <code style="color:#22d3bf">count</code> branch of <code style="color:#22d3bf">_sh_region_feat</code> used by <code style="color:#22d3bf">count_obj</code>). a and b are unused.</p>
 <p>Approximation that returns <b>only the number of connected components</b> out of HALCON&#x27;s <code style="color:#22d3bf">connect_and_holes</code> (an operation that returns 2 values at once, the number of connected components and the number of holes) — because the feature data kind can carry only 1 scalar, the number of holes is not included (<code style="color:#22d3bf">area_holes</code> separately computes the area ratio of the holes).</p>
+<p>The default counts with 8-connectivity alone. Pass <code style="color:#22d3bf">check_connectivity=True</code> to <code style="color:#22d3bf">fullseye.apply</code> to report both counts when 4- and 8-connectivity differ.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

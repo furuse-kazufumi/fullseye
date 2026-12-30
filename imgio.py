@@ -197,6 +197,8 @@ def normalize(x, vmin=None, vmax=None):
 
 _GREY_WEIGHTS = {"bt601": (0.299, 0.587, 0.114), "bt709": (0.2126, 0.7152, 0.0722),
                  "mean": (1 / 3,) * 3}
+_BT601 = np.asarray(_GREY_WEIGHTS["bt601"])
+_BT601.flags.writeable = False
 
 
 def _grey_weights(method, weights):
@@ -228,10 +230,10 @@ def ensure_gray(x, *, method=None, weights=None):
     ``bt709`` (.2126, .7152, .0722), ``mean`` (1/3 each), or ``custom`` with three nonnegative
     ``weights`` summing to 1. Supplying only ``weights`` selects the custom formula.
     """
-    w = _grey_weights(method, weights)
+    w = _BT601 if method is None and weights is None else np.asarray(_grey_weights(method, weights))
     a = np.asarray(x, np.float64)
     if a.ndim == 3 and a.shape[-1] == 3:
-        return a @ np.asarray(w)
+        return a @ w
     return a
 
 
@@ -1058,7 +1060,10 @@ def load(path: str, color: bool = False, *, method=None, weights=None):
     8-bit RGB PNG の既定の灰色化は OpenCV で切り捨て、Pillow で丸める。
     For 8-bit RGB PNG, the default OpenCV conversion truncates, and Pillow
     rounds to the nearest level. They can differ by one level (1/255).
-    JPEG can diverge further because OpenCV can decode directly to grey.
+    YCbCr の JPEG は Y の直接復号と RGB 経由で差が出る（飽和色の合成画像で 42 階調）。
+    For YCbCr JPEG, direct Y decoding with OpenCV and RGB-to-grey after chroma
+    reconstruction and RGB clipping with Pillow differed by 25 levels on RGB
+    noise and 42 on a synthetic saturated palette.
     An explicit ``method`` or ``weights`` uses :func:`ensure_gray` on the decoded
     RGB data in floating point. Choose ``bt601`` (.299, .587, .114), ``bt709``
     (.2126, .7152, .0722), ``mean`` (1/3 each) or supply custom RGB weights.

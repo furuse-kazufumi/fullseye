@@ -40,4 +40,6 @@ Studio が Qt を読めた場合は同じ文をエラーダイアログにも表
 <!-- doctor: read_image_grey -->
 
 `read_image_grey` は、8 bit RGB PNG の濃淡変換で OpenCV が切り捨て、Pillow が丸めることを示します。
+YCbCr の JPEG では OpenCV が輝度 Y を直接読み、Pillow は色差を復元して RGB をクリップした後に濃淡値へ変換します。
+飽和色の合成パレットで差は 42 階調に達しました。
 read_image に method='bt601' を渡すと、両方の経路で浮動小数の濃淡変換を使います。

@@ -1164,9 +1164,7 @@ _共 4082 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `convexity_xld` (halcon: `convexity_xld`) `contour → feature` GPU: 无 — 针对最大的轮廓，计算凸性 ``轮廓面积 / 凸包面积``（``cv2.convexHull`` + ``cv2.contourArea``）。没有 cv2 时以 ``MissingDependencyError`` 停止（2026-10-25 之前会始终返回 1.0 = 完全凸）。相当于 HALCON 的 ``convexity_xld``（Shape factor for the convexity of contours or polygons.）。 · 示例: `gallery2d_features`
 - `count_channels` (halcon: `count_channels`) `color → feature` GPU: 无 — 计算图像的通道数。相当于 HALCON 的 ``count_channels``（计算图像的通道数）。 · 示例: `gallery2d_features`
 - `count_contours` (halcon: `count_obj`) `contour → feature` GPU: 无 — 返回轮廓（对象）数量的特征量。相当于 HALCON 的 ``count_obj``（Number of objects in a tuple.）。 · 示例: `gallery2d_features`
-- `count_obj` (halcon: `count_obj`) `region → feature` GPU: 仅在链中(lbl_count_obj) — 统计连通成分的个数(``ndimage.label``,默认 8 连通)。采用与 HALCON 的 ``count_obj``/``connection`` 默认相同的 8 连通,因此对角相接的两个团块会被计为 1 个(若改为 4 连通会导致计数过多的例子——细胞计数实测为 342 个 vs 327 个,参见代码内注释)。相当于 HALCON 的 ``count_obj``(Number of objects in a tuple.)。
-
-若 4 连通和 8 连通计数不同，将提示两个值。 · 示例: `gallery2d_features`, `mcp_task_score`, `run_tiled_large_image`
+- `count_obj` (halcon: `count_obj`) `region → feature` GPU: 仅在链中(lbl_count_obj) — 统计前景的 8 连通分量。 · 示例: `gallery2d_features`, `mcp_task_score`, `run_tiled_large_image`
 - `cv_cc_count` (halcon: `connection`) `region → feature` GPU: 仅在链中(lbl_cv_cc_count) — 连通分量数量计数（单一标量特征，OpenCV 实现）。统计二值区域中连通分量（前景团块）的个数 —— 会先减去背景标签所占的 1，再返回结果。 · 示例: `gallery2d_features`, `genspark_external_review`
 - `cv_good_features` `image → feature` GPU: 无 — 基于 Shi-Tomasi 方法的高品质角点检测（单一标量特征，OpenCV 实现）。以与 cv_min_eigen 相同的最小特征值标准评估角点程度，并以非极大值抑制与最小距离过滤筛选出排名靠前的角点 —— 这里只返回检测到的数量（若为 0 个则返回 0）。 · 示例: `gallery2d_features`
 - `cv_hough_circles` (halcon: `hough_circles`) `image → feature` GPU: 无 — 基于霍夫变换的圆检测（单一标量特征，OpenCV 实现）。使用依赖边缘梯度信息的 HOUGH_GRADIENT 方法，以投票方式检测圆心与半径 —— 这里只返回检测到的圆的数量（若为 0 个则返回 0）。 · 示例: `gallery2d_features`

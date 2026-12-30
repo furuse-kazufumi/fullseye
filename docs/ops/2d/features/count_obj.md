@@ -33,9 +33,9 @@ version: 1.4.1  # fullseye lib version this note was generated for
 
 ## 使い方
 
-8 連結の前景成分を数える。4 連結と個数が異なると両方を知らせる。
+8 連結の前景成分を数える。a と b は未使用。 Count 8-connected foreground parts.
 
-a と b は未使用。 Count 8-connected foreground parts. The notice gives both counts if 4-connectivity differs.
+既定では連結性の差を調べない。``fullseye.apply(..., check_connectivity=True)`` を指定すると、4 連結と 8 連結の個数が異なる場合に両方を知らせる。 The default counts with 8-connectivity alone. Pass ``check_connectivity=True`` to ``fullseye.apply`` to report both counts when 4- and 8-connectivity disagree.
 
 ## 詳しい使い方ガイド
 

@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 6ef5f8ea8269 -->
+<!-- i18n-source-sha: 10543e2c60bd -->
 # Windows troubleshooting
 
 <!-- i18n-switcher -->
@@ -41,4 +41,6 @@ If Qt loaded, Studio also shows the text in a dialog. If Qt itself cannot load, 
 <!-- doctor: read_image_grey -->
 
 `read_image_grey` reports that OpenCV truncates and Pillow rounds 8-bit RGB PNG grey levels.
+For YCbCr JPEG, OpenCV reads luma directly. Pillow reconstructs chroma and clips the decoded RGB before converting it to grey.
+The gap reached 42 levels on a synthetic saturated palette.
 Pass method='bt601' to read_image for floating-point grey conversion on both backends.

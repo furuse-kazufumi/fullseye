@@ -16,7 +16,7 @@
 <p>2026-08-30: auf 8-Zusammenhang als Standard korrigiert (HALCON-Parität - der Standard von <code style="color:#22d3bf">connection</code>/Zählung ist 8-Zusammenhang. Bisher galt der Standard von scipy.ndimage.label = 4-Zusammenhang, und 2 diagonal sich berührende Pixel wurden als 2 gezählt: KNOWN_ISSUES #1). Den alten 4-Zusammenhang gibt es mit connectivity=4.</p>
 <p>L?st aus:</p>
 <p>FsValueError: Das Bild enth?lt NaN / inf.</p>
-<p>Bei unterschiedlicher Anzahl für 4er- und 8er-Nachbarschaft nennt der Hinweis beide Werte.</p>
+<p>Standardmäßig wird nur mit 8er-Nachbarschaft gezählt. Mit <code style="color:#22d3bf">check_connectivity=True</code> in <code style="color:#22d3bf">fullseye.apply</code> meldet der Hinweis beide Anzahlen, wenn sie sich bei 4er- und 8er-Nachbarschaft unterscheiden.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

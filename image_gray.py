@@ -10,25 +10,39 @@ import numpy as np
 from backend_safe import empty_region_notice, measurement_notice, require_int_param
 
 
-def _check_full_scale(image, mask, full_scale, name, statistic):
-    """選択画素の上限を確認する。 / Check the upper rail of the selected samples."""
-    from fullseye.misfit import measurement
+# 合成部品の平均の偏り / Mean bias on the synthetic part: 2% × 25% overshoot = 0.5% full scale.
+_CLIPPED_FRACTION_DENOMINATOR = 50
 
-    raw = np.asarray(image)
+
+def _check_full_scale(raw, mask, full_scale, name, statistic, *, selected=None, maximum=None):
+    """選択画素の上限を確認する。 / Check the upper rail of the selected samples."""
     if full_scale is None:
         if raw.dtype.kind not in "iu":
             return
         full_scale = np.iinfo(raw.dtype).max
-        explicit = False
+        if maximum is not None and maximum < full_scale:
+            return
+        # 64 bit 整数の上限は元の型で比較する。 / Compare the rail in the original integer type.
+        if selected is not None and raw.dtype.itemsize < 8:
+            at_rail = np.count_nonzero(selected == full_scale)
+        else:
+            hits = raw == full_scale
+            hits &= mask
+            at_rail = np.count_nonzero(hits)
+        above = 0
     else:
         if (isinstance(full_scale, (bool, np.bool_))
                 or not isinstance(full_scale, (int, float, np.integer, np.floating))
                 or not np.isfinite(full_scale) or full_scale <= 0):
             raise ValueError(f"{name}: full_scale must be a positive finite number")
-        explicit = True
-    pixels = raw[mask]
-    at_rail = np.count_nonzero(pixels == full_scale)
-    above = np.count_nonzero(pixels > full_scale) if explicit else 0
+        pixels = raw[mask]
+        at_rail = np.count_nonzero(pixels == full_scale)
+        above = np.count_nonzero(pixels > full_scale)
+    if not (at_rail or above):
+        return
+    size = selected.size if selected is not None else np.count_nonzero(mask)
+    from fullseye.misfit import measurement
+
     reading = ("sum", "合計") if statistic == "sum" else ("mean", "平均")
     recovery = ("Check the sensor range and exposure.", "センサーの範囲と露光を確認してください。")
     if above:
@@ -36,9 +50,9 @@ def _check_full_scale(image, mask, full_scale, name, statistic):
                     f"選択した {above} 画素が指定した上限 {full_scale} を超えています",
                     returned=("The reading uses the stored samples.", "測定値には保存された画素値を使います。"),
                     recovery=recovery)
-    if at_rail and 20 * at_rail >= pixels.size:
-        measurement(name, f"{at_rail} of {pixels.size} selected pixels are at full scale {full_scale}",
-                    f"選択した {pixels.size} 画素中 {at_rail} 画素が上限 {full_scale} に達しています",
+    if at_rail and _CLIPPED_FRACTION_DENOMINATOR * at_rail >= size:
+        measurement(name, f"{at_rail} of {size} selected pixels are at full scale {full_scale}",
+                    f"選択した {size} 画素中 {at_rail} 画素が上限 {full_scale} に達しています",
                     returned=(f"The {reading[0]} is clipped and is a lower bound if the samples hit the sensor limit.",
                               f"センサーが飽和している場合、{reading[1]}はクリップされており、真値の下限です。"),
                     recovery=recovery)
@@ -84,16 +98,20 @@ def area_center_gray(image, region=None, *, full_scale=None):
     ``region`` を渡すとその画素だけを数える。質量が 0 なら ``area`` が 0.0 で重心は原点を返す
     とともに知らせを出す。空の入力(``image`` が 0 要素)は ValueError。
     The centroid is in pixels. A zero or negligible total weight triggers a warning.
-    指定上限または整数型の最大値に達した画素が領域の 5% 以上なら、合計の飽和を知らせる。
-    At 5% or more on the integer dtype's upper rail, warn that the grey sum may be clipped.
+    指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、合計の飽和を知らせる。
+    At 2% or more at the upper rail, warn that the grey sum may be clipped. On a synthetic part
+    with each saturated sample 25% of full scale over the rail, this is a 0.5%-of-full-scale
+    bias in the mean. Actual bias depends on the unknown values above the rail.
     Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
     above it also trigger a warning. Floating-point input needs an explicit full scale.
     """
     im = _checked(image, region, "area_center_gray"); m = _mask(region, im.shape)
-    _check_full_scale(image, m, full_scale, "area_center_gray", "sum")
+    raw = np.asarray(image)
+    if full_scale is not None or raw.dtype.kind in "iu":
+        _check_full_scale(raw, m, full_scale, "area_center_gray", "sum")
     g = np.where(m, im, 0.0)
     total = g.sum()
-    rr, cc = np.mgrid[0:im.shape[0], 0:im.shape[1]]
+    rr, cc = np.ogrid[0:im.shape[0], 0:im.shape[1]]
     if total <= 1e-12:
         if m.any():
             measurement_notice("area_center_gray", "the total grey weight is too small to define a centroid",
@@ -194,19 +212,23 @@ def gray_features(image, region=None, *, full_scale=None):
 
     面積は画素数。空の領域では知らせを出して全て 0 を返す。
     Area is the pixel count. An empty region returns zeros with a warning.
-    指定上限または整数型の最大値に達した画素が領域の 5% 以上なら、平均の飽和を知らせる。
-    At 5% or more on the integer dtype's upper rail, warn that the mean may be clipped.
+    指定上限または整数型の最大値に達した画素が領域の 2% 以上なら、平均の飽和を知らせる。
+    At 2% or more at the upper rail, warn that the mean may be clipped. See
+    :func:`area_center_gray` for the synthetic bias behind this threshold.
     Set ``full_scale`` in stored sample units for a sensor with a smaller range. Values
     above it also trigger a warning. Floating-point input needs an explicit full scale.
     """
     im = _checked(image, region, "gray_features"); m = _mask(region, im.shape)
     v = im[m]
-    _check_full_scale(image, m, full_scale, "gray_features", "mean")
+    maximum = float(v.max()) if v.size else None
+    raw = np.asarray(image)
+    if full_scale is not None or raw.dtype.kind in "iu":
+        _check_full_scale(raw, m, full_scale, "gray_features", "mean", selected=v, maximum=maximum)
     if v.size == 0:
         empty_region_notice("gray_features")
         return {k: 0.0 for k in ("mean", "deviation", "min", "max", "median", "area")}
     return {"mean": float(v.mean()), "deviation": float(v.std()), "min": float(v.min()),
-            "max": float(v.max()), "median": float(np.median(v)), "area": float(v.size)}
+            "max": maximum, "median": float(np.median(v)), "area": float(v.size)}
 
 
 def gray_projections(image, region=None):
