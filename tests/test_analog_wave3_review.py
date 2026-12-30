@@ -51,7 +51,12 @@ def _edges(rng, kind):
     except ValueError:
         return False, False
     if not ordinary:
-        return True, result["width"] is not None
+        levels = [entry["value"] for entry in result["levels"]]
+        truth = [low, low + (high - low) * level, high]
+        wrong = (result["width"] is not None or result["shape"] != "three-level waveform"
+                 or result["transitions"] != 3 or len(levels) != 3
+                 or not np.allclose(levels, truth, rtol=0., atol=.007 * (high - low)))
+        return True, wrong
     measured = result["width"]
     wrong = (result["transitions"] != 2 or measured is None
              or not measured["lower"] <= width <= measured["upper"]
@@ -234,5 +239,4 @@ def test_wave3_known_truth(run, kind):
     answered, wrong = measure(run, kind)
     print(f"{run.__name__[1:]} {kind}: answered {answered}/{TRIALS}, wrong {wrong}/{TRIALS}")
     assert wrong == 0
-    ambiguous_edge = run is _edges and kind in REVIEW[_edges]
-    assert answered == (0 if ambiguous_edge or kind.startswith("missing-") else TRIALS)
+    assert answered == (0 if kind.startswith("missing-") else TRIALS)

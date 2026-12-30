@@ -52,18 +52,20 @@ CARD_SUMMARIES = {
 
 CARD_CAUTIONS = {
     "waveform_edges": [
-        "Requires two sustained plateaus. Short ringing excursions do not count as edges.",
-        "Capture both levels through the full transition. A precursor can widen crossing bounds.",
+        "Pulse presence is screened first at a 1% false-alarm bound under independent Gaussian white noise.",
+        "Read shape, levels, and edges for truncated, unequal-height, or three-level records.",
+        "Crossing bounds use local averages and slopes. A precursor can widen them.",
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
+        "Tone presence is screened at a 1% false-alarm bound under independent Gaussian white noise.",
         "Competing bases and strong departures from a stable tone can cause refusal. Weak interference can still bias the fit.",
         "Near Nyquist the interval includes numerical uncertainty and can reach the sampling boundary.",
         "Collisions at aliases, DC or Nyquist have null amplitudes.",
         "THD needs a measurable fundamental. Supply fundamental_hz for subperiod records or a weaker fundamental.",
     ],
     "waveform_envelope_check": [
-        "With limited calibration traces, check target_met and the reachable false_alarm_bound. "
+        "Read the reachable false_alarm_bound and summary before using the band result. "
         "Without independent calibration or continuous coverage, status is cannot_tell.",
         "For absolute timing keep max_shift=0. Shifts can hide a timing fault; see unaligned_peak_excess.",
         "For separate grids with zero calibrated half-width, adc_step adds one ADC count in the input value units.",

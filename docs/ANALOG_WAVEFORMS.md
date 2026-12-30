@@ -50,17 +50,17 @@ returns empty units and metadata.
 ## 未使用良品の誤報率 / False alarms on unseen good records
 
 `false_alarm_target` selects a rank. Under exchangeability,
-`false_alarm_bound` bounds the marginal probability across calibrations
+`false_alarm_bound` and `summary` lead the result. The bound applies across calibrations
 of rejecting a good record. A specific fitted band can reject good records
 more often. With Gaussian part offsets, one fitted band targeting 10%
 rejected 32 of 200 independently drawn good traces (16%). Its rank
 bound was 4/41 and the fitted band's conditional probability under the
 known Gaussian model was 17.88%.
 
-The default split with 5 or 10 reference records can attain marginal
-rank bounds of 25% or 16.67% respectively, so both give `cannot_tell`
-at a 10% target. With 10 reference records and `fit_count=1`, nine remain
-for calibration and the operator can give a verdict at the 10% target.
+The default split with 5 or 10 reference records attains marginal rank
+bounds of 25% or 16.67%, respectively. Both return a band result with
+`target_met=False` at a 10% target. With 10 reference records and
+`fit_count=1`, nine remain for calibration and the bound reaches 10%.
 
 The seeded validation in `tests/test_analog_records.py` draws good parts
 with AR(1) noise and independent shifts within ±12 ms. Each refit uses
@@ -69,8 +69,8 @@ separate set of references and independent good parts.
 
 | Good references | Unseen parts across refits | Unseen parts for one fixed band |
 |---:|---|---|
-| 5 | 192/192 `cannot_tell` | 200/200 `cannot_tell` |
-| 10 | 192/192 `cannot_tell` | 200/200 `cannot_tell` |
+| 5 | Reachable marginal bound 25% | Conditional rate depends on the band |
+| 10 | Reachable marginal bound 16.67% | Conditional rate depends on the band |
 | 20 | 24/192 alarms (12.5%) | 4/200 alarms (2%) |
 | 50 | 11/192 alarms (5.73%) | 22/200 alarms (11%) |
 

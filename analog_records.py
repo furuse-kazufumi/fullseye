@@ -185,7 +185,8 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     absolute timing. unaligned_peak_excess compares the raw trace with the
     same band for diagnosis, in the input unit. It has no separate calibration.
 
-    The false alarm target applies on average over calibration sets and
+    Read the reachable false_alarm_bound and summary first, then the band
+    result. The false alarm target applies on average over calibration sets and
     exchangeable good candidates. A particular band can have a different
     rate, for example 2% to 24% for a 10% target. Check the band on unseen
     good parts. A 10% target needs at least nine independent calibration
@@ -197,7 +198,8 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     insufficient candidate coverage also gives cannot_tell.
     同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
     一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
-    仮定した校正セット全体での平均的な誤報上限。目標10%でも個々の帯では例えば2〜24%になりうる。
+    仮定した校正セット全体での平均的な誤報上限。先頭の false_alarm_bound と summary を確認する。
+    目標10%でも個々の帯では例えば2〜24%になりうる。
     別の良品で帯ごとの誤報率を検証する。10%には適合用とは別に校正用が9本以上必要（全10本なら fit_count=1）。
     本数不足時は有限な最大幅と到達可能な false_alarm_bound、target_met=False を返す。
     校正用がなければ可能な範囲で基準波形と観測偏差を返し、判定不能・誤報上限は null とする。
@@ -238,9 +240,10 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
     n = len(traces)
     fit_n = max(1, n // 2) if fit_count is None else require_int_param(fit_count, "fit_count", op, minimum=1)
     if not n:
-        return dict(status="cannot_tell", reason="No good traces for a template. Supply independent good traces.",
+        return dict(false_alarm_bound=None, status="cannot_tell",
+                    reason="False alarm rate unavailable. Supply independent good traces for fitting and calibration.",
                     good_count=0, calibration_count=0, false_alarm_target=alpha, target_met=False,
-                    false_alarm_bound=None, min_false_alarm_bound=None)
+                    min_false_alarm_bound=None)
     fit_n = min(fit_n, n)
     m = n - fit_n
     requested_rank = m + 1 - math.floor((m + 1) * alpha)
@@ -308,9 +311,10 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
         deviation = measured - expected
         if not np.isfinite(deviation).all():
             raise ValueError(f"{op}: values exceed the supported numeric range")
-        return dict(status="cannot_tell", reason="No independent calibration traces. Reserve good traces for calibration.",
+        return dict(false_alarm_bound=None, status="cannot_tell",
+                    reason="False alarm rate unavailable. Reserve independent good traces for calibration.",
                     good_count=n, fit_count=fit_n, calibration_count=0, false_alarm_target=alpha, target_met=False,
-                    false_alarm_bound=None, min_false_alarm_bound=None, axis=axis.copy(), aligned=measured.copy(),
+                    min_false_alarm_bound=None, axis=axis.copy(), aligned=measured.copy(),
                     template=expected, shift=shift, max_abs_deviation=float(np.max(np.abs(deviation[:-1]))))
     radius = float(np.partition(scores, rank - 1)[rank - 1])
     adc_allowance = adc_step if separate_grids and radius == 0 else 0.0
@@ -339,14 +343,19 @@ def waveform_envelope_check(good, candidate, *, axis_key: str = "time", max_shif
             raise ValueError(f"{op}: unaligned values exceed the supported numeric range")
     else:
         unaligned_peak = max((event["peak_excess"] for event in intervals), default=0.0)
-    return dict(status="fail" if intervals else "pass", intervals=sorted(intervals, key=lambda row: row["start"]),
+    bound = (m + 1 - rank) / (m + 1)
+    status = "fail" if intervals else "pass"
+    summary = f"Reachable false alarm bound {bound:.1%} on average across calibrations. Band result: {status}."
+    return dict(false_alarm_bound=bound, summary=summary, status=status,
+                intervals=sorted(intervals, key=lambda row: row["start"]),
                 axis=axis.copy() if axis is x else axis,
                 aligned=measured.copy() if measured is cy else measured,
                 template=expected, lower=lower, upper=upper, shift=shift,
                 unaligned_peak_excess=unaligned_peak, min_false_alarm_bound=min_bound,
                 half_width=radius, fit_count=fit_n, calibration_count=m, false_alarm_target=alpha,
-                false_alarm_bound=(m + 1 - rank) / (m + 1), target_met=target_met,
-                reason=None if target_met else "Too few independent calibration traces for the target. Use the reported reachable rate.")
+                target_met=target_met,
+                reason=None if target_met else
+                f"Reachable false alarm bound {bound:.1%}. Supply more independent calibration traces to meet the target.")
 
 
 def _stuck_mask(t, x, in_range, duration, tolerance, period):

@@ -39,7 +39,7 @@ def test_slow_noisy_ramp_has_a_crossing_and_sine_has_no_dwells():
     measured = ideal + np.random.default_rng(19).normal(0, .04, t.size)
     result = fs.waveform_edges((t, measured))["rise_time"]
     assert result["lower"] <= .8 * (685 - 85) <= result["upper"]
-    with pytest.raises(ValueError, match=r"continuously without two flat plateau states\. Capture both pulse dwells"):
+    with pytest.raises(ValueError, match=r"no two plateau states: a continuous oscillation"):
         fs.waveform_edges((t, np.sin(2 * np.pi * t / 180)))
 
 

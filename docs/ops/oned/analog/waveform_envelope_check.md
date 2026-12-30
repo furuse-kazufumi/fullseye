@@ -19,7 +19,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-ADCの1カウント分の精度で合否を判定する場合は取得格子をそろえる。格子が異なると量子化差で誤報が起きうる。誤報目標10%は校正セット全体での平均の上限で、個々の帯では例えば2〜24%になりうる。10%には校正用の良品が9本以上必要（全10本なら fit_count=1）。不足時は到達可能な誤報上限を返す。
+最初に false_alarm_bound と summary で到達可能な誤報上限を確認する。この上限は校正セット全体での平均に対する。10%には校正用の良品が9本以上必要（全10本なら fit_count=1）。ADC のカウント単位で判定する場合は取得格子をそろえる。
 
 Compare an industrial trace to a band learned from accepted records. / 良品の波形から許容帯を作る。
 
@@ -52,7 +52,8 @@ A nonzero max_shift can absorb a timing fault. Keep it at zero for
 absolute timing. unaligned_peak_excess compares the raw trace with the
 same band for diagnosis, in the input unit. It has no separate calibration.
 
-The false alarm target applies on average over calibration sets and
+Read the reachable false_alarm_bound and summary first, then the band
+result. The false alarm target applies on average over calibration sets and
 exchangeable good candidates. A particular band can have a different
 rate, for example 2% to 24% for a 10% target. Check the band on unseen
 good parts. A 10% target needs at least nine independent calibration
@@ -64,7 +65,8 @@ status=cannot_tell and a null rate. Too little interior support or
 insufficient candidate coverage also gives cannot_tell.
 同じ軸上の各良品を列で渡し、候補は座標と値の対で渡す。前半の中央値を基準に
 一定のずれだけを合わせ、後半の最大残差の順序統計量で帯を決める。交換可能な良品を
-仮定した校正セット全体での平均的な誤報上限。目標10%でも個々の帯では例えば2〜24%になりうる。
+仮定した校正セット全体での平均的な誤報上限。先頭の false_alarm_bound と summary を確認する。
+目標10%でも個々の帯では例えば2〜24%になりうる。
 別の良品で帯ごとの誤報率を検証する。10%には適合用とは別に校正用が9本以上必要（全10本なら fit_count=1）。
 本数不足時は有限な最大幅と到達可能な false_alarm_bound、target_met=False を返す。
 校正用がなければ可能な範囲で基準波形と観測偏差を返し、判定不能・誤報上限は null とする。

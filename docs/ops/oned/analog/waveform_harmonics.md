@@ -19,11 +19,13 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-周波数と基本波振幅の同時95%近似区間には、残差の自由度、隣接相関、識別できる量子化誤差を含める。標本化クロックの誤差は別途評価する。基線の傾きは先に除く。傾き、2%以上の振幅変動、1/f 雑音で区間が広がったり妥当性を失ったりする。
+独立なガウス白色雑音で誤報上限1%の基本波検定を先に行う。周波数の揺らぎが見えるときはその旨を示す。基線の傾きは先に除き、標本化クロックの誤差は別途評価する。振幅の揺らぎや 1/f 雑音は区間を広げたり妥当性を失わせたりする。
 
 Fit sampled harmonics and distortion for fractional periods. / 非整数周期の高調波とひずみを測る。
 
-Pass a finite uniformly sampled signal and its rate in Hz. By default
+Pass a finite uniformly sampled signal and its rate in Hz. First
+screen for tone presence with a familywise 1% false-alarm bound
+under independent Gaussian noise. By default
 a Hann-windowed FFT locates the strongest tone, refined by a continuous
 frequency fit to DC and sinusoids on the unwindowed samples. Near a band
 edge or a fold, check a wider residual search for competing minima.
@@ -54,8 +56,10 @@ Remove baseline slope before fitting. Baseline slope, amplitude
 flutter of 2% or more, and 1/f noise can widen or invalidate the
 intervals. Strong structure beyond ADC quantization, residual colour
 and higher integer orders can make the stationary fit unresolved.
+Resolved phase flutter is reported as changing frequency.
 The check can miss weak interference, slow chirps, close tones,
 transients and aliases.
+独立なガウス白色雑音で全体の誤報上限1%の基本波検定を行う。
 最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
 最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
 全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
@@ -65,6 +69,7 @@ transients and aliases.
 ナイキスト付近の区間には位相の丸め誤差も含める。折り返し先が衝突する成分は識別できない。
 基線の傾きは先に除く。傾き、2%以上の振幅変動、1/f 雑音で区間が広がったり妥当性を失ったりする。
 量子化・整数次・残差相関で説明できない強い成分は定常モデルの範囲外。弱い妨害でも推定は偏りうる。
+位相の揺らぎを識別できた場合は周波数変動として返す。
 
 ## 参考(サンプルデータ・文献)
 

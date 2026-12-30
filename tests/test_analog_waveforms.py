@@ -63,7 +63,7 @@ def test_single_transition_has_no_period_and_keeps_sign():
     assert result["fall_time"] is result["period"] is result["width"] is result["duty"] is None
 
 
-def test_edges_refuse_outlier_states_and_observed_third_level():
+def test_edges_refuse_outlier_states_and_measure_observed_third_level():
     samples = np.arange(240)
     pulse = (samples >= 70) & (samples < 170)
     noisy = pulse + np.random.default_rng(814).choice([-0.48, 0.48], samples.size)
@@ -71,8 +71,11 @@ def test_edges_refuse_outlier_states_and_observed_third_level():
         fs.waveform_edges((samples / 1000, noisy))
     for y in (np.repeat([0, 1, 2, 1, 0], 24),
               np.r_[np.zeros(50), np.full(8, 0.4), np.ones(45), np.zeros(49)]):
-        with pytest.raises(ValueError, match="plateau"):
-            fs.waveform_edges((np.arange(y.size) / 1000, y))
+        result = fs.waveform_edges((np.arange(y.size) / 1000, y))
+        assert result["shape"] == "three-level waveform"
+        assert [level["value"] for level in result["levels"]] == pytest.approx(np.unique(y))
+        assert result["transitions"] == np.count_nonzero(np.diff(y))
+        assert result["period"] is result["duty"] is result["width"] is None
 
 
 def test_ringing_prefix_is_one_edge_and_overshoot_is_retained():
@@ -179,7 +182,7 @@ def test_chirp_interharmonic_and_close_tones_refuse_stationary_model():
         np.sin(2 * np.pi * 80.125 * t) + np.sin(2 * np.pi * 81.05 * t),
     ]
     for signal in signals:
-        with pytest.raises(ValueError, match="amplitude or phase|extra tone or changing frequency"):
+        with pytest.raises(ValueError, match="amplitude or phase|extra tone|changing frequency"):
             fs.waveform_harmonics(signal, rate=1000, harmonic_count=3)
 
 
