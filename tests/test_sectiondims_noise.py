@@ -88,9 +88,11 @@ def test_noisy_sections_have_dimension_uncertainties(declared):
     assert abs(out["thickness_mm"]-1.6) < err["thickness_mm"] < .2
     assert abs(out["flat_length_mm"]-flat(.42)) < err["flat_length_mm"] < 2
     legs = sorted(zip(out["legs"], err["legs"]), key=lambda pair: pair[0]["straight_length_mm"])
+    assert len(legs) == len(inside)
     for i, (leg, half) in enumerate(legs):
         assert abs(leg["inside_length_mm"]-inside[i]) < half["inside_length_mm"]
         assert abs(leg["outside_length_mm"]-outside[i]) < half["outside_length_mm"]
+    assert len(out["bends"]) == len(err["bends"]) == len(inside) - 1
     for bend, half in zip(out["bends"], err["bends"]):
         assert abs(bend["inner_radius_mm"]-2.5) < half["inner_radius_mm"]
         assert abs(bend["outer_radius_mm"]-4.1) < half["outer_radius_mm"]
@@ -201,6 +203,7 @@ def test_sampled_end_allows_axial_jitter_at_the_middle():
     assert abs(result["flat_length_mm"]-flat(k)) <= half["flat_length_mm"]
     legs = sorted(zip(result["legs"], half["legs"]), key=lambda pair: pair[0]["straight_length_mm"])
     keys = ("straight_length_mm", "inside_length_mm", "outside_length_mm")
+    assert len(legs) == len(straight)
     for (leg, error), values in zip(legs, zip(straight, inside, outside)):
         assert all(abs(leg[key]-truth) <= error[key] for key, truth in zip(keys, values))
 
@@ -217,6 +220,7 @@ def test_two_sharp_corners_resolve_each_sheet_end_with_wider_intervals(sigma):
     keys = ("straight_length_mm", "inside_length_mm", "outside_length_mm")
     for out in (full, sparse):
         legs = sorted(zip(out["legs"], out["uncertainty"]["legs"]), key=lambda pair: pair[0][keys[0]])
+        assert len(legs) == len(ref)
         for (leg, half), values in zip(legs, ref):
             assert all(abs(leg[key]-truth) <= half[key] for key, truth in zip(keys, values))
         assert abs(out["flat_length_mm"]-flat(.39)) <= out["uncertainty"]["flat_length_mm"]

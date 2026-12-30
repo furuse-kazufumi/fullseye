@@ -130,6 +130,7 @@ def test_bent_sheet_matches_closed_form(straights, bends, t, ri):
         assert sorted(l["outside_length_mm"] for l in r["legs"]) == pytest.approx(sorted(out), abs=2e-3)
         assert sorted(l["inside_length_mm"] for l in r["legs"]) == pytest.approx(sorted(inn), abs=2e-3)
         assert sorted(l["straight_length_mm"] for l in r["legs"]) == pytest.approx(sorted(straights), abs=2e-3)
+        assert len(r["bends"]) == len(straights) - 1
         for b in r["bends"]:
             assert b["inner_radius_mm"] == pytest.approx(ri, abs=2e-3 * max(ri, 1))
             assert b["outer_radius_mm"] == pytest.approx(ri + t, abs=2e-3 * (ri + t))

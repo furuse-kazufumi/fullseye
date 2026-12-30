@@ -197,6 +197,7 @@ def test_a_highlight_between_the_subpixels_does_not_settle_the_wrong_light():
     shiny = dict(albedo=0.3, roughness=0.03, f0=0.5)
     plan = fs.light_plan(np.zeros((8, 8)), 0.05, cut, lights, surface=shiny, noise=0.005, pairs=False)
     assert plan["best"] == "B" and not plan["settled"]
+    assert len(plan["settled_reasons"]) > 0
     assert any("too narrow to decide for C" in reason for reason in plan["settled_reasons"])
     finer = plan["stability"]["finer_picture"]
     assert finer["finest_supersample"] > finer["supersample"]
@@ -343,6 +344,7 @@ def test_albedo_at_a_subpixel_boundary_turns_with_the_detector():
                            {name: fs.turn_light(light, 90) for name, light in lights.items()}, surface=SURFACE)
     for key in ("best", "settled", "visible", "best_group"):
         assert upright[key] == turned[key]
+    assert len(upright["table"]) == len(turned["table"]) == len(lights)
     for first, second in zip(upright["table"], turned["table"]):
         assert first["mean_contrast"] < 0
         assert first["mean_contrast"] == pytest.approx(second["mean_contrast"], abs=1e-12)
@@ -376,6 +378,7 @@ def test_sampled_v_groove_uses_the_same_walls_as_its_dimensions(angle, fine, cor
     sampled = fs.light_plan(h, p, maps, lights, surface="satin")
     for key in ("best", "settled", "visible", "best_group"):
         assert sampled[key] == given[key]
+    assert len(sampled["table"]) == len(given["table"]) == len(lights)
     for a, b in zip(sampled["table"], given["table"]):
         assert a["score"] == pytest.approx(b["score"], rel=1e-6)
         assert a["mean_contrast"] == pytest.approx(b["mean_contrast"], abs=1e-7)
@@ -447,6 +450,7 @@ def test_a_round_region_does_not_depend_on_one_pixel():
     trials = plan["stability"]["averaging"]["trials"]
     assert {"interleaved averaging directions", *(f"averaging along {turn} degrees" for turn in range(0, 180, 15))} == {
         trial["case"] for trial in trials}
+    assert len(plan["size_check"]) > 0
     assert any("one pixel added" in trial["case"] for trial in plan["size_check"])
 
 
