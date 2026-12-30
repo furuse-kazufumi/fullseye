@@ -67,7 +67,8 @@ def test_the_blocks_are_found_and_every_exception_is_still_there():
     firsts = [_first(b) for b in _blocks()]
     assert len(firsts) >= 4 and len(set(firsts)) == len(firsts)
     assert set(NEEDS) < set(firsts), "NEEDS names a block that README.md does not have"
-    assert any("fullseye.apply(frame" in b for b in _blocks() if _first(b) not in NEEDS)
+    alone = [b for b in _blocks() if _first(b) not in NEEDS]
+    assert len(alone) == 1 and "fullseye.apply(frame" in alone[0], "the quickstart no longer stands alone"
 
 
 @pytest.mark.parametrize("number", range(len(_blocks())))
