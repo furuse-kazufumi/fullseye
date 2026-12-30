@@ -284,8 +284,8 @@ def test_clahe_still_equalises_locally():
 # --------------------------------------------------------------------------- #
 # §52 moments_region_2nd_invar: deprecated alias, not a second quantity       #
 # --------------------------------------------------------------------------- #
-def test_moments_region_2nd_invar_is_a_deprecated_alias():
-    """§52: legacy name warns and delegates bit-for-bit / 別名は警告して同じ値を返す。"""
+def test_moments_region_2nd_invar_is_a_silent_alias():
+    """§52: silent legacy name delegates bit-for-bit / 別名は警告なしで同じ値を返す。"""
     import warnings
 
     region = np.zeros((32, 40), np.float64)
@@ -296,10 +296,7 @@ def test_moments_region_2nd_invar_is_a_deprecated_alias():
         warnings.simplefilter("always")
         legacy = np.asarray(ops.RT["moments_region_2nd_invar"](region, 0.5, 0.5))
     notices = [w for w in caught if issubclass(w.category, DeprecationWarning)]
-    assert len(notices) == 1
-    assert "moments_region_2nd_invar" in str(notices[0].message)
-    assert "removed in 2.0" in str(notices[0].message)
-    assert "moments_region_2nd" in str(notices[0].message)
+    assert not notices
     assert np.array_equal(legacy, canonical)
     # The compatibility op remains registered; the registry's two entries survive.
     assert {"moments_region_2nd", "moments_region_2nd_invar"} <= set(ops.RT)

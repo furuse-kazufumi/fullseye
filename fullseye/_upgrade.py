@@ -53,6 +53,14 @@ def _literal(node):
     return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
 
 
+def _review_route(route):
+    if route.keep is None:
+        return "no verified name keeps today's result"
+    if route.same_answer:
+        return f"check the input and execution route before changing to {route.keep}"
+    return f"changing to {route.keep} changes results"
+
+
 def _item(call, position, key):
     return call.args[position] if len(call.args) > position else next(
         (kw.value for kw in call.keywords if kw.arg == key), None)
@@ -189,8 +197,8 @@ class _Python:
             knobs = []
             if route.swap:
                 knobs = self._knob_call(call, 2) if call and not pipeline else ([] if equal_defaults else None)
-            if not route.same_answer:
-                self._review(node, f"{old}: changing to {route.keep} changes results")
+            if not route.rewriteable:
+                self._review(node, f"{old}: {_review_route(route)}")
             elif not exact or knobs is None:
                 self._review(node, f"{old}: argument conversion or literal spelling requires review")
             else:
@@ -275,7 +283,7 @@ class _Python:
         else:
             name, conversion = node, [] if equal_defaults else None
         route = self.table.get(_literal(name))
-        if route and route.swap and route.same_answer and conversion is None:
+        if route and route.swap and route.rewriteable and conversion is None:
             self._review(name, f"{_literal(name)}: pipeline argument conversion requires review")
             return
         before = len(self.edits)
@@ -362,8 +370,9 @@ class _Python:
                 continue
             route = self.table[node.attr]
             call = parent if isinstance(parent, ast.Call) and parent.func is node else None
-            if self._target(node) is None or not call or not route.same_answer:
-                reason = "replacement changes results" if not route.same_answer else "attribute binding or use is uncertain"
+            if self._target(node) is None or not call or not route.rewriteable:
+                reason = (_review_route(route) if not route.rewriteable
+                          else "attribute binding or use is uncertain")
                 self._review(node, f"{node.attr}: {reason}")
                 continue
             edit = self._attribute(node, node.attr, route.keep)
@@ -376,8 +385,8 @@ class _Python:
             route = self.table.get(alias.name)
             if route is None:
                 continue
-            if not route.same_answer:
-                self._review(alias, f"{alias.name}: changing to {route.keep} changes results")
+            if not route.rewriteable:
+                self._review(alias, f"{alias.name}: {_review_route(route)}")
                 continue
             if binding in self.unsafe or (route.swap and (self.notebook or not uses[binding] or any(
                     _literal(node) == binding for node in self.nodes))):
@@ -504,8 +513,8 @@ class _Saved:
             return
         if recipe and route.swap and isinstance(stage, dict) and stage.keys() & {"kw", "call"}:
             valid = False
-        if not route.same_answer:
-            self.reviews.add((self._line(start), f"{old}: changing to {route.keep} changes results"))
+        if not route.rewriteable:
+            self.reviews.add((self._line(start), f"{old}: {_review_route(route)}"))
         elif not valid:
             self.reviews.add((self._line(start), f"{old}: unsupported saved stage. Review manually"))
         else:

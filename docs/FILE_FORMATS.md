@@ -56,7 +56,7 @@
 | PY | `.py` | — | `studio_pymode.atomic_write_text` | — | 必須: PySide6 | `tests/test_abi_apply.py`<br>`tests/test_abi_conformance.py`<br>+535 | — |
 | RAW raster | `.raw` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_article_media_tool_2026_11_11.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+24 | — |
 | 3D Gaussian splat | `.splat` | `gsplatnp.gs_read_file`<br>`gssel.gs_read` | `gssel.gs_write` | `gs_read`<br>`gs_read_file`<br>`gs_write` | stdlib / core | `tests/test_fixbh9_contours_round2_2026_12_10.py`<br>`tests/test_gssel.py`<br>+6 | — |
-| STEP | `.step` | `mesh.read_mesh` | — | — | stdlib / core | `tests/test_ask_ux_2026_12_02.py`<br>`tests/test_audit_file_formats.py`<br>+40 | — |
+| STEP | `.step` | `mesh.read_mesh` | — | — | stdlib / core | `tests/test_ask_ux_2026_12_02.py`<br>`tests/test_audit_file_formats.py`<br>+41 | — |
 | STL | `.stl` | `fileio.mesh_read_stl`<br>`fullseye.mcp.tables.decode_geometry`<br>`mesh.read_mesh`<br>`mesh.read_points` | `fileio.mesh_write_stl`<br>`mesh.write_mesh` | `mesh_read_stl`<br>`mesh_write_stl` | 必須:  | `tests/test_armkin.py`<br>`tests/test_audit_file_formats.py`<br>+20 | `stl`<br>`trimesh` |
 | STP | `.stp` | `mesh.read_mesh` | — | — | stdlib / core | `tests/test_audit_file_formats.py`<br>`tests/test_cadstress.py`<br>+9 | — |
 | SVG | `.svg` | — | `fullseye_view_formula_model.write` | — | stdlib / core | `tests/test_abi_signatures_match.py`<br>`tests/test_abi_wheel.py`<br>+422 | — |

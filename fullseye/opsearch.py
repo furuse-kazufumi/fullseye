@@ -763,17 +763,17 @@ def describe(kind: str, name: str, budget_tokens: int = 800, *, _surface: str = 
                            description={"found": False, "name": name, "near": near})
         r = data_kind_guide(checked)
     elif kind == "op":
-        from fullseye._name_upgrades import canonical, notes, visible
+        from fullseye._name_upgrades import canonical, notes, source_name
 
-        if not visible(name):
-            name = canonical(name)
-        edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
+        name = canonical(name)
+        source = source_name(name)
+        edge = next((e for e in _graph()["edges"] if e["op"] == source), None)
         if edge is not None:
             indexed = next((row for row in load_index()["rows"] if row.get("n") == name), None)
-            edge = dict(edge)
+            edge = dict(edge, op=name)
             edge["gpu"] = (indexed or {}).get("gpu", "なし")
             edge["gpu_paths"] = _gpu_paths(name)
-        r = {"found": edge is not None, "op": edge, "param_space": param_space(name, {}) if edge else None}
+        r = {"found": edge is not None, "op": edge, "param_space": param_space(source, {}) if edge else None}
         if migrations := notes(name, mark=""):
             r["name_upgrades"] = migrations
     elif kind == "family":
@@ -1135,10 +1135,18 @@ def prefer_mcp_executable(rows: list[dict], runnable, limit: int,
         raise ValueError("slots must be an int greater than or equal to 0")
     ranked = []
     for i, row in enumerate(rows):
-        key = _variant_key(row)
-        executable = row["name"] in runnable or key in runnable
+        executable = _search_row_runnable(row, runnable)
         ranked.append(((i + (0 if executable else slots), 0 if executable else 1, i), row, executable))
     return [dict(row, executable=executable) for _key, row, executable in sorted(ranked)[:limit]]
+
+
+def _search_row_runnable(row, runnable):
+    """公開名の実行先で照合する。 / Check the verified implementation of a public search name."""
+    from fullseye._name_upgrades import source_name
+
+    name, ins, outs = _variant_key(row)
+    source = source_name(name)
+    return name in runnable or (source, ins, outs) in runnable
 
 
 def mcp_search_pool(limit: int, slots: int = MCP_NONEXECUTABLE_DEMOTION_SLOTS) -> int:
@@ -1215,6 +1223,8 @@ def _input_independent_names() -> frozenset:
 def _graph_edge_for_variant(name: str, in_sort: str | None = None,
                             out_sort: str | None = None) -> dict | None:
     """Match the entire ordered signature. / 入力順も含む型の組で実行先を引く。"""
+    from fullseye._name_upgrades import source_name
+
     try:
         graph = _graph()
     except (FileNotFoundError, ValueError):
@@ -1227,7 +1237,7 @@ def _graph_edge_for_variant(name: str, in_sort: str | None = None,
         _CACHE["graph_edges_by_name"] = (graph, by_name)
     in_sort, out_sort = _variant_input_key(in_sort), normalize_data_kind(out_sort)
     matches = []
-    for edge in by_name.get(name, ()):
+    for edge in by_name.get(source_name(name), ()):
         inputs = _variant_input_key("×".join(edge.get("inputs", ()))) or None
         output = normalize_data_kind(edge.get("output"))
         # These identity edges preserve the incoming sort. / 恒等操作は入力型を保持する。
@@ -1949,9 +1959,9 @@ def load_index(path: str | None = None) -> dict:
     rows = raw.get("ops") or []
     if not rows:
         raise ValueError("%s に op が 0 件(生成が壊れている)" % PKG_SEARCH)
-    from fullseye._name_upgrades import visible
+    from fullseye._name_upgrades import discovery_rows
 
-    rows = [r for r in rows if visible(r["n"])]
+    rows = list(discovery_rows(rows, "n"))
     # 画面に見せる op は、問い全体がそう読める時だけ先頭に置く(fullseye_view_words)。その語(画像・窓・結果・picture)は
     # ほかの多くの問いの語でもあるので、順位の計算には入れない: ほかの問いの答えは、この op が無い時と同じ。
     import fullseye_view_words
@@ -2131,10 +2141,10 @@ def _name_tables(rows: list) -> tuple[dict, dict]:
     names: dict = {}
     for i, r in enumerate(rows):
         names.setdefault(_norm(r["n"]), i)
-    from fullseye._name_upgrades import routes
+    from fullseye._name_upgrades import canonical, routes
 
-    for old, route in routes().items():
-        if (index := names.get(_norm(route.keep))) is not None:
+    for old in routes():
+        if (index := names.get(_norm(canonical(old)))) is not None:
             names.setdefault(_norm(old), index)
     try:
         import api as _api
@@ -2298,6 +2308,8 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     >>> r = search_ops("remove noise", k=3)
     >>> [o["name"] for o in r["ops"]]                       # doctest: +SKIP
     """
+    from fullseye._name_upgrades import alias_text, canonical, visible
+
     if k is None:
         from fssystem import get_system
         k = int(get_system("find_ops_k"))
@@ -2339,7 +2351,11 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     use_ja_index = (lang == "ja" or
                     (lang is None and (inferred_lang == "ja" or ja_cjk_evidence)))
     key = _norm(query.strip()).replace(" ", "_")
-    exact = ix["names"].get(key)                                       # op 名そのものが先
+    alias = canonical(key)
+    migrated = ix["names"].get(alias) if alias != key else None
+    if migrated is not None and not _filtered_order({migrated: 1.0}, rows, in_kind, out_kind, dim):
+        migrated = None
+    exact = migrated if migrated is not None else ix["names"].get(key)
     if exact is None:
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
     api_family, preferred = _api_family(query)
@@ -2410,9 +2426,11 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         ctx = (r.get("t") if show == "ja" else (r.get("te") or r.get("t"))) or ()
         if ctx:                                                        # 人が書いた文脈(どの場面で使う op か)
             row["contexts"] = [str(ctx[0])[:160]]
-        same = [name for name in groups.get(ident, ()) if name != r["n"]]
+        same = [name for name in groups.get(ident, ()) if name != r["n"] and visible(name)]
         if same:
             row["same_as"] = same
+        if r.get("d") == "2d" and (label := alias_text(r["n"])):
+            row["alias_note"] = label
         out.append(row)
         if len(out) == k:
             break
@@ -2605,6 +2623,8 @@ def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") ->
 
     指定言語に訳があれば使う。予算内に収まるカードだけ返す。
     """
+    from fullseye._name_upgrades import alias_text, source_name
+
     if not isinstance(names, list) or not names or not all(isinstance(n, str) and n for n in names):
         raise ValueError("op_cards: names must be a non-empty list of strings")
     if not isinstance(budget_tokens, int) or budget_tokens < 1:
@@ -2613,12 +2633,17 @@ def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") ->
         raise ValueError("op_cards: unsupported language %r" % lang)
     summaries = {}
     if lang != "en":
+        sources = {source_name(name) for name in names}
         summaries = {(r["n"], r.get("i"), r.get("o")): (
             r.get("ja_summary") if lang == "ja" else (r.get("s") or {}).get(lang))
-                     for r in _load_data(PKG_SEARCH)["ops"] if r["n"] in names}
+                     for r in _load_data(PKG_SEARCH)["ops"] if r["n"] in sources}
     table: dict[str, list[dict]] = {}
     for row in _load_data(PKG_CARDS)["ops"]:
         table.setdefault(row["name"], []).append(row)
+    for name in names:
+        source = source_name(name)
+        if name != source and source in table:
+            table[name] = [dict(row, name=name) for row in table[source]]
     if "compare_recordings" in names:
         table["compare_recordings"] = [{"name": "compare_recordings", "in_sort": "signal", "out_sort": "table"}]
     try:
@@ -2640,9 +2665,11 @@ def op_cards(names: list[str], budget_tokens: int = 500, *, lang: str = "en") ->
             continue
         for variant_index, source_card in enumerate(variants):
             card=dict(source_card)
-            translated = summaries.get((name, card.get("in_sort"), card.get("out_sort")))
+            translated = summaries.get((source_name(name), card.get("in_sort"), card.get("out_sort")))
             if translated:
                 card["summary"] = translated[:220]
+            if label := alias_text(name):
+                card["alias_note"] = label
             edge = _graph_edge_for_variant(name, card.get("in_sort"), card.get("out_sort"))
             # ★2026-11-13(報告 5): executable は「Python の関数として呼べるか」で、MCP で走るかと食い違っていた
             #   (true のカードの op を pipeline に渡すと not_executable_in_mcp)。executable = MCP で走るか、
@@ -2757,6 +2784,8 @@ def _format(res: dict) -> str:
             lines.append("    " + (s if len(s) <= 160 else s[:157] + "..."))
         if o.get("same_as"):
             lines.append("    " + labels["same"] + ", ".join(o["same_as"]))
+        if o.get("alias_note"):
+            lines.append("    " + o["alias_note"])
         if o["note"]:
             lines.append("    note: " + o["note"])
         for speed in o.get("speed_conditions") or ():

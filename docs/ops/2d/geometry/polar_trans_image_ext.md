@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # polar_trans_image_ext — 2D `geometry` op
 
+- 2.0.0 では `polar_trans_image_ext` の処理が名前どおりになります。 現在の結果を得るには `polar_trans_image` を使ってください。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "polar_trans_image_ext", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `polar_trans_image_ext`(意味・パラメータは HALCON リファレンスが参考になる)

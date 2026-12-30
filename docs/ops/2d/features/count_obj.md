@@ -14,6 +14,10 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # count_obj — 2D `features` op
 
+- `count_obj` の互換別名は `blob_count`。
+- 2.0.0 では `connect_and_holes` の処理が名前どおりになります。 現在の結果を得るには `count_obj` を使ってください。
+- `count_obj` の互換別名は `cv_cc_count`。
+
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "count_obj", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `count_obj`(意味・パラメータは HALCON リファレンスが参考になる)

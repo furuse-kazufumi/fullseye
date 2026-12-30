@@ -14,6 +14,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # mean_sp — 2D `rank` op
 
+- `percentile_midpoint` の互換別名は `mean_sp`。
+- 2.0.0 では `trimmed_mean` の処理が名前どおりになります。 現在の結果を得るには `percentile_midpoint` を使ってください。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "mean_sp", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `mean_sp`(意味・パラメータは HALCON リファレンスが参考になる)

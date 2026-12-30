@@ -19,11 +19,14 @@ class Upgrade:
     """旧名から残す名への一段。 / One step from an old name to its successor."""
 
     old: str
-    keep: str
+    keep: str | None
     same_answer: bool
     arguments: str
     since: str
     status: str
+    source: str | None = None
+    future: bool = False
+    rewrite: bool = True
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,18 @@ class Route:
     def swap(self):
         return sum(row.arguments == "swap_ab" for row in self.steps) % 2 == 1
 
+    @property
+    def rewriteable(self):
+        return self.same_answer and all(row.rewrite for row in self.steps)
+
+    @property
+    def future(self):
+        return self.steps[0].future
+
+
+def _identifier(name):
+    return isinstance(name, str) and re.fullmatch(r"[a-z][a-z_0-9]*", name) and not keyword.iskeyword(name)
+
 
 def load(path):
     """提案を検証し、承認済み経路を構築する。 / Validate proposals and build approved routes."""
@@ -57,12 +72,15 @@ def load(path):
         raise ValueError("Expected a list of operator-name upgrades")
     rows = {}
     for item in raw:
-        if not isinstance(item, dict) or item.keys() != Upgrade.__dataclass_fields__.keys():
+        if (not isinstance(item, dict) or not {"old", "keep", "same_answer", "arguments", "since", "status"} <= item.keys()
+                or item.keys() - Upgrade.__dataclass_fields__.keys()):
             raise ValueError("Invalid operator-name upgrade fields")
         row = Upgrade(**item)
-        if (not all(isinstance(name, str) and re.fullmatch(r"[a-z][a-z_0-9]*", name)
-                    and not keyword.iskeyword(name) for name in (row.old, row.keep))
+        if (not _identifier(row.old) or not (_identifier(row.keep) or (row.keep is None and row.future))
                 or row.old in rows or type(row.same_answer) is not bool
+                or type(row.future) is not bool or type(row.rewrite) is not bool
+                or (row.source is not None and (row.source != row.old or not row.same_answer))
+                or (row.keep is None and row.same_answer)
                 or row.arguments not in ("identity", "swap_ab")
                 or row.status not in ("proposed", "approved")
                 or not isinstance(row.since, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", row.since)):
@@ -91,21 +109,61 @@ def routes():
     return load(Path(__file__).with_name("data") / "OP_NAME_UPGRADES.json")[1]
 
 
+@lru_cache(maxsize=4)
+def _discovery_maps(get_routes):
+    sources, spellings = {}, {}
+    for old, route in get_routes().items():
+        if route.steps[0].source:
+            sources[route.keep] = old
+        if route.same_answer and not route.future:
+            spellings.setdefault(route.keep, []).append(old)
+    return sources, spellings
+
+
+def source_name(name):
+    """新しい公開名の登録元。 / Registered implementation behind a new public name."""
+    return _discovery_maps(routes)[0].get(name, name)
+
+
 def canonical(name):
     """検索用の残す名。 / Preferred name for discovery."""
     route = routes().get(name) if isinstance(name, str) else None
-    return route.keep if route else name
+    return route.keep if route and route.same_answer and not route.future else name
 
 
 def visible(name):
     """同じ答えの旧名を一覧から除く。 / Suppress equivalent legacy names in listings."""
-    route = routes().get(name)
-    return route is None or not route.same_answer
+    return canonical(name) == name
+
+
+def discovery_rows(rows, key="name"):
+    """登録名を変更せず公開一覧を作る。 / Project public names without editing registry records."""
+    for row in rows:
+        name = row[key]
+        if row.get("dim", row.get("d", "2d")) != "2d" or row.get("tier", "registry") in ("ledger", "z_algo"):
+            yield row
+            continue
+        if visible(name):
+            yield row
+        route = routes().get(name)
+        if route and route.steps[0].source:
+            yield {**row, key: route.keep}
+
+
+def aliases_for(name):
+    """現在の互換名。 / Current compatibility spellings."""
+    return _discovery_maps(routes)[1].get(name, ())
 
 
 def names_for(name):
     """検索語に旧名を含める。 / Include legacy spellings in the searchable names."""
-    return " ".join((name, *(old for old, route in routes().items() if route.keep == name)))
+    return " ".join((name, *aliases_for(name)))
+
+
+def alias_text(name):
+    """検索結果に表示する別名。 / Alias label for search results."""
+    aliases = aliases_for(name)
+    return "also known as " + ", ".join(aliases) if aliases else ""
 
 
 _WARNED = set()
@@ -115,25 +173,34 @@ _LOCK = Lock()
 def notice(name):
     """旧名の初回利用を知らせる。 / Notify on the first use of each old name."""
     route = routes().get(name) if isinstance(name, str) else None
-    if route is None:
+    if route is None or (route.same_answer and not route.future):
         return
     with _LOCK:
         if name in _WARNED:
             return
         _WARNED.add(name)
-    text = ("Update the argument order." if route.swap else "Update the operator name.") if route.same_answer else (
-        "The replacement changes results. Review the call manually.")
-    warnings.warn(f"Fullseye operator {name!r} has a preferred name {route.keep!r} "
-                  f"since {route.steps[0].since}. {text}", FutureWarning, stacklevel=3)
+    if route.future:
+        recovery = (f"Use {route.keep!r} to keep today's result." if route.rewriteable else
+                    "There is no verified name that keeps today's result.")
+        text = f"Fullseye operator {name!r} will follow its name in 2.0.0. {recovery}"
+    else:
+        text = f"Fullseye operator {name!r} has a preferred name {route.keep!r}. The replacement changes results."
+    warnings.warn(text, FutureWarning, stacklevel=3)
 
 
 def install_facade(namespace):
     """旧実装を保ち、足りない互換入口は表から作る。 / Preserve old implementations and synthesize missing aliases."""
     for old, route in routes().items():
         original = namespace.get(old)
-        target = namespace.get(route.keep)
+        target = namespace.get(route.keep) or namespace.get(source_name(route.keep))
+        if not callable(target) and not (original and route.future and route.keep is None):
+            # 画像演算子は元から fs.op 側。 / Image operators already live under fs.op.
+            continue
         if not callable(target):
-            raise ValueError(f"Operator-name upgrade {old!r} has no Fullseye callable {route.keep!r}")
+            if route.future and route.keep is None:
+                target = original
+            else:
+                raise ValueError(f"Operator-name upgrade {old!r} has no Fullseye callable {route.keep!r}")
         if original is not None and (old not in namespace["__all__"] or not callable(original)):
             raise ValueError(f"Operator-name upgrade {old!r} collides with a non-operator attribute")
         if original is None and not route.same_answer:
@@ -167,7 +234,8 @@ def _compat(old, fn, swap):
 
 def note_rows(name):
     """ヘルプに載せる移行経路。 / Migration paths to show in operator help."""
-    return [(old, route) for old, route in routes().items() if name in (old, route.keep)]
+    return [(old, route) for old, route in routes().items()
+            if name in (old, route.keep) or source_name(route.keep) == name]
 
 
 _NOTES = {
@@ -184,6 +252,32 @@ _NOTES = {
 def notes(name, lang="en", *, mark="`"):
     """指定言語で移行案内を作る。 / Render migration notes in the requested help language."""
     heading, swap, review = _NOTES.get(lang, _NOTES["en"])
-    return [heading.format(old=f"{mark}{old}{mark}", keep=f"{mark}{route.keep}{mark}", since=route.steps[0].since)
-            + (f" {review}" if not route.same_answer else f" {swap}" if route.swap else "")
-            for old, route in note_rows(name)]
+    alias, future, recovery, missing = _POLICY.get(lang, _POLICY["en"])
+    result = []
+    for old, route in note_rows(name):
+        before, keep = f"{mark}{old}{mark}", f"{mark}{route.keep}{mark}"
+        if route.future:
+            result.append(future.format(old=before) + " " + (recovery.format(keep=keep) if route.rewriteable else missing))
+        elif route.same_answer:
+            result.append(alias.format(old=before, keep=keep) + (f" {swap}" if route.swap else ""))
+        else:
+            result.append(heading.format(old=before, keep=keep, since=route.steps[0].since) + f" {review}")
+    return result
+
+
+_POLICY = {
+    "en": ("{keep}, also known as {old}.", "{old} will follow its name in 2.0.0.",
+           "Use {keep} to keep today's result.", "There is no verified name that keeps today's result."),
+    "ja": ("{keep} の互換別名は {old}。", "2.0.0 では {old} の処理が名前どおりになります。",
+           "現在の結果を得るには {keep} を使ってください。", "現在の結果を保つ確認済みの別名はありません。"),
+    "zh": ("{keep} 的兼容别名是 {old}。", "{old} 在 2.0.0 中将按其名称执行。",
+           "使用 {keep} 保留当前结果。", "没有已验证的名称可保留当前结果。"),
+    "tw": ("{keep} 的相容別名是 {old}。", "{old} 在 2.0.0 中將按其名稱執行。",
+           "使用 {keep} 保留目前結果。", "沒有已驗證的名稱可保留目前結果。"),
+    "ko": ("{keep}의 호환 별칭은 {old}입니다.", "{old}은 2.0.0에서 이름에 맞게 동작합니다.",
+           "현재 결과를 유지하려면 {keep}을 사용하세요.", "현재 결과를 유지하는 검증된 이름이 없습니다."),
+    "de": ("{keep}, auch bekannt als {old}.", "{old} folgt ab 2.0.0 seinem Namen.",
+           "Für das bisherige Ergebnis verwenden Sie {keep}.", "Für das bisherige Ergebnis gibt es keinen bestätigten Namen."),
+    "hi": ("{keep} का संगत उपनाम {old} है।", "{old} का व्यवहार 2.0.0 में उसके नाम के अनुरूप होगा।",
+           "मौजूदा नतीजा बनाए रखने के लिए {keep} का उपयोग करें।", "मौजूदा नतीजा बनाए रखने वाला कोई सत्यापित नाम नहीं है।"),
+}

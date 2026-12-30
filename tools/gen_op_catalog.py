@@ -483,11 +483,11 @@ def _families_section(lang: str = "ja", missing: list | None = None) -> list[str
     """
     sys.path.insert(0, os.path.join(_REPO, "tools"))
     import opdocs as OD
-    from fullseye._name_upgrades import notes, visible
+    from fullseye._name_upgrades import discovery_rows, notes, source_name
 
     T = (lambda s: _t(s, lang))
     missing = [] if missing is None else missing
-    recs = [r for r in OD._records()[0] if visible(r["name"])]
+    recs = list(discovery_rows(OD._records()[0]))
     if not recs:
         raise RuntimeError("opdocs._records() が 0 件 —— 空のカタログを書かない(fail-closed)")
     by_dim: dict[str, dict[str, list]] = {}
@@ -516,7 +516,7 @@ def _families_section(lang: str = "ja", missing: list | None = None) -> list[str
                 if lang == "ja":
                     summ = (OD.summary_and_rest(r.get("doc"))[0] or "").strip()
                 else:
-                    summ, ok = OD.op_summary(r, lang)
+                    summ, ok = OD.op_summary(dict(r, name=source_name(r["name"])), lang)
                     summ = (summ or "").strip()
                     if summ and not ok:
                         missing.append("op_summary.json:%s/%s" % (r["dim"], r["name"]))
@@ -525,7 +525,7 @@ def _families_section(lang: str = "ja", missing: list | None = None) -> list[str
                 ex = _ex_link(r.get("examples"), lang) if dim in ("2d", "3d") else (
                     _ex_link(r.get("examples"), lang) if r.get("examples") else "")
                 gpu = " GPU: " + _gpu_text(r.get("gpu_status", "なし"), lang)
-                migration = " ".join(notes(r["name"], lang))
+                migration = " ".join(notes(r["name"], lang)) if dim == "2d" else ""
                 out.append(f"- `{r['name']}`{hal} {io_}{gpu}" + (f" — {summ}" if summ else "") + ex
                            + (f" {migration}" if migration else ""))
             out.append("")

@@ -2703,10 +2703,9 @@ HALCON では前者が 5 値(M11, M20, M02, Ia, Ib)、後者が 3 値を返す**
 「寸法量を正規化するか、HALCON の画素値に合わせるか」の選択がそのまま効く。
 
 **1.2.0 の決定と実装**: 1 スカラーの量は増やさず、
-`moments_region_2nd_invar` を `moments_region_2nd` の**非推奨別名**にした。
-両方の公開名と台帳の 2 エントリは残すため op 数は変わらない。別名を呼ぶと
-`DeprecationWarning` が出て、同じ実装を呼ぶ。2.0 で別名を削除する予定である。
-strict xfail だった重複名の試験は、別名の同値性と警告の回帰試験へ置き換えた
+`moments_region_2nd_invar` を `moments_region_2nd` の別名にした。
+両方の登録と保存名を維持する。互換別名は同じ実装を呼び、2.0 以降も警告なしで使える。
+別名の同値性と警告なしの動作を回帰試験で確認する
 (`tests/test_known_issues_fixes.py`)。
 
 HALCON の複数成分を `match` として返すかどうかは別の API 拡張の判断であり、この

@@ -2,7 +2,7 @@
   "basis": "Fullseye 1.4.0 at bc6ed2c888 and the Fullseye 2.0.0 release inventory",
   "target": "2.0.0",
   "notice_policy": "warn_in is the target release on the 1.4 line. A 1.4.0 row records a notice already present at the pin. Planned notices require an observed difference and a tested migration. Every undated row gives its reason in notice.",
-  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way.",
+  "announced_policy": "Only changes announced on the 1.4 line enter 2.0.0. upgrade_check: fullseye upgrade-check finds the use and gives the replacement, and CHANGELOG.md and docs/UPGRADE_2_0.md list it. needs_replacement: the checker finds the use, but the replacement does not exist yet, so the change stays out until it does. additive: calls that work today stay as they are. needs_another_way: neither a warning nor the checker shows it yet, so it stays out of 2.0.0 until it is announced in another way. runtime_notice: affected operators announce their future behavior on first use. A null replacement marks a case without a verified preserving name.",
   "changes": [
     {
       "id": "viewer_protocol",
@@ -181,7 +181,7 @@
       "affected": "Direct calls, search/Studio/MCP, C callers and saved operator-name references",
       "replacement": "Use the approved canonical entry for the specific operator once the public map is published.",
       "warn_in": "1.4.2",
-      "notice": "Planned only for an actual removal or a name whose meaning changes. Retained aliases follow the later notice policy.",
+      "notice": "Names with future behavior changes receive individual notices. Equivalent aliases remain available.",
       "announced": "needs_another_way"
     },
     {
@@ -326,38 +326,38 @@
     },
     {
       "id": "algo_aliases",
-      "item": "Retire `algo.graph_components` and `algo.convex_hull`",
-      "change": "Remove the two deprecated algo aliases after checking generated C aliases.",
+      "item": "Permanent algo aliases",
+      "change": "Keep the old algo names as permanent aliases.",
       "affected": "Python callers of the old algo names and consumers of any emitted aliases",
       "replacement": "Use algo.graph_component_count(...) and algo.convex_hull_2d(...).",
       "warn_in": "1.4.0",
-      "notice": "The existing Python notices identify the successor calls. Verify C emission separately.",
+      "notice": "The compatibility aliases are silent. The checker lists the preferred spellings.",
       "announced": "upgrade_check"
     },
     {
       "id": "region_moments_alias",
-      "item": "Remove `moments_region_2nd_invar`",
-      "change": "Remove the old moments alias while preserving its stored genome slot and rewriting saved references.",
+      "item": "Permanent moments alias",
+      "change": "Keep the old moments name as a permanent alias with its existing genome slot.",
       "affected": "Calls and stored pipelines resolving moments_region_2nd_invar, including accelerated dispatch",
       "replacement": "Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available.",
       "warn_in": "1.4.2",
-      "notice": "Extend the Python notice already present in 1.4.0 to accelerated callers and the saved-name migration.",
+      "notice": "The alias is silent. The checker lists the preferred spelling.",
       "announced": "upgrade_check"
     },
     {
       "id": "consolidation_memo_0012",
       "item": "Memo 0012 morphology, stack and intensity consolidation",
-      "change": "Register the shared morphology, stack and intensity calls and retire individually approved old names with proven mappings.",
+      "change": "Register shared morphology, stack and intensity calls and retain compatible old names.",
       "affected": "Users and saved workflows of the approved older morphology, stack or intensity operators",
       "replacement": "Planned binary_morphology, gray_morphology, structuring_element, flip_region, scale_linear, rescale_range and stretch_percentile. Use mean_n, deviation_n, rank_n or min_max_gray_n for verified stack pairs.",
       "warn_in": "1.4.2",
-      "notice": "Planned per approved retirement with a pairwise result check.",
+      "notice": "Compare results pairwise before consolidating discovery names.",
       "announced": "needs_another_way"
     },
     {
       "id": "region_warp_polar",
       "item": "Region warp/polar replacements and old-name choices",
-      "change": "Add warp_region and polar_region_to_cartesian. Assess affine_trans_region and zoom_region for parity before retirement. Retain projective_trans_region and polar_trans_region_inv per the later decision.",
+      "change": "Add warp_region and polar_region_to_cartesian. Compare the existing operators with the new calls and retain the old names.",
       "affected": "Region geometry and polar callers, especially interpolation-sensitive programs",
       "replacement": "Planned warp_region(...) or polar_region_to_cartesian(...) with the verified interpolation and coordinate mapping.",
       "warn_in": "1.4.2",
@@ -553,6 +553,436 @@
       "warn_in": null,
       "notice": "Undated pending approval and evidence of a changed result. Schedule a prior 1.4 notice for each approved change.",
       "announced": "needs_another_way"
+    },
+    {
+      "id": "operator_name_connect_and_holes",
+      "item": "connect_and_holes semantics",
+      "change": "Make connect_and_holes follow its name.",
+      "affected": "Calls using connect_and_holes",
+      "replacement": "count_obj",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_eliminate_min_max",
+      "item": "eliminate_min_max semantics",
+      "change": "Make eliminate_min_max follow its name.",
+      "affected": "Calls using eliminate_min_max",
+      "replacement": "median_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_median_separate",
+      "item": "median_separate semantics",
+      "change": "Make median_separate follow its name.",
+      "affected": "Calls using median_separate",
+      "replacement": "median_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_median_weighted",
+      "item": "median_weighted semantics",
+      "change": "Make median_weighted follow its name.",
+      "affected": "Calls using median_weighted",
+      "replacement": "median_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_get_region_contour",
+      "item": "get_region_contour semantics",
+      "change": "Make get_region_contour follow its name.",
+      "affected": "Calls using get_region_contour",
+      "replacement": "boundary",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_guided_filter",
+      "item": "guided_filter semantics",
+      "change": "Make guided_filter follow its name.",
+      "affected": "Calls using guided_filter",
+      "replacement": "bilateral_filter",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_erosion_golay",
+      "item": "erosion_golay semantics",
+      "change": "Make erosion_golay follow its name.",
+      "affected": "Calls using erosion_golay",
+      "replacement": "erosion_circle",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_select_shape_std",
+      "item": "select_shape_std semantics",
+      "change": "Make select_shape_std follow its name.",
+      "affected": "Calls using select_shape_std",
+      "replacement": "select_largest",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_bit_not",
+      "item": "bit_not semantics",
+      "change": "Make bit_not follow its name.",
+      "affected": "Calls using bit_not",
+      "replacement": "invert_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_opening_golay",
+      "item": "opening_golay semantics",
+      "change": "Make opening_golay follow its name.",
+      "affected": "Calls using opening_golay",
+      "replacement": "opening_circle",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_get_region_convex",
+      "item": "get_region_convex semantics",
+      "change": "Make get_region_convex follow its name.",
+      "affected": "Calls using get_region_convex",
+      "replacement": "convex_fill_mask",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_shape_trans",
+      "item": "shape_trans semantics",
+      "change": "Make shape_trans follow its name.",
+      "affected": "Calls using shape_trans",
+      "replacement": "convex_fill_mask",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_closing_golay",
+      "item": "closing_golay semantics",
+      "change": "Make closing_golay follow its name.",
+      "affected": "Calls using closing_golay",
+      "replacement": "closing_circle",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_simulate_defocus",
+      "item": "simulate_defocus semantics",
+      "change": "Make simulate_defocus follow its name.",
+      "affected": "Calls using simulate_defocus",
+      "replacement": "mean_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_fft_generic",
+      "item": "fft_generic semantics",
+      "change": "Make fft_generic follow its name.",
+      "affected": "Calls using fft_generic",
+      "replacement": "fft_log_magnitude",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_fft_image",
+      "item": "fft_image semantics",
+      "change": "Make fft_image follow its name.",
+      "affected": "Calls using fft_image",
+      "replacement": "fft_log_magnitude",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_power_byte",
+      "item": "power_byte semantics",
+      "change": "Make power_byte follow its name.",
+      "affected": "Calls using power_byte",
+      "replacement": "fft_log_magnitude",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_power_ln",
+      "item": "power_ln semantics",
+      "change": "Make power_ln follow its name.",
+      "affected": "Calls using power_ln",
+      "replacement": "fft_log_magnitude",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_phase_deg",
+      "item": "phase_deg semantics",
+      "change": "Make phase_deg follow its name.",
+      "affected": "Calls using phase_deg",
+      "replacement": "fft_phase_display",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_phase_rad",
+      "item": "phase_rad semantics",
+      "change": "Make phase_rad follow its name.",
+      "affected": "Calls using phase_rad",
+      "replacement": "fft_phase_display",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_dilation_golay",
+      "item": "dilation_golay semantics",
+      "change": "Make dilation_golay follow its name.",
+      "affected": "Calls using dilation_golay",
+      "replacement": "dilation_circle",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_nonmax_suppression_amp",
+      "item": "nonmax_suppression_amp semantics",
+      "change": "Make nonmax_suppression_amp follow its name.",
+      "affected": "Calls using nonmax_suppression_amp",
+      "replacement": "local_max",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_dual_rank",
+      "item": "dual_rank semantics",
+      "change": "Make dual_rank follow its name.",
+      "affected": "Calls using dual_rank",
+      "replacement": "rank_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_rank_rect",
+      "item": "rank_rect semantics",
+      "change": "Make rank_rect follow its name.",
+      "affected": "Calls using rank_rect",
+      "replacement": "rank_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_watersheds_threshold",
+      "item": "watersheds_threshold semantics",
+      "change": "Make watersheds_threshold follow its name.",
+      "affected": "Calls using watersheds_threshold",
+      "replacement": "watersheds",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_dots_image",
+      "item": "dots_image semantics",
+      "change": "Make dots_image follow its name.",
+      "affected": "Calls using dots_image",
+      "replacement": "laplace_of_gauss",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_regiongrowing_mean",
+      "item": "regiongrowing_mean semantics",
+      "change": "Make regiongrowing_mean follow its name.",
+      "affected": "Calls using regiongrowing_mean",
+      "replacement": "regiongrowing",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_thinning_golay",
+      "item": "thinning_golay semantics",
+      "change": "Make thinning_golay follow its name.",
+      "affected": "Calls using thinning_golay",
+      "replacement": "thinning",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_thinning_seq",
+      "item": "thinning_seq semantics",
+      "change": "Make thinning_seq follow its name.",
+      "affected": "Calls using thinning_seq",
+      "replacement": "thinning",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_affine_trans_image_size",
+      "item": "affine_trans_image_size semantics",
+      "change": "Make affine_trans_image_size follow its name.",
+      "affected": "Calls using affine_trans_image_size",
+      "replacement": "affine_trans_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_coherence_enhancing_diff",
+      "item": "coherence_enhancing_diff semantics",
+      "change": "Make coherence_enhancing_diff follow its name.",
+      "affected": "Calls using coherence_enhancing_diff",
+      "replacement": "anisotropic_diffusion",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_projective_trans_image_size",
+      "item": "projective_trans_image_size semantics",
+      "change": "Make projective_trans_image_size follow its name.",
+      "affected": "Calls using projective_trans_image_size",
+      "replacement": "projective_trans_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_rgb3_to_gray",
+      "item": "rgb3_to_gray semantics",
+      "change": "Make rgb3_to_gray follow its name.",
+      "affected": "Calls using rgb3_to_gray",
+      "replacement": "rgb1_to_gray",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_lines_facet",
+      "item": "lines_facet semantics",
+      "change": "Make lines_facet follow its name.",
+      "affected": "Calls using lines_facet",
+      "replacement": "lines_gauss",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_gen_gabor",
+      "item": "gen_gabor semantics",
+      "change": "Make gen_gabor follow its name.",
+      "affected": "Calls using gen_gabor",
+      "replacement": "gabor",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_polar_trans_image_ext",
+      "item": "polar_trans_image_ext semantics",
+      "change": "Make polar_trans_image_ext follow its name.",
+      "affected": "Calls using polar_trans_image_ext",
+      "replacement": "polar_trans_image",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_add_noise_distribution",
+      "item": "add_noise_distribution semantics",
+      "change": "Make add_noise_distribution follow its name.",
+      "affected": "Calls using add_noise_distribution",
+      "replacement": "add_gaussian_noise",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_power_real",
+      "item": "power_real semantics",
+      "change": "Make power_real follow its name.",
+      "affected": "Calls using power_real",
+      "replacement": "fft_real_magnitude",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_rft_generic",
+      "item": "rft_generic semantics",
+      "change": "Make rft_generic follow its name.",
+      "affected": "Calls using rft_generic",
+      "replacement": "fft_real_magnitude",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_texture_laws",
+      "item": "texture_laws semantics",
+      "change": "Make texture_laws follow its name.",
+      "affected": "Calls using texture_laws",
+      "replacement": null,
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_trimmed_mean",
+      "item": "trimmed_mean semantics",
+      "change": "Make trimmed_mean follow its name.",
+      "affected": "Calls using trimmed_mean",
+      "replacement": "percentile_midpoint",
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_select_shape_xld",
+      "item": "select_shape_xld semantics",
+      "change": "Make select_shape_xld follow its name.",
+      "affected": "Calls using select_shape_xld",
+      "replacement": null,
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
+    },
+    {
+      "id": "operator_name_mean_curvature_flow",
+      "item": "mean_curvature_flow semantics",
+      "change": "Make mean_curvature_flow follow its name.",
+      "affected": "Calls using mean_curvature_flow",
+      "replacement": null,
+      "warn_in": "1.4.4",
+      "notice": "FutureWarning on first use in each process.",
+      "announced": "runtime_notice"
     }
   ]
 }

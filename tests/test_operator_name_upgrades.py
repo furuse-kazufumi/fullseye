@@ -199,7 +199,7 @@ def test_preview_write_backup_and_notice(tmp_path, capsys, table):
         np.testing.assert_array_equal(fs.run_pipeline(x, ["old_chain"], on_error="raise"), x)
         np.testing.assert_array_equal(fs.apply(x, "threshold", a=0.1, b=0.8, on_error="raise"),
                                       fs.threshold(x, a=0.1, b=0.8))
-    assert sum("old_chain" in str(w.message) for w in seen) == 1
+    assert all("old_chain" not in str(w.message) for w in seen)
     assert sum("replacement changes results" in str(w.message) for w in seen) == 1
     assert all(w.category is FutureWarning for w in seen)
 
@@ -255,15 +255,77 @@ def test_shipped_table_gate():
         return
     from tools import opdocs
 
-    current = fs.list_ops(include_ledger=True)
+    current = {row["name"] for row in fs.list_ops()}
     for old, route in approved.items():
-        assert callable(getattr(fs, old)) and callable(getattr(fs, route.keep))
-        keep = [row for row in current if row["name"] == route.keep]
-        assert keep and keep[0] in fs.list_ops(search=old, include_ledger=True)
-        assert any(row["name"] == route.keep for row in fs.search_ops(old, k=5)["ops"])
-        assert (old in {row["name"] for row in current}) is not route.same_answer
-        assert all(names.notes(route.keep, lang) and lang in names._NOTES for lang in opdocs.LANGS)
-        program = f"import fullseye as fs\nfs.{old}(x)\n".encode()
+        assert callable(getattr(fs.op, old))
+        shown = names.canonical(old)
+        assert shown in current
+        assert (old in current) == names.visible(old)
+        assert any(row["name"] == shown for row in fs.list_ops(search=old))
+        hit = fs.search_ops(old, k=1)["ops"][0]
+        assert hit["name"] == shown, (old, hit)
+        if not names.visible(old):
+            assert "also known as" in hit["alias_note"] and old in hit["alias_note"]
+        if route.keep:
+            assert callable(getattr(fs.op, route.keep))
+        assert all(names.notes(old, lang) and lang in names._POLICY for lang in opdocs.LANGS)
+        program = f"import fullseye as fs\nfs.op.{old}(x)\n".encode()
         changed, review = upgrade.rewrite(program, ".py", approved)
-        assert (changed != program) is route.same_answer
-        assert bool(review) is not route.same_answer
+        assert (changed != program) is route.rewriteable
+        assert bool(review) is not route.rewriteable
+
+
+def test_shipped_alias_and_behavior_notices(monkeypatch):
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.opsearch import op_cards
+    from studio_search import search_grouped
+
+    monkeypatch.setattr(names, "_WARNED", set())
+    x = np.random.default_rng(31).random((12, 19))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        for old in ("binary_threshold", "auto_threshold", "bin_threshold"):
+            np.testing.assert_array_equal(fs.op.otsu(x), fs.op.__getattr__(old)(x))
+        for old, keep in (("guided_filter", "bilateral_filter"), ("phase_deg", "fft_phase_display"),
+                          ("coherence_enhancing_diff", "anisotropic_diffusion")):
+            expected = fs.apply(x, keep, a=.2, b=.7, on_error="raise")
+            np.testing.assert_array_equal(expected, fs.apply(x, old, a=.2, b=.7, on_error="raise"))
+            np.testing.assert_array_equal(expected, fs.run_pipeline(x, [(old, .2, .7)], on_error="raise"))
+        fs.op.texture_laws(x)
+        fs.op.texture_laws(x)
+    messages = [str(w.message) for w in caught if w.category is FutureWarning]
+    assert len(messages) == 4
+    for old, keep in (("guided_filter", "bilateral_filter"), ("phase_deg", "fft_phase_display"),
+                      ("coherence_enhancing_diff", "anisotropic_diffusion")):
+        assert sum(old in msg and keep in msg and "2.0.0" in msg for msg in messages) == 1
+    assert sum("texture_laws" in msg and "no verified name" in msg for msg in messages) == 1
+
+    cat = Catalog.load()
+    hit = cat.search("binary_threshold", limit=1)["ops"][0]
+    assert hit["name"] == "otsu" and "also known as" in hit["alias_note"]
+    assert "fullseye.apply" in fs.search_ops("fast_threshold", k=1)["ops"][0]["next_call"]
+    assert op_cards(["band_threshold"])["cards"][0]["name"] == "band_threshold"
+    assert fs.search_ops("fill_holes", k=1, dim="3d")["ops"][0]["name"] == "fill_holes"
+    groups = search_grouped("binary_threshold", current_sort="image", k=1, lang="en")
+    hit = groups["applicable"][0]
+    assert hit["name"] == "otsu" and "also known as" in hit["alias_note"]
+
+
+def test_new_preferred_name_runs_in_mcp(tmp_path):
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import call_tool
+
+    picture = np.linspace(0, 1, 120).reshape(10, 12)
+    expected = fs.op.fast_threshold(picture)
+    store = HandleStore(roots=[str(tmp_path)], thumb_dir=str(tmp_path / "thumbs"))
+    handle = store.put(picture, data_kind="image", provenance=[])["handle"]
+    catalog = Catalog.load()
+    for tool, args in (
+        ("fullseye_apply", {"op": "band_threshold"}),
+        ("fullseye_pipeline", {"stages": [{"op": "band_threshold"}]}),
+    ):
+        result = call_tool(tool, dict(args, handle=handle, vision="none"), catalog, store)
+        assert not result["isError"], result["content"][0]["text"]
+        _, out = store.get(result["structuredContent"]["handle"])
+        np.testing.assert_array_equal(out, expected)

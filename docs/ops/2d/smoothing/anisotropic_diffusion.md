@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # anisotropic_diffusion — 2D `smoothing` op
 
+- 2.0.0 では `coherence_enhancing_diff` の処理が名前どおりになります。 現在の結果を得るには `anisotropic_diffusion` を使ってください。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "anisotropic_diffusion", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `anisotropic_diffusion`(意味・パラメータは HALCON リファレンスが参考になる)

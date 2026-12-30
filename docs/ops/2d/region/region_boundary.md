@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # region_boundary — 2D `region` op
 
+- `boundary` の互換別名は `region_boundary`。
+
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "region_boundary", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `boundary`(意味・パラメータは HALCON リファレンスが参考になる)

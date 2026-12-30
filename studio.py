@@ -7473,11 +7473,13 @@ def op_help_html(name, lang="en", meta=None, dim="2d"):
     three hand-authored pages (gaussian / otsu / sobel_mag) are English. Those three are
     deliberately left without language siblings so that picking a language never swaps a
     rich page (they carry runnable `sample:` pipelines) for a thinner generated one."""
-    from fullseye._name_upgrades import canonical, notes, visible
+    from fullseye._name_upgrades import canonical, notes, source_name
 
-    if not visible(name):
+    if dim == "2d":
         name = canonical(name)
-    body = _op_help_html(name, lang, meta, dim)
+    body = _op_help_html(source_name(name) if dim == "2d" else name, lang, meta, dim)
+    if dim != "2d":
+        return body
     if not (migrations := notes(name, lang, mark="")):
         return body
     from html import escape
@@ -9640,6 +9642,8 @@ def build_window(model=None, start_mode="pipeline"):
             label_ = label_[:63] + "…"
         text_ = row["name"] + ("  —  " + label_ if label_ and label_ != row["name"] else "")
         text_ += "\n" + tr("in: %s → out: %s") % (row.get("in_sort") or "?", row.get("out_sort") or "?")
+        if row.get("alias_note"):
+            text_ += "\n" + row["alias_note"]
         if needs_pre and row.get("bridge"):
             text_ += "\n" + tr("first: %s") % " → ".join(list(row["bridge"]) + [row["name"]])
         it = QtWidgets.QListWidgetItem(text_); it.setData(QtCore.Qt.UserRole, row["name"])

@@ -28,8 +28,17 @@ It can also read literal stages passed to `fullseye.run_pipeline` and the
 `keep`, `same_answer`, `arguments`, `since`, and `status`. Use `proposed` until
 the name and result parity are confirmed. `approved` activates compatibility,
 discovery and migration help. Chains must end at a current operator and may
-only pass through approved rows. A result-changing row retains the old
-implementation and requires manual review.
+only pass through approved rows. Equivalent names are permanent, silent aliases.
+Existing registered names keep their execution paths and saved identifiers.
+Set `source` on the row providing the implementation when the preferred name
+is new. Use `rewrite: false` when equivalence depends on the input or execution
+route, since the source rewriter cannot check those conditions.
+
+A `future` row announces an operator whose behavior will follow its name in
+2.0.0. It has its own discovery entry and uses its current implementation in the
+1.4 series. The first call in each process emits a notice. When no verified
+preserving name is available, use `keep: null` and leave the call for manual
+review. Every shipped notice has an entry in [the 2.0.0 ledger](changes_2_0.json).
 
 `arguments` accepts `identity` or `swap_ab`. The latter exchanges the normalized
 pipeline knobs `a` and `b`. For a direct facade call it requires the signature
@@ -41,5 +50,10 @@ and run the name-upgrade gate.
 正本は `fullseye/data/OP_NAME_UPGRADES.json` です。各行には旧名、残す名、結果の
 同一性、引数変換、適用開始版、状態を記載します。採否の確定までは `proposed`、
 利用者向けの互換入口と案内を有効にするには `approved` を使います。連鎖には承認
-済みの行だけを使い、現役の演算子名で終えてください。結果が変わる場合は旧実装を
-維持し、移行は手動で確認してください。`swap_ab` はつまみを交換します。
+済みの行だけを使います。同じ結果の互換別名は恒久的に使え、警告は出ません。
+登録済みの名前での実行経路と保存 ID は維持します。新しい推奨名を追加する場合は、
+実装元の行に `source` を設定します。入力や実行経路に依存する行では
+`rewrite: false` を使います。`future` は名前どおりの処理に変わる 2.0.0 の予告です。
+1.4 系では現在の処理を維持し、プロセス内の初回呼び出しで予告します。現在の結果を
+保つ別名が確認できない場合は `keep: null` とし、手動で確認します。
+`swap_ab` はつまみを交換します。

@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # sk_entropy — 2D `texture` op
 
+- `entropy_image` の互換別名は `sk_entropy`。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "sk_entropy", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `entropy_image`(意味・パラメータは HALCON リファレンスが参考になる)

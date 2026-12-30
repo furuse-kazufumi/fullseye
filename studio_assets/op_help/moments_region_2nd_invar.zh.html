@@ -1,5 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">moments_region_2nd_invar — 2D <code style="color:#22d3bf">features</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">moments_region_2nd</code> 的兼容别名是 <code style="color:#22d3bf">moments_region_2nd_invar</code>。</p>
 <p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>调用</b>:<code style="color:#22d3bf">fullseye.apply(img, &quot;moments_region_2nd_invar&quot;, a=0.5, b=0.5)</code>(2-D 的模型是一张图 + 两个标量旋钮 <code style="color:#22d3bf">a,b∈[0,1]</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 对应</b>:<code style="color:#22d3bf">moments_region_2nd_invar</code>(其含义与参数可参考 HALCON 手册)</p>
@@ -11,7 +12,7 @@
 <p><b>阶段</b>(前置算子 → 本算子，从左到右):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/moments_region_2nd_invar.chain.jpg">moments_region_2nd_invar: 处理阶段</a> <span style="color:#8b91a0;font-size:11px">(文档网站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>已弃用的兼容别名。它直接调用 <code style="color:#22d3bf">moments_region_2nd</code> 并返回相同的值，同时发出 <code style="color:#22d3bf">DeprecationWarning</code>；请在 2.0 删除前改用 <code style="color:#22d3bf">moments_region_2nd</code>。</p>
+<p>永久兼容别名。直接调用 <code style="color:#22d3bf">moments_region_2nd</code> 并返回相同的值。</p>
 <p>HALCON ????????????????????????????????docs/KNOWN_ISSUES.md ?52?</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
 <p>空区域会发出警告并返回原有占位值。</p>

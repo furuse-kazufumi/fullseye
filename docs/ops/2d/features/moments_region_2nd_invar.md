@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # moments_region_2nd_invar — 2D `features` op
 
+- `moments_region_2nd` の互換別名は `moments_region_2nd_invar`。
+
 - **データ種**: `region` → `feature`
 - **呼び出し**: `fullseye.apply(img, "moments_region_2nd_invar", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `moments_region_2nd_invar`(意味・パラメータは HALCON リファレンスが参考になる)
@@ -33,9 +35,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 ## 使い方
 
-非推奨の互換別名。``moments_region_2nd`` をそのまま呼ぶので返り値は同一である。
-``moments_region_2nd_invar`` は 2.0 で削除予定で、呼ぶたびに ``DeprecationWarning``
-を出す。移行先は ``moments_region_2nd``。
+互換別名。``moments_region_2nd`` をそのまま呼ぶので返り値は同一である。
+``moments_region_2nd_invar`` は 2.0 以降も使える。推奨名は ``moments_region_2nd``。
 
 HALCON では両名は別の複数値演算子だが、この repo の 1 スカラー化では量が潰れて
 同一になった。docs/KNOWN_ISSUES.md §52。

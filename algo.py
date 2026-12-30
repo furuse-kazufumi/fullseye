@@ -3099,21 +3099,12 @@ _DEPRECATED_ALGO_NAMES: dict[str, str] = {
 
 
 def _canonical_algo_name(name: str) -> str:
-    """Resolve a renamed general algorithm and warn at the direct-module boundary."""
-    target = _DEPRECATED_ALGO_NAMES.get(name)
-    if target is not None:
-        warnings.warn(
-            "algo.%s is deprecated; use algo.%s instead; the old name will be removed in Fullseye 2.0.0"
-            % (name, target),
-            DeprecationWarning,
-            stacklevel=3,
-        )
-        return target
-    return name
+    """旧アルゴリズム名を解決する。 / Resolve a legacy algorithm name."""
+    return _DEPRECATED_ALGO_NAMES.get(name, name)
 
 
 class _AlgoByName(dict[str, AlgoOp]):
-    """Canonical AlgoOp mapping with warning-emitting legacy lookups."""
+    """旧名でも引ける演算子表。 / Canonical AlgoOp mapping with legacy lookup."""
 
     def __getitem__(self, name: str) -> AlgoOp:
         return super().__getitem__(_canonical_algo_name(name))

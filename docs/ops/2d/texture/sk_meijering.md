@@ -14,6 +14,9 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # sk_meijering — 2D `texture` op
 
+- `meijering` の互換別名は `sk_meijering`。
+- `meijering` の互換別名は `xsk_meijering`。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "sk_meijering", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `lines_gauss`(意味・パラメータは HALCON リファレンスが参考になる)

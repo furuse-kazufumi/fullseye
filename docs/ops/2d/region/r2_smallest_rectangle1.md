@@ -13,6 +13,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # r2_smallest_rectangle1 — 2D `region` op
 
+- `smallest_rectangle1` の互換別名は `r2_smallest_rectangle1`。
+
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "r2_smallest_rectangle1", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **GPU**: 鎖の中だけ(許可リストの機械的 GPU 経路、CuPy)。隣の段も許可リストのときだけGPU に載せたまま走る。単独の呼び出しは CPU

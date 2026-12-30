@@ -5,13 +5,22 @@ not run it, so a name built at run time or a result that depends on your data is
 
 2.0.0 で変わる事の一覧。`fullseye upgrade-check PATH` が、自分のプログラムと保存した手順の中から下の使い方を見つけ、直し方を示します。
 
+Equivalent operator aliases remain available silently. Operators whose behavior
+will follow their names in 2.0.0 announce the change on first use in each process.
+The per-operator entries in [the release ledger](changes_2_0.json) give the
+verified name that keeps today's result where one is available.
+
+同じ結果の互換別名は引き続き警告なしで使えます。2.0.0 で名前どおりの処理に
+変わる演算子は、プロセス内で最初に呼んだときに予告します。現在の結果を保つ
+名前は、確認できたものをリリース台帳に記載しています。
+
 | Id | What changes | What to do |
 |---|---|---|
 | `d4_locate_empty` | Replace hidden template lookup and locate sentinels with explicit template, score threshold and found/NaN. Define the empty region and XLD measurement results. | Use fullseye.apply(image, name, template=template) for explicit templates now. The planned locate result uses found and an explicit min_score. |
 | `strict_empty_fallback` | Raise by default at affected fail-soft boundaries and declare typed errors, coercion and empty and NaN results. | Request fullseye.apply(image, name, on_error='fallback') or fullseye.run_pipeline(image, stages, on_error='fallback') where explicit fallback remains supported. |
 | `sort_names` | Retire the old keyword, flag, tool and metadata spellings on the approved boundaries. Migrate legacy saved schemas. | Use data_kind=, in_kind=, out_kind=, --data-kind, --in-kind or --out-kind on the corresponding boundary. Follow the planned schema migration for saved fields. |
-| `algo_aliases` | Remove the two deprecated algo aliases after checking generated C aliases. | Use algo.graph_component_count(...) and algo.convex_hull_2d(...). |
-| `region_moments_alias` | Remove the old moments alias while preserving its stored genome slot and rewriting saved references. | Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available. |
+| `algo_aliases` | Keep the old algo names as permanent aliases. | Use algo.graph_component_count(...) and algo.convex_hull_2d(...). |
+| `region_moments_alias` | Keep the old moments name as a permanent alias with its existing genome slot. | Use fullseye.apply(region, 'moments_region_2nd') on the named path and apply the saved-name rewrite when available. |
 | `whole_image_tiling` | Refuse diagnosed whole-image operations through simple tilers. | Use fullseye.run_tiled(source, stages) for a supported tile plan or fullseye.run_pipeline(image, stages) for whole-image work that fits. |
 | `order_antialiasing` | In 2.0.0, order_spectrum and angular_resample prevent folding by default when downsampling in angle. | In 1.4.1, select antialias explicitly when resampling and review cached spectra or thresholds derived from folded components. |
 | `unsafe_axes` | Refuse the unsafe axis interpretation in 2-D operators and expand coverage to the remaining affected paths. | Call fullseye.apply(rgb, name, channel_mode='split') where supported, convert explicitly to grey, or use the correct volume operator. |

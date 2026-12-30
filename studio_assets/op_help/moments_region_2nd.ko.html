@@ -1,5 +1,6 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">moments_region_2nd — 2D <code style="color:#22d3bf">features</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">moments_region_2nd</code>의 호환 별칭은 <code style="color:#22d3bf">moments_region_2nd_invar</code>입니다.</p>
 <p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">region</code> → <code style="color:#22d3bf">feature</code></p>
 <p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">fullseye.apply(img, &quot;moments_region_2nd&quot;, a=0.5, b=0.5)</code>(2-D 는 이미지 1 장 + 스칼라 노브 2 개 <code style="color:#22d3bf">a,b∈[0,1]</code> 모델)</p>
 <p style="margin:2px 0 2px 12px">• <b>HALCON 대응</b>: <code style="color:#22d3bf">moments_region_2nd</code>(의미·매개변수는 HALCON 레퍼런스가 참고가 됩니다)</p>
@@ -13,7 +14,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>정규화된 중심 2차 모멘트 합의 절댓값 <code style="color:#22d3bf">|μ20 + μ02|</code>(<code style="color:#22d3bf">skimage.measure.moments_normalized</code>에서 유래). HALCON의 <code style="color:#22d3bf">moments_region_2nd</code>(Calculate the geometric moments of regions.)는 본래 M20/M02/M11을 각각 반환하지만, 이 대역에서는 스칼라 하나로 단순화하기 위해 두 성분을 단순 합산한 합성값으로 근사한다(개별 방향 성분은 소실된다).</p>
 <p>★2026-09-26까지 <code style="color:#22d3bf">min(1, ...)</code>로 포화시키고 있었다 —— 가늘고 긴 형상(폭 4·길이 80 이상)에서 <b>전부 1.0</b>이 되어, 형상이 다른데 같은 수가 반환되었다. 값 범위 [0,1]은 feature의 계약이 아니다(<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>).</p>
-<p>moments_region_2nd_invar? ? op? ?? ?? ???? ?? ?? ???? DeprecationWarning? ?? 2.0?? ????. HALCON ???? 5?? 3???. docs/KNOWN_ISSUES.md ?52.</p>
+<p>영구 별칭 <code style="color:#22d3bf">moments_region_2nd_invar</code>가 같은 값을 반환합니다. HALCON에서는 반환값 개수가 서로 다른 연산자입니다. docs/KNOWN_ISSUES.md §52를 참고하십시오.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
 <p>빈 영역에는 경고를 내고 기존 대체값을 반환합니다.</p>
 <p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>

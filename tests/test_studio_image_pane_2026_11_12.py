@@ -211,7 +211,7 @@ def test_row_does_not_say_not_computed_right_after_plus(win):
     assert "mean=" in rows[0] and " ms" in rows[0], rows[0]           # 画像と同じ結果の要約が出ている
     assert win._stage_list.currentRow() == 0
     # 2 つ目も
-    _pick(win, "sobel_mag")
+    _pick(win, "sobel_amp")
     win._op_buttons["insert"].click(); _pump(0.2)
     assert all("not computed" not in r and "未計算" not in r for r in _rows(win)[:2]), _rows(win)
 
@@ -249,7 +249,7 @@ def test_status_bar_does_not_name_an_old_generation_for_a_live_picture(win):
     # 前の結果へ行く導線(帯と「その結果を見る」)は残る: 詳しくは test_the_previous_completed_result_stays_reachable...
     assert not win._run_ui["banner"].isHidden() and not win._run_ui["show_result"].isHidden()
     # op を足しても同じ
-    _pick(win, "sobel_mag")
+    _pick(win, "sobel_amp")
     win._op_buttons["insert"].click(); _pump(0.3)
     assert attr.text() == ""
     # もう一度走らせると、世代が戻る
@@ -264,8 +264,8 @@ def test_status_bar_does_not_name_an_old_generation_for_a_live_picture(win):
 # --------------------------------------------------------------------------- #
 # 4. 右パネルの幅が中身で変わらない                                                  #
 # --------------------------------------------------------------------------- #
-_OPS_WIDE = ("sobel_mag", "median", "gaussian", "mean_box", "gamma", "scale_clip", "threshold", "unsharp",
-             "bilateral", "clahe", "otsu", "invert", "min_filter")
+_OPS_WIDE = ("sobel_amp", "median", "gaussian", "mean_box", "gamma", "scale_image", "threshold", "unsharp",
+             "bilateral", "clahe", "otsu", "invert_image", "gray_erosion_rect")
 
 
 def test_right_panel_width_does_not_change_when_an_op_is_selected(tmp_path, monkeypatch):
@@ -273,7 +273,7 @@ def test_right_panel_width_does_not_change_when_an_op_is_selected(tmp_path, monk
     win, _m = _launch(tmp_path, monkeypatch, (900, 640))
     try:
         ops = win._docks["operators"]
-        _pick(win, "sobel_mag"); _pump(0.3)
+        _pick(win, "sobel_amp"); _pump(0.3)
         base_w, base_min = ops.width(), ops.widget().minimumSizeHint().width()
         widths, mins = {base_w}, {base_min}
         for name in _OPS_WIDE:
@@ -290,7 +290,7 @@ def test_right_panel_width_does_not_change_when_a_knob_is_dragged(tmp_path, monk
     try:
         win._load_sample_image("coins"); _pump(0.3)
         ops, pipe = win._docks["operators"], win._docks["pipeline"]
-        for name in ("gaussian", "median", "sobel_mag", "clahe"):
+        for name in ("gaussian", "median", "sobel_amp", "clahe"):
             _pick(win, name)
             win._op_buttons["insert"].click(); _pump(0.15)
         pipe.show(); pipe.raise_(); _pump(0.3)
@@ -343,7 +343,7 @@ def test_japanese_mode_translates_the_texts_found_in_the_trial(win):
         assert "つまみ" in ka.label.text() and "ぼかし" in ka.label.text(), ka.label.text()
         assert "端の扱い" in kb.label.text() and "reflect" in kb.label.text(), kb.label.text()
         # 本当に未使用のつまみの表記(日本語)
-        _pick(win, "sobel_mag"); _pump(0.2)
+        _pick(win, "sobel_amp"); _pump(0.2)
         win._op_buttons["insert"].click(); _pump(0.3)
         win._refresh_stage_list(select=len(win._model_stages()) - 1) if hasattr(win, "_model_stages") else None
         ka, kb = win._knob_rows
@@ -371,7 +371,7 @@ def test_not_computed_is_japanese_only_in_japanese_and_unchanged_in_english(win)
 def test_stage_row_says_not_computed_in_japanese_only_for_a_stage_that_was_never_computed(win):
     """段が未計算の状態(1 つ目の段の後ろ)の文言が、日本語モードで日本語だけになる。"""
     win._load_sample_image("coins"); _pump(0.3)
-    for name in ("gaussian", "sobel_mag"):
+    for name in ("gaussian", "sobel_amp"):
         _pick(win, name)
         win._op_buttons["insert"].click(); _pump(0.2)
     win._test_model.add_stage("otsu")                                # モデルにだけ足す: この段はまだ計算されていない

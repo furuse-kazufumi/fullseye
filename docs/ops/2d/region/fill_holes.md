@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # fill_holes — 2D `region` op
 
+- `fill_up` の互換別名は `fill_holes`。
+
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "fill_holes", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `fill_up`(意味・パラメータは HALCON リファレンスが参考になる)

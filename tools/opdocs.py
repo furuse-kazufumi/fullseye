@@ -1501,7 +1501,7 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
     lines.append("")
     from fullseye._name_upgrades import notes as upgrade_notes
 
-    if migrations := upgrade_notes(name, lang):
+    if dim == "2d" and (migrations := upgrade_notes(name, lang)):
         lines.extend([*(f"- {line}" for line in migrations), ""])
     # 入力のデータ種が空の op が 82 個ある —— **引数だけで動く** op(`thin_lens(focal_mm=…)`
     # のように画像やデータを取らない)。空のまま流すと `` → `table` という中身の無い
@@ -1963,6 +1963,8 @@ def _walk_ops(dim: str):
 
 
 def cmd_toc():
+    from fullseye._name_upgrades import discovery_rows, source_name
+
     written = 0
     dims = [d for d in ("2d", "3d", *LEDGER_DIMS)
             if os.path.isdir(os.path.join(DOCS, d))]
@@ -1971,6 +1973,9 @@ def cmd_toc():
     dim_cats = {}
     for dim in dims:
         cats = _walk_ops(dim)
+        cats = {cat: [r["name"] for r in discovery_rows({"name": op, "dim": dim} for op in names)]
+                for cat, names in cats.items()}
+        cats = {cat: names for cat, names in cats.items() if names}
         total = sum(len(v) for v in cats.values())
         dim_counts[dim] = (len(cats), total)
         dim_cats[dim] = {c: len(v) for c, v in cats.items()}
@@ -1998,7 +2003,7 @@ def cmd_toc():
         for cat in sorted(cats):
             out.append(f"### {cat} ({len(cats[cat])})")
             out.append("")
-            out.append(" · ".join(f"[{op}]({cat}/{op}.md)" for op in cats[cat]))
+            out.append(" · ".join(f"[{op}]({cat}/{source_name(op)}.md)" for op in sorted(cats[cat])))
             out.append("")
         out.append("---")
         out.append(_COPYRIGHT)

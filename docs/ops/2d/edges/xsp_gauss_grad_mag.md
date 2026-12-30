@@ -13,6 +13,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # xsp_gauss_grad_mag — 2D `edges` op
 
+- `derivate_gauss` の互換別名は `xsp_gauss_grad_mag`。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "xsp_gauss_grad_mag", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ

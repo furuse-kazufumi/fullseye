@@ -13,6 +13,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # grad_dir — 2D `edges` op
 
+- `sobel_dir` の互換別名は `grad_dir`。
+
 - **データ種**: `image` → `image`
 - **呼び出し**: `fullseye.apply(img, "grad_dir", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **GPU**: あり(`gradient_direction`、`device="cuda"` で高速経路)

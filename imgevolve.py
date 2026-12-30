@@ -373,6 +373,8 @@ def _print_by_meaning(query, *, data_kind="", names=None, no_name_match=False):
         print("%s  %s -> %s" % (o["name"], o["in_kind"] or "-", o["out_kind"] or "-"))
         if text:
             print("    " + (text if len(text) <= 160 else text[:157] + "..."))
+        if o.get("alias_note"):
+            print("    " + o["alias_note"])
         print("    %s" % o["next_call"])
     print(("詳しい呼び方: %s has %s" if ja else "How to call it in full: %s has %s") % (_prog(), found[0]["name"]))
     return len(found)
@@ -398,16 +400,18 @@ def cmd_ops(a):
     件数の下に何件隠れているかを出す。0 件と「0 件に見えているだけ」は別物である。
     """
     import api as _api
-    from fullseye._name_upgrades import names_for, visible
+    from fullseye._name_upgrades import alias_text, canonical, discovery_rows, names_for
 
     if a.include_ledger and a.image_only:
         # Opposite requests. --image-only used to win without a word. / 逆向きの 2 つの旗は黙って片方を勝たせない。
         print("%s: error: --include-ledger and --image-only cannot be used together "
               "(the first adds the typed-ledger ops, the second leaves them out)" % _prog(), file=sys.stderr)
         raise SystemExit(2)
-    rows = [r for r in _all_ops() if visible(r["name"])]
-    ledger = [r for r in _api.ledger_rows() if visible(r["name"])]
+    rows = list(discovery_rows(_all_ops()))
+    ledger = _api.ledger_rows()
     kw = _api._fold(a.search or "")                      # 大小とアクセントを畳む(GenSpark N85 / N132)
+    query_name = kw.strip()
+    preferred = canonical(query_name)
 
     # A search or a sort filter looks in every tier: "0 ops match" must never be a statement about the image vocabulary
     # alone (2026-12-18: `ops --search telecentric` said 0 while 7 ops exist; 2,889 of 3,853 ops are typed-ledger).
@@ -428,7 +432,8 @@ def cmd_ops(a):
             if not (exact or canonical):
                 return False
         return not kw or kw in _api._fold(
-            names_for(r["name"]) + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
+            (r["name"] if r["tier"] == "ledger" else names_for(r["name"]))
+            + " " + (r["halcon"] or "") + " " + (r["category"] or ""))
 
     # "ops --search 'show a png'": showing, reading and saving a picture and the windows come first, with the command.
     # 見せる・読む・保存する・窓を閉じる、と読める問いだけ、その関数と打ち方を先に出す。ほかの検索の出力は変わらない。
@@ -444,12 +449,15 @@ def cmd_ops(a):
     # The image vocabulary first, in the 1.3.0 order; typed-ledger rows after it. Sorting on the tier name alone put
     # "ledger" before "nary" / "registry", so once a search looked in every tier, `ops --search gaussian | head` showed
     # 13 ledger rows before `gaussian` (RV-REG-1). / 画像の語彙を 1.3.0 の順で先に、台帳の行はその後に。
-    for r in sorted(shown, key=lambda r: (r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
+    for r in sorted(shown, key=lambda r: (preferred != query_name and r["name"] != preferred,
+                                         r["tier"] == "ledger", r["tier"], r["in_sort"] or "", r["name"])):
         if not _hit(r) or r["name"] in everyday_names:
             continue
         print("%-26s %-8s->%-8s  halcon=%-24s [%s/%s]"
               % (r["name"], r["in_sort"] or "-", r["out_sort"] or "-", r["halcon"] or "-",
                  r["tier"], r["category"]))
+        if kw and r["tier"] == "registry" and (label := alias_text(r["name"])):
+            print("    " + label)
     n_shown = len(everyday) + sum(1 for r in shown if _hit(r) and r["name"] not in everyday_names)
     print("--- %d ops match ---" % n_shown)
     hidden = 0 if _all_tiers else sum(1 for r in ledger if _hit(r))
@@ -480,13 +488,12 @@ def _disposition(op):
 
 
 def cmd_has(a):
-    from fullseye._name_upgrades import canonical, notes, visible
+    from fullseye._name_upgrades import canonical, discovery_rows, notes
 
     for line in notes(a.op, mark=""):
         print(line)
-    if not visible(a.op):
-        a.op = canonical(a.op)
-    rows = _all_ops()
+    a.op = canonical(a.op)
+    rows = list(discovery_rows(_all_ops()))
     q = a.op.lower()
     hits = [r for r in rows if q in (r["name"].lower(), (r["halcon"] or "").lower())]
     import api as _api
@@ -592,12 +599,10 @@ def _find_op(ops, key):
         return _find_op(ops, target)
     halcon_hits = [o for o in ops.REGISTRY if o.halcon == key]
     if not halcon_hits:
-        from fullseye._name_upgrades import routes
+        import api
+        from fullseye._name_upgrades import routes, source_name
 
-        route = routes().get(key)
-        if route and route.same_answer:
-            return _find_op(ops, route.keep)
-        return None
+        return api.find_op(key) if key in routes() or source_name(key) != key else None
     for o in halcon_hits:
         if o.name == o.halcon:
             return o
@@ -695,7 +700,7 @@ def _run_tiled(a, stages):
 
 def cmd_apply(a):
     import fullseye_time_cli
-    from fullseye._name_upgrades import routes
+    from fullseye._name_upgrades import routes, source_name
 
     if fullseye_time_cli.asked(a) and (a.op == "show_image" or a.input2):
         raise SystemExit("times are measured for operators with one input, not for %s" % a.op)
@@ -714,7 +719,7 @@ def cmd_apply(a):
     if a.input2:
         raise SystemExit("%r takes one input; --input2 is for the n-ary ops (see: %s ops --search nary)"
                          % (op.name, _prog()))
-    name = a.op if a.op in routes() else op.name
+    name = a.op if a.op in routes() or source_name(a.op) != a.op else op.name
     if a.memory_limit is not None:
         return _run_tiled(a, [(name, a.a, a.b)])
     course = _course(a)
@@ -765,7 +770,7 @@ def cmd_apply(a):
 
 
 def cmd_pipeline(a):
-    from fullseye._name_upgrades import routes
+    from fullseye._name_upgrades import routes, source_name
 
     ops = _load_registry()
     names = [s.strip() for s in a.ops.split(",") if s.strip()]
@@ -780,7 +785,8 @@ def cmd_pipeline(a):
         if op is not _api._SHOW_OP:
             _refuse_other_op(nm, op)
         resolved.append(op)
-    stages = [(nm if nm in routes() else op.name, a.a, a.b) for nm, op in zip(names, resolved)]
+    stages = [(nm if nm in routes() or source_name(nm) != nm else op.name, a.a, a.b)
+              for nm, op in zip(names, resolved)]
     if a.memory_limit is not None:
         return _run_tiled(a, stages)
     computing = [op for op in resolved if op is not _api._SHOW_OP]

@@ -310,10 +310,10 @@ _TEMPLATE_OPS = tuple(sorted(TEMPLATE_REQUIRED_OPS))
 
 
 def _op_tiers() -> dict:
-    """op 名 -> その名前を持つ階層の集合(``fullseye.list_ops`` が正本)。"""
-    import fullseye
+    """保存名を含む実行階層。 / Execution tiers, including names used in saved calls."""
+    import api
     tiers: dict = {}
-    for d in fullseye.list_ops(include_ledger=True, include_algo=True):
+    for d in api._rows() + api.ledger_rows() + api.algo_rows():
         tiers.setdefault(d["name"], set()).add(d.get("tier"))
     return tiers
 

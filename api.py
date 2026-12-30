@@ -1821,25 +1821,29 @@ def find_op(name: str):
     op = _find_original_op(name)
     if op is not None or not isinstance(name, str):
         return op
-    from fullseye._name_upgrades import routes
+    from fullseye._name_upgrades import routes, source_name
 
     route = routes().get(name)
-    return _find_original_op(route.keep) if route and route.same_answer else None
+    target = route.keep if route and route.same_answer and not route.future else name
+    return _find_original_op(source_name(target))
 
 
 def _upgrade_registry_call(name, a, b):
     """既存実装は維持し、互換名だけなら変換する。 / Adapt synthesized aliases and preserve existing implementations."""
-    from fullseye._name_upgrades import notice, routes
+    from fullseye._name_upgrades import notice, routes, source_name
 
     route = routes().get(name) if isinstance(name, str) else None
     if route is None:
+        return (source_name(name) if isinstance(name, str) else name), a, b
+    if route.same_answer and not route.future and _find_original_op(name) is not None:
         return name, a, b
     original = _find_original_op(name) or _nary_by_name().get(name)
-    target = _find_original_op(route.keep) or _nary_by_name().get(route.keep)
+    keep = source_name(route.keep)
+    target = (_find_original_op(keep) or _nary_by_name().get(keep)) if keep else None
     if original is not None or (route.same_answer and target is not None):
         notice(name)
     if original is None and route.same_answer and target is not None:
-        return (route.keep, b, a) if route.swap else (route.keep, a, b)
+        return (keep, b, a) if route.swap else (keep, a, b)
     return name, a, b
 
 
@@ -1947,8 +1951,13 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         return []
     if candidates is None and name.strip().lower().replace("-", "_").removeprefix("cv2.").removeprefix("plt.") in _SHOW_WORDS:
         return [_SHOW]
+    from fullseye._name_upgrades import canonical
+    from fullseye.opsearch import near_names
+
+    if candidates is not None:
+        return near_names(name, candidates, int(n))
     global _NEAR_OP_POOL
-    if candidates is None and _NEAR_OP_POOL is None:
+    if _NEAR_OP_POOL is None:
         candidates = {o.name for o in _ops.REGISTRY}
         candidates.update(o.halcon for o in _ops.REGISTRY if o.halcon)
         candidates.update(_opnames.REGISTRY_ALIASES)
@@ -1960,9 +1969,8 @@ def near_op_names(name: str, candidates=None, n: int = 3) -> list[str]:
         except Exception:  # noqa: BLE001 - suggestions must never replace the original error / 案内で本来のエラーを隠さない
             pass
         _NEAR_OP_POOL = tuple(sorted(candidates))
-    pool = _NEAR_OP_POOL if candidates is None else candidates
-    from fullseye.opsearch import near_names
-    return near_names(name, pool, int(n))
+    matches = near_names(name, _NEAR_OP_POOL, int(n))
+    return list(dict.fromkeys(canonical(match) for match in matches))
 
 
 def _did_you_mean(name: str) -> str:
@@ -3501,11 +3509,7 @@ def _try_accel(op, v, a, b, device):
             # torch を持たない差し替えの accel 表(故障注入の門)は従来どおり kernel を呼ぶ。
             raise RuntimeError("torch.cuda.is_available() is False")
         if backend is accel:
-            out = backend.run_batch(accel_name, [v], a, b, device)[0]
-            from backends_auto import _ALIAS_OF, _warn_deprecated_alias
-            if op.name in _ALIAS_OF:
-                _warn_deprecated_alias(op.name, stacklevel=2)
-            return out
+            return backend.run_batch(accel_name, [v], a, b, device)[0]
         if op.in_kind == "volume":
             return backend.run_batch_vol(accel_name, [v], a, b, device)[0]
         template = _ops._MATCH_CTX.get("template")
@@ -4861,7 +4865,7 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
 
     *data_kind* and *search* are both case-insensitive, and *search* ignores accents
     (``"ötsu"`` finds ``otsu``; 2026-09-20, GenSpark N85 — ``sort="IMAGE"`` used to match nothing)."""
-    from fullseye._name_upgrades import names_for, visible
+    from fullseye._name_upgrades import alias_text, discovery_rows, names_for
 
     kw = _fold(search or "")
     requested_sort = data_kind
@@ -4883,9 +4887,7 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
             # ★2026-09-20(GenSpark 第 24 報 N95): 綴り違いの sort が黙って 0 行だった(「該当なし」と区別できない)。
             raise ValueError("list_ops: unknown data kind %r; choose from: %s" % (data_kind, ", ".join(known)))
     out = []
-    for r in rows:
-        if not visible(r["name"]):
-            continue
+    for r in discovery_rows(rows):
         if sort_key:
             raw_match = _fold(requested_sort or "") == _fold(r["in_sort"] or "")
             canonical_match = normalize_data_kind(r["in_sort"]) == normalize_data_kind(requested_sort)
@@ -4894,7 +4896,8 @@ def list_ops(data_kind: str | None = None, search: str | None = None,
         hay = _fold(names_for(r["name"]) + " " + (r["halcon"] or "") + " " + r["category"])
         if kw and kw not in hay:
             continue
-        out.append(r)
+        alias = alias_text(r["name"]) if kw and r["tier"] in ("registry", "nary") else ""
+        out.append(dict(r, alias_note=alias) if alias else r)
     #: ★台帳には**入力ゼロ**の op(カタログを返すだけ)が在り ``in_sort`` が None になる。
     #: 生の None を並べ替えの鍵に混ぜると TypeError で落ちる —— レジストリと n-ary だけ
     #: だった頃は None が現れなかったので、この鍵は 2026-09-25 まで壊れずに済んでいた。
@@ -4915,9 +4918,9 @@ def op_names(include_nary: bool = False) -> list[str]:
     names = [o.name for o in _ops.REGISTRY]
     if include_nary:
         names += list({o.name for o in _nary_by_name().values()})
-    from fullseye._name_upgrades import visible
+    from fullseye._name_upgrades import discovery_rows
 
-    return sorted(name for name in names if visible(name))
+    return sorted(row["name"] for row in discovery_rows({"name": name} for name in names))
 
 
 def categories() -> list[str]:

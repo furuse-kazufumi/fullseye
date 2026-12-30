@@ -1922,8 +1922,10 @@ def _enforce_pixel_limit(value, where: str) -> None:
 def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
     """registry 層の op に解決する。無ければ近い名前を添えて拒否(黙って倒さない)。"""
     import ops
+    from fullseye._name_upgrades import source_name
     from fullseye.opsearch import mcp_unavailable_text
-    op = ops._BY_NAME.get(name)
+    source = source_name(name)
+    op = ops._BY_NAME.get(source)
     if op is None:
         where = "段 %d: " % stage if stage else ""
         # ★2026-11-13: 台帳にある op にも「registry 層に無い」とだけ返し、「近い名前」に同じ名前を出していた。
@@ -1933,7 +1935,7 @@ def _resolve_op(name: str, cat: Catalog, *, stage: int | None = None):
         raise ArgError("%sfullseye_apply で実行できる op ではない: %r(registry 層に無い)。%s%s"
                        % (where, name, (why + "。") if why else "", ("近い名前: %s" % near) if near else ""))
     from fullseye.opsearch import _graph
-    edge = next((e for e in _graph()["edges"] if e["op"] == name), None)
+    edge = next((e for e in _graph()["edges"] if e["op"] == source), None)
     if edge is None or not edge.get("verified_executable"):
         where = "stage %d: " % stage if stage else ""
         reason = (edge or {}).get("not_executable_in_mcp", "not verified")
@@ -2891,6 +2893,7 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
     errors, normalized = [], []
     table_bytes = 0
     table_limit = int(get_system("mcp_pipeline_max_intermediate_bytes"))
+    from fullseye._name_upgrades import source_name
     from fullseye.opsearch import known_data_kinds, normalize_data_kind
     try:
         start_kind = _check_vocab(start_kind, "start_sort")
@@ -2914,7 +2917,8 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
     graph_edges = _normalized_graph_edges(cat)
 
     def graph_edge_for_variant(name, input_sort, input_sorts=None, params=()):
-        all_candidates = list(graph_edges.get(name, ()))
+        source = source_name(name)
+        all_candidates = list(graph_edges.get(source, ()))
 
         def sort_matches(expected, actual):
             return expected in ("unknown", "any") or expected == actual
@@ -2936,7 +2940,7 @@ def validate_pipeline(stages: list[dict], start_kind: str | None, cat: Catalog, 
             return any(sort_matches(expected, actual) for expected in edge["inputs"])
 
         candidates = [e for e in all_candidates if edge_matches(e)]
-        entry = getattr(cat, "entries", {}).get(name)
+        entry = getattr(cat, "entries", {}).get(source)
         declared = entry.variants if entry is not None else []
         # A name-only stage may select a graph edge only when its catalog name
         # is unambiguous. Explicit typed references can select the matching edge.
@@ -3367,7 +3371,8 @@ def _told_first(text: str, notices) -> str:
     return "".join("注意: %s\n" % n for n in dict.fromkeys(notices)) + text
 
 
-def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None):
+def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, roots=(), channel_mode=None,
+            call_name=None):
     """1 op を走らせる。strict で失敗したら (None, degraded, err)。"""
     import backend_safe
     import fullseye
@@ -3392,7 +3397,7 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
 
             warnings.showwarning = capture_warning
             with fullseye_time.step(op.name):
-                out = fullseye.apply(arr, op.name, ka, kb, device=device,
+                out = fullseye.apply(arr, call_name or op.name, ka, kb, device=device,
                                      on_error=("fallback" if allow else "raise"), channel_mode=channel_mode)
     except Exception as exc:                                    # noqa: BLE001
         _reemit_redacted_fallback_warnings(warning_records, roots)
@@ -3408,12 +3413,14 @@ def _run_op(arr, op, ka: float, kb: float, allow: bool, device: str = "cpu", *, 
 
 
 def _stage(store: HandleStore, meta: dict, arr, op, ka: float, kb: float, allow: bool, *,
-           vision: str, thumb_allowed: bool, tag: str, device: str = "cpu", channel_mode: str | None = None):
+           vision: str, thumb_allowed: bool, tag: str, device: str = "cpu", channel_mode: str | None = None,
+           call_name: str | None = None):
     """apply 1 段ぶん: 記録(数値 + 判定 + 劣化台帳)と、必要なら小図。
     返り値 = (record, links, out_meta | None, out_value)。out_meta は配列のときだけ。"""
     import numpy as np
     import ops
-    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots, channel_mode=channel_mode)
+    out, degraded, err = _run_op(arr, op, ka, kb, allow, device=device, roots=store.roots,
+                                channel_mode=channel_mode, call_name=call_name)
     split = channel_mode is not None and meta.get("sort") in _COLOUR_SORTS
     out_sort = meta["sort"] if split and op.out_kind == "image" else _out_sort(op, meta.get("sort"))
     rec: dict = {"op": op.name, "a": ka, "b": kb, "handle_in": meta.get("handle"),
@@ -3811,7 +3818,7 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     allow = bool(a.get("allow_degraded", False))
     rec, links, _, out = _stage(store, meta, arr, op, ka, kb, allow, vision=a.get("vision", "auto"),
                                 thumb_allowed=True, tag=op.name, device=a.get("device", "cpu"),
-                                channel_mode=channel_mode)
+                                channel_mode=channel_mode, call_name=a["op"])
     if "error" in rec:
         rec["reason"] = "execution_failed"
         rec["errors"] = [{"reason": "execution_failed", "detail": rec["error"].get("message", "")}]
@@ -3829,7 +3836,7 @@ def _apply(a: dict, cat: Catalog, store: HandleStore, *,
     effective = rec["acceleration"]["device"]
     # CPU 参照との照合は求められた時だけ(既定で毎回 2 回走らせると GPU の意味が無い)
     if effective == "cuda" and bool(a.get("parity_check", False)) and isinstance(out, np.ndarray):
-        cpu = fullseye.apply(arr, op.name, ka, kb, device="cpu", on_error="raise", channel_mode=channel_mode)
+        cpu = fullseye.apply(arr, a["op"], ka, kb, device="cpu", on_error="raise", channel_mode=channel_mode)
         if isinstance(cpu, np.ndarray) and cpu.shape == out.shape:
             rec["acceleration"]["max_abs_diff_vs_cpu"] = float(
                 np.max(np.abs(np.asarray(out, np.float64) - np.asarray(cpu, np.float64))))
@@ -3973,6 +3980,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     """Execute the same reference vocabulary emitted by the planner."""
     import importlib
     import fullseye
+    from fullseye._name_upgrades import source_name
     if a.get("dry_run"):
         return _pipeline_dry_run(a, cat, store, max_structured_bytes)
     from fullseye.opsearch import _graph
@@ -4045,7 +4053,12 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     for i in checked["execution_order"]:
         normalized_spec=normalized_by_stage[i]
         spec=normalized_spec
-        edge=edges[spec["op"]]; args=[]; metas=[]
+        name = spec["op"]
+        source = source_name(name)
+        edge = edges[source]
+        if source != name:
+            edge = dict(edge, op=name)
+        args=[]; metas=[]
         refs=normalized_spec["inputs"]
         param_refs=[v["ref"] for v in normalized_spec.get("params",{}).values()
                     if isinstance(v,dict) and "ref" in v]
@@ -4144,6 +4157,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 import backend_safe
                 incoming=args if len(args)>1 else args[0]
                 registered=runtime_ops._BY_NAME[executor["alias"]]
+                call_name = name if source != name else executor["alias"]
                 actual=(registered.fn.__module__,registered.fn.__qualname__)
                 expected=(executor["module"],executor["callable"])
                 if actual != expected:
@@ -4170,7 +4184,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           "reason":stage_decision.get("reason")})
                     stage_mark = backend_safe.mark()
                     with fullseye_time.step(edge["op"]):
-                        out=fullseye.apply(incoming, executor["alias"], float(normalized_spec["a"]),
+                        out=fullseye.apply(incoming, call_name, float(normalized_spec["a"]),
                                            float(normalized_spec["b"]),
                                            device=(stage_device if len(args) == 1 else "cpu"),
                                            on_error="raise", template=stage_template)
@@ -4178,7 +4192,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                             if e.get("notice")]
                     if gpu_effective and stage_device == "cuda" and parity_check and len(args) == 1 \
                             and isinstance(out, np.ndarray):
-                        cpu=fullseye.apply(incoming,executor["alias"],float(normalized_spec["a"]),
+                        cpu=fullseye.apply(incoming,call_name,float(normalized_spec["a"]),
                                            float(normalized_spec["b"]),device="cpu",on_error="raise",
                                            template=stage_template)
                         if isinstance(cpu,np.ndarray) and cpu.shape == out.shape:
@@ -6224,14 +6238,14 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
             r["truncated"] = r["total"] > r["returned"]
         return tool_result(_search_text(r), r, max_structured_bytes=max_structured_bytes)
     if name == "fullseye_find_ops":
-        from fullseye.opsearch import (_format, _mcp_runnable_variants, _sound_examples, _variant_key, mcp_search_pool,
+        from fullseye.opsearch import (_format, _mcp_runnable_variants, _search_row_runnable, _sound_examples, mcp_search_pool,
                                       prefer_mcp_executable, search_ops, tuning_cards)
         # 走る op の集合は try の外で読む(グラフの読み込みの ValueError を引数違反 -32602 にしない)。
         # The five names are answered by tools of this server, see next_call.
         runnable = _mcp_runnable_variants() | {"show_image", "show", "windows", "read_image", "write_image"}
 
         def row_runnable(row):
-            return row["name"] in runnable or _variant_key(row) in runnable
+            return _search_row_runnable(row, runnable)
         try:
             total_limit = int(a.get("limit", get_system("find_ops_k")))
             # limit = the total number of proposals (ops + recipes) for every value,
@@ -6308,6 +6322,8 @@ def _call_tool(name: str, a: dict, cat: Catalog, store: HandleStore, *, profile:
                 speed_text = " | speed: " + " / ".join(speed_parts) if speed_parts else ""
                 aliases = op.get("same_as") or []
                 alias_text = (" = " + " = ".join(aliases)) if aliases else ""
+                if op.get("alias_note"):
+                    alias_text += " (" + op["alias_note"] + ")"
                 lines.append("%s%s | %s → %s | %s | next: %s" %
                              (op["name"], alias_text, op.get("in_sort") or "?",
                               op.get("out_sort") or "?", purpose + speed_text, op.get("next_call", "?")))

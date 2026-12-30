@@ -14,6 +14,8 @@ version: 1.4.2  # fullseye lib version this note was generated for
 
 # get_region_contour — 2D `region` op
 
+- 2.0.0 では `get_region_contour` の処理が名前どおりになります。 現在の結果を得るには `boundary` を使ってください。
+
 - **データ種**: `region` → `region`
 - **呼び出し**: `fullseye.apply(img, "get_region_contour", a=0.5, b=0.5)` (2-D は 1 画像 + 2 スカラつまみ `a,b∈[0,1]` のモデル)
 - **HALCON 相当**: `get_region_contour`(意味・パラメータは HALCON リファレンスが参考になる)
