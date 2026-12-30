@@ -68,10 +68,10 @@ def _plateau_anchors(normalized, sigma):
     if (3 * np.count_nonzero(near_low) < 2 * np.count_nonzero(~high)
             or 3 * np.count_nonzero(near_high) < 2 * np.count_nonzero(high)):
         raise ValueError("waveform_edges: too much of either state lies outside its plateau")
-    if normalized.size >= 5:
-        windows = np.lib.stride_tricks.sliding_window_view(normalized, 5)
-        middle = (windows[:, 2] > 0.12) & (windows[:, 2] < 0.88)
-        if np.any(np.ptp(windows[middle], axis=1) <= max(0.005, sigma)):
+    if normalized.size >= 4:
+        windows = np.lib.stride_tricks.sliding_window_view(normalized, 4)
+        middle = np.all((windows > 0.12) & (windows < 0.88), axis=1)
+        if np.any(np.ptp(windows[middle], axis=1) <= max(0.005, 2 * sigma)):
             raise ValueError("waveform_edges: an intermediate plateau makes the states ambiguous")
     confirmed = np.zeros(normalized.size, dtype=bool)
     for mask in (near_low, near_high):
@@ -89,7 +89,9 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05):
     plateaus. Level estimates are medians near the outer deciles. Each
     plateau must dominate its half of the signal and an edge must connect
     runs of at least three plateau samples. Short ringing excursions do
-    not count as edges. A sustained intermediate plateau is ambiguous.
+    not count as edges. Four near-level samples away from either state
+    can indicate an ambiguous intermediate plateau. Shorter dwells can
+    remain unresolved.
     Rise and fall are the 10–90% and 90–10% transition durations. High width is
     rising-to-falling 50%, period is rising-to-rising 50%, and duty is width
     divided by the enclosing period. Positive overshoot and undershoot are
@@ -133,10 +135,17 @@ def waveform_edges(pairs, *, settling_fraction: float = 0.05):
         rise = bool(state[j + 1])
         direction = 1 if rise else -1
         z = normalized if rise else 1 - normalized
+        section = z[start:end + 1]
+        rising = np.diff(section) > 0
+        first_destination = np.flatnonzero((section[:-1] <= 0.9) & (section[1:] >= 0.9) & rising)[0]
+        # A precursor that retreats before 90% belongs to a separate excursion. / 90% 前に戻る先行波は別の振れとする。
+        origin = np.flatnonzero(section[:first_destination + 1] < 0.1)[-1]
+        section_tail = section[origin:]
         crossings = []
         for q in (0.1, 0.5, 0.9):
-            section = z[start:end + 1]
-            k = start + np.flatnonzero((section[:-1] <= q) & (section[1:] >= q) & (np.diff(section) > 0))[0]
+            k = start + origin + np.flatnonzero(
+                (section_tail[:-1] <= q) & (section_tail[1:] >= q) & rising[origin:]
+            )[0]
             crossings.append(_cross(t, z, k, q, sigma))
         edges.append((direction, crossings))
     if not edges:
@@ -221,6 +230,41 @@ def _band_edge_seed(cost, seed, rate, size, tolerance):
     return _bounded_minimum(cost, trials[max(0, best - 1)], trials[min(trials.size - 1, best + 1)], tolerance)
 
 
+def _frequency_search(cost, single_cost, seed, rate, size, step, order_count):
+    """Refine the harmonic residual across folded or distorted FFT lobes. / 歪みや折り返しのある FFT 主峰で残差を絞る。"""
+    width = rate / size
+    tolerance = step * 1e-12
+    near_edge = seed < 3 * width or seed > rate / 2 - width
+    centre = _band_edge_seed(single_cost, seed, rate, size, tolerance) if near_edge else seed
+    left, right = max(width / 2, centre - step), min(rate / 2, centre + step)
+    f = _bounded_minimum(cost, left, right, tolerance)
+    multiples = np.arange(2, 2 * order_count + 1)
+    aliases = np.abs(seed - rate * np.rint(seed / rate * multiples) / multiples)
+    floor = size * (32 * np.finfo(float).eps * size * order_count) ** 2
+    best = cost(f)
+    # A clean line can fit equally well as a higher order of a different trial. / 純粋な線は別の試行周波数の高次成分としても当てはまりうる。
+    if near_edge:
+        single_error = single_cost(centre)
+        if single_error <= floor and single_error + floor < single_cost(f):
+            return float(centre)
+    if (best > floor and (near_edge or np.any(aliases < width)
+                         or abs(f - centre) >= step - 2 * tolerance)):
+        # Use the same model to locate and refine each sampled residual minimum. / 同じモデルで残差の谷を探して絞る。
+        trials = np.unique(np.r_[np.linspace(max(width / 2, seed - 2 * width),
+                                             min(rate / 2, seed + 2 * width), 65), f])
+        scores = np.asarray([cost(hz) for hz in trials])
+        local = np.flatnonzero((scores <= np.r_[np.inf, scores[:-1]]) & (scores <= np.r_[scores[1:], np.inf]))
+        for i in local:
+            trial = _bounded_minimum(cost, trials[max(0, i - 1)], trials[min(trials.size - 1, i + 1)], tolerance)
+            score = cost(trial)
+            if score + floor < best:
+                f, best = trial, score
+            elif score <= floor and best <= floor and single_cost(trial) + floor < single_cost(f):
+                # Prefer the actual dominant line over an equally fitting missing fundamental. / 同じ残差なら欠けた基本波より主線を選ぶ。
+                f, best = trial, score
+    return float(f)
+
+
 def _check_stationary_model(residual, design, f, rate, orders, samples, amplitude):
     """Reject prominent coherent residuals outside the integer-order model. / 整数次で説明できない強い残差を拒否する。"""
     power = residual @ residual
@@ -255,7 +299,8 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
 
     Pass a finite uniformly sampled signal and its rate in Hz. By default
     a Hann-windowed FFT locates the strongest tone, refined by a continuous
-    frequency fit to DC and sinusoids on the unwindowed samples. Supply
+    frequency fit to DC and sinusoids on the unwindowed samples. Near a band
+    edge or a fold, check a wider residual search for competing minima. Supply
     fundamental_hz when the strongest tone is not the fundamental or the
     record is shorter than one period. A short record still needs a
     well-conditioned fit. Returns peak amplitudes and each order's nominal
@@ -268,7 +313,9 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
     folded harmonics. SNR uses the residual RMS after removing DC and all
     fitted sinusoids. SINAD uses harmonic power plus residual power.
     ENOB is sine-referred (SINAD_dB - 1.7609) / 6.0206. DC is excluded.
-    Infinite ratios are returned as null. Frequency and amplitude intervals
+    A fundamental indistinguishable from residual noise or numerical
+    roundoff raises ValueError. Infinite ratios are returned as null.
+    Frequency and amplitude intervals
     are approximate 95% bounds under independent, constant-variance
     Gaussian residual noise. A prominent coherent residual unexplained
     by higher integer orders raises ValueError. This diagnostic can miss
@@ -277,6 +324,7 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
     最大の線を窓付き FFT で探索し、未窓掛けの標本への当てはめで周波数と振幅を求める。
     最大線が基本波でない場合や短い記録では基本波周波数を指定する。折り返し先、
     全高調波ひずみ、残差に対する SNR、ひずみ込みの SINAD と正弦波換算 ENOB を返す。
+    帯域端や折り返しの近くでは探索域を広げ、基本波を雑音や丸め誤差から分離できなければ拒否する。
     折り返し先が衝突する成分は識別できない。区間は独立な等分散ガウス雑音での近似。
     定常な整数次で説明できない強い残差は拒否するが、弱い妨害でも推定は偏りうる。
     """
@@ -313,12 +361,7 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
         peak = np.argmax(mag[1:]) + 1
         seed = peak * step
         width = rate / y.size
-        if seed + step < width:
-            raise ValueError(f"{op}: specify fundamental_hz for a record shorter than a period")
-        if seed < 3 * width or seed > rate / 2 - width:
-            seed = _band_edge_seed(lambda hz: fit_error(hz, orders[:1]), seed, rate, y.size, step * 1e-12)
-        left, right = max(width / 2, seed - step), min(rate / 2, seed + step)
-        f = float(_bounded_minimum(fit_error, left, right, step * 1e-12))
+        f = _frequency_search(fit_error, lambda hz: fit_error(hz, orders[:1]), seed, rate, y.size, step, count)
         if f < width - step * 1e-12:
             raise ValueError(f"{op}: specify fundamental_hz for a record shorter than a period")
     else:
@@ -348,7 +391,10 @@ def waveform_harmonics(signal, *, rate: float, harmonic_count: int = 5, fundamen
         raise ValueError(f"{op}: fundamental frequency is not identifiable")
     freedom = y.size - jacobian.shape[1]
     noise_power = float((residual @ residual) / freedom)
-    if amp[0] ** 2 * y.size <= 32 * noise_power:
+    # Project a numerical phase-error floor through the design's conditioning. / 位相丸めの下限を設計行列の条件数で伝播する。
+    phase_error = 8 * np.finfo(float).eps * (2 * np.pi * f / rate) * samples[-1] * count
+    numerical_floor = phase_error * np.sqrt(y.size) / singular[-1]
+    if amp[0] <= max(numerical_floor, math.sqrt(32 * noise_power / y.size)):
         raise ValueError(f"{op}: no measurable fundamental")
     covariance = (vectors.T * (noise_power / singular ** 2)) @ vectors
     df = 0.0

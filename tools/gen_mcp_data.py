@@ -47,24 +47,30 @@ SPEED_SOURCE = os.path.join(DATA_DIR, "SPEED_RULES.json")
 
 # Operational limits kept short for tool clients. / ツールの短いカードに載せる動作上の制約。
 CARD_SUMMARIES = {
-    "scale_sensor_signal": "Scale readings. Open wires floating in range can read ok.",
+    "scale_sensor_signal": "Open wires floating in range can read ok. Stuck needs gap-free timestamps.",
 }
 
 CARD_CAUTIONS = {
-    "waveform_edges": ["Requires two sustained plateaus. Short ringing excursions do not count as edges."],
+    "waveform_edges": [
+        "Requires two sustained plateaus. Short ringing excursions do not count as edges.",
+        "Short or noisy intermediate dwells can remain unresolved.",
+    ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
         "Stationary integer-order model. Strong coherent residuals (chirps, interharmonics, close tones) can cause refusal. "
         "Weak interference can still bias the fit. Collisions at aliases, DC or Nyquist have null amplitudes.",
+        "THD needs a measurable fundamental. Supply fundamental_hz for subperiod records or a weaker fundamental.",
     ],
     "waveform_envelope_check": [
         "Missing coverage or too few good records gives cannot_tell. min_false_alarm_bound is a marginal rank limit. "
         "Measure the actual rate on unseen good records.",
         "For absolute timing keep max_shift=0. Shifts can hide a timing fault; see unaligned_peak_excess.",
+        "Checks interior samples between grid points. Match capture conditions for the rank bound. The right endpoint closes the last hold.",
     ],
     "align_signals": [
         "Use a shared clock in seconds, rates in Hz. Drift hidden by local clocks stays hidden.",
         "Check a_end_offset_s and b_end_offset_s for off-grid tails. Gaps stay missing. No anti-alias filter.",
+        "Support uses the supplied timestamps. The clock origin must resolve the target grid spacing.",
     ],
     "table_read_csv": [
         "Use plain=true for a UTF-8 header like time,volts followed by data rows. Units and metadata will be empty.",

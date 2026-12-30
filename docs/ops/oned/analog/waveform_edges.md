@@ -25,7 +25,9 @@ Use increasing (seconds, level) pairs and sampled, quiet low/high
 plateaus. Level estimates are medians near the outer deciles. Each
 plateau must dominate its half of the signal and an edge must connect
 runs of at least three plateau samples. Short ringing excursions do
-not count as edges. A sustained intermediate plateau is ambiguous.
+not count as edges. Four near-level samples away from either state
+can indicate an ambiguous intermediate plateau. Shorter dwells can
+remain unresolved.
 Rise and fall are the 10–90% and 90–10% transition durations. High width is
 rising-to-falling 50%, period is rising-to-rising 50%, and duty is width
 divided by the enclosing period. Positive overshoot and undershoot are
