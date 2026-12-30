@@ -9,50 +9,50 @@
   "en": {
    "pages": 4073,
    "pages_with_example": 3979,
-   "pages_with_kana": 559,
+   "pages_with_kana": 558,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8628
+   "kana_free_share": 0.863
   },
   "zh": {
    "pages": 4073,
    "pages_with_example": 3979,
-   "pages_with_kana": 561,
+   "pages_with_kana": 560,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8623
+   "kana_free_share": 0.8625
   },
   "tw": {
    "pages": 4073,
    "pages_with_example": 3979,
-   "pages_with_kana": 561,
+   "pages_with_kana": 560,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8623
+   "kana_free_share": 0.8625
   },
   "ko": {
    "pages": 4073,
    "pages_with_example": 3979,
-   "pages_with_kana": 561,
+   "pages_with_kana": 560,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8623
+   "kana_free_share": 0.8625
   },
   "de": {
    "pages": 4073,
    "pages_with_example": 3979,
-   "pages_with_kana": 561,
+   "pages_with_kana": 560,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8623
+   "kana_free_share": 0.8625
   },
   "hi": {
    "pages": 4073,
    "pages_with_example": 3979,
-   "pages_with_kana": 561,
+   "pages_with_kana": 560,
    "summaries_untranslated": 0,
    "summary_translated_share": 1.0,
-   "kana_free_share": 0.8623
+   "kana_free_share": 0.8625
   }
  },
  "frame_strings": {
