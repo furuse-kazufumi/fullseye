@@ -1389,6 +1389,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
     few_points, few_gaps, blended, widths = [], [], [], []
     missing_share, filled_pixels = 0.0, 0
     chance = {"pixels": 0, "expected_outliers": 0.0, "set_aside": 0, "false_group": 0.0, "missed_object": 0.0}
+    outliers, misses = [], []                                    # one number per camera, added at the end: the order of the cameras must not show
     model_error = pose_error + calibration
     possible_parts = _resized_parts(parts, model_error)
     certain_parts = _resized_parts(parts, -model_error)
@@ -1479,13 +1480,13 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
         label, group_size, large, by_chance = _split_by_chance(near, deviation, pixels, k, noisy, width, share, blend)
         if noisy:
             q = math.erfc(k / math.sqrt(2))
-            chance["expected_outliers"] += pixels * q
+            outliers.append(pixels * q)
             chance["false_group"] = _CHANCE
             # A miss needs a ray through the object and its measured neighbours all beyond the allowance.
             # 見逃しには、物を貫く光線と周囲の読みがすべて余裕を超えて外れる必要がある。
             z = max(1.0, float(np.min([(end - cam["t"]) @ cam["R"][:, 2] for _, a, b, _ in parts for end in (a, b)])) - S)
             covered = min(pixels, math.pi / 4 * size * size * cam["fx"] * cam["fy"] / z ** 2)
-            chance["missed_object"] += covered * (q / 2) ** 3
+            misses.append(covered * (q / 2) ** 3)
         chance["set_aside"] += int(np.count_nonzero(by_chance))
         if np.any(large):
             depth_of = ndimage.median(D, label, np.arange(len(group_size)))
@@ -1711,6 +1712,7 @@ def separation_check(cameras, robot, *, bounds_mm, voxel_mm, smallest_object_mm,
                     f"Largest possible gap {upper_text}.")
     if action is not None:
         summary += f" {action}"
+    chance["expected_outliers"], chance["missed_object"] = math.fsum(outliers), math.fsum(misses)
     if chance["set_aside"]:
         summary += (f" {chance['set_aside']} near readings of {chance['pixels']} were set aside as noise "
                     f"({chance['expected_outliers']:.0f} beyond {k:g} sd are expected by chance).")

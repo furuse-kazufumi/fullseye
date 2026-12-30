@@ -144,6 +144,10 @@ def test_same_answer_for_shifted_scaled_and_reordered_cameras():
     a = separation_check(shoot(RING, extra=[person]), ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **kw)
     b = separation_check(shoot(RING, extra=[person])[::-1], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **kw)
     assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+    cams = shoot(RING, extra=[person])
+    for order in ((0, 2, 4, 1, 3), (1, 3, 4, 0, 2), (3, 2, 1, 4, 0), (4, 0, 3, 1, 2)):      # sums over the cameras gave another last digit here
+        b = separation_check([cams[i] for i in order], ROBOT, bounds_mm=BOUNDS, voxel_mm=100.0, **kw)
+        assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True), order
     sh = (1e6, -2e6, 0.0)                          # far from the origin (heights stay, the floor stays at 0)
     rob = {"spheres": [(tuple(np.add(c, sh)), r) for c, r in ROBOT["spheres"]],
            "capsules": [(tuple(np.add(p, sh)), tuple(np.add(q, sh)), r) for p, q, r in ROBOT["capsules"]]}
