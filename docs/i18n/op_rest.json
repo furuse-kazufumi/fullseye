@@ -6217,7 +6217,7 @@
    "hi": "HALCON के ``connect_and_holes`` (connected components की संख्या और holes की संख्या, इन 2 मानों को एक साथ लौटाने वाला operation) में से **केवल connected components की संख्या** लौटाने वाला सन्निकटन — feature डेटा प्रकार केवल 1 scalar ले जा सकता है, इसलिए holes की संख्या शामिल नहीं है (``area_holes`` holes का area अनुपात अलग से गणना करता है)।"
   },
   "2d/elliptic_axis": {
-   "fp": "a289c84d2f2f",
+   "fp": "426588d0aad6",
    "en": "Phi is the angle measured from the pixels. When the second moments are isotropic, π/4 is the placeholder.\n\n★Until 2026-09-26 it returned 1 scalar: ``Ra/Rb`` (= **the output of a different operator, `eccentricity`**, Anisometry) divided by 10 — not the quantity the name promises. docs/hardening/halcon-named-shape-factors.md.\n\n``a``, ``b`` are unused.\n\nAn empty region returns the legacy placeholder with a warning. A shape without an axis, such as a square, triggers a warning. The angle of a nearly round shape depends on the pixels: for an ellipse with a minor half axis of 10 px and an axis ratio of 1.05, one in 20 is off by more than 10 degrees.",
    "zh": "Phi 是从像素测得的角度。二阶矩各向同性时以 π/4 为占位值。\n\n★直到 2026-09-26，它返回的是 ``Ra/Rb``(= **另一个算子 `eccentricity` 的输出** Anisometry)除以 10 得到的 1 个标量 —— 并不是名称所承诺的量。docs/hardening/halcon-named-shape-factors.md。\n\n``a``、``b`` 未使用。\n\n空区域会发出警告并返回原有占位值。 没有主轴的形状（如正方形）会发出警告。接近圆形时，角度取决于像素的排列：短半轴 10 px、轴比 1.05 的椭圆，每 20 次约有 1 次偏差超过 10 度。",
    "tw": "Phi 是從像素量得的角度。二階矩等向時以 π/4 為佔位值。\n\n★直到 2026-09-26，它傳回的是 ``Ra/Rb``(= **另一個運算子 `eccentricity` 的輸出** Anisometry)除以 10 得到的 1 個純量 —— 並不是名稱所承諾的量。docs/hardening/halcon-named-shape-factors.md。\n\n``a``、``b`` 未使用。\n\n空區域會發出警告並回傳原有佔位值。 沒有主軸的形狀（如正方形）會發出警告。接近圓形時，角度取決於像素的排列：短半軸 10 px、軸比 1.05 的橢圓，每 20 次約有 1 次偏差超過 10 度。",
