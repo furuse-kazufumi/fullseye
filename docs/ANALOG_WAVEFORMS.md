@@ -19,6 +19,10 @@ Segment consecutive samples around peaks in the distribution of three-sample mea
 
 3標本平均の分布のピーク付近で連続標本を区分し、ピークの突出度と平坦度から得点を求め、折り返しには標本数の対数で増える罰則を課す。同じ罰則を採用のしきい値とし、追加の滞留が採用のしきい値を超え確定のしきい値に届かないときは両候補の値と根拠を `candidate_details` に返す。
 
+Supply `adc_step` in the trace's value units when the resolution is known. Otherwise the operator looks for a spacing shared by the observed ADC codes. Quantised samples can share a level across nearby codes. A separate level requires sustained dwell beyond what the edge can explain. When the sampled crossings cannot resolve a positive rise or fall duration, the interval starts at zero. A complete single low-going pulse has a width from its falling midpoint to its rising midpoint. A triangle or sawtooth without sustained levels is outside the timing contract.
+
+ADC の刻みが既知なら測定値と同じ単位で `adc_step` を指定する。省略時は観測した ADC コードに共通する刻みを探す。近接するコードは同じレベルに属し得る。別のレベルには遷移で説明できない持続的な滞留が必要。正の立上り・立下り時間を識別できない場合、区間の下限はゼロになる。完全な単発負パルスの幅は立下りと立上りの中点間で測る。持続レベルのない三角波や鋸歯状波には適用できない。
+
 Timing applies to two sustained levels. For three or more, `levels` follows acquisition order, including revisits, `edges` carries signed changes, and `reason` gives the number of distinct levels seen. Edges that are slow relative to the dwell bias width and rise time. On synthetic slow-edge trains, relative error reached about 10% for width, 11% for duty and 12% for rise time. Use the intervals. Supply the ADC rails as `clip_limits` in the input's units.
 
 時間計測は二状態に限る。三段以上では再訪を含む出現順の `levels` と符号付き段差の `edges`、異なるレベルの数を `reason` に返す。滞留に比べ遷移が遅いと幅と立上り時間に偏りが出る。遷移の遅い合成パルス列の最大相対誤差は幅で約10%、デューティで約11%、立上り時間で約12%。判定には区間を使う。ADC 飽和端は入力と同じ単位で `clip_limits` に指定する。

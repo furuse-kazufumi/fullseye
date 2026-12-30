@@ -45729,6 +45729,15 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "adc_step",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
         }
       ],
       "verified_executable": true,

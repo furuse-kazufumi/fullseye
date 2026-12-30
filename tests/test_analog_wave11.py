@@ -47,13 +47,13 @@ def test_width_and_duty_caution_follows_the_measured_edge_span(ramp, wide_edges)
         assert "5%" in result["cautions"]["width_and_duty"]
 
 
-def test_height_caution_explains_clipped_waveform_and_rail_voltage():
+def test_known_rail_voltage_flags_clipping():
     t = np.arange(101.)
     y = np.interp(t, [20, 30, 70, 80], [-2.8, 5.2, 5.2, -2.8]).clip(-4, 1.2)
     result = fs.waveform_edges((t, y))
     assert result["low"]["value"] == pytest.approx(-2.8)
     assert result["high"]["value"] == pytest.approx(1.2)
-    assert "clip_limits" in result["cautions"]["height"]
+    assert result["cautions"] == {}
     with pytest.raises(ValueError, match="ADC rail clips a plateau"):
         fs.waveform_edges((t, y), clip_limits=(-4, 1.2))
 
@@ -73,6 +73,7 @@ def test_result_cautions_follow_the_library_language(monkeypatch, lang, flat_sam
     x = (t + 20) % 100
     y = np.interp(x, [6, 34, 46, 74], [-2.8, -.8, -.8, -2.8])
     cautions = fs.waveform_edges((t, y))["cautions"]
-    assert flat_samples in cautions["period"]
-    assert "clip_limits" in cautions["height"]
+    assert set(cautions) == {"width_and_duty"}
     assert interval in cautions["width_and_duty"]
+    fast = fs.waveform_edges((np.arange(40.), np.tile([-2., -2., 1., 1., 1.], 8)))
+    assert flat_samples in fast["cautions"]["period"]

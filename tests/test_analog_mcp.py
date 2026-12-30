@@ -59,6 +59,7 @@ def test_cards_agree_with_executed_measurements(mcp, tmp_path):
             params["adc_step"] = 0.125
         if name == "waveform_edges":
             params["clip_limits"] = [-100, 100]
+            params["adc_step"] = 0.025
             spec = next(p for p in opassist.param_spec(name) if p["name"] == "clip_limits")
             assert spec["container"]["shape"] == (2,)
         assert params.keys() <= {parameter["name"] for parameter in card["parameters"]}

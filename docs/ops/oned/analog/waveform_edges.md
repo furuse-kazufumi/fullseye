@@ -14,7 +14,7 @@ version: 1.4.2  # fullseye lib version this note was generated for
 # waveform_edges — ONED `analog` op
 
 - **データ種**: `pairs` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_edges(pairs, *, settling_fraction: 'float' = 0.05, clip_limits: 'tuple[float, float] | None' = None)` (実装を直接呼ぶなら `import analog_waveforms; analog_waveforms.waveform_edges(pairs, *, settling_fraction: 'float' = 0.05, clip_limits: 'tuple[float, float] | None' = None)`、台帳から引くなら `ops1d.get("waveform_edges")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.waveform_edges(pairs, *, settling_fraction: 'float' = 0.05, clip_limits: 'tuple[float, float] | None' = None, adc_step: 'float | None' = None)` (実装を直接呼ぶなら `import analog_waveforms; analog_waveforms.waveform_edges(pairs, *, settling_fraction: 'float' = 0.05, clip_limits: 'tuple[float, float] | None' = None, adc_step: 'float | None' = None)`、台帳から引くなら `ops1d.get("waveform_edges")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -33,6 +33,9 @@ span 10–90% and 90–10% of the swing. Width and period use the 50% crossings,
 duty divides width by the enclosing period. Period needs at least eight samples per
 repeat and three flat samples at each level. A shorter repeat can provide
 samples_per_period and minimum_sample_rate_hz as acquisition guidance.
+For one complete low-going pulse, width spans its falling and rising midpoints.
+If the samples cannot resolve a positive rise or fall duration, its interval starts at zero.
+Triangle and sawtooth waves without sustained levels are outside the timing contract.
 Slow edges relative to the dwell bias width and rise time. On synthetic slow-edge trains,
 the mean signed error was +6.6% for width and duty and −4.8% for rise time. The largest
 absolute relative errors were about 10% for width, 11% for duty and 12% for rise time.
@@ -52,7 +55,8 @@ and can widen for a precursor. Repeatability retains individual events, spread a
 standard error. Overshoot, undershoot and settling are provisional observations with
 wide intervals. Use them for inspection. Read unavailable for missing observations.
 The pulse presence test uses a 1% false-alarm bound for independent Gaussian white
-noise. A wandering baseline can resemble a pulse. Supply clip_limits=(lower, upper)
+noise. A wandering baseline can resemble a pulse. Supply adc_step in input units if known.
+Otherwise estimate the shared code spacing from observed differences. Supply clip_limits=(lower, upper)
 in input units to detect clipped plateaus and peaks. If timestamps are coarse,
 subtract the start tick in integer device ticks before conversion to seconds.
 
@@ -61,6 +65,8 @@ subtract the start tick in integer device ticks before conversion to seconds.
 同じ罰則を採用のしきい値とし、追加の滞留が採用のしきい値を超えその2.7倍に届かないときは両候補を返す。
 二状態の単一遷移、パルス、パルス列が時間計測の対象。立上りと立下りは振幅の10–90%と90–10%、
 幅と周期は50%交点で測り、デューティは幅と周期の比。周期には1周期につき8標本以上、両台地に各3標本以上が必要。
+完全な単発負パルスの幅は立下りから立上りまで。正の遷移時間を識別できない場合は区間の下限をゼロとする。
+持続レベルのない三角波や鋸歯状波には適用できない。既知の ADC 刻みは adc_step に指定し、省略時は観測差から推定する。
 滞留に比べ遷移が遅いと幅と立上り時間に偏りが出る。遷移の遅い合成パルス列では符号付き相対誤差の平均が
 幅とデューティで +6.6%、立上り時間で −4.8%。最大絶対相対誤差は幅で約10%、デューティで約11%、
 立上り時間で約12%。幅の半分以上を遷移が占める場合は cautions と測定区間を参照する。

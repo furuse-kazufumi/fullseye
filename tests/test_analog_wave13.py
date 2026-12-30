@@ -39,6 +39,7 @@ def test_competing_counts_include_signed_measurements_and_evidence():
     result = fs.waveform_edges((time, values))
     assert result["transitions"] is None
     assert result["candidates"] == [1, 2]
+    assert "sample faster" in result["reason"]
     single, shelf = result["candidate_details"]
     assert [level["value"] for level in single["levels"]] == pytest.approx([-1., 1.], abs=.03)
     assert [level["value"] for level in shelf["levels"]] == pytest.approx([-1., -.08, 1.], abs=.03)

@@ -54,6 +54,7 @@ CARD_CAUTIONS = {
     "waveform_edges": [
         "Timing needs two sustained levels. Read ordered levels and signed changes for multilevel records.",
         "Crossing bounds use local averages and slopes. A precursor can widen them.",
+        "Pass adc_step in the trace's value units if known. A zero duration lower bound indicates unresolved timing.",
     ],
     "waveform_harmonics": [
         "Uniform sampling required; rate is in Hz.",
