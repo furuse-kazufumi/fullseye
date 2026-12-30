@@ -66,3 +66,6 @@ they are announced in another way.
 - `realrun_positive_zero`: Realrun canonical positive zero
 - `realrun_measure_units`: Realrun measurements in frame units
 - `other_numeric_candidates`: Other candidate numeric changes
+- `sequential_mean_coverage`: Sequential Monte Carlo mean with small batches
+- `pod_small_sample_bound`: a90/95 with few parts
+- `table_unresolved_direction`: Table angles of shapes that a pixel grid cannot tell from a disc or a square

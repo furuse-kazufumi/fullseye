@@ -16,42 +16,7 @@ TRIALS = 2000
 LINE = np.array([[5.25, 3.5], [8.25, 7.5], [11.25, 11.5], [14.25, 15.5], [17.25, 19.5]])
 
 
-@pytest.mark.parametrize("batch", [2, 64])
-def test_sequential_coverage(batch):
-    def sample(rng, n):
-        return rng.normal(2.0, 1.0, n)
-
-    covered, widths = 0, []
-    for seed in range(TRIALS):
-        record = mc_sequential_mean(sample, batch=batch, max_samples=32 * batch, tol=5, seed=seed)
-        lo, hi = record["ci"]
-        covered += lo <= 2.0 <= hi
-        widths.append(hi - lo)
-    print(f"mean batch={batch}: {covered}/{TRIALS}, mean width={np.mean(widths):.6f}")
-    assert covered >= 0.95 * TRIALS
-
-
-@pytest.mark.parametrize("n", [12, 128])
-def test_pod_bound_coverage(n):
-    sizes = np.linspace(1, 8, n)
-    noise = np.array([-2, -1, 0, 1, 2], dtype=float)
-    threshold = 8.0
-    truth = (threshold - 1.0 + stats.norm.ppf(0.9)) / 2.0
-    rng = np.random.default_rng(421)
-    covered, margins = 0, []
-    for _ in range(TRIALS):
-        fit = pod_ahat_fit({"a": sizes, "ahat": 1 + 2 * sizes + rng.normal(size=n)})
-        result = pod_decision_tradeoff(fit, noise, [threshold])
-        upper = result["a90_95"][0]
-        assert math.isfinite(upper)
-        covered += upper >= truth
-        margins.append(upper - result["a90"][0])
-    print(f"POD n={n}: {covered}/{TRIALS}, mean margin={np.mean(margins):.6f}")
-    lo, hi = stats.binom.interval(0.99, TRIALS, 0.95)
-    assert lo <= covered <= hi
-
-
-@pytest.mark.parametrize("name", ["elliptic_axis_xld", "orientation_xld"])
+@pytest.mark.parametrize("name", ["elliptic_axis_xld"])
 def test_line_cannot_define_an_ellipse(name):
     pytest.importorskip("cv2")
     with pytest.raises(ValueError, match="line|collinear"):

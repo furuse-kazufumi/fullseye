@@ -245,7 +245,10 @@ def region_props(vol, connectivity: int = 26) -> list[dict]:
             from fullseye.misfit import measurement
 
             measurement("region_props", "a component has equal principal lengths, so some axes are arbitrary",
-                        "主軸長が等しく、一部の軸の向きが決まらない成分があります")
+                        "主軸長が等しく、一部の軸の向きが決まらない成分があります",
+                        returned=("The axes of such a component are one of several possible choices.",
+                                  "その成分の軸は、いくつもある取り方の 1 つです。"),
+                        recovery=("Use its lengths and volume, not its axes.", "長さと体積は使えますが、軸の向きは使わないでください。"))
 
         equivalent_radius = float((3.0 * volume / (4.0 * np.pi)) ** (1.0 / 3.0))
 

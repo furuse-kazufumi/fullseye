@@ -551,8 +551,12 @@ def moment_axes(points, weights=None):
     if np.any(np.diff(vals) <= 8 * np.finfo(vals.dtype).eps * np.max(np.abs(vals))):
         from backend_safe import measurement_notice
 
-        measurement_notice("moment_axes", "equal principal variances leave some axes arbitrary",
-                           "主軸の分散が等しく、一部の軸の向きが決まりません")
+        from fullseye.misfit import measurement
+
+        measurement("moment_axes", "equal principal variances leave some axes arbitrary",
+                    "主軸の分散が等しく、一部の軸の向きが決まりません",
+                    returned=("Those axes are one of several possible choices.", "その軸は、いくつもある取り方の 1 つです。"),
+                    recovery=("Use the centroid and the variances, not those axes.", "重心と分散は使えますが、その軸の向きは使わないでください。"))
     order = np.argsort(vals)[::-1]
     return c, vecs[:, order], vals[order]
 

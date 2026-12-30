@@ -63,7 +63,7 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - `light_source`, `irradiance_map` and `defect_contrast` accept a pointing direction of any finite, nonzero length. Directions of about 1e-170 or
   1e170 and beyond were refused as "zero length" or silently gave a dark result.
 - `orientation_region`, `elliptic_axis` and the contour versions warn when the outline leaves the main direction open, as for a disc or a square, and say
-  which angle they returned. **The values are the same as in 1.4.1.** The object and contour tables mark such a direction as missing.
+  which angle they returned. **The values are the same as in 1.4.1.**
 - A measurement of an empty region, or one that is not defined, says so once per line of your program and names what to check. The stand-in values are
   the same. The [known issues](docs/KNOWN_ISSUES.md) list them; 2.0.0 is planned to raise an error there.
 - The help gives the units of contour lengths and other dimensions, and says what the circle results are divided by.
@@ -73,24 +73,23 @@ changes that stay out of 2.0.0 because nothing announces them yet.
 - On a chart whose axis covers a narrow range far from zero, the numbers at the ticks can be told apart. They were all the same.
 - A picture of real numbers shown without limits goes from 0 to 1. It was read as 0 to 255 and looked black.
 - When one cell of a table is marked, the answer to the program says why the cell is not OK.
+- The help of `mc_sequential_mean` and `pod_decision_tradeoff` says with measured numbers where their 95% is not reached: small batches, and few parts.
+  Their answers are the same.
 - The help of `xsk3_corner_moravec` says that it also responds to straight steps, and names `xsk3_corner_fast` for corners only. Its answers are the same.
 
 ### Answers that change
 
-Each line gives the reason and one measured example, 1.4.1 → 1.4.2.
+These answers were wrong before: each contradicted the help of the function or the mathematics. All other answers were compared with 1.4.1 on the
+same inputs and are the same, up to rounding.
 
-- `mc_sequential_mean`: it looked at the data many times and used the limit for a single look, so its 95% interval missed too often. Normal samples in
-  batches of 2, tolerance 0.4: the interval held the true mean in 88% → 98% of 400 runs, with 21 → 83 samples on average. For the
-  same width it can need several times as many samples: the built-in `"pi"` example at tolerance 0.01 went from 106,496 to 606,208 samples, about
-  3 → 11 ms. If one sample is costly, set `max_samples`. When it is reached the call raises an error, or returns the running values with
-  `on_fail="record"`. For your own sampler the result labels the coverage as approximate.
-- `pod_decision_tradeoff`: `a90_95` used a limit for large samples. With 12 parts the 95% bound held in 82.5% → 95% of 400 runs, and its distance above
-  `a90` grew from 0.15 to 0.29. With 128 parts: 90.8% → 94.3%, 0.050 → 0.057. Data with censored responses keeps the approximate bound and says so.
-- `distance_line_line`: two almost parallel lines in 2-D were taken as parallel. Lines through (0, 0) and (0, 1) with directions (1, 0) and (1, 1e-10) cross:
-  distance 1 → 0.
-- `effective_bit_depth`: with only two grey levels the spacing was not used. Levels 0.2 and 0.4: 0.0625 → 0.1616. Full 8-bit pictures give 0.5 as before.
-- `count_channels` with `on_error="raise"` refused a grey picture → 1. The default call gave 1 before and still does.
-- An ellipse or its angle from contour points that all lie on one line gave numbers, and is now refused in strict mode.
+- `effective_bit_depth`: the help gives a formula from the spacing of the grey levels, but a picture with only two levels did not use it. Levels 0.2 and
+  0.4: 0.0625 → 0.1616. Pictures with three or more levels are the same.
+- `rectangularity` in `object_table`: the help says that it also tries the smallest rectangle, but a turned square was measured only along the picture.
+  A square standing on its corner: 0.599 → 0.995.
+- `elliptic_axis_xld`: points that all lie on one line have no ellipse, yet the half axes came back as numbers that differed from call to call. Now
+  `on_error="raise"` refuses them and the default call returns 0 with a notice. `orientation_xld` still gives the direction of the line.
+- `count_channels`: the help gives 1 for a grey picture, but `on_error="raise"` refused it. Now it is 1 there too. The default call gave 1 before.
+- `distance_line_line`: two lines in 2-D that cross gave an error of numpy. Now the distance is 0. Parallel lines are the same.
 
 ## 1.4.1 — 2026-12-30
 

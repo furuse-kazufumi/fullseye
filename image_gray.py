@@ -171,16 +171,13 @@ def gray_projections(image, region=None):
     ``horizontal`` は長さ H(各行の平均)、``vertical`` は長さ W(各列の平均)。``region`` の
     画素だけで平均し、領域の画素が 1 つも無い行と列は 0.0 を返す(理由: 平均する画素が無い)。
     空の入力(``image`` が 0 要素)は ValueError。
-    該当する行や列があれば知らせを出す。 Rows or columns with no selected pixels trigger a warning.
+    領域が空のときは知らせも出す。 An empty region also triggers a warning.
     """
     im = _checked(image, region, "gray_projections"); m = _mask(region, im.shape)
     g = np.where(m, im, 0.0)
     rows, cols = m.sum(axis=1), m.sum(axis=0)
     if not rows.any():
         empty_region_notice("gray_projections")
-    elif not rows.all() or not cols.all():
-        measurement_notice("gray_projections", "some rows or columns have no selected pixels to average",
-                           "平均を求める画素が無い行または列があります")
     return {"horizontal": g.sum(axis=1) / np.maximum(rows, 1),
             "vertical": g.sum(axis=0) / np.maximum(cols, 1)}
 

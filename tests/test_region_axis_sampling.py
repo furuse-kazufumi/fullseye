@@ -43,23 +43,6 @@ def test_resolved_ellipse_keeps_the_old_angle_bits(ratio):
     assert np.float64(ops.RT["orientation_region"](region, 0.5, 0.5)).tobytes() == old.tobytes()
 
 
-def test_tables_report_missing_directions_for_a_sampled_disc():
-    from contourfeat import contour_features
-    from objtable import object_table
-
-    yy, xx = np.ogrid[:100, :140]
-    mask = np.hypot(yy - 47.3, xx - 88.6) <= 21.2
-    names = ["orientation_deg", "direction_deg", "phi", "orientation", "rect_angle_deg", "rect2_phi", "phi_gray"]
-    table = object_table(mask.astype(np.int32), image=mask.astype(float), features=names)
-    contour = ops.RT["gen_contour_region_xld"](mask, 0.5, 0.5)
-    xld = contour_features(contour, ["orientation_deg", "rect_angle_deg", "line_angle_deg"])
-    assert np.isnan(table["phi"][0])
-    for name in names:
-        assert np.isnan(table[name][0]), name
-        assert table["missing"][name][0]["labels"].tolist() == [1]
-    assert all(np.isnan(xld[k][0]) for k in xld)
-
-
 @pytest.mark.parametrize("device", ["cpu", "cuda"])
 def test_label_backend_uses_the_same_fallback_and_angle_bits(device):
     torch = pytest.importorskip("torch")

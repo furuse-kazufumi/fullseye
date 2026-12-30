@@ -553,6 +553,36 @@
       "warn_in": null,
       "notice": "Undated pending approval and evidence of a changed result. Schedule a prior 1.4 notice for each approved change.",
       "announced": "needs_another_way"
+    },
+    {
+      "id": "sequential_mean_coverage",
+      "item": "Sequential Monte Carlo mean with small batches",
+      "change": "In 2.0.0, mc_sequential_mean waits for at least 30 samples before the first look, and for at least 10 ones and 10 zeros when the samples are 0 or 1. The limits allow for the repeated looks.",
+      "affected": "Callers of mc_sequential_mean, whose mean, interval and number of samples can change",
+      "replacement": "Use batch of at least 30, or set max_samples when one sample is costly.",
+      "warn_in": null,
+      "notice": "Undated: The 1.4.2 help says with measured numbers how often the interval holds the true mean with small batches. A run of the old rule cannot be recognised as wrong, so another way to announce it is needed.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "pod_small_sample_bound",
+      "item": "a90/95 with few parts",
+      "change": "In 2.0.0, pod_from_ahat and pod_decision_tradeoff change together to an a90/95 bound that holds its confidence with few parts.",
+      "affected": "Callers that read a90_95 from an a-hat fit, whose bound grows",
+      "replacement": "Read a90_95_lr of pod_from_ahat, and test at least 40 parts.",
+      "warn_in": null,
+      "notice": "Undated: The 1.4.2 help says how often the present Wald bound covers the true a90 with 12 and 128 parts.",
+      "announced": "needs_another_way"
+    },
+    {
+      "id": "table_unresolved_direction",
+      "item": "Table angles of shapes that a pixel grid cannot tell from a disc or a square",
+      "change": "In 2.0.0, object_table and contour_features give NaN and a reason for a direction that comes only from the pixels, as for a disc or a block of 16 by 17 pixels.",
+      "affected": "Callers that read orientation_deg, direction_deg, phi, orientation, rect_angle_deg, rect2_phi, phi_gray or line_angle_deg of nearly round or nearly square parts",
+      "replacement": "Check elongation before using an angle.",
+      "warn_in": null,
+      "notice": "Undated: orientation_region and elliptic_axis already warn in 1.4.2. The tables give the number of 1.4.1 without a notice.",
+      "announced": "needs_another_way"
     }
   ]
 }
